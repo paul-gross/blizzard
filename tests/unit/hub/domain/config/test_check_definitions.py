@@ -2,7 +2,7 @@
 
 import pytest
 
-from blizzard.hub.domain.config.check_definitions import CheckEdit, Definition, Effective, InvalidCheck, collection
+from winter_fleet.hub.domain.config.check_definitions import CheckEdit, Definition, Effective, InvalidCheck, collection
 
 
 @pytest.mark.parametrize("slug", ["", "_lint", "-lint", "lint:test", "lint/test", "test\n", "A", "é", "a.b", "x y"])

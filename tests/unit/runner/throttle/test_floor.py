@@ -9,8 +9,8 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from blizzard.runner.subscriptions.subscription_sampler import ExternalSubscriptionUsageWindow
-from blizzard.runner.throttle.floor import (
+from winter_fleet.runner.subscriptions.subscription_sampler import ExternalSubscriptionUsageWindow
+from winter_fleet.runner.throttle.floor import (
     FloorAnswer,
     FloorHold,
     FloorTiming,
@@ -19,8 +19,8 @@ from blizzard.runner.throttle.floor import (
     floor_answer,
     refuse_runner_floor_clear,
 )
-from blizzard.runner.throttle.usage_limits import FloorClear, UsageLimitMark
-from blizzard.runner.usage.repository import ExternalUsageSampleSummary
+from winter_fleet.runner.throttle.usage_limits import FloorClear, UsageLimitMark
+from winter_fleet.runner.usage.repository import ExternalUsageSampleSummary
 
 _SLUG = "anthropic"
 _MARKED = datetime(2026, 10, 1, 12, 0, tzinfo=UTC)

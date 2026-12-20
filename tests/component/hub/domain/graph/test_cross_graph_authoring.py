@@ -9,9 +9,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from blizzard.hub.domain.graph.authoring import GraphMintService
-from blizzard.hub.domain.graph.model import GraphDoc, IReadGraphRepository
 from tests.support.scaffolding import build_hub
+from winter_fleet.hub.domain.graph.authoring import GraphMintService
+from winter_fleet.hub.domain.graph.model import GraphDoc, IReadGraphRepository
 
 # Component — mint warning, store round-trip, interim fall-through
 # --------------------------------------------------------------------------- #

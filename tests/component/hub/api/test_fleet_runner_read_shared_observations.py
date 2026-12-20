@@ -5,19 +5,19 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from blizzard.wire.auth import (
-    AuthenticationRequiredProblem,
-    AuthenticationRevokedProblem,
-    AuthenticationUnresolvedProblem,
-)
-from blizzard.wire.problem import HubStoreUnavailableProblem
-from blizzard.wire.runner import RunnerRetiredProblem
-from blizzard.wire.tenant import TenantCredentialMismatchProblem
 from tests.support.credential_runners import seed_credential_runners
 from tests.support.hub_request_auth import bearer
 from tests.support.refusal_observation import RefusalObservation, refusal_mismatches
 from tests.support.scaffolding import build_hub
 from tests.support.store_free_process import store_free
+from winter_fleet.wire.auth import (
+    AuthenticationRequiredProblem,
+    AuthenticationRevokedProblem,
+    AuthenticationUnresolvedProblem,
+)
+from winter_fleet.wire.problem import HubStoreUnavailableProblem
+from winter_fleet.wire.runner import RunnerRetiredProblem
+from winter_fleet.wire.tenant import TenantCredentialMismatchProblem
 
 OPERATIONS = [
     ("GET", "/api/fleet/system-artifacts/{name}"),

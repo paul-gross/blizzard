@@ -9,11 +9,6 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.hub.domain.chunk.model import Chunk, DecisionChoice, decide_close_enqueue
-from blizzard.hub.domain.chunk.ports.decisions import IReadChunkDecisionsRepository
-from blizzard.hub.domain.chunk.ports.fence import EpochAdmission
-from blizzard.hub.domain.chunk.ports.questions import IReadChunkQuestionsRepository
-from blizzard.hub.domain.projects.model import ProjectId
 from tests.support.scaffolding import (
     HubHarness,
     build_hub,
@@ -30,6 +25,11 @@ from tests.support.scaffolding import (
     seed_project,
     seed_runner,
 )
+from winter_fleet.hub.domain.chunk.model import Chunk, DecisionChoice, decide_close_enqueue
+from winter_fleet.hub.domain.chunk.ports.decisions import IReadChunkDecisionsRepository
+from winter_fleet.hub.domain.chunk.ports.fence import EpochAdmission
+from winter_fleet.hub.domain.chunk.ports.questions import IReadChunkQuestionsRepository
+from winter_fleet.hub.domain.projects.model import ProjectId
 
 _T0 = datetime(2026, 1, 1, tzinfo=UTC)
 _YAML = """

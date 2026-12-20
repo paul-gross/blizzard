@@ -1,7 +1,7 @@
-"""PKCE S256 challenge/verifier — ``blizzard.hub.auth.pkce`` (unit tier).
+"""PKCE S256 challenge/verifier — ``winter_fleet.hub.auth.pkce`` (unit tier).
 
-Both the CLI (minting the challenge, ``src/blizzard/hub/cli/login.py``) and the hub (verifying it
-at ``POST /api/auth/cli/token``, ``src/blizzard/hub/auth/service.py``) call this exact class — this
+Both the CLI (minting the challenge, ``src/winter_fleet/hub/cli/login.py``) and the hub (verifying it
+at ``POST /api/auth/cli/token``, ``src/winter_fleet/hub/auth/service.py``) call this exact class — this
 pins the encoding itself, independent of either caller.
 """
 
@@ -10,7 +10,7 @@ from __future__ import annotations
 import base64
 import hashlib
 
-from blizzard.hub.auth.pkce import Pkce
+from winter_fleet.hub.auth.pkce import Pkce
 
 
 def test_challenge_is_rfc7636_s256() -> None:

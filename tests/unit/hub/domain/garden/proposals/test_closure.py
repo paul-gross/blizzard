@@ -12,14 +12,16 @@ from typing import Any, cast
 
 import pytest
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.garden_proposals import (
+from tests.support.fake_transactions import FakeTransactions
+from tests.support.urgency import urgency
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.garden_proposals import (
     GardenProposalClosureKind,
     GardenProposalItemOutcome,
     GardenProposalOrigin,
 )
-from blizzard.hub.domain.garden.findings.model import Finding
-from blizzard.hub.domain.garden.proposals.closure import (
+from winter_fleet.hub.domain.garden.findings.model import Finding
+from winter_fleet.hub.domain.garden.proposals.closure import (
     GardenProposalClosure,
     GardenProposalClosureService,
     GardenProposalMintFieldWithoutMint,
@@ -27,13 +29,15 @@ from blizzard.hub.domain.garden.proposals.closure import (
     IWriteGardenProposalClosureRepository,
     compose_minted_body,
 )
-from blizzard.hub.domain.garden.proposals.model import GardenProposal, GardenProposalAlreadyClosed, garden_proposal_lock
-from blizzard.hub.domain.graph.model import Graph
-from blizzard.hub.domain.kernel.transactions import LockedTransaction, Transaction
-from blizzard.hub.domain.urgency.model import StatedUrgency, UrgencyRetired, UrgencyUnknown
-from blizzard.hub.domain.work_items.editing import WorkItemEditService
-from tests.support.fake_transactions import FakeTransactions
-from tests.support.urgency import urgency
+from winter_fleet.hub.domain.garden.proposals.model import (
+    GardenProposal,
+    GardenProposalAlreadyClosed,
+    garden_proposal_lock,
+)
+from winter_fleet.hub.domain.graph.model import Graph
+from winter_fleet.hub.domain.kernel.transactions import LockedTransaction, Transaction
+from winter_fleet.hub.domain.urgency.model import StatedUrgency, UrgencyRetired, UrgencyUnknown
+from winter_fleet.hub.domain.work_items.editing import WorkItemEditService
 
 _PROJECT = "proj_test"
 

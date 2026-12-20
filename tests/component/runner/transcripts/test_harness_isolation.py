@@ -9,16 +9,6 @@ from __future__ import annotations
 from dataclasses import replace
 from datetime import UTC, datetime
 
-from blizzard.runner.harness.adapter import WorkerHandle
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.harness.registry import HarnessBinding, HarnessRegistry
-from blizzard.runner.harness.transcript import NormalizedTurn, TranscriptBatch, TranscriptPosition
-from blizzard.runner.leases.model import NewLease
-from blizzard.runner.loop.context import LoopConfig, LoopContext
-from blizzard.runner.transcripts.transcript_backfill import TranscriptBackfill
-from blizzard.runner.transcripts.transcript_drain import TranscriptDrain
-from blizzard.runner.transcripts.transcript_pump import TranscriptPump
 from tests.support.runner_fakes import (
     FIXTURE_RUNNER_ID,
     FakeHarness,
@@ -32,6 +22,16 @@ from tests.support.runner_fakes import (
 )
 from tests.support.runner_mint import new_mint
 from tests.support.spawn_records import record_closure_in_unit, record_spawn_in_unit
+from winter_fleet.runner.harness.adapter import WorkerHandle
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.harness.registry import HarnessBinding, HarnessRegistry
+from winter_fleet.runner.harness.transcript import NormalizedTurn, TranscriptBatch, TranscriptPosition
+from winter_fleet.runner.leases.model import NewLease
+from winter_fleet.runner.loop.context import LoopConfig, LoopContext
+from winter_fleet.runner.transcripts.transcript_backfill import TranscriptBackfill
+from winter_fleet.runner.transcripts.transcript_drain import TranscriptDrain
+from winter_fleet.runner.transcripts.transcript_pump import TranscriptPump
 
 _NOW = datetime(2026, 9, 14, 12, 0, 0, tzinfo=UTC)
 _SHARED_SESSION_ID = "shared-raw-session"

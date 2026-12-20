@@ -10,10 +10,10 @@ from datetime import UTC, datetime
 
 import pytest
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.secrets.sealing import SealedValue
-from blizzard.foundation.settings_record.vocabulary import Entry
-from blizzard.runner.hosting.model import (
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.secrets.sealing import SealedValue
+from winter_fleet.foundation.settings_record.vocabulary import Entry
+from winter_fleet.runner.hosting.model import (
     API,
     OPERATOR,
     HostedRoster,
@@ -23,17 +23,17 @@ from blizzard.runner.hosting.model import (
     HostingFact,
     RunnerAdmission,
 )
-from blizzard.runner.hosting.names import RecordedName
-from blizzard.runner.hosting.ports import AdmittedRunner, HostKeyUnusable
-from blizzard.runner.hosting.service import (
+from winter_fleet.runner.hosting.names import RecordedName
+from winter_fleet.runner.hosting.ports import AdmittedRunner, HostKeyUnusable
+from winter_fleet.runner.hosting.service import (
     HostedRunnerService,
     HostRunnerHubRefused,
     NewRunner,
     RunnerSettingsInvalid,
 )
-from blizzard.runner.hub.client import HostRefusalReason, HostRefused, IssuedIdentity, RetiredHostRunner
-from blizzard.runner.hub.identity import RunnerIdentity
-from blizzard.runner.transactions import (
+from winter_fleet.runner.hub.client import HostRefusalReason, HostRefused, IssuedIdentity, RetiredHostRunner
+from winter_fleet.runner.hub.identity import RunnerIdentity
+from winter_fleet.runner.transactions import (
     LockedRunnerTransaction,
     RunnerLockKey,
     RunnerReadTransaction,

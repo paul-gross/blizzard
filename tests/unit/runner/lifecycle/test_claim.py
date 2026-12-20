@@ -16,26 +16,6 @@ from typing import Any
 import pytest
 from structlog.testing import capture_logs
 
-from blizzard.foundation.chunk_status import ChunkStatus
-from blizzard.foundation.claim_denials import ClaimDenialReason
-from blizzard.foundation.fact_kinds import RUNNER_LOCALLY_PAUSED
-from blizzard.runner.harness.adapter import WorkerHandle
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.hub.chunk_status_cache import ReadThroughChunkViews
-from blizzard.runner.hub.client import (
-    ClaimConflict,
-    ClaimRequest,
-    DependencyDenial,
-    HubClientError,
-    IncompatibleDenial,
-    PausedDenial,
-    QueueEntry,
-    RouteClaimOutcome,
-    TerminalDenial,
-)
-from blizzard.runner.lifecycle.claim import InterruptedClaims, ReadyQueue
-from blizzard.runner.loop.context import LoopConfig
-from blizzard.runner.node_steps.chunk_state import ChunkGate, ChunkPause, ChunkState
 from tests.support.runner_fakes import (
     FIXTURE_RUNNER_ID,
     FakeHarness,
@@ -52,6 +32,26 @@ from tests.support.runner_fakes import (
     serving,
 )
 from tests.support.takeover_unit import record_local_pause_in_unit, record_requeue_in_unit, record_takeover_in_unit
+from winter_fleet.foundation.chunk_status import ChunkStatus
+from winter_fleet.foundation.claim_denials import ClaimDenialReason
+from winter_fleet.foundation.fact_kinds import RUNNER_LOCALLY_PAUSED
+from winter_fleet.runner.harness.adapter import WorkerHandle
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.hub.chunk_status_cache import ReadThroughChunkViews
+from winter_fleet.runner.hub.client import (
+    ClaimConflict,
+    ClaimRequest,
+    DependencyDenial,
+    HubClientError,
+    IncompatibleDenial,
+    PausedDenial,
+    QueueEntry,
+    RouteClaimOutcome,
+    TerminalDenial,
+)
+from winter_fleet.runner.lifecycle.claim import InterruptedClaims, ReadyQueue
+from winter_fleet.runner.loop.context import LoopConfig
+from winter_fleet.runner.node_steps.chunk_state import ChunkGate, ChunkPause, ChunkState
 
 _NOW = datetime(2026, 7, 13, 12, 0, 0, tzinfo=UTC)
 _CHOICES = [("pass", "meets criteria"), ("fail", "does not")]

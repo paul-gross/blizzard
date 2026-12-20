@@ -7,11 +7,11 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from blizzard.hub.documents import codec_for_path
-from blizzard.hub.domain.graph.authoring import DefaultGraphService
-from blizzard.hub.graphs import PACKAGED as PACKAGED_GRAPHS
 from tests.support.packaged_graphs import packaged_default_yaml
 from tests.support.scaffolding import HubHarness, build_hub
+from winter_fleet.hub.documents import codec_for_path
+from winter_fleet.hub.domain.graph.authoring import DefaultGraphService
+from winter_fleet.hub.graphs import PACKAGED as PACKAGED_GRAPHS
 
 _FIXTURES = Path(__file__).resolve().parents[3] / "fixtures" / "config_export_v3"
 _JSON = _FIXTURES / "export.json"

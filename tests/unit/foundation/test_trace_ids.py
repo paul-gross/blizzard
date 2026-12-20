@@ -6,7 +6,7 @@ from datetime import UTC, datetime, timedelta, timezone
 
 import pytest
 
-from blizzard.foundation.trace_ids import (
+from winter_fleet.foundation.trace_ids import (
     SAMPLED,
     ChunkRole,
     DerivedContext,

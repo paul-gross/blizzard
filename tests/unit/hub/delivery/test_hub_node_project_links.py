@@ -5,9 +5,9 @@ from __future__ import annotations
 
 import pytest
 
-from blizzard.foundation.event_log import EVENT_LOG_SEVERITY, EventLogSeverity
-from blizzard.hub.delivery.hub_node import REFUSAL_EVENT
-from blizzard.hub.domain.config.repositories import RepositoryOutcome
+from winter_fleet.foundation.event_log import EVENT_LOG_SEVERITY, EventLogSeverity
+from winter_fleet.hub.delivery.hub_node import REFUSAL_EVENT
+from winter_fleet.hub.domain.config.repositories import RepositoryOutcome
 
 _REFUSED = (RepositoryOutcome.UNRESOLVED, RepositoryOutcome.NOT_LINKED)
 

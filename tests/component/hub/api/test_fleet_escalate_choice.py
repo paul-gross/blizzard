@@ -13,8 +13,6 @@ from typing import Any
 import pytest
 from sqlalchemy import Table, event, select
 
-from blizzard.hub.store import schema as s
-from blizzard.hub.store.internal import chunk_escalations_store
 from tests.support.scaffolding import (
     HubHarness,
     build_hub,
@@ -24,6 +22,8 @@ from tests.support.scaffolding import (
     ingest,
     report_lease,
 )
+from winter_fleet.hub.store import schema as s
+from winter_fleet.hub.store.internal import chunk_escalations_store
 
 _YAML = """
 name: default-delivery

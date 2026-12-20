@@ -9,9 +9,9 @@ from datetime import UTC, datetime
 
 import pytest
 
-from blizzard.foundation.findings import FindingState
-from blizzard.hub.domain.garden.findings.bucket import FindingBucket
-from blizzard.hub.domain.garden.findings.model import (
+from winter_fleet.foundation.findings import FindingState
+from winter_fleet.hub.domain.garden.findings.bucket import FindingBucket
+from winter_fleet.hub.domain.garden.findings.model import (
     EXIT_KINDS,
     FINDING_STATES,
     FINDING_TRANSITIONS,

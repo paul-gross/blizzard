@@ -7,12 +7,12 @@ import httpx2
 import pytest
 from click.testing import CliRunner
 
-from blizzard.runner.cli import runner as runner_group
-from blizzard.runner.cli.children import RunnerCliCollaborators
-from blizzard.runner.process.child_env import ChildEnv
-from blizzard.runner.process.child_processes import ShellCommand
-from blizzard.runner.process.internal.subprocess_child_processes import SubprocessChildProcesses
 from tests.support.worker_http import bind_transport
+from winter_fleet.runner.cli import runner as runner_group
+from winter_fleet.runner.cli.children import RunnerCliCollaborators
+from winter_fleet.runner.process.child_env import ChildEnv
+from winter_fleet.runner.process.child_processes import ShellCommand
+from winter_fleet.runner.process.internal.subprocess_child_processes import SubprocessChildProcesses
 
 
 class _Children(SubprocessChildProcesses):
@@ -61,7 +61,7 @@ def test_control_rejects_malformed_success_without_output_or_launch(args: list[s
 
 
 def test_selftest_rejects_malformed_poll_without_printing_partial_checks() -> None:
-    from blizzard.foundation.clock import ManualMonotonicClock
+    from winter_fleet.foundation.clock import ManualMonotonicClock
 
     paths: list[str] = []
 

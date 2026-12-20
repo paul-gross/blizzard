@@ -8,9 +8,9 @@ from datetime import UTC, datetime
 
 import pytest
 
-from blizzard.runner.leases.chunk_hold import ChunkHoldFacts
-from blizzard.runner.leases.escalations import ParkedEscalation
-from blizzard.runner.operator.requeue import (
+from winter_fleet.runner.leases.chunk_hold import ChunkHoldFacts
+from winter_fleet.runner.leases.escalations import ParkedEscalation
+from winter_fleet.runner.operator.requeue import (
     REQUEUE_REFUSALS,
     ChunkNotRequeueable,
     RequeueBlockedByOpenTakeover,

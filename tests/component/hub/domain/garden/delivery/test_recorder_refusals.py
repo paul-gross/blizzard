@@ -10,7 +10,6 @@ from pathlib import Path
 import pytest
 from sqlalchemy import select
 
-from blizzard.hub.store import schema as s
 from tests.support.garden_delivery_world import (
     SCOPE,
     Delivered,
@@ -23,6 +22,7 @@ from tests.support.garden_delivery_world import (
     seed_scope,
 )
 from tests.support.scaffolding import build_hub, hub_scoped
+from winter_fleet.hub.store import schema as s
 
 
 def test_a_missing_delta_beside_a_resolving_one_refuses_the_delivery(tmp_path: Path) -> None:

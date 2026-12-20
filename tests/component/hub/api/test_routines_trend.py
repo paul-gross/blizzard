@@ -11,13 +11,13 @@ from pathlib import Path
 import pytest
 from sqlalchemy import insert
 
-from blizzard.foundation.ids import Id, IdPrefix
-from blizzard.foundation.instants import iso_utc
-from blizzard.hub.domain.config.changes import ChangeContext, ChangeOp, ConfigChange, Door, RecordKind
-from blizzard.hub.domain.garden.routines import Routine
-from blizzard.hub.store import schema as s
-from blizzard.hub.store.internal.routine_store import RoutineStore
 from tests.support.scaffolding import HubHarness, build_hub, default_project, hub_store_connections, stamp
+from winter_fleet.foundation.ids import Id, IdPrefix
+from winter_fleet.foundation.instants import iso_utc
+from winter_fleet.hub.domain.config.changes import ChangeContext, ChangeOp, ConfigChange, Door, RecordKind
+from winter_fleet.hub.domain.garden.routines import Routine
+from winter_fleet.hub.store import schema as s
+from winter_fleet.hub.store.internal.routine_store import RoutineStore
 
 _CTX = ChangeContext(actor="operator", door=Door.API)
 

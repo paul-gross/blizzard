@@ -309,9 +309,9 @@ them beside the hub's.
   `http/protobuf` is rejected. `service.name` is `blizzard-runner` unless `OTEL_SERVICE_NAME` or
   `OTEL_RESOURCE_ATTRIBUTES` names one. The sweep's knobs are the `[tracing]` block of `blizzard-host.toml`, with the
   same names and defaults as the hub's; `batch_limit` counts closed leases.
-- **Where it runs.** Only `blizzard runner host` sweeps, on a thread of its own, so a slow or hung backend never delays
-  a tick. `blizzard runner tick` never tells anything. At shutdown the runner waits a few seconds for an export in
-  flight, then exits without it; the lease is told again on the next start.
+- **Where it runs.** Only `winter-fleet runner host` sweeps, on a thread of its own, so a slow or hung backend never
+  delays a tick. `winter-fleet runner tick` never tells anything. At shutdown the runner waits a few seconds for an
+  export in flight, then exits without it; the lease is told again on the next start.
 - **Which runner.** Each span carries the id and name of the runner's latest registration with its hub, read from its
   store as the lease is told, so a lease told after a rename by restart carries the new name, whenever it was minted.
   Until its first registration the runner tells nothing: the sweep holds its cursor, so the leases that close meanwhile
@@ -567,13 +567,13 @@ alongside `platform = true`, a Claude Code worker exports its metrics, logs and 
 
 ### Operator command spans
 
-A `winter hub`, `winter runner`, `blizzard hub` or `blizzard runner` command an operator runs can be traced to the OTLP
+A `winter hub`, `winter runner`, `winter-fleet` or `blizzard` command an operator runs can be traced to the OTLP
 endpoint the operator configures, with no daemon in between.
 
 - **When it is on.** Only when an OTLP endpoint is set, `OTEL_SDK_DISABLED` is not `true` and `OTEL_TRACES_EXPORTER` is
   not `none`. A worker's own environment never takes this path: a process that carries `BLIZZARD_TRACEPARENT` or
-  `BLIZZARD_RUNNER_URL` records only the [worker span](#worker-spans), if any. `host` in either group, a bare
-  `blizzard hub` or `blizzard runner` are never traced.
+  `BLIZZARD_RUNNER_URL` records only the [worker span](#worker-spans), if any. `host` in either group, and a bare
+  `winter-fleet hub` or `winter-fleet runner`, are never traced.
 - **What it records.** Each command is one root span with a trace of its own, always sampled, named for the command,
   such as `hub chunk list` or `runner status`, whichever alias ran it. It carries `blizzard.cli.command` and
   `process.exit.code`, and an error status for a non-zero exit. It never records an argument or option value, and no

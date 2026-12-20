@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from blizzard.runner.hub.host_identity import HostIdentity
+from winter_fleet.runner.hub.host_identity import HostIdentity
 
 _AT = datetime(2026, 10, 1, 12, tzinfo=UTC)
 

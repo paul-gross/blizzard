@@ -11,17 +11,6 @@ from pathlib import Path
 
 import pytest
 
-from blizzard import runner as runner_package
-from blizzard.cli import command_root
-from blizzard.foundation.clock import IClock
-from blizzard.foundation.registry.interface import Lifetime, port
-from blizzard.foundation.registry.internal.recording import OWNING, Kind, RecordingRegistry
-from blizzard.foundation.registry.internal.translation import COMMAND_LIFETIMES
-from blizzard.foundation.registry.scopes import ScopeValues
-from blizzard.runner.cli.host_directories import HostDirectories
-from blizzard.runner.cli.store_file_roots import INGEST_AREAS, RESET_AREAS
-from blizzard.runner.transfer.ingest import IIngestStores, RunnerIngest
-from blizzard.runner.transfer.runner_stores import IRunnerBoundStoresFactory
 from tests.support.container_guards import (
     alias_identity_violations,
     default_factory_violations,
@@ -32,6 +21,17 @@ from tests.support.container_guards import (
     typed_accessor_violations,
 )
 from tests.support.recorded_graphs import STORE_FILE_GRAPHS
+from winter_fleet import runner as runner_package
+from winter_fleet.cli import command_root
+from winter_fleet.foundation.clock import IClock
+from winter_fleet.foundation.registry.interface import Lifetime, port
+from winter_fleet.foundation.registry.internal.recording import OWNING, Kind, RecordingRegistry
+from winter_fleet.foundation.registry.internal.translation import COMMAND_LIFETIMES
+from winter_fleet.foundation.registry.scopes import ScopeValues
+from winter_fleet.runner.cli.host_directories import HostDirectories
+from winter_fleet.runner.cli.store_file_roots import INGEST_AREAS, RESET_AREAS
+from winter_fleet.runner.transfer.ingest import IIngestStores, RunnerIngest
+from winter_fleet.runner.transfer.runner_stores import IRunnerBoundStoresFactory
 
 
 @dataclass(frozen=True)
@@ -115,8 +115,8 @@ def test_each_command_graph_composes_what_its_verb_resolves(selected: _Selected)
 
 
 def test_only_the_ingest_root_composes_the_ingest_area() -> None:
-    """The ingest area is named by ``src/blizzard/runner/cli/store_file_roots.py`` alone, beside its declaring
-    ``src/blizzard/runner/wiring.py``, and composed only into the ingest's areas."""
+    """The ingest area is named by ``src/winter_fleet/runner/cli/store_file_roots.py`` alone, beside its declaring
+    ``src/winter_fleet/runner/wiring.py``, and composed only into the ingest's areas."""
     source = Path(runner_package.__file__).parent.parent
     naming = sorted(
         path.relative_to(source).as_posix()

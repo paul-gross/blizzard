@@ -12,17 +12,17 @@ from pathlib import Path
 import pytest
 import structlog
 
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.hub.auth.errors import RepoError, RepoErrorFactory
-from blizzard.hub.auth.internal.auth_facts_repository import AuthFactsRepository
-from blizzard.hub.auth.internal.auth_state_repository import AuthStateRepository
-from blizzard.hub.auth.internal.identity_repository import IdentityRepository
-from blizzard.hub.auth.internal.session_repository import SessionRepository
-from blizzard.hub.auth.internal.superuser_bootstrap_repository import SuperuserBootstrapRepository
-from blizzard.hub.auth.internal.user_repository import UserRepository
-from blizzard.hub.auth.models import AuthFact, AuthStateEntry, Identity, Session, SuperuserBootstrap, User
-from blizzard.hub.store.scoped import ScopedConnections
 from tests.support.scaffolding import hub_store_connections, migrated_hub_at
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.hub.auth.errors import RepoError, RepoErrorFactory
+from winter_fleet.hub.auth.internal.auth_facts_repository import AuthFactsRepository
+from winter_fleet.hub.auth.internal.auth_state_repository import AuthStateRepository
+from winter_fleet.hub.auth.internal.identity_repository import IdentityRepository
+from winter_fleet.hub.auth.internal.session_repository import SessionRepository
+from winter_fleet.hub.auth.internal.superuser_bootstrap_repository import SuperuserBootstrapRepository
+from winter_fleet.hub.auth.internal.user_repository import UserRepository
+from winter_fleet.hub.auth.models import AuthFact, AuthStateEntry, Identity, Session, SuperuserBootstrap, User
+from winter_fleet.hub.store.scoped import ScopedConnections
 
 _T0 = datetime(2026, 1, 1, tzinfo=UTC)
 

@@ -3,13 +3,6 @@
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.node_steps import ApplyOutcome, SessionMode
-from blizzard.runner.environments.provider import WorktreeTarget
-from blizzard.runner.harness.adapter import WorkerHandle
-from blizzard.runner.hub.client import QueueEntry
-from blizzard.runner.loop.steps import Advance, Fill, Pull
-from blizzard.runner.node_steps.submissions import ApplyReply
 from tests.support.runner_fakes import (
     FakeHarness,
     FakeHub,
@@ -20,6 +13,13 @@ from tests.support.runner_fakes import (
     make_envelope,
     make_store,
 )
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.node_steps import ApplyOutcome, SessionMode
+from winter_fleet.runner.environments.provider import WorktreeTarget
+from winter_fleet.runner.harness.adapter import WorkerHandle
+from winter_fleet.runner.hub.client import QueueEntry
+from winter_fleet.runner.loop.steps import Advance, Fill, Pull
+from winter_fleet.runner.node_steps.submissions import ApplyReply
 
 
 def test_resume_emits_the_unknown_history_recorded_at_binding(tmp_path: Path) -> None:

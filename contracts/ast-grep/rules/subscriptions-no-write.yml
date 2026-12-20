@@ -9,7 +9,7 @@ message: >-
   rotation; a second writer risks corrupting it mid-refresh or invalidating the login
   it just renewed. Read the file; never write it.
 files:
-  - src/blizzard/runner/subscriptions/**
+  - src/winter_fleet/runner/subscriptions/**
 rule:
   any:
     - pattern: $X.write_text($$$ARGS)

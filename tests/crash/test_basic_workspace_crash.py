@@ -8,8 +8,6 @@ from pathlib import Path
 import pytest
 import yaml
 
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.runner.environments.factory import build_workspace_provider
 from tests.crash.support import (
     abandon_graph_yaml,
     await_marker,
@@ -27,6 +25,8 @@ from tests.support.fleet_world import REPO_NAME, bare_origin, basic_config, basi
 from tests.support.offline_invariants import offline_violations
 from tests.support.runner_fakes import daemon_store
 from tests.support.scaffolding import url_of
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.runner.environments.factory import build_workspace_provider
 
 pytestmark = pytest.mark.crash_sweep
 

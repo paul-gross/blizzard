@@ -7,13 +7,18 @@ from typing import Any
 
 import pytest
 
-from blizzard.foundation.trace_spans import FinishedSpan
-from blizzard.hub.domain.observability.tracing import assembly
-from blizzard.hub.domain.observability.tracing import attributes as attr
-from blizzard.hub.domain.observability.tracing.assembly import assemble_step
-from blizzard.hub.domain.observability.tracing.chunk_spans import assemble_completion, assemble_lifetime, assemble_work
-from blizzard.hub.domain.observability.tracing.cursor import CursorKey
-from blizzard.hub.domain.observability.tracing.facts import (
+from tests.support import trace_fixtures as fx
+from winter_fleet.foundation.trace_spans import FinishedSpan
+from winter_fleet.hub.domain.observability.tracing import assembly
+from winter_fleet.hub.domain.observability.tracing import attributes as attr
+from winter_fleet.hub.domain.observability.tracing.assembly import assemble_step
+from winter_fleet.hub.domain.observability.tracing.chunk_spans import (
+    assemble_completion,
+    assemble_lifetime,
+    assemble_work,
+)
+from winter_fleet.hub.domain.observability.tracing.cursor import CursorKey
+from winter_fleet.hub.domain.observability.tracing.facts import (
     StepFacts,
     TracedChunkCompletion,
     TracedChunkStop,
@@ -24,16 +29,15 @@ from blizzard.hub.domain.observability.tracing.facts import (
     TracedPromotion,
     TracedRouteCreation,
 )
-from blizzard.hub.domain.observability.tracing.steps import StepKind, identify_steps
-from blizzard.hub.domain.observability.tracing.summary import StepSummary, summarize_step
-from blizzard.hub.domain.observability.tracing.window import (
+from winter_fleet.hub.domain.observability.tracing.steps import StepKind, identify_steps
+from winter_fleet.hub.domain.observability.tracing.summary import StepSummary, summarize_step
+from winter_fleet.hub.domain.observability.tracing.window import (
     ClosedStep,
     FinishedChunk,
     TraceWindow,
     assemble_window,
     select_window,
 )
-from tests.support import trace_fixtures as fx
 
 US = timedelta(microseconds=1)
 

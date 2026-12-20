@@ -17,25 +17,25 @@ from pathlib import Path
 import pytest
 from click.testing import CliRunner
 
-from blizzard.foundation.clock import SystemMonotonicClock
-from blizzard.runner.cli import runner as runner_group
-from blizzard.runner.harness.compatibility import CompatibilityClassification, EvidenceState
-from blizzard.runner.harness.opencode_v2.client import ModelReference, ServiceRequestError, ServiceShapeError
-from blizzard.runner.harness.opencode_v2.compatibility.host import CommandResult
-from blizzard.runner.harness.opencode_v2.compatibility.proof import OpenCodeTwoProof, ProofAbortedError
-from blizzard.runner.harness.opencode_v2.compatibility.rows import ProofRow, RowObservation, classify_row
-from blizzard.runner.harness.opencode_v2.compatibility.store_migration import StoreMigrationProbe
-from blizzard.runner.harness.opencode_v2.compatibility.subprocess_host import SubprocessProofHost, isolated_home
-from blizzard.runner.harness.opencode_v2.driver import (
+from tests.support.child_launch import CHILDREN, tool_env
+from tests.support.mock_fleet import require_mock_fleet, require_opencode2_cli_surface, service_gate
+from winter_fleet.foundation.clock import SystemMonotonicClock
+from winter_fleet.runner.cli import runner as runner_group
+from winter_fleet.runner.harness.compatibility import CompatibilityClassification, EvidenceState
+from winter_fleet.runner.harness.opencode_v2.client import ModelReference, ServiceRequestError, ServiceShapeError
+from winter_fleet.runner.harness.opencode_v2.compatibility.host import CommandResult
+from winter_fleet.runner.harness.opencode_v2.compatibility.proof import OpenCodeTwoProof, ProofAbortedError
+from winter_fleet.runner.harness.opencode_v2.compatibility.rows import ProofRow, RowObservation, classify_row
+from winter_fleet.runner.harness.opencode_v2.compatibility.store_migration import StoreMigrationProbe
+from winter_fleet.runner.harness.opencode_v2.compatibility.subprocess_host import SubprocessProofHost, isolated_home
+from winter_fleet.runner.harness.opencode_v2.driver import (
     DriverCore,
     ServiceNotRegisteredError,
     ServiceRestartedError,
     TurnTimeoutError,
 )
-from blizzard.runner.harness.opencode_v2.registration import read_registration
-from blizzard.runner.harness.opencode_v2.transport import ServiceUnreachableError, UrllibServiceTransport
-from tests.support.child_launch import CHILDREN, tool_env
-from tests.support.mock_fleet import require_mock_fleet, require_opencode2_cli_surface, service_gate
+from winter_fleet.runner.harness.opencode_v2.registration import read_registration
+from winter_fleet.runner.harness.opencode_v2.transport import ServiceUnreachableError, UrllibServiceTransport
 
 pytestmark = [pytest.mark.service, service_gate]
 

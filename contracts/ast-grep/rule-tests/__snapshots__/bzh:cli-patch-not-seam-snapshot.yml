@@ -2,36 +2,36 @@ id: bzh:cli-patch-not-seam
 snapshots:
   ? |
     monkeypatch.setattr(
-        "blizzard.runner.cli.external_usage.select_sampler",
+        "winter_fleet.runner.cli.external_usage.select_sampler",
         lambda *args, **kwargs: sampler,
     )
   : labels:
     - source: |-
         monkeypatch.setattr(
-            "blizzard.runner.cli.external_usage.select_sampler",
+            "winter_fleet.runner.cli.external_usage.select_sampler",
             lambda *args, **kwargs: sampler,
         )
       style: primary
       start: 0
-      end: 116
+      end: 120
   ? |
-    monkeypatch.setattr("blizzard.hub.cli.context.CLIENT_TIMEOUT", 1.0)
+    monkeypatch.setattr("winter_fleet.hub.cli.context.CLIENT_TIMEOUT", 1.0)
   : labels:
-    - source: monkeypatch.setattr("blizzard.hub.cli.context.CLIENT_TIMEOUT", 1.0)
+    - source: monkeypatch.setattr("winter_fleet.hub.cli.context.CLIENT_TIMEOUT", 1.0)
       style: primary
       start: 0
-      end: 67
+      end: 71
   ? |
-    monkeypatch.setattr("blizzard.runner.cli.runtime.build_host_process", stop)
+    monkeypatch.setattr("winter_fleet.runner.cli.runtime.build_host_process", stop)
   : labels:
-    - source: monkeypatch.setattr("blizzard.runner.cli.runtime.build_host_process", stop)
+    - source: monkeypatch.setattr("winter_fleet.runner.cli.runtime.build_host_process", stop)
       style: primary
       start: 0
-      end: 75
+      end: 79
   ? |
-    monkeypatch.setattr('blizzard.cli.collaborators.CliCollaborators.production', fake)
+    monkeypatch.setattr('winter_fleet.cli.collaborators.CliCollaborators.production', fake)
   : labels:
-    - source: monkeypatch.setattr('blizzard.cli.collaborators.CliCollaborators.production', fake)
+    - source: monkeypatch.setattr('winter_fleet.cli.collaborators.CliCollaborators.production', fake)
       style: primary
       start: 0
-      end: 83
+      end: 87

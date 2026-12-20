@@ -4,7 +4,14 @@ from __future__ import annotations
 
 import math
 
-from blizzard.hub.domain.kernel.float_slots import Slot, land_after, land_between, renumbered, slot_after, slot_between
+from winter_fleet.hub.domain.kernel.float_slots import (
+    Slot,
+    land_after,
+    land_between,
+    renumbered,
+    slot_after,
+    slot_between,
+)
 
 
 def test_the_first_member_of_an_empty_list_takes_the_start() -> None:

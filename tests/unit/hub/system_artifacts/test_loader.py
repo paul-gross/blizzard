@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.hub.system_artifacts import PackagedSystemArtifacts, SystemArtifactNameInvalid
+from winter_fleet.hub.system_artifacts import PackagedSystemArtifacts, SystemArtifactNameInvalid
 
 
 def test_empty_root_publishes_nothing(tmp_path: Path) -> None:

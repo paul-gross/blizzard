@@ -15,36 +15,6 @@ import pytest
 import sqlalchemy as sa
 import structlog
 
-from blizzard.auth_core import Permission, Role
-from blizzard.foundation.instants import as_utc
-from blizzard.foundation.project_colors import ProjectColor
-from blizzard.foundation.tenants import TenantState
-from blizzard.hub.auth.errors import RepoErrorFactory
-from blizzard.hub.auth.internal.identity_transaction import IdentityTransactions
-from blizzard.hub.auth.internal.membership_repository import MembershipRepository
-from blizzard.hub.documents import YAML_CODEC
-from blizzard.hub.domain.config.changes import ChangeContext, Door
-from blizzard.hub.domain.graph.model import IReadGraphRepository, IWriteGraphRepository
-from blizzard.hub.domain.kernel.hub_source import RESERVED_HUB_SOURCE_NAME
-from blizzard.hub.domain.projects.authoring import ProjectAuthoring
-from blizzard.hub.domain.projects.links import IReadProjectLinks
-from blizzard.hub.domain.projects.model import IReadProjectRepository, Project, ProjectEdit, ProjectSlug
-from blizzard.hub.domain.tenancy.administration import (
-    TenantAdministration,
-    TenantAdminUnknown,
-    TenantNameRefused,
-)
-from blizzard.hub.domain.urgency.model import Urgency
-from blizzard.hub.graph_sync.wiring import packaged_minter
-from blizzard.hub.graphs import PACKAGED, GraphFile
-from blizzard.hub.open_tenants import OpenTenants
-from blizzard.hub.store import schema
-from blizzard.hub.store.errors import HubStoreErrorFactory
-from blizzard.hub.store.internal.tenant_admin_store import TenantAdministrationStore
-from blizzard.hub.store.internal.tenant_settings_store import TenantSettingsStore
-from blizzard.hub.store.internal.urgency_store import UrgencyOrderStore, UrgencyStore
-from blizzard.hub.store.transactions import HubTransactions
-from blizzard.hub.tenancy import HUB_SCOPED_OPTION, StoreScope, TenantId, UnknownTenant
 from tests.support.scaffolding import (
     TEST_HUB_ACTIONS,
     HubHarness,
@@ -56,6 +26,36 @@ from tests.support.scaffolding import (
     scoped_connections,
     seed_user,
 )
+from winter_fleet.auth_core import Permission, Role
+from winter_fleet.foundation.instants import as_utc
+from winter_fleet.foundation.project_colors import ProjectColor
+from winter_fleet.foundation.tenants import TenantState
+from winter_fleet.hub.auth.errors import RepoErrorFactory
+from winter_fleet.hub.auth.internal.identity_transaction import IdentityTransactions
+from winter_fleet.hub.auth.internal.membership_repository import MembershipRepository
+from winter_fleet.hub.documents import YAML_CODEC
+from winter_fleet.hub.domain.config.changes import ChangeContext, Door
+from winter_fleet.hub.domain.graph.model import IReadGraphRepository, IWriteGraphRepository
+from winter_fleet.hub.domain.kernel.hub_source import RESERVED_HUB_SOURCE_NAME
+from winter_fleet.hub.domain.projects.authoring import ProjectAuthoring
+from winter_fleet.hub.domain.projects.links import IReadProjectLinks
+from winter_fleet.hub.domain.projects.model import IReadProjectRepository, Project, ProjectEdit, ProjectSlug
+from winter_fleet.hub.domain.tenancy.administration import (
+    TenantAdministration,
+    TenantAdminUnknown,
+    TenantNameRefused,
+)
+from winter_fleet.hub.domain.urgency.model import Urgency
+from winter_fleet.hub.graph_sync.wiring import packaged_minter
+from winter_fleet.hub.graphs import PACKAGED, GraphFile
+from winter_fleet.hub.open_tenants import OpenTenants
+from winter_fleet.hub.store import schema
+from winter_fleet.hub.store.errors import HubStoreErrorFactory
+from winter_fleet.hub.store.internal.tenant_admin_store import TenantAdministrationStore
+from winter_fleet.hub.store.internal.tenant_settings_store import TenantSettingsStore
+from winter_fleet.hub.store.internal.urgency_store import UrgencyOrderStore, UrgencyStore
+from winter_fleet.hub.store.transactions import HubTransactions
+from winter_fleet.hub.tenancy import HUB_SCOPED_OPTION, StoreScope, TenantId, UnknownTenant
 
 _PACKAGED_NAMES = sorted(GraphFile(path).doc.name for path in PACKAGED.paths)
 

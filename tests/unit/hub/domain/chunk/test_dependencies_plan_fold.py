@@ -6,9 +6,9 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 
-from blizzard.hub.domain.chunk.dependencies import plan_fold
-from blizzard.hub.domain.chunk.model import DependencyEdge
-from blizzard.hub.domain.chunk.ports.dependencies import FoldMint
+from winter_fleet.hub.domain.chunk.dependencies import plan_fold
+from winter_fleet.hub.domain.chunk.model import DependencyEdge
+from winter_fleet.hub.domain.chunk.ports.dependencies import FoldMint
 
 _T0 = datetime(2026, 1, 1, tzinfo=UTC)
 

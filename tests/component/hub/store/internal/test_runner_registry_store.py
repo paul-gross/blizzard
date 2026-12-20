@@ -9,12 +9,6 @@ from pathlib import Path
 import pytest
 import sqlalchemy as sa
 
-from blizzard.foundation.store import batching as batching_module
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.hub.domain.runners.registration import RecordedPause, RunnerAddition, RunnerRegistration, ServedEntry
-from blizzard.hub.store import schema
-from blizzard.hub.store.errors import HubStoreError
-from blizzard.hub.store.internal.runner_registry_store import RunnerRegistryStore
 from tests.support.scaffolding import (
     count_queries,
     default_tenant,
@@ -22,6 +16,12 @@ from tests.support.scaffolding import (
     migrated_hub_at,
     most_bound_per_statement,
 )
+from winter_fleet.foundation.store import batching as batching_module
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.hub.domain.runners.registration import RecordedPause, RunnerAddition, RunnerRegistration, ServedEntry
+from winter_fleet.hub.store import schema
+from winter_fleet.hub.store.errors import HubStoreError
+from winter_fleet.hub.store.internal.runner_registry_store import RunnerRegistryStore
 
 _T0 = datetime(2026, 10, 6, 12, 0, tzinfo=UTC)
 _LATER = _T0 + timedelta(minutes=5)

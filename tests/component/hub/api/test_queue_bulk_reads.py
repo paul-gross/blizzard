@@ -11,20 +11,6 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.foundation.chunk_status import ChunkStatus
-from blizzard.foundation.clock import IClock
-from blizzard.hub.api.queue import QueueViewAssembler
-from blizzard.hub.domain.chunk.model import ChunkFacts
-from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
-from blizzard.hub.domain.chunk.ports.queue import IReadChunkQueueRepository, IWriteChunkQueueRepository
-from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
-from blizzard.hub.domain.kernel.transactions import Transaction
-from blizzard.hub.domain.operations.queue import QueueOrder, QueueService
-from blizzard.hub.store.internal.chunk_facts_store import ChunkFactsStore
-from blizzard.hub.store.internal.chunk_record_store import ChunkRecordStore
-from blizzard.hub.store.internal.urgency_store import UrgencyOrderStore
-from blizzard.hub.store.scoped import ScopedConnections
-from blizzard.hub.store.transactions import HubTransactions
 from tests.support.scaffolding import (
     HubHarness,
     build_hub,
@@ -36,6 +22,20 @@ from tests.support.scaffolding import (
     rebuilt_default_service,
     resolve_default_tenant_with,
 )
+from winter_fleet.foundation.chunk_status import ChunkStatus
+from winter_fleet.foundation.clock import IClock
+from winter_fleet.hub.api.queue import QueueViewAssembler
+from winter_fleet.hub.domain.chunk.model import ChunkFacts
+from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
+from winter_fleet.hub.domain.chunk.ports.queue import IReadChunkQueueRepository, IWriteChunkQueueRepository
+from winter_fleet.hub.domain.chunk.ports.record import IReadChunkRecordRepository
+from winter_fleet.hub.domain.kernel.transactions import Transaction
+from winter_fleet.hub.domain.operations.queue import QueueOrder, QueueService
+from winter_fleet.hub.store.internal.chunk_facts_store import ChunkFactsStore
+from winter_fleet.hub.store.internal.chunk_record_store import ChunkRecordStore
+from winter_fleet.hub.store.internal.urgency_store import UrgencyOrderStore
+from winter_fleet.hub.store.scoped import ScopedConnections
+from winter_fleet.hub.store.transactions import HubTransactions
 
 _PEEKS = [("/api/queue", True), ("/api/backlog", False)]
 

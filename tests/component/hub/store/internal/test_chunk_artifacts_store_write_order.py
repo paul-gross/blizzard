@@ -9,13 +9,13 @@ from typing import cast
 
 import pytest
 
-from blizzard.foundation.clock import IClock
-from blizzard.foundation.ids import Id
-from blizzard.hub.domain.chunk.delivery_read import DeliveryRead
-from blizzard.hub.domain.chunk.model import ChunkFacts, WorkRef, decide_close_enqueue
-from blizzard.hub.domain.chunk.ports.artifacts import IReadChunkArtifactsRepository, IWriteChunkArtifactsRepository
-from blizzard.hub.domain.chunk.ports.fence import EpochAdmission
 from tests.support.scaffolding import build_hub, chunk_unit, hub_store_connections, ingest
+from winter_fleet.foundation.clock import IClock
+from winter_fleet.foundation.ids import Id
+from winter_fleet.hub.domain.chunk.delivery_read import DeliveryRead
+from winter_fleet.hub.domain.chunk.model import ChunkFacts, WorkRef, decide_close_enqueue
+from winter_fleet.hub.domain.chunk.ports.artifacts import IReadChunkArtifactsRepository, IWriteChunkArtifactsRepository
+from winter_fleet.hub.domain.chunk.ports.fence import EpochAdmission
 
 # Same millisecond prefix; the later write gets the lexically smaller id.
 _INVERTED_IDS = ("01K6DZZZZZZZZZZZZZZZZZZZZZ", "01K6DZZZZZ0000000000000000")

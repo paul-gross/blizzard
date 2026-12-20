@@ -12,15 +12,6 @@ import httpx2
 import pytest
 import sqlalchemy as sa
 
-from blizzard.auth_core import Role
-from blizzard.hub.forge.internal.github_readiness import GitHubReadinessProbe
-from blizzard.hub.store import schema as s
-from blizzard.wire.credential import (
-    CredentialCheckView,
-    CredentialDocument,
-    CredentialsListView,
-    CredentialSummary,
-)
 from tests.support.scaffolding import (
     FIXTURE_FORGE_SECRET,
     HubHarness,
@@ -29,6 +20,15 @@ from tests.support.scaffolding import (
     hub_scoped,
     seed_session,
     seed_user,
+)
+from winter_fleet.auth_core import Role
+from winter_fleet.hub.forge.internal.github_readiness import GitHubReadinessProbe
+from winter_fleet.hub.store import schema as s
+from winter_fleet.wire.credential import (
+    CredentialCheckView,
+    CredentialDocument,
+    CredentialsListView,
+    CredentialSummary,
 )
 
 _SPARE = "spare-token"

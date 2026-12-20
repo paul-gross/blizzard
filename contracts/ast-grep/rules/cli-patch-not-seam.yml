@@ -13,4 +13,4 @@ rule:
 constraints:
   TARGET:
     kind: string
-    regex: ^["']blizzard\.(\w+\.)*cli[."']
+    regex: ^["']winter_fleet\.(\w+\.)*cli[."']

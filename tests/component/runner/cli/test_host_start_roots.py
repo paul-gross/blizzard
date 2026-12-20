@@ -11,13 +11,13 @@ from typing import Any
 import pytest
 from sqlalchemy import Engine
 
-from blizzard.cli.main import blizzard
-from blizzard.foundation.platform_tracing.handle import IPlatformTracing
-from blizzard.runner.cli import runtime as runner_runtime
-from blizzard.runner.composition import HostProcess, build_host_process
-from blizzard.runner.config import RunnerConfig
-from blizzard.runner.store import wiring as store_wiring
 from tests.support.runner_init_fakes import init_runner
+from winter_fleet.cli.main import blizzard
+from winter_fleet.foundation.platform_tracing.handle import IPlatformTracing
+from winter_fleet.runner.cli import runtime as runner_runtime
+from winter_fleet.runner.composition import HostProcess, build_host_process
+from winter_fleet.runner.config import RunnerConfig
+from winter_fleet.runner.store import wiring as store_wiring
 
 
 def _started_host(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[list[str], str]:

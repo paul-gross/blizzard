@@ -13,21 +13,21 @@ from typing import Any
 
 import pytest
 
-from blizzard.hub.api.events import RESERVED_COMMENT as _HUB_RESERVED_COMMENT
-from blizzard.hub.events.broker import EVENT_TYPES as _HUB_EVENT_TYPES
-from blizzard.hub.events.broker import EventBroker as _HubEventBroker
-from blizzard.runner.api.events import RESERVED_COMMENT as _RUNNER_RESERVED_COMMENT
-from blizzard.runner.events.broker import EVENT_TYPES as _RUNNER_EVENT_TYPES
-from blizzard.runner.events.broker import EventBroker as _RunnerEventBroker
-from blizzard.wire.sse import SSE_FRAME_MODELS as _HUB_SSE_FRAME_MODELS
-from blizzard.wire.sse import SseFramePayload
-from blizzard.wire.sse_runner import RUNNER_SSE_FRAME_MODELS as _RUNNER_SSE_FRAME_MODELS
 from tests.support.repo_files import repo_root
+from winter_fleet.hub.api.events import RESERVED_COMMENT as _HUB_RESERVED_COMMENT
+from winter_fleet.hub.events.broker import EVENT_TYPES as _HUB_EVENT_TYPES
+from winter_fleet.hub.events.broker import EventBroker as _HubEventBroker
+from winter_fleet.runner.api.events import RESERVED_COMMENT as _RUNNER_RESERVED_COMMENT
+from winter_fleet.runner.events.broker import EVENT_TYPES as _RUNNER_EVENT_TYPES
+from winter_fleet.runner.events.broker import EventBroker as _RunnerEventBroker
+from winter_fleet.wire.sse import SSE_FRAME_MODELS as _HUB_SSE_FRAME_MODELS
+from winter_fleet.wire.sse import SseFramePayload
+from winter_fleet.wire.sse_runner import RUNNER_SSE_FRAME_MODELS as _RUNNER_SSE_FRAME_MODELS
 
 _REPO_ROOT = repo_root()
 _CONTRACTS_DIR = _REPO_ROOT / "contracts" / "sse"
 
-#: Mirrors the shared core's own keepalive comment literal (``src/blizzard/foundation/events/stream.py``)
+#: Mirrors the shared core's own keepalive comment literal (``src/winter_fleet/foundation/events/stream.py``)
 #: — daemon-agnostic, so both scopes' manifests pin the same value.
 _KEEPALIVE_COMMENT = ": keepalive\n\n"
 

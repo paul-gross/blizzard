@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from blizzard.hub.domain.chunk.flow_writes import OpenSubmission, waiting
+from winter_fleet.hub.domain.chunk.flow_writes import OpenSubmission, waiting
 
 
 def test_waiting_picks_the_submissions_with_no_turn_open_in_the_order_given() -> None:

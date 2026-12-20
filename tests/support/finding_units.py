@@ -6,12 +6,12 @@ from collections.abc import Generator
 from contextlib import contextmanager
 from datetime import datetime
 
-from blizzard.hub.domain.garden.delivery.materialize import DeliveryPlan
-from blizzard.hub.domain.garden.findings.model import FactEntry, finding_lock
-from blizzard.hub.domain.kernel.transactions import LockedTransaction
-from blizzard.hub.store.internal.finding_store import FindingStore
-from blizzard.hub.store.scoped import ScopedConnections
-from blizzard.hub.store.transactions import HubTransactions
+from winter_fleet.hub.domain.garden.delivery.materialize import DeliveryPlan
+from winter_fleet.hub.domain.garden.findings.model import FactEntry, finding_lock
+from winter_fleet.hub.domain.kernel.transactions import LockedTransaction
+from winter_fleet.hub.store.internal.finding_store import FindingStore
+from winter_fleet.hub.store.scoped import ScopedConnections
+from winter_fleet.hub.store.transactions import HubTransactions
 
 
 @contextmanager

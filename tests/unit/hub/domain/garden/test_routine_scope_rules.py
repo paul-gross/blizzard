@@ -8,9 +8,9 @@ from datetime import UTC, datetime
 
 import pytest
 
-from blizzard.hub.domain.config.changes import ChangeContext, Door
-from blizzard.hub.domain.garden.brake import BrakeState, BrakeVerb
-from blizzard.hub.domain.garden.routines import (
+from winter_fleet.hub.domain.config.changes import ChangeContext, Door
+from winter_fleet.hub.domain.garden.brake import BrakeState, BrakeVerb
+from winter_fleet.hub.domain.garden.routines import (
     Routine,
     RoutineDefaultScopeUnlinkError,
     RoutineEdit,
@@ -21,8 +21,8 @@ from blizzard.hub.domain.garden.routines import (
     require_graph_resolves,
     require_slug_free,
 )
-from blizzard.hub.domain.garden.scopes import Scope, ScopeSlug, ScopeVerb
-from blizzard.hub.domain.graph.model import Graph
+from winter_fleet.hub.domain.garden.scopes import Scope, ScopeSlug, ScopeVerb
+from winter_fleet.hub.domain.graph.model import Graph
 
 _PROJECT = "proj_test"
 _T0 = datetime(2026, 1, 1, tzinfo=UTC)

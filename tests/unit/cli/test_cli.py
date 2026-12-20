@@ -21,26 +21,26 @@ from alembic.script import ScriptDirectory
 from click.testing import CliRunner
 from sqlalchemy import insert
 
-import blizzard.runner.cli.runtime as runner_runtime
-import blizzard.runner.composition as runner_composition
-from blizzard.cli.collaborators import CliCollaborators
-from blizzard.cli.main import blizzard
-from blizzard.cli.operator_trace import UNTRACED
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.foundation.store.migrations import MigrationRunner
-from blizzard.hub.store import MIGRATIONS_DIR as HUB_MIGRATIONS_DIR
-from blizzard.runner.cli.daemon import Door, daemon_holding
-from blizzard.runner.cli.runtime import InitCollaborators
-from blizzard.runner.harness.wiring import first_bindings, publish_harness_bundle
-from blizzard.runner.host_layout import HostLayout, HostLock
-from blizzard.runner.store import MIGRATIONS_DIR as RUNNER_MIGRATIONS_DIR
-from blizzard.runner.store import schema as runner_schema
+import winter_fleet.runner.cli.runtime as runner_runtime
+import winter_fleet.runner.composition as runner_composition
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import load_runner_config
 from tests.support.hub_tokens import drop_sealed_tokens
 from tests.support.runner_fakes import FIXTURE_RUNNER_ID
 from tests.support.runner_init_fakes import init_runner
 from tests.support.uds_listener import OK_REPLY, serve_on
+from winter_fleet.cli.collaborators import CliCollaborators
+from winter_fleet.cli.main import blizzard
+from winter_fleet.cli.operator_trace import UNTRACED
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.foundation.store.migrations import MigrationRunner
+from winter_fleet.hub.store import MIGRATIONS_DIR as HUB_MIGRATIONS_DIR
+from winter_fleet.runner.cli.daemon import Door, daemon_holding
+from winter_fleet.runner.cli.runtime import InitCollaborators
+from winter_fleet.runner.harness.wiring import first_bindings, publish_harness_bundle
+from winter_fleet.runner.host_layout import HostLayout, HostLock
+from winter_fleet.runner.store import MIGRATIONS_DIR as RUNNER_MIGRATIONS_DIR
+from winter_fleet.runner.store import schema as runner_schema
 
 
 @pytest.mark.parametrize(("daemon", "tree"), [("hub", HUB_MIGRATIONS_DIR), ("runner", RUNNER_MIGRATIONS_DIR)])
@@ -156,7 +156,7 @@ def test_hub_migrate_rejects_a_leftover_pm_source_block(tmp_path: Path) -> None:
 
 
 def test_hub_migrate_refuses_a_db_url_copied_from_elsewhere(tmp_path: Path) -> None:
-    """`cp -r <live-store>/* <copy>/ && blizzard hub migrate --dir <copy>`
+    """`cp -r <live-store>/* <copy>/ && winter-fleet hub migrate --dir <copy>`
     must refuse rather than silently migrate the live store — an absolute db_url is
     written in directly to model an unpatched-era init or an explicit override."""
     runner = init_runner()
@@ -343,7 +343,7 @@ def test_host_accepts_positional_directory(daemon: str, env_var: str, config_nam
     result = init_runner().invoke(blizzard, [daemon, "host", str(root)], env={env_var: None})
     assert result.exit_code != 0
     assert str(root) in result.output
-    assert "serving blizzard" not in result.output
+    assert "serving the " not in result.output
 
 
 @pytest.mark.parametrize(("daemon", "env_var", "config_name"), _DAEMONS)
@@ -352,7 +352,7 @@ def test_host_dir_option_still_works(daemon: str, env_var: str, config_name: str
     result = init_runner().invoke(blizzard, [daemon, "host", "--dir", str(root)], env={env_var: None})
     assert result.exit_code != 0
     assert str(root) in result.output
-    assert "serving blizzard" not in result.output
+    assert "serving the " not in result.output
 
 
 @pytest.mark.parametrize(("daemon", "env_var", "config_name"), _DAEMONS)
@@ -546,7 +546,7 @@ def test_a_transcript_verb_refuses_a_store_that_names_another_runner_and_changes
 
     assert result.exit_code == 1
     assert "the store belongs to runner rn_init1, not the configured rn_other" in result.output
-    assert f"`blizzard runner store reset {root}`" in result.output
+    assert f"`winter-fleet runner store reset {root}`" in result.output
     assert "Traceback" not in result.output
 
 
@@ -668,7 +668,7 @@ def test_hub_host_refuses_a_db_url_copied_from_elsewhere(tmp_path: Path) -> None
     assert result.exit_code != 0
     assert result.exception is None or isinstance(result.exception, SystemExit)
     assert str(copy_dir) in result.output
-    assert "serving blizzard-hub" not in result.output
+    assert "serving the hub" not in result.output
 
 
 def test_runner_host_without_a_token_names_both_ways_to_get_one(
@@ -699,8 +699,8 @@ def test_runner_host_without_a_token_names_both_ways_to_get_one(
 
     assert isinstance(result.exception, RuntimeError)
     assert "runner runner-local" in result.output and "is halted: has no hub token" in result.output
-    assert "`blizzard runner init` adds the runner" in result.output
-    assert "`blizzard runner token set --runner runner-local`" in result.output
+    assert "`winter-fleet runner init` adds the runner" in result.output
+    assert "`winter-fleet runner token set --runner runner-local`" in result.output
     assert "`winter hub runner enroll <id> --hub-url http://127.0.0.1:8421` prints its token" in result.output
 
 
@@ -773,7 +773,7 @@ def test_runner_host_reports_a_missing_runner_prompt_file_as_a_clean_error(tmp_p
     assert result.exception is None or isinstance(result.exception, SystemExit)
     assert "does-not-exist.md" in result.output
     # It never claims to be serving a daemon it then fails to build.
-    assert "serving blizzard-runner" not in result.output
+    assert "serving the runner" not in result.output
 
 
 def _host_answering(sock_path: Path, *replies: bytes) -> socket.socket:

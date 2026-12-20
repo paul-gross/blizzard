@@ -9,14 +9,17 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.foundation.trace_export.config import TracingConfig
-from blizzard.foundation.trace_export.internal.otlp import OtlpTraceExporter
-from blizzard.foundation.trace_ids import DerivedContext, SpanRole, StepKey, chunk_span_id, lifetime_context
-from blizzard.foundation.trace_spans import FinishedSpan, SpanEvent, SpanLink, SpanStatus
-from blizzard.hub.domain.observability.tracing.attributes import INSTRUMENTATION_SCOPE, INSTRUMENTATION_SCOPE_VERSION
 from tests.support.otlp_sink import OtlpSink, otlp_sink
 from tests.support.scaffolding import trace_sweep_of
 from tests.support.trace_hub import trace_hub, transitioned_and_stopped
+from winter_fleet.foundation.trace_export.config import TracingConfig
+from winter_fleet.foundation.trace_export.internal.otlp import OtlpTraceExporter
+from winter_fleet.foundation.trace_ids import DerivedContext, SpanRole, StepKey, chunk_span_id, lifetime_context
+from winter_fleet.foundation.trace_spans import FinishedSpan, SpanEvent, SpanLink, SpanStatus
+from winter_fleet.hub.domain.observability.tracing.attributes import (
+    INSTRUMENTATION_SCOPE,
+    INSTRUMENTATION_SCOPE_VERSION,
+)
 
 _KEY = StepKey.attempt("ch_1", 2)
 _PREVIOUS = StepKey.attempt("ch_1", 1)

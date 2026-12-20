@@ -10,22 +10,22 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.foundation.clock import SystemClock, SystemMonotonicClock
-from blizzard.runner.environments.provider import AcquiredEnvironment
-from blizzard.runner.harness.adapter import WorkerPreamble
-from blizzard.runner.harness.claude_code.declaration import CLAUDE_CODE_DECLARATION
-from blizzard.runner.harness.claude_code.section import ClaudeCodeSection
-from blizzard.runner.harness.claude_code.transcript import ClaudeCodeTranscriptSource
-from blizzard.runner.harness.claude_code.transcript_limits import TranscriptLimits
-from blizzard.runner.harness.internal.committed_corpus import CommittedCorpus
-from blizzard.runner.harness.internal.process_launcher import ProcessLauncher
-from blizzard.runner.harness.registry import HarnessBinding
-from blizzard.runner.harness.wiring import shared_inputs
 from tests.support import transcript_fixtures as fx
 from tests.support.child_launch import CHILDREN, version_probe
 from tests.support.config_inputs import init_host
 from tests.support.harness_sections import claude_code
 from tests.support.runner_fakes import NO_TRACING, FakeProbe, make_envelope
+from winter_fleet.foundation.clock import SystemClock, SystemMonotonicClock
+from winter_fleet.runner.environments.provider import AcquiredEnvironment
+from winter_fleet.runner.harness.adapter import WorkerPreamble
+from winter_fleet.runner.harness.claude_code.declaration import CLAUDE_CODE_DECLARATION
+from winter_fleet.runner.harness.claude_code.section import ClaudeCodeSection
+from winter_fleet.runner.harness.claude_code.transcript import ClaudeCodeTranscriptSource
+from winter_fleet.runner.harness.claude_code.transcript_limits import TranscriptLimits
+from winter_fleet.runner.harness.internal.committed_corpus import CommittedCorpus
+from winter_fleet.runner.harness.internal.process_launcher import ProcessLauncher
+from winter_fleet.runner.harness.registry import HarnessBinding
+from winter_fleet.runner.harness.wiring import shared_inputs
 
 
 class _Spawned:

@@ -10,17 +10,6 @@ from typing import Literal, cast
 
 import pytest
 
-from blizzard.foundation.instants import iso_utc
-from blizzard.hub import app as hub_app
-from blizzard.hub.cli.egress import StatusView
-from blizzard.hub.domain.observability.analytics.extraction import EXTRACTOR_VERSION
-from blizzard.hub.domain.observability.egress.boot import EgressBoot
-from blizzard.hub.domain.observability.egress.event_rows import derivation_id
-from blizzard.hub.domain.observability.egress.repository import EventsPosition
-from blizzard.hub.domain.observability.hub_events import HubEventLogService
-from blizzard.hub.store.internal.egress_store import EgressStore
-from blizzard.hub.store.internal.hub_scoped_reads import build_hub_scoped_reads
-from blizzard.wire.egress import EgressStatusResponse
 from tests.support.egress_world import (
     _PLANTED,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.egress_world
     OLD_VERSION,
@@ -30,6 +19,17 @@ from tests.support.egress_world import (
 )
 from tests.support.hub_event_rows import hub_event_detail, hub_event_rows, hub_events_of
 from tests.support.scaffolding import HubHarness, hub_level_connections, hub_store_connections
+from winter_fleet.foundation.instants import iso_utc
+from winter_fleet.hub import app as hub_app
+from winter_fleet.hub.cli.egress import StatusView
+from winter_fleet.hub.domain.observability.analytics.extraction import EXTRACTOR_VERSION
+from winter_fleet.hub.domain.observability.egress.boot import EgressBoot
+from winter_fleet.hub.domain.observability.egress.event_rows import derivation_id
+from winter_fleet.hub.domain.observability.egress.repository import EventsPosition
+from winter_fleet.hub.domain.observability.hub_events import HubEventLogService
+from winter_fleet.hub.store.internal.egress_store import EgressStore
+from winter_fleet.hub.store.internal.hub_scoped_reads import build_hub_scoped_reads
+from winter_fleet.wire.egress import EgressStatusResponse
 
 
 def _derivations(rows: list[dict[str, object]]) -> list[tuple[object, ...]]:

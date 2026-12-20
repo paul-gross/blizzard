@@ -7,9 +7,9 @@ from collections.abc import Callable
 import httpx2
 from click.testing import Result
 
-from blizzard.hub.cli import hub as hub_group
-from blizzard.wire.tenant import TENANT_DELETED
 from tests.support.worker_http import bind_stubs
+from winter_fleet.hub.cli import hub as hub_group
+from winter_fleet.wire.tenant import TENANT_DELETED
 
 _HUB_URL = "http://testserver"
 

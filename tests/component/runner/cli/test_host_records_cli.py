@@ -1,4 +1,4 @@
-"""``blizzard runner workspace`` and ``subscription`` over a registered host directory: each verb through a running
+"""``winter-fleet runner workspace`` and ``subscription`` over a registered host directory: each verb through a running
 host's routes, or into a stopped host's store holding its directory, saying which; a create the host file would refuse
 at boot refused with nothing written; an idempotent retire and enable saying nothing was written; and neither the host
 file nor ``.env`` written. ``runner prompt status`` and ``diff`` answer alike on a stopped and a running host,
@@ -18,14 +18,6 @@ import pytest
 import uvicorn
 from click.testing import Result
 
-from blizzard.cli.main import blizzard
-from blizzard.foundation.clock import SystemClock
-from blizzard.runner.app import build_hosted_app
-from blizzard.runner.host_config import HostConfig
-from blizzard.runner.host_layout import HostLayout
-from blizzard.runner.hub.token_file import ENV_FILENAME
-from blizzard.runner.listeners import Listeners, Uds
-from blizzard.runner.subscriptions.subscription_sampler import PROVIDER_ANTHROPIC
 from tests.support.composed_host import open_host
 from tests.support.config_inputs import load_host_config
 from tests.support.host_seed import seed_runners
@@ -37,6 +29,14 @@ from tests.support.runner_cli_home import _await_socket  # pyright: ignore[repor
 from tests.support.runner_fakes import opened_host_stores
 from tests.support.runner_init_fakes import FakeInitHub
 from tests.support.worker_http import bind_transport
+from winter_fleet.cli.main import blizzard
+from winter_fleet.foundation.clock import SystemClock
+from winter_fleet.runner.app import build_hosted_app
+from winter_fleet.runner.host_config import HostConfig
+from winter_fleet.runner.host_layout import HostLayout
+from winter_fleet.runner.hub.token_file import ENV_FILENAME
+from winter_fleet.runner.listeners import Listeners, Uds
+from winter_fleet.runner.subscriptions.subscription_sampler import PROVIDER_ANTHROPIC
 
 pytestmark = pytest.mark.usefixtures("short_host_sockets")
 
@@ -79,7 +79,7 @@ def _serving(root: Path) -> Generator[HostConfig]:
 def _ok(hub: FakeInitHub, *args: str) -> str:
     result = _run(hub, *args)
     assert result.exit_code == 0, result.output
-    return result.output
+    return result.stdout
 
 
 def test_a_stopped_hosts_workspace_takes_every_verb_into_its_store(tmp_path: Path, fake_init_hub: FakeInitHub) -> None:
@@ -235,7 +235,7 @@ def test_an_answer_the_served_model_rejects_is_refused_as_unreadable(
 
     assert result.exit_code == 1, result.output
     assert isinstance(result.exception, SystemExit)
-    assert "unreadable answer from" in result.output and len(result.output.splitlines()) == 1
+    assert "unreadable answer from" in result.output and len(result.output.splitlines()) == 2
 
 
 @pytest.mark.parametrize("args", [("edit", "ws-b", "max_environments=2"), ("retire", "ws-b"), ("enable", "ws-b")])

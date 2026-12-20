@@ -14,14 +14,14 @@ from typing import cast
 
 from sqlalchemy import Connection
 
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
-from blizzard.hub.domain.chunk.ports.route import IReadChunkRouteRepository, IWriteChunkRouteRepository
-from blizzard.hub.domain.kernel.transactions import LockedTransaction
-from blizzard.hub.domain.runners.route import Route
-from blizzard.hub.store.internal import chunk_lifecycle_store as chunk_lifecycle_store_module
-from blizzard.tools.invariants import hub_invariants
 from tests.support.scaffolding import HubHarness, build_hub, ingest, report_lease
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
+from winter_fleet.hub.domain.chunk.ports.route import IReadChunkRouteRepository, IWriteChunkRouteRepository
+from winter_fleet.hub.domain.kernel.transactions import LockedTransaction
+from winter_fleet.hub.domain.runners.route import Route
+from winter_fleet.hub.store.internal import chunk_lifecycle_store as chunk_lifecycle_store_module
+from winter_fleet.tools.invariants import hub_invariants
 
 
 def _claim_body(chunk_id: str, runner: str = "r1") -> dict[str, object]:

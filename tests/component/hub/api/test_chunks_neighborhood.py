@@ -11,18 +11,6 @@ from typing import Any, cast
 
 import pytest
 
-from blizzard.foundation.clock import IClock
-from blizzard.hub.api.chunk_detail import ChunkDetailLoader
-from blizzard.hub.domain.chunk.model import Chunk, ChunkFacts
-from blizzard.hub.domain.chunk.ports.dependencies import (
-    DEPENDENCIES_LOCK,
-    IReadChunkDependenciesRepository,
-    IWriteChunkDependenciesRepository,
-)
-from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
-from blizzard.hub.domain.kernel.transactions import ReadTransaction, Transaction
-from blizzard.hub.store.internal.chunk_facts_store import ChunkFactsStore
-from blizzard.hub.store.scoped import ScopedConnections
 from tests.support.chunk_units import chunk_unit
 from tests.support.scaffolding import (
     HubHarness,
@@ -33,6 +21,18 @@ from tests.support.scaffolding import (
     rebuilt_default_service,
     resolve_default_tenant_with,
 )
+from winter_fleet.foundation.clock import IClock
+from winter_fleet.hub.api.chunk_detail import ChunkDetailLoader
+from winter_fleet.hub.domain.chunk.model import Chunk, ChunkFacts
+from winter_fleet.hub.domain.chunk.ports.dependencies import (
+    DEPENDENCIES_LOCK,
+    IReadChunkDependenciesRepository,
+    IWriteChunkDependenciesRepository,
+)
+from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
+from winter_fleet.hub.domain.kernel.transactions import ReadTransaction, Transaction
+from winter_fleet.hub.store.internal.chunk_facts_store import ChunkFactsStore
+from winter_fleet.hub.store.scoped import ScopedConnections
 
 _DEPENDENT = {"source": "default", "ref": "dependent"}
 _PREREQUISITE = {"source": "default", "ref": "prereq"}

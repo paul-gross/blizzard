@@ -12,12 +12,13 @@ from typing import Any, cast
 
 import pytest
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.garden_proposals import GardenProposalClosureKind, GardenProposalOrigin
-from blizzard.foundation.project_colors import ProjectColor
-from blizzard.hub.domain.garden.findings.model import Finding
-from blizzard.hub.domain.garden.proposals.closure import GardenProposalClosure
-from blizzard.hub.domain.garden.proposals.model import (
+from tests.support.fake_transactions import FakeTransactions
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.garden_proposals import GardenProposalClosureKind, GardenProposalOrigin
+from winter_fleet.foundation.project_colors import ProjectColor
+from winter_fleet.hub.domain.garden.findings.model import Finding
+from winter_fleet.hub.domain.garden.proposals.closure import GardenProposalClosure
+from winter_fleet.hub.domain.garden.proposals.model import (
     DuplicateProposalFindingError,
     GardenProposal,
     GardenProposalAlreadyClosed,
@@ -34,11 +35,10 @@ from blizzard.hub.domain.garden.proposals.model import (
     RoutineProposalState,
     garden_proposal_lock,
 )
-from blizzard.hub.domain.garden.routines import Routine
-from blizzard.hub.domain.kernel.transactions import LockedTransaction, Transaction
-from blizzard.hub.domain.kernel.unset import UnsetType
-from blizzard.hub.domain.projects.model import Project, ProjectId
-from tests.support.fake_transactions import FakeTransactions
+from winter_fleet.hub.domain.garden.routines import Routine
+from winter_fleet.hub.domain.kernel.transactions import LockedTransaction, Transaction
+from winter_fleet.hub.domain.kernel.unset import UnsetType
+from winter_fleet.hub.domain.projects.model import Project, ProjectId
 
 _PROJECT = "proj_test"
 _T0 = datetime(2026, 1, 1, tzinfo=UTC)

@@ -5,7 +5,7 @@
 # stable tags share that commit. The minor counts release trains.
 #
 # The tagged commit must also sit on its line: be an ancestor of origin/release/X.Y. The one
-# exception is a `vX.0.0-rc.K` on origin/master while src/blizzard/wire/window.toml sets
+# exception is a `vX.0.0-rc.K` on origin/master while src/winter_fleet/wire/window.toml sets
 # `opening = "X"` — a major's candidates are cut from an open master, before its line exists.
 # Needs full history. LINE_REF and MASTER_REF override the two refs, as in
 # check-line-provenance.sh.
@@ -54,7 +54,7 @@ opening_major_on_master() {
   git merge-base --is-ancestor HEAD "$master" || return 1
   [ "$(python3 -c '
 import tomllib
-with open("src/blizzard/wire/window.toml", "rb") as f:
+with open("src/winter_fleet/wire/window.toml", "rb") as f:
     print(tomllib.load(f).get("opening", ""))
 ' 2> /dev/null)" = "$major" ]
 }

@@ -2,8 +2,12 @@
 
 from pathlib import Path
 
-from blizzard.hub.config import LoginThrottleConfig
-from blizzard.wire.auth import (
+from tests.support.oauth_login_double import FakeOAuthProvider, state_from_redirect
+from tests.support.refusal_observation import RefusalObservation, coverage_mismatches, observe_refusal
+from tests.support.scaffolding import build_hub
+from tests.support.store_free_process import store_free
+from winter_fleet.hub.config import LoginThrottleConfig
+from winter_fleet.wire.auth import (
     CliTokenRefusedProblem,
     IdpDisabledProblem,
     LoginDisabledProblem,
@@ -12,11 +16,7 @@ from blizzard.wire.auth import (
     LoginThrottledProblem,
     SsoRefusedProblem,
 )
-from blizzard.wire.problem import HubStoreUnavailableProblem
-from tests.support.oauth_login_double import FakeOAuthProvider, state_from_redirect
-from tests.support.refusal_observation import RefusalObservation, coverage_mismatches, observe_refusal
-from tests.support.scaffolding import build_hub
-from tests.support.store_free_process import store_free
+from winter_fleet.wire.problem import HubStoreUnavailableProblem
 
 _AUTHORIZE = "/api/auth/{name}/authorize"
 _CALLBACK = "/api/auth/{name}/callback"

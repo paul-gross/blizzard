@@ -2,17 +2,17 @@
 
 import pytest
 
-from blizzard.foundation.config_keys import Lifetime
-from blizzard.foundation.settings_record.vocabulary import Entry
-from blizzard.runner.config_keys import HOST_REGISTRY
-from blizzard.runner.settings.effective import (
+from winter_fleet.foundation.config_keys import Lifetime
+from winter_fleet.foundation.settings_record.vocabulary import Entry
+from winter_fleet.runner.config_keys import HOST_REGISTRY
+from winter_fleet.runner.settings.effective import (
     EffectiveRunnerSetting,
     displayed_runner_keys,
     effective_host,
     effective_runner,
     runner_aliases,
 )
-from blizzard.runner.settings.ports import SettingsSnapshot
+from winter_fleet.runner.settings.ports import SettingsSnapshot
 
 
 def _runner(entries: dict[str, Entry]) -> dict[str, EffectiveRunnerSetting]:

@@ -9,10 +9,10 @@ from pathlib import Path
 
 from sqlalchemy import Engine
 
-from blizzard.hub.domain.config.changes import ChangeContext, Door
-from blizzard.hub.domain.garden.scopes import Scope, ScopeSlug
-from blizzard.hub.store.internal.scope_store import ScopeStore
 from tests.support.scaffolding import default_project, hub_store_connections, migrate_to
+from winter_fleet.hub.domain.config.changes import ChangeContext, Door
+from winter_fleet.hub.domain.garden.scopes import Scope, ScopeSlug
+from winter_fleet.hub.store.internal.scope_store import ScopeStore
 
 _T0 = datetime(2026, 1, 1, tzinfo=UTC)
 

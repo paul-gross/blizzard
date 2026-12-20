@@ -8,8 +8,8 @@ from typing import Any, cast
 import pytest
 from sqlalchemy import CursorResult
 
-from blizzard.hub.store.errors import HubStoreError
-from blizzard.hub.store.internal.chunk_rows import inserted_id
+from winter_fleet.hub.store.errors import HubStoreError
+from winter_fleet.hub.store.internal.chunk_rows import inserted_id
 
 
 def _result(key: tuple[object, ...] | None) -> CursorResult[Any]:

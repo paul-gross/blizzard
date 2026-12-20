@@ -12,13 +12,13 @@ from typing import Any, cast
 
 from fastapi.testclient import TestClient
 
-from blizzard.foundation.queue_policy import QueueMatchPolicy
-from blizzard.runner.hub.client import TokenIdentity
-from blizzard.runner.hub.internal.http_hub import HttpHubClient
-from blizzard.tools.compat.surfaces.wire import classify_spec_diff
 from tests.support.config_inputs import export_hub_app
 from tests.support.repo_files import repo_root
 from tests.support.scaffolding import add_tenant, build_hub, seed_runner_in
+from winter_fleet.foundation.queue_policy import QueueMatchPolicy
+from winter_fleet.runner.hub.client import TokenIdentity
+from winter_fleet.runner.hub.internal.http_hub import HttpHubClient
+from winter_fleet.tools.compat.surfaces.wire import classify_spec_diff
 
 _COMMITTED_SPEC = repo_root() / "openapi" / "hub.openapi.json"
 _FLEET = "/api/fleet"

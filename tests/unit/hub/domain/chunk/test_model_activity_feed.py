@@ -11,16 +11,16 @@ from typing import get_args
 
 import pytest
 
-from blizzard.foundation.event_log import EventLogSeverity
-from blizzard.foundation.hub_event_types import (
+from winter_fleet.foundation.event_log import EventLogSeverity
+from winter_fleet.foundation.hub_event_types import (
     ActivityChunkChangeCause,
     ActivityHubEventType,
     ActivityRunnerChangeKind,
     HubEventType,
     RunnerChangeKind,
 )
-from blizzard.hub.domain.chunk.model import ActivityEntry, ActivityFeed, LoggedActivity
-from blizzard.hub.domain.runners.registration import RecordedPause
+from winter_fleet.hub.domain.chunk.model import ActivityEntry, ActivityFeed, LoggedActivity
+from winter_fleet.hub.domain.runners.registration import RecordedPause
 
 _T0 = datetime(2026, 1, 1, tzinfo=UTC)
 

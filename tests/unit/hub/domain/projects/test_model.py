@@ -8,12 +8,12 @@ from datetime import UTC, datetime
 
 import pytest
 
-from blizzard.foundation.ids import Id
-from blizzard.foundation.project_colors import ProjectColor
-from blizzard.hub.domain.config.changes import ChangeContext, ChangeOp, Door, FieldChange, RecordKind
-from blizzard.hub.domain.config.errors import ConfigFieldError, ConfigRevisionConflict
-from blizzard.hub.domain.kernel.id_or_slug import MatchedBy
-from blizzard.hub.domain.projects.model import (
+from winter_fleet.foundation.ids import Id
+from winter_fleet.foundation.project_colors import ProjectColor
+from winter_fleet.hub.domain.config.changes import ChangeContext, ChangeOp, Door, FieldChange, RecordKind
+from winter_fleet.hub.domain.config.errors import ConfigFieldError, ConfigRevisionConflict
+from winter_fleet.hub.domain.kernel.id_or_slug import MatchedBy
+from winter_fleet.hub.domain.projects.model import (
     Project,
     ProjectEdit,
     ProjectId,
@@ -22,7 +22,7 @@ from blizzard.hub.domain.projects.model import (
     ProjectSlug,
     sole_project,
 )
-from blizzard.hub.domain.projects.resolve import ProjectMatch, locate, resolve
+from winter_fleet.hub.domain.projects.resolve import ProjectMatch, locate, resolve
 
 _AT = datetime(2026, 10, 9, 12, 0, tzinfo=UTC)
 _LATER = datetime(2026, 10, 9, 13, 0, tzinfo=UTC)

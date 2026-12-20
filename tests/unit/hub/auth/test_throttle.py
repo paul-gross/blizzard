@@ -6,11 +6,11 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.config_keys import ConfigView
-from blizzard.hub.auth.throttle import IpThrottle, TokenBucket
-from blizzard.hub.config import AuthConfig, ConfigError
-from blizzard.hub.config_keys import HUB_REGISTRY
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.config_keys import ConfigView
+from winter_fleet.hub.auth.throttle import IpThrottle, TokenBucket
+from winter_fleet.hub.config import AuthConfig, ConfigError
+from winter_fleet.hub.config_keys import HUB_REGISTRY
 
 
 def test_throttle_admits_capacity_then_refuses_then_refills_one_token() -> None:
@@ -72,7 +72,7 @@ def test_bucket_admit_ignores_a_clock_that_ran_backwards() -> None:
 
 
 def test_live_throttle_replaces_buckets_on_edits_and_disable() -> None:
-    from blizzard.hub.auth.throttle import LiveIpThrottle
+    from winter_fleet.hub.auth.throttle import LiveIpThrottle
 
     throttle = LiveIpThrottle(clock=FixedClock(datetime(2026, 1, 1, tzinfo=UTC)))
 
@@ -94,7 +94,7 @@ def test_live_throttle_replaces_buckets_on_edits_and_disable() -> None:
 
 @pytest.mark.parametrize("seen_first", [False, True])
 def test_delayed_captured_request_keeps_its_generation_until_release(seen_first: bool) -> None:
-    from blizzard.hub.auth.throttle import LiveIpThrottle
+    from winter_fleet.hub.auth.throttle import LiveIpThrottle
 
     throttle = LiveIpThrottle(clock=FixedClock(datetime(2026, 1, 1, tzinfo=UTC)))
     a = (True, 1, 60.0)
@@ -116,7 +116,7 @@ def test_delayed_captured_request_keeps_its_generation_until_release(seen_first:
 
 
 def test_retired_generations_are_cleaned_up_on_exception() -> None:
-    from blizzard.hub.auth.throttle import LiveIpThrottle
+    from winter_fleet.hub.auth.throttle import LiveIpThrottle
 
     throttle = LiveIpThrottle(clock=FixedClock(datetime(2026, 1, 1, tzinfo=UTC)))
     with (
@@ -129,7 +129,7 @@ def test_retired_generations_are_cleaned_up_on_exception() -> None:
 
 
 def test_unreferenced_generations_do_not_accumulate() -> None:
-    from blizzard.hub.auth.throttle import LiveIpThrottle
+    from winter_fleet.hub.auth.throttle import LiveIpThrottle
 
     throttle = LiveIpThrottle(clock=FixedClock(datetime(2026, 1, 1, tzinfo=UTC)))
     for capacity in range(1, 100):

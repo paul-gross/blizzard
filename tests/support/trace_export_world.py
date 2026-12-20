@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-from blizzard.hub.domain.graph.model import IReadGraphRepository
-from blizzard.hub.domain.observability.tracing.sweep import TraceExportSweep
 from tests.support.scaffolding import (
     HubHarness,
     trace_sweep_of,
 )
 from tests.support.trace_hub import transitioned_and_stopped
+from winter_fleet.hub.domain.graph.model import IReadGraphRepository
+from winter_fleet.hub.domain.observability.tracing.sweep import TraceExportSweep
 
 
 def trace_export_sweep(hub: HubHarness) -> TraceExportSweep:

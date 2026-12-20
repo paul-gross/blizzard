@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from blizzard.foundation.chunk_status import ChunkStatus
-from blizzard.hub.domain.chunk.model import ChunkFacts, LeaseFact, RouteCreatedFact, WorkRef
-from blizzard.hub.domain.chunk.ports.work_refs import (
+from winter_fleet.foundation.chunk_status import ChunkStatus
+from winter_fleet.hub.domain.chunk.model import ChunkFacts, LeaseFact, RouteCreatedFact, WorkRef
+from winter_fleet.hub.domain.chunk.ports.work_refs import (
     held_work_ref_statuses,
     resolve_live_holder,
     resolve_live_holders,

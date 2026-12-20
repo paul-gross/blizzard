@@ -13,9 +13,10 @@ from datetime import UTC, datetime
 
 import pytest
 
-from blizzard.foundation.ids import Id, IdPrefix
-from blizzard.hub.api.garden_formats import GardenFormats
-from blizzard.hub.domain.garden.delivery.validation import (
+from tests.support.garden_artifacts import add_op, candidate, wire_json
+from winter_fleet.foundation.ids import Id, IdPrefix
+from winter_fleet.hub.api.garden_formats import GardenFormats
+from winter_fleet.hub.domain.garden.delivery.validation import (
     CommitResolution,
     GardenDeliveryRejected,
     ICommitResolver,
@@ -28,21 +29,20 @@ from blizzard.hub.domain.garden.delivery.validation import (
     resolve_commits,
     validate_delivery,
 )
-from blizzard.hub.domain.garden.delivery.validation import (
+from winter_fleet.hub.domain.garden.delivery.validation import (
     check_delta as _check_delta,
 )
-from blizzard.hub.domain.garden.findings.bucket import FindingBucket
-from blizzard.hub.domain.garden.findings.model import EXIT_KINDS, Finding
-from blizzard.hub.domain.garden.formats import (
+from winter_fleet.hub.domain.garden.findings.bucket import FindingBucket
+from winter_fleet.hub.domain.garden.findings.model import EXIT_KINDS, Finding
+from winter_fleet.hub.domain.garden.formats import (
     DeliveredDelta,
     FindingAddOp,
     FindingGoneOp,
     FindingObservedOp,
     ProposalCandidate,
 )
-from blizzard.hub.domain.garden.run_context import RunContext
-from blizzard.hub.domain.kernel.garden_delivery_fault import GardenDeliveryFault
-from tests.support.garden_artifacts import add_op, candidate, wire_json
+from winter_fleet.hub.domain.garden.run_context import RunContext
+from winter_fleet.hub.domain.kernel.garden_delivery_fault import GardenDeliveryFault
 
 _PROJECT = "proj_test"
 

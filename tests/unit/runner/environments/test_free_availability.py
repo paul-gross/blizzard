@@ -2,8 +2,8 @@ from datetime import UTC, datetime
 
 import pytest
 
-from blizzard.runner.environments.free import has_free_environment
-from blizzard.runner.environments.repository import EnvBinding
+from winter_fleet.runner.environments.free import has_free_environment
+from winter_fleet.runner.environments.repository import EnvBinding
 
 
 def _binding(environment_id: str) -> EnvBinding:

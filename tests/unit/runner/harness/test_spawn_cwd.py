@@ -7,7 +7,7 @@ hits: a closed lease's binding is released, so the fallback is legitimately
 
 from __future__ import annotations
 
-from blizzard.runner.harness.spawn_cwd import SpawnCwd
+from winter_fleet.runner.harness.spawn_cwd import SpawnCwd
 
 
 def test_workspace_root_wins_when_set() -> None:

@@ -11,29 +11,6 @@ from unittest.mock import patch
 
 from structlog.testing import capture_logs
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.runner.harness.adapter import WorkerHandle
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.harness.registry import HarnessBinding, HarnessRegistry
-from blizzard.runner.harness.transcript import (
-    IHarnessTranscriptSource,
-    NormalizedTurn,
-    TranscriptBatch,
-    TranscriptPosition,
-)
-from blizzard.runner.hub.client import TranscriptPush, TranscriptPushAck
-from blizzard.runner.leases.model import NewLease
-from blizzard.runner.loop.context import LoopConfig, LoopContext
-from blizzard.runner.transcripts import transcript_drain as transcript_drain_module
-from blizzard.runner.transcripts.ledger import (
-    BufferedTranscriptDelta,
-    IWriteTranscriptLedgerRepository,
-    TranscriptSegmentState,
-)
-from blizzard.runner.transcripts.transcript_drain import TranscriptDrain
-from blizzard.runner.transcripts.transcript_pump import TranscriptPump
-from blizzard.wire.transcript_segment import TranscriptSegmentBatch, TranscriptSegmentRecord
 from tests.support.runner_fakes import (
     FIXTURE_RUNNER_ID,
     FakeHarness,
@@ -46,6 +23,29 @@ from tests.support.runner_fakes import (
 )
 from tests.support.runner_mint import new_mint
 from tests.support.spawn_records import record_closure_in_unit, record_spawn_in_unit
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.runner.harness.adapter import WorkerHandle
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.harness.registry import HarnessBinding, HarnessRegistry
+from winter_fleet.runner.harness.transcript import (
+    IHarnessTranscriptSource,
+    NormalizedTurn,
+    TranscriptBatch,
+    TranscriptPosition,
+)
+from winter_fleet.runner.hub.client import TranscriptPush, TranscriptPushAck
+from winter_fleet.runner.leases.model import NewLease
+from winter_fleet.runner.loop.context import LoopConfig, LoopContext
+from winter_fleet.runner.transcripts import transcript_drain as transcript_drain_module
+from winter_fleet.runner.transcripts.ledger import (
+    BufferedTranscriptDelta,
+    IWriteTranscriptLedgerRepository,
+    TranscriptSegmentState,
+)
+from winter_fleet.runner.transcripts.transcript_drain import TranscriptDrain
+from winter_fleet.runner.transcripts.transcript_pump import TranscriptPump
+from winter_fleet.wire.transcript_segment import TranscriptSegmentBatch, TranscriptSegmentRecord
 
 _NOW = datetime(2026, 7, 13, 12, 0, 0, tzinfo=UTC)
 

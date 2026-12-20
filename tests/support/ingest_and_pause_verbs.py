@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from blizzard.runner.cli import runner as runner_group
 from tests.support.runner_init_fakes import init_runner
+from winter_fleet.runner.cli import runner as runner_group
 
 
 def _init_runner(tmp_path: Path) -> Path:  # pyright: ignore[reportUnusedFunction]

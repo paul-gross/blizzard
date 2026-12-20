@@ -12,8 +12,8 @@ from datetime import UTC, datetime, timedelta
 from enum import Enum
 from typing import Protocol
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.hub.tenancy import TenantId
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.hub.tenancy import TenantId
 
 #: Sorts before, and leads the corpus ahead of, the healthy tenants, so a leak reaches them.
 POISONED = TenantId("ten_a")

@@ -230,7 +230,7 @@ def test_the_command_line_reports_a_refusal_with_exit_1(
 def _toml(pins: Any) -> str:
     digests = "".join(f'"{target}" = "{digest}"\n' for target, digest in pins.sha256.items())
     return (
-        f'schema = 1\nlauncher = "{pins.launcher}"\nsource_sha = "{pins.source_sha}"\n'
+        f'schema = 2\npublisher = "paul-gross/blizzard"\nlauncher = "{pins.launcher}"\nsource_sha = "{pins.source_sha}"\n'
         f'run = "{pins.run}"\noffline = false\n[sha256]\n{digests}'
     )
 
@@ -259,15 +259,16 @@ def test_the_root_marker_stays_one_tracked_regular_file_with_no_staged_copy() ->
         ("offline = false\n", "", "exactly the keys"),
         ("offline = false\n", "offline = false\nextra = 1\n", "exactly the keys"),
         ("offline = false", 'offline = "no"', "offline must be a boolean"),
-        ("schema = 1", "schema = 2", "unknown schema"),
-        ("schema = 1", "schema = true", "unknown schema"),
+        ("schema = 2", "schema = 1", "unknown schema"),
+        ('publisher = "paul-gross/blizzard"', 'publisher = "someone/else"', "unknown publisher"),
+        ("schema = 2", "schema = true", "unknown schema"),
         ('launcher = "0.2.0"', 'launcher = "v0.2.0"', "malformed launcher"),
         ('source_sha = "730d', 'source_sha = "730D', "malformed source_sha"),
         ("c5xlabs/winter/actions", "someone/winter/actions", "malformed run"),
         ('"x86_64-apple-darwin" =', '"riscv64-unknown-linux-musl" =', "exactly"),
         ('"x86_64-apple-darwin" =', '"x86_64-apple-darwin" = "00"\n"extra" =', "exactly"),
         ('"90b33e77', '"90B33E77', "malformed sha256"),
-        ("schema = 1", "schema =", "unreadable pins"),
+        ("schema = 2", "schema =", "unreadable pins"),
     ],
 )
 def test_pins_outside_the_schema_are_refused(launcher: Any, tmp_path: Path, old: str, new: str, reason: str) -> None:

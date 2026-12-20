@@ -13,7 +13,7 @@ from sqlalchemy import event
 
 from tests.support.migrations.store_backends import Backend
 
-ROOTS = tuple(f"src/blizzard/{store}/store/migrations/tests/" for store in ("hub", "runner"))
+ROOTS = tuple(f"src/winter_fleet/{store}/store/migrations/tests/" for store in ("hub", "runner"))
 
 
 @dataclass(frozen=True)

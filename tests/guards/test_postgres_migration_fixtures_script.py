@@ -30,7 +30,7 @@ def _run(tmp_path: Path, *args: str, failing: str = "") -> tuple[int, list[str]]
 
 _CENSUS = (
     "both 1 run --extra postgres pytest -n auto --migration-census "
-    "src/blizzard/hub/store/migrations/tests src/blizzard/runner/store/migrations/tests"
+    "src/winter_fleet/hub/store/migrations/tests src/winter_fleet/runner/store/migrations/tests"
 )
 _BACKENDS = "both 1 run --extra postgres pytest -n auto -m store_backends --refuse-store-backend-skips"
 

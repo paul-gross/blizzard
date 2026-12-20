@@ -14,9 +14,6 @@ import httpx2
 import pytest
 import uvicorn
 
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.runner.cli import runner as runner_group
-from blizzard.runner.listeners import Listeners, Uds
 from tests.support.host_files import load_runner_config
 from tests.support.ingest_and_pause_verbs import (
     _init_runner,  # pyright: ignore[reportPrivateUsage]
@@ -24,6 +21,9 @@ from tests.support.ingest_and_pause_verbs import (
 from tests.support.runner_fakes import SqlAlchemyRunnerStore, runner_store_errors
 from tests.support.standalone import hosted_app
 from tests.support.worker_http import Bound, bind_local_only
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.runner.cli import runner as runner_group
+from winter_fleet.runner.listeners import Listeners, Uds
 
 pytestmark = pytest.mark.usefixtures("short_host_sockets")
 

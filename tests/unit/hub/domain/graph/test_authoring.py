@@ -6,15 +6,15 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from blizzard.foundation.artifacts import ArtifactKind
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.node_steps import Executor, JudgedBy
-from blizzard.hub.config import NodeDefaultsConfig
-from blizzard.hub.domain.delivery.flows import PollPolicy
-from blizzard.hub.domain.graph.actions import LAND, RESERVED_WAITS
-from blizzard.hub.domain.graph.authoring import Reification, UnreadableDefinitionHeld, reconciliation_basis
-from blizzard.hub.domain.graph.model import RESERVED_TERMINAL, GraphDoc, GraphParseError, ProducesSpec
-from blizzard.hub.graphs import PACKAGED
+from winter_fleet.foundation.artifacts import ArtifactKind
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.node_steps import Executor, JudgedBy
+from winter_fleet.hub.config import NodeDefaultsConfig
+from winter_fleet.hub.domain.delivery.flows import PollPolicy
+from winter_fleet.hub.domain.graph.actions import LAND, RESERVED_WAITS
+from winter_fleet.hub.domain.graph.authoring import Reification, UnreadableDefinitionHeld, reconciliation_basis
+from winter_fleet.hub.domain.graph.model import RESERVED_TERMINAL, GraphDoc, GraphParseError, ProducesSpec
+from winter_fleet.hub.graphs import PACKAGED
 
 
 def _clock() -> FixedClock:

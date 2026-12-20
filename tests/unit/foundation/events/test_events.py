@@ -16,9 +16,9 @@ from fastapi import FastAPI
 from starlette.requests import Request
 from starlette.types import Message, Scope
 
-from blizzard.foundation.events.broker import EventBroker
-from blizzard.foundation.events.server import EarlyShutdownServer
-from blizzard.foundation.events.stream import Cursor, CursorRefused, Stream
+from winter_fleet.foundation.events.broker import EventBroker
+from winter_fleet.foundation.events.server import EarlyShutdownServer
+from winter_fleet.foundation.events.stream import Cursor, CursorRefused, Stream
 
 _RESERVED_COMMENT = ": test stream\n\n"
 

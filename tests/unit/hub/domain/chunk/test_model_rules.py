@@ -7,11 +7,11 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from blizzard.foundation.chunk_status import TERMINAL_STATUSES, ChunkStatus
-from blizzard.foundation.event_log import EventLogSeverity
-from blizzard.foundation.node_steps import Executor, JudgedBy, SessionMode
-from blizzard.hub.domain.chunk.dependencies import BlockedMarking
-from blizzard.hub.domain.chunk.model import (
+from winter_fleet.foundation.chunk_status import TERMINAL_STATUSES, ChunkStatus
+from winter_fleet.foundation.event_log import EventLogSeverity
+from winter_fleet.foundation.node_steps import Executor, JudgedBy, SessionMode
+from winter_fleet.hub.domain.chunk.dependencies import BlockedMarking
+from winter_fleet.hub.domain.chunk.model import (
     CHUNK_VERB_LEGALITY,
     PRE_CLAIM_STATUSES,
     ChunkFacts,
@@ -27,7 +27,7 @@ from blizzard.hub.domain.chunk.model import (
     holds_work_refs,
     verb_legal_from,
 )
-from blizzard.hub.domain.graph.model import RESERVED_TERMINAL, Node
+from winter_fleet.hub.domain.graph.model import RESERVED_TERMINAL, Node
 
 _T0 = datetime(2026, 1, 1, tzinfo=UTC)
 

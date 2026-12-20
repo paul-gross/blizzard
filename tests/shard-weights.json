@@ -1232,423 +1232,423 @@
           "seconds": 0.006,
           "weight": 1
         },
-        "src/blizzard/hub/store/migrations/tests/20261101_0900_turn_page_test.py::test_upgrade_downgrade_and_reupgrade": {
+        "src/winter_fleet/hub/store/migrations/tests/20261101_0900_turn_page_test.py::test_upgrade_downgrade_and_reupgrade": {
           "seconds": 0.001,
           "weight": 1
         },
-        "src/blizzard/hub/store/migrations/tests/20261102_0900_drop_hub_exec_slot_test.py::test_upgrade_downgrade_and_reupgrade": {
+        "src/winter_fleet/hub/store/migrations/tests/20261102_0900_drop_hub_exec_slot_test.py::test_upgrade_downgrade_and_reupgrade": {
           "seconds": 0.0,
           "weight": 1
         },
-        "src/blizzard/hub/store/migrations/tests/20261104_0900_binding_agents_retired_test.py::test_the_downgrade_writes_the_runners_count_back_into_each_binding": {
+        "src/winter_fleet/hub/store/migrations/tests/20261104_0900_binding_agents_retired_test.py::test_the_downgrade_writes_the_runners_count_back_into_each_binding": {
           "seconds": 0.001,
           "weight": 1
         },
-        "src/blizzard/hub/store/migrations/tests/20261104_0900_binding_agents_retired_test.py::test_the_upgrade_strips_agents_from_each_binding_and_skips_a_runner_with_none": {
+        "src/winter_fleet/hub/store/migrations/tests/20261104_0900_binding_agents_retired_test.py::test_the_upgrade_strips_agents_from_each_binding_and_skips_a_runner_with_none": {
           "seconds": 0.001,
           "weight": 1
         },
-        "src/blizzard/hub/store/migrations/tests/20261104_0900_drop_graph_nodes_run_test.py::test_a_rerun_changes_nothing": {
+        "src/winter_fleet/hub/store/migrations/tests/20261104_0900_drop_graph_nodes_run_test.py::test_a_rerun_changes_nothing": {
           "seconds": 0.001,
           "weight": 1
         },
-        "src/blizzard/hub/store/migrations/tests/20261104_0900_drop_graph_nodes_run_test.py::test_a_test_action_refuses_the_downgrade_naming_its_row_and_changes_nothing": {
+        "src/winter_fleet/hub/store/migrations/tests/20261104_0900_drop_graph_nodes_run_test.py::test_a_test_action_refuses_the_downgrade_naming_its_row_and_changes_nothing": {
           "seconds": 0.001,
           "weight": 1
         },
-        "src/blizzard/hub/store/migrations/tests/20261104_0900_drop_graph_nodes_run_test.py::test_the_downgrade_refills_run_from_legacy_run_and_the_inverse_map": {
+        "src/winter_fleet/hub/store/migrations/tests/20261104_0900_drop_graph_nodes_run_test.py::test_the_downgrade_refills_run_from_legacy_run_and_the_inverse_map": {
           "seconds": 0.001,
           "weight": 1
         },
-        "src/blizzard/hub/store/migrations/tests/20261104_0900_drop_graph_nodes_run_test.py::test_the_dropped_column_matches_the_declared_schema": {
+        "src/winter_fleet/hub/store/migrations/tests/20261104_0900_drop_graph_nodes_run_test.py::test_the_dropped_column_matches_the_declared_schema": {
           "seconds": 0.001,
           "weight": 1
         },
-        "src/blizzard/hub/store/migrations/tests/20261104_0900_drop_graph_nodes_run_test.py::test_the_upgrade_drops_the_column_and_keeps_every_row": {
+        "src/winter_fleet/hub/store/migrations/tests/20261104_0900_drop_graph_nodes_run_test.py::test_the_upgrade_drops_the_column_and_keeps_every_row": {
           "seconds": 0.001,
           "weight": 1
         },
-        "src/blizzard/hub/store/migrations/tests/20261105_0900_routine_slug_test.py::test_upgrade_fills_slug_from_name_and_round_trips": {
+        "src/winter_fleet/hub/store/migrations/tests/20261105_0900_routine_slug_test.py::test_upgrade_fills_slug_from_name_and_round_trips": {
           "seconds": 0.001,
           "weight": 1
         },
-        "src/blizzard/hub/store/migrations/tests/20261105_1200_forge_references_required_test.py::test_a_record_naming_no_forge_of_its_tenant_is_refused_before_any_write[repo-missing]": {
+        "src/winter_fleet/hub/store/migrations/tests/20261105_1200_forge_references_required_test.py::test_a_record_naming_no_forge_of_its_tenant_is_refused_before_any_write[repo-missing]": {
           "seconds": 0.001,
           "weight": 1
         },
-        "src/blizzard/hub/store/migrations/tests/20261105_1200_forge_references_required_test.py::test_a_record_naming_no_forge_of_its_tenant_is_refused_before_any_write[repo-null]": {
+        "src/winter_fleet/hub/store/migrations/tests/20261105_1200_forge_references_required_test.py::test_a_record_naming_no_forge_of_its_tenant_is_refused_before_any_write[repo-null]": {
           "seconds": 0.001,
           "weight": 1
         },
-        "src/blizzard/hub/store/migrations/tests/20261105_1200_forge_references_required_test.py::test_a_record_naming_no_forge_of_its_tenant_is_refused_before_any_write[source-null]": {
+        "src/winter_fleet/hub/store/migrations/tests/20261105_1200_forge_references_required_test.py::test_a_record_naming_no_forge_of_its_tenant_is_refused_before_any_write[source-null]": {
           "seconds": 0.001,
           "weight": 1
         },
-        "src/blizzard/hub/store/migrations/tests/20261105_1200_forge_references_required_test.py::test_a_record_naming_no_forge_of_its_tenant_is_refused_before_any_write[source-other-tenant]": {
+        "src/winter_fleet/hub/store/migrations/tests/20261105_1200_forge_references_required_test.py::test_a_record_naming_no_forge_of_its_tenant_is_refused_before_any_write[source-other-tenant]": {
           "seconds": 0.001,
           "weight": 1
         },
-        "src/blizzard/hub/store/migrations/tests/20261105_1200_forge_references_required_test.py::test_a_rerun_over_a_crossed_store_changes_nothing": {
+        "src/winter_fleet/hub/store/migrations/tests/20261105_1200_forge_references_required_test.py::test_a_rerun_over_a_crossed_store_changes_nothing": {
           "seconds": 0.002,
           "weight": 1
         },
-        "src/blizzard/hub/store/migrations/tests/20261105_1200_forge_references_required_test.py::test_a_transition_era_store_crosses_over_keyed_on_its_forges": {
+        "src/winter_fleet/hub/store/migrations/tests/20261105_1200_forge_references_required_test.py::test_a_transition_era_store_crosses_over_keyed_on_its_forges": {
           "seconds": 0.001,
           "weight": 1
         },
-        "src/blizzard/hub/store/migrations/tests/20261105_1200_forge_references_required_test.py::test_one_locator_on_two_forges_is_admitted_once_keyed": {
+        "src/winter_fleet/hub/store/migrations/tests/20261105_1200_forge_references_required_test.py::test_one_locator_on_two_forges_is_admitted_once_keyed": {
           "seconds": 0.001,
           "weight": 1
         },
-        "src/blizzard/hub/store/migrations/tests/20261105_1200_forge_references_required_test.py::test_the_downgrade_refuses_one_locator_on_two_forges_naming_the_pair": {
+        "src/winter_fleet/hub/store/migrations/tests/20261105_1200_forge_references_required_test.py::test_the_downgrade_refuses_one_locator_on_two_forges_naming_the_pair": {
           "seconds": 0.001,
           "weight": 1
         },
-        "src/blizzard/hub/store/migrations/tests/20261105_1200_forge_references_required_test.py::test_the_downgrade_restores_the_addresses_from_the_forges": {
+        "src/winter_fleet/hub/store/migrations/tests/20261105_1200_forge_references_required_test.py::test_the_downgrade_restores_the_addresses_from_the_forges": {
           "seconds": 0.001,
           "weight": 1
         },
-        "src/blizzard/hub/store/migrations/tests/20261105_1300_cadences_test.py::test_a_rerun_over_a_store_already_holding_the_tables_changes_nothing": {
+        "src/winter_fleet/hub/store/migrations/tests/20261105_1300_cadences_test.py::test_a_rerun_over_a_store_already_holding_the_tables_changes_nothing": {
           "seconds": 0.001,
           "weight": 1
         },
-        "src/blizzard/hub/store/migrations/tests/20261105_1300_cadences_test.py::test_the_downgrade_restores_the_parent_store_and_the_upgrade_runs_again": {
+        "src/winter_fleet/hub/store/migrations/tests/20261105_1300_cadences_test.py::test_the_downgrade_restores_the_parent_store_and_the_upgrade_runs_again": {
           "seconds": 0.001,
           "weight": 1
         },
-        "src/blizzard/hub/store/migrations/tests/20261105_1300_cadences_test.py::test_the_upgrade_creates_the_tables_as_the_schema_declares": {
+        "src/winter_fleet/hub/store/migrations/tests/20261105_1300_cadences_test.py::test_the_upgrade_creates_the_tables_as_the_schema_declares": {
           "seconds": 0.001,
           "weight": 1
         },
-        "src/blizzard/hub/store/migrations/tests/20261106_0900_errand_marks_test.py::test_a_rerun_over_a_store_already_reshaped_changes_nothing": {
+        "src/winter_fleet/hub/store/migrations/tests/20261106_0900_errand_marks_test.py::test_a_rerun_over_a_store_already_reshaped_changes_nothing": {
           "seconds": 0.001,
           "weight": 1
         },
-        "src/blizzard/hub/store/migrations/tests/20261106_0900_errand_marks_test.py::test_existing_rows_survive_reading_null": {
+        "src/winter_fleet/hub/store/migrations/tests/20261106_0900_errand_marks_test.py::test_existing_rows_survive_reading_null": {
           "seconds": 0.001,
           "weight": 1
         },
-        "src/blizzard/hub/store/migrations/tests/20261106_0900_errand_marks_test.py::test_the_downgrade_restores_the_parent_store_and_the_upgrade_runs_again": {
+        "src/winter_fleet/hub/store/migrations/tests/20261106_0900_errand_marks_test.py::test_the_downgrade_restores_the_parent_store_and_the_upgrade_runs_again": {
           "seconds": 0.001,
           "weight": 1
         },
-        "src/blizzard/hub/store/migrations/tests/20261106_0900_errand_marks_test.py::test_the_upgrade_reshapes_both_tables_as_the_schema_declares": {
+        "src/winter_fleet/hub/store/migrations/tests/20261106_0900_errand_marks_test.py::test_the_upgrade_reshapes_both_tables_as_the_schema_declares": {
           "seconds": 0.001,
           "weight": 1
         },
-        "src/blizzard/hub/store/migrations/tests/20261108_0900_urgencies_test.py::test_a_rerun_over_a_carried_over_store_writes_nothing": {
+        "src/winter_fleet/hub/store/migrations/tests/20261108_0900_urgencies_test.py::test_a_rerun_over_a_carried_over_store_writes_nothing": {
           "seconds": 0.0,
           "weight": 1
         },
-        "src/blizzard/hub/store/migrations/tests/20261108_0900_urgencies_test.py::test_a_run_stopped_after_any_step_finishes_as_a_single_run_does[1]": {
+        "src/winter_fleet/hub/store/migrations/tests/20261108_0900_urgencies_test.py::test_a_run_stopped_after_any_step_finishes_as_a_single_run_does[1]": {
           "seconds": 0.001,
           "weight": 1
         },
-        "src/blizzard/hub/store/migrations/tests/20261108_0900_urgencies_test.py::test_a_run_stopped_after_any_step_finishes_as_a_single_run_does[2]": {
+        "src/winter_fleet/hub/store/migrations/tests/20261108_0900_urgencies_test.py::test_a_run_stopped_after_any_step_finishes_as_a_single_run_does[2]": {
           "seconds": 0.001,
           "weight": 1
         },
-        "src/blizzard/hub/store/migrations/tests/20261108_0900_urgencies_test.py::test_a_run_stopped_after_any_step_finishes_as_a_single_run_does[3]": {
+        "src/winter_fleet/hub/store/migrations/tests/20261108_0900_urgencies_test.py::test_a_run_stopped_after_any_step_finishes_as_a_single_run_does[3]": {
           "seconds": 0.0,
           "weight": 1
         },
-        "src/blizzard/hub/store/migrations/tests/20261108_0900_urgencies_test.py::test_a_run_stopped_after_any_step_finishes_as_a_single_run_does[4]": {
+        "src/winter_fleet/hub/store/migrations/tests/20261108_0900_urgencies_test.py::test_a_run_stopped_after_any_step_finishes_as_a_single_run_does[4]": {
           "seconds": 0.001,
           "weight": 1
         },
-        "src/blizzard/hub/store/migrations/tests/20261108_0900_urgencies_test.py::test_a_run_stopped_after_any_step_finishes_as_a_single_run_does[5]": {
+        "src/winter_fleet/hub/store/migrations/tests/20261108_0900_urgencies_test.py::test_a_run_stopped_after_any_step_finishes_as_a_single_run_does[5]": {
           "seconds": 0.001,
           "weight": 1
         },
-        "src/blizzard/hub/store/migrations/tests/20261108_0900_urgencies_test.py::test_each_seeded_record_has_its_create_change_row_from_the_migration_door": {
+        "src/winter_fleet/hub/store/migrations/tests/20261108_0900_urgencies_test.py::test_each_seeded_record_has_its_create_change_row_from_the_migration_door": {
           "seconds": 0.0,
           "weight": 1
         },
-        "src/blizzard/hub/store/migrations/tests/20261108_0900_urgencies_test.py::test_every_chunk_at_every_status_carries_its_tenants_standard": {
+        "src/winter_fleet/hub/store/migrations/tests/20261108_0900_urgencies_test.py::test_every_chunk_at_every_status_carries_its_tenants_standard": {
           "seconds": 0.001,
           "weight": 1
         },
-        "src/blizzard/hub/store/migrations/tests/20261108_0900_urgencies_test.py::test_every_tenant_gets_one_standard_first_in_its_order_and_settings_naming_it": {
+        "src/winter_fleet/hub/store/migrations/tests/20261108_0900_urgencies_test.py::test_every_tenant_gets_one_standard_first_in_its_order_and_settings_naming_it": {
           "seconds": 0.001,
           "weight": 1
         },
-        "src/blizzard/hub/store/migrations/tests/20261108_0900_urgencies_test.py::test_ids_are_the_same_on_every_run": {
+        "src/winter_fleet/hub/store/migrations/tests/20261108_0900_urgencies_test.py::test_ids_are_the_same_on_every_run": {
           "seconds": 0.0,
           "weight": 1
         },
-        "src/blizzard/hub/store/migrations/tests/20261108_0900_urgencies_test.py::test_the_downgrade_restores_the_parent_store_and_the_upgrade_runs_again": {
+        "src/winter_fleet/hub/store/migrations/tests/20261108_0900_urgencies_test.py::test_the_downgrade_restores_the_parent_store_and_the_upgrade_runs_again": {
           "seconds": 0.001,
           "weight": 1
         },
-        "src/blizzard/hub/store/migrations/tests/20261108_0900_urgencies_test.py::test_the_fill_pages_in_bounded_batches_and_misses_no_row": {
+        "src/winter_fleet/hub/store/migrations/tests/20261108_0900_urgencies_test.py::test_the_fill_pages_in_bounded_batches_and_misses_no_row": {
           "seconds": 0.0,
           "weight": 1
         },
-        "src/blizzard/hub/store/migrations/tests/20261108_0900_urgencies_test.py::test_the_upgrade_shapes_the_store_as_the_schema_declares": {
+        "src/winter_fleet/hub/store/migrations/tests/20261108_0900_urgencies_test.py::test_the_upgrade_shapes_the_store_as_the_schema_declares": {
           "seconds": 0.001,
           "weight": 1
         },
-        "src/blizzard/hub/store/migrations/tests/20261109_0900_urgency_references_test.py::test_a_rerun_over_a_store_already_reshaped_changes_nothing": {
+        "src/winter_fleet/hub/store/migrations/tests/20261109_0900_urgency_references_test.py::test_a_rerun_over_a_store_already_reshaped_changes_nothing": {
           "seconds": 1.008,
           "weight": 1
         },
-        "src/blizzard/hub/store/migrations/tests/20261109_0900_urgency_references_test.py::test_existing_rows_survive_reading_null": {
+        "src/winter_fleet/hub/store/migrations/tests/20261109_0900_urgency_references_test.py::test_existing_rows_survive_reading_null": {
           "seconds": 0.71,
           "weight": 1
         },
-        "src/blizzard/hub/store/migrations/tests/20261109_0900_urgency_references_test.py::test_the_downgrade_restores_the_parent_store_and_the_upgrade_runs_again": {
+        "src/winter_fleet/hub/store/migrations/tests/20261109_0900_urgency_references_test.py::test_the_downgrade_restores_the_parent_store_and_the_upgrade_runs_again": {
           "seconds": 2.333,
           "weight": 2
         },
-        "src/blizzard/hub/store/migrations/tests/20261109_0900_urgency_references_test.py::test_the_upgrade_reshapes_both_tables_as_the_schema_declares": {
+        "src/winter_fleet/hub/store/migrations/tests/20261109_0900_urgency_references_test.py::test_the_upgrade_reshapes_both_tables_as_the_schema_declares": {
           "seconds": 1.123,
           "weight": 1
         },
-        "src/blizzard/hub/store/migrations/tests/20261111_0900_allow_no_ci_test.py::test_upgrade_defaults_existing_rows_and_is_reversible": {
+        "src/winter_fleet/hub/store/migrations/tests/20261111_0900_allow_no_ci_test.py::test_upgrade_defaults_existing_rows_and_is_reversible": {
           "seconds": 1.656,
           "weight": 2
         },
-        "src/blizzard/hub/store/migrations/tests/20261111_0900_repository_link_base_branch_test.py::test_a_rerun_over_a_store_already_reshaped_changes_nothing": {
+        "src/winter_fleet/hub/store/migrations/tests/20261111_0900_repository_link_base_branch_test.py::test_a_rerun_over_a_store_already_reshaped_changes_nothing": {
           "seconds": 5.508,
           "weight": 5
         },
-        "src/blizzard/hub/store/migrations/tests/20261111_0900_repository_link_base_branch_test.py::test_an_existing_link_reads_a_null_base_branch": {
+        "src/winter_fleet/hub/store/migrations/tests/20261111_0900_repository_link_base_branch_test.py::test_an_existing_link_reads_a_null_base_branch": {
           "seconds": 0.793,
           "weight": 1
         },
-        "src/blizzard/hub/store/migrations/tests/20261111_0900_repository_link_base_branch_test.py::test_the_downgrade_restores_the_store_exactly": {
+        "src/winter_fleet/hub/store/migrations/tests/20261111_0900_repository_link_base_branch_test.py::test_the_downgrade_restores_the_store_exactly": {
           "seconds": 1.476,
           "weight": 1
         },
-        "src/blizzard/hub/store/migrations/tests/20261111_0900_repository_link_base_branch_test.py::test_the_new_column_matches_the_declared_schema": {
+        "src/winter_fleet/hub/store/migrations/tests/20261111_0900_repository_link_base_branch_test.py::test_the_new_column_matches_the_declared_schema": {
           "seconds": 0.131,
           "weight": 1
         },
-        "src/blizzard/hub/store/migrations/tests/20261111_1000_chunk_repository_targets_test.py::test_a_rerun_over_a_store_already_reshaped_changes_nothing": {
+        "src/winter_fleet/hub/store/migrations/tests/20261111_1000_chunk_repository_targets_test.py::test_a_rerun_over_a_store_already_reshaped_changes_nothing": {
           "seconds": 1.8,
           "weight": 2
         },
-        "src/blizzard/hub/store/migrations/tests/20261111_1000_chunk_repository_targets_test.py::test_the_downgrade_restores_the_store_exactly": {
+        "src/winter_fleet/hub/store/migrations/tests/20261111_1000_chunk_repository_targets_test.py::test_the_downgrade_restores_the_store_exactly": {
           "seconds": 2.639,
           "weight": 3
         },
-        "src/blizzard/hub/store/migrations/tests/20261111_1000_chunk_repository_targets_test.py::test_the_table_matches_the_declared_schema": {
+        "src/winter_fleet/hub/store/migrations/tests/20261111_1000_chunk_repository_targets_test.py::test_the_table_matches_the_declared_schema": {
           "seconds": 0.977,
           "weight": 1
         },
-        "src/blizzard/hub/store/migrations/tests/20261112_0900_hub_locks_test.py::test_a_rerun_over_a_store_already_reshaped_changes_nothing": {
+        "src/winter_fleet/hub/store/migrations/tests/20261112_0900_hub_locks_test.py::test_a_rerun_over_a_store_already_reshaped_changes_nothing": {
           "seconds": 1.179,
           "weight": 1
         },
-        "src/blizzard/hub/store/migrations/tests/20261112_0900_hub_locks_test.py::test_the_downgrade_restores_the_store_exactly": {
+        "src/winter_fleet/hub/store/migrations/tests/20261112_0900_hub_locks_test.py::test_the_downgrade_restores_the_store_exactly": {
           "seconds": 2.071,
           "weight": 2
         },
-        "src/blizzard/hub/store/migrations/tests/20261112_0900_hub_locks_test.py::test_the_table_is_seeded_with_one_row_per_hub_lock": {
+        "src/winter_fleet/hub/store/migrations/tests/20261112_0900_hub_locks_test.py::test_the_table_is_seeded_with_one_row_per_hub_lock": {
           "seconds": 0.676,
           "weight": 1
         },
-        "src/blizzard/hub/store/migrations/tests/20261112_0900_hub_settings_test.py::test_the_downgrade_restores_the_parent_store_and_keeps_tenant_data": {
+        "src/winter_fleet/hub/store/migrations/tests/20261112_0900_hub_settings_test.py::test_the_downgrade_restores_the_parent_store_and_keeps_tenant_data": {
           "seconds": 2.984,
           "weight": 3
         },
-        "src/blizzard/hub/store/migrations/tests/20261112_0900_repair_repository_targets_test.py::test_normal_store_and_downgrade_preserve_schema_and_data": {
+        "src/winter_fleet/hub/store/migrations/tests/20261112_0900_repair_repository_targets_test.py::test_normal_store_and_downgrade_preserve_schema_and_data": {
           "seconds": 2.097,
           "weight": 2
         },
-        "src/blizzard/hub/store/migrations/tests/20261112_0900_repair_repository_targets_test.py::test_repair_old_shape_and_repeat": {
+        "src/winter_fleet/hub/store/migrations/tests/20261112_0900_repair_repository_targets_test.py::test_repair_old_shape_and_repeat": {
           "seconds": 1.644,
           "weight": 2
         },
-        "src/blizzard/hub/store/migrations/tests/20261113_0900_credentials_test.py::test_a_rerun_over_a_store_already_reshaped_changes_nothing": {
+        "src/winter_fleet/hub/store/migrations/tests/20261113_0900_credentials_test.py::test_a_rerun_over_a_store_already_reshaped_changes_nothing": {
           "seconds": 1.792,
           "weight": 2
         },
-        "src/blizzard/hub/store/migrations/tests/20261113_0900_credentials_test.py::test_the_downgrade_restores_the_store_exactly": {
+        "src/winter_fleet/hub/store/migrations/tests/20261113_0900_credentials_test.py::test_the_downgrade_restores_the_store_exactly": {
           "seconds": 3.214,
           "weight": 3
         },
-        "src/blizzard/hub/store/migrations/tests/20261113_0900_credentials_test.py::test_the_touched_tables_match_the_declared_schema": {
+        "src/winter_fleet/hub/store/migrations/tests/20261113_0900_credentials_test.py::test_the_touched_tables_match_the_declared_schema": {
           "seconds": 1.543,
           "weight": 2
         },
-        "src/blizzard/hub/store/migrations/tests/20261113_0900_host_urls_test.py::test_a_pre_change_host_reads_as_its_one_url_or_none": {
+        "src/winter_fleet/hub/store/migrations/tests/20261113_0900_host_urls_test.py::test_a_pre_change_host_reads_as_its_one_url_or_none": {
           "seconds": 1.249,
           "weight": 1
         },
-        "src/blizzard/hub/store/migrations/tests/20261113_0900_host_urls_test.py::test_a_rerun_over_a_store_already_reshaped_changes_nothing": {
+        "src/winter_fleet/hub/store/migrations/tests/20261113_0900_host_urls_test.py::test_a_rerun_over_a_store_already_reshaped_changes_nothing": {
           "seconds": 1.804,
           "weight": 2
         },
-        "src/blizzard/hub/store/migrations/tests/20261113_0900_host_urls_test.py::test_the_downgrade_restores_the_store_exactly": {
+        "src/winter_fleet/hub/store/migrations/tests/20261113_0900_host_urls_test.py::test_the_downgrade_restores_the_store_exactly": {
           "seconds": 3.795,
           "weight": 3
         },
-        "src/blizzard/hub/store/migrations/tests/20261113_0900_host_urls_test.py::test_the_new_column_matches_the_declared_schema": {
+        "src/winter_fleet/hub/store/migrations/tests/20261113_0900_host_urls_test.py::test_the_new_column_matches_the_declared_schema": {
           "seconds": 0.135,
           "weight": 1
         },
-        "src/blizzard/hub/store/migrations/tests/20261113_0900_repair_hub_locks_test.py::test_existing_table_and_rows_survive_upgrade_downgrade_and_rerun": {
+        "src/winter_fleet/hub/store/migrations/tests/20261113_0900_repair_hub_locks_test.py::test_existing_table_and_rows_survive_upgrade_downgrade_and_rerun": {
           "seconds": 1.959,
           "weight": 2
         },
-        "src/blizzard/hub/store/migrations/tests/20261113_0900_repair_hub_locks_test.py::test_fresh_store_has_usable_locks": {
+        "src/winter_fleet/hub/store/migrations/tests/20261113_0900_repair_hub_locks_test.py::test_fresh_store_has_usable_locks": {
           "seconds": 0.03,
           "weight": 1
         },
-        "src/blizzard/hub/store/migrations/tests/20261113_0900_repair_hub_locks_test.py::test_old_stamped_store_is_repaired[20261111_0900_allow_no_ci]": {
+        "src/winter_fleet/hub/store/migrations/tests/20261113_0900_repair_hub_locks_test.py::test_old_stamped_store_is_repaired[20261111_0900_allow_no_ci]": {
           "seconds": 2.627,
           "weight": 3
         },
-        "src/blizzard/hub/store/migrations/tests/20261113_0900_repair_hub_locks_test.py::test_old_stamped_store_is_repaired[20261112_0900_repair_repository_targets]": {
+        "src/winter_fleet/hub/store/migrations/tests/20261113_0900_repair_hub_locks_test.py::test_old_stamped_store_is_repaired[20261112_0900_repair_repository_targets]": {
           "seconds": 2.95,
           "weight": 3
         },
-        "src/blizzard/hub/store/migrations/tests/20261113_1000_credential_carry_over_test.py::test_a_rerun_changes_nothing": {
+        "src/winter_fleet/hub/store/migrations/tests/20261113_1000_credential_carry_over_test.py::test_a_rerun_changes_nothing": {
           "seconds": 2.285,
           "weight": 2
         },
-        "src/blizzard/hub/store/migrations/tests/20261113_1000_credential_carry_over_test.py::test_a_retired_secret_yields_a_retired_credential_unless_an_enabled_referrer_names_it": {
+        "src/winter_fleet/hub/store/migrations/tests/20261113_1000_credential_carry_over_test.py::test_a_retired_secret_yields_a_retired_credential_unless_an_enabled_referrer_names_it": {
           "seconds": 1.538,
           "weight": 2
         },
-        "src/blizzard/hub/store/migrations/tests/20261113_1000_credential_carry_over_test.py::test_a_shared_secret_yields_one_credential_and_one_on_each_forge_distinct_in_slug": {
+        "src/winter_fleet/hub/store/migrations/tests/20261113_1000_credential_carry_over_test.py::test_a_shared_secret_yields_one_credential_and_one_on_each_forge_distinct_in_slug": {
           "seconds": 1.575,
           "weight": 2
         },
-        "src/blizzard/hub/store/migrations/tests/20261113_1000_credential_carry_over_test.py::test_a_work_source_without_a_secret_keeps_none": {
+        "src/winter_fleet/hub/store/migrations/tests/20261113_1000_credential_carry_over_test.py::test_a_work_source_without_a_secret_keeps_none": {
           "seconds": 1.506,
           "weight": 2
         },
-        "src/blizzard/hub/store/migrations/tests/20261113_1000_credential_carry_over_test.py::test_an_enabled_referrer_enables_the_retired_credential_it_names": {
+        "src/winter_fleet/hub/store/migrations/tests/20261113_1000_credential_carry_over_test.py::test_an_enabled_referrer_enables_the_retired_credential_it_names": {
           "seconds": 2.264,
           "weight": 2
         },
-        "src/blizzard/hub/store/migrations/tests/20261113_1000_credential_carry_over_test.py::test_every_credential_invariant_holds_after_the_revision": {
+        "src/winter_fleet/hub/store/migrations/tests/20261113_1000_credential_carry_over_test.py::test_every_credential_invariant_holds_after_the_revision": {
           "seconds": 1.759,
           "weight": 2
         },
-        "src/blizzard/hub/store/migrations/tests/20261113_1000_credential_carry_over_test.py::test_the_credential_a_door_created_is_linked_not_duplicated": {
+        "src/winter_fleet/hub/store/migrations/tests/20261113_1000_credential_carry_over_test.py::test_the_credential_a_door_created_is_linked_not_duplicated": {
           "seconds": 1.431,
           "weight": 1
         },
-        "src/blizzard/hub/store/migrations/tests/20261113_1000_credential_carry_over_test.py::test_the_downgrade_removes_only_what_it_created": {
+        "src/winter_fleet/hub/store/migrations/tests/20261113_1000_credential_carry_over_test.py::test_the_downgrade_removes_only_what_it_created": {
           "seconds": 2.474,
           "weight": 2
         },
-        "src/blizzard/hub/store/migrations/tests/20261114_0900_app_credentials_test.py::test_the_downgrade_is_refused_naming_an_app_credential_and_writes_nothing": {
+        "src/winter_fleet/hub/store/migrations/tests/20261114_0900_app_credentials_test.py::test_the_downgrade_is_refused_naming_an_app_credential_and_writes_nothing": {
           "seconds": 1.502,
           "weight": 2
         },
-        "src/blizzard/hub/store/migrations/tests/20261114_0900_app_credentials_test.py::test_the_downgrade_passes_once_no_app_credential_remains": {
+        "src/winter_fleet/hub/store/migrations/tests/20261114_0900_app_credentials_test.py::test_the_downgrade_passes_once_no_app_credential_remains": {
           "seconds": 1.57,
           "weight": 2
         },
-        "src/blizzard/hub/store/migrations/tests/20261114_0900_app_credentials_test.py::test_the_upgrade_changes_nothing": {
+        "src/winter_fleet/hub/store/migrations/tests/20261114_0900_app_credentials_test.py::test_the_upgrade_changes_nothing": {
           "seconds": 1.778,
           "weight": 2
         },
-        "src/blizzard/hub/store/migrations/tests/20261116_0900_egress_order_test.py::test_upgrade_rerun_and_downgrade": {
+        "src/winter_fleet/hub/store/migrations/tests/20261116_0900_egress_order_test.py::test_upgrade_rerun_and_downgrade": {
           "seconds": 1.554,
           "weight": 2
         },
-        "src/blizzard/hub/store/migrations/tests/20261117_0900_transition_reason_test.py::test_interrupted_upgrade_resumes_before_revision_stamp": {
+        "src/winter_fleet/hub/store/migrations/tests/20261117_0900_transition_reason_test.py::test_interrupted_upgrade_resumes_before_revision_stamp": {
           "seconds": 1.408,
           "weight": 1
         },
-        "src/blizzard/hub/store/migrations/tests/20261117_0900_transition_reason_test.py::test_populated_parent_upgrade_downgrade_upgrade": {
+        "src/winter_fleet/hub/store/migrations/tests/20261117_0900_transition_reason_test.py::test_populated_parent_upgrade_downgrade_upgrade": {
           "seconds": 2.077,
           "weight": 2
         },
-        "src/blizzard/hub/store/migrations/tests/20261129_0900_subscription_fingerprint_test.py::test_interrupted_upgrade_resumes_before_revision_stamp": {
+        "src/winter_fleet/hub/store/migrations/tests/20261129_0900_subscription_fingerprint_test.py::test_interrupted_upgrade_resumes_before_revision_stamp": {
           "seconds": 3.098,
           "weight": 3
         },
-        "src/blizzard/hub/store/migrations/tests/20261129_0900_subscription_fingerprint_test.py::test_populated_parent_upgrade_downgrade_upgrade": {
+        "src/winter_fleet/hub/store/migrations/tests/20261129_0900_subscription_fingerprint_test.py::test_populated_parent_upgrade_downgrade_upgrade": {
           "seconds": 4.421,
           "weight": 5
         },
-        "src/blizzard/hub/store/migrations/tests/20261206_0900_chunk_demand_test.py::test_populated_upgrade_and_old_writer": {
+        "src/winter_fleet/hub/store/migrations/tests/20261206_0900_chunk_demand_test.py::test_populated_upgrade_and_old_writer": {
           "seconds": 3.076,
           "weight": 3
         },
-        "src/blizzard/hub/store/migrations/tests/20261207_0900_transition_finish_order_indexes_test.py::test_upgrade_rerun_and_downgrade": {
+        "src/winter_fleet/hub/store/migrations/tests/20261207_0900_transition_finish_order_indexes_test.py::test_upgrade_rerun_and_downgrade": {
           "seconds": 3.438,
           "weight": 3
         },
-        "src/blizzard/runner/store/migrations/tests/20261111_1000_binding_targets_test.py::test_a_rerun_of_an_upgrade_that_already_ran_changes_nothing": {
+        "src/winter_fleet/runner/store/migrations/tests/20261111_1000_binding_targets_test.py::test_a_rerun_of_an_upgrade_that_already_ran_changes_nothing": {
           "seconds": 0.535,
           "weight": 1
         },
-        "src/blizzard/runner/store/migrations/tests/20261111_1000_binding_targets_test.py::test_the_downgrade_drops_the_table_and_a_reupgrade_creates_it_again": {
+        "src/winter_fleet/runner/store/migrations/tests/20261111_1000_binding_targets_test.py::test_the_downgrade_drops_the_table_and_a_reupgrade_creates_it_again": {
           "seconds": 0.692,
           "weight": 1
         },
-        "src/blizzard/runner/store/migrations/tests/20261111_1000_binding_targets_test.py::test_the_upgrade_creates_the_table_empty_and_keeps_every_binding": {
+        "src/winter_fleet/runner/store/migrations/tests/20261111_1000_binding_targets_test.py::test_the_upgrade_creates_the_table_empty_and_keeps_every_binding": {
           "seconds": 0.459,
           "weight": 1
         },
-        "src/blizzard/runner/store/migrations/tests/20261115_1000_runner_settings_test.py::test_upgrade_preserves_old_spawns_and_downgrade_reupgrade": {
+        "src/winter_fleet/runner/store/migrations/tests/20261115_1000_runner_settings_test.py::test_upgrade_preserves_old_spawns_and_downgrade_reupgrade": {
           "seconds": 0.823,
           "weight": 1
         },
-        "src/blizzard/runner/store/migrations/tests/20261115_1000_runner_settings_test.py::test_upgrade_reentry_keeps_settings": {
+        "src/winter_fleet/runner/store/migrations/tests/20261115_1000_runner_settings_test.py::test_upgrade_reentry_keeps_settings": {
           "seconds": 0.716,
           "weight": 1
         },
-        "src/blizzard/runner/store/migrations/tests/20261118_1000_host_settings_test.py::test_the_record_holds_one_row": {
+        "src/winter_fleet/runner/store/migrations/tests/20261118_1000_host_settings_test.py::test_the_record_holds_one_row": {
           "seconds": 0.43,
           "weight": 1
         },
-        "src/blizzard/runner/store/migrations/tests/20261118_1000_host_settings_test.py::test_upgrade_adds_empty_tables_and_downgrade_removes_them": {
+        "src/winter_fleet/runner/store/migrations/tests/20261118_1000_host_settings_test.py::test_upgrade_adds_empty_tables_and_downgrade_removes_them": {
           "seconds": 0.555,
           "weight": 1
         },
-        "src/blizzard/runner/store/migrations/tests/20261118_1000_host_settings_test.py::test_upgrade_reentry_keeps_settings": {
+        "src/winter_fleet/runner/store/migrations/tests/20261118_1000_host_settings_test.py::test_upgrade_reentry_keeps_settings": {
           "seconds": 0.54,
           "weight": 1
         },
-        "src/blizzard/runner/store/migrations/tests/20261118_1000_runner_hub_tokens_test.py::test_upgrade_downgrade_reupgrade_keeps_other_rows": {
+        "src/winter_fleet/runner/store/migrations/tests/20261118_1000_runner_hub_tokens_test.py::test_upgrade_downgrade_reupgrade_keeps_other_rows": {
           "seconds": 0.741,
           "weight": 1
         },
-        "src/blizzard/runner/store/migrations/tests/20261118_1000_runner_hub_tokens_test.py::test_upgrade_reentry_keeps_tokens": {
+        "src/winter_fleet/runner/store/migrations/tests/20261118_1000_runner_hub_tokens_test.py::test_upgrade_reentry_keeps_tokens": {
           "seconds": 0.837,
           "weight": 1
         },
-        "src/blizzard/runner/store/migrations/tests/20261119_1000_hosted_runners_test.py::test_upgrade_downgrade_reupgrade_keeps_other_rows": {
+        "src/winter_fleet/runner/store/migrations/tests/20261119_1000_hosted_runners_test.py::test_upgrade_downgrade_reupgrade_keeps_other_rows": {
           "seconds": 1.186,
           "weight": 1
         },
-        "src/blizzard/runner/store/migrations/tests/20261119_1000_hosted_runners_test.py::test_upgrade_reentry_keeps_hosted_rows": {
+        "src/winter_fleet/runner/store/migrations/tests/20261119_1000_hosted_runners_test.py::test_upgrade_reentry_keeps_hosted_rows": {
           "seconds": 0.905,
           "weight": 1
         },
-        "src/blizzard/runner/store/migrations/tests/20261120_1000_host_records_test.py::test_upgrade_downgrade_reupgrade_keeps_other_rows": {
+        "src/winter_fleet/runner/store/migrations/tests/20261120_1000_host_records_test.py::test_upgrade_downgrade_reupgrade_keeps_other_rows": {
           "seconds": 1.099,
           "weight": 1
         },
-        "src/blizzard/runner/store/migrations/tests/20261120_1000_host_records_test.py::test_upgrade_reentry_keeps_record_rows": {
+        "src/winter_fleet/runner/store/migrations/tests/20261120_1000_host_records_test.py::test_upgrade_reentry_keeps_record_rows": {
           "seconds": 0.987,
           "weight": 1
         },
-        "src/blizzard/runner/store/migrations/tests/20261124_1000_transcript_payload_bytes_test.py::test_a_rerun_of_an_upgrade_that_already_ran_changes_nothing": {
+        "src/winter_fleet/runner/store/migrations/tests/20261124_1000_transcript_payload_bytes_test.py::test_a_rerun_of_an_upgrade_that_already_ran_changes_nothing": {
           "seconds": 0.879,
           "weight": 1
         },
-        "src/blizzard/runner/store/migrations/tests/20261124_1000_transcript_payload_bytes_test.py::test_the_downgrade_drops_the_column_and_a_second_upgrade_restores_it": {
+        "src/winter_fleet/runner/store/migrations/tests/20261124_1000_transcript_payload_bytes_test.py::test_the_downgrade_drops_the_column_and_a_second_upgrade_restores_it": {
           "seconds": 1.105,
           "weight": 1
         },
-        "src/blizzard/runner/store/migrations/tests/20261124_1000_transcript_payload_bytes_test.py::test_the_upgrade_fills_every_pending_and_acked_row_with_its_payload_byte_length": {
+        "src/winter_fleet/runner/store/migrations/tests/20261124_1000_transcript_payload_bytes_test.py::test_the_upgrade_fills_every_pending_and_acked_row_with_its_payload_byte_length": {
           "seconds": 0.687,
           "weight": 1
         },
-        "src/blizzard/runner/store/migrations/tests/20261206_1000_binding_recovery_test.py::test_upgrade_downgrade_and_rerun": {
+        "src/winter_fleet/runner/store/migrations/tests/20261206_1000_binding_recovery_test.py::test_upgrade_downgrade_and_rerun": {
           "seconds": 1.089,
           "weight": 1
         },
-        "src/blizzard/runner/store/migrations/tests/20261207_1000_binding_release_test.py::test_upgrade_downgrade_and_rerun": {
+        "src/winter_fleet/runner/store/migrations/tests/20261207_1000_binding_release_test.py::test_upgrade_downgrade_and_rerun": {
           "seconds": 0.719,
           "weight": 1
         },
@@ -38224,19 +38224,19 @@
           "seconds": 0.028,
           "weight": 1
         },
-        "tests/component/test_route_clause_rule.py::test_every_audited_spelling_is_rejected_in_each_cli_directory[src/blizzard/hub/cli/sample.py]": {
+        "tests/component/test_route_clause_rule.py::test_every_audited_spelling_is_rejected_in_each_cli_directory[src/winter_fleet/hub/cli/sample.py]": {
           "seconds": 0.001,
           "weight": 1
         },
-        "tests/component/test_route_clause_rule.py::test_every_audited_spelling_is_rejected_in_each_cli_directory[src/blizzard/runner/cli/sample.py]": {
+        "tests/component/test_route_clause_rule.py::test_every_audited_spelling_is_rejected_in_each_cli_directory[src/winter_fleet/runner/cli/sample.py]": {
           "seconds": 0.001,
           "weight": 1
         },
-        "tests/component/test_route_clause_rule.py::test_near_misses_and_status_handling_pass_in_each_cli_directory[src/blizzard/hub/cli/sample.py]": {
+        "tests/component/test_route_clause_rule.py::test_near_misses_and_status_handling_pass_in_each_cli_directory[src/winter_fleet/hub/cli/sample.py]": {
           "seconds": 0.001,
           "weight": 1
         },
-        "tests/component/test_route_clause_rule.py::test_near_misses_and_status_handling_pass_in_each_cli_directory[src/blizzard/runner/cli/sample.py]": {
+        "tests/component/test_route_clause_rule.py::test_near_misses_and_status_handling_pass_in_each_cli_directory[src/winter_fleet/runner/cli/sample.py]": {
           "seconds": 0.001,
           "weight": 1
         },
@@ -38244,11 +38244,11 @@
           "seconds": 0.001,
           "weight": 1
         },
-        "tests/component/test_route_clause_rule.py::test_the_other_blizzard_rules_still_fire_in_the_cli_directories[src/blizzard/hub/cli/sample.py]": {
+        "tests/component/test_route_clause_rule.py::test_the_other_blizzard_rules_still_fire_in_the_cli_directories[src/winter_fleet/hub/cli/sample.py]": {
           "seconds": 0.001,
           "weight": 1
         },
-        "tests/component/test_route_clause_rule.py::test_the_other_blizzard_rules_still_fire_in_the_cli_directories[src/blizzard/runner/cli/sample.py]": {
+        "tests/component/test_route_clause_rule.py::test_the_other_blizzard_rules_still_fire_in_the_cli_directories[src/winter_fleet/runner/cli/sample.py]": {
           "seconds": 0.001,
           "weight": 1
         },
@@ -38468,47 +38468,47 @@
           "seconds": 0.015,
           "weight": 1
         },
-        "tests/component/test_ui_surface_rule.py::test_every_ui_surface_word_is_rejected_in_each_shared_seam[src/blizzard/auth_core/sample.py]": {
+        "tests/component/test_ui_surface_rule.py::test_every_ui_surface_word_is_rejected_in_each_shared_seam[src/winter_fleet/auth_core/sample.py]": {
           "seconds": 0.001,
           "weight": 1
         },
-        "tests/component/test_ui_surface_rule.py::test_every_ui_surface_word_is_rejected_in_each_shared_seam[src/blizzard/foundation/nested/sample.py]": {
+        "tests/component/test_ui_surface_rule.py::test_every_ui_surface_word_is_rejected_in_each_shared_seam[src/winter_fleet/foundation/nested/sample.py]": {
           "seconds": 0.001,
           "weight": 1
         },
-        "tests/component/test_ui_surface_rule.py::test_every_ui_surface_word_is_rejected_in_each_shared_seam[src/blizzard/foundation/sample.py]": {
+        "tests/component/test_ui_surface_rule.py::test_every_ui_surface_word_is_rejected_in_each_shared_seam[src/winter_fleet/foundation/sample.py]": {
           "seconds": 0.001,
           "weight": 1
         },
-        "tests/component/test_ui_surface_rule.py::test_every_ui_surface_word_is_rejected_in_each_shared_seam[src/blizzard/wire/sample.py]": {
+        "tests/component/test_ui_surface_rule.py::test_every_ui_surface_word_is_rejected_in_each_shared_seam[src/winter_fleet/wire/sample.py]": {
           "seconds": 0.001,
           "weight": 1
         },
-        "tests/component/test_ui_surface_rule.py::test_neutral_prose_and_code_literals_pass_in_each_shared_seam[src/blizzard/auth_core/sample.py]": {
+        "tests/component/test_ui_surface_rule.py::test_neutral_prose_and_code_literals_pass_in_each_shared_seam[src/winter_fleet/auth_core/sample.py]": {
           "seconds": 0.001,
           "weight": 1
         },
-        "tests/component/test_ui_surface_rule.py::test_neutral_prose_and_code_literals_pass_in_each_shared_seam[src/blizzard/foundation/nested/sample.py]": {
+        "tests/component/test_ui_surface_rule.py::test_neutral_prose_and_code_literals_pass_in_each_shared_seam[src/winter_fleet/foundation/nested/sample.py]": {
           "seconds": 0.001,
           "weight": 1
         },
-        "tests/component/test_ui_surface_rule.py::test_neutral_prose_and_code_literals_pass_in_each_shared_seam[src/blizzard/foundation/sample.py]": {
+        "tests/component/test_ui_surface_rule.py::test_neutral_prose_and_code_literals_pass_in_each_shared_seam[src/winter_fleet/foundation/sample.py]": {
           "seconds": 0.001,
           "weight": 1
         },
-        "tests/component/test_ui_surface_rule.py::test_neutral_prose_and_code_literals_pass_in_each_shared_seam[src/blizzard/wire/sample.py]": {
+        "tests/component/test_ui_surface_rule.py::test_neutral_prose_and_code_literals_pass_in_each_shared_seam[src/winter_fleet/wire/sample.py]": {
           "seconds": 0.001,
           "weight": 1
         },
-        "tests/component/test_ui_surface_rule.py::test_ui_surface_words_are_allowed_outside_the_shared_seams[src/blizzard/cli/sample.py]": {
+        "tests/component/test_ui_surface_rule.py::test_ui_surface_words_are_allowed_outside_the_shared_seams[src/winter_fleet/cli/sample.py]": {
           "seconds": 0.001,
           "weight": 1
         },
-        "tests/component/test_ui_surface_rule.py::test_ui_surface_words_are_allowed_outside_the_shared_seams[src/blizzard/hub/sample.py]": {
+        "tests/component/test_ui_surface_rule.py::test_ui_surface_words_are_allowed_outside_the_shared_seams[src/winter_fleet/hub/sample.py]": {
           "seconds": 0.001,
           "weight": 1
         },
-        "tests/component/test_ui_surface_rule.py::test_ui_surface_words_are_allowed_outside_the_shared_seams[src/blizzard/runner/sample.py]": {
+        "tests/component/test_ui_surface_rule.py::test_ui_surface_words_are_allowed_outside_the_shared_seams[src/winter_fleet/runner/sample.py]": {
           "seconds": 0.001,
           "weight": 1
         },
@@ -40856,27 +40856,27 @@
           "seconds": 0.004,
           "weight": 1
         },
-        "tests/guards/test_container_boundaries.py::test_the_wiring_gate_fails_a_runner_module_registering_outside_wiring[from blizzard.foundation.registry import interface\\n]": {
+        "tests/guards/test_container_boundaries.py::test_the_wiring_gate_fails_a_runner_module_registering_outside_wiring[from winter_fleet.foundation.registry import interface\\n]": {
           "seconds": 0.003,
           "weight": 1
         },
-        "tests/guards/test_container_boundaries.py::test_the_wiring_gate_fails_a_runner_module_registering_outside_wiring[from blizzard.foundation.registry.interface import *\\n]": {
+        "tests/guards/test_container_boundaries.py::test_the_wiring_gate_fails_a_runner_module_registering_outside_wiring[from winter_fleet.foundation.registry.interface import *\\n]": {
           "seconds": 0.003,
           "weight": 1
         },
-        "tests/guards/test_container_boundaries.py::test_the_wiring_gate_fails_a_runner_module_registering_outside_wiring[from blizzard.foundation.registry.interface import Lifetime, Ref\\n]": {
+        "tests/guards/test_container_boundaries.py::test_the_wiring_gate_fails_a_runner_module_registering_outside_wiring[from winter_fleet.foundation.registry.interface import Lifetime, Ref\\n]": {
           "seconds": 0.003,
           "weight": 1
         },
-        "tests/guards/test_container_boundaries.py::test_the_wiring_gate_fails_a_runner_module_registering_outside_wiring[from blizzard.foundation.registry.interface import Registry\\n]": {
+        "tests/guards/test_container_boundaries.py::test_the_wiring_gate_fails_a_runner_module_registering_outside_wiring[from winter_fleet.foundation.registry.interface import Registry\\n]": {
           "seconds": 0.003,
           "weight": 1
         },
-        "tests/guards/test_container_boundaries.py::test_the_wiring_gate_fails_a_runner_module_registering_outside_wiring[from blizzard.foundation.registry.interface import port as role\\n]": {
+        "tests/guards/test_container_boundaries.py::test_the_wiring_gate_fails_a_runner_module_registering_outside_wiring[from winter_fleet.foundation.registry.interface import port as role\\n]": {
           "seconds": 0.003,
           "weight": 1
         },
-        "tests/guards/test_container_boundaries.py::test_the_wiring_gate_fails_a_runner_module_registering_outside_wiring[import blizzard.foundation.registry.interface\\n]": {
+        "tests/guards/test_container_boundaries.py::test_the_wiring_gate_fails_a_runner_module_registering_outside_wiring[import winter_fleet.foundation.registry.interface\\n]": {
           "seconds": 0.003,
           "weight": 1
         },
@@ -41716,11 +41716,11 @@
           "seconds": 0.005,
           "weight": 1
         },
-        "tests/guards/test_landing_policy_dispatch.py::test_planted_concrete_dispatch_is_caught[actions/land.py-from blizzard.foundation.landing_policy import LandingPolicy as LP\\nheld = LP.PARK-LandingPolicy.PARK]": {
+        "tests/guards/test_landing_policy_dispatch.py::test_planted_concrete_dispatch_is_caught[actions/land.py-from winter_fleet.foundation.landing_policy import LandingPolicy as LP\\nheld = LP.PARK-LandingPolicy.PARK]": {
           "seconds": 0.011,
           "weight": 1
         },
-        "tests/guards/test_landing_policy_dispatch.py::test_planted_concrete_dispatch_is_caught[actions/land.py-from blizzard.hub.delivery.actions.landing.park import Park as Watch\\nwatcher = Watch()-Park()]": {
+        "tests/guards/test_landing_policy_dispatch.py::test_planted_concrete_dispatch_is_caught[actions/land.py-from winter_fleet.hub.delivery.actions.landing.park import Park as Watch\\nwatcher = Watch()-Park()]": {
           "seconds": 0.008,
           "weight": 1
         },
@@ -41776,15 +41776,15 @@
           "seconds": 0.303,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_adapter_isolation_admits_wiring_roots_and_own_adapter[runner/api/x.py-from blizzard.runner.harness.core import X]": {
+        "tests/guards/test_layering.py::test_adapter_isolation_admits_wiring_roots_and_own_adapter[runner/api/x.py-from winter_fleet.runner.harness.core import X]": {
           "seconds": 0.015,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_adapter_isolation_admits_wiring_roots_and_own_adapter[runner/api/x.py-from blizzard.runner.harness.wiring import X]": {
+        "tests/guards/test_layering.py::test_adapter_isolation_admits_wiring_roots_and_own_adapter[runner/api/x.py-from winter_fleet.runner.harness.wiring import X]": {
           "seconds": 0.015,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_adapter_isolation_admits_wiring_roots_and_own_adapter[runner/composition.py-from blizzard.runner.harness.claude_code.section import X]": {
+        "tests/guards/test_layering.py::test_adapter_isolation_admits_wiring_roots_and_own_adapter[runner/composition.py-from winter_fleet.runner.harness.claude_code.section import X]": {
           "seconds": 0.018,
           "weight": 1
         },
@@ -41792,15 +41792,15 @@
           "seconds": 0.014,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_adapter_isolation_admits_wiring_roots_and_own_adapter[runner/harness/opencode/a.py-from blizzard.runner.harness.core import X]": {
+        "tests/guards/test_layering.py::test_adapter_isolation_admits_wiring_roots_and_own_adapter[runner/harness/opencode/a.py-from winter_fleet.runner.harness.core import X]": {
           "seconds": 0.014,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_adapter_isolation_admits_wiring_roots_and_own_adapter[runner/harness/opencode/compatibility/x.py-from blizzard.runner.harness.opencode import paths]": {
+        "tests/guards/test_layering.py::test_adapter_isolation_admits_wiring_roots_and_own_adapter[runner/harness/opencode/compatibility/x.py-from winter_fleet.runner.harness.opencode import paths]": {
           "seconds": 0.016,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_adapter_isolation_admits_wiring_roots_and_own_adapter[runner/harness/opencode_v2/a.py-from blizzard.runner.harness.opencode.section import X]": {
+        "tests/guards/test_layering.py::test_adapter_isolation_admits_wiring_roots_and_own_adapter[runner/harness/opencode_v2/a.py-from winter_fleet.runner.harness.opencode.section import X]": {
           "seconds": 0.014,
           "weight": 1
         },
@@ -41808,19 +41808,19 @@
           "seconds": 0.017,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_adapter_isolation_admits_wiring_roots_and_own_adapter[runner/harness/wiring.py-from blizzard.runner.harness.opencode.a import X]": {
+        "tests/guards/test_layering.py::test_adapter_isolation_admits_wiring_roots_and_own_adapter[runner/harness/wiring.py-from winter_fleet.runner.harness.opencode.a import X]": {
           "seconds": 0.017,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_adapter_isolation_catches_every_breach[runner/api/x.py-import blizzard.runner.harness.claude_code.section-adapter named outside]": {
+        "tests/guards/test_layering.py::test_adapter_isolation_catches_every_breach[runner/api/x.py-import winter_fleet.runner.harness.claude_code.section-adapter named outside]": {
           "seconds": 0.032,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_adapter_isolation_catches_every_breach[runner/harness/claude_code/section.py-from blizzard.runner.harness import wiring--> wiring]": {
+        "tests/guards/test_layering.py::test_adapter_isolation_catches_every_breach[runner/harness/claude_code/section.py-from winter_fleet.runner.harness import wiring--> wiring]": {
           "seconds": 0.018,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_adapter_isolation_catches_every_breach[runner/harness/claude_code/section.py-from blizzard.runner.harness.wiring import X--> wiring]": {
+        "tests/guards/test_layering.py::test_adapter_isolation_catches_every_breach[runner/harness/claude_code/section.py-from winter_fleet.runner.harness.wiring import X--> wiring]": {
           "seconds": 0.018,
           "weight": 1
         },
@@ -41832,19 +41832,19 @@
           "seconds": 0.02,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_adapter_isolation_catches_every_breach[runner/harness/core.py-from blizzard.runner.harness import claude_code-adapter named outside]": {
+        "tests/guards/test_layering.py::test_adapter_isolation_catches_every_breach[runner/harness/core.py-from winter_fleet.runner.harness import claude_code-adapter named outside]": {
           "seconds": 0.013,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_adapter_isolation_catches_every_breach[runner/harness/core.py-from blizzard.runner.harness.opencode.a import X-adapter named outside]": {
+        "tests/guards/test_layering.py::test_adapter_isolation_catches_every_breach[runner/harness/core.py-from winter_fleet.runner.harness.opencode.a import X-adapter named outside]": {
           "seconds": 0.011,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_adapter_isolation_catches_every_breach[runner/harness/core.py-from blizzard.runner.loop.steps import X-harness -> loop]": {
+        "tests/guards/test_layering.py::test_adapter_isolation_catches_every_breach[runner/harness/core.py-from winter_fleet.runner.loop.steps import X-harness -> loop]": {
           "seconds": 0.019,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_adapter_isolation_catches_every_breach[runner/harness/core.py-from blizzard.runner.loop_wiring import X-harness -> loop]": {
+        "tests/guards/test_layering.py::test_adapter_isolation_catches_every_breach[runner/harness/core.py-from winter_fleet.runner.loop_wiring import X-harness -> loop]": {
           "seconds": 0.015,
           "weight": 1
         },
@@ -41856,15 +41856,15 @@
           "seconds": 0.019,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_adapter_isolation_catches_every_breach[runner/harness/opencode/a.py-from blizzard.runner import loop-harness -> loop]": {
+        "tests/guards/test_layering.py::test_adapter_isolation_catches_every_breach[runner/harness/opencode/a.py-from winter_fleet.runner import loop-harness -> loop]": {
           "seconds": 0.018,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_adapter_isolation_catches_every_breach[runner/harness/opencode/a.py-from blizzard.runner.harness.claude_code.section import X-other adapter]": {
+        "tests/guards/test_layering.py::test_adapter_isolation_catches_every_breach[runner/harness/opencode/a.py-from winter_fleet.runner.harness.claude_code.section import X-other adapter]": {
           "seconds": 0.04,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_adapter_isolation_catches_every_breach[runner/harness/opencode/a.py-from blizzard.runner.harness.opencode_v2.a import X-other adapter]": {
+        "tests/guards/test_layering.py::test_adapter_isolation_catches_every_breach[runner/harness/opencode/a.py-from winter_fleet.runner.harness.opencode_v2.a import X-other adapter]": {
           "seconds": 0.019,
           "weight": 1
         },
@@ -41872,11 +41872,11 @@
           "seconds": 0.023,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_adapter_isolation_catches_every_breach[runner/harness/opencode_v2/a.py-from blizzard.runner.harness.claude_code.section import X-other adapter]": {
+        "tests/guards/test_layering.py::test_adapter_isolation_catches_every_breach[runner/harness/opencode_v2/a.py-from winter_fleet.runner.harness.claude_code.section import X-other adapter]": {
           "seconds": 0.021,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_adapter_isolation_catches_every_breach[runner/harness/opencode_v2/a.py-from blizzard.runner.harness.opencode.paths import X-other adapter]": {
+        "tests/guards/test_layering.py::test_adapter_isolation_catches_every_breach[runner/harness/opencode_v2/a.py-from winter_fleet.runner.harness.opencode.paths import X-other adapter]": {
           "seconds": 0.02,
           "weight": 1
         },
@@ -42048,11 +42048,11 @@
           "seconds": 2.412,
           "weight": 2
         },
-        "tests/guards/test_layering.py::test_domain_layer_check_counts_every_import_form[__init__.py-from blizzard.hub.domain.chunk.model import X-True]": {
+        "tests/guards/test_layering.py::test_domain_layer_check_counts_every_import_form[__init__.py-from winter_fleet.hub.domain.chunk.model import X-True]": {
           "seconds": 0.012,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_domain_layer_check_counts_every_import_form[chunk/ports.py-def f():\\n    from blizzard.hub.domain.garden.run import Y-True]": {
+        "tests/guards/test_layering.py::test_domain_layer_check_counts_every_import_form[chunk/ports.py-def f():\\n    from winter_fleet.hub.domain.garden.run import Y-True]": {
           "seconds": 0.012,
           "weight": 1
         },
@@ -42072,59 +42072,59 @@
           "seconds": 0.013,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_domain_layer_check_counts_every_import_form[chunk/ports.py-from blizzard.hub import config-True]": {
+        "tests/guards/test_layering.py::test_domain_layer_check_counts_every_import_form[chunk/ports.py-from winter_fleet.hub import config-True]": {
           "seconds": 0.011,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_domain_layer_check_counts_every_import_form[chunk/ports.py-from blizzard.hub.delivery.hub_node import HubNodeRouter-True]": {
+        "tests/guards/test_layering.py::test_domain_layer_check_counts_every_import_form[chunk/ports.py-from winter_fleet.hub.delivery.hub_node import HubNodeRouter-True]": {
           "seconds": 0.011,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_domain_layer_check_counts_every_import_form[chunk/ports.py-from blizzard.hub.domain import garden-True]": {
+        "tests/guards/test_layering.py::test_domain_layer_check_counts_every_import_form[chunk/ports.py-from winter_fleet.hub.domain import garden-True]": {
           "seconds": 0.013,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_domain_layer_check_counts_every_import_form[chunk/ports.py-from blizzard.hub.domain import kernel-False]": {
+        "tests/guards/test_layering.py::test_domain_layer_check_counts_every_import_form[chunk/ports.py-from winter_fleet.hub.domain import kernel-False]": {
           "seconds": 0.013,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_domain_layer_check_counts_every_import_form[chunk/ports.py-from blizzard.hub.domain.chunk.model import X-False]": {
+        "tests/guards/test_layering.py::test_domain_layer_check_counts_every_import_form[chunk/ports.py-from winter_fleet.hub.domain.chunk.model import X-False]": {
           "seconds": 0.012,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_domain_layer_check_counts_every_import_form[chunk/ports.py-from blizzard.hub.domain.garden import run-True]": {
+        "tests/guards/test_layering.py::test_domain_layer_check_counts_every_import_form[chunk/ports.py-from winter_fleet.hub.domain.garden import run-True]": {
           "seconds": 0.012,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_domain_layer_check_counts_every_import_form[chunk/ports.py-from blizzard.hub.domain.garden.run import Y-True]": {
+        "tests/guards/test_layering.py::test_domain_layer_check_counts_every_import_form[chunk/ports.py-from winter_fleet.hub.domain.garden.run import Y-True]": {
           "seconds": 0.012,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_domain_layer_check_counts_every_import_form[chunk/ports.py-from blizzard.hub.domain.kernel.unset import UNSET-False]": {
+        "tests/guards/test_layering.py::test_domain_layer_check_counts_every_import_form[chunk/ports.py-from winter_fleet.hub.domain.kernel.unset import UNSET-False]": {
           "seconds": 0.012,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_domain_layer_check_counts_every_import_form[chunk/ports.py-from typing import TYPE_CHECKING\\nif TYPE_CHECKING:\\n    from blizzard.hub.domain.garden.run import Y-True]": {
+        "tests/guards/test_layering.py::test_domain_layer_check_counts_every_import_form[chunk/ports.py-from typing import TYPE_CHECKING\\nif TYPE_CHECKING:\\n    from winter_fleet.hub.domain.garden.run import Y-True]": {
           "seconds": 0.012,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_domain_layer_check_counts_every_import_form[chunk/ports.py-import blizzard.hub.config-True]": {
+        "tests/guards/test_layering.py::test_domain_layer_check_counts_every_import_form[chunk/ports.py-import winter_fleet.hub.config-True]": {
           "seconds": 0.013,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_domain_layer_check_counts_every_import_form[chunk/ports.py-import blizzard.hub.domain-True]": {
+        "tests/guards/test_layering.py::test_domain_layer_check_counts_every_import_form[chunk/ports.py-import winter_fleet.hub.domain-True]": {
           "seconds": 0.012,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_domain_layer_check_counts_every_import_form[chunk/ports.py-import blizzard.hub.domain.garden.run-True]": {
+        "tests/guards/test_layering.py::test_domain_layer_check_counts_every_import_form[chunk/ports.py-import winter_fleet.hub.domain.garden.run-True]": {
           "seconds": 0.012,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_domain_layer_check_counts_every_import_form[garden/ports.py-def f():\\n    from blizzard.hub.domain.chunk.model import X-False]": {
+        "tests/guards/test_layering.py::test_domain_layer_check_counts_every_import_form[garden/ports.py-def f():\\n    from winter_fleet.hub.domain.chunk.model import X-False]": {
           "seconds": 0.013,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_domain_layer_check_counts_every_import_form[garden/ports.py-from blizzard.hub.domain.config.legacy_keys import Z-False]": {
+        "tests/guards/test_layering.py::test_domain_layer_check_counts_every_import_form[garden/ports.py-from winter_fleet.hub.domain.config.legacy_keys import Z-False]": {
           "seconds": 0.011,
           "weight": 1
         },
@@ -42132,7 +42132,7 @@
           "seconds": 0.012,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_domain_layer_check_counts_every_import_form[newpkg/mod.py-from blizzard.hub.domain.chunk.model import X-True]": {
+        "tests/guards/test_layering.py::test_domain_layer_check_counts_every_import_form[newpkg/mod.py-from winter_fleet.hub.domain.chunk.model import X-True]": {
           "seconds": 0.012,
           "weight": 1
         },
@@ -42204,63 +42204,63 @@
           "seconds": 0.011,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_domain_second_spelling_check_flags_an_import_through_an_importer[src/blizzard/hub/api/chunks.py-from ..domain.operations.queue import ChunkNotFound\\n-True]": {
+        "tests/guards/test_layering.py::test_domain_second_spelling_check_flags_an_import_through_an_importer[src/winter_fleet/hub/api/chunks.py-from ..domain.operations.queue import ChunkNotFound\\n-True]": {
           "seconds": 0.011,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_domain_second_spelling_check_flags_an_import_through_an_importer[src/blizzard/hub/domain/operations/run.py-from ..chunk.errors import ChunkNotFound\\n-False]": {
+        "tests/guards/test_layering.py::test_domain_second_spelling_check_flags_an_import_through_an_importer[src/winter_fleet/hub/domain/operations/run.py-from ..chunk.errors import ChunkNotFound\\n-False]": {
           "seconds": 0.01,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_domain_second_spelling_check_flags_an_import_through_an_importer[src/blizzard/hub/domain/operations/run.py-from .queue import ChunkNotFound\\n-True]": {
+        "tests/guards/test_layering.py::test_domain_second_spelling_check_flags_an_import_through_an_importer[src/winter_fleet/hub/domain/operations/run.py-from .queue import ChunkNotFound\\n-True]": {
           "seconds": 0.011,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_domain_second_spelling_check_flags_an_import_through_an_importer[tests/test_queue.py-def f():\\n    from blizzard.hub.domain.operations.queue import ChunkNotFound\\n-True]": {
+        "tests/guards/test_layering.py::test_domain_second_spelling_check_flags_an_import_through_an_importer[tests/test_queue.py-def f():\\n    from winter_fleet.hub.domain.operations.queue import ChunkNotFound\\n-True]": {
           "seconds": 0.01,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_domain_second_spelling_check_flags_an_import_through_an_importer[tests/test_queue.py-from blizzard.foundation.ids import Id\\n-False]": {
+        "tests/guards/test_layering.py::test_domain_second_spelling_check_flags_an_import_through_an_importer[tests/test_queue.py-from winter_fleet.foundation.ids import Id\\n-False]": {
           "seconds": 0.01,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_domain_second_spelling_check_flags_an_import_through_an_importer[tests/test_queue.py-from blizzard.hub.domain.chunk.errors import ChunkNotFound\\n-False]": {
+        "tests/guards/test_layering.py::test_domain_second_spelling_check_flags_an_import_through_an_importer[tests/test_queue.py-from winter_fleet.hub.domain.chunk.errors import ChunkNotFound\\n-False]": {
           "seconds": 0.01,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_domain_second_spelling_check_flags_an_import_through_an_importer[tests/test_queue.py-from blizzard.hub.domain.operations import queue\\n-False]": {
+        "tests/guards/test_layering.py::test_domain_second_spelling_check_flags_an_import_through_an_importer[tests/test_queue.py-from winter_fleet.hub.domain.operations import queue\\n-False]": {
           "seconds": 0.011,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_domain_second_spelling_check_flags_an_import_through_an_importer[tests/test_queue.py-from blizzard.hub.domain.operations.queue import ChunkNotFound\\n-True]": {
+        "tests/guards/test_layering.py::test_domain_second_spelling_check_flags_an_import_through_an_importer[tests/test_queue.py-from winter_fleet.hub.domain.operations.queue import ChunkNotFound\\n-True]": {
           "seconds": 0.01,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_domain_second_spelling_check_flags_an_import_through_an_importer[tests/test_queue.py-from blizzard.hub.domain.operations.queue import Computed\\n-False]": {
+        "tests/guards/test_layering.py::test_domain_second_spelling_check_flags_an_import_through_an_importer[tests/test_queue.py-from winter_fleet.hub.domain.operations.queue import Computed\\n-False]": {
           "seconds": 0.011,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_domain_second_spelling_check_flags_an_import_through_an_importer[tests/test_queue.py-from blizzard.hub.domain.operations.queue import GroupService\\n-False]": {
+        "tests/guards/test_layering.py::test_domain_second_spelling_check_flags_an_import_through_an_importer[tests/test_queue.py-from winter_fleet.hub.domain.operations.queue import GroupService\\n-False]": {
           "seconds": 0.011,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_domain_second_spelling_check_flags_an_import_through_an_importer[tests/test_queue.py-from blizzard.hub.domain.operations.queue import Id\\n-True]": {
+        "tests/guards/test_layering.py::test_domain_second_spelling_check_flags_an_import_through_an_importer[tests/test_queue.py-from winter_fleet.hub.domain.operations.queue import Id\\n-True]": {
           "seconds": 0.012,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_domain_second_spelling_check_flags_an_import_through_an_importer[tests/test_queue.py-from blizzard.hub.domain.operations.queue import Missing\\n-True]": {
+        "tests/guards/test_layering.py::test_domain_second_spelling_check_flags_an_import_through_an_importer[tests/test_queue.py-from winter_fleet.hub.domain.operations.queue import Missing\\n-True]": {
           "seconds": 0.011,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_domain_second_spelling_check_flags_an_import_through_an_importer[tests/test_queue.py-from blizzard.hub.domain.operations.queue import RenamedAssign\\n-True]": {
+        "tests/guards/test_layering.py::test_domain_second_spelling_check_flags_an_import_through_an_importer[tests/test_queue.py-from winter_fleet.hub.domain.operations.queue import RenamedAssign\\n-True]": {
           "seconds": 0.012,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_domain_second_spelling_check_flags_an_import_through_an_importer[tests/test_queue.py-from blizzard.hub.domain.operations.queue import RenamedTypeAlias\\n-True]": {
+        "tests/guards/test_layering.py::test_domain_second_spelling_check_flags_an_import_through_an_importer[tests/test_queue.py-from winter_fleet.hub.domain.operations.queue import RenamedTypeAlias\\n-True]": {
           "seconds": 0.01,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_domain_second_spelling_check_flags_an_import_through_an_importer[tests/test_queue.py-from blizzard.hub.domain.operations.queue import chunk_errors\\n-True]": {
+        "tests/guards/test_layering.py::test_domain_second_spelling_check_flags_an_import_through_an_importer[tests/test_queue.py-from winter_fleet.hub.domain.operations.queue import chunk_errors\\n-True]": {
           "seconds": 0.01,
           "weight": 1
         },
@@ -42388,7 +42388,7 @@
           "seconds": 0.003,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_fact_insert_check_catches_a_bypass[runner/store/internal/lease_record_store.py-from blizzard.runner.store.schema import leases as ls\\ndef f(s):\\n    return s.insert_rows(ls, [])\\n]": {
+        "tests/guards/test_layering.py::test_fact_insert_check_catches_a_bypass[runner/store/internal/lease_record_store.py-from winter_fleet.runner.store.schema import leases as ls\\ndef f(s):\\n    return s.insert_rows(ls, [])\\n]": {
           "seconds": 0.003,
           "weight": 1
         },
@@ -42412,11 +42412,11 @@
           "seconds": 13.798,
           "weight": 13
         },
-        "tests/guards/test_layering.py::test_flat_seam_check_admits_helpers_wiring_and_roots[hub/app.py-from blizzard.hub.forge.internal.alpha import X]": {
+        "tests/guards/test_layering.py::test_flat_seam_check_admits_helpers_wiring_and_roots[hub/app.py-from winter_fleet.hub.forge.internal.alpha import X]": {
           "seconds": 0.011,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_flat_seam_check_admits_helpers_wiring_and_roots[hub/forge/internal/alpha.py-from blizzard.hub.forge.internal.shared import X]": {
+        "tests/guards/test_layering.py::test_flat_seam_check_admits_helpers_wiring_and_roots[hub/forge/internal/alpha.py-from winter_fleet.hub.forge.internal.shared import X]": {
           "seconds": 0.012,
           "weight": 1
         },
@@ -42428,15 +42428,15 @@
           "seconds": 0.011,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_flat_seam_check_admits_helpers_wiring_and_roots[hub/forge/rates.py-from blizzard.hub.forge.internal.shared import X]": {
+        "tests/guards/test_layering.py::test_flat_seam_check_admits_helpers_wiring_and_roots[hub/forge/rates.py-from winter_fleet.hub.forge.internal.shared import X]": {
           "seconds": 0.011,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_flat_seam_check_admits_helpers_wiring_and_roots[hub/forge/web.py-from blizzard.hub.forge.internal.beta import X]": {
+        "tests/guards/test_layering.py::test_flat_seam_check_admits_helpers_wiring_and_roots[hub/forge/web.py-from winter_fleet.hub.forge.internal.beta import X]": {
           "seconds": 0.01,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_flat_seam_check_catches_every_breach[hub/api/x.py-from blizzard.hub.forge.internal.beta import X-adapter named outside]": {
+        "tests/guards/test_layering.py::test_flat_seam_check_catches_every_breach[hub/api/x.py-from winter_fleet.hub.forge.internal.beta import X-adapter named outside]": {
           "seconds": 0.011,
           "weight": 1
         },
@@ -42444,11 +42444,11 @@
           "seconds": 0.011,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_flat_seam_check_catches_every_breach[hub/forge/internal/alpha.py-from blizzard.hub.forge.internal import beta-other adapter]": {
+        "tests/guards/test_layering.py::test_flat_seam_check_catches_every_breach[hub/forge/internal/alpha.py-from winter_fleet.hub.forge.internal import beta-other adapter]": {
           "seconds": 0.01,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_flat_seam_check_catches_every_breach[hub/forge/internal/alpha.py-from blizzard.hub.forge.internal.beta import X-:1 imports blizzard.hub.]": {
+        "tests/guards/test_layering.py::test_flat_seam_check_catches_every_breach[hub/forge/internal/alpha.py-from winter_fleet.hub.forge.internal.beta import X-:1 imports winter_fleet.hub.]": {
           "seconds": 0.011,
           "weight": 1
         },
@@ -42460,7 +42460,7 @@
           "seconds": 0.011,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_flat_seam_check_catches_every_breach[hub/forge/rates.py-from blizzard.hub.forge.internal.alpha import X-adapter named outside]": {
+        "tests/guards/test_layering.py::test_flat_seam_check_catches_every_breach[hub/forge/rates.py-from winter_fleet.hub.forge.internal.alpha import X-adapter named outside]": {
           "seconds": 0.011,
           "weight": 1
         },
@@ -42512,7 +42512,7 @@
           "seconds": 0.005,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_host_store_check_admits_its_own_doors[runner/store/internal/host_external_usage_store.py-from blizzard.runner.store.schema import outbound_buffer\\ndef record_external_usage_attempt(self):\\n    return outbound_buffer.insert()\\n]": {
+        "tests/guards/test_layering.py::test_host_store_check_admits_its_own_doors[runner/store/internal/host_external_usage_store.py-from winter_fleet.runner.store.schema import outbound_buffer\\ndef record_external_usage_attempt(self):\\n    return outbound_buffer.insert()\\n]": {
           "seconds": 0.005,
           "weight": 1
         },
@@ -42520,19 +42520,19 @@
           "seconds": 0.004,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_host_store_check_admits_its_own_doors[runner/store/internal/host_runner_audit.py-from blizzard.runner.store.scoped import RUNNER_UNSCOPED_OPTION\\n]": {
+        "tests/guards/test_layering.py::test_host_store_check_admits_its_own_doors[runner/store/internal/host_runner_audit.py-from winter_fleet.runner.store.scoped import RUNNER_UNSCOPED_OPTION\\n]": {
           "seconds": 0.004,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_host_store_check_admits_its_own_doors[runner/store/internal/pause_store.py-from blizzard.runner.store.schema import leases\\n]": {
+        "tests/guards/test_layering.py::test_host_store_check_admits_its_own_doors[runner/store/internal/pause_store.py-from winter_fleet.runner.store.schema import leases\\n]": {
           "seconds": 0.005,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_host_store_check_admits_its_own_doors[runner/store/migrations/versions/x.py-from blizzard.runner.store.scoped import RUNNER_UNSCOPED_OPTION\\n]": {
+        "tests/guards/test_layering.py::test_host_store_check_admits_its_own_doors[runner/store/migrations/versions/x.py-from winter_fleet.runner.store.scoped import RUNNER_UNSCOPED_OPTION\\n]": {
           "seconds": 0.004,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_host_store_check_admits_its_own_doors[runner/store/runner_guard.py-from blizzard.runner.store.scoped import RUNNER_UNSCOPED_OPTION\\n]": {
+        "tests/guards/test_layering.py::test_host_store_check_admits_its_own_doors[runner/store/runner_guard.py-from winter_fleet.runner.store.scoped import RUNNER_UNSCOPED_OPTION\\n]": {
           "seconds": 0.004,
           "weight": 1
         },
@@ -42540,7 +42540,7 @@
           "seconds": 0.004,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_host_store_check_catches_every_breach[runner/composition.py-from blizzard.runner.store.scoped import RUNNER_UNSCOPED_OPTION\\n]": {
+        "tests/guards/test_layering.py::test_host_store_check_catches_every_breach[runner/composition.py-from winter_fleet.runner.store.scoped import RUNNER_UNSCOPED_OPTION\\n]": {
           "seconds": 0.004,
           "weight": 1
         },
@@ -42548,7 +42548,7 @@
           "seconds": 0.005,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_host_store_check_catches_every_breach[runner/store/internal/host_daemon_liveness_store.py-from blizzard.runner.store.schema import leases\\n]": {
+        "tests/guards/test_layering.py::test_host_store_check_catches_every_breach[runner/store/internal/host_daemon_liveness_store.py-from winter_fleet.runner.store.schema import leases\\n]": {
           "seconds": 0.005,
           "weight": 1
         },
@@ -42556,7 +42556,7 @@
           "seconds": 0.005,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_host_store_check_catches_every_breach[runner/store/internal/identity_store.py-from blizzard.runner.store.internal.host_runner_audit import RunnerAudit\\n]": {
+        "tests/guards/test_layering.py::test_host_store_check_catches_every_breach[runner/store/internal/identity_store.py-from winter_fleet.runner.store.internal.host_runner_audit import RunnerAudit\\n]": {
           "seconds": 0.005,
           "weight": 1
         },
@@ -42564,7 +42564,7 @@
           "seconds": 0.005,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_host_store_check_catches_every_breach[runner/store/internal/pause_store.py-from blizzard.runner.store.schema import daemon_liveness\\n]": {
+        "tests/guards/test_layering.py::test_host_store_check_catches_every_breach[runner/store/internal/pause_store.py-from winter_fleet.runner.store.schema import daemon_liveness\\n]": {
           "seconds": 0.005,
           "weight": 1
         },
@@ -42572,7 +42572,7 @@
           "seconds": 0.005,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_host_store_check_catches_every_breach[tools/invariants.py-from blizzard.runner.store.scoped import RUNNER_UNSCOPED_OPTION\\n]": {
+        "tests/guards/test_layering.py::test_host_store_check_catches_every_breach[tools/invariants.py-from winter_fleet.runner.store.scoped import RUNNER_UNSCOPED_OPTION\\n]": {
           "seconds": 0.005,
           "weight": 1
         },
@@ -42612,15 +42612,15 @@
           "seconds": 0.003,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_hub_scoped_seam_check_refuses_a_member_taken_apart[from blizzard.hub.store.internal import hub_scoped_reads\\n-True]": {
+        "tests/guards/test_layering.py::test_hub_scoped_seam_check_refuses_a_member_taken_apart[from winter_fleet.hub.store.internal import hub_scoped_reads\\n-True]": {
           "seconds": 0.003,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_hub_scoped_seam_check_refuses_a_member_taken_apart[from blizzard.hub.store.internal.hub_scoped_reads import HubScopedReads, TenantStateReads\\n-True]": {
+        "tests/guards/test_layering.py::test_hub_scoped_seam_check_refuses_a_member_taken_apart[from winter_fleet.hub.store.internal.hub_scoped_reads import HubScopedReads, TenantStateReads\\n-True]": {
           "seconds": 0.003,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_hub_scoped_seam_check_refuses_a_member_taken_apart[from blizzard.hub.store.internal.hub_scoped_reads import HubScopedReads, build_hub_scoped_reads\\n-False]": {
+        "tests/guards/test_layering.py::test_hub_scoped_seam_check_refuses_a_member_taken_apart[from winter_fleet.hub.store.internal.hub_scoped_reads import HubScopedReads, build_hub_scoped_reads\\n-False]": {
           "seconds": 0.003,
           "weight": 1
         },
@@ -42632,11 +42632,11 @@
           "seconds": 0.006,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_hub_store_wiring_catches_a_registered_store_acquisition[hub/composition.py-from blizzard.hub.store.errors import HubStoreConnections\\ndef built(engine: Engine) -> HubStoreConnections:\\n    return HubStoreConnections(engine, errors)\\ndef register(registry):\\n    registry.factory(built, lifetime=PROCESS)\\n]": {
+        "tests/guards/test_layering.py::test_hub_store_wiring_catches_a_registered_store_acquisition[hub/composition.py-from winter_fleet.hub.store.errors import HubStoreConnections\\ndef built(engine: Engine) -> HubStoreConnections:\\n    return HubStoreConnections(engine, errors)\\ndef register(registry):\\n    registry.factory(built, lifetime=PROCESS)\\n]": {
           "seconds": 0.006,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_hub_store_wiring_catches_a_registered_store_acquisition[hub/process_root.py-from blizzard.hub.composition import open_hub_store\\ndef opened(url: str) -> Engine:\\n    return open_hub_store(url)[0]\\ndef register(registry):\\n    registry.resource(opened, lifetime=PROCESS)\\n]": {
+        "tests/guards/test_layering.py::test_hub_store_wiring_catches_a_registered_store_acquisition[hub/process_root.py-from winter_fleet.hub.composition import open_hub_store\\ndef opened(url: str) -> Engine:\\n    return open_hub_store(url)[0]\\ndef register(registry):\\n    registry.resource(opened, lifetime=PROCESS)\\n]": {
           "seconds": 0.006,
           "weight": 1
         },
@@ -42648,11 +42648,11 @@
           "seconds": 0.004,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_hub_store_wiring_catches_bypasses[hub/app.py-from blizzard.foundation.store.engine import create_engine_from_url as open_engine\\nopen_engine(url)\\n]": {
+        "tests/guards/test_layering.py::test_hub_store_wiring_catches_bypasses[hub/app.py-from winter_fleet.foundation.store.engine import create_engine_from_url as open_engine\\nopen_engine(url)\\n]": {
           "seconds": 0.004,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_hub_store_wiring_catches_bypasses[hub/cli/local_root.py-import blizzard.hub.store.errors as errors\\nerrors.HubStoreConnections(e, err)\\n]": {
+        "tests/guards/test_layering.py::test_hub_store_wiring_catches_bypasses[hub/cli/local_root.py-import winter_fleet.hub.store.errors as errors\\nerrors.HubStoreConnections(e, err)\\n]": {
           "seconds": 0.004,
           "weight": 1
         },
@@ -42660,19 +42660,19 @@
           "seconds": 0.005,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_hub_store_wiring_catches_bypasses[hub/cli/runtime.py-from blizzard.hub.composition import open_hub_engine as open_it\\nopen_it(url)\\n]": {
+        "tests/guards/test_layering.py::test_hub_store_wiring_catches_bypasses[hub/cli/runtime.py-from winter_fleet.hub.composition import open_hub_engine as open_it\\nopen_it(url)\\n]": {
           "seconds": 0.004,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_hub_store_wiring_catches_bypasses[hub/cli/runtime.py-from blizzard.hub.composition import open_hub_store as acquire\\nacquire(url)\\nacquire(url)\\n]": {
+        "tests/guards/test_layering.py::test_hub_store_wiring_catches_bypasses[hub/cli/runtime.py-from winter_fleet.hub.composition import open_hub_store as acquire\\nacquire(url)\\nacquire(url)\\n]": {
           "seconds": 0.004,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_hub_store_wiring_catches_bypasses[hub/cli/runtime.py-from blizzard.hub.store.errors import HubStoreConnections as C\\nC(e, errors)\\n]": {
+        "tests/guards/test_layering.py::test_hub_store_wiring_catches_bypasses[hub/cli/runtime.py-from winter_fleet.hub.store.errors import HubStoreConnections as C\\nC(e, errors)\\n]": {
           "seconds": 0.004,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_hub_store_wiring_catches_bypasses[hub/cli/runtime.py-import blizzard.hub.composition as c\\nc.connections_for_engine(engine)\\n]": {
+        "tests/guards/test_layering.py::test_hub_store_wiring_catches_bypasses[hub/cli/runtime.py-import winter_fleet.hub.composition as c\\nc.connections_for_engine(engine)\\n]": {
           "seconds": 0.004,
           "weight": 1
         },
@@ -42688,15 +42688,15 @@
           "seconds": 0.004,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_importing_the_egress_package_or_the_hub_loads_no_pyarrow[blizzard.hub.app]": {
+        "tests/guards/test_layering.py::test_importing_the_egress_package_or_the_hub_loads_no_pyarrow[winter_fleet.hub.app]": {
           "seconds": 4.273,
           "weight": 5
         },
-        "tests/guards/test_layering.py::test_importing_the_egress_package_or_the_hub_loads_no_pyarrow[blizzard.hub.egress.factory]": {
+        "tests/guards/test_layering.py::test_importing_the_egress_package_or_the_hub_loads_no_pyarrow[winter_fleet.hub.egress.factory]": {
           "seconds": 0.377,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_importing_the_egress_package_or_the_hub_loads_no_pyarrow[blizzard.hub.egress]": {
+        "tests/guards/test_layering.py::test_importing_the_egress_package_or_the_hub_loads_no_pyarrow[winter_fleet.hub.egress]": {
           "seconds": 0.083,
           "weight": 1
         },
@@ -42704,7 +42704,7 @@
           "seconds": 0.005,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_internal_check_admits_the_owner_and_public_imports[a/internal/y.py-from blizzard.a.internal import x]": {
+        "tests/guards/test_layering.py::test_internal_check_admits_the_owner_and_public_imports[a/internal/y.py-from winter_fleet.a.internal import x]": {
           "seconds": 0.006,
           "weight": 1
         },
@@ -42712,11 +42712,11 @@
           "seconds": 0.005,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_internal_check_admits_the_owner_and_public_imports[a/sibling.py-from blizzard.a.internal.x import VALUE]": {
+        "tests/guards/test_layering.py::test_internal_check_admits_the_owner_and_public_imports[a/sibling.py-from winter_fleet.a.internal.x import VALUE]": {
           "seconds": 0.006,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_internal_check_admits_the_owner_and_public_imports[b/mod.py-from blizzard.a import sibling]": {
+        "tests/guards/test_layering.py::test_internal_check_admits_the_owner_and_public_imports[b/mod.py-from winter_fleet.a import sibling]": {
           "seconds": 0.006,
           "weight": 1
         },
@@ -42728,19 +42728,19 @@
           "seconds": 0.006,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_internal_check_catches_every_import_form[b/mod.py-from blizzard.a import internal]": {
+        "tests/guards/test_layering.py::test_internal_check_catches_every_import_form[b/mod.py-from winter_fleet.a import internal]": {
           "seconds": 0.006,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_internal_check_catches_every_import_form[b/mod.py-from blizzard.a.internal import x]": {
+        "tests/guards/test_layering.py::test_internal_check_catches_every_import_form[b/mod.py-from winter_fleet.a.internal import x]": {
           "seconds": 0.005,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_internal_check_catches_every_import_form[b/mod.py-from blizzard.a.internal.x import VALUE]": {
+        "tests/guards/test_layering.py::test_internal_check_catches_every_import_form[b/mod.py-from winter_fleet.a.internal.x import VALUE]": {
           "seconds": 0.006,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_internal_check_catches_every_import_form[b/mod.py-import blizzard.a.internal.x]": {
+        "tests/guards/test_layering.py::test_internal_check_catches_every_import_form[b/mod.py-import winter_fleet.a.internal.x]": {
           "seconds": 0.005,
           "weight": 1
         },
@@ -42764,15 +42764,15 @@
           "seconds": 0.005,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_loop_composition_check_catches_every_import_form[from blizzard.runner import composition]": {
+        "tests/guards/test_layering.py::test_loop_composition_check_catches_every_import_form[from winter_fleet.runner import composition]": {
           "seconds": 0.005,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_loop_composition_check_catches_every_import_form[from blizzard.runner.composition import HostProcess]": {
+        "tests/guards/test_layering.py::test_loop_composition_check_catches_every_import_form[from winter_fleet.runner.composition import HostProcess]": {
           "seconds": 0.005,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_loop_composition_check_catches_every_import_form[import blizzard.runner.composition]": {
+        "tests/guards/test_layering.py::test_loop_composition_check_catches_every_import_form[import winter_fleet.runner.composition]": {
           "seconds": 0.006,
           "weight": 1
         },
@@ -42784,19 +42784,19 @@
           "seconds": 0.005,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_loop_context_check_catches_every_naming_form[from blizzard.runner.loop import context\\nx: context.LoopContext]": {
+        "tests/guards/test_layering.py::test_loop_context_check_catches_every_naming_form[from winter_fleet.runner.loop import context\\nx: context.LoopContext]": {
           "seconds": 0.005,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_loop_context_check_catches_every_naming_form[from blizzard.runner.loop.context import LoopContext]": {
+        "tests/guards/test_layering.py::test_loop_context_check_catches_every_naming_form[from winter_fleet.runner.loop.context import LoopContext]": {
           "seconds": 0.006,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_loop_context_check_catches_every_naming_form[from typing import TYPE_CHECKING\\nif TYPE_CHECKING:\\n    from blizzard.runner.loop.context import LoopContext\\n]": {
+        "tests/guards/test_layering.py::test_loop_context_check_catches_every_naming_form[from typing import TYPE_CHECKING\\nif TYPE_CHECKING:\\n    from winter_fleet.runner.loop.context import LoopContext\\n]": {
           "seconds": 0.005,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_loop_context_check_catches_every_naming_form[import blizzard.runner.loop.context as c\\nx: c.LoopContext]": {
+        "tests/guards/test_layering.py::test_loop_context_check_catches_every_naming_form[import winter_fleet.runner.loop.context as c\\nx: c.LoopContext]": {
           "seconds": 0.006,
           "weight": 1
         },
@@ -42804,23 +42804,23 @@
           "seconds": 3.345,
           "weight": 3
         },
-        "tests/guards/test_layering.py::test_moved_vocabulary_check_fails_a_runner_module_reexporting_a_kernel_name[from blizzard.foundation.credential_renewal import RenewalFailureReason, RenewalResult\\n-False]": {
+        "tests/guards/test_layering.py::test_moved_vocabulary_check_fails_a_runner_module_reexporting_a_kernel_name[from winter_fleet.foundation.credential_renewal import RenewalFailureReason, RenewalResult\\n-False]": {
           "seconds": 0.004,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_moved_vocabulary_check_fails_a_runner_module_reexporting_a_kernel_name[from blizzard.foundation.subscription_miss import SampleMissReason\\n-False]": {
+        "tests/guards/test_layering.py::test_moved_vocabulary_check_fails_a_runner_module_reexporting_a_kernel_name[from winter_fleet.foundation.subscription_miss import SampleMissReason\\n-False]": {
           "seconds": 0.004,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_moved_vocabulary_check_fails_a_runner_module_reexporting_a_kernel_name[from blizzard.runner.subscriptions.credential_renewer import RenewalFailureReason\\n-True]": {
+        "tests/guards/test_layering.py::test_moved_vocabulary_check_fails_a_runner_module_reexporting_a_kernel_name[from winter_fleet.runner.subscriptions.credential_renewer import RenewalFailureReason\\n-True]": {
           "seconds": 0.004,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_moved_vocabulary_check_fails_a_runner_module_reexporting_a_kernel_name[from blizzard.runner.subscriptions.credential_renewer import RenewalResult\\n-True]": {
+        "tests/guards/test_layering.py::test_moved_vocabulary_check_fails_a_runner_module_reexporting_a_kernel_name[from winter_fleet.runner.subscriptions.credential_renewer import RenewalResult\\n-True]": {
           "seconds": 0.004,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_moved_vocabulary_check_fails_a_runner_module_reexporting_a_kernel_name[from blizzard.runner.subscriptions.subscription_sampler import SampleMissReason\\n-True]": {
+        "tests/guards/test_layering.py::test_moved_vocabulary_check_fails_a_runner_module_reexporting_a_kernel_name[from winter_fleet.runner.subscriptions.subscription_sampler import SampleMissReason\\n-True]": {
           "seconds": 0.004,
           "weight": 1
         },
@@ -42960,7 +42960,7 @@
           "seconds": 0.003,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_outbox_insert_check_catches_a_bypass[runner/store/internal/usage_store.py-from blizzard.runner.store.schema import outbound_buffer as ob\\ndef f(s):\\n    return s.insert_rows(ob, [])\\n]": {
+        "tests/guards/test_layering.py::test_outbox_insert_check_catches_a_bypass[runner/store/internal/usage_store.py-from winter_fleet.runner.store.schema import outbound_buffer as ob\\ndef f(s):\\n    return s.insert_rows(ob, [])\\n]": {
           "seconds": 0.003,
           "weight": 1
         },
@@ -43048,11 +43048,11 @@
           "seconds": 0.01,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_role_marker_check_admits_a_declared_or_inferred_role[from blizzard.foundation import roles\\n\\n@roles.domain_model\\n@dataclass\\nclass Model:\\n    x: int\\n]": {
+        "tests/guards/test_layering.py::test_role_marker_check_admits_a_declared_or_inferred_role[from winter_fleet.foundation import roles\\n\\n@roles.domain_model\\n@dataclass\\nclass Model:\\n    x: int\\n]": {
           "seconds": 0.01,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_role_marker_check_admits_a_declared_or_inferred_role[import blizzard.foundation.roles\\n\\n@blizzard.foundation.roles.dto\\n@dataclass\\nclass Dotted:\\n    x: int\\n]": {
+        "tests/guards/test_layering.py::test_role_marker_check_admits_a_declared_or_inferred_role[import winter_fleet.foundation.roles\\n\\n@winter_fleet.foundation.roles.dto\\n@dataclass\\nclass Dotted:\\n    x: int\\n]": {
           "seconds": 0.01,
           "weight": 1
         },
@@ -43176,7 +43176,7 @@
           "seconds": 0.006,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_runner_layer_check_counts_every_import_form[config.py-from blizzard.runner.hub.client import H-False]": {
+        "tests/guards/test_layering.py::test_runner_layer_check_counts_every_import_form[config.py-from winter_fleet.runner.hub.client import H-False]": {
           "seconds": 0.012,
           "weight": 1
         },
@@ -43184,31 +43184,31 @@
           "seconds": 0.017,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_runner_layer_check_counts_every_import_form[harness/claude_code/plan.py-from blizzard.runner.config_table import T-True]": {
+        "tests/guards/test_layering.py::test_runner_layer_check_counts_every_import_form[harness/claude_code/plan.py-from winter_fleet.runner.config_table import T-True]": {
           "seconds": 0.008,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_runner_layer_check_counts_every_import_form[harness/claude_code/plan.py-from blizzard.runner.harness import H-False]": {
+        "tests/guards/test_layering.py::test_runner_layer_check_counts_every_import_form[harness/claude_code/plan.py-from winter_fleet.runner.harness import H-False]": {
           "seconds": 0.018,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_runner_layer_check_counts_every_import_form[harness/claude_code/plan.py-from blizzard.runner.harness import wiring-True]": {
+        "tests/guards/test_layering.py::test_runner_layer_check_counts_every_import_form[harness/claude_code/plan.py-from winter_fleet.runner.harness import wiring-True]": {
           "seconds": 0.008,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_runner_layer_check_counts_every_import_form[harness/claude_code/plan.py-from blizzard.runner.harness.wiring import W-True]": {
+        "tests/guards/test_layering.py::test_runner_layer_check_counts_every_import_form[harness/claude_code/plan.py-from winter_fleet.runner.harness.wiring import W-True]": {
           "seconds": 0.008,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_runner_layer_check_counts_every_import_form[harness/core.py-from blizzard.runner.config_table import T-False]": {
+        "tests/guards/test_layering.py::test_runner_layer_check_counts_every_import_form[harness/core.py-from winter_fleet.runner.config_table import T-False]": {
           "seconds": 0.013,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_runner_layer_check_counts_every_import_form[harness/core.py-from blizzard.runner.harness.claude_code.section import S-True]": {
+        "tests/guards/test_layering.py::test_runner_layer_check_counts_every_import_form[harness/core.py-from winter_fleet.runner.harness.claude_code.section import S-True]": {
           "seconds": 0.008,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_runner_layer_check_counts_every_import_form[harness/wiring.py-from blizzard.runner.harness.claude_code.section import S-False]": {
+        "tests/guards/test_layering.py::test_runner_layer_check_counts_every_import_form[harness/wiring.py-from winter_fleet.runner.harness.claude_code.section import S-False]": {
           "seconds": 0.014,
           "weight": 1
         },
@@ -43216,15 +43216,15 @@
           "seconds": 0.014,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_runner_layer_check_counts_every_import_form[hub/ports.py-from blizzard.runner.leases.record import R-False]": {
+        "tests/guards/test_layering.py::test_runner_layer_check_counts_every_import_form[hub/ports.py-from winter_fleet.runner.leases.record import R-False]": {
           "seconds": 0.01,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_runner_layer_check_counts_every_import_form[leases/__init__.py-from blizzard.runner.hub.client import H-True]": {
+        "tests/guards/test_layering.py::test_runner_layer_check_counts_every_import_form[leases/__init__.py-from winter_fleet.runner.hub.client import H-True]": {
           "seconds": 0.007,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_runner_layer_check_counts_every_import_form[leases/ports.py-def f():\\n    from blizzard.runner.hub.client import H-True]": {
+        "tests/guards/test_layering.py::test_runner_layer_check_counts_every_import_form[leases/ports.py-def f():\\n    from winter_fleet.runner.hub.client import H-True]": {
           "seconds": 0.008,
           "weight": 1
         },
@@ -43240,31 +43240,31 @@
           "seconds": 0.024,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_runner_layer_check_counts_every_import_form[leases/ports.py-from blizzard.runner import hub-True]": {
+        "tests/guards/test_layering.py::test_runner_layer_check_counts_every_import_form[leases/ports.py-from winter_fleet.runner import hub-True]": {
           "seconds": 0.008,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_runner_layer_check_counts_every_import_form[leases/ports.py-from blizzard.runner.config import C-True]": {
+        "tests/guards/test_layering.py::test_runner_layer_check_counts_every_import_form[leases/ports.py-from winter_fleet.runner.config import C-True]": {
           "seconds": 0.008,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_runner_layer_check_counts_every_import_form[leases/ports.py-from blizzard.runner.hub.client import H-True]": {
+        "tests/guards/test_layering.py::test_runner_layer_check_counts_every_import_form[leases/ports.py-from winter_fleet.runner.hub.client import H-True]": {
           "seconds": 0.008,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_runner_layer_check_counts_every_import_form[leases/ports.py-from typing import TYPE_CHECKING\\nif TYPE_CHECKING:\\n    from blizzard.runner.hub.client import H\\n-True]": {
+        "tests/guards/test_layering.py::test_runner_layer_check_counts_every_import_form[leases/ports.py-from typing import TYPE_CHECKING\\nif TYPE_CHECKING:\\n    from winter_fleet.runner.hub.client import H\\n-True]": {
           "seconds": 0.008,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_runner_layer_check_counts_every_import_form[leases/ports.py-import blizzard.hub.config-False]": {
+        "tests/guards/test_layering.py::test_runner_layer_check_counts_every_import_form[leases/ports.py-import winter_fleet.hub.config-False]": {
           "seconds": 0.012,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_runner_layer_check_counts_every_import_form[leases/ports.py-import blizzard.runner-True]": {
+        "tests/guards/test_layering.py::test_runner_layer_check_counts_every_import_form[leases/ports.py-import winter_fleet.runner-True]": {
           "seconds": 0.008,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_runner_layer_check_counts_every_import_form[leases/ports.py-import blizzard.runner.hub.client-True]": {
+        "tests/guards/test_layering.py::test_runner_layer_check_counts_every_import_form[leases/ports.py-import winter_fleet.runner.hub.client-True]": {
           "seconds": 0.008,
           "weight": 1
         },
@@ -43316,15 +43316,15 @@
           "seconds": 0.064,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_runner_store_wiring_catches_an_engine_open[runner/cli/new.py-from blizzard.foundation.store import engine\\ndef f(c):\\n    return engine.create_engine_from_url(c)\\n]": {
+        "tests/guards/test_layering.py::test_runner_store_wiring_catches_an_engine_open[runner/cli/new.py-from winter_fleet.foundation.store import engine\\ndef f(c):\\n    return engine.create_engine_from_url(c)\\n]": {
           "seconds": 0.005,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_runner_store_wiring_catches_an_engine_open[runner/cli/new.py-from blizzard.foundation.store.engine import create_engine_from_url as open_it\\ndef f(c):\\n    return open_it(c)\\n]": {
+        "tests/guards/test_layering.py::test_runner_store_wiring_catches_an_engine_open[runner/cli/new.py-from winter_fleet.foundation.store.engine import create_engine_from_url as open_it\\ndef f(c):\\n    return open_it(c)\\n]": {
           "seconds": 0.006,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_runner_store_wiring_catches_an_engine_open[runner/cli/new.py-from blizzard.foundation.store.engine import create_engine_from_url\\ndef f(c):\\n    return create_engine_from_url(c)\\n]": {
+        "tests/guards/test_layering.py::test_runner_store_wiring_catches_an_engine_open[runner/cli/new.py-from winter_fleet.foundation.store.engine import create_engine_from_url\\ndef f(c):\\n    return create_engine_from_url(c)\\n]": {
           "seconds": 0.005,
           "weight": 1
         },
@@ -43332,7 +43332,7 @@
           "seconds": 0.005,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_runner_store_wiring_catches_an_engine_open[runner/runtime.py-from blizzard.foundation.store.engine import create_engine_from_url\\ndef f(c):\\n    return create_engine_from_url(c)\\n]": {
+        "tests/guards/test_layering.py::test_runner_store_wiring_catches_an_engine_open[runner/runtime.py-from winter_fleet.foundation.store.engine import create_engine_from_url\\ndef f(c):\\n    return create_engine_from_url(c)\\n]": {
           "seconds": 0.005,
           "weight": 1
         },
@@ -43376,11 +43376,11 @@
           "seconds": 0.006,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_step_context_check_catches_a_foreign_or_bundle_context[from blizzard.runner.lifecycle.spawn import SpawnContext\\ndef step(ctx: SpawnContext) -> None: ...]": {
+        "tests/guards/test_layering.py::test_step_context_check_catches_a_foreign_or_bundle_context[from winter_fleet.runner.lifecycle.spawn import SpawnContext\\ndef step(ctx: SpawnContext) -> None: ...]": {
           "seconds": 0.006,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_step_context_check_catches_a_foreign_or_bundle_context[from blizzard.runner.loop import other\\ndef step(context: other.OtherContext) -> None: ...]": {
+        "tests/guards/test_layering.py::test_step_context_check_catches_a_foreign_or_bundle_context[from winter_fleet.runner.loop import other\\ndef step(context: other.OtherContext) -> None: ...]": {
           "seconds": 0.006,
           "weight": 1
         },
@@ -43444,51 +43444,51 @@
           "seconds": 0.005,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_store_bundle_check_catches_a_bundle_outside_the_edges[from blizzard.runner.stores import {}-HostReadStores]": {
+        "tests/guards/test_layering.py::test_store_bundle_check_catches_a_bundle_outside_the_edges[from winter_fleet.runner.stores import {}-HostReadStores]": {
           "seconds": 0.005,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_store_bundle_check_catches_a_bundle_outside_the_edges[from blizzard.runner.stores import {}-HostStores]": {
+        "tests/guards/test_layering.py::test_store_bundle_check_catches_a_bundle_outside_the_edges[from winter_fleet.runner.stores import {}-HostStores]": {
           "seconds": 0.005,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_store_bundle_check_catches_a_bundle_outside_the_edges[from blizzard.runner.stores import {}-IReadRunnerStore]": {
+        "tests/guards/test_layering.py::test_store_bundle_check_catches_a_bundle_outside_the_edges[from winter_fleet.runner.stores import {}-IReadRunnerStore]": {
           "seconds": 0.005,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_store_bundle_check_catches_a_bundle_outside_the_edges[from blizzard.runner.stores import {}-IWriteRunnerStore]": {
+        "tests/guards/test_layering.py::test_store_bundle_check_catches_a_bundle_outside_the_edges[from winter_fleet.runner.stores import {}-IWriteRunnerStore]": {
           "seconds": 0.005,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_store_bundle_check_catches_a_bundle_outside_the_edges[from blizzard.runner.stores import {}-RunnerReadStores]": {
+        "tests/guards/test_layering.py::test_store_bundle_check_catches_a_bundle_outside_the_edges[from winter_fleet.runner.stores import {}-RunnerReadStores]": {
           "seconds": 0.005,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_store_bundle_check_catches_a_bundle_outside_the_edges[from blizzard.runner.stores import {}-RunnerStores]": {
+        "tests/guards/test_layering.py::test_store_bundle_check_catches_a_bundle_outside_the_edges[from winter_fleet.runner.stores import {}-RunnerStores]": {
           "seconds": 0.005,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_store_bundle_check_catches_a_bundle_outside_the_edges[from typing import TYPE_CHECKING\\nif TYPE_CHECKING:\\n    from blizzard.runner.stores import {}\\n-HostReadStores]": {
+        "tests/guards/test_layering.py::test_store_bundle_check_catches_a_bundle_outside_the_edges[from typing import TYPE_CHECKING\\nif TYPE_CHECKING:\\n    from winter_fleet.runner.stores import {}\\n-HostReadStores]": {
           "seconds": 0.005,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_store_bundle_check_catches_a_bundle_outside_the_edges[from typing import TYPE_CHECKING\\nif TYPE_CHECKING:\\n    from blizzard.runner.stores import {}\\n-HostStores]": {
+        "tests/guards/test_layering.py::test_store_bundle_check_catches_a_bundle_outside_the_edges[from typing import TYPE_CHECKING\\nif TYPE_CHECKING:\\n    from winter_fleet.runner.stores import {}\\n-HostStores]": {
           "seconds": 0.006,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_store_bundle_check_catches_a_bundle_outside_the_edges[from typing import TYPE_CHECKING\\nif TYPE_CHECKING:\\n    from blizzard.runner.stores import {}\\n-IReadRunnerStore]": {
+        "tests/guards/test_layering.py::test_store_bundle_check_catches_a_bundle_outside_the_edges[from typing import TYPE_CHECKING\\nif TYPE_CHECKING:\\n    from winter_fleet.runner.stores import {}\\n-IReadRunnerStore]": {
           "seconds": 0.005,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_store_bundle_check_catches_a_bundle_outside_the_edges[from typing import TYPE_CHECKING\\nif TYPE_CHECKING:\\n    from blizzard.runner.stores import {}\\n-IWriteRunnerStore]": {
+        "tests/guards/test_layering.py::test_store_bundle_check_catches_a_bundle_outside_the_edges[from typing import TYPE_CHECKING\\nif TYPE_CHECKING:\\n    from winter_fleet.runner.stores import {}\\n-IWriteRunnerStore]": {
           "seconds": 0.005,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_store_bundle_check_catches_a_bundle_outside_the_edges[from typing import TYPE_CHECKING\\nif TYPE_CHECKING:\\n    from blizzard.runner.stores import {}\\n-RunnerReadStores]": {
+        "tests/guards/test_layering.py::test_store_bundle_check_catches_a_bundle_outside_the_edges[from typing import TYPE_CHECKING\\nif TYPE_CHECKING:\\n    from winter_fleet.runner.stores import {}\\n-RunnerReadStores]": {
           "seconds": 0.005,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_store_bundle_check_catches_a_bundle_outside_the_edges[from typing import TYPE_CHECKING\\nif TYPE_CHECKING:\\n    from blizzard.runner.stores import {}\\n-RunnerStores]": {
+        "tests/guards/test_layering.py::test_store_bundle_check_catches_a_bundle_outside_the_edges[from typing import TYPE_CHECKING\\nif TYPE_CHECKING:\\n    from winter_fleet.runner.stores import {}\\n-RunnerStores]": {
           "seconds": 0.005,
           "weight": 1
         },
@@ -43500,19 +43500,19 @@
           "seconds": 0.003,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_tenant_seam_check_admits_its_own_doors[hub/store/internal/hub_scoped_reads.py-from blizzard.hub.tenancy import HUB_SCOPED_OPTION\\n]": {
+        "tests/guards/test_layering.py::test_tenant_seam_check_admits_its_own_doors[hub/store/internal/hub_scoped_reads.py-from winter_fleet.hub.tenancy import HUB_SCOPED_OPTION\\n]": {
           "seconds": 0.003,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_tenant_seam_check_admits_its_own_doors[hub/store/internal/invariants.py-from blizzard.hub.tenancy import HUB_SCOPED_OPTION\\n]": {
+        "tests/guards/test_layering.py::test_tenant_seam_check_admits_its_own_doors[hub/store/internal/invariants.py-from winter_fleet.hub.tenancy import HUB_SCOPED_OPTION\\n]": {
           "seconds": 0.003,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_tenant_seam_check_admits_its_own_doors[hub/store/internal/x.py-from blizzard.hub.store.tenant_guard import install_tenant_guard\\n]": {
+        "tests/guards/test_layering.py::test_tenant_seam_check_admits_its_own_doors[hub/store/internal/x.py-from winter_fleet.hub.store.tenant_guard import install_tenant_guard\\n]": {
           "seconds": 0.003,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_tenant_seam_check_admits_its_own_doors[hub/store/migrations/versions/x.py-from blizzard.hub.tenancy import HUB_SCOPED_OPTION\\n]": {
+        "tests/guards/test_layering.py::test_tenant_seam_check_admits_its_own_doors[hub/store/migrations/versions/x.py-from winter_fleet.hub.tenancy import HUB_SCOPED_OPTION\\n]": {
           "seconds": 0.004,
           "weight": 1
         },
@@ -43520,7 +43520,7 @@
           "seconds": 0.003,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_tenant_seam_check_admits_its_own_doors[hub/store/tenant_guard.py-from blizzard.hub.tenancy import HUB_SCOPED_OPTION\\n]": {
+        "tests/guards/test_layering.py::test_tenant_seam_check_admits_its_own_doors[hub/store/tenant_guard.py-from winter_fleet.hub.tenancy import HUB_SCOPED_OPTION\\n]": {
           "seconds": 0.003,
           "weight": 1
         },
@@ -43532,7 +43532,7 @@
           "seconds": 0.003,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_tenant_seam_check_catches_every_breach[hub/api/x.py-import blizzard.hub.tenancy as t\\nOPTIONS = {t.HUB_SCOPED_OPTION: True}\\n]": {
+        "tests/guards/test_layering.py::test_tenant_seam_check_catches_every_breach[hub/api/x.py-import winter_fleet.hub.tenancy as t\\nOPTIONS = {t.HUB_SCOPED_OPTION: True}\\n]": {
           "seconds": 0.003,
           "weight": 1
         },
@@ -43544,7 +43544,7 @@
           "seconds": 0.003,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_tenant_seam_check_catches_every_breach[hub/cli/runtime.py-import blizzard.hub.store.tenant_guard as guard\\n]": {
+        "tests/guards/test_layering.py::test_tenant_seam_check_catches_every_breach[hub/cli/runtime.py-import winter_fleet.hub.store.tenant_guard as guard\\n]": {
           "seconds": 0.003,
           "weight": 1
         },
@@ -43556,19 +43556,19 @@
           "seconds": 0.003,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_tenant_seam_check_catches_every_breach[hub/domain/x.py-from blizzard.hub.store import tenant_guard\\n]": {
+        "tests/guards/test_layering.py::test_tenant_seam_check_catches_every_breach[hub/domain/x.py-from winter_fleet.hub.store import tenant_guard\\n]": {
           "seconds": 0.003,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_tenant_seam_check_catches_every_breach[hub/domain/x.py-from blizzard.hub.store.tenant_guard import install_tenant_guard\\n]": {
+        "tests/guards/test_layering.py::test_tenant_seam_check_catches_every_breach[hub/domain/x.py-from winter_fleet.hub.store.tenant_guard import install_tenant_guard\\n]": {
           "seconds": 0.003,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_tenant_seam_check_catches_every_breach[hub/domain/x.py-from blizzard.hub.tenancy import HUB_SCOPED_OPTION\\n]": {
+        "tests/guards/test_layering.py::test_tenant_seam_check_catches_every_breach[hub/domain/x.py-from winter_fleet.hub.tenancy import HUB_SCOPED_OPTION\\n]": {
           "seconds": 0.003,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_tenant_seam_check_catches_every_breach[hub/domain/x.py-import blizzard.hub.store.tenant_guard\\n]": {
+        "tests/guards/test_layering.py::test_tenant_seam_check_catches_every_breach[hub/domain/x.py-import winter_fleet.hub.store.tenant_guard\\n]": {
           "seconds": 0.003,
           "weight": 1
         },
@@ -43580,11 +43580,11 @@
           "seconds": 0.003,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_tenant_seam_check_catches_every_breach[hub/store/internal/chunks_store.py-from blizzard.hub.tenancy import HUB_SCOPED_OPTION\\n]": {
+        "tests/guards/test_layering.py::test_tenant_seam_check_catches_every_breach[hub/store/internal/chunks_store.py-from winter_fleet.hub.tenancy import HUB_SCOPED_OPTION\\n]": {
           "seconds": 0.003,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_tenant_seam_check_catches_every_breach[hub/store/scoped.py-from blizzard.hub.tenancy import HUB_SCOPED_OPTION\\n]": {
+        "tests/guards/test_layering.py::test_tenant_seam_check_catches_every_breach[hub/store/scoped.py-from winter_fleet.hub.tenancy import HUB_SCOPED_OPTION\\n]": {
           "seconds": 0.003,
           "weight": 1
         },
@@ -43592,27 +43592,27 @@
           "seconds": 0.003,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_the_adapter_naming_guard_judges_each_planted_module[runner/composition.py-from blizzard.runner.store.internal.pause_store import PauseStore\\n-True]": {
+        "tests/guards/test_layering.py::test_the_adapter_naming_guard_judges_each_planted_module[runner/composition.py-from winter_fleet.runner.store.internal.pause_store import PauseStore\\n-True]": {
           "seconds": 0.004,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_the_adapter_naming_guard_judges_each_planted_module[runner/composition.py-from blizzard.runner.store.internal.settings_store import RunnerSettingsStore\\n-True]": {
+        "tests/guards/test_layering.py::test_the_adapter_naming_guard_judges_each_planted_module[runner/composition.py-from winter_fleet.runner.store.internal.settings_store import RunnerSettingsStore\\n-True]": {
           "seconds": 0.004,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_the_adapter_naming_guard_judges_each_planted_module[runner/host_root.py-from blizzard.runner.store.internal.pause_store import PauseStore\\n-False]": {
+        "tests/guards/test_layering.py::test_the_adapter_naming_guard_judges_each_planted_module[runner/host_root.py-from winter_fleet.runner.store.internal.pause_store import PauseStore\\n-False]": {
           "seconds": 0.004,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_the_adapter_naming_guard_judges_each_planted_module[runner/loop/steps.py-from blizzard.runner.store.internal.pause_store import PauseStore\\n-True]": {
+        "tests/guards/test_layering.py::test_the_adapter_naming_guard_judges_each_planted_module[runner/loop/steps.py-from winter_fleet.runner.store.internal.pause_store import PauseStore\\n-True]": {
           "seconds": 0.005,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_the_adapter_naming_guard_judges_each_planted_module[runner/store/wiring.py-from blizzard.foundation.registry.interface import Registry\\nfrom blizzard.runner.store.internal.pause_store import PauseStore\\n-False]": {
+        "tests/guards/test_layering.py::test_the_adapter_naming_guard_judges_each_planted_module[runner/store/wiring.py-from winter_fleet.foundation.registry.interface import Registry\\nfrom winter_fleet.runner.store.internal.pause_store import PauseStore\\n-False]": {
           "seconds": 0.004,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_the_adapter_naming_guard_judges_each_planted_module[runner/throttle/wiring.py-from blizzard.foundation.registry.interface import Registry\\nfrom blizzard.runner.store.internal.pause_store import PauseStore\\n-True]": {
+        "tests/guards/test_layering.py::test_the_adapter_naming_guard_judges_each_planted_module[runner/throttle/wiring.py-from winter_fleet.foundation.registry.interface import Registry\\nfrom winter_fleet.runner.store.internal.pause_store import PauseStore\\n-True]": {
           "seconds": 0.005,
           "weight": 1
         },
@@ -43632,39 +43632,39 @@
           "seconds": 0.003,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_the_delivery_process_gate_judges_each_planted_module[blizzard/hub/delivery/internal/runner.py-from subprocess import run-True]": {
+        "tests/guards/test_layering.py::test_the_delivery_process_gate_judges_each_planted_module[winter_fleet/hub/delivery/internal/runner.py-from subprocess import run-True]": {
           "seconds": 0.011,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_the_delivery_process_gate_judges_each_planted_module[blizzard/hub/delivery/runner.py-from asyncio import create_subprocess_shell-True]": {
+        "tests/guards/test_layering.py::test_the_delivery_process_gate_judges_each_planted_module[winter_fleet/hub/delivery/runner.py-from asyncio import create_subprocess_shell-True]": {
           "seconds": 0.011,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_the_delivery_process_gate_judges_each_planted_module[blizzard/hub/delivery/runner.py-import asyncio\\n\\nasyncio.create_subprocess_exec('true')-True]": {
+        "tests/guards/test_layering.py::test_the_delivery_process_gate_judges_each_planted_module[winter_fleet/hub/delivery/runner.py-import asyncio\\n\\nasyncio.create_subprocess_exec('true')-True]": {
           "seconds": 0.011,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_the_delivery_process_gate_judges_each_planted_module[blizzard/hub/delivery/runner.py-import asyncio\\n\\nasyncio.sleep(0)-False]": {
+        "tests/guards/test_layering.py::test_the_delivery_process_gate_judges_each_planted_module[winter_fleet/hub/delivery/runner.py-import asyncio\\n\\nasyncio.sleep(0)-False]": {
           "seconds": 0.011,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_the_delivery_process_gate_judges_each_planted_module[blizzard/hub/delivery/runner.py-import subprocess-True]": {
+        "tests/guards/test_layering.py::test_the_delivery_process_gate_judges_each_planted_module[winter_fleet/hub/delivery/runner.py-import subprocess-True]": {
           "seconds": 0.011,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_the_delivery_process_gate_judges_each_planted_module[blizzard/hub/domain/__init__.py-from subprocess import PIPE-True]": {
+        "tests/guards/test_layering.py::test_the_delivery_process_gate_judges_each_planted_module[winter_fleet/hub/domain/__init__.py-from subprocess import PIPE-True]": {
           "seconds": 0.01,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_the_delivery_process_gate_judges_each_planted_module[blizzard/hub/domain/model.py-import asyncio\\n\\nasyncio.create_subprocess_shell('true')-True]": {
+        "tests/guards/test_layering.py::test_the_delivery_process_gate_judges_each_planted_module[winter_fleet/hub/domain/model.py-import asyncio\\n\\nasyncio.create_subprocess_shell('true')-True]": {
           "seconds": 0.01,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_the_delivery_process_gate_judges_each_planted_module[blizzard/hub/domain/model.py-import subprocess-True]": {
+        "tests/guards/test_layering.py::test_the_delivery_process_gate_judges_each_planted_module[winter_fleet/hub/domain/model.py-import subprocess-True]": {
           "seconds": 0.01,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_the_delivery_process_gate_judges_each_planted_module[blizzard/hub/elsewhere.py-import subprocess-False]": {
+        "tests/guards/test_layering.py::test_the_delivery_process_gate_judges_each_planted_module[winter_fleet/hub/elsewhere.py-import subprocess-False]": {
           "seconds": 0.01,
           "weight": 1
         },
@@ -43712,23 +43712,23 @@
           "seconds": 0.598,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_the_graph_construction_guard_judges_each_planted_module[runner/composition.py-from blizzard.runner.store.wiring import runner_store_bundle\\nstores = runner_store_bundle()\\n-False]": {
+        "tests/guards/test_layering.py::test_the_graph_construction_guard_judges_each_planted_module[runner/composition.py-from winter_fleet.runner.store.wiring import runner_store_bundle\\nstores = runner_store_bundle()\\n-False]": {
           "seconds": 0.004,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_the_graph_construction_guard_judges_each_planted_module[runner/harness/wiring.py-from blizzard.runner.store.wiring import runner_store_bundle\\nstores = runner_store_bundle()\\n-True]": {
+        "tests/guards/test_layering.py::test_the_graph_construction_guard_judges_each_planted_module[runner/harness/wiring.py-from winter_fleet.runner.store.wiring import runner_store_bundle\\nstores = runner_store_bundle()\\n-True]": {
           "seconds": 0.005,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_the_graph_construction_guard_judges_each_planted_module[runner/host_root.py-from blizzard.runner.store.wiring import runner_store_bundle\\nstores = runner_store_bundle()\\n-False]": {
+        "tests/guards/test_layering.py::test_the_graph_construction_guard_judges_each_planted_module[runner/host_root.py-from winter_fleet.runner.store.wiring import runner_store_bundle\\nstores = runner_store_bundle()\\n-False]": {
           "seconds": 0.004,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_the_graph_construction_guard_judges_each_planted_module[runner/loop/steps.py-from blizzard.runner.store.wiring import runner_store_bundle\\nstores = runner_store_bundle()\\n-True]": {
+        "tests/guards/test_layering.py::test_the_graph_construction_guard_judges_each_planted_module[runner/loop/steps.py-from winter_fleet.runner.store.wiring import runner_store_bundle\\nstores = runner_store_bundle()\\n-True]": {
           "seconds": 0.004,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_the_graph_construction_guard_judges_each_planted_module[runner/store/wiring.py-from blizzard.foundation.registry.interface import Registry\\nfrom blizzard.runner.store.wiring import runner_store_bundle\\nstores = runner_store_bundle()\\n-False]": {
+        "tests/guards/test_layering.py::test_the_graph_construction_guard_judges_each_planted_module[runner/store/wiring.py-from winter_fleet.foundation.registry.interface import Registry\\nfrom winter_fleet.runner.store.wiring import runner_store_bundle\\nstores = runner_store_bundle()\\n-False]": {
           "seconds": 0.004,
           "weight": 1
         },
@@ -43756,7 +43756,7 @@
           "seconds": 0.003,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_the_hosting_cli_guard_catches_a_planted_import[runner/hosting/inner/new.py-from blizzard.runner.cli.runtime import seed_runners]": {
+        "tests/guards/test_layering.py::test_the_hosting_cli_guard_catches_a_planted_import[runner/hosting/inner/new.py-from winter_fleet.runner.cli.runtime import seed_runners]": {
           "seconds": 0.003,
           "weight": 1
         },
@@ -43772,7 +43772,7 @@
           "seconds": 0.003,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_the_hosting_cli_guard_catches_a_planted_import[runner/hosting/new.py-from blizzard.runner import cli]": {
+        "tests/guards/test_layering.py::test_the_hosting_cli_guard_catches_a_planted_import[runner/hosting/new.py-from winter_fleet.runner import cli]": {
           "seconds": 0.004,
           "weight": 1
         },
@@ -43788,7 +43788,7 @@
           "seconds": 0.004,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_the_hosting_cli_guard_catches_a_planted_import[runner/hosting/new.py-import importlib\\nimportlib.import_module('blizzard.runner.cli.runtime')]": {
+        "tests/guards/test_layering.py::test_the_hosting_cli_guard_catches_a_planted_import[runner/hosting/new.py-import importlib\\nimportlib.import_module('winter_fleet.runner.cli.runtime')]": {
           "seconds": 0.003,
           "weight": 1
         },
@@ -43800,75 +43800,75 @@
           "seconds": 0.012,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_the_hub_action_purity_gate_judges_each_planted_module[blizzard/hub/delivery/actions/a.py-from ...store import schema-True]": {
+        "tests/guards/test_layering.py::test_the_hub_action_purity_gate_judges_each_planted_module[winter_fleet/hub/delivery/actions/a.py-from ...store import schema-True]": {
           "seconds": 0.019,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_the_hub_action_purity_gate_judges_each_planted_module[blizzard/hub/delivery/actions/a.py-from .clean import take-False]": {
+        "tests/guards/test_layering.py::test_the_hub_action_purity_gate_judges_each_planted_module[winter_fleet/hub/delivery/actions/a.py-from .clean import take-False]": {
           "seconds": 0.017,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_the_hub_action_purity_gate_judges_each_planted_module[blizzard/hub/delivery/actions/a.py-from asyncio import open_connection-True]": {
+        "tests/guards/test_layering.py::test_the_hub_action_purity_gate_judges_each_planted_module[winter_fleet/hub/delivery/actions/a.py-from asyncio import open_connection-True]": {
           "seconds": 0.018,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_the_hub_action_purity_gate_judges_each_planted_module[blizzard/hub/delivery/actions/a.py-from blizzard.foundation import process-True]": {
+        "tests/guards/test_layering.py::test_the_hub_action_purity_gate_judges_each_planted_module[winter_fleet/hub/delivery/actions/a.py-from winter_fleet.foundation import process-True]": {
           "seconds": 0.018,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_the_hub_action_purity_gate_judges_each_planted_module[blizzard/hub/delivery/actions/a.py-from blizzard.foundation import roles-False]": {
+        "tests/guards/test_layering.py::test_the_hub_action_purity_gate_judges_each_planted_module[winter_fleet/hub/delivery/actions/a.py-from winter_fleet.foundation import roles-False]": {
           "seconds": 0.013,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_the_hub_action_purity_gate_judges_each_planted_module[blizzard/hub/delivery/actions/a.py-from blizzard.foundation.crash import CrashPoint-True]": {
+        "tests/guards/test_layering.py::test_the_hub_action_purity_gate_judges_each_planted_module[winter_fleet/hub/delivery/actions/a.py-from winter_fleet.foundation.crash import CrashPoint-True]": {
           "seconds": 0.012,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_the_hub_action_purity_gate_judges_each_planted_module[blizzard/hub/delivery/actions/a.py-from blizzard.foundation.crash import crashpoint-True]": {
+        "tests/guards/test_layering.py::test_the_hub_action_purity_gate_judges_each_planted_module[winter_fleet/hub/delivery/actions/a.py-from winter_fleet.foundation.crash import crashpoint-True]": {
           "seconds": 0.014,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_the_hub_action_purity_gate_judges_each_planted_module[blizzard/hub/delivery/actions/a.py-from blizzard.hub.store import schema-True]": {
+        "tests/guards/test_layering.py::test_the_hub_action_purity_gate_judges_each_planted_module[winter_fleet/hub/delivery/actions/a.py-from winter_fleet.hub.store import schema-True]": {
           "seconds": 0.018,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_the_hub_action_purity_gate_judges_each_planted_module[blizzard/hub/delivery/actions/a.py-from difflib import SequenceMatcher-False]": {
+        "tests/guards/test_layering.py::test_the_hub_action_purity_gate_judges_each_planted_module[winter_fleet/hub/delivery/actions/a.py-from difflib import SequenceMatcher-False]": {
           "seconds": 0.011,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_the_hub_action_purity_gate_judges_each_planted_module[blizzard/hub/delivery/actions/a.py-import asyncio\\n\\nasyncio.create_subprocess_exec('true')-True]": {
+        "tests/guards/test_layering.py::test_the_hub_action_purity_gate_judges_each_planted_module[winter_fleet/hub/delivery/actions/a.py-import asyncio\\n\\nasyncio.create_subprocess_exec('true')-True]": {
           "seconds": 0.014,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_the_hub_action_purity_gate_judges_each_planted_module[blizzard/hub/delivery/actions/a.py-import asyncio\\n\\nasyncio.sleep(0)-False]": {
+        "tests/guards/test_layering.py::test_the_hub_action_purity_gate_judges_each_planted_module[winter_fleet/hub/delivery/actions/a.py-import asyncio\\n\\nasyncio.sleep(0)-False]": {
           "seconds": 0.011,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_the_hub_action_purity_gate_judges_each_planted_module[blizzard/hub/delivery/actions/a.py-import blizzard.foundation.crash-True]": {
+        "tests/guards/test_layering.py::test_the_hub_action_purity_gate_judges_each_planted_module[winter_fleet/hub/delivery/actions/a.py-import winter_fleet.foundation.crash-True]": {
           "seconds": 0.012,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_the_hub_action_purity_gate_judges_each_planted_module[blizzard/hub/delivery/actions/a.py-import httpx2-True]": {
+        "tests/guards/test_layering.py::test_the_hub_action_purity_gate_judges_each_planted_module[winter_fleet/hub/delivery/actions/a.py-import httpx2-True]": {
           "seconds": 0.017,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_the_hub_action_purity_gate_judges_each_planted_module[blizzard/hub/delivery/actions/a.py-import os-True]": {
+        "tests/guards/test_layering.py::test_the_hub_action_purity_gate_judges_each_planted_module[winter_fleet/hub/delivery/actions/a.py-import os-True]": {
           "seconds": 0.017,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_the_hub_action_purity_gate_judges_each_planted_module[blizzard/hub/delivery/actions/landing/park.py-from blizzard.foundation.crash import crashpoint-False]": {
+        "tests/guards/test_layering.py::test_the_hub_action_purity_gate_judges_each_planted_module[winter_fleet/hub/delivery/actions/landing/park.py-from winter_fleet.foundation.crash import crashpoint-False]": {
           "seconds": 0.013,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_the_hub_action_purity_gate_judges_each_planted_module[blizzard/hub/domain/actions/visit.py-from os import environ-True]": {
+        "tests/guards/test_layering.py::test_the_hub_action_purity_gate_judges_each_planted_module[winter_fleet/hub/domain/actions/visit.py-from os import environ-True]": {
           "seconds": 0.016,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_the_hub_action_purity_gate_judges_each_planted_module[blizzard/hub/domain/actions/visit.py-import os\\n\\nKEY = os.environ-True]": {
+        "tests/guards/test_layering.py::test_the_hub_action_purity_gate_judges_each_planted_module[winter_fleet/hub/domain/actions/visit.py-import os\\n\\nKEY = os.environ-True]": {
           "seconds": 0.016,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_the_hub_action_purity_gate_judges_each_planted_module[blizzard/hub/domain/actions/visit.py-import subprocess-True]": {
+        "tests/guards/test_layering.py::test_the_hub_action_purity_gate_judges_each_planted_module[winter_fleet/hub/domain/actions/visit.py-import subprocess-True]": {
           "seconds": 0.017,
           "weight": 1
         },
@@ -43884,11 +43884,11 @@
           "seconds": 2.975,
           "weight": 3
         },
-        "tests/guards/test_layering.py::test_the_layer_walker_holds_the_actions_package_in_its_row[actions/visit.py-from blizzard.hub.domain.execution.apply import X]": {
+        "tests/guards/test_layering.py::test_the_layer_walker_holds_the_actions_package_in_its_row[actions/visit.py-from winter_fleet.hub.domain.execution.apply import X]": {
           "seconds": 0.008,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_the_layer_walker_holds_the_actions_package_in_its_row[graph/model.py-from blizzard.hub.domain.actions.visit import Visit]": {
+        "tests/guards/test_layering.py::test_the_layer_walker_holds_the_actions_package_in_its_row[graph/model.py-from winter_fleet.hub.domain.actions.visit import Visit]": {
           "seconds": 0.007,
           "weight": 1
         },
@@ -44068,19 +44068,19 @@
           "seconds": 0.014,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_wire_import_check_catches_an_importer_outside_the_boundary[hub/domain/mod.py-from blizzard.wire.chunk import ChunkView\\n]": {
+        "tests/guards/test_layering.py::test_wire_import_check_catches_an_importer_outside_the_boundary[hub/domain/mod.py-from winter_fleet.wire.chunk import ChunkView\\n]": {
           "seconds": 0.01,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_wire_import_check_catches_an_importer_outside_the_boundary[hub/store/internal/mod_store.py-from blizzard.wire.chunk import ChunkView\\n]": {
+        "tests/guards/test_layering.py::test_wire_import_check_catches_an_importer_outside_the_boundary[hub/store/internal/mod_store.py-from winter_fleet.wire.chunk import ChunkView\\n]": {
           "seconds": 0.011,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_wire_import_check_catches_an_importer_outside_the_boundary[runner/leases/mod.py-import blizzard.wire.chunk\\n]": {
+        "tests/guards/test_layering.py::test_wire_import_check_catches_an_importer_outside_the_boundary[runner/leases/mod.py-import winter_fleet.wire.chunk\\n]": {
           "seconds": 0.011,
           "weight": 1
         },
-        "tests/guards/test_layering.py::test_wire_import_check_catches_an_importer_outside_the_boundary[runner/transcripts/internal/other.py-from blizzard.wire.chunk import ChunkView\\n]": {
+        "tests/guards/test_layering.py::test_wire_import_check_catches_an_importer_outside_the_boundary[runner/transcripts/internal/other.py-from winter_fleet.wire.chunk import ChunkView\\n]": {
           "seconds": 0.011,
           "weight": 1
         },
@@ -44296,19 +44296,19 @@
           "seconds": 0.005,
           "weight": 1
         },
-        "tests/guards/test_mutation_scope.py::test_main_with_a_function_outside_the_scope_exits_non_zero_and_touches_no_tree[src/blizzard/cli/main.py::main]": {
+        "tests/guards/test_mutation_scope.py::test_main_with_a_function_outside_the_scope_exits_non_zero_and_touches_no_tree[src/winter_fleet/cli/main.py::main]": {
           "seconds": 0.202,
           "weight": 1
         },
-        "tests/guards/test_mutation_scope.py::test_main_with_a_function_outside_the_scope_exits_non_zero_and_touches_no_tree[src/blizzard/runner/store/internal/pause_store.py::PauseStore.no_such_method]": {
+        "tests/guards/test_mutation_scope.py::test_main_with_a_function_outside_the_scope_exits_non_zero_and_touches_no_tree[src/winter_fleet/runner/store/internal/pause_store.py::PauseStore.no_such_method]": {
           "seconds": 0.175,
           "weight": 1
         },
-        "tests/guards/test_mutation_scope.py::test_main_with_a_function_outside_the_scope_exits_non_zero_and_touches_no_tree[src/blizzard/runner/store/internal/pause_store.py::open_pause_parks]": {
+        "tests/guards/test_mutation_scope.py::test_main_with_a_function_outside_the_scope_exits_non_zero_and_touches_no_tree[src/winter_fleet/runner/store/internal/pause_store.py::open_pause_parks]": {
           "seconds": 0.17,
           "weight": 1
         },
-        "tests/guards/test_mutation_scope.py::test_main_with_a_function_outside_the_scope_exits_non_zero_and_touches_no_tree[src/blizzard/runner/store/internal/pause_store.py]": {
+        "tests/guards/test_mutation_scope.py::test_main_with_a_function_outside_the_scope_exits_non_zero_and_touches_no_tree[src/winter_fleet/runner/store/internal/pause_store.py]": {
           "seconds": 0.156,
           "weight": 1
         },
@@ -47756,43 +47756,43 @@
           "seconds": 7.928,
           "weight": 8
         },
-        "tests/guards/test_service_transport_ban.py::test_a_command_module_cannot_reach_the_urllib_service_transport[aliased import-src/blizzard/runner/cli/a_new_command.py]": {
+        "tests/guards/test_service_transport_ban.py::test_a_command_module_cannot_reach_the_urllib_service_transport[aliased import-src/winter_fleet/runner/cli/a_new_command.py]": {
           "seconds": 0.042,
           "weight": 1
         },
-        "tests/guards/test_service_transport_ban.py::test_a_command_module_cannot_reach_the_urllib_service_transport[aliased import-src/blizzard/runner/cli/opencode.py]": {
+        "tests/guards/test_service_transport_ban.py::test_a_command_module_cannot_reach_the_urllib_service_transport[aliased import-src/winter_fleet/runner/cli/opencode.py]": {
           "seconds": 0.052,
           "weight": 1
         },
-        "tests/guards/test_service_transport_ban.py::test_a_command_module_cannot_reach_the_urllib_service_transport[direct import-src/blizzard/runner/cli/a_new_command.py]": {
+        "tests/guards/test_service_transport_ban.py::test_a_command_module_cannot_reach_the_urllib_service_transport[direct import-src/winter_fleet/runner/cli/a_new_command.py]": {
           "seconds": 0.027,
           "weight": 1
         },
-        "tests/guards/test_service_transport_ban.py::test_a_command_module_cannot_reach_the_urllib_service_transport[direct import-src/blizzard/runner/cli/opencode.py]": {
+        "tests/guards/test_service_transport_ban.py::test_a_command_module_cannot_reach_the_urllib_service_transport[direct import-src/winter_fleet/runner/cli/opencode.py]": {
           "seconds": 0.031,
           "weight": 1
         },
-        "tests/guards/test_service_transport_ban.py::test_a_command_module_cannot_reach_the_urllib_service_transport[fully qualified-src/blizzard/runner/cli/a_new_command.py]": {
+        "tests/guards/test_service_transport_ban.py::test_a_command_module_cannot_reach_the_urllib_service_transport[fully qualified-src/winter_fleet/runner/cli/a_new_command.py]": {
           "seconds": 0.026,
           "weight": 1
         },
-        "tests/guards/test_service_transport_ban.py::test_a_command_module_cannot_reach_the_urllib_service_transport[fully qualified-src/blizzard/runner/cli/opencode.py]": {
+        "tests/guards/test_service_transport_ban.py::test_a_command_module_cannot_reach_the_urllib_service_transport[fully qualified-src/winter_fleet/runner/cli/opencode.py]": {
           "seconds": 0.025,
           "weight": 1
         },
-        "tests/guards/test_service_transport_ban.py::test_a_command_module_cannot_reach_the_urllib_service_transport[module alias-src/blizzard/runner/cli/a_new_command.py]": {
+        "tests/guards/test_service_transport_ban.py::test_a_command_module_cannot_reach_the_urllib_service_transport[module alias-src/winter_fleet/runner/cli/a_new_command.py]": {
           "seconds": 0.033,
           "weight": 1
         },
-        "tests/guards/test_service_transport_ban.py::test_a_command_module_cannot_reach_the_urllib_service_transport[module alias-src/blizzard/runner/cli/opencode.py]": {
+        "tests/guards/test_service_transport_ban.py::test_a_command_module_cannot_reach_the_urllib_service_transport[module alias-src/winter_fleet/runner/cli/opencode.py]": {
           "seconds": 0.026,
           "weight": 1
         },
-        "tests/guards/test_service_transport_ban.py::test_a_command_module_cannot_reach_the_urllib_service_transport[module-qualified-src/blizzard/runner/cli/a_new_command.py]": {
+        "tests/guards/test_service_transport_ban.py::test_a_command_module_cannot_reach_the_urllib_service_transport[module-qualified-src/winter_fleet/runner/cli/a_new_command.py]": {
           "seconds": 0.033,
           "weight": 1
         },
-        "tests/guards/test_service_transport_ban.py::test_a_command_module_cannot_reach_the_urllib_service_transport[module-qualified-src/blizzard/runner/cli/opencode.py]": {
+        "tests/guards/test_service_transport_ban.py::test_a_command_module_cannot_reach_the_urllib_service_transport[module-qualified-src/winter_fleet/runner/cli/opencode.py]": {
           "seconds": 0.031,
           "weight": 1
         },
@@ -48168,15 +48168,15 @@
           "seconds": 0.022,
           "weight": 1
         },
-        "tests/guards/test_strict_types_scan.py::test_strict_types_rule_applies_to_real_scans[# pyright: basic\\n-src/blizzard/static/hub/example.py-False]": {
+        "tests/guards/test_strict_types_scan.py::test_strict_types_rule_applies_to_real_scans[# pyright: basic\\n-src/winter_fleet/static/hub/example.py-False]": {
           "seconds": 0.031,
           "weight": 1
         },
-        "tests/guards/test_strict_types_scan.py::test_strict_types_rule_applies_to_real_scans[# pyright: basic\\n-src/blizzard/static/runner/example.py-False]": {
+        "tests/guards/test_strict_types_scan.py::test_strict_types_rule_applies_to_real_scans[# pyright: basic\\n-src/winter_fleet/static/runner/example.py-False]": {
           "seconds": 0.023,
           "weight": 1
         },
-        "tests/guards/test_strict_types_scan.py::test_strict_types_rule_applies_to_real_scans[# pyright: basic\\n-src/blizzard/static/shared/example.py-True]": {
+        "tests/guards/test_strict_types_scan.py::test_strict_types_rule_applies_to_real_scans[# pyright: basic\\n-src/winter_fleet/static/shared/example.py-True]": {
           "seconds": 0.027,
           "weight": 1
         },
@@ -48276,15 +48276,15 @@
           "seconds": 0.022,
           "weight": 1
         },
-        "tests/guards/test_strict_types_scan.py::test_strict_types_rule_applies_to_real_scans[# pyright: standard\\n-src/blizzard/static/hub/example.py-False]": {
+        "tests/guards/test_strict_types_scan.py::test_strict_types_rule_applies_to_real_scans[# pyright: standard\\n-src/winter_fleet/static/hub/example.py-False]": {
           "seconds": 0.023,
           "weight": 1
         },
-        "tests/guards/test_strict_types_scan.py::test_strict_types_rule_applies_to_real_scans[# pyright: standard\\n-src/blizzard/static/runner/example.py-False]": {
+        "tests/guards/test_strict_types_scan.py::test_strict_types_rule_applies_to_real_scans[# pyright: standard\\n-src/winter_fleet/static/runner/example.py-False]": {
           "seconds": 0.023,
           "weight": 1
         },
-        "tests/guards/test_strict_types_scan.py::test_strict_types_rule_applies_to_real_scans[# pyright: standard\\n-src/blizzard/static/shared/example.py-True]": {
+        "tests/guards/test_strict_types_scan.py::test_strict_types_rule_applies_to_real_scans[# pyright: standard\\n-src/winter_fleet/static/shared/example.py-True]": {
           "seconds": 0.023,
           "weight": 1
         },
@@ -48384,15 +48384,15 @@
           "seconds": 0.023,
           "weight": 1
         },
-        "tests/guards/test_strict_types_scan.py::test_strict_types_rule_applies_to_real_scans[value = 1  # type: ignore\\n-src/blizzard/static/hub/example.py-False]": {
+        "tests/guards/test_strict_types_scan.py::test_strict_types_rule_applies_to_real_scans[value = 1  # type: ignore\\n-src/winter_fleet/static/hub/example.py-False]": {
           "seconds": 0.023,
           "weight": 1
         },
-        "tests/guards/test_strict_types_scan.py::test_strict_types_rule_applies_to_real_scans[value = 1  # type: ignore\\n-src/blizzard/static/runner/example.py-False]": {
+        "tests/guards/test_strict_types_scan.py::test_strict_types_rule_applies_to_real_scans[value = 1  # type: ignore\\n-src/winter_fleet/static/runner/example.py-False]": {
           "seconds": 0.023,
           "weight": 1
         },
-        "tests/guards/test_strict_types_scan.py::test_strict_types_rule_applies_to_real_scans[value = 1  # type: ignore\\n-src/blizzard/static/shared/example.py-True]": {
+        "tests/guards/test_strict_types_scan.py::test_strict_types_rule_applies_to_real_scans[value = 1  # type: ignore\\n-src/winter_fleet/static/shared/example.py-True]": {
           "seconds": 0.023,
           "weight": 1
         },
@@ -50352,75 +50352,75 @@
           "seconds": 0.03,
           "weight": 1
         },
-        "tests/guards/test_work_source_forge_ban.py::test_a_work_source_module_cannot_import_the_forge[from aliased-src/blizzard/hub/work_sources/a_new_module.py]": {
+        "tests/guards/test_work_source_forge_ban.py::test_a_work_source_module_cannot_import_the_forge[from aliased-src/winter_fleet/hub/work_sources/a_new_module.py]": {
           "seconds": 0.026,
           "weight": 1
         },
-        "tests/guards/test_work_source_forge_ban.py::test_a_work_source_module_cannot_import_the_forge[from aliased-src/blizzard/hub/work_sources/internal/a_new_adapter.py]": {
+        "tests/guards/test_work_source_forge_ban.py::test_a_work_source_module_cannot_import_the_forge[from aliased-src/winter_fleet/hub/work_sources/internal/a_new_adapter.py]": {
           "seconds": 0.023,
           "weight": 1
         },
-        "tests/guards/test_work_source_forge_ban.py::test_a_work_source_module_cannot_import_the_forge[from submodule-src/blizzard/hub/work_sources/a_new_module.py]": {
+        "tests/guards/test_work_source_forge_ban.py::test_a_work_source_module_cannot_import_the_forge[from submodule-src/winter_fleet/hub/work_sources/a_new_module.py]": {
           "seconds": 0.025,
           "weight": 1
         },
-        "tests/guards/test_work_source_forge_ban.py::test_a_work_source_module_cannot_import_the_forge[from submodule-src/blizzard/hub/work_sources/internal/a_new_adapter.py]": {
+        "tests/guards/test_work_source_forge_ban.py::test_a_work_source_module_cannot_import_the_forge[from submodule-src/winter_fleet/hub/work_sources/internal/a_new_adapter.py]": {
           "seconds": 0.026,
           "weight": 1
         },
-        "tests/guards/test_work_source_forge_ban.py::test_a_work_source_module_cannot_import_the_forge[from-src/blizzard/hub/work_sources/a_new_module.py]": {
+        "tests/guards/test_work_source_forge_ban.py::test_a_work_source_module_cannot_import_the_forge[from-src/winter_fleet/hub/work_sources/a_new_module.py]": {
           "seconds": 0.025,
           "weight": 1
         },
-        "tests/guards/test_work_source_forge_ban.py::test_a_work_source_module_cannot_import_the_forge[from-src/blizzard/hub/work_sources/internal/a_new_adapter.py]": {
+        "tests/guards/test_work_source_forge_ban.py::test_a_work_source_module_cannot_import_the_forge[from-src/winter_fleet/hub/work_sources/internal/a_new_adapter.py]": {
           "seconds": 0.026,
           "weight": 1
         },
-        "tests/guards/test_work_source_forge_ban.py::test_a_work_source_module_cannot_import_the_forge[parent package aliased-src/blizzard/hub/work_sources/a_new_module.py]": {
+        "tests/guards/test_work_source_forge_ban.py::test_a_work_source_module_cannot_import_the_forge[parent package aliased-src/winter_fleet/hub/work_sources/a_new_module.py]": {
           "seconds": 0.027,
           "weight": 1
         },
-        "tests/guards/test_work_source_forge_ban.py::test_a_work_source_module_cannot_import_the_forge[parent package aliased-src/blizzard/hub/work_sources/internal/a_new_adapter.py]": {
+        "tests/guards/test_work_source_forge_ban.py::test_a_work_source_module_cannot_import_the_forge[parent package aliased-src/winter_fleet/hub/work_sources/internal/a_new_adapter.py]": {
           "seconds": 0.028,
           "weight": 1
         },
-        "tests/guards/test_work_source_forge_ban.py::test_a_work_source_module_cannot_import_the_forge[parent package-src/blizzard/hub/work_sources/a_new_module.py]": {
+        "tests/guards/test_work_source_forge_ban.py::test_a_work_source_module_cannot_import_the_forge[parent package-src/winter_fleet/hub/work_sources/a_new_module.py]": {
           "seconds": 0.029,
           "weight": 1
         },
-        "tests/guards/test_work_source_forge_ban.py::test_a_work_source_module_cannot_import_the_forge[parent package-src/blizzard/hub/work_sources/internal/a_new_adapter.py]": {
+        "tests/guards/test_work_source_forge_ban.py::test_a_work_source_module_cannot_import_the_forge[parent package-src/winter_fleet/hub/work_sources/internal/a_new_adapter.py]": {
           "seconds": 0.027,
           "weight": 1
         },
-        "tests/guards/test_work_source_forge_ban.py::test_a_work_source_module_cannot_import_the_forge[plain aliased-src/blizzard/hub/work_sources/a_new_module.py]": {
+        "tests/guards/test_work_source_forge_ban.py::test_a_work_source_module_cannot_import_the_forge[plain aliased-src/winter_fleet/hub/work_sources/a_new_module.py]": {
           "seconds": 0.034,
           "weight": 1
         },
-        "tests/guards/test_work_source_forge_ban.py::test_a_work_source_module_cannot_import_the_forge[plain aliased-src/blizzard/hub/work_sources/internal/a_new_adapter.py]": {
+        "tests/guards/test_work_source_forge_ban.py::test_a_work_source_module_cannot_import_the_forge[plain aliased-src/winter_fleet/hub/work_sources/internal/a_new_adapter.py]": {
           "seconds": 0.028,
           "weight": 1
         },
-        "tests/guards/test_work_source_forge_ban.py::test_a_work_source_module_cannot_import_the_forge[plain submodule-src/blizzard/hub/work_sources/a_new_module.py]": {
+        "tests/guards/test_work_source_forge_ban.py::test_a_work_source_module_cannot_import_the_forge[plain submodule-src/winter_fleet/hub/work_sources/a_new_module.py]": {
           "seconds": 0.027,
           "weight": 1
         },
-        "tests/guards/test_work_source_forge_ban.py::test_a_work_source_module_cannot_import_the_forge[plain submodule-src/blizzard/hub/work_sources/internal/a_new_adapter.py]": {
+        "tests/guards/test_work_source_forge_ban.py::test_a_work_source_module_cannot_import_the_forge[plain submodule-src/winter_fleet/hub/work_sources/internal/a_new_adapter.py]": {
           "seconds": 0.028,
           "weight": 1
         },
-        "tests/guards/test_work_source_forge_ban.py::test_a_work_source_module_cannot_import_the_forge[plain-src/blizzard/hub/work_sources/a_new_module.py]": {
+        "tests/guards/test_work_source_forge_ban.py::test_a_work_source_module_cannot_import_the_forge[plain-src/winter_fleet/hub/work_sources/a_new_module.py]": {
           "seconds": 0.027,
           "weight": 1
         },
-        "tests/guards/test_work_source_forge_ban.py::test_a_work_source_module_cannot_import_the_forge[plain-src/blizzard/hub/work_sources/internal/a_new_adapter.py]": {
+        "tests/guards/test_work_source_forge_ban.py::test_a_work_source_module_cannot_import_the_forge[plain-src/winter_fleet/hub/work_sources/internal/a_new_adapter.py]": {
           "seconds": 0.028,
           "weight": 1
         },
-        "tests/guards/test_work_source_forge_ban.py::test_a_work_source_module_cannot_import_the_forge[type checking only-src/blizzard/hub/work_sources/a_new_module.py]": {
+        "tests/guards/test_work_source_forge_ban.py::test_a_work_source_module_cannot_import_the_forge[type checking only-src/winter_fleet/hub/work_sources/a_new_module.py]": {
           "seconds": 0.028,
           "weight": 1
         },
-        "tests/guards/test_work_source_forge_ban.py::test_a_work_source_module_cannot_import_the_forge[type checking only-src/blizzard/hub/work_sources/internal/a_new_adapter.py]": {
+        "tests/guards/test_work_source_forge_ban.py::test_a_work_source_module_cannot_import_the_forge[type checking only-src/winter_fleet/hub/work_sources/internal/a_new_adapter.py]": {
           "seconds": 0.026,
           "weight": 1
         },
@@ -81272,15 +81272,15 @@
           "seconds": 0.006,
           "weight": 1
         },
-        "tests/unit/hub/test_commit_resolver.py::test_the_direct_commit_resolvers_are_gone[blizzard.hub.forge.internal.commit_resolver-GitHubCommitResolver]": {
+        "tests/unit/hub/test_commit_resolver.py::test_the_direct_commit_resolvers_are_gone[winter_fleet.hub.forge.internal.commit_resolver-GitHubCommitResolver]": {
           "seconds": 1.295,
           "weight": 1
         },
-        "tests/unit/hub/test_commit_resolver.py::test_the_direct_commit_resolvers_are_gone[blizzard.hub.forge.repository_commits-ICommitForge]": {
+        "tests/unit/hub/test_commit_resolver.py::test_the_direct_commit_resolvers_are_gone[winter_fleet.hub.forge.repository_commits-ICommitForge]": {
           "seconds": 0.941,
           "weight": 1
         },
-        "tests/unit/hub/test_commit_resolver.py::test_the_direct_commit_resolvers_are_gone[blizzard.hub.forge.repository_commits-RepositoryCommitResolver]": {
+        "tests/unit/hub/test_commit_resolver.py::test_the_direct_commit_resolvers_are_gone[winter_fleet.hub.forge.repository_commits-RepositoryCommitResolver]": {
           "seconds": 0.98,
           "weight": 1
         },

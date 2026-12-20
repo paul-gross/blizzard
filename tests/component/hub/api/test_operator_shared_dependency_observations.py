@@ -9,21 +9,21 @@ from fastapi.testclient import TestClient
 from httpx2 import Response
 from pydantic import BaseModel
 
-from blizzard.auth_core import Permission, Role
-from blizzard.cli.config_inputs import packaged_flag_registry
-from blizzard.hub.api.auth_session import require, require_either, require_hub
-from blizzard.hub.api.problem_declarations import OPERATOR_DEPENDENCY_DECLARATIONS
-from blizzard.hub.app import create_app_for_export
-from blizzard.wire.auth import AuthenticationRequiredProblem, PermissionRequiredProblem
-from blizzard.wire.flags import FlagOffProblem
-from blizzard.wire.problem import HubStoreUnavailableProblem
-from blizzard.wire.project import ProjectRequiredProblem
-from blizzard.wire.tenant import TenantCredentialMismatchProblem, TenantNotFoundProblem, TenantRequiredProblem
 from tests.support.hub_request_auth import bearer, cookie
 from tests.support.operator_dependency_discovery import gate_permissions, made_by, operator_dependencies
 from tests.support.refusal_observation import RefusalObservation, observe_refusal, refusal_mismatches
 from tests.support.scaffolding import HubHarness, build_hub, link_project, seed_project, seed_session, seed_user
 from tests.support.store_free_process import store_free
+from winter_fleet.auth_core import Permission, Role
+from winter_fleet.cli.config_inputs import packaged_flag_registry
+from winter_fleet.hub.api.auth_session import require, require_either, require_hub
+from winter_fleet.hub.api.problem_declarations import OPERATOR_DEPENDENCY_DECLARATIONS
+from winter_fleet.hub.app import create_app_for_export
+from winter_fleet.wire.auth import AuthenticationRequiredProblem, PermissionRequiredProblem
+from winter_fleet.wire.flags import FlagOffProblem
+from winter_fleet.wire.problem import HubStoreUnavailableProblem
+from winter_fleet.wire.project import ProjectRequiredProblem
+from winter_fleet.wire.tenant import TenantCredentialMismatchProblem, TenantNotFoundProblem, TenantRequiredProblem
 
 Operation = tuple[str, str]
 _PARAMETER = re.compile(r"\{([^}:]+)(?::[^}]+)?\}")

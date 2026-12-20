@@ -8,7 +8,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from blizzard.runner.host_layout import HostLayout
+from winter_fleet.runner.host_layout import HostLayout
 
 
 def test_subprocess_socket_is_short_and_workspace_stays_in_tmp_path(
@@ -23,7 +23,7 @@ def test_subprocess_socket_is_short_and_workspace_stays_in_tmp_path(
         [
             sys.executable,
             "-c",
-            "import sys; from pathlib import Path; from blizzard.runner.host_layout import HostLayout;"
+            "import sys; from pathlib import Path; from winter_fleet.runner.host_layout import HostLayout;"
             " print(HostLayout(Path(sys.argv[1])).socket_path)",
             str(host),
         ],

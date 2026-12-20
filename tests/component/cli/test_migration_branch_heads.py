@@ -5,12 +5,12 @@ from pathlib import Path
 import pytest
 from sqlalchemy import create_engine
 
-from blizzard.cli.main import blizzard
-from blizzard.foundation.store.internal.store_status_reader import SqlAlchemyStoreStatusReader
-from blizzard.foundation.store.migrations import MigrationRunner, RevisionMismatchError
-from blizzard.hub.store import MIGRATIONS_DIR as HUB_TREE
-from blizzard.runner.store import MIGRATIONS_DIR as RUNNER_TREE
 from tests.support.runner_init_fakes import init_runner
+from winter_fleet.cli.main import blizzard
+from winter_fleet.foundation.store.internal.store_status_reader import SqlAlchemyStoreStatusReader
+from winter_fleet.foundation.store.migrations import MigrationRunner, RevisionMismatchError
+from winter_fleet.hub.store import MIGRATIONS_DIR as HUB_TREE
+from winter_fleet.runner.store import MIGRATIONS_DIR as RUNNER_TREE
 
 
 @pytest.mark.parametrize(

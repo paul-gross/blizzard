@@ -15,17 +15,6 @@ import pytest
 import sqlalchemy as sa
 from sqlalchemy import insert
 
-from blizzard.foundation.garden_proposals import GardenProposalOrigin
-from blizzard.hub.domain.chunk.ports.fence import EpochAdmission
-from blizzard.hub.domain.garden.delivery.materialize import DeliveryPlan, NewProposal
-from blizzard.hub.domain.garden.delivery.validation import GardenDeliveryRejected
-from blizzard.hub.domain.garden.findings.model import Finding
-from blizzard.hub.domain.garden.proposals.model import GardenProposal, GardenProposalFindingOtherProjectError
-from blizzard.hub.domain.garden.run_context import RunContext
-from blizzard.hub.domain.kernel.garden_delivery_fault import GardenDeliveryFault
-from blizzard.hub.store import schema as s
-from blizzard.hub.store.internal.finding_store import FindingStore
-from blizzard.hub.store.internal.garden_proposal_store import GardenProposalStore
 from tests.support.delivery_writes import GardenDeliveryWrites
 from tests.support.garden_proposal_units import proposal_unit
 from tests.support.scaffolding import (
@@ -40,6 +29,17 @@ from tests.support.scaffolding import (
     seed_project,
     stamp,
 )
+from winter_fleet.foundation.garden_proposals import GardenProposalOrigin
+from winter_fleet.hub.domain.chunk.ports.fence import EpochAdmission
+from winter_fleet.hub.domain.garden.delivery.materialize import DeliveryPlan, NewProposal
+from winter_fleet.hub.domain.garden.delivery.validation import GardenDeliveryRejected
+from winter_fleet.hub.domain.garden.findings.model import Finding
+from winter_fleet.hub.domain.garden.proposals.model import GardenProposal, GardenProposalFindingOtherProjectError
+from winter_fleet.hub.domain.garden.run_context import RunContext
+from winter_fleet.hub.domain.kernel.garden_delivery_fault import GardenDeliveryFault
+from winter_fleet.hub.store import schema as s
+from winter_fleet.hub.store.internal.finding_store import FindingStore
+from winter_fleet.hub.store.internal.garden_proposal_store import GardenProposalStore
 
 _NOW = datetime(2026, 7, 16, 12, 0, 0, tzinfo=UTC)
 _OWN = "fin_01KX9SZA00AAAAAAAAAAAAAAAA"

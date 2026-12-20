@@ -25,40 +25,40 @@ snapshots:
       start: 0
       end: 36
   ? |
-    from blizzard.hub.store.internal import (
+    from winter_fleet.hub.store.internal import (
         chunk_rows,
         scope_store as scopes,
     )
   : labels:
     - source: |-
-        from blizzard.hub.store.internal import (
+        from winter_fleet.hub.store.internal import (
             chunk_rows,
             scope_store as scopes,
         )
       style: primary
       start: 0
-      end: 86
-  from blizzard.hub.store.internal import scope_store as scopes:
+      end: 90
+  from winter_fleet.hub.store.internal import scope_store as scopes:
     labels:
-    - source: from blizzard.hub.store.internal import scope_store as scopes
+    - source: from winter_fleet.hub.store.internal import scope_store as scopes
       style: primary
       start: 0
-      end: 61
-  from blizzard.hub.store.internal.scope_store import scope_id_of:
+      end: 65
+  from winter_fleet.hub.store.internal.scope_store import scope_id_of:
     labels:
-    - source: from blizzard.hub.store.internal.scope_store import scope_id_of
+    - source: from winter_fleet.hub.store.internal.scope_store import scope_id_of
       style: primary
       start: 0
-      end: 63
-  import blizzard.hub.store.internal.scope_store as scopes:
+      end: 67
+  import os, winter_fleet.hub.store.internal.scope_store:
     labels:
-    - source: import blizzard.hub.store.internal.scope_store as scopes
+    - source: import os, winter_fleet.hub.store.internal.scope_store
       style: primary
       start: 0
-      end: 56
-  import os, blizzard.hub.store.internal.scope_store:
+      end: 54
+  import winter_fleet.hub.store.internal.scope_store as scopes:
     labels:
-    - source: import os, blizzard.hub.store.internal.scope_store
+    - source: import winter_fleet.hub.store.internal.scope_store as scopes
       style: primary
       start: 0
-      end: 50
+      end: 60

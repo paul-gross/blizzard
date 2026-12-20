@@ -12,21 +12,21 @@ from typing import cast
 import pytest
 from click.testing import CliRunner
 
-from blizzard.runner.cli import runner as runner_group
-from blizzard.runner.harness.admission import classification_of_manifest
-from blizzard.runner.harness.compatibility import CompatibilityClassification, EvidenceState
-from blizzard.runner.harness.json_value import JsonObject
-from blizzard.runner.harness.opencode_v2.client import ModelReference
-from blizzard.runner.harness.opencode_v2.compatibility.corpus import ProofEvidence, Sanitizer
-from blizzard.runner.harness.opencode_v2.compatibility.host import IProofHost
-from blizzard.runner.harness.opencode_v2.compatibility.proof import (
+from winter_fleet.runner.cli import runner as runner_group
+from winter_fleet.runner.harness.admission import classification_of_manifest
+from winter_fleet.runner.harness.compatibility import CompatibilityClassification, EvidenceState
+from winter_fleet.runner.harness.json_value import JsonObject
+from winter_fleet.runner.harness.opencode_v2.client import ModelReference
+from winter_fleet.runner.harness.opencode_v2.compatibility.corpus import ProofEvidence, Sanitizer
+from winter_fleet.runner.harness.opencode_v2.compatibility.host import IProofHost
+from winter_fleet.runner.harness.opencode_v2.compatibility.proof import (
     CoreFactory,
     OpenCodeTwoProof,
     final_assistant_text,
     part_error_type,
     tool_output,
 )
-from blizzard.runner.harness.opencode_v2.compatibility.rows import (
+from winter_fleet.runner.harness.opencode_v2.compatibility.rows import (
     ROW_ROSTER,
     IncompleteProofError,
     ProofReport,
@@ -34,13 +34,13 @@ from blizzard.runner.harness.opencode_v2.compatibility.rows import (
     RowObservation,
     classify_row,
 )
-from blizzard.runner.harness.opencode_v2.compatibility.store_migration import (
+from winter_fleet.runner.harness.opencode_v2.compatibility.store_migration import (
     MIGRATION_KV_KEY,
     IStoreMigrationProbe,
     first_session_id,
     snapshot,
 )
-from blizzard.runner.harness.opencode_v2.version import normalize_opencode_v2_version
+from winter_fleet.runner.harness.opencode_v2.version import normalize_opencode_v2_version
 
 
 def _observed(row: ProofRow) -> RowObservation:

@@ -20,27 +20,6 @@ from opentelemetry.trace import SpanContext
 from opentelemetry.util.types import AttributeValue
 from sqlalchemy import Engine
 
-from blizzard import __version__
-from blizzard.auth_core import Role
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.platform_tracing.attributes import TENANT, TENANT_NAME
-from blizzard.foundation.platform_tracing.handle import IPlatformTracing, build_platform_tracing
-from blizzard.foundation.trace_export.config import TracingConfig
-from blizzard.hub import app as hub_app
-from blizzard.hub.auth.internal.session_repository import SessionRepository
-from blizzard.hub.auth.models import ResolvedIdentity, Session, User
-from blizzard.hub.auth.service import AuthService
-from blizzard.hub.cli import hub as hub_group
-from blizzard.hub.config import AUTH_MODE_OAUTH, AuthConfig, HubConfig
-from blizzard.hub.domain.graph.model import IReadGraphRepository
-from blizzard.hub.domain.observability.tracing.attributes import (
-    PLATFORM_INSTRUMENTATION_SCOPE,
-    PLATFORM_INSTRUMENTATION_SCOPE_VERSION,
-    resource_attributes,
-)
-from blizzard.hub.store.internal.hub_scoped_credentials import CredentialReads, TenantRunner
-from blizzard.hub.store.internal.hub_scoped_reads import HubScopedReads
-from blizzard.hub.tenancy import TenantId
 from tests.support.config_inputs import build_hosted_hub_app, hosted_engine, init_hub
 from tests.support.scaffolding import (
     RunnerFleetClient,
@@ -52,6 +31,27 @@ from tests.support.scaffolding import (
     tenant_adapter_of,
 )
 from tests.support.worker_http import bind_transport
+from winter_fleet import __version__
+from winter_fleet.auth_core import Role
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.platform_tracing.attributes import TENANT, TENANT_NAME
+from winter_fleet.foundation.platform_tracing.handle import IPlatformTracing, build_platform_tracing
+from winter_fleet.foundation.trace_export.config import TracingConfig
+from winter_fleet.hub import app as hub_app
+from winter_fleet.hub.auth.internal.session_repository import SessionRepository
+from winter_fleet.hub.auth.models import ResolvedIdentity, Session, User
+from winter_fleet.hub.auth.service import AuthService
+from winter_fleet.hub.cli import hub as hub_group
+from winter_fleet.hub.config import AUTH_MODE_OAUTH, AuthConfig, HubConfig
+from winter_fleet.hub.domain.graph.model import IReadGraphRepository
+from winter_fleet.hub.domain.observability.tracing.attributes import (
+    PLATFORM_INSTRUMENTATION_SCOPE,
+    PLATFORM_INSTRUMENTATION_SCOPE_VERSION,
+    resource_attributes,
+)
+from winter_fleet.hub.store.internal.hub_scoped_credentials import CredentialReads, TenantRunner
+from winter_fleet.hub.store.internal.hub_scoped_reads import HubScopedReads
+from winter_fleet.hub.tenancy import TenantId
 
 _ENDPOINT = {"OTEL_EXPORTER_OTLP_ENDPOINT": "http://127.0.0.1:4318"}
 _CALLER = "blizzard.caller"
@@ -294,8 +294,8 @@ def test_a_traced_runner_request_resolves_its_token_once(tmp_path: Path) -> None
 def test_trace_gate_follows_process_replacement(tmp_path: Path) -> None:
     from fastapi import Request
 
-    from blizzard.hub.api.trace_continuation import TraceGatedFastAPI
     from tests.support.store_free_process import store_free
+    from winter_fleet.hub.api.trace_continuation import TraceGatedFastAPI
 
     config = _config(tmp_path)
     app = build_hosted_hub_app(config)
@@ -316,9 +316,9 @@ def test_trace_gate_follows_process_replacement(tmp_path: Path) -> None:
 def test_store_free_none_mode_serves_identity_and_hub_operator_with_trace_headers(tmp_path: Path) -> None:
     from fastapi import Depends
 
-    from blizzard.auth_core import Permission
-    from blizzard.hub.api.auth_session import require_hub
-    from blizzard.hub.app import create_app
+    from winter_fleet.auth_core import Permission
+    from winter_fleet.hub.api.auth_session import require_hub
+    from winter_fleet.hub.app import create_app
 
     app = create_app(_config(tmp_path))
 
@@ -408,16 +408,16 @@ def test_a_hub_action_pass_parents_on_its_turns_hub_exec_span_which_the_trace_co
 
     from sqlalchemy import select
 
-    from blizzard.foundation.trace_ids import DerivedContext, SpanRole, StepKey
-    from blizzard.hub.domain.observability.tracing.assembly import assemble_step
-    from blizzard.hub.domain.observability.tracing.platform import (
+    from winter_fleet.foundation.trace_ids import DerivedContext, SpanRole, StepKey
+    from winter_fleet.hub.domain.observability.tracing.assembly import assemble_step
+    from winter_fleet.hub.domain.observability.tracing.platform import (
         ACTION_CHOICE,
         ACTION_NAME,
         ACTION_PASS_SPAN,
     )
-    from blizzard.hub.domain.observability.tracing.steps import StepKind, identify_steps
-    from blizzard.hub.store import schema as s
-    from blizzard.hub.store.internal.corpus_rows import step_facts_for
+    from winter_fleet.hub.domain.observability.tracing.steps import StepKind, identify_steps
+    from winter_fleet.hub.store import schema as s
+    from winter_fleet.hub.store.internal.corpus_rows import step_facts_for
 
     exporter = InMemorySpanExporter()
     config = _config(tmp_path)

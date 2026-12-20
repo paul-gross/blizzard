@@ -17,24 +17,6 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.foundation.store import batching as batching_module
-from blizzard.hub.api.fleet import _flow_namer as flow_namer  # pyright: ignore[reportPrivateUsage]
-from blizzard.hub.domain.chunk.ingest import IngestService
-from blizzard.hub.domain.chunk.model import WorkRef
-from blizzard.hub.domain.chunk.ports.work_refs import work_ref_lock
-from blizzard.hub.domain.config.changes import RecordKind
-from blizzard.hub.domain.config.repositories import IReadRepositoryRecordRepository, RepositoryId
-from blizzard.hub.domain.config.secrets import ISecretCatalog
-from blizzard.hub.domain.config.work_sources import IReadWorkSourceRepository, WorkSourceId, WorkSourceSlug
-from blizzard.hub.domain.delivery.flows import Flow
-from blizzard.hub.domain.graph.authoring import GraphMintService
-from blizzard.hub.domain.graph.model import GraphDoc, IReadGraphRepository
-from blizzard.hub.domain.projects.links import IReadProjectLinks
-from blizzard.hub.domain.projects.model import ProjectId
-from blizzard.hub.live_config import ConfigObjectCache
-from blizzard.hub.store.internal.config_revisions_store import ConfigRevisionsStore
-from blizzard.hub.work_sources.internal.hub_work_source import HubWorkSource
-from blizzard.hub.work_sources.registry import BuiltWorkSource, StoreWorkSourceRegistry
 from tests.support.chunk_units import chunk_unit
 from tests.support.linked_projects_world import (
     N,
@@ -54,6 +36,24 @@ from tests.support.scaffolding import (
     count_queries,
     hub_store_connections,
 )
+from winter_fleet.foundation.store import batching as batching_module
+from winter_fleet.hub.api.fleet import _flow_namer as flow_namer  # pyright: ignore[reportPrivateUsage]
+from winter_fleet.hub.domain.chunk.ingest import IngestService
+from winter_fleet.hub.domain.chunk.model import WorkRef
+from winter_fleet.hub.domain.chunk.ports.work_refs import work_ref_lock
+from winter_fleet.hub.domain.config.changes import RecordKind
+from winter_fleet.hub.domain.config.repositories import IReadRepositoryRecordRepository, RepositoryId
+from winter_fleet.hub.domain.config.secrets import ISecretCatalog
+from winter_fleet.hub.domain.config.work_sources import IReadWorkSourceRepository, WorkSourceId, WorkSourceSlug
+from winter_fleet.hub.domain.delivery.flows import Flow
+from winter_fleet.hub.domain.graph.authoring import GraphMintService
+from winter_fleet.hub.domain.graph.model import GraphDoc, IReadGraphRepository
+from winter_fleet.hub.domain.projects.links import IReadProjectLinks
+from winter_fleet.hub.domain.projects.model import ProjectId
+from winter_fleet.hub.live_config import ConfigObjectCache
+from winter_fleet.hub.store.internal.config_revisions_store import ConfigRevisionsStore
+from winter_fleet.hub.work_sources.internal.hub_work_source import HubWorkSource
+from winter_fleet.hub.work_sources.registry import BuiltWorkSource, StoreWorkSourceRegistry
 
 _AT = datetime(2026, 1, 1, tzinfo=UTC)
 

@@ -14,30 +14,35 @@ from typing import Any, cast
 import pytest
 from structlog.testing import capture_logs
 
-from blizzard.foundation.artifacts import ArtifactKind
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.event_log import EVENT_LOG_SEVERITY, EventLogKind
-from blizzard.hub.domain.artifact.model import StoredArtifact
-from blizzard.hub.domain.chunk.delivery_read import DeliverySources, DeliveryTrace, board_chunk_url
-from blizzard.hub.domain.chunk.event_log import EventLogService
-from blizzard.hub.domain.chunk.model import (
+from tests.support.scaffolding import (
+    FakeCloser,
+    WorkSourceRegistry,
+)
+from tests.support.work_closure import FAKE_TENANT, NOW, sweep_over
+from winter_fleet.foundation.artifacts import ArtifactKind
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.event_log import EVENT_LOG_SEVERITY, EventLogKind
+from winter_fleet.hub.domain.artifact.model import StoredArtifact
+from winter_fleet.hub.domain.chunk.delivery_read import DeliverySources, DeliveryTrace, board_chunk_url
+from winter_fleet.hub.domain.chunk.event_log import EventLogService
+from winter_fleet.hub.domain.chunk.model import (
     Chunk,
     PendingCloseIntent,
     WorkItemCloseOutcome,
     WorkRef,
 )
-from blizzard.hub.domain.chunk.ports.artifacts import IReadChunkArtifactsRepository
-from blizzard.hub.domain.chunk.ports.commit_links import CommitLink, ILandedCommitLinks, no_commit_link
-from blizzard.hub.domain.chunk.ports.delivery import IWriteChunkDeliveryRepository
-from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
-from blizzard.hub.domain.chunk.pr_markers import PrMarker
-from blizzard.hub.domain.config.forges import IReadForgeRepository
-from blizzard.hub.domain.config.repositories import IReadRepositoryRecordRepository
-from blizzard.hub.domain.kernel.transactions import ReadTransaction
-from blizzard.hub.domain.projects.links import IReadProjectLinks, RepositoryLink
-from blizzard.hub.domain.projects.model import ProjectId
-from blizzard.hub.domain.projects.repo_config import ProjectRepoConfig, ProjectRepoConfigs
-from blizzard.hub.domain.work_items.closure import (
+from winter_fleet.hub.domain.chunk.ports.artifacts import IReadChunkArtifactsRepository
+from winter_fleet.hub.domain.chunk.ports.commit_links import CommitLink, ILandedCommitLinks, no_commit_link
+from winter_fleet.hub.domain.chunk.ports.delivery import IWriteChunkDeliveryRepository
+from winter_fleet.hub.domain.chunk.ports.record import IReadChunkRecordRepository
+from winter_fleet.hub.domain.chunk.pr_markers import PrMarker
+from winter_fleet.hub.domain.config.forges import IReadForgeRepository
+from winter_fleet.hub.domain.config.repositories import IReadRepositoryRecordRepository
+from winter_fleet.hub.domain.kernel.transactions import ReadTransaction
+from winter_fleet.hub.domain.projects.links import IReadProjectLinks, RepositoryLink
+from winter_fleet.hub.domain.projects.model import ProjectId
+from winter_fleet.hub.domain.projects.repo_config import ProjectRepoConfig, ProjectRepoConfigs
+from winter_fleet.hub.domain.work_items.closure import (
     CLOSE_DRAIN_PASS_LIMIT,
     NO_CLOSER_REASON,
     CloseDrainSweep,
@@ -45,12 +50,7 @@ from blizzard.hub.domain.work_items.closure import (
     TenantCloseIntent,
     close_intent_is_due,
 )
-from blizzard.hub.tenancy import TenantId
-from tests.support.scaffolding import (
-    FakeCloser,
-    WorkSourceRegistry,
-)
-from tests.support.work_closure import FAKE_TENANT, NOW, sweep_over
+from winter_fleet.hub.tenancy import TenantId
 
 
 @pytest.mark.parametrize(
@@ -349,7 +349,7 @@ def test_sweep_builds_each_traces_board_url_through_the_shared_helper(monkeypatc
     def via_helper(public_url: str | None, chunk_id: str) -> str:
         return f"via-helper:{public_url}:{chunk_id}"
 
-    monkeypatch.setattr("blizzard.hub.domain.work_items.closure.board_chunk_url", via_helper)
+    monkeypatch.setattr("winter_fleet.hub.domain.work_items.closure.board_chunk_url", via_helper)
     chunks = _FakeCloseChunks([PendingCloseIntent(chunk_id="ch_1", ref=WorkRef(source="default", ref="1"))])
     chunks.sources["ch_1"] = DeliverySources(markers=[_marker("ch_1", "merged/acme/widget", "abc123def456789")])
     closer = FakeCloser()

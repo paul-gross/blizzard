@@ -1,4 +1,4 @@
-"""The exemplar package's response-model base — what ``blizzard.wire.base.WireModel`` is for blizzard's own wire."""
+"""The exemplar package's response-model base — what ``winter_fleet.wire.base.WireModel`` is for blizzard's own wire."""
 
 from __future__ import annotations
 

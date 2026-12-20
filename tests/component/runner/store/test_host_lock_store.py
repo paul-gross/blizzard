@@ -7,12 +7,12 @@ import sqlalchemy as sa
 from sqlalchemy import event
 from sqlalchemy.exc import OperationalError
 
-from blizzard.foundation.host_record_kind import RecordKind
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.runner.store.internal.host_lock_store import HostLockStore
-from blizzard.runner.transactions import host_records_lock, host_settings_lock, hosting_lock, runner_lock
 from tests.support.migrations.store_backends import Backend, RunnerHost
 from tests.support.runner_fakes import make_host_stores, make_store
+from winter_fleet.foundation.host_record_kind import RecordKind
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.runner.store.internal.host_lock_store import HostLockStore
+from winter_fleet.runner.transactions import host_records_lock, host_settings_lock, hosting_lock, runner_lock
 
 
 def test_keys_sort_by_namespace_rank_then_key() -> None:

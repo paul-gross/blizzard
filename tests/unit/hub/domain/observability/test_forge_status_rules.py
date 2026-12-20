@@ -7,9 +7,9 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from blizzard.hub.domain.chunk.ports.work_refs import WorkRefsSignature
-from blizzard.hub.domain.chunk.status_marker import WorkStatusMarker
-from blizzard.hub.domain.observability.forge_status import (
+from winter_fleet.hub.domain.chunk.ports.work_refs import WorkRefsSignature
+from winter_fleet.hub.domain.chunk.status_marker import WorkStatusMarker
+from winter_fleet.hub.domain.observability.forge_status import (
     AnnotationMemoryChange,
     AnnotationProbe,
     annotation_due,

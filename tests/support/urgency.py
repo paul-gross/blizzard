@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from blizzard.foundation.project_colors import ProjectColor
-from blizzard.hub.domain.urgency.model import Urgency, UrgencyId
+from winter_fleet.foundation.project_colors import ProjectColor
+from winter_fleet.hub.domain.urgency.model import Urgency, UrgencyId
 
 _CREATED_AT = datetime(2026, 1, 1, tzinfo=UTC)
 

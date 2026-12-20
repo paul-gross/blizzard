@@ -18,21 +18,6 @@ import pytest
 import sqlalchemy as sa
 from sqlalchemy import Engine
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.store import batching as batching_module
-from blizzard.hub.domain.chunk.model import Chunk
-from blizzard.hub.domain.chunk.ports.dependencies import DEPENDENCIES_LOCK
-from blizzard.hub.domain.chunk.ports.fence import EpochOwner
-from blizzard.hub.domain.execution.detach import DetachService
-from blizzard.hub.domain.execution.fleet import FleetService
-from blizzard.hub.domain.observability.analytics.derivation import EventDerivationService, ReDeriveScope
-from blizzard.hub.domain.operations.delete import ChunkHasDependents, DeleteService
-from blizzard.hub.domain.runners.lifecycle_version import RunnerLifecycleVersion
-from blizzard.hub.domain.runners.registration import IReadRunnerRegistry
-from blizzard.hub.store import schema as s
-from blizzard.hub.store.internal.transcript_segment_store import TranscriptSegmentStore
-from blizzard.hub.store.internal.work_item_store import WorkItemStore
-from blizzard.hub.store.transactions import HubTransactions
 from tests.support.analytics_events_world import record_transcript, tool_turn
 from tests.support.chunk_stores import ChunkStores
 from tests.support.chunk_units import chunk_unit
@@ -51,6 +36,21 @@ from tests.support.scaffolding import (
     seed_graph,
     stamp,
 )
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.store import batching as batching_module
+from winter_fleet.hub.domain.chunk.model import Chunk
+from winter_fleet.hub.domain.chunk.ports.dependencies import DEPENDENCIES_LOCK
+from winter_fleet.hub.domain.chunk.ports.fence import EpochOwner
+from winter_fleet.hub.domain.execution.detach import DetachService
+from winter_fleet.hub.domain.execution.fleet import FleetService
+from winter_fleet.hub.domain.observability.analytics.derivation import EventDerivationService, ReDeriveScope
+from winter_fleet.hub.domain.operations.delete import ChunkHasDependents, DeleteService
+from winter_fleet.hub.domain.runners.lifecycle_version import RunnerLifecycleVersion
+from winter_fleet.hub.domain.runners.registration import IReadRunnerRegistry
+from winter_fleet.hub.store import schema as s
+from winter_fleet.hub.store.internal.transcript_segment_store import TranscriptSegmentStore
+from winter_fleet.hub.store.internal.work_item_store import WorkItemStore
+from winter_fleet.hub.store.transactions import HubTransactions
 
 _T0 = datetime(2026, 1, 1, tzinfo=UTC)
 _N = 4

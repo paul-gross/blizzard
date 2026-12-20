@@ -1,4 +1,4 @@
-"""``blizzard runner harness status`` prints exactly these lines, in this order — each enabled
+"""``winter-fleet runner harness status`` prints exactly these lines, in this order — each enabled
 harness contributes its own diagnostics, unbundled files, and bundle delivery lines in catalog
 order, and the shared autonomy/bundle lines frame them."""
 
@@ -10,18 +10,18 @@ from pathlib import Path
 import pytest
 from click.testing import CliRunner
 
-from blizzard.runner.cli import runner as runner_group
-from blizzard.runner.harness.internal.bundle_publisher import published_snapshot
-from blizzard.runner.host_layout import HOST_CONFIG_FILENAME
 from tests.support.host_files import declare_test_workspace
 from tests.support.runner_init_fakes import init_runner
+from winter_fleet.runner.cli import runner as runner_group
+from winter_fleet.runner.harness.internal.bundle_publisher import published_snapshot
+from winter_fleet.runner.host_layout import HOST_CONFIG_FILENAME
 
 
 @pytest.fixture(autouse=True)
 def _no_ambient_settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
     monkeypatch.setattr(
-        "blizzard.runner.harness.claude_code.ambient_conflicts.MANAGED_SETTINGS_PATHS",
+        "winter_fleet.runner.harness.claude_code.ambient_conflicts.MANAGED_SETTINGS_PATHS",
         (tmp_path / "absent-managed.json",),
     )
 
@@ -66,7 +66,7 @@ def test_status_reports_a_claude_code_conflict_after_the_autonomy_line(
 ) -> None:
     managed = tmp_path / "managed-settings.json"
     managed.write_text(json.dumps({"disableAllHooks": True}))
-    monkeypatch.setattr("blizzard.runner.harness.claude_code.ambient_conflicts.MANAGED_SETTINGS_PATHS", (managed,))
+    monkeypatch.setattr("winter_fleet.runner.harness.claude_code.ambient_conflicts.MANAGED_SETTINGS_PATHS", (managed,))
     runtime = _runtime(tmp_path)
 
     assert _status(runtime)[:2] == [
@@ -78,7 +78,7 @@ def test_status_reports_a_claude_code_conflict_after_the_autonomy_line(
 def test_a_disabled_claude_code_reports_no_conflict(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     managed = tmp_path / "managed-settings.json"
     managed.write_text(json.dumps({"disableAllHooks": True}))
-    monkeypatch.setattr("blizzard.runner.harness.claude_code.ambient_conflicts.MANAGED_SETTINGS_PATHS", (managed,))
+    monkeypatch.setattr("winter_fleet.runner.harness.claude_code.ambient_conflicts.MANAGED_SETTINGS_PATHS", (managed,))
     runtime = _runtime(
         tmp_path, edit=("[runner.claude_code]\nenabled = true\n", "[runner.claude_code]\nenabled = false\n")
     )

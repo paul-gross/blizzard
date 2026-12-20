@@ -14,15 +14,6 @@ from typing import Any
 
 import pytest
 
-from blizzard.hub.delivery.action_pass import PassRun
-from blizzard.hub.delivery.actions.land import Land
-from blizzard.hub.delivery.flow_turn import TurnRunner
-from blizzard.hub.domain.artifact.model import StoredArtifact
-from blizzard.hub.domain.chunk.ports.artifacts import IReadChunkArtifactsRepository
-from blizzard.hub.domain.chunk.pr_markers import pr_marker_content
-from blizzard.hub.domain.config.credentials import CredentialUnavailable
-from blizzard.hub.forge.landing import CheckOutcome, ForgeUnavailable, Mergeability
-from blizzard.hub.forge.registry import ForgeRegistry
 from tests.support.delivery_conflict_world import (
     _COMMIT,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.delivery_conflict_world
     github_double,
@@ -32,6 +23,15 @@ from tests.support.delivery_conflict_world import (
 from tests.support.github_double import RED, check
 from tests.support.hub_node_artifacts import record_hub_asset
 from tests.support.scaffolding import HubHarness, build_hub, report_lease
+from winter_fleet.hub.delivery.action_pass import PassRun
+from winter_fleet.hub.delivery.actions.land import Land
+from winter_fleet.hub.delivery.flow_turn import TurnRunner
+from winter_fleet.hub.domain.artifact.model import StoredArtifact
+from winter_fleet.hub.domain.chunk.ports.artifacts import IReadChunkArtifactsRepository
+from winter_fleet.hub.domain.chunk.pr_markers import pr_marker_content
+from winter_fleet.hub.domain.config.credentials import CredentialUnavailable
+from winter_fleet.hub.forge.landing import CheckOutcome, ForgeUnavailable, Mergeability
+from winter_fleet.hub.forge.registry import ForgeRegistry
 
 _EARLIER = "the first attempt's findings"
 _VISIT = 2

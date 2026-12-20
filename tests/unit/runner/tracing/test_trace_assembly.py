@@ -7,15 +7,17 @@ from dataclasses import replace
 
 import pytest
 
-from blizzard.foundation import trace_attributes as shared
-from blizzard.foundation.leases import LeaseClosureReason
-from blizzard.foundation.trace_ids import RunnerSpanRole, SpanRole, StepKey, span_id, trace_id
-from blizzard.foundation.trace_spans import FinishedSpan, SpanKind, SpanStatus
-from blizzard.runner.leases import closure
-from blizzard.runner.tracing import attributes as attr
-from blizzard.runner.tracing import facts as facts_module
-from blizzard.runner.tracing.assembly import assemble_lease
-from blizzard.runner.tracing.facts import (
+from tests.support import runner_trace_fixtures as fx
+from tests.support.trace_contract import dictionary
+from winter_fleet.foundation import trace_attributes as shared
+from winter_fleet.foundation.leases import LeaseClosureReason
+from winter_fleet.foundation.trace_ids import RunnerSpanRole, SpanRole, StepKey, span_id, trace_id
+from winter_fleet.foundation.trace_spans import FinishedSpan, SpanKind, SpanStatus
+from winter_fleet.runner.leases import closure
+from winter_fleet.runner.tracing import attributes as attr
+from winter_fleet.runner.tracing import facts as facts_module
+from winter_fleet.runner.tracing.assembly import assemble_lease
+from winter_fleet.runner.tracing.facts import (
     CheckResultFact,
     ChecksRanFact,
     ContextSampleFact,
@@ -29,8 +31,6 @@ from blizzard.runner.tracing.facts import (
     TakeoverEndFact,
     TakeoverFact,
 )
-from tests.support import runner_trace_fixtures as fx
-from tests.support.trace_contract import dictionary
 
 _KEY = StepKey.attempt(fx.CHUNK_ID, fx.EPOCH)
 _MEASURES = {

@@ -47,7 +47,7 @@ _EXCLUDED_PREFIXES: tuple[tuple[str, ...], ...] = (
     ("web", "projects", "fleet", "src", "lib", "api"),
     ("tests", "harness", "client", "wire"),
     ("tests", ".run"),
-    ("src", "blizzard", "static"),
+    ("src", "winter_fleet", "static"),
 )
 
 _OWNER_KINDS = {"domain", "wire", "seam", "module", "test", "doc-section"}
@@ -549,7 +549,7 @@ def discover_symbol(spans: list[ProseSpan], names: set[str]) -> dict[str, set[st
 
 
 def _wire_and_protocol_names(roots: list[str]) -> set[str]:
-    """Field names declared in `src/blizzard/wire/**`, and method names declared on
+    """Field names declared in `src/winter_fleet/wire/**`, and method names declared on
     a `Protocol` class anywhere under the scanned roots — the `symbol` detector's
     candidate vocabulary."""
     names: set[str] = set()

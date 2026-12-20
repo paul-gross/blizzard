@@ -13,32 +13,6 @@ from typing import Any
 
 import pytest
 
-from blizzard.foundation.clock import IClock
-from blizzard.hub.api.chunk_views import ChunkViewAssembler
-from blizzard.hub.domain.chunk.live_reads import LiveHolderReads
-from blizzard.hub.domain.chunk.model import ChunkFacts, WorkRef
-from blizzard.hub.domain.chunk.ports.dependencies import IReadChunkDependenciesRepository
-from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
-from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
-from blizzard.hub.domain.chunk.ports.work_refs import IReadChunkWorkRefsRepository
-from blizzard.hub.domain.config.changes import RecordKind
-from blizzard.hub.domain.config.revisions import ConfigRevisions
-from blizzard.hub.domain.config.work_sources import IReadWorkSourceRepository
-from blizzard.hub.domain.delivery.flows import FlowResource
-from blizzard.hub.domain.graph.model import Graph, IReadGraphRepository
-from blizzard.hub.domain.kernel.pagination import MAX_LIMIT
-from blizzard.hub.domain.kernel.transactions import ReadTransaction, Transaction
-from blizzard.hub.domain.runners.route import Route
-from blizzard.hub.live_config import ConfigObjectCache
-from blizzard.hub.store.internal.chunk_facts_store import ChunkFactsStore
-from blizzard.hub.store.internal.chunk_route_store import ChunkRouteStore
-from blizzard.hub.store.internal.chunk_work_refs_store import ChunkWorkRefsStore
-from blizzard.hub.store.internal.config_revisions_store import ConfigRevisionsStore
-from blizzard.hub.store.internal.flow_store import FlowStore
-from blizzard.hub.store.internal.graph_store import GraphStore
-from blizzard.hub.store.scoped import ScopedConnections
-from blizzard.hub.work_sources.internal.hub_work_source import HubWorkSource
-from blizzard.hub.work_sources.registry import BuiltWorkSource, StoreWorkSourceRegistry
 from tests.support.ingest_queue_graphs import BUILD_REVIEW_DELIVER_YAML, pass_node
 from tests.support.scaffolding import (
     FakeWorkSource,
@@ -56,6 +30,32 @@ from tests.support.scaffolding import (
     seed_chunk,
     seed_graph,
 )
+from winter_fleet.foundation.clock import IClock
+from winter_fleet.hub.api.chunk_views import ChunkViewAssembler
+from winter_fleet.hub.domain.chunk.live_reads import LiveHolderReads
+from winter_fleet.hub.domain.chunk.model import ChunkFacts, WorkRef
+from winter_fleet.hub.domain.chunk.ports.dependencies import IReadChunkDependenciesRepository
+from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
+from winter_fleet.hub.domain.chunk.ports.record import IReadChunkRecordRepository
+from winter_fleet.hub.domain.chunk.ports.work_refs import IReadChunkWorkRefsRepository
+from winter_fleet.hub.domain.config.changes import RecordKind
+from winter_fleet.hub.domain.config.revisions import ConfigRevisions
+from winter_fleet.hub.domain.config.work_sources import IReadWorkSourceRepository
+from winter_fleet.hub.domain.delivery.flows import FlowResource
+from winter_fleet.hub.domain.graph.model import Graph, IReadGraphRepository
+from winter_fleet.hub.domain.kernel.pagination import MAX_LIMIT
+from winter_fleet.hub.domain.kernel.transactions import ReadTransaction, Transaction
+from winter_fleet.hub.domain.runners.route import Route
+from winter_fleet.hub.live_config import ConfigObjectCache
+from winter_fleet.hub.store.internal.chunk_facts_store import ChunkFactsStore
+from winter_fleet.hub.store.internal.chunk_route_store import ChunkRouteStore
+from winter_fleet.hub.store.internal.chunk_work_refs_store import ChunkWorkRefsStore
+from winter_fleet.hub.store.internal.config_revisions_store import ConfigRevisionsStore
+from winter_fleet.hub.store.internal.flow_store import FlowStore
+from winter_fleet.hub.store.internal.graph_store import GraphStore
+from winter_fleet.hub.store.scoped import ScopedConnections
+from winter_fleet.hub.work_sources.internal.hub_work_source import HubWorkSource
+from winter_fleet.hub.work_sources.registry import BuiltWorkSource, StoreWorkSourceRegistry
 
 _T0 = datetime(2026, 1, 1, tzinfo=UTC)
 
@@ -605,8 +605,8 @@ def test_next_cursor_is_non_null_until_the_final_page(tmp_path: Path) -> None:
 def test_list_chunks_never_reads_standing_edges_or_records_tenant_wide(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from blizzard.hub.store.internal.chunk_dependencies_store import ChunkDependenciesStore
-    from blizzard.hub.store.internal.chunk_record_store import ChunkRecordStore
+    from winter_fleet.hub.store.internal.chunk_dependencies_store import ChunkDependenciesStore
+    from winter_fleet.hub.store.internal.chunk_record_store import ChunkRecordStore
 
     hub = build_hub(tmp_path)
     prerequisite_id = ingest(hub, [{"source": "default", "ref": "prereq"}])

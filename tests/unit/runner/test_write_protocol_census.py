@@ -1,23 +1,23 @@
 """The write-protocol census exhaustiveness gate.
 
-Introspects :class:`~blizzard.runner.stores.IWriteRunnerStore` at runtime for its
+Introspects :class:`~winter_fleet.runner.stores.IWriteRunnerStore` at runtime for its
 write-only members — declared on its own class body or inherited from a concept Protocol
-such as :class:`~blizzard.runner.leases.record.IWriteLeaseRecordRepository`, but
-never a member also reachable through :class:`~blizzard.runner.stores.IReadRunnerStore`
-— and likewise each ``IWrite*`` Protocol a :class:`~blizzard.runner.stores.HostStores` field is typed to, and
+such as :class:`~winter_fleet.runner.leases.record.IWriteLeaseRecordRepository`, but
+never a member also reachable through :class:`~winter_fleet.runner.stores.IReadRunnerStore`
+— and likewise each ``IWrite*`` Protocol a :class:`~winter_fleet.runner.stores.HostStores` field is typed to, and
 asserts ``tests/support/runner_event_census.py`` names exactly that set — exhaustiveness by test, not review."""
 
 from __future__ import annotations
 
 import typing
 
-from blizzard.runner.events.broker import EVENT_TYPES
-from blizzard.runner.stores import (
+from tests.support.runner_event_census import WRITE_PROTOCOL_CENSUS, Published, Silent
+from winter_fleet.runner.events.broker import EVENT_TYPES
+from winter_fleet.runner.stores import (
     HostStores,
     IReadRunnerStore,
     IWriteRunnerStore,
 )
-from tests.support.runner_event_census import WRITE_PROTOCOL_CENSUS, Published, Silent
 
 
 def _reachable_members(protocol: type) -> set[str]:

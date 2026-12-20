@@ -3,10 +3,6 @@
 from datetime import timedelta
 from pathlib import Path
 
-from blizzard.auth_core import Role
-from blizzard.hub.api.auth_session import TENANT_HEADER
-from blizzard.hub.domain.chunk.model import CloseEnqueueDecision, WorkItemCloseOutcome, WorkRef
-from blizzard.hub.open_tenants import OpenTenants
 from tests.support.hub_request_auth import bearer, cookie, enrolled_runner_token, ingest_chunk
 from tests.support.scaffolding import (
     add_tenant,
@@ -18,6 +14,10 @@ from tests.support.scaffolding import (
     seed_session,
     seed_user,
 )
+from winter_fleet.auth_core import Role
+from winter_fleet.hub.api.auth_session import TENANT_HEADER
+from winter_fleet.hub.domain.chunk.model import CloseEnqueueDecision, WorkItemCloseOutcome, WorkRef
+from winter_fleet.hub.open_tenants import OpenTenants
 
 
 def test_close_diagnostic_pages_and_hides_failure_details(tmp_path: Path) -> None:

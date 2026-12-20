@@ -6,8 +6,8 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 
-from blizzard.foundation.store.migrations import MigrationRunner
 from tests.support.config_inputs import host_runtime_of, selector_over
+from winter_fleet.foundation.store.migrations import MigrationRunner
 
 
 @dataclass(frozen=True)

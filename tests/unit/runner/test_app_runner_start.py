@@ -9,25 +9,25 @@ from typing import cast
 
 import pytest
 
-from blizzard.foundation.registry.scopes import OwnedChild
-from blizzard.runner.api.wiring import HostRunnerRegistry
-from blizzard.runner.app import AppRunnerStart
-from blizzard.runner.config import RunnerConfig
-from blizzard.runner.config_table import ConfigError
-from blizzard.runner.host_config import BuiltRunner
-from blizzard.runner.hosting.model import (
+from tests.support.host_runner_graph import FakeRunner, FakeWiring, Rig, host_rig
+from winter_fleet.foundation.registry.scopes import OwnedChild
+from winter_fleet.runner.api.wiring import HostRunnerRegistry
+from winter_fleet.runner.app import AppRunnerStart
+from winter_fleet.runner.config import RunnerConfig
+from winter_fleet.runner.config_table import ConfigError
+from winter_fleet.runner.host_config import BuiltRunner
+from winter_fleet.runner.hosting.model import (
     RunnerProcess,
 )
-from blizzard.runner.hosting.ports import (
+from winter_fleet.runner.hosting.ports import (
     IRunnerStart,
     RunnerStartFailed,
 )
-from blizzard.runner.hosting.reconcile import (
+from winter_fleet.runner.hosting.reconcile import (
     LiveRunner,
     run_startup_steps,
 )
-from blizzard.runner.loop_wiring import ResumeMarking
-from tests.support.host_runner_graph import FakeRunner, FakeWiring, Rig, host_rig
+from winter_fleet.runner.loop_wiring import ResumeMarking
 
 
 @pytest.fixture

@@ -13,8 +13,9 @@ from typing import Any, cast
 
 import pytest
 
-from blizzard.hub.delivery.actions.landing import base_merge
-from blizzard.hub.delivery.actions.landing.checks import (
+from tests.support.github_double import DoubleRepo, GitHubDouble, change, check, comparison
+from winter_fleet.hub.delivery.actions.landing import base_merge
+from winter_fleet.hub.delivery.actions.landing.checks import (
     BOUNCE,
     FAILED,
     LANDED,
@@ -25,17 +26,17 @@ from blizzard.hub.delivery.actions.landing.checks import (
     Route,
     Verdict,
 )
-from blizzard.hub.delivery.actions.landing.findings import Findings
-from blizzard.hub.delivery.actions.landing.head_gate import first_parent_chain, gate_head
-from blizzard.hub.delivery.actions.landing.merge_on_checks import PullRequest as _PullRequest
-from blizzard.hub.delivery.actions.landing.merge_on_checks import PullRequestLookupError
-from blizzard.hub.delivery.actions.landing.repo import ForgeEscalation as _Escalation
-from blizzard.hub.delivery.actions.landing.repo import LandedRevisionUnknown
-from blizzard.hub.delivery.actions.landing.repo import LandingRun as _Run
-from blizzard.hub.delivery.actions.landing.repo import RepoLanding as _Target
-from blizzard.hub.domain.config.forges import ConfiguredForge, ForgeFields, ForgeId
-from blizzard.hub.domain.config.repositories import ResolvedRepository
-from blizzard.hub.forge.landing import (
+from winter_fleet.hub.delivery.actions.landing.findings import Findings
+from winter_fleet.hub.delivery.actions.landing.head_gate import first_parent_chain, gate_head
+from winter_fleet.hub.delivery.actions.landing.merge_on_checks import PullRequest as _PullRequest
+from winter_fleet.hub.delivery.actions.landing.merge_on_checks import PullRequestLookupError
+from winter_fleet.hub.delivery.actions.landing.repo import ForgeEscalation as _Escalation
+from winter_fleet.hub.delivery.actions.landing.repo import LandedRevisionUnknown
+from winter_fleet.hub.delivery.actions.landing.repo import LandingRun as _Run
+from winter_fleet.hub.delivery.actions.landing.repo import RepoLanding as _Target
+from winter_fleet.hub.domain.config.forges import ConfiguredForge, ForgeFields, ForgeId
+from winter_fleet.hub.domain.config.repositories import ResolvedRepository
+from winter_fleet.hub.forge.landing import (
     Change,
     ChangeState,
     Check,
@@ -50,7 +51,6 @@ from blizzard.hub.forge.landing import (
     ForgeUnavailable,
     Mergeability,
 )
-from tests.support.github_double import DoubleRepo, GitHubDouble, change, check, comparison
 
 _REPO = "acme/widget"
 _BRANCH = "feature-branch"
@@ -870,7 +870,7 @@ def test_a_base_block_abutting_a_feature_block_is_not_translated() -> None:
 
 
 def test_base_failure_identity_includes_evidence_source() -> None:
-    from blizzard.hub.forge.landing import CheckSource
+    from winter_fleet.hub.forge.landing import CheckSource
 
     status = Check(
         id="status:1",

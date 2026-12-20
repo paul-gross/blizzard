@@ -16,20 +16,6 @@ from fastapi.testclient import TestClient
 from pydantic import BaseModel
 from structlog.testing import capture_logs
 
-from blizzard.foundation.chunk_status import ChunkStatus
-from blizzard.foundation.unrecognized import Unrecognized
-from blizzard.runner.config import RunnerConfig
-from blizzard.runner.harness.adapter import WorkerHandle
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.hub.node_steps import apply_reply_of, completion_submission
-from blizzard.runner.hub.outbound import COMPLETION_KIND
-from blizzard.runner.leases.model import NewLease
-from blizzard.runner.lifecycle.drain import OutboundDrain
-from blizzard.runner.node_steps.chunk_state import ChunkState
-from blizzard.runner.node_steps.submissions import Completion
-from blizzard.wire.envelope import ApplyResponse
-from blizzard.wire.vocabulary import OPEN
 from tests.support.config_inputs import create_runner_app
 from tests.support.runner_client import runner_client
 from tests.support.runner_fakes import (
@@ -43,6 +29,20 @@ from tests.support.runner_fakes import (
     no_retry_clock,
 )
 from tests.support.runner_mint import new_mint
+from winter_fleet.foundation.chunk_status import ChunkStatus
+from winter_fleet.foundation.unrecognized import Unrecognized
+from winter_fleet.runner.config import RunnerConfig
+from winter_fleet.runner.harness.adapter import WorkerHandle
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.hub.node_steps import apply_reply_of, completion_submission
+from winter_fleet.runner.hub.outbound import COMPLETION_KIND
+from winter_fleet.runner.leases.model import NewLease
+from winter_fleet.runner.lifecycle.drain import OutboundDrain
+from winter_fleet.runner.node_steps.chunk_state import ChunkState
+from winter_fleet.runner.node_steps.submissions import Completion
+from winter_fleet.wire.envelope import ApplyResponse
+from winter_fleet.wire.vocabulary import OPEN
 
 _NOW = datetime(2026, 10, 21, 12, 0, 0, tzinfo=UTC)
 

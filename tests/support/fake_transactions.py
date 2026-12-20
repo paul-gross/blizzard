@@ -8,8 +8,8 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import cast
 
-from blizzard.hub.domain.kernel.locks import HubLock, LockKey, LockNamespace
-from blizzard.hub.domain.kernel.transactions import IHubTransactions, LockedTransaction, Transaction
+from winter_fleet.hub.domain.kernel.locks import HubLock, LockKey, LockNamespace
+from winter_fleet.hub.domain.kernel.transactions import IHubTransactions, LockedTransaction, Transaction
 
 
 @dataclass

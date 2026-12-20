@@ -10,10 +10,11 @@ import pytest
 from opentelemetry.proto.collector.trace.v1.trace_service_pb2 import ExportTraceServiceRequest
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
-from blizzard.foundation.cli_spans import SCOPE_NAME
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.platform_tracing.handle import DisabledPlatformTracing, build_platform_tracing
-from blizzard.foundation.platform_tracing.received import (
+from tests.support.runner_fakes import REGISTERED_AT
+from winter_fleet.foundation.cli_spans import SCOPE_NAME
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.platform_tracing.handle import DisabledPlatformTracing, build_platform_tracing
+from winter_fleet.foundation.platform_tracing.received import (
     JSON_CONTENT_TYPE,
     PROTOBUF_CONTENT_TYPE,
     OtlpDecodeError,
@@ -21,17 +22,23 @@ from blizzard.foundation.platform_tracing.received import (
     Scalar,
     decode_otlp,
 )
-from blizzard.foundation.trace_export.config import TracingConfig
-from blizzard.foundation.trace_ids import DerivedContext, SpanRole, StepKey, chunk_span_id, chunk_trace_id, step_root
-from blizzard.runner.hub.identity import RunnerIdentity
-from blizzard.runner.leases.model import Lease
-from blizzard.runner.tracing.receiver import CLI_ATTRIBUTES, MAX_ATTRIBUTES, MAX_STRING_CHARS, Allowlist, admit
-from blizzard.runner.tracing.receiver_limits import (
+from winter_fleet.foundation.trace_export.config import TracingConfig
+from winter_fleet.foundation.trace_ids import (
+    DerivedContext,
+    SpanRole,
+    StepKey,
+    chunk_span_id,
+    chunk_trace_id,
+    step_root,
+)
+from winter_fleet.runner.hub.identity import RunnerIdentity
+from winter_fleet.runner.leases.model import Lease
+from winter_fleet.runner.tracing.receiver import CLI_ATTRIBUTES, MAX_ATTRIBUTES, MAX_STRING_CHARS, Allowlist, admit
+from winter_fleet.runner.tracing.receiver_limits import (
     BUCKET_CAPACITY,
     ReceiverCounter,
     SpanRateLimiter,
 )
-from tests.support.runner_fakes import REGISTERED_AT
 
 _NOW = datetime(2026, 7, 21, 12, 0, 0, tzinfo=UTC)
 _ALLOWLIST = Allowlist(scope=SCOPE_NAME, attributes=CLI_ATTRIBUTES)

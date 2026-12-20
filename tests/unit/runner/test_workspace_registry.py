@@ -10,19 +10,19 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.runner.composition import bound_spawn_roots
-from blizzard.runner.config import HostWorkspace, ProjectBinding, RunnerConfig
-from blizzard.runner.config_table import ConfigError
-from blizzard.runner.environments.workspaces import (
+from tests.support.child_launch import workspace_launch
+from tests.support.runner_fakes import FakeProvider
+from winter_fleet.runner.composition import bound_spawn_roots
+from winter_fleet.runner.config import HostWorkspace, ProjectBinding, RunnerConfig
+from winter_fleet.runner.config_table import ConfigError
+from winter_fleet.runner.environments.workspaces import (
     HostWorkspaces,
     WorkspaceEntry,
     WorkspaceRegistry,
     held_workspace_id,
     home_workspace_id,
 )
-from blizzard.runner.host_records_live import build_workspaces
-from tests.support.child_launch import workspace_launch
-from tests.support.runner_fakes import FakeProvider
+from winter_fleet.runner.host_records_live import build_workspaces
 
 
 def _registry() -> WorkspaceRegistry:

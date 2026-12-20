@@ -10,9 +10,10 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from blizzard.foundation.node_steps import Executor, JudgedBy, SessionMode
-from blizzard.hub.domain.graph.authoring import DefaultGraphRetired, resolve_default
-from blizzard.hub.domain.graph.model import (
+from tests.support.scaffolding import TEST_CATALOGUE, make_graph
+from winter_fleet.foundation.node_steps import Executor, JudgedBy, SessionMode
+from winter_fleet.hub.domain.graph.authoring import DefaultGraphRetired, resolve_default
+from winter_fleet.hub.domain.graph.model import (
     GRAPH_TRANSITIONS,
     Choice,
     Edge,
@@ -28,8 +29,7 @@ from blizzard.hub.domain.graph.model import (
     Node,
     TargetGraphRetired,
 )
-from blizzard.hub.domain.graph.validation import GraphValidationError, Validator, cross_graph_warnings
-from tests.support.scaffolding import TEST_CATALOGUE, make_graph
+from winter_fleet.hub.domain.graph.validation import GraphValidationError, Validator, cross_graph_warnings
 
 _T0 = datetime(2026, 1, 1, tzinfo=UTC)
 _AT = datetime(2026, 2, 1, tzinfo=UTC)

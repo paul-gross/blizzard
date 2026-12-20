@@ -10,10 +10,10 @@ from __future__ import annotations
 from dishka.integrations.fastapi import FromDishka, inject_sync
 from fastapi import APIRouter, HTTPException, status
 
-from blizzard.foundation.instants import iso_utc
-from blizzard.wire.base import WireModel
 from exemplar.runner.disk.probe import DiskUnreadable
 from exemplar.runner.disk.reading import HostDiskReader
+from winter_fleet.foundation.instants import iso_utc
+from winter_fleet.wire.base import WireModel
 
 router = APIRouter(prefix="/api/host")
 

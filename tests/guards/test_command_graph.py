@@ -10,20 +10,6 @@ from collections.abc import Callable, Iterable, Iterator, Sequence
 import click
 import pytest
 
-from blizzard.cli import command_root
-from blizzard.foundation.registry.interface import Lifetime, port
-from blizzard.foundation.registry.internal.recording import OWNING, Kind, RecordingRegistry
-from blizzard.foundation.registry.internal.translation import COMMAND_LIFETIMES, HUB_LIFETIMES
-from blizzard.foundation.registry.scopes import Resolver, ScopeValues
-from blizzard.hub import process_root
-from blizzard.hub.cli import hub
-from blizzard.hub.cli.command import HubCommand
-from blizzard.hub.cli.context import CliContext
-from blizzard.hub.cli.local_command import LocalCommand, StoreMoveCommand
-from blizzard.hub.cli.local_root import StoreBacked, event_log_graph
-from blizzard.hub.cli.local_services import ForgePreflight
-from blizzard.hub.cli.status import status
-from blizzard.hub.store.errors import HubStoreConnections
 from tests.support.container_guards import (
     alias_identity_violations,
     default_factory_violations,
@@ -34,6 +20,20 @@ from tests.support.container_guards import (
     typed_accessor_violations,
 )
 from tests.support.recorded_graphs import hub_client_verbs, walk
+from winter_fleet.cli import command_root
+from winter_fleet.foundation.registry.interface import Lifetime, port
+from winter_fleet.foundation.registry.internal.recording import OWNING, Kind, RecordingRegistry
+from winter_fleet.foundation.registry.internal.translation import COMMAND_LIFETIMES, HUB_LIFETIMES
+from winter_fleet.foundation.registry.scopes import Resolver, ScopeValues
+from winter_fleet.hub import process_root
+from winter_fleet.hub.cli import hub
+from winter_fleet.hub.cli.command import HubCommand
+from winter_fleet.hub.cli.context import CliContext
+from winter_fleet.hub.cli.local_command import LocalCommand, StoreMoveCommand
+from winter_fleet.hub.cli.local_root import StoreBacked, event_log_graph
+from winter_fleet.hub.cli.local_services import ForgePreflight
+from winter_fleet.hub.cli.status import status
+from winter_fleet.hub.store.errors import HubStoreConnections
 
 type Check = Callable[[RecordingRegistry], list[str]]
 

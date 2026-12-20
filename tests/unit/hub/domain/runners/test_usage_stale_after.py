@@ -9,13 +9,13 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.hub.config import HubConfig
-from blizzard.hub.domain.runners.registration import (
+from winter_fleet.hub.config import HubConfig
+from winter_fleet.hub.domain.runners.registration import (
     ExternalSubscriptionUsageWindow,
     PerSubscriptionUsageView,
     SubscriptionUsageSample,
 )
-from blizzard.hub.settings.wiring import boot_config_source, live_usage_stale_after
+from winter_fleet.hub.settings.wiring import boot_config_source, live_usage_stale_after
 
 _NOW = datetime(2026, 2, 1, 12, tzinfo=UTC)
 

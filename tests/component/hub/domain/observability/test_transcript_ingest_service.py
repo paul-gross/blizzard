@@ -12,11 +12,12 @@ from typing import cast
 
 from sqlalchemy import insert, text
 
-from blizzard.hub.domain.chunk.ports.fence import EpochOwner
-from blizzard.hub.domain.kernel.locks import HubLock, LockKey
-from blizzard.hub.domain.kernel.transactions import LockedTransaction, Transaction
-from blizzard.hub.domain.observability import transcripts as transcripts_domain
-from blizzard.hub.domain.observability.transcripts import (
+from tests.support.scaffolding import HubHarness, build_hub, hub_store_connections, seed_chunk, seed_graph, stamp
+from winter_fleet.hub.domain.chunk.ports.fence import EpochOwner
+from winter_fleet.hub.domain.kernel.locks import HubLock, LockKey
+from winter_fleet.hub.domain.kernel.transactions import LockedTransaction, Transaction
+from winter_fleet.hub.domain.observability import transcripts as transcripts_domain
+from winter_fleet.hub.domain.observability.transcripts import (
     RECORD_MAX_BYTES,
     REJECTED_CHUNK_BUDGET_EXCEEDED,
     REJECTED_RECORD_TOO_LARGE,
@@ -31,11 +32,10 @@ from blizzard.hub.domain.observability.transcripts import (
     transcript_chunk_lock,
     transcript_lane_lock,
 )
-from blizzard.hub.domain.runners.registration import IReadRunnerRegistry, RetiredRunnerGuard
-from blizzard.hub.store import schema as s
-from blizzard.hub.store.internal.transcript_segment_store import TranscriptSegmentStore
-from blizzard.hub.store.transactions import HubTransactions
-from tests.support.scaffolding import HubHarness, build_hub, hub_store_connections, seed_chunk, seed_graph, stamp
+from winter_fleet.hub.domain.runners.registration import IReadRunnerRegistry, RetiredRunnerGuard
+from winter_fleet.hub.store import schema as s
+from winter_fleet.hub.store.internal.transcript_segment_store import TranscriptSegmentStore
+from winter_fleet.hub.store.transactions import HubTransactions
 
 _T0 = datetime(2026, 8, 9, tzinfo=UTC)
 

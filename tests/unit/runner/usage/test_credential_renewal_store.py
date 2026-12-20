@@ -7,10 +7,10 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from blizzard.foundation.credential_renewal import RenewalFailureReason, RenewalResult
-from blizzard.runner.subscriptions.credential_renewer import RenewalOutcome
-from blizzard.runner.usage.repository import CredentialRenewalSummary
 from tests.support.runner_fakes import SqlAlchemyRunnerStore, make_store
+from winter_fleet.foundation.credential_renewal import RenewalFailureReason, RenewalResult
+from winter_fleet.runner.subscriptions.credential_renewer import RenewalOutcome
+from winter_fleet.runner.usage.repository import CredentialRenewalSummary
 
 _NOW = datetime(2026, 10, 5, 12, 0, 0, tzinfo=UTC)
 

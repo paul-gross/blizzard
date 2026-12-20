@@ -15,31 +15,31 @@ from typing import Any
 import pytest
 from structlog.testing import capture_logs
 
-from blizzard.foundation.ids import Id
-from blizzard.runner.environments.provider import AcquiredEnvironment
-from blizzard.runner.harness.adapter import HarnessSpawnError, HarnessVersionChangedError, WorkerPreamble
-from blizzard.runner.harness.autonomy import Autonomy
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.harness.internal.version_probe import VersionProbe
-from blizzard.runner.harness.observation import ExecutionObservation, ExecutionObservationRequest
-from blizzard.runner.harness.opencode_v2.adapter import OpenCodeTwoAdapter, window_tokens
-from blizzard.runner.harness.opencode_v2.client import ModelReference
-from blizzard.runner.harness.opencode_v2.driver import ServiceIdentity
-from blizzard.runner.harness.opencode_v2.errors import ErrorKind, TurnError
-from blizzard.runner.harness.opencode_v2.price_catalog import SqliteOpenCodeTwoPriceCatalog
-from blizzard.runner.harness.opencode_v2.request import DriveKind, DriveRequest
-from blizzard.runner.harness.opencode_v2.result import Outcome, ResultWriter, Step
-from blizzard.runner.harness.opencode_v2.service import ServiceUnavailableError
-from blizzard.runner.harness.opencode_v2.shapes import ListedModel, Tokens
-from blizzard.runner.harness.opencode_v2.version_hold import VersionHold
-from blizzard.runner.harness.process_launch import LaunchedProcess
-from blizzard.runner.harness.session_settings import SessionEnvironment
-from blizzard.runner.node_steps.envelope import Envelope
-from blizzard.runner.process.child_env import AllowlistedEnv, ChildEnv
-from blizzard.runner.process.child_processes import StreamTarget
 from tests.support.child_launch import CHILDREN, tool_env
 from tests.support.opencode2_store import seed_store
 from tests.support.runner_fakes import FakeTranscriptSource, make_envelope
+from winter_fleet.foundation.ids import Id
+from winter_fleet.runner.environments.provider import AcquiredEnvironment
+from winter_fleet.runner.harness.adapter import HarnessSpawnError, HarnessVersionChangedError, WorkerPreamble
+from winter_fleet.runner.harness.autonomy import Autonomy
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.harness.internal.version_probe import VersionProbe
+from winter_fleet.runner.harness.observation import ExecutionObservation, ExecutionObservationRequest
+from winter_fleet.runner.harness.opencode_v2.adapter import OpenCodeTwoAdapter, window_tokens
+from winter_fleet.runner.harness.opencode_v2.client import ModelReference
+from winter_fleet.runner.harness.opencode_v2.driver import ServiceIdentity
+from winter_fleet.runner.harness.opencode_v2.errors import ErrorKind, TurnError
+from winter_fleet.runner.harness.opencode_v2.price_catalog import SqliteOpenCodeTwoPriceCatalog
+from winter_fleet.runner.harness.opencode_v2.request import DriveKind, DriveRequest
+from winter_fleet.runner.harness.opencode_v2.result import Outcome, ResultWriter, Step
+from winter_fleet.runner.harness.opencode_v2.service import ServiceUnavailableError
+from winter_fleet.runner.harness.opencode_v2.shapes import ListedModel, Tokens
+from winter_fleet.runner.harness.opencode_v2.version_hold import VersionHold
+from winter_fleet.runner.harness.process_launch import LaunchedProcess
+from winter_fleet.runner.harness.session_settings import SessionEnvironment
+from winter_fleet.runner.node_steps.envelope import Envelope
+from winter_fleet.runner.process.child_env import AllowlistedEnv, ChildEnv
+from winter_fleet.runner.process.child_processes import StreamTarget
 
 NOW = datetime(2026, 11, 4, 12, 0, tzinfo=UTC)
 
@@ -176,7 +176,7 @@ def test_a_spawn_mints_its_session_id_and_launches_the_driver_with_the_prompt_in
     parsed = Id.parse(handle.session_id)
     assert parsed is not None and parsed.prefix == "ses" and parsed.minted_at == NOW
     argv = launcher.argvs[0]
-    assert argv[:5] == ["blizzard", "runner", "opencode", "drive", "--request"]
+    assert argv[:5] == ["winter-fleet", "runner", "opencode", "drive", "--request"]
     assert all("build the thing" not in arg for arg in argv)
     request = launcher.requests[0]
     assert request.kind is DriveKind.SPAWN and request.session_id == handle.session_id
@@ -401,9 +401,9 @@ def test_models_and_efforts_resolve_and_takeover_goes_through_attend(tmp_path: P
     assert window_tokens("auto") is None and window_tokens("150000") == 150_000
     assert window_tokens("8K") == 8000 and window_tokens("AUTO") is None and window_tokens("8 k") is None
     command = adapter.resume_command("/w", "ses_1", model="openai/gpt-6-luna", effort="high")
-    assert command == "cd /w && blizzard runner opencode attend ses_1 --model 'openai/gpt-6-luna#high'"
+    assert command == "cd /w && winter-fleet runner opencode attend ses_1 --model 'openai/gpt-6-luna#high'"
     attended = adapter.resume_command("/my work", "ses_1", attended=True)
-    assert attended == "cd '/my work' && blizzard runner opencode attend ses_1 --model openai/gpt-6-luna"
+    assert attended == "cd '/my work' && winter-fleet runner opencode attend ses_1 --model openai/gpt-6-luna"
 
 
 def test_the_takeover_command_names_a_binary_other_than_opencode(tmp_path: Path) -> None:

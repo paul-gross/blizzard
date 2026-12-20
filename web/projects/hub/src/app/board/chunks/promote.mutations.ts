@@ -6,7 +6,7 @@ import { laneMoveScopeId, promoteChunkMutationKey } from '../../core/mutation-ke
 import { hubBacklogKey, hubChunkKey, hubChunksKey, hubQueueKey } from '../../core/query-keys';
 
 /**
- * Promote a not-ready chunk to ready — the board's counterpart of `blizzard hub promote`. `afterChunkId`
+ * Promote a not-ready chunk to ready — the board's counterpart of `winter hub chunk promote`. `afterChunkId`
  * places it: a ready chunk to land right after, `null` for the head of the queue, absent for the tail.
  */
 export interface PromoteVars {

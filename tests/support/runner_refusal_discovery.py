@@ -317,7 +317,7 @@ def classify_imported_mappings(source: str, root: Path) -> dict[tuple[int, int],
         if alias.name == "parse_qs"
     }
     for node in tree.body:
-        if not isinstance(node, ast.ImportFrom) or not node.module or not node.module.startswith("blizzard."):
+        if not isinstance(node, ast.ImportFrom) or not node.module or not node.module.startswith("winter_fleet."):
             continue
         path = root / "src" / (node.module.replace(".", "/") + ".py")
         if not path.is_file():
@@ -416,7 +416,7 @@ def classify_imported_mappings(source: str, root: Path) -> dict[tuple[int, int],
                 or cls.name != "IReadHarnessHealth"
                 or not any(
                     isinstance(item, ast.ImportFrom)
-                    and item.module == "blizzard.runner.harness.health_cache"
+                    and item.module == "winter_fleet.runner.harness.health_cache"
                     and any(
                         alias.name == cls.name and (alias.asname or alias.name) == annotation_name
                         for alias in item.names
@@ -726,7 +726,7 @@ def boundary_producer_census(root: Path) -> set[tuple[str, str, int, str]]:
     Successful responses and unrelated operations are included as candidates;
     dynamic constructors are not, so absence here is not proof of absence.
     """
-    hub = root / "src/blizzard/hub"
+    hub = root / "src/winter_fleet/hub"
     paths = sorted(hub.rglob("*.py"))
     return {
         (str(path.relative_to(root)), function, line, expression)
@@ -767,7 +767,7 @@ def runner_boundary(root: Path) -> tuple[set[tuple[str, str]], list[str]]:
 
     Proxy plumbing is resolved only when its forwarding and callers are proven.
     """
-    runner = root / "src/blizzard/runner"
+    runner = root / "src/winter_fleet/runner"
     paths = [
         runner / "hub/internal/http_hub.py",
         runner / "transcripts/internal/http_archived_transcript_repository.py",
@@ -784,7 +784,7 @@ def runner_boundary(root: Path) -> tuple[set[tuple[str, str]], list[str]]:
     jwks, wired = jwks_wiring(runner)
     operations.update(("GET", path) for path in jwks)
     if wired:
-        marker = "src/blizzard/runner/auth/internal/http_jwks_cache.py:_refresh:"
+        marker = "src/winter_fleet/runner/auth/internal/http_jwks_cache.py:_refresh:"
         unresolved = [
             item for item in unresolved if not (item.startswith(marker) and "self._http.get(self._url)" in item)
         ]
@@ -794,7 +794,7 @@ def runner_boundary(root: Path) -> tuple[set[tuple[str, str]], list[str]]:
             item
             for item in unresolved
             if not (
-                item.startswith("src/blizzard/runner/api/hub_proxy.py:_forward:")
+                item.startswith("src/winter_fleet/runner/api/hub_proxy.py:_forward:")
                 and ("dynamic hub URL" in item or "self.client.request(method, url" in item)
             )
         ]
@@ -938,7 +938,7 @@ def outbound_seam_unknowns(runner: Path, proxy_unknown: list[str] | None = None)
                     and relative.startswith("api/")
                     and any(
                         isinstance(item, ast.ImportFrom)
-                        and item.module == "blizzard.runner.api.hub_proxy"
+                        and item.module == "winter_fleet.runner.api.hub_proxy"
                         and any(alias.name == "HubProxy" and alias.asname is None for alias in item.names)
                         for item in tree.body
                     )
@@ -1177,7 +1177,7 @@ def proxy_forwarding(runner: Path) -> tuple[set[tuple[str, str]], list[str]]:
         aliases = {
             alias.asname or alias.name
             for node in tree.body
-            if isinstance(node, ast.ImportFrom) and node.module == "blizzard.runner.api.hub_proxy"
+            if isinstance(node, ast.ImportFrom) and node.module == "winter_fleet.runner.api.hub_proxy"
             for alias in node.names
             if alias.name == "HubProxy"
         }
@@ -1185,14 +1185,14 @@ def proxy_forwarding(runner: Path) -> tuple[set[tuple[str, str]], list[str]]:
             unknown.append(f"{path.relative_to(runner)}: proxy caller outside scanned API directory")
         if any(
             isinstance(node, ast.ImportFrom)
-            and node.module == "blizzard.runner.api.hub_proxy"
+            and node.module == "winter_fleet.runner.api.hub_proxy"
             and any(alias.name == "*" for alias in node.names)
             for node in tree.body
         ):
             unknown.append(f"{path.relative_to(runner)}: wildcard proxy import")
         parents = {id(child): parent for parent in ast.walk(tree) for child in ast.iter_child_nodes(parent)}
         for imported in (n for n in ast.walk(tree) if isinstance(n, ast.Import)):
-            if any(a.name == "blizzard.runner.api.hub_proxy" for a in imported.names):
+            if any(a.name == "winter_fleet.runner.api.hub_proxy" for a in imported.names):
                 unknown.append(f"{path.name}:{imported.lineno}: unsupported proxy module import")
 
         def permitted_use(
@@ -1215,7 +1215,7 @@ def proxy_forwarding(runner: Path) -> tuple[set[tuple[str, str]], list[str]]:
             if isinstance(parent, ast.Call) and isinstance(parent.func, ast.Name) and parent.func.id == "fleet_summary":
                 return path.name == "fleet_summary.py" or any(
                     isinstance(item, ast.ImportFrom)
-                    and item.module == "blizzard.runner.api.fleet_summary"
+                    and item.module == "winter_fleet.runner.api.fleet_summary"
                     and any(a.name == "fleet_summary" and a.asname is None for a in item.names)
                     for item in tree.body
                 )
@@ -1353,7 +1353,7 @@ def jwks_wiring(runner: Path) -> tuple[set[str], bool]:
         names = {
             alias.asname or alias.name
             for node in ast.walk(tree)
-            if isinstance(node, ast.ImportFrom) and node.module == "blizzard.runner.auth.internal.http_jwks_cache"
+            if isinstance(node, ast.ImportFrom) and node.module == "winter_fleet.runner.auth.internal.http_jwks_cache"
             for alias in node.names
             if alias.name == "JwksCache"
         }
@@ -1468,7 +1468,7 @@ def callable_producers(func: Any) -> tuple[set[str], set[str]]:
         if not inspect.isfunction(current) or key in seen:
             continue
         seen.add(key)
-        if not current.__module__.startswith("blizzard.hub."):
+        if not current.__module__.startswith("winter_fleet.hub."):
             continue
         try:
             lines, start = inspect.getsourcelines(current)
@@ -1541,7 +1541,7 @@ def callable_producers(func: Any) -> tuple[set[str], set[str]]:
                     target = alias[1]
                 if inspect.isfunction(target) or inspect.ismethod(target):
                     pending.append(target)
-                elif inspect.isclass(target) and target.__module__.startswith("blizzard.hub."):
+                elif inspect.isclass(target) and target.__module__.startswith("winter_fleet.hub."):
                     if not issubclass(target, (Response, HTTPException)):
                         for method in ("__new__", "__init__"):
                             candidate = inspect.getattr_static(target, method, None)
@@ -1595,7 +1595,7 @@ def operation_producers(route: Any, app: Any) -> tuple[set[str], set[str]]:
     found: set[str] = set()
     unresolved: set[str] = set()
     for exception, handler in app.exception_handlers.items():
-        if inspect.isfunction(handler) and handler.__module__.startswith("blizzard.hub"):
+        if inspect.isfunction(handler) and handler.__module__.startswith("winter_fleet.hub"):
             functions.append(handler)
             unresolved.add(
                 f"exception handler applicability: {getattr(exception, '__name__', exception)} -> "

@@ -19,22 +19,22 @@ import pytest
 import sqlalchemy as sa
 from sqlalchemy import Engine, event
 
-from blizzard.runner.store import schema
-from blizzard.runner.store.runner_guard import (
+from tests.support.runner_fakes import runner_store_errors
+from winter_fleet.runner.store import schema
+from winter_fleet.runner.store.runner_guard import (
     GUARD_ENVIRONMENT_VARIABLE,
     RUNNER_GUARD,
     UnscopedRunnerStatement,
     guard_runner_statement,
     install_runner_guard,
 )
-from blizzard.runner.store.scoped import (
+from winter_fleet.runner.store.scoped import (
     RUNNER_UNSCOPED_OPTION,
     RunnerAlreadyBound,
     RunnerKeySupplied,
     RunnerStoreConnections,
     RunnerUnbound,
 )
-from tests.support.runner_fakes import runner_store_errors
 
 _A = "rn_a"
 _AT = sa.literal("2026-01-01")
@@ -224,10 +224,10 @@ _RUNNER_PROCESS = textwrap.dedent(
     """
     import sys
     import sqlalchemy as sa
-    from blizzard.runner.config import RunnerConfig
+    from winter_fleet.runner.config import RunnerConfig
     from tests.support.standalone import standalone_runner
-    from blizzard.runner.store import schema
-    from blizzard.runner.store.runner_guard import UnscopedRunnerStatement
+    from winter_fleet.runner.store import schema
+    from winter_fleet.runner.store.runner_guard import UnscopedRunnerStatement
 
     from pathlib import Path
     root = Path(sys.argv[1])

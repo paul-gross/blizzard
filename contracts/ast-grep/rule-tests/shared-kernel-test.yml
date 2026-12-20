@@ -2,7 +2,7 @@ id: bzh:shared-kernel
 valid:
   # A vocabulary imported from its one home in foundation.
   - |
-    from blizzard.foundation.flow_place_state import FlowPlaceState
+    from winter_fleet.foundation.flow_place_state import FlowPlaceState
 
     class FlowPlaceView(WireModel):
         state: Annotated[FlowPlaceState | Unrecognized, OPEN]

@@ -13,11 +13,11 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.hub.config import HubConfig
-from blizzard.hub.domain.observability.transcripts import RECORD_MAX_BYTES
-from blizzard.runner.host_config import HostConfig
-from blizzard.runner.transcripts.caps import TRANSCRIPT_RECORD_MAX_BYTES
 from tests.support.repo_files import repo_root
+from winter_fleet.hub.config import HubConfig
+from winter_fleet.hub.domain.observability.transcripts import RECORD_MAX_BYTES
+from winter_fleet.runner.host_config import HostConfig
+from winter_fleet.runner.transcripts.caps import TRANSCRIPT_RECORD_MAX_BYTES
 
 _DEPLOYMENT_DOC = repo_root() / "docs" / "deployment" / "transcripts.md"
 

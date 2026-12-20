@@ -11,22 +11,22 @@ from types import MappingProxyType
 import pytest
 import structlog
 
-from blizzard.foundation.config_keys import ConfigKey, ConfigRegistry, Lifetime
-from blizzard.foundation.flags import FlagRegistry
-from blizzard.foundation.flags.keys import held_keys
-from blizzard.hub.config import ConfigError, HubConfig
-from blizzard.hub.config_defaults import DEFAULT_ANNOTATION_INTERVAL_SECONDS
-from blizzard.hub.config_keys import HUB_REGISTRY
-from blizzard.hub.layout import CONFIG_FILENAME
-from blizzard.hub.settings.wiring import build_hub_flags
-from blizzard.runner.config import DEFAULT_HUB_URL
-from blizzard.runner.config_keys import HOST_REGISTRY
-from blizzard.runner.host_config import BuiltRunner, HostConfig, HostConfigError
 from tests.support.composed_host import build_host_process
 from tests.support.config_inputs import load_host_config, load_hub_config
 from tests.support.host_files import write_minimal_host
 from tests.support.hub_tokens import projected_holding
 from tests.support.runner_fakes import migrated_store_at
+from winter_fleet.foundation.config_keys import ConfigKey, ConfigRegistry, Lifetime
+from winter_fleet.foundation.flags import FlagRegistry
+from winter_fleet.foundation.flags.keys import held_keys
+from winter_fleet.hub.config import ConfigError, HubConfig
+from winter_fleet.hub.config_defaults import DEFAULT_ANNOTATION_INTERVAL_SECONDS
+from winter_fleet.hub.config_keys import HUB_REGISTRY
+from winter_fleet.hub.layout import CONFIG_FILENAME
+from winter_fleet.hub.settings.wiring import build_hub_flags
+from winter_fleet.runner.config import DEFAULT_HUB_URL
+from winter_fleet.runner.config_keys import HOST_REGISTRY
+from winter_fleet.runner.host_config import BuiltRunner, HostConfig, HostConfigError
 
 _FLAGS = FlagRegistry.parse(
     """
@@ -159,7 +159,7 @@ def test_a_hub_key_may_name_a_fleet_flag(tmp_path: Path) -> None:
 
 
 def test_the_exported_contract_leaves_the_flag_out() -> None:
-    from blizzard.tools.config_contract import document_from_registry
+    from winter_fleet.tools.config_contract import document_from_registry
 
     document = document_from_registry(_HUB_KEYS)
     assert all("flag" not in key for key in document["keys"])

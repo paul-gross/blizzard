@@ -7,16 +7,16 @@ from decimal import Decimal
 
 import pytest
 
-from blizzard.hub.domain.observability.egress.ports import (
+from tests.support.egress_world import PASS, RowFields, batch, row
+from tests.support.scaffolding import InMemoryEgressWriter
+from winter_fleet.hub.domain.observability.egress.ports import (
     EgressFailure,
     EgressFailureCause,
     EgressValues,
     FilesWritten,
     ManifestCommitted,
 )
-from blizzard.hub.egress.writer import mint_process_token
-from tests.support.egress_world import PASS, RowFields, batch, row
-from tests.support.scaffolding import InMemoryEgressWriter
+from winter_fleet.hub.egress.writer import mint_process_token
 
 
 def test_a_conforming_batch_is_recorded_and_its_manifest_lists_what_was_passed() -> None:

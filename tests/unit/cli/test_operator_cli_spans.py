@@ -16,17 +16,17 @@ import httpx2
 import pytest
 from click.testing import Result
 
-from blizzard.cli import operator_trace
-from blizzard.cli.collaborators import CliCollaborators
-from blizzard.foundation import cli_spans
-from blizzard.foundation.otlp_destination import OtlpDestination, parse_headers
-from blizzard.foundation.span_clock import Clock
-from blizzard.foundation.trace_ids import parse_traceparent
-from blizzard.hub.cli import hub as hub_group
-from blizzard.runner.cli import external_usage
-from blizzard.runner.cli import runner as runner_group
-from blizzard.runner.cli.daemon import Door
 from tests.support.worker_http import Bound, bind_transport
+from winter_fleet.cli import operator_trace
+from winter_fleet.cli.collaborators import CliCollaborators
+from winter_fleet.foundation import cli_spans
+from winter_fleet.foundation.otlp_destination import OtlpDestination, parse_headers
+from winter_fleet.foundation.span_clock import Clock
+from winter_fleet.foundation.trace_ids import parse_traceparent
+from winter_fleet.hub.cli import hub as hub_group
+from winter_fleet.runner.cli import external_usage
+from winter_fleet.runner.cli import runner as runner_group
+from winter_fleet.runner.cli.daemon import Door
 
 _ENDPOINT = "http://collector.local:4318"
 _OPERATOR_ENV = {"OTEL_EXPORTER_OTLP_ENDPOINT": _ENDPOINT, "BZ_HUB_URL": "http://hub.local:8421"}

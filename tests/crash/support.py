@@ -20,12 +20,6 @@ from pathlib import Path
 import httpx2
 from sqlalchemy import Connection, select
 
-from blizzard.foundation.clock import SystemClock
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.runner.config import RunnerConfig
-from blizzard.runner.route_paths import runner_prefix
-from blizzard.runner.store import schema as runner_schema
-from blizzard.runner.store.wiring import build_host_stores
 from tests.support.fleet_world import REPO_NAME, basic_workspace, scripted_build
 from tests.support.harness_sections import claude_code, opencode, sections
 from tests.support.host_files import (
@@ -53,6 +47,12 @@ from tests.support.scaffolding import (
     spawn_daemon,
     write_mock_harness_credentials,
 )
+from winter_fleet.foundation.clock import SystemClock
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.runner.config import RunnerConfig
+from winter_fleet.runner.route_paths import runner_prefix
+from winter_fleet.runner.store import schema as runner_schema
+from winter_fleet.runner.store.wiring import build_host_stores
 
 OWNER = "blizzard"
 REPO = f"{OWNER}/{REPO_NAME}"
@@ -746,10 +746,10 @@ def start_hub(
     start published, so clients already holding the URL reach it again. A first start seeds
     ``work_sources`` (the default source when ``None``) through the hub's own API once it answers;
     a restart finds them stored."""
-    hub_bin = str(Path(sys.executable).parent / "blizzard-hub")
+    service_bin = str(Path(sys.executable).parent / "winter-fleet")
     first_start = not (hub_dir / "blizzard-hub.toml").exists()
     if first_start:
-        subprocess.run([hub_bin, "init", str(hub_dir)], check=True, capture_output=True, text=True)
+        subprocess.run([service_bin, "hub", "init", str(hub_dir)], check=True, capture_output=True, text=True)
     # Both test-action fences on every start: a fence with no armed point never kills.
     env = {**os.environ, ENV_TEST_ACTIONS: "1", ENV_CRASH_FENCE: "1"}
     _apply_crash_env(env, crash_point)
@@ -758,7 +758,7 @@ def start_hub(
     listening = hub_dir / LISTENING_FILE
     port = published_port(listening)
     proc = spawn_daemon(
-        [hub_bin, "host", "--dir", str(hub_dir), "--host", "127.0.0.1", *listening_args(listening, port)],
+        [service_bin, "hub", "host", "--dir", str(hub_dir), "--host", "127.0.0.1", *listening_args(listening, port)],
         env=env,
         log=hub_dir / "daemon.log",
         start_new_session=new_session,
@@ -858,7 +858,7 @@ def start_runner(
     """Start (or restart) the runner daemon; arm ``crash_point`` for a runner-side point. A first start
     binds a kernel-picked port; a restart pins the port the former start published, so the hub and any
     client already holding the URL reach it again. Returns at once — :func:`await_host` waits for it."""
-    runner_bin = str(Path(sys.executable).parent / "blizzard-runner")
+    service_bin = str(Path(sys.executable).parent / "winter-fleet")
     state_tick_seconds(runner_dir, TICK_SECONDS)
     env = runner_spawn_env(
         load_runner_config(runner_dir).hub_url,
@@ -868,7 +868,14 @@ def start_runner(
     _apply_crash_env(env, crash_point)
     listening = runner_dir / LISTENING_FILE
     return spawn_daemon(
-        [runner_bin, "host", "--dir", str(runner_dir), *listening_args(listening, published_port(listening))],
+        [
+            service_bin,
+            "runner",
+            "host",
+            "--dir",
+            str(runner_dir),
+            *listening_args(listening, published_port(listening)),
+        ],
         env=env,
         log=runner_dir / "daemon.log",
     )

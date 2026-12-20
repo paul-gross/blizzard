@@ -1,5 +1,5 @@
 """Garden artifact builders for the garden tests: a payload parsed through the boundary's own
-:class:`~blizzard.hub.api.garden_formats.GardenFormats` into the domain's models, and a domain model
+:class:`~winter_fleet.hub.api.garden_formats.GardenFormats` into the domain's models, and a domain model
 rendered back to the raw artifact JSON a delivery reads."""
 
 from __future__ import annotations
@@ -7,8 +7,8 @@ from __future__ import annotations
 import json
 from collections.abc import Mapping, Sequence
 
-from blizzard.hub.api.garden_formats import GardenFormats
-from blizzard.hub.domain.garden.formats import (
+from winter_fleet.hub.api.garden_formats import GardenFormats
+from winter_fleet.hub.domain.garden.formats import (
     DeferredReviewEntry,
     DeliveredDelta,
     FindingAddOp,
@@ -16,8 +16,8 @@ from blizzard.hub.domain.garden.formats import (
     FindingObservedOp,
     ProposalCandidate,
 )
-from blizzard.wire.finding import AddFindingOp, FindingDelta, GoneFindingOp, ObservedFindingOp
-from blizzard.wire.garden_proposal import GardenProposalCandidate
+from winter_fleet.wire.finding import AddFindingOp, FindingDelta, GoneFindingOp, ObservedFindingOp
+from winter_fleet.wire.garden_proposal import GardenProposalCandidate
 
 _FORMATS = GardenFormats()
 

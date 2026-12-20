@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from blizzard.foundation.flags import FlagRegistry, Flags, FlagSide, resolve_flags
+from winter_fleet.foundation.flags import FlagRegistry, Flags, FlagSide, resolve_flags
 
 REGISTRY = """
 [flag.hub-thing]

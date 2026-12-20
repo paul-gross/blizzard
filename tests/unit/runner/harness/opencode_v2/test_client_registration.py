@@ -8,8 +8,9 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.runner.harness.json_value import JsonValue
-from blizzard.runner.harness.opencode_v2.client import (
+from tests.support.opencode_v2_fakes import REGISTRATION, FakeService, FakeTransport
+from winter_fleet.runner.harness.json_value import JsonValue
+from winter_fleet.runner.harness.opencode_v2.client import (
     Delivery,
     ModelReference,
     OpenCodeServiceClient,
@@ -19,14 +20,13 @@ from blizzard.runner.harness.opencode_v2.client import (
     ServiceRequestError,
     SessionCreate,
 )
-from blizzard.runner.harness.opencode_v2.registration import (
+from winter_fleet.runner.harness.opencode_v2.registration import (
     RegistrationError,
     ServiceRegistration,
     read_registration,
     registration_path,
 )
-from blizzard.runner.harness.opencode_v2.transport import NonLoopbackServiceError, ServiceRequest, require_loopback
-from tests.support.opencode_v2_fakes import REGISTRATION, FakeService, FakeTransport
+from winter_fleet.runner.harness.opencode_v2.transport import NonLoopbackServiceError, ServiceRequest, require_loopback
 
 
 def _client(service: FakeService | None = None) -> tuple[OpenCodeServiceClient, FakeTransport]:

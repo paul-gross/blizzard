@@ -13,16 +13,6 @@ from typing import Any
 import pytest
 from structlog.testing import capture_logs
 
-from blizzard.foundation.fact_kinds import EXTERNAL_SUBSCRIPTION_USAGE_MISSED, EXTERNAL_SUBSCRIPTION_USAGE_SAMPLED
-from blizzard.hub.domain.execution.facts import PushedFact
-from blizzard.hub.domain.execution.host_facts import HostFactIngestResult, HostFactIngestService
-from blizzard.hub.domain.kernel.high_water import HighWaterConflict
-from blizzard.hub.domain.runners.host import Host, IReadHostRegistry
-from blizzard.hub.domain.runners.registration import IReadRunnerRegistry
-from blizzard.hub.store import schema as s
-from blizzard.hub.store.errors import HubStoreError
-from blizzard.hub.store.internal.host_registry_store import HostRegistryStore
-from blizzard.hub.store.transactions import HubTransactions
 from tests.support.hub_request_auth import bearer
 from tests.support.pushed_facts import pushed_fact
 from tests.support.scaffolding import (
@@ -33,6 +23,16 @@ from tests.support.scaffolding import (
     hub_store_connections,
     seed_runner,
 )
+from winter_fleet.foundation.fact_kinds import EXTERNAL_SUBSCRIPTION_USAGE_MISSED, EXTERNAL_SUBSCRIPTION_USAGE_SAMPLED
+from winter_fleet.hub.domain.execution.facts import PushedFact
+from winter_fleet.hub.domain.execution.host_facts import HostFactIngestResult, HostFactIngestService
+from winter_fleet.hub.domain.kernel.high_water import HighWaterConflict
+from winter_fleet.hub.domain.runners.host import Host, IReadHostRegistry
+from winter_fleet.hub.domain.runners.registration import IReadRunnerRegistry
+from winter_fleet.hub.store import schema as s
+from winter_fleet.hub.store.errors import HubStoreError
+from winter_fleet.hub.store.internal.host_registry_store import HostRegistryStore
+from winter_fleet.hub.store.transactions import HubTransactions
 
 _LANE = "/api/fleet/host/events"
 _REPORT: dict[str, Any] = {
@@ -434,7 +434,7 @@ def test_a_retired_hosts_push_is_refused_and_its_mark_stays_put(tmp_path: Path) 
 
 
 def test_the_host_service_refuses_a_retired_host_whatever_token_admitted_it(tmp_path: Path) -> None:
-    from blizzard.hub.domain.runners.host import HostRetired
+    from winter_fleet.hub.domain.runners.host import HostRetired
 
     hub = build_hub(tmp_path)
     host = _host(hub)

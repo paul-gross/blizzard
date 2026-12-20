@@ -9,14 +9,14 @@ from datetime import UTC, datetime
 
 import pytest
 
-from blizzard.foundation.node_steps import Executor, JudgedBy, SessionMode
-from blizzard.hub.api.garden_formats import GardenFormats
-from blizzard.hub.domain.garden.delivery.stage_check import GardenStageCheck
-from blizzard.hub.domain.garden.delivery.validation import GardenDeliveryRejected
-from blizzard.hub.domain.garden.review.validation import ReviewFindingsRejected
-from blizzard.hub.domain.graph.actions import SHIPPED_CATALOGUE, ArtifactFormat
-from blizzard.hub.domain.graph.model import Graph, Node
-from blizzard.hub.graphs import PACKAGED
+from winter_fleet.foundation.node_steps import Executor, JudgedBy, SessionMode
+from winter_fleet.hub.api.garden_formats import GardenFormats
+from winter_fleet.hub.domain.garden.delivery.stage_check import GardenStageCheck
+from winter_fleet.hub.domain.garden.delivery.validation import GardenDeliveryRejected
+from winter_fleet.hub.domain.garden.review.validation import ReviewFindingsRejected
+from winter_fleet.hub.domain.graph.actions import SHIPPED_CATALOGUE, ArtifactFormat
+from winter_fleet.hub.domain.graph.model import Graph, Node
+from winter_fleet.hub.graphs import PACKAGED
 
 _FORMATS = GardenFormats()
 _CHECK = GardenStageCheck(formats=_FORMATS, catalogue=SHIPPED_CATALOGUE)

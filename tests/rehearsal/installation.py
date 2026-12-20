@@ -14,7 +14,6 @@ from pathlib import Path
 
 import httpx2
 
-from blizzard.tools.release_install import Installation
 from tests.support.fleet_launchers import await_http, terminate
 from tests.support.runner_join import runner_spawn_env
 from tests.support.scaffolding import (
@@ -25,6 +24,7 @@ from tests.support.scaffolding import (
     spawn_daemon,
     write_mock_harness_credentials,
 )
+from winter_fleet.tools.release_install import Installation
 
 #: The mock harness's fence variable, which a worker reaches only through the runner's passthrough list.
 FENCE_VAR = "BLIZZARD_MOCK_HARNESS_FENCE"

@@ -10,12 +10,12 @@ from typing import Any
 import httpx2
 from click.testing import CliRunner
 
-from blizzard.cli.collaborators import CliCollaborators
-from blizzard.foundation.clock import SystemClock, SystemMonotonicClock
-from blizzard.foundation.span_clock import Clock
-from blizzard.hub.cli.collaborators import HubCliCollaborators
-from blizzard.hub.cli.session_service import SessionService
 from tests.support.session_store_fakes import InMemorySessionStore
+from winter_fleet.cli.collaborators import CliCollaborators
+from winter_fleet.foundation.clock import SystemClock, SystemMonotonicClock
+from winter_fleet.foundation.span_clock import Clock
+from winter_fleet.hub.cli.collaborators import HubCliCollaborators
+from winter_fleet.hub.cli.session_service import SessionService
 
 
 class StubClient(httpx2.Client):

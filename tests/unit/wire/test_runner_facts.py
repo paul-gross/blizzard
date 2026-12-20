@@ -7,10 +7,10 @@ from copy import deepcopy
 import pytest
 from fastapi import FastAPI
 
-from blizzard.foundation import fact_kinds
-from blizzard.foundation.fact_payloads import PauseReported, QuestionAskedFactPayload, UsageRecorded
-from blizzard.tools.compat.surfaces.wire import classify_spec_diff
-from blizzard.wire.facts import RawFact, RunnerFactBatch
+from winter_fleet.foundation import fact_kinds
+from winter_fleet.foundation.fact_payloads import PauseReported, QuestionAskedFactPayload, UsageRecorded
+from winter_fleet.tools.compat.surfaces.wire import classify_spec_diff
+from winter_fleet.wire.facts import RawFact, RunnerFactBatch
 
 _MINIMAL: dict[str, dict[str, object]] = {
     "lease.minted": {"chunk_id": "c", "epoch": 1},

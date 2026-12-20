@@ -71,7 +71,7 @@ Run the local verbs as the service account: the socket is 0600 and the unit runs
 root included — fails with EACCES; run `sudo -u blizzard winter runner …` for a running host, with `winter` on the
 `PATH` sudo gives that account or named by its full path, from a directory at or below the `.winterrc` that
 [selects its version](../install.md#giving-workers-the-runner-client), such as the account's home, and
-`sudo -u blizzard <venv>/bin/blizzard-runner …` for a stopped one.
+`sudo -u blizzard <venv>/bin/winter-fleet runner …` for a stopped one.
 
 If a CLI verb reports an `unreadable answer from the runner`, it reached a host but could not read its response. The
 diagnostic names the verb and the door it reached, without printing the response. Restart that runner host on the same
@@ -95,8 +95,8 @@ the directory's `data/host.lock` — or a pre-host daemon still answering on `ru
 With no daemon running, client verbs report that rather than reading the store behind its back — a client verb reaches
 the store only through the daemon that owns it. The writing offline maintenance verbs — `migrate`, `tick`,
 `transcript backfill` and `reship` ([transcripts.md](./transcripts.md)) — open the store directly and run with the
-daemon stopped, enforced by their own refusal; the read-only `blizzard runner prompt status`, `diff`, and `install` open
-it for one query and need no refusal, the single-writer constraint binding writers only. `prompt clear` is the one
+daemon stopped, enforced by their own refusal; the read-only `winter-fleet runner prompt status`, `diff`, and `install`
+open it for one query and need no refusal, the single-writer constraint binding writers only. `prompt clear` is the one
 `prompt` verb that is a client verb: it writes the store, so it goes through the daemon, at
 `DELETE /api/host/workspaces/{workspace_id}/prompt` for the workspace the other `prompt` verbs resolve.
 
@@ -110,7 +110,7 @@ host holds, the verb fails naming the host's runners. A runner the host holds ha
 naming why; one its hub halts is still served, so `status` reads it and names the halt. `clear-floor` takes `--runner`
 the same way, but only in place of `--subscription`: it names exactly one of the two, so omitting both fails.
 
-The offline verbs — `blizzard runner` `tick`, `transcript backfill` and `reship`, `harness status`, and the `prompt`
+The offline verbs — `winter-fleet runner` `tick`, `transcript backfill` and `reship`, `harness status`, and the `prompt`
 verbs — read the host file rather than the running host, and take `--runner` the same way: optional on a host of one
 runner, required on a host of several. The `prompt` verbs use it only to pick the workspace — the runner's own — whose
 prompt they read or clear; the override `prompt clear` drops is the host's, per workspace.

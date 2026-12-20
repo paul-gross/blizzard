@@ -6,18 +6,18 @@ import json
 
 import pytest
 
-from blizzard.runner.harness.json_value import JsonObject, JsonValue
-from blizzard.runner.harness.opencode.permissions.permission_compose import (
+from winter_fleet.runner.harness.json_value import JsonObject, JsonValue
+from winter_fleet.runner.harness.opencode.permissions.permission_compose import (
     compose_ask_denials,
     deny_in,
     holds_ask,
     merge_overrides,
     residual_asks,
 )
-from blizzard.runner.harness.opencode.shapes import (
+from winter_fleet.runner.harness.opencode.shapes import (
     OpenCodePermissionRule as Rule,
 )
-from blizzard.runner.harness.opencode.shapes import (
+from winter_fleet.runner.harness.opencode.shapes import (
     OpenCodeShapeError,
     parse_agent_rulesets,
     parse_resolved_config,

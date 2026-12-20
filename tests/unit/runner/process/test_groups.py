@@ -1,4 +1,4 @@
-"""Process-group signalling in ``src/blizzard/runner/process/groups.py``, against real process groups: the primitive swallows a
+"""Process-group signalling in ``src/winter_fleet/runner/process/groups.py``, against real process groups: the primitive swallows a
 vanished group, and the TERM, grace, KILL sequence reaches a member that ignores TERM."""
 
 from __future__ import annotations
@@ -10,7 +10,7 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
-from blizzard.runner.process.groups import group_exists, signal_group, terminate_group
+from winter_fleet.runner.process.groups import group_exists, signal_group, terminate_group
 
 _IGNORES_TERM = (
     "import signal, sys, time; signal.signal(signal.SIGTERM, signal.SIG_IGN); open(sys.argv[1], 'w'); time.sleep(60)"

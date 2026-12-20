@@ -124,8 +124,8 @@ def test_a_dev_version_from_an_all_digit_sha_is_already_normalized(tmp_path: Pat
 def _dev_version(tmp_path: Path, cut_version: str, window: str, *, sha: str = "abcdef123456789") -> str:
     compute = next(s for s in _jobs()["dev-build"]["steps"] if s.get("id") == "ver")
     (tmp_path / "pyproject.toml").write_text(f'[project]\nversion = "{cut_version}"\n')
-    (tmp_path / "src" / "blizzard" / "wire").mkdir(parents=True)
-    (tmp_path / "src" / "blizzard" / "wire" / "window.toml").write_text(window)
+    (tmp_path / "src" / "winter_fleet" / "wire").mkdir(parents=True)
+    (tmp_path / "src" / "winter_fleet" / "wire" / "window.toml").write_text(window)
     output = tmp_path / "output"
     script = compute["run"].replace("${{ github.run_number }}", "42")
     result = subprocess.run(

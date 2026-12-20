@@ -74,7 +74,7 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           if git diff --quiet "$BASE_SHA...$HEAD_SHA" -- \
-            src/blizzard/hub/store/migrations/versions src/blizzard/runner/store/migrations/versions; then
+            src/winter_fleet/hub/store/migrations/versions src/winter_fleet/runner/store/migrations/versions; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
           else
             echo "changed=true" >> "$GITHUB_OUTPUT"
@@ -183,12 +183,12 @@ jobs:
             ./scripts/build-wheel.sh
       - name: export the locked requirements beside the wheel
         run: |
-          WHEEL="$(ls dist/blizzard-*.whl)"
+          WHEEL="$(ls dist/winter_fleet-*.whl)"
           VERSION="$(basename "$WHEEL" | cut -d- -f2)"
           ./scripts/export-requirements.sh "$VERSION" "$WHEEL" --no-project \
-            > "dist/blizzard-${VERSION}-requirements.txt"
+            > "dist/winter-fleet-${VERSION}-requirements.txt"
           ./scripts/export-requirements.sh "$VERSION" "$WHEEL" --extra postgres --no-project \
-            > "dist/blizzard-${VERSION}-requirements-pg.txt"
+            > "dist/winter-fleet-${VERSION}-requirements-pg.txt"
       - name: hand the wheel and its requirements to the rehearsal
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:

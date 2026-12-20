@@ -13,34 +13,6 @@ import httpx2
 import pytest
 from structlog.testing import capture_logs
 
-from blizzard.foundation.check_report import Report
-from blizzard.foundation.chunk_status import ChunkStatus
-from blizzard.foundation.clock import FixedClock, ManualMonotonicClock
-from blizzard.foundation.fact_kinds import LEASE_MINTED
-from blizzard.runner import host_records_live
-from blizzard.runner.config import HostWorkspace, RunnerConfig
-from blizzard.runner.environments.checks import CheckTarget
-from blizzard.runner.environments.provider import WorktreeTarget
-from blizzard.runner.environments.workspaces import HostWorkspaces
-from blizzard.runner.harness.adapter import WorkerHandle
-from blizzard.runner.host_records_live import build_workspaces
-from blizzard.runner.hub.check_plan import Candidate, Plan, PlanRequest
-from blizzard.runner.hub.chunk_status_cache import MemoizingChunkViewCache
-from blizzard.runner.hub.client import CheckPlanRefused, HubClientError
-from blizzard.runner.hub.internal.http_hub import HttpHubClient
-from blizzard.runner.hub.outbound import buffered_completion
-from blizzard.runner.hub.outbound_buffer import COMPLETION_KIND
-from blizzard.runner.leases.activity import LocalLeaseService
-from blizzard.runner.leases.closure import SHELL_QUARANTINED
-from blizzard.runner.leases.model import Lease, NewLease, NewMint
-from blizzard.runner.lifecycle.advance import AdvanceSweep
-from blizzard.runner.lifecycle.drain import OutboundDrain
-from blizzard.runner.lifecycle.shell_run import advance_shell, cancel_shell, drain_shell
-from blizzard.runner.loop.context import LoopContext
-from blizzard.runner.node_steps.chunk_state import ChunkState
-from blizzard.runner.process.check_supervisor import CheckSupervisor
-from blizzard.runner.process.check_tail import CapturedExit
-from blizzard.runner.process.internal.worker_scratch_dirs import WorkerScratchDirs
 from tests.support.child_launch import inspection, workspace_launch
 from tests.support.loop_roots import stepper_of
 from tests.support.runner_fakes import (
@@ -55,6 +27,34 @@ from tests.support.runner_fakes import (
     make_store,
 )
 from tests.support.shell_fixture import admit_shell
+from winter_fleet.foundation.check_report import Report
+from winter_fleet.foundation.chunk_status import ChunkStatus
+from winter_fleet.foundation.clock import FixedClock, ManualMonotonicClock
+from winter_fleet.foundation.fact_kinds import LEASE_MINTED
+from winter_fleet.runner import host_records_live
+from winter_fleet.runner.config import HostWorkspace, RunnerConfig
+from winter_fleet.runner.environments.checks import CheckTarget
+from winter_fleet.runner.environments.provider import WorktreeTarget
+from winter_fleet.runner.environments.workspaces import HostWorkspaces
+from winter_fleet.runner.harness.adapter import WorkerHandle
+from winter_fleet.runner.host_records_live import build_workspaces
+from winter_fleet.runner.hub.check_plan import Candidate, Plan, PlanRequest
+from winter_fleet.runner.hub.chunk_status_cache import MemoizingChunkViewCache
+from winter_fleet.runner.hub.client import CheckPlanRefused, HubClientError
+from winter_fleet.runner.hub.internal.http_hub import HttpHubClient
+from winter_fleet.runner.hub.outbound import buffered_completion
+from winter_fleet.runner.hub.outbound_buffer import COMPLETION_KIND
+from winter_fleet.runner.leases.activity import LocalLeaseService
+from winter_fleet.runner.leases.closure import SHELL_QUARANTINED
+from winter_fleet.runner.leases.model import Lease, NewLease, NewMint
+from winter_fleet.runner.lifecycle.advance import AdvanceSweep
+from winter_fleet.runner.lifecycle.drain import OutboundDrain
+from winter_fleet.runner.lifecycle.shell_run import advance_shell, cancel_shell, drain_shell
+from winter_fleet.runner.loop.context import LoopContext
+from winter_fleet.runner.node_steps.chunk_state import ChunkState
+from winter_fleet.runner.process.check_supervisor import CheckSupervisor
+from winter_fleet.runner.process.check_tail import CapturedExit
+from winter_fleet.runner.process.internal.worker_scratch_dirs import WorkerScratchDirs
 
 
 def _origin(name: str) -> str:

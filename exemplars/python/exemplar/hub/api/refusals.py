@@ -8,9 +8,9 @@ from __future__ import annotations
 from fastapi import HTTPException, Request, status
 from fastapi.responses import JSONResponse
 
-from blizzard.hub.api.problem_rendering import problem_response
 from exemplar.hub.domain.permits.model import PermitAlreadyRequested
 from exemplar.wire.permit import PermitAlreadyRequestedProblem
+from winter_fleet.hub.api.problem_rendering import problem_response
 
 
 def already_requested(exc: PermitAlreadyRequested, request: Request) -> JSONResponse:

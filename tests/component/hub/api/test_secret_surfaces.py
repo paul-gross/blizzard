@@ -17,25 +17,25 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
-from blizzard import __version__
-from blizzard.foundation.platform_tracing.handle import build_platform_tracing
-from blizzard.hub.cli import hub as hub_group
-from blizzard.hub.config import HubConfig
-from blizzard.hub.domain.observability.tracing.attributes import (
+from tests.support.config_inputs import build_hosted_hub_app, init_hub
+from tests.support.refusal_observation import declared_refusal_mismatches
+from tests.support.scaffolding import retire_credential
+from tests.support.worker_http import Bound, bind_stubs
+from winter_fleet import __version__
+from winter_fleet.foundation.platform_tracing.handle import build_platform_tracing
+from winter_fleet.hub.cli import hub as hub_group
+from winter_fleet.hub.config import HubConfig
+from winter_fleet.hub.domain.observability.tracing.attributes import (
     PLATFORM_INSTRUMENTATION_SCOPE,
     PLATFORM_INSTRUMENTATION_SCOPE_VERSION,
     resource_attributes,
 )
-from blizzard.wire.secret import (
+from winter_fleet.wire.secret import (
     SECRET_ALREADY_EXISTS,
     SECRET_NOT_FOUND,
     SecretAlreadyExistsProblem,
     SecretNotFoundProblem,
 )
-from tests.support.config_inputs import build_hosted_hub_app, init_hub
-from tests.support.refusal_observation import declared_refusal_mismatches
-from tests.support.scaffolding import retire_credential
-from tests.support.worker_http import Bound, bind_stubs
 
 _SENTINEL = "tok-planted-839"
 _HUB = "http://hub.local:8421"

@@ -3,7 +3,7 @@ import type { MockChunkSpec, MockHub, RunnerHost } from '../../harness/fixtures'
 
 // The OpenCode 2 binding on a stepped runner host: the configured binary is the engine-backed `mock-opencode-2`, whose
 // `--version` makes the runner compose OpenCode 2. No service runs when the host boots; the runner starts it before
-// its first launch, and every turn is a `blizzard runner opencode drive` against it, its prompt a fenced script.
+// its first launch, and every turn is a `winter-fleet runner opencode drive` against it, its prompt a fenced script.
 
 const STALL_PASSES = 600;
 const POOL = 'opencode2-pool';

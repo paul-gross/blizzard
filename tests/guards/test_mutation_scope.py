@@ -150,7 +150,7 @@ def test_main_with_since_hands_the_changed_function_globs_to_the_run(
     (tmp_path / "mutants").mkdir()
 
     def _run_globs(scope: object, since: str) -> list[str]:
-        return ["blizzard.cli.x.x_run__mutmut_*"]
+        return ["winter_fleet.cli.x.x_run__mutmut_*"]
 
     monkeypatch.setattr(m, "changed_mutant_globs", _run_globs)
     handed: list[tuple[str, ...]] = []
@@ -163,10 +163,10 @@ def test_main_with_since_hands_the_changed_function_globs_to_the_run(
 
     monkeypatch.setattr(m, "run_scope", run_scope)
     assert m.main(["cli-surface", "--since", "abc123"]) == 0
-    assert handed == [("blizzard.cli.x.x_run__mutmut_*",)]
+    assert handed == [("winter_fleet.cli.x.x_run__mutmut_*",)]
 
 
-PAUSE_STORE = "src/blizzard/runner/store/internal/pause_store.py"
+PAUSE_STORE = "src/winter_fleet/runner/store/internal/pause_store.py"
 
 
 def test_main_with_function_hands_that_functions_globs_to_the_run(
@@ -190,7 +190,7 @@ def test_main_with_function_hands_that_functions_globs_to_the_run(
 @pytest.mark.parametrize(
     "spec",
     [
-        "src/blizzard/cli/main.py::main",  # a file another scope owns
+        "src/winter_fleet/cli/main.py::main",  # a file another scope owns
         f"{PAUSE_STORE}::PauseStore.no_such_method",
         f"{PAUSE_STORE}::open_pause_parks",  # a method named as a module-level function
         PAUSE_STORE,  # no function named
@@ -229,20 +229,20 @@ def test_validate_scopes_holds_against_the_real_tree() -> None:
 
 
 def test_files_for_scope_excludes_migrations_even_when_only_mutate_would_match() -> None:
-    scope = m.Scope(slug="fixture", only_mutate=("src/blizzard/hub/*",))
+    scope = m.Scope(slug="fixture", only_mutate=("src/winter_fleet/hub/*",))
     paths = {
-        Path("src/blizzard/hub/domain.py"),
-        Path("src/blizzard/hub/store/migrations/versions/0001_init.py"),
+        Path("src/winter_fleet/hub/domain.py"),
+        Path("src/winter_fleet/hub/store/migrations/versions/0001_init.py"),
     }
-    assert m.files_for_scope(scope, paths) == {Path("src/blizzard/hub/domain.py")}
+    assert m.files_for_scope(scope, paths) == {Path("src/winter_fleet/hub/domain.py")}
 
 
 def test_validate_scopes_raises_when_a_file_is_claimed_by_two_scopes(tmp_path: Path) -> None:
-    (tmp_path / "src" / "blizzard" / "hub").mkdir(parents=True)
-    (tmp_path / "src" / "blizzard" / "hub" / "domain.py").write_text("")
+    (tmp_path / "src" / "winter_fleet" / "hub").mkdir(parents=True)
+    (tmp_path / "src" / "winter_fleet" / "hub" / "domain.py").write_text("")
     overlapping = {
-        "a": m.Scope(slug="a", only_mutate=("src/blizzard/hub/*",)),
-        "b": m.Scope(slug="b", only_mutate=("src/blizzard/hub/*",)),
+        "a": m.Scope(slug="a", only_mutate=("src/winter_fleet/hub/*",)),
+        "b": m.Scope(slug="b", only_mutate=("src/winter_fleet/hub/*",)),
     }
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(m, "SCOPES", overlapping)
@@ -251,8 +251,8 @@ def test_validate_scopes_raises_when_a_file_is_claimed_by_two_scopes(tmp_path: P
 
 
 def test_validate_scopes_raises_when_a_file_is_covered_by_no_scope(tmp_path: Path) -> None:
-    (tmp_path / "src" / "blizzard" / "wire").mkdir(parents=True)
-    (tmp_path / "src" / "blizzard" / "wire" / "envelope.py").write_text("")
+    (tmp_path / "src" / "winter_fleet" / "wire").mkdir(parents=True)
+    (tmp_path / "src" / "winter_fleet" / "wire" / "envelope.py").write_text("")
     only_hub = {"hub-daemon": m.SCOPES["hub-daemon"]}
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(m, "SCOPES", only_hub)
@@ -270,55 +270,55 @@ def _write(path: Path, content: str) -> None:
 
 def test_module_selected_true_when_the_test_imports_the_package_directly(tmp_path: Path) -> None:
     tests_root = tmp_path / "tests"
-    _write(tests_root / "test_direct.py", "from blizzard.hub import domain\n")
-    assert m.test_module_selected(tests_root / "test_direct.py", ("blizzard.hub",), tests_root)
+    _write(tests_root / "test_direct.py", "from winter_fleet.hub import domain\n")
+    assert m.test_module_selected(tests_root / "test_direct.py", ("winter_fleet.hub",), tests_root)
 
 
 def test_module_selected_false_for_an_unrelated_package(tmp_path: Path) -> None:
     tests_root = tmp_path / "tests"
-    _write(tests_root / "test_unrelated.py", "from blizzard.wire import envelope\n")
-    assert not m.test_module_selected(tests_root / "test_unrelated.py", ("blizzard.hub",), tests_root)
+    _write(tests_root / "test_unrelated.py", "from winter_fleet.wire import envelope\n")
+    assert not m.test_module_selected(tests_root / "test_unrelated.py", ("winter_fleet.hub",), tests_root)
 
 
 def test_module_selected_true_through_a_tests_helper_module(tmp_path: Path) -> None:
     tests_root = tmp_path / "tests"
-    _write(tests_root / "helper.py", "from blizzard.hub import domain\n")
+    _write(tests_root / "helper.py", "from winter_fleet.hub import domain\n")
     _write(tests_root / "test_indirect.py", "from tests.helper import domain\n")
-    assert m.test_module_selected(tests_root / "test_indirect.py", ("blizzard.hub",), tests_root)
+    assert m.test_module_selected(tests_root / "test_indirect.py", ("winter_fleet.hub",), tests_root)
 
 
 def test_module_selected_follows_a_relative_import_to_a_sibling_helper(tmp_path: Path) -> None:
     tests_root = tmp_path / "tests"
-    _write(tests_root / "sub" / "helper.py", "from blizzard.hub import domain\n")
+    _write(tests_root / "sub" / "helper.py", "from winter_fleet.hub import domain\n")
     _write(tests_root / "sub" / "test_relative.py", "from . import helper\n")
-    assert m.test_module_selected(tests_root / "sub" / "test_relative.py", ("blizzard.hub",), tests_root)
+    assert m.test_module_selected(tests_root / "sub" / "test_relative.py", ("winter_fleet.hub",), tests_root)
 
 
 def test_module_selected_ignores_a_conftest_helper(tmp_path: Path) -> None:
     tests_root = tmp_path / "tests"
-    _write(tests_root / "conftest.py", "from blizzard.hub import domain\n")
+    _write(tests_root / "conftest.py", "from winter_fleet.hub import domain\n")
     _write(tests_root / "test_uses_fixture.py", "from tests.conftest import domain\n")
-    assert not m.test_module_selected(tests_root / "test_uses_fixture.py", ("blizzard.hub",), tests_root)
+    assert not m.test_module_selected(tests_root / "test_uses_fixture.py", ("winter_fleet.hub",), tests_root)
 
 
 def test_module_selected_does_not_infinite_loop_on_an_import_cycle(tmp_path: Path) -> None:
     tests_root = tmp_path / "tests"
     _write(tests_root / "a.py", "from tests.b import x\n")
     _write(tests_root / "b.py", "from tests.a import y\n")
-    assert not m.test_module_selected(tests_root / "a.py", ("blizzard.hub",), tests_root)
+    assert not m.test_module_selected(tests_root / "a.py", ("winter_fleet.hub",), tests_root)
 
 
 def test_module_selected_follows_a_helper_imported_from_the_tests_package(tmp_path: Path) -> None:
     tests_root = tmp_path / "tests"
-    _write(tests_root / "helper.py", "from blizzard.hub import domain\n")
+    _write(tests_root / "helper.py", "from winter_fleet.hub import domain\n")
     _write(tests_root / "test_package_import.py", "from tests import helper\n")
-    assert m.test_module_selected(tests_root / "test_package_import.py", ("blizzard.hub",), tests_root)
+    assert m.test_module_selected(tests_root / "test_package_import.py", ("winter_fleet.hub",), tests_root)
 
 
 def test_module_selected_true_when_the_package_is_imported_from_its_parent(tmp_path: Path) -> None:
     tests_root = tmp_path / "tests"
-    _write(tests_root / "test_parent_import.py", "from blizzard import hub\n")
-    assert m.test_module_selected(tests_root / "test_parent_import.py", ("blizzard.hub",), tests_root)
+    _write(tests_root / "test_parent_import.py", "from winter_fleet import hub\n")
+    assert m.test_module_selected(tests_root / "test_parent_import.py", ("winter_fleet.hub",), tests_root)
 
 
 _UNIT = "import pytest\n\npytestmark = pytest.mark.unit\n"
@@ -326,33 +326,33 @@ _UNIT = "import pytest\n\npytestmark = pytest.mark.unit\n"
 
 def test_selected_test_files_only_returns_test_modules(tmp_path: Path) -> None:
     tests_root = tmp_path / "tests"
-    _write(tests_root / "conftest.py", "from blizzard.hub import domain\n" + _UNIT)
-    _write(tests_root / "test_hub.py", "from blizzard.hub import domain\n" + _UNIT)
-    _write(tests_root / "helper.py", "from blizzard.hub import domain\n" + _UNIT)
-    scope = m.Scope(slug="fixture", only_mutate=(), test_selection_packages=("blizzard.hub",))
+    _write(tests_root / "conftest.py", "from winter_fleet.hub import domain\n" + _UNIT)
+    _write(tests_root / "test_hub.py", "from winter_fleet.hub import domain\n" + _UNIT)
+    _write(tests_root / "helper.py", "from winter_fleet.hub import domain\n" + _UNIT)
+    scope = m.Scope(slug="fixture", only_mutate=(), test_selection_packages=("winter_fleet.hub",))
     assert m.selected_test_files(scope, tests_root, tmp_path) == ["tests/test_hub.py"]
 
 
 def test_selected_test_files_leaves_out_a_file_with_no_unit_marked_test(tmp_path: Path) -> None:
     tests_root = tmp_path / "tests"
-    _write(tests_root / "test_unit.py", "from blizzard.hub import domain\n" + _UNIT)
+    _write(tests_root / "test_unit.py", "from winter_fleet.hub import domain\n" + _UNIT)
     _write(
         tests_root / "test_decorated.py",
-        "from blizzard.hub import domain\nfrom pytest import mark\n\n@mark.unit\ndef test_x(): ...\n",
+        "from winter_fleet.hub import domain\nfrom pytest import mark\n\n@mark.unit\ndef test_x(): ...\n",
     )
     _write(
         tests_root / "test_component.py",
-        "import pytest\nfrom blizzard.hub import domain\n\npytestmark = pytest.mark.component\n",
+        "import pytest\nfrom winter_fleet.hub import domain\n\npytestmark = pytest.mark.component\n",
     )
-    scope = m.Scope(slug="fixture", only_mutate=(), test_selection_packages=("blizzard.hub",))
+    scope = m.Scope(slug="fixture", only_mutate=(), test_selection_packages=("winter_fleet.hub",))
     assert m.selected_test_files(scope, tests_root, tmp_path) == ["tests/test_decorated.py", "tests/test_unit.py"]
 
 
 def test_selected_test_files_selects_a_markerless_module_by_its_tier_folder(tmp_path: Path) -> None:
     tests_root = tmp_path / "tests"
     for folder in ("unit", "component", "guards"):
-        _write(tests_root / folder / "test_hub.py", "from blizzard.hub import domain\n")
-    scope = m.Scope(slug="fixture", only_mutate=(), test_selection_packages=("blizzard.hub",))
+        _write(tests_root / folder / "test_hub.py", "from winter_fleet.hub import domain\n")
+    scope = m.Scope(slug="fixture", only_mutate=(), test_selection_packages=("winter_fleet.hub",))
     assert m.selected_test_files(scope, tests_root, tmp_path) == ["tests/guards/test_hub.py", "tests/unit/test_hub.py"]
 
 
@@ -366,8 +366,8 @@ def test_selection_excludes_source_inspection_guards_but_keeps_other_guards(tmp_
         "test_runner_refusal_discovery.py",
         "test_other.py",
     ):
-        _write(tests_root / "guards" / name, "from blizzard.hub import domain\n")
-    scope = m.Scope(slug="fixture", only_mutate=(), test_selection_packages=("blizzard.hub",))
+        _write(tests_root / "guards" / name, "from winter_fleet.hub import domain\n")
+    scope = m.Scope(slug="fixture", only_mutate=(), test_selection_packages=("winter_fleet.hub",))
     assert m.selected_test_files(scope, tests_root, tmp_path) == ["tests/guards/test_other.py"]
 
 
@@ -388,17 +388,17 @@ def test_global_exclusions_carry_pyproject_s_do_not_mutate() -> None:
 def test_config_override_carries_the_scope_fields() -> None:
     scope = m.Scope(
         slug="hub-daemon",
-        only_mutate=("src/blizzard/hub/*",),
-        do_not_mutate=("src/blizzard/hub/cli/*",),
-        test_selection_packages=("blizzard.hub",),
+        only_mutate=("src/winter_fleet/hub/*",),
+        do_not_mutate=("src/winter_fleet/hub/cli/*",),
+        test_selection_packages=("winter_fleet.hub",),
     )
     override = m.config_override_for_scope(scope, ["tests/test_hub.py"])
-    assert override.only_mutate == ["src/blizzard/hub/*"]
-    assert override.do_not_mutate == [*m.GLOBAL_EXCLUSIONS, "src/blizzard/hub/cli/*"]
+    assert override.only_mutate == ["src/winter_fleet/hub/*"]
+    assert override.do_not_mutate == [*m.GLOBAL_EXCLUSIONS, "src/winter_fleet/hub/cli/*"]
     assert override.pytest_add_cli_args_test_selection == ["tests/test_hub.py"]
 
 
-_MIGRATIONS = "src/blizzard/*/store/migrations/versions/*"
+_MIGRATIONS = "src/winter_fleet/*/store/migrations/versions/*"
 
 
 def test_apply_config_override_sets_exactly_the_three_fields() -> None:
@@ -411,12 +411,12 @@ def test_apply_config_override_sets_exactly_the_three_fields() -> None:
 
     cfg = FakeMutmutConfig()
     override = m.ConfigOverride(
-        only_mutate=["src/blizzard/hub/*"],
+        only_mutate=["src/winter_fleet/hub/*"],
         do_not_mutate=[_MIGRATIONS],
         pytest_add_cli_args_test_selection=["tests/test_hub.py"],
     )
     m.apply_config_override(cfg, override)
-    assert cfg.only_mutate == ["src/blizzard/hub/*"]
+    assert cfg.only_mutate == ["src/winter_fleet/hub/*"]
     assert cfg.do_not_mutate == [_MIGRATIONS]
     assert cfg.pytest_add_cli_args_test_selection == ["tests/test_hub.py"]
     assert cfg.untouched == "unchanged"
@@ -463,12 +463,12 @@ def test_apply_config_override_against_a_real_mutmut_config() -> None:
         log_file_path="mutants/mutmut-debug.log",
     )
     override = m.ConfigOverride(
-        only_mutate=["src/blizzard/hub/*"],
+        only_mutate=["src/winter_fleet/hub/*"],
         do_not_mutate=[_MIGRATIONS],
         pytest_add_cli_args_test_selection=["tests/test_hub.py"],
     )
     m.apply_config_override(cfg, override)
-    assert cfg.only_mutate == ["src/blizzard/hub/*"]
+    assert cfg.only_mutate == ["src/winter_fleet/hub/*"]
     assert cfg.do_not_mutate == [_MIGRATIONS]
     assert cfg.pytest_add_cli_args_test_selection == ["tests/test_hub.py"]
 
@@ -481,7 +481,7 @@ def _ensure(slug: str, tmp_path: Path) -> list[str]:
 
 
 def test_ensure_mutant_tree_creates_a_fresh_tree_with_a_scope_marker(tmp_path: Path) -> None:
-    _write(tmp_path / "tests" / "unit" / "cli" / "test_cli.py", "from blizzard.cli import main\n" + _UNIT)
+    _write(tmp_path / "tests" / "unit" / "cli" / "test_cli.py", "from winter_fleet.cli import main\n" + _UNIT)
     assert _ensure("cli-surface", tmp_path) == ["tests/unit/cli/test_cli.py"]
     assert (tmp_path / "mutants" / m.SCOPE_MARKER_NAME).read_text().strip() == "cli-surface"
 
@@ -504,7 +504,7 @@ def test_ensure_mutant_tree_clears_when_the_scope_changes(tmp_path: Path) -> Non
 
 
 def test_ensure_mutant_tree_clears_a_tree_with_no_scope_marker(tmp_path: Path) -> None:
-    foreign = tmp_path / "mutants" / "src" / "blizzard" / "hub" / "domain.py.meta"
+    foreign = tmp_path / "mutants" / "src" / "winter_fleet" / "hub" / "domain.py.meta"
     foreign.parent.mkdir(parents=True)
     foreign.write_text("{}")
     _ensure("cli-surface", tmp_path)
@@ -512,22 +512,22 @@ def test_ensure_mutant_tree_clears_a_tree_with_no_scope_marker(tmp_path: Path) -
 
 
 def test_ensure_mutant_tree_reuses_the_frozen_selection_on_resume(tmp_path: Path) -> None:
-    _write(tmp_path / "tests" / "unit" / "cli" / "test_cli.py", "from blizzard.cli import main\n" + _UNIT)
+    _write(tmp_path / "tests" / "unit" / "cli" / "test_cli.py", "from winter_fleet.cli import main\n" + _UNIT)
     _ensure("cli-surface", tmp_path)
-    _write(tmp_path / "tests" / "unit" / "cli" / "test_cli_new.py", "from blizzard.cli import main\n" + _UNIT)
+    _write(tmp_path / "tests" / "unit" / "cli" / "test_cli_new.py", "from winter_fleet.cli import main\n" + _UNIT)
     assert _ensure("cli-surface", tmp_path) == ["tests/unit/cli/test_cli.py"]
 
 
 def test_ensure_mutant_tree_reselects_on_a_scope_switch(tmp_path: Path) -> None:
-    _write(tmp_path / "tests" / "unit" / "cli" / "test_cli.py", "from blizzard.cli import main\n" + _UNIT)
-    _write(tmp_path / "tests" / "test_hub.py", "from blizzard.hub import domain\n" + _UNIT)
+    _write(tmp_path / "tests" / "unit" / "cli" / "test_cli.py", "from winter_fleet.cli import main\n" + _UNIT)
+    _write(tmp_path / "tests" / "test_hub.py", "from winter_fleet.hub import domain\n" + _UNIT)
     _ensure("cli-surface", tmp_path)
     assert _ensure("hub-daemon", tmp_path) == ["tests/test_hub.py"]
 
 
 def test_ensure_mutant_tree_drops_a_frozen_test_file_since_deleted(tmp_path: Path) -> None:
-    _write(tmp_path / "tests" / "unit" / "cli" / "test_cli.py", "from blizzard.cli import main\n" + _UNIT)
-    _write(tmp_path / "tests" / "unit" / "cli" / "test_cli_gone.py", "from blizzard.cli import main\n" + _UNIT)
+    _write(tmp_path / "tests" / "unit" / "cli" / "test_cli.py", "from winter_fleet.cli import main\n" + _UNIT)
+    _write(tmp_path / "tests" / "unit" / "cli" / "test_cli_gone.py", "from winter_fleet.cli import main\n" + _UNIT)
     _ensure("cli-surface", tmp_path)
     (tmp_path / "tests" / "unit" / "cli" / "test_cli_gone.py").unlink()
     assert _ensure("cli-surface", tmp_path) == ["tests/unit/cli/test_cli.py"]
@@ -537,7 +537,7 @@ def test_resume_removes_source_guards_from_an_existing_frozen_selection(tmp_path
     kept = "tests/unit/hub/test_hub.py"
     guards = sorted(m.SOURCE_INSPECTION_GUARDS)
     for path in [kept, *guards]:
-        _write(tmp_path / path, "from blizzard.hub import domain\n")
+        _write(tmp_path / path, "from winter_fleet.hub import domain\n")
     mutants = tmp_path / "mutants"
     mutants.mkdir()
     (mutants / m.SCOPE_MARKER_NAME).write_text("hub-daemon")
@@ -576,12 +576,12 @@ def test_build_report_counts_every_known_status(tmp_path: Path) -> None:
     mutants_dir = tmp_path / "mutants"
     _write_meta(
         mutants_dir,
-        "src/blizzard/hub/domain.py",
+        "src/winter_fleet/hub/domain.py",
         {
-            "blizzard.hub.domain.x_run__mutmut_1": 1,  # killed
-            "blizzard.hub.domain.x_run__mutmut_2": 0,  # survived
-            "blizzard.hub.domain.x_run__mutmut_3": None,  # not checked
-            "blizzard.hub.domain.x_run__mutmut_4": 2,  # check was interrupted by user
+            "winter_fleet.hub.domain.x_run__mutmut_1": 1,  # killed
+            "winter_fleet.hub.domain.x_run__mutmut_2": 0,  # survived
+            "winter_fleet.hub.domain.x_run__mutmut_3": None,  # not checked
+            "winter_fleet.hub.domain.x_run__mutmut_4": 2,  # check was interrupted by user
         },
     )
     report = m.build_report(scope="hub-daemon", mutants_dir=mutants_dir, diff_provider=_plain_diff)
@@ -598,21 +598,21 @@ def test_build_report_survivors_carry_mutant_file_function_and_diff(tmp_path: Pa
     mutants_dir = tmp_path / "mutants"
     _write_meta(
         mutants_dir,
-        "src/blizzard/hub/domain.py",
-        {"blizzard.hub.domain.x_run__mutmut_2": 0},
+        "src/winter_fleet/hub/domain.py",
+        {"winter_fleet.hub.domain.x_run__mutmut_2": 0},
     )
     report = m.build_report(scope="hub-daemon", mutants_dir=mutants_dir, diff_provider=_named_diff)
     (survivor,) = report["survivors"]
-    assert survivor["mutant"] == "blizzard.hub.domain.x_run__mutmut_2"
-    assert survivor["file"] == "src/blizzard/hub/domain.py"
+    assert survivor["mutant"] == "winter_fleet.hub.domain.x_run__mutmut_2"
+    assert survivor["file"] == "src/winter_fleet/hub/domain.py"
     assert survivor["function"] == "run"
     assert survivor["class"] is None
-    assert survivor["diff"] == "diff for blizzard.hub.domain.x_run__mutmut_2"
+    assert survivor["diff"] == "diff for winter_fleet.hub.domain.x_run__mutmut_2"
 
 
 def test_build_report_names_a_method_survivor_s_function_and_class(tmp_path: Path) -> None:
     mutants_dir = tmp_path / "mutants"
-    _write_meta(mutants_dir, "src/blizzard/hub/domain.py", {"blizzard.hub.domain.xǁWidgetǁrun__mutmut_2": 0})
+    _write_meta(mutants_dir, "src/winter_fleet/hub/domain.py", {"winter_fleet.hub.domain.xǁWidgetǁrun__mutmut_2": 0})
     report = m.build_report(scope="hub-daemon", mutants_dir=mutants_dir, diff_provider=_plain_diff)
     (survivor,) = report["survivors"]
     assert survivor["function"] == "run"
@@ -829,14 +829,14 @@ def test_the_runner_factory_is_restored_after_the_run() -> None:
 
 def test_an_unreadable_meta_is_discarded_with_its_mutants_and_a_readable_one_kept(tmp_path: Path) -> None:
     mutants_dir = tmp_path / "mutants"
-    _write_meta(mutants_dir, "src/blizzard/cli/ok.py", {"blizzard.cli.ok.x_run__mutmut_1": 1})
-    truncated = mutants_dir / "src" / "blizzard" / "cli" / "cut.py.meta"
+    _write_meta(mutants_dir, "src/winter_fleet/cli/ok.py", {"winter_fleet.cli.ok.x_run__mutmut_1": 1})
+    truncated = mutants_dir / "src" / "winter_fleet" / "cli" / "cut.py.meta"
     truncated.write_text("")
-    mutated_source = mutants_dir / "src" / "blizzard" / "cli" / "cut.py"
+    mutated_source = mutants_dir / "src" / "winter_fleet" / "cli" / "cut.py"
     mutated_source.write_text("# mutants\n")
     assert m.discard_unreadable_metas(mutants_dir) == [truncated]
     assert not mutated_source.exists()  # so mutmut regenerates the file's mutants
-    assert (mutants_dir / "src" / "blizzard" / "cli" / "ok.py.meta").exists()
+    assert (mutants_dir / "src" / "winter_fleet" / "cli" / "ok.py.meta").exists()
 
 
 class _MutmutShapedData:
@@ -897,9 +897,9 @@ def test_a_completed_atomic_save_replaces_the_meta(tmp_path: Path) -> None:
 
 
 _DIFF = """\
-diff --git a/src/blizzard/cli/x.py b/src/blizzard/cli/x.py
---- a/src/blizzard/cli/x.py
-+++ b/src/blizzard/cli/x.py
+diff --git a/src/winter_fleet/cli/x.py b/src/winter_fleet/cli/x.py
+--- a/src/winter_fleet/cli/x.py
++++ b/src/winter_fleet/cli/x.py
 @@ -3,0 +4,2 @@ def a
 +added
 +added
@@ -909,8 +909,8 @@ diff --git a/src/blizzard/cli/x.py b/src/blizzard/cli/x.py
 @@ -30,2 +31,0 @@ def c
 -gone
 -gone
-diff --git a/src/blizzard/cli/gone.py b/src/blizzard/cli/gone.py
---- a/src/blizzard/cli/gone.py
+diff --git a/src/winter_fleet/cli/gone.py b/src/winter_fleet/cli/gone.py
+--- a/src/winter_fleet/cli/gone.py
 +++ /dev/null
 @@ -1,2 +0,0 @@
 -x
@@ -919,7 +919,7 @@ diff --git a/src/blizzard/cli/gone.py b/src/blizzard/cli/gone.py
 
 
 def test_changed_line_ranges_reads_added_replaced_and_deleted_lines_and_skips_deleted_files() -> None:
-    assert m.changed_line_ranges(_DIFF) == {"src/blizzard/cli/x.py": [(4, 5), (22, 22), (31, 30)]}
+    assert m.changed_line_ranges(_DIFF) == {"src/winter_fleet/cli/x.py": [(4, 5), (22, 22), (31, 30)]}
 
 
 _SOURCE = """\
@@ -971,15 +971,17 @@ def test_functions_touching_places_a_pure_deletion_inside_the_function_it_shrank
 
 
 def test_mutant_name_globs_follow_mutmut_s_naming() -> None:
-    assert m.mutant_name_globs("src/blizzard/hub/domain.py", [(None, "run"), ("Widget", "go")]) == [
-        "blizzard.hub.domain.x_run__mutmut_*",
-        "blizzard.hub.domain.xǁWidgetǁgo__mutmut_*",
+    assert m.mutant_name_globs("src/winter_fleet/hub/domain.py", [(None, "run"), ("Widget", "go")]) == [
+        "winter_fleet.hub.domain.x_run__mutmut_*",
+        "winter_fleet.hub.domain.xǁWidgetǁgo__mutmut_*",
     ]
 
 
 def test_a_package_init_file_names_its_mutants_after_the_package() -> None:
-    assert m.mutant_module_name("src/blizzard/__init__.py") == "blizzard"
-    assert m.mutant_name_globs("src/blizzard/wire/__init__.py", [(None, "f")]) == ["blizzard.wire.x_f__mutmut_*"]
+    assert m.mutant_module_name("src/winter_fleet/__init__.py") == "winter_fleet"
+    assert m.mutant_name_globs("src/winter_fleet/wire/__init__.py", [(None, "f")]) == [
+        "winter_fleet.wire.x_f__mutmut_*"
+    ]
 
 
 def _git_repo(root: Path) -> None:
@@ -991,10 +993,10 @@ def _git_repo(root: Path) -> None:
     git("init", "-q")
     git("config", "user.email", "t@example.com")
     git("config", "user.name", "t")
-    package = root / "src" / "blizzard" / "cli"
+    package = root / "src" / "winter_fleet" / "cli"
     package.mkdir(parents=True)
     (package / "x.py").write_text("def run():\n    return 1\n\n\ndef keep():\n    return 2\n")
-    other = root / "src" / "blizzard" / "hub"
+    other = root / "src" / "winter_fleet" / "hub"
     other.mkdir(parents=True)
     (other / "h.py").write_text("def hub_fn():\n    return 1\n")
     git("add", "-A")
@@ -1007,7 +1009,7 @@ def _git_repo(root: Path) -> None:
 def test_changed_mutant_globs_lists_only_changed_functions_inside_the_scope(tmp_path: Path) -> None:
     _git_repo(tmp_path)
     scope = m.SCOPES["cli-surface"]
-    assert m.changed_mutant_globs(scope, "HEAD~1", tmp_path) == ["blizzard.cli.x.x_run__mutmut_*"]
+    assert m.changed_mutant_globs(scope, "HEAD~1", tmp_path) == ["winter_fleet.cli.x.x_run__mutmut_*"]
     assert m.changed_mutant_globs(scope, "HEAD", tmp_path) == []
 
 
@@ -1021,14 +1023,14 @@ def test_build_report_restricted_to_globs_leaves_out_every_other_mutant(tmp_path
     mutants_dir = tmp_path / "mutants"
     _write_meta(
         mutants_dir,
-        "src/blizzard/hub/domain.py",
-        {"blizzard.hub.domain.x_run__mutmut_1": 0, "blizzard.hub.domain.x_other__mutmut_1": 0},
+        "src/winter_fleet/hub/domain.py",
+        {"winter_fleet.hub.domain.x_run__mutmut_1": 0, "winter_fleet.hub.domain.x_other__mutmut_1": 0},
     )
     report = m.build_report(
         scope="hub-daemon",
         mutants_dir=mutants_dir,
         diff_provider=_plain_diff,
-        name_globs=["blizzard.hub.domain.x_run__mutmut_*"],
+        name_globs=["winter_fleet.hub.domain.x_run__mutmut_*"],
         since="abc",
     )
     assert report["total"] == 1
@@ -1080,7 +1082,7 @@ def _delta_repo(root: Path) -> None:
     import subprocess
 
     _git_repo(root)
-    tools = root / "src" / "blizzard" / "tools"
+    tools = root / "src" / "winter_fleet" / "tools"
     tools.mkdir(parents=True)
     (tools / "t.py").write_text("def tool():\n    return 1\n")
     subprocess.run(["git", "add", "-A"], cwd=root, check=True)
@@ -1148,12 +1150,12 @@ def test_delta_reports_changed_files_no_scope_owns(tmp_path: Path) -> None:
         clock, mutants_dir, {"cli-surface": (0, 1, _scope_report()), "hub-daemon": (0, 1, _scope_report())}
     )
     report = m.run_delta("HEAD~3", repo_root=tmp_path, mutants_dir=mutants_dir, scope_runner=runner, clock=clock)
-    assert report["unscoped_files"] == ["src/blizzard/tools/t.py"]
+    assert report["unscoped_files"] == ["src/winter_fleet/tools/t.py"]
 
 
 def test_delta_with_no_changed_function_in_a_touched_scope_is_no_changes_without_a_run(tmp_path: Path) -> None:
     _delta_repo(tmp_path)
-    (tmp_path / "src" / "blizzard" / "hub" / "data.json").write_text("{}")
+    (tmp_path / "src" / "winter_fleet" / "hub" / "data.json").write_text("{}")
     import subprocess
 
     subprocess.run(["git", "add", "-A"], cwd=tmp_path, check=True)

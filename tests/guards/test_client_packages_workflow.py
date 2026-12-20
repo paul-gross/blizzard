@@ -11,7 +11,7 @@ import yaml
 from tests.support.repo_files import repo_root
 
 _WORKFLOWS = repo_root() / ".github" / "workflows"
-_PROMPT = "src/blizzard/runner/harness/prompts/samples/winter/workspace-prompt.md"
+_PROMPT = "src/winter_fleet/runner/harness/prompts/samples/winter/workspace-prompt.md"
 _MATRIX = [
     {"target": "x86_64-unknown-linux-musl", "runner": "ubuntu-24.04"},
     {"target": "aarch64-unknown-linux-musl", "runner": "ubuntu-24.04-arm"},
@@ -91,8 +91,8 @@ def test_each_packaging_input_triggers_the_rehearsal(path: str) -> None:
 @pytest.mark.parametrize(
     "path",
     [
-        "src/blizzard/runner/harness/prompts/samples/winter/other.md",
-        "src/blizzard/hub/app.py",
+        "src/winter_fleet/runner/harness/prompts/samples/winter/other.md",
+        "src/winter_fleet/hub/app.py",
         "docs/install.md",
         ".github/workflows/pr.yml",
     ],

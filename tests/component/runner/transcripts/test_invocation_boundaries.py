@@ -10,22 +10,6 @@ from datetime import UTC, datetime
 from pathlib import Path
 from unittest.mock import patch
 
-from blizzard.foundation.chunk_status import ChunkStatus
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.node_steps import ApplyOutcome
-from blizzard.runner.environments.provider import AcquiredEnvironment
-from blizzard.runner.harness.adapter import WorkerHandle
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.harness.transcript import TranscriptPosition
-from blizzard.runner.hub.client import HubQuestion, QueueEntry
-from blizzard.runner.leases.model import NewLease
-from blizzard.runner.lifecycle.attempt import Attempt
-from blizzard.runner.lifecycle.resume_intents import ResumeIntents
-from blizzard.runner.lifecycle.spawn import Spawner
-from blizzard.runner.loop.steps import Advance, Fill, Resume
-from blizzard.runner.node_steps.chunk_state import ChunkState
-from blizzard.runner.node_steps.submissions import ApplyReply
 from tests.support.runner_fakes import (
     FakeHarness,
     FakeHub,
@@ -42,6 +26,22 @@ from tests.support.runner_fakes import (
 )
 from tests.support.runner_mint import new_mint
 from tests.support.takeover_unit import record_ask_in_unit
+from winter_fleet.foundation.chunk_status import ChunkStatus
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.node_steps import ApplyOutcome
+from winter_fleet.runner.environments.provider import AcquiredEnvironment
+from winter_fleet.runner.harness.adapter import WorkerHandle
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.harness.transcript import TranscriptPosition
+from winter_fleet.runner.hub.client import HubQuestion, QueueEntry
+from winter_fleet.runner.leases.model import NewLease
+from winter_fleet.runner.lifecycle.attempt import Attempt
+from winter_fleet.runner.lifecycle.resume_intents import ResumeIntents
+from winter_fleet.runner.lifecycle.spawn import Spawner
+from winter_fleet.runner.loop.steps import Advance, Fill, Resume
+from winter_fleet.runner.node_steps.chunk_state import ChunkState
+from winter_fleet.runner.node_steps.submissions import ApplyReply
 
 _NOW = datetime(2026, 9, 18, 12, 0, 0, tzinfo=UTC)
 _CHOICES = [("pass", "meets criteria"), ("fail", "does not")]

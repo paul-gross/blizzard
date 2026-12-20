@@ -5,9 +5,9 @@ from __future__ import annotations
 
 import pytest
 
-from blizzard.foundation import fact_kinds
-from blizzard.hub.api.ingest_broadcast import CHUNK_SCOPED_FACT_KINDS, RUNNER_ARM_BY_FACT_KIND, IngestBroadcast
-from blizzard.wire.facts import RunnerFact, RunnerFactBatch
+from winter_fleet.foundation import fact_kinds
+from winter_fleet.hub.api.ingest_broadcast import CHUNK_SCOPED_FACT_KINDS, RUNNER_ARM_BY_FACT_KIND, IngestBroadcast
+from winter_fleet.wire.facts import RunnerFact, RunnerFactBatch
 
 
 def _declared_fact_kinds() -> set[str]:

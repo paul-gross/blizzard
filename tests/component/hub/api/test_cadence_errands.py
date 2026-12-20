@@ -12,28 +12,28 @@ from typing import Any
 
 import pytest
 
-from blizzard.foundation.instants import iso_utc
-from blizzard.foundation.run_mode import RunMode
-from blizzard.hub.domain.cadence.errands import errands
-from blizzard.hub.domain.cadence.mint import CadenceMint, ErrandPlanning
-from blizzard.hub.domain.cadence.ports import IReadCadenceRepository
-from blizzard.hub.domain.cadence.services import CadenceAttention
-from blizzard.hub.domain.chunk.model import WorkItemAuthor
-from blizzard.hub.domain.config.changes import ChangeContext, Door
-from blizzard.hub.domain.garden.routines import (
+from tests.support.packaged_graphs import packaged_default_yaml
+from tests.support.scaffolding import HubHarness, build_hub, count_queries, default_project, project_record
+from winter_fleet.foundation.instants import iso_utc
+from winter_fleet.foundation.run_mode import RunMode
+from winter_fleet.hub.domain.cadence.errands import errands
+from winter_fleet.hub.domain.cadence.mint import CadenceMint, ErrandPlanning
+from winter_fleet.hub.domain.cadence.ports import IReadCadenceRepository
+from winter_fleet.hub.domain.cadence.services import CadenceAttention
+from winter_fleet.hub.domain.chunk.model import WorkItemAuthor
+from winter_fleet.hub.domain.config.changes import ChangeContext, Door
+from winter_fleet.hub.domain.garden.routines import (
     IReadRoutineRepository,
     IReadRoutineScopeRepository,
     Routine,
     RoutineAuthoring,
     RoutineScopeMembership,
 )
-from blizzard.hub.domain.garden.runs.run import RunService
-from blizzard.hub.domain.garden.scopes import IReadScopeRepository, ScopeRegistry, ScopeSlug
-from blizzard.hub.domain.graph.authoring import DefaultGraphService
-from blizzard.hub.domain.graph.model import IReadGraphRepository
-from blizzard.hub.graphs import PACKAGED as PACKAGED_GRAPHS
-from tests.support.packaged_graphs import packaged_default_yaml
-from tests.support.scaffolding import HubHarness, build_hub, count_queries, default_project, project_record
+from winter_fleet.hub.domain.garden.runs.run import RunService
+from winter_fleet.hub.domain.garden.scopes import IReadScopeRepository, ScopeRegistry, ScopeSlug
+from winter_fleet.hub.domain.graph.authoring import DefaultGraphService
+from winter_fleet.hub.domain.graph.model import IReadGraphRepository
+from winter_fleet.hub.graphs import PACKAGED as PACKAGED_GRAPHS
 
 _CTX = ChangeContext(actor="operator", door=Door.API)
 

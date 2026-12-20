@@ -107,10 +107,10 @@ jobs:
           # NOT get this — a release version is the tag, exactly. The `g` keeps an
           # all-digit sha from being read as a number (build-wheel.sh says why).
           #
-          # While src/blizzard/wire/window.toml sets `opening = "X"`, master is
+          # While src/winter_fleet/wire/window.toml sets `opening = "X"`, master is
           # the open major: it builds toward X.0.0 instead of the next minor.
           BASE=$(python3 -c "import tomllib; print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])")
-          OPENING=$(python3 -c "import tomllib; print(tomllib.load(open('src/blizzard/wire/window.toml','rb')).get('opening',''))")
+          OPENING=$(python3 -c "import tomllib; print(tomllib.load(open('src/winter_fleet/wire/window.toml','rb')).get('opening',''))")
           IFS=. read -r MAJOR MINOR _ <<< "$BASE"
           if [ -n "$OPENING" ]; then
             TRAIN="${OPENING}.0.0"
@@ -127,11 +127,11 @@ jobs:
       - name: export the locked requirements beside the wheel (the dev image installs from them)
         run: |
           VERSION="${{ steps.ver.outputs.version }}"
-          WHEEL="$(ls dist/blizzard-*.whl)"
+          WHEEL="$(ls dist/winter_fleet-*.whl)"
           ./scripts/export-requirements.sh "$VERSION" "$WHEEL" --no-project \
-            > "dist/blizzard-${VERSION}-requirements.txt"
+            > "dist/winter-fleet-${VERSION}-requirements.txt"
           ./scripts/export-requirements.sh "$VERSION" "$WHEEL" --extra postgres --no-project \
-            > "dist/blizzard-${VERSION}-requirements-pg.txt"
+            > "dist/winter-fleet-${VERSION}-requirements-pg.txt"
       - name: upload dev wheel artifact
         uses: actions/upload-artifact@v6
         with:
@@ -166,7 +166,7 @@ jobs:
       attestations: write
     steps:
       - uses: actions/checkout@v5
-      # packaging/docker/Dockerfile does `COPY dist/blizzard-*.whl` and the `-pg`
+      # packaging/docker/Dockerfile does `COPY dist/winter_fleet-*.whl` and the `-pg`
       # requirements file — it installs them from the build context rather than
       # building one itself. The tag workflow's `build` job satisfies that by
       # running build-wheel.sh earlier in its OWN job; here the wheel already

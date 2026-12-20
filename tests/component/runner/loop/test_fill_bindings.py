@@ -18,37 +18,7 @@ from typing import Any
 
 import pytest
 
-import blizzard.runner.loop_wiring as loop_wiring
-from blizzard.foundation.chunk_status import ChunkStatus
-from blizzard.foundation.clock import FixedClock, SystemClock
-from blizzard.foundation.node_steps import ApplyOutcome
-from blizzard.foundation.settings_record.vocabulary import Change
-from blizzard.foundation.sweep_passes import SweepPassOutcome
-from blizzard.runner.environments.internal.winter_provider import WinterWorkspaceProvider
-from blizzard.runner.environments.provider import AcquiredEnvironment, WorkspaceAcquisitionError, WorktreeTarget
-from blizzard.runner.environments.recovery import BindingRecovery
-from blizzard.runner.environments.workspaces import IWorkspaces, WorkspaceEntry, WorkspaceRegistry
-from blizzard.runner.harness.adapter import WorkerHandle
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.harness.registry import HarnessBinding, HarnessRegistry
-from blizzard.runner.harness.usage import UsageSample
-from blizzard.runner.hub.client import BindingDeclaration, ClaimRequest, HubClientError, QueueEntry, RouteClaimOutcome
-from blizzard.runner.hub.identity import RunnerIdentity
-from blizzard.runner.hub.served_projects import ServedProject
-from blizzard.runner.leases.model import NewLease
-from blizzard.runner.lifecycle.attempt import Attempt
-from blizzard.runner.lifecycle.dormant import DormantSession
-from blizzard.runner.lifecycle.fill import BindingFill
-from blizzard.runner.lifecycle.held_chunk import HeldChunk
-from blizzard.runner.lifecycle.routing import RoutingConflict
-from blizzard.runner.loop.context import LoopConfig, LoopContext
-from blizzard.runner.loop.steps import Advance, Fill
-from blizzard.runner.node_steps.chunk_state import ChunkState
-from blizzard.runner.settings_reader import RunnerSettingsReader
-from blizzard.runner.status.view import RunnerStatusService
-from blizzard.runner.store.internal.identity_store import RunnerIdentityStore
-from blizzard.runner.stores import RunnerStores
+import winter_fleet.runner.loop_wiring as loop_wiring
 from tests.support.composed_host import build_host_process, host_runners, runner_child, runner_get
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import TEST_RUNNER_ID, write_minimal_host
@@ -74,6 +44,42 @@ from tests.support.runner_units import record_served_answer, runner_settings_uni
 from tests.support.status_settings import fixed_status_settings
 from tests.support.takeover_unit import record_binding_recovery_in_unit, record_requeue_in_unit, record_takeover_in_unit
 from tests.support.winter_provider_fakes import FakeGit, FakeWinter
+from winter_fleet.foundation.chunk_status import ChunkStatus
+from winter_fleet.foundation.clock import FixedClock, SystemClock
+from winter_fleet.foundation.node_steps import ApplyOutcome
+from winter_fleet.foundation.settings_record.vocabulary import Change
+from winter_fleet.foundation.sweep_passes import SweepPassOutcome
+from winter_fleet.runner.environments.internal.winter_provider import WinterWorkspaceProvider
+from winter_fleet.runner.environments.provider import AcquiredEnvironment, WorkspaceAcquisitionError, WorktreeTarget
+from winter_fleet.runner.environments.recovery import BindingRecovery
+from winter_fleet.runner.environments.workspaces import IWorkspaces, WorkspaceEntry, WorkspaceRegistry
+from winter_fleet.runner.harness.adapter import WorkerHandle
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.harness.registry import HarnessBinding, HarnessRegistry
+from winter_fleet.runner.harness.usage import UsageSample
+from winter_fleet.runner.hub.client import (
+    BindingDeclaration,
+    ClaimRequest,
+    HubClientError,
+    QueueEntry,
+    RouteClaimOutcome,
+)
+from winter_fleet.runner.hub.identity import RunnerIdentity
+from winter_fleet.runner.hub.served_projects import ServedProject
+from winter_fleet.runner.leases.model import NewLease
+from winter_fleet.runner.lifecycle.attempt import Attempt
+from winter_fleet.runner.lifecycle.dormant import DormantSession
+from winter_fleet.runner.lifecycle.fill import BindingFill
+from winter_fleet.runner.lifecycle.held_chunk import HeldChunk
+from winter_fleet.runner.lifecycle.routing import RoutingConflict
+from winter_fleet.runner.loop.context import LoopConfig, LoopContext
+from winter_fleet.runner.loop.steps import Advance, Fill
+from winter_fleet.runner.node_steps.chunk_state import ChunkState
+from winter_fleet.runner.settings_reader import RunnerSettingsReader
+from winter_fleet.runner.status.view import RunnerStatusService
+from winter_fleet.runner.store.internal.identity_store import RunnerIdentityStore
+from winter_fleet.runner.stores import RunnerStores
 
 _NOW = datetime(2026, 7, 13, 12, 0, 0, tzinfo=UTC)
 _HANDLE = WorkerHandle(session_id="sess-a", pid=100, process_start_time="start-100", pgid=100)

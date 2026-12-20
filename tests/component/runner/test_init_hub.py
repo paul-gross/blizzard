@@ -1,4 +1,4 @@
-"""``blizzard runner init``'s hub step — keep the runner a sealed token names, or add one and seal
+"""``winter-fleet runner init``'s hub step — keep the runner a sealed token names, or add one and seal
 its token in the host store, and stop with nothing added wherever adding could undo an operator's act or mint a runner
 at the wrong hub. Driven in-process against the autouse ``fake_init_hub``."""
 
@@ -14,29 +14,29 @@ from pathlib import Path
 import pytest
 from click.testing import Result
 
-from blizzard.cli.main import blizzard
-from blizzard.foundation.runner_token_names import HOST_TOKEN_VARIABLE
-from blizzard.foundation.runner_tokens import RunnerTokenRefusalReason
-from blizzard.foundation.secrets.sealing import SealedValue
-from blizzard.runner.config_table import ConfigError
-from blizzard.runner.host_file import write_runner_id
-from blizzard.runner.host_layout import HostLayout
-from blizzard.runner.hub.client import (
+from tests.support.config_inputs import init_host
+from tests.support.host_files import load_runner_config
+from tests.support.hub_tokens import drop_sealed_tokens, opened_hub_token, seal_runner_token
+from tests.support.runner_init_fakes import FakeInitHub, FakeTokenIdentityReader, init_runner
+from tests.support.session_store_fakes import InMemorySessionStore
+from winter_fleet.cli.main import blizzard
+from winter_fleet.foundation.runner_token_names import HOST_TOKEN_VARIABLE
+from winter_fleet.foundation.runner_tokens import RunnerTokenRefusalReason
+from winter_fleet.foundation.secrets.sealing import SealedValue
+from winter_fleet.runner.config_table import ConfigError
+from winter_fleet.runner.host_file import write_runner_id
+from winter_fleet.runner.host_layout import HostLayout
+from winter_fleet.runner.hub.client import (
     HostAddRefusalReason,
     HostAddRefused,
     HubClientError,
     IssuedIdentity,
     TokenRefusal,
 )
-from blizzard.runner.hub.internal.token_file import HubTokenFile
-from blizzard.runner.hub.sealed_tokens import FIRST_REVISION, HubTokens, StoredToken
-from blizzard.runner.hub.token_file import ENV_FILENAME
-from blizzard.runner.runtime import sqlite_store_file
-from tests.support.config_inputs import init_host
-from tests.support.host_files import load_runner_config
-from tests.support.hub_tokens import drop_sealed_tokens, opened_hub_token, seal_runner_token
-from tests.support.runner_init_fakes import FakeInitHub, FakeTokenIdentityReader, init_runner
-from tests.support.session_store_fakes import InMemorySessionStore
+from winter_fleet.runner.hub.internal.token_file import HubTokenFile
+from winter_fleet.runner.hub.sealed_tokens import FIRST_REVISION, HubTokens, StoredToken
+from winter_fleet.runner.hub.token_file import ENV_FILENAME
+from winter_fleet.runner.runtime import sqlite_store_file
 
 _HUB = "http://hub.test:8421"
 
@@ -153,7 +153,7 @@ def test_init_over_a_wiped_store_stops_naming_the_configured_runner_and_token_se
     result = _init(fake_init_hub, root)
     assert result.exit_code != 0
     assert "configured as rn_init1 but holds no token" in result.output
-    assert "blizzard runner token set --runner runner-local" in result.output
+    assert "winter-fleet runner token set --runner runner-local" in result.output
     assert len(fake_init_hub.admin.added) == 1
 
 
@@ -204,7 +204,7 @@ def test_init_stops_on_a_revoked_token_or_a_retired_runner_naming_each_verb_and_
     assert result.exit_code != 0
     assert all(verb in result.output for verb in verbs)
     assert result.output.find(verbs[0]) <= result.output.find(verbs[-1])
-    assert "set it with `blizzard runner token set --runner runner-local`" in result.output
+    assert "set it with `winter-fleet runner token set --runner runner-local`" in result.output
     assert "re-run init" not in result.output
     assert len(fake_init_hub.admin.added) == 1
     assert (root / ENV_FILENAME).read_bytes() == env_bytes
@@ -389,6 +389,6 @@ def test_init_with_no_token_over_a_store_naming_a_runner_stops_naming_it_and_the
     assert result.exit_code != 0
     assert "rn_init1" in result.output
     assert "--allow-readd" in result.output
-    assert f"blizzard runner store reset {root}" in result.output
+    assert f"winter-fleet runner store reset {root}" in result.output
     assert len(fake_init_hub.admin.added) == 1
     assert _identity_ids(database) == ["rn_init1"]

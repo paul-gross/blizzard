@@ -16,17 +16,6 @@ from typing import Any, cast
 import pytest
 import sqlalchemy as sa
 
-from blizzard.foundation.hub_event_types import HubEventType
-from blizzard.hub.domain.chunk.model import QuestionClosed
-from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
-from blizzard.hub.domain.chunk.ports.questions import IWriteChunkQuestionsRepository
-from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
-from blizzard.hub.domain.execution.questions import QuestionService
-from blizzard.hub.domain.kernel.transactions import IHubTransactions, LockedTransaction, Transaction
-from blizzard.hub.domain.operations.complete import CompleteService
-from blizzard.hub.domain.operations.stop import StopService
-from blizzard.hub.store import schema as s
-from blizzard.hub.store.transactions import HubTransactions
 from tests.support.chunk_questions import ask_question
 from tests.support.scaffolding import (
     HubHarness,
@@ -36,6 +25,17 @@ from tests.support.scaffolding import (
     hub_scoped,
     hub_store_connections,
 )
+from winter_fleet.foundation.hub_event_types import HubEventType
+from winter_fleet.hub.domain.chunk.model import QuestionClosed
+from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
+from winter_fleet.hub.domain.chunk.ports.questions import IWriteChunkQuestionsRepository
+from winter_fleet.hub.domain.chunk.ports.record import IReadChunkRecordRepository
+from winter_fleet.hub.domain.execution.questions import QuestionService
+from winter_fleet.hub.domain.kernel.transactions import IHubTransactions, LockedTransaction, Transaction
+from winter_fleet.hub.domain.operations.complete import CompleteService
+from winter_fleet.hub.domain.operations.stop import StopService
+from winter_fleet.hub.store import schema as s
+from winter_fleet.hub.store.transactions import HubTransactions
 
 
 def _stop(hub: HubHarness, chunk_id: str) -> None:

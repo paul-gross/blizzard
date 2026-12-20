@@ -15,10 +15,6 @@ from pathlib import Path
 import pytest
 import sqlalchemy as sa
 
-from blizzard.foundation.hub_event_types import HubEventType
-from blizzard.hub.domain.chunk.model import RouteReleaseCause
-from blizzard.hub.store import schema as s
-from blizzard.hub.store.internal.chunk_events_store import EVENT_SOURCES
 from tests.support.scaffolding import (
     HubHarness,
     build_hub,
@@ -29,6 +25,10 @@ from tests.support.scaffolding import (
     report_lease,
     report_question,
 )
+from winter_fleet.foundation.hub_event_types import HubEventType
+from winter_fleet.hub.domain.chunk.model import RouteReleaseCause
+from winter_fleet.hub.store import schema as s
+from winter_fleet.hub.store.internal.chunk_events_store import EVENT_SOURCES
 
 _RUNNER = "r1"
 

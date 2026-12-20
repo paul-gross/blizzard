@@ -12,13 +12,6 @@ from pathlib import Path
 import pytest
 import structlog
 
-from blizzard.auth_core import Role
-from blizzard.foundation.store import batching as batching_module
-from blizzard.hub.api.auth_session import TENANT_HEADER
-from blizzard.hub.auth.errors import RepoErrorFactory
-from blizzard.hub.auth.facts import AuthFactsService
-from blizzard.hub.auth.internal.identity_repository import IdentityRepository
-from blizzard.hub.auth.models import Identity, User
 from tests.support.scaffolding import (
     HubHarness,
     build_hub,
@@ -29,6 +22,13 @@ from tests.support.scaffolding import (
     seed_session,
     seed_user,
 )
+from winter_fleet.auth_core import Role
+from winter_fleet.foundation.store import batching as batching_module
+from winter_fleet.hub.api.auth_session import TENANT_HEADER
+from winter_fleet.hub.auth.errors import RepoErrorFactory
+from winter_fleet.hub.auth.facts import AuthFactsService
+from winter_fleet.hub.auth.internal.identity_repository import IdentityRepository
+from winter_fleet.hub.auth.models import Identity, User
 
 
 def _cookie(token: str) -> dict[str, str]:

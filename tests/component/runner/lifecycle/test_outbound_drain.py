@@ -11,16 +11,6 @@ from datetime import UTC, datetime
 
 from structlog.testing import capture_logs
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.node_steps import ApplyOutcome
-from blizzard.runner.harness.adapter import WorkerHandle
-from blizzard.runner.hub.client import FactPushAck, PushedFact
-from blizzard.runner.hub.outbound import COMPLETION_KIND
-from blizzard.runner.lifecycle import drain as drain_module
-from blizzard.runner.lifecycle.drain import OutboundDrain
-from blizzard.runner.loop.context import LoopConfig, LoopContext
-from blizzard.runner.loop.steps import Pull
-from blizzard.runner.node_steps.submissions import ApplyReply
 from tests.support.runner_fakes import (
     FIXTURE_RUNNER_ID,
     FakeHarness,
@@ -32,6 +22,16 @@ from tests.support.runner_fakes import (
     make_store,
     runner_invariant_violations,
 )
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.node_steps import ApplyOutcome
+from winter_fleet.runner.harness.adapter import WorkerHandle
+from winter_fleet.runner.hub.client import FactPushAck, PushedFact
+from winter_fleet.runner.hub.outbound import COMPLETION_KIND
+from winter_fleet.runner.lifecycle import drain as drain_module
+from winter_fleet.runner.lifecycle.drain import OutboundDrain
+from winter_fleet.runner.loop.context import LoopConfig, LoopContext
+from winter_fleet.runner.loop.steps import Pull
+from winter_fleet.runner.node_steps.submissions import ApplyReply
 
 _NOW = datetime(2026, 7, 13, 12, 0, 0, tzinfo=UTC)
 

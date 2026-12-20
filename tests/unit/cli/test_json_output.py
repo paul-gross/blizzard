@@ -9,8 +9,8 @@ import pytest
 from click.testing import CliRunner
 from pydantic import BaseModel
 
-from blizzard.cli.json_output import emit_json, json_errors, json_option
-from blizzard.foundation.unrecognized import Unrecognized
+from winter_fleet.cli.json_output import emit_json, json_errors, json_option
+from winter_fleet.foundation.unrecognized import Unrecognized
 
 
 class Item(BaseModel):

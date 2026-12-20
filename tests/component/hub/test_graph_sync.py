@@ -17,14 +17,14 @@ from structlog.contextvars import merge_contextvars
 from structlog.testing import capture_logs
 from typing_extensions import TypeIs
 
-from blizzard.hub.documents import YAML_CODEC
-from blizzard.hub.domain.graph.authoring import GraphMintService
-from blizzard.hub.domain.graph.lifecycle import GraphLifecycleService
-from blizzard.hub.domain.graph.model import GraphArtifact, GraphDoc, IReadGraphRepository
-from blizzard.hub.graph_sync import GraphReconciliation, GraphSyncOutcome, GraphSyncStatus, reconcile_open_tenants
-from blizzard.hub.graphs import PACKAGED, PackagedGraphs
-from blizzard.hub.store import schema as s
 from tests.support.scaffolding import HubHarness, build_hub, default_tenant, hub_scoped
+from winter_fleet.hub.documents import YAML_CODEC
+from winter_fleet.hub.domain.graph.authoring import GraphMintService
+from winter_fleet.hub.domain.graph.lifecycle import GraphLifecycleService
+from winter_fleet.hub.domain.graph.model import GraphArtifact, GraphDoc, IReadGraphRepository
+from winter_fleet.hub.graph_sync import GraphReconciliation, GraphSyncOutcome, GraphSyncStatus, reconcile_open_tenants
+from winter_fleet.hub.graphs import PACKAGED, PackagedGraphs
+from winter_fleet.hub.store import schema as s
 
 _GRAPH_YAML = """
 name: {name}

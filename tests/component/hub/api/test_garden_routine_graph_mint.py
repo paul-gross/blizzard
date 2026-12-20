@@ -7,9 +7,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from blizzard.hub.documents import YAML_CODEC
-from blizzard.hub.graphs import PACKAGED
 from tests.support.scaffolding import build_hub
+from winter_fleet.hub.documents import YAML_CODEC
+from winter_fleet.hub.graphs import PACKAGED
 
 
 def test_garden_routine_mints_clean_and_no_strategy_resolves_to_reconcile(tmp_path: Path) -> None:

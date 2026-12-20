@@ -9,14 +9,14 @@ from pathlib import Path
 
 import sqlalchemy as sa
 
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.leases.model import NewLease
 from tests.support.pin_store import NOW
 from tests.support.runner_fakes import SqlAlchemyRunnerStore, migrated_store_at, runner_store_errors
 from tests.support.runner_mint import new_mint
 from tests.support.spawn_records import record_spawn_in_unit
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.leases.model import NewLease
 
 
 @contextmanager

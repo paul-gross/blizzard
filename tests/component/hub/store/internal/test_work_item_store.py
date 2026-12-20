@@ -14,20 +14,6 @@ from typing import cast
 import pytest
 from sqlalchemy import Engine
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.foundation.work_items import WorkItemClosure
-from blizzard.hub.domain.chunk.model import Chunk, HubWorkItem, WorkItemAuthor, WorkRef
-from blizzard.hub.domain.chunk.ports.work_refs import work_ref_lock
-from blizzard.hub.domain.kernel.transactions import TransactionMisuse
-from blizzard.hub.domain.projects.model import ProjectId
-from blizzard.hub.domain.work_items.editing import mint_item
-from blizzard.hub.domain.work_items.ports import IReadWorkItemRepository
-from blizzard.hub.store import schema as s
-from blizzard.hub.store.errors import HubStoreError
-from blizzard.hub.store.internal.chunk_record_store import ChunkRecordStore
-from blizzard.hub.store.internal.work_item_store import WorkItemStore
-from blizzard.hub.store.transactions import HubTransactions
 from tests.support.scaffolding import (
     default_project,
     hub_store_connections,
@@ -36,6 +22,20 @@ from tests.support.scaffolding import (
     seed_work_item,
 )
 from tests.support.work_item_units import close_item, work_item_unit
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.foundation.work_items import WorkItemClosure
+from winter_fleet.hub.domain.chunk.model import Chunk, HubWorkItem, WorkItemAuthor, WorkRef
+from winter_fleet.hub.domain.chunk.ports.work_refs import work_ref_lock
+from winter_fleet.hub.domain.kernel.transactions import TransactionMisuse
+from winter_fleet.hub.domain.projects.model import ProjectId
+from winter_fleet.hub.domain.work_items.editing import mint_item
+from winter_fleet.hub.domain.work_items.ports import IReadWorkItemRepository
+from winter_fleet.hub.store import schema as s
+from winter_fleet.hub.store.errors import HubStoreError
+from winter_fleet.hub.store.internal.chunk_record_store import ChunkRecordStore
+from winter_fleet.hub.store.internal.work_item_store import WorkItemStore
+from winter_fleet.hub.store.transactions import HubTransactions
 
 _NOW = datetime(2026, 7, 16, 12, 0, 0, tzinfo=UTC)
 

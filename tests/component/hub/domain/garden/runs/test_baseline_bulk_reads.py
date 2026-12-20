@@ -11,10 +11,6 @@ from pathlib import Path
 
 from sqlalchemy import Connection, insert
 
-from blizzard.foundation.ids import Id
-from blizzard.hub.domain.chunk.model import decide_close_enqueue
-from blizzard.hub.store import schema as s
-from blizzard.hub.store.internal.finding_store import FindingSetStore
 from tests.support.hub_node_artifacts import record_landing
 from tests.support.scaffolding import (
     HubHarness,
@@ -28,6 +24,10 @@ from tests.support.scaffolding import (
     seed_graph,
     stamp,
 )
+from winter_fleet.foundation.ids import Id
+from winter_fleet.hub.domain.chunk.model import decide_close_enqueue
+from winter_fleet.hub.store import schema as s
+from winter_fleet.hub.store.internal.finding_store import FindingSetStore
 
 _NOW = datetime(2026, 7, 16, 12, 0, 0, tzinfo=UTC)
 

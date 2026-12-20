@@ -7,11 +7,11 @@ from datetime import UTC, datetime
 
 import pytest
 
-from blizzard.hub.domain.config.changes import ChangeContext, Door, FieldChange
-from blizzard.hub.domain.config.credential_naming import CredentialId
-from blizzard.hub.domain.config.errors import ConfigFieldError
-from blizzard.hub.domain.config.forges import ForgeId
-from blizzard.hub.domain.config.work_sources import (
+from winter_fleet.hub.domain.config.changes import ChangeContext, Door, FieldChange
+from winter_fleet.hub.domain.config.credential_naming import CredentialId
+from winter_fleet.hub.domain.config.errors import ConfigFieldError
+from winter_fleet.hub.domain.config.forges import ForgeId
+from winter_fleet.hub.domain.config.work_sources import (
     WORK_SOURCE_KIND,
     ConfiguredWorkSource,
     WorkSourceEdit,

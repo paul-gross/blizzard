@@ -12,12 +12,6 @@ from typing import cast
 
 import pytest
 
-from blizzard.auth_core import Role
-from blizzard.foundation.migration_source import MigrationSource
-from blizzard.hub.domain.chunk.model import WorkRef, decide_close_enqueue
-from blizzard.hub.domain.chunk.ports.fence import EpochAdmission
-from blizzard.hub.domain.chunk.ports.movement import IReadChunkMovementRepository, IWriteChunkMovementRepository
-from blizzard.hub.forge.landing import Mergeability
 from tests.support.chunk_units import chunk_unit
 from tests.support.delivery_conflict_world import github_double, mint_and_claim, seed_at_deliver_with_an_unlanded_commit
 from tests.support.hub_request_auth import seed_enrolled
@@ -33,6 +27,12 @@ from tests.support.scaffolding import (
     seed_session,
     seed_user,
 )
+from winter_fleet.auth_core import Role
+from winter_fleet.foundation.migration_source import MigrationSource
+from winter_fleet.hub.domain.chunk.model import WorkRef, decide_close_enqueue
+from winter_fleet.hub.domain.chunk.ports.fence import EpochAdmission
+from winter_fleet.hub.domain.chunk.ports.movement import IReadChunkMovementRepository, IWriteChunkMovementRepository
+from winter_fleet.hub.forge.landing import Mergeability
 
 _ROUTES = ["/api/analytics/outcomes/nodes"]
 
@@ -236,7 +236,7 @@ def test_a_bounce_counts_as_neither(tmp_path: Path) -> None:
 
 def test_a_bounced_transitions_own_routing_edge_counts_as_neither(tmp_path: Path) -> None:
     """A kick-back's own routing transition shares its epoch with the bounce fact by
-    construction (`src/blizzard/hub/delivery/hub_node.py` records both). Driven through the REAL hub-node delivery
+    construction (`src/winter_fleet/hub/delivery/hub_node.py` records both). Driven through the REAL hub-node delivery
     path, not a bare bounce write, so the excluded transition actually exists."""
     hub = build_hub(tmp_path, forges=github_double(mergeability=Mergeability.CONFLICTING).forges)
     chunk_id, nodes = mint_and_claim(hub)

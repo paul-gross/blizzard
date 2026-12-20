@@ -7,8 +7,8 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from blizzard.hub.domain.garden.findings.trend import InvalidTrendWindow, TrendWindow, compute_trend
-from blizzard.hub.domain.garden.runs.window import InvalidWindowError
+from winter_fleet.hub.domain.garden.findings.trend import InvalidTrendWindow, TrendWindow, compute_trend
+from winter_fleet.hub.domain.garden.runs.window import InvalidWindowError
 
 _SINCE = datetime(2026, 1, 1, tzinfo=UTC)
 _UNTIL = datetime(2026, 1, 15, tzinfo=UTC)

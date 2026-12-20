@@ -14,10 +14,10 @@ import httpx2
 import pytest
 from click.testing import CliRunner
 
-from blizzard.hub.cli import hub as hub_group
-from blizzard.hub.cli.graph import GraphDetail
-from blizzard.wire.graph import GRAPH_DEFINITION_INVALID, GraphView
 from tests.support.worker_http import bind_stubs
+from winter_fleet.hub.cli import hub as hub_group
+from winter_fleet.hub.cli.graph import GraphDetail
+from winter_fleet.wire.graph import GRAPH_DEFINITION_INVALID, GraphView
 
 
 class _FakeResponse:

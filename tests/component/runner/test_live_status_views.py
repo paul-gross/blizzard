@@ -11,17 +11,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-import blizzard.runner.loop_wiring as loop_wiring
-from blizzard.foundation.clock import SystemClock
-from blizzard.foundation.settings_record.vocabulary import Change
-from blizzard.foundation.sweep_passes import SweepPassOutcome
-from blizzard.runner.app import build_hosted_app
-from blizzard.runner.hub.identity import RunnerIdentity
-from blizzard.runner.lifecycle.registration import Registration
-from blizzard.runner.loop.context import LoopContext
-from blizzard.runner.settings_reader import RunnerSettingsReader
-from blizzard.runner.store.internal.identity_store import RunnerIdentityStore
-from blizzard.runner.stores import RunnerStores
+import winter_fleet.runner.loop_wiring as loop_wiring
 from tests.support.composed_host import host_runners, open_host, runner_child, runner_get
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import TEST_RUNNER_ID, TEST_WORKSPACE_ID, write_minimal_host
@@ -29,6 +19,16 @@ from tests.support.host_seed import seed_runners
 from tests.support.hub_tokens import seal_runner_token
 from tests.support.runner_fakes import FakeHub, make_store
 from tests.support.runner_units import runner_settings_unit
+from winter_fleet.foundation.clock import SystemClock
+from winter_fleet.foundation.settings_record.vocabulary import Change
+from winter_fleet.foundation.sweep_passes import SweepPassOutcome
+from winter_fleet.runner.app import build_hosted_app
+from winter_fleet.runner.hub.identity import RunnerIdentity
+from winter_fleet.runner.lifecycle.registration import Registration
+from winter_fleet.runner.loop.context import LoopContext
+from winter_fleet.runner.settings_reader import RunnerSettingsReader
+from winter_fleet.runner.store.internal.identity_store import RunnerIdentityStore
+from winter_fleet.runner.stores import RunnerStores
 
 
 def _binding(project: str) -> str:

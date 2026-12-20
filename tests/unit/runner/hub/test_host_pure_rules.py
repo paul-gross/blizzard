@@ -2,10 +2,10 @@ from datetime import UTC, datetime
 
 import pytest
 
-from blizzard.foundation.host_registration_state import HostRegistrationState
-from blizzard.runner.hub.client import HostFactPushAck, HostRecord, HostRefusalReason, HostRefused
-from blizzard.runner.hub.host_registration import HostRegistrationStatus, status_after_refusal
-from blizzard.runner.lifecycle.host_lane_drain import host_lane_mark
+from winter_fleet.foundation.host_registration_state import HostRegistrationState
+from winter_fleet.runner.hub.client import HostFactPushAck, HostRecord, HostRefusalReason, HostRefused
+from winter_fleet.runner.hub.host_registration import HostRegistrationStatus, status_after_refusal
+from winter_fleet.runner.lifecycle.host_lane_drain import host_lane_mark
 
 
 @pytest.mark.parametrize(("tenant", "expected"), [("tenant-a", True), ("tenant-b", False), (None, True)])

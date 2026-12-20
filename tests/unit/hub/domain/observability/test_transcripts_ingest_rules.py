@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from blizzard.hub.domain.observability.transcripts import (
+from winter_fleet.hub.domain.observability.transcripts import (
     REJECTED_CHUNK_BUDGET_EXCEEDED,
     REJECTED_RECORD_TOO_LARGE,
     REJECTED_RUNNER_DAILY_RATE_EXCEEDED,

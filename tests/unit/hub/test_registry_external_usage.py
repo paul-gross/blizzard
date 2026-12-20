@@ -2,16 +2,17 @@
 gate.
 
 Unit tier: the pure domain derivation in isolation, then its rendering through
-``src/blizzard/hub/api/runners.py``'s single ``runner_view`` — no store, no HTTP."""
+``src/winter_fleet/hub/api/runners.py``'s single ``runner_view`` — no store, no HTTP."""
 
 from __future__ import annotations
 
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
-from blizzard.hub.api.runners import runner_view
-from blizzard.hub.config_defaults import DEFAULT_RUNNER_USAGE_STALE_AFTER_SECONDS
-from blizzard.hub.domain.runners.registration import (
+from tests.support.scaffolding import assert_utc_iso
+from winter_fleet.hub.api.runners import runner_view
+from winter_fleet.hub.config_defaults import DEFAULT_RUNNER_USAGE_STALE_AFTER_SECONDS
+from winter_fleet.hub.domain.runners.registration import (
     CREDENTIAL_LAPSED_CONDITION,
     DeclaredSubscription,
     ExternalSubscriptionUsageWindow,
@@ -22,7 +23,6 @@ from blizzard.hub.domain.runners.registration import (
     SubscriptionUsageMiss,
     SubscriptionUsageSample,
 )
-from tests.support.scaffolding import assert_utc_iso
 
 _NOW = datetime(2026, 8, 1, 12, 0, 0, tzinfo=UTC)
 _STALE_AFTER = timedelta(seconds=DEFAULT_RUNNER_USAGE_STALE_AFTER_SECONDS)

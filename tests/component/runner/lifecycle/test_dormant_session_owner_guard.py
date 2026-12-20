@@ -15,26 +15,6 @@ from unittest.mock import Mock
 
 import pytest
 
-from blizzard.foundation.chunk_status import ChunkStatus
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.fact_kinds import ESCALATION_RECORDED, QUESTION_ASKED
-from blizzard.runner.environments.repository import EnvBinding
-from blizzard.runner.harness.adapter import WorkerHandle
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID, ClaudeCodeSection
-from blizzard.runner.harness.harness_set import (
-    HarnessAssemblyInputs,
-    HarnessAssemblyKey,
-    HarnessSet,
-    HarnessSets,
-    WorkerInvocation,
-)
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.harness.registry import HarnessBinding, HarnessRegistry
-from blizzard.runner.hub.client import HubQuestion
-from blizzard.runner.leases.model import Lease, NewLease
-from blizzard.runner.loop.steps import Advance
-from blizzard.runner.node_steps.chunk_state import ChunkState
-from blizzard.runner.usage.recorder import UsageRecorder
 from tests.support.runner_fakes import (
     FakeHarness,
     FakeHub,
@@ -48,6 +28,26 @@ from tests.support.runner_fakes import (
 )
 from tests.support.runner_mint import new_mint
 from tests.support.takeover_unit import record_ask_in_unit
+from winter_fleet.foundation.chunk_status import ChunkStatus
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.fact_kinds import ESCALATION_RECORDED, QUESTION_ASKED
+from winter_fleet.runner.environments.repository import EnvBinding
+from winter_fleet.runner.harness.adapter import WorkerHandle
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID, ClaudeCodeSection
+from winter_fleet.runner.harness.harness_set import (
+    HarnessAssemblyInputs,
+    HarnessAssemblyKey,
+    HarnessSet,
+    HarnessSets,
+    WorkerInvocation,
+)
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.harness.registry import HarnessBinding, HarnessRegistry
+from winter_fleet.runner.hub.client import HubQuestion
+from winter_fleet.runner.leases.model import Lease, NewLease
+from winter_fleet.runner.loop.steps import Advance
+from winter_fleet.runner.node_steps.chunk_state import ChunkState
+from winter_fleet.runner.usage.recorder import UsageRecorder
 
 _NOW = datetime(2026, 7, 13, 12, 0, 0, tzinfo=UTC)
 _FOREIGN_HARNESS_ID = "foreign"

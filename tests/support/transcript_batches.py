@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import replace
 from datetime import UTC, datetime
 
-from blizzard.runner.harness.transcript import (
+from winter_fleet.runner.harness.transcript import (
     LateToolOutput,
     NormalizedTurn,
     SidechainConversation,

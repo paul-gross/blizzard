@@ -7,9 +7,9 @@ from typing import Any
 
 import httpx2
 
-from blizzard.hub.cli import hub as hub_group
-from blizzard.wire.runner import RunnerRegistryView
 from tests.support.worker_http import Bound, bind_stubs
+from winter_fleet.hub.cli import hub as hub_group
+from winter_fleet.wire.runner import RunnerRegistryView
 
 _ENV = {"BZ_HUB_URL": "http://hub.local:8421"}
 

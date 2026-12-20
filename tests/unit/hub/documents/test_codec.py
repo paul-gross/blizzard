@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from blizzard.hub.documents import (
+from winter_fleet.hub.documents import (
     CONFIG_CODECS,
     TOML_CODEC,
     YAML_CODEC,

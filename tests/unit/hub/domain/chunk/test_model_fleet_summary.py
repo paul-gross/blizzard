@@ -7,8 +7,8 @@ toward no bucket.
 
 from __future__ import annotations
 
-from blizzard.foundation.chunk_status import ChunkStatus
-from blizzard.hub.domain.chunk.model import FleetSummary
+from winter_fleet.foundation.chunk_status import ChunkStatus
+from winter_fleet.hub.domain.chunk.model import FleetSummary
 
 
 def test_empty_fleet_is_all_zeros() -> None:

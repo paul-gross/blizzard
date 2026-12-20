@@ -14,12 +14,12 @@ from pathlib import Path
 import httpx2
 from click.testing import Result
 
-from blizzard.auth_core import Role
-from blizzard.hub.cli import hub as hub_group
 from tests.support.analytics_events_world import seeded_hub
 from tests.support.hub_request_auth import cookie
 from tests.support.scaffolding import HubHarness, seed_session, seed_user
 from tests.support.worker_http import Bound, bind_stubs
+from winter_fleet.auth_core import Role
+from winter_fleet.hub.cli import hub as hub_group
 
 _HUB_URL = "http://hub.local:8421"
 

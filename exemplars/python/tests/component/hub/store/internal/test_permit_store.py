@@ -15,9 +15,6 @@ from alembic.migration import MigrationContext
 from alembic.operations import Operations
 from sqlalchemy import Engine
 
-from blizzard.hub.domain.projects.model import ProjectId
-from blizzard.hub.store.transactions import HubTransactions
-from blizzard.hub.tenancy import TenantId
 from exemplar.foundation.permits import PermitState
 from exemplar.hub.domain.permits.model import Permit, PermitAlreadyRequested, PermitChanged
 from exemplar.hub.store.internal.permit_store import PermitStore
@@ -31,6 +28,9 @@ from tests.support.scaffolding import (
     scoped_connections,
     seed_project,
 )
+from winter_fleet.hub.domain.projects.model import ProjectId
+from winter_fleet.hub.store.transactions import HubTransactions
+from winter_fleet.hub.tenancy import TenantId
 
 _PERMITS = importlib.import_module("exemplar.hub.store.migrations.versions.20261015_0900_permits")
 _PERMIT_REVISION = importlib.import_module("exemplar.hub.store.migrations.versions.20261103_0900_permit_revision")

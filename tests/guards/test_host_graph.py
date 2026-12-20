@@ -16,113 +16,6 @@ import pytest
 from dishka.integrations.fastapi import FromDishka, inject_sync
 from fastapi import Depends, FastAPI
 
-from blizzard.cli.config_inputs import packaged_flag_registry
-from blizzard.foundation.clock import ENV_CLOCK, ENV_CLOCK_FENCE, ControlledClock, IClock
-from blizzard.foundation.flags import Flags, resolve_flags
-from blizzard.foundation.forwarded import TrustedProxies
-from blizzard.foundation.registry.interface import Lifetime, Registry, ServiceAbsent
-from blizzard.foundation.registry.internal.recording import Kind, RecordingRegistry
-from blizzard.foundation.registry.internal.translation import HOST_LIFETIMES
-from blizzard.foundation.registry.scopes import OwnedChild
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.foundation.store.readiness import ReadinessService
-from blizzard.foundation.trace_export.settings import TracingSettings
-from blizzard.runner.api.app_roles import (
-    AppHubClient,
-    ArchivedTranscriptClient,
-    HostDeclaredSubscriptions,
-    HostServedWorkspaces,
-    HubProxyClient,
-    HubRetryClock,
-    ServedRunnerConfig,
-    ServedRunnerView,
-    SessionSecret,
-)
-from blizzard.runner.api.federation import FederationSettings
-from blizzard.runner.api.hub_proxy import HubProxies
-from blizzard.runner.api.wiring import HostRunnerRegistry
-from blizzard.runner.app import _SERVED, create_app, create_app_for_export  # pyright: ignore[reportPrivateUsage]
-from blizzard.runner.auth.hub_auth_mode import IHubAuthMode
-from blizzard.runner.auth.jwks_cache import IJwksCache
-from blizzard.runner.composition import (
-    HostReadiness,
-    RunnerHarnessAssembly,
-    RunnerHarnessKey,
-    SpawnerExecutor,
-)
-from blizzard.runner.config import RunnerConfig
-from blizzard.runner.environments.workspaces import HostWorkspaces, WorkspaceRegistry
-from blizzard.runner.harness.harness_set import HarnessSets
-from blizzard.runner.harness.health_cache import IReadHarnessHealth
-from blizzard.runner.harness.registry import ICurrentHarnessRegistry, IHarnessKnownRegistry, IHarnessSelfTestRegistry
-from blizzard.runner.host_config import BuiltRunner, HostConfig
-from blizzard.runner.host_records_live import HostRecordsReconcile, HostReportSource
-from blizzard.runner.host_root import HOST_EAGER, RUNNER_EAGER
-from blizzard.runner.host_seeding import HostedRunnerSeeder, StoreHostedRunners
-from blizzard.runner.host_settings_reader import HostSettingsInForce, HostSettingsReader
-from blizzard.runner.hosting.model import (
-    RunnerProcess,
-)
-from blizzard.runner.hosting.reconcile import (
-    HostRunnerReconcile,
-    HostRunnerRoster,
-    HostRunnerSet,
-    RunnerStartFailures,
-)
-from blizzard.runner.hosting.service import HostedRunnerService
-from blizzard.runner.hub.client import IHostFactPusher, IHostHubClient, IHostReporter, ITokenIdentityReader
-from blizzard.runner.hub.flags import FlagsHolder
-from blizzard.runner.hub.held_token import ICurrentHubToken
-from blizzard.runner.hub.host_registration import HostRegistration
-from blizzard.runner.hub.identity import ICurrentIdentityVerdict, IIdentityOnContact
-from blizzard.runner.hub.internal.host_infrastructure import HostHubTransport
-from blizzard.runner.hub.internal.http_hub import HttpHostHubClient
-from blizzard.runner.hub.sealed_tokens import HubTokens
-from blizzard.runner.leases.activity import LocalLeaseService
-from blizzard.runner.leases.asks import AskService
-from blizzard.runner.leases.liveness import LeaseLivenessService
-from blizzard.runner.leases.session import LeaseSessionService
-from blizzard.runner.lifecycle.env_release import EnvironmentRelease
-from blizzard.runner.lifecycle.host_lane_drain import HostLaneDrain
-from blizzard.runner.lifecycle.judgement.git_commit_declaration import GitCommitDeclarationService
-from blizzard.runner.lifecycle.registration import ISeedRunnerSettings
-from blizzard.runner.lifecycle.takeover import TakeoverService
-from blizzard.runner.loop import wiring as loop
-from blizzard.runner.loop.host_tick import HostTick
-from blizzard.runner.loop.step_passes import HostPassStepper
-from blizzard.runner.loop.wake import WakeSignals
-from blizzard.runner.loop_wiring import LoopContextFactory, ResumeMarking, RunnerStepper
-from blizzard.runner.operator.attachments import AttachmentService
-from blizzard.runner.operator.requeue import RequeueService
-from blizzard.runner.public_origins import HubOrigin
-from blizzard.runner.selftest.service import SelfTestService
-from blizzard.runner.settings.authoring import HostSettingsAuthoring, RunnerSettingsAuthoring
-from blizzard.runner.settings_reader import RunnerSettingsReader
-from blizzard.runner.status.view import RunnerStatusService
-from blizzard.runner.store.internal.host_usage_limit_store import SubscriptionUsageLimitStore
-from blizzard.runner.store.internal.pause_store import PauseStore
-from blizzard.runner.stores import HostStores, IRunnerBinding
-from blizzard.runner.subscriptions.bindings import ISubscriptionBindings
-from blizzard.runner.throttle.floor_clear import (
-    IRecordSubscriptionFloorClear,
-    RunnerFloorClearService,
-    SubscriptionFloorClearService,
-)
-from blizzard.runner.throttle.pause import PauseService
-from blizzard.runner.tracing.replay import LeaseTraceReplay, ReplayTracingConfig
-from blizzard.runner.tracing.runner_export import RunnerTraceExport, RunnerTraceOptions
-from blizzard.runner.tracing.status import LeaseTraceStatusReader
-from blizzard.runner.tracing.sweep import LeaseTraceSweep
-from blizzard.runner.transcripts.service import TranscriptService
-from blizzard.runner.usage.credential_renewal import CredentialRenewalPass, RenewableSubscription
-from blizzard.runner.usage.external_usage_sample import (
-    ExternalUsageSamplePass,
-    SampledSubscription,
-)
-from blizzard.runner.usage.repository import (
-    IReadUsageRepository,
-    IWriteHostLaneMarkRepository,
-)
 from tests.support.composed_host import open_host
 from tests.support.container_guards import (
     alias_identity_violations,
@@ -148,6 +41,117 @@ from tests.support.route_resolution import (
     unserved_runner_dependencies,
 )
 from tests.support.runner_fakes import make_store
+from winter_fleet.cli.config_inputs import packaged_flag_registry
+from winter_fleet.foundation.clock import ENV_CLOCK, ENV_CLOCK_FENCE, ControlledClock, IClock
+from winter_fleet.foundation.flags import Flags, resolve_flags
+from winter_fleet.foundation.forwarded import TrustedProxies
+from winter_fleet.foundation.registry.interface import Lifetime, Registry, ServiceAbsent
+from winter_fleet.foundation.registry.internal.recording import Kind, RecordingRegistry
+from winter_fleet.foundation.registry.internal.translation import HOST_LIFETIMES
+from winter_fleet.foundation.registry.scopes import OwnedChild
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.foundation.store.readiness import ReadinessService
+from winter_fleet.foundation.trace_export.settings import TracingSettings
+from winter_fleet.runner.api.app_roles import (
+    AppHubClient,
+    ArchivedTranscriptClient,
+    HostDeclaredSubscriptions,
+    HostServedWorkspaces,
+    HubProxyClient,
+    HubRetryClock,
+    ServedRunnerConfig,
+    ServedRunnerView,
+    SessionSecret,
+)
+from winter_fleet.runner.api.federation import FederationSettings
+from winter_fleet.runner.api.hub_proxy import HubProxies
+from winter_fleet.runner.api.wiring import HostRunnerRegistry
+from winter_fleet.runner.app import _SERVED, create_app, create_app_for_export  # pyright: ignore[reportPrivateUsage]
+from winter_fleet.runner.auth.hub_auth_mode import IHubAuthMode
+from winter_fleet.runner.auth.jwks_cache import IJwksCache
+from winter_fleet.runner.composition import (
+    HostReadiness,
+    RunnerHarnessAssembly,
+    RunnerHarnessKey,
+    SpawnerExecutor,
+)
+from winter_fleet.runner.config import RunnerConfig
+from winter_fleet.runner.environments.workspaces import HostWorkspaces, WorkspaceRegistry
+from winter_fleet.runner.harness.harness_set import HarnessSets
+from winter_fleet.runner.harness.health_cache import IReadHarnessHealth
+from winter_fleet.runner.harness.registry import (
+    ICurrentHarnessRegistry,
+    IHarnessKnownRegistry,
+    IHarnessSelfTestRegistry,
+)
+from winter_fleet.runner.host_config import BuiltRunner, HostConfig
+from winter_fleet.runner.host_records_live import HostRecordsReconcile, HostReportSource
+from winter_fleet.runner.host_root import HOST_EAGER, RUNNER_EAGER
+from winter_fleet.runner.host_seeding import HostedRunnerSeeder, StoreHostedRunners
+from winter_fleet.runner.host_settings_reader import HostSettingsInForce, HostSettingsReader
+from winter_fleet.runner.hosting.model import (
+    RunnerProcess,
+)
+from winter_fleet.runner.hosting.reconcile import (
+    HostRunnerReconcile,
+    HostRunnerRoster,
+    HostRunnerSet,
+    RunnerStartFailures,
+)
+from winter_fleet.runner.hosting.service import HostedRunnerService
+from winter_fleet.runner.hub.client import IHostFactPusher, IHostHubClient, IHostReporter, ITokenIdentityReader
+from winter_fleet.runner.hub.flags import FlagsHolder
+from winter_fleet.runner.hub.held_token import ICurrentHubToken
+from winter_fleet.runner.hub.host_registration import HostRegistration
+from winter_fleet.runner.hub.identity import ICurrentIdentityVerdict, IIdentityOnContact
+from winter_fleet.runner.hub.internal.host_infrastructure import HostHubTransport
+from winter_fleet.runner.hub.internal.http_hub import HttpHostHubClient
+from winter_fleet.runner.hub.sealed_tokens import HubTokens
+from winter_fleet.runner.leases.activity import LocalLeaseService
+from winter_fleet.runner.leases.asks import AskService
+from winter_fleet.runner.leases.liveness import LeaseLivenessService
+from winter_fleet.runner.leases.session import LeaseSessionService
+from winter_fleet.runner.lifecycle.env_release import EnvironmentRelease
+from winter_fleet.runner.lifecycle.host_lane_drain import HostLaneDrain
+from winter_fleet.runner.lifecycle.judgement.git_commit_declaration import GitCommitDeclarationService
+from winter_fleet.runner.lifecycle.registration import ISeedRunnerSettings
+from winter_fleet.runner.lifecycle.takeover import TakeoverService
+from winter_fleet.runner.loop import wiring as loop
+from winter_fleet.runner.loop.host_tick import HostTick
+from winter_fleet.runner.loop.step_passes import HostPassStepper
+from winter_fleet.runner.loop.wake import WakeSignals
+from winter_fleet.runner.loop_wiring import LoopContextFactory, ResumeMarking, RunnerStepper
+from winter_fleet.runner.operator.attachments import AttachmentService
+from winter_fleet.runner.operator.requeue import RequeueService
+from winter_fleet.runner.public_origins import HubOrigin
+from winter_fleet.runner.selftest.service import SelfTestService
+from winter_fleet.runner.settings.authoring import HostSettingsAuthoring, RunnerSettingsAuthoring
+from winter_fleet.runner.settings_reader import RunnerSettingsReader
+from winter_fleet.runner.status.view import RunnerStatusService
+from winter_fleet.runner.store.internal.host_usage_limit_store import SubscriptionUsageLimitStore
+from winter_fleet.runner.store.internal.pause_store import PauseStore
+from winter_fleet.runner.stores import HostStores, IRunnerBinding
+from winter_fleet.runner.subscriptions.bindings import ISubscriptionBindings
+from winter_fleet.runner.throttle.floor_clear import (
+    IRecordSubscriptionFloorClear,
+    RunnerFloorClearService,
+    SubscriptionFloorClearService,
+)
+from winter_fleet.runner.throttle.pause import PauseService
+from winter_fleet.runner.tracing.replay import LeaseTraceReplay, ReplayTracingConfig
+from winter_fleet.runner.tracing.runner_export import RunnerTraceExport, RunnerTraceOptions
+from winter_fleet.runner.tracing.status import LeaseTraceStatusReader
+from winter_fleet.runner.tracing.sweep import LeaseTraceSweep
+from winter_fleet.runner.transcripts.service import TranscriptService
+from winter_fleet.runner.usage.credential_renewal import CredentialRenewalPass, RenewableSubscription
+from winter_fleet.runner.usage.external_usage_sample import (
+    ExternalUsageSamplePass,
+    SampledSubscription,
+)
+from winter_fleet.runner.usage.repository import (
+    IReadUsageRepository,
+    IWriteHostLaneMarkRepository,
+)
 
 #: The collaborators each runner child owns at runner lifetime, by the kind of their registration.
 _RUNNER_LIFETIME: dict[object, Kind] = {

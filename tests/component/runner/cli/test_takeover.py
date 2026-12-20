@@ -18,22 +18,22 @@ import httpx2
 import pytest
 from click.testing import CliRunner
 
-from blizzard.runner.cli import runner as runner_group
-from blizzard.runner.cli.children import RunnerCliCollaborators
-from blizzard.runner.cli.daemon import RunnerDaemon
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.host_layout import HostLayout
-from blizzard.runner.leases.model import NewLease
-from blizzard.runner.lifecycle.takeover import TakeoverCommand
-from blizzard.runner.process.child_env import ChildEnv
-from blizzard.runner.process.child_processes import ShellCommand
-from blizzard.runner.process.internal.subprocess_child_processes import SubprocessChildProcesses
 from tests.support.runner_cli_home import TWO_RUNNERS, host_of, init_runner_home, registered_store, serve_local_api
 from tests.support.runner_fakes import SqlAlchemyRunnerStore
 from tests.support.runner_mint import new_mint
 from tests.support.takeover_unit import record_takeover_in_unit
 from tests.support.worker_http import bind_local_only
+from winter_fleet.runner.cli import runner as runner_group
+from winter_fleet.runner.cli.children import RunnerCliCollaborators
+from winter_fleet.runner.cli.daemon import RunnerDaemon
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.host_layout import HostLayout
+from winter_fleet.runner.leases.model import NewLease
+from winter_fleet.runner.lifecycle.takeover import TakeoverCommand
+from winter_fleet.runner.process.child_env import ChildEnv
+from winter_fleet.runner.process.child_processes import ShellCommand
+from winter_fleet.runner.process.internal.subprocess_child_processes import SubprocessChildProcesses
 
 pytestmark = pytest.mark.usefixtures("short_host_sockets")
 

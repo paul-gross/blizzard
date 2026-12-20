@@ -8,15 +8,6 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.hub.api import problems
-from blizzard.hub.domain.chunk.ingest import IngestService, IngestSourceNotLinked
-from blizzard.hub.domain.chunk.model import WorkItemAuthor, WorkRef
-from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
-from blizzard.hub.domain.graph.authoring import DefaultGraphService
-from blizzard.hub.domain.projects.links import IReadProjectLinks
-from blizzard.hub.domain.projects.model import ProjectId
-from blizzard.hub.graphs import PACKAGED as PACKAGED_GRAPHS
-from blizzard.wire.chunk import POINTER_ALREADY_HELD, ChunkIngestConflict
 from tests.support.packaged_graphs import packaged_default_yaml
 from tests.support.project_ingest import ingest_project, two_projects
 from tests.support.refusal_observation import app_spec, declared_refusal_mismatches
@@ -26,6 +17,15 @@ from tests.support.scaffolding import (
     seed_graph,
     seed_work_item,
 )
+from winter_fleet.hub.api import problems
+from winter_fleet.hub.domain.chunk.ingest import IngestService, IngestSourceNotLinked
+from winter_fleet.hub.domain.chunk.model import WorkItemAuthor, WorkRef
+from winter_fleet.hub.domain.chunk.ports.record import IReadChunkRecordRepository
+from winter_fleet.hub.domain.graph.authoring import DefaultGraphService
+from winter_fleet.hub.domain.projects.links import IReadProjectLinks
+from winter_fleet.hub.domain.projects.model import ProjectId
+from winter_fleet.hub.graphs import PACKAGED as PACKAGED_GRAPHS
+from winter_fleet.wire.chunk import POINTER_ALREADY_HELD, ChunkIngestConflict
 
 
 def _project_of(hub: HubHarness, chunk_id: str) -> ProjectId | None:

@@ -12,18 +12,18 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.foundation.clock import ManualMonotonicClock, SystemMonotonicClock
-from blizzard.runner.harness.adapter import WorkerIdentityError
-from blizzard.runner.harness.opencode.adapter import (
-    MAX_IDENTITY_PREAMBLE_LINES,
-    PendingOpenCodeIdentity,
-)
-from blizzard.runner.process.internal.linux_process_probe import LinuxProcessProbe
 from tests.support.child_launch import wait_for_exit
 from tests.support.opencode_adapter import adapter as _adapter
 from tests.support.opencode_adapter import preamble as _preamble
 from tests.support.opencode_binary import worker_binary
 from tests.support.runner_fakes import FakeProbe, make_envelope
+from winter_fleet.foundation.clock import ManualMonotonicClock, SystemMonotonicClock
+from winter_fleet.runner.harness.adapter import WorkerIdentityError
+from winter_fleet.runner.harness.opencode.adapter import (
+    MAX_IDENTITY_PREAMBLE_LINES,
+    PendingOpenCodeIdentity,
+)
+from winter_fleet.runner.process.internal.linux_process_probe import LinuxProcessProbe
 
 
 def test_real_child_process_receives_effective_bundle_on_every_launch(tmp_path: Path, spawn_executor: Executor) -> None:
@@ -424,7 +424,7 @@ def test_judge_and_resume_with_message_launch_against_the_recorded_session(
         stdout_path=str(workdir / "nudge.out"),
         session_settings=adapter.launch_settings(),
     )
-    resumed.confirm_durable()  # component tests stand in for `_wake`'s call (src/blizzard/runner/lifecycle/dormant.py)
+    resumed.confirm_durable()  # component tests stand in for `_wake`'s call (src/winter_fleet/runner/lifecycle/dormant.py)
     wait_for_exit(resumed.pid)
     assert (workdir / "nudge.out").exists()
 

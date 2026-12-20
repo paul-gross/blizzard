@@ -9,13 +9,13 @@ from datetime import UTC, datetime
 
 import pytest
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.host_record_kind import RecordKind
-from blizzard.foundation.settings_record.refusals import SettingsInvalid, SettingsRevisionConflict
-from blizzard.runner.host_records.model import HostRecord, RecordActor, RecordExists, RecordUnknown, RecordWrite
-from blizzard.runner.host_records.service import HostRecordService
-from blizzard.runner.transactions import LockedRunnerTransaction, RunnerReadTransaction, host_records_lock
 from tests.support.fake_runner_transactions import FakeRunnerTransactions
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.host_record_kind import RecordKind
+from winter_fleet.foundation.settings_record.refusals import SettingsInvalid, SettingsRevisionConflict
+from winter_fleet.runner.host_records.model import HostRecord, RecordActor, RecordExists, RecordUnknown, RecordWrite
+from winter_fleet.runner.host_records.service import HostRecordService
+from winter_fleet.runner.transactions import LockedRunnerTransaction, RunnerReadTransaction, host_records_lock
 
 _AT = datetime(2026, 11, 20, tzinfo=UTC)
 

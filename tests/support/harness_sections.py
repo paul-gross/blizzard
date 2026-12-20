@@ -5,11 +5,11 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from blizzard.runner.config import RunnerConfig
-from blizzard.runner.harness.claude_code.section import ClaudeCodeSection
-from blizzard.runner.harness.declaration import HarnessSection
-from blizzard.runner.harness.opencode.section import OpenCodeSection
-from blizzard.runner.harness.wiring import HarnessSections
+from winter_fleet.runner.config import RunnerConfig
+from winter_fleet.runner.harness.claude_code.section import ClaudeCodeSection
+from winter_fleet.runner.harness.declaration import HarnessSection
+from winter_fleet.runner.harness.opencode.section import OpenCodeSection
+from winter_fleet.runner.harness.wiring import HarnessSections
 
 
 def claude_code(config: RunnerConfig) -> ClaudeCodeSection:

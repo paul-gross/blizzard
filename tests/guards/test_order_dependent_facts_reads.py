@@ -13,7 +13,7 @@ from pathlib import Path
 from tests.support.repo_files import repo_root
 
 _REPO_ROOT = repo_root()
-_SRC_DIR = _REPO_ROOT / "src" / "blizzard"
+_SRC_DIR = _REPO_ROOT / "src" / "winter_fleet"
 _DOMAIN_DIRS = [_SRC_DIR / "hub" / "domain", _SRC_DIR / "runner" / "domain"]
 _STORE_INTERNAL_DIRS = [_SRC_DIR / "hub" / "store" / "internal", _SRC_DIR / "runner" / "store" / "internal"]
 

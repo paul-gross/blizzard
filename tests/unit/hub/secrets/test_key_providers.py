@@ -7,9 +7,9 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.foundation.secrets.internal.key_material import generation_of
-from blizzard.hub.config import ConfigError
-from blizzard.hub.secrets import ENV_SECRET_KEY, ENV_SECRET_KEY_PREVIOUS, hub_key_provider, secret_keys_dir
+from winter_fleet.foundation.secrets.internal.key_material import generation_of
+from winter_fleet.hub.config import ConfigError
+from winter_fleet.hub.secrets import ENV_SECRET_KEY, ENV_SECRET_KEY_PREVIOUS, hub_key_provider, secret_keys_dir
 
 _MATERIAL = bytes(range(32))
 

@@ -11,30 +11,30 @@ from pathlib import Path
 from opentelemetry.sdk.trace import ReadableSpan
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
-from blizzard import __version__
-from blizzard.foundation.platform_tracing.handle import IPlatformTracing, build_platform_tracing
-from blizzard.foundation.tokens import TokenHash
-from blizzard.foundation.trace_export.config import TracingConfig
-from blizzard.foundation.trace_ids import StepKey, step_root
-from blizzard.hub.domain.observability.tracing.attributes import (
-    PLATFORM_INSTRUMENTATION_SCOPE as HUB_SCOPE,
-)
-from blizzard.hub.domain.observability.tracing.attributes import (
-    PLATFORM_INSTRUMENTATION_SCOPE_VERSION as HUB_SCOPE_VERSION,
-)
-from blizzard.hub.domain.observability.tracing.attributes import resource_attributes
-from blizzard.runner.config import RunnerConfig
-from blizzard.runner.leases.model import NewLease
-from blizzard.runner.tracing.platform import (
-    PLATFORM_INSTRUMENTATION_SCOPE as RUNNER_SCOPE,
-)
-from blizzard.runner.tracing.platform import (
-    PLATFORM_INSTRUMENTATION_SCOPE_VERSION as RUNNER_SCOPE_VERSION,
-)
 from tests.support.config_inputs import build_hosted_hub_app, create_runner_app, init_hub
 from tests.support.runner_client import UntimedTestClient, runner_client
 from tests.support.runner_fakes import make_store, no_retry_clock
 from tests.support.runner_mint import new_mint
+from winter_fleet import __version__
+from winter_fleet.foundation.platform_tracing.handle import IPlatformTracing, build_platform_tracing
+from winter_fleet.foundation.tokens import TokenHash
+from winter_fleet.foundation.trace_export.config import TracingConfig
+from winter_fleet.foundation.trace_ids import StepKey, step_root
+from winter_fleet.hub.domain.observability.tracing.attributes import (
+    PLATFORM_INSTRUMENTATION_SCOPE as HUB_SCOPE,
+)
+from winter_fleet.hub.domain.observability.tracing.attributes import (
+    PLATFORM_INSTRUMENTATION_SCOPE_VERSION as HUB_SCOPE_VERSION,
+)
+from winter_fleet.hub.domain.observability.tracing.attributes import resource_attributes
+from winter_fleet.runner.config import RunnerConfig
+from winter_fleet.runner.leases.model import NewLease
+from winter_fleet.runner.tracing.platform import (
+    PLATFORM_INSTRUMENTATION_SCOPE as RUNNER_SCOPE,
+)
+from winter_fleet.runner.tracing.platform import (
+    PLATFORM_INSTRUMENTATION_SCOPE_VERSION as RUNNER_SCOPE_VERSION,
+)
 
 _ENDPOINT = {"OTEL_EXPORTER_OTLP_ENDPOINT": "http://127.0.0.1:4318"}
 _NOW = datetime(2026, 7, 21, 12, 0, 0, tzinfo=UTC)

@@ -2,7 +2,7 @@
 
 from alembic.script import ScriptDirectory
 
-from blizzard.foundation.store.migrations import MigrationRunner
+from winter_fleet.foundation.store.migrations import MigrationRunner
 
 
 def revision_before_head(runner: MigrationRunner) -> str:

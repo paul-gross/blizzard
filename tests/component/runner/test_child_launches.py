@@ -10,12 +10,12 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.foundation.runner_token_names import hub_token_variable
-from blizzard.runner.environments.internal.git import SubprocessEnvGit
-from blizzard.runner.harness.internal.version_probe import VersionProbe
-from blizzard.runner.lifecycle.judgement.internal.subprocess_check_runner import SubprocessCheckRunner
 from tests.support.child_launch import CHILDREN, tool_env, winter_cli
 from tests.support.host_files import load_runner_config, write_minimal_host
+from winter_fleet.foundation.runner_token_names import hub_token_variable
+from winter_fleet.runner.environments.internal.git import SubprocessEnvGit
+from winter_fleet.runner.harness.internal.version_probe import VersionProbe
+from winter_fleet.runner.lifecycle.judgement.internal.subprocess_check_runner import SubprocessCheckRunner
 
 _TOKEN_VARIABLE = hub_token_variable("r-launch")
 

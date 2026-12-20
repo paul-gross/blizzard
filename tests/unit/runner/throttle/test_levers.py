@@ -11,10 +11,16 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from blizzard.foundation.declared_lever import DeclaredLever
-from blizzard.runner.subscriptions.subscription_sampler import ExternalSubscriptionUsageWindow
-from blizzard.runner.throttle.levers import LeverAnswer, budget_answer, pace_answer, schedule_answer, utilization_answer
-from blizzard.runner.throttle.settings import (
+from winter_fleet.foundation.declared_lever import DeclaredLever
+from winter_fleet.runner.subscriptions.subscription_sampler import ExternalSubscriptionUsageWindow
+from winter_fleet.runner.throttle.levers import (
+    LeverAnswer,
+    budget_answer,
+    pace_answer,
+    schedule_answer,
+    utilization_answer,
+)
+from winter_fleet.runner.throttle.settings import (
     BudgetSettings,
     PaceSettings,
     ScheduleSettings,
@@ -22,7 +28,7 @@ from blizzard.runner.throttle.settings import (
     TaperStep,
     UtilizationSettings,
 )
-from blizzard.runner.usage.repository import ExternalUsageSampleSummary, UsageTotals
+from winter_fleet.runner.usage.repository import ExternalUsageSampleSummary, UsageTotals
 
 _SLUG = "anthropic"
 _NOW = datetime(2026, 10, 21, 12, 0, tzinfo=UTC)

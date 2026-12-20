@@ -10,8 +10,8 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from blizzard.runner.leases.overload import InvocationKind, OverloadExit
 from tests.support.runner_fakes import SqlAlchemyRunnerStore, make_store
+from winter_fleet.runner.leases.overload import InvocationKind, OverloadExit
 
 _NOW = datetime(2026, 7, 16, 12, 0, 0, tzinfo=UTC)
 

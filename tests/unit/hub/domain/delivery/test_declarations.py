@@ -5,12 +5,12 @@ from __future__ import annotations
 
 from datetime import timedelta
 
-from blizzard.hub.domain.artifact.model import AssetArtifact, GitCommitArtifact, Provenance, StoredArtifact
-from blizzard.hub.domain.chunk.delivery_read import DeliverySources
-from blizzard.hub.domain.chunk.model import Chunk
-from blizzard.hub.domain.delivery.declarations import declaring_chunks, delivery_declarations_for
-from blizzard.hub.domain.projects.targets import BranchTarget
 from tests.support.repo_configs import AT, PROJECT, config, forge, link, repository
+from winter_fleet.hub.domain.artifact.model import AssetArtifact, GitCommitArtifact, Provenance, StoredArtifact
+from winter_fleet.hub.domain.chunk.delivery_read import DeliverySources
+from winter_fleet.hub.domain.chunk.model import Chunk
+from winter_fleet.hub.domain.delivery.declarations import declaring_chunks, delivery_declarations_for
+from winter_fleet.hub.domain.projects.targets import BranchTarget
 
 _WIDGET = repository("widget", retired_at=AT + timedelta(days=1))
 _GIZMO = repository("gizmo")

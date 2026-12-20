@@ -8,12 +8,12 @@ from typing import Any, cast
 
 import pytest
 
-from blizzard.hub.config_defaults import DEFAULT_RUNNER_OFFLINE_AFTER_SECONDS
-from blizzard.hub.domain.runners.host import HostNameTaken, HostReport, IReadHostRegistry
-from blizzard.hub.domain.runners.host_report import HostReportService
-from blizzard.hub.domain.runners.registration import LiveOfflineCutoff
-from blizzard.hub.store.internal.host_registry_store import HostRegistryStore
 from tests.support.scaffolding import build_hub
+from winter_fleet.hub.config_defaults import DEFAULT_RUNNER_OFFLINE_AFTER_SECONDS
+from winter_fleet.hub.domain.runners.host import HostNameTaken, HostReport, IReadHostRegistry
+from winter_fleet.hub.domain.runners.host_report import HostReportService
+from winter_fleet.hub.domain.runners.registration import LiveOfflineCutoff
+from winter_fleet.hub.store.internal.host_registry_store import HostRegistryStore
 
 
 def test_a_rename_onto_a_name_taken_after_the_domain_check_is_refused_in_the_write(tmp_path: Path) -> None:

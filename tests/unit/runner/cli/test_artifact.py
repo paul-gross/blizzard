@@ -12,10 +12,10 @@ import httpx2
 import pytest
 from click.testing import CliRunner
 
-from blizzard.runner.cli import runner as runner_group
-from blizzard.runner.cli.worker_call import WRITE_TIMEOUT
-from blizzard.runner.hub.internal.http_hub import STAGE_CHECK_TIMEOUT_SECONDS
 from tests.support.worker_http import bind_stubs
+from winter_fleet.runner.cli import runner as runner_group
+from winter_fleet.runner.cli.worker_call import WRITE_TIMEOUT
+from winter_fleet.runner.hub.internal.http_hub import STAGE_CHECK_TIMEOUT_SECONDS
 
 _ENV = {
     "BLIZZARD_LEASE_ID": "lease_9",
@@ -721,7 +721,7 @@ def test_create_refuses_graph_scope_without_posting(monkeypatch: pytest.MonkeyPa
 
 
 def test_create_refuses_system_scope_without_posting(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A system artifact is blizzard's own published document — ``create --scope system``
+    """A system artifact is Winter Fleet's own published document — ``create --scope system``
     refuses the same way ``--scope graph`` does, naming the scope."""
     posted = False
 

@@ -8,12 +8,12 @@ from pathlib import Path
 
 from sqlalchemy import select
 
-from blizzard.foundation.clock import FixedClock, SystemClock
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.runner.store.internal.host_jti_cache_store import JtiCacheRepository
-from blizzard.runner.store.schema import jwt_jti_seen, metadata
-from blizzard.runner.store.scoped import RunnerStoreConnections
 from tests.support.runner_fakes import runner_store_errors
+from winter_fleet.foundation.clock import FixedClock, SystemClock
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.runner.store.internal.host_jti_cache_store import JtiCacheRepository
+from winter_fleet.runner.store.schema import jwt_jti_seen, metadata
+from winter_fleet.runner.store.scoped import RunnerStoreConnections
 
 
 def _repository(tmp_path: Path) -> JtiCacheRepository:

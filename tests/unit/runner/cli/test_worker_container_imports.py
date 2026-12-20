@@ -53,23 +53,23 @@ _DAEMON_CLIENTS = [
 ]
 
 _FORBIDDEN = (
-    "blizzard.runner.app",
-    "blizzard.runner.composition",
-    "blizzard.runner.runtime",
-    "blizzard.runner.host_root",
-    "blizzard.runner.store",
-    "blizzard.runner.cli.runtime",
-    "blizzard.runner.cli.daemon",
-    "blizzard.runner.environments.internal",
+    "winter_fleet.runner.app",
+    "winter_fleet.runner.composition",
+    "winter_fleet.runner.runtime",
+    "winter_fleet.runner.host_root",
+    "winter_fleet.runner.store",
+    "winter_fleet.runner.cli.runtime",
+    "winter_fleet.runner.cli.daemon",
+    "winter_fleet.runner.environments.internal",
 )
 
 
 #: The local command family and the areas only its verbs compose, and the host command root.
 _LOCAL_ONLY = (
-    "blizzard.runner.cli.local_command",
-    "blizzard.runner.subscriptions.wiring",
-    "blizzard.runner.harness.opencode.compatibility.wiring",
-    "blizzard.runner.cli.host_command_root",
+    "winter_fleet.runner.cli.local_command",
+    "winter_fleet.runner.subscriptions.wiring",
+    "winter_fleet.runner.harness.opencode.compatibility.wiring",
+    "winter_fleet.runner.cli.host_command_root",
 )
 
 
@@ -82,8 +82,8 @@ def _invoke(arguments: list[str], *, environ: dict[str, str] | None = None) -> d
     code = """
 import json, sys
 from click.testing import CliRunner
-from blizzard.cli import command_root
-from blizzard.cli.main import blizzard
+from winter_fleet.cli import command_root
+from winter_fleet.cli.main import blizzard
 
 builds = []
 original = command_root.build_container
@@ -119,27 +119,27 @@ def test_worker_invocation_constructs_its_graph_without_daemon_imports(arguments
     ], result
     assert not _forbidden(result["modules"]), result
     assert within(set(result["modules"]), _LOCAL_ONLY) == [], result
-    wiring = {m for m in result["modules"] if m.startswith("blizzard.") and m.endswith(".wiring")}
-    allowed = {"blizzard.cli.wiring", "blizzard.runner.cli.wiring"}
+    wiring = {m for m in result["modules"] if m.startswith("winter_fleet.") and m.endswith(".wiring")}
+    allowed = {"winter_fleet.cli.wiring", "winter_fleet.runner.cli.wiring"}
     if arguments[:2] == ["opencode", "drive"]:
-        allowed.add("blizzard.runner.harness.opencode_v2.wiring")
-    assert "blizzard.runner.cli.wiring" in wiring
+        allowed.add("winter_fleet.runner.harness.opencode_v2.wiring")
+    assert "winter_fleet.runner.cli.wiring" in wiring
     assert wiring <= allowed, result
     if arguments[:2] != ["opencode", "drive"]:
-        assert "blizzard.runner.harness.opencode_v2.transport" not in result["modules"], result
+        assert "winter_fleet.runner.harness.opencode_v2.transport" not in result["modules"], result
     else:
-        assert "blizzard.runner.cli.opencode" not in result["modules"], result
+        assert "winter_fleet.runner.cli.opencode" not in result["modules"], result
 
 
 @pytest.mark.parametrize("arguments", _DAEMON_CLIENTS, ids=lambda args: " ".join(args[:2]))
 def test_daemon_client_leaf_builds_its_graph_without_worker_registrations(arguments: list[str]) -> None:
     result = _invoke(arguments)
     assert result["builds"], result
-    assert "blizzard.runner.cli.wiring" not in result["modules"], result
+    assert "winter_fleet.runner.cli.wiring" not in result["modules"], result
     assert within(set(result["modules"]), _LOCAL_ONLY) == [], result
 
 
 def test_import_boundary_catches_a_planted_daemon_import() -> None:
-    assert _forbidden(["blizzard.runner.cli.worker", "blizzard.runner.store.internal.db"]) == [
-        "blizzard.runner.store.internal.db"
+    assert _forbidden(["winter_fleet.runner.cli.worker", "winter_fleet.runner.store.internal.db"]) == [
+        "winter_fleet.runner.store.internal.db"
     ]

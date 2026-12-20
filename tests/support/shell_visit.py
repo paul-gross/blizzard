@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from typing import Any
 
-from blizzard.foundation.check_report import Report
-from blizzard.hub.domain.execution.fleet import FleetService
 from tests.support.scaffolding import SEEDED_CAPABILITIES, HubHarness, added_runner, ingest, seed_runner
+from winter_fleet.foundation.check_report import Report
+from winter_fleet.hub.domain.execution.fleet import FleetService
 
 SHELL_GRAPH = """
 name: default-delivery

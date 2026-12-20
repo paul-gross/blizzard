@@ -1,9 +1,9 @@
 """Canonical problem declarations and their structured extensions."""
 
-from blizzard.hub.api import problems, problems_admin
-from blizzard.hub.api.problem_declarations import HUB_PROBLEM_DECLARATIONS
-from blizzard.hub.api.problem_rendering import problem_response
-from blizzard.wire.problem_registry import ALL_PROBLEM_TYPES
+from winter_fleet.hub.api import problems, problems_admin
+from winter_fleet.hub.api.problem_declarations import HUB_PROBLEM_DECLARATIONS
+from winter_fleet.hub.api.problem_rendering import problem_response
+from winter_fleet.wire.problem_registry import ALL_PROBLEM_TYPES
 
 
 def test_declared_problem_schemas_have_required_rfc_members() -> None:

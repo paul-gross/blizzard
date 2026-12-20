@@ -15,26 +15,26 @@ import pytest
 import sqlalchemy as sa
 from structlog.testing import capture_logs
 
-from blizzard import __version__
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.fact_kinds import EXTERNAL_SUBSCRIPTION_USAGE_MISSED, EXTERNAL_SUBSCRIPTION_USAGE_SAMPLED
-from blizzard.hub.api.version_window import HubVersionWindow
-from blizzard.hub.config_defaults import DEFAULT_RUNNER_OFFLINE_AFTER_SECONDS
-from blizzard.hub.domain.chunk.event_log import EventLogService
-from blizzard.hub.domain.execution.detach import DetachService
-from blizzard.hub.domain.execution.facts import FactIngestService, PushedFact
-from blizzard.hub.domain.execution.fleet import FleetService
-from blizzard.hub.domain.projects.bulk_resolve import BulkProjectResolver
-from blizzard.hub.domain.runners.registration import LiveOfflineCutoff, RetiredRunnerGuard
-from blizzard.hub.events.broker import EventBroker
-from blizzard.hub.store import schema as s
-from blizzard.hub.store.internal.host_registry_store import HostRegistryStore
-from blizzard.hub.store.internal.project_store import ProjectStore
-from blizzard.hub.store.internal.runner_registry_store import RunnerRegistryStore
-from blizzard.hub.store.transactions import HubTransactions
 from tests.support.config_inputs import VERSION_WINDOW
 from tests.support.pushed_facts import pushed_fact
 from tests.support.scaffolding import build_hub, chunk_stores, emitted_events, hub_store_connections, migrate_to
+from winter_fleet import __version__
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.fact_kinds import EXTERNAL_SUBSCRIPTION_USAGE_MISSED, EXTERNAL_SUBSCRIPTION_USAGE_SAMPLED
+from winter_fleet.hub.api.version_window import HubVersionWindow
+from winter_fleet.hub.config_defaults import DEFAULT_RUNNER_OFFLINE_AFTER_SECONDS
+from winter_fleet.hub.domain.chunk.event_log import EventLogService
+from winter_fleet.hub.domain.execution.detach import DetachService
+from winter_fleet.hub.domain.execution.facts import FactIngestService, PushedFact
+from winter_fleet.hub.domain.execution.fleet import FleetService
+from winter_fleet.hub.domain.projects.bulk_resolve import BulkProjectResolver
+from winter_fleet.hub.domain.runners.registration import LiveOfflineCutoff, RetiredRunnerGuard
+from winter_fleet.hub.events.broker import EventBroker
+from winter_fleet.hub.store import schema as s
+from winter_fleet.hub.store.internal.host_registry_store import HostRegistryStore
+from winter_fleet.hub.store.internal.project_store import ProjectStore
+from winter_fleet.hub.store.internal.runner_registry_store import RunnerRegistryStore
+from winter_fleet.hub.store.transactions import HubTransactions
 
 _T0 = datetime(2026, 8, 1, 12, 0, 0, tzinfo=UTC)
 
@@ -266,7 +266,7 @@ def test_posted_through_the_route_publishes_runner_changed_once_and_a_replay_pub
     tmp_path: Path,
 ) -> None:
     """The actual ``POST /api/fleet/events`` route, not ``_apply`` directly — a
-    domain-level-only assertion would still pass with the ``src/blizzard/hub/api/fleet.py`` branch
+    domain-level-only assertion would still pass with the ``src/winter_fleet/hub/api/fleet.py`` branch
     missing (the fact would land but never broadcast)."""
     hub = build_hub(tmp_path)
     assert hub.client.post("/api/fleet/runners", json={"runner_id": "r1", "workspace_id": "w1"}).status_code == 201

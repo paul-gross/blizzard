@@ -14,11 +14,13 @@ from typing import Any, cast
 
 import pytest
 
-from blizzard.foundation.chunk_migration import MigrationMode
-from blizzard.foundation.chunk_status import ChunkStatus
-from blizzard.foundation.node_steps import Executor, JudgedBy, SessionMode
-from blizzard.hub.domain.chunk.errors import ChunkNotFound
-from blizzard.hub.domain.chunk.model import (
+from tests.support.scaffolding import make_graph
+from tests.support.urgency import urgency
+from winter_fleet.foundation.chunk_migration import MigrationMode
+from winter_fleet.foundation.chunk_status import ChunkStatus
+from winter_fleet.foundation.node_steps import Executor, JudgedBy, SessionMode
+from winter_fleet.hub.domain.chunk.errors import ChunkNotFound
+from winter_fleet.hub.domain.chunk.model import (
     Chunk,
     ChunkFacts,
     EscalationFact,
@@ -29,14 +31,14 @@ from blizzard.hub.domain.chunk.model import (
     RouteReleasedFact,
     TransitionFact,
 )
-from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
-from blizzard.hub.domain.chunk.ports.record import IWriteChunkRecordRepository
-from blizzard.hub.domain.graph.harnesses import InvalidHarnesses
-from blizzard.hub.domain.graph.model import RESERVED_TERMINAL, IReadGraphRepository, Node, TargetGraphRetired
-from blizzard.hub.domain.kernel.locks import LockKey
-from blizzard.hub.domain.kernel.transactions import IHubTransactions, LockedTransaction, Transaction
-from blizzard.hub.domain.kernel.unset import UNSET
-from blizzard.hub.domain.operations.edit import (
+from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
+from winter_fleet.hub.domain.chunk.ports.record import IWriteChunkRecordRepository
+from winter_fleet.hub.domain.graph.harnesses import InvalidHarnesses
+from winter_fleet.hub.domain.graph.model import RESERVED_TERMINAL, IReadGraphRepository, Node, TargetGraphRetired
+from winter_fleet.hub.domain.kernel.locks import LockKey
+from winter_fleet.hub.domain.kernel.transactions import IHubTransactions, LockedTransaction, Transaction
+from winter_fleet.hub.domain.kernel.unset import UNSET
+from winter_fleet.hub.domain.operations.edit import (
     ChunkAlreadyMoved,
     ChunkEdit,
     ChunkNotEditable,
@@ -45,10 +47,8 @@ from blizzard.hub.domain.operations.edit import (
     MigrationTargetIsCurrentPin,
     is_graph_editable,
 )
-from blizzard.hub.domain.urgency.model import Urgency, UrgencyId, UrgencyRetired, UrgencyUnknown
-from blizzard.hub.domain.urgency.ports import IReadUrgencyRepository, urgency_lock
-from tests.support.scaffolding import make_graph
-from tests.support.urgency import urgency
+from winter_fleet.hub.domain.urgency.model import Urgency, UrgencyId, UrgencyRetired, UrgencyUnknown
+from winter_fleet.hub.domain.urgency.ports import IReadUrgencyRepository, urgency_lock
 
 _T0 = datetime(2026, 1, 1, tzinfo=UTC)
 _CHUNK = Chunk(chunk_id="chk_1", graph_id="gr_1", work_refs=[], minted_at=_T0)
@@ -865,14 +865,14 @@ def test_is_graph_editable_matches_the_graph_edit_admission(
 
 @pytest.mark.parametrize("value", [0, -1, True, None, 1.5, 2147483648])
 def test_environments_wanted_rejects_invalid_values(value: Any) -> None:
-    from blizzard.hub.domain.operations.edit import plan_edit
+    from winter_fleet.hub.domain.operations.edit import plan_edit
 
     with pytest.raises(ValueError, match="positive integer"):
         plan_edit(_CHUNK, ChunkFacts(minted=True), ChunkEdit(environments_wanted=value))
 
 
 def test_environments_wanted_edit_window() -> None:
-    from blizzard.hub.domain.operations.edit import plan_edit
+    from winter_fleet.hub.domain.operations.edit import plan_edit
 
     assert plan_edit(_CHUNK, ChunkFacts(minted=True), ChunkEdit(environments_wanted=3)).environments_wanted == 3
     assert (

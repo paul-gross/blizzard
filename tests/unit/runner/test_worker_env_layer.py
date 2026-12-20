@@ -7,16 +7,16 @@ from pathlib import Path
 import pytest
 from structlog.testing import capture_logs
 
-from blizzard.foundation.settings_record.vocabulary import Entry
-from blizzard.foundation.trace_export.settings import TracingSettings
-from blizzard.runner.cli.runtime import worker_env_warnings
-from blizzard.runner.config import RunnerConfig
-from blizzard.runner.harness.adapter import HarnessSpawnError
-from blizzard.runner.harness.harness_shared import captured_environment
-from blizzard.runner.settings_reader import RunnerSettingsReader
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import write_minimal_host
 from tests.support.runner_settings import SnapshotSettingsStore
+from winter_fleet.foundation.settings_record.vocabulary import Entry
+from winter_fleet.foundation.trace_export.settings import TracingSettings
+from winter_fleet.runner.cli.runtime import worker_env_warnings
+from winter_fleet.runner.config import RunnerConfig
+from winter_fleet.runner.harness.adapter import HarnessSpawnError
+from winter_fleet.runner.harness.harness_shared import captured_environment
+from winter_fleet.runner.settings_reader import RunnerSettingsReader
 
 _TRACING_ON = TracingSettings.of({"OTEL_EXPORTER_OTLP_ENDPOINT": "http://collector:4318"})
 _TRACING_OFF = TracingSettings.of({})

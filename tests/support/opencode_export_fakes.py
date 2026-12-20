@@ -7,8 +7,8 @@ from typing import Any
 
 import structlog
 
-from blizzard.runner.harness.opencode.transcript.export import OpenCodeExportError
-from blizzard.runner.harness.transcript import TranscriptErrorFactory
+from winter_fleet.runner.harness.opencode.transcript.export import OpenCodeExportError
+from winter_fleet.runner.harness.transcript import TranscriptErrorFactory
 
 
 def error_factory() -> TranscriptErrorFactory:

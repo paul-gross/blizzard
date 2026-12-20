@@ -9,7 +9,7 @@ message: >-
   uniqueness, revision or insert-if-absent outcome (bzh:store-refuses-stale in
   blizzard-context:/architecture/system-shape/exclusive-writes.md).
 files:
-  - src/blizzard/hub/store/internal/**
+  - src/winter_fleet/hub/store/internal/**
 utils:
   status-helper:
     kind: identifier

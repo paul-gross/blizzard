@@ -7,9 +7,9 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from blizzard.foundation.runner_connection import RunnerConnection
-from blizzard.foundation.runner_tokens import RunnerTokenRefusalReason
-from blizzard.hub.domain.runners.registration import (
+from winter_fleet.foundation.runner_connection import RunnerConnection
+from winter_fleet.foundation.runner_tokens import RunnerTokenRefusalReason
+from winter_fleet.hub.domain.runners.registration import (
     RUNNER_VERBS,
     DeclaredSubscription,
     DuplicateCapabilityHarness,
@@ -34,8 +34,8 @@ from blizzard.hub.domain.runners.registration import (
     refuse_duplicate_capability_harnesses,
     refuse_runner_token,
 )
-from blizzard.hub.domain.runners.route import Route
-from blizzard.hub.domain.runners.version import VersionJudgement
+from winter_fleet.hub.domain.runners.route import Route
+from winter_fleet.hub.domain.runners.version import VersionJudgement
 
 _T0 = datetime(2026, 1, 1, tzinfo=UTC)
 _AT = datetime(2026, 2, 1, tzinfo=UTC)

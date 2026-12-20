@@ -12,10 +12,10 @@ carries exactly these files; `<v>` is the version without its `v`, and the wheel
 
 | File                                     | What it is                                                             |
 | ---------------------------------------- | ---------------------------------------------------------------------- |
-| `blizzard-<pep440>-py3-none-any.whl`     | the wheel                                                              |
-| `blizzard-<v>-requirements.txt`          | every dependency pinned with hashes, ending in a line naming the wheel |
-| `blizzard-<v>-requirements-pg.txt`       | the same for a Postgres-backed hub                                     |
-| `blizzard-<v>.spdx.json`                 | the wheel's bill of materials                                          |
+| `winter_fleet-<pep440>-py3-none-any.whl` | the wheel                                                              |
+| `winter-fleet-<v>-requirements.txt`      | every dependency pinned with hashes, ending in a line naming the wheel |
+| `winter-fleet-<v>-requirements-pg.txt`   | the same for a Postgres-backed hub                                     |
+| `winter-fleet-<v>.spdx.json`             | the wheel's bill of materials                                          |
 | `blizzard-hub-<v>-image.txt`             | one line: `ghcr.io/paul-gross/blizzard-hub@sha256:<digest>`            |
 | `blizzard-hub-<v>-linux-amd64.spdx.json` | the image's bill of materials, `linux/amd64`                           |
 | `blizzard-hub-<v>-linux-arm64.spdx.json` | the image's bill of materials, `linux/arm64`                           |
@@ -76,7 +76,7 @@ gh attestation verify oci://ghcr.io/paul-gross/blizzard-hub@sha256:<platform-dig
 **Any attached file's provenance.** Every file on the release page carries build provenance:
 
 ```bash
-gh attestation verify blizzard-<v>-requirements.txt --repo paul-gross/blizzard
+gh attestation verify winter-fleet-<v>-requirements.txt --repo paul-gross/blizzard
 ```
 
 **A Fleet client's provenance.** A client archive or sidecar is held to its exact tag and commit, not the tag regexp, so

@@ -10,14 +10,14 @@ from typing import Any
 import httpx2
 from httpx2._types import QueryParamTypes
 
-from blizzard.foundation.trace_export.config import TracingConfig
-from blizzard.foundation.trace_export.settings import TracingSettings
-from blizzard.hub.cli import hub as hub_group
-from blizzard.wire.traces import TraceStatusResponse
 from tests.support.scaffolding import HubHarness, InMemoryTraceExporter
 from tests.support.trace_export_world import closed_pair, trace_export_sweep
 from tests.support.trace_hub import trace_hub
 from tests.support.worker_http import bind_stubs
+from winter_fleet.foundation.trace_export.config import TracingConfig
+from winter_fleet.foundation.trace_export.settings import TracingSettings
+from winter_fleet.hub.cli import hub as hub_group
+from winter_fleet.wire.traces import TraceStatusResponse
 
 _CREDENTIALS = ("SECRET1", "SECRET2", "SECRET3")
 _ENV = {

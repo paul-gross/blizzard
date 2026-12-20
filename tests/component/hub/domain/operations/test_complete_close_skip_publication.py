@@ -13,11 +13,6 @@ from typing import Any
 import pytest
 from sqlalchemy import Connection, select
 
-from blizzard.hub.domain.chunk.model import CloseEnqueueDecision, WorkRef
-from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
-from blizzard.hub.domain.operations.complete import CompleteService
-from blizzard.hub.store import schema as s
-from blizzard.hub.store.internal import chunk_lifecycle_store
 from tests.support.chunk_units import chunk_unit
 from tests.support.scaffolding import (
     HubHarness,
@@ -28,6 +23,11 @@ from tests.support.scaffolding import (
     hub_store_connections,
     ingest,
 )
+from winter_fleet.hub.domain.chunk.model import CloseEnqueueDecision, WorkRef
+from winter_fleet.hub.domain.chunk.ports.record import IReadChunkRecordRepository
+from winter_fleet.hub.domain.operations.complete import CompleteService
+from winter_fleet.hub.store import schema as s
+from winter_fleet.hub.store.internal import chunk_lifecycle_store
 
 _KIND = "work-item-close-skipped"
 

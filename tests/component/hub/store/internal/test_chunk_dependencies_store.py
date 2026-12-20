@@ -11,18 +11,18 @@ from typing import cast
 import pytest
 from sqlalchemy import Engine, func
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.hub.domain.chunk.ports.dependencies import (
+from tests.support.chunk_units import chunk_unit
+from tests.support.scaffolding import chunk_stores, hub_store_connections, migrate_to, seed_chunk, seed_graph
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.hub.domain.chunk.ports.dependencies import (
     DEPENDENCIES_LOCK,
     FoldMint,
     FoldTarget,
     IWriteChunkDependenciesRepository,
 )
-from blizzard.hub.store import schema as s
-from blizzard.hub.store.errors import HubStoreError
-from blizzard.hub.store.scoped import ScopedConnections
-from tests.support.chunk_units import chunk_unit
-from tests.support.scaffolding import chunk_stores, hub_store_connections, migrate_to, seed_chunk, seed_graph
+from winter_fleet.hub.store import schema as s
+from winter_fleet.hub.store.errors import HubStoreError
+from winter_fleet.hub.store.scoped import ScopedConnections
 
 _NOW = datetime(2026, 9, 2, 12, 0, 0, tzinfo=UTC)
 

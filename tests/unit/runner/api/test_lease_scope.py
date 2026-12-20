@@ -10,13 +10,13 @@ from typing import cast
 import pytest
 from fastapi import HTTPException, Request
 
-from blizzard.foundation.tokens import TokenHash
-from blizzard.runner.api import lease_scope
-from blizzard.runner.api.lease_scope import lease_for_presented_token, presented_worker_token
-from blizzard.runner.auth.tokens import IReadTokenRepository
-from blizzard.runner.leases.model import Lease
-from blizzard.runner.leases.record import IReadChunkLeaseRepository
-from blizzard.runner.lifecycle.takeover import IReadTakeoverRepository
+from winter_fleet.foundation.tokens import TokenHash
+from winter_fleet.runner.api import lease_scope
+from winter_fleet.runner.api.lease_scope import lease_for_presented_token, presented_worker_token
+from winter_fleet.runner.auth.tokens import IReadTokenRepository
+from winter_fleet.runner.leases.model import Lease
+from winter_fleet.runner.leases.record import IReadChunkLeaseRepository
+from winter_fleet.runner.lifecycle.takeover import IReadTakeoverRepository
 
 _REFUSED_DETAIL = "presented token does not authorize a lease"
 _LEASE = Lease(

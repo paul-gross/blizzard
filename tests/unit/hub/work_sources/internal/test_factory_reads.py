@@ -9,34 +9,34 @@ from typing import Any, cast
 
 import httpx2
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.hub.domain.chunk.model import WorkRef
-from blizzard.hub.domain.config.credential_naming import CredentialId
-from blizzard.hub.domain.config.credentials import (
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.hub.domain.chunk.model import WorkRef
+from winter_fleet.hub.domain.config.credential_naming import CredentialId
+from winter_fleet.hub.domain.config.credentials import (
     ConfiguredCredential,
     CredentialFields,
     IReadCredentialRepository,
     ResolvedCredential,
 )
-from blizzard.hub.domain.config.forges import (
+from winter_fleet.hub.domain.config.forges import (
     DEFAULT_RATE_RESERVE,
     ConfiguredForge,
     ForgeFields,
     ForgeId,
     IReadForgeRepository,
 )
-from blizzard.hub.domain.config.work_sources import (
+from winter_fleet.hub.domain.config.work_sources import (
     DEFAULT_WORK_SOURCE_HELD_FOR_SECONDS,
     DEFAULT_WORK_SOURCE_TIMEOUT_SECONDS,
     ConfiguredWorkSource,
     WorkSourceFields,
     WorkSourceId,
 )
-from blizzard.hub.forge.budget import ForgeBudgets
-from blizzard.hub.forge.rates import rate_dialect
-from blizzard.hub.work_sources.held_reads import HeldReads
-from blizzard.hub.work_sources.internal.client import WorkSourceClient
-from blizzard.hub.work_sources.internal.factory import WorkSourceEntry
+from winter_fleet.hub.forge.budget import ForgeBudgets
+from winter_fleet.hub.forge.rates import rate_dialect
+from winter_fleet.hub.work_sources.held_reads import HeldReads
+from winter_fleet.hub.work_sources.internal.client import WorkSourceClient
+from winter_fleet.hub.work_sources.internal.factory import WorkSourceEntry
 
 _NOW = datetime(2026, 1, 1, tzinfo=UTC)
 _FORGE = ConfiguredForge(

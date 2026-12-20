@@ -2,10 +2,10 @@
 
 import pytest
 
-from blizzard.runner.harness.capability_snapshot import HarnessCapability
-from blizzard.runner.hub.client import ClaimRequest
 from tests.support.mock_fleet import http_hub_client, mock_hub, mock_hub_chunk_spec, require_mock_fleet, service_gate
 from tests.support.scaffolding import url_of
+from winter_fleet.runner.harness.capability_snapshot import HarnessCapability
+from winter_fleet.runner.hub.client import ClaimRequest
 
 pytestmark = [pytest.mark.service, service_gate]
 

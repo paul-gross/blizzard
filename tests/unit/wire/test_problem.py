@@ -12,9 +12,9 @@ from typing import Final, Literal, get_args, get_origin
 import pytest
 from pydantic import BaseModel, TypeAdapter, ValidationError
 
-import blizzard.wire as wire
-import blizzard.wire.problem_registry as registry
-from blizzard.wire.auth import (
+import winter_fleet.wire as wire
+import winter_fleet.wire.problem_registry as registry
+from winter_fleet.wire.auth import (
     CLI_PKCE_REQUIRED,
     CLI_REDIRECT_REFUSED,
     CLI_TOKEN_REFUSED,
@@ -42,23 +42,23 @@ from blizzard.wire.auth import (
     RunnerCredentialForbiddenProblem,
     SsoRefusedProblem,
 )
-from blizzard.wire.chunk import CHUNK_NOT_FOUND, ChunkNotFoundProblem
-from blizzard.wire.config import CONFIG_DOCUMENT_INVALID, CONFIG_FIELD_INVALID
-from blizzard.wire.flags import FLAG_OFF
-from blizzard.wire.floor import RUNNER_SPENDS_SUBSCRIPTION
-from blizzard.wire.forge import FORGE_IN_USE, FORGE_ORIGIN_TAKEN, FORGE_REVISION_CONFLICT, FORGE_SLUG_TAKEN
-from blizzard.wire.problem import (
+from winter_fleet.wire.chunk import CHUNK_NOT_FOUND, ChunkNotFoundProblem
+from winter_fleet.wire.config import CONFIG_DOCUMENT_INVALID, CONFIG_FIELD_INVALID
+from winter_fleet.wire.flags import FLAG_OFF
+from winter_fleet.wire.floor import RUNNER_SPENDS_SUBSCRIPTION
+from winter_fleet.wire.forge import FORGE_IN_USE, FORGE_ORIGIN_TAKEN, FORGE_REVISION_CONFLICT, FORGE_SLUG_TAKEN
+from winter_fleet.wire.problem import (
     ProblemDetails,
 )
-from blizzard.wire.problem_registry import ALL_PROBLEM_TYPES
-from blizzard.wire.project import (
+from winter_fleet.wire.problem_registry import ALL_PROBLEM_TYPES
+from winter_fleet.wire.project import (
     LANDING_ORDER_CONFLICT,
     PROJECT_REQUIRED,
     UNKNOWN_PROJECT,
     ProjectRef,
     ProjectRequiredProblem,
 )
-from blizzard.wire.route import (
+from winter_fleet.wire.route import (
     CLAIM_CONFLICT,
     CLAIM_TERMINAL,
     RouteClaimConflictProblem,
@@ -66,20 +66,20 @@ from blizzard.wire.route import (
     RouteClaimIncompatibleProblem,
     RouteClaimTerminalProblem,
 )
-from blizzard.wire.runner import (
+from winter_fleet.wire.runner import (
     RUNNER_IDENTITY,
     RUNNER_RETIRE_INTERRUPTED,
     RunnerIdentityProblem,
     RunnerRetireInterruptedProblem,
     RunnerVersionProblem,
 )
-from blizzard.wire.secret import SECRET_IN_USE
-from blizzard.wire.tenant import (
+from winter_fleet.wire.secret import SECRET_IN_USE
+from winter_fleet.wire.tenant import (
     LAST_TENANT,
     TENANT_REQUIRED,
     TenantRequiredProblem,
 )
-from blizzard.wire.work_source import UNKNOWN_WORK_SOURCE
+from winter_fleet.wire.work_source import UNKNOWN_WORK_SOURCE
 
 
 def _wire_modules() -> Iterator[ModuleType]:

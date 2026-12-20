@@ -8,13 +8,13 @@ from pathlib import Path
 
 import sqlalchemy as sa
 
-from blizzard.foundation.clock import SystemClock
-from blizzard.runner.store import schema, wiring
-from blizzard.runner.store.internal.host_ingest_store import HostIngestStore
-from blizzard.runner.store.scoped import RunnerStoreConnections
-from blizzard.runner.transfer.rows import RowCopy
 from tests.support.runner_fakes import make_store, runner_store_errors
 from tests.support.scaffolding import capture_statements
+from winter_fleet.foundation.clock import SystemClock
+from winter_fleet.runner.store import schema, wiring
+from winter_fleet.runner.store.internal.host_ingest_store import HostIngestStore
+from winter_fleet.runner.store.scoped import RunnerStoreConnections
+from winter_fleet.runner.transfer.rows import RowCopy
 
 _AT = datetime(2026, 11, 19, tzinfo=UTC)
 _RUNNER = "rn_01JX00000000000000000000BB"

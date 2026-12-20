@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from blizzard.foundation.trace_export.settings import TracingSettings
+from winter_fleet.foundation.trace_export.settings import TracingSettings
 
 _ENDPOINT = {"OTEL_EXPORTER_OTLP_ENDPOINT": "http://collector:4318"}
 

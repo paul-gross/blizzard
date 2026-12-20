@@ -8,21 +8,21 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.host_record_kind import RecordKind
-from blizzard.foundation.settings_record.vocabulary import Change, Entry
-from blizzard.runner.host_records.model import HostRecord, HostRecordsSnapshot, RecordActor, RecordWrite
-from blizzard.runner.settings.ports import SettingsSnapshot
-from blizzard.runner.store.internal.host_lock_store import HostLockStore
-from blizzard.runner.store.internal.host_pass_snapshot_store import HostPassSnapshotStore
-from blizzard.runner.store.internal.host_record_store import HostSubscriptionStore, HostWorkspaceStore
-from blizzard.runner.store.internal.host_settings_store import HostSettingsStore
-from blizzard.runner.store.internal.transactions import RunnerTransactions
-from blizzard.runner.transactions import host_records_lock, host_settings_lock
 from tests.support.runner_fakes import make_store
 from tests.support.runner_units import host_records_unit
 from tests.support.scaffolding import count_queries
 from tests.support.straddle import read_straddling
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.host_record_kind import RecordKind
+from winter_fleet.foundation.settings_record.vocabulary import Change, Entry
+from winter_fleet.runner.host_records.model import HostRecord, HostRecordsSnapshot, RecordActor, RecordWrite
+from winter_fleet.runner.settings.ports import SettingsSnapshot
+from winter_fleet.runner.store.internal.host_lock_store import HostLockStore
+from winter_fleet.runner.store.internal.host_pass_snapshot_store import HostPassSnapshotStore
+from winter_fleet.runner.store.internal.host_record_store import HostSubscriptionStore, HostWorkspaceStore
+from winter_fleet.runner.store.internal.host_settings_store import HostSettingsStore
+from winter_fleet.runner.store.internal.transactions import RunnerTransactions
+from winter_fleet.runner.transactions import host_records_lock, host_settings_lock
 
 _AT = datetime(2026, 11, 29, tzinfo=UTC)
 _BY = RecordActor(actor="ada", door="api", at=_AT)

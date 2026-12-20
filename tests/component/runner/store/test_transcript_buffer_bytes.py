@@ -9,12 +9,12 @@ from pathlib import Path
 import pytest
 import sqlalchemy as sa
 
-from blizzard.foundation.store.unit_errors import TransactionMisuse
-from blizzard.runner.store.schema import transcript_outbound_buffer
-from blizzard.runner.store.scoped import RUNNER_UNSCOPED_OPTION
 from tests.support.pin_store import NOW
 from tests.support.scaffolding import capture_statements
 from tests.support.transcript_outbox import head_runner_store, open_segment, record_window
+from winter_fleet.foundation.store.unit_errors import TransactionMisuse
+from winter_fleet.runner.store.schema import transcript_outbound_buffer
+from winter_fleet.runner.store.scoped import RUNNER_UNSCOPED_OPTION
 
 
 def _unacked_payloads(engine: sa.Engine) -> list[str]:

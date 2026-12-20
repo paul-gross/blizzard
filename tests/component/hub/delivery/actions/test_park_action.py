@@ -7,21 +7,6 @@ from datetime import timedelta
 
 import pytest
 
-from blizzard.foundation.artifacts import ArtifactKind
-from blizzard.foundation.escalation_causes import EscalationCause
-from blizzard.foundation.landing_policy import LandingPolicy
-from blizzard.hub.delivery.actions.land import Land
-from blizzard.hub.delivery.actions.landing.park import Park
-from blizzard.hub.delivery.actions.landing.repo import Admitted, Landed, LandingRun, RepoLanding, Waiting
-from blizzard.hub.domain.actions.visit import Visit
-from blizzard.hub.domain.artifact.model import StoredArtifact
-from blizzard.hub.domain.chunk.delivery_read import DeliveryRead, DeliverySources
-from blizzard.hub.domain.chunk.model import ChunkFacts
-from blizzard.hub.domain.chunk.no_code import no_code_marker
-from blizzard.hub.domain.chunk.pr_markers import decode_pr_marker, pr_marker_content
-from blizzard.hub.domain.config.capabilities import Capability
-from blizzard.hub.domain.config.repositories import RepositoryId
-from blizzard.hub.forge.landing import ChangeState, CommitSummary, ComparisonStatus, ForgeRejected, ForgeUnavailable
 from tests.support.github_double import GitHubDouble, change, comparison
 from tests.support.land_action_doubles import (
     _GADGET,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.land_action_doubles
@@ -33,6 +18,21 @@ from tests.support.land_action_doubles import (
     _Sink,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.land_action_doubles
     _visit,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.land_action_doubles
 )
+from winter_fleet.foundation.artifacts import ArtifactKind
+from winter_fleet.foundation.escalation_causes import EscalationCause
+from winter_fleet.foundation.landing_policy import LandingPolicy
+from winter_fleet.hub.delivery.actions.land import Land
+from winter_fleet.hub.delivery.actions.landing.park import Park
+from winter_fleet.hub.delivery.actions.landing.repo import Admitted, Landed, LandingRun, RepoLanding, Waiting
+from winter_fleet.hub.domain.actions.visit import Visit
+from winter_fleet.hub.domain.artifact.model import StoredArtifact
+from winter_fleet.hub.domain.chunk.delivery_read import DeliveryRead, DeliverySources
+from winter_fleet.hub.domain.chunk.model import ChunkFacts
+from winter_fleet.hub.domain.chunk.no_code import no_code_marker
+from winter_fleet.hub.domain.chunk.pr_markers import decode_pr_marker, pr_marker_content
+from winter_fleet.hub.domain.config.capabilities import Capability
+from winter_fleet.hub.domain.config.repositories import RepositoryId
+from winter_fleet.hub.forge.landing import ChangeState, CommitSummary, ComparisonStatus, ForgeRejected, ForgeUnavailable
 
 
 def parked_visit(

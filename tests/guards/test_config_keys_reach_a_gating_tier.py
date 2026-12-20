@@ -12,8 +12,8 @@ import re
 
 import pytest
 
-from blizzard.runner.harness.wiring import HARNESS_SECTION_KINDS
 from tests.support.repo_files import repo_root, scan_test_tree
+from winter_fleet.runner.harness.wiring import HARNESS_SECTION_KINDS
 
 _ROOT = repo_root()
 
@@ -43,7 +43,7 @@ _CONFIGS = (
 
 
 def _fields(module: str, name: str) -> list[str]:
-    source = (_ROOT / "src" / "blizzard" / f"{module}.py").read_text()
+    source = (_ROOT / "src" / "winter_fleet" / f"{module}.py").read_text()
     node = next(n for n in ast.walk(ast.parse(source)) if isinstance(n, ast.ClassDef) and n.name == name)
     return [
         target.id

@@ -4,12 +4,12 @@ from unittest.mock import Mock
 
 import pytest
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.node_steps import ApplyOutcome
-from blizzard.hub.domain.execution.decisions import DecisionService
-from blizzard.hub.domain.execution.submissions import GateSubmission
 from tests.support.completion_facts import BUILD, CHUNK, GRAPH, T1, arrived_at, decision_fact
 from tests.support.fake_transactions import FakeTransactions
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.node_steps import ApplyOutcome
+from winter_fleet.hub.domain.execution.decisions import DecisionService
+from winter_fleet.hub.domain.execution.submissions import GateSubmission
 
 
 @pytest.mark.parametrize("closed", [True, False])

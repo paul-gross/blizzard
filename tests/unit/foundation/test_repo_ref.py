@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import pytest
 
-from blizzard.foundation.repo_ref import RepoRef, pointer_key, repo_identity
+from winter_fleet.foundation.repo_ref import RepoRef, pointer_key, repo_identity
 
 
 @pytest.mark.parametrize(

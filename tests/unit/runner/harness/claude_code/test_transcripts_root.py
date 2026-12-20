@@ -9,19 +9,19 @@ from pathlib import Path
 import pytest
 import structlog
 
-from blizzard.foundation.clock import SystemClock, SystemMonotonicClock
-from blizzard.runner.harness.claude_code.ambient import user_config_dir
-from blizzard.runner.harness.claude_code.declaration import CLAUDE_CODE_DECLARATION
-from blizzard.runner.harness.claude_code.transcript import ClaudeCodeTranscriptSource
-from blizzard.runner.harness.internal.committed_corpus import CommittedCorpus
-from blizzard.runner.harness.internal.process_launcher import ProcessLauncher
-from blizzard.runner.harness.transcript import TranscriptErrorFactory
-from blizzard.runner.harness.wiring import shared_inputs
-from blizzard.runner.process.child_env import AllowlistedEnv
 from tests.support.child_launch import CHILDREN, version_probe
 from tests.support.config_inputs import init_host
 from tests.support.harness_sections import claude_code
 from tests.support.runner_fakes import NO_TRACING, FakeProbe
+from winter_fleet.foundation.clock import SystemClock, SystemMonotonicClock
+from winter_fleet.runner.harness.claude_code.ambient import user_config_dir
+from winter_fleet.runner.harness.claude_code.declaration import CLAUDE_CODE_DECLARATION
+from winter_fleet.runner.harness.claude_code.transcript import ClaudeCodeTranscriptSource
+from winter_fleet.runner.harness.internal.committed_corpus import CommittedCorpus
+from winter_fleet.runner.harness.internal.process_launcher import ProcessLauncher
+from winter_fleet.runner.harness.transcript import TranscriptErrorFactory
+from winter_fleet.runner.harness.wiring import shared_inputs
+from winter_fleet.runner.process.child_env import AllowlistedEnv
 
 
 def _projects_root(tmp_path: Path, spawn_executor: Executor, *, transcripts_root: str) -> Path:

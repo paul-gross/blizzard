@@ -6,8 +6,6 @@ from pathlib import Path
 import pytest
 from sqlalchemy import select
 
-from blizzard.foundation.store import batching
-from blizzard.hub.store import schema as s
 from tests.support.chunk_questions import ask_question
 from tests.support.scaffolding import (
     build_hub,
@@ -17,6 +15,8 @@ from tests.support.scaffolding import (
     hub_scoped,
     hub_store_connections,
 )
+from winter_fleet.foundation.store import batching
+from winter_fleet.hub.store import schema as s
 
 
 def test_restart_answers_batch_and_preserve_existing_answers(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

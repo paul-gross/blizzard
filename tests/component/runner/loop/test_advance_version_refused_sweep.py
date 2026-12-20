@@ -15,26 +15,6 @@ from typing import Any
 import pytest
 from sqlalchemy import select
 
-from blizzard.foundation.chunk_status import ChunkStatus
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.fact_kinds import ESCALATION_RECORDED, EVENT_RECORDED, RUNNER_LOCALLY_PAUSED
-from blizzard.foundation.leases import LeaseClosureReason
-from blizzard.foundation.node_steps import SessionMode
-from blizzard.runner.harness.adapter import HarnessVersionChangedError, WorkerHandle
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.hub.client import HubQuestion
-from blizzard.runner.leases.model import NewLease
-from blizzard.runner.leases.overload import OverloadExit
-from blizzard.runner.lifecycle.attempt import Attempt
-from blizzard.runner.lifecycle.dormant import DormantSession
-from blizzard.runner.lifecycle.model import AdvanceMove
-from blizzard.runner.lifecycle.resume_intents import ResumeIntents
-from blizzard.runner.lifecycle.spawn import LaunchVersionRefusedError
-from blizzard.runner.loop.context import LoopContext
-from blizzard.runner.loop.steps import Advance, Resume
-from blizzard.runner.node_steps.chunk_state import ChunkState
-from blizzard.runner.store.schema import lease_closures
 from tests.support.runner_fakes import (
     FIXTURE_RUNNER_ID,
     FakeHarness,
@@ -49,6 +29,26 @@ from tests.support.runner_fakes import (
 )
 from tests.support.runner_mint import new_mint
 from tests.support.takeover_unit import record_local_pause_in_unit
+from winter_fleet.foundation.chunk_status import ChunkStatus
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.fact_kinds import ESCALATION_RECORDED, EVENT_RECORDED, RUNNER_LOCALLY_PAUSED
+from winter_fleet.foundation.leases import LeaseClosureReason
+from winter_fleet.foundation.node_steps import SessionMode
+from winter_fleet.runner.harness.adapter import HarnessVersionChangedError, WorkerHandle
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.hub.client import HubQuestion
+from winter_fleet.runner.leases.model import NewLease
+from winter_fleet.runner.leases.overload import OverloadExit
+from winter_fleet.runner.lifecycle.attempt import Attempt
+from winter_fleet.runner.lifecycle.dormant import DormantSession
+from winter_fleet.runner.lifecycle.model import AdvanceMove
+from winter_fleet.runner.lifecycle.resume_intents import ResumeIntents
+from winter_fleet.runner.lifecycle.spawn import LaunchVersionRefusedError
+from winter_fleet.runner.loop.context import LoopContext
+from winter_fleet.runner.loop.steps import Advance, Resume
+from winter_fleet.runner.node_steps.chunk_state import ChunkState
+from winter_fleet.runner.store.schema import lease_closures
 
 _NOW = datetime(2026, 7, 13, 12, 0, 0, tzinfo=UTC)
 _CHOICES = [("pass", "meets criteria"), ("fail", "does not")]
@@ -375,7 +375,7 @@ def test_an_overload_backoff_wake_refused_escalates_through_the_per_lease_catch(
     def backing_off(*_: object) -> dict[str, OverloadExit]:
         return {lease_id: due}
 
-    monkeypatch.setattr("blizzard.runner.lifecycle.advance.backing_off_facts", backing_off)
+    monkeypatch.setattr("winter_fleet.runner.lifecycle.advance.backing_off_facts", backing_off)
     monkeypatch.setattr(DormantSession, "on_overload_backoff", _refuse)
 
     Advance(ctx).run()  # must not raise

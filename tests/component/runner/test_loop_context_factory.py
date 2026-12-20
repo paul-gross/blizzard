@@ -9,12 +9,12 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.runner.config import RunnerConfig
-from blizzard.runner.harness.harness_set import HarnessSets
-from blizzard.runner.host_layout import HostLayout
-from blizzard.runner.loop_wiring import LoopContextFactory, RunnerStepper
 from tests.support.runner_fakes import FIXTURE_RUNNER_ID, FakeHub, migrated_store_at
 from tests.support.standalone import hosted_app, open_standalone_of, standalone_child
+from winter_fleet.runner.config import RunnerConfig
+from winter_fleet.runner.harness.harness_set import HarnessSets
+from winter_fleet.runner.host_layout import HostLayout
+from winter_fleet.runner.loop_wiring import LoopContextFactory, RunnerStepper
 
 
 def _config(tmp_path: Path) -> RunnerConfig:

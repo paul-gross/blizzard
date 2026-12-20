@@ -1,13 +1,13 @@
-"""``src/blizzard/runner/transcripts/internal/projected_transcript_repository.py`` — the panel's read model.
+"""``src/winter_fleet/runner/transcripts/internal/projected_transcript_repository.py`` — the panel's read model.
 
 How a scripted batch's truncation flags reach the panel's ``truncated`` flag.
 """
 
 from __future__ import annotations
 
-from blizzard.runner.harness.transcript import TranscriptBatch
-from blizzard.runner.transcripts.internal.projected_transcript_repository import ProjectedTranscriptRepository
 from tests.support.runner_fakes import FakeTranscriptSource
+from winter_fleet.runner.harness.transcript import TranscriptBatch
+from winter_fleet.runner.transcripts.internal.projected_transcript_repository import ProjectedTranscriptRepository
 
 
 def _scripted_batch(*, truncated: bool, sidechain_truncated: bool) -> TranscriptBatch:

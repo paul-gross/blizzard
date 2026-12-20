@@ -10,14 +10,14 @@ import httpx2
 import pytest
 from click.testing import CliRunner
 
-from blizzard.foundation.clock import SystemClock
-from blizzard.runner.cli.traces import traces_group
-from blizzard.wire.traces import (
+from tests.support.worker_http import bind_transport
+from winter_fleet.foundation.clock import SystemClock
+from winter_fleet.runner.cli.traces import traces_group
+from winter_fleet.wire.traces import (
     TRACE_REPLAY_FAILED,
     TRACE_REPLAY_UNAVAILABLE,
     TRACE_REPLAY_WINDOW_REFUSED,
 )
-from tests.support.worker_http import bind_transport
 
 _STATUS: dict[str, Any] = {
     "state": "disabled",

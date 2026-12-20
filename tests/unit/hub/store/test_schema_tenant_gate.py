@@ -16,7 +16,7 @@ import pytest
 import sqlalchemy as sa
 from sqlalchemy.sql.schema import SchemaItem
 
-from blizzard.hub.store import schema
+from winter_fleet.hub.store import schema
 
 _TENANT_ID = "tenant_id"
 _IDENTIFIER_LIMIT = 63

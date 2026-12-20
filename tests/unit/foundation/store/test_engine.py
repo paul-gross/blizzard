@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 from sqlalchemy import Engine, create_engine, event, text
 
-from blizzard.foundation.store.engine import create_engine_from_url, set_sqlite_pragmas
+from winter_fleet.foundation.store.engine import create_engine_from_url, set_sqlite_pragmas
 
 
 def test_sqlite_engine_applies_every_pragma(tmp_path: Path) -> None:
@@ -38,7 +38,7 @@ def test_non_sqlite_url_gets_no_pragma_listener(monkeypatch: pytest.MonkeyPatch)
     def _fake_create_engine(*_args: object, **_kwargs: object) -> Engine:
         return fake_engine
 
-    monkeypatch.setattr("blizzard.foundation.store.engine.create_engine", _fake_create_engine)
+    monkeypatch.setattr("winter_fleet.foundation.store.engine.create_engine", _fake_create_engine)
     engine = create_engine_from_url("postgresql://user:pass@localhost/blizzard")
     assert engine is fake_engine
     assert not event.contains(engine, "connect", set_sqlite_pragmas)

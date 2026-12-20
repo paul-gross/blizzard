@@ -10,31 +10,31 @@ from typing import cast
 import pytest
 import sqlalchemy as sa
 
-from blizzard.hub.api import transcripts as transcripts_api
-from blizzard.hub.domain.chunk.model import Chunk
-from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
-from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
-from blizzard.hub.domain.chunk.ports.route import IReadChunkRouteRepository
-from blizzard.hub.domain.execution.apply import ApplyService
-from blizzard.hub.domain.execution.claim import ClaimService
-from blizzard.hub.domain.execution.decisions import DecisionService
-from blizzard.hub.domain.execution.facts import FactIngestService
-from blizzard.hub.domain.execution.fleet import FleetService
-from blizzard.hub.domain.execution.submissions import Completion, GateSubmission
-from blizzard.hub.domain.graph.model import Graph, IReadGraphRepository
-from blizzard.hub.domain.observability.transcripts import TranscriptIngestService, TranscriptSlice
-from blizzard.hub.domain.runners.enrollment import RunnerEnrollmentService
-from blizzard.hub.domain.runners.registration import (
+from tests.support.pushed_facts import pushed_fact
+from tests.support.scaffolding import HubHarness, build_hub, make_ready, report_lease, seed_runner
+from winter_fleet.hub.api import transcripts as transcripts_api
+from winter_fleet.hub.domain.chunk.model import Chunk
+from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
+from winter_fleet.hub.domain.chunk.ports.record import IReadChunkRecordRepository
+from winter_fleet.hub.domain.chunk.ports.route import IReadChunkRouteRepository
+from winter_fleet.hub.domain.execution.apply import ApplyService
+from winter_fleet.hub.domain.execution.claim import ClaimService
+from winter_fleet.hub.domain.execution.decisions import DecisionService
+from winter_fleet.hub.domain.execution.facts import FactIngestService
+from winter_fleet.hub.domain.execution.fleet import FleetService
+from winter_fleet.hub.domain.execution.submissions import Completion, GateSubmission
+from winter_fleet.hub.domain.graph.model import Graph, IReadGraphRepository
+from winter_fleet.hub.domain.observability.transcripts import TranscriptIngestService, TranscriptSlice
+from winter_fleet.hub.domain.runners.enrollment import RunnerEnrollmentService
+from winter_fleet.hub.domain.runners.registration import (
     IReadRunnerRegistry,
     IWriteRunnerRegistry,
     RunnerCapability,
     RunnerRegistration,
     RunnerRetired,
 )
-from blizzard.hub.domain.runners.route import Route
-from blizzard.wire.transcript_segment import TranscriptSegmentRecord
-from tests.support.pushed_facts import pushed_fact
-from tests.support.scaffolding import HubHarness, build_hub, make_ready, report_lease, seed_runner
+from winter_fleet.hub.domain.runners.route import Route
+from winter_fleet.wire.transcript_segment import TranscriptSegmentRecord
 
 _RUNNER = "runner-a"
 

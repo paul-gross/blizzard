@@ -11,10 +11,10 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any, cast
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.hub.domain.graph.lifecycle import GraphLifecycleService
-from blizzard.hub.domain.graph.model import Graph, IWriteGraphRepository, graph_name_lock
 from tests.support.fake_transactions import FakeTransactions
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.hub.domain.graph.lifecycle import GraphLifecycleService
+from winter_fleet.hub.domain.graph.model import Graph, IWriteGraphRepository, graph_name_lock
 
 _T0 = datetime(2026, 1, 1, tzinfo=UTC)
 _GRAPH = Graph(graph_id="gr_1", name="alpha", entry_node_id="nd_1", nodes=[], edges=[], created_at=_T0)

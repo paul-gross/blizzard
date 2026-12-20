@@ -15,15 +15,6 @@ from urllib.parse import urlsplit
 
 import pytest
 
-from blizzard.foundation.clock import IMonotonicClock, ManualMonotonicClock, SystemMonotonicClock
-from blizzard.runner.harness.autonomy import Autonomy
-from blizzard.runner.harness.opencode_v2.client import ModelReference
-from blizzard.runner.harness.opencode_v2.drive import REFUSAL_MESSAGE, TurnDriver
-from blizzard.runner.harness.opencode_v2.driver import DriverCore
-from blizzard.runner.harness.opencode_v2.errors import ErrorKind
-from blizzard.runner.harness.opencode_v2.registration import ServiceRegistration
-from blizzard.runner.harness.opencode_v2.request import FIXED_DENIES, DriveKind, DriveRequest
-from blizzard.runner.harness.opencode_v2.result import DriverResult, Outcome, parse_result
 from tests.support.opencode_v2_session_service import (
     MODEL,
     REGISTRATION,
@@ -34,6 +25,15 @@ from tests.support.opencode_v2_session_service import (
     idle,
     tool,
 )
+from winter_fleet.foundation.clock import IMonotonicClock, ManualMonotonicClock, SystemMonotonicClock
+from winter_fleet.runner.harness.autonomy import Autonomy
+from winter_fleet.runner.harness.opencode_v2.client import ModelReference
+from winter_fleet.runner.harness.opencode_v2.drive import REFUSAL_MESSAGE, TurnDriver
+from winter_fleet.runner.harness.opencode_v2.driver import DriverCore
+from winter_fleet.runner.harness.opencode_v2.errors import ErrorKind
+from winter_fleet.runner.harness.opencode_v2.registration import ServiceRegistration
+from winter_fleet.runner.harness.opencode_v2.request import FIXED_DENIES, DriveKind, DriveRequest
+from winter_fleet.runner.harness.opencode_v2.result import DriverResult, Outcome, parse_result
 
 ROOT = "ses_01JROOT0000000000000000000"
 CHILD = "ses_01JCHILD000000000000000000"

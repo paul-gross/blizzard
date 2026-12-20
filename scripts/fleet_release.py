@@ -26,7 +26,7 @@ import fleet_notices
 import fleet_smoke
 import fleet_workspace
 
-PROMPT = Path("src/blizzard/runner/harness/prompts/samples/winter/workspace-prompt.md")
+PROMPT = Path("src/winter_fleet/runner/harness/prompts/samples/winter/workspace-prompt.md")
 ROLES = ("winter-hub", "winter-runner")
 NUMBER = r"(?:0|[1-9][0-9]*)"
 VERSION = re.compile(rf"{NUMBER}\.{NUMBER}\.{NUMBER}(?:-rc\.[1-9][0-9]*)?")

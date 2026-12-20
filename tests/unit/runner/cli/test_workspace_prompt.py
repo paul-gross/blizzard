@@ -12,13 +12,13 @@ from pathlib import Path
 
 from click.testing import CliRunner, Result
 
-from blizzard.cli.main import blizzard
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.runner.harness.workspace_prompts import WORKSPACE_PROMPT_FILENAME
-from blizzard.runner.host_records.model import HostRecord
 from tests.support.host_files import declare_test_workspace, load_runner_config
 from tests.support.runner_fakes import SqlAlchemyRunnerStore, opened_host_stores, runner_store_errors
 from tests.support.runner_init_fakes import init_runner
+from winter_fleet.cli.main import blizzard
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.runner.harness.workspace_prompts import WORKSPACE_PROMPT_FILENAME
+from winter_fleet.runner.host_records.model import HostRecord
 
 
 def _runtime(tmp_path: Path) -> Path:

@@ -9,9 +9,9 @@ from typing import Annotated
 from dishka.integrations.fastapi import FromDishka, inject_sync
 from fastapi import Depends
 
-from blizzard.hub.api.auth_session import AdmittedTenant, tenant_request
 from exemplar.hub.api.refusals import not_found
 from exemplar.hub.domain.permits.model import IReadPermitRepository, Permit
+from winter_fleet.hub.api.auth_session import AdmittedTenant, tenant_request
 
 
 @inject_sync

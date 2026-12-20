@@ -2,12 +2,12 @@
 
 from pathlib import Path
 
-from blizzard.foundation.config_keys import Lifetime
-from blizzard.runner.config import RunnerConfig
-from blizzard.runner.config_keys import HOST_REGISTRY
-from blizzard.runner.throttle.settings import DEFAULT_BUDGET_WINDOW_HOURS, DEFAULT_PACE_LEAD_PCT, HoldOrRelease
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import write_minimal_host
+from winter_fleet.foundation.config_keys import Lifetime
+from winter_fleet.runner.config import RunnerConfig
+from winter_fleet.runner.config_keys import HOST_REGISTRY
+from winter_fleet.runner.throttle.settings import DEFAULT_BUDGET_WINDOW_HOURS, DEFAULT_PACE_LEAD_PCT, HoldOrRelease
 
 
 def test_settings_values_cover_registry_and_parser_defaults(tmp_path: Path) -> None:

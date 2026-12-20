@@ -10,18 +10,18 @@ from typing import cast
 import pytest
 from click.testing import CliRunner
 
-from blizzard.foundation.clock import IClock
-from blizzard.foundation.platform_tracing.handle import IPlatformTracing
-from blizzard.foundation.trace_export.config import TracingConfig
-from blizzard.hub.cli import runtime
-from blizzard.hub.config import HubConfig
-from blizzard.hub.egress.factory import egress_boot
-from blizzard.hub.process_root import open_store_backed
-from blizzard.hub.settings.graph import HubSettingsGraph
-from blizzard.hub.store.errors import HubStoreConnections
-from blizzard.hub.store.internal.hub_settings_store import HubSettingsStore, read_stored_setting_keys
 from tests.support.config_inputs import hub_runtime_of, init_hub
 from tests.support.scaffolding import TEST_HUB_ACTIONS
+from winter_fleet.foundation.clock import IClock
+from winter_fleet.foundation.platform_tracing.handle import IPlatformTracing
+from winter_fleet.foundation.trace_export.config import TracingConfig
+from winter_fleet.hub.cli import runtime
+from winter_fleet.hub.config import HubConfig
+from winter_fleet.hub.egress.factory import egress_boot
+from winter_fleet.hub.process_root import open_store_backed
+from winter_fleet.hub.settings.graph import HubSettingsGraph
+from winter_fleet.hub.store.errors import HubStoreConnections
+from winter_fleet.hub.store.internal.hub_settings_store import HubSettingsStore, read_stored_setting_keys
 
 
 def test_host_seeds_and_restarts_from_stored_values(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -39,7 +39,7 @@ def test_host_seeds_and_restarts_from_stored_values(tmp_path: Path, monkeypatch:
         seen.append((config.follow_latest, config.action_pass_seconds))
         if len(seen) == 1:
             revision = settings.reader.snapshot().revision
-            from blizzard.foundation.settings_record.vocabulary import Change
+            from winter_fleet.foundation.settings_record.vocabulary import Change
 
             settings.authoring.apply(
                 Change("edit", sets={"action_pass_seconds": 45}), if_match=revision, door="api", actor="test"
@@ -130,8 +130,8 @@ def test_migrate_ignores_only_values_already_stored(tmp_path: Path, monkeypatch:
 def test_startup_legacy_guard_uses_captured_file_and_environment(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from blizzard.hub.domain.runners.version_window import VersionWindow
     from tests.support.config_inputs import build_hosted_hub_app as build_hosted_app
+    from winter_fleet.hub.domain.runners.version_window import VersionWindow
 
     for name in ("BZ_FORGE_URL", "BZ_FORGE_OWNER", "BZ_FORGE_BASE_BRANCH", "BZ_FORGE_TOKEN"):
         monkeypatch.delenv(name, raising=False)
@@ -177,7 +177,7 @@ def test_migrate_keeps_external_database_guard(tmp_path: Path) -> None:
 def test_legacy_stored_boot_value_does_not_override_file_or_migrate_validation(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from blizzard.foundation.settings_record.vocabulary import Change
+    from winter_fleet.foundation.settings_record.vocabulary import Change
 
     init_hub(tmp_path)
     seen: list[bool] = []
@@ -221,11 +221,11 @@ def test_settings_audit_uses_hosted_clock(tmp_path: Path, monkeypatch: pytest.Mo
     import sqlalchemy as sa
     from sqlalchemy.engine import Engine
 
-    from blizzard.foundation.clock import ControlledClock
-    from blizzard.foundation.settings_record.vocabulary import Change
-    from blizzard.hub.domain.runners.version_window import VersionWindow
-    from blizzard.hub.store.schema import hub_setting_changes
     from tests.support.config_inputs import build_hosted_hub_app as build_hosted_app
+    from winter_fleet.foundation.clock import ControlledClock
+    from winter_fleet.foundation.settings_record.vocabulary import Change
+    from winter_fleet.hub.domain.runners.version_window import VersionWindow
+    from winter_fleet.hub.store.schema import hub_setting_changes
 
     monkeypatch.setenv("BLIZZARD_CLOCK", "controlled")
     monkeypatch.setenv("BLIZZARD_CLOCK_FENCE", "1")
@@ -276,8 +276,8 @@ def test_settings_audit_uses_hosted_clock(tmp_path: Path, monkeypatch: pytest.Mo
 def test_host_instruments_shared_settings_before_seed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
-    from blizzard.foundation.platform_tracing.handle import build_platform_tracing
-    from blizzard.foundation.settings_record.vocabulary import Change
+    from winter_fleet.foundation.platform_tracing.handle import build_platform_tracing
+    from winter_fleet.foundation.settings_record.vocabulary import Change
 
     init_hub(tmp_path)
     path = tmp_path / "blizzard-hub.toml"

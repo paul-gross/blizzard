@@ -20,7 +20,8 @@ from typing import Any
 
 import pytest
 
-from blizzard.runner.harness.compatibility import (
+from tests.support.repo_files import repo_root
+from winter_fleet.runner.harness.compatibility import (
     BLOCKING,
     DEGRADED,
     PROBE_ROSTER,
@@ -36,30 +37,30 @@ from blizzard.runner.harness.compatibility import (
     ProbeObservation,
     classify_observation,
 )
-from blizzard.runner.harness.internal.committed_corpus import CommittedCorpus
-from blizzard.runner.harness.json_value import JsonObject
-from blizzard.runner.harness.offline_compatibility import admitted_corpus_versions
-from blizzard.runner.harness.opencode.compatibility.attach import (
+from winter_fleet.runner.harness.internal.committed_corpus import CommittedCorpus
+from winter_fleet.runner.harness.json_value import JsonObject
+from winter_fleet.runner.harness.offline_compatibility import admitted_corpus_versions
+from winter_fleet.runner.harness.opencode.compatibility.attach import (
     OpenCodeAttachProxy,
     OpenCodeAttachRequest,
     OpenCodeAttachSignal,
 )
-from blizzard.runner.harness.opencode.compatibility.evidence import OpenCodeEvidence
-from blizzard.runner.harness.opencode.compatibility.facts import has_exact_permission_denial
-from blizzard.runner.harness.opencode.compatibility.loopback import (
+from winter_fleet.runner.harness.opencode.compatibility.evidence import OpenCodeEvidence
+from winter_fleet.runner.harness.opencode.compatibility.facts import has_exact_permission_denial
+from winter_fleet.runner.harness.opencode.compatibility.loopback import (
     LoopbackRequest,
     LoopbackResponse,
     LoopbackTransportError,
     UrllibLoopbackTransport,
 )
-from blizzard.runner.harness.opencode.compatibility.probe import (
+from winter_fleet.runner.harness.opencode.compatibility.probe import (
     ADMITTED_OPENCODE_RANGE,
     ADMITTED_OPENCODE_RANGE_DISPLAY,
     PINNED_OPENCODE_VERSION,
 )
-from blizzard.runner.harness.opencode.compatibility.sanitizer import REDACTED, sanitize_json, sanitize_value
-from blizzard.runner.harness.opencode.compatibility.transcript import TranscriptExportSample, inspect_transcript
-from blizzard.runner.harness.opencode.shapes import (
+from winter_fleet.runner.harness.opencode.compatibility.sanitizer import REDACTED, sanitize_json, sanitize_value
+from winter_fleet.runner.harness.opencode.compatibility.transcript import TranscriptExportSample, inspect_transcript
+from winter_fleet.runner.harness.opencode.shapes import (
     OpenCodeRunEvent,
     OpenCodeSessionInfo,
     OpenCodeShapeError,
@@ -73,15 +74,14 @@ from blizzard.runner.harness.opencode.shapes import (
     parse_session_export,
     parse_worker_config,
 )
-from blizzard.runner.harness.opencode.transcript.cursor import (
+from winter_fleet.runner.harness.opencode.transcript.cursor import (
     CursorError,
     MessagePartCursor,
     MessagePartRevision,
     records_for_export,
 )
-from tests.support.repo_files import repo_root
 
-_PACKAGE_ROOT = repo_root() / "src" / "blizzard" / "runner" / "harness"
+_PACKAGE_ROOT = repo_root() / "src" / "winter_fleet" / "runner" / "harness"
 # Keyed off the admitted range's own committed corpus — there is exactly
 # one committed corpus today, but this stays correct once a second one lands.
 _AN_ADMITTED_OPENCODE_VERSION = admitted_corpus_versions(CommittedCorpus(), "opencode", ADMITTED_OPENCODE_RANGE)[0]

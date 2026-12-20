@@ -19,18 +19,6 @@ from dishka.integrations.fastapi import FromDishka, inject_sync
 from fastapi import APIRouter, Depends, Request
 from fastapi.testclient import TestClient
 
-from blizzard.auth_core import Role
-from blizzard.foundation.registry.scopes import OwnedChild, ScopeValues
-from blizzard.hub.api.auth import require_runner_principal
-from blizzard.hub.api.auth_session import TENANT_HEADER, AdmittedTenant, tenant_bound, tenant_request
-from blizzard.hub.config import AUTH_MODE_OAUTH
-from blizzard.hub.domain.garden.findings.model import FindingExitService, IReadFindingRepository
-from blizzard.hub.domain.tenancy.administration import TenantAdministration
-from blizzard.hub.domain.tenancy.teardown import TenantTeardown
-from blizzard.hub.open_tenants import OpenTenants
-from blizzard.hub.scopes.tenants import TenantContainers
-from blizzard.hub.store.internal.hub_scoped_reads import HubScopedReads
-from blizzard.hub.tenancy import StoreScope, TenantId
 from tests.support.hub_request_resolver import request_resolver
 from tests.support.scaffolding import (
     HubHarness,
@@ -43,6 +31,18 @@ from tests.support.scaffolding import (
     seed_session,
     seed_user,
 )
+from winter_fleet.auth_core import Role
+from winter_fleet.foundation.registry.scopes import OwnedChild, ScopeValues
+from winter_fleet.hub.api.auth import require_runner_principal
+from winter_fleet.hub.api.auth_session import TENANT_HEADER, AdmittedTenant, tenant_bound, tenant_request
+from winter_fleet.hub.config import AUTH_MODE_OAUTH
+from winter_fleet.hub.domain.garden.findings.model import FindingExitService, IReadFindingRepository
+from winter_fleet.hub.domain.tenancy.administration import TenantAdministration
+from winter_fleet.hub.domain.tenancy.teardown import TenantTeardown
+from winter_fleet.hub.open_tenants import OpenTenants
+from winter_fleet.hub.scopes.tenants import TenantContainers
+from winter_fleet.hub.store.internal.hub_scoped_reads import HubScopedReads
+from winter_fleet.hub.tenancy import StoreScope, TenantId
 
 #: A garden-proposal route on the finding routes' own chain — the people guards and ``FLEET_VIEW``.
 _SIBLING = "/api/garden-proposals"

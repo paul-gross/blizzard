@@ -9,14 +9,14 @@ from typing import cast
 import httpx2
 import pytest
 
-from blizzard.hub.domain.config.changes import ChangeContext, Door
-from blizzard.hub.domain.config.repositories import IReadRepositoryRecordRepository
-from blizzard.hub.domain.config.work_sources import IReadWorkSourceRepository
-from blizzard.hub.domain.garden.scopes import IReadScopeRepository
-from blizzard.hub.domain.projects.authoring import ProjectAuthoring
-from blizzard.hub.domain.projects.links import IReadProjectLinks
-from blizzard.hub.domain.projects.model import IReadProjectRepository, ProjectEdit, ProjectId, ProjectSlug
 from tests.support.scaffolding import HubHarness, build_hub, ensure_fixture_credential, ensure_fixture_forge
+from winter_fleet.hub.domain.config.changes import ChangeContext, Door
+from winter_fleet.hub.domain.config.repositories import IReadRepositoryRecordRepository
+from winter_fleet.hub.domain.config.work_sources import IReadWorkSourceRepository
+from winter_fleet.hub.domain.garden.scopes import IReadScopeRepository
+from winter_fleet.hub.domain.projects.authoring import ProjectAuthoring
+from winter_fleet.hub.domain.projects.links import IReadProjectLinks
+from winter_fleet.hub.domain.projects.model import IReadProjectRepository, ProjectEdit, ProjectId, ProjectSlug
 
 _SOURCE = {
     "slug": "demo",

@@ -11,22 +11,22 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.foundation.migration_source import MigrationSource
-from blizzard.hub.domain.chunk.model import DecisionChoice, WorkRef, decide_close_enqueue
-from blizzard.hub.domain.chunk.ports.escalations import BounceEscalationOutcome
-from blizzard.hub.domain.chunk.ports.fence import EpochAdmission, FenceRefusal
-from blizzard.hub.domain.chunk.ports.movement import MigrationWrite
-from blizzard.hub.domain.chunk.terminal import terminal_under_lock
-from blizzard.hub.domain.kernel.transactions import LockedTransaction
-from blizzard.hub.store import schema as s
-from blizzard.hub.store.internal.chunk_decisions_store import ChunkDecisionsStore
-from blizzard.hub.store.internal.garden_delivery_store import GardenDeliveryStore
-from blizzard.hub.store.internal.review_findings_store import ReviewFindingsStore
 from tests.support import garden_delivery_world, review_recorder_world
 from tests.support.chunk_units import chunk_unit
 from tests.support.hub_node_artifacts import record_hub_asset
 from tests.support.scaffolding import build_hub, hub_store_connections
 from tests.support.write_fence_locks import Chunk
+from winter_fleet.foundation.migration_source import MigrationSource
+from winter_fleet.hub.domain.chunk.model import DecisionChoice, WorkRef, decide_close_enqueue
+from winter_fleet.hub.domain.chunk.ports.escalations import BounceEscalationOutcome
+from winter_fleet.hub.domain.chunk.ports.fence import EpochAdmission, FenceRefusal
+from winter_fleet.hub.domain.chunk.ports.movement import MigrationWrite
+from winter_fleet.hub.domain.chunk.terminal import terminal_under_lock
+from winter_fleet.hub.domain.kernel.transactions import LockedTransaction
+from winter_fleet.hub.store import schema as s
+from winter_fleet.hub.store.internal.chunk_decisions_store import ChunkDecisionsStore
+from winter_fleet.hub.store.internal.garden_delivery_store import GardenDeliveryStore
+from winter_fleet.hub.store.internal.review_findings_store import ReviewFindingsStore
 
 _CLOSE = decide_close_enqueue([WorkRef("default", "1")], lambda _: True)
 

@@ -8,13 +8,13 @@ from typing import cast
 
 from fastapi import FastAPI
 
-from blizzard.foundation.clock import SystemClock
-from blizzard.foundation.platform_tracing.handle import DisabledPlatformTracing
-from blizzard.hub.api.trace_continuation import TraceGatedFastAPI
-from blizzard.hub.app import trace_principal_check
-from blizzard.hub.config import HubConfig
-from blizzard.hub.delivery.action_registry import SHIPPED_ACTIONS
-from blizzard.hub.process_root import open_store_free
+from winter_fleet.foundation.clock import SystemClock
+from winter_fleet.foundation.platform_tracing.handle import DisabledPlatformTracing
+from winter_fleet.hub.api.trace_continuation import TraceGatedFastAPI
+from winter_fleet.hub.app import trace_principal_check
+from winter_fleet.hub.config import HubConfig
+from winter_fleet.hub.delivery.action_registry import SHIPPED_ACTIONS
+from winter_fleet.hub.process_root import open_store_free
 
 
 @contextmanager

@@ -7,12 +7,12 @@ from pathlib import Path
 
 import sqlalchemy as sa
 
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.runner.store import schema as runner
-from blizzard.tools.invariants import runner_invariants
 from tests.support.config_inputs import init_host
 from tests.support.migrations.invariant_checker import NOW
 from tests.support.runner_fakes import FIXTURE_RUNNER_ID
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.runner.store import schema as runner
+from winter_fleet.tools.invariants import runner_invariants
 
 
 def _runner_engine(tmp_path: Path) -> sa.Engine:

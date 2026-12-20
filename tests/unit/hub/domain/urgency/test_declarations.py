@@ -8,11 +8,11 @@ from datetime import UTC, datetime
 
 import pytest
 
-from blizzard.foundation.project_colors import ProjectColor
-from blizzard.hub.domain.config.apply import ApplyEntryRefused, ApplyPlan
-from blizzard.hub.domain.config.changes import ChangeContext, ChangeOp, Door, RecordKind
-from blizzard.hub.domain.config.errors import ConfigFieldError
-from blizzard.hub.domain.urgency.declarations import (
+from winter_fleet.foundation.project_colors import ProjectColor
+from winter_fleet.hub.domain.config.apply import ApplyEntryRefused, ApplyPlan
+from winter_fleet.hub.domain.config.changes import ChangeContext, ChangeOp, Door, RecordKind
+from winter_fleet.hub.domain.config.errors import ConfigFieldError
+from winter_fleet.hub.domain.urgency.declarations import (
     NamedRevision,
     SettingsWrite,
     StoredUrgencies,
@@ -22,10 +22,10 @@ from blizzard.hub.domain.urgency.declarations import (
     UrgencyWrite,
     plan_urgencies,
 )
-from blizzard.hub.domain.urgency.model import Urgency, UrgencyRetired, UrgencyUnknown
-from blizzard.hub.domain.urgency.order import Placed, UrgencyOrder, UrgencyOrderIncomplete
-from blizzard.hub.domain.urgency.ports import tenant_settings_lock, urgency_lock, urgency_order_lock
-from blizzard.hub.domain.urgency.settings import TenantSettings
+from winter_fleet.hub.domain.urgency.model import Urgency, UrgencyRetired, UrgencyUnknown
+from winter_fleet.hub.domain.urgency.order import Placed, UrgencyOrder, UrgencyOrderIncomplete
+from winter_fleet.hub.domain.urgency.ports import tenant_settings_lock, urgency_lock, urgency_order_lock
+from winter_fleet.hub.domain.urgency.settings import TenantSettings
 
 _AT = datetime(2026, 11, 8, 9, 0, tzinfo=UTC)
 _CTX = ChangeContext(actor="usr_op", door=Door.APPLY, apply_id="cfa_1")

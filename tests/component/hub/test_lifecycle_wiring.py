@@ -13,31 +13,31 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from blizzard.foundation.flags import Flags
-from blizzard.foundation.platform_tracing.handle import DisabledPlatformTracing
-from blizzard.foundation.registry.interface import ServiceAbsent
-from blizzard.foundation.store.readiness import ReadinessService
-from blizzard.hub import app as hub_app
-from blizzard.hub.api.auth_session import TENANT_HEADER
-from blizzard.hub.app import Sweep, create_app
-from blizzard.hub.composition import open_hub_store
-from blizzard.hub.config import HubConfig
-from blizzard.hub.delivery.action_loop import ActionLoop
-from blizzard.hub.delivery.action_pass import ActionPassDriver
-from blizzard.hub.delivery.flow_driver import StepWake
-from blizzard.hub.domain.execution.apply import IHubStepWake
-from blizzard.hub.domain.sweeps.names import SweepName
-from blizzard.hub.domain.sweeps.roster import SweepRoster
-from blizzard.hub.domain.tenancy.administration import TenantAdministration
-from blizzard.hub.domain.tenancy.teardown import TenantTeardown
-from blizzard.hub.domain.work_items.closure import CloseDrainSweep, CloseIntentDrainer
-from blizzard.hub.open_tenants import OpenTenants
-from blizzard.hub.process_root import HubProcess
-from blizzard.hub.tenancy import StoreScope, TenantClosed, TenantId, UnknownTenant
-from blizzard.wire.tenant import TENANT_NOT_FOUND
 from tests.support.config_inputs import FLAG_REGISTRY, build_hosted_hub_app, init_hub
 from tests.support.scaffolding import HubHarness, build_hub, default_tenant
 from tests.support.tenant_sweeps import close_events, landed_hub_ref
+from winter_fleet.foundation.flags import Flags
+from winter_fleet.foundation.platform_tracing.handle import DisabledPlatformTracing
+from winter_fleet.foundation.registry.interface import ServiceAbsent
+from winter_fleet.foundation.store.readiness import ReadinessService
+from winter_fleet.hub import app as hub_app
+from winter_fleet.hub.api.auth_session import TENANT_HEADER
+from winter_fleet.hub.app import Sweep, create_app
+from winter_fleet.hub.composition import open_hub_store
+from winter_fleet.hub.config import HubConfig
+from winter_fleet.hub.delivery.action_loop import ActionLoop
+from winter_fleet.hub.delivery.action_pass import ActionPassDriver
+from winter_fleet.hub.delivery.flow_driver import StepWake
+from winter_fleet.hub.domain.execution.apply import IHubStepWake
+from winter_fleet.hub.domain.sweeps.names import SweepName
+from winter_fleet.hub.domain.sweeps.roster import SweepRoster
+from winter_fleet.hub.domain.tenancy.administration import TenantAdministration
+from winter_fleet.hub.domain.tenancy.teardown import TenantTeardown
+from winter_fleet.hub.domain.work_items.closure import CloseDrainSweep, CloseIntentDrainer
+from winter_fleet.hub.open_tenants import OpenTenants
+from winter_fleet.hub.process_root import HubProcess
+from winter_fleet.hub.tenancy import StoreScope, TenantClosed, TenantId, UnknownTenant
+from winter_fleet.wire.tenant import TENANT_NOT_FOUND
 
 # The owners hold what they were built over privately; reading it is the only way to see it is shared.
 # pyright: reportPrivateUsage=false

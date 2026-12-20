@@ -8,19 +8,19 @@ from pathlib import Path
 
 import httpx2
 
-from blizzard.foundation.run_mode import RunMode
-from blizzard.hub.cli import hub as hub_group
-from blizzard.hub.domain.chunk.model import WorkItemAuthor
-from blizzard.hub.domain.config.changes import ChangeContext, Door
-from blizzard.hub.domain.garden.routines import Routine, RoutineAuthoring
-from blizzard.hub.domain.garden.runs.run import RunService
-from blizzard.hub.domain.garden.scopes import IReadScopeRepository, ScopeSlug
-from blizzard.hub.domain.graph.authoring import DefaultGraphService
-from blizzard.hub.domain.graph.model import Graph
-from blizzard.hub.graphs import PACKAGED as PACKAGED_GRAPHS
 from tests.support.packaged_graphs import packaged_default_yaml
 from tests.support.scaffolding import HubHarness, build_hub, default_project, project_record
 from tests.support.worker_http import Bound, bind_stubs
+from winter_fleet.foundation.run_mode import RunMode
+from winter_fleet.hub.cli import hub as hub_group
+from winter_fleet.hub.domain.chunk.model import WorkItemAuthor
+from winter_fleet.hub.domain.config.changes import ChangeContext, Door
+from winter_fleet.hub.domain.garden.routines import Routine, RoutineAuthoring
+from winter_fleet.hub.domain.garden.runs.run import RunService
+from winter_fleet.hub.domain.garden.scopes import IReadScopeRepository, ScopeSlug
+from winter_fleet.hub.domain.graph.authoring import DefaultGraphService
+from winter_fleet.hub.domain.graph.model import Graph
+from winter_fleet.hub.graphs import PACKAGED as PACKAGED_GRAPHS
 
 _CTX = ChangeContext(actor="operator", door=Door.API)
 

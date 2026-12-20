@@ -15,7 +15,7 @@ import { hubTemplate, RUNNER_STORE, runnerStoreTemplate } from '../init-template
 import { profileEnv } from '../profiles';
 import { runOnce } from '../run-once';
 
-/** `blizzard-runner init` with nothing to reach, in a fresh directory: it migrates the store, then exits non-zero by design. */
+/** `winter-fleet runner init` with nothing to reach, in a fresh directory: it migrates the store, then exits non-zero by design. */
 async function runColdRunnerInit(dir: string): Promise<void> {
   const home = path.join(path.dirname(dir), 'cold-home');
   fs.mkdirSync(home, { recursive: true });
@@ -77,7 +77,7 @@ plain('the runner store template is a migrated store with no identity and no sid
     } finally {
       db.close();
     }
-    // The store stands where a cold `init` leaves one: the revision `blizzard-runner init` migrates to.
+    // The store stands where a cold `init` leaves one: the revision `winter-fleet runner init` migrates to.
     const cold = path.join(copyDir, 'cold');
     await runColdRunnerInit(cold);
     expect(revisionOf(copy)).toBe(revisionOf(path.join(cold, RUNNER_STORE)));

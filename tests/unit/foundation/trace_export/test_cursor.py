@@ -6,17 +6,22 @@ from datetime import timedelta
 
 import pytest
 
-from blizzard.foundation.trace_export.cursor import (
+from tests.support import trace_fixtures as fx
+from winter_fleet.foundation.trace_export.cursor import (
     CursorJump,
     JumpReason,
     first_pass_jump,
     lag_cap_jump,
 )
-from blizzard.hub.domain.observability.tracing.cursor import CursorKey
-from blizzard.hub.domain.observability.tracing.facts import StepFacts, TracedChunkStop, TracedEpochOwner, TracedLease
-from blizzard.hub.domain.observability.tracing.steps import identify_steps
-from blizzard.hub.domain.observability.tracing.window import TraceWindow, select_window
-from tests.support import trace_fixtures as fx
+from winter_fleet.hub.domain.observability.tracing.cursor import CursorKey
+from winter_fleet.hub.domain.observability.tracing.facts import (
+    StepFacts,
+    TracedChunkStop,
+    TracedEpochOwner,
+    TracedLease,
+)
+from winter_fleet.hub.domain.observability.tracing.steps import identify_steps
+from winter_fleet.hub.domain.observability.tracing.window import TraceWindow, select_window
 
 _LAG = timedelta(hours=24)
 

@@ -8,11 +8,11 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.auth_core import Role
-from blizzard.hub.api.auth_session import TENANT_HEADER
-from blizzard.hub.config import AUTH_MODE_OAUTH
-from blizzard.hub.domain.observability.hub_events import HubEventLogService
 from tests.support.scaffolding import HubHarness, build_hub, default_tenant, seed_hub_admin, seed_session, seed_user
+from winter_fleet.auth_core import Role
+from winter_fleet.hub.api.auth_session import TENANT_HEADER
+from winter_fleet.hub.config import AUTH_MODE_OAUTH
+from winter_fleet.hub.domain.observability.hub_events import HubEventLogService
 
 _T0 = datetime(2026, 9, 1, 12, 0, tzinfo=UTC)
 

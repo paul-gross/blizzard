@@ -17,20 +17,20 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi.testclient import TestClient
 from jwt.algorithms import RSAAlgorithm
 
-import blizzard.runner.app as runner_app
-from blizzard.foundation.host_registration_state import HostRegistrationState
-from blizzard.runner.app import build_hosted_app_over_process
-from blizzard.runner.auth.session import CookieNames
-from blizzard.runner.composition import HostProcess
-from blizzard.runner.config import RunnerConfig
-from blizzard.runner.host_config import HostConfig, ResolvedToken, TokenSource
-from blizzard.runner.host_layout import HostLayout
-from blizzard.runner.hosting.model import HaltedRunner
-from blizzard.runner.hub.host_identity import HostIdentity, HostIdentityHolder
-from blizzard.runner.hub.host_registration import HostRegistrationHolder, HostRegistrationStatus
+import winter_fleet.runner.app as runner_app
 from tests.support.composed_host import build_host_process, host_get
 from tests.support.host_files import host_config_of
 from tests.support.runner_fakes import migrated_store_at
+from winter_fleet.foundation.host_registration_state import HostRegistrationState
+from winter_fleet.runner.app import build_hosted_app_over_process
+from winter_fleet.runner.auth.session import CookieNames
+from winter_fleet.runner.composition import HostProcess
+from winter_fleet.runner.config import RunnerConfig
+from winter_fleet.runner.host_config import HostConfig, ResolvedToken, TokenSource
+from winter_fleet.runner.host_layout import HostLayout
+from winter_fleet.runner.hosting.model import HaltedRunner
+from winter_fleet.runner.hub.host_identity import HostIdentity, HostIdentityHolder
+from winter_fleet.runner.hub.host_registration import HostRegistrationHolder, HostRegistrationStatus
 
 _KID = "hub-kid-1"
 _HOST_ID = "hs_01HOSTHOSTHOSTHOSTHOSTHOST"

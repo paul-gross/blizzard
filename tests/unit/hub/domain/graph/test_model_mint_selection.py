@@ -10,10 +10,10 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from blizzard.foundation.graph_lifecycle import GraphLifecycle
-from blizzard.foundation.node_steps import SessionMode
-from blizzard.hub.domain.graph.model import Mint, Mints, SessionRef
 from tests.support.scaffolding import make_graph
+from winter_fleet.foundation.graph_lifecycle import GraphLifecycle
+from winter_fleet.foundation.node_steps import SessionMode
+from winter_fleet.hub.domain.graph.model import Mint, Mints, SessionRef
 
 # SessionRef — the pure `session:` syntax parser.
 
@@ -69,7 +69,7 @@ def test_mints_effective_is_independent_per_name() -> None:
 
 def test_mints_effective_ties_on_created_at_break_by_graph_id_descending() -> None:
     """Same ``created_at``: the higher ``graph_id`` (lexically newest ULID) wins —
-    the same tie order :meth:`~blizzard.hub.domain.graph.model.IReadGraphRepository.get_enabled_by_name`
+    the same tie order :meth:`~winter_fleet.hub.domain.graph.model.IReadGraphRepository.get_enabled_by_name`
     applies via its ``ORDER BY created_at DESC, graph_id DESC``."""
     t0 = datetime(2026, 1, 1, tzinfo=UTC)
     lower_id = make_graph("gr_a", "tied", created_at=t0)

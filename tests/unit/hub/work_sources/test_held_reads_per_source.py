@@ -5,19 +5,19 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime, timedelta
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.hub.domain.chunk.delivery_read import DeliveryTrace
-from blizzard.hub.domain.chunk.model import WorkRef
-from blizzard.hub.domain.chunk.status_marker import WorkStatusMarker
-from blizzard.hub.domain.config.credential_naming import CredentialId
-from blizzard.hub.domain.config.forges import ForgeId
-from blizzard.hub.domain.config.work_sources import (
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.hub.domain.chunk.delivery_read import DeliveryTrace
+from winter_fleet.hub.domain.chunk.model import WorkRef
+from winter_fleet.hub.domain.chunk.status_marker import WorkStatusMarker
+from winter_fleet.hub.domain.config.credential_naming import CredentialId
+from winter_fleet.hub.domain.config.forges import ForgeId
+from winter_fleet.hub.domain.config.work_sources import (
     DEFAULT_WORK_SOURCE_HELD_FOR_SECONDS,
     WorkSourceDraft,
     WorkSourceFields,
 )
-from blizzard.hub.work_sources.held_reads import HeldReads
-from blizzard.hub.work_sources.source import WorkItem, WorkSourceError
+from winter_fleet.hub.work_sources.held_reads import HeldReads
+from winter_fleet.hub.work_sources.source import WorkItem, WorkSourceError
 
 _NOW = datetime(2026, 1, 1, tzinfo=UTC)
 

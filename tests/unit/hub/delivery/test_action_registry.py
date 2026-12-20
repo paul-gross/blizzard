@@ -15,21 +15,21 @@ from typing import TypedDict, Unpack
 import pytest
 from typing_extensions import TypeIs
 
-from blizzard.foundation.artifacts import ArtifactKind
-from blizzard.foundation.crash import ENV_CRASH_FENCE
-from blizzard.hub.delivery.action_registry import ENV_TEST_ACTIONS, SHIPPED_ACTIONS, TEST_ACTIONS, build_hub_actions
-from blizzard.hub.domain.actions.declarations import GitCommits
-from blizzard.hub.domain.actions.requirements import ACTION_REQUIREMENTS
-from blizzard.hub.domain.actions.visit import LandingProject, Visit, VisitChunk, VisitNode
-from blizzard.hub.domain.artifact.model import StoredArtifact
-from blizzard.hub.domain.chunk.model import WorkRef
-from blizzard.hub.domain.config.forges import ConfiguredForge, ForgeFields, ForgeId
-from blizzard.hub.domain.config.repositories import RepositoryOutcome, RepositoryResolution, ResolvedRepository
-from blizzard.hub.domain.graph.actions import SHIPPED_CATALOGUE, TEST_ACTION_SPECS
-from blizzard.hub.domain.projects.model import ProjectId
 from tests.support.repo_files import repo_root
+from winter_fleet.foundation.artifacts import ArtifactKind
+from winter_fleet.foundation.crash import ENV_CRASH_FENCE
+from winter_fleet.hub.delivery.action_registry import ENV_TEST_ACTIONS, SHIPPED_ACTIONS, TEST_ACTIONS, build_hub_actions
+from winter_fleet.hub.domain.actions.declarations import GitCommits
+from winter_fleet.hub.domain.actions.requirements import ACTION_REQUIREMENTS
+from winter_fleet.hub.domain.actions.visit import LandingProject, Visit, VisitChunk, VisitNode
+from winter_fleet.hub.domain.artifact.model import StoredArtifact
+from winter_fleet.hub.domain.chunk.model import WorkRef
+from winter_fleet.hub.domain.config.forges import ConfiguredForge, ForgeFields, ForgeId
+from winter_fleet.hub.domain.config.repositories import RepositoryOutcome, RepositoryResolution, ResolvedRepository
+from winter_fleet.hub.domain.graph.actions import SHIPPED_CATALOGUE, TEST_ACTION_SPECS
+from winter_fleet.hub.domain.projects.model import ProjectId
 
-_ACTIONS_DIR = repo_root() / "src" / "blizzard" / "hub" / "delivery" / "actions"
+_ACTIONS_DIR = repo_root() / "src" / "winter_fleet" / "hub" / "delivery" / "actions"
 
 
 # --- the catalogue and the implementations ----------------------------------
@@ -242,7 +242,7 @@ def _unconstructible(classes: list[type]) -> list[str]:
 
 def _action_modules() -> list[ModuleType]:
     return [
-        importlib.import_module(f"blizzard.hub.delivery.actions.{path.stem}")
+        importlib.import_module(f"winter_fleet.hub.delivery.actions.{path.stem}")
         for path in sorted(_ACTIONS_DIR.glob("*.py"))
         if path.stem != "__init__"
     ]

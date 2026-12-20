@@ -6,8 +6,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, cast
 
-from blizzard.runner.events.publisher import IRunnerEventPublisher
-from blizzard.runner.hub.outbound_buffer import IReadOutboundRepository
+from winter_fleet.runner.events.publisher import IRunnerEventPublisher
+from winter_fleet.runner.hub.outbound_buffer import IReadOutboundRepository
 
 
 @dataclass

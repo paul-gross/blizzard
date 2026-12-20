@@ -19,42 +19,42 @@ from pathlib import Path
 import pytest
 from click.testing import CliRunner
 
-from blizzard.runner.cli import runner as runner_group
-from blizzard.runner.harness.compatibility import (
+from tests.support.child_launch import CHILDREN, tool_env
+from tests.support.mock_fleet import require_mock_fleet, require_opencode_cli_surface, service_gate
+from winter_fleet.runner.cli import runner as runner_group
+from winter_fleet.runner.harness.compatibility import (
     PROBE_ROSTER,
     CompatibilityDiagnostic,
     CompatibilityProbe,
     EvidenceState,
 )
-from blizzard.runner.harness.json_value import JsonObject, JsonValue
-from blizzard.runner.harness.opencode.compatibility.attach import LoopbackAttachProxyFactory
-from blizzard.runner.harness.opencode.compatibility.compaction import (
+from winter_fleet.runner.harness.json_value import JsonObject, JsonValue
+from winter_fleet.runner.harness.opencode.compatibility.attach import LoopbackAttachProxyFactory
+from winter_fleet.runner.harness.opencode.compatibility.compaction import (
     IOpenCodeCompactor,
     OpenCodeCompactionResult,
     SubprocessOpenCodeCompactor,
     compaction_transition_observed,
 )
-from blizzard.runner.harness.opencode.compatibility.diagnostic import run_opencode_compatibility
-from blizzard.runner.harness.opencode.compatibility.evidence import OpenCodeEvidence
-from blizzard.runner.harness.opencode.compatibility.landlock import landlock_version
-from blizzard.runner.harness.opencode.compatibility.loopback import UrllibLoopbackTransport
-from blizzard.runner.harness.opencode.compatibility.probe import (
+from winter_fleet.runner.harness.opencode.compatibility.diagnostic import run_opencode_compatibility
+from winter_fleet.runner.harness.opencode.compatibility.evidence import OpenCodeEvidence
+from winter_fleet.runner.harness.opencode.compatibility.landlock import landlock_version
+from winter_fleet.runner.harness.opencode.compatibility.loopback import UrllibLoopbackTransport
+from winter_fleet.runner.harness.opencode.compatibility.probe import (
     INTERNAL_FAULT_SUMMARY,
     PINNED_OPENCODE_VERSION,
     OpenCodeCompatibilityProbe,
 )
-from blizzard.runner.harness.opencode.compatibility.process import (
+from winter_fleet.runner.harness.opencode.compatibility.process import (
     IOpenCodeProcess,
     OpenCodeStartedProcess,
     SubprocessOpenCodeProcess,
 )
-from blizzard.runner.harness.opencode.compatibility.scratch_git import (
+from winter_fleet.runner.harness.opencode.compatibility.scratch_git import (
     OpenCodeScratchRepo,
     SubprocessOpenCodeScratchGit,
 )
-from blizzard.runner.harness.opencode.compatibility.transcript import TranscriptExportSample
-from tests.support.child_launch import CHILDREN, tool_env
-from tests.support.mock_fleet import require_mock_fleet, require_opencode_cli_surface, service_gate
+from winter_fleet.runner.harness.opencode.compatibility.transcript import TranscriptExportSample
 
 pytestmark = [pytest.mark.service, service_gate]
 
@@ -443,7 +443,7 @@ def test_fake_binary_runs_every_probe_in_disposable_git_and_retains_sanitized_ev
     assert PROVIDER_SECRET not in runtime_text
     assert "hub-token-sentinel" not in runtime_text
     assert str(scratch.path) not in runtime_text
-    assert "blizzard-opencode-isolation-" not in runtime_text
+    assert "winter-fleet-opencode-isolation-" not in runtime_text
     runtime = json.loads(runtime_text)
     assert "OPENAI_API_KEY" not in runtime["environment_keys"]
     assert "BZ_HUB_TOKEN" not in runtime["environment_keys"]

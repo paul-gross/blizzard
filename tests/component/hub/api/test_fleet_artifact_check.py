@@ -10,17 +10,17 @@ from pathlib import Path
 import pytest
 from sqlalchemy import Engine
 
-from blizzard.foundation.node_steps import Executor, JudgedBy, SessionMode
-from blizzard.hub.domain.chunk.model import WorkItemAuthor
-from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
-from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
-from blizzard.hub.domain.graph.model import Graph, IReadGraphRepository, Node
-from blizzard.hub.store.internal.graph_store import GraphStore
-from blizzard.hub.store.scoped import ScopedConnections
-from blizzard.wire.chunk import ChunkNotFoundProblem
-from blizzard.wire.route import PinnedGraphMissingProblem
 from tests.support.refusal_observation import RefusalObservation, refusal_mismatches
 from tests.support.scaffolding import build_hub, hub_store_connections, seed_work_item
+from winter_fleet.foundation.node_steps import Executor, JudgedBy, SessionMode
+from winter_fleet.hub.domain.chunk.model import WorkItemAuthor
+from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
+from winter_fleet.hub.domain.chunk.ports.record import IReadChunkRecordRepository
+from winter_fleet.hub.domain.graph.model import Graph, IReadGraphRepository, Node
+from winter_fleet.hub.store.internal.graph_store import GraphStore
+from winter_fleet.hub.store.scoped import ScopedConnections
+from winter_fleet.wire.chunk import ChunkNotFoundProblem
+from winter_fleet.wire.route import PinnedGraphMissingProblem
 
 _NOW = datetime(2026, 9, 4, 12, 0, 0, tzinfo=UTC)
 

@@ -8,35 +8,35 @@ message: >-
   (blizzard-context:/architecture/repository-access.md#domain-operations-take-objects-bzhdomain-takes-objects)
   — resolve $ID to its entity at the edge and pass that instead.
 files:
-  - src/blizzard/hub/domain/**
-  - src/blizzard/runner/auth/**
-  - src/blizzard/runner/config_table.py
-  - src/blizzard/runner/environments/**
-  - src/blizzard/runner/events/**
-  - src/blizzard/runner/harness/**
-  - src/blizzard/runner/host_records/**
-  - src/blizzard/runner/hosting/**
-  - src/blizzard/runner/hub/**
-  - src/blizzard/runner/leases/**
-  - src/blizzard/runner/lifecycle/**
-  - src/blizzard/runner/loop/**
-  - src/blizzard/runner/node_steps/**
-  - src/blizzard/runner/operator/**
-  - src/blizzard/runner/process/**
-  - src/blizzard/runner/route_paths.py
-  - src/blizzard/runner/selftest/**
-  - src/blizzard/runner/settings/**
-  - src/blizzard/runner/status/**
-  - src/blizzard/runner/stores.py
-  - src/blizzard/runner/subscriptions/**
-  - src/blizzard/runner/throttle/**
-  - src/blizzard/runner/tracing/**
-  - src/blizzard/runner/transactions.py
-  - src/blizzard/runner/transcripts/**
-  - src/blizzard/runner/transfer/**
-  - src/blizzard/runner/usage/**
+  - src/winter_fleet/hub/domain/**
+  - src/winter_fleet/runner/auth/**
+  - src/winter_fleet/runner/config_table.py
+  - src/winter_fleet/runner/environments/**
+  - src/winter_fleet/runner/events/**
+  - src/winter_fleet/runner/harness/**
+  - src/winter_fleet/runner/host_records/**
+  - src/winter_fleet/runner/hosting/**
+  - src/winter_fleet/runner/hub/**
+  - src/winter_fleet/runner/leases/**
+  - src/winter_fleet/runner/lifecycle/**
+  - src/winter_fleet/runner/loop/**
+  - src/winter_fleet/runner/node_steps/**
+  - src/winter_fleet/runner/operator/**
+  - src/winter_fleet/runner/process/**
+  - src/winter_fleet/runner/route_paths.py
+  - src/winter_fleet/runner/selftest/**
+  - src/winter_fleet/runner/settings/**
+  - src/winter_fleet/runner/status/**
+  - src/winter_fleet/runner/stores.py
+  - src/winter_fleet/runner/subscriptions/**
+  - src/winter_fleet/runner/throttle/**
+  - src/winter_fleet/runner/tracing/**
+  - src/winter_fleet/runner/transactions.py
+  - src/winter_fleet/runner/transcripts/**
+  - src/winter_fleet/runner/transfer/**
+  - src/winter_fleet/runner/usage/**
 ignores:
-  - src/blizzard/runner/**/internal/**
+  - src/winter_fleet/runner/**/internal/**
 rule:
   all:
     - kind: function_definition

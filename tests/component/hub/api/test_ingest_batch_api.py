@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from blizzard.hub.domain.graph.model import IReadGraphRepository
 from tests.support.scaffolding import build_hub
+from winter_fleet.hub.domain.graph.model import IReadGraphRepository
 
 _P1 = {"source": "default", "ref": "1"}
 _P2 = {"source": "default", "ref": "2"}

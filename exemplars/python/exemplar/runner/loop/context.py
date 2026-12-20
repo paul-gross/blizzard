@@ -9,10 +9,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from blizzard.foundation.clock import IClock
-from blizzard.foundation.roles import domain_model
 from exemplar.runner.disk.probe import IDiskProbe
 from exemplar.runner.stores import RunnerStores
+from winter_fleet.foundation.clock import IClock
+from winter_fleet.foundation.roles import domain_model
 
 
 @domain_model

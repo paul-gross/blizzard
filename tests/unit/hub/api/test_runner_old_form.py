@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from blizzard.hub.api.runner_old_form import serves_old_form
+from winter_fleet.hub.api.runner_old_form import serves_old_form
 
 
 @pytest.mark.parametrize("version", ["0.5.0", "0.5.12", "0.4.9", "0.5.0rc1", "0.1", "0.5.99.dev2"])

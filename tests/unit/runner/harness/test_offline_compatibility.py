@@ -15,10 +15,11 @@ from pathlib import Path
 import pytest
 from packaging.specifiers import SpecifierSet
 
-from blizzard.runner.harness.compatibility import CompatibilityClassification
-from blizzard.runner.harness.internal.committed_corpus import DEFAULT_CORPUS_ROOT, CommittedCorpus
-from blizzard.runner.harness.json_value import JsonValue
-from blizzard.runner.harness.offline_compatibility import (
+from tests.support.repo_files import repo_root
+from winter_fleet.runner.harness.compatibility import CompatibilityClassification
+from winter_fleet.runner.harness.internal.committed_corpus import DEFAULT_CORPUS_ROOT, CommittedCorpus
+from winter_fleet.runner.harness.json_value import JsonValue
+from winter_fleet.runner.harness.offline_compatibility import (
     CorpusConfigurationError,
     ICompatibilityCorpus,
     admitted_corpus_versions,
@@ -26,11 +27,10 @@ from blizzard.runner.harness.offline_compatibility import (
     classify_offline,
     reference_corpus_version,
 )
-from blizzard.runner.harness.opencode.compatibility.probe import ADMITTED_OPENCODE_RANGE, PINNED_OPENCODE_VERSION
-from blizzard.runner.harness.opencode.version import normalize_opencode_version
-from tests.support.repo_files import repo_root
+from winter_fleet.runner.harness.opencode.compatibility.probe import ADMITTED_OPENCODE_RANGE, PINNED_OPENCODE_VERSION
+from winter_fleet.runner.harness.opencode.version import normalize_opencode_version
 
-_PACKAGE_ROOT = repo_root() / "src" / "blizzard" / "runner" / "harness"
+_PACKAGE_ROOT = repo_root() / "src" / "winter_fleet" / "runner" / "harness"
 # Keyed off the admitted range's own committed corpus, not a hardcoded
 # literal — there is exactly one committed corpus today, but this stays correct once a
 # second one lands.
@@ -43,7 +43,7 @@ def test_default_corpus_root_is_the_harness_packages_own_contracts_tree() -> Non
 
 
 def test_the_pinned_opencode_corpus_classifies_degraded() -> None:
-    """`src/blizzard/runner/harness/contracts/opencode/1.18.25/manifest.json`'s own `live_evidence.classification`
+    """`src/winter_fleet/runner/harness/contracts/opencode/1.18.25/manifest.json`'s own `live_evidence.classification`
     is `"degraded"` — pinned here so a corpus edit that silently changes it is caught."""
     assert (
         classify_offline(CommittedCorpus(), "opencode", _AN_ADMITTED_OPENCODE_VERSION, ADMITTED_OPENCODE_RANGE)
@@ -174,7 +174,7 @@ def test_assert_admitted_range_has_corpus_raises_naming_the_range(tmp_path: Path
 
 def test_a_semver_prerelease_named_corpus_directory_is_never_admitted(tmp_path: Path) -> None:
     """A directory named ``1.19.0-1`` reads as a semver pre-release — the
-    same guard :func:`~blizzard.runner.harness.admission.version_admitted`
+    same guard :func:`~winter_fleet.runner.harness.admission.version_admitted`
     applies to an observed version, now shared by corpus admission too."""
     for version in ("1.19.0-1", "1.19.0"):
         manifest_dir = tmp_path / "widget" / version

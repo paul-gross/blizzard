@@ -15,7 +15,7 @@ _BIN = Path(sys.executable).parent
 _CHILD = """
 import sys
 import click
-from blizzard.cli import entry
+from winter_fleet.cli import entry
 
 @click.command()
 def grp() -> None:
@@ -41,18 +41,20 @@ def _run_child(body: str) -> subprocess.CompletedProcess[str]:
 
 def test_scripts_target_the_entry_functions() -> None:
     scripts = tomllib.loads((repo_root() / "pyproject.toml").read_text())["project"]["scripts"]
-    assert scripts["blizzard"] == "blizzard.cli.entry:blizzard"
-    assert scripts["blizzard-hub"] == "blizzard.cli.entry:hub"
-    assert scripts["blizzard-runner"] == "blizzard.cli.entry:runner"
+    assert scripts["winter-fleet"] == "winter_fleet.cli.entry:winter_fleet"
+    assert scripts["blizzard"] == "winter_fleet.cli.entry:blizzard"
+    assert scripts["blizzard-hub"] == "winter_fleet.cli.entry:hub"
+    assert scripts["blizzard-runner"] == "winter_fleet.cli.entry:runner"
 
 
 def test_real_binary_success_and_usage_error_codes() -> None:
-    ok = subprocess.run([_BIN / "blizzard", "--version"], capture_output=True, text=True, timeout=60, check=False)
-    assert ok.returncode == 0
-    assert "blizzard" in ok.stdout
-    bad = subprocess.run([_BIN / "blizzard", "--no-such-flag"], capture_output=True, text=True, timeout=60, check=False)
-    assert bad.returncode == 2
-    assert "No such option" in bad.stderr
+    for name in ("winter-fleet", "blizzard"):
+        ok = subprocess.run([_BIN / name, "--version"], capture_output=True, text=True, timeout=60, check=False)
+        assert ok.returncode == 0
+        assert ok.stdout.startswith(f"{name}, version ")
+        bad = subprocess.run([_BIN / name, "--no-such-flag"], capture_output=True, text=True, timeout=60, check=False)
+        assert bad.returncode == 2
+        assert "No such option" in bad.stderr
     for name in ("blizzard-hub", "blizzard-runner"):
         usage = subprocess.run([_BIN / name, "--no-such-flag"], capture_output=True, text=True, timeout=60, check=False)
         assert usage.returncode == 2
@@ -110,3 +112,20 @@ log.info("flushed-on-close")
 def test_detached_stdio_does_not_block_the_fast_exit() -> None:
     body = "import sys\nsys.stdout = None\nsys.stderr = None"
     assert _run_child(body).returncode == 0
+
+
+def test_the_installed_old_commands_run_a_service_command_as_winter_fleet_does(tmp_path: Path) -> None:
+    def run(*argv: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run([_BIN / argv[0], *argv[1:]], capture_output=True, text=True, timeout=120, check=False)
+
+    root = str(tmp_path / "hub")
+    made = run("winter-fleet", "hub", "init", root)
+    assert made.returncode == 0, made.stderr
+    for tail in (("--dir", root), ("--head",), ("--knows", "no-such-revision")):
+        new = run("winter-fleet", "hub", "migrate", *tail)
+        assert "deprecated" not in new.stderr
+        for old in (("blizzard", "hub"), ("blizzard-hub",)):
+            done = run(*old, "migrate", *tail)
+            assert (done.returncode, done.stdout) == (new.returncode, new.stdout)
+            notice = f"`{' '.join(old)} migrate` is deprecated. Use `winter-fleet hub migrate`."
+            assert done.stderr.count(notice) == 1

@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import pytest
 
-from blizzard.foundation.secrets.internal.aes_gcm import AesGcmSecretCipher, associated_data
-from blizzard.foundation.secrets.internal.key_material import generation_of
-from blizzard.foundation.secrets.sealing import KeyGeneration, SealedSecret, SecretUnreadable
-from blizzard.foundation.secrets.value import SecretValue
+from winter_fleet.foundation.secrets.internal.aes_gcm import AesGcmSecretCipher, associated_data
+from winter_fleet.foundation.secrets.internal.key_material import generation_of
+from winter_fleet.foundation.secrets.sealing import KeyGeneration, SealedSecret, SecretUnreadable
+from winter_fleet.foundation.secrets.value import SecretValue
 
 
 class _Keys:

@@ -7,21 +7,21 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from blizzard.hub.domain.observability.analytics.derivation import (
+from winter_fleet.hub.domain.observability.analytics.derivation import (
     FORCED_FULL_PASS_FLOOR,
     ReDeriveScope,
     ReDeriveScopeRefused,
     derivation_due,
     stamp_events,
 )
-from blizzard.hub.domain.observability.analytics.events import (
+from winter_fleet.hub.domain.observability.analytics.events import (
     DerivationSignature,
     SegmentDerivationInput,
     SegmentProvenance,
     is_candidate,
     segment_complete,
 )
-from blizzard.hub.domain.observability.analytics.extraction import EXTRACTOR_VERSION, ExtractedEvent, read_version
+from winter_fleet.hub.domain.observability.analytics.extraction import EXTRACTOR_VERSION, ExtractedEvent, read_version
 
 _NOW = datetime(2026, 7, 13, 12, tzinfo=UTC)
 

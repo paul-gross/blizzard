@@ -10,18 +10,18 @@ from datetime import UTC, datetime
 
 import pytest
 
-from blizzard.foundation.landing_policy import LandingPolicy
-from blizzard.hub.domain.config.capabilities import Capability
-from blizzard.hub.domain.config.changes import ChangeContext, ChangeOp, Door, RecordKind, RecordRef
-from blizzard.hub.domain.config.credential_bindings import CREDENTIAL_BINDINGS
-from blizzard.hub.domain.config.credential_naming import (
+from winter_fleet.foundation.landing_policy import LandingPolicy
+from winter_fleet.hub.domain.config.capabilities import Capability
+from winter_fleet.hub.domain.config.changes import ChangeContext, ChangeOp, Door, RecordKind, RecordRef
+from winter_fleet.hub.domain.config.credential_bindings import CREDENTIAL_BINDINGS
+from winter_fleet.hub.domain.config.credential_naming import (
     CredentialBindingUnsupported,
     CredentialForgeMismatch,
     CredentialId,
     CredentialUnavailable,
     credential_lock,
 )
-from blizzard.hub.domain.config.credential_resolution import (
+from winter_fleet.hub.domain.config.credential_resolution import (
     CredentialCapabilityMissing,
     CredentialChoice,
     FieldMovedToCredential,
@@ -33,33 +33,33 @@ from blizzard.hub.domain.config.credential_resolution import (
     token_authority,
     token_credential_draft,
 )
-from blizzard.hub.domain.config.credentials import (
+from winter_fleet.hub.domain.config.credentials import (
     ConfiguredCredential,
     CredentialDraft,
 )
-from blizzard.hub.domain.config.errors import ConfigFieldError
-from blizzard.hub.domain.config.forges import ConfiguredForge, ForgeFields, ForgeId, forge_lock
-from blizzard.hub.domain.config.landing_policies import POLICY_CAPABILITIES
-from blizzard.hub.domain.config.references import (
+from winter_fleet.hub.domain.config.errors import ConfigFieldError
+from winter_fleet.hub.domain.config.forges import ConfiguredForge, ForgeFields, ForgeId, forge_lock
+from winter_fleet.hub.domain.config.landing_policies import POLICY_CAPABILITIES
+from winter_fleet.hub.domain.config.references import (
     NamedFacts,
     require_binding_usable,
     require_repository_references,
     require_work_source_references,
 )
-from blizzard.hub.domain.config.repositories import (
+from winter_fleet.hub.domain.config.repositories import (
     ConfiguredRepository,
     RepositoryEdit,
     RepositoryFields,
     RepositoryId,
 )
-from blizzard.hub.domain.config.secrets import SecretMetadata
-from blizzard.hub.domain.config.work_sources import (
+from winter_fleet.hub.domain.config.secrets import SecretMetadata
+from winter_fleet.hub.domain.config.work_sources import (
     ConfiguredWorkSource,
     WorkSourceEdit,
     WorkSourceFields,
     WorkSourceId,
 )
-from blizzard.hub.domain.kernel.slugs import SLUG_MAX
+from winter_fleet.hub.domain.kernel.slugs import SLUG_MAX
 
 _AT = datetime(2026, 11, 13, 9, 0, tzinfo=UTC)
 _CTX = ChangeContext(actor="ops", door=Door.API)

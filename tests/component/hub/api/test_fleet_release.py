@@ -12,23 +12,23 @@ from typing import Any
 import httpx2
 import pytest
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.hub_event_types import HubEventType
-from blizzard.hub.domain.execution.auth.route import ROUTE_TOKEN_ENFORCE
-from blizzard.runner.harness.adapter import WorkerHandle
-from blizzard.runner.hub.client import HubClientError
-from blizzard.runner.hub.internal.http_hub import chunk_state
-from blizzard.runner.hub.node_steps import envelope_of
-from blizzard.runner.loop.steps import BindingRecovery, Fill
-from blizzard.runner.node_steps.chunk_state import ChunkState
-from blizzard.runner.node_steps.envelope import Envelope
-from blizzard.wire.chunk import CHUNK_NOT_FOUND, ChunkStatusView
-from blizzard.wire.envelope import NodeEnvelope
-from blizzard.wire.release import RELEASE_REFUSAL, ReleaseProblem
-from blizzard.wire.route import ROUTE_NOT_HELD, RouteNotHeldProblem
 from tests.support.runner_fakes import FakeHarness, FakeHub, FakeProbe, FakeProvider, make_context, make_store
 from tests.support.scaffolding import HubHarness, build_hub, emitted_events, pointer_token, report_escalation
 from tests.support.takeover_unit import record_requeue_in_unit
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.hub_event_types import HubEventType
+from winter_fleet.hub.domain.execution.auth.route import ROUTE_TOKEN_ENFORCE
+from winter_fleet.runner.harness.adapter import WorkerHandle
+from winter_fleet.runner.hub.client import HubClientError
+from winter_fleet.runner.hub.internal.http_hub import chunk_state
+from winter_fleet.runner.hub.node_steps import envelope_of
+from winter_fleet.runner.loop.steps import BindingRecovery, Fill
+from winter_fleet.runner.node_steps.chunk_state import ChunkState
+from winter_fleet.runner.node_steps.envelope import Envelope
+from winter_fleet.wire.chunk import CHUNK_NOT_FOUND, ChunkStatusView
+from winter_fleet.wire.envelope import NodeEnvelope
+from winter_fleet.wire.release import RELEASE_REFUSAL, ReleaseProblem
+from winter_fleet.wire.route import ROUTE_NOT_HELD, RouteNotHeldProblem
 
 _GRAPH_YAML = """
 name: two-step

@@ -10,10 +10,6 @@ from pathlib import Path
 
 from sqlalchemy import insert, select
 
-from blizzard.foundation.ids import Id, IdPrefix
-from blizzard.hub.domain.garden.findings.model import FindingExitService, IReadFindingRepository
-from blizzard.hub.store import schema as s
-from blizzard.hub.store.internal.finding_store import FindingStore
 from tests.support.finding_units import seed_fact
 from tests.support.garden_delivery_world import (
     _EPOCH,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.garden_delivery_world
@@ -40,6 +36,10 @@ from tests.support.scaffolding import (
     seed_lease,
     stamp,
 )
+from winter_fleet.foundation.ids import Id, IdPrefix
+from winter_fleet.hub.domain.garden.findings.model import FindingExitService, IReadFindingRepository
+from winter_fleet.hub.store import schema as s
+from winter_fleet.hub.store.internal.finding_store import FindingStore
 
 
 def _seed_finding(

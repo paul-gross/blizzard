@@ -6,13 +6,13 @@ from unittest.mock import Mock
 
 import pytest
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.hub.domain.chunk.errors import ChunkNotFound
-from blizzard.hub.domain.chunk.model import EscalationFact
-from blizzard.hub.domain.chunk.ports.decisions import DecisionWrite
-from blizzard.hub.domain.execution.decisions import NotEscalated, RequeueService
 from tests.support.completion_facts import AT_BUILD, CHUNK, GRAPH, T1, arrived_at, decision_fact
 from tests.support.fake_transactions import FakeTransactions
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.hub.domain.chunk.errors import ChunkNotFound
+from winter_fleet.hub.domain.chunk.model import EscalationFact
+from winter_fleet.hub.domain.chunk.ports.decisions import DecisionWrite
+from winter_fleet.hub.domain.execution.decisions import NotEscalated, RequeueService
 
 
 def _service(**collaborators: Any) -> RequeueService:

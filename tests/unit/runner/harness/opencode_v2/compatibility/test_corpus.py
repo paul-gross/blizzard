@@ -10,12 +10,13 @@ from typing import cast
 
 import pytest
 
-from blizzard.runner.harness.admission import classification_of_manifest
-from blizzard.runner.harness.compatibility import CompatibilityClassification
-from blizzard.runner.harness.internal.committed_corpus import CommittedCorpus
-from blizzard.runner.harness.json_value import JsonObject, JsonValue
-from blizzard.runner.harness.opencode_v2.client import OpenCodeServiceClient
-from blizzard.runner.harness.opencode_v2.compatibility.proof import (
+from tests.support.opencode_v2_fakes import REGISTRATION, FakeService, FakeTransport
+from winter_fleet.runner.harness.admission import classification_of_manifest
+from winter_fleet.runner.harness.compatibility import CompatibilityClassification
+from winter_fleet.runner.harness.internal.committed_corpus import CommittedCorpus
+from winter_fleet.runner.harness.json_value import JsonObject, JsonValue
+from winter_fleet.runner.harness.opencode_v2.client import OpenCodeServiceClient
+from winter_fleet.runner.harness.opencode_v2.compatibility.proof import (
     as_object,
     event_session,
     final_assistant_text,
@@ -23,10 +24,9 @@ from blizzard.runner.harness.opencode_v2.compatibility.proof import (
     part_state,
     tool_parts,
 )
-from blizzard.runner.harness.opencode_v2.compatibility.rows import DEGRADABLE_ROWS, ROW_ROSTER
-from blizzard.runner.harness.opencode_v2.transport import ServiceRequest
-from blizzard.runner.harness.opencode_v2.version import ADMITTED_OPENCODE_V2_RANGE
-from tests.support.opencode_v2_fakes import REGISTRATION, FakeService, FakeTransport
+from winter_fleet.runner.harness.opencode_v2.compatibility.rows import DEGRADABLE_ROWS, ROW_ROSTER
+from winter_fleet.runner.harness.opencode_v2.transport import ServiceRequest
+from winter_fleet.runner.harness.opencode_v2.version import ADMITTED_OPENCODE_V2_RANGE
 
 _CORPUS = CommittedCorpus()
 _VERSIONS = sorted(version for version in _CORPUS.versions("opencode") if version in ADMITTED_OPENCODE_V2_RANGE)

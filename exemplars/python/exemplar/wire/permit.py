@@ -8,11 +8,11 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, StringConstraints
 
-from blizzard.foundation.unrecognized import Unrecognized
-from blizzard.wire.problem import ProblemDetails
-from blizzard.wire.vocabulary import OPEN
 from exemplar.foundation.permits import PermitState, PermitVerb
 from exemplar.wire.base import ResponseModel
+from winter_fleet.foundation.unrecognized import Unrecognized
+from winter_fleet.wire.problem import ProblemDetails
+from winter_fleet.wire.vocabulary import OPEN
 
 _Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 

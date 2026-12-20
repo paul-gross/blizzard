@@ -6,8 +6,8 @@ from __future__ import annotations
 import pytest
 import sqlalchemy as sa
 
-from blizzard.runner.store.internal.row_transfer import in_reference_order, remapped
-from blizzard.runner.transfer.rows import DanglingReference, RowCopy
+from winter_fleet.runner.store.internal.row_transfer import in_reference_order, remapped
+from winter_fleet.runner.transfer.rows import DanglingReference, RowCopy
 
 
 def _table(metadata: sa.MetaData, name: str, **refers: str) -> sa.Table:

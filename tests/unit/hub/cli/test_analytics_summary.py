@@ -14,10 +14,10 @@ import httpx2
 import pytest
 from click.testing import CliRunner
 
-from blizzard.hub.cli import hub as hub_group
-from blizzard.hub.cli.analytics import named_key
-from blizzard.wire.analytics import AnalyticsCountView
 from tests.support.worker_http import bind_stubs
+from winter_fleet.hub.cli import hub as hub_group
+from winter_fleet.hub.cli.analytics import named_key
+from winter_fleet.wire.analytics import AnalyticsCountView
 
 
 class _FakeResponse:

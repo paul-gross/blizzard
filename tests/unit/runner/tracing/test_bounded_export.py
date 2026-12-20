@@ -5,8 +5,8 @@ from collections.abc import Sequence
 
 import pytest
 
-from blizzard.foundation.trace_spans import FinishedSpan
-from blizzard.runner.tracing.bounded_export import BoundedTraceExporter
+from winter_fleet.foundation.trace_spans import FinishedSpan
+from winter_fleet.runner.tracing.bounded_export import BoundedTraceExporter
 
 
 class HeldExporter:

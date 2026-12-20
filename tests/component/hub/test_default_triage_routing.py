@@ -12,12 +12,12 @@ from pathlib import Path
 import httpx2
 import pytest
 
-from blizzard.hub.documents import YAML_CODEC
-from blizzard.hub.domain.graph.authoring import GraphMintService
-from blizzard.hub.domain.graph.model import IReadGraphRepository
-from blizzard.hub.graph_sync import GraphReconciliation, GraphSyncStatus
-from blizzard.hub.graphs import PACKAGED
 from tests.support.scaffolding import HubHarness, build_hub, pointer_token, report_lease
+from winter_fleet.hub.documents import YAML_CODEC
+from winter_fleet.hub.domain.graph.authoring import GraphMintService
+from winter_fleet.hub.domain.graph.model import IReadGraphRepository
+from winter_fleet.hub.graph_sync import GraphReconciliation, GraphSyncStatus
+from winter_fleet.hub.graphs import PACKAGED
 
 
 def _reconciled_hub(tmp_path: Path):

@@ -12,14 +12,6 @@ from typing import cast
 
 import pytest
 
-from blizzard.auth_core import Role
-from blizzard.foundation.migration_source import MigrationSource
-from blizzard.hub.api.analytics import chunk_spend_ndjson_lines
-from blizzard.hub.domain.chunk.model import UsageFact, UsageTotal, WorkRef, decide_close_enqueue
-from blizzard.hub.domain.chunk.ports.fence import EpochAdmission
-from blizzard.hub.domain.chunk.ports.movement import IReadChunkMovementRepository, IWriteChunkMovementRepository
-from blizzard.hub.domain.kernel.pagination import encode_cursor
-from blizzard.hub.domain.observability.analytics.operational import IReadOperationalAnalytics, OperationalCriteria
 from tests.support.analytics_spend_world import (
     _GRAPH_YAML,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.analytics_spend_world
     _cookie,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.analytics_spend_world
@@ -37,6 +29,14 @@ from tests.support.scaffolding import (
     seed_session,
     seed_user,
 )
+from winter_fleet.auth_core import Role
+from winter_fleet.foundation.migration_source import MigrationSource
+from winter_fleet.hub.api.analytics import chunk_spend_ndjson_lines
+from winter_fleet.hub.domain.chunk.model import UsageFact, UsageTotal, WorkRef, decide_close_enqueue
+from winter_fleet.hub.domain.chunk.ports.fence import EpochAdmission
+from winter_fleet.hub.domain.chunk.ports.movement import IReadChunkMovementRepository, IWriteChunkMovementRepository
+from winter_fleet.hub.domain.kernel.pagination import encode_cursor
+from winter_fleet.hub.domain.observability.analytics.operational import IReadOperationalAnalytics, OperationalCriteria
 
 #: Every route this module holds to the auth triad — one list, three sweeps over it.
 _ROUTES = [

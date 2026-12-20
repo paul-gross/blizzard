@@ -1,4 +1,4 @@
-"""``blizzard dev check-invariants`` against running daemons — the client mode (unit tier).
+"""``winter-fleet dev check-invariants`` against running daemons — the client mode (unit tier).
 
 The daemons are a canned transport; the offline mode's own coverage lives in ``tests/unit/cli/test_cli.py``."""
 
@@ -11,15 +11,15 @@ import click
 import httpx2
 import pytest
 
-from blizzard.cli import operator_trace
-from blizzard.cli.dev import check_invariants_cmd
-from blizzard.cli.main import blizzard
-from blizzard.foundation.operator_sessions.internal.session_file import SessionFile
-from blizzard.foundation.trace_ids import parse_traceparent
-from blizzard.hub.cli.collaborators import HubCliCollaborators
-from blizzard.hub.cli.session_service import SessionService
-from blizzard.wire.invariants import INVARIANTS_IN_PROGRESS
 from tests.support.worker_http import bind_transport
+from winter_fleet.cli import operator_trace
+from winter_fleet.cli.dev import check_invariants_cmd
+from winter_fleet.cli.main import blizzard
+from winter_fleet.foundation.operator_sessions.internal.session_file import SessionFile
+from winter_fleet.foundation.trace_ids import parse_traceparent
+from winter_fleet.hub.cli.collaborators import HubCliCollaborators
+from winter_fleet.hub.cli.session_service import SessionService
+from winter_fleet.wire.invariants import INVARIANTS_IN_PROGRESS
 
 HUB = "http://hub.example"
 HOST = "http://host.example"

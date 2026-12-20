@@ -11,17 +11,17 @@ from typing import cast
 import pytest
 from sqlalchemy.exc import OperationalError
 
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.foundation.tokens import TokenHash
-from blizzard.hub.domain.runners.registration import (
+from tests.support.scaffolding import HubHarness, build_hub, hub_store_connections, migrated_hub_at, runner_token
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.foundation.tokens import TokenHash
+from winter_fleet.hub.domain.runners.registration import (
     IReadRunnerRegistry,
     IWriteRunnerRegistry,
     RunnerAddition,
     TokenRotation,
 )
-from blizzard.hub.store.internal.hub_scoped_reads import HubScopedReads
-from blizzard.hub.store.internal.runner_registry_store import RunnerRegistryStore, locked_token_hash
-from tests.support.scaffolding import HubHarness, build_hub, hub_store_connections, migrated_hub_at, runner_token
+from winter_fleet.hub.store.internal.hub_scoped_reads import HubScopedReads
+from winter_fleet.hub.store.internal.runner_registry_store import RunnerRegistryStore, locked_token_hash
 
 
 def _enroll(hub: HubHarness) -> str:

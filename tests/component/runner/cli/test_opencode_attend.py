@@ -1,4 +1,4 @@
-"""``blizzard runner opencode attend`` closes its command container before it hands the process to the attended
+"""``winter-fleet runner opencode attend`` closes its command container before it hands the process to the attended
 binary, and a binary it cannot run still answers ``cannot run`` with exit 1."""
 
 from __future__ import annotations
@@ -11,12 +11,12 @@ from typing import Any
 import pytest
 from click.testing import CliRunner
 
-from blizzard.cli import command_root
-from blizzard.runner.cli import runner as runner_group
-from blizzard.runner.cli.children import RunnerCliCollaborators
-from blizzard.runner.harness.opencode_v2.request import METADATA_KEY
 from tests.support.opencode_v2_session_service import REGISTRATION, SessionService, SessionTransport
 from tests.support.worker_http import bind_local_only
+from winter_fleet.cli import command_root
+from winter_fleet.runner.cli import runner as runner_group
+from winter_fleet.runner.cli.children import RunnerCliCollaborators
+from winter_fleet.runner.harness.opencode_v2.request import METADATA_KEY
 
 
 def _register_service(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:

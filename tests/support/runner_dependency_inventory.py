@@ -5,26 +5,26 @@ not refusal declarations. Names identify callables, not parameter bindings or
 closure values; changes to those still require separate inspection.
 """
 
-ANNOTATE = "blizzard.hub.app._annotate_chunk"
-REQUEST_CONFIG = "blizzard.hub.app._bind_request_config"
-PROCESS = "blizzard.hub.api.resolution.process_request"
-MACHINE = "blizzard.hub.api.auth.machine_credentials"
-CONFIG_SERVICES = "blizzard.hub.api.request_config.request_config_services"
+ANNOTATE = "winter_fleet.hub.app._annotate_chunk"
+REQUEST_CONFIG = "winter_fleet.hub.app._bind_request_config"
+PROCESS = "winter_fleet.hub.api.resolution.process_request"
+MACHINE = "winter_fleet.hub.api.auth.machine_credentials"
+CONFIG_SERVICES = "winter_fleet.hub.api.request_config.request_config_services"
 TENANT = {
     ANNOTATE,
     MACHINE,
-    "blizzard.hub.api.auth_session.resolve_tenant",
-    "blizzard.hub.api.auth_session.tenant_bound",
-    "blizzard.hub.api.auth_session.tenant_request",
+    "winter_fleet.hub.api.auth_session.resolve_tenant",
+    "winter_fleet.hub.api.auth_session.tenant_bound",
+    "winter_fleet.hub.api.auth_session.tenant_request",
 }
-RUNNER = TENANT | {"blizzard.hub.api.auth.require_runner_principal"}
-LIVE_SETTINGS = "blizzard.hub.api.fleet._live_settings"
+RUNNER = TENANT | {"winter_fleet.hub.api.auth.require_runner_principal"}
+LIVE_SETTINGS = "winter_fleet.hub.api.fleet._live_settings"
 FLEET_REQUEST = RUNNER | {
     LIVE_SETTINGS,
-    "blizzard.hub.api.fleet.FleetRequest.of",
-    "blizzard.hub.api.request_config.request_config",
+    "winter_fleet.hub.api.fleet.FleetRequest.of",
+    "winter_fleet.hub.api.request_config.request_config",
 }
-HOST = TENANT | {"blizzard.hub.api.auth.require_host_principal"}
+HOST = TENANT | {"winter_fleet.hub.api.auth.require_host_principal"}
 
 # Keys are the hub's effective route paths, not client-side parameter names.
 GROUPS = [
@@ -53,7 +53,7 @@ POST /api/fleet/queue/peek
 """,
     ),
     (
-        RUNNER | {"blizzard.hub.api.fleet.AnalyticsWindow.of"},
+        RUNNER | {"winter_fleet.hub.api.fleet.AnalyticsWindow.of"},
         """
 GET /api/fleet/chunks/{chunk_id}/analytics/counts/agent-types
 GET /api/fleet/chunks/{chunk_id}/analytics/counts/files
@@ -83,10 +83,10 @@ POST /api/fleet/runners
 """,
     ),
     (
-        {ANNOTATE, MACHINE, "blizzard.hub.api.idp.idp_enabled"},
+        {ANNOTATE, MACHINE, "winter_fleet.hub.api.idp.idp_enabled"},
         "GET /api/auth/authorize",
     ),
-    ({ANNOTATE, "blizzard.hub.api.idp.idp_enabled"}, "GET /api/auth/jwks.json"),
+    ({ANNOTATE, "winter_fleet.hub.api.idp.idp_enabled"}, "GET /api/auth/jwks.json"),
     ({ANNOTATE}, "GET /api/me"),
     ({ANNOTATE, MACHINE}, "GET /api/fleet/identity"),
     (
@@ -103,17 +103,17 @@ POST /api/fleet/host/runners/{runner_id}/retire
         TENANT
         | {
             LIVE_SETTINGS,
-            "blizzard.hub.api.auth.require_runner_principal_even_if_retired",
-            "blizzard.hub.api.fleet.FleetRequest.of_even_if_retired",
-            "blizzard.hub.api.request_config.request_config",
+            "winter_fleet.hub.api.auth.require_runner_principal_even_if_retired",
+            "winter_fleet.hub.api.fleet.FleetRequest.of_even_if_retired",
+            "winter_fleet.hub.api.request_config.request_config",
         },
         "POST /api/fleet/routes",
     ),
     (
         TENANT
         | {
-            "blizzard.hub.api.auth.reject_runner_principal",
-            "blizzard.hub.api.auth_session.require.<locals>._dependency",
+            "winter_fleet.hub.api.auth.reject_runner_principal",
+            "winter_fleet.hub.api.auth_session.require.<locals>._dependency",
         },
         "POST /api/hosts",
     ),

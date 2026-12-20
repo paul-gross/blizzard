@@ -14,7 +14,7 @@ from collections.abc import Sequence
 import sqlalchemy as sa
 from alembic import op
 
-from blizzard.foundation.store.utc import UtcDateTime
+from winter_fleet.foundation.store.utc import UtcDateTime
 
 revision: str = "20261015_0900_permits"
 down_revision: str | None = "20261030_0900_park_wait"

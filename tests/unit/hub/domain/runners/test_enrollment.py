@@ -11,10 +11,10 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any, cast
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.tokens import TokenHash
-from blizzard.hub.domain.runners.enrollment import RunnerEnrollmentService
-from blizzard.hub.domain.runners.registration import IWriteRunnerRegistry, RunnerRegistration, TokenRotation
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.tokens import TokenHash
+from winter_fleet.hub.domain.runners.enrollment import RunnerEnrollmentService
+from winter_fleet.hub.domain.runners.registration import IWriteRunnerRegistry, RunnerRegistration, TokenRotation
 
 _T0 = datetime(2026, 1, 1, tzinfo=UTC)
 
@@ -89,7 +89,7 @@ def test_enroll_mints_a_different_token_each_call() -> None:
 
 def test_re_enroll_rotates_the_stored_hash() -> None:
     """Two enrolls for the same runner append two writes; the second is what the store
-    ends up holding (an overwrite, not an append-only fact — see `src/blizzard/hub/domain/runners/registration.py`)."""
+    ends up holding (an overwrite, not an append-only fact — see `src/winter_fleet/hub/domain/runners/registration.py`)."""
     clock = FixedClock(instant=_T0)
     registry = _FakeRegistry()
     service = RunnerEnrollmentService(registry=_as_write_registry(registry), served_projects=_NoProjects(), clock=clock)

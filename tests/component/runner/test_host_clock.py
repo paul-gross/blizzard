@@ -11,16 +11,16 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from blizzard.foundation.clock import ControlledClock, IClock, SystemClock
-from blizzard.runner.app import build_hosted_app
-from blizzard.runner.config import RunnerConfig
-from blizzard.runner.host_config import BuiltRunner
-from blizzard.runner.host_layout import HostLayout
-from blizzard.runner.host_root import OpenedHost
 from tests.support.composed_host import config_of, host_get, open_host, runner_get
 from tests.support.host_files import host_config_of
 from tests.support.runner_fakes import migrated_store_at
 from tests.support.standalone import standalone_runner
+from winter_fleet.foundation.clock import ControlledClock, IClock, SystemClock
+from winter_fleet.runner.app import build_hosted_app
+from winter_fleet.runner.config import RunnerConfig
+from winter_fleet.runner.host_config import BuiltRunner
+from winter_fleet.runner.host_layout import HostLayout
+from winter_fleet.runner.host_root import OpenedHost
 
 _RUNNERS = ("rn_a", "rn_b")
 _FENCED = {"BLIZZARD_CLOCK": "controlled", "BLIZZARD_CLOCK_FENCE": "1"}

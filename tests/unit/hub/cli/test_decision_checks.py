@@ -8,8 +8,8 @@ from collections.abc import Mapping, Sequence
 import httpx2
 import pytest
 
-from blizzard.hub.cli import hub as hub_group
 from tests.support.worker_http import bind_stubs
+from winter_fleet.hub.cli import hub as hub_group
 
 
 def _ok(body: object) -> httpx2.Response:

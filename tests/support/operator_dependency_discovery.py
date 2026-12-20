@@ -12,16 +12,16 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import Any
 
-from blizzard.auth_core import Permission
-from blizzard.hub.api import auth_session, flag_guard
-from blizzard.hub.auth.memberships import MEMBERSHIP_ROLES
-from blizzard.hub.auth.permissions import expand
 from tests.support.handler_applicability import transitive_dispatch
 from tests.support.runner_refusal_discovery import route_inventory
+from winter_fleet.auth_core import Permission
+from winter_fleet.hub.api import auth_session, flag_guard
+from winter_fleet.hub.auth.memberships import MEMBERSHIP_ROLES
+from winter_fleet.hub.auth.permissions import expand
 
 Operation = tuple[str, str]
 
-_PROJECT_REQUIRED_HANDLER = "blizzard.hub.api.project_params.refuse_project_required"
+_PROJECT_REQUIRED_HANDLER = "winter_fleet.hub.api.project_params.refuse_project_required"
 _PERMISSION_GATES: tuple[tuple[Any, tuple[str, ...]], ...] = (
     (auth_session.require, ("permission",)),
     (auth_session.require_either, ("permission", "alternative")),

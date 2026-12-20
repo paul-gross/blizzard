@@ -2,10 +2,10 @@
 
 import pytest
 
-from blizzard.foundation.escalation_causes import EscalationCause
-from blizzard.hub.domain.actions.effects import ActionEscalation, MissingCapability
-from blizzard.hub.domain.config.capabilities import Capability
-from blizzard.hub.domain.config.repositories import RepositoryId
+from winter_fleet.foundation.escalation_causes import EscalationCause
+from winter_fleet.hub.domain.actions.effects import ActionEscalation, MissingCapability
+from winter_fleet.hub.domain.config.capabilities import Capability
+from winter_fleet.hub.domain.config.repositories import RepositoryId
 
 _REPOSITORY = RepositoryId("re_widget")
 

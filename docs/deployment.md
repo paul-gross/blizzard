@@ -6,13 +6,13 @@ linked, never restated.
 
 ## The colocated topology
 
-Hub and runner are two personalities of the one `blizzard` wheel — no version skew between them, no Node at install or
-runtime. Colocation is a choice, not a constraint — a runner on another machine points at the hub the same way
+Hub and runner are two personalities of the one `winter-fleet` wheel — no version skew between them, no Node at install
+or runtime. Colocation is a choice, not a constraint — a runner on another machine points at the hub the same way
 ([`docs/remote-runner.md`](./remote-runner.md)).
 
-The hub, `blizzard-hub host`, serves the fleet's HTTP API, SSE, and the embedded mission-control board, and alone holds
-the forge base URL and work-source credentials — never the runner. The supervisor, `blizzard-runner host`, is the
-stateless `REAP → PULL → FILL → ADVANCE` loop behind a machine-local API; it reaches the hub outbound-only with the
+The hub, `winter-fleet hub host`, serves the fleet's HTTP API, SSE, and the embedded mission-control board, and alone
+holds the forge base URL and work-source credentials — never the runner. The supervisor, `winter-fleet runner host`, is
+the stateless `REAP → PULL → FILL → ADVANCE` loop behind a machine-local API; it reaches the hub outbound-only with the
 bearer token the hub issued when it added the runner ([`docs/deployment/runner-auth.md`](./deployment/runner-auth.md)),
 so it keeps working while the hub is briefly unreachable. Each daemon owns its own embedded store; neither opens the
 other's.
@@ -20,8 +20,8 @@ other's.
 The units are [`packaging/systemd/`](../packaging/systemd/)'s `blizzard-hub.service` and `blizzard-runner.service`;
 under them both daemons survive a crash or reboot with nothing lost and nothing worked twice.
 
-Exactly one hub process serves a store at a time — never two `blizzard-hub host` instances, load-balanced or otherwise,
-against the same database. blizzard-context's
+Exactly one hub process serves a store at a time — never two `winter-fleet hub host` instances, load-balanced or
+otherwise, against the same database. blizzard-context's
 [`architecture/system-shape/exclusive-writes.md`](https://github.com/paul-gross/blizzard-context/blob/master/architecture/system-shape/exclusive-writes.md)
 owns what that assumption still costs.
 

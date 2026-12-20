@@ -18,13 +18,13 @@ from typing import Annotated, Any, Literal, cast, get_args, get_origin
 import pytest
 from pydantic import BaseModel
 
-from blizzard.foundation.unrecognized import Unrecognized
-from blizzard.tools.compat.surfaces.wire import is_any_operation, reachable_schemas
-from blizzard.wire.vocabulary import OPEN, DeclaredClosed, OpenVocabulary, ToleratedRequestVocabulary
 from tests.support.repo_files import repo_root
+from winter_fleet.foundation.unrecognized import Unrecognized
+from winter_fleet.tools.compat.surfaces.wire import is_any_operation, reachable_schemas
+from winter_fleet.wire.vocabulary import OPEN, DeclaredClosed, OpenVocabulary, ToleratedRequestVocabulary
 
 _REPO_ROOT = repo_root()
-_SRC = _REPO_ROOT / "src" / "blizzard"
+_SRC = _REPO_ROOT / "src" / "winter_fleet"
 _DOCUMENTS = (_REPO_ROOT / "openapi" / "hub.openapi.json", _REPO_ROOT / "openapi" / "runner.openapi.json")
 #: The runner's client side: every module that parses a hub response into a typed model.
 _CLIENT_ROOTS = (
@@ -206,9 +206,9 @@ def vocabulary_violations(response_only: set[type[BaseModel]], universe: Iterabl
 
 def _blizzard_models() -> list[type[BaseModel]]:
     """Every pydantic model the two apps and the runner's client side define, once all of them are imported."""
-    from blizzard.cli.config_inputs import packaged_flag_registry
-    from blizzard.hub.app import create_app_for_export as build_hub_app
-    from blizzard.runner.app import create_app_for_export as build_runner_app
+    from winter_fleet.cli.config_inputs import packaged_flag_registry
+    from winter_fleet.hub.app import create_app_for_export as build_hub_app
+    from winter_fleet.runner.app import create_app_for_export as build_runner_app
 
     registry = packaged_flag_registry()
     build_hub_app(registry)
@@ -221,7 +221,7 @@ def _blizzard_models() -> list[type[BaseModel]]:
     while pending:
         model = pending.pop()
         pending.extend(model.__subclasses__())
-        if model.__module__.startswith("blizzard.") and model.__pydantic_generic_metadata__["origin"] is None:
+        if model.__module__.startswith("winter_fleet.") and model.__pydantic_generic_metadata__["origin"] is None:
             models.append(model)
     return models
 

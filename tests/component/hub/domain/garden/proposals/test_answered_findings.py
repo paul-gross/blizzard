@@ -7,16 +7,6 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from pathlib import Path
 
-from blizzard.foundation.garden_proposals import (
-    GardenProposalClosureKind,
-    GardenProposalItemOutcome,
-    GardenProposalOrigin,
-)
-from blizzard.hub.domain.chunk.model import Chunk, WorkRef
-from blizzard.hub.domain.garden.proposals.resolution import AnsweredFindingsReader
-from blizzard.hub.store.internal.finding_store import FindingStore
-from blizzard.hub.store.internal.garden_proposal_closure_store import insert_garden_proposal_closure_row
-from blizzard.hub.store.internal.garden_proposal_store import GardenProposalStore
 from tests.support.scaffolding import (
     HubHarness,
     build_hub,
@@ -25,6 +15,16 @@ from tests.support.scaffolding import (
     hub_store_connections,
     seed_scope,
 )
+from winter_fleet.foundation.garden_proposals import (
+    GardenProposalClosureKind,
+    GardenProposalItemOutcome,
+    GardenProposalOrigin,
+)
+from winter_fleet.hub.domain.chunk.model import Chunk, WorkRef
+from winter_fleet.hub.domain.garden.proposals.resolution import AnsweredFindingsReader
+from winter_fleet.hub.store.internal.finding_store import FindingStore
+from winter_fleet.hub.store.internal.garden_proposal_closure_store import insert_garden_proposal_closure_row
+from winter_fleet.hub.store.internal.garden_proposal_store import GardenProposalStore
 
 _NOW = datetime(2026, 9, 2, 12, 0, 0, tzinfo=UTC)
 

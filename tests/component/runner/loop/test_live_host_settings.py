@@ -13,38 +13,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine
 from structlog.testing import capture_logs
 
-import blizzard.runner.loop_wiring as loop_wiring
-from blizzard.foundation.clock import SystemClock
-from blizzard.foundation.settings_record.vocabulary import Change
-from blizzard.foundation.sweep_passes import SweepPassOutcome
-from blizzard.foundation.trace_export.config import TracingConfig
-from blizzard.runner.app import build_hosted_app
-from blizzard.runner.auth.session import SessionLength
-from blizzard.runner.cli.runtime import tick_interval
-from blizzard.runner.composition import HostProcess
-from blizzard.runner.config_keys import HOST_REGISTRY
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.host_config import BuiltRunner, HostConfig
-from blizzard.runner.host_records_live import HostRecordsReconcile
-from blizzard.runner.host_root import OpenedHost
-from blizzard.runner.host_settings_reader import HostSettingsInForce, HostSettingsReader
-from blizzard.runner.hosting.service import IHostRunnerHub
-from blizzard.runner.hub.identity import RunnerIdentity
-from blizzard.runner.leases.activity import LocalLeaseService
-from blizzard.runner.leases.model import NewLease
-from blizzard.runner.lifecycle.identity_check import IdentityCheck
-from blizzard.runner.loop.context import LoopContext
-from blizzard.runner.loop.step_passes import HostPassStepper
-from blizzard.runner.loop.wake import WakeSignal, WakeSignals
-from blizzard.runner.loop_wiring import LoopContextFactory, ResumeMarking, with_loop_context
-from blizzard.runner.process.child_env import ToolProfileHolder
-from blizzard.runner.settings.authoring import HostSettingsAuthoring
-from blizzard.runner.settings_reader import RunnerSettingsReader
-from blizzard.runner.store.internal.identity_store import RunnerIdentityStore
-from blizzard.runner.stores import HostStores
-from blizzard.runner.tracing.receiving import TelemetryReceiver
-from blizzard.runner.tracing.replay import LeaseTraceReplay
+import winter_fleet.runner.loop_wiring as loop_wiring
 from tests.support.composed_host import (
     build_host_process,
     config_of,
@@ -66,6 +35,37 @@ from tests.support.runner_fakes import make_store
 from tests.support.runner_mint import new_mint
 from tests.support.runner_units import host_settings_unit, transactions_over
 from tests.support.straddle import read_straddling
+from winter_fleet.foundation.clock import SystemClock
+from winter_fleet.foundation.settings_record.vocabulary import Change
+from winter_fleet.foundation.sweep_passes import SweepPassOutcome
+from winter_fleet.foundation.trace_export.config import TracingConfig
+from winter_fleet.runner.app import build_hosted_app
+from winter_fleet.runner.auth.session import SessionLength
+from winter_fleet.runner.cli.runtime import tick_interval
+from winter_fleet.runner.composition import HostProcess
+from winter_fleet.runner.config_keys import HOST_REGISTRY
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.host_config import BuiltRunner, HostConfig
+from winter_fleet.runner.host_records_live import HostRecordsReconcile
+from winter_fleet.runner.host_root import OpenedHost
+from winter_fleet.runner.host_settings_reader import HostSettingsInForce, HostSettingsReader
+from winter_fleet.runner.hosting.service import IHostRunnerHub
+from winter_fleet.runner.hub.identity import RunnerIdentity
+from winter_fleet.runner.leases.activity import LocalLeaseService
+from winter_fleet.runner.leases.model import NewLease
+from winter_fleet.runner.lifecycle.identity_check import IdentityCheck
+from winter_fleet.runner.loop.context import LoopContext
+from winter_fleet.runner.loop.step_passes import HostPassStepper
+from winter_fleet.runner.loop.wake import WakeSignal, WakeSignals
+from winter_fleet.runner.loop_wiring import LoopContextFactory, ResumeMarking, with_loop_context
+from winter_fleet.runner.process.child_env import ToolProfileHolder
+from winter_fleet.runner.settings.authoring import HostSettingsAuthoring
+from winter_fleet.runner.settings_reader import RunnerSettingsReader
+from winter_fleet.runner.store.internal.identity_store import RunnerIdentityStore
+from winter_fleet.runner.stores import HostStores
+from winter_fleet.runner.tracing.receiving import TelemetryReceiver
+from winter_fleet.runner.tracing.replay import LeaseTraceReplay
 
 
 def _host(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, top: str = "") -> HostProcess:

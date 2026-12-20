@@ -6,10 +6,10 @@ from __future__ import annotations
 from dataclasses import replace
 from datetime import UTC, datetime
 
-from blizzard.foundation.run_mode import RunMode
-from blizzard.hub.domain.cadence.kept_by import KeptBy, kept_by
-from blizzard.hub.domain.cadence.model import Cadence, Chore, ChoreSpec, Rhythm, ScopeSelection
-from blizzard.hub.domain.garden.routines import Routine
+from winter_fleet.foundation.run_mode import RunMode
+from winter_fleet.hub.domain.cadence.kept_by import KeptBy, kept_by
+from winter_fleet.hub.domain.cadence.model import Cadence, Chore, ChoreSpec, Rhythm, ScopeSelection
+from winter_fleet.hub.domain.garden.routines import Routine
 
 _AT = datetime(2026, 11, 2, 12, tzinfo=UTC)
 _PROJECT = "proj_test"

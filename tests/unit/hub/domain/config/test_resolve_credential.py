@@ -9,10 +9,10 @@ from datetime import UTC, datetime
 
 import pytest
 
-from blizzard.hub.domain.config.changes import ChangeContext, Door
-from blizzard.hub.domain.config.credential_bindings import CREDENTIAL_BINDINGS
-from blizzard.hub.domain.config.credential_naming import CredentialId
-from blizzard.hub.domain.config.credentials import (
+from winter_fleet.hub.domain.config.changes import ChangeContext, Door
+from winter_fleet.hub.domain.config.credential_bindings import CREDENTIAL_BINDINGS
+from winter_fleet.hub.domain.config.credential_naming import CredentialId
+from winter_fleet.hub.domain.config.credentials import (
     ConfiguredCredential,
     CredentialDraft,
     CredentialSlug,
@@ -21,10 +21,10 @@ from blizzard.hub.domain.config.credentials import (
     ResolvedCredential,
     resolve_credential,
 )
-from blizzard.hub.domain.config.forges import ForgeId
-from blizzard.hub.domain.config.repositories import ConfiguredRepository, RepositoryFields
-from blizzard.hub.domain.config.work_sources import ConfiguredWorkSource, WorkSourceFields
-from blizzard.hub.domain.kernel.transactions import Transaction
+from winter_fleet.hub.domain.config.forges import ForgeId
+from winter_fleet.hub.domain.config.repositories import ConfiguredRepository, RepositoryFields
+from winter_fleet.hub.domain.config.work_sources import ConfiguredWorkSource, WorkSourceFields
+from winter_fleet.hub.domain.kernel.transactions import Transaction
 
 _AT = datetime(2026, 11, 13, 9, 0, tzinfo=UTC)
 _CTX = ChangeContext(actor="ops", door=Door.CLI)

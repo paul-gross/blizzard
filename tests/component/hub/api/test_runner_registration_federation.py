@@ -12,8 +12,8 @@ from typing import TypedDict, Unpack
 from fastapi.testclient import TestClient
 from httpx2 import Response
 
-from blizzard.hub.domain.runners.registration import IReadRunnerRegistry
 from tests.support.scaffolding import HubHarness, build_hub, seed_runner
+from winter_fleet.hub.domain.runners.registration import IReadRunnerRegistry
 
 
 class _RegistrationFields(TypedDict, total=False):

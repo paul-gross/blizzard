@@ -9,19 +9,19 @@ from dataclasses import dataclass, field
 
 import pytest
 
-from blizzard.foundation.clock import ManualMonotonicClock
-from blizzard.runner.harness.opencode_v2.attend import (
+from tests.support.opencode_v2_session_service import MODEL, REGISTRATION, SessionService, SessionTransport
+from winter_fleet.foundation.clock import ManualMonotonicClock
+from winter_fleet.runner.harness.opencode_v2.attend import (
     AttendError,
     SessionHandover,
     attended_argv,
     model_option,
     parse_model_option,
 )
-from blizzard.runner.harness.opencode_v2.client import ModelReference
-from blizzard.runner.harness.opencode_v2.driver import DriverCore
-from blizzard.runner.harness.opencode_v2.request import FIXED_DENIES
-from blizzard.runner.harness.opencode_v2.transport import ServiceRequest, ServiceResponse
-from tests.support.opencode_v2_session_service import MODEL, REGISTRATION, SessionService, SessionTransport
+from winter_fleet.runner.harness.opencode_v2.client import ModelReference
+from winter_fleet.runner.harness.opencode_v2.driver import DriverCore
+from winter_fleet.runner.harness.opencode_v2.request import FIXED_DENIES
+from winter_fleet.runner.harness.opencode_v2.transport import ServiceRequest, ServiceResponse
 
 ROOT = "ses_01JROOT0000000000000000000"
 CHILD = "ses_01JCHILD000000000000000000"
@@ -136,7 +136,7 @@ def test_a_session_the_service_does_not_hold_is_refused() -> None:
 def test_a_session_no_blizzard_runner_minted_is_refused_untouched() -> None:
     service = _service()
     service.sessions[ROOT]["metadata"] = {}
-    with pytest.raises(AttendError, match="not minted by a blizzard runner"):
+    with pytest.raises(AttendError, match="not minted by a Winter Fleet runner"):
         _handover(SessionTransport(service), []).prepare(ROOT)
     assert service.interrupted == [] and service.sessions[ROOT]["permissions"] == _DENIES
 

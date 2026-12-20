@@ -6,9 +6,6 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from pathlib import Path
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.hub.domain.chunk.model import Chunk
-from blizzard.hub.domain.chunk.ports.fence import EpochAdmission
 from tests.support.scaffolding import (
     chunk_stores,
     chunk_unit,
@@ -18,6 +15,9 @@ from tests.support.scaffolding import (
     seed_graph,
     seed_promote,
 )
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.hub.domain.chunk.model import Chunk
+from winter_fleet.hub.domain.chunk.ports.fence import EpochAdmission
 
 _T0 = datetime(2026, 1, 1, tzinfo=UTC)
 

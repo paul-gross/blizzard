@@ -11,10 +11,10 @@ from pathlib import Path
 import pytest
 from sqlalchemy import insert
 
-from blizzard.hub.store import schema as s
-from blizzard.hub.store.internal.finding_store import FindingStore
 from tests.support.finding_units import seed_fact
 from tests.support.scaffolding import HubHarness, build_hub, default_project, hub_scoped, hub_store_connections, stamp
+from winter_fleet.hub.store import schema as s
+from winter_fleet.hub.store.internal.finding_store import FindingStore
 
 
 def _seed_finding(hub: HubHarness, finding_id: str, *, scope: str = "blizzard") -> None:

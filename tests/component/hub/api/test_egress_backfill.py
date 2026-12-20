@@ -11,16 +11,6 @@ from typing import TypedDict, Unpack
 import httpx2
 import pytest
 
-from blizzard.foundation.instants import iso_utc
-from blizzard.hub.cli import hub as hub_group
-from blizzard.hub.domain.observability.analytics.extraction import EXTRACTOR_VERSION
-from blizzard.hub.domain.observability.egress.backfill import BackfillResult, EgressBackfill
-from blizzard.hub.domain.observability.egress.config import EgressConfig
-from blizzard.hub.domain.observability.egress.event_rows import FilePathPolicy
-from blizzard.hub.domain.observability.egress.ports import EgressFailure, EgressFailureCause
-from blizzard.hub.open_tenants import OpenTenants
-from blizzard.hub.store.internal.hub_scoped_reads import build_hub_scoped_reads
-from blizzard.wire.egress import EGRESS_BACKFILL_FAILED, EgressBackfillFailure
 from tests.support.egress_world import (
     OLD_VERSION,
     SETTLED,
@@ -45,6 +35,16 @@ from tests.support.scaffolding import (
 )
 from tests.support.trace_hub import seed_open_tenant_chunk, trace_store
 from tests.support.worker_http import bind_stubs
+from winter_fleet.foundation.instants import iso_utc
+from winter_fleet.hub.cli import hub as hub_group
+from winter_fleet.hub.domain.observability.analytics.extraction import EXTRACTOR_VERSION
+from winter_fleet.hub.domain.observability.egress.backfill import BackfillResult, EgressBackfill
+from winter_fleet.hub.domain.observability.egress.config import EgressConfig
+from winter_fleet.hub.domain.observability.egress.event_rows import FilePathPolicy
+from winter_fleet.hub.domain.observability.egress.ports import EgressFailure, EgressFailureCause
+from winter_fleet.hub.open_tenants import OpenTenants
+from winter_fleet.hub.store.internal.hub_scoped_reads import build_hub_scoped_reads
+from winter_fleet.wire.egress import EGRESS_BACKFILL_FAILED, EgressBackfillFailure
 
 _ENV = {"BZ_HUB_URL": "http://hub.local:8421"}
 

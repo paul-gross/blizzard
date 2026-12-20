@@ -11,11 +11,12 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.host_registration_state import HostRegistrationState
-from blizzard.foundation.queue_policy import QueueMatchPolicy
-from blizzard.foundation.runner_identity_state import IdentityState
-from blizzard.runner.hub.client import (
+from tests.support.runner_fakes import FakeHub, make_host_stores, make_store
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.host_registration_state import HostRegistrationState
+from winter_fleet.foundation.queue_policy import QueueMatchPolicy
+from winter_fleet.foundation.runner_identity_state import IdentityState
+from winter_fleet.runner.hub.client import (
     HostFactPushAck,
     HostHeldRunner,
     HostRecord,
@@ -25,13 +26,12 @@ from blizzard.runner.hub.client import (
     HubClientError,
     PushedFact,
 )
-from blizzard.runner.hub.host_identity import HostIdentity, HostIdentityHolder
-from blizzard.runner.hub.host_registration import HostRegistration, HostRegistrationHolder
-from blizzard.runner.hub.identity import HostStanding, IdentityVerdictHolder, RunnerIdentity, RunnerIdentityHolder
-from blizzard.runner.hub.verified import IdentityNotVerified, VerifiedHubClient
-from blizzard.runner.lifecycle.host_lane_drain import HOST_LANE_DRAIN_LIMIT, HostLaneDrain
-from blizzard.runner.stores import HostStores
-from tests.support.runner_fakes import FakeHub, make_host_stores, make_store
+from winter_fleet.runner.hub.host_identity import HostIdentity, HostIdentityHolder
+from winter_fleet.runner.hub.host_registration import HostRegistration, HostRegistrationHolder
+from winter_fleet.runner.hub.identity import HostStanding, IdentityVerdictHolder, RunnerIdentity, RunnerIdentityHolder
+from winter_fleet.runner.hub.verified import IdentityNotVerified, VerifiedHubClient
+from winter_fleet.runner.lifecycle.host_lane_drain import HOST_LANE_DRAIN_LIMIT, HostLaneDrain
+from winter_fleet.runner.stores import HostStores
 
 _AT = datetime(2026, 10, 1, 12, tzinfo=UTC)
 _HOST = "hs_1"

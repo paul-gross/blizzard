@@ -1,5 +1,5 @@
 """``AnthropicCredentialRenewer``'s due check and renewal, driven with an injected
-:class:`~blizzard.runner.subscriptions.one_shot_process.IOneShotProcess` fake and a ``FixedClock`` — no real
+:class:`~winter_fleet.runner.subscriptions.one_shot_process.IOneShotProcess` fake and a ``FixedClock`` — no real
 credential file location, no real vendor CLI. Confirms the lead-window test, the one-shot's argv and env, and that
 the outcome is read off the credential file's expiry, whatever the exit code."""
 
@@ -12,12 +12,12 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.credential_renewal import RenewalFailureReason, RenewalResult
-from blizzard.runner.process.child_env import AllowlistedEnv, ChildEnv
-from blizzard.runner.subscriptions.internal.anthropic_credential_renewer import AnthropicCredentialRenewer
-from blizzard.runner.subscriptions.one_shot_process import OneShotResult
 from tests.support.child_launch import tool_env
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.credential_renewal import RenewalFailureReason, RenewalResult
+from winter_fleet.runner.process.child_env import AllowlistedEnv, ChildEnv
+from winter_fleet.runner.subscriptions.internal.anthropic_credential_renewer import AnthropicCredentialRenewer
+from winter_fleet.runner.subscriptions.one_shot_process import OneShotResult
 
 _NOW = datetime(2026, 9, 22, 12, 0, 0, tzinfo=UTC)
 

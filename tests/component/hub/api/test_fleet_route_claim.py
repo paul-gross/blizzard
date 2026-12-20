@@ -7,12 +7,12 @@ from pathlib import Path
 
 from sqlalchemy import select
 
-from blizzard.hub.domain.chunk.ports.route import IReadChunkRouteRepository
-from blizzard.hub.store import schema as s
-from blizzard.wire.chunk import CHUNK_NOT_FOUND
-from blizzard.wire.route import CLAIM_CONFLICT, CLAIM_PAUSED, CLAIM_RUNNER_UNREGISTERED, CLAIM_TERMINAL
 from tests.support.multi_environment import admit_two_environments
 from tests.support.scaffolding import HubHarness, build_hub, hub_scoped, make_ready, pointer_token, report_lease
+from winter_fleet.hub.domain.chunk.ports.route import IReadChunkRouteRepository
+from winter_fleet.hub.store import schema as s
+from winter_fleet.wire.chunk import CHUNK_NOT_FOUND
+from winter_fleet.wire.route import CLAIM_CONFLICT, CLAIM_PAUSED, CLAIM_RUNNER_UNREGISTERED, CLAIM_TERMINAL
 
 _POINTER = {"source": "default", "ref": "7"}
 

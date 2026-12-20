@@ -13,29 +13,6 @@ from pathlib import Path
 import httpx2
 import pytest
 
-from blizzard.foundation.chunk_status import ChunkStatus
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.fact_kinds import USAGE_RECORDED
-from blizzard.runner.harness.adapter import WorkerHandle
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.harness.usage import UsageLimit, UsageSample
-from blizzard.runner.hub.internal.http_hub import HttpHubClient
-from blizzard.runner.leases.model import NewLease
-from blizzard.runner.lifecycle.claim import InterruptedClaims
-from blizzard.runner.lifecycle.dormant import DormantSession
-from blizzard.runner.lifecycle.drain import OutboundDrain
-from blizzard.runner.lifecycle.held_chunk import HeldChunk, offer_between_steps
-from blizzard.runner.lifecycle.spawn import Environments, Spawner
-from blizzard.runner.loop.context import LoopConfig, LoopContext, ResolvedSubscription
-from blizzard.runner.loop.steps import Advance
-from blizzard.runner.node_steps.chunk_state import ChunkPause, ChunkState
-from blizzard.runner.throttle.pause import USAGE_LIMIT_PARK_CAUSE, RunnerBrakes
-from blizzard.runner.throttle.settings import HoldOrRelease, ThrottleSettings
-from blizzard.runner.throttle.usage_limits import FloorClear
-from blizzard.wire.chunk import CHUNK_NOT_FOUND
-from blizzard.wire.release import RELEASE_REFUSAL
-from blizzard.wire.route import ROUTE_NOT_HELD
 from tests.support.runner_fakes import (
     FIXTURE_RUNNER_ID,
     FakeHarness,
@@ -52,6 +29,29 @@ from tests.support.runner_fakes import (
 )
 from tests.support.runner_mint import new_mint
 from tests.support.takeover_unit import record_local_pause_in_unit
+from winter_fleet.foundation.chunk_status import ChunkStatus
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.fact_kinds import USAGE_RECORDED
+from winter_fleet.runner.harness.adapter import WorkerHandle
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.harness.usage import UsageLimit, UsageSample
+from winter_fleet.runner.hub.internal.http_hub import HttpHubClient
+from winter_fleet.runner.leases.model import NewLease
+from winter_fleet.runner.lifecycle.claim import InterruptedClaims
+from winter_fleet.runner.lifecycle.dormant import DormantSession
+from winter_fleet.runner.lifecycle.drain import OutboundDrain
+from winter_fleet.runner.lifecycle.held_chunk import HeldChunk, offer_between_steps
+from winter_fleet.runner.lifecycle.spawn import Environments, Spawner
+from winter_fleet.runner.loop.context import LoopConfig, LoopContext, ResolvedSubscription
+from winter_fleet.runner.loop.steps import Advance
+from winter_fleet.runner.node_steps.chunk_state import ChunkPause, ChunkState
+from winter_fleet.runner.throttle.pause import USAGE_LIMIT_PARK_CAUSE, RunnerBrakes
+from winter_fleet.runner.throttle.settings import HoldOrRelease, ThrottleSettings
+from winter_fleet.runner.throttle.usage_limits import FloorClear
+from winter_fleet.wire.chunk import CHUNK_NOT_FOUND
+from winter_fleet.wire.release import RELEASE_REFUSAL
+from winter_fleet.wire.route import ROUTE_NOT_HELD
 
 _NOW = datetime(2026, 10, 1, 12, 0, tzinfo=UTC)
 _SLUG = "team-plan"

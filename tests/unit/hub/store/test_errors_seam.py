@@ -18,50 +18,50 @@ import structlog
 from sqlalchemy import Engine
 from structlog.testing import capture_logs
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.hub.auth.errors import RepoErrorFactory
-from blizzard.hub.auth.internal.auth_facts_repository import AuthFactsRepository
-from blizzard.hub.auth.internal.auth_state_repository import AuthStateRepository
-from blizzard.hub.auth.internal.identity_repository import IdentityRepository
-from blizzard.hub.auth.internal.session_repository import SessionRepository
-from blizzard.hub.auth.internal.superuser_bootstrap_repository import SuperuserBootstrapRepository
-from blizzard.hub.auth.internal.user_repository import UserRepository
-from blizzard.hub.domain.chunk.model import WorkRef
-from blizzard.hub.domain.observability.analytics.events import DerivationMarker
-from blizzard.hub.domain.observability.analytics.operational import OperationalCriteria
-from blizzard.hub.domain.observability.analytics.queries import EventQueryCriteria
-from blizzard.hub.domain.observability.egress.repository import EpochKey, EventsPosition
-from blizzard.hub.store.errors import HubStoreError
-from blizzard.hub.store.internal.analytics_event_query_store import AnalyticsEventQueryStore
-from blizzard.hub.store.internal.analytics_operational_store import AnalyticsOperationalStore
-from blizzard.hub.store.internal.chunk_artifacts_store import ChunkArtifactsStore
-from blizzard.hub.store.internal.chunk_decisions_store import ChunkDecisionsStore
-from blizzard.hub.store.internal.chunk_delivery_store import ChunkDeliveryStore
-from blizzard.hub.store.internal.chunk_dependencies_store import ChunkDependenciesStore
-from blizzard.hub.store.internal.chunk_escalations_store import ChunkEscalationsStore
-from blizzard.hub.store.internal.chunk_events_store import ChunkEventsStore
-from blizzard.hub.store.internal.chunk_facts_store import ChunkFactsStore
-from blizzard.hub.store.internal.chunk_lifecycle_store import ChunkLifecycleStore
-from blizzard.hub.store.internal.chunk_movement_store import ChunkMovementStore
-from blizzard.hub.store.internal.chunk_questions_store import ChunkQuestionsStore
-from blizzard.hub.store.internal.chunk_queue_store import ChunkQueueStore
-from blizzard.hub.store.internal.chunk_record_store import ChunkRecordStore
-from blizzard.hub.store.internal.chunk_route_store import ChunkRouteStore
-from blizzard.hub.store.internal.chunk_usage_store import ChunkUsageStore
-from blizzard.hub.store.internal.chunk_work_refs_store import ChunkWorkRefsStore
-from blizzard.hub.store.internal.finding_store import FindingSetStore, FindingStore
-from blizzard.hub.store.internal.garden_proposal_store import GardenProposalStore
-from blizzard.hub.store.internal.graph_store import GraphStore
-from blizzard.hub.store.internal.hub_scoped_reads import build_hub_scoped_reads
-from blizzard.hub.store.internal.routine_store import RoutineStore
-from blizzard.hub.store.internal.runner_registry_store import RunnerRegistryStore
-from blizzard.hub.store.internal.scope_store import ScopeStore
-from blizzard.hub.store.internal.transcript_event_store import TranscriptEventStore
-from blizzard.hub.store.internal.transcript_segment_store import TranscriptSegmentStore
-from blizzard.hub.store.internal.work_item_store import WorkItemStore
-from blizzard.hub.tenancy import TenantId
 from tests.support.scaffolding import migrated_hub_at, scoped_connections
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.hub.auth.errors import RepoErrorFactory
+from winter_fleet.hub.auth.internal.auth_facts_repository import AuthFactsRepository
+from winter_fleet.hub.auth.internal.auth_state_repository import AuthStateRepository
+from winter_fleet.hub.auth.internal.identity_repository import IdentityRepository
+from winter_fleet.hub.auth.internal.session_repository import SessionRepository
+from winter_fleet.hub.auth.internal.superuser_bootstrap_repository import SuperuserBootstrapRepository
+from winter_fleet.hub.auth.internal.user_repository import UserRepository
+from winter_fleet.hub.domain.chunk.model import WorkRef
+from winter_fleet.hub.domain.observability.analytics.events import DerivationMarker
+from winter_fleet.hub.domain.observability.analytics.operational import OperationalCriteria
+from winter_fleet.hub.domain.observability.analytics.queries import EventQueryCriteria
+from winter_fleet.hub.domain.observability.egress.repository import EpochKey, EventsPosition
+from winter_fleet.hub.store.errors import HubStoreError
+from winter_fleet.hub.store.internal.analytics_event_query_store import AnalyticsEventQueryStore
+from winter_fleet.hub.store.internal.analytics_operational_store import AnalyticsOperationalStore
+from winter_fleet.hub.store.internal.chunk_artifacts_store import ChunkArtifactsStore
+from winter_fleet.hub.store.internal.chunk_decisions_store import ChunkDecisionsStore
+from winter_fleet.hub.store.internal.chunk_delivery_store import ChunkDeliveryStore
+from winter_fleet.hub.store.internal.chunk_dependencies_store import ChunkDependenciesStore
+from winter_fleet.hub.store.internal.chunk_escalations_store import ChunkEscalationsStore
+from winter_fleet.hub.store.internal.chunk_events_store import ChunkEventsStore
+from winter_fleet.hub.store.internal.chunk_facts_store import ChunkFactsStore
+from winter_fleet.hub.store.internal.chunk_lifecycle_store import ChunkLifecycleStore
+from winter_fleet.hub.store.internal.chunk_movement_store import ChunkMovementStore
+from winter_fleet.hub.store.internal.chunk_questions_store import ChunkQuestionsStore
+from winter_fleet.hub.store.internal.chunk_queue_store import ChunkQueueStore
+from winter_fleet.hub.store.internal.chunk_record_store import ChunkRecordStore
+from winter_fleet.hub.store.internal.chunk_route_store import ChunkRouteStore
+from winter_fleet.hub.store.internal.chunk_usage_store import ChunkUsageStore
+from winter_fleet.hub.store.internal.chunk_work_refs_store import ChunkWorkRefsStore
+from winter_fleet.hub.store.internal.finding_store import FindingSetStore, FindingStore
+from winter_fleet.hub.store.internal.garden_proposal_store import GardenProposalStore
+from winter_fleet.hub.store.internal.graph_store import GraphStore
+from winter_fleet.hub.store.internal.hub_scoped_reads import build_hub_scoped_reads
+from winter_fleet.hub.store.internal.routine_store import RoutineStore
+from winter_fleet.hub.store.internal.runner_registry_store import RunnerRegistryStore
+from winter_fleet.hub.store.internal.scope_store import ScopeStore
+from winter_fleet.hub.store.internal.transcript_event_store import TranscriptEventStore
+from winter_fleet.hub.store.internal.transcript_segment_store import TranscriptSegmentStore
+from winter_fleet.hub.store.internal.work_item_store import WorkItemStore
+from winter_fleet.hub.tenancy import TenantId
 
 _NOW = datetime(2026, 1, 1, tzinfo=UTC)
 _MARKER = DerivationMarker("sg_x", "v", "fp", _NOW, 0, True)

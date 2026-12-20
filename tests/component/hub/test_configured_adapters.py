@@ -18,41 +18,6 @@ import httpx2
 import pytest
 from fastapi.testclient import TestClient
 
-from blizzard import __version__
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.platform_tracing.handle import DisabledPlatformTracing
-from blizzard.foundation.registry.internal.overrides import OverrideSet
-from blizzard.foundation.registry.internal.recording import RecordingRegistry
-from blizzard.hub.api.version_window import HubVersionWindow
-from blizzard.hub.composition import connections_for_engine
-from blizzard.hub.config import HubConfig
-from blizzard.hub.delivery.action_loop import ActionLoop
-from blizzard.hub.domain.chunk.model import WorkRef, WorkRefLabel
-from blizzard.hub.domain.chunk.ports.commit_links import ILandedCommitLinks
-from blizzard.hub.domain.config.authoring import ConfigAuthoring
-from blizzard.hub.domain.config.credentials import IReadCredentialRepository
-from blizzard.hub.domain.config.forges import (
-    FORGE_KIND_CAPABILITIES,
-    ConfiguredForge,
-    ForgeEdit,
-    IReadForgeRepository,
-    IWriteForgeRepository,
-)
-from blizzard.hub.domain.config.repositories import IReadRepositoryRecordRepository, RepositoryId
-from blizzard.hub.domain.config_apply.service import ConfigApplication
-from blizzard.hub.forge.auth import IForgeAuthorizations
-from blizzard.hub.forge.budget import ForgeBudgetLow, ForgeBudgets, ForgePriority
-from blizzard.hub.forge.commit_links import LandedCommitLinks
-from blizzard.hub.forge.internal.github_landing import GitHubLanding
-from blizzard.hub.forge.rates import rate_dialect
-from blizzard.hub.forge.readiness import CredentialReadiness
-from blizzard.hub.forge.registry import ForgeBinding, ForgeRegistry, WriteLocks
-from blizzard.hub.live_config import ConfigObjectCache
-from blizzard.hub.open_tenants import OpenTenants
-from blizzard.hub.process_root import HubProcess
-from blizzard.hub.store.internal.repository_record_store import RepositoryRecordStore
-from blizzard.hub.tenancy import StoreScope
-from blizzard.hub.work_sources.source import IWorkSourceRegistry
 from tests.support.config_inputs import VERSION_WINDOW, create_hub_app
 from tests.support.registry_overrides import owned_ref
 from tests.support.scaffolding import (
@@ -70,6 +35,41 @@ from tests.support.scaffolding import (
     overridden_core,
     seed_repositories,
 )
+from winter_fleet import __version__
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.platform_tracing.handle import DisabledPlatformTracing
+from winter_fleet.foundation.registry.internal.overrides import OverrideSet
+from winter_fleet.foundation.registry.internal.recording import RecordingRegistry
+from winter_fleet.hub.api.version_window import HubVersionWindow
+from winter_fleet.hub.composition import connections_for_engine
+from winter_fleet.hub.config import HubConfig
+from winter_fleet.hub.delivery.action_loop import ActionLoop
+from winter_fleet.hub.domain.chunk.model import WorkRef, WorkRefLabel
+from winter_fleet.hub.domain.chunk.ports.commit_links import ILandedCommitLinks
+from winter_fleet.hub.domain.config.authoring import ConfigAuthoring
+from winter_fleet.hub.domain.config.credentials import IReadCredentialRepository
+from winter_fleet.hub.domain.config.forges import (
+    FORGE_KIND_CAPABILITIES,
+    ConfiguredForge,
+    ForgeEdit,
+    IReadForgeRepository,
+    IWriteForgeRepository,
+)
+from winter_fleet.hub.domain.config.repositories import IReadRepositoryRecordRepository, RepositoryId
+from winter_fleet.hub.domain.config_apply.service import ConfigApplication
+from winter_fleet.hub.forge.auth import IForgeAuthorizations
+from winter_fleet.hub.forge.budget import ForgeBudgetLow, ForgeBudgets, ForgePriority
+from winter_fleet.hub.forge.commit_links import LandedCommitLinks
+from winter_fleet.hub.forge.internal.github_landing import GitHubLanding
+from winter_fleet.hub.forge.rates import rate_dialect
+from winter_fleet.hub.forge.readiness import CredentialReadiness
+from winter_fleet.hub.forge.registry import ForgeBinding, ForgeRegistry, WriteLocks
+from winter_fleet.hub.live_config import ConfigObjectCache
+from winter_fleet.hub.open_tenants import OpenTenants
+from winter_fleet.hub.process_root import HubProcess
+from winter_fleet.hub.store.internal.repository_record_store import RepositoryRecordStore
+from winter_fleet.hub.tenancy import StoreScope
+from winter_fleet.hub.work_sources.source import IWorkSourceRegistry
 
 _NOW = datetime(2026, 7, 13, tzinfo=UTC)
 _PULL = {

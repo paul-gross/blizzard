@@ -2,12 +2,12 @@
 
 from datetime import UTC, datetime
 
-from blizzard.foundation.fact_kinds import LEASE_MINTED
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.runner.leases.model import NewLease, NewMint, ShellSupervisor
 from tests.support.migrations.store_backends import RunnerHost
 from tests.support.runner_fakes import FIXTURE_RUNNER_ID, SqlAlchemyRunnerStore, runner_store_errors
 from tests.support.shell_fixture import admit_shell
+from winter_fleet.foundation.fact_kinds import LEASE_MINTED
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.runner.leases.model import NewLease, NewMint, ShellSupervisor
 
 
 def test_start_ticks_past_32_bits_round_trip(runner_host: RunnerHost) -> None:

@@ -9,10 +9,10 @@ from datetime import UTC, datetime
 
 import pytest
 
-from blizzard.foundation.run_mode import RunMode
-from blizzard.hub.domain.garden.findings.model import FindingSet
-from blizzard.hub.domain.garden.routines import Routine, RoutineGraphUnresolvedError
-from blizzard.hub.domain.garden.runs.run import (
+from winter_fleet.foundation.run_mode import RunMode
+from winter_fleet.hub.domain.garden.findings.model import FindingSet
+from winter_fleet.hub.domain.garden.routines import Routine, RoutineGraphUnresolvedError
+from winter_fleet.hub.domain.garden.runs.run import (
     RoutineRetiredError,
     RunPlan,
     ScopeNotRelatedError,
@@ -24,8 +24,8 @@ from blizzard.hub.domain.garden.runs.run import (
     require_scope_open,
     settle_mode,
 )
-from blizzard.hub.domain.garden.scopes import Scope
-from blizzard.hub.domain.graph.model import Graph
+from winter_fleet.hub.domain.garden.scopes import Scope
+from winter_fleet.hub.domain.graph.model import Graph
 
 _PROJECT = "proj_test"
 _T0 = datetime(2026, 1, 1, tzinfo=UTC)

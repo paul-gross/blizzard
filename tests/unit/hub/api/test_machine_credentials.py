@@ -4,9 +4,9 @@ from unittest.mock import Mock
 
 import pytest
 
-from blizzard.foundation.registry.interface import ServiceAbsent
-from blizzard.hub.api.auth import MachineCredentials, TenantHostRegistries, TenantRunnerRegistries
-from blizzard.hub.tenancy import TenantClosed, TenantId, UnknownTenant
+from winter_fleet.foundation.registry.interface import ServiceAbsent
+from winter_fleet.hub.api.auth import MachineCredentials, TenantHostRegistries, TenantRunnerRegistries
+from winter_fleet.hub.tenancy import TenantClosed, TenantId, UnknownTenant
 
 
 def test_registries_are_opened_for_the_named_tenant() -> None:

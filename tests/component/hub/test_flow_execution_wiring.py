@@ -6,17 +6,17 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from blizzard.foundation.registry.scopes import ScopeValues
-from blizzard.hub.api.chunk_events import AnnouncedTurns
-from blizzard.hub.delivery.flow_turn import TurnRunner
-from blizzard.hub.domain.delivery.ports.flows import IReadFlows, IWriteFlows
-from blizzard.hub.domain.delivery.reconcile import FlowLineReconciler
-from blizzard.hub.forge.budget_notices import BudgetNoticeDrain
-from blizzard.hub.open_tenants import OpenTenants
-from blizzard.hub.store.internal.flow_store import FlowStore
-from blizzard.hub.tenancy import StoreScope, TenantId
 from tests.support.flow_driver_world import World
 from tests.support.scaffolding import TENANT_HEADER, HubHarness, add_tenant, build_hub, default_tenant
+from winter_fleet.foundation.registry.scopes import ScopeValues
+from winter_fleet.hub.api.chunk_events import AnnouncedTurns
+from winter_fleet.hub.delivery.flow_turn import TurnRunner
+from winter_fleet.hub.domain.delivery.ports.flows import IReadFlows, IWriteFlows
+from winter_fleet.hub.domain.delivery.reconcile import FlowLineReconciler
+from winter_fleet.hub.forge.budget_notices import BudgetNoticeDrain
+from winter_fleet.hub.open_tenants import OpenTenants
+from winter_fleet.hub.store.internal.flow_store import FlowStore
+from winter_fleet.hub.tenancy import StoreScope, TenantId
 
 # The services hold what they were built over privately; reading it is the only way to see it is shared.
 # pyright: reportPrivateUsage=false

@@ -9,10 +9,10 @@ from typing import Any
 
 import pytest
 
-from blizzard.hub.domain.graph.authoring import DefaultGraphService
-from blizzard.hub.graphs import PACKAGED as PACKAGED_GRAPHS
 from tests.support.packaged_graphs import packaged_default_yaml
 from tests.support.scaffolding import HubHarness, build_hub, count_queries, default_project
+from winter_fleet.hub.domain.graph.authoring import DefaultGraphService
+from winter_fleet.hub.graphs import PACKAGED as PACKAGED_GRAPHS
 
 
 @pytest.fixture

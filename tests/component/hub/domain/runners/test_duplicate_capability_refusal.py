@@ -7,8 +7,9 @@ from typing import cast
 
 import pytest
 
-from blizzard.hub.domain.execution.fleet import FleetService
-from blizzard.hub.domain.runners.registration import (
+from tests.support.scaffolding import HubHarness, build_hub, seed_runner
+from winter_fleet.hub.domain.execution.fleet import FleetService
+from winter_fleet.hub.domain.runners.registration import (
     DuplicateCapabilityHarness,
     IReadRunnerRegistry,
     IWriteRunnerRegistry,
@@ -16,9 +17,8 @@ from blizzard.hub.domain.runners.registration import (
     RunnerRegistration,
     RunnerRetired,
 )
-from blizzard.hub.domain.runners.version import RunnerVersionRefused
-from blizzard.hub.domain.runners.version_window import VersionWindow
-from tests.support.scaffolding import HubHarness, build_hub, seed_runner
+from winter_fleet.hub.domain.runners.version import RunnerVersionRefused
+from winter_fleet.hub.domain.runners.version_window import VersionWindow
 
 _RUNNER = "runner-a"
 _IDENTICAL = (RunnerCapability("claude"), RunnerCapability("claude"))

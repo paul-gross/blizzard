@@ -10,20 +10,20 @@ from typing import Any
 
 import pytest
 
-from blizzard.foundation.config_keys import ConfigView
-from blizzard.foundation.settings_record.refusals import SettingsInvalid
-from blizzard.foundation.settings_record.validator import Validate
-from blizzard.foundation.settings_record.vocabulary import Change, Door, Entry, FieldChange
-from blizzard.runner.config_keys import HOST_REGISTRY
-from blizzard.runner.host_config import HostConfig
-from blizzard.runner.host_seeding import HostSettingsSeeder, SeedRefused, host_seed_source
-from blizzard.runner.host_settings_reader import HostSettingsReader
-from blizzard.runner.settings.keys import host_keys
-from blizzard.runner.settings.ports import HostSettingsChange, SettingsSnapshot
-from blizzard.runner.transactions import LockedRunnerTransaction, RunnerReadTransaction, host_settings_lock
 from tests.support.config_inputs import FLAG_REGISTRY, STRICT
 from tests.support.fake_runner_transactions import FakeRunnerTransactions
 from tests.support.host_files import write_minimal_host
+from winter_fleet.foundation.config_keys import ConfigView
+from winter_fleet.foundation.settings_record.refusals import SettingsInvalid
+from winter_fleet.foundation.settings_record.validator import Validate
+from winter_fleet.foundation.settings_record.vocabulary import Change, Door, Entry, FieldChange
+from winter_fleet.runner.config_keys import HOST_REGISTRY
+from winter_fleet.runner.host_config import HostConfig
+from winter_fleet.runner.host_seeding import HostSettingsSeeder, SeedRefused, host_seed_source
+from winter_fleet.runner.host_settings_reader import HostSettingsReader
+from winter_fleet.runner.settings.keys import host_keys
+from winter_fleet.runner.settings.ports import HostSettingsChange, SettingsSnapshot
+from winter_fleet.runner.transactions import LockedRunnerTransaction, RunnerReadTransaction, host_settings_lock
 
 
 class _Settings:

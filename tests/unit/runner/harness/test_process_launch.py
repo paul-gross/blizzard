@@ -19,14 +19,14 @@ from typing import Any
 
 import pytest
 
-import blizzard.runner.harness.internal.process_launcher as process_launch
-from blizzard.runner.harness.internal.process_launcher import ProcessLauncher, ensure_executable
-from blizzard.runner.harness.process_launch import LaunchedProcess
-from blizzard.runner.process.child_env import ChildEnv
-from blizzard.runner.process.child_processes import Stream
-from blizzard.runner.process.internal.linux_process_probe import LinuxProcessProbe
+import winter_fleet.runner.harness.internal.process_launcher as process_launch
 from tests.support.child_launch import CHILDREN
 from tests.support.repo_files import repo_root
+from winter_fleet.runner.harness.internal.process_launcher import ProcessLauncher, ensure_executable
+from winter_fleet.runner.harness.process_launch import LaunchedProcess
+from winter_fleet.runner.process.child_env import ChildEnv
+from winter_fleet.runner.process.child_processes import Stream
+from winter_fleet.runner.process.internal.linux_process_probe import LinuxProcessProbe
 
 
 def _daemon_env() -> ChildEnv:
@@ -60,7 +60,7 @@ def test_launched_process_gets_its_own_process_group(spawn_executor: Executor) -
         _reap(launched.pid)
 
 
-@pytest.mark.parametrize("prefix", ["blizzard-spawner", "test-spawner"])
+@pytest.mark.parametrize("prefix", ["winter-fleet-spawner", "test-spawner"])
 def test_launch_forks_off_the_calling_thread_onto_a_persistent_one(
     monkeypatch: pytest.MonkeyPatch, prefix: str
 ) -> None:
@@ -92,15 +92,15 @@ def test_launch_forks_off_the_calling_thread_onto_a_persistent_one(
 _GRANDCHILD_LAUNCH_SCRIPT = """
 import sys
 sys.path.insert(0, {src!r})
-from blizzard.runner.process.internal.linux_process_probe import LinuxProcessProbe
-from blizzard.runner.harness.internal.process_launcher import ProcessLauncher
+from winter_fleet.runner.process.internal.linux_process_probe import LinuxProcessProbe
+from winter_fleet.runner.harness.internal.process_launcher import ProcessLauncher
 from concurrent.futures import ThreadPoolExecutor
 import os, time
 
-from blizzard.runner.process.child_env import ChildEnv
-from blizzard.runner.process.child_processes import Stream
-from blizzard.runner.process.internal.subprocess_child_processes import SubprocessChildProcesses
-from blizzard.foundation.clock import SystemMonotonicClock
+from winter_fleet.runner.process.child_env import ChildEnv
+from winter_fleet.runner.process.child_processes import Stream
+from winter_fleet.runner.process.internal.subprocess_child_processes import SubprocessChildProcesses
+from winter_fleet.foundation.clock import SystemMonotonicClock
 
 launcher = ProcessLauncher(
     LinuxProcessProbe(),

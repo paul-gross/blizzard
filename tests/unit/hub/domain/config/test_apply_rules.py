@@ -9,7 +9,7 @@ from typing import Any, TypedDict, Unpack
 
 import pytest
 
-from blizzard.hub.domain.config.apply import (
+from winter_fleet.hub.domain.config.apply import (
     ApplyEntryRefused,
     ApplyPlan,
     ConfigDeclaration,
@@ -25,9 +25,9 @@ from blizzard.hub.domain.config.apply import (
     reconcile,
     require_appliable_forges,
 )
-from blizzard.hub.domain.config.changes import ChangeContext, ChangeOp, Door, RecordKind, RecordState
-from blizzard.hub.domain.config.credential_naming import CredentialId
-from blizzard.hub.domain.config.credentials import (
+from winter_fleet.hub.domain.config.changes import ChangeContext, ChangeOp, Door, RecordKind, RecordState
+from winter_fleet.hub.domain.config.credential_naming import CredentialId
+from winter_fleet.hub.domain.config.credentials import (
     ConfiguredCredential,
     CredentialBindingImmutable,
     CredentialDraft,
@@ -35,14 +35,24 @@ from blizzard.hub.domain.config.credentials import (
     PlannedCredentials,
     binding_named,
 )
-from blizzard.hub.domain.config.errors import ConfigFieldError
-from blizzard.hub.domain.config.forges import ConfiguredForge, ForgeEdit, ForgeFields, ForgeId
-from blizzard.hub.domain.config.repositories import ConfiguredRepository, RepositoryEdit, RepositoryFields, RepositoryId
-from blizzard.hub.domain.config.work_sources import ConfiguredWorkSource, WorkSourceEdit, WorkSourceFields, WorkSourceId
-from blizzard.hub.domain.garden.declarations import RoutineDeclaration, ScopeDeclaration
-from blizzard.hub.domain.garden.routines import Routine, RoutineEdit
-from blizzard.hub.domain.garden.scopes import Scope, ScopeEdit, ScopeSlug
-from blizzard.hub.domain.kernel.unset import UNSET
+from winter_fleet.hub.domain.config.errors import ConfigFieldError
+from winter_fleet.hub.domain.config.forges import ConfiguredForge, ForgeEdit, ForgeFields, ForgeId
+from winter_fleet.hub.domain.config.repositories import (
+    ConfiguredRepository,
+    RepositoryEdit,
+    RepositoryFields,
+    RepositoryId,
+)
+from winter_fleet.hub.domain.config.work_sources import (
+    ConfiguredWorkSource,
+    WorkSourceEdit,
+    WorkSourceFields,
+    WorkSourceId,
+)
+from winter_fleet.hub.domain.garden.declarations import RoutineDeclaration, ScopeDeclaration
+from winter_fleet.hub.domain.garden.routines import Routine, RoutineEdit
+from winter_fleet.hub.domain.garden.scopes import Scope, ScopeEdit, ScopeSlug
+from winter_fleet.hub.domain.kernel.unset import UNSET
 
 _PROJECT = "proj_test"
 _AT = datetime(2026, 10, 4, 12, 0, 0, tzinfo=UTC)

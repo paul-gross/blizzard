@@ -14,8 +14,8 @@ from typing import cast, get_args
 import pytest
 from pydantic import BaseModel
 
-from blizzard.hub.system_artifacts import PACKAGED
-from blizzard.wire import finding, garden_proposal
+from winter_fleet.hub.system_artifacts import PACKAGED
+from winter_fleet.wire import finding, garden_proposal
 
 
 def _union_members(annotated: object) -> dict[str, type[BaseModel]]:

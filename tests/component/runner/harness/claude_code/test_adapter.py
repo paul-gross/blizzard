@@ -15,13 +15,13 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.runner.environments.provider import AcquiredEnvironment
-from blizzard.runner.harness.adapter import WorkerPreamble
-from blizzard.runner.process.internal.linux_process_probe import LinuxProcessProbe
 from tests.support.child_launch import wait_for_exit
 from tests.support.claude_code_adapter import SENTINEL_UNLISTED_VAR as _SENTINEL_UNLISTED_VAR
 from tests.support.claude_code_adapter import adapter as _adapter
 from tests.support.runner_fakes import make_envelope
+from winter_fleet.runner.environments.provider import AcquiredEnvironment
+from winter_fleet.runner.harness.adapter import WorkerPreamble
+from winter_fleet.runner.process.internal.linux_process_probe import LinuxProcessProbe
 
 
 def test_judge_child_env_excludes_the_hub_token_and_an_unlisted_sentinel(
@@ -303,7 +303,7 @@ def test_a_hung_version_probe_reads_none_and_the_spawn_right_after_still_runs(
     is entirely unaffected."""
     # `observe_version` is shared verbatim with OpenCode — the bound lives on
     # `version_probe`, not on this adapter module.
-    monkeypatch.setattr("blizzard.runner.harness.internal.version_probe.VERSION_PROBE_TIMEOUT_SECONDS", 0.2)
+    monkeypatch.setattr("winter_fleet.runner.harness.internal.version_probe.VERSION_PROBE_TIMEOUT_SECONDS", 0.2)
     script = tmp_path / "hung-version-claude"
     script.write_text(_VERSION_HANGS_HARNESS)
     script.chmod(script.stat().st_mode | stat.S_IEXEC | stat.S_IRUSR)

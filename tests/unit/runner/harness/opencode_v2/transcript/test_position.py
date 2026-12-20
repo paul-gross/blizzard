@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import pytest
 
-from blizzard.runner.harness.opencode_v2.transcript.position import (
+from winter_fleet.runner.harness.opencode_v2.transcript.position import (
     OpenMessage,
     PositionError,
     SessionMark,

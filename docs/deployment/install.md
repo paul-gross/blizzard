@@ -10,11 +10,11 @@
    ([verifying.md](../verifying.md) owns the checks):
 
    ```bash
-   v=0.2.0-rc.2
-   curl -fsSLO "https://github.com/paul-gross/blizzard/releases/download/v$v/blizzard-$v-requirements.txt"
-   gh attestation verify "blizzard-$v-requirements.txt" --repo paul-gross/blizzard
+   v=0.7.0
+   curl -fsSLO "https://github.com/paul-gross/blizzard/releases/download/v$v/winter-fleet-$v-requirements.txt"
+   gh attestation verify "winter-fleet-$v-requirements.txt" --repo paul-gross/blizzard
    uv venv /opt/blizzard/venv --python 3.12
-   uv pip sync --python /opt/blizzard/venv --require-hashes "blizzard-$v-requirements.txt"
+   uv pip sync --python /opt/blizzard/venv --require-hashes "winter-fleet-$v-requirements.txt"
    ```
 
    The file's last line names that release's own wheel by its page address and hash, and every dependency comes at the
@@ -22,15 +22,16 @@
 
    ```bash
    python3 -m venv /opt/blizzard/venv
-   /opt/blizzard/venv/bin/pip install --require-hashes -r "blizzard-$v-requirements.txt"
+   /opt/blizzard/venv/bin/pip install --require-hashes -r "winter-fleet-$v-requirements.txt"
    ```
 
-   A hub whose store is Postgres and runs under systemd takes `blizzard-$v-requirements-pg.txt` instead. A runner
+   A hub whose store is Postgres and runs under systemd takes `winter-fleet-$v-requirements-pg.txt` instead. A runner
    machine takes the same file, at a version [versioning.md](../versioning.md#the-hubrunner-skew-window) allows against
-   its hub. If the venv lives anywhere else, edit the units' `ExecStart` and `ExecStartPre` to the real binary path —
+   its hub. Release 0.7.0 is the first with these names; [upgrade.md](../upgrade.md) covers a venv that holds an older
+   one. If the venv lives anywhere else, edit the units' `ExecStart` and `ExecStartPre` to the real binary path —
    systemd requires an absolute path there.
-3. Seed the hub's runtime directory once, as the service account: `blizzard-hub init /var/lib/blizzard/hub` writes the
-   config scaffold, the data directory, and a store migrated to head, and is idempotent.
+3. Seed the hub's runtime directory once, as the service account: `winter-fleet hub init /var/lib/blizzard/hub` writes
+   the config scaffold, the data directory, and a store migrated to head, and is idempotent.
 4. Install the units by copying [packaging/systemd/blizzard-hub.service](../../packaging/systemd/blizzard-hub.service)
    and [blizzard-runner.service](../../packaging/systemd/blizzard-runner.service) into `/etc/systemd/system`, then
    `systemctl daemon-reload` and `systemctl enable --now blizzard-hub`; `enable` is what starts it at boot.
@@ -39,14 +40,13 @@
    [the native Runner client](../install.md#giving-workers-the-runner-client) and put `winter` on the runner unit's
    `PATH`: every worker runs it.
 6. With the hub answering, seed the runner's runtime directory as the service account:
-   `blizzard-runner init
-   /var/lib/blizzard/runner` scaffolds it the same way, then adds the runner at the hub its
+   `winter-fleet runner init /var/lib/blizzard/runner` scaffolds it the same way, then adds the runner at the hub its
    config names and seals the runner's token in the host's store. Against a hub that requires sign-in, init adds both
    under the `winter hub login` session of the account that runs it, so give the service account the Hub client and sign
    in as it, or put a `BZ_HOST_TOKEN` in the runtime directory's `.env` first
    ([remote-runner.md](../remote-runner.md#add)); to keep a runner an operator added with
    `winter hub
-   runner add runner-local` instead, seal its token with `blizzard runner token set` before init
+   runner add runner-local` instead, seal its token with `winter-fleet runner token set` before init
    ([remote-runner.md](../remote-runner.md#add)), and init keeps it
    ([runner-auth.md](./runner-auth.md#adding-a-runner)). Re-running init keeps the runner while the hub still knows the
    token. `init` binds the runner to a workspace named `workspace-local` but declares none: add its `[[workspace]]` to
@@ -140,9 +140,9 @@ the remedy: before the import has run, the import command; after it, each key th
 
 Carry a file-configured hub across with the hub stopped, on the hub host, with its old environment still set:
 
-1. Run `blizzard hub migrate --dir <hub-dir>`.
-2. Run `blizzard hub config import-legacy --dir <hub-dir>`. It creates a secret per credential, a work source record per
-   block, and a repository record per repo the hub has delivered commits to, in one transaction, and lists what it
+1. Run `winter-fleet hub migrate --dir <hub-dir>`.
+2. Run `winter-fleet hub config import-legacy --dir <hub-dir>`. It creates a secret per credential, a work source record
+   per block, and a repository record per repo the hub has delivered commits to, in one transaction, and lists what it
    created. It writes into the hub's only tenant; a hub holding several refuses unless `--tenant <tenant_id>` names one.
    A record the tenant already holds is skipped, never overwritten; a second run writes nothing.
 3. Delete the `[[work_source]]` blocks and unset the variables.

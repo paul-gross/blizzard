@@ -9,12 +9,12 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import cast
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.node_steps import Executor, JudgedBy, SessionMode
-from blizzard.hub.domain.artifact.model import StoredArtifact
-from blizzard.hub.domain.chunk.ports.artifacts import IReadChunkArtifactsRepository
-from blizzard.hub.domain.graph.model import Choice, Graph, IReadGraphRepository, Node
-from blizzard.hub.domain.observability.env_timeline import (
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.node_steps import Executor, JudgedBy, SessionMode
+from winter_fleet.hub.domain.artifact.model import StoredArtifact
+from winter_fleet.hub.domain.chunk.ports.artifacts import IReadChunkArtifactsRepository
+from winter_fleet.hub.domain.graph.model import Choice, Graph, IReadGraphRepository, Node
+from winter_fleet.hub.domain.observability.env_timeline import (
     LATEST_ROUNDS,
     ChunkTimelineFacts,
     EnvTimeline,

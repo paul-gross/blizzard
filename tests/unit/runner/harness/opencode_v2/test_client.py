@@ -5,8 +5,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from blizzard.runner.harness.opencode_v2.client import MESSAGE_PAGE_LIMIT, OpenCodeServiceClient
 from tests.support.opencode_v2_session_service import REGISTRATION, SessionService, SessionTransport
+from winter_fleet.runner.harness.opencode_v2.client import MESSAGE_PAGE_LIMIT, OpenCodeServiceClient
 
 
 def _user(n: int) -> dict[str, Any]:

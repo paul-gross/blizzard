@@ -15,7 +15,7 @@ from typing import Any, TextIO, cast
 import pytest
 import structlog
 
-from blizzard.foundation.logging import ENV_LOG_FORMAT, Console, Json, LiveStderr, LogFormat
+from winter_fleet.foundation.logging import ENV_LOG_FORMAT, Console, Json, LiveStderr, LogFormat
 
 
 def test_explicit_arg_wins_over_env(monkeypatch: pytest.MonkeyPatch) -> None:

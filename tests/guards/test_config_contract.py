@@ -13,16 +13,16 @@ from typing import Any
 import click
 import pytest
 
-from blizzard.foundation.config_keys import OPEN_TABLE, ConfigRegistry
-from blizzard.foundation.runner_token_names import HOST_TOKEN_VARIABLE
-from blizzard.hub.config_keys import HUB_REGISTRY, WORK_SOURCE_RECORDS
-from blizzard.runner.cli import runner
-from blizzard.runner.config_keys import HOST_REGISTRY, SEALED_HUB_TOKEN_RECORDS
-from blizzard.runner.harness.wiring import HarnessSections, declared, first_bindings
-from blizzard.runner.hub.internal.token_file import HubTokenFile
-from blizzard.tools.config_contract import document_from_registry
-from blizzard.tools.contracts import CONFIGS
 from tests.support.repo_files import repo_root
+from winter_fleet.foundation.config_keys import OPEN_TABLE, ConfigRegistry
+from winter_fleet.foundation.runner_token_names import HOST_TOKEN_VARIABLE
+from winter_fleet.hub.config_keys import HUB_REGISTRY, WORK_SOURCE_RECORDS
+from winter_fleet.runner.cli import runner
+from winter_fleet.runner.config_keys import HOST_REGISTRY, SEALED_HUB_TOKEN_RECORDS
+from winter_fleet.runner.harness.wiring import HarnessSections, declared, first_bindings
+from winter_fleet.runner.hub.internal.token_file import HubTokenFile
+from winter_fleet.tools.config_contract import document_from_registry
+from winter_fleet.tools.contracts import CONFIGS
 
 
 @pytest.mark.parametrize(("name", "registry"), CONFIGS, ids=[name for name, _ in CONFIGS])
@@ -104,7 +104,7 @@ def test_a_fixed_variable_has_no_name_rule_and_the_hub_declares_no_env() -> None
     assert document_from_registry(HUB_REGISTRY)["env"] is None
 
 
-#: Modules under ``src/blizzard`` that write ``.env`` or create ``ingested/<runner-id>``, with the verbs the contract names.
+#: Modules under ``src/winter_fleet`` that write ``.env`` or create ``ingested/<runner-id>``, with the verbs the contract names.
 _ENV_WRITER_MODULES: dict[str, set[str]] = {
     "runner/cli/runtime.py": {"init", "host"},
     "runner/transfer/ingest.py": {"ingest"},
@@ -117,7 +117,7 @@ _INGESTED_DIR_MODULES = {"runner/transfer/ingest.py": {"ingest"}}
 
 
 def _modules_containing(markers: tuple[str, ...]) -> set[str]:
-    src = repo_root() / "src" / "blizzard"
+    src = repo_root() / "src" / "winter_fleet"
     return {
         str(p.relative_to(src))
         for p in src.rglob("*.py")
@@ -126,7 +126,7 @@ def _modules_containing(markers: tuple[str, ...]) -> set[str]:
 
 
 def test_the_env_writers_are_the_modules_that_write_the_env_file() -> None:
-    # src/blizzard/runner/composition.py only wires the writer into ingest and the daemon; it is not a verb of its own.
+    # src/winter_fleet/runner/composition.py only wires the writer into ingest and the daemon; it is not a verb of its own.
     found = _modules_containing(_ENV_WRITE_MARKERS) - {"runner/composition.py"}
     assert found == set(_ENV_WRITER_MODULES)
     verbs = set[str]().union(*_ENV_WRITER_MODULES.values())

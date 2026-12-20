@@ -16,8 +16,8 @@ board reads; always back it up. It is the whole `postgres-data` volume by defaul
 `data/hub.db-wal` sidecar (when one exists) on the `hub-data` volume if the compose hub is configured to use sqlite.
 
 **Signing keys.** `data/auth/signing-keys/` on the `hub-data` volume holds the IdP RSA keypair(s) plus `meta.json`
-(`src/blizzard/hub/auth/signing.py`), populated only once `auth.mode = "oauth"` is configured — back it up from then on.
-Losing the signing keys invalidates every live session and forces a fleet-wide re-login: a runner's JWKS cache
+(`src/winter_fleet/hub/auth/signing.py`), populated only once `auth.mode = "oauth"` is configured — back it up from then
+on. Losing the signing keys invalidates every live session and forces a fleet-wide re-login: a runner's JWKS cache
 re-fetches on an unknown `kid`, but the key itself never comes back.
 
 **Secret keys.** `data/auth/secret-keys/` on the `hub-data` volume holds the key that seals every stored secret, plus

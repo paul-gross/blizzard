@@ -15,14 +15,6 @@ from pathlib import Path
 import pytest
 from sqlalchemy import update
 
-from blizzard.foundation.chunk_status import TERMINAL_STATUSES, ChunkStatus
-from blizzard.foundation.instants import iso_utc
-from blizzard.hub.api import chunks as chunks_api
-from blizzard.hub.api.board_window import BOARD_DONE_WINDOW
-from blizzard.hub.api.chunks import BOARD_DONE_FLOOR
-from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
-from blizzard.hub.domain.operations.promote import is_promotable
-from blizzard.hub.store import schema as s
 from tests.support.chunk_world import (
     OLD,
     complete,
@@ -34,6 +26,14 @@ from tests.support.chunk_world import (
     transition,
 )
 from tests.support.scaffolding import HubHarness, count_queries, default_tenant, seed_project
+from winter_fleet.foundation.chunk_status import TERMINAL_STATUSES, ChunkStatus
+from winter_fleet.foundation.instants import iso_utc
+from winter_fleet.hub.api import chunks as chunks_api
+from winter_fleet.hub.api.board_window import BOARD_DONE_WINDOW
+from winter_fleet.hub.api.chunks import BOARD_DONE_FLOOR
+from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
+from winter_fleet.hub.domain.operations.promote import is_promotable
+from winter_fleet.hub.store import schema as s
 
 
 def _listed(hub: HubHarness, *, board_window: bool, limit: int = 200) -> list[str]:

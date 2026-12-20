@@ -1,5 +1,5 @@
 """``OpenAICredentialRenewer``'s due check and renewal, driven with an injected
-:class:`~blizzard.runner.subscriptions.one_shot_process.IOneShotProcess` fake and a
+:class:`~winter_fleet.runner.subscriptions.one_shot_process.IOneShotProcess` fake and a
 ``FixedClock`` — no real credential file location, no real vendor CLI. Confirms the lead-window
 test, the ``initialize``-then-``account/read`` JSON-RPC request shape, and that every
 subprocess failure mode reduces to a typed ``FAILED`` outcome rather than a raise."""
@@ -12,12 +12,12 @@ from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.credential_renewal import RenewalFailureReason, RenewalResult
-from blizzard.runner.process.child_env import ChildEnv
-from blizzard.runner.subscriptions.internal.openai_credential_renewer import OpenAICredentialRenewer
-from blizzard.runner.subscriptions.one_shot_process import OneShotResult
 from tests.support.child_launch import tool_env
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.credential_renewal import RenewalFailureReason, RenewalResult
+from winter_fleet.runner.process.child_env import ChildEnv
+from winter_fleet.runner.subscriptions.internal.openai_credential_renewer import OpenAICredentialRenewer
+from winter_fleet.runner.subscriptions.one_shot_process import OneShotResult
 
 _NOW = datetime(2026, 9, 22, 12, 0, 0, tzinfo=UTC)
 

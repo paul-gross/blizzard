@@ -11,11 +11,6 @@ import structlog
 from fastapi.testclient import TestClient
 from structlog.typing import EventDict
 
-from blizzard.hub.config import HubConfig
-from blizzard.hub.settings.wiring import build_hub_flags
-from blizzard.runner.app import build_hosted_app
-from blizzard.runner.host_config import BuiltRunner
-from blizzard.runner.hub.flags import FlagsHolder
 from tests.support.composed_host import host_runners, open_host, runner_get
 from tests.support.config_inputs import load_host_config
 from tests.support.flag_registry import (
@@ -26,6 +21,11 @@ from tests.support.host_files import write_minimal_host
 from tests.support.hub_tokens import projected_holding
 from tests.support.runner_fakes import migrated_store_at
 from tests.support.scaffolding import build_hub
+from winter_fleet.hub.config import HubConfig
+from winter_fleet.hub.settings.wiring import build_hub_flags
+from winter_fleet.runner.app import build_hosted_app
+from winter_fleet.runner.host_config import BuiltRunner
+from winter_fleet.runner.hub.flags import FlagsHolder
 
 
 @pytest.fixture

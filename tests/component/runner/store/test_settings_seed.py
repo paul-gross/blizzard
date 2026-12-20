@@ -10,17 +10,17 @@ from typing import Any
 
 import pytest
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.config_keys import ConfigView
-from blizzard.foundation.settings_record.refusals import SettingsInvalid
-from blizzard.foundation.settings_record.vocabulary import SEED, Change, Entry, FieldChange
-from blizzard.runner.hub.identity import RunnerIdentity
-from blizzard.runner.store.internal.host_settings_store import HostSettingsStore
-from blizzard.runner.store.internal.identity_store import RunnerIdentityStore
-from blizzard.runner.store.internal.settings_store import RunnerSettingsStore
-from blizzard.runner.transactions import LockedRunnerTransaction
 from tests.support.runner_fakes import make_store
 from tests.support.runner_units import host_settings_unit, runner_settings_unit
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.config_keys import ConfigView
+from winter_fleet.foundation.settings_record.refusals import SettingsInvalid
+from winter_fleet.foundation.settings_record.vocabulary import SEED, Change, Entry, FieldChange
+from winter_fleet.runner.hub.identity import RunnerIdentity
+from winter_fleet.runner.store.internal.host_settings_store import HostSettingsStore
+from winter_fleet.runner.store.internal.identity_store import RunnerIdentityStore
+from winter_fleet.runner.store.internal.settings_store import RunnerSettingsStore
+from winter_fleet.runner.transactions import LockedRunnerTransaction
 
 _NOW = datetime(2026, 11, 1, tzinfo=UTC)
 _KEYS = ("a", "b", "c", "missing")

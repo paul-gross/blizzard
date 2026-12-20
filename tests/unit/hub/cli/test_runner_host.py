@@ -9,12 +9,12 @@ from typing import Any
 import httpx2
 import pytest
 
-from blizzard.foundation.runner_token_names import HOST_TOKEN_VARIABLE
-from blizzard.hub.cli import hub as hub_group
-from blizzard.hub.cli.runner_host import token_lines
-from blizzard.wire.host import HostRegistryView
 from tests.support.hub_cli_runner import ENV, HUB_URL
 from tests.support.worker_http import Bound, bind_stubs
+from winter_fleet.foundation.runner_token_names import HOST_TOKEN_VARIABLE
+from winter_fleet.hub.cli import hub as hub_group
+from winter_fleet.hub.cli.runner_host import token_lines
+from winter_fleet.wire.host import HostRegistryView
 
 _ADDED: dict[str, object] = {
     "host_id": "hs_01JC4Z8Q3XKQ1V5W2M7N9P0R6T",
@@ -206,7 +206,7 @@ def test_the_printed_env_line_names_the_host_token_variable() -> None:
 
 
 def test_a_full_host_detail_renders_every_line() -> None:
-    from blizzard.hub.cli.runner_host import HostDetail
+    from winter_fleet.hub.cli.runner_host import HostDetail
 
     body = {
         "host_id": "hs_a",
@@ -237,7 +237,7 @@ def test_a_full_host_detail_renders_every_line() -> None:
 
 
 def test_an_empty_host_detail_dashes_every_absent_field() -> None:
-    from blizzard.hub.cli.runner_host import HostDetail
+    from winter_fleet.hub.cli.runner_host import HostDetail
 
     body = _row("hs_a", "", added_at="")
 

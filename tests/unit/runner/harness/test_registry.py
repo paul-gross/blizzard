@@ -10,33 +10,33 @@ from typing import cast
 
 import pytest
 
-from blizzard.foundation.clock import ManualMonotonicClock, SystemClock
-from blizzard.runner.config import RunnerConfig
-from blizzard.runner.harness.adapter import EverySpawnRootProbe, IHarnessHealthProbe, WorkerHandle
-from blizzard.runner.harness.capability_snapshot import capability_snapshot, default_harness_id
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.health import HarnessHealthResult
-from blizzard.runner.harness.health_cache import HarnessHealthCache
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.harness.internal.committed_corpus import CommittedCorpus
-from blizzard.runner.harness.opencode.health import OpenCodeHealthProbe
-from blizzard.runner.harness.opencode.section import OPENCODE_HARNESS_ID
-from blizzard.runner.harness.opencode.transcript.transcript_source import OpenCodeTranscriptSource
-from blizzard.runner.harness.opencode.usage.price_cache import FileOpenCodePriceCatalog
-from blizzard.runner.harness.registry import (
+from tests.support.child_launch import CHILDREN, version_probe
+from tests.support.config_inputs import export_runner_app, init_host
+from tests.support.harness_sections import with_claude_code, with_opencode
+from tests.support.runner_client import runner_service
+from tests.support.runner_fakes import NO_TRACING, FakeHarness, FakeTranscriptSource
+from winter_fleet.foundation.clock import ManualMonotonicClock, SystemClock
+from winter_fleet.runner.config import RunnerConfig
+from winter_fleet.runner.harness.adapter import EverySpawnRootProbe, IHarnessHealthProbe, WorkerHandle
+from winter_fleet.runner.harness.capability_snapshot import capability_snapshot, default_harness_id
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.health import HarnessHealthResult
+from winter_fleet.runner.harness.health_cache import HarnessHealthCache
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.harness.internal.committed_corpus import CommittedCorpus
+from winter_fleet.runner.harness.opencode.health import OpenCodeHealthProbe
+from winter_fleet.runner.harness.opencode.section import OPENCODE_HARNESS_ID
+from winter_fleet.runner.harness.opencode.transcript.transcript_source import OpenCodeTranscriptSource
+from winter_fleet.runner.harness.opencode.usage.price_cache import FileOpenCodePriceCatalog
+from winter_fleet.runner.harness.registry import (
     HarnessBinding,
     HarnessRegistry,
     IHarnessRegistry,
     UnavailableHarnessError,
     UnknownHarnessError,
 )
-from blizzard.runner.harness.wiring import HarnessSettings, build_production_harnesses, first_bindings
-from blizzard.runner.process.internal.linux_process_probe import LinuxProcessProbe
-from tests.support.child_launch import CHILDREN, version_probe
-from tests.support.config_inputs import export_runner_app, init_host
-from tests.support.harness_sections import with_claude_code, with_opencode
-from tests.support.runner_client import runner_service
-from tests.support.runner_fakes import NO_TRACING, FakeHarness, FakeTranscriptSource
+from winter_fleet.runner.harness.wiring import HarnessSettings, build_production_harnesses, first_bindings
+from winter_fleet.runner.process.internal.linux_process_probe import LinuxProcessProbe
 
 
 def _harness() -> FakeHarness:
@@ -320,7 +320,7 @@ def test_production_opencode_probe_prefers_an_explicit_auth_path(
 
 
 def test_the_composite_registry_declares_no_method_of_its_own():
-    from blizzard.runner.harness.registry import IHarnessRegistry
+    from winter_fleet.runner.harness.registry import IHarnessRegistry
 
     own = {n for n in vars(IHarnessRegistry) if not n.startswith("_") and callable(vars(IHarnessRegistry)[n])}
     assert own == set()

@@ -14,10 +14,11 @@ import pytest
 import sqlalchemy as sa
 import structlog
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.hub.auth.errors import RepoErrorFactory
-from blizzard.hub.auth.hub_admins import (
+from tests.support.scaffolding import hub_level_connections, hub_migration_prototype
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.hub.auth.errors import RepoErrorFactory
+from winter_fleet.hub.auth.hub_admins import (
     SET_BY_BOOTSTRAP,
     SET_BY_MIGRATION,
     HubAdminFact,
@@ -25,13 +26,12 @@ from blizzard.hub.auth.hub_admins import (
     LastHubAdminKept,
     revocation_refusal,
 )
-from blizzard.hub.auth.internal.hub_admin_repository import HubAdminRepository
-from blizzard.hub.auth.internal.identity_transaction import IdentityTransactions
-from blizzard.hub.auth.internal.user_repository import UserRepository
-from blizzard.hub.auth.models import User
-from blizzard.hub.store import schema as s
-from blizzard.hub.store.errors import HubStoreErrorFactory
-from tests.support.scaffolding import hub_level_connections, hub_migration_prototype
+from winter_fleet.hub.auth.internal.hub_admin_repository import HubAdminRepository
+from winter_fleet.hub.auth.internal.identity_transaction import IdentityTransactions
+from winter_fleet.hub.auth.internal.user_repository import UserRepository
+from winter_fleet.hub.auth.models import User
+from winter_fleet.hub.store import schema as s
+from winter_fleet.hub.store.errors import HubStoreErrorFactory
 
 _T0 = datetime(2026, 1, 1, tzinfo=UTC)
 

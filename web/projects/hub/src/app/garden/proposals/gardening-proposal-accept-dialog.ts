@@ -11,7 +11,7 @@ import { GardeningProposalAcceptDialogView } from './gardening-proposal-accept-d
 
 /**
  * The garden proposal docket's Accept dialog container —
- * `blizzard hub garden-proposal accept <id> [--reason] [--body-file] [--urgency] [--no-work-item]`'s own UI. It owns
+ * `winter hub garden-proposal accept <id> [--reason] [--body-file] [--urgency] [--no-work-item]`'s own UI. It owns
  * the draft and its `form()`, and answers the view's `save` with `submitForm` over the acceptance service. Minting is
  * the default and submits in one click; declining to mint is gated on its own required reason. Closure is terminal,
  * so a 409 (a raced second close) lands on the form line, keeps the draft, and is never retried.

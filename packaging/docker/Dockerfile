@@ -5,7 +5,7 @@
 #
 # Build (from the repo root, after `mise run build` has populated dist/ and
 # `scripts/export-requirements.sh <version> <wheel> --extra postgres --no-project`
-# has written dist/blizzard-<version>-requirements-pg.txt):
+# has written dist/winter-fleet-<version>-requirements-pg.txt):
 #   docker build -f packaging/docker/Dockerfile -t blizzard-hub:local .
 #
 # See packaging/docker/README.md for the mounts, env vars, and the ordered
@@ -28,11 +28,11 @@ RUN groupadd --system blizzard \
 # store URL is a real choice, not just a declared one — bzh:sql-portable), then the
 # wheel on top of it. scripts/export-requirements.sh writes the file without its
 # project line: the wheel here is the build's own, installed without resolving anything.
-COPY dist/blizzard-*.whl /tmp/
-COPY dist/blizzard-*-requirements-pg.txt /tmp/requirements.txt
+COPY dist/winter_fleet-*.whl /tmp/
+COPY dist/winter-fleet-*-requirements-pg.txt /tmp/requirements.txt
 RUN pip install --no-cache-dir --require-hashes -r /tmp/requirements.txt \
-    && pip install --no-cache-dir --no-deps /tmp/blizzard-*.whl \
-    && rm -f /tmp/blizzard-*.whl /tmp/requirements.txt
+    && pip install --no-cache-dir --no-deps /tmp/winter_fleet-*.whl \
+    && rm -f /tmp/winter_fleet-*.whl /tmp/requirements.txt
 
 COPY packaging/docker/entrypoint.sh /usr/local/bin/blizzard-hub-entrypoint
 RUN chmod +x /usr/local/bin/blizzard-hub-entrypoint

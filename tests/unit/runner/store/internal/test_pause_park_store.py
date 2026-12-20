@@ -10,13 +10,6 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.runner.harness.adapter import WorkerHandle
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.leases.model import NewLease
-from blizzard.runner.lifecycle.resume_intents import ResumeIntents
-from blizzard.runner.loop.steps import Reap
 from tests.support.liveness_cutoffs import HUNG_AFTER
 from tests.support.runner_fakes import (
     FakeHarness,
@@ -30,6 +23,13 @@ from tests.support.runner_fakes import (
 )
 from tests.support.runner_mint import new_mint
 from tests.support.takeover_unit import record_ask_in_unit
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.runner.harness.adapter import WorkerHandle
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.leases.model import NewLease
+from winter_fleet.runner.lifecycle.resume_intents import ResumeIntents
+from winter_fleet.runner.loop.steps import Reap
 
 _NOW = datetime(2026, 7, 16, 12, 0, 0, tzinfo=UTC)
 _HANDLE_PID = 100

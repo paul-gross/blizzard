@@ -9,7 +9,7 @@ from types import ModuleType
 
 import pytest
 
-from blizzard.runner.store.internal import host_lane_store, projects_answer_store
+from winter_fleet.runner.store.internal import host_lane_store, projects_answer_store
 
 _WRITE_VERBS = frozenset({"insert", "update", "delete"})
 

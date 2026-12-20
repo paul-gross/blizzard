@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from blizzard.runner.public_origins import HubOrigin, PublicOrigins
+from winter_fleet.runner.public_origins import HubOrigin, PublicOrigins
 
 _CALLBACK = "/api/auth/callback"
 

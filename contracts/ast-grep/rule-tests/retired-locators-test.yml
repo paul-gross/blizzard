@@ -20,7 +20,7 @@ valid:
     registry.service(TaskReads, lifetime=Lifetime.PROCESS)
 invalid:
   - |
-    from blizzard.runner.api.wiring import RunnerWiring
+    from winter_fleet.runner.api.wiring import RunnerWiring
   - |
     wiring = RunnerWiring.of(request.app)
   - |
@@ -35,7 +35,7 @@ invalid:
   - |
     class HubCore: ...
   - |
-    from blizzard.hub.composition import hub_services
+    from winter_fleet.hub.composition import hub_services
   # A legacy provider.
   - |
     registry = LegacyRegistry()

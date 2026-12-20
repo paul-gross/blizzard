@@ -9,8 +9,6 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from blizzard.foundation.hub_event_types import HubEventType
-from blizzard.hub.domain.chunk.event_log import EventLogService
 from tests.support.scaffolding import (
     HubHarness,
     build_hub,
@@ -20,6 +18,8 @@ from tests.support.scaffolding import (
     runner_token,
     seed_runner,
 )
+from winter_fleet.foundation.hub_event_types import HubEventType
+from winter_fleet.hub.domain.chunk.event_log import EventLogService
 
 _RUNNER = "rn_01J9Z3QK7M4X8V2N5R6T1W0YAB"
 

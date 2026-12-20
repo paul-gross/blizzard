@@ -7,7 +7,7 @@ from collections.abc import Generator
 import pytest
 from sqlalchemy import Connection, create_engine, text
 
-from blizzard.foundation.store.units import GraduationError, TransactionMisuse, accounted, graduate
+from winter_fleet.foundation.store.units import GraduationError, TransactionMisuse, accounted, graduate
 
 
 @pytest.fixture

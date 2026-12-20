@@ -4,9 +4,9 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.wire.chunk import ChunkNotFoundProblem
 from tests.support.refusal_observation import RefusalObservation, refusal_mismatches
 from tests.support.scaffolding import build_hub
+from winter_fleet.wire.chunk import ChunkNotFoundProblem
 
 
 @pytest.mark.parametrize(

@@ -12,12 +12,6 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any, cast
 
-from blizzard.hub.config_defaults import DEFAULT_NODE_BOUNCE_CAP
-from blizzard.hub.domain.chunk.model import WorkRef, decide_close_enqueue
-from blizzard.hub.domain.chunk.ports.artifacts import IReadChunkArtifactsRepository, IWriteChunkArtifactsRepository
-from blizzard.hub.domain.chunk.ports.events import IReadChunkEventsRepository
-from blizzard.hub.domain.chunk.ports.fence import EpochAdmission
-from blizzard.hub.forge.landing import Mergeability
 from tests.support.delivery_conflict_world import (
     _COMMIT,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.delivery_conflict_world
     github_double,
@@ -35,6 +29,12 @@ from tests.support.scaffolding import (
     hub_store_connections,
     report_lease,
 )
+from winter_fleet.hub.config_defaults import DEFAULT_NODE_BOUNCE_CAP
+from winter_fleet.hub.domain.chunk.model import WorkRef, decide_close_enqueue
+from winter_fleet.hub.domain.chunk.ports.artifacts import IReadChunkArtifactsRepository, IWriteChunkArtifactsRepository
+from winter_fleet.hub.domain.chunk.ports.events import IReadChunkEventsRepository
+from winter_fleet.hub.domain.chunk.ports.fence import EpochAdmission
+from winter_fleet.hub.forge.landing import Mergeability
 
 
 def test_a_dirty_conflict_routes_to_resolve_and_records_a_bounce(tmp_path: Path) -> None:

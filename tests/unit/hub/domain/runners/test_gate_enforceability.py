@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from blizzard.foundation.gate_enforceability import UnenforceableGateReason
-from blizzard.foundation.node_steps import Executor
-from blizzard.hub.domain.graph.model import NodeExecution
-from blizzard.hub.domain.runners.gate_enforceability import UnenforceableGate, flag_unenforceable_gates
+from winter_fleet.foundation.gate_enforceability import UnenforceableGateReason
+from winter_fleet.foundation.node_steps import Executor
+from winter_fleet.hub.domain.graph.model import NodeExecution
+from winter_fleet.hub.domain.runners.gate_enforceability import UnenforceableGate, flag_unenforceable_gates
 
 _HUB = NodeExecution(Executor.HUB)
 _AGENT = NodeExecution(Executor.RUNNER)

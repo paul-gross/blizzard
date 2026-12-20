@@ -3,10 +3,10 @@ process holder every consumer reads."""
 
 from __future__ import annotations
 
-from blizzard.runner.hub.host_identity import HostIdentityHolder
 from tests.support.host_identity import (
     _IDENTITY,  # pyright: ignore[reportPrivateUsage]
 )
+from winter_fleet.runner.hub.host_identity import HostIdentityHolder
 
 
 def test_the_holder_answers_its_seed_then_each_identity_it_is_handed() -> None:

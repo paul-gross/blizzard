@@ -8,9 +8,10 @@ from dataclasses import dataclass, replace
 
 import pytest
 
-from blizzard.foundation.clock import ManualMonotonicClock
-from blizzard.runner.harness.opencode_v2.client import SessionCreate
-from blizzard.runner.harness.opencode_v2.driver import (
+from tests.support.opencode_v2_fakes import REGISTRATION, FakeService, FakeTransport
+from winter_fleet.foundation.clock import ManualMonotonicClock
+from winter_fleet.runner.harness.opencode_v2.client import SessionCreate
+from winter_fleet.runner.harness.opencode_v2.driver import (
     DriverCore,
     ServiceIdentity,
     ServiceIdentityError,
@@ -19,8 +20,7 @@ from blizzard.runner.harness.opencode_v2.driver import (
     TurnTimeoutError,
     bind_service,
 )
-from blizzard.runner.harness.opencode_v2.registration import RegistrationError, ServiceRegistration
-from tests.support.opencode_v2_fakes import REGISTRATION, FakeService, FakeTransport
+from winter_fleet.runner.harness.opencode_v2.registration import RegistrationError, ServiceRegistration
 
 
 @dataclass

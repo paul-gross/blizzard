@@ -10,15 +10,15 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
-from blizzard.foundation.registry.interface import Lifetime, ScopeClosed
-from blizzard.foundation.registry.internal.recording import RecordingRegistry
-from blizzard.runner.composition import (
+from tests.support.host_runner_graph import HostResource, RunnerService, host_rig
+from winter_fleet.foundation.registry.interface import Lifetime, ScopeClosed
+from winter_fleet.foundation.registry.internal.recording import RecordingRegistry
+from winter_fleet.runner.composition import (
     ScopedRunnerChildren,
 )
-from blizzard.runner.hosting.reconcile import (
+from winter_fleet.runner.hosting.reconcile import (
     HostRunnerSet,
 )
-from tests.support.host_runner_graph import HostResource, RunnerService, host_rig
 
 
 def test_two_runner_children_share_only_host_owned_resources() -> None:

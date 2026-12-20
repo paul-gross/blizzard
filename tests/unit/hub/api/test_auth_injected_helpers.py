@@ -6,10 +6,10 @@ from unittest.mock import Mock
 
 from fastapi import Request
 
-from blizzard.hub.api.auth_session import resolve_identity
-from blizzard.hub.api.request_config import config_for_request
-from blizzard.hub.auth.hashing import SessionId
-from blizzard.hub.config import AuthConfig, HubConfig
+from winter_fleet.hub.api.auth_session import resolve_identity
+from winter_fleet.hub.api.request_config import config_for_request
+from winter_fleet.hub.auth.hashing import SessionId
+from winter_fleet.hub.config import AuthConfig, HubConfig
 
 
 def _request(headers: list[tuple[bytes, bytes]]) -> Request:

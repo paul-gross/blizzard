@@ -14,42 +14,6 @@ import httpx2
 import pytest
 import sqlalchemy as sa
 
-from blizzard.foundation.clock import FixedClock, ManualMonotonicClock
-from blizzard.foundation.credential_check import CheckOutcome
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.hub.domain.chunk.event_log import EventLogService
-from blizzard.hub.domain.config.changes import RecordKind, RecordRef
-from blizzard.hub.domain.config.credential_resolution import CredentialChoice
-from blizzard.hub.domain.config.credentials import (
-    ConfiguredCredential,
-    CredentialDraft,
-    CredentialNotUsedBy,
-    ResolvedCredential,
-)
-from blizzard.hub.domain.config.forge_resolution import ForgeChoice
-from blizzard.hub.domain.config.forges import DEFAULT_RATE_RESERVE
-from blizzard.hub.domain.config.repositories import ConfiguredRepository, RepositoryDraft
-from blizzard.hub.domain.config.secrets import SecretName
-from blizzard.hub.domain.config.work_sources import ConfiguredWorkSource, WorkSourceDraft
-from blizzard.hub.domain.kernel.forge_refusals import (
-    AuthRefusal,
-    ClassifiedRefusal,
-    ForgeAccessUnavailable,
-    ForgeDiagnostic,
-    ForgeMintRefused,
-)
-from blizzard.hub.events.broker import EventBroker
-from blizzard.hub.forge.auth import ForgeAuthorization, ForgeScope, IForgeAuthorizations
-from blizzard.hub.forge.budget import ForgeBudgets
-from blizzard.hub.forge.internal.github_readiness import GitHubReadinessProbe
-from blizzard.hub.forge.rates import rate_dialect
-from blizzard.hub.forge.readiness import CredentialReadiness
-from blizzard.hub.secrets import hub_key_provider
-from blizzard.hub.store import schema
-from blizzard.hub.store.internal.forge_record_store import ForgeRecordStore
-from blizzard.hub.store.internal.repository_record_store import RepositoryRecordStore
-from blizzard.hub.store.internal.work_source_record_store import WorkSourceRecordStore
-from blizzard.hub.tenancy import StoreScope
 from tests.support.chunk_stores import tenant_chunk_stores
 from tests.support.scaffolding import (
     OP,
@@ -60,6 +24,42 @@ from tests.support.scaffolding import (
     seed_forge,
     tenant_live,
 )
+from winter_fleet.foundation.clock import FixedClock, ManualMonotonicClock
+from winter_fleet.foundation.credential_check import CheckOutcome
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.hub.domain.chunk.event_log import EventLogService
+from winter_fleet.hub.domain.config.changes import RecordKind, RecordRef
+from winter_fleet.hub.domain.config.credential_resolution import CredentialChoice
+from winter_fleet.hub.domain.config.credentials import (
+    ConfiguredCredential,
+    CredentialDraft,
+    CredentialNotUsedBy,
+    ResolvedCredential,
+)
+from winter_fleet.hub.domain.config.forge_resolution import ForgeChoice
+from winter_fleet.hub.domain.config.forges import DEFAULT_RATE_RESERVE
+from winter_fleet.hub.domain.config.repositories import ConfiguredRepository, RepositoryDraft
+from winter_fleet.hub.domain.config.secrets import SecretName
+from winter_fleet.hub.domain.config.work_sources import ConfiguredWorkSource, WorkSourceDraft
+from winter_fleet.hub.domain.kernel.forge_refusals import (
+    AuthRefusal,
+    ClassifiedRefusal,
+    ForgeAccessUnavailable,
+    ForgeDiagnostic,
+    ForgeMintRefused,
+)
+from winter_fleet.hub.events.broker import EventBroker
+from winter_fleet.hub.forge.auth import ForgeAuthorization, ForgeScope, IForgeAuthorizations
+from winter_fleet.hub.forge.budget import ForgeBudgets
+from winter_fleet.hub.forge.internal.github_readiness import GitHubReadinessProbe
+from winter_fleet.hub.forge.rates import rate_dialect
+from winter_fleet.hub.forge.readiness import CredentialReadiness
+from winter_fleet.hub.secrets import hub_key_provider
+from winter_fleet.hub.store import schema
+from winter_fleet.hub.store.internal.forge_record_store import ForgeRecordStore
+from winter_fleet.hub.store.internal.repository_record_store import RepositoryRecordStore
+from winter_fleet.hub.store.internal.work_source_record_store import WorkSourceRecordStore
+from winter_fleet.hub.tenancy import StoreScope
 
 _NOW = datetime(2026, 11, 16, 12, 0, tzinfo=UTC)
 _TIP = "c0ffee0" + "0" * 33

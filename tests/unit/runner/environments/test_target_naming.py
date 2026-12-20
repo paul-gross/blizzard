@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from blizzard.runner.environments.provider import WorktreeTarget
+from winter_fleet.runner.environments.provider import WorktreeTarget
 
 _TARGET = WorktreeTarget("repo_x", "x", "Paul-Gross", "x", "rust-rewrite", inherited=False)
 

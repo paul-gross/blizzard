@@ -6,11 +6,11 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.hub.config import ConfigError as HubConfigError
-from blizzard.hub.config import HubConfig
-from blizzard.runner.config import ConfigError as RunnerConfigError
-from blizzard.runner.host_config import HostConfig
 from tests.support.config_inputs import init_host, init_hub
+from winter_fleet.hub.config import ConfigError as HubConfigError
+from winter_fleet.hub.config import HubConfig
+from winter_fleet.runner.config import ConfigError as RunnerConfigError
+from winter_fleet.runner.host_config import HostConfig
 
 type _Init = Callable[[Path], HubConfig | HostConfig]
 

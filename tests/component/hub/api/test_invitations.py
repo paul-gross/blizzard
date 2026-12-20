@@ -13,10 +13,6 @@ from typing import Any
 import pytest
 import sqlalchemy as sa
 
-from blizzard.auth_core import Role
-from blizzard.hub.api.auth_session import TENANT_HEADER
-from blizzard.hub.auth.invitations import InvitationToken
-from blizzard.hub.store import schema
 from tests.support.invitation_reads import resolved_after_first_read
 from tests.support.scaffolding import (
     HubHarness,
@@ -28,6 +24,10 @@ from tests.support.scaffolding import (
     seed_session,
     seed_user,
 )
+from winter_fleet.auth_core import Role
+from winter_fleet.hub.api.auth_session import TENANT_HEADER
+from winter_fleet.hub.auth.invitations import InvitationToken
+from winter_fleet.hub.store import schema
 
 
 def _cookie(token: str) -> dict[str, str]:

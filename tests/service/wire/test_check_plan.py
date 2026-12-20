@@ -5,13 +5,13 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.runner.hub.check_plan import Candidate, PlanRequest
-from blizzard.runner.hub.client import CheckPlanRefused
 from tests.service.wire.shell import drive, seed_shell
 from tests.support.fleet_launchers import run_hub
 from tests.support.mock_fleet import http_hub_client, mock_hub, mock_runner, require_mock_fleet, service_gate
 from tests.support.runner_join import add_runner
 from tests.support.scaffolding import url_of
+from winter_fleet.runner.hub.check_plan import Candidate, PlanRequest
+from winter_fleet.runner.hub.client import CheckPlanRefused
 
 pytestmark = [pytest.mark.service, service_gate]
 

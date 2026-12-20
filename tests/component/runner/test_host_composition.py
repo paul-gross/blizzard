@@ -18,63 +18,8 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, func, select
 
-import blizzard.runner.composition as composition
-import blizzard.runner.loop_wiring as loop_wiring
-from blizzard.foundation.clock import SystemClock, SystemMonotonicClock
-from blizzard.foundation.node_steps import Executor, JudgedBy, SessionMode
-from blizzard.foundation.registry.interface import Lifetime, ScopeClosed, ServiceAbsent
-from blizzard.foundation.registry.internal.recording import Kind, RecordingRegistry
-from blizzard.foundation.store.readiness import ReadinessService
-from blizzard.runner import host_records_live
-from blizzard.runner.app import build_hosted_app_over_process
-from blizzard.runner.composition import (
-    HostProcess,
-    SpawnerExecutor,
-)
-from blizzard.runner.config import RunnerConfig, SubscriptionDeclaration
-from blizzard.runner.config_table import ConfigError
-from blizzard.runner.events.broker import EventBroker
-from blizzard.runner.harness.harness_set import (
-    HarnessAssemblyInputs,
-    HarnessAssemblyKey,
-    HarnessSet,
-    HarnessSets,
-    WorkerInvocation,
-)
-from blizzard.runner.harness.health import HarnessHealthCause
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.harness.opencode.section import OpenCodeSection
-from blizzard.runner.harness.registry import HarnessRegistry
-from blizzard.runner.harness.wiring import first_bindings
-from blizzard.runner.host_config import BuiltRunner, ResolvedToken, TokenSource
-from blizzard.runner.host_layout import HostLayout
-from blizzard.runner.host_records_live import HostRecordsReconcile
-from blizzard.runner.host_root import open_host_of_one, open_standalone_runner
-from blizzard.runner.host_settings_reader import HostSettingsInForce
-from blizzard.runner.hosting.model import (
-    HaltedRunner,
-    RunnerProcess,
-)
-from blizzard.runner.hosting.reconcile import (
-    HostRunnerRoster,
-    HostRunnerSet,
-)
-from blizzard.runner.hub.held_token import HubTokenHolder
-from blizzard.runner.hub.host_identity import HostIdentity, HostIdentityHolder
-from blizzard.runner.hub.identity import IdentityVerdictHolder, RunnerIdentity, RunnerIdentityHolder
-from blizzard.runner.hub.internal.http_hub import RunnerIdentityTransport
-from blizzard.runner.leases.model import NewLease
-from blizzard.runner.loop.context import LoopContext
-from blizzard.runner.loop.host_tick import HostTick, HostTickInForce
-from blizzard.runner.loop.wake import WakeSignal
-from blizzard.runner.loop_wiring import PeriodicDriver
-from blizzard.runner.node_steps.envelope import EnvelopeNode
-from blizzard.runner.store.runner_bound import RunnerBoundConnections
-from blizzard.runner.store.schema import host_outbound_buffer
-from blizzard.runner.stores import HostStores, RunnerStores
-from blizzard.runner.subscriptions.internal import subscription_bindings
-from blizzard.runner.subscriptions.subscription_sampler import PROVIDER_ANTHROPIC, ExternalSubscriptionUsageSnapshot
-from blizzard.runner.usage.credential_renewal import CredentialRenewalPass
+import winter_fleet.runner.composition as composition
+import winter_fleet.runner.loop_wiring as loop_wiring
 from tests.support.composed_host import (
     build_host_process,
     hold_runners,
@@ -91,6 +36,61 @@ from tests.support.loop_roots import stepper_of
 from tests.support.runner_fakes import FakeSubscriptionSampler, migrated_store_at
 from tests.support.runner_mint import new_mint
 from tests.support.standalone import held_host_config
+from winter_fleet.foundation.clock import SystemClock, SystemMonotonicClock
+from winter_fleet.foundation.node_steps import Executor, JudgedBy, SessionMode
+from winter_fleet.foundation.registry.interface import Lifetime, ScopeClosed, ServiceAbsent
+from winter_fleet.foundation.registry.internal.recording import Kind, RecordingRegistry
+from winter_fleet.foundation.store.readiness import ReadinessService
+from winter_fleet.runner import host_records_live
+from winter_fleet.runner.app import build_hosted_app_over_process
+from winter_fleet.runner.composition import (
+    HostProcess,
+    SpawnerExecutor,
+)
+from winter_fleet.runner.config import RunnerConfig, SubscriptionDeclaration
+from winter_fleet.runner.config_table import ConfigError
+from winter_fleet.runner.events.broker import EventBroker
+from winter_fleet.runner.harness.harness_set import (
+    HarnessAssemblyInputs,
+    HarnessAssemblyKey,
+    HarnessSet,
+    HarnessSets,
+    WorkerInvocation,
+)
+from winter_fleet.runner.harness.health import HarnessHealthCause
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.harness.opencode.section import OpenCodeSection
+from winter_fleet.runner.harness.registry import HarnessRegistry
+from winter_fleet.runner.harness.wiring import first_bindings
+from winter_fleet.runner.host_config import BuiltRunner, ResolvedToken, TokenSource
+from winter_fleet.runner.host_layout import HostLayout
+from winter_fleet.runner.host_records_live import HostRecordsReconcile
+from winter_fleet.runner.host_root import open_host_of_one, open_standalone_runner
+from winter_fleet.runner.host_settings_reader import HostSettingsInForce
+from winter_fleet.runner.hosting.model import (
+    HaltedRunner,
+    RunnerProcess,
+)
+from winter_fleet.runner.hosting.reconcile import (
+    HostRunnerRoster,
+    HostRunnerSet,
+)
+from winter_fleet.runner.hub.held_token import HubTokenHolder
+from winter_fleet.runner.hub.host_identity import HostIdentity, HostIdentityHolder
+from winter_fleet.runner.hub.identity import IdentityVerdictHolder, RunnerIdentity, RunnerIdentityHolder
+from winter_fleet.runner.hub.internal.http_hub import RunnerIdentityTransport
+from winter_fleet.runner.leases.model import NewLease
+from winter_fleet.runner.loop.context import LoopContext
+from winter_fleet.runner.loop.host_tick import HostTick, HostTickInForce
+from winter_fleet.runner.loop.wake import WakeSignal
+from winter_fleet.runner.loop_wiring import PeriodicDriver
+from winter_fleet.runner.node_steps.envelope import EnvelopeNode
+from winter_fleet.runner.store.runner_bound import RunnerBoundConnections
+from winter_fleet.runner.store.schema import host_outbound_buffer
+from winter_fleet.runner.stores import HostStores, RunnerStores
+from winter_fleet.runner.subscriptions.internal import subscription_bindings
+from winter_fleet.runner.subscriptions.subscription_sampler import PROVIDER_ANTHROPIC, ExternalSubscriptionUsageSnapshot
+from winter_fleet.runner.usage.credential_renewal import CredentialRenewalPass
 
 _RUNNER_OWNED = (
     RunnerStores,
@@ -475,7 +475,7 @@ def _reachable_runner_owned(instances: dict[str, object], scope: type) -> list[s
         elif dataclasses.is_dataclass(value):
             for member in dataclasses.fields(value):
                 walk(getattr(value, member.name), f"{path}.{member.name}")
-        elif type(value).__module__.startswith("blizzard") and hasattr(value, "__dict__"):
+        elif type(value).__module__.startswith("winter_fleet") and hasattr(value, "__dict__"):
             for name, item in list(vars(value).items()):
                 walk(item, f"{path}.{name}")
 
@@ -570,7 +570,7 @@ def test_one_runners_blocked_tick_delays_neither_the_other_runner_nor_the_host_t
         for driver in drivers:
             driver.start()
         host_tick.start()
-        assert host_tick.thread.name == "blizzard-host-tick"
+        assert host_tick.thread.name == "winter-fleet-host-tick"
         assert entered.wait(timeout=10), "the blocking runner's tick never ran"
         free_before, host_before = ticks[id(runner_get(free, RunnerStores))], renewal.passes
         _wait_until(

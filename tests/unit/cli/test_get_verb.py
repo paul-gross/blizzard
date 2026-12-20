@@ -1,6 +1,6 @@
 """Every client verb that reads one thing is ``get``; ``show`` and ``read`` are hidden aliases (unit tier).
 
-Walks both CLI roots in ``blizzard.tools.cli_surface.ROOTS``: no command is registered under a
+Walks both CLI roots in ``winter_fleet.tools.cli_surface.ROOTS``: no command is registered under a
 reserved read-one name, every group with a ``get`` resolves each alias to that very command, and no
 alias shows in a group's listing or rendered ``--help``."""
 
@@ -10,8 +10,8 @@ from collections.abc import Iterator
 
 import click
 
-from blizzard.cli.get_group import GET_ALIASES, GetGroup
-from blizzard.tools.cli_surface import ROOTS
+from winter_fleet.cli.get_group import GET_ALIASES, GetGroup
+from winter_fleet.tools.cli_surface import ROOTS
 
 _RESERVED = frozenset({*GET_ALIASES, "view", "describe", "inspect"})
 

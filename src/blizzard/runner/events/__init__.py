@@ -1,4 +1,0 @@
-"""The runner's own SSE event vocabulary and broker, bound to the
-kind-agnostic core at :mod:`blizzard.foundation.events`. See :mod:`blizzard.runner.events.broker`."""
-
-from __future__ import annotations

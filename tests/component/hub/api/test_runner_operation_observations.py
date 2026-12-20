@@ -8,13 +8,13 @@ import pytest
 from httpx2 import Response
 from pydantic import BaseModel
 
-from blizzard.hub.domain.chunk.model import WorkItemAuthor
-from blizzard.hub.domain.garden.run_context import RunContext
-from blizzard.hub.store.internal.run_context_store import RunContextStore
-from blizzard.wire.chunk import ChunkNotFoundProblem, ChunkNotPausableProblem, NoCurrentNodeProblem
-from blizzard.wire.route import MalformedCursorProblem
 from tests.support.refusal_observation import RefusalObservation, refusal_mismatches
 from tests.support.scaffolding import build_hub, default_project, hub_store_connections, seed_scope, seed_work_item
+from winter_fleet.hub.domain.chunk.model import WorkItemAuthor
+from winter_fleet.hub.domain.garden.run_context import RunContext
+from winter_fleet.hub.store.internal.run_context_store import RunContextStore
+from winter_fleet.wire.chunk import ChunkNotFoundProblem, ChunkNotPausableProblem, NoCurrentNodeProblem
+from winter_fleet.wire.route import MalformedCursorProblem
 
 
 def _observe(

@@ -1,5 +1,5 @@
 """Lifecycle's decisions, pinned by value — plain leases, chunk views and queue entries, no store,
-no hub, no clock (``blizzard.runner.lifecycle.model``)."""
+no hub, no clock (``winter_fleet.runner.lifecycle.model``)."""
 
 from __future__ import annotations
 
@@ -9,12 +9,13 @@ from typing import get_args
 
 import pytest
 
-from blizzard.foundation.chunk_status import ChunkStatus
-from blizzard.foundation.leases import LeaseClosureReason, LeaseState
-from blizzard.foundation.node_steps import ApplyOutcome, SessionMode
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.harness.registry import UnavailableHarnessError
-from blizzard.runner.hub.client import (
+from tests.support.runner_fakes import make_envelope
+from winter_fleet.foundation.chunk_status import ChunkStatus
+from winter_fleet.foundation.leases import LeaseClosureReason, LeaseState
+from winter_fleet.foundation.node_steps import ApplyOutcome, SessionMode
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.harness.registry import UnavailableHarnessError
+from winter_fleet.runner.hub.client import (
     ClaimConflict,
     ClaimedRoute,
     DependencyDenial,
@@ -26,11 +27,11 @@ from blizzard.runner.hub.client import (
     RouteClaimOutcome,
     TerminalDenial,
 )
-from blizzard.runner.leases.closure import ESCALATION_MINT, cause_of
-from blizzard.runner.leases.elicitation import PendingElicitation
-from blizzard.runner.leases.escalations import ParkedEscalation
-from blizzard.runner.leases.model import Lease
-from blizzard.runner.lifecycle.model import (
+from winter_fleet.runner.leases.closure import ESCALATION_MINT, cause_of
+from winter_fleet.runner.leases.elicitation import PendingElicitation
+from winter_fleet.runner.leases.escalations import ParkedEscalation
+from winter_fleet.runner.leases.model import Lease
+from winter_fleet.runner.lifecycle.model import (
     COMPLETION_CLOSURES,
     LEASE_MOVES,
     AdvanceMove,
@@ -105,7 +106,7 @@ from blizzard.runner.lifecycle.model import (
     spend_cap_reached,
     unpause_move,
 )
-from blizzard.runner.lifecycle.session import (
+from winter_fleet.runner.lifecycle.session import (
     ResumedSession,
     ResumeTarget,
     member_skip_reason,
@@ -115,11 +116,10 @@ from blizzard.runner.lifecycle.session import (
     rotation_breach,
     selection_is_strict,
 )
-from blizzard.runner.lifecycle.takeover import OpenTakeover
-from blizzard.runner.node_steps.chunk_state import ChunkGate, ChunkPause, ChunkSpend, ChunkState
-from blizzard.runner.node_steps.envelope import EnvelopeNode, RotateBounds
-from blizzard.runner.throttle.pause import PausePark
-from tests.support.runner_fakes import make_envelope
+from winter_fleet.runner.lifecycle.takeover import OpenTakeover
+from winter_fleet.runner.node_steps.chunk_state import ChunkGate, ChunkPause, ChunkSpend, ChunkState
+from winter_fleet.runner.node_steps.envelope import EnvelopeNode, RotateBounds
+from winter_fleet.runner.throttle.pause import PausePark
 
 _NOW = datetime(2026, 10, 4, 12, 0, tzinfo=UTC)
 _ME = "r1"

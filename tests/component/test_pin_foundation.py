@@ -10,13 +10,13 @@ from pathlib import Path
 
 from sqlalchemy import Engine, insert, inspect, select, text, update
 
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.hub.store import schema as hub
-from blizzard.runner.store import schema as runner
-from blizzard.tools.invariants import hub_invariants, runner_invariants
 from tests.support.config_inputs import init_host, init_hub
 from tests.support.runner_fakes import FIXTURE_RUNNER_ID
 from tests.support.scaffolding import hub_scoped, stamp
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.hub.store import schema as hub
+from winter_fleet.runner.store import schema as runner
+from winter_fleet.tools.invariants import hub_invariants, runner_invariants
 
 _NOW = datetime(2026, 7, 14, tzinfo=UTC)
 

@@ -37,78 +37,82 @@ from sqlalchemy import insert as sa_insert
 from sqlalchemy.sql.base import Executable
 from typing_extensions import TypeIs
 
-from blizzard import __version__
-from blizzard.auth_core import Role
-from blizzard.foundation.clock import ControlledClock, FixedClock, IClock
-from blizzard.foundation.flags import FlagRegistry, Flags
-from blizzard.foundation.ids import Id, IdPrefix
-from blizzard.foundation.landing_policy import LandingPolicy
-from blizzard.foundation.logging import get_logger
-from blizzard.foundation.node_steps import Executor, JudgedBy, SessionMode
-from blizzard.foundation.platform_tracing.handle import DisabledPlatformTracing, IPlatformTracing
-from blizzard.foundation.project_colors import ProjectColor
-from blizzard.foundation.registry.interface import Lifetime
-from blizzard.foundation.registry.internal.overrides import OverrideSet
-from blizzard.foundation.registry.internal.recording import RecordingRegistry, Rewrites
-from blizzard.foundation.registry.internal.translation import HUB_LIFETIMES, build_container
-from blizzard.foundation.registry.scopes import OwnedChild, Resolver, ScopeValues
-from blizzard.foundation.secrets.factories import secret_cipher
-from blizzard.foundation.secrets.sealing import IKeyProvider
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.foundation.store.migrations import MigrationRunner
-from blizzard.foundation.tokens import TokenHash
-from blizzard.foundation.trace_export.config import TracingConfig
-from blizzard.foundation.trace_export.exporter import ITraceExporter
-from blizzard.foundation.trace_export.settings import TracingSettings
-from blizzard.foundation.trace_spans import FinishedSpan
-from blizzard.hub.api.auth_session import TENANT_HEADER
-from blizzard.hub.api.version_window import HubVersionWindow
-from blizzard.hub.auth.invitations import InvitationToken
-from blizzard.hub.auth.memberships import MEMBERSHIP_ROLES
-from blizzard.hub.auth.models import User
-from blizzard.hub.auth.oauth.provider import IOAuthProvider
-from blizzard.hub.auth.oauth.registry import OAuthProviderRegistry
-from blizzard.hub.auth.service import AuthService
-from blizzard.hub.auth.users import IReadUserRepository
-from blizzard.hub.composition import build_flow_driver, build_hub_settings, connections_for_engine
-from blizzard.hub.config import AUTH_MODE_NONE, AuthConfig, HubConfig, LoginThrottleConfig, TranscriptCapsConfig
-from blizzard.hub.config_defaults import DEFAULT_ACTION_PASS_SECONDS
-from blizzard.hub.config_keys import HUB_REGISTRY
-from blizzard.hub.delivery.action_pass import ACTION_PASS_GRACE
-from blizzard.hub.delivery.action_registry import SHIPPED_ACTIONS, TEST_ACTIONS, HubActions
-from blizzard.hub.delivery.flow_driver import FlowDriver, TickResult
-from blizzard.hub.domain.chunk.delivery_read import DeliveryTrace
-from blizzard.hub.domain.chunk.model import (
+from tests.support import engine_lifecycle
+from tests.support.chunk_stores import ChunkStores, build_chunk_stores
+from tests.support.config_inputs import HUB_FLAGS, VERSION_WINDOW, create_hub_app
+from tests.support.registry_overrides import ForgeRegistryBuild, replaced_adapters
+from winter_fleet import __version__
+from winter_fleet.auth_core import Role
+from winter_fleet.foundation.clock import ControlledClock, FixedClock, IClock
+from winter_fleet.foundation.flags import FlagRegistry, Flags
+from winter_fleet.foundation.ids import Id, IdPrefix
+from winter_fleet.foundation.landing_policy import LandingPolicy
+from winter_fleet.foundation.logging import get_logger
+from winter_fleet.foundation.node_steps import Executor, JudgedBy, SessionMode
+from winter_fleet.foundation.platform_tracing.handle import DisabledPlatformTracing, IPlatformTracing
+from winter_fleet.foundation.project_colors import ProjectColor
+from winter_fleet.foundation.registry.interface import Lifetime
+from winter_fleet.foundation.registry.internal.overrides import OverrideSet
+from winter_fleet.foundation.registry.internal.recording import RecordingRegistry, Rewrites
+from winter_fleet.foundation.registry.internal.translation import HUB_LIFETIMES, build_container
+from winter_fleet.foundation.registry.scopes import OwnedChild, Resolver, ScopeValues
+from winter_fleet.foundation.secrets.factories import secret_cipher
+from winter_fleet.foundation.secrets.sealing import IKeyProvider
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.foundation.store.migrations import MigrationRunner
+from winter_fleet.foundation.tokens import TokenHash
+from winter_fleet.foundation.trace_export.config import TracingConfig
+from winter_fleet.foundation.trace_export.exporter import ITraceExporter
+from winter_fleet.foundation.trace_export.settings import TracingSettings
+from winter_fleet.foundation.trace_spans import FinishedSpan
+from winter_fleet.hub.api.auth_session import TENANT_HEADER
+from winter_fleet.hub.api.version_window import HubVersionWindow
+from winter_fleet.hub.auth.invitations import InvitationToken
+from winter_fleet.hub.auth.memberships import MEMBERSHIP_ROLES
+from winter_fleet.hub.auth.models import User
+from winter_fleet.hub.auth.oauth.provider import IOAuthProvider
+from winter_fleet.hub.auth.oauth.registry import OAuthProviderRegistry
+from winter_fleet.hub.auth.service import AuthService
+from winter_fleet.hub.auth.users import IReadUserRepository
+from winter_fleet.hub.composition import build_flow_driver, build_hub_settings, connections_for_engine
+from winter_fleet.hub.config import AUTH_MODE_NONE, AuthConfig, HubConfig, LoginThrottleConfig, TranscriptCapsConfig
+from winter_fleet.hub.config_defaults import DEFAULT_ACTION_PASS_SECONDS
+from winter_fleet.hub.config_keys import HUB_REGISTRY
+from winter_fleet.hub.delivery.action_pass import ACTION_PASS_GRACE
+from winter_fleet.hub.delivery.action_registry import SHIPPED_ACTIONS, TEST_ACTIONS, HubActions
+from winter_fleet.hub.delivery.flow_driver import FlowDriver, TickResult
+from winter_fleet.hub.domain.chunk.delivery_read import DeliveryTrace
+from winter_fleet.hub.domain.chunk.model import (
     Chunk,
     ChunkFacts,
     HubWorkItem,
     WorkItemAuthor,
     WorkRef,
 )
-from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
-from blizzard.hub.domain.chunk.ports.queue import READY_RANKING_LOCK
-from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
-from blizzard.hub.domain.chunk.ports.work_refs import work_ref_lock
-from blizzard.hub.domain.chunk.ports.work_sources import (
+from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
+from winter_fleet.hub.domain.chunk.ports.queue import READY_RANKING_LOCK
+from winter_fleet.hub.domain.chunk.ports.record import IReadChunkRecordRepository
+from winter_fleet.hub.domain.chunk.ports.work_refs import work_ref_lock
+from winter_fleet.hub.domain.chunk.ports.work_sources import (
     IWorkAnnotator,
     IWorkCloser,
     WorkAnnotateError,
     WorkCloseError,
     WorkItemGoneError,
 )
-from blizzard.hub.domain.chunk.status_marker import WorkStatusMarker
-from blizzard.hub.domain.config.authoring import ConfigAuthoring
-from blizzard.hub.domain.config.capabilities import IForgeOffers
-from blizzard.hub.domain.config.changes import ChangeContext, Door
-from blizzard.hub.domain.config.credential_resolution import (
+from winter_fleet.hub.domain.chunk.status_marker import WorkStatusMarker
+from winter_fleet.hub.domain.config.authoring import ConfigAuthoring
+from winter_fleet.hub.domain.config.capabilities import IForgeOffers
+from winter_fleet.hub.domain.config.changes import ChangeContext, Door
+from winter_fleet.hub.domain.config.credential_resolution import (
     CredentialChoice,
     held_token_credential,
     new_credential_slug,
     token_credential_draft,
 )
-from blizzard.hub.domain.config.credentials import ConfiguredCredential, IReadCredentialRepository
-from blizzard.hub.domain.config.forge_resolution import ForgeChoice
-from blizzard.hub.domain.config.forges import (
+from winter_fleet.hub.domain.config.credentials import ConfiguredCredential, IReadCredentialRepository
+from winter_fleet.hub.domain.config.forge_resolution import ForgeChoice
+from winter_fleet.hub.domain.config.forges import (
     GITHUB_API_BASE,
     ForgeId,
     ForgeKindOffers,
@@ -117,25 +121,25 @@ from blizzard.hub.domain.config.forges import (
     origin_identity,
     suffixed_slug,
 )
-from blizzard.hub.domain.config.landing_policies import DEFAULT_LANDING_POLICY
-from blizzard.hub.domain.config.repositories import RepositoryDraft
-from blizzard.hub.domain.config.secrets import SecretAlreadyExists, SecretName
-from blizzard.hub.domain.config.work_sources import ConfiguredWorkSource, WorkSourceFields, WorkSourceId
-from blizzard.hub.domain.delivery.flows import Submission, flow_lock
-from blizzard.hub.domain.execution.auth.produces import PRODUCES_WARN
-from blizzard.hub.domain.execution.auth.route import ROUTE_TOKEN_WARN
-from blizzard.hub.domain.execution.fleet import FleetService
-from blizzard.hub.domain.garden.proposals.resolution import GardenProposalDeliveryResolution
-from blizzard.hub.domain.garden.scopes import Scope, ScopeSlug
-from blizzard.hub.domain.graph.actions import SHIPPED_CATALOGUE, TEST_ACTION_SPECS
-from blizzard.hub.domain.graph.model import Edge, Graph, Node
-from blizzard.hub.domain.kernel.hub_source import RESERVED_HUB_SOURCE_NAME
-from blizzard.hub.domain.kernel.locks import LockKey
-from blizzard.hub.domain.kernel.transactions import LockedTransaction
-from blizzard.hub.domain.observability.analytics.extraction import ITurnEventExtractor
-from blizzard.hub.domain.observability.egress.boot import EgressBoot, EgressPathKey
-from blizzard.hub.domain.observability.egress.config import EgressConfig
-from blizzard.hub.domain.observability.egress.ports import (
+from winter_fleet.hub.domain.config.landing_policies import DEFAULT_LANDING_POLICY
+from winter_fleet.hub.domain.config.repositories import RepositoryDraft
+from winter_fleet.hub.domain.config.secrets import SecretAlreadyExists, SecretName
+from winter_fleet.hub.domain.config.work_sources import ConfiguredWorkSource, WorkSourceFields, WorkSourceId
+from winter_fleet.hub.domain.delivery.flows import Submission, flow_lock
+from winter_fleet.hub.domain.execution.auth.produces import PRODUCES_WARN
+from winter_fleet.hub.domain.execution.auth.route import ROUTE_TOKEN_WARN
+from winter_fleet.hub.domain.execution.fleet import FleetService
+from winter_fleet.hub.domain.garden.proposals.resolution import GardenProposalDeliveryResolution
+from winter_fleet.hub.domain.garden.scopes import Scope, ScopeSlug
+from winter_fleet.hub.domain.graph.actions import SHIPPED_CATALOGUE, TEST_ACTION_SPECS
+from winter_fleet.hub.domain.graph.model import Edge, Graph, Node
+from winter_fleet.hub.domain.kernel.hub_source import RESERVED_HUB_SOURCE_NAME
+from winter_fleet.hub.domain.kernel.locks import LockKey
+from winter_fleet.hub.domain.kernel.transactions import LockedTransaction
+from winter_fleet.hub.domain.observability.analytics.extraction import ITurnEventExtractor
+from winter_fleet.hub.domain.observability.egress.boot import EgressBoot, EgressPathKey
+from winter_fleet.hub.domain.observability.egress.config import EgressConfig
+from winter_fleet.hub.domain.observability.egress.ports import (
     EgressBatch,
     EgressFailure,
     EgressPass,
@@ -144,45 +148,45 @@ from blizzard.hub.domain.observability.egress.ports import (
     ManifestCommitted,
     PlacedFile,
 )
-from blizzard.hub.domain.observability.egress.sweep import EgressSweep
-from blizzard.hub.domain.observability.tracing.sweep import TraceExportSweep
-from blizzard.hub.domain.observability.transcripts import (
+from winter_fleet.hub.domain.observability.egress.sweep import EgressSweep
+from winter_fleet.hub.domain.observability.tracing.sweep import TraceExportSweep
+from winter_fleet.hub.domain.observability.transcripts import (
     EncodedTurns,
     TranscriptCaps,
     TranscriptSlice,
     transcript_chunk_lock,
     transcript_lane_lock,
 )
-from blizzard.hub.domain.operations.promote import PromoteService
-from blizzard.hub.domain.projects.authoring import ProjectAuthoring
-from blizzard.hub.domain.projects.bulk_resolve import BulkProjectResolver
-from blizzard.hub.domain.projects.model import IReadProjectRepository, Project, ProjectId
-from blizzard.hub.domain.runners.registration import (
+from winter_fleet.hub.domain.operations.promote import PromoteService
+from winter_fleet.hub.domain.projects.authoring import ProjectAuthoring
+from winter_fleet.hub.domain.projects.bulk_resolve import BulkProjectResolver
+from winter_fleet.hub.domain.projects.model import IReadProjectRepository, Project, ProjectId
+from winter_fleet.hub.domain.runners.registration import (
     IReadRunnerRegistry,
     RunnerAddition,
     RunnerCapability,
     RunnerRegistration,
 )
-from blizzard.hub.domain.runners.served import resolve_served
-from blizzard.hub.domain.runners.version_window import VersionWindow
-from blizzard.hub.domain.sweeps.names import SweepModes
-from blizzard.hub.domain.tenancy.administration import DEFAULT_PROJECT_SLUG
-from blizzard.hub.domain.urgency.model import NO_MARK, Urgency, UrgencyId
-from blizzard.hub.domain.urgency.order import FIRST_POSITION
-from blizzard.hub.domain.urgency.settings import TenantSettings
-from blizzard.hub.domain.work_items.editing import WorkItemEditService, mint_item
-from blizzard.hub.domain.work_items.ports import IReadWorkItemRepository
-from blizzard.hub.egress.factory import egress_boot
-from blizzard.hub.egress.writer import validate_batch
-from blizzard.hub.events.broker import EventBroker
-from blizzard.hub.forge.auth import IForgeAuthorizations
-from blizzard.hub.forge.readiness import ICredentialProbe
-from blizzard.hub.graphs import PACKAGED as GRAPHS_PACKAGED
-from blizzard.hub.graphs import PackagedGraphs
-from blizzard.hub.layout import DATA_DIRNAME
-from blizzard.hub.live_config import ConfigObjectCache
-from blizzard.hub.open_tenants import OpenTenants
-from blizzard.hub.process_root import (
+from winter_fleet.hub.domain.runners.served import resolve_served
+from winter_fleet.hub.domain.runners.version_window import VersionWindow
+from winter_fleet.hub.domain.sweeps.names import SweepModes
+from winter_fleet.hub.domain.tenancy.administration import DEFAULT_PROJECT_SLUG
+from winter_fleet.hub.domain.urgency.model import NO_MARK, Urgency, UrgencyId
+from winter_fleet.hub.domain.urgency.order import FIRST_POSITION
+from winter_fleet.hub.domain.urgency.settings import TenantSettings
+from winter_fleet.hub.domain.work_items.editing import WorkItemEditService, mint_item
+from winter_fleet.hub.domain.work_items.ports import IReadWorkItemRepository
+from winter_fleet.hub.egress.factory import egress_boot
+from winter_fleet.hub.egress.writer import validate_batch
+from winter_fleet.hub.events.broker import EventBroker
+from winter_fleet.hub.forge.auth import IForgeAuthorizations
+from winter_fleet.hub.forge.readiness import ICredentialProbe
+from winter_fleet.hub.graphs import PACKAGED as GRAPHS_PACKAGED
+from winter_fleet.hub.graphs import PackagedGraphs
+from winter_fleet.hub.layout import DATA_DIRNAME
+from winter_fleet.hub.live_config import ConfigObjectCache
+from winter_fleet.hub.open_tenants import OpenTenants
+from winter_fleet.hub.process_root import (
     HUB_OWNER,
     HubProcess,
     open_store_backed,
@@ -190,46 +194,46 @@ from blizzard.hub.process_root import (
     store_backed_process,
     store_backed_values,
 )
-from blizzard.hub.runtime import Migrations
-from blizzard.hub.secrets import hub_key_provider
-from blizzard.hub.settings.footing import HubSettingsFooting
-from blizzard.hub.settings.graph import HubSettingsGraph
-from blizzard.hub.store import schema
-from blizzard.hub.store.errors import HubStoreConnections, HubStoreErrorFactory
-from blizzard.hub.store.internal.chunk_record_store import ChunkRecordStore
-from blizzard.hub.store.internal.config_apply_store import ConfigApplyStore
-from blizzard.hub.store.internal.config_import_store import ConfigImportStore
-from blizzard.hub.store.internal.credential_record_store import CredentialRecordStore
-from blizzard.hub.store.internal.credential_referrers import CredentialReferrersStore
-from blizzard.hub.store.internal.forge_record_store import ForgeRecordStore
-from blizzard.hub.store.internal.forge_referrers import ForgeReferrersStore
-from blizzard.hub.store.internal.graph_store import GraphStore
-from blizzard.hub.store.internal.project_link_store import ProjectLinkStore
-from blizzard.hub.store.internal.project_position_store import ProjectPositionStore
-from blizzard.hub.store.internal.project_store import ProjectStore
-from blizzard.hub.store.internal.repository_record_store import RepositoryRecordStore
-from blizzard.hub.store.internal.runner_registry_store import RunnerRegistryStore
-from blizzard.hub.store.internal.scope_store import ScopeStore
-from blizzard.hub.store.internal.secret_referrers import SecretReferrersStore
-from blizzard.hub.store.internal.secret_store import SecretStore
-from blizzard.hub.store.internal.tenant_settings_store import TenantSettingsStore
-from blizzard.hub.store.internal.transcript_segment_store import TranscriptSegmentStore
-from blizzard.hub.store.internal.urgency_store import UrgencyStore
-from blizzard.hub.store.internal.work_item_store import WorkItemStore
-from blizzard.hub.store.internal.work_source_record_store import WorkSourceRecordStore
-from blizzard.hub.store.scoped import (
+from winter_fleet.hub.runtime import Migrations
+from winter_fleet.hub.secrets import hub_key_provider
+from winter_fleet.hub.settings.footing import HubSettingsFooting
+from winter_fleet.hub.settings.graph import HubSettingsGraph
+from winter_fleet.hub.store import schema
+from winter_fleet.hub.store.errors import HubStoreConnections, HubStoreErrorFactory
+from winter_fleet.hub.store.internal.chunk_record_store import ChunkRecordStore
+from winter_fleet.hub.store.internal.config_apply_store import ConfigApplyStore
+from winter_fleet.hub.store.internal.config_import_store import ConfigImportStore
+from winter_fleet.hub.store.internal.credential_record_store import CredentialRecordStore
+from winter_fleet.hub.store.internal.credential_referrers import CredentialReferrersStore
+from winter_fleet.hub.store.internal.forge_record_store import ForgeRecordStore
+from winter_fleet.hub.store.internal.forge_referrers import ForgeReferrersStore
+from winter_fleet.hub.store.internal.graph_store import GraphStore
+from winter_fleet.hub.store.internal.project_link_store import ProjectLinkStore
+from winter_fleet.hub.store.internal.project_position_store import ProjectPositionStore
+from winter_fleet.hub.store.internal.project_store import ProjectStore
+from winter_fleet.hub.store.internal.repository_record_store import RepositoryRecordStore
+from winter_fleet.hub.store.internal.runner_registry_store import RunnerRegistryStore
+from winter_fleet.hub.store.internal.scope_store import ScopeStore
+from winter_fleet.hub.store.internal.secret_referrers import SecretReferrersStore
+from winter_fleet.hub.store.internal.secret_store import SecretStore
+from winter_fleet.hub.store.internal.tenant_settings_store import TenantSettingsStore
+from winter_fleet.hub.store.internal.transcript_segment_store import TranscriptSegmentStore
+from winter_fleet.hub.store.internal.urgency_store import UrgencyStore
+from winter_fleet.hub.store.internal.work_item_store import WorkItemStore
+from winter_fleet.hub.store.internal.work_source_record_store import WorkSourceRecordStore
+from winter_fleet.hub.store.scoped import (
     ScopedConnections,
     is_project_keyed,
     is_tenant_owned,
     statements_of,
 )
-from blizzard.hub.store.transactions import HubTransactions, connection_for, tenant_transactions
-from blizzard.hub.system_artifacts import PACKAGED as SYSTEM_ARTIFACTS_PACKAGED
-from blizzard.hub.system_artifacts import PackagedSystemArtifacts
-from blizzard.hub.tenancy import HUB_SCOPED_OPTION, StoreScope, TenantId
-from blizzard.hub.work_sources.editor import IWorkEditor
-from blizzard.hub.work_sources.internal.hub_work_source import HubWorkSource
-from blizzard.hub.work_sources.source import (
+from winter_fleet.hub.store.transactions import HubTransactions, connection_for, tenant_transactions
+from winter_fleet.hub.system_artifacts import PACKAGED as SYSTEM_ARTIFACTS_PACKAGED
+from winter_fleet.hub.system_artifacts import PackagedSystemArtifacts
+from winter_fleet.hub.tenancy import HUB_SCOPED_OPTION, StoreScope, TenantId
+from winter_fleet.hub.work_sources.editor import IWorkEditor
+from winter_fleet.hub.work_sources.internal.hub_work_source import HubWorkSource
+from winter_fleet.hub.work_sources.source import (
     IWorkSource,
     IWorkSourceBatchReader,
     IWorkSourceBindings,
@@ -237,10 +241,6 @@ from blizzard.hub.work_sources.source import (
     WorkItem,
     WorkSourceError,
 )
-from tests.support import engine_lifecycle
-from tests.support.chunk_stores import ChunkStores, build_chunk_stores
-from tests.support.config_inputs import HUB_FLAGS, VERSION_WINDOW, create_hub_app
-from tests.support.registry_overrides import ForgeRegistryBuild, replaced_adapters
 
 _GRAPH_T0 = datetime(2026, 1, 1, tzinfo=UTC)
 
@@ -781,7 +781,7 @@ def config_authoring(
 
 def chunk_stores(engine: Engine, clock: IClock) -> ChunkStores:
     """All chunk-seam adapters over one engine/clock, bundled the same shape
-    ``src/blizzard/hub/composition.py`` wires in production (:func:`build_chunk_stores`) — the
+    ``src/winter_fleet/hub/composition.py`` wires in production (:func:`build_chunk_stores`) — the
     store-level test's own single-object fixture-setup convenience a per-seam physical
     split would otherwise take from it. A test calls ``stores.<seam>.<method>(...)`` in
     place of the old single ``ChunkStore``'s bare method call."""
@@ -2559,7 +2559,7 @@ async def drain_stream(broker: EventBroker, *, last_event_id: int = 0) -> list[d
     directly with a request that reports itself disconnected, emitting the replay tail."""
     from starlette.types import Message
 
-    from blizzard.hub.api.events import RESERVED_COMMENT, Cursor, Stream
+    from winter_fleet.hub.api.events import RESERVED_COMMENT, Cursor, Stream
 
     async def _disconnected() -> Message:
         return {"type": "http.disconnect"}

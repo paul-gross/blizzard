@@ -8,12 +8,12 @@ from pathlib import Path
 import pytest
 import sqlalchemy as sa
 
-from blizzard.runner.store.schema import OUTBOX_LANE_TRANSCRIPT, outbox_counters
-from blizzard.runner.store.scoped import RUNNER_UNSCOPED_OPTION
-from blizzard.tools.invariants import runner_invariants
 from tests.support.runner_fakes import FIXTURE_RUNNER_ID
 from tests.support.scaffolding import capture_statements
 from tests.support.transcript_outbox import head_runner_store, open_segment, record_window
+from winter_fleet.runner.store.schema import OUTBOX_LANE_TRANSCRIPT, outbox_counters
+from winter_fleet.runner.store.scoped import RUNNER_UNSCOPED_OPTION
+from winter_fleet.tools.invariants import runner_invariants
 
 #: More rows than one multi-row INSERT can bind on SQLite (eight columns a row against its 32766-variable limit).
 _OVER_BIND_LIMIT_ROWS = 4200

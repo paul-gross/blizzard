@@ -7,11 +7,11 @@ from pathlib import Path
 
 import sqlalchemy as sa
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.foundation.store.migrations import MigrationRunner
-from blizzard.hub.store import MIGRATIONS_DIR
 from tests.support.scaffolding import hub_scoped_engine
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.foundation.store.migrations import MigrationRunner
+from winter_fleet.hub.store import MIGRATIONS_DIR
 
 # What a revision that stamps a time reads (``migration_clock``).
 MIGRATION_CLOCK = FixedClock(datetime(2026, 7, 12, tzinfo=UTC))
@@ -38,7 +38,7 @@ def _columns(url: str, table: str) -> set[str]:
 
 def assert_table_shape_is_frozen(tmp_path: Path, revision: str, table: str, expected: set[str]) -> None:
     """A ``base -> <revision>`` build lands the shape that revision shipped with, not
-    head-of-tree ``src/blizzard/hub/store/schema.py``'s — the frozen local ``sa.Table`` literal decision. Also
+    head-of-tree ``src/winter_fleet/hub/store/schema.py``'s — the frozen local ``sa.Table`` literal decision. Also
     pins that pre-rename revisions still speak the old table name (``canon:no-retro``)."""
     _runner, url = scratch_store(tmp_path, revision)
 

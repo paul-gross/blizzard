@@ -10,20 +10,6 @@ from unittest.mock import Mock
 
 import pytest
 
-from blizzard.foundation.chunk_status import ChunkStatus
-from blizzard.runner.environments.recovery import BindingRecovery, BindingRelease
-from blizzard.runner.harness.adapter import WorkerHandle
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.hub.client import HubClientError
-from blizzard.runner.leases.model import NewLease
-from blizzard.runner.lifecycle import binding_recovery as recovery_module
-from blizzard.runner.lifecycle.advance import AdvanceSweep
-from blizzard.runner.lifecycle.binding_recovery import BindingRecoverySweep
-from blizzard.runner.lifecycle.ownership_reconcile import OwnershipReconcile
-from blizzard.runner.lifecycle.reap import ReapSweep
-from blizzard.runner.loop.steps import Fill
-from blizzard.runner.node_steps.chunk_state import ChunkGate, ChunkPause, ChunkState
 from tests.support.runner_fakes import (
     FakeHarness,
     FakeHub,
@@ -37,6 +23,20 @@ from tests.support.runner_fakes import (
 )
 from tests.support.runner_mint import new_mint
 from tests.support.takeover_unit import connection_for_runner, record_requeue_in_unit, record_takeover_in_unit
+from winter_fleet.foundation.chunk_status import ChunkStatus
+from winter_fleet.runner.environments.recovery import BindingRecovery, BindingRelease
+from winter_fleet.runner.harness.adapter import WorkerHandle
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.hub.client import HubClientError
+from winter_fleet.runner.leases.model import NewLease
+from winter_fleet.runner.lifecycle import binding_recovery as recovery_module
+from winter_fleet.runner.lifecycle.advance import AdvanceSweep
+from winter_fleet.runner.lifecycle.binding_recovery import BindingRecoverySweep
+from winter_fleet.runner.lifecycle.ownership_reconcile import OwnershipReconcile
+from winter_fleet.runner.lifecycle.reap import ReapSweep
+from winter_fleet.runner.loop.steps import Fill
+from winter_fleet.runner.node_steps.chunk_state import ChunkGate, ChunkPause, ChunkState
 
 _NOW = datetime(2026, 1, 1, tzinfo=UTC)
 

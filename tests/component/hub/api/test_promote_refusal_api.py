@@ -9,9 +9,9 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
-from blizzard.hub.domain.chunk.ports.queue import IReadChunkQueueRepository
 from tests.support.scaffolding import build_hub, chunk_stores, ingest, ranking_unit
+from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
+from winter_fleet.hub.domain.chunk.ports.queue import IReadChunkQueueRepository
 
 _POINTER = {"source": "default", "ref": "41"}
 

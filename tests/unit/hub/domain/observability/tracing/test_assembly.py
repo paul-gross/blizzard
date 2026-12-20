@@ -6,13 +6,14 @@ from dataclasses import replace
 
 import pytest
 
-from blizzard.foundation import trace_attributes as shared
-from blizzard.foundation.trace_ids import DerivedContext, SpanRole, StepKey, chunk_span_id
-from blizzard.foundation.trace_spans import FinishedSpan, SpanKind, SpanStatus
-from blizzard.hub.domain.chunk.model import UsageTotal
-from blizzard.hub.domain.observability.tracing import attributes as attr
-from blizzard.hub.domain.observability.tracing.assembly import assemble_step
-from blizzard.hub.domain.observability.tracing.facts import (
+from tests.support import trace_fixtures as fx
+from winter_fleet.foundation import trace_attributes as shared
+from winter_fleet.foundation.trace_ids import DerivedContext, SpanRole, StepKey, chunk_span_id
+from winter_fleet.foundation.trace_spans import FinishedSpan, SpanKind, SpanStatus
+from winter_fleet.hub.domain.chunk.model import UsageTotal
+from winter_fleet.hub.domain.observability.tracing import attributes as attr
+from winter_fleet.hub.domain.observability.tracing.assembly import assemble_step
+from winter_fleet.hub.domain.observability.tracing.facts import (
     StepFacts,
     TracedBounce,
     TracedChunkCompletion,
@@ -33,8 +34,7 @@ from blizzard.hub.domain.observability.tracing.facts import (
     TracedRouteCreation,
     TracedRouteRelease,
 )
-from blizzard.hub.domain.observability.tracing.steps import StepKind, identify_steps
-from tests.support import trace_fixtures as fx
+from winter_fleet.hub.domain.observability.tracing.steps import StepKind, identify_steps
 
 SENTINEL = "SENTINEL-do-not-leak"
 

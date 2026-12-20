@@ -28,7 +28,8 @@ WEB = "https://github.com"
 CONNECT_SECONDS = 10
 TOTAL_SECONDS = 120
 SUMS = "sha256.sum"
-_KEYS = {"schema", "launcher", "source_sha", "run", "offline", "sha256"}
+PUBLISHER = "paul-gross/blizzard"
+_KEYS = {"schema", "publisher", "launcher", "source_sha", "run", "offline", "sha256"}
 _NUMBER = r"(?:0|[1-9][0-9]*)"
 _VERSION = re.compile(rf"{_NUMBER}\.{_NUMBER}\.{_NUMBER}(?:-rc\.[1-9][0-9]*)?")
 _COMMIT = re.compile(r"[0-9a-f]{40}")
@@ -52,7 +53,7 @@ class Pins:
 
 
 def read_pins(path: Path) -> Pins:
-    """Parse the pin file, refusing anything but exactly the schema-1 keys and the four targets."""
+    """Parse the pin file, refusing anything but exactly the schema-2 keys, the one publisher and the four targets."""
 
     def refuse(reason: str) -> ArchiveError:
         return ArchiveError(path.name, reason)
@@ -63,8 +64,10 @@ def read_pins(path: Path) -> Pins:
         raise refuse(f"unreadable pins: {error}") from error
     if set(table) != _KEYS:
         raise refuse(f"expected exactly the keys {sorted(_KEYS)}, found {sorted(table)}")
-    if type(table["schema"]) is not int or table["schema"] != 1:
+    if type(table["schema"]) is not int or table["schema"] != 2:
         raise refuse(f"unknown schema {table['schema']!r}")
+    if table["publisher"] != PUBLISHER:
+        raise refuse(f"unknown publisher {table['publisher']!r}")
     for key, pattern in (("launcher", _VERSION), ("source_sha", _COMMIT), ("run", _RUN)):
         if not isinstance(table[key], str) or not pattern.fullmatch(table[key]):
             raise refuse(f"malformed {key}: {table[key]!r}")

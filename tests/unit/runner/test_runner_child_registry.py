@@ -10,13 +10,15 @@ from typing import Any, cast
 
 import pytest
 
-from blizzard.foundation.registry.interface import Lifetime
-from blizzard.foundation.registry.internal.recording import Kind, RecordingRegistry
-from blizzard.foundation.registry.scopes import OwnedChild
-from blizzard.foundation.trace_export.settings import TracingSettings
-from blizzard.runner import edge_wiring
-from blizzard.runner import wiring as runner_wiring
-from blizzard.runner.composition import (
+from tests.support.host_files import host_config_of
+from tests.support.served_host_root import served_host_root
+from winter_fleet.foundation.registry.interface import Lifetime
+from winter_fleet.foundation.registry.internal.recording import Kind, RecordingRegistry
+from winter_fleet.foundation.registry.scopes import OwnedChild
+from winter_fleet.foundation.trace_export.settings import TracingSettings
+from winter_fleet.runner import edge_wiring
+from winter_fleet.runner import wiring as runner_wiring
+from winter_fleet.runner.composition import (
     RunnerCompose,
     RunnerHarnessAssembly,
     RunnerHarnessKey,
@@ -24,43 +26,41 @@ from blizzard.runner.composition import (
     runner_settings_reader,
     runner_settings_seed,
 )
-from blizzard.runner.config import RunnerConfig
-from blizzard.runner.events.publisher import IRunnerEventPublisher
-from blizzard.runner.harness.harness_set import HarnessSets
-from blizzard.runner.host_config import BuiltRunner, HostConfig, RunnerEntry
-from blizzard.runner.host_layout import HostLayout
-from blizzard.runner.host_root import register_host_infrastructure
-from blizzard.runner.host_settings_reader import HostSettingsReader
-from blizzard.runner.hosting.model import (
+from winter_fleet.runner.config import RunnerConfig
+from winter_fleet.runner.events.publisher import IRunnerEventPublisher
+from winter_fleet.runner.harness.harness_set import HarnessSets
+from winter_fleet.runner.host_config import BuiltRunner, HostConfig, RunnerEntry
+from winter_fleet.runner.host_layout import HostLayout
+from winter_fleet.runner.host_root import register_host_infrastructure
+from winter_fleet.runner.host_settings_reader import HostSettingsReader
+from winter_fleet.runner.hosting.model import (
     RunnerProcess,
 )
-from blizzard.runner.hosting.retirement import HubNoticedRetirement
-from blizzard.runner.hub import wiring as hub_wiring
-from blizzard.runner.hub.flags import FlagsHolder
-from blizzard.runner.hub.held_token import HubTokenHolder
-from blizzard.runner.hub.host_registration import IRunnerRetirements
-from blizzard.runner.hub.hub_version import HubVersionHolder
-from blizzard.runner.hub.identity import (
+from winter_fleet.runner.hosting.retirement import HubNoticedRetirement
+from winter_fleet.runner.hub import wiring as hub_wiring
+from winter_fleet.runner.hub.flags import FlagsHolder
+from winter_fleet.runner.hub.held_token import HubTokenHolder
+from winter_fleet.runner.hub.host_registration import IRunnerRetirements
+from winter_fleet.runner.hub.hub_version import HubVersionHolder
+from winter_fleet.runner.hub.identity import (
     HubRunnerBinding,
     ICurrentRunnerIdentity,
     IdentityVerdictHolder,
     IRecordRunnerRetired,
     RunnerIdentityHolder,
 )
-from blizzard.runner.hub.identity_service import RetiredRunnerWatch
-from blizzard.runner.hub.internal.http_hub import RunnerIdentityTransport
-from blizzard.runner.hub.sealed_tokens import RunnerHubTokenSource
-from blizzard.runner.lifecycle.registration import ISeedRunnerSettings
-from blizzard.runner.settings.ports import IWriteRunnerSettings
-from blizzard.runner.settings_reader import RunnerSettingsReader
-from blizzard.runner.tracing.replay import LeaseTraceReplay, ReplayTracingConfig
-from blizzard.runner.tracing.runner_export import RunnerTraceExport
-from blizzard.runner.tracing.sweep import LeaseTraceSweep
-from blizzard.runner.transactions import IRunnerTransactions
-from blizzard.runner.usage.external_usage_sample import IRunnerAttemptRecords, IRunnerEventPublishers
-from blizzard.runner.usage.repository import IWriteExternalUsageAttemptRepository
-from tests.support.host_files import host_config_of
-from tests.support.served_host_root import served_host_root
+from winter_fleet.runner.hub.identity_service import RetiredRunnerWatch
+from winter_fleet.runner.hub.internal.http_hub import RunnerIdentityTransport
+from winter_fleet.runner.hub.sealed_tokens import RunnerHubTokenSource
+from winter_fleet.runner.lifecycle.registration import ISeedRunnerSettings
+from winter_fleet.runner.settings.ports import IWriteRunnerSettings
+from winter_fleet.runner.settings_reader import RunnerSettingsReader
+from winter_fleet.runner.tracing.replay import LeaseTraceReplay, ReplayTracingConfig
+from winter_fleet.runner.tracing.runner_export import RunnerTraceExport
+from winter_fleet.runner.tracing.sweep import LeaseTraceSweep
+from winter_fleet.runner.transactions import IRunnerTransactions
+from winter_fleet.runner.usage.external_usage_sample import IRunnerAttemptRecords, IRunnerEventPublishers
+from winter_fleet.runner.usage.repository import IWriteExternalUsageAttemptRepository
 
 #: Every collaborator a runner child owns, and the kind of its registration.
 _OWNED: dict[object, Kind] = {

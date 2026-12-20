@@ -7,8 +7,8 @@ from datetime import UTC, datetime
 
 import pytest
 
-from blizzard.foundation.chunk_status import ChunkStatus
-from blizzard.hub.domain.chunk.model import (
+from winter_fleet.foundation.chunk_status import ChunkStatus
+from winter_fleet.hub.domain.chunk.model import (
     DecisionCheck,
     DecisionChoice,
     DecisionClosed,

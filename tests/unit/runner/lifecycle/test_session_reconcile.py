@@ -8,11 +8,6 @@ from pathlib import Path
 
 from structlog.testing import capture_logs
 
-from blizzard.runner.harness.adapter import WorkerHandle
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.leases.model import NewLease
-from blizzard.runner.lifecycle.session_reconcile import SessionReconcile
 from tests.support.runner_fakes import (
     FakeHarness,
     FakeHub,
@@ -24,6 +19,11 @@ from tests.support.runner_fakes import (
 )
 from tests.support.runner_mint import new_mint
 from tests.support.takeover_unit import record_takeover_in_unit
+from winter_fleet.runner.harness.adapter import WorkerHandle
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.leases.model import NewLease
+from winter_fleet.runner.lifecycle.session_reconcile import SessionReconcile
 
 _NOW = datetime(2026, 11, 6, 12, 0, 0, tzinfo=UTC)
 _HANDLE = WorkerHandle(session_id="sess-x", pid=900, process_start_time="start-900", pgid=900)

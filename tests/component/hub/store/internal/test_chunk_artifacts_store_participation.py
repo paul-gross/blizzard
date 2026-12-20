@@ -9,13 +9,13 @@ from typing import cast
 import pytest
 from sqlalchemy import func, select
 
-from blizzard.hub.domain.chunk.model import CloseEnqueueDecision
-from blizzard.hub.domain.chunk.ports.artifacts import IReadChunkArtifactsRepository, IWriteChunkArtifactsRepository
-from blizzard.hub.domain.chunk.ports.fence import EpochAdmission
-from blizzard.hub.domain.kernel.transactions import LockedTransaction, TransactionMisuse
-from blizzard.hub.store import schema as s
-from blizzard.hub.store.transactions import HubTransactions
 from tests.support.scaffolding import HubHarness, build_hub, hub_scoped, hub_store_connections, ingest
+from winter_fleet.hub.domain.chunk.model import CloseEnqueueDecision
+from winter_fleet.hub.domain.chunk.ports.artifacts import IReadChunkArtifactsRepository, IWriteChunkArtifactsRepository
+from winter_fleet.hub.domain.chunk.ports.fence import EpochAdmission
+from winter_fleet.hub.domain.kernel.transactions import LockedTransaction, TransactionMisuse
+from winter_fleet.hub.store import schema as s
+from winter_fleet.hub.store.transactions import HubTransactions
 
 _NAME = "progress/one"
 

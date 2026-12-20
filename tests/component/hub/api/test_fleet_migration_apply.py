@@ -13,11 +13,11 @@ from pathlib import Path
 import httpx2
 import pytest
 
-from blizzard.hub.domain.chunk.ports.decisions import IReadChunkDecisionsRepository
-from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
-from blizzard.hub.domain.execution import apply
-from blizzard.hub.domain.execution.auth.route import ROUTE_TOKEN_ENFORCE
 from tests.support.scaffolding import HubHarness, build_hub, emitted_events, pointer_token, report_lease
+from winter_fleet.hub.domain.chunk.ports.decisions import IReadChunkDecisionsRepository
+from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
+from winter_fleet.hub.domain.execution import apply
+from winter_fleet.hub.domain.execution.auth.route import ROUTE_TOKEN_ENFORCE
 
 _POINTER = {"source": "default", "ref": "9"}
 

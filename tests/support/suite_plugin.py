@@ -17,11 +17,6 @@ import click
 import pytest
 from _pytest.fixtures import SubRequest
 
-from blizzard.cli.operator_trace import OperatorGroup
-from blizzard.foundation.operator_sessions.internal import session_file
-from blizzard.hub.store.tenant_guard import install_tenant_guard
-from blizzard.runner.host_layout import HostLayout
-from blizzard.runner.store.runner_guard import install_runner_guard
 from tests.support import engine_lifecycle
 from tests.support.head_replay_guard import install_head_replay_guard
 from tests.support.repo_files import install_repo_read_guard, repo_root
@@ -50,6 +45,11 @@ from tests.support.tier_layout import (
     tier_of,
     unmirrored_folder,
 )
+from winter_fleet.cli.operator_trace import OperatorGroup
+from winter_fleet.foundation.operator_sessions.internal import session_file
+from winter_fleet.hub.store.tenant_guard import install_tenant_guard
+from winter_fleet.runner.host_layout import HostLayout
+from winter_fleet.runner.store.runner_guard import install_runner_guard
 
 # Install before test-module imports so collection-time reads are covered too.
 install_repo_read_guard()
@@ -106,7 +106,7 @@ def short_subprocess_sockets(
 
 #: The two trees the folder layout governs: each tests root and the package root its folders mirror.
 LAYOUT_TREES: tuple[tuple[Path, Path], ...] = (
-    (repo_root() / "tests", repo_root() / "src" / "blizzard"),
+    (repo_root() / "tests", repo_root() / "src" / "winter_fleet"),
     (repo_root() / "exemplars" / "python" / "tests", repo_root() / "exemplars" / "python" / "exemplar"),
 )
 

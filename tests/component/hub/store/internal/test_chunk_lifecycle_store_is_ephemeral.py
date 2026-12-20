@@ -7,9 +7,9 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from pathlib import Path
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.hub.store.internal.chunk_rows import record_deleted_row, record_grouped_row_conn
 from tests.support.scaffolding import chunk_stores, hub_store_connections, migrate_to, seed_chunk, seed_graph
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.hub.store.internal.chunk_rows import record_deleted_row, record_grouped_row_conn
 
 _NOW = datetime(2026, 9, 2, tzinfo=UTC)
 

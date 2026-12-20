@@ -6,21 +6,21 @@ from pathlib import Path
 
 from click.testing import CliRunner
 
-from blizzard.foundation.gate_enforceability import UnenforceableGateReason
-from blizzard.foundation.subscription_miss import SampleMissReason
-from blizzard.foundation.unrecognized import Unrecognized
-from blizzard.runner.cli import runner as runner_group
-from blizzard.runner.cli.control import (
+from tests.support.runner_cli_home import (
+    init_runner_home,
+)
+from winter_fleet.foundation.gate_enforceability import UnenforceableGateReason
+from winter_fleet.foundation.subscription_miss import SampleMissReason
+from winter_fleet.foundation.unrecognized import Unrecognized
+from winter_fleet.runner.cli import runner as runner_group
+from winter_fleet.runner.cli.control import (
     _gates_line,  # pyright: ignore[reportPrivateUsage]  # the gates-line renderer has no public surface
     _miss_reason_text,  # pyright: ignore[reportPrivateUsage]
     gate_decision_lines,
 )
-from blizzard.runner.cli.status_view import Unavailable
-from blizzard.wire.decision import DecisionView
-from blizzard.wire.runner import UnenforceableGateView
-from tests.support.runner_cli_home import (
-    init_runner_home,
-)
+from winter_fleet.runner.cli.status_view import Unavailable
+from winter_fleet.wire.decision import DecisionView
+from winter_fleet.wire.runner import UnenforceableGateView
 
 
 def test_status_reports_a_daemon_that_is_not_running(tmp_path: Path) -> None:

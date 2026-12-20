@@ -5,7 +5,7 @@ import pytest
 from click import ClickException
 from pydantic import BaseModel, TypeAdapter
 
-from blizzard.cli.answer import decode_answer, peer_address
+from winter_fleet.cli.answer import decode_answer, peer_address
 
 
 class Answer(BaseModel):

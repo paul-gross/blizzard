@@ -14,9 +14,9 @@ from typing import Any, cast
 
 import pytest
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.tokens import TokenHash
-from blizzard.hub.domain.chunk.model import (
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.tokens import TokenHash
+from winter_fleet.hub.domain.chunk.model import (
     Chunk,
     ChunkFacts,
     DecisionFact,
@@ -28,12 +28,12 @@ from blizzard.hub.domain.chunk.model import (
     RouteReleaseCause,
     RouteTokenMintedFact,
 )
-from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
-from blizzard.hub.domain.chunk.ports.route import IWriteChunkRouteRepository
-from blizzard.hub.domain.execution.auth.route import ROUTE_TOKEN_ENFORCE, ROUTE_TOKEN_WARN
-from blizzard.hub.domain.execution.release import ReleaseRefusalKind, ReleaseRefused, ReleaseService
-from blizzard.hub.domain.kernel.transactions import IHubTransactions, LockedTransaction, Transaction
-from blizzard.hub.domain.runners.route import Route
+from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
+from winter_fleet.hub.domain.chunk.ports.route import IWriteChunkRouteRepository
+from winter_fleet.hub.domain.execution.auth.route import ROUTE_TOKEN_ENFORCE, ROUTE_TOKEN_WARN
+from winter_fleet.hub.domain.execution.release import ReleaseRefusalKind, ReleaseRefused, ReleaseService
+from winter_fleet.hub.domain.kernel.transactions import IHubTransactions, LockedTransaction, Transaction
+from winter_fleet.hub.domain.runners.route import Route
 
 _T0 = datetime(2026, 1, 1, tzinfo=UTC)
 _CHUNK = Chunk(chunk_id="chk_1", graph_id="gr_1", work_refs=[], minted_at=_T0)

@@ -8,10 +8,10 @@ from typing import Any
 
 import pytest
 
-from blizzard.hub.store import schema as s
-from blizzard.hub.store.internal.chunk_facts_store import ChunkFactsStore
 from tests.support.chunk_questions import ask_question
 from tests.support.scaffolding import HubHarness, build_hub, count_rows_read, hub_store_connections
+from winter_fleet.hub.store import schema as s
+from winter_fleet.hub.store.internal.chunk_facts_store import ChunkFactsStore
 
 
 def _superseded(hub: HubHarness) -> bool:

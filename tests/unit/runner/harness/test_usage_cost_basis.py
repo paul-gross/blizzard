@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import pytest
 
-from blizzard.runner.harness.usage import SessionCostBasis, UsageSample, invocation_cost
+from winter_fleet.runner.harness.usage import SessionCostBasis, UsageSample, invocation_cost
 
 
 def _sample(*, cost: float | None, tokens: int, scope: int | None) -> UsageSample:

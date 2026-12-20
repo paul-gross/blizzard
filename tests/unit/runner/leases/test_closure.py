@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from itertools import combinations
 
-from blizzard.runner.leases import closure
+from winter_fleet.runner.leases import closure
 
 
 def test_every_closure_reason_is_classified_exactly_once() -> None:

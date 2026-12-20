@@ -6,13 +6,13 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.runner.config import HostWorkspace
-from blizzard.runner.environments.factory import build_workspace_provider
-from blizzard.runner.environments.internal import basic_provider
-from blizzard.runner.environments.internal import git as env_git_module
-from blizzard.runner.environments.internal.basic_provider import BasicWorkspaceProvider
-from blizzard.runner.environments.provider import WorkspaceRepo
 from tests.support.child_launch import workspace_launch
+from winter_fleet.runner.config import HostWorkspace
+from winter_fleet.runner.environments.factory import build_workspace_provider
+from winter_fleet.runner.environments.internal import basic_provider
+from winter_fleet.runner.environments.internal import git as env_git_module
+from winter_fleet.runner.environments.internal.basic_provider import BasicWorkspaceProvider
+from winter_fleet.runner.environments.provider import WorkspaceRepo
 
 
 class _RecordingGit:

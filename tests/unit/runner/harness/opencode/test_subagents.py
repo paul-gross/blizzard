@@ -12,25 +12,25 @@ import pytest
 import structlog
 from structlog.testing import capture_logs
 
-from blizzard.foundation.clock import SystemMonotonicClock
-from blizzard.runner.harness.internal.process_launcher import ProcessLauncher
-from blizzard.runner.harness.opencode.adapter import OpenCodeAdapter
-from blizzard.runner.harness.opencode.shapes import OpenCodePart, parse_session_export
-from blizzard.runner.harness.opencode.transcript.export import OpenCodeExportError
-from blizzard.runner.harness.opencode.transcript.normalizer import build_turns, child_candidate_of
-from blizzard.runner.harness.opencode.transcript.transcript_source import OpenCodeTranscriptSource
-from blizzard.runner.harness.opencode.usage.descendant_usage import OpenCodeDescendantUsage
-from blizzard.runner.harness.opencode.usage.price_cache import OpenCodeModelPrice, OpenCodeRate
-from blizzard.runner.harness.transcript import TranscriptErrorFactory
-from blizzard.runner.process.child_env import AllowlistedEnv
 from tests.support.child_launch import CHILDREN, version_probe
 from tests.support.opencode_export_fakes import FakeExporter
 from tests.support.opencode_subagent_events import opencode_events, opencode_session, opencode_task, step
 from tests.support.repo_files import repo_root
 from tests.support.runner_fakes import FakeProbe
+from winter_fleet.foundation.clock import SystemMonotonicClock
+from winter_fleet.runner.harness.internal.process_launcher import ProcessLauncher
+from winter_fleet.runner.harness.opencode.adapter import OpenCodeAdapter
+from winter_fleet.runner.harness.opencode.shapes import OpenCodePart, parse_session_export
+from winter_fleet.runner.harness.opencode.transcript.export import OpenCodeExportError
+from winter_fleet.runner.harness.opencode.transcript.normalizer import build_turns, child_candidate_of
+from winter_fleet.runner.harness.opencode.transcript.transcript_source import OpenCodeTranscriptSource
+from winter_fleet.runner.harness.opencode.usage.descendant_usage import OpenCodeDescendantUsage
+from winter_fleet.runner.harness.opencode.usage.price_cache import OpenCodeModelPrice, OpenCodeRate
+from winter_fleet.runner.harness.transcript import TranscriptErrorFactory
+from winter_fleet.runner.process.child_env import AllowlistedEnv
 
-_CAPTURE = repo_root() / "src" / "blizzard" / "runner" / "harness" / "contracts" / "opencode" / "1.18.32"
-_LEGACY = repo_root() / "src" / "blizzard" / "runner" / "harness" / "contracts" / "opencode" / "1.18.25"
+_CAPTURE = repo_root() / "src" / "winter_fleet" / "runner" / "harness" / "contracts" / "opencode" / "1.18.32"
+_LEGACY = repo_root() / "src" / "winter_fleet" / "runner" / "harness" / "contracts" / "opencode" / "1.18.25"
 
 _ROOT = "ses_f607309eaffeslYGcw3HSov58q"
 _CONTINUED_CHILD = "ses_f6070f70bffeyvhNqEiKNcjN1F"
@@ -787,8 +787,8 @@ def test_with_no_collector_usage_is_the_root_alone(spawn_executor: Executor) -> 
 
 
 def test_the_fixture_files_are_not_a_corpus(tmp_path: Path) -> None:
-    from blizzard.runner.harness.internal.committed_corpus import CommittedCorpus
-    from blizzard.runner.harness.offline_compatibility import admitted_corpus_versions
-    from blizzard.runner.harness.opencode.compatibility.probe import ADMITTED_OPENCODE_RANGE
+    from winter_fleet.runner.harness.internal.committed_corpus import CommittedCorpus
+    from winter_fleet.runner.harness.offline_compatibility import admitted_corpus_versions
+    from winter_fleet.runner.harness.opencode.compatibility.probe import ADMITTED_OPENCODE_RANGE
 
     assert "1.18.32" not in admitted_corpus_versions(CommittedCorpus(), "opencode", ADMITTED_OPENCODE_RANGE)

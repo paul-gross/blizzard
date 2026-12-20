@@ -23,7 +23,7 @@ def test_the_compat_job_checks_out_all_history_on_every_trigger_but_a_tag() -> N
 
 
 def test_the_event_commits_reach_the_command_through_env_not_interpolation() -> None:
-    step = next(s for s in _jobs()["compat"]["steps"] if "blizzard-compat" in str(s.get("run", "")))
+    step = next(s for s in _jobs()["compat"]["steps"] if "winter-fleet-compat" in str(s.get("run", "")))
     assert set(step["env"]) == {"RANGE_BASE", "RANGE_HEAD", "LINE_REF"}
     assert "${{" not in step["run"]
     assert "github.event.pull_request.base.sha" in step["env"]["RANGE_BASE"]

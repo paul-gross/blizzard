@@ -5,9 +5,9 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-import blizzard.runner.cli.runtime as runtime
-import blizzard.runner.process.internal.scratch_binding_files as scratch_binding_files
-from blizzard.runner.process.internal.worker_scratch_dirs import WorkerScratchDirs
+import winter_fleet.runner.cli.runtime as runtime
+import winter_fleet.runner.process.internal.scratch_binding_files as scratch_binding_files
+from winter_fleet.runner.process.internal.worker_scratch_dirs import WorkerScratchDirs
 
 reconcile_scratch_roots = partial(runtime.reconcile_scratch_roots, scratch_factory=WorkerScratchDirs)
 
@@ -17,7 +17,8 @@ def test_root_sync_failure_never_publishes_binding_and_retry_syncs_existing_path
     binding = tmp_path / "data" / "worker-scratch-root"
     with (
         patch(
-            "blizzard.runner.process.internal.scratch_binding_files._sync_root_path", side_effect=OSError("interrupted")
+            "winter_fleet.runner.process.internal.scratch_binding_files._sync_root_path",
+            side_effect=OSError("interrupted"),
         ),
         pytest.raises(OSError, match="interrupted"),
     ):
@@ -25,7 +26,7 @@ def test_root_sync_failure_never_publishes_binding_and_retry_syncs_existing_path
     assert root.is_dir()
     assert not binding.exists()
     with patch(
-        "blizzard.runner.process.internal.scratch_binding_files._sync_root_path",
+        "winter_fleet.runner.process.internal.scratch_binding_files._sync_root_path",
         wraps=scratch_binding_files._sync_root_path,  # pyright: ignore[reportPrivateUsage]
     ) as sync:
         reconcile_scratch_roots(tmp_path, root, {})
@@ -42,7 +43,7 @@ def test_real_old_root_deletion_failure_prevents_switch(tmp_path: Path) -> None:
     reconcile_scratch_roots(tmp_path, old, runners)
     payload = Path(WorkerScratchDirs(str(old), "rn_1111ABCD").ensure("lease_1111WXYZ"))
     with (
-        patch("blizzard.runner.process.internal.worker_scratch_dirs.shutil.rmtree", side_effect=OSError("denied")),
+        patch("winter_fleet.runner.process.internal.worker_scratch_dirs.shutil.rmtree", side_effect=OSError("denied")),
         pytest.raises(OSError, match="denied"),
     ):
         reconcile_scratch_roots(tmp_path, new, runners)

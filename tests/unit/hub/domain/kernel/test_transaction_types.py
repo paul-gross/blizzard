@@ -9,8 +9,8 @@ from pathlib import Path
 def test_locked_decision_rejects_unlocked_transaction(tmp_path: Path) -> None:
     fixture = tmp_path / "transaction_diagnostic.py"
     fixture.write_text(
-        "from blizzard.hub.domain.kernel.transactions import LockedTransaction, Transaction\n"
-        "from blizzard.hub.domain.chunk.ports.dependencies import IWriteChunkDependenciesRepository\n"
+        "from winter_fleet.hub.domain.kernel.transactions import LockedTransaction, Transaction\n"
+        "from winter_fleet.hub.domain.chunk.ports.dependencies import IWriteChunkDependenciesRepository\n"
         "from datetime import datetime\n"
         "def calls(repo: IWriteChunkDependenciesRepository, unlocked: Transaction, locked: LockedTransaction, at: datetime) -> None:\n"
         "    repo.declare('a', 'b', by='test', at=at, transaction=locked)\n"

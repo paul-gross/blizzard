@@ -14,32 +14,6 @@ import pytest
 from sqlalchemy import Boolean, Column, Connection, Engine, Integer, MetaData, String, Table, create_engine, insert
 from structlog import get_logger
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.hub.domain.config.repositories import RepositoryId
-from blizzard.hub.domain.config.work_sources import IReadWorkSourceRepository, WorkSourceId
-from blizzard.hub.domain.observability.tracing.repository import StepHydration
-from blizzard.hub.domain.projects.links import IReadProjectLinks
-from blizzard.hub.domain.projects.model import IReadProjectRepository
-from blizzard.hub.store import schema as s
-from blizzard.hub.store.errors import HubStoreErrorFactory
-from blizzard.hub.store.internal.chunk_queue_store import ChunkQueueStore
-from blizzard.hub.store.internal.egress_store import EgressStore
-from blizzard.hub.store.internal.graph_store import GraphStore
-from blizzard.hub.store.internal.hub_scoped_reads import build_hub_scoped_reads
-from blizzard.hub.store.internal.newest_fact import newest_fact_select, newest_retired_select
-from blizzard.hub.store.internal.repository_record_store import retirements
-from blizzard.hub.store.internal.routine_store import RoutineStore
-from blizzard.hub.store.internal.runner_registry_store import RunnerRegistryStore
-from blizzard.hub.store.internal.scope_store import ScopeStore
-from blizzard.hub.store.internal.secret_store import SecretStore
-from blizzard.hub.store.internal.trace_store import TraceStore
-from blizzard.hub.store.internal.work_source_record_store import retired_ids
-from blizzard.hub.store.scoped import ScopedConnections
-from blizzard.hub.tenancy import StoreScope, TenantId
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.leases.model import NewLease
 from tests.support.config_inputs import init_host
 from tests.support.hub_event_rows import hub_events_of
 from tests.support.runner_fakes import SqlAlchemyRunnerStore, runner_store_errors
@@ -54,6 +28,32 @@ from tests.support.scaffolding import (
     stamp,
 )
 from tests.support.takeover_unit import record_takeover_in_unit
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.hub.domain.config.repositories import RepositoryId
+from winter_fleet.hub.domain.config.work_sources import IReadWorkSourceRepository, WorkSourceId
+from winter_fleet.hub.domain.observability.tracing.repository import StepHydration
+from winter_fleet.hub.domain.projects.links import IReadProjectLinks
+from winter_fleet.hub.domain.projects.model import IReadProjectRepository
+from winter_fleet.hub.store import schema as s
+from winter_fleet.hub.store.errors import HubStoreErrorFactory
+from winter_fleet.hub.store.internal.chunk_queue_store import ChunkQueueStore
+from winter_fleet.hub.store.internal.egress_store import EgressStore
+from winter_fleet.hub.store.internal.graph_store import GraphStore
+from winter_fleet.hub.store.internal.hub_scoped_reads import build_hub_scoped_reads
+from winter_fleet.hub.store.internal.newest_fact import newest_fact_select, newest_retired_select
+from winter_fleet.hub.store.internal.repository_record_store import retirements
+from winter_fleet.hub.store.internal.routine_store import RoutineStore
+from winter_fleet.hub.store.internal.runner_registry_store import RunnerRegistryStore
+from winter_fleet.hub.store.internal.scope_store import ScopeStore
+from winter_fleet.hub.store.internal.secret_store import SecretStore
+from winter_fleet.hub.store.internal.trace_store import TraceStore
+from winter_fleet.hub.store.internal.work_source_record_store import retired_ids
+from winter_fleet.hub.store.scoped import ScopedConnections
+from winter_fleet.hub.tenancy import StoreScope, TenantId
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.leases.model import NewLease
 
 _T0 = datetime(2026, 1, 1, tzinfo=UTC)
 _KEYS = ["k1", "k2", "k3"]

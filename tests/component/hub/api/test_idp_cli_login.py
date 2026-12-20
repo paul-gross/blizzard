@@ -10,11 +10,11 @@ from __future__ import annotations
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from blizzard.auth_core import Role
-from blizzard.hub.api.idp import CLI_OOB_REDIRECT_URI
-from blizzard.hub.auth.pkce import Pkce
-from blizzard.hub.config import AUTH_MODE_NONE, AUTH_MODE_OAUTH
 from tests.support.scaffolding import HubHarness, build_hub, seed_session, seed_user
+from winter_fleet.auth_core import Role
+from winter_fleet.hub.api.idp import CLI_OOB_REDIRECT_URI
+from winter_fleet.hub.auth.pkce import Pkce
+from winter_fleet.hub.config import AUTH_MODE_NONE, AUTH_MODE_OAUTH
 
 _LOOPBACK_REDIRECT = "http://127.0.0.1:54321/callback"
 _VERIFIER = "a-fixed-test-verifier-with-enough-entropy-1234567890"

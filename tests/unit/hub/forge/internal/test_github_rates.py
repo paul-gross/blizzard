@@ -7,8 +7,8 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from blizzard.hub.forge.budget import BudgetReading
-from blizzard.hub.forge.internal.github_rates import GitHubRateDialect, is_rate_refusal, rate_refusal_resume_at
+from winter_fleet.hub.forge.budget import BudgetReading
+from winter_fleet.hub.forge.internal.github_rates import GitHubRateDialect, is_rate_refusal, rate_refusal_resume_at
 
 _NOW = datetime(2026, 10, 4, 12, 0, 0, tzinfo=UTC)
 _RESET = _NOW + timedelta(seconds=600)

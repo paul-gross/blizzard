@@ -42,7 +42,7 @@ the compatibility proof's `root_hook` and `child_sessions` probes both report ab
 never something a deployment can prove or depend on ([opencode-compatibility.md](./opencode-compatibility.md) owns the
 full probe table and its classification policy). This is a fact of the committed corpora inside the admitted range, not
 a blanket guarantee — the binding's declared degradations (`OpenCodeHealthProbe.declared_degradations`,
-`src/blizzard/runner/harness/opencode/health.py`) are the union across every in-range corpus manifest, so a future
+`src/winter_fleet/runner/harness/opencode/health.py`) are the union across every in-range corpus manifest, so a future
 corpus can change them; how an observed version resolves to its reference corpus is owned by
 [opencode-compatibility.md § Admitting a candidate version](./opencode-compatibility.md#admitting-a-candidate-version).
 Nothing about a turn's completion or a lease's correctness rests on it — process liveness is the sole signal for both
@@ -70,7 +70,7 @@ reads one stat, the first line and a bounded tail of that file, and reports:
 | An `init` naming a version older than 2.1.322                           | unknown, with a diagnostic naming the version                |
 
 While a foreground tool runs, Claude Code writes a `tool_progress` event with `heartbeat: true` every 30 s, so a long
-tool keeps the file fresh. Measured coverage, recorded under `src/blizzard/runner/harness/contracts/claude_code/`:
+tool keeps the file fresh. Measured coverage, recorded under `src/winter_fleet/runner/harness/contracts/claude_code/`:
 
 - **2.1.322 and 2.1.325**: a main-session tool heartbeats every 30 s (`tool_name` the tool's, `parent_tool_use_id` the
   tool call's own id, `tool_use_id` that id plus `-heartbeat-<n>`).
@@ -104,7 +104,7 @@ The evidence time is the instant the runner asked. The service answering `/api/i
 evidence. Progress is the newest time a step or a tool call completed in the pages read; a finished child counts through
 its parent's completed `subagent` call. The driver's own heartbeat when a tool call settles stays as it was. The whole
 observation is held to one 10 s bound. The answers it reads are recorded under
-`src/blizzard/runner/harness/contracts/opencode/2.2.6/`, built from the 2.1.4 corpus's recorded shapes rather than
+`src/winter_fleet/runner/harness/contracts/opencode/2.2.6/`, built from the 2.1.4 corpus's recorded shapes rather than
 captured.
 
 **OpenCode 1** reports every execution unknown, naming itself unsupported; its leases stay alive on heartbeats alone,
@@ -168,7 +168,7 @@ companions.
 an unrecognized entry at the bundle root or inside a harness directory, a JSON entry point that does not parse to an
 object, and a companion that escapes its harness directory or does not exist all fail startup with an error naming the
 offending path. Every harness directory present is validated, whether or not that harness is enabled. The bundle is only
-ever read: neither startup nor `blizzard runner init` writes, deletes, or touches it.
+ever read: neither startup nor `winter-fleet runner init` writes, deletes, or touches it.
 
 The supported material is copied, with symlinks dereferenced, into an immutable snapshot at
 `<runtime-root>/harness-config/snapshots/<content-hash>/`, mirroring the bundle's layout. `harness-config/current` is a
@@ -180,11 +180,11 @@ rebuild the harness set for later work without a restart. A failed live rebuild 
 retried; a turn already running keeps the snapshot it started with. Internally, launches receive the concrete snapshot
 path rather than following `current`. Old snapshots are not pruned.
 
-`blizzard runner harness status --dir <runtime root>` prints the autonomy value and where it comes from, any Claude Code
-config conflict, the configured `config_dir`, each harness's source directory and the entry points present, the resolved
-snapshot path, and Claude Code's effective settings path with the flags it is passed. It prints names and paths only,
-never file contents. With no `config_dir` it names the generated `worker_settings_path` and OpenCode worker config as
-the files in effect. It exits 1 when a `config_dir` is configured but no snapshot is published.
+`winter-fleet runner harness status --dir <runtime root>` prints the autonomy value and where it comes from, any Claude
+Code config conflict, the configured `config_dir`, each harness's source directory and the entry points present, the
+resolved snapshot path, and Claude Code's effective settings path with the flags it is passed. It prints names and paths
+only, never file contents. With no `config_dir` it names the generated `worker_settings_path` and OpenCode worker config
+as the files in effect. It exits 1 when a `config_dir` is configured but no snapshot is published.
 
 ### Claude Code composition and delivery
 
@@ -212,8 +212,8 @@ the bundle.
 Settings the composed file cannot override make Claude Code unavailable with the health cause `config_conflict`: in the
 managed settings file (`/etc/claude-code/managed-settings.json`), `disableAllHooks`, `allowManagedHooksOnly`,
 `allowManagedPermissionRulesOnly`, and `permissions.disableBypassPermissionsMode` under `bypassPermissions`. The runner
-logs the file and key and `blizzard runner harness status` prints them, never file contents; the API reports only the
-cause.
+logs the file and key and `winter-fleet runner harness status` prints them, never file contents; the API reports only
+the cause.
 
 ### OpenCode composition and delivery
 
@@ -240,8 +240,8 @@ are checked against the effective config and each other; an unresolvable duplica
 than loading twice. A bundle containing only `plugins/` also gets a generated effective JSON. With no bundle, the
 generated worker config remains in effect.
 
-Inspect paths with `blizzard runner harness status --dir <runtime root>` and the resolved JSON at its reported snapshot;
-the status verb never prints secrets. To prove native loader behavior, follow
+Inspect paths with `winter-fleet runner harness status --dir <runtime root>` and the resolved JSON at its reported
+snapshot; the status verb never prints secrets. To prove native loader behavior, follow
 `blizzard-context:/verification/blizzard/manual.md`'s `blizzard:manual-opencode-operator-bundle` procedure with
 disposable user and project scopes and compare `opencode debug config` against plugin and heartbeat events.
 
@@ -257,7 +257,7 @@ owns its values and enforcement bounds.
 The baked preamble frames the worker as operating inside the fleet, tables its worker-facing `winter runner` verbs, and
 states the turn-ending discipline of a headless session — nothing survives the turn that started it. Read the shipped
 preamble text
-([src/blizzard/runner/harness/prompts/blizzard_preamble.md](../../src/blizzard/runner/harness/prompts/blizzard_preamble.md))
+([src/winter_fleet/runner/harness/prompts/blizzard_preamble.md](../../src/winter_fleet/runner/harness/prompts/blizzard_preamble.md))
 before authoring workspace prose, so it adds deployment-specific policy rather than re-establishing framing the worker
 already has.
 
@@ -291,17 +291,18 @@ branch; name your one-step command if you have one) and scratch-file placement (
 workspace, defaulting to a per-chunk temp directory; name your swept scratch area if you own one); absent prose is no
 safety gap, but a deployment with better answers that keeps them quiet leaves workers on the generic path.
 
-Blizzard ships a corpus of workspace prompts, one per deployment shape; `blizzard runner prompt list` names what the
+Blizzard ships a corpus of workspace prompts, one per deployment shape; `winter-fleet runner prompt list` names what the
 installed wheel carries and `prompt get` prints one — none is ever applied by default. `prompt_package = "<name>"` in
 the `[[workspace]]` resolves the named sample out of the installed wheel at host startup, so nothing lands in the
 runtime root and a redeploy carrying a changed sample applies it on the next restart. The package knob is exclusive with
 `prompt` and `prompt_file` (which keep their file-wins-over-inline precedence): setting it alongside either fails
 startup rather than ranking them, and a name the corpus does not carry fails startup listing what it does.
 
-`winter runner prompt install`, or `blizzard runner prompt install` on a stopped host, copies a sample into the runtime
-root and sets the `[[workspace]]` `prompt_file` at the copy — never the package knob — so `blizzard runner prompt diff`
-always has a local file and can report drift from the sample it came from. `blizzard runner prompt status` reports which
-source the effective prompt resolves from, exiting non-zero when a source is configured but resolves to nothing.
+`winter runner prompt install`, or `winter-fleet runner prompt install` on a stopped host, copies a sample into the
+runtime root and sets the `[[workspace]]` `prompt_file` at the copy — never the package knob — so
+`winter-fleet runner prompt diff` always has a local file and can report drift from the sample it came from.
+`winter-fleet runner prompt status` reports which source the effective prompt resolves from, exiting non-zero when a
+source is configured but resolves to nothing.
 
 ## Model and effort tiers
 
@@ -389,22 +390,22 @@ the same list for OpenCode, defaulting to `*/*`; each entry must contain a `/`, 
 `[runner.opencode.effort.aliases]` mirror `[runner.models.aliases]`/ `[runner.effort.aliases]` in shape but not in
 defaults — see "Model and effort tiers" above for why OpenCode's own table carries the whole mapping rather than
 overrides to a built-in one. `worker_config_path` names the runner-owned permission/plugin document that
-`blizzard runner init` scaffolds beside `worker-settings.json` (never inside a project repository); it denies OpenCode's
-native, non-interactive `question` tool outright — a headless worker has no one to answer it, and `winter runner ask` is
-its lease-authenticated replacement — and names the heartbeat plugin ("Harness identity" above) for OpenCode to load.
-Effort reasserts on every OpenCode invocation exactly as it does for Claude Code, for the same reason: a mint-only value
-would silently drop across a resume.
+`winter-fleet runner init` scaffolds beside `worker-settings.json` (never inside a project repository); it denies
+OpenCode's native, non-interactive `question` tool outright — a headless worker has no one to answer it, and
+`winter runner ask` is its lease-authenticated replacement — and names the heartbeat plugin ("Harness identity" above)
+for OpenCode to load. Effort reasserts on every OpenCode invocation exactly as it does for Claude Code, for the same
+reason: a mint-only value would silently drop across a resume.
 
 The same section drives OpenCode 2: the configured binary's `--version`, read when the harness set is built, chooses the
 binding — a binary inside OpenCode 1's range composes OpenCode 1 exactly as above, one inside OpenCode 2's range
 composes OpenCode 2, and any other version composes OpenCode 1, whose health refuses it;
 [OpenCode compatibility](./opencode-compatibility.md) owns both ranges. To upgrade a binary in place, stop the runner,
 upgrade OpenCode, and start it; a changed binary setting can instead rebuild the harness set for new invocations. On
-OpenCode 2 every turn is a `blizzard runner opencode drive` on the operator's own managed service, under the operator's
-own login and configuration: `auth_path` and `worker_config_path` are ignored, the runner writes no worker config and
-loads no plugin, and a bundle's `opencode/` directory must be empty. Before each launch the runner checks the service
-through `GET /api/info` and, when none answers, starts it with `opencode service start` — unless the operator has
-disabled it, or `opencode service get disabled` answers neither `true` nor `false` — and fails the turn as a spawn
+OpenCode 2 every turn is a `winter-fleet runner opencode drive` on the operator's own managed service, under the
+operator's own login and configuration: `auth_path` and `worker_config_path` are ignored, the runner writes no worker
+config and loads no plugin, and a bundle's `opencode/` directory must be empty. Before each launch the runner checks the
+service through `GET /api/info` and, when none answers, starts it with `opencode service start` — unless the operator
+has disabled it, or `opencode service get disabled` answers neither `true` nor `false` — and fails the turn as a spawn
 failure when none answers within 30 seconds. The version it advertises and records on every spawn is the service's own;
 a launch on a service whose version changed since it was advertised is refused, and the runner observes the version
 afresh and recalculates the capability's health at once, rather than at the end of its refresh window. The refused

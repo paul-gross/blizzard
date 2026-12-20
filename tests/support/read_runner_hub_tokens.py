@@ -9,11 +9,11 @@ from pathlib import Path
 from sys import argv
 from typing import cast
 
-from blizzard.cli.config_inputs import packaged_flag_registry, strict_config
-from blizzard.foundation.clock import SystemClock
-from blizzard.runner.cli.host_command_root import host_command_root
-from blizzard.runner.host_config import HostConfig
-from blizzard.runner.hub.sealed_tokens import HubTokens, StoredTokenState
+from winter_fleet.cli.config_inputs import packaged_flag_registry, strict_config
+from winter_fleet.foundation.clock import SystemClock
+from winter_fleet.runner.cli.host_command_root import host_command_root
+from winter_fleet.runner.host_config import HostConfig
+from winter_fleet.runner.hub.sealed_tokens import HubTokens, StoredTokenState
 
 
 def main() -> None:

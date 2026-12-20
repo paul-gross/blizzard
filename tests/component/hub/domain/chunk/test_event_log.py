@@ -10,11 +10,6 @@ from pathlib import Path
 
 from sqlalchemy import Engine, text
 
-from blizzard.foundation.artifacts import ArtifactKind
-from blizzard.foundation.clock import FixedClock
-from blizzard.hub.domain.artifact.model import StoredArtifact
-from blizzard.hub.domain.chunk.live_reads import OpenEscalationReads
-from blizzard.hub.domain.chunk.ports.fence import EpochAdmission
 from tests.support.chunk_stores import ChunkStores
 from tests.support.migrations.event_log import T0
 from tests.support.scaffolding import (
@@ -27,6 +22,11 @@ from tests.support.scaffolding import (
     seed_chunk,
     seed_graph,
 )
+from winter_fleet.foundation.artifacts import ArtifactKind
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.hub.domain.artifact.model import StoredArtifact
+from winter_fleet.hub.domain.chunk.live_reads import OpenEscalationReads
+from winter_fleet.hub.domain.chunk.ports.fence import EpochAdmission
 
 
 def _open_escalations(store: ChunkStores) -> OpenEscalationReads:

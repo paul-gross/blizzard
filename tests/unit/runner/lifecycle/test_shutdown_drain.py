@@ -7,11 +7,11 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 from typing import Unpack
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.runner.leases.model import Lease
-from blizzard.runner.lifecycle.shutdown_drain import ShutdownDrain
 from tests.support.factory_fields import LeaseFields
 from tests.support.runner_fakes import FakeProbe
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.runner.leases.model import Lease
+from winter_fleet.runner.lifecycle.shutdown_drain import ShutdownDrain
 
 _NOW = datetime(2026, 7, 13, 12, 0, 0, tzinfo=UTC)
 

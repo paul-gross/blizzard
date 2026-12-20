@@ -7,9 +7,9 @@ from typing import cast
 
 import pytest
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.runner.hosting.ports import IWriteHostedRunnerRepository
-from blizzard.runner.hosting.retirement import HubNoticedRetirement
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.runner.hosting.ports import IWriteHostedRunnerRepository
+from winter_fleet.runner.hosting.retirement import HubNoticedRetirement
 
 
 def test_a_retirement_is_not_built_without_the_notices_it_reports_to() -> None:

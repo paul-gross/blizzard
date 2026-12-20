@@ -7,18 +7,18 @@ from typing import Any, cast
 
 import pytest
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.hub.domain.chunk.errors import ChunkNotFound
-from blizzard.hub.domain.chunk.event_log import EventLogService
-from blizzard.hub.domain.chunk.model import Chunk, ChunkFacts
-from blizzard.hub.domain.chunk.ports.decisions import IWriteChunkDecisionsRepository
-from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
-from blizzard.hub.domain.chunk.ports.flow_submissions import IReadChunkFlowSubmissions
-from blizzard.hub.domain.chunk.ports.movement import IWriteChunkMovementRepository
-from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
-from blizzard.hub.domain.graph.model import Graph, IReadGraphRepository
-from blizzard.hub.domain.kernel.transactions import IHubTransactions, Transaction
-from blizzard.hub.domain.operations.restart import RestartService
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.hub.domain.chunk.errors import ChunkNotFound
+from winter_fleet.hub.domain.chunk.event_log import EventLogService
+from winter_fleet.hub.domain.chunk.model import Chunk, ChunkFacts
+from winter_fleet.hub.domain.chunk.ports.decisions import IWriteChunkDecisionsRepository
+from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
+from winter_fleet.hub.domain.chunk.ports.flow_submissions import IReadChunkFlowSubmissions
+from winter_fleet.hub.domain.chunk.ports.movement import IWriteChunkMovementRepository
+from winter_fleet.hub.domain.chunk.ports.record import IReadChunkRecordRepository
+from winter_fleet.hub.domain.graph.model import Graph, IReadGraphRepository
+from winter_fleet.hub.domain.kernel.transactions import IHubTransactions, Transaction
+from winter_fleet.hub.domain.operations.restart import RestartService
 
 _T0 = datetime(2026, 1, 1, tzinfo=UTC)
 _CHUNK = Chunk(chunk_id="chk_1", graph_id="gr_1", work_refs=[], minted_at=_T0)
@@ -70,9 +70,9 @@ def test_restart_refuses_a_chunk_gone_under_the_lock_and_writes_nothing() -> Non
 def test_restart_keeps_reads_writes_and_gate_in_one_locked_unit(monkeypatch: pytest.MonkeyPatch) -> None:
     from unittest.mock import Mock
 
-    from blizzard.hub.domain.chunk.flow_writes import LeverWrite, OpenSubmission
-    from blizzard.hub.domain.operations import restart as restart_module
     from tests.support.scaffolding import make_graph
+    from winter_fleet.hub.domain.chunk.flow_writes import LeverWrite, OpenSubmission
+    from winter_fleet.hub.domain.operations import restart as restart_module
 
     facts = Mock()
     facts.load_facts.return_value = ChunkFacts(minted=True)

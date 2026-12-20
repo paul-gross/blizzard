@@ -7,21 +7,21 @@ from datetime import UTC, datetime
 from types import MappingProxyType
 from typing import Any
 
-from blizzard.foundation.artifacts import ArtifactKind
-from blizzard.hub.delivery.actions.land import Land
-from blizzard.hub.domain.actions.declarations import GitCommits
-from blizzard.hub.domain.actions.effects import Effect, EffectResult, EffectStatus, LandingRecord, Marker, Pass
-from blizzard.hub.domain.actions.visit import LandingProject, Visit, VisitChunk, VisitNode
-from blizzard.hub.domain.artifact.model import StoredArtifact
-from blizzard.hub.domain.config.capabilities import Capability
-from blizzard.hub.domain.config.forges import ConfiguredForge, ForgeFields, ForgeId
-from blizzard.hub.domain.config.repositories import (
+from tests.support.github_double import DoubleRepo, GitHubDouble
+from winter_fleet.foundation.artifacts import ArtifactKind
+from winter_fleet.hub.delivery.actions.land import Land
+from winter_fleet.hub.domain.actions.declarations import GitCommits
+from winter_fleet.hub.domain.actions.effects import Effect, EffectResult, EffectStatus, LandingRecord, Marker, Pass
+from winter_fleet.hub.domain.actions.visit import LandingProject, Visit, VisitChunk, VisitNode
+from winter_fleet.hub.domain.artifact.model import StoredArtifact
+from winter_fleet.hub.domain.config.capabilities import Capability
+from winter_fleet.hub.domain.config.forges import ConfiguredForge, ForgeFields, ForgeId
+from winter_fleet.hub.domain.config.repositories import (
     RepositoryId,
     RepositoryOutcome,
     RepositoryResolution,
     ResolvedRepository,
 )
-from tests.support.github_double import DoubleRepo, GitHubDouble
 
 _WIDGET = "acme/widget"
 

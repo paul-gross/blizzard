@@ -9,8 +9,9 @@ from typing import Any
 
 import pytest
 
-from blizzard.foundation import trace_attributes as shared
-from blizzard.foundation.trace_ids import (
+from tests.support import trace_fixtures as fx
+from winter_fleet.foundation import trace_attributes as shared
+from winter_fleet.foundation.trace_ids import (
     ChunkRole,
     chunk_span_id,
     chunk_trace_id,
@@ -19,12 +20,12 @@ from blizzard.foundation.trace_ids import (
     lifetime_trace_id,
     step_root,
 )
-from blizzard.foundation.trace_spans import FinishedSpan
-from blizzard.hub.domain.chunk.model import UsageFact
-from blizzard.hub.domain.graph.model import RESERVED_TERMINAL
-from blizzard.hub.domain.observability.tracing import attributes as attr
-from blizzard.hub.domain.observability.tracing.assembly import assemble_step
-from blizzard.hub.domain.observability.tracing.chunk_spans import (
+from winter_fleet.foundation.trace_spans import FinishedSpan
+from winter_fleet.hub.domain.chunk.model import UsageFact
+from winter_fleet.hub.domain.graph.model import RESERVED_TERMINAL
+from winter_fleet.hub.domain.observability.tracing import attributes as attr
+from winter_fleet.hub.domain.observability.tracing.assembly import assemble_step
+from winter_fleet.hub.domain.observability.tracing.chunk_spans import (
     ChunkOutcome,
     assemble_completion,
     assemble_lifetime,
@@ -32,8 +33,8 @@ from blizzard.hub.domain.observability.tracing.chunk_spans import (
     chunk_end,
     step_extents,
 )
-from blizzard.hub.domain.observability.tracing.cursor import CursorKey
-from blizzard.hub.domain.observability.tracing.facts import (
+from winter_fleet.hub.domain.observability.tracing.cursor import CursorKey
+from winter_fleet.hub.domain.observability.tracing.facts import (
     StepFacts,
     TracedBounce,
     TracedChunkCompletion,
@@ -50,9 +51,13 @@ from blizzard.hub.domain.observability.tracing.facts import (
     TracedRouteCreation,
     TracedTransition,
 )
-from blizzard.hub.domain.observability.tracing.steps import identify_steps
-from blizzard.hub.domain.observability.tracing.window import ClosedStep, FinishedChunk, assemble_window, select_window
-from tests.support import trace_fixtures as fx
+from winter_fleet.hub.domain.observability.tracing.steps import identify_steps
+from winter_fleet.hub.domain.observability.tracing.window import (
+    ClosedStep,
+    FinishedChunk,
+    assemble_window,
+    select_window,
+)
 
 
 def _usage(epoch: int, at: int) -> UsageFact:

@@ -4,9 +4,9 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.hub.store.internal.chunk_record_store import ChunkRecordStore
 from tests.support.scaffolding import build_hub, chunk_unit, hub_store_connections
 from tests.support.write_fence_locks import Chunk
+from winter_fleet.hub.store.internal.chunk_record_store import ChunkRecordStore
 
 
 def test_latest_artifacts_match_the_envelope_and_survive_completion(tmp_path: Path) -> None:

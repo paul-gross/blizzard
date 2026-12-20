@@ -14,25 +14,6 @@ from unittest.mock import Mock
 
 import pytest
 
-from blizzard.foundation.chunk_status import ChunkStatus
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.fact_kinds import EVENT_RECORDED
-from blizzard.runner.harness.adapter import WorkerHandle
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.harness_set import HarnessAssemblyKey, HarnessSets, WorkerInvocation
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.harness.observation import (
-    ExecutionActivity,
-    ExecutionLiveness,
-    ExecutionObservation,
-    ExecutionObservationRequest,
-)
-from blizzard.runner.harness.registry import HarnessBinding, HarnessRegistry
-from blizzard.runner.leases.model import NewLease
-from blizzard.runner.loop.context import LoopContext
-from blizzard.runner.loop.steps import ExecutionObserve, Reap
-from blizzard.runner.node_steps.chunk_state import ChunkState
-from blizzard.runner.node_steps.envelope import Envelope
 from tests.support.liveness_cutoffs import HUNG_AFTER, NO_PROGRESS_AFTER
 from tests.support.runner_fakes import (
     FakeHarness,
@@ -47,6 +28,25 @@ from tests.support.runner_fakes import (
 )
 from tests.support.runner_mint import new_mint
 from tests.support.takeover_unit import record_takeover_in_unit
+from winter_fleet.foundation.chunk_status import ChunkStatus
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.fact_kinds import EVENT_RECORDED
+from winter_fleet.runner.harness.adapter import WorkerHandle
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.harness_set import HarnessAssemblyKey, HarnessSets, WorkerInvocation
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.harness.observation import (
+    ExecutionActivity,
+    ExecutionLiveness,
+    ExecutionObservation,
+    ExecutionObservationRequest,
+)
+from winter_fleet.runner.harness.registry import HarnessBinding, HarnessRegistry
+from winter_fleet.runner.leases.model import NewLease
+from winter_fleet.runner.loop.context import LoopContext
+from winter_fleet.runner.loop.steps import ExecutionObserve, Reap
+from winter_fleet.runner.node_steps.chunk_state import ChunkState
+from winter_fleet.runner.node_steps.envelope import Envelope
 
 _NOW = datetime(2026, 11, 14, 9, 0, 0, tzinfo=UTC)
 _SESSION = "sess-a"

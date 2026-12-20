@@ -11,8 +11,8 @@ from __future__ import annotations
 import threading
 from pathlib import Path
 
-from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
 from tests.support.scaffolding import HubHarness, build_hub, ingest, report_lease
+from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
 
 
 def _claim_and_lease(hub: HubHarness, chunk_id: str) -> None:

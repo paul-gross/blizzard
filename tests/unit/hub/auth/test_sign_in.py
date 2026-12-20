@@ -9,12 +9,12 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from blizzard.foundation.sign_in_refusal import SignInRefusal
-from blizzard.hub.auth.invitations import TenantInvitation
-from blizzard.hub.auth.models import ProviderIdentity, Session, User
-from blizzard.hub.auth.service import InvitationAccepted
-from blizzard.hub.auth.sign_in import PlainSignIn, SignIn
-from blizzard.hub.tenancy import TenantClosed, TenantId
+from winter_fleet.foundation.sign_in_refusal import SignInRefusal
+from winter_fleet.hub.auth.invitations import TenantInvitation
+from winter_fleet.hub.auth.models import ProviderIdentity, Session, User
+from winter_fleet.hub.auth.service import InvitationAccepted
+from winter_fleet.hub.auth.sign_in import PlainSignIn, SignIn
+from winter_fleet.hub.tenancy import TenantClosed, TenantId
 
 _TENANT = TenantId("ten_one")
 _USER = User(

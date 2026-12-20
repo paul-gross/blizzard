@@ -8,16 +8,16 @@ from pathlib import Path
 import pytest
 from sqlalchemy import Engine
 
-from blizzard.foundation.registry.scopes import OwnedChild
-from blizzard.runner.host_config import BuiltRunner
-from blizzard.runner.hub.identity import IReadRunnerIdentityRepository, IRunnerIdentityStore, RunnerIdentity
-from blizzard.runner.hub.outbound_buffer import IReadOutboundRepository
-from blizzard.runner.store.runner_bound import RunnerBoundConnections
-from blizzard.runner.store.scoped import RunnerAlreadyBound
-from blizzard.runner.stores import RunnerStores
-from blizzard.runner.usage.repository import IWriteExternalUsageAttemptRepository
 from tests.support.runner_fakes import REGISTERED_AT
 from tests.support.served_host_root import served_host_root
+from winter_fleet.foundation.registry.scopes import OwnedChild
+from winter_fleet.runner.host_config import BuiltRunner
+from winter_fleet.runner.hub.identity import IReadRunnerIdentityRepository, IRunnerIdentityStore, RunnerIdentity
+from winter_fleet.runner.hub.outbound_buffer import IReadOutboundRepository
+from winter_fleet.runner.store.runner_bound import RunnerBoundConnections
+from winter_fleet.runner.store.scoped import RunnerAlreadyBound
+from winter_fleet.runner.stores import RunnerStores
+from winter_fleet.runner.usage.repository import IWriteExternalUsageAttemptRepository
 
 _RUNNERS = ("rn_000a", "rn_000b")
 

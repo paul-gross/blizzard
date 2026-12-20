@@ -4,8 +4,6 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.runner.hub.identity import RunnerIdentity
 from tests.support.config_inputs import init_host
 from tests.support.migrations.runner_store_migrations import (
     LATER,
@@ -13,6 +11,8 @@ from tests.support.migrations.runner_store_migrations import (
     rows_of,
 )
 from tests.support.runner_fakes import SqlAlchemyRunnerStore, runner_store_errors
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.runner.hub.identity import RunnerIdentity
 
 
 def test_rebuilt_store_holds_no_identity_until_a_registration_records_the_hubs(tmp_path: Path) -> None:

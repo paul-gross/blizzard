@@ -8,16 +8,16 @@ from pathlib import Path
 
 from sqlalchemy import Table, func
 
-from blizzard.hub.domain.observability.analytics.derivation import (
+from tests.support.analytics_events_world import record_transcript, tool_turn
+from tests.support.hub_request_auth import ingest_chunk
+from tests.support.scaffolding import HubHarness, build_hub, hub_store_connections
+from winter_fleet.hub.domain.observability.analytics.derivation import (
     FORCED_FULL_PASS_FLOOR,
     EventDerivationReconciler,
     EventDerivationService,
     ReDeriveScope,
 )
-from blizzard.hub.store import schema as s
-from tests.support.analytics_events_world import record_transcript, tool_turn
-from tests.support.hub_request_auth import ingest_chunk
-from tests.support.scaffolding import HubHarness, build_hub, hub_store_connections
+from winter_fleet.hub.store import schema as s
 
 
 def _hub_with_one_segment(tmp_path: Path) -> tuple[HubHarness, str]:

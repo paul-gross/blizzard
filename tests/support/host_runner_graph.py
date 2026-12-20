@@ -12,27 +12,27 @@ from typing import Any, cast
 
 import pytest
 
-import blizzard.runner.composition as composition
-from blizzard.foundation.clock import SystemClock
-from blizzard.foundation.registry.interface import Lifetime
-from blizzard.foundation.registry.internal.recording import RecordingRegistry
-from blizzard.foundation.registry.scopes import OwnedChild
-from blizzard.runner.composition import (
+import winter_fleet.runner.composition as composition
+from winter_fleet.foundation.clock import SystemClock
+from winter_fleet.foundation.registry.interface import Lifetime
+from winter_fleet.foundation.registry.internal.recording import RecordingRegistry
+from winter_fleet.foundation.registry.scopes import OwnedChild
+from winter_fleet.runner.composition import (
     HostProcess,
     RunnerCompose,
     build_host_of_one,
 )
-from blizzard.runner.config import RunnerConfig
-from blizzard.runner.harness.harness_set import HarnessAssemblyKey, HarnessSet
-from blizzard.runner.host_config import BuiltRunner, HostConfig
-from blizzard.runner.host_root import HostRoot
-from blizzard.runner.hosting.model import (
+from winter_fleet.runner.config import RunnerConfig
+from winter_fleet.runner.harness.harness_set import HarnessAssemblyKey, HarnessSet
+from winter_fleet.runner.host_config import BuiltRunner, HostConfig
+from winter_fleet.runner.host_root import HostRoot
+from winter_fleet.runner.hosting.model import (
     RunnerProcess,
 )
-from blizzard.runner.hosting.ports import (
+from winter_fleet.runner.hosting.ports import (
     IRunnerDrivers,
 )
-from blizzard.runner.hosting.reconcile import (
+from winter_fleet.runner.hosting.reconcile import (
     HostRunnerRoster,
     LiveRunner,
 )

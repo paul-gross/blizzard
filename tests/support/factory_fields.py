@@ -9,7 +9,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import TypedDict
 
-from blizzard.runner.leases.model import WorkRefStamp
+from winter_fleet.runner.leases.model import WorkRefStamp
 
 
 class NewLeaseFields(TypedDict, total=False):

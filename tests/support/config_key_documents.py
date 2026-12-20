@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from blizzard.foundation.config_keys import (
+from winter_fleet.foundation.config_keys import (
     ARRAY_OF_TABLES,
     BOOLEAN,
     INTEGER,

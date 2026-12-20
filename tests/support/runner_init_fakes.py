@@ -1,4 +1,4 @@
-"""Init fakes — what ``blizzard runner init`` reaches instead of a live hub: :func:`init_runner` hands a
+"""Init fakes — what ``winter-fleet runner init`` reaches instead of a live hub: :func:`init_runner` hands a
 :class:`FakeInitHub` to the root group as ``obj``, and the autouse :func:`fake_init_hub` supplies one per test."""
 
 from __future__ import annotations
@@ -11,10 +11,11 @@ from typing import Any
 import pytest
 from click.testing import CliRunner
 
-from blizzard.foundation.runner_tokens import RunnerTokenRefusalReason
-from blizzard.runner.cli.runtime import HostClients, InitCollaborators
-from blizzard.runner.config import ENV_HUB_URL
-from blizzard.runner.hub.client import (
+from tests.support.session_store_fakes import InMemorySessionStore
+from winter_fleet.foundation.runner_tokens import RunnerTokenRefusalReason
+from winter_fleet.runner.cli.runtime import HostClients, InitCollaborators
+from winter_fleet.runner.config import ENV_HUB_URL
+from winter_fleet.runner.hub.client import (
     HostFactPushAck,
     HostHeldRunner,
     HostRecord,
@@ -32,7 +33,6 @@ from blizzard.runner.hub.client import (
     TokenIdentity,
     TokenRefusal,
 )
-from tests.support.session_store_fakes import InMemorySessionStore
 
 # Nothing listens on the discard port, so a connection to it is refused at once.
 _REFUSED_HUB = "http://127.0.0.1:9"

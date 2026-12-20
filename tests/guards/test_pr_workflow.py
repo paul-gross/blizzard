@@ -77,8 +77,8 @@ def test_the_revision_check_diffs_both_versions_directories_between_base_and_hea
         "HEAD_SHA": "${{ github.event.pull_request.head.sha }}",
     }
     assert 'git diff --quiet "$BASE_SHA...$HEAD_SHA"' in diff["run"]
-    assert "src/blizzard/hub/store/migrations/versions" in diff["run"]
-    assert "src/blizzard/runner/store/migrations/versions" in diff["run"]
+    assert "src/winter_fleet/hub/store/migrations/versions" in diff["run"]
+    assert "src/winter_fleet/runner/store/migrations/versions" in diff["run"]
     assert job["outputs"] == {"changed": "${{ steps.diff.outputs.changed }}"}
 
 

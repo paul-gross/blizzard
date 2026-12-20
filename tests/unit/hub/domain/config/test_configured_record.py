@@ -4,17 +4,17 @@ from datetime import UTC, datetime
 
 import pytest
 
-from blizzard.hub.domain.config.changes import ChangeContext, ChangeOp, ConfigChange, Door, FieldChange, RecordKind
-from blizzard.hub.domain.config.errors import ConfigFieldError, ConfigRevisionConflict
-from blizzard.hub.domain.config.forges import ForgeName, ForgeSlug
-from blizzard.hub.domain.config.lifecycle import (
+from winter_fleet.hub.domain.config.changes import ChangeContext, ChangeOp, ConfigChange, Door, FieldChange, RecordKind
+from winter_fleet.hub.domain.config.errors import ConfigFieldError, ConfigRevisionConflict
+from winter_fleet.hub.domain.config.forges import ForgeName, ForgeSlug
+from winter_fleet.hub.domain.config.lifecycle import (
     field_changes,
     merge_labels,
     require_revision,
     slug_left_for,
     transition,
 )
-from blizzard.hub.domain.kernel.unset import UNSET
+from winter_fleet.hub.domain.kernel.unset import UNSET
 
 
 def test_revision_and_transition() -> None:

@@ -21,29 +21,29 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import NotRequired, TypedDict
 
-from blizzard.foundation.clock import SystemMonotonicClock
-from blizzard.foundation.node_steps import Executor, JudgedBy
-from blizzard.runner.environments.provider import AcquiredEnvironment
-from blizzard.runner.harness.adapter import WorkerPreamble
-from blizzard.runner.harness.bundle import HarnessBundleError
-from blizzard.runner.harness.internal.bundle_publisher import published_snapshot
-from blizzard.runner.harness.internal.process_launcher import ProcessLauncher
-from blizzard.runner.harness.internal.version_probe import VersionProbe
-from blizzard.runner.harness.opencode.adapter import OpenCodeAdapter
-from blizzard.runner.harness.opencode.bundle import check_ambient_plugins
-from blizzard.runner.harness.opencode.declaration import OPENCODE_DECLARATION
-from blizzard.runner.harness.opencode.model_limits import OpenCodeModelLimits
-from blizzard.runner.harness.opencode.permissions.permission_resolver import SubprocessOpenCodePermissionResolver
-from blizzard.runner.harness.opencode.section import OpenCodeSection
-from blizzard.runner.harness.process_launch import LaunchedProcess
-from blizzard.runner.harness.wiring import first_bindings, publish_harness_bundle
-from blizzard.runner.node_steps.envelope import Envelope, EnvelopeNode
-from blizzard.runner.process.child_env import AllowlistedEnv, ChildEnv
-from blizzard.runner.process.child_processes import IChildProcesses, StreamTarget
-from blizzard.runner.process.internal.linux_process_probe import LinuxProcessProbe
-from blizzard.runner.process.internal.subprocess_child_processes import SubprocessChildProcesses
-from blizzard.runner.process.probe import IProcessProbe
-from blizzard.wire.graph import SessionMode
+from winter_fleet.foundation.clock import SystemMonotonicClock
+from winter_fleet.foundation.node_steps import Executor, JudgedBy
+from winter_fleet.runner.environments.provider import AcquiredEnvironment
+from winter_fleet.runner.harness.adapter import WorkerPreamble
+from winter_fleet.runner.harness.bundle import HarnessBundleError
+from winter_fleet.runner.harness.internal.bundle_publisher import published_snapshot
+from winter_fleet.runner.harness.internal.process_launcher import ProcessLauncher
+from winter_fleet.runner.harness.internal.version_probe import VersionProbe
+from winter_fleet.runner.harness.opencode.adapter import OpenCodeAdapter
+from winter_fleet.runner.harness.opencode.bundle import check_ambient_plugins
+from winter_fleet.runner.harness.opencode.declaration import OPENCODE_DECLARATION
+from winter_fleet.runner.harness.opencode.model_limits import OpenCodeModelLimits
+from winter_fleet.runner.harness.opencode.permissions.permission_resolver import SubprocessOpenCodePermissionResolver
+from winter_fleet.runner.harness.opencode.section import OpenCodeSection
+from winter_fleet.runner.harness.process_launch import LaunchedProcess
+from winter_fleet.runner.harness.wiring import first_bindings, publish_harness_bundle
+from winter_fleet.runner.node_steps.envelope import Envelope, EnvelopeNode
+from winter_fleet.runner.process.child_env import AllowlistedEnv, ChildEnv
+from winter_fleet.runner.process.child_processes import IChildProcesses, StreamTarget
+from winter_fleet.runner.process.internal.linux_process_probe import LinuxProcessProbe
+from winter_fleet.runner.process.internal.subprocess_child_processes import SubprocessChildProcesses
+from winter_fleet.runner.process.probe import IProcessProbe
+from winter_fleet.wire.graph import SessionMode
 
 
 def _write_plugin(path: Path, label: str) -> None:
@@ -335,7 +335,7 @@ def main() -> None:
     with tempfile.TemporaryDirectory(dir=temp) as work:
         root = Path(work)
         home, project, _runtime, effective = _setup(root, args.login, args.model)
-        stub = root / "bin" / "blizzard"
+        stub = root / "bin" / "winter"
         stub.parent.mkdir()
         stub.write_text('#!/bin/sh\n/usr/bin/printf "runner heartbeat\\n" >> "$PROBE_EVENT_FILE"\n')
         stub.chmod(0o755)

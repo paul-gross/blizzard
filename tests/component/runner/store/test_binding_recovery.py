@@ -10,22 +10,22 @@ import pytest
 import sqlalchemy as sa
 from sqlalchemy.exc import IntegrityError
 
-from blizzard.foundation.logging import get_logger
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.foundation.store.unit_errors import TransactionMisuse
-from blizzard.runner.environments.recovery import BindingRecovery, BindingRelease
-from blizzard.runner.leases.model import NewLease
-from blizzard.runner.store.errors import RunnerStoreErrorFactory
-from blizzard.runner.store.internal.binding_recovery_store import BindingRecoveryStore
-from blizzard.runner.store.internal.environment_store import EnvironmentStore
-from blizzard.runner.store.schema import metadata
-from blizzard.runner.store.scoped import RunnerStoreConnections
-from blizzard.runner.transactions import LockedRunnerTransaction, runner_lock
 from tests.support.declaration_seeds import lease_locked
 from tests.support.runner_fakes import make_store
 from tests.support.runner_mint import new_mint
 from tests.support.runner_units import locked_unit
 from tests.support.takeover_unit import connection_for_runner, record_binding_recovery_in_unit
+from winter_fleet.foundation.logging import get_logger
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.foundation.store.unit_errors import TransactionMisuse
+from winter_fleet.runner.environments.recovery import BindingRecovery, BindingRelease
+from winter_fleet.runner.leases.model import NewLease
+from winter_fleet.runner.store.errors import RunnerStoreErrorFactory
+from winter_fleet.runner.store.internal.binding_recovery_store import BindingRecoveryStore
+from winter_fleet.runner.store.internal.environment_store import EnvironmentStore
+from winter_fleet.runner.store.schema import metadata
+from winter_fleet.runner.store.scoped import RunnerStoreConnections
+from winter_fleet.runner.transactions import LockedRunnerTransaction, runner_lock
 
 _NOW = datetime(2026, 12, 6, tzinfo=UTC)
 

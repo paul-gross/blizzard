@@ -10,10 +10,6 @@ from typing import Any
 
 import sqlalchemy as sa
 
-from blizzard.foundation.ids import Id, IdPrefix
-from blizzard.foundation.instants import iso_utc
-from blizzard.hub.domain.observability.transcripts import TranscriptSlice
-from blizzard.hub.store import schema as s
 from tests.support.scaffolding import (
     HubHarness,
     SeedingTranscriptSegmentStore,
@@ -27,6 +23,10 @@ from tests.support.scaffolding import (
     seed_project,
     stamp,
 )
+from winter_fleet.foundation.ids import Id, IdPrefix
+from winter_fleet.foundation.instants import iso_utc
+from winter_fleet.hub.domain.observability.transcripts import TranscriptSlice
+from winter_fleet.hub.store import schema as s
 
 _WAY_BACK = "2020-01-01T00:00:00Z"
 

@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import pytest
 
-from blizzard.hub.domain.operations.edit import BlankEditValue, filled, filled_entries
+from winter_fleet.hub.domain.operations.edit import BlankEditValue, filled, filled_entries
 
 
 def test_a_filled_value_is_trimmed() -> None:

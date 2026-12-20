@@ -6,9 +6,9 @@ from __future__ import annotations
 
 import httpx2
 
-from blizzard.hub.cli.context import DEFAULT_HUB_URL
 from exemplar.hub.cli.composition import hub
 from tests.support.worker_http import bind_transport
+from winter_fleet.hub.cli.context import DEFAULT_HUB_URL
 
 _PERMIT = {
     "permit_id": "pm_1",

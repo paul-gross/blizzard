@@ -11,16 +11,16 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.foundation.artifacts import ArtifactKind
-from blizzard.foundation.ids import Id, IdPrefix
-from blizzard.hub.domain.actions.declarations import UnconvergedDeliveryError
-from blizzard.hub.domain.artifact.model import StoredArtifact
-from blizzard.hub.domain.chunk.model import WorkRef, decide_close_enqueue
-from blizzard.hub.domain.chunk.ports.fence import EpochAdmission
 from tests.support.chunk_units import chunk_unit
 from tests.support.github_double import GitHubDouble
 from tests.support.pin_hub_delivery_world import mint_and_claim, writable
 from tests.support.scaffolding import HubHarness, build_hub, hub_store_connections, report_lease
+from winter_fleet.foundation.artifacts import ArtifactKind
+from winter_fleet.foundation.ids import Id, IdPrefix
+from winter_fleet.hub.domain.actions.declarations import UnconvergedDeliveryError
+from winter_fleet.hub.domain.artifact.model import StoredArtifact
+from winter_fleet.hub.domain.chunk.model import WorkRef, decide_close_enqueue
+from winter_fleet.hub.domain.chunk.ports.fence import EpochAdmission
 
 # -- hub_node: an unconverged delivery routes the failure edge ------------------------
 

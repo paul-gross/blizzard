@@ -10,12 +10,12 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.hub.cli import _COMMANDS  # pyright: ignore[reportPrivateUsage]  # the sibling groups come from it
-from blizzard.hub.secrets import ENV_SECRET_KEY
 from tests.support.config_inputs import init_hub, migrate_hub
 from tests.support.loaded_modules import loaded_after_running, within
+from winter_fleet.hub.cli import _COMMANDS  # pyright: ignore[reportPrivateUsage]  # the sibling groups come from it
+from winter_fleet.hub.secrets import ENV_SECRET_KEY
 
-_CLIENT_WIRING = {"blizzard.cli.wiring", "blizzard.hub.cli.wiring"}
+_CLIENT_WIRING = {"winter_fleet.cli.wiring", "winter_fleet.hub.cli.wiring"}
 
 #: Each local verb's argv, and the module of its group.
 _VERBS = {
@@ -42,12 +42,12 @@ def test_a_local_verb_loads_no_sibling_group_and_no_client_wiring(verb: str, tmp
 
     own = _COMMANDS[group].partition(":")[0]
     siblings = {target.partition(":")[0] for target in _COMMANDS.values()} - {own}
-    assert {own, "blizzard.hub.cli.local_root", "blizzard.hub.cli.local_wiring"} <= loaded
+    assert {own, "winter_fleet.hub.cli.local_root", "winter_fleet.hub.cli.local_wiring"} <= loaded
     assert siblings & loaded == set()
     assert _CLIENT_WIRING & loaded == set()
-    daemon = within(loaded, ("blizzard.hub.app", "blizzard.hub.process_root"))
+    daemon = within(loaded, ("winter_fleet.hub.app", "winter_fleet.hub.process_root"))
     # check-forges selects its own area alone; the others load the whole store-backed hub registry by design.
-    assert daemon == ([] if verb == "check-forges" else ["blizzard.hub.process_root"])
+    assert daemon == ([] if verb == "check-forges" else ["winter_fleet.hub.process_root"])
 
 
 @pytest.mark.parametrize("verb", ["init", "migrate"])
@@ -63,6 +63,6 @@ def test_a_store_move_loads_no_sibling_group_and_no_client_wiring(verb: str, tmp
     own = _COMMANDS[verb].partition(":")[0]
     siblings = {target.partition(":")[0] for target in _COMMANDS.values()} - {own}
     # The local root loads on every run of the verb; the process root only once a move is recorded through it.
-    assert {own, "blizzard.hub.cli.local_root", "blizzard.hub.process_root"} <= loaded
+    assert {own, "winter_fleet.hub.cli.local_root", "winter_fleet.hub.process_root"} <= loaded
     assert siblings & loaded == set()
     assert _CLIENT_WIRING & loaded == set()

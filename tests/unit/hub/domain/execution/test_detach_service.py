@@ -14,14 +14,14 @@ from typing import Any, cast
 
 import pytest
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.hub.domain.chunk.model import Chunk, RouteReleaseCause
-from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
-from blizzard.hub.domain.chunk.ports.route import IWriteChunkRouteRepository
-from blizzard.hub.domain.execution.detach import DetachService, NotRouted
-from blizzard.hub.domain.kernel.transactions import IHubTransactions, LockedTransaction, Transaction
-from blizzard.hub.domain.runners.lifecycle_version import RunnerLifecycleVersion
-from blizzard.hub.domain.runners.route import Route
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.hub.domain.chunk.model import Chunk, RouteReleaseCause
+from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
+from winter_fleet.hub.domain.chunk.ports.route import IWriteChunkRouteRepository
+from winter_fleet.hub.domain.execution.detach import DetachService, NotRouted
+from winter_fleet.hub.domain.kernel.transactions import IHubTransactions, LockedTransaction, Transaction
+from winter_fleet.hub.domain.runners.lifecycle_version import RunnerLifecycleVersion
+from winter_fleet.hub.domain.runners.route import Route
 
 _T0 = datetime(2026, 1, 1, tzinfo=UTC)
 _CHUNK = Chunk(chunk_id="chk_1", graph_id="gr_1", work_refs=[], minted_at=_T0)

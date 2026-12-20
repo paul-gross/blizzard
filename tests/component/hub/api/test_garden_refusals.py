@@ -12,26 +12,6 @@ import pytest
 from httpx2 import Response
 from pydantic import BaseModel
 
-from blizzard.foundation.garden_proposals import GardenProposalOrigin
-from blizzard.hub.api import openapi_problems, problem_declarations
-from blizzard.hub.api.problem_declarations_garden import GARDEN_DECLARATIONS
-from blizzard.hub.domain.config.changes import ChangeContext, Door
-from blizzard.hub.domain.garden.routines import RoutineAuthoring
-from blizzard.hub.domain.garden.scopes import ScopeSlug, ScopeSlugError
-from blizzard.hub.domain.graph.authoring import DefaultGraphService
-from blizzard.hub.graphs import PACKAGED as PACKAGED_GRAPHS
-from blizzard.hub.store import schema as s
-from blizzard.hub.store.internal.finding_store import FindingStore
-from blizzard.hub.store.internal.garden_proposal_store import GardenProposalStore
-from blizzard.wire import cadence as cadence_wire
-from blizzard.wire import config as config_wire
-from blizzard.wire import garden_proposal as garden_proposal_wire
-from blizzard.wire import garden_run as garden_run_wire
-from blizzard.wire import garden_sweeps as garden_sweeps_wire
-from blizzard.wire import garden_window as garden_window_wire
-from blizzard.wire import routine as routine_wire
-from blizzard.wire import scope as scope_wire
-from blizzard.wire.cadence import REVISION_CONFLICT, RevisionConflictProblem
 from tests.support.packaged_graphs import packaged_default_yaml
 from tests.support.refusal_observation import declared_refusal_mismatches
 from tests.support.scaffolding import (
@@ -42,6 +22,26 @@ from tests.support.scaffolding import (
     project_record,
     stamp,
 )
+from winter_fleet.foundation.garden_proposals import GardenProposalOrigin
+from winter_fleet.hub.api import openapi_problems, problem_declarations
+from winter_fleet.hub.api.problem_declarations_garden import GARDEN_DECLARATIONS
+from winter_fleet.hub.domain.config.changes import ChangeContext, Door
+from winter_fleet.hub.domain.garden.routines import RoutineAuthoring
+from winter_fleet.hub.domain.garden.scopes import ScopeSlug, ScopeSlugError
+from winter_fleet.hub.domain.graph.authoring import DefaultGraphService
+from winter_fleet.hub.graphs import PACKAGED as PACKAGED_GRAPHS
+from winter_fleet.hub.store import schema as s
+from winter_fleet.hub.store.internal.finding_store import FindingStore
+from winter_fleet.hub.store.internal.garden_proposal_store import GardenProposalStore
+from winter_fleet.wire import cadence as cadence_wire
+from winter_fleet.wire import config as config_wire
+from winter_fleet.wire import garden_proposal as garden_proposal_wire
+from winter_fleet.wire import garden_run as garden_run_wire
+from winter_fleet.wire import garden_sweeps as garden_sweeps_wire
+from winter_fleet.wire import garden_window as garden_window_wire
+from winter_fleet.wire import routine as routine_wire
+from winter_fleet.wire import scope as scope_wire
+from winter_fleet.wire.cadence import REVISION_CONFLICT, RevisionConflictProblem
 
 _CTX = ChangeContext(actor="operator", door=Door.API)
 _NOW = datetime(2026, 7, 16, 12, 0, 0, tzinfo=UTC)

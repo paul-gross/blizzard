@@ -5,8 +5,8 @@ from typing import Any, Protocol
 
 import pytest
 
-from blizzard.foundation.registry.interface import Lifetime, Port, Ref, port
-from blizzard.foundation.registry.internal.recording import Kind, RecordingRegistry, RegistrationRefused
+from winter_fleet.foundation.registry.interface import Lifetime, Port, Ref, port
+from winter_fleet.foundation.registry.internal.recording import Kind, RecordingRegistry, RegistrationRefused
 
 
 class _IRead(Protocol):

@@ -12,8 +12,10 @@ import pytest
 from google.protobuf.json_format import MessageToDict
 from google.protobuf.message import Message
 
-from blizzard.foundation.clock import SystemMonotonicClock
-from blizzard.foundation.platform_tracing.received import (
+from tests.support import claude_code_telemetry
+from tests.support.runner_fakes import REGISTERED_AT
+from winter_fleet.foundation.clock import SystemMonotonicClock
+from winter_fleet.foundation.platform_tracing.received import (
     JSON_CONTENT_TYPE,
     PROTOBUF_CONTENT_TYPE,
     ExponentialBuckets,
@@ -27,25 +29,23 @@ from blizzard.foundation.platform_tracing.received import (
     rejected_data_points,
     rejected_log_records,
 )
-from blizzard.foundation.trace_export.settings import TracingSettings
-from blizzard.foundation.trace_ids import chunk_trace_id
-from blizzard.runner.harness.telemetry_signals import TelemetrySignal, signal_exportable
-from blizzard.runner.hub.identity import RunnerIdentity
-from blizzard.runner.leases.model import Lease
-from blizzard.runner.tracing.config import RunnerTracingConfig
-from blizzard.runner.tracing.exclusion import is_excluded
-from blizzard.runner.tracing.received_export import (
+from winter_fleet.foundation.trace_export.settings import TracingSettings
+from winter_fleet.foundation.trace_ids import chunk_trace_id
+from winter_fleet.runner.harness.telemetry_signals import TelemetrySignal, signal_exportable
+from winter_fleet.runner.hub.identity import RunnerIdentity
+from winter_fleet.runner.leases.model import Lease
+from winter_fleet.runner.tracing.config import RunnerTracingConfig
+from winter_fleet.runner.tracing.exclusion import is_excluded
+from winter_fleet.runner.tracing.received_export import (
     DisabledReceivedTelemetryExport,
     build_received_telemetry_export,
 )
-from blizzard.runner.tracing.receiver import (
+from winter_fleet.runner.tracing.receiver import (
     MAX_ATTRIBUTES,
     MAX_STRING_CHARS,
     admit_data_points,
     admit_log_records,
 )
-from tests.support import claude_code_telemetry
-from tests.support.runner_fakes import REGISTERED_AT
 
 _NOW = datetime(2026, 7, 21, 12, 0, 0, tzinfo=UTC)
 _METRICS_SCOPE = "com.anthropic.claude_code"
@@ -486,7 +486,7 @@ def test_the_metrics_queue_drops_its_oldest_batch_when_full() -> None:
     from opentelemetry.sdk.metrics.export import MetricExporter, MetricExportResult, MetricsData, ResourceMetrics
     from opentelemetry.sdk.resources import Resource
 
-    from blizzard.runner.tracing.internal.received_pipeline import MetricQueue
+    from winter_fleet.runner.tracing.internal.received_pipeline import MetricQueue
 
     release = threading.Event()
     entered = threading.Event()
@@ -528,7 +528,7 @@ def test_the_metrics_queue_shutdown_discards_what_is_queued_and_leaves_an_in_fli
 
     from opentelemetry.sdk.metrics.export import MetricExporter, MetricExportResult, MetricsData
 
-    from blizzard.runner.tracing.internal.received_pipeline import MetricQueue
+    from winter_fleet.runner.tracing.internal.received_pipeline import MetricQueue
 
     release = threading.Event()
     entered = threading.Event()

@@ -14,14 +14,14 @@ from typing import Any
 from sqlalchemy import event, select
 from sqlalchemy.engine import Engine
 
-from blizzard.foundation.artifacts import ArtifactKind
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.runner.lifecycle.artifacts import PinnedGraphArtifact
-from blizzard.runner.store.internal.host_graph_artifact_store import GraphArtifactStore
-from blizzard.runner.store.internal.host_workspace_prompt_store import WorkspacePromptStore
-from blizzard.runner.store.internal.token_store import replace_lease_token
-from blizzard.runner.store.schema import lease_tokens, route_tokens, workspace_prompt
 from tests.support.runner_fakes import FIXTURE_RUNNER_ID, SqlAlchemyRunnerStore, make_store, runner_store_errors
+from winter_fleet.foundation.artifacts import ArtifactKind
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.runner.lifecycle.artifacts import PinnedGraphArtifact
+from winter_fleet.runner.store.internal.host_graph_artifact_store import GraphArtifactStore
+from winter_fleet.runner.store.internal.host_workspace_prompt_store import WorkspacePromptStore
+from winter_fleet.runner.store.internal.token_store import replace_lease_token
+from winter_fleet.runner.store.schema import lease_tokens, route_tokens, workspace_prompt
 
 _AT = datetime(2026, 1, 1, tzinfo=UTC)
 _LATER = datetime(2026, 1, 2, tzinfo=UTC)

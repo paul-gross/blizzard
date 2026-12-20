@@ -12,19 +12,6 @@ from typing import Any
 
 import pytest
 
-from blizzard.cli import config_inputs
-from blizzard.cli.config_inputs import packaged_flag_registry
-from blizzard.foundation.flags import (
-    FlagNotReadable,
-    FlagRegistry,
-    FlagRegistryError,
-    UnknownFlag,
-    resolve_flags,
-)
-from blizzard.hub.config import ConfigError, HubConfig
-from blizzard.hub.layout import CONFIG_FILENAME
-from blizzard.runner.config import RunnerConfig
-from blizzard.runner.host_config import HostConfigError
 from tests.support.config_inputs import (
     FLAG_REGISTRY,
     create_hub_app,
@@ -39,8 +26,21 @@ from tests.support.flag_registry import (
 )
 from tests.support.host_files import write_minimal_host
 from tests.support.repo_files import repo_root
+from winter_fleet.cli import config_inputs
+from winter_fleet.cli.config_inputs import packaged_flag_registry
+from winter_fleet.foundation.flags import (
+    FlagNotReadable,
+    FlagRegistry,
+    FlagRegistryError,
+    UnknownFlag,
+    resolve_flags,
+)
+from winter_fleet.hub.config import ConfigError, HubConfig
+from winter_fleet.hub.layout import CONFIG_FILENAME
+from winter_fleet.runner.config import RunnerConfig
+from winter_fleet.runner.host_config import HostConfigError
 
-_SRC = repo_root() / "src" / "blizzard"
+_SRC = repo_root() / "src" / "winter_fleet"
 
 _WEB = repo_root() / "web" / "projects"
 

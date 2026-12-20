@@ -10,28 +10,6 @@ from datetime import UTC, datetime, timedelta
 
 from structlog.testing import capture_logs
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.declared_lever import DeclaredLever
-from blizzard.runner.api.control import throttle_view
-from blizzard.runner.harness.adapter import WorkerHandle
-from blizzard.runner.harness.usage import UsageSample
-from blizzard.runner.lifecycle.spawn import Spawner, SuppressionCause
-from blizzard.runner.loop.context import LoopConfig, LoopContext, ResolvedSubscription
-from blizzard.runner.loop.steps import Fill
-from blizzard.runner.status.view import ThrottleStatus
-from blizzard.runner.subscriptions.subscription_sampler import PROVIDER_ANTHROPIC
-from blizzard.runner.throttle.gate import GateVerdict, StartKind, ThrottleGate
-from blizzard.runner.throttle.levers import LeverAnswer
-from blizzard.runner.throttle.pause import RunnerBrakes
-from blizzard.runner.throttle.report import declining_report
-from blizzard.runner.throttle.settings import (
-    BudgetSettings,
-    PaceSettings,
-    ScheduleSettings,
-    Span,
-    ThrottleSettings,
-    UtilizationSettings,
-)
 from tests.support.runner_fakes import (
     FIXTURE_RUNNER_ID,
     FakeHarness,
@@ -43,6 +21,28 @@ from tests.support.runner_fakes import (
     record_usage,
     serving,
     usage_limit_mark,
+)
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.declared_lever import DeclaredLever
+from winter_fleet.runner.api.control import throttle_view
+from winter_fleet.runner.harness.adapter import WorkerHandle
+from winter_fleet.runner.harness.usage import UsageSample
+from winter_fleet.runner.lifecycle.spawn import Spawner, SuppressionCause
+from winter_fleet.runner.loop.context import LoopConfig, LoopContext, ResolvedSubscription
+from winter_fleet.runner.loop.steps import Fill
+from winter_fleet.runner.status.view import ThrottleStatus
+from winter_fleet.runner.subscriptions.subscription_sampler import PROVIDER_ANTHROPIC
+from winter_fleet.runner.throttle.gate import GateVerdict, StartKind, ThrottleGate
+from winter_fleet.runner.throttle.levers import LeverAnswer
+from winter_fleet.runner.throttle.pause import RunnerBrakes
+from winter_fleet.runner.throttle.report import declining_report
+from winter_fleet.runner.throttle.settings import (
+    BudgetSettings,
+    PaceSettings,
+    ScheduleSettings,
+    Span,
+    ThrottleSettings,
+    UtilizationSettings,
 )
 
 _NOW = datetime(2026, 10, 21, 12, 0, tzinfo=UTC)

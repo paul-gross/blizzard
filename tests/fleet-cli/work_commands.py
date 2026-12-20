@@ -101,12 +101,7 @@ def check(
             for call, revision in zip(script, revisions, strict=True):
                 if call.if_match is not None:
                     assert revision == call.if_match, (result, call, revision)
-            expected_stdout = (
-                stdout
-                if len(program) == 1
-                else stdout.replace("`winter runner token set", "`blizzard runner token set")
-            )
-            assert result.returncode == code and result.stdout == expected_stdout, result
+            assert result.returncode == code and result.stdout == stdout, result
             error = stderr.replace("<origin>", env["BZ_HUB_URL"])
             assert result.stderr.endswith(error) if code == 2 else result.stderr == error, result
             assert not any(Path(home).rglob("*")), result

@@ -10,13 +10,15 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
 from typing import Any
 
-from blizzard.hub.domain.config.capabilities import Capability
-from blizzard.hub.domain.config.credentials import IReadCredentialRepository
-from blizzard.hub.domain.config.forges import FORGE_KIND_CAPABILITIES, IReadForgeRepository
-from blizzard.hub.domain.config.repositories import IReadRepositoryRecordRepository, RepositoryId
-from blizzard.hub.forge.auth import IForgeAuthorizations
-from blizzard.hub.forge.budget import ForgeBudgets
-from blizzard.hub.forge.landing import (
+from tests.support.forge_auth import sent_token
+from tests.support.registry_overrides import ForgeRegistryBuild
+from winter_fleet.hub.domain.config.capabilities import Capability
+from winter_fleet.hub.domain.config.credentials import IReadCredentialRepository
+from winter_fleet.hub.domain.config.forges import FORGE_KIND_CAPABILITIES, IReadForgeRepository
+from winter_fleet.hub.domain.config.repositories import IReadRepositoryRecordRepository, RepositoryId
+from winter_fleet.hub.forge.auth import IForgeAuthorizations
+from winter_fleet.hub.forge.budget import ForgeBudgets
+from winter_fleet.hub.forge.landing import (
     BranchRules,
     Change,
     ChangeListing,
@@ -44,11 +46,9 @@ from blizzard.hub.forge.landing import (
     UpdateMethod,
     UpdateOutcome,
 )
-from blizzard.hub.forge.rates import rate_dialect
-from blizzard.hub.forge.registry import ForgeBinding, ForgeRegistry, IForgeAdapter, WriteLocks
-from blizzard.hub.live_config import ConfigObjectCache
-from tests.support.forge_auth import sent_token
-from tests.support.registry_overrides import ForgeRegistryBuild
+from winter_fleet.hub.forge.rates import rate_dialect
+from winter_fleet.hub.forge.registry import ForgeBinding, ForgeRegistry, IForgeAdapter, WriteLocks
+from winter_fleet.hub.live_config import ConfigObjectCache
 
 
 def check(

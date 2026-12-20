@@ -13,15 +13,15 @@ from typing import TypedDict, Unpack, cast
 import pytest
 import sqlalchemy as sa
 
-from blizzard.hub.domain.chunk.model import Chunk
-from blizzard.hub.domain.chunk.ports.route import IReadChunkRouteRepository
-from blizzard.hub.domain.execution.detach import DetachService
-from blizzard.hub.domain.execution.fleet import FleetService
-from blizzard.hub.domain.runners.lifecycle_version import RunnerLifecycleVersion
-from blizzard.hub.domain.runners.registration import IReadRunnerRegistry, IWriteRunnerRegistry
-from blizzard.wire.route import ClaimRunnerRetiredProblem
 from tests.support.route_classes import api_routes, dependency_names
 from tests.support.scaffolding import HubHarness, build_hub, pointer_token, report_lease, runner_token
+from winter_fleet.hub.domain.chunk.model import Chunk
+from winter_fleet.hub.domain.chunk.ports.route import IReadChunkRouteRepository
+from winter_fleet.hub.domain.execution.detach import DetachService
+from winter_fleet.hub.domain.execution.fleet import FleetService
+from winter_fleet.hub.domain.runners.lifecycle_version import RunnerLifecycleVersion
+from winter_fleet.hub.domain.runners.registration import IReadRunnerRegistry, IWriteRunnerRegistry
+from winter_fleet.wire.route import ClaimRunnerRetiredProblem
 
 _GATE = "require_runner_principal"
 

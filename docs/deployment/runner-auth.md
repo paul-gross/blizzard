@@ -38,11 +38,11 @@ its own beside the `winter runner token set --runner <name>` command that seals 
 token resolves it to the id, and from then on the `name` its `[[runner]]` in `blizzard-host.toml` declares replaces the
 one `add` was given ([remote-runner.md](../remote-runner.md#point-it-at-the-hub) owns naming).
 
-A fresh `blizzard-runner init` scaffolds the runner as `runner-local` and, holding no token for it, adds it at the hub
-and seals the token the hub issues in the host's store. To keep a runner added by hand instead, scaffold the directory
-first — `init` against a hub that does not answer writes the host file and a migrated store and adds nothing — then set
-the file's `hub_url` to the hub and the runner's id as the `id` of its `[[runner]]`, seal its token with
-`blizzard runner token set --runner runner-local`, and run init against the hub: it finds the sealed token and keeps
+A fresh `winter-fleet runner init` scaffolds the runner as `runner-local` and, holding no token for it, adds it at the
+hub and seals the token the hub issues in the host's store. To keep a runner added by hand instead, scaffold the
+directory first — `init` against a hub that does not answer writes the host file and a migrated store and adds nothing —
+then set the file's `hub_url` to the hub and the runner's id as the `id` of its `[[runner]]`, seal its token with
+`winter-fleet runner token set --runner runner-local`, and run init against the hub: it finds the sealed token and keeps
 that runner. To give the runner another name afterwards, change `name`: a sealed token is keyed by the runner's id, so
 it follows the rename ([remote-runner.md](../remote-runner.md#point-it-at-the-hub)).
 
@@ -52,13 +52,13 @@ exists: its token names the tenant on every fleet call, and a runner never moves
 
 `add` takes a repeatable `--project <id|slug>`, the projects the runner serves; a project the tenant does not hold
 refuses the add. Without it, the runner serves the tenant's project when the tenant holds one, and nothing when it holds
-several. `blizzard-runner init` writes the runner's `projects` into a fresh host file as a binding of `default`, or of
-each project its own repeated `--project` names, and adds the runner serving them
+several. `winter-fleet runner init` writes the runner's `projects` into a fresh host file as a binding of `default`, or
+of each project its own repeated `--project` names, and adds the runner serving them
 ([projects.md](./projects.md#runners-serve-projects)).
 
-`blizzard-runner init <dir>` registers the host at the hub its config names — `--hub <url>` or else `BZ_HUB_URL` sets it
-on a fresh config — then joins each `[[runner]]` under it, sealing each runner token the hub issues in the host's store
-as it is issued.
+`winter-fleet runner init <dir>` registers the host at the hub its config names — `--hub <url>` or else `BZ_HUB_URL`
+sets it on a fresh config — then joins each `[[runner]]` under it, sealing each runner token the hub issues in the
+host's store as it is issued.
 
 It looks for the host's token first, as the host resolves it: `BZ_HOST_TOKEN` in the process environment, the host
 file's `host_token`, then `BZ_HOST_TOKEN` in the directory's `.env`. A held host token is checked with
@@ -85,7 +85,7 @@ own token and with no side effects) and acts on the answer:
 | nothing, or an error                                        | fails and adds nothing, so an unreachable hub never gains a duplicate runner                                                                   |
 
 Both stops on a revoked token or a retired runner say where the new token goes: the host's store, set with
-`blizzard runner token set`.
+`winter-fleet runner token set`.
 
 An unknown token means one of two things, and only you can tell which. The hub's data was deliberately reset — a
 development hub started over — and the runner's id went with it: re-run init with `--allow-readd`, and it adds a fresh
@@ -102,22 +102,22 @@ Before it re-adds, init sets the store aside under a timestamped name beside it 
 runner never inherits the old one's leases and buffered facts. Nothing is deleted: the old store keeps them. It refuses
 while the runner's daemon is running. The store is the host's, shared by every runner it configures, so a runner is
 never re-added in place beside another: setting the store aside would drop that runner's backlog. Init refuses, naming
-`blizzard runner retire` and `blizzard runner add`, which replace the one runner and leave the store as it is; a host
-re-added sets the store aside once and adds every runner again over it. A runner holding no token whose store still
+`winter-fleet runner retire` and `winter-fleet runner add`, which replace the one runner and leave the store as it is; a
+host re-added sets the store aside once and adds every runner again over it. A runner holding no token whose store still
 belongs to a runner stops the same way an unknown token does: put that runner's token back, or re-run init with
 `--allow-readd`.
 
 A kept runner whose store names a runner that is neither it, another `[[runner]]` of the host, nor a runner the store
 hosts stops before init writes anything. When the store also names one of the host's runners, it is the wrong file: stop
 and restore the right store, since a reset would drop the history of the runner it holds. When it names only other
-runners, restore that runner's token, or reset the store with `blizzard runner store reset <dir>`, which drops every
+runners, restore that runner's token, or reset the store with `winter-fleet runner store reset <dir>`, which drops every
 fact below the hub's high-water mark, so only for a runner with no history.
 
 Init reads the token a runner holds from the host's store alone, keyed by the runner's id; a stored token that does not
-open under the host's key stops init, naming `blizzard runner token set`, and never reads as no token. Init readies the
-host's key before it reaches the hub, minting one when the host holds none, so a key that cannot seal stops init before
-anything is added. It seals an added runner's token in the store with the runner's identity row, before it writes the
-runner's id to the host file, so a re-run finds that token and keeps the runner.
+open under the host's key stops init, naming `winter-fleet runner token set`, and never reads as no token. Init readies
+the host's key before it reaches the hub, minting one when the host holds none, so a key that cannot seal stops init
+before anything is added. It seals an added runner's token in the store with the runner's identity row, before it writes
+the runner's id to the host file, so a re-run finds that token and keeps the runner.
 
 Init writes only the host's token to `.env`. It replaces only that line, keeps every other line in systemd
 `EnvironmentFile` syntax, writes the file owner-only (`0600`) through an atomic rename, and so replaces a symlinked
@@ -136,11 +136,12 @@ A runner's hub token lives in the host's store, sealed with AES-256-GCM under th
 id and the row's revision, so a sealed token copied to another runner's row or restored at an older revision does not
 open. The host reads it from there at every start and every identity check; it is never logged or printed.
 
-The store is the only place a host reads a runner's token. `blizzard runner init` and `winter runner add` seal the token
-the hub issues to a runner they add, `winter runner token set` replaces one, and `blizzard runner ingest` carries a
-moved runner's token across. A runner with no stored token halts, naming `blizzard runner token set` and
+The store is the only place a host reads a runner's token. `winter-fleet runner init` and `winter runner add` seal the
+token the hub issues to a runner they add, `winter runner token set` replaces one, and `winter-fleet runner ingest`
+carries a moved runner's token across. A runner with no stored token halts, naming `winter-fleet runner token set` and
 `winter hub runner enroll`. No variable or file supplies a runner's token: `BZ_HUB_TOKEN_<NAME>` in the environment or
-`.env` is not read, and a host file that holds `[hub_tokens]` is refused at load, naming `blizzard runner token set`.
+`.env` is not read, and a host file that holds `[hub_tokens]` is refused at load, naming
+`winter-fleet runner token set`.
 
 `winter runner token set [--runner <name|id>] [<dir>|--dir <dir>]` replaces a runner's token. It reads the value from
 stdin only, strips a trailing newline, refuses an empty one, and never prints it:
@@ -152,7 +153,7 @@ printf '%s' "$TOKEN" | winter runner token set --runner r-claude --dir /srv/bliz
 `--runner` may be omitted on a host of one runner. On a running host the verb goes over `host.sock` to
 `PUT /api/host/runners/{runner_id}/token` ([runner-doors.md](./runner-doors.md)), and the runner takes the token up at
 its next identity check, whether it was refusing or not, with no restart. The route refuses a runner whose hub refused
-its token as retired: reinstate and enroll it first. On a stopped host run it as `blizzard runner token set`, which
+its token as retired: reinstate and enroll it first. On a stopped host run it as `winter-fleet runner token set`, which
 seals the token in the store under the store write guard, and it takes effect at the next start. A runner the host has
 halted for want of a token may have its token set either way, for its next start. The verb prints the runner and when
 the token takes effect.
@@ -176,7 +177,7 @@ with: they resolve the key as it does, and `token set` prints where it sealed. E
 Back the key up with the store ([backup.md](../backup.md#the-runner-host)): a sealed token is useless without it. A host
 whose key no longer opens a runner's token — the directory lost, or `BZ_HOST_SECRET_KEY` swapped — still starts. Each
 such runner warns, naming the key generation its token was sealed under, refuses at its first identity check with the
-`blizzard runner token set` remedy, and never registers under no token. Restore the key, or set each runner's token
+`winter-fleet runner token set` remedy, and never registers under no token. Restore the key, or set each runner's token
 again: `winter hub runner enroll <id>` prints a fresh one.
 
 There is no rotation verb. To rotate a key, set the new key as `BZ_HOST_SECRET_KEY` and the old one as
@@ -213,8 +214,8 @@ followed by a ULID — a name, and its own bearer token, separate from every run
 mints the id and token together and prints both once, the token as a `BZ_HOST_TOKEN=<token>` line; there is no
 read-back. A host reads its token as `BZ_HOST_TOKEN`, from the process environment, the host file's `host_token` key, or
 the host directory's `.env`, so the printed line goes into the host directory's `.env` as it is. The group is
-`runner-host` because `blizzard hub host` launches the host daemon. Host names are unique among a tenant's live hosts,
-and a taken name refuses the add.
+`runner-host` because `winter-fleet hub host` launches the host daemon. Host names are unique among a tenant's live
+hosts, and a taken name refuses the add.
 
 The host token reaches only the host's own routes, under `/api/fleet/host`: reporting the machine's workspace, reading
 its record back, adding a runner under the host, retiring one of its runners, and pushing the host's own facts (its
@@ -327,9 +328,9 @@ Which command to run depends on whether the host is running; each says which pat
   `POST /api/host/runners/{runner_id}/retire` ([runner-doors.md](./runner-doors.md#the-hosts-routes-and-each-runners)).
   The host starts an added runner at its next tick, and drains a retired one at its next tick, while the runners beside
   it keep ticking: the drained runner's routes are withdrawn, its workers drained, and its sealed token deleted.
-- **On a stopped host** `blizzard runner add` and `retire` write the same transaction to the store directly, under the
-  store's write guard. An added runner starts at the host's next start, and the file's runners are hosted first, as that
-  start would. `--runner` also takes the id of a runner the store holds retired.
+- **On a stopped host** `winter-fleet runner add` and `retire` write the same transaction to the store directly, under
+  the store's write guard. An added runner starts at the host's next start, and the file's runners are hosted first, as
+  that start would. `--runner` also takes the id of a runner the store holds retired.
 
 A retired runner's `[[runner]]` is no longer read. A stopped-host retire leaves it in the file and says to remove it;
 each start warns of it, naming the runner, until it is removed. Removing a `[[runner]]` from the file no longer retires
@@ -341,7 +342,7 @@ A runner the hub minted is written to the store in a separate step: a host that 
 the hub holds as never connected and the host does not hold. It is inert; retire it at the hub with
 `winter hub runner retire <id>` and add it again. A start that fails is listed as `start_failed`, naming the step and
 the error, and is retried at the next tick. Both verbs refuse a host holding no host token; register it with
-`blizzard runner init`.
+`winter-fleet runner init`.
 
 `GET /api/host/registration` reads where the host stands — `unregistered`, `pending` until its first report,
 `registered` with its host id and tenant, `refused`, `no_hosts`, or `unreachable` — with the facts waiting on its lane.
@@ -360,8 +361,8 @@ and `[[subscription]]` at the first start that finds no record of that key. From
 changes nothing; change it with `winter runner workspace` or `winter runner subscription` — `create`, `list`, `get`,
 `edit`, `retire` and `enable`, settings given as `KEY=VALUE` with each value a TOML value — or the host's routes
 ([runner-doors.md](./runner-doors.md#the-hosts-routes-and-each-runners)). On a running host the verbs go through those
-routes and the host takes the write up at its next tick; on a stopped host run `blizzard runner workspace` or
-`blizzard runner subscription`, which write the store under its write guard. Each says which it did.
+routes and the host takes the write up at its next tick; on a stopped host run `winter-fleet runner workspace` or
+`winter-fleet runner subscription`, which write the store under its write guard. Each says which it did.
 
 Every write — create, edit, retire and enable — needs superuser authority and refuses a worker credential. The workspace
 prompt routes, `GET`, `PUT` and `DELETE /api/host/workspaces/{workspace_id}/prompt`, do not: any signed-in panel user
@@ -375,9 +376,9 @@ claims nothing through that binding, and declares no subscription. A runner sett
 
 ### Ingesting a runner from another store
 
-`blizzard runner ingest <source> --runner <name|id> [--workspace-id <id>] [--dir <host dir>]` moves one runner into this
-host: its rows, its configuration and its token, re-sealed under this host's key. The source is another host's
-directory, an archive store that `blizzard runner store reset --runner` wrote, or a runner directory that has not
+`winter-fleet runner ingest <source> --runner <name|id> [--workspace-id <id>] [--dir <host dir>]` moves one runner into
+this host: its rows, its configuration and its token, re-sealed under this host's key. The source is another host's
+directory, an archive store that `winter-fleet runner store reset --runner` wrote, or a runner directory that has not
 graduated to a host. Take the runner under this host at the hub first:
 `winter hub runner-host release <host_id> <runner_id>` on the host that holds it, then
 `winter hub runner-host adopt <host_id> <runner_id>` on this one.
@@ -427,7 +428,7 @@ The ingest refuses, changing nothing, when:
 - the source holds no token for the runner, stored or in its `.env`, or this host holds a different one, stored or in
   its `.env`;
 - the source's stored token does not open under the source's key, naming both remedies: set the token on the source
-  first with `blizzard runner token set`, or supply the source's key;
+  first with `winter-fleet runner token set`, or supply the source's key;
 - both stores hold a different prompt override for one workspace, naming both;
 - the source store is at a revision this build does not know, or behind the one that scopes every table by runner, which
   leaves its rows no way to be removed one runner at a time. A source between that revision and this build's head is
@@ -452,7 +453,7 @@ The runner logs the refusal once, at warning severity, naming both runner ids an
 the same sentence:
 
 ```text
-REFUSING: token belongs to runner rn_…, not the configured rn_… — set the token of runner rn_… with `blizzard runner token set --runner rn_…`, or correct `[[runner]] id` in <dir>/blizzard-host.toml
+REFUSING: token belongs to runner rn_…, not the configured rn_… — set the token of runner rn_… with `winter-fleet runner token set --runner rn_…`, or correct `[[runner]] id` in <dir>/blizzard-host.toml
 ```
 
 A runner whose version the hub's version window refuses is shown as `REFUSING:` with what to upgrade, and one its host's
@@ -463,15 +464,15 @@ only when it has moved, so setting the token with `winter runner token set` resu
 no restart, and a runner that is not refusing presents the new token from its next check
 ([The host's token store](#the-hosts-token-store)).
 
-When the store, not the token or the `id`, is what is wrong, `blizzard runner store reset <dir>` moves the store aside
-under a timestamped name and migrates a fresh one in its place. It deletes nothing: the old store keeps its undelivered
-facts and in-flight leases beside the new one. It refuses while the host holds the directory or a pre-host daemon
-answers on its `runner.sock`, and for a store that is not a SQLite file. Start the host again, and the fresh store is
-bound to the configured `[[runner]] id`. A store that names the runner is not reset: a runner with history keeps its
-facts at the hub, and the fresh store drops every fact below the hub's high-water mark, so restore the right store
-instead. Reset only a store that is foreign to the configured runner and holds nothing to keep.
+When the store, not the token or the `id`, is what is wrong, `winter-fleet runner store reset <dir>` moves the store
+aside under a timestamped name and migrates a fresh one in its place. It deletes nothing: the old store keeps its
+undelivered facts and in-flight leases beside the new one. It refuses while the host holds the directory or a pre-host
+daemon answers on its `runner.sock`, and for a store that is not a SQLite file. Start the host again, and the fresh
+store is bound to the configured `[[runner]] id`. A store that names the runner is not reset: a runner with history
+keeps its facts at the hub, and the fresh store drops every fact below the hub's high-water mark, so restore the right
+store instead. Reset only a store that is foreign to the configured runner and holds nothing to keep.
 
-`blizzard runner store reset <dir> --runner <name|id>` resets one runner alone. It writes that runner's rows to an
+`winter-fleet runner store reset <dir> --runner <name|id>` resets one runner alone. It writes that runner's rows to an
 archive store beside `host.db`, named `host.db.<runner>.<UTC stamp>`, migrated to the current schema and renamed into
 place whole, and only then deletes them from the host's store. The runner's outbox counters stay, so a runner that runs
 here again never numbers a fact at or below one its hub already holds. A runner the host file no longer declares is

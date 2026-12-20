@@ -19,22 +19,6 @@ from typing import Any, cast
 import pytest
 import sqlalchemy as sa
 
-from blizzard.foundation.hub_event_types import HubEventType
-from blizzard.hub.domain.chunk.event_log import EventLogService
-from blizzard.hub.domain.chunk.model import DecisionClosed
-from blizzard.hub.domain.chunk.ports.decisions import IReadChunkDecisionsRepository, IWriteChunkDecisionsRepository
-from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
-from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
-from blizzard.hub.domain.execution.decisions import DecisionService
-from blizzard.hub.domain.graph.model import IReadGraphRepository
-from blizzard.hub.domain.kernel.transactions import IHubTransactions, LockedTransaction, Transaction
-from blizzard.hub.domain.operations.restart import RestartService
-from blizzard.hub.domain.operations.stop import StopService
-from blizzard.hub.domain.runners.registration import RetiredRunnerGuard
-from blizzard.hub.store import schema as s
-from blizzard.hub.store.scoped import ScopedConnections
-from blizzard.hub.store.transactions import HubTransactions
-from blizzard.wire.decision import DECISION_CLOSED
 from tests.support.gate_decisions import (
     _open_decision,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.gate_decisions
 )
@@ -46,6 +30,22 @@ from tests.support.scaffolding import (
     hub_scoped,
     hub_store_connections,
 )
+from winter_fleet.foundation.hub_event_types import HubEventType
+from winter_fleet.hub.domain.chunk.event_log import EventLogService
+from winter_fleet.hub.domain.chunk.model import DecisionClosed
+from winter_fleet.hub.domain.chunk.ports.decisions import IReadChunkDecisionsRepository, IWriteChunkDecisionsRepository
+from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
+from winter_fleet.hub.domain.chunk.ports.record import IReadChunkRecordRepository
+from winter_fleet.hub.domain.execution.decisions import DecisionService
+from winter_fleet.hub.domain.graph.model import IReadGraphRepository
+from winter_fleet.hub.domain.kernel.transactions import IHubTransactions, LockedTransaction, Transaction
+from winter_fleet.hub.domain.operations.restart import RestartService
+from winter_fleet.hub.domain.operations.stop import StopService
+from winter_fleet.hub.domain.runners.registration import RetiredRunnerGuard
+from winter_fleet.hub.store import schema as s
+from winter_fleet.hub.store.scoped import ScopedConnections
+from winter_fleet.hub.store.transactions import HubTransactions
+from winter_fleet.wire.decision import DECISION_CLOSED
 
 
 def _chunk_of(hub: HubHarness, decision_id: str) -> str:

@@ -10,10 +10,10 @@ from typing import Any
 import pytest
 from sqlalchemy import func, select
 
-from blizzard.hub.store import schema as s
 from tests.support.binding_world import REPORT, BindingWorld, bindings_of
 from tests.support.hub_request_auth import bearer
 from tests.support.scaffolding import hub_scoped
+from winter_fleet.hub.store import schema as s
 
 
 def _register(world: BindingWorld, **body: Any) -> None:

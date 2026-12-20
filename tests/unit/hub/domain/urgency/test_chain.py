@@ -9,19 +9,19 @@ from typing import cast
 
 import pytest
 
-from blizzard.hub.domain.config.errors import ConfigFieldError
-from blizzard.hub.domain.kernel.transactions import Transaction
-from blizzard.hub.domain.urgency.chain import URGENCY_FIELD, ChainLinks, required_urgency_reference, resolve_chain
-from blizzard.hub.domain.urgency.model import Urgency, UrgencyId, UrgencyRetired
-from blizzard.hub.domain.urgency.ports import (
+from tests.support.urgency import urgency
+from winter_fleet.hub.domain.config.errors import ConfigFieldError
+from winter_fleet.hub.domain.kernel.transactions import Transaction
+from winter_fleet.hub.domain.urgency.chain import URGENCY_FIELD, ChainLinks, required_urgency_reference, resolve_chain
+from winter_fleet.hub.domain.urgency.model import Urgency, UrgencyId, UrgencyRetired
+from winter_fleet.hub.domain.urgency.ports import (
     IReadTenantSettings,
     IReadUrgencyRepository,
     tenant_settings_lock,
     urgency_lock,
 )
-from blizzard.hub.domain.urgency.services import MintAhead, TenantDefault
-from blizzard.hub.domain.urgency.settings import TenantSettings
-from tests.support.urgency import urgency
+from winter_fleet.hub.domain.urgency.services import MintAhead, TenantDefault
+from winter_fleet.hub.domain.urgency.settings import TenantSettings
 
 _AT = datetime(2026, 11, 9, 9, 0, tzinfo=UTC)
 

@@ -17,39 +17,6 @@ import pytest
 import sqlalchemy as sa
 from fastapi import FastAPI
 
-from blizzard.foundation.lane_retry import BACKOFF_CAP
-from blizzard.hub import app as hub_app
-from blizzard.hub.app import Sweep
-from blizzard.hub.domain.execution.fleet import FleetService
-from blizzard.hub.domain.observability.egress.boot import EgressBoot
-from blizzard.hub.domain.observability.egress.config import EgressConfig
-from blizzard.hub.domain.observability.egress.event_rows import export_paths
-from blizzard.hub.domain.observability.egress.ports import (
-    DatasetSchema,
-    EgressBatch,
-    EgressFailure,
-    EgressFailureCause,
-    EgressPass,
-    FilesWritten,
-    IEgressWriter,
-    ManifestCommitted,
-    PlacedFile,
-)
-from blizzard.hub.domain.observability.egress.repository import EgressCheckpoint, EventsPosition, UsagePosition
-from blizzard.hub.domain.observability.egress.reset import plan_reset
-from blizzard.hub.domain.observability.egress.rows import ExportedInvocation, ExportedStep
-from blizzard.hub.domain.observability.egress.schema import EVENTS_SCHEMA, INVOCATIONS_SCHEMA, STEPS_SCHEMA
-from blizzard.hub.domain.observability.hub_events import HubEventKind, HubEventLogService
-from blizzard.hub.domain.observability.tracing.facts import StepFacts
-from blizzard.hub.domain.observability.tracing.repository import ClosingCandidates, IReadTraceSteps, TraceCheckpoint
-from blizzard.hub.egress.factory import EgressUnavailable
-from blizzard.hub.egress.internal.ndjson import NdjsonEgressWriter
-from blizzard.hub.egress.writer import EgressWriterSettings
-from blizzard.hub.open_tenants import OpenTenants
-from blizzard.hub.store import schema
-from blizzard.hub.store.internal import corpus_rows
-from blizzard.hub.store.internal.egress_store import EgressStore
-from blizzard.hub.store.internal.hub_scoped_reads import build_hub_scoped_reads
 from tests.support.egress_world import (
     _SEQ,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.egress_world
     SETTLED,
@@ -82,6 +49,39 @@ from tests.support.scaffolding import (
     seed_runner,
 )
 from tests.support.trace_hub import claim, pass_build, seed_open_tenant_chunk, trace_store
+from winter_fleet.foundation.lane_retry import BACKOFF_CAP
+from winter_fleet.hub import app as hub_app
+from winter_fleet.hub.app import Sweep
+from winter_fleet.hub.domain.execution.fleet import FleetService
+from winter_fleet.hub.domain.observability.egress.boot import EgressBoot
+from winter_fleet.hub.domain.observability.egress.config import EgressConfig
+from winter_fleet.hub.domain.observability.egress.event_rows import export_paths
+from winter_fleet.hub.domain.observability.egress.ports import (
+    DatasetSchema,
+    EgressBatch,
+    EgressFailure,
+    EgressFailureCause,
+    EgressPass,
+    FilesWritten,
+    IEgressWriter,
+    ManifestCommitted,
+    PlacedFile,
+)
+from winter_fleet.hub.domain.observability.egress.repository import EgressCheckpoint, EventsPosition, UsagePosition
+from winter_fleet.hub.domain.observability.egress.reset import plan_reset
+from winter_fleet.hub.domain.observability.egress.rows import ExportedInvocation, ExportedStep
+from winter_fleet.hub.domain.observability.egress.schema import EVENTS_SCHEMA, INVOCATIONS_SCHEMA, STEPS_SCHEMA
+from winter_fleet.hub.domain.observability.hub_events import HubEventKind, HubEventLogService
+from winter_fleet.hub.domain.observability.tracing.facts import StepFacts
+from winter_fleet.hub.domain.observability.tracing.repository import ClosingCandidates, IReadTraceSteps, TraceCheckpoint
+from winter_fleet.hub.egress.factory import EgressUnavailable
+from winter_fleet.hub.egress.internal.ndjson import NdjsonEgressWriter
+from winter_fleet.hub.egress.writer import EgressWriterSettings
+from winter_fleet.hub.open_tenants import OpenTenants
+from winter_fleet.hub.store import schema
+from winter_fleet.hub.store.internal import corpus_rows
+from winter_fleet.hub.store.internal.egress_store import EgressStore
+from winter_fleet.hub.store.internal.hub_scoped_reads import build_hub_scoped_reads
 
 _LOW_DISK = EgressFailure(EgressFailureCause.LOW_DISK, "low", free_bytes=5, required_bytes=10)
 _IO = EgressFailure(EgressFailureCause.IO_ERROR, "no such directory")
@@ -123,7 +123,7 @@ def test_a_directory_yields_the_sweep_and_the_first_pass_writes_only_the_anchor(
     config = EgressConfig(directory=tmp_path / "out", settle_seconds=300)
     hub, graph = egress_hub(tmp_path, config)
     closed_step(hub, graph, 1)  # closed before the export was on
-    assert [s.logger_name for s in Sweep.all(_app(hub)) if "egress" in s.logger_name] == ["blizzard.hub.egress"]
+    assert [s.logger_name for s in Sweep.all(_app(hub)) if "egress" in s.logger_name] == ["winter_fleet.hub.egress"]
     writer = InMemoryEgressWriter()
 
     egress_sweep(hub, writer, config).sweep()
@@ -922,7 +922,7 @@ def test_parquet_without_its_extra_keeps_the_hub_serving_and_records_one_rejecti
     def without_pyarrow(format: Literal["ndjson", "parquet"]) -> EgressUnavailable:
         return EgressUnavailable("parquet needs pyarrow")
 
-    monkeypatch.setattr("blizzard.hub.egress.factory.writer_unavailable", without_pyarrow)
+    monkeypatch.setattr("winter_fleet.hub.egress.factory.writer_unavailable", without_pyarrow)
     config = EgressConfig(directory=tmp_path / "out", format="parquet")
     hub, _graph = egress_hub(tmp_path, config)
 
@@ -1029,8 +1029,8 @@ def test_a_step_open_while_the_cursor_passed_is_written_once_when_it_closes(tmp_
 
 def test_live_settings_apply_on_next_sweep_without_reanchoring(tmp_path: Path) -> None:
 
-    from blizzard.hub.domain.observability.egress.sweep import EgressSweep
     from tests.support.hub_event_rows import hub_event_log_of
+    from winter_fleet.hub.domain.observability.egress.sweep import EgressSweep
 
     hub, _ = egress_hub(tmp_path)
     writer = InMemoryEgressWriter()
@@ -1055,9 +1055,9 @@ def test_live_settings_apply_on_next_sweep_without_reanchoring(tmp_path: Path) -
 
 
 def test_a_live_edit_that_drops_events_for_want_of_a_key_records_one_rejection(tmp_path: Path) -> None:
-    from blizzard.hub.domain.observability.egress.boot import EgressPathKey
-    from blizzard.hub.domain.observability.egress.sweep import EgressSweep
     from tests.support.hub_event_rows import hub_event_log_of
+    from winter_fleet.hub.domain.observability.egress.boot import EgressPathKey
+    from winter_fleet.hub.domain.observability.egress.sweep import EgressSweep
 
     hub, _ = egress_hub(tmp_path)
     boot = EgressBoot(replace(SETTLED, file_paths="hashed", datasets=(STEPS_SCHEMA.name,)), EgressPathKey())
@@ -1090,7 +1090,7 @@ def test_a_live_edit_that_drops_events_for_want_of_a_key_records_one_rejection(t
 
 
 def test_writer_rebuilt_only_for_file_and_space_settings() -> None:
-    from blizzard.hub.egress.factory import ConfiguredWriter
+    from winter_fleet.hub.egress.factory import ConfiguredWriter
 
     original = InMemoryEgressWriter()
     built: list[EgressWriterSettings] = []

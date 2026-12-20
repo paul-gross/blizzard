@@ -12,21 +12,6 @@ from pathlib import Path
 import pytest
 from sqlalchemy import insert, select
 
-from blizzard.foundation.landing_policy import LandingPolicy
-from blizzard.hub.domain.chunk.model import WorkItemAuthor
-from blizzard.hub.domain.chunk.no_code import no_code_marker
-from blizzard.hub.domain.chunk.ports.artifacts import IReadChunkArtifactsRepository
-from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
-from blizzard.hub.domain.config.authoring import ConfigAuthoring
-from blizzard.hub.domain.config.capabilities import Capability
-from blizzard.hub.domain.config.forges import ConfiguredForge
-from blizzard.hub.domain.config.repositories import IReadRepositoryRecordRepository, RepositoryEdit, RepositoryId
-from blizzard.hub.domain.graph.model import IReadGraphRepository
-from blizzard.hub.domain.projects.authoring import ProjectAuthoring
-from blizzard.hub.domain.projects.model import IReadProjectRepository, ProjectId
-from blizzard.hub.forge.landing import ChangeState
-from blizzard.hub.forge.registry import ForgeRegistry
-from blizzard.hub.store import schema as s
 from tests.support.forge_auth import retire_secrets
 from tests.support.github_double import GitHubDouble, change, forge_holding
 from tests.support.hub_node_artifacts import record_hub_asset
@@ -41,6 +26,21 @@ from tests.support.scaffolding import (
     seed_work_item,
     stamp,
 )
+from winter_fleet.foundation.landing_policy import LandingPolicy
+from winter_fleet.hub.domain.chunk.model import WorkItemAuthor
+from winter_fleet.hub.domain.chunk.no_code import no_code_marker
+from winter_fleet.hub.domain.chunk.ports.artifacts import IReadChunkArtifactsRepository
+from winter_fleet.hub.domain.chunk.ports.record import IReadChunkRecordRepository
+from winter_fleet.hub.domain.config.authoring import ConfigAuthoring
+from winter_fleet.hub.domain.config.capabilities import Capability
+from winter_fleet.hub.domain.config.forges import ConfiguredForge
+from winter_fleet.hub.domain.config.repositories import IReadRepositoryRecordRepository, RepositoryEdit, RepositoryId
+from winter_fleet.hub.domain.graph.model import IReadGraphRepository
+from winter_fleet.hub.domain.projects.authoring import ProjectAuthoring
+from winter_fleet.hub.domain.projects.model import IReadProjectRepository, ProjectId
+from winter_fleet.hub.forge.landing import ChangeState
+from winter_fleet.hub.forge.registry import ForgeRegistry
+from winter_fleet.hub.store import schema as s
 
 _COMMIT = "c" * 40
 _BRANCH = "feat/x"

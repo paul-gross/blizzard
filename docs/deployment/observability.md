@@ -250,8 +250,8 @@ pass that finds a tenant unchanged since it last converged skips that tenant.
 | `cadence`          | Mints each due errand's run ([cadences.md](./cadences.md))                       | [`sweeps.cadence.interval_seconds`](./hub-settings.md#sweepscadenceinterval_seconds)                   |
 
 Each sweep logs under its own logger, and two names differ from the table: `event_derivation` logs as
-`blizzard.hub.transcript_events` and `close_drain` as `blizzard.hub.work_closure`. The last segment of the logger name
-names each pass's `sweep <name>` span.
+`winter_fleet.hub.transcript_events` and `close_drain` as `winter_fleet.hub.work_closure`. The last segment of the
+logger name names each pass's `sweep <name>` span.
 
 ### Modes
 

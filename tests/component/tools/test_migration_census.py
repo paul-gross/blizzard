@@ -11,7 +11,7 @@ from tests.support.migrations.census import ROOTS
 from tests.support.migrations.store_backends import BACKEND_ENV
 from tests.support.repo_files import repo_root
 
-HUB = "src/blizzard/hub/store/migrations/tests/20200101_0000_old_test.py::test_case"
+HUB = "src/winter_fleet/hub/store/migrations/tests/20200101_0000_old_test.py::test_case"
 
 
 @pytest.mark.parametrize(

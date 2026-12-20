@@ -20,7 +20,9 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 
-from blizzard.hub.domain.observability.egress.ports import (
+from tests.support.egress_recipes import LOAD_NDJSON, LOAD_PARQUET, load
+from tests.support.egress_world import PASS, SCHEMA, batch, row
+from winter_fleet.hub.domain.observability.egress.ports import (
     ColumnSpec,
     ColumnType,
     DatasetSchema,
@@ -34,11 +36,9 @@ from blizzard.hub.domain.observability.egress.ports import (
     ManifestCommitted,
     PlacedFile,
 )
-from blizzard.hub.egress.factory import EgressUnavailable, build_egress_writer
-from blizzard.hub.egress.internal.files import DirectoryEgressWriter, schema_document
-from blizzard.hub.egress.writer import EgressWriterSettings
-from tests.support.egress_recipes import LOAD_NDJSON, LOAD_PARQUET, load
-from tests.support.egress_world import PASS, SCHEMA, batch, row
+from winter_fleet.hub.egress.factory import EgressUnavailable, build_egress_writer
+from winter_fleet.hub.egress.internal.files import DirectoryEgressWriter, schema_document
+from winter_fleet.hub.egress.writer import EgressWriterSettings
 
 SETTINGS = EgressWriterSettings(max_rows_per_file=2, min_free_bytes=0)
 type EgressFormat = Literal["ndjson", "parquet"]
@@ -382,10 +382,10 @@ def test_parquet_is_unavailable_without_pyarrow_and_never_raises(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setitem(sys.modules, "pyarrow", None)
-    monkeypatch.delitem(sys.modules, "blizzard.hub.egress.internal.parquet", raising=False)
+    monkeypatch.delitem(sys.modules, "winter_fleet.hub.egress.internal.parquet", raising=False)
     result = build_egress_writer("parquet", tmp_path, SETTINGS, "k7q2")
     assert isinstance(result, EgressUnavailable)
-    assert "blizzard[egress]" in result.reason
+    assert "winter-fleet[egress]" in result.reason
     assert not isinstance(build_egress_writer("ndjson", tmp_path, SETTINGS, "k7q2"), EgressUnavailable)
 
 

@@ -9,12 +9,12 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from blizzard.wire.decision import DECISION_ALREADY_RESOLVED, DecisionResolutionConflict
 from tests.support.gate_decisions import (
     _open_decision,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.gate_decisions
 )
 from tests.support.refusal_observation import declared_refusal_mismatches
 from tests.support.scaffolding import build_hub
+from winter_fleet.wire.decision import DECISION_ALREADY_RESOLVED, DecisionResolutionConflict
 
 # --- POST /api/decisions/{id}/resolutions — primary -------------------------
 

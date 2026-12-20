@@ -208,8 +208,8 @@ def test_an_inventory_outside_the_data_rule_is_refused_before_attestation(
 def test_the_inventory_set_matches_what_the_verifier_expects(publication: Any) -> None:
     verifier = (repo_root() / "scripts/verify-release.sh").read_text()
     for name in publication.original_files(_VERSION):
-        template = name.replace(_VERSION, "$VERSION")
-        assert template in verifier or name in ("compat-breaks.json", f"blizzard-{_VERSION}-py3-none-any.whl"), name
+        template = name.replace("winter-fleet", "$DIST").replace(_VERSION, "$VERSION")
+        assert template in verifier or name in ("compat-breaks.json", f"winter_fleet-{_VERSION}-py3-none-any.whl"), name
     assert "compat-breaks.json" in verifier and "$PEP440-py3-none-any.whl" in verifier
 
 

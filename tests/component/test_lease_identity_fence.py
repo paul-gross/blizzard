@@ -12,26 +12,6 @@ from typing import Any, cast
 import httpx2
 from sqlalchemy import func, select
 
-from blizzard.hub.domain.execution.auth.route import ROUTE_TOKEN_WARN
-from blizzard.hub.domain.tenancy.administration import DEFAULT_PROJECT_SLUG
-from blizzard.hub.store import schema as s
-from blizzard.runner.harness.adapter import WorkerHandle
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.registry import HarnessBinding, HarnessRegistry
-from blizzard.runner.hub.chunk_status_cache import ReadThroughChunkViews
-from blizzard.runner.hub.identity import RunnerIdentity
-from blizzard.runner.hub.internal.http_hub import HttpHubClient
-from blizzard.runner.hub.served_projects import ServedProject
-from blizzard.runner.leases.internal.worker_stdout_files import WorkerStdoutFiles
-from blizzard.runner.lifecycle.drain import OutboundDrain
-from blizzard.runner.lifecycle.env_release import EnvironmentRelease
-from blizzard.runner.lifecycle.judgement.internal.elicitation_files import ElicitationFiles
-from blizzard.runner.lifecycle.session import HarnessSelector
-from blizzard.runner.lifecycle.shell_runs import ShellRuns
-from blizzard.runner.loop.context import LoopConfig, LoopContext
-from blizzard.runner.loop.steps import Fill
-from blizzard.runner.node_steps.submissions import Completion
-from blizzard.runner.process.internal.worker_scratch_dirs import WorkerScratchDirs
 from tests.support.child_launch import CHECKS
 from tests.support.declaration_seeds import buffer_completion
 from tests.support.runner_fakes import (
@@ -54,6 +34,26 @@ from tests.support.runner_fakes import (
 )
 from tests.support.runner_units import pause_service_over, record_served_answer
 from tests.support.scaffolding import HubHarness, RunnerFleetClient, build_hub, default_project, hub_scoped, ingest
+from winter_fleet.hub.domain.execution.auth.route import ROUTE_TOKEN_WARN
+from winter_fleet.hub.domain.tenancy.administration import DEFAULT_PROJECT_SLUG
+from winter_fleet.hub.store import schema as s
+from winter_fleet.runner.harness.adapter import WorkerHandle
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.registry import HarnessBinding, HarnessRegistry
+from winter_fleet.runner.hub.chunk_status_cache import ReadThroughChunkViews
+from winter_fleet.runner.hub.identity import RunnerIdentity
+from winter_fleet.runner.hub.internal.http_hub import HttpHubClient
+from winter_fleet.runner.hub.served_projects import ServedProject
+from winter_fleet.runner.leases.internal.worker_stdout_files import WorkerStdoutFiles
+from winter_fleet.runner.lifecycle.drain import OutboundDrain
+from winter_fleet.runner.lifecycle.env_release import EnvironmentRelease
+from winter_fleet.runner.lifecycle.judgement.internal.elicitation_files import ElicitationFiles
+from winter_fleet.runner.lifecycle.session import HarnessSelector
+from winter_fleet.runner.lifecycle.shell_runs import ShellRuns
+from winter_fleet.runner.loop.context import LoopConfig, LoopContext
+from winter_fleet.runner.loop.steps import Fill
+from winter_fleet.runner.node_steps.submissions import Completion
+from winter_fleet.runner.process.internal.worker_scratch_dirs import WorkerScratchDirs
 
 _HANDLE = WorkerHandle(session_id="sess-1", pid=200, process_start_time="start-200", pgid=200)
 

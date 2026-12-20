@@ -8,22 +8,28 @@ from fastapi.testclient import TestClient
 from httpx2 import Response
 from pydantic import BaseModel
 
-from blizzard.hub.api.auth import RunnerAuth, RunnerPrincipal, require_runner_principal
-from blizzard.hub.api.auth_session import AdmittedTenant, resolve_tenant
-from blizzard.hub.api.fleet import FleetRequest
-from blizzard.hub.api.request_config import config_for_request
-from blizzard.hub.domain.runners.registration import IReadRunnerRegistry
-from blizzard.hub.domain.runners.version_window import VersionWindow
-from blizzard.hub.open_tenants import OpenTenants
-from blizzard.hub.settings.service import HubSettingsAuthoring
-from blizzard.hub.settings.source import HubConfigSource
-from blizzard.wire.auth import (
+from tests.support.credential_runners import seed_credential_runners
+from tests.support.direct_auth import admission_for, machine_for
+from tests.support.hub_request_auth import bearer
+from tests.support.refusal_observation import RefusalObservation, coverage_mismatches, observe_refusal
+from tests.support.scaffolding import build_hub, close_tenant
+from tests.support.store_free_process import store_free
+from winter_fleet.hub.api.auth import RunnerAuth, RunnerPrincipal, require_runner_principal
+from winter_fleet.hub.api.auth_session import AdmittedTenant, resolve_tenant
+from winter_fleet.hub.api.fleet import FleetRequest
+from winter_fleet.hub.api.request_config import config_for_request
+from winter_fleet.hub.domain.runners.registration import IReadRunnerRegistry
+from winter_fleet.hub.domain.runners.version_window import VersionWindow
+from winter_fleet.hub.open_tenants import OpenTenants
+from winter_fleet.hub.settings.service import HubSettingsAuthoring
+from winter_fleet.hub.settings.source import HubConfigSource
+from winter_fleet.wire.auth import (
     AuthenticationRequiredProblem,
     AuthenticationRevokedProblem,
     AuthenticationUnresolvedProblem,
 )
-from blizzard.wire.problem import HubStoreUnavailableProblem
-from blizzard.wire.runner import (
+from winter_fleet.wire.problem import HubStoreUnavailableProblem
+from winter_fleet.wire.runner import (
     DuplicateCapabilityHarnessProblem,
     RunnerIdentityProblem,
     RunnerNotFoundProblem,
@@ -32,13 +38,7 @@ from blizzard.wire.runner import (
     RunnerRetiredProblem,
     RunnerVersionProblem,
 )
-from blizzard.wire.tenant import TenantCredentialMismatchProblem, TenantNotFoundProblem
-from tests.support.credential_runners import seed_credential_runners
-from tests.support.direct_auth import admission_for, machine_for
-from tests.support.hub_request_auth import bearer
-from tests.support.refusal_observation import RefusalObservation, coverage_mismatches, observe_refusal
-from tests.support.scaffolding import build_hub, close_tenant
-from tests.support.store_free_process import store_free
+from winter_fleet.wire.tenant import TenantCredentialMismatchProblem, TenantNotFoundProblem
 
 
 def test_identity_problem_variants(tmp_path: Path) -> None:

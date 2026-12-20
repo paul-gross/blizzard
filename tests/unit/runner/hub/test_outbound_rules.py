@@ -12,11 +12,13 @@ from typing import TypedDict, Unpack
 
 import pytest
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.escalation_causes import EscalationCause
-from blizzard.runner.hub.client import ClaimConflict, ClaimedRoute, RouteClaimOutcome
-from blizzard.runner.hub.outbound import OutboundFacts
-from blizzard.runner.hub.outbound_buffer import (
+from tests.support.factory_fields import LeaseFields
+from tests.support.runner_fakes import make_envelope
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.escalation_causes import EscalationCause
+from winter_fleet.runner.hub.client import ClaimConflict, ClaimedRoute, RouteClaimOutcome
+from winter_fleet.runner.hub.outbound import OutboundFacts
+from winter_fleet.runner.hub.outbound_buffer import (
     COMPLETION_KIND,
     DECISION_KIND,
     OUTBOUND_TRANSITIONS,
@@ -31,11 +33,9 @@ from blizzard.runner.hub.outbound_buffer import (
     submission_payload,
     transcript_truncated_event,
 )
-from blizzard.runner.leases.asks import OpenAsk
-from blizzard.runner.leases.model import Lease
-from blizzard.runner.transactions import RunnerReadTransaction, RunnerTransaction
-from tests.support.factory_fields import LeaseFields
-from tests.support.runner_fakes import make_envelope
+from winter_fleet.runner.leases.asks import OpenAsk
+from winter_fleet.runner.leases.model import Lease
+from winter_fleet.runner.transactions import RunnerReadTransaction, RunnerTransaction
 
 _T0 = datetime(2026, 1, 1, tzinfo=UTC)
 

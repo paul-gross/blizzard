@@ -8,13 +8,13 @@ from datetime import UTC, datetime
 import pytest
 from pydantic import ValidationError
 
-from blizzard.foundation.artifacts import ArtifactKind
-from blizzard.foundation.node_steps import Executor, JudgedBy, SessionMode
-from blizzard.hub.api.node_steps import node_envelope
-from blizzard.hub.domain.artifact.model import StoredArtifact
-from blizzard.hub.domain.chunk.model import Chunk, ChunkFacts, RestartFact, TransitionFact, WorkRef
-from blizzard.hub.domain.execution.envelope import Arrival, Envelope, LatestArtifacts
-from blizzard.hub.domain.graph.model import (
+from winter_fleet.foundation.artifacts import ArtifactKind
+from winter_fleet.foundation.node_steps import Executor, JudgedBy, SessionMode
+from winter_fleet.hub.api.node_steps import node_envelope
+from winter_fleet.hub.domain.artifact.model import StoredArtifact
+from winter_fleet.hub.domain.chunk.model import Chunk, ChunkFacts, RestartFact, TransitionFact, WorkRef
+from winter_fleet.hub.domain.execution.envelope import Arrival, Envelope, LatestArtifacts
+from winter_fleet.hub.domain.graph.model import (
     Choice,
     Edge,
     Graph,
@@ -24,7 +24,7 @@ from blizzard.hub.domain.graph.model import (
     RotatePolicy,
     SessionDecl,
 )
-from blizzard.wire.envelope import EnvelopeArtifact
+from winter_fleet.wire.envelope import EnvelopeArtifact
 
 
 def _row(name: str, epoch: int, *, node_name: str = "build", node_id: str = "nd_build") -> StoredArtifact:

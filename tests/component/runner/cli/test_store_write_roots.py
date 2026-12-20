@@ -12,21 +12,21 @@ from typing import Any
 import pytest
 from click.testing import Result
 
-from blizzard.cli import command_root
-from blizzard.cli.main import blizzard
-from blizzard.foundation.registry.interface import ScopeClosed
-from blizzard.runner.cli.runtime import InitCollaborators
-from blizzard.runner.composition import HostProcess
-from blizzard.runner.host_layout import HostLayout, HostLock
-from blizzard.runner.host_root import open_host_of_one
-from blizzard.runner.transfer.ingest import RunnerIngest
-from blizzard.runner.transfer.runner_stores import IRunnerBoundStoresFactory
 from tests.support.config_inputs import load_host_config
 from tests.support.file_runners import add_file_runner
 from tests.support.host_files import declare_test_workspace
 from tests.support.runner_ingest import HUB, MOVING, ok, run, two_hosts
 from tests.support.runner_init_fakes import FakeInitHub, InitRunner
 from tests.support.session_store_fakes import InMemorySessionStore
+from winter_fleet.cli import command_root
+from winter_fleet.cli.main import blizzard
+from winter_fleet.foundation.registry.interface import ScopeClosed
+from winter_fleet.runner.cli.runtime import InitCollaborators
+from winter_fleet.runner.composition import HostProcess
+from winter_fleet.runner.host_layout import HostLayout, HostLock
+from winter_fleet.runner.host_root import open_host_of_one
+from winter_fleet.runner.transfer.ingest import RunnerIngest
+from winter_fleet.runner.transfer.runner_stores import IRunnerBoundStoresFactory
 
 pytestmark = pytest.mark.usefixtures("short_host_sockets")
 

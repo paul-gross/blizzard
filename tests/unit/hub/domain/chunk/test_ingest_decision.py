@@ -7,7 +7,8 @@ from datetime import UTC, datetime
 
 import pytest
 
-from blizzard.hub.domain.chunk.ingest import (
+from tests.support.scaffolding import make_graph
+from winter_fleet.hub.domain.chunk.ingest import (
     EmptyIngest,
     IngestConflict,
     IngestSourceNotLinked,
@@ -15,10 +16,9 @@ from blizzard.hub.domain.chunk.ingest import (
     ingest_work_refs,
     require_unheld,
 )
-from blizzard.hub.domain.chunk.model import WorkRef
-from blizzard.hub.domain.projects.model import ProjectId
-from blizzard.hub.domain.urgency.model import UrgencyId
-from tests.support.scaffolding import make_graph
+from winter_fleet.hub.domain.chunk.model import WorkRef
+from winter_fleet.hub.domain.projects.model import ProjectId
+from winter_fleet.hub.domain.urgency.model import UrgencyId
 
 _T0 = datetime(2026, 1, 1, tzinfo=UTC)
 _A = WorkRef(source="forge", ref="1")

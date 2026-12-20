@@ -9,16 +9,16 @@ from __future__ import annotations
 from concurrent.futures import Executor
 from typing import Any
 
-from blizzard.foundation.clock import SystemMonotonicClock
-from blizzard.runner.environments.provider import AcquiredEnvironment
-from blizzard.runner.harness.adapter import WorkerPreamble
-from blizzard.runner.harness.internal.process_launcher import ProcessLauncher
-from blizzard.runner.harness.opencode.adapter import (
-    OpenCodeAdapter,
-)
-from blizzard.runner.process.child_env import AllowlistedEnv
 from tests.support.child_launch import CHILDREN, version_probe
 from tests.support.runner_fakes import FakeProbe
+from winter_fleet.foundation.clock import SystemMonotonicClock
+from winter_fleet.runner.environments.provider import AcquiredEnvironment
+from winter_fleet.runner.harness.adapter import WorkerPreamble
+from winter_fleet.runner.harness.internal.process_launcher import ProcessLauncher
+from winter_fleet.runner.harness.opencode.adapter import (
+    OpenCodeAdapter,
+)
+from winter_fleet.runner.process.child_env import AllowlistedEnv
 
 
 def adapter(spawn_executor: Executor, **kwargs: Any) -> OpenCodeAdapter:

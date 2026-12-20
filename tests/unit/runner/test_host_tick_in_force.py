@@ -2,17 +2,17 @@
 
 from typing import cast
 
-from blizzard.foundation.clock import SystemClock
-from blizzard.foundation.registry.interface import port
-from blizzard.foundation.registry.internal.recording import RecordingRegistry
-from blizzard.foundation.registry.internal.translation import HOST_LIFETIMES, build_container
-from blizzard.foundation.registry.scopes import ScopeValues, supply
-from blizzard.runner.config import SubscriptionDeclaration
-from blizzard.runner.host_pass import host_pass_stepper
-from blizzard.runner.hosting.retirement import RetirementNotices
-from blizzard.runner.loop.host_tick import HostTick, HostTickInForce
-from blizzard.runner.usage.credential_renewal import CredentialRenewalPass
-from blizzard.runner.wiring import register_infrastructure_contexts
+from winter_fleet.foundation.clock import SystemClock
+from winter_fleet.foundation.registry.interface import port
+from winter_fleet.foundation.registry.internal.recording import RecordingRegistry
+from winter_fleet.foundation.registry.internal.translation import HOST_LIFETIMES, build_container
+from winter_fleet.foundation.registry.scopes import ScopeValues, supply
+from winter_fleet.runner.config import SubscriptionDeclaration
+from winter_fleet.runner.host_pass import host_pass_stepper
+from winter_fleet.runner.hosting.retirement import RetirementNotices
+from winter_fleet.runner.loop.host_tick import HostTick, HostTickInForce
+from winter_fleet.runner.usage.credential_renewal import CredentialRenewalPass
+from winter_fleet.runner.wiring import register_infrastructure_contexts
 
 
 class _Count:

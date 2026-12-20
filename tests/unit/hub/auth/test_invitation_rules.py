@@ -6,11 +6,11 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from blizzard.auth_core import Role
-from blizzard.foundation.invitations import MAX_LIFETIME_DAYS, MIN_LIFETIME_DAYS
-from blizzard.hub.auth.invitations import Invitation, InvitationLifetimeRefused
-from blizzard.hub.auth.memberships import MEMBERSHIP_ROLES, MembershipRoleRefused
-from blizzard.hub.tenancy import TenantId
+from winter_fleet.auth_core import Role
+from winter_fleet.foundation.invitations import MAX_LIFETIME_DAYS, MIN_LIFETIME_DAYS
+from winter_fleet.hub.auth.invitations import Invitation, InvitationLifetimeRefused
+from winter_fleet.hub.auth.memberships import MEMBERSHIP_ROLES, MembershipRoleRefused
+from winter_fleet.hub.tenancy import TenantId
 
 _NOW = datetime(2026, 1, 1, tzinfo=UTC)
 

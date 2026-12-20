@@ -13,18 +13,6 @@ from unittest.mock import Mock, patch
 
 import pytest
 
-from blizzard.auth_core import Role
-from blizzard.foundation.hub_event_types import HubEventType
-from blizzard.foundation.work_items import WorkItemClosure
-from blizzard.hub.domain.chunk.live_reads import LiveHolderReads
-from blizzard.hub.domain.chunk.model import WorkRef
-from blizzard.hub.domain.chunk.ports.queue import IReadChunkQueueRepository
-from blizzard.hub.domain.graph.authoring import DefaultGraphService
-from blizzard.hub.domain.graph.lifecycle import GraphLifecycleService
-from blizzard.hub.graphs import PACKAGED as PACKAGED_GRAPHS
-from blizzard.hub.store.internal.work_item_store import WorkItemStore
-from blizzard.hub.tenancy import StoreScope
-from blizzard.hub.work_sources.source import IWorkSourceRegistry
 from tests.support.packaged_graphs import packaged_default_yaml
 from tests.support.scaffolding import (
     FakeWorkSource,
@@ -42,6 +30,18 @@ from tests.support.scaffolding import (
     seed_user,
 )
 from tests.support.work_item_units import close_item
+from winter_fleet.auth_core import Role
+from winter_fleet.foundation.hub_event_types import HubEventType
+from winter_fleet.foundation.work_items import WorkItemClosure
+from winter_fleet.hub.domain.chunk.live_reads import LiveHolderReads
+from winter_fleet.hub.domain.chunk.model import WorkRef
+from winter_fleet.hub.domain.chunk.ports.queue import IReadChunkQueueRepository
+from winter_fleet.hub.domain.graph.authoring import DefaultGraphService
+from winter_fleet.hub.domain.graph.lifecycle import GraphLifecycleService
+from winter_fleet.hub.graphs import PACKAGED as PACKAGED_GRAPHS
+from winter_fleet.hub.store.internal.work_item_store import WorkItemStore
+from winter_fleet.hub.tenancy import StoreScope
+from winter_fleet.hub.work_sources.source import IWorkSourceRegistry
 
 
 def test_a_hub_owned_pointer_ingests_and_renders_its_title_and_body(tmp_path: Path) -> None:
@@ -571,7 +571,7 @@ def test_patch_carrying_an_explicit_null_stated_priority_clears_it(tmp_path: Pat
 
 
 # --------------------------------------------------------------------------- #
-# A blank title or body is 422 — the same shape ``src/blizzard/hub/api/chunks.py``'s edit refuses
+# A blank title or body is 422 — the same shape ``src/winter_fleet/hub/api/chunks.py``'s edit refuses
 
 
 def test_create_with_a_blank_title_or_body_is_422(tmp_path: Path) -> None:

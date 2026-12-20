@@ -16,16 +16,16 @@ head="${2:?usage: migration-paths-changed.sh <base> <head>}"
 
 paths=(
   # Each store's revisions, environment, colocated tests and schema.
-  src/blizzard/hub/store/migrations
-  src/blizzard/runner/store/migrations
-  src/blizzard/hub/store/schema.py
-  src/blizzard/runner/store/schema.py
+  src/winter_fleet/hub/store/migrations
+  src/winter_fleet/runner/store/migrations
+  src/winter_fleet/hub/store/schema.py
+  src/winter_fleet/runner/store/schema.py
   # Shared migration code, the engine it builds, where each tree lives, and the column type the schemas and revisions use.
-  src/blizzard/foundation/store/migrations.py
-  src/blizzard/foundation/store/engine.py
-  src/blizzard/hub/store/__init__.py
-  src/blizzard/runner/store/__init__.py
-  src/blizzard/foundation/store/utc.py
+  src/winter_fleet/foundation/store/migrations.py
+  src/winter_fleet/foundation/store/engine.py
+  src/winter_fleet/hub/store/__init__.py
+  src/winter_fleet/runner/store/__init__.py
+  src/winter_fleet/foundation/store/utc.py
   # The fixtures, and the support modules they and the two migration trees import directly.
   tests/support/migrations
   tests/support/config_inputs.py

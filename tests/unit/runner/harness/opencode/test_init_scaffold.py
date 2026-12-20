@@ -1,4 +1,4 @@
-"""``blizzard runner init`` scaffolds the runner-owned OpenCode plugin beside the
+"""``winter-fleet runner init`` scaffolds the runner-owned OpenCode plugin beside the
 permission/plugin document it already wrote, and wires the two together — both
 still written under the runner's own runtime root, never inside a project repository."""
 
@@ -7,12 +7,12 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from blizzard.runner.harness.claude_code.section import WORKER_SETTINGS_FILENAME
-from blizzard.runner.harness.opencode.plugin import PLUGIN_DIRNAME, PLUGIN_FILENAME, render_plugin_source
-from blizzard.runner.harness.opencode.shapes import parse_worker_config
 from tests.support.config_inputs import FakeVersionProbe, host_runtime_of, init_host, selector_over
 from tests.support.harness_sections import opencode, with_opencode
 from tests.support.host_files import init_runner_environment, load_runner_config, write_host_file
+from winter_fleet.runner.harness.claude_code.section import WORKER_SETTINGS_FILENAME
+from winter_fleet.runner.harness.opencode.plugin import PLUGIN_DIRNAME, PLUGIN_FILENAME, render_plugin_source
+from winter_fleet.runner.harness.opencode.shapes import parse_worker_config
 
 
 def test_init_scaffolds_the_plugin_and_references_it_from_the_worker_config(tmp_path: Path) -> None:

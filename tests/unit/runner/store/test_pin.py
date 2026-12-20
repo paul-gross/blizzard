@@ -10,10 +10,14 @@ from pathlib import Path
 import pytest
 import sqlalchemy as sa
 
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.runner.leases.model import NewLease
-from blizzard.runner.store.errors import RunnerStoreError, RunnerStoreErrorFactory
-from blizzard.runner.store.schema import (
+from tests.support.pin_store import NOW
+from tests.support.runner_fakes import FIXTURE_RUNNER_ID, SqlAlchemyRunnerStore, make_store
+from tests.support.runner_mint import new_mint
+from tests.support.takeover_unit import record_requeue_in_unit
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.runner.leases.model import NewLease
+from winter_fleet.runner.store.errors import RunnerStoreError, RunnerStoreErrorFactory
+from winter_fleet.runner.store.schema import (
     binding_releases,
     env_bindings,
     leases,
@@ -22,10 +26,6 @@ from blizzard.runner.store.schema import (
     pause_parks,
     requeues,
 )
-from tests.support.pin_store import NOW
-from tests.support.runner_fakes import FIXTURE_RUNNER_ID, SqlAlchemyRunnerStore, make_store
-from tests.support.runner_mint import new_mint
-from tests.support.takeover_unit import record_requeue_in_unit
 
 
 def _store(tmp_path: Path):

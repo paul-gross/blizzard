@@ -2,9 +2,9 @@
 
 import pytest
 
-from blizzard.wire.flags import FLAG_OFF
-from blizzard.wire.problem_reading import read_problem
-from blizzard.wire.tenant import NO_SUCH_TENANT, TENANT_NOT_FOUND
+from winter_fleet.wire.flags import FLAG_OFF
+from winter_fleet.wire.problem_reading import read_problem
+from winter_fleet.wire.tenant import NO_SUCH_TENANT, TENANT_NOT_FOUND
 
 
 def test_a_problem_with_a_string_detail_shows_that_detail() -> None:

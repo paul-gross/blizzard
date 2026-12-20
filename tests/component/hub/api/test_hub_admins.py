@@ -7,11 +7,11 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from blizzard.auth_core import Role
-from blizzard.hub.api.auth_session import TENANT_HEADER
-from blizzard.hub.auth.models import User
-from blizzard.hub.tenancy import TenantId
 from tests.support.scaffolding import HubHarness, build_hub, default_tenant, seed_membership, seed_session, seed_user
+from winter_fleet.auth_core import Role
+from winter_fleet.hub.api.auth_session import TENANT_HEADER
+from winter_fleet.hub.auth.models import User
+from winter_fleet.hub.tenancy import TenantId
 
 
 def _as(hub: HubHarness, user: User, tenant: TenantId | None = None) -> dict[str, str]:

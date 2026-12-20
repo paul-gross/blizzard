@@ -6,18 +6,21 @@ from typing import cast
 from httpx2 import Response
 from pydantic import BaseModel
 
-from blizzard.auth_core import Role
-from blizzard.hub.domain.execution.fleet import FleetService
-from blizzard.hub.domain.runners.host import (
+from tests.support.refusal_observation import RefusalObservation, coverage_mismatches, observe_refusal
+from tests.support.scaffolding import added_runner, build_hub, seed_runner, seed_session, seed_user
+from tests.support.store_free_process import store_free
+from winter_fleet.auth_core import Role
+from winter_fleet.hub.domain.execution.fleet import FleetService
+from winter_fleet.hub.domain.runners.host import (
     HostAddition,
     HostLifecycleFact,
     HostReport,
     IReadHostRegistry,
     IWriteHostRegistry,
 )
-from blizzard.hub.domain.runners.lifecycle_version import HostLifecycleVersion
-from blizzard.hub.domain.runners.registration import IReadRunnerRegistry, IWriteRunnerRegistry
-from blizzard.wire.auth import (
+from winter_fleet.hub.domain.runners.lifecycle_version import HostLifecycleVersion
+from winter_fleet.hub.domain.runners.registration import IReadRunnerRegistry, IWriteRunnerRegistry
+from winter_fleet.wire.auth import (
     CliPkceRequiredProblem,
     CliRedirectRefusedProblem,
     FederationClientRefusedProblem,
@@ -25,12 +28,9 @@ from blizzard.wire.auth import (
     FederationResponseModeProblem,
     IdpDisabledProblem,
 )
-from blizzard.wire.host import HostRetiredProblem
-from blizzard.wire.problem import HubStoreUnavailableProblem
-from blizzard.wire.runner import RunnerRetiredProblem
-from tests.support.refusal_observation import RefusalObservation, coverage_mismatches, observe_refusal
-from tests.support.scaffolding import added_runner, build_hub, seed_runner, seed_session, seed_user
-from tests.support.store_free_process import store_free
+from winter_fleet.wire.host import HostRetiredProblem
+from winter_fleet.wire.problem import HubStoreUnavailableProblem
+from winter_fleet.wire.runner import RunnerRetiredProblem
 
 _PATH = "/api/auth/authorize"
 _REDIRECT = "https://runner.example/callback"

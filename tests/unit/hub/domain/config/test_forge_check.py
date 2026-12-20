@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from blizzard.hub.domain.config.forge_check import (
+from winter_fleet.hub.domain.config.forge_check import (
     ForgeRefusalCase,
     RepositoryAddress,
     TenantAddresses,

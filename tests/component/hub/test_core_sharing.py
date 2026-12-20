@@ -9,43 +9,43 @@ from typing import Any
 
 import pytest
 
-from blizzard.foundation.clock import SystemClock
-from blizzard.foundation.registry.scopes import Resolver
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.hub.auth.internal.user_repository import UserRepository
-from blizzard.hub.auth.users import IReadUserRepository
-from blizzard.hub.domain.execution.claim import ClaimService
-from blizzard.hub.domain.execution.fleet import FleetService
-from blizzard.hub.domain.garden.findings.bucket import FindingBucketReader
-from blizzard.hub.domain.garden.findings.model import IReadFindingRepository, IWriteFindingRepository
-from blizzard.hub.domain.garden.proposals.closure import GardenProposalClosureService
-from blizzard.hub.domain.observability.hub_events import IReadHubEventLog
-from blizzard.hub.domain.operations.delete import DeleteService
-from blizzard.hub.domain.runners.registration import IReadRunnerRegistry
-from blizzard.hub.domain.urgency.ports import IReadUrgencyRepository, IWriteUrgencyRepository
-from blizzard.hub.domain.urgency.services import TenantDefault, UrgencyLifecycle, UrgencyReading
-from blizzard.hub.events.broker import EventBroker
-from blizzard.hub.forge.auth import ForgeScope, IForgeAuthorizations, ScopedAuthorizations
-from blizzard.hub.forge.budget import ForgeBudgets
-from blizzard.hub.forge.refusals import refusal_reader
-from blizzard.hub.store.errors import HubStoreConnections, HubStoreError
-from blizzard.hub.store.internal.finding_store import FindingStore
-from blizzard.hub.store.internal.hub_event_log_store import HubEventLogStore
-from blizzard.hub.store.internal.urgency_store import UrgencyStore
-from blizzard.hub.store.scoped import ScopedConnections
-from blizzard.hub.store.transactions import HubTransactions
-from blizzard.hub.tenancy import StoreScope, TenantId
-from blizzard.hub.work_sources.authorizations import IWorkSourceAuthorizations
-from blizzard.hub.work_sources.internal.client import WorkSourceClient
-from blizzard.hub.work_sources.internal.hub_work_source import HubWorkSource
-from blizzard.hub.work_sources.rate_gate import IWorkSourceRateBudgets
-from blizzard.hub.work_sources.refusal_reader import IWorkSourceRefusalReaders
 from tests.support.scaffolding import add_tenant, build_hub, configured_core, default_tenant, tenant_adapter_of
 from tests.support.transition_identity import (
     port_identity_violations,
     process_identity_violations,
     process_sharing_violations,
 )
+from winter_fleet.foundation.clock import SystemClock
+from winter_fleet.foundation.registry.scopes import Resolver
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.hub.auth.internal.user_repository import UserRepository
+from winter_fleet.hub.auth.users import IReadUserRepository
+from winter_fleet.hub.domain.execution.claim import ClaimService
+from winter_fleet.hub.domain.execution.fleet import FleetService
+from winter_fleet.hub.domain.garden.findings.bucket import FindingBucketReader
+from winter_fleet.hub.domain.garden.findings.model import IReadFindingRepository, IWriteFindingRepository
+from winter_fleet.hub.domain.garden.proposals.closure import GardenProposalClosureService
+from winter_fleet.hub.domain.observability.hub_events import IReadHubEventLog
+from winter_fleet.hub.domain.operations.delete import DeleteService
+from winter_fleet.hub.domain.runners.registration import IReadRunnerRegistry
+from winter_fleet.hub.domain.urgency.ports import IReadUrgencyRepository, IWriteUrgencyRepository
+from winter_fleet.hub.domain.urgency.services import TenantDefault, UrgencyLifecycle, UrgencyReading
+from winter_fleet.hub.events.broker import EventBroker
+from winter_fleet.hub.forge.auth import ForgeScope, IForgeAuthorizations, ScopedAuthorizations
+from winter_fleet.hub.forge.budget import ForgeBudgets
+from winter_fleet.hub.forge.refusals import refusal_reader
+from winter_fleet.hub.store.errors import HubStoreConnections, HubStoreError
+from winter_fleet.hub.store.internal.finding_store import FindingStore
+from winter_fleet.hub.store.internal.hub_event_log_store import HubEventLogStore
+from winter_fleet.hub.store.internal.urgency_store import UrgencyStore
+from winter_fleet.hub.store.scoped import ScopedConnections
+from winter_fleet.hub.store.transactions import HubTransactions
+from winter_fleet.hub.tenancy import StoreScope, TenantId
+from winter_fleet.hub.work_sources.authorizations import IWorkSourceAuthorizations
+from winter_fleet.hub.work_sources.internal.client import WorkSourceClient
+from winter_fleet.hub.work_sources.internal.hub_work_source import HubWorkSource
+from winter_fleet.hub.work_sources.rate_gate import IWorkSourceRateBudgets
+from winter_fleet.hub.work_sources.refusal_reader import IWorkSourceRefusalReaders
 
 
 @dataclass(frozen=True)

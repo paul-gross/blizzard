@@ -8,11 +8,16 @@ from typing import Unpack
 
 import pytest
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.leases import LeaseClosureReason, LeaseDisplayStatus, LeaseState
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.leases.activity import (
+from tests.support.factory_fields import LeaseFields
+from tests.support.liveness_cutoffs import HUNG_AFTER
+from tests.support.runner_fakes import FakeProbe, SqlAlchemyRunnerStore, make_store
+from tests.support.runner_mint import new_mint
+from tests.support.takeover_unit import record_ask_in_unit
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.leases import LeaseClosureReason, LeaseDisplayStatus, LeaseState
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.leases.activity import (
     RECENT_LEASE_LIMIT,
     ClosedLeaseActivity,
     LeaseActivity,
@@ -23,12 +28,7 @@ from blizzard.runner.leases.activity import (
     lease_display_status,
     lease_liveness,
 )
-from blizzard.runner.leases.model import Lease, NewLease
-from tests.support.factory_fields import LeaseFields
-from tests.support.liveness_cutoffs import HUNG_AFTER
-from tests.support.runner_fakes import FakeProbe, SqlAlchemyRunnerStore, make_store
-from tests.support.runner_mint import new_mint
-from tests.support.takeover_unit import record_ask_in_unit
+from winter_fleet.runner.leases.model import Lease, NewLease
 
 _NOW = datetime(2026, 7, 16, 12, 0, 0, tzinfo=UTC)
 

@@ -8,8 +8,8 @@ from typing import Any
 
 import pytest
 
-from blizzard.runner.harness.binary_identity import BinaryIdentity
-from blizzard.runner.harness.binding_selection import (
+from winter_fleet.runner.harness.binary_identity import BinaryIdentity
+from winter_fleet.runner.harness.binding_selection import (
     BindingSelection,
     CachedVersionProbe,
     probed_binary,
@@ -17,12 +17,12 @@ from blizzard.runner.harness.binding_selection import (
     select_declaration,
     select_recovery_bindings,
 )
-from blizzard.runner.harness.capability_snapshot import BinaryVersionCache
-from blizzard.runner.harness.declaration import IHarnessDeclaration
-from blizzard.runner.harness.opencode.declaration import OPENCODE_DECLARATION
-from blizzard.runner.harness.opencode.section import OpenCodeSection
-from blizzard.runner.harness.opencode_v2.declaration import OPENCODE_V2_DECLARATION
-from blizzard.runner.harness.wiring import (
+from winter_fleet.runner.harness.capability_snapshot import BinaryVersionCache
+from winter_fleet.runner.harness.declaration import IHarnessDeclaration
+from winter_fleet.runner.harness.opencode.declaration import OPENCODE_DECLARATION
+from winter_fleet.runner.harness.opencode.section import OpenCodeSection
+from winter_fleet.runner.harness.opencode_v2.declaration import OPENCODE_V2_DECLARATION
+from winter_fleet.runner.harness.wiring import (
     HarnessSections,
     declared_normalizer_versions,
     enabled,

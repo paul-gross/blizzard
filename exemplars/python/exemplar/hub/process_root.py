@@ -8,14 +8,14 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
-from blizzard.foundation.clock import IClock
-from blizzard.foundation.platform_tracing.handle import IPlatformTracing
-from blizzard.hub import process_root as hub
-from blizzard.hub.config import HubConfig
-from blizzard.hub.delivery.action_registry import HubActions
-from blizzard.hub.store.errors import HubStoreConnections
 from exemplar.hub.domain.permits import wiring as permits
 from exemplar.hub.store import wiring as store
+from winter_fleet.foundation.clock import IClock
+from winter_fleet.foundation.platform_tracing.handle import IPlatformTracing
+from winter_fleet.hub import process_root as hub
+from winter_fleet.hub.config import HubConfig
+from winter_fleet.hub.delivery.action_registry import HubActions
+from winter_fleet.hub.store.errors import HubStoreConnections
 
 
 def open_store_backed(

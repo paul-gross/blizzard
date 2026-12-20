@@ -7,8 +7,8 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
-from blizzard.foundation.roles import domain_model
 from exemplar.runner.disk.probe import IDiskProbe
+from winter_fleet.foundation.roles import domain_model
 
 
 @domain_model

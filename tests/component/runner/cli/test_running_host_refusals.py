@@ -10,13 +10,13 @@ from typing import Any
 import httpx2
 import pytest
 
-from blizzard.cli.main import blizzard
 from tests.support.config_inputs import load_host_config
 from tests.support.runner_add_retire import (
     _registered,  # pyright: ignore[reportPrivateUsage]
 )
 from tests.support.runner_init_fakes import FakeInitHub
 from tests.support.worker_http import bind_transport
+from winter_fleet.cli.main import blizzard
 
 _TYPE = "urn:blizzard:problem:unknown-here"
 _ERRORS = [{"key": "agents", "why": "too many"}]

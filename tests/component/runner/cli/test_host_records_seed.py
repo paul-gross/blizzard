@@ -8,21 +8,21 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.host_record_kind import RecordKind
-from blizzard.foundation.settings_record.refusals import SettingsInvalid
-from blizzard.runner.cli.host_command_root import host_command_root
-from blizzard.runner.host_config import HostConfig
-from blizzard.runner.host_record_seed import HostRecordReads, HostRecordSeed
-from blizzard.runner.host_records.model import HostRecord
-from blizzard.runner.host_records_live import workspace_record_service
-from blizzard.runner.host_settings_reader import HostSettingsReader
-from blizzard.runner.stores import HostStores
 from tests.support.config_inputs import FLAG_REGISTRY, STRICT
 from tests.support.host_files import write_minimal_host
 from tests.support.host_seed import seed_host
 from tests.support.runner_fakes import make_host_stores, make_store
 from tests.support.runner_units import transactions_over
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.host_record_kind import RecordKind
+from winter_fleet.foundation.settings_record.refusals import SettingsInvalid
+from winter_fleet.runner.cli.host_command_root import host_command_root
+from winter_fleet.runner.host_config import HostConfig
+from winter_fleet.runner.host_record_seed import HostRecordReads, HostRecordSeed
+from winter_fleet.runner.host_records.model import HostRecord
+from winter_fleet.runner.host_records_live import workspace_record_service
+from winter_fleet.runner.host_settings_reader import HostSettingsReader
+from winter_fleet.runner.stores import HostStores
 
 _AT = datetime(2026, 11, 20, tzinfo=UTC)
 _CLOCK = FixedClock(_AT)

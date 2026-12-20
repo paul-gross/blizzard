@@ -16,12 +16,12 @@ from typing import Any
 
 import pytest
 
-from blizzard.hub.domain.chunk.model import Chunk
-from blizzard.hub.domain.chunk.ports.queue import BACKLOG_RANKING_LOCK
-from blizzard.hub.domain.operations.promote import PromoteService
-from blizzard.hub.domain.operations.queue import QueueService, RankedOrder
-from blizzard.hub.store.internal.chunk_queue_store import ChunkQueueStore
 from tests.support.scaffolding import HubHarness, build_hub, chunk_stores, pointer_token, ranking_unit
+from winter_fleet.hub.domain.chunk.model import Chunk
+from winter_fleet.hub.domain.chunk.ports.queue import BACKLOG_RANKING_LOCK
+from winter_fleet.hub.domain.operations.promote import PromoteService
+from winter_fleet.hub.domain.operations.queue import QueueService, RankedOrder
+from winter_fleet.hub.store.internal.chunk_queue_store import ChunkQueueStore
 
 #: How long the held request waits for its competitor to commit before writing anyway.
 _COMPETITOR_WINDOW_SECONDS = 1.0

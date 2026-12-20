@@ -6,7 +6,6 @@ import asyncio
 import json
 from pathlib import Path
 
-from blizzard.hub.events.broker import EventBroker
 from tests.support.scaffolding import (
     HubHarness,
     build_hub,
@@ -17,6 +16,7 @@ from tests.support.scaffolding import (
     make_ready,
     pointer_token,
 )
+from winter_fleet.hub.events.broker import EventBroker
 
 _POINTER = {"source": "default", "ref": "5"}
 

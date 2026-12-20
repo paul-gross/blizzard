@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from blizzard.foundation.clock import IClock
-from blizzard.hub.domain.work_items.closure import CloseDrainSweep, CloseIntentDrainer, IReadCloseIntentCorpus
-from blizzard.hub.tenancy import TenantId
+from winter_fleet.foundation.clock import IClock
+from winter_fleet.hub.domain.work_items.closure import CloseDrainSweep, CloseIntentDrainer, IReadCloseIntentCorpus
+from winter_fleet.hub.tenancy import TenantId
 
 NOW = datetime(2026, 8, 1, tzinfo=UTC)
 

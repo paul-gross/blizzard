@@ -21,7 +21,7 @@ def test_release_discovery_after_a_shallow_checkout_fetches_full_history(
     git(origin, "init")
     git(origin, "config", "user.name", "Test")
     git(origin, "config", "user.email", "test@example.com")
-    window = origin / "src/blizzard/wire/window.toml"
+    window = origin / "src/winter_fleet/wire/window.toml"
     window.parent.mkdir(parents=True)
     window.write_text('floor = "0.2"\n')
     git(origin, "add", ".")

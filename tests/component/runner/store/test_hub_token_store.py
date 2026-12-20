@@ -11,12 +11,12 @@ import sqlalchemy as sa
 from sqlalchemy import event
 from sqlalchemy.exc import DBAPIError, IntegrityError
 
-from blizzard.foundation.secrets.sealing import SealedValue
-from blizzard.foundation.store.unit_errors import TransactionMisuse
-from blizzard.runner.store.internal.host_hub_token_store import HostHubTokenStore
-from blizzard.runner.store.runner_guard import GUARD_ENVIRONMENT_VARIABLE, install_runner_guard
-from blizzard.runner.transactions import runner_lock
 from tests.support.runner_fakes import make_store
+from winter_fleet.foundation.secrets.sealing import SealedValue
+from winter_fleet.foundation.store.unit_errors import TransactionMisuse
+from winter_fleet.runner.store.internal.host_hub_token_store import HostHubTokenStore
+from winter_fleet.runner.store.runner_guard import GUARD_ENVIRONMENT_VARIABLE, install_runner_guard
+from winter_fleet.runner.transactions import runner_lock
 
 _AT = datetime(2026, 11, 18, tzinfo=UTC)
 

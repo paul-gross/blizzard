@@ -17,60 +17,6 @@ from typing import Any
 import pytest
 from sqlalchemy import insert, select, update
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.escalation_causes import EscalationCause
-from blizzard.foundation.landing_policy import LandingPolicy
-from blizzard.foundation.repository_history import RepositoryHistory
-from blizzard.hub.delivery.action_registry import HubActions
-from blizzard.hub.delivery.flow_turn import BUILD_BOUND_SECONDS, TurnRunner
-from blizzard.hub.domain.actions.check_observations import missing_checks
-from blizzard.hub.domain.actions.effects import ActionEscalation, IEffectSink, Marker, MissingCapability, Pass
-from blizzard.hub.domain.actions.visit import Visit
-from blizzard.hub.domain.chunk.flow_writes import FlowFactWritten
-from blizzard.hub.domain.chunk.ports.artifacts import IReadChunkArtifactsRepository
-from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
-from blizzard.hub.domain.config.authoring import ConfigAuthoring
-from blizzard.hub.domain.config.capabilities import Capability
-from blizzard.hub.domain.config.credential_naming import CredentialId
-from blizzard.hub.domain.config.credentials import (
-    CredentialDraft,
-    CredentialUnavailable,
-    IReadCredentialRepository,
-)
-from blizzard.hub.domain.config.forges import DEFAULT_RATE_RESERVE
-from blizzard.hub.domain.config.repositories import (
-    IReadRepositoryRecordRepository,
-    RepositoryEdit,
-    RepositoryId,
-    ResolvedRepository,
-)
-from blizzard.hub.domain.config.secrets import SecretName
-from blizzard.hub.domain.delivery.flows import Submission
-from blizzard.hub.domain.delivery.ports.flows import IReadFlows
-from blizzard.hub.domain.delivery.reconcile import FlowLineReconciler
-from blizzard.hub.domain.graph.actions import ActionSpec
-from blizzard.hub.domain.graph.model import IReadGraphRepository
-from blizzard.hub.domain.kernel.forge_refusals import AuthRefusal, ClassifiedRefusal, ForgeDiagnostic
-from blizzard.hub.domain.kernel.transactions import LockedTransaction
-from blizzard.hub.domain.projects.authoring import ProjectAuthoring
-from blizzard.hub.domain.projects.model import IReadProjectRepository, ProjectId
-from blizzard.hub.domain.projects.targets import BranchTarget, ChunkTargetCapture
-from blizzard.hub.forge.budget import BudgetKey, ForgeBudgets, ForgePriority
-from blizzard.hub.forge.landing import (
-    BranchRules,
-    CommitEvidence,
-    CommitPresence,
-    Comparison,
-    ForgeAuthRefused,
-    ForgeUnavailable,
-    TreeEntry,
-    VisitForges,
-)
-from blizzard.hub.forge.rates import rate_dialect
-from blizzard.hub.forge.registry import BudgetGate, ForgeCallRefused, ForgeRegistry, RefsHandle, TurnCutOff
-from blizzard.hub.store import schema as s
-from blizzard.hub.store.internal.flow_store import FlowStore
-from blizzard.tools.invariants import hub_invariants
 from tests.support.hub_node_artifacts import record_hub_asset
 from tests.support.scaffolding import (
     OP,
@@ -84,6 +30,60 @@ from tests.support.scaffolding import (
     report_lease,
     stamp,
 )
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.escalation_causes import EscalationCause
+from winter_fleet.foundation.landing_policy import LandingPolicy
+from winter_fleet.foundation.repository_history import RepositoryHistory
+from winter_fleet.hub.delivery.action_registry import HubActions
+from winter_fleet.hub.delivery.flow_turn import BUILD_BOUND_SECONDS, TurnRunner
+from winter_fleet.hub.domain.actions.check_observations import missing_checks
+from winter_fleet.hub.domain.actions.effects import ActionEscalation, IEffectSink, Marker, MissingCapability, Pass
+from winter_fleet.hub.domain.actions.visit import Visit
+from winter_fleet.hub.domain.chunk.flow_writes import FlowFactWritten
+from winter_fleet.hub.domain.chunk.ports.artifacts import IReadChunkArtifactsRepository
+from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
+from winter_fleet.hub.domain.config.authoring import ConfigAuthoring
+from winter_fleet.hub.domain.config.capabilities import Capability
+from winter_fleet.hub.domain.config.credential_naming import CredentialId
+from winter_fleet.hub.domain.config.credentials import (
+    CredentialDraft,
+    CredentialUnavailable,
+    IReadCredentialRepository,
+)
+from winter_fleet.hub.domain.config.forges import DEFAULT_RATE_RESERVE
+from winter_fleet.hub.domain.config.repositories import (
+    IReadRepositoryRecordRepository,
+    RepositoryEdit,
+    RepositoryId,
+    ResolvedRepository,
+)
+from winter_fleet.hub.domain.config.secrets import SecretName
+from winter_fleet.hub.domain.delivery.flows import Submission
+from winter_fleet.hub.domain.delivery.ports.flows import IReadFlows
+from winter_fleet.hub.domain.delivery.reconcile import FlowLineReconciler
+from winter_fleet.hub.domain.graph.actions import ActionSpec
+from winter_fleet.hub.domain.graph.model import IReadGraphRepository
+from winter_fleet.hub.domain.kernel.forge_refusals import AuthRefusal, ClassifiedRefusal, ForgeDiagnostic
+from winter_fleet.hub.domain.kernel.transactions import LockedTransaction
+from winter_fleet.hub.domain.projects.authoring import ProjectAuthoring
+from winter_fleet.hub.domain.projects.model import IReadProjectRepository, ProjectId
+from winter_fleet.hub.domain.projects.targets import BranchTarget, ChunkTargetCapture
+from winter_fleet.hub.forge.budget import BudgetKey, ForgeBudgets, ForgePriority
+from winter_fleet.hub.forge.landing import (
+    BranchRules,
+    CommitEvidence,
+    CommitPresence,
+    Comparison,
+    ForgeAuthRefused,
+    ForgeUnavailable,
+    TreeEntry,
+    VisitForges,
+)
+from winter_fleet.hub.forge.rates import rate_dialect
+from winter_fleet.hub.forge.registry import BudgetGate, ForgeCallRefused, ForgeRegistry, RefsHandle, TurnCutOff
+from winter_fleet.hub.store import schema as s
+from winter_fleet.hub.store.internal.flow_store import FlowStore
+from winter_fleet.tools.invariants import hub_invariants
 
 #: The pass bound a hub here takes by default: long enough that no ordinary pass, however loaded the machine, meets it.
 _BOUND = 60.0
@@ -1110,7 +1110,7 @@ def test_a_final_pass_that_waits_with_an_empty_check_observation_escalates_missi
         passes_when_read.append(world.hooked.passes)
         return missing_checks(_REPO, "merge-on-checks", "sha1", world.hub.clock.now())
 
-    monkeypatch.setattr("blizzard.hub.delivery.flow_turn.timeout_observation", observed)
+    monkeypatch.setattr("winter_fleet.hub.delivery.flow_turn.timeout_observation", observed)
 
     world.tick()
 

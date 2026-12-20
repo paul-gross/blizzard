@@ -9,43 +9,6 @@ from fastapi.testclient import TestClient
 from httpx2 import Response
 from pydantic import BaseModel
 
-from blizzard.auth_core import Role
-from blizzard.hub.api.auth import RunnerAuth
-from blizzard.hub.api.auth_session import AdmittedTenant, resolve_tenant
-from blizzard.hub.domain.chunk.dependencies import DependencyService, PrerequisiteScope
-from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
-from blizzard.hub.open_tenants import OpenTenants
-from blizzard.wire.auth import (
-    AuthenticationRequiredProblem,
-    CliPkceRequiredProblem,
-    CliRedirectRefusedProblem,
-    CliTokenRefusedProblem,
-    FederationClientRefusedProblem,
-    FederationResponseModeProblem,
-    IdpDisabledProblem,
-)
-from blizzard.wire.chunk import ChunkNotFoundProblem, NoAnsweredProposalProblem, NoRunContextProblem
-from blizzard.wire.host import HostNameTakenProblem
-from blizzard.wire.question import QuestionNotFoundProblem
-from blizzard.wire.route import (
-    ClaimRunnerUnregisteredProblem,
-    RouteClaimConflictProblem,
-    RouteClaimDependencyProblem,
-    RouteClaimIncompatibleProblem,
-    RouteClaimNotReadyProblem,
-    RouteClaimPausedProblem,
-    RouteClaimTerminalProblem,
-    RouteNotFoundProblem,
-)
-from blizzard.wire.runner import (
-    RunnerIdentityProblem,
-    RunnerNotFoundProblem,
-    RunnerNotRegisteredProblem,
-    RunnerOwnershipProblem,
-    UnknownServedProjectProblem,
-)
-from blizzard.wire.system_artifact import SystemArtifactNotFoundProblem
-from blizzard.wire.tenant import TenantCredentialMismatchProblem, TenantNotFoundProblem
 from tests.support.direct_auth import admission_for, machine_for
 from tests.support.hub_request_auth import bearer
 from tests.support.refusal_observation import (
@@ -55,6 +18,43 @@ from tests.support.refusal_observation import (
     unobserved_variants,
 )
 from tests.support.scaffolding import HubHarness, build_hub, close_tenant, ingest, seed_runner, seed_session, seed_user
+from winter_fleet.auth_core import Role
+from winter_fleet.hub.api.auth import RunnerAuth
+from winter_fleet.hub.api.auth_session import AdmittedTenant, resolve_tenant
+from winter_fleet.hub.domain.chunk.dependencies import DependencyService, PrerequisiteScope
+from winter_fleet.hub.domain.chunk.ports.record import IReadChunkRecordRepository
+from winter_fleet.hub.open_tenants import OpenTenants
+from winter_fleet.wire.auth import (
+    AuthenticationRequiredProblem,
+    CliPkceRequiredProblem,
+    CliRedirectRefusedProblem,
+    CliTokenRefusedProblem,
+    FederationClientRefusedProblem,
+    FederationResponseModeProblem,
+    IdpDisabledProblem,
+)
+from winter_fleet.wire.chunk import ChunkNotFoundProblem, NoAnsweredProposalProblem, NoRunContextProblem
+from winter_fleet.wire.host import HostNameTakenProblem
+from winter_fleet.wire.question import QuestionNotFoundProblem
+from winter_fleet.wire.route import (
+    ClaimRunnerUnregisteredProblem,
+    RouteClaimConflictProblem,
+    RouteClaimDependencyProblem,
+    RouteClaimIncompatibleProblem,
+    RouteClaimNotReadyProblem,
+    RouteClaimPausedProblem,
+    RouteClaimTerminalProblem,
+    RouteNotFoundProblem,
+)
+from winter_fleet.wire.runner import (
+    RunnerIdentityProblem,
+    RunnerNotFoundProblem,
+    RunnerNotRegisteredProblem,
+    RunnerOwnershipProblem,
+    UnknownServedProjectProblem,
+)
+from winter_fleet.wire.system_artifact import SystemArtifactNotFoundProblem
+from winter_fleet.wire.tenant import TenantCredentialMismatchProblem, TenantNotFoundProblem
 
 
 @pytest.mark.parametrize(

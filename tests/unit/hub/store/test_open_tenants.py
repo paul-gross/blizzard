@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import sqlalchemy as sa
 
-from blizzard.hub.store import schema as s
-from blizzard.hub.store.internal.open_tenants import ALL_TENANTS, OPEN_TENANTS
+from winter_fleet.hub.store import schema as s
+from winter_fleet.hub.store.internal.open_tenants import ALL_TENANTS, OPEN_TENANTS
 
 _CLOSED_CLAUSE = "tenant_deletions"
 

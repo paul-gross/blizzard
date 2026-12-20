@@ -3,15 +3,15 @@
 from datetime import UTC, datetime
 from pathlib import Path
 
-from blizzard.hub.api.node_steps import node_envelope
-from blizzard.hub.cli.graph import GraphDetail
-from blizzard.hub.domain.chunk.model import Chunk
-from blizzard.hub.domain.execution.envelope import Envelope
-from blizzard.hub.domain.graph.model import IReadGraphRepository
-from blizzard.runner.hub.node_steps import envelope_of
-from blizzard.wire.envelope import NodeEnvelope
-from blizzard.wire.graph import GraphView
 from tests.support.scaffolding import build_hub
+from winter_fleet.hub.api.node_steps import node_envelope
+from winter_fleet.hub.cli.graph import GraphDetail
+from winter_fleet.hub.domain.chunk.model import Chunk
+from winter_fleet.hub.domain.execution.envelope import Envelope
+from winter_fleet.hub.domain.graph.model import IReadGraphRepository
+from winter_fleet.runner.hub.node_steps import envelope_of
+from winter_fleet.wire.envelope import NodeEnvelope
+from winter_fleet.wire.graph import GraphView
 
 _YAML = """
 name: verify-only

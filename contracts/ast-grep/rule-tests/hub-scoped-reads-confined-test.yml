@@ -1,7 +1,7 @@
 id: bzh:hub-scoped-reads-confined
 valid:
   - |
-    from blizzard.hub.process_root import HubProcess
+    from winter_fleet.hub.process_root import HubProcess
   - |
     records = process.tenants.resolve(scope, IReadChunkRecordRepository)
   - |
@@ -13,33 +13,33 @@ valid:
     scoped_reads = connections.scoped(scope)
 invalid:
   - |
-    from blizzard.hub.store.internal.hub_scoped_reads import HubScopedReads
+    from winter_fleet.hub.store.internal.hub_scoped_reads import HubScopedReads
   - |
-    from blizzard.hub.store.internal.hub_scoped_reads import TenantStateReads, hub_scoped_read
+    from winter_fleet.hub.store.internal.hub_scoped_reads import TenantStateReads, hub_scoped_read
   - |
-    from blizzard.hub.store.internal import hub_scoped_reads
+    from winter_fleet.hub.store.internal import hub_scoped_reads
   - |
-    import blizzard.hub.store.internal.hub_scoped_reads as reads
+    import winter_fleet.hub.store.internal.hub_scoped_reads as reads
   - |
     from somewhere import (
         Other,
         HubScopedReads as Reads,
     )
   - |
-    from blizzard.hub.store.internal.hub_scoped_credentials import CredentialReads
+    from winter_fleet.hub.store.internal.hub_scoped_credentials import CredentialReads
   - |
-    from blizzard.hub.composition import build_hub_scoped_reads
+    from winter_fleet.hub.composition import build_hub_scoped_reads
   - |
     reads = core.hub_scoped_reads
   - |
     def handle(reads: HubScopedReads) -> None: ...
   - |
-    from blizzard.hub import composition
+    from winter_fleet.hub import composition
     reads = composition.HubScopedReads
   - |
-    from blizzard.hub.store import internal
+    from winter_fleet.hub.store import internal
     reads = internal.hub_scoped_reads.HubScopedReads
   - |
-    reads = importlib.import_module("blizzard.hub.store.internal.hub_scoped_reads")
+    reads = importlib.import_module("winter_fleet.hub.store.internal.hub_scoped_reads")
   - |
     reads = getattr(core, "hub_scoped_reads")

@@ -11,10 +11,10 @@ import pytest
 from fastapi import FastAPI
 from pydantic import BaseModel
 
-from blizzard.foundation.project_colors import ProjectColor
-from blizzard.foundation.unrecognized import Unrecognized
-from blizzard.wire.project import ProjectView
-from blizzard.wire.vocabulary import OPEN, OPEN_MARK
+from winter_fleet.foundation.project_colors import ProjectColor
+from winter_fleet.foundation.unrecognized import Unrecognized
+from winter_fleet.wire.project import ProjectView
+from winter_fleet.wire.vocabulary import OPEN, OPEN_MARK
 
 
 class _Shade(StrEnum):

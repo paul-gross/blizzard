@@ -5,13 +5,13 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.hub.documents import YAML_CODEC
-from blizzard.hub.domain.graph.authoring import DefaultGraphService, GraphMintService
-from blizzard.hub.domain.graph.model import IReadGraphRepository
-from blizzard.hub.domain.graph.validation import GraphValidationError
-from blizzard.hub.graph_sync import GraphReconciliation, GraphSyncStatus
-from blizzard.hub.graphs import GraphFile, PackagedGraphs
 from tests.support.scaffolding import build_hub
+from winter_fleet.hub.documents import YAML_CODEC
+from winter_fleet.hub.domain.graph.authoring import DefaultGraphService, GraphMintService
+from winter_fleet.hub.domain.graph.model import IReadGraphRepository
+from winter_fleet.hub.domain.graph.validation import GraphValidationError
+from winter_fleet.hub.graph_sync import GraphReconciliation, GraphSyncStatus
+from winter_fleet.hub.graphs import GraphFile, PackagedGraphs
 
 _SOURCE = """
 name: local-check

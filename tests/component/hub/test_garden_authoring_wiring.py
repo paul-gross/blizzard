@@ -6,28 +6,29 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from blizzard.hub.api.garden_formats import GardenFormats
-from blizzard.hub.domain.garden.delivery.stage_check import GardenStageCheck
-from blizzard.hub.domain.garden.findings.model import (
+from tests.support.scaffolding import HubHarness, add_tenant, build_hub, default_tenant
+from winter_fleet.hub.api.garden_formats import GardenFormats
+from winter_fleet.hub.domain.garden.delivery.stage_check import GardenStageCheck
+from winter_fleet.hub.domain.garden.findings.model import (
     FindingExitService,
     IFindingExitResolver,
     IReadFindingSetRepository,
     IWriteFindingSetRepository,
 )
-from blizzard.hub.domain.garden.formats import IGardenFormats
-from blizzard.hub.domain.garden.proposals.closure import (
+from winter_fleet.hub.domain.garden.formats import IGardenFormats
+from winter_fleet.hub.domain.garden.proposals.closure import (
     GardenProposalClosureService,
     IReadGardenProposalClosureRepository,
     IWriteGardenProposalClosureRepository,
 )
-from blizzard.hub.domain.garden.proposals.model import (
+from winter_fleet.hub.domain.garden.proposals.model import (
     GardenProposalAuthoring,
     IReadGardenProposalRepository,
     IWriteGardenProposalRepository,
     RoutineGardenProposalReader,
 )
-from blizzard.hub.domain.garden.proposals.resolution import AnsweredFindingsReader, GardenProposalDeliveryResolution
-from blizzard.hub.domain.garden.routines import (
+from winter_fleet.hub.domain.garden.proposals.resolution import AnsweredFindingsReader, GardenProposalDeliveryResolution
+from winter_fleet.hub.domain.garden.routines import (
     IReadRoutineRepository,
     IReadRoutineScopeRepository,
     IWriteRoutineRepository,
@@ -35,19 +36,23 @@ from blizzard.hub.domain.garden.routines import (
     RoutineLifecycle,
     RoutineScopeMembership,
 )
-from blizzard.hub.domain.garden.run_context import IReadRunContextRepository, IWriteRunContextRepository
-from blizzard.hub.domain.garden.runs.baselines import RoutineBaselineService
-from blizzard.hub.domain.garden.scopes import IReadScopeRepository, IWriteScopeRepository, ScopeLifecycle, ScopeRegistry
-from blizzard.hub.open_tenants import OpenTenants
-from blizzard.hub.store.internal.finding_store import FindingSetStore
-from blizzard.hub.store.internal.garden_proposal_closure_store import GardenProposalClosureStore
-from blizzard.hub.store.internal.garden_proposal_store import GardenProposalStore
-from blizzard.hub.store.internal.routine_scope_store import RoutineScopeStore
-from blizzard.hub.store.internal.routine_store import RoutineStore
-from blizzard.hub.store.internal.run_context_store import RunContextStore
-from blizzard.hub.store.internal.scope_store import ScopeStore
-from blizzard.hub.tenancy import StoreScope
-from tests.support.scaffolding import HubHarness, add_tenant, build_hub, default_tenant
+from winter_fleet.hub.domain.garden.run_context import IReadRunContextRepository, IWriteRunContextRepository
+from winter_fleet.hub.domain.garden.runs.baselines import RoutineBaselineService
+from winter_fleet.hub.domain.garden.scopes import (
+    IReadScopeRepository,
+    IWriteScopeRepository,
+    ScopeLifecycle,
+    ScopeRegistry,
+)
+from winter_fleet.hub.open_tenants import OpenTenants
+from winter_fleet.hub.store.internal.finding_store import FindingSetStore
+from winter_fleet.hub.store.internal.garden_proposal_closure_store import GardenProposalClosureStore
+from winter_fleet.hub.store.internal.garden_proposal_store import GardenProposalStore
+from winter_fleet.hub.store.internal.routine_scope_store import RoutineScopeStore
+from winter_fleet.hub.store.internal.routine_store import RoutineStore
+from winter_fleet.hub.store.internal.run_context_store import RunContextStore
+from winter_fleet.hub.store.internal.scope_store import ScopeStore
+from winter_fleet.hub.tenancy import StoreScope
 
 # The services hold what they were built over privately; reading it is the only way to see it is shared.
 # pyright: reportPrivateUsage=false

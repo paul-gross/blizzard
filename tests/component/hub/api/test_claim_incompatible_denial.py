@@ -12,12 +12,12 @@ from typing import Annotated
 import pytest
 from pydantic import BaseModel
 
-from blizzard.foundation.claim_denials import ClaimDenialReason
-from blizzard.foundation.unrecognized import Unrecognized
-from blizzard.hub.domain.runners.registration import RunnerCapability
-from blizzard.hub.domain.runners.version_window import VersionWindow
-from blizzard.wire.vocabulary import OPEN
 from tests.support.scaffolding import HubHarness, build_hub, seed_runner
+from winter_fleet.foundation.claim_denials import ClaimDenialReason
+from winter_fleet.foundation.unrecognized import Unrecognized
+from winter_fleet.hub.domain.runners.registration import RunnerCapability
+from winter_fleet.hub.domain.runners.version_window import VersionWindow
+from winter_fleet.wire.vocabulary import OPEN
 
 
 class RouteClaimIncompatibleDenial(BaseModel):

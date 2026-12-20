@@ -1,8 +1,8 @@
 """Exercise the same per-fact decoding as a fleet push."""
 
-from blizzard.hub.api.ingest_broadcast import pushed_facts
-from blizzard.hub.domain.execution.facts import PushedFact
-from blizzard.wire.facts import RunnerFactBatch
+from winter_fleet.hub.api.ingest_broadcast import pushed_facts
+from winter_fleet.hub.domain.execution.facts import PushedFact
+from winter_fleet.wire.facts import RunnerFactBatch
 
 
 def pushed_fact(seq: int, kind: str, payload: object) -> PushedFact:

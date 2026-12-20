@@ -15,13 +15,13 @@ import click
 import httpx2
 import pytest
 
-from blizzard.foundation.registry.interface import Lifetime, Registry
-from blizzard.hub.cli import hub as hub_group
-from blizzard.hub.cli.collaborators import HubCliCollaborators
-from blizzard.hub.cli.command import FleetCommand
-from blizzard.hub.cli.context import DEFAULT_HUB_URL, CliContext
-from blizzard.hub.cli.status import status
 from tests.support.worker_http import Bound, bind_stubs, bind_transport
+from winter_fleet.foundation.registry.interface import Lifetime, Registry
+from winter_fleet.hub.cli import hub as hub_group
+from winter_fleet.hub.cli.collaborators import HubCliCollaborators
+from winter_fleet.hub.cli.command import FleetCommand
+from winter_fleet.hub.cli.context import DEFAULT_HUB_URL, CliContext
+from winter_fleet.hub.cli.status import status
 
 
 class _FakeResponse:

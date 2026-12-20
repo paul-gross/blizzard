@@ -9,13 +9,13 @@ from pathlib import Path
 import pytest
 from sqlalchemy import Column, Integer, MetaData, String, Table, insert
 
-from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
-from blizzard.hub.domain.chunk.ports.work_refs import IReadChunkWorkRefsRepository
-from blizzard.hub.store import schema as s
-from blizzard.hub.store.internal import fact_families
-from blizzard.hub.store.internal.fact_families import ephemeral_tables
 from tests.support.chunk_world import every_branch, hub_with_graph
 from tests.support.scaffolding import HubHarness, stamp
+from winter_fleet.hub.domain.chunk.ports.record import IReadChunkRecordRepository
+from winter_fleet.hub.domain.chunk.ports.work_refs import IReadChunkWorkRefsRepository
+from winter_fleet.hub.store import schema as s
+from winter_fleet.hub.store.internal import fact_families
+from winter_fleet.hub.store.internal.fact_families import ephemeral_tables
 
 _md = MetaData()
 _STAND_IN = Table(

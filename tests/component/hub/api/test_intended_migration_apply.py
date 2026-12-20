@@ -12,9 +12,9 @@ from typing import Any
 
 import httpx2
 
-from blizzard.hub.domain.chunk.ports.decisions import IReadChunkDecisionsRepository
-from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
 from tests.support.scaffolding import HubHarness, build_hub, pointer_token, report_lease
+from winter_fleet.hub.domain.chunk.ports.decisions import IReadChunkDecisionsRepository
+from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
 
 _POINTER = {"source": "default", "ref": "9"}
 

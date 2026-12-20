@@ -9,7 +9,7 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Protocol
 
-from blizzard.foundation.roles import domain_model
+from winter_fleet.foundation.roles import domain_model
 
 
 class DiskFloorMove(StrEnum):

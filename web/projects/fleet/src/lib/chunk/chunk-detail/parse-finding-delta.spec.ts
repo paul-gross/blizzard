@@ -69,7 +69,7 @@ describe('parseFindingDelta', () => {
         scope: 'runner-daemon',
         revisions: { blizzard: '05eb39ec5' },
         measurement: '225 Python files swept',
-        ground_swept: 'src/blizzard/runner/',
+        ground_swept: 'src/winter_fleet/runner/',
         method: 'Per-rule mechanical detection',
         gates_treated_as_out_of_range: 'tests/guards/test_layering.py',
         swept_clean: 'bzh:domain-core',

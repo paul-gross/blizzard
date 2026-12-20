@@ -9,23 +9,23 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.hub.domain.runners.host import (
+from tests.support.scaffolding import build_hub, hub_store_connections
+from winter_fleet.hub.domain.runners.host import (
     Host,
     HostAddition,
     HostLifecycleConflict,
     HostLifecycleFact,
     RunnerNotUnderHost,
 )
-from blizzard.hub.domain.runners.lifecycle_version import HostLifecycleVersion
-from blizzard.hub.domain.runners.registration import (
+from winter_fleet.hub.domain.runners.lifecycle_version import HostLifecycleVersion
+from winter_fleet.hub.domain.runners.registration import (
     RunnerAddition,
     RunnerLifecycleConflict,
     RunnerRegistration,
 )
-from blizzard.hub.store.internal.host_registry_store import HostRegistryStore
-from blizzard.hub.store.internal.runner_registry_store import RunnerRegistryStore
-from blizzard.hub.store.transactions import HubTransactions
-from tests.support.scaffolding import build_hub, hub_store_connections
+from winter_fleet.hub.store.internal.host_registry_store import HostRegistryStore
+from winter_fleet.hub.store.internal.runner_registry_store import RunnerRegistryStore
+from winter_fleet.hub.store.transactions import HubTransactions
 
 _AT = datetime(2026, 11, 1, tzinfo=UTC)
 _V0 = HostLifecycleVersion("hs_a", 0)

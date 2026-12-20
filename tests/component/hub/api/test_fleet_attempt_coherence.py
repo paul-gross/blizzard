@@ -12,7 +12,6 @@ from typing import Any
 
 from sqlalchemy import Table
 
-from blizzard.hub.store import schema as s
 from tests.support.scaffolding import (
     HubHarness,
     build_hub,
@@ -22,6 +21,7 @@ from tests.support.scaffolding import (
     report_lease,
     report_question,
 )
+from winter_fleet.hub.store import schema as s
 
 _YAML = """
 name: default-delivery

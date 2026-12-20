@@ -2,9 +2,9 @@
 
 from pathlib import Path
 
-from blizzard.foundation.settings_record.vocabulary import Change
-from blizzard.hub.api.auth_session import TENANT_HEADER
 from tests.support.scaffolding import build_hub, default_tenant
+from winter_fleet.foundation.settings_record.vocabulary import Change
+from winter_fleet.hub.api.auth_session import TENANT_HEADER
 
 
 def test_cap_edit_reaches_every_open_tenant(tmp_path: Path) -> None:

@@ -14,22 +14,6 @@ from unittest.mock import Mock
 
 import pytest
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.runner.harness.adapter import WorkerHandle
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.harness_set import (
-    HarnessAssemblyKey,
-    HarnessSet,
-    HarnessSets,
-    JudgeInvocation,
-    WorkerInvocation,
-)
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.harness.registry import HarnessBinding, HarnessRegistry
-from blizzard.runner.harness.session_settings import SessionEnvironment, SessionSettings
-from blizzard.runner.leases.model import Lease, NewLease
-from blizzard.runner.lifecycle.judgement.judgement import Judgement, KnownElicitation
-from blizzard.runner.loop.context import LoopContext
 from tests.support.runner_fakes import (
     FakeHarness,
     FakeHub,
@@ -43,6 +27,22 @@ from tests.support.runner_fakes import (
     with_harness_sets,
 )
 from tests.support.runner_mint import new_mint
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.runner.harness.adapter import WorkerHandle
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.harness_set import (
+    HarnessAssemblyKey,
+    HarnessSet,
+    HarnessSets,
+    JudgeInvocation,
+    WorkerInvocation,
+)
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.harness.registry import HarnessBinding, HarnessRegistry
+from winter_fleet.runner.harness.session_settings import SessionEnvironment, SessionSettings
+from winter_fleet.runner.leases.model import Lease, NewLease
+from winter_fleet.runner.lifecycle.judgement.judgement import Judgement, KnownElicitation
+from winter_fleet.runner.loop.context import LoopContext
 
 _NOW = datetime(2026, 7, 13, 12, 0, 0, tzinfo=UTC)
 _HANDLE = WorkerHandle(session_id="sess-a", pid=100, process_start_time="start-100", pgid=100)

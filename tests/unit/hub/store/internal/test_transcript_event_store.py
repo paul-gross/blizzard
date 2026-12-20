@@ -18,14 +18,6 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.sql import ClauseElement, visitors
 from sqlalchemy.sql.elements import TextClause
 
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.hub.domain.observability.analytics.events import SegmentProvenance, TranscriptEvent
-from blizzard.hub.domain.observability.transcripts import TranscriptSlice
-from blizzard.hub.store import schema as s
-from blizzard.hub.store.internal import transcript_event_store as store_module
-from blizzard.hub.store.internal.transcript_event_store import TranscriptEventStore
-from blizzard.hub.store.scoped import ScopedStatements
-from blizzard.hub.tenancy import StoreScope, TenantId
 from tests.support.factory_fields import TranscriptSliceFields
 from tests.support.scaffolding import (
     SeedingTranscriptSegmentStore,
@@ -36,6 +28,14 @@ from tests.support.scaffolding import (
     seed_chunk,
     seed_graph,
 )
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.hub.domain.observability.analytics.events import SegmentProvenance, TranscriptEvent
+from winter_fleet.hub.domain.observability.transcripts import TranscriptSlice
+from winter_fleet.hub.store import schema as s
+from winter_fleet.hub.store.internal import transcript_event_store as store_module
+from winter_fleet.hub.store.internal.transcript_event_store import TranscriptEventStore
+from winter_fleet.hub.store.scoped import ScopedStatements
+from winter_fleet.hub.tenancy import StoreScope, TenantId
 
 _STMTS = ScopedStatements(StoreScope(TenantId("ten_transcripts")))
 

@@ -1,4 +1,4 @@
-"""``blizzard runner init`` over a host directory (component tier): the host it registers — kept by a held host token
+"""``winter-fleet runner init`` over a host directory (component tier): the host it registers — kept by a held host token
 the hub knows, added otherwise, and added again with every runner when the hub forgot it — and each runner it joins
 under that host, written into the host file by its hub id, its token under the variable its name derives, and its
 identity row into the store — each write completed by running init again after a crash between them."""
@@ -15,22 +15,6 @@ from pathlib import Path
 import pytest
 from click.testing import Result
 
-from blizzard.cli.main import blizzard
-from blizzard.foundation.clock import SystemClock
-from blizzard.foundation.runner_token_names import HOST_TOKEN_VARIABLE
-from blizzard.foundation.secrets.sealing import SealedValue
-from blizzard.foundation.settings_record.vocabulary import Entry
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.runner.config import ProjectBinding
-from blizzard.runner.host_config import runner_toml, scaffold_runner
-from blizzard.runner.host_file import append_runner
-from blizzard.runner.host_layout import HostLayout
-from blizzard.runner.hosting.model import RunnerAdmission
-from blizzard.runner.hub.client import TokenIdentity
-from blizzard.runner.hub.identity import RunnerIdentity
-from blizzard.runner.hub.token_file import ENV_FILENAME
-from blizzard.runner.runtime import sqlite_store_file
-from blizzard.runner.store.wiring import build_host_stores
 from tests.support.config_inputs import STRICT, load_host_config
 from tests.support.host_files import TEST_WORKSPACE_ID, load_runner_config
 from tests.support.host_seed import seed_runners
@@ -40,6 +24,22 @@ from tests.support.runner_fakes import runner_store_errors
 from tests.support.runner_init_fakes import FakeInitHub, FakeTokenIdentityReader, init_runner
 from tests.support.runner_settings_store import runner_settings_store
 from tests.support.session_store_fakes import InMemorySessionStore
+from winter_fleet.cli.main import blizzard
+from winter_fleet.foundation.clock import SystemClock
+from winter_fleet.foundation.runner_token_names import HOST_TOKEN_VARIABLE
+from winter_fleet.foundation.secrets.sealing import SealedValue
+from winter_fleet.foundation.settings_record.vocabulary import Entry
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.runner.config import ProjectBinding
+from winter_fleet.runner.host_config import runner_toml, scaffold_runner
+from winter_fleet.runner.host_file import append_runner
+from winter_fleet.runner.host_layout import HostLayout
+from winter_fleet.runner.hosting.model import RunnerAdmission
+from winter_fleet.runner.hub.client import TokenIdentity
+from winter_fleet.runner.hub.identity import RunnerIdentity
+from winter_fleet.runner.hub.token_file import ENV_FILENAME
+from winter_fleet.runner.runtime import sqlite_store_file
+from winter_fleet.runner.store.wiring import build_host_stores
 
 _HUB = "http://hub.test:8421"
 
@@ -238,7 +238,7 @@ def test_init_holding_another_runners_token_over_a_store_naming_one_refuses_when
 
     assert refused.exit_code != 0
     assert "rn_init1" in refused.output and "rn_other" in refused.output
-    assert f"`blizzard runner store reset {root}`" in refused.output
+    assert f"`winter-fleet runner store reset {root}`" in refused.output
     assert "restore the token of rn_init1" in refused.output
     assert "dropping every fact below the hub's high-water mark" in refused.output
     assert _files(root) == before

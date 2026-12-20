@@ -6,9 +6,6 @@ from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
 from pytest import MonkeyPatch
 
-from blizzard.cli.config_inputs import packaged_flag_registry
-from blizzard.hub.api import project_params
-from blizzard.hub.app import create_app_for_export
 from tests.support.handler_applicability import (
     applicability_failures,
     dispatch_diagnostic,
@@ -25,6 +22,9 @@ from tests.support.runner_refusal_discovery import (
     route_inventory,
     runner_boundary,
 )
+from winter_fleet.cli.config_inputs import packaged_flag_registry
+from winter_fleet.hub.api import project_params
+from winter_fleet.hub.app import create_app_for_export
 
 
 def _callback() -> str:
@@ -267,7 +267,7 @@ def test_changed_handler_dependency_requires_review(monkeypatch: MonkeyPatch) ->
     def replacement(*args: object, **kwargs: object) -> None:
         pass
 
-    replacement.__module__ = "blizzard.hub.api.problems"
+    replacement.__module__ = "winter_fleet.hub.api.problems"
     monkeypatch.setattr(project_params, "project_ref", replacement)
     changed = handler_inventory(app)
     failures = applicability_failures({("GET", "/one")}, changed, {("GET", "/one"): original})
@@ -275,8 +275,8 @@ def test_changed_handler_dependency_requires_review(monkeypatch: MonkeyPatch) ->
 
 
 def test_referenced_callback_change_requires_review(monkeypatch: MonkeyPatch) -> None:
-    monkeypatch.setattr(_callback, "__module__", "blizzard.test_callbacks")
-    monkeypatch.setattr(_replacement_callback, "__module__", "blizzard.test_callbacks")
+    monkeypatch.setattr(_callback, "__module__", "winter_fleet.test_callbacks")
+    monkeypatch.setattr(_replacement_callback, "__module__", "winter_fleet.test_callbacks")
     app = FastAPI()
     app.add_exception_handler(ValueError, _callback_handler)
     original = handler_inventory(app)

@@ -10,19 +10,19 @@ from pathlib import Path
 import pytest
 from click.testing import CliRunner
 
-from blizzard.runner.cli import runner as runner_group
-from blizzard.runner.harness.claude_code.ambient import (
+from tests.support.child_launch import version_probe
+from tests.support.host_files import declare_test_workspace
+from tests.support.runner_init_fakes import init_runner
+from winter_fleet.runner.cli import runner as runner_group
+from winter_fleet.runner.harness.claude_code.ambient import (
     BYPASS_PERMISSIONS,
     AmbientSources,
     SettingsScope,
     detect_ambient_conflicts,
     user_config_dir,
 )
-from blizzard.runner.harness.claude_code.health import ClaudeCodeHealthProbe
-from blizzard.runner.harness.health import HarnessHealthCause, HarnessHealthEvidence, evaluate_harness_health
-from tests.support.child_launch import version_probe
-from tests.support.host_files import declare_test_workspace
-from tests.support.runner_init_fakes import init_runner
+from winter_fleet.runner.harness.claude_code.health import ClaudeCodeHealthProbe
+from winter_fleet.runner.harness.health import HarnessHealthCause, HarnessHealthEvidence, evaluate_harness_health
 
 _SECRET = "sentinel-secret-value"
 
@@ -140,7 +140,7 @@ def test_status_names_the_conflicting_file_and_key_without_contents(
     assert init_runner().invoke(runner_group, ["init", str(runtime)]).exit_code == 0
     declare_test_workspace(runtime)
     managed = _write(tmp_path / "managed-settings.json", {"allowManagedHooksOnly": True, "note": _SECRET})
-    monkeypatch.setattr("blizzard.runner.harness.claude_code.ambient_conflicts.MANAGED_SETTINGS_PATHS", (managed,))
+    monkeypatch.setattr("winter_fleet.runner.harness.claude_code.ambient_conflicts.MANAGED_SETTINGS_PATHS", (managed,))
 
     result = CliRunner().invoke(runner_group, ["harness", "status", "--dir", str(runtime)])
 

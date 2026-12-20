@@ -13,11 +13,11 @@ from datetime import datetime
 from pathlib import Path
 from typing import cast
 
-from blizzard.hub.domain.chunk.flow_writes import LeverWrite
-from blizzard.hub.domain.chunk.ports.movement import IReadChunkMovementRepository
-from blizzard.hub.domain.kernel.transactions import LockedTransaction
-from blizzard.hub.store.internal.chunk_movement_store import ChunkMovementStore
 from tests.support.scaffolding import build_hub, ingest
+from winter_fleet.hub.domain.chunk.flow_writes import LeverWrite
+from winter_fleet.hub.domain.chunk.ports.movement import IReadChunkMovementRepository
+from winter_fleet.hub.domain.kernel.transactions import LockedTransaction
+from winter_fleet.hub.store.internal.chunk_movement_store import ChunkMovementStore
 
 
 def _claim_body(chunk_id: str, runner: str = "r1") -> dict[str, object]:

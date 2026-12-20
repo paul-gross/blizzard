@@ -9,14 +9,14 @@ from pathlib import Path
 
 from sqlalchemy import Connection, Engine, insert
 
-from blizzard.hub.domain.config.repositories import RepositoryId
-from blizzard.hub.domain.config.work_sources import WorkSourceId
-from blizzard.hub.store import schema as s
-from blizzard.hub.store.internal.newest_fact import newest_fact_select
-from blizzard.hub.store.internal.repository_record_store import retirements
-from blizzard.hub.store.internal.work_source_record_store import retired_ids
-from blizzard.hub.store.scoped import statements_of
 from tests.support.scaffolding import hub_store_connections, migrate_to, stamp
+from winter_fleet.hub.domain.config.repositories import RepositoryId
+from winter_fleet.hub.domain.config.work_sources import WorkSourceId
+from winter_fleet.hub.store import schema as s
+from winter_fleet.hub.store.internal.newest_fact import newest_fact_select
+from winter_fleet.hub.store.internal.repository_record_store import retirements
+from winter_fleet.hub.store.internal.work_source_record_store import retired_ids
+from winter_fleet.hub.store.scoped import statements_of
 
 _T0 = datetime(2026, 1, 1, tzinfo=UTC)
 

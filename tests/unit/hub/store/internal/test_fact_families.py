@@ -3,9 +3,9 @@ projection reads exactly what the registry says it carries."""
 
 from __future__ import annotations
 
-from blizzard.hub.store import schema as s
-from blizzard.hub.store.internal import chunk_events_store, chunk_fact_loading, corpus_rows, env_timeline_store
-from blizzard.hub.store.internal.fact_families import EXCLUDED, FACT_TABLES, Projection, families, tables
+from winter_fleet.hub.store import schema as s
+from winter_fleet.hub.store.internal import chunk_events_store, chunk_fact_loading, corpus_rows, env_timeline_store
+from winter_fleet.hub.store.internal.fact_families import EXCLUDED, FACT_TABLES, Projection, families, tables
 
 
 def _chunk_keyed() -> set[str]:

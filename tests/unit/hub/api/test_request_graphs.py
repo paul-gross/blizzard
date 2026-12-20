@@ -6,9 +6,9 @@ from __future__ import annotations
 from dataclasses import dataclass, field, replace
 from typing import Any, cast
 
-from blizzard.hub.api.request_graphs import RequestGraphs
-from blizzard.hub.domain.graph.model import Graph, IReadGraphRepository
 from tests.support.completion_facts import DELIVERY, GRAPH
+from winter_fleet.hub.api.request_graphs import RequestGraphs
+from winter_fleet.hub.domain.graph.model import Graph, IReadGraphRepository
 
 
 @dataclass

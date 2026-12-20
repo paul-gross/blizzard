@@ -8,12 +8,12 @@ from pathlib import Path
 from dishka.integrations.fastapi import FromDishka, inject_sync
 from fastapi.testclient import TestClient
 
-from blizzard.runner.config import RunnerConfig
-from blizzard.runner.route_paths import runner_prefix
-from blizzard.runner.stores import IRunnerBinding
 from tests.support.config_inputs import create_runner_app
 from tests.support.runner_client import sole_runner_id
 from tests.support.runner_probe import PROBE_PATH, mount_runner_probe
+from winter_fleet.runner.config import RunnerConfig
+from winter_fleet.runner.route_paths import runner_prefix
+from winter_fleet.runner.stores import IRunnerBinding
 
 
 @inject_sync

@@ -7,15 +7,15 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.auth_core import Role
-from blizzard.hub.api.analytics import EventScopeFilters, ScopeFilters, ndjson_lines
-from blizzard.hub.domain.kernel.pagination import encode_cursor
-from blizzard.hub.domain.observability.analytics.derivation import EventDerivationReconciler
-from blizzard.hub.domain.observability.analytics.extraction import EXTRACTOR_VERSION
-from blizzard.hub.domain.observability.analytics.queries import IReadAnalyticsEventQueries
 from tests.support.analytics_events_world import record_transcript, seeded_hub, tool_turn
 from tests.support.hub_request_auth import cookie, ingest_chunk, seed_enrolled
 from tests.support.scaffolding import build_hub, seed_session, seed_user
+from winter_fleet.auth_core import Role
+from winter_fleet.hub.api.analytics import EventScopeFilters, ScopeFilters, ndjson_lines
+from winter_fleet.hub.domain.kernel.pagination import encode_cursor
+from winter_fleet.hub.domain.observability.analytics.derivation import EventDerivationReconciler
+from winter_fleet.hub.domain.observability.analytics.extraction import EXTRACTOR_VERSION
+from winter_fleet.hub.domain.observability.analytics.queries import IReadAnalyticsEventQueries
 
 #: Every route this module holds to the auth triad — one list, three sweeps over it.
 _ROUTES = [

@@ -76,8 +76,8 @@ case "$1" in
   venv)
     for last; do :; done
     mkdir -p "$last/bin"
-    printf '#!/usr/bin/env bash\\necho "blizzard, version %s"\\n' "$STUB_REPORTED_VERSION" > "$last/bin/blizzard"
-    chmod +x "$last/bin/blizzard" ;;
+    printf '#!/usr/bin/env bash\\necho "%s, version %s"\\n' "$STUB_DIST" "$STUB_REPORTED_VERSION" > "$last/bin/$STUB_DIST"
+    chmod +x "$last/bin/$STUB_DIST" ;;
   pip) [ -z "${STUB_FAIL_SYNC:-}" ] || exit 1 ;;
 esac
 """
@@ -105,7 +105,7 @@ _TARGETS = ("x86_64-unknown-linux-musl", "aarch64-unknown-linux-musl", "x86_64-a
 _CLIENTS = tuple(f"{role}-{target}.tar.xz" for target in _TARGETS for role in ("winter-hub", "winter-runner"))
 _PIN = """\
 schema = {schema}
-launcher = "0.9.0"
+{publisher}launcher = "0.9.0"
 source_sha = "{sha}"
 run = "https://github.com/c5xlabs/winter/actions/runs/1"
 offline = true
@@ -115,8 +115,9 @@ offline = true
 
 
 class _Release:
-    def __init__(self, root: Path, version: str = _VERSION) -> None:
+    def __init__(self, root: Path, version: str = _VERSION, dist: str = "blizzard") -> None:
         self.version = version
+        self.dist = dist
         self.pep440 = version.replace("-rc.", "rc")
         self.dir = root / "stub"
         self.files = self.dir / "files"
@@ -138,12 +139,13 @@ class _Release:
         (self.dir / "index.json").write_bytes(index)
         self.digest = "sha256:" + _sha(index)
 
-        wheel = f"blizzard-{self.pep440}-py3-none-any.whl"
+        wheel = f"{dist.replace('-', '_')}-{self.pep440}-py3-none-any.whl"
         (self.files / wheel).write_bytes(b"wheel")
-        project = f"blizzard @ https://github.com/{_REPO}/releases/download/v{version}/{wheel} --hash=sha256:{_sha(b'wheel')}\n"
-        (self.files / f"blizzard-{version}-requirements.txt").write_text("dep==1 --hash=sha256:00\n" + project)
-        (self.files / f"blizzard-{version}-requirements-pg.txt").write_text("dep==1 --hash=sha256:00\n" + project)
-        (self.files / f"blizzard-{version}.spdx.json").write_text("{}")
+        address = f"https://github.com/{_REPO}/releases/download/v{version}/{wheel}"
+        project = f"{dist} @ {address} --hash=sha256:{_sha(b'wheel')}\n"
+        (self.files / f"{dist}-{version}-requirements.txt").write_text("dep==1 --hash=sha256:00\n" + project)
+        (self.files / f"{dist}-{version}-requirements-pg.txt").write_text("dep==1 --hash=sha256:00\n" + project)
+        (self.files / f"{dist}-{version}.spdx.json").write_text("{}")
         (self.files / f"blizzard-hub-{version}-linux-amd64.spdx.json").write_text("{}")
         (self.files / f"blizzard-hub-{version}-linux-arm64.spdx.json").write_text("{}")
         (self.files / f"blizzard-hub-{version}-image.txt").write_text(
@@ -166,6 +168,7 @@ class _Release:
             "STUB_PYTHON": sys.executable,
             "STUB_TAG_DIGEST": self.digest,
             "STUB_REPORTED_VERSION": self.pep440,
+            "STUB_DIST": dist,
             "STUB_ATTEST_REPO": _REPO,
             "STUB_ATTEST_IDENTITY": f"https://github.com/{_REPO}/.github/workflows/release.yml@refs/tags/v{version}",
             "STUB_ATTEST_SOURCE": _SOURCE,
@@ -183,10 +186,18 @@ class _Release:
             )
         (self.dir / "tree.json").write_text(json.dumps({"sha": _ROOT_TREE, "tree": entries, "truncated": truncated}))
 
-    def mark(self, schema: object = 1, *, clients: bool = True, entry: dict[str, object] | None = None) -> None:
+    def mark(
+        self,
+        schema: object = 1,
+        *,
+        publisher: str | None = None,
+        clients: bool = True,
+        entry: dict[str, object] | None = None,
+    ) -> None:
         """Make the tagged tree carry the pin file and, unless told otherwise, every client file."""
         self.tree(marker=entry or {})
-        pin = _PIN.format(schema=schema, sha="3" * 40, sha64="4" * 64).encode()
+        named = f'publisher = "{publisher}"\n' if publisher else ""
+        pin = _PIN.format(schema=schema, publisher=named, sha="3" * 40, sha64="4" * 64).encode()
         (self.dir / "blob.json").write_text(
             json.dumps({"sha": _MARKER_BLOB, "encoding": "base64", "content": base64.encodebytes(pin).decode()})
         )
@@ -528,7 +539,30 @@ def test_a_marker_of_the_wrong_type_or_mode_fails(release: _Release, entry: dict
     assert "fleet-cli-release.toml" in result.stderr
 
 
-@pytest.mark.parametrize("schema", [2, 0, '"1"'])
+def test_a_release_naming_its_publisher_is_held_to_the_winter_fleet_names(tmp_path: Path) -> None:
+    release = _Release(tmp_path, dist="winter-fleet")
+    release.mark(schema=2, publisher=_REPO)
+    result = release.run(_TAG)
+    assert result.returncode == 0, result.stderr
+
+
+def test_a_release_naming_its_publisher_is_refused_the_former_names(release: _Release) -> None:
+    release.mark(schema=2, publisher=_REPO)
+    result = release.run(_TAG)
+    assert result.returncode == 1
+    assert f"winter_fleet-{_VERSION}-py3-none-any.whl" in result.stderr
+
+
+@pytest.mark.parametrize("publisher", [None, "someone/else"])
+def test_an_unknown_publisher_fails_before_any_signature(release: _Release, publisher: str | None) -> None:
+    release.mark(schema=2, publisher=publisher)
+    result = release.run(_TAG)
+    assert result.returncode == 1
+    assert "FAIL [tagged tree]" in result.stderr and "publisher" in result.stderr
+    assert not any(c.startswith(("cosign", "gh attestation verify oci")) for c in release.calls())
+
+
+@pytest.mark.parametrize("schema", [3, 0, '"1"'])
 def test_an_unknown_marker_schema_fails_before_choosing_a_publisher(release: _Release, schema: object) -> None:
     release.mark(schema=schema)
     result = release.run(_TAG)

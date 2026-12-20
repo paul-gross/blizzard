@@ -15,29 +15,6 @@ from typing import Any
 import pytest
 import sqlalchemy as sa
 
-from blizzard.hub.domain.tenancy.administration import DEFAULT_PROJECT_SLUG
-from blizzard.hub.store import schema as s
-from blizzard.runner.harness.adapter import WorkerHandle
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.harness.opencode.section import OPENCODE_HARNESS_ID
-from blizzard.runner.harness.registry import HarnessBinding, HarnessRegistry
-from blizzard.runner.hub.chunk_status_cache import IChunkViews, ReadThroughChunkViews
-from blizzard.runner.hub.client import HubClientError
-from blizzard.runner.hub.identity import RunnerIdentityHolder
-from blizzard.runner.hub.internal.http_hub import HttpHubClient
-from blizzard.runner.leases.internal.worker_stdout_files import WorkerStdoutFiles
-from blizzard.runner.leases.model import NewLease
-from blizzard.runner.lifecycle.env_release import EnvironmentRelease
-from blizzard.runner.lifecycle.judgement.internal.elicitation_files import ElicitationFiles
-from blizzard.runner.lifecycle.session import HarnessSelector, SessionResolver
-from blizzard.runner.lifecycle.shell_runs import ShellRuns
-from blizzard.runner.loop.context import LoopConfig, LoopContext
-from blizzard.runner.loop.steps import Advance, Fill, Pull
-from blizzard.runner.operator.requeue import RequeueScope, RequeueService
-from blizzard.runner.process.internal.worker_scratch_dirs import WorkerScratchDirs
-from blizzard.runner.usage.recorder import UsageRecorder
-from blizzard.wire.chunk_asks import ChunkNotesSource
 from tests.support.child_launch import CHECKS
 from tests.support.runner_fakes import (
     FIXTURE_PROJECT_ID,
@@ -59,6 +36,29 @@ from tests.support.runner_fakes import (
 from tests.support.runner_mint import new_mint
 from tests.support.runner_units import bound_runner_id, pause_service_over
 from tests.support.scaffolding import HubHarness, build_hub, chunk_rows, hub_scoped, pointer_token, report_lease
+from winter_fleet.hub.domain.tenancy.administration import DEFAULT_PROJECT_SLUG
+from winter_fleet.hub.store import schema as s
+from winter_fleet.runner.harness.adapter import WorkerHandle
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.harness.opencode.section import OPENCODE_HARNESS_ID
+from winter_fleet.runner.harness.registry import HarnessBinding, HarnessRegistry
+from winter_fleet.runner.hub.chunk_status_cache import IChunkViews, ReadThroughChunkViews
+from winter_fleet.runner.hub.client import HubClientError
+from winter_fleet.runner.hub.identity import RunnerIdentityHolder
+from winter_fleet.runner.hub.internal.http_hub import HttpHubClient
+from winter_fleet.runner.leases.internal.worker_stdout_files import WorkerStdoutFiles
+from winter_fleet.runner.leases.model import NewLease
+from winter_fleet.runner.lifecycle.env_release import EnvironmentRelease
+from winter_fleet.runner.lifecycle.judgement.internal.elicitation_files import ElicitationFiles
+from winter_fleet.runner.lifecycle.session import HarnessSelector, SessionResolver
+from winter_fleet.runner.lifecycle.shell_runs import ShellRuns
+from winter_fleet.runner.loop.context import LoopConfig, LoopContext
+from winter_fleet.runner.loop.steps import Advance, Fill, Pull
+from winter_fleet.runner.operator.requeue import RequeueScope, RequeueService
+from winter_fleet.runner.process.internal.worker_scratch_dirs import WorkerScratchDirs
+from winter_fleet.runner.usage.recorder import UsageRecorder
+from winter_fleet.wire.chunk_asks import ChunkNotesSource
 
 _POINTER = {"source": "default", "ref": "38"}
 _HANDLE = WorkerHandle(session_id="sess-a", pid=100, process_start_time="start-100", pgid=100)

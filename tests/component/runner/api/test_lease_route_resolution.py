@@ -13,25 +13,6 @@ import httpx2
 import pytest
 from fastapi.testclient import TestClient
 
-from blizzard.foundation.artifacts import ArtifactKind
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.tokens import TokenHash
-from blizzard.runner.api.app_roles import HubProxyClient
-from blizzard.runner.composition import runner_lease_service
-from blizzard.runner.config import RunnerConfig
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.host_settings_reader import HostSettingsReader
-from blizzard.runner.hub.identity import ICurrentRunnerIdentity, RunnerIdentity, RunnerIdentityHolder
-from blizzard.runner.leases.activity import LocalLeaseService
-from blizzard.runner.leases.model import NewLease
-from blizzard.runner.lifecycle.artifacts import PinnedGraphArtifact
-from blizzard.runner.operator.attachments import AttachmentService
-from blizzard.runner.process.internal.linux_process_probe import LinuxProcessProbe
-from blizzard.runner.route_paths import runner_prefix
-from blizzard.runner.transcripts.archived_repository import ArchivedTranscript
-from blizzard.runner.transcripts.repository import Transcript
-from blizzard.runner.transcripts.service import TranscriptService
 from tests.support.config_inputs import create_runner_app
 from tests.support.liveness_cutoffs import HUNG_AFTER
 from tests.support.runner_client import runner_client
@@ -47,6 +28,25 @@ from tests.support.runner_fakes import (
     single_workspace,
 )
 from tests.support.runner_mint import new_mint
+from winter_fleet.foundation.artifacts import ArtifactKind
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.tokens import TokenHash
+from winter_fleet.runner.api.app_roles import HubProxyClient
+from winter_fleet.runner.composition import runner_lease_service
+from winter_fleet.runner.config import RunnerConfig
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.host_settings_reader import HostSettingsReader
+from winter_fleet.runner.hub.identity import ICurrentRunnerIdentity, RunnerIdentity, RunnerIdentityHolder
+from winter_fleet.runner.leases.activity import LocalLeaseService
+from winter_fleet.runner.leases.model import NewLease
+from winter_fleet.runner.lifecycle.artifacts import PinnedGraphArtifact
+from winter_fleet.runner.operator.attachments import AttachmentService
+from winter_fleet.runner.process.internal.linux_process_probe import LinuxProcessProbe
+from winter_fleet.runner.route_paths import runner_prefix
+from winter_fleet.runner.transcripts.archived_repository import ArchivedTranscript
+from winter_fleet.runner.transcripts.repository import Transcript
+from winter_fleet.runner.transcripts.service import TranscriptService
 
 _NOW = datetime(2026, 7, 19, 12, 0, 0, tzinfo=UTC)
 _RUNNERS = ("rn_a", "rn_b")
@@ -251,7 +251,7 @@ def test_an_invalid_and_unauthorized_request_is_answered_422(
 
 
 def _not_wired(label: str) -> tuple[int, dict[str, str]]:
-    return 503, {"detail": f"{label} not wired — start via `blizzard runner host`"}
+    return 503, {"detail": f"{label} not wired — start via `winter-fleet runner host`"}
 
 
 _WRONG = {"X-Blizzard-Lease-Token": "wrong"}

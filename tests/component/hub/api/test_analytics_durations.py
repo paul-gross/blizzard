@@ -13,11 +13,6 @@ from typing import cast
 
 import pytest
 
-from blizzard.auth_core import Role
-from blizzard.foundation.migration_source import MigrationSource
-from blizzard.hub.domain.chunk.model import WorkRef, decide_close_enqueue
-from blizzard.hub.domain.chunk.ports.fence import EpochAdmission
-from blizzard.hub.domain.chunk.ports.movement import IReadChunkMovementRepository, IWriteChunkMovementRepository
 from tests.support.analytics_durations_world import complete_node, mint_chunk, seeded_hub
 from tests.support.chunk_units import chunk_unit
 from tests.support.hub_request_auth import cookie, seed_enrolled
@@ -31,6 +26,11 @@ from tests.support.scaffolding import (
     seed_session,
     seed_user,
 )
+from winter_fleet.auth_core import Role
+from winter_fleet.foundation.migration_source import MigrationSource
+from winter_fleet.hub.domain.chunk.model import WorkRef, decide_close_enqueue
+from winter_fleet.hub.domain.chunk.ports.fence import EpochAdmission
+from winter_fleet.hub.domain.chunk.ports.movement import IReadChunkMovementRepository, IWriteChunkMovementRepository
 
 #: Every route this module holds to the auth triad — one list, three sweeps over it.
 _ROUTES = ["/api/analytics/durations/nodes", "/api/analytics/durations/graphs"]

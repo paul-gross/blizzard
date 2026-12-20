@@ -18,35 +18,6 @@ import pytest
 from sqlalchemy import update
 from structlog.testing import capture_logs
 
-from blizzard.foundation.chunk_status import ChunkStatus
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.fact_kinds import ESCALATION_RECORDED, EVENT_RECORDED
-from blizzard.foundation.leases import LeaseClosureReason
-from blizzard.foundation.logging import get_logger
-from blizzard.foundation.node_steps import ApplyOutcome, SessionMode
-from blizzard.foundation.usage_kind import UsageKind
-from blizzard.runner.environments.provider import AcquiredEnvironment
-from blizzard.runner.harness.adapter import HarnessSpawnError, WorkerHandle
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.claude_code.transcript import ClaudeCodeTranscriptSource
-from blizzard.runner.harness.harness_set import HarnessAssemblyKey, HarnessSet, HarnessSets, WorkerInvocation
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.harness.opencode.section import OPENCODE_HARNESS_ID
-from blizzard.runner.harness.opencode.transcript.transcript_source import OpenCodeTranscriptSource
-from blizzard.runner.harness.registry import HarnessBinding, HarnessRegistry
-from blizzard.runner.harness.transcript import IHarnessTranscriptSource, TranscriptErrorFactory
-from blizzard.runner.harness.usage import UsageSample
-from blizzard.runner.hub.client import QueueEntry
-from blizzard.runner.leases.model import NewLease, WorkRefStamp
-from blizzard.runner.lifecycle.attempt import Attempt
-from blizzard.runner.lifecycle.session import HarnessSelector, SessionResolver
-from blizzard.runner.lifecycle.spawn import Spawner
-from blizzard.runner.loop.context import LoopContext
-from blizzard.runner.loop.steps import Advance, Fill, Pull
-from blizzard.runner.node_steps.chunk_state import ChunkState
-from blizzard.runner.node_steps.envelope import Envelope, GraphArtifact, ProducesSpec, RotateBounds
-from blizzard.runner.node_steps.submissions import ApplyReply, Completion
-from blizzard.runner.store.schema import leases
 from tests.support.runner_fakes import (
     FIXTURE_RUNNER_ID,
     FakeHarness,
@@ -63,6 +34,35 @@ from tests.support.runner_fakes import (
     with_harness_sets,
 )
 from tests.support.runner_mint import new_mint
+from winter_fleet.foundation.chunk_status import ChunkStatus
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.fact_kinds import ESCALATION_RECORDED, EVENT_RECORDED
+from winter_fleet.foundation.leases import LeaseClosureReason
+from winter_fleet.foundation.logging import get_logger
+from winter_fleet.foundation.node_steps import ApplyOutcome, SessionMode
+from winter_fleet.foundation.usage_kind import UsageKind
+from winter_fleet.runner.environments.provider import AcquiredEnvironment
+from winter_fleet.runner.harness.adapter import HarnessSpawnError, WorkerHandle
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.claude_code.transcript import ClaudeCodeTranscriptSource
+from winter_fleet.runner.harness.harness_set import HarnessAssemblyKey, HarnessSet, HarnessSets, WorkerInvocation
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.harness.opencode.section import OPENCODE_HARNESS_ID
+from winter_fleet.runner.harness.opencode.transcript.transcript_source import OpenCodeTranscriptSource
+from winter_fleet.runner.harness.registry import HarnessBinding, HarnessRegistry
+from winter_fleet.runner.harness.transcript import IHarnessTranscriptSource, TranscriptErrorFactory
+from winter_fleet.runner.harness.usage import UsageSample
+from winter_fleet.runner.hub.client import QueueEntry
+from winter_fleet.runner.leases.model import NewLease, WorkRefStamp
+from winter_fleet.runner.lifecycle.attempt import Attempt
+from winter_fleet.runner.lifecycle.session import HarnessSelector, SessionResolver
+from winter_fleet.runner.lifecycle.spawn import Spawner
+from winter_fleet.runner.loop.context import LoopContext
+from winter_fleet.runner.loop.steps import Advance, Fill, Pull
+from winter_fleet.runner.node_steps.chunk_state import ChunkState
+from winter_fleet.runner.node_steps.envelope import Envelope, GraphArtifact, ProducesSpec, RotateBounds
+from winter_fleet.runner.node_steps.submissions import ApplyReply, Completion
+from winter_fleet.runner.store.schema import leases
 
 _NOW = datetime(2026, 7, 28, 12, 0, tzinfo=UTC)
 _CHOICES = [("pass", "ok"), ("fail", "no")]
@@ -259,7 +259,7 @@ def _pool_leases(store: SqlAlchemyRunnerStore, chunk_id: str, session_name: str)
     """Every lease this chunk minted into ``session_name``'s pool, oldest first."""
     from sqlalchemy import select
 
-    from blizzard.runner.store import schema as s
+    from winter_fleet.runner.store import schema as s
 
     with store.engine.connect() as conn:  # a store-internal read, test-only
         rows = conn.execute(
@@ -852,7 +852,7 @@ def test_a_lease_minted_before_the_columns_reads_graph_name_and_work_refs_as_unk
 def _blank_stamps(store: SqlAlchemyRunnerStore, chunk_id: str) -> None:
     from sqlalchemy import update
 
-    from blizzard.runner.store import schema as s
+    from winter_fleet.runner.store import schema as s
 
     with store.engine.begin() as conn:  # a store-internal write, test-only
         conn.execute(

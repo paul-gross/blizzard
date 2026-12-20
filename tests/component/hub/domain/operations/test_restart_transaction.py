@@ -6,13 +6,13 @@ from typing import Any
 import pytest
 from sqlalchemy import select
 
-from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
-from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
-from blizzard.hub.domain.graph.model import IReadGraphRepository
-from blizzard.hub.domain.operations import restart as restart_module
-from blizzard.hub.domain.operations.restart import RestartService
-from blizzard.hub.store.schema import chunk_restarts
 from tests.support.scaffolding import build_hub, hub_scoped, ingest
+from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
+from winter_fleet.hub.domain.chunk.ports.record import IReadChunkRecordRepository
+from winter_fleet.hub.domain.graph.model import IReadGraphRepository
+from winter_fleet.hub.domain.operations import restart as restart_module
+from winter_fleet.hub.domain.operations.restart import RestartService
+from winter_fleet.hub.store.schema import chunk_restarts
 
 
 def test_restart_rolls_back_movement_when_gate_arrival_fails(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

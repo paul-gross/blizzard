@@ -8,10 +8,10 @@ from typing import cast
 
 import click
 
-from blizzard.runner.cli.directory import load_host
-from blizzard.runner.cli.local_root import local_root
 from exemplar.runner.cli import offline_wiring
 from exemplar.runner.cli.offline_wiring import RunnerRoster
+from winter_fleet.runner.cli.directory import load_host
+from winter_fleet.runner.cli.local_root import local_root
 
 
 @click.command("named-runners")

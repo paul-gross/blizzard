@@ -41,51 +41,6 @@ from opentelemetry.sdk.resources import Resource
 from opentelemetry.sdk.trace import ReadableSpan
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
-from blizzard.foundation.chunk_status import ChunkStatus
-from blizzard.foundation.clock import FixedClock, SystemClock, SystemMonotonicClock
-from blizzard.foundation.harness_telemetry_outcome import HarnessTelemetryOutcome
-from blizzard.foundation.node_steps import ApplyOutcome
-from blizzard.foundation.platform_tracing.handle import IPlatformTracing, build_platform_tracing
-from blizzard.foundation.platform_tracing.received import ReceivedSpan
-from blizzard.foundation.tokens import TokenHash
-from blizzard.foundation.trace_export.settings import TracingSettings
-from blizzard.foundation.trace_ids import DerivedContext, StepKey, step_root, trace_id
-from blizzard.runner.config import RunnerConfig
-from blizzard.runner.harness.adapter import WorkerHandle
-from blizzard.runner.harness.claude_code.section import ClaudeCodeSection
-from blizzard.runner.harness.wiring import combined_telemetry_plan, declared_telemetry_names, first_bindings
-from blizzard.runner.hub.identity import ICurrentRunnerIdentity, RunnerIdentity, RunnerIdentityHolder
-from blizzard.runner.hub.outbound import CompletionFacts
-from blizzard.runner.leases.model import Lease, NewLease
-from blizzard.runner.leases.worker_lease import WorkerLease
-from blizzard.runner.loop.context import LoopContext
-from blizzard.runner.loop.steps import Advance
-from blizzard.runner.loop.tick import tick
-from blizzard.runner.node_steps.chunk_state import ChunkGate, ChunkState
-from blizzard.runner.node_steps.submissions import ApplyReply, Completion, GateSubmission
-from blizzard.runner.tracing.attributes import RUNNER_ID, RUNNER_NAME
-from blizzard.runner.tracing.config import RunnerTracingConfig
-from blizzard.runner.tracing.platform import (
-    PLATFORM_INSTRUMENTATION_SCOPE,
-    PLATFORM_INSTRUMENTATION_SCOPE_VERSION,
-    TICK_STEP,
-    host_stamp,
-    identity_stamp,
-)
-from blizzard.runner.tracing.received_export import (
-    DisabledReceivedTelemetryExport,
-    IReceivedTelemetryExport,
-    build_received_telemetry_export,
-)
-from blizzard.runner.tracing.receiver import MAX_BODY_BYTES, Admission, Allowlist
-from blizzard.runner.tracing.receiver_limits import (
-    ReceiverBounds,
-    ReceiverCount,
-    ReceiverCounter,
-    SpanRateLimiter,
-)
-from blizzard.runner.tracing.receiving import ReceiverTracing, TelemetryReceiver
-from blizzard.runner.tracing.status import LeaseTraceStatusReader
 from tests.support import claude_code_telemetry
 from tests.support.config_inputs import create_runner_app
 from tests.support.declaration_seeds import buffer_completion
@@ -107,6 +62,51 @@ from tests.support.runner_fakes import (
     registered_identity,
 )
 from tests.support.runner_mint import new_mint
+from winter_fleet.foundation.chunk_status import ChunkStatus
+from winter_fleet.foundation.clock import FixedClock, SystemClock, SystemMonotonicClock
+from winter_fleet.foundation.harness_telemetry_outcome import HarnessTelemetryOutcome
+from winter_fleet.foundation.node_steps import ApplyOutcome
+from winter_fleet.foundation.platform_tracing.handle import IPlatformTracing, build_platform_tracing
+from winter_fleet.foundation.platform_tracing.received import ReceivedSpan
+from winter_fleet.foundation.tokens import TokenHash
+from winter_fleet.foundation.trace_export.settings import TracingSettings
+from winter_fleet.foundation.trace_ids import DerivedContext, StepKey, step_root, trace_id
+from winter_fleet.runner.config import RunnerConfig
+from winter_fleet.runner.harness.adapter import WorkerHandle
+from winter_fleet.runner.harness.claude_code.section import ClaudeCodeSection
+from winter_fleet.runner.harness.wiring import combined_telemetry_plan, declared_telemetry_names, first_bindings
+from winter_fleet.runner.hub.identity import ICurrentRunnerIdentity, RunnerIdentity, RunnerIdentityHolder
+from winter_fleet.runner.hub.outbound import CompletionFacts
+from winter_fleet.runner.leases.model import Lease, NewLease
+from winter_fleet.runner.leases.worker_lease import WorkerLease
+from winter_fleet.runner.loop.context import LoopContext
+from winter_fleet.runner.loop.steps import Advance
+from winter_fleet.runner.loop.tick import tick
+from winter_fleet.runner.node_steps.chunk_state import ChunkGate, ChunkState
+from winter_fleet.runner.node_steps.submissions import ApplyReply, Completion, GateSubmission
+from winter_fleet.runner.tracing.attributes import RUNNER_ID, RUNNER_NAME
+from winter_fleet.runner.tracing.config import RunnerTracingConfig
+from winter_fleet.runner.tracing.platform import (
+    PLATFORM_INSTRUMENTATION_SCOPE,
+    PLATFORM_INSTRUMENTATION_SCOPE_VERSION,
+    TICK_STEP,
+    host_stamp,
+    identity_stamp,
+)
+from winter_fleet.runner.tracing.received_export import (
+    DisabledReceivedTelemetryExport,
+    IReceivedTelemetryExport,
+    build_received_telemetry_export,
+)
+from winter_fleet.runner.tracing.receiver import MAX_BODY_BYTES, Admission, Allowlist
+from winter_fleet.runner.tracing.receiver_limits import (
+    ReceiverBounds,
+    ReceiverCount,
+    ReceiverCounter,
+    SpanRateLimiter,
+)
+from winter_fleet.runner.tracing.receiving import ReceiverTracing, TelemetryReceiver
+from winter_fleet.runner.tracing.status import LeaseTraceStatusReader
 
 #: The one refusal a missing, unknown or closed lease token meets — it never says whether a lease exists.
 _REFUSED_DETAIL = "presented token does not authorize a lease"
@@ -654,7 +654,7 @@ def test_worker_programs_keeps_another_scope_inside_the_step_and_still_drops_ano
 def test_worker_programs_caps_a_program_span_but_a_cli_span_keeps_its_declared_attributes_late_in_a_wide_span(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from blizzard.runner.tracing import receiver as otlp_receiver
+    from winter_fleet.runner.tracing import receiver as otlp_receiver
 
     admitted: list[list[str]] = []
     real_admit = otlp_receiver.admit
@@ -798,7 +798,7 @@ def test_a_non_404_lease_failure_propagates_and_an_unknown_hash_is_403(
 ) -> None:
     from fastapi import HTTPException
 
-    from blizzard.runner.api import lease_scope
+    from winter_fleet.runner.api import lease_scope
 
     handle = _handle(InMemorySpanExporter())
     with runner_client(_app(tmp_path, handle, []), raise_server_exceptions=False) as client:

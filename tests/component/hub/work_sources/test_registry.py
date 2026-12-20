@@ -16,28 +16,6 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from blizzard.hub.domain.chunk.model import WorkRef
-from blizzard.hub.domain.chunk.ports.work_sources import IWorkAnnotator, WorkAnnotateError
-from blizzard.hub.domain.chunk.status_marker import WorkStatusMarker
-from blizzard.hub.domain.config.authoring import ConfigAuthoring
-from blizzard.hub.domain.config.changes import RecordKind
-from blizzard.hub.domain.config.errors import ConfigFieldError
-from blizzard.hub.domain.config.forges import ForgeEdit, IReadForgeRepository
-from blizzard.hub.domain.config.revisions import ConfigRevisions
-from blizzard.hub.domain.config.work_sources import (
-    ConfiguredWorkSource,
-    IReadWorkSourceRepository,
-    WorkSourceEdit,
-    WorkSourceId,
-    WorkSourceSlug,
-)
-from blizzard.hub.domain.kernel.forge_refusals import AuthRefusal, ClassifiedRefusal, ForgeDiagnostic
-from blizzard.hub.domain.observability.forge_status import AnnotationReconciler
-from blizzard.hub.live_config import ConfigObjectCache
-from blizzard.hub.store.internal.config_revisions_store import ConfigRevisionsStore
-from blizzard.hub.work_sources.internal.client import WorkSourceClient
-from blizzard.hub.work_sources.registry import BuiltWorkSource, StoreWorkSourceRegistry
-from blizzard.hub.work_sources.source import IWorkSourceRegistry, WorkSourceAuthRefused, WorkSourceError
 from tests.support.config_inputs import build_hosted_hub_app, hosted_engine, init_hub
 from tests.support.registry_statements import registry_over
 from tests.support.scaffolding import (
@@ -57,6 +35,28 @@ from tests.support.work_source_registry_ops import (
     forge,
     promote,
 )
+from winter_fleet.hub.domain.chunk.model import WorkRef
+from winter_fleet.hub.domain.chunk.ports.work_sources import IWorkAnnotator, WorkAnnotateError
+from winter_fleet.hub.domain.chunk.status_marker import WorkStatusMarker
+from winter_fleet.hub.domain.config.authoring import ConfigAuthoring
+from winter_fleet.hub.domain.config.changes import RecordKind
+from winter_fleet.hub.domain.config.errors import ConfigFieldError
+from winter_fleet.hub.domain.config.forges import ForgeEdit, IReadForgeRepository
+from winter_fleet.hub.domain.config.revisions import ConfigRevisions
+from winter_fleet.hub.domain.config.work_sources import (
+    ConfiguredWorkSource,
+    IReadWorkSourceRepository,
+    WorkSourceEdit,
+    WorkSourceId,
+    WorkSourceSlug,
+)
+from winter_fleet.hub.domain.kernel.forge_refusals import AuthRefusal, ClassifiedRefusal, ForgeDiagnostic
+from winter_fleet.hub.domain.observability.forge_status import AnnotationReconciler
+from winter_fleet.hub.live_config import ConfigObjectCache
+from winter_fleet.hub.store.internal.config_revisions_store import ConfigRevisionsStore
+from winter_fleet.hub.work_sources.internal.client import WorkSourceClient
+from winter_fleet.hub.work_sources.registry import BuiltWorkSource, StoreWorkSourceRegistry
+from winter_fleet.hub.work_sources.source import IWorkSourceRegistry, WorkSourceAuthRefused, WorkSourceError
 
 # Re-exported so pytest resolves the shared `forge` fixture here; the tests request it by name.
 _FIXTURES = (forge,)

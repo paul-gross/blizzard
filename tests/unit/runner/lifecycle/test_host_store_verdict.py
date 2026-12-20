@@ -3,7 +3,7 @@ hosts none yet."""
 
 from __future__ import annotations
 
-from blizzard.runner.lifecycle.identity_check import (
+from winter_fleet.runner.lifecycle.identity_check import (
     ForeignStore,
     ForeignStoreKind,
     foreign_store_reason,

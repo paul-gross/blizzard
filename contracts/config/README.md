@@ -30,9 +30,9 @@ through the API rather than the file (such as `work source records`).
 A key of type `open table` has free-form children, such as `flags`, `hub_tokens` or an alias table; no key beneath it is
 listed. A deprecated key is still read — to refuse it, graduate it, or honor it — so it stays declared.
 
-`blizzard-export-contracts` builds the documents from each daemon's config registry (`blizzard.hub.config_keys`,
-`blizzard.runner.config_keys`), so the merge gate's `contract drift` step turns red when a registry changes without a
-regenerated document. `blizzard:config-contract` (`uv run pytest tests/guards/test_config_contract.py`) holds each
+`winter-fleet-export-contracts` builds the documents from each daemon's config registry (`winter_fleet.hub.config_keys`,
+`winter_fleet.runner.config_keys`), so the merge gate's `contract drift` step turns red when a registry changes without
+a regenerated document. `blizzard:config-contract` (`uv run pytest tests/guards/test_config_contract.py`) holds each
 committed document to its registry. A test run reads config only through those registries: an undeclared key read
 raises.
 

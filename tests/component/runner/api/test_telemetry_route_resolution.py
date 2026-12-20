@@ -12,25 +12,25 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.platform_tracing.handle import DisabledPlatformTracing
-from blizzard.foundation.tokens import TokenHash
-from blizzard.foundation.trace_export.settings import TracingSettings
-from blizzard.runner.config import RunnerConfig
-from blizzard.runner.events.broker import EventBroker
-from blizzard.runner.harness.wiring import declared_telemetry_names
-from blizzard.runner.hosting.model import HaltedRunner
-from blizzard.runner.hub.identity import ICurrentRunnerIdentity, RunnerIdentity, RunnerIdentityHolder
-from blizzard.runner.leases.model import NewLease
-from blizzard.runner.route_paths import runner_prefix
-from blizzard.runner.tracing.received_export import DisabledReceivedTelemetryExport
-from blizzard.runner.tracing.receiver_limits import ReceiverBounds, ReceiverCounter, SpanRateLimiter
-from blizzard.runner.tracing.receiving import TelemetryReceiver
-from blizzard.runner.tracing.status import LeaseTraceStatusReader
 from tests.support.config_inputs import create_runner_app
 from tests.support.runner_client import runner_client
 from tests.support.runner_fakes import SqlAlchemyRunnerStore, make_store, make_stores
 from tests.support.runner_mint import new_mint
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.platform_tracing.handle import DisabledPlatformTracing
+from winter_fleet.foundation.tokens import TokenHash
+from winter_fleet.foundation.trace_export.settings import TracingSettings
+from winter_fleet.runner.config import RunnerConfig
+from winter_fleet.runner.events.broker import EventBroker
+from winter_fleet.runner.harness.wiring import declared_telemetry_names
+from winter_fleet.runner.hosting.model import HaltedRunner
+from winter_fleet.runner.hub.identity import ICurrentRunnerIdentity, RunnerIdentity, RunnerIdentityHolder
+from winter_fleet.runner.leases.model import NewLease
+from winter_fleet.runner.route_paths import runner_prefix
+from winter_fleet.runner.tracing.received_export import DisabledReceivedTelemetryExport
+from winter_fleet.runner.tracing.receiver_limits import ReceiverBounds, ReceiverCounter, SpanRateLimiter
+from winter_fleet.runner.tracing.receiving import TelemetryReceiver
+from winter_fleet.runner.tracing.status import LeaseTraceStatusReader
 
 _NOW = datetime(2026, 7, 19, 12, 0, 0, tzinfo=UTC)
 _RUNNERS = ("rn_a", "rn_b")
@@ -206,7 +206,7 @@ def test_a_drained_runner_answers_404(two_runners: tuple[TestClient, FastAPI], m
 
 
 def _not_wired(label: str) -> tuple[int, dict[str, str]]:
-    return 503, {"detail": f"{label} not wired — start via `blizzard runner host`"}
+    return 503, {"detail": f"{label} not wired — start via `winter-fleet runner host`"}
 
 
 @pytest.mark.parametrize(

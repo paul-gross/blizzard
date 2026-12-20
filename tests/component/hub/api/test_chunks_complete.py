@@ -11,9 +11,6 @@ from pathlib import Path
 
 from sqlalchemy import func
 
-from blizzard.hub.domain.delivery.flows import FlowResource
-from blizzard.hub.store import schema as s
-from blizzard.hub.store.internal.flow_store import FlowStore
 from tests.support.scaffolding import (
     HubHarness,
     assert_all_timestamps_utc,
@@ -25,6 +22,9 @@ from tests.support.scaffolding import (
     ingest,
     report_lease,
 )
+from winter_fleet.hub.domain.delivery.flows import FlowResource
+from winter_fleet.hub.store import schema as s
+from winter_fleet.hub.store.internal.flow_store import FlowStore
 
 _POINTER = {"source": "default", "ref": "12"}
 

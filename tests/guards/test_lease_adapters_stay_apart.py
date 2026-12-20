@@ -10,7 +10,7 @@ import pytest
 
 from tests.support.repo_files import repo_root
 
-_INTERNAL = repo_root() / "src" / "blizzard" / "runner" / "store" / "internal"
+_INTERNAL = repo_root() / "src" / "winter_fleet" / "runner" / "store" / "internal"
 _FOREIGN_TABLES = frozenset({"transcript_segments", "transcript_outbound_buffer", "park_resumes"})
 #: Statement builders whose first argument is the table written.
 _STATEMENT_WRITES = frozenset({"insert", "update", "delete"})

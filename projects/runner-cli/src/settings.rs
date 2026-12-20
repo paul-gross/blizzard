@@ -399,7 +399,7 @@ fn forced_install_does_not_write_through_links() {
 
 fn prompt(i: &Input, c: &Port, action: &str) -> Result<String, Failure> {
     const SAMPLE: &str = include_str!(
-        "../../../src/blizzard/runner/harness/prompts/samples/winter/workspace-prompt.md"
+        "../../../src/winter_fleet/runner/harness/prompts/samples/winter/workspace-prompt.md"
     );
     if let Some(name) = i.arg("name").filter(|n| *n != "winter") {
         return Err(Failure::local(format!(

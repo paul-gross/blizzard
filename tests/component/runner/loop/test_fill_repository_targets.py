@@ -10,21 +10,6 @@ from collections.abc import Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 
-from blizzard.foundation.claim_denials import ClaimDenialReason
-from blizzard.foundation.clock import FixedClock
-from blizzard.runner.environments.provider import WorktreeTarget
-from blizzard.runner.environments.workspaces import WorkspaceEntry, WorkspaceRegistry
-from blizzard.runner.harness.adapter import WorkerHandle
-from blizzard.runner.hub.client import (
-    BindingDeclaration,
-    ClaimRequest,
-    IncompatibleDenial,
-    QueueEntry,
-    RouteClaimOutcome,
-)
-from blizzard.runner.lifecycle.claim import InterruptedClaims
-from blizzard.runner.loop.context import LoopConfig, LoopContext
-from blizzard.runner.loop.steps import Fill
 from tests.support.runner_fakes import (
     FIXTURE_RUNNER_ID,
     FakeHarness,
@@ -37,6 +22,21 @@ from tests.support.runner_fakes import (
     make_envelope,
     make_store,
 )
+from winter_fleet.foundation.claim_denials import ClaimDenialReason
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.runner.environments.provider import WorktreeTarget
+from winter_fleet.runner.environments.workspaces import WorkspaceEntry, WorkspaceRegistry
+from winter_fleet.runner.harness.adapter import WorkerHandle
+from winter_fleet.runner.hub.client import (
+    BindingDeclaration,
+    ClaimRequest,
+    IncompatibleDenial,
+    QueueEntry,
+    RouteClaimOutcome,
+)
+from winter_fleet.runner.lifecycle.claim import InterruptedClaims
+from winter_fleet.runner.loop.context import LoopConfig, LoopContext
+from winter_fleet.runner.loop.steps import Fill
 
 _NOW = datetime(2026, 11, 11, 12, 0, 0, tzinfo=UTC)
 _HANDLE = WorkerHandle(session_id="sess-a", pid=100, process_start_time="start-100", pgid=100)

@@ -11,15 +11,6 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.foundation.chunk_status import ChunkStatus
-from blizzard.foundation.clock import FixedClock
-from blizzard.runner.config import ConfigError, RunnerConfig
-from blizzard.runner.leases.model import NewLease
-from blizzard.runner.lifecycle.judgement.check_runner import CheckOutcome
-from blizzard.runner.lifecycle.judgement.judgement import Judgement
-from blizzard.runner.loop.context import LoopContext
-from blizzard.runner.loop.steps import Resume
-from blizzard.runner.node_steps.chunk_state import ChunkPause, ChunkState
 from tests.support.host_files import one_workspace
 from tests.support.pin_runner_loop import (
     _CHOICES,  # pyright: ignore[reportPrivateUsage]
@@ -40,6 +31,15 @@ from tests.support.runner_fakes import (
     migrated_store_at,
 )
 from tests.support.runner_mint import new_mint
+from winter_fleet.foundation.chunk_status import ChunkStatus
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.runner.config import ConfigError, RunnerConfig
+from winter_fleet.runner.leases.model import NewLease
+from winter_fleet.runner.lifecycle.judgement.check_runner import CheckOutcome
+from winter_fleet.runner.lifecycle.judgement.judgement import Judgement
+from winter_fleet.runner.loop.context import LoopContext
+from winter_fleet.runner.loop.steps import Resume
+from winter_fleet.runner.node_steps.chunk_state import ChunkPause, ChunkState
 
 
 def test_resume_parks_a_paused_chunk_whose_derived_status_hides_the_pause(tmp_path: Path) -> None:

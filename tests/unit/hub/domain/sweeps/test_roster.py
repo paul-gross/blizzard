@@ -5,11 +5,11 @@ from __future__ import annotations
 
 import pytest
 
-from blizzard.foundation.config_keys import ConfigView
-from blizzard.hub.config import ConfigError, parse_sweep_modes
-from blizzard.hub.domain.sweeps.locks import SweepInProgress, SweepLock, SweepLocks, admits
-from blizzard.hub.domain.sweeps.names import SweepMode, SweepModes, SweepName
 from tests.support.sweep_roster import A, B
+from winter_fleet.foundation.config_keys import ConfigView
+from winter_fleet.hub.config import ConfigError, parse_sweep_modes
+from winter_fleet.hub.domain.sweeps.locks import SweepInProgress, SweepLock, SweepLocks, admits
+from winter_fleet.hub.domain.sweeps.names import SweepMode, SweepModes, SweepName
 
 
 def test_each_sweep_name_knows_its_logger_segment_and_whether_one_tenant_serves_it() -> None:

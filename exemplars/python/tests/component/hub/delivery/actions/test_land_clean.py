@@ -9,21 +9,21 @@ import asyncio
 from datetime import UTC, datetime
 from types import MappingProxyType
 
-from blizzard.foundation.artifacts import ArtifactKind
-from blizzard.hub.domain.actions.declarations import GitCommits
-from blizzard.hub.domain.actions.effects import Effect, EffectResult, EffectStatus, LandingRecord, Pass
-from blizzard.hub.domain.actions.visit import LandingProject, Visit, VisitChunk, VisitNode
-from blizzard.hub.domain.artifact.model import StoredArtifact
-from blizzard.hub.domain.config.forges import ConfiguredForge, ForgeFields, ForgeId
-from blizzard.hub.domain.config.repositories import (
+from exemplar.hub.delivery.actions.land_clean import LandClean
+from tests.support.github_double import DoubleRepo, GitHubDouble, change
+from winter_fleet.foundation.artifacts import ArtifactKind
+from winter_fleet.hub.domain.actions.declarations import GitCommits
+from winter_fleet.hub.domain.actions.effects import Effect, EffectResult, EffectStatus, LandingRecord, Pass
+from winter_fleet.hub.domain.actions.visit import LandingProject, Visit, VisitChunk, VisitNode
+from winter_fleet.hub.domain.artifact.model import StoredArtifact
+from winter_fleet.hub.domain.config.forges import ConfiguredForge, ForgeFields, ForgeId
+from winter_fleet.hub.domain.config.repositories import (
     RepositoryId,
     RepositoryOutcome,
     RepositoryResolution,
     ResolvedRepository,
 )
-from blizzard.hub.forge.landing import Mergeability
-from exemplar.hub.delivery.actions.land_clean import LandClean
-from tests.support.github_double import DoubleRepo, GitHubDouble, change
+from winter_fleet.hub.forge.landing import Mergeability
 
 _WIDGET = "acme/widget"
 _GADGET = "acme/gadget"

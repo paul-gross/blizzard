@@ -2,16 +2,16 @@
 
 The column stays JSON ``TEXT`` across the change (no migration): a legacy row carries a plain
 ``list[str]``, a row minted since carries ``list[{name, kind}]``, and
-:class:`~blizzard.hub.store.internal.graph_store.ProducesColumn` normalizes both to
+:class:`~winter_fleet.hub.store.internal.graph_store.ProducesColumn` normalizes both to
 :class:`ProducesSpec`; this pins both directions plus the round trip."""
 
 from __future__ import annotations
 
 import json
 
-from blizzard.foundation.artifacts import ArtifactKind
-from blizzard.hub.domain.graph.model import ProducesSpec
-from blizzard.hub.store.internal.graph_store import PRODUCES
+from winter_fleet.foundation.artifacts import ArtifactKind
+from winter_fleet.hub.domain.graph.model import ProducesSpec
+from winter_fleet.hub.store.internal.graph_store import PRODUCES
 
 
 def test_produces_specs_reads_none_as_empty() -> None:

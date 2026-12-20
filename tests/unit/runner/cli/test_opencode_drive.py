@@ -1,4 +1,4 @@
-"""``blizzard runner opencode drive`` and ``attend`` with no managed service: ``drive`` still writes a ``failed``
+"""``winter-fleet runner opencode drive`` and ``attend`` with no managed service: ``drive`` still writes a ``failed``
 result naming the service, and a request it cannot read fails it without one; ``attend`` fails and opens nothing."""
 
 from __future__ import annotations
@@ -8,11 +8,11 @@ from pathlib import Path
 import pytest
 from click.testing import CliRunner
 
-from blizzard.runner.cli import runner as runner_group
-from blizzard.runner.harness.autonomy import Autonomy
-from blizzard.runner.harness.opencode_v2.errors import ErrorKind
-from blizzard.runner.harness.opencode_v2.request import DriveKind, DriveRequest, write_request
-from blizzard.runner.harness.opencode_v2.result import Outcome, parse_result
+from winter_fleet.runner.cli import runner as runner_group
+from winter_fleet.runner.harness.autonomy import Autonomy
+from winter_fleet.runner.harness.opencode_v2.errors import ErrorKind
+from winter_fleet.runner.harness.opencode_v2.request import DriveKind, DriveRequest, write_request
+from winter_fleet.runner.harness.opencode_v2.result import Outcome, parse_result
 
 
 def test_no_registered_service_writes_a_failed_result(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

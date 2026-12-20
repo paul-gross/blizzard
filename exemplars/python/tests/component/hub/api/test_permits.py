@@ -15,11 +15,6 @@ from alembic.migration import MigrationContext
 from alembic.operations import Operations
 from fastapi.testclient import TestClient
 
-from blizzard.auth_core import Role
-from blizzard.foundation.platform_tracing.handle import DisabledPlatformTracing
-from blizzard.hub.config import AUTH_MODE_OAUTH
-from blizzard.hub.store.errors import HubStoreConnections
-from blizzard.hub.tenancy import StoreScope
 from exemplar.hub.api import permits
 from exemplar.hub.api.permit_params import path_permit
 from exemplar.hub.domain.permits.model import IReadPermitRepository
@@ -34,6 +29,11 @@ from tests.support.scaffolding import (
     seed_session,
     seed_user,
 )
+from winter_fleet.auth_core import Role
+from winter_fleet.foundation.platform_tracing.handle import DisabledPlatformTracing
+from winter_fleet.hub.config import AUTH_MODE_OAUTH
+from winter_fleet.hub.store.errors import HubStoreConnections
+from winter_fleet.hub.tenancy import StoreScope
 
 _PERMITS = importlib.import_module("exemplar.hub.store.migrations.versions.20261015_0900_permits")
 _PERMIT_REVISION = importlib.import_module("exemplar.hub.store.migrations.versions.20261103_0900_permit_revision")

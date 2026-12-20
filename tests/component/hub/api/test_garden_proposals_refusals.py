@@ -9,13 +9,6 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.foundation.garden_proposals import GardenProposalOrigin
-from blizzard.hub.domain.graph.authoring import DefaultGraphService
-from blizzard.hub.domain.graph.lifecycle import GraphLifecycleService
-from blizzard.hub.graphs import PACKAGED as PACKAGED_GRAPHS
-from blizzard.hub.store import schema as s
-from blizzard.hub.store.internal.finding_store import FindingStore
-from blizzard.hub.store.internal.garden_proposal_store import GardenProposalStore
 from tests.support.packaged_graphs import packaged_default_yaml
 from tests.support.scaffolding import (
     HubHarness,
@@ -25,6 +18,13 @@ from tests.support.scaffolding import (
     hub_store_connections,
     stamp,
 )
+from winter_fleet.foundation.garden_proposals import GardenProposalOrigin
+from winter_fleet.hub.domain.graph.authoring import DefaultGraphService
+from winter_fleet.hub.domain.graph.lifecycle import GraphLifecycleService
+from winter_fleet.hub.graphs import PACKAGED as PACKAGED_GRAPHS
+from winter_fleet.hub.store import schema as s
+from winter_fleet.hub.store.internal.finding_store import FindingStore
+from winter_fleet.hub.store.internal.garden_proposal_store import GardenProposalStore
 
 _NOW = datetime(2026, 7, 16, 12, 0, 0, tzinfo=UTC)
 

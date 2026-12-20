@@ -7,8 +7,8 @@ from collections.abc import Sequence
 import pytest
 import sqlalchemy as sa
 
-from blizzard.runner.store.internal import transactions
-from blizzard.runner.store.scoped import RunnerStoreConnections
+from winter_fleet.runner.store.internal import transactions
+from winter_fleet.runner.store.scoped import RunnerStoreConnections
 
 
 def locked_leases(monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:

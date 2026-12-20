@@ -7,11 +7,11 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.foundation.trace_export.settings import TracingSettings
-from blizzard.runner.config import RunnerConfig
-from blizzard.runner.harness.adapter import AcquiredEnvironment, WorkerPreamble
-from blizzard.runner.harness.harness_shared import build_identity_env
-from blizzard.runner.process.child_env import AllowlistedEnv
+from winter_fleet.foundation.trace_export.settings import TracingSettings
+from winter_fleet.runner.config import RunnerConfig
+from winter_fleet.runner.harness.adapter import AcquiredEnvironment, WorkerPreamble
+from winter_fleet.runner.harness.harness_shared import build_identity_env
+from winter_fleet.runner.process.child_env import AllowlistedEnv
 
 _TRACEPARENT = "00-0d338bce0f63eb7ab7992a965d508c04-74b20379223e78cb-01"
 

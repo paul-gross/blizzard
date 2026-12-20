@@ -9,31 +9,31 @@ from fastapi.testclient import TestClient
 from httpx2 import Response
 from pydantic import BaseModel
 
-from blizzard.foundation.garden_proposals import GardenProposalOrigin
-from blizzard.hub.api.auth import RunnerAuth
-from blizzard.hub.api.auth_session import AdmittedTenant, resolve_tenant
-from blizzard.hub.open_tenants import OpenTenants
-from blizzard.hub.store.internal.garden_proposal_store import GardenProposalStore
-from blizzard.wire.auth import (
-    AuthenticationRequiredProblem,
-    AuthenticationRevokedProblem,
-    AuthenticationUnresolvedProblem,
-)
-from blizzard.wire.chunk import (
-    ChunkNotFoundProblem,
-    FindingNotInChunkProblem,
-    NoAnsweredProposalProblem,
-    NoRunContextProblem,
-)
-from blizzard.wire.problem import HubStoreUnavailableProblem
-from blizzard.wire.runner import RunnerRetiredProblem
-from blizzard.wire.tenant import TenantCredentialMismatchProblem, TenantNotFoundProblem
 from tests.support.credential_runners import seed_credential_runners
 from tests.support.direct_auth import admission_for, machine_for
 from tests.support.hub_request_auth import bearer
 from tests.support.refusal_observation import RefusalObservation, coverage_mismatches, observe_refusal
 from tests.support.scaffolding import build_hub, close_tenant, default_project, hub_store_connections
 from tests.support.store_free_process import store_free
+from winter_fleet.foundation.garden_proposals import GardenProposalOrigin
+from winter_fleet.hub.api.auth import RunnerAuth
+from winter_fleet.hub.api.auth_session import AdmittedTenant, resolve_tenant
+from winter_fleet.hub.open_tenants import OpenTenants
+from winter_fleet.hub.store.internal.garden_proposal_store import GardenProposalStore
+from winter_fleet.wire.auth import (
+    AuthenticationRequiredProblem,
+    AuthenticationRevokedProblem,
+    AuthenticationUnresolvedProblem,
+)
+from winter_fleet.wire.chunk import (
+    ChunkNotFoundProblem,
+    FindingNotInChunkProblem,
+    NoAnsweredProposalProblem,
+    NoRunContextProblem,
+)
+from winter_fleet.wire.problem import HubStoreUnavailableProblem
+from winter_fleet.wire.runner import RunnerRetiredProblem
+from winter_fleet.wire.tenant import TenantCredentialMismatchProblem, TenantNotFoundProblem
 
 
 @pytest.mark.parametrize("suffix", ["garden/findings", "findings", "findings/{finding_id}"])

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from blizzard.hub.tenancy import TenantId
+from winter_fleet.hub.tenancy import TenantId
 
 A = TenantId("ten_a")
 

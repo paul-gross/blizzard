@@ -7,14 +7,14 @@ from datetime import timedelta
 
 import pytest
 
-from blizzard.hub.delivery.actions.landing.findings import DeliveryCause, timeout_opening, unread_record
-from blizzard.hub.delivery.actions.landing.repo import LandingRun
 from tests.support.land_action_doubles import (
     _GADGET,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.land_action_doubles
     _WIDGET,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.land_action_doubles
     _Sink,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.land_action_doubles
     _visit,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.land_action_doubles
 )
+from winter_fleet.hub.delivery.actions.landing.findings import DeliveryCause, timeout_opening, unread_record
+from winter_fleet.hub.delivery.actions.landing.repo import LandingRun
 
 
 def _decided_by(cause: DeliveryCause) -> LandingRun:

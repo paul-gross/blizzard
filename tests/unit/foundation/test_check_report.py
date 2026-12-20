@@ -6,7 +6,7 @@ import json
 
 import pytest
 
-from blizzard.foundation.check_report import Report, Result, Tail
+from winter_fleet.foundation.check_report import Report, Result, Tail
 
 
 def _result(repo: str | None, code: int | None = 0) -> Result:

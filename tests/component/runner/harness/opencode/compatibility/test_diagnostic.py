@@ -31,47 +31,47 @@ from typing import Any
 import pytest
 from click.testing import CliRunner
 
-from blizzard.runner.cli import runner as runner_group
-from blizzard.runner.harness.compatibility import (
+from tests.support.child_launch import CHILDREN, tool_env
+from winter_fleet.runner.cli import runner as runner_group
+from winter_fleet.runner.harness.compatibility import (
     CompatibilityDiagnostic,
     CompatibilityProbe,
     EvidenceState,
     ProbeObservation,
     classify_observation,
 )
-from blizzard.runner.harness.opencode.compatibility import process as opencode_process
-from blizzard.runner.harness.opencode.compatibility.attach import LoopbackAttachProxyFactory
-from blizzard.runner.harness.opencode.compatibility.compaction import IOpenCodeCompactor, OpenCodeCompactionResult
-from blizzard.runner.harness.opencode.compatibility.diagnostic import run_opencode_compatibility
-from blizzard.runner.harness.opencode.compatibility.evidence import OpenCodeEvidence, OpenCodeEvidenceError
-from blizzard.runner.harness.opencode.compatibility.facts import provider_refusal
-from blizzard.runner.harness.opencode.compatibility.landlock import landlock_version
-from blizzard.runner.harness.opencode.compatibility.loopback import UrllibLoopbackTransport
-from blizzard.runner.harness.opencode.compatibility.probe import (
+from winter_fleet.runner.harness.opencode.compatibility import process as opencode_process
+from winter_fleet.runner.harness.opencode.compatibility.attach import LoopbackAttachProxyFactory
+from winter_fleet.runner.harness.opencode.compatibility.compaction import IOpenCodeCompactor, OpenCodeCompactionResult
+from winter_fleet.runner.harness.opencode.compatibility.diagnostic import run_opencode_compatibility
+from winter_fleet.runner.harness.opencode.compatibility.evidence import OpenCodeEvidence, OpenCodeEvidenceError
+from winter_fleet.runner.harness.opencode.compatibility.facts import provider_refusal
+from winter_fleet.runner.harness.opencode.compatibility.landlock import landlock_version
+from winter_fleet.runner.harness.opencode.compatibility.loopback import UrllibLoopbackTransport
+from winter_fleet.runner.harness.opencode.compatibility.probe import (
     BOUNDARY_FAULT_SUMMARY,
     INTERNAL_FAULT_SUMMARY,
     SHAPE_FAULT_SUMMARY,
     OpenCodeCompatibilityProbe,
 )
-from blizzard.runner.harness.opencode.compatibility.process import (
+from winter_fleet.runner.harness.opencode.compatibility.process import (
     IOpenCodeProcess,
     OpenCodeProcessError,
     OpenCodeProcessResult,
     OpenCodeStartedProcess,
     SubprocessOpenCodeProcess,
 )
-from blizzard.runner.harness.opencode.compatibility.scratch_config import (
+from winter_fleet.runner.harness.opencode.compatibility.scratch_config import (
     COMPACTION_INPUT,
     child_env,
     prepare_isolation,
     provision_disposable_auth,
     write_runner_config,
 )
-from blizzard.runner.harness.opencode.compatibility.scratch_git import SubprocessOpenCodeScratchGit
-from blizzard.runner.harness.opencode.compatibility.transcript import TranscriptExportSample
-from blizzard.runner.harness.opencode.shapes import OpenCodeShapeError, parse_run_jsonl
-from blizzard.runner.process.child_processes import ChildLaunchError, IPtyChild
-from tests.support.child_launch import CHILDREN, tool_env
+from winter_fleet.runner.harness.opencode.compatibility.scratch_git import SubprocessOpenCodeScratchGit
+from winter_fleet.runner.harness.opencode.compatibility.transcript import TranscriptExportSample
+from winter_fleet.runner.harness.opencode.shapes import OpenCodeShapeError, parse_run_jsonl
+from winter_fleet.runner.process.child_processes import ChildLaunchError, IPtyChild
 
 requires_landlock = pytest.mark.skipif(
     landlock_version() < 3,

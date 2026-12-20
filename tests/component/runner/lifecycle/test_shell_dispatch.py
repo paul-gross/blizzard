@@ -2,15 +2,6 @@
 
 from dataclasses import replace
 
-from blizzard.foundation.chunk_status import ChunkStatus
-from blizzard.foundation.leases import LeaseClosureReason
-from blizzard.foundation.node_steps import ApplyOutcome, SessionMode
-from blizzard.runner.harness.adapter import WorkerHandle
-from blizzard.runner.lifecycle.attempt import Attempt
-from blizzard.runner.lifecycle.drain import OutboundDrain
-from blizzard.runner.lifecycle.spawn import Environments, Spawner
-from blizzard.runner.node_steps.chunk_state import ChunkState
-from blizzard.runner.node_steps.submissions import ApplyReply, Completion
 from tests.support.declaration_seeds import buffer_completion
 from tests.support.runner_fakes import (
     FIXTURE_RUNNER_ID,
@@ -22,6 +13,15 @@ from tests.support.runner_fakes import (
     make_envelope,
     make_store,
 )
+from winter_fleet.foundation.chunk_status import ChunkStatus
+from winter_fleet.foundation.leases import LeaseClosureReason
+from winter_fleet.foundation.node_steps import ApplyOutcome, SessionMode
+from winter_fleet.runner.harness.adapter import WorkerHandle
+from winter_fleet.runner.lifecycle.attempt import Attempt
+from winter_fleet.runner.lifecycle.drain import OutboundDrain
+from winter_fleet.runner.lifecycle.spawn import Environments, Spawner
+from winter_fleet.runner.node_steps.chunk_state import ChunkState
+from winter_fleet.runner.node_steps.submissions import ApplyReply, Completion
 
 
 def test_sessionless_step_keeps_the_environment_and_agent_resume_target() -> None:

@@ -6,9 +6,9 @@ from collections.abc import Sequence
 
 import pytest
 
-from blizzard.hub.domain.config.changes import RecordKind
-from blizzard.hub.domain.config.revisions import ConfigRevisions
-from blizzard.hub.live_config import CacheKey, ConfigObjectCache
+from winter_fleet.hub.domain.config.changes import RecordKind
+from winter_fleet.hub.domain.config.revisions import ConfigRevisions
+from winter_fleet.hub.live_config import CacheKey, ConfigObjectCache
 
 
 class _Revisions:

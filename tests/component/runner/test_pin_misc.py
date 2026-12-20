@@ -12,12 +12,12 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from blizzard.auth_core import Role
-from blizzard.runner.api.app_roles import SessionSecret
-from blizzard.runner.auth.session import RunnerSession, SessionCookie
-from blizzard.runner.config import RunnerConfig
 from tests.support.child_launch import env_git
 from tests.support.config_inputs import create_runner_app
+from winter_fleet.auth_core import Role
+from winter_fleet.runner.api.app_roles import SessionSecret
+from winter_fleet.runner.auth.session import RunnerSession, SessionCookie
+from winter_fleet.runner.config import RunnerConfig
 
 
 def test_a_configured_session_secret_survives_a_restart_and_the_fallback_does_not(tmp_path: Path) -> None:

@@ -10,9 +10,6 @@ from urllib.parse import urlsplit
 import httpx2
 import pytest
 
-from blizzard.auth_core import Role
-from blizzard.hub.cli import hub as hub_group
-from blizzard.hub.forge.budget import BudgetKey, BudgetReading, ForgeBudgetLow, ForgeBudgets, ForgePriority
 from tests.support.scaffolding import (
     HubHarness,
     build_hub,
@@ -24,6 +21,9 @@ from tests.support.scaffolding import (
     seed_user,
 )
 from tests.support.worker_http import bind_stubs
+from winter_fleet.auth_core import Role
+from winter_fleet.hub.cli import hub as hub_group
+from winter_fleet.hub.forge.budget import BudgetKey, BudgetReading, ForgeBudgetLow, ForgeBudgets, ForgePriority
 
 
 @pytest.fixture

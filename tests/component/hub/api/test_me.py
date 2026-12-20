@@ -10,13 +10,6 @@ from typing import Any
 
 import pytest
 
-from blizzard.auth_core import Permission, Role
-from blizzard.hub.api.auth_session import TENANT_HEADER
-from blizzard.hub.auth.models import User
-from blizzard.hub.auth.permissions import HUB_PERMISSIONS, expand
-from blizzard.hub.config import AUTH_MODE_NONE
-from blizzard.hub.open_tenants import OpenTenants
-from blizzard.hub.tenancy import TenantId
 from tests.support.scaffolding import (
     HubHarness,
     add_tenant,
@@ -28,6 +21,13 @@ from tests.support.scaffolding import (
     seed_session,
     seed_user,
 )
+from winter_fleet.auth_core import Permission, Role
+from winter_fleet.hub.api.auth_session import TENANT_HEADER
+from winter_fleet.hub.auth.models import User
+from winter_fleet.hub.auth.permissions import HUB_PERMISSIONS, expand
+from winter_fleet.hub.config import AUTH_MODE_NONE
+from winter_fleet.hub.open_tenants import OpenTenants
+from winter_fleet.hub.tenancy import TenantId
 
 _UNKNOWN = "ten_00000000000000000000000000"
 

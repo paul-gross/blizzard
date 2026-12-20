@@ -95,7 +95,7 @@ try {
   }
   fs.writeFileSync(file, stringify(config));
   const log = fs.openSync(path.join(dir, 'runner.log'), 'w', 0o600);
-  candidate = spawn(path.join(root, '.venv/bin/blizzard'), ['runner', 'host', '--dir', host, '--host', '127.0.0.1', '--port', port], { cwd: root, env, detached: true, stdio: ['ignore', log, log] });
+  candidate = spawn(path.join(root, '.venv/bin/winter-fleet'), ['runner', 'host', '--dir', host, '--host', '127.0.0.1', '--port', port], { cwd: root, env, detached: true, stdio: ['ignore', log, log] });
   fs.closeSync(log);
   const exited = wait(candidate);
   let ready = false;

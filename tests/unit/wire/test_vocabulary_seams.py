@@ -8,9 +8,9 @@ from typing import Annotated
 from fastapi import FastAPI
 from pydantic import BaseModel
 
-from blizzard.foundation.component_name import ComponentNamed
-from blizzard.foundation.unrecognized import Unrecognized
-from blizzard.wire.vocabulary import InlineVocabulary, ToleratedRequestVocabulary
+from winter_fleet.foundation.component_name import ComponentNamed
+from winter_fleet.foundation.unrecognized import Unrecognized
+from winter_fleet.wire.vocabulary import InlineVocabulary, ToleratedRequestVocabulary
 
 
 class _Hue(ComponentNamed, StrEnum):

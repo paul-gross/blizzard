@@ -4,16 +4,16 @@ The Angular workspace for blizzard's two web apps. One workspace, two applicatio
 
 | Project  | Kind    | What it is                                                                                                                                                                    |
 | -------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `hub`    | app     | The mission-control board app. Renders the shared board shell; served by `blizzard hub host`.                                                                                 |
-| `runner` | app     | The machine-local panel app. Its panel, chunk list, dock, and status feature folders live here. Served by `blizzard runner host`.                                             |
+| `hub`    | app     | The mission-control board app. Renders the shared board shell; served by `winter-fleet hub host`.                                                                             |
+| `runner` | app     | The machine-local panel app. Its panel, chunk list, dock, and status feature folders live here. Served by `winter-fleet runner host`.                                         |
 | `fleet`  | library | Shared fleet layer: the design tokens, the mission-control board shell, the hand-rolled SSE transport, the health read, and the generated API clients. Composed by both apps. |
 
 Placement is by who serves the code: `fleet` holds only what both apps reach, and app-local code (pages, queries,
 components together) lives in its own app. The structural gate's placement sweep enforces it.
 
 Both apps build as **client-rendered SPAs** (no SSR, no Node at runtime) whose output is embedded in the one wheel under
-`src/blizzard/static/{hub,runner}` and served by the daemons alongside `/api`. Change detection is **zoneless** from day
-one; component state is signals; server reads go through **TanStack Query**; there is **no Angular Material, no
+`src/winter_fleet/static/{hub,runner}` and served by the daemons alongside `/api`. Change detection is **zoneless** from
+day one; component state is signals; server reads go through **TanStack Query**; there is **no Angular Material, no
 Tailwind, no chart library, and no prettier** (eslint owns formatting).
 
 ## Scripts
@@ -27,7 +27,7 @@ Tailwind, no chart library, and no prettier** (eslint owns formatting).
 | `npm run test`            | `ng test …`                       | The vitest unit/component tier, all three projects.                                      |
 | `npm run typecheck`       | `npm run build && …`              | Build both apps, then type-check `fleet`'s library and specs (`typecheck:fleet`).        |
 | `npm run typecheck:fleet` | `tsc --noEmit …`                  | Type-check `fleet`'s library and spec configs, including code no app imports yet.        |
-| `npm run build`           | `ng build hub && ng build runner` | Build both apps into `../src/blizzard/static/{hub,runner}` for the wheel embed.          |
+| `npm run build`           | `ng build hub && ng build runner` | Build both apps into `../src/winter_fleet/static/{hub,runner}` for the wheel embed.      |
 | `npm run generate:client` | `openapi-ts -f …`                 | Regenerate the two API clients and the stub operation tables.                            |
 | `npm run storybook`       | `ng run fleet:storybook …`        | Serve the component workshop.                                                            |
 | `npm run storybook:build` | `ng run fleet:build-storybook`    | Build the static workshop into `dist/storybook`.                                         |
@@ -43,8 +43,8 @@ Tailwind, no chart library, and no prettier** (eslint owns formatting).
 | `npm start`            | the hub board, live-reloading | `BZ_HUB_PORT` — the hub daemon's port       |
 | `npm run start:runner` | the runner local panel        | `BZ_RUNNER_PORT` — the runner daemon's port |
 
-The apps request `/api/*` **same-origin** (the generated clients carry an empty baseUrl). Under `blizzard hub host` that
-works because the daemon serves the built bundle beside its own API. The dev server has no API on its origin, so it
+The apps request `/api/*` **same-origin** (the generated clients carry an empty baseUrl). Under `winter-fleet hub host`
+that works because the daemon serves the built bundle beside its own API. The dev server has no API on its origin, so it
 **proxies** `/api` to the daemon — `proxy.conf.hub.js` / `proxy.conf.runner.js`, wired to each app's `serve` target in
 `angular.json`. Each app gets its own file because both request the same `/api` prefix but must reach different daemons.
 

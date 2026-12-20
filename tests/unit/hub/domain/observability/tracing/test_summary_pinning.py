@@ -7,12 +7,12 @@ from datetime import UTC, datetime
 
 import pytest
 
-from blizzard.foundation.node_steps import Executor
-from blizzard.hub.domain.observability.egress.rows import step_row
-from blizzard.hub.domain.observability.tracing.facts import StepFacts, TracedEpochOwner
-from blizzard.hub.domain.observability.tracing.steps import NodeStep, StepKind, identify_steps
-from blizzard.hub.domain.observability.tracing.summary import node_executor, runner_id, summarize_step
 from tests.support import trace_fixtures as fx
+from winter_fleet.foundation.node_steps import Executor
+from winter_fleet.hub.domain.observability.egress.rows import step_row
+from winter_fleet.hub.domain.observability.tracing.facts import StepFacts, TracedEpochOwner
+from winter_fleet.hub.domain.observability.tracing.steps import NodeStep, StepKind, identify_steps
+from winter_fleet.hub.domain.observability.tracing.summary import node_executor, runner_id, summarize_step
 
 _EXPORTED = datetime(2026, 2, 1, tzinfo=UTC)
 

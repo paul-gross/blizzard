@@ -19,47 +19,6 @@ import httpx2
 import pytest
 from fastapi.testclient import TestClient
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.hub.delivery.action_loop import ActionLoop
-from blizzard.hub.domain.config.capabilities import Capability
-from blizzard.hub.domain.config.credentials import CredentialUnavailable, IReadCredentialRepository
-from blizzard.hub.domain.config.forges import (
-    DEFAULT_ATTEMPT_TIMEOUT_SECONDS,
-    DEFAULT_RATE_RESERVE,
-    DEFAULT_RETRY_DELAYS_SECONDS,
-    FORGE_KIND_CAPABILITIES,
-    ConfiguredForge,
-    ForgeEdit,
-    IReadForgeRepository,
-)
-from blizzard.hub.domain.config.repositories import (
-    ConfiguredRepository,
-    IReadRepositoryRecordRepository,
-    RepositoryDraft,
-    RepositoryEdit,
-    RepositoryId,
-)
-from blizzard.hub.domain.config.secrets import SecretName
-from blizzard.hub.domain.kernel.unset import UNSET
-from blizzard.hub.forge.auth import IForgeAuthorizations
-from blizzard.hub.forge.budget import (
-    BudgetKey,
-    ForgeBudgetLow,
-    ForgeBudgets,
-    ForgePriority,
-    IForgeRateDialect,
-)
-from blizzard.hub.forge.internal.github_landing import GitHubLanding
-from blizzard.hub.forge.landing import ForgeCapabilityMissing, ForgeRateLimited, MergeMethod
-from blizzard.hub.forge.rates import rate_dialect
-from blizzard.hub.forge.registry import ForgeBinding, ForgeRegistry, TurnCutOff, WriteLocks
-from blizzard.hub.live_config import ConfigObjectCache
-from blizzard.hub.secrets import hub_key_provider
-from blizzard.hub.store.internal.credential_record_store import CredentialRecordStore
-from blizzard.hub.store.internal.forge_record_store import ForgeRecordStore
-from blizzard.hub.store.internal.repository_record_store import RepositoryRecordStore
-from blizzard.hub.tenancy import StoreScope
 from tests.support.scaffolding import (
     OP,
     build_hub,
@@ -72,6 +31,47 @@ from tests.support.scaffolding import (
     seed_token_credential,
     tenant_live,
 )
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.hub.delivery.action_loop import ActionLoop
+from winter_fleet.hub.domain.config.capabilities import Capability
+from winter_fleet.hub.domain.config.credentials import CredentialUnavailable, IReadCredentialRepository
+from winter_fleet.hub.domain.config.forges import (
+    DEFAULT_ATTEMPT_TIMEOUT_SECONDS,
+    DEFAULT_RATE_RESERVE,
+    DEFAULT_RETRY_DELAYS_SECONDS,
+    FORGE_KIND_CAPABILITIES,
+    ConfiguredForge,
+    ForgeEdit,
+    IReadForgeRepository,
+)
+from winter_fleet.hub.domain.config.repositories import (
+    ConfiguredRepository,
+    IReadRepositoryRecordRepository,
+    RepositoryDraft,
+    RepositoryEdit,
+    RepositoryId,
+)
+from winter_fleet.hub.domain.config.secrets import SecretName
+from winter_fleet.hub.domain.kernel.unset import UNSET
+from winter_fleet.hub.forge.auth import IForgeAuthorizations
+from winter_fleet.hub.forge.budget import (
+    BudgetKey,
+    ForgeBudgetLow,
+    ForgeBudgets,
+    ForgePriority,
+    IForgeRateDialect,
+)
+from winter_fleet.hub.forge.internal.github_landing import GitHubLanding
+from winter_fleet.hub.forge.landing import ForgeCapabilityMissing, ForgeRateLimited, MergeMethod
+from winter_fleet.hub.forge.rates import rate_dialect
+from winter_fleet.hub.forge.registry import ForgeBinding, ForgeRegistry, TurnCutOff, WriteLocks
+from winter_fleet.hub.live_config import ConfigObjectCache
+from winter_fleet.hub.secrets import hub_key_provider
+from winter_fleet.hub.store.internal.credential_record_store import CredentialRecordStore
+from winter_fleet.hub.store.internal.forge_record_store import ForgeRecordStore
+from winter_fleet.hub.store.internal.repository_record_store import RepositoryRecordStore
+from winter_fleet.hub.tenancy import StoreScope
 
 _NOW = datetime(2026, 10, 4, 12, 0, 0, tzinfo=UTC)
 _DRAFT = RepositoryDraft(owner="acme", repo="widget", base_branch="main")

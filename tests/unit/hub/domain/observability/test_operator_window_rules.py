@@ -7,23 +7,23 @@ from typing import TypedDict, Unpack
 
 import pytest
 
-from blizzard.foundation.operator_window import OperatorWindow, WindowFault, fault_message
-from blizzard.hub.domain.observability.egress.backfill import (
+from winter_fleet.foundation.operator_window import OperatorWindow, WindowFault, fault_message
+from winter_fleet.hub.domain.observability.egress.backfill import (
     BackfillUnavailable,
     BackfillWindowRefused,
     files_needed,
     require_backfillable,
 )
-from blizzard.hub.domain.observability.egress.repository import EgressCheckpoint, EventsPosition, UsagePosition
-from blizzard.hub.domain.observability.egress.reset import (
+from winter_fleet.hub.domain.observability.egress.repository import EgressCheckpoint, EventsPosition, UsagePosition
+from winter_fleet.hub.domain.observability.egress.reset import (
     ResetRefused,
     ResetUnavailable,
     plan_reset,
     require_resettable,
     reset_result,
 )
-from blizzard.hub.domain.observability.tracing.cursor import CursorKey
-from blizzard.hub.domain.observability.tracing.replay import (
+from winter_fleet.hub.domain.observability.tracing.cursor import CursorKey
+from winter_fleet.hub.domain.observability.tracing.replay import (
     ReplayUnavailable,
     ReplayWindowRefused,
     require_replayable,

@@ -1,0 +1,191 @@
+"""Resolving what the composition root wired onto ``app.state`` and each served runner (``bzh:dependency-injection``).
+
+A route takes its services from the container; what stays here is what the app holds beside it, the runner a request is
+bound to, and the refusals and lease rule routes share."""
+
+from __future__ import annotations
+
+import asyncio
+import threading
+from dataclasses import dataclass, replace
+from typing import TYPE_CHECKING, Annotated, Protocol
+
+from fastapi import Path, Request, status
+from fastapi.exceptions import HTTPException
+
+from winter_fleet.foundation.registry.scopes import OwnedChild, Resolver
+from winter_fleet.foundation.roles import collaborator, dto
+from winter_fleet.runner.host_config import BuiltRunner
+from winter_fleet.runner.hosting.model import HaltedRunner
+from winter_fleet.runner.hub.identity import ICurrentRunnerIdentity
+from winter_fleet.runner.leases.record import IReadChunkLeaseRepository
+from winter_fleet.runner.leases.worker_lease import WorkerLease
+from winter_fleet.runner.lifecycle.takeover import IReadTakeoverRepository
+from winter_fleet.runner.stores import IRunnerBinding
+
+if TYPE_CHECKING:
+    # `src/winter_fleet/runner/api/app_roles.py` imports this module; it names its types only.
+    from winter_fleet.runner.api.app_roles import ServedRunnerViews
+
+#: The ``request.state`` attribute dishka's FastAPI integration resolves through.
+RESOLVER_STATE = "dishka_container"
+
+
+@dataclass(frozen=True)
+class ServedRunner:
+    """One runner the host serves: its hub-minted id, its name, the identity holder captured as its child opened, and
+    — once served — that child, which its routes resolve their services from."""
+
+    runner_id: str
+    name: str
+    identity: ICurrentRunnerIdentity | None
+    child: OwnedChild | None = None
+    #: The runner its child was opened for.
+    built: BuiltRunner | None = None
+
+
+def unknown_runner(runner_id: str) -> HTTPException:
+    """The ``404`` answering a request for a runner the host does not serve."""
+    return HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"no runner {runner_id} on this host")
+
+
+@collaborator
+@dataclass(frozen=True)
+class RunnerRegistry:
+    """The host's runners, keyed by hub-minted id: those it serves, and those it holds halted."""
+
+    served: tuple[ServedRunner, ...] = ()
+    halted: tuple[HaltedRunner, ...] = ()
+
+    def resolve(self, runner_id: str) -> ServedRunner:
+        """The served runner ``runner_id`` names; ``404`` for an id the host does not hold, ``503`` naming the
+        reasons for one it holds halted."""
+        for runner in self.served:
+            if runner.runner_id == runner_id:
+                return runner
+        for halted in self.halted:
+            if halted.id == runner_id:
+                raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=halted.describe())
+        raise unknown_runner(runner_id)
+
+
+class ServedRunners(Protocol):
+    """Each runner the host serves now, as a host read views it."""
+
+    def views(self) -> ServedRunnerViews:
+        """Each served runner beside its view, and the halted runners, from one read of the served set; a runner whose
+        child is closing is left out."""
+        ...
+
+
+class HostRunnerRegistry:
+    """The host's live :class:`RunnerRegistry`: every route reads :meth:`current` once per request, so a runner served
+    or withdrawn mid-flight is either fully resolvable or answers ``404``."""
+
+    def __init__(self, registry: RunnerRegistry | None = None) -> None:
+        self._lock = threading.Lock()
+        self._registry = registry or RunnerRegistry()
+
+    def current(self) -> RunnerRegistry:
+        with self._lock:
+            return self._registry
+
+    @property
+    def served(self) -> tuple[ServedRunner, ...]:
+        return self.current().served
+
+    @property
+    def halted(self) -> tuple[HaltedRunner, ...]:
+        return self.current().halted
+
+    def resolve(self, runner_id: str) -> ServedRunner:
+        return self.current().resolve(runner_id)
+
+    def serve(self, runner: ServedRunner) -> None:
+        """Serve ``runner``, in place of any runner or halted entry of its id."""
+        with self._lock:
+            held = self._registry
+            self._registry = RunnerRegistry(
+                (*(r for r in held.served if r.runner_id != runner.runner_id), runner),
+                tuple(h for h in held.halted if h.id != runner.runner_id),
+            )
+
+    def halt(self, runner: HaltedRunner) -> None:
+        """Hold ``runner`` halted, in place of any halted entry of its id."""
+        with self._lock:
+            held = self._registry
+            self._registry = replace(held, halted=(*(h for h in held.halted if h.id != runner.id), runner))
+
+    def withdraw(self, runner_id: str) -> None:
+        """Stop serving, or holding halted, the runner ``runner_id`` names."""
+        with self._lock:
+            held = self._registry
+            self._registry = RunnerRegistry(
+                tuple(r for r in held.served if r.runner_id != runner_id),
+                tuple(h for h in held.halted if h.id != runner_id),
+            )
+
+
+@dto
+@dataclass(frozen=True)
+class ServedWorkspace:
+    """One workspace the host serves: its environment pool."""
+
+    workspace_id: str
+    env_pool: tuple[str, ...]
+    max_environments: int
+
+
+def bind_runner(request: Request, runner_id: Annotated[str, Path(description="The runner's hub-minted id.")]) -> None:
+    """The dependency every runner-owned router mounts behind: binds the runner ``runner_id`` names, so the request
+    resolves its services from that runner's child."""
+    served = host_resolver(request).get(HostRunnerRegistry).resolve(runner_id)
+    if served.child is not None:
+        setattr(request.state, RESOLVER_STATE, served.child.resolver)
+
+
+def shutdown_signal(request: Request) -> asyncio.Event:
+    """The event ``_lifespan`` sets on shutdown, read at each request."""
+    return request.app.state.shutdown
+
+
+def host_resolver(request: Request) -> Resolver:
+    """The host's process scope a host-root route resolves its services through — the host root's, else the
+    host-free graph's."""
+    return request.app.state.host_resolver
+
+
+def standing_worker_lease(
+    lease_id: str, lease_record: IReadChunkLeaseRepository, takeover: IReadTakeoverRepository
+) -> WorkerLease:
+    """The lease a worker verb may act against, and whether it resolved to the active lease or — when the ordinary
+    active lease is gone — to the closed reference lease an open takeover names. An open takeover is a second,
+    independent source of worker-verb authorization, not a re-mint: the resolved record's id, node and epoch are
+    unchanged from whatever they already were. Raises the unknown-lease ``404`` when neither holds."""
+    active = lease_record.active_lease(lease_id)
+    if active is not None:
+        return WorkerLease(lease=active, active=True)
+    reference = takeover.lease_for_open_takeover(lease_id)
+    if reference is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"no active lease or open takeover for lease {lease_id}",
+        )
+    return WorkerLease(lease=reference, active=False)
+
+
+def require_bound(binding: IRunnerBinding) -> None:
+    """Refuse with a ``503`` when ``binding`` is bound to no runner."""
+    if binding.runner_id is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="runner store is bound to no runner id — the host binds it from its configured id at startup",
+        )
+
+
+def not_wired(what: str) -> HTTPException:
+    """The ``503`` a request for ``what`` meets on an app built without it."""
+    return HTTPException(
+        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        detail=f"{what} not wired — start via `winter-fleet runner host`",
+    )

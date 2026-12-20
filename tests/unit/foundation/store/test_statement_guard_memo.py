@@ -12,12 +12,12 @@ import pytest
 import sqlalchemy as sa
 from sqlalchemy.sql.elements import ClauseElement
 
-from blizzard.foundation.store import statement_guard
-from blizzard.foundation.store.statement_guard import KeyedStatementGuard, Walk
-from blizzard.hub.store import schema as hub_schema
-from blizzard.hub.store.tenant_guard import TenantStatementGuard, UnscopedTenantStatement
-from blizzard.runner.store import schema as runner_schema
-from blizzard.runner.store.runner_guard import RUNNER_GUARD, UnscopedRunnerStatement
+from winter_fleet.foundation.store import statement_guard
+from winter_fleet.foundation.store.statement_guard import KeyedStatementGuard, Walk
+from winter_fleet.hub.store import schema as hub_schema
+from winter_fleet.hub.store.tenant_guard import TenantStatementGuard, UnscopedTenantStatement
+from winter_fleet.runner.store import schema as runner_schema
+from winter_fleet.runner.store.runner_guard import RUNNER_GUARD, UnscopedRunnerStatement
 
 _hub_guard = TenantStatementGuard(hub_schema.metadata)
 _hub_table = next(table for table in hub_schema.metadata.sorted_tables if _hub_guard.guards(table))

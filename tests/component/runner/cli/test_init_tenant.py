@@ -1,4 +1,4 @@
-"""``blizzard runner init`` naming its tenant, run against a real hub holding two tenants."""
+"""``winter-fleet runner init`` naming its tenant, run against a real hub holding two tenants."""
 
 from __future__ import annotations
 
@@ -10,20 +10,6 @@ from click.testing import CliRunner, Result
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from blizzard.cli.main import blizzard
-from blizzard.hub.api.auth_session import TENANT_HEADER as HUB_TENANT_HEADER
-from blizzard.runner.cli.runtime import HostClients, InitCollaborators, InitHubClients
-from blizzard.runner.hub.client import (
-    HostAddRefusalReason,
-    HostAddRefused,
-    TokenIdentity,
-)
-from blizzard.runner.hub.internal.http_hub import (
-    HttpHostHubClient,
-    HttpHubClient,
-    HttpHubRunnerAdmin,
-)
-from blizzard.runner.hub.token_file import ENV_FILENAME
 from tests.support.runner_init_fakes import FakeInitHub, FakeTokenIdentityReader, init_runner
 from tests.support.runner_init_tenant import (
     _ALPHA,  # pyright: ignore[reportPrivateUsage]
@@ -32,6 +18,20 @@ from tests.support.runner_init_tenant import (
 from tests.support.runner_join import held_token
 from tests.support.scaffolding import build_hub, default_tenant
 from tests.support.session_store_fakes import InMemorySessionStore
+from winter_fleet.cli.main import blizzard
+from winter_fleet.hub.api.auth_session import TENANT_HEADER as HUB_TENANT_HEADER
+from winter_fleet.runner.cli.runtime import HostClients, InitCollaborators, InitHubClients
+from winter_fleet.runner.hub.client import (
+    HostAddRefusalReason,
+    HostAddRefused,
+    TokenIdentity,
+)
+from winter_fleet.runner.hub.internal.http_hub import (
+    HttpHostHubClient,
+    HttpHubClient,
+    HttpHubRunnerAdmin,
+)
+from winter_fleet.runner.hub.token_file import ENV_FILENAME
 
 _HUB = "http://hub.test:8421"
 
@@ -62,7 +62,7 @@ def test_init_left_a_choice_stops_listing_ids_beside_names_and_how_to_name_one(
     result = _init(fake_init_hub, root)
     assert result.exit_code != 0
     assert "nothing was added" in result.output
-    assert f"blizzard runner init {root} --tenant <tenant_id>" in result.output
+    assert f"winter-fleet runner init {root} --tenant <tenant_id>" in result.output
     assert "  ten_alpha  alpha" in result.output
     assert "  ten_bravo  bravo" in result.output
     assert not held_token(root)
@@ -106,8 +106,8 @@ def test_init_whose_held_token_serves_another_tenant_stops_naming_both_and_keeps
     assert result.exit_code != 0
     assert "runner rn_init1, which serves tenant alpha (ten_alpha)" in result.output
     assert "--tenant names tenant ten_bravo" in result.output
-    assert f"`blizzard runner init {root}` to keep this runner" in result.output
-    assert "blizzard runner init <new-directory> --tenant ten_bravo" in result.output
+    assert f"`winter-fleet runner init {root}` to keep this runner" in result.output
+    assert "winter-fleet runner init <new-directory> --tenant ten_bravo" in result.output
     assert len(fake_init_hub.admin.added) == 1
     assert (root / ENV_FILENAME).read_bytes() == env_bytes
 
@@ -118,7 +118,7 @@ def test_the_init_command_a_stop_suggests_carries_the_tenant(tmp_path: Path, fak
     fake_init_hub.admin.added.clear()  # the hub's data is reset; the runtime dir survives
     result = _init(fake_init_hub, root, "--tenant", "ten_bravo")
     assert result.exit_code != 0
-    assert f"`blizzard runner init {root} --tenant ten_bravo --allow-readd`" in result.output
+    assert f"`winter-fleet runner init {root} --tenant ten_bravo --allow-readd`" in result.output
 
 
 def _real_hub_clients(app: FastAPI) -> InitCollaborators:

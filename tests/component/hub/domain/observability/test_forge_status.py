@@ -15,26 +15,6 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from blizzard.foundation.chunk_status import ChunkStatus
-from blizzard.hub.domain.chunk.event_log import EventLogService
-from blizzard.hub.domain.chunk.live_reads import LiveHolderReads
-from blizzard.hub.domain.chunk.model import OperationalEvent, WorkRef
-from blizzard.hub.domain.chunk.ports.events import IReadChunkEventsRepository
-from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
-from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
-from blizzard.hub.domain.chunk.ports.work_refs import IReadChunkWorkRefsRepository
-from blizzard.hub.domain.chunk.ports.work_sources import IWorkAnnotator, WorkAnnotateError, WorkAnnotateRefusal
-from blizzard.hub.domain.chunk.status_marker import WorkStatusMarker
-from blizzard.hub.domain.config.work_sources import ConfiguredWorkSource
-from blizzard.hub.domain.kernel.forge_refusals import AuthRefusal, ClassifiedRefusal, ForgeDiagnostic
-from blizzard.hub.domain.observability.forge_status import AnnotationReconciler, AnnotationTally, TenantAnnotation
-from blizzard.hub.domain.operations.queue import GroupService
-from blizzard.hub.domain.operations.stop import StopService
-from blizzard.hub.store.internal.forge_annotation_store import ForgeAnnotationStore
-from blizzard.hub.store.internal.hub_scoped_reads import build_hub_scoped_reads
-from blizzard.hub.tenancy import TenantId
-from blizzard.hub.work_sources.registry import BuiltWorkSource
-from blizzard.hub.work_sources.source import IWorkSourceRegistry
 from tests.support.config_inputs import build_hosted_hub_app, hosted_engine, init_hub
 from tests.support.registry_statements import registry_statements, stored_registry
 from tests.support.scaffolding import (
@@ -55,6 +35,26 @@ from tests.support.scaffolding import (
     scoped_connections,
 )
 from tests.support.work_source_registry_ops import create, forge, promote
+from winter_fleet.foundation.chunk_status import ChunkStatus
+from winter_fleet.hub.domain.chunk.event_log import EventLogService
+from winter_fleet.hub.domain.chunk.live_reads import LiveHolderReads
+from winter_fleet.hub.domain.chunk.model import OperationalEvent, WorkRef
+from winter_fleet.hub.domain.chunk.ports.events import IReadChunkEventsRepository
+from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
+from winter_fleet.hub.domain.chunk.ports.record import IReadChunkRecordRepository
+from winter_fleet.hub.domain.chunk.ports.work_refs import IReadChunkWorkRefsRepository
+from winter_fleet.hub.domain.chunk.ports.work_sources import IWorkAnnotator, WorkAnnotateError, WorkAnnotateRefusal
+from winter_fleet.hub.domain.chunk.status_marker import WorkStatusMarker
+from winter_fleet.hub.domain.config.work_sources import ConfiguredWorkSource
+from winter_fleet.hub.domain.kernel.forge_refusals import AuthRefusal, ClassifiedRefusal, ForgeDiagnostic
+from winter_fleet.hub.domain.observability.forge_status import AnnotationReconciler, AnnotationTally, TenantAnnotation
+from winter_fleet.hub.domain.operations.queue import GroupService
+from winter_fleet.hub.domain.operations.stop import StopService
+from winter_fleet.hub.store.internal.forge_annotation_store import ForgeAnnotationStore
+from winter_fleet.hub.store.internal.hub_scoped_reads import build_hub_scoped_reads
+from winter_fleet.hub.tenancy import TenantId
+from winter_fleet.hub.work_sources.registry import BuiltWorkSource
+from winter_fleet.hub.work_sources.source import IWorkSourceRegistry
 
 # Re-exported so pytest resolves the registry suite's `forge` fixture here; the tests request it by name.
 _FIXTURES = (forge,)

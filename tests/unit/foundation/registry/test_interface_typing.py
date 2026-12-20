@@ -12,7 +12,7 @@ _PRELUDE = dedent(
     """
     from typing import Protocol
 
-    from blizzard.foundation.registry.interface import Lifetime, Port, Ref, Registry, port
+    from winter_fleet.foundation.registry.interface import Lifetime, Port, Ref, Registry, port
 
 
     class IReadFindingRepository(Protocol):

@@ -8,12 +8,12 @@ import pytest
 from httpx2 import Response
 from pydantic import BaseModel
 
-from blizzard.hub.domain.runners.registration import IReadRunnerRegistry, IWriteRunnerRegistry, RunnerRegistration
-from blizzard.wire.host import HostNameTakenProblem
-from blizzard.wire.runner import RunnerAlreadyHostedProblem, RunnerLifecycleConflictProblem, RunnerRetiredProblem
-from blizzard.wire.tenant import TenantRequiredProblem
 from tests.support.refusal_observation import RefusalObservation, refusal_mismatches, unobserved_variants
 from tests.support.scaffolding import HubHarness, build_hub, default_tenant, seed_runner
+from winter_fleet.hub.domain.runners.registration import IReadRunnerRegistry, IWriteRunnerRegistry, RunnerRegistration
+from winter_fleet.wire.host import HostNameTakenProblem
+from winter_fleet.wire.runner import RunnerAlreadyHostedProblem, RunnerLifecycleConflictProblem, RunnerRetiredProblem
+from winter_fleet.wire.tenant import TenantRequiredProblem
 
 
 def _observe(hub: HubHarness, response: Response, model: type[BaseModel]) -> None:

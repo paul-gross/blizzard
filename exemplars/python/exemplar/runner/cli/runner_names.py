@@ -7,9 +7,9 @@ from __future__ import annotations
 import click
 from pydantic import TypeAdapter
 
-from blizzard.runner.cli.daemon import Door, RunnerDaemon, host_answers
-from blizzard.runner.cli.directory import load_host
-from blizzard.wire.runner_host import HostRunnerListResponse
+from winter_fleet.runner.cli.daemon import Door, RunnerDaemon, host_answers
+from winter_fleet.runner.cli.directory import load_host
+from winter_fleet.wire.runner_host import HostRunnerListResponse
 
 
 @click.command("runner-names")

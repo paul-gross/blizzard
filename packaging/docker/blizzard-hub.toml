@@ -1,7 +1,7 @@
 # The reference compose deployment's hub config (packaging/docker/compose.yaml),
 # bind-mounted read-only. Declarative rather than scaffolded — the entrypoint's
 # scaffold-if-absent step never fires for a mounted file — so this carries what
-# `blizzard hub init` would otherwise produce, plus the two values this
+# `winter-fleet hub init` would otherwise produce, plus the two values this
 # deployment shape needs pinned: a working postgres fallback and the trust set
 # for the compose network's proxy.
 #

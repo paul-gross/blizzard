@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from blizzard.hub.cli.chunk import ChunkDetailLines
-from blizzard.wire.chunk import ChunkDetail
+from winter_fleet.hub.cli.chunk import ChunkDetailLines
+from winter_fleet.wire.chunk import ChunkDetail
 
 _BODY: dict[str, Any] = {
     "chunk_id": "ch_1",

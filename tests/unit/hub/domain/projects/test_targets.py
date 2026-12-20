@@ -8,20 +8,20 @@ from dataclasses import replace
 from datetime import UTC, datetime
 from typing import cast
 
-from blizzard.foundation.project_colors import ProjectColor
-from blizzard.hub.domain.config.changes import ChangeContext, Door
-from blizzard.hub.domain.config.credential_naming import CredentialId
-from blizzard.hub.domain.config.forges import ForgeId
-from blizzard.hub.domain.config.repositories import (
+from winter_fleet.foundation.project_colors import ProjectColor
+from winter_fleet.hub.domain.config.changes import ChangeContext, Door
+from winter_fleet.hub.domain.config.credential_naming import CredentialId
+from winter_fleet.hub.domain.config.forges import ForgeId
+from winter_fleet.hub.domain.config.repositories import (
     ConfiguredRepository,
     IReadRepositoryRecordRepository,
     RepositoryFields,
     RepositoryId,
 )
-from blizzard.hub.domain.kernel.transactions import LockedTransaction, ReadTransaction
-from blizzard.hub.domain.projects.links import IReadProjectLinks, RepositoryLink
-from blizzard.hub.domain.projects.model import Project, ProjectId
-from blizzard.hub.domain.projects.targets import (
+from winter_fleet.hub.domain.kernel.transactions import LockedTransaction, ReadTransaction
+from winter_fleet.hub.domain.projects.links import IReadProjectLinks, RepositoryLink
+from winter_fleet.hub.domain.projects.model import Project, ProjectId
+from winter_fleet.hub.domain.projects.targets import (
     BranchTarget,
     ChunkTargetCapture,
     ChunkTargets,

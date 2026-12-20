@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import pytest
 
-from blizzard.foundation.migration_source import MigrationSource
-from blizzard.foundation.trace_ids import StepKey
-from blizzard.hub.domain.observability.tracing.facts import (
+from tests.support import trace_fixtures as fx
+from winter_fleet.foundation.migration_source import MigrationSource
+from winter_fleet.foundation.trace_ids import StepKey
+from winter_fleet.hub.domain.observability.tracing.facts import (
     StepFacts,
     TracedChunkCompletion,
     TracedChunkStop,
@@ -20,9 +21,8 @@ from blizzard.hub.domain.observability.tracing.facts import (
     TracedRestart,
     TracedRouteRelease,
 )
-from blizzard.hub.domain.observability.tracing.position import position_at
-from blizzard.hub.domain.observability.tracing.steps import PrecededBy, StepKind, StepOutcome, identify_steps
-from tests.support import trace_fixtures as fx
+from winter_fleet.hub.domain.observability.tracing.position import position_at
+from winter_fleet.hub.domain.observability.tracing.steps import PrecededBy, StepKind, StepOutcome, identify_steps
 
 
 def test_runner_step_starts_at_earliest_lease_and_owner_is_the_runner() -> None:

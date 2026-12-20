@@ -7,9 +7,9 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from blizzard.hub.cli.chunk import ChunkDetailLines
-from blizzard.wire.chunk import ChunkDetail
 from tests.support.scaffolding import HubHarness, build_hub, default_project, make_ready, pointer_token
+from winter_fleet.hub.cli.chunk import ChunkDetailLines
+from winter_fleet.wire.chunk import ChunkDetail
 
 _REPOSITORY = "acme-widget"
 

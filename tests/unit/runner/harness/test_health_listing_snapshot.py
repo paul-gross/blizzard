@@ -1,11 +1,11 @@
 from types import SimpleNamespace
 from typing import cast
 
-from blizzard.runner.api.harness_health import harness_health_list
-from blizzard.runner.harness.harness_set import HarnessAssemblyKey, HarnessSet, HarnessSets
-from blizzard.runner.harness.health import HarnessHealthCause, HarnessHealthResult
-from blizzard.runner.harness.registry import HarnessBinding, HarnessRegistry
-from blizzard.runner.harness.wiring import current_harnesses
+from winter_fleet.runner.api.harness_health import harness_health_list
+from winter_fleet.runner.harness.harness_set import HarnessAssemblyKey, HarnessSet, HarnessSets
+from winter_fleet.runner.harness.health import HarnessHealthCause, HarnessHealthResult
+from winter_fleet.runner.harness.registry import HarnessBinding, HarnessRegistry
+from winter_fleet.runner.harness.wiring import current_harnesses
 
 
 def test_listing_keeps_one_set_when_publication_occurs_during_health_read() -> None:

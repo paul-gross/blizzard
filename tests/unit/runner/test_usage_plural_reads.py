@@ -10,14 +10,14 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.runner.api.host_records import subscription_list
-from blizzard.runner.config import SubscriptionDeclaration
-from blizzard.runner.subscriptions.subscription_sampler import PROVIDER_ANTHROPIC
 from tests.support.runner_fakes import (
     SqlAlchemyRunnerStore,
     make_store,
 )
 from tests.support.scaffolding import count_queries
+from winter_fleet.runner.api.host_records import subscription_list
+from winter_fleet.runner.config import SubscriptionDeclaration
+from winter_fleet.runner.subscriptions.subscription_sampler import PROVIDER_ANTHROPIC
 
 _NOW = datetime(2026, 9, 22, 12, 0, 0, tzinfo=UTC)
 

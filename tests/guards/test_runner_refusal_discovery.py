@@ -9,9 +9,6 @@ from shutil import copytree
 from fastapi import APIRouter, Depends, FastAPI, HTTPException
 from fastapi.responses import JSONResponse
 
-from blizzard.cli.config_inputs import packaged_flag_registry
-from blizzard.hub.api.me import me
-from blizzard.hub.app import create_app_for_export
 from tests.support.repo_files import repo_root
 from tests.support.runner_producer_fingerprints import FINGERPRINTS
 from tests.support.runner_refusal_discovery import (
@@ -35,6 +32,9 @@ from tests.support.runner_refusal_discovery import (
     runner_boundary,
 )
 from tests.support.runner_refusal_inventory import DIRECT_PRODUCERS
+from winter_fleet.cli.config_inputs import packaged_flag_registry
+from winter_fleet.hub.api.me import me
+from winter_fleet.hub.app import create_app_for_export
 
 
 def test_injected_call_fingerprints_track_changes_not_formatting(tmp_path: Path) -> None:
@@ -114,7 +114,7 @@ EXPECTED_OPERATIONS = {
 
 
 def test_actual_client_host_admin_archive_and_auth_calls() -> None:
-    root = repo_root() / "src/blizzard/runner"
+    root = repo_root() / "src/winter_fleet/runner"
     paths = [
         root / "hub/internal/http_hub.py",
         root / "transcripts/internal/http_archived_transcript_repository.py",
@@ -165,14 +165,14 @@ class Client:
 
 
 def test_actual_proxy_and_hub_producers() -> None:
-    root = repo_root() / "src/blizzard"
+    root = repo_root() / "src/winter_fleet"
     reaches, _ = discover((root / "runner/api/chunk_detail.py").read_text())
     assert ("POST", "/api/fleet/chunks/{chunk_id}/pause") in {(r.method, r.path) for r in reaches}
     assert producers((root / "hub/api/fleet.py").read_text())
 
 
 def test_proxy_transport_trace_and_changed_forwarding(tmp_path: Path) -> None:
-    runner = repo_root() / "src/blizzard/runner"
+    runner = repo_root() / "src/winter_fleet/runner"
     reaches, unknown = proxy_forwarding(runner)
     assert ("POST", "/api/fleet/chunks/{chunk_id}/pause") in reaches
     assert all("forwarding" not in item and "URL construction" not in item for item in unknown)
@@ -194,11 +194,11 @@ def test_proxy_transport_trace_and_changed_forwarding(tmp_path: Path) -> None:
     _, unknown = proxy_forwarding(tmp_path)
     assert any("path reassigned" in item for item in unknown)
     (api / "hub_proxy.py").write_text(source)
-    (api / "escape.py").write_text("from blizzard.runner.api.hub_proxy import HubProxy\nother = HubProxy\n")
+    (api / "escape.py").write_text("from winter_fleet.runner.api.hub_proxy import HubProxy\nother = HubProxy\n")
     _, unknown = proxy_forwarding(tmp_path)
     assert any("unsupported HubProxy use" in item for item in unknown)
     (api / "escape.py").write_text(
-        "from blizzard.runner.api.hub_proxy import HubProxies\n"
+        "from winter_fleet.runner.api.hub_proxy import HubProxies\n"
         'def endpoint(proxies: FromDishka[HubProxies]):\n proxy = proxies.named("test")\n other(proxy)\n'
     )
     _, unknown = proxy_forwarding(tmp_path)
@@ -208,11 +208,11 @@ def test_proxy_transport_trace_and_changed_forwarding(tmp_path: Path) -> None:
 def test_proxy_hub_url_read_does_not_allow_config_or_client_escape(tmp_path: Path) -> None:
     api = tmp_path / "api"
     api.mkdir()
-    runner = repo_root() / "src/blizzard/runner"
+    runner = repo_root() / "src/winter_fleet/runner"
     (api / "hub_proxy.py").write_text((runner / "api/hub_proxy.py").read_text())
     caller = api / "caller.py"
     prefix = (
-        "from blizzard.runner.api.hub_proxy import HubProxies\n"
+        "from winter_fleet.runner.api.hub_proxy import HubProxies\n"
         'def endpoint(proxies: FromDishka[HubProxies]):\n proxy = proxies.named("test")\n'
     )
     caller.write_text(prefix + ' url = proxy.config.hub_url\n return proxy.get("/api/fleet/chunks")\n')
@@ -229,11 +229,11 @@ def test_proxy_hub_url_read_does_not_allow_config_or_client_escape(tmp_path: Pat
 def test_a_named_channel_is_read_as_a_proxy_and_its_escape_is_visible(tmp_path: Path) -> None:
     api = tmp_path / "api"
     api.mkdir()
-    runner = repo_root() / "src/blizzard/runner"
+    runner = repo_root() / "src/winter_fleet/runner"
     (api / "hub_proxy.py").write_text((runner / "api/hub_proxy.py").read_text())
     caller = api / "caller.py"
     prefix = (
-        "from blizzard.runner.api.hub_proxy import HubProxies\n"
+        "from winter_fleet.runner.api.hub_proxy import HubProxies\n"
         'def endpoint(proxies: FromDishka[HubProxies]):\n proxy = proxies.named("test")\n'
     )
     caller.write_text(prefix + ' url = proxy.config.hub_url\n return proxy.get("/api/fleet/chunks")\n')
@@ -254,11 +254,11 @@ def test_a_named_channel_is_read_as_a_proxy_and_its_escape_is_visible(tmp_path: 
 def test_a_channel_handed_to_a_typed_helper_is_read_and_to_any_other_callee_is_an_escape(tmp_path: Path) -> None:
     api = tmp_path / "api"
     api.mkdir()
-    runner = repo_root() / "src/blizzard/runner"
+    runner = repo_root() / "src/winter_fleet/runner"
     (api / "hub_proxy.py").write_text((runner / "api/hub_proxy.py").read_text())
     caller = api / "caller.py"
     prefix = (
-        "from blizzard.runner.api.hub_proxy import HubProxies, HubProxy\n"
+        "from winter_fleet.runner.api.hub_proxy import HubProxies, HubProxy\n"
         'def typed(chunk, hub: HubProxy):\n return hub.get("/api/fleet/chunks")\n'
         "def untyped(chunk, hub):\n return None\n"
         "def endpoint(proxies: FromDishka[HubProxies]):\n"
@@ -281,7 +281,7 @@ def test_planted_explicit_producer_is_missing_coverage() -> None:
 
 
 def test_me_direct_producer_inventory_detects_new_refusal() -> None:
-    source = (repo_root() / "src/blizzard/hub/api/me.py").read_text()
+    source = (repo_root() / "src/winter_fleet/hub/api/me.py").read_text()
     expected = DIRECT_PRODUCERS[("GET", "/api/me")]["me"]
     # MeResponse is the successful response model, not an HTTP response constructor.
     direct = {
@@ -304,14 +304,14 @@ def test_me_direct_producer_inventory_detects_new_refusal() -> None:
 
 
 def test_envelope_direct_producer_inventory_includes_missing_graph() -> None:
-    source = (repo_root() / "src/blizzard/hub/api/fleet.py").read_text()
+    source = (repo_root() / "src/winter_fleet/hub/api/fleet.py").read_text()
     expected = DIRECT_PRODUCERS[("GET", "/api/fleet/chunks/{chunk_id}/envelope")]["get_envelope"]
     direct = {expression for owner, _, expression in producers(source) if owner == "get_envelope"}
     assert direct == expected
 
 
 def test_boundary_census_detects_new_producer_without_declarations(tmp_path: Path) -> None:
-    hub = tmp_path / "src/blizzard/hub"
+    hub = tmp_path / "src/winter_fleet/hub"
     api = hub / "api"
     api.mkdir(parents=True)
     (hub / "app.py").write_text("def handler():\n pass\n")
@@ -331,7 +331,7 @@ def test_boundary_census_detects_new_producer_without_declarations(tmp_path: Pat
         path.endswith("hub/new_helper.py") and function == "refuse"
         for path, function, _, _ in boundary_producer_census(tmp_path)
     )
-    assert "src/blizzard/hub/new_helper.py" in producer_file_fingerprints(tmp_path)
+    assert "src/winter_fleet/hub/new_helper.py" in producer_file_fingerprints(tmp_path)
 
 
 def test_real_boundary_census_includes_auth_and_handlers() -> None:
@@ -350,7 +350,7 @@ def test_boundary_producer_fingerprints() -> None:
 
 
 def test_producer_fingerprints_detect_add_remove_and_status_change(tmp_path: Path) -> None:
-    api = tmp_path / "src/blizzard/hub/api"
+    api = tmp_path / "src/winter_fleet/hub/api"
     api.mkdir(parents=True)
     (api.parent / "app.py").write_text("")
     route = api / "routes.py"
@@ -386,9 +386,9 @@ def test_me_reachable_producer_candidates_are_inventoried() -> None:
     assert unknown
     candidates = {re.sub(r":\d+: ", ": ", item) for item in found}
     expected = {
-        "blizzard.hub.api.me.me: problem_response(authentication_required_problem(instance=request.url.path, detail='not authenticated'))",
-        "blizzard.hub.api.me.me: MeResponse(user_id=identity.user_id, username=identity.username, display_name=identity.display_name, role=role, permissions=[*sorted(permissions_for(role, identity.hub_admin))], assignable_roles=[*ASSIGNABLE_ROLES], tenants=tenants, hub_admin=identity.hub_admin, public_url=config.public_address)",
-        "blizzard.hub.api.problem_rendering.problem_response: JSONResponse(content=content, status_code=problem.status, headers=headers, media_type=PROBLEM_MEDIA_TYPE)",
+        "winter_fleet.hub.api.me.me: problem_response(authentication_required_problem(instance=request.url.path, detail='not authenticated'))",
+        "winter_fleet.hub.api.me.me: MeResponse(user_id=identity.user_id, username=identity.username, display_name=identity.display_name, role=role, permissions=[*sorted(permissions_for(role, identity.hub_admin))], assignable_roles=[*ASSIGNABLE_ROLES], tenants=tenants, hub_admin=identity.hub_admin, public_url=config.public_address)",
+        "winter_fleet.hub.api.problem_rendering.problem_response: JSONResponse(content=content, status_code=problem.status, headers=headers, media_type=PROBLEM_MEDIA_TYPE)",
     }
     assert not candidates - expected, sorted(candidates - expected)
 
@@ -397,9 +397,9 @@ def test_new_reachable_existing_helper_and_unknown_call_fail_inventory() -> None
     functions = (_planted_dependency, _planted_delegated_refusal, _planted_unknown_call)
     original = [function.__module__ for function in functions]
     try:
-        _planted_dependency.__module__ = "blizzard.hub.app"
-        _planted_delegated_refusal.__module__ = "blizzard.hub.new_helper"
-        _planted_unknown_call.__module__ = "blizzard.hub.app"
+        _planted_dependency.__module__ = "winter_fleet.hub.app"
+        _planted_delegated_refusal.__module__ = "winter_fleet.hub.new_helper"
+        _planted_unknown_call.__module__ = "winter_fleet.hub.app"
         found, unknown = callable_producers(_planted_dependency)
         operation = ("GET", "/planted")
         failures = producer_inventory_failures({operation: found}, {operation: set()}, {operation: unknown})
@@ -430,9 +430,9 @@ def test_real_boundary_includes_proxy_and_reports_dynamic_paths() -> None:
 
 
 def test_real_boundary_rejects_new_http_adapter_and_escaped_transport(tmp_path: Path) -> None:
-    runner = tmp_path / "src/blizzard/runner"
+    runner = tmp_path / "src/winter_fleet/runner"
     copytree(
-        repo_root() / "src/blizzard/runner",
+        repo_root() / "src/winter_fleet/runner",
         runner,
         ignore=lambda directory, names: [
             name for name in names if not (Path(directory) / name).is_dir() and not name.endswith(".py")
@@ -520,7 +520,7 @@ def call(request: Request, service):
     assert set(classify_get_receivers(source).values()) == {"local mapping literal", "Request.headers"}
     _, unknown = discover(source)
     assert any("service.get" in item for item in unknown)
-    real = (repo_root() / "src/blizzard/runner/api/lease_token.py").read_text()
+    real = (repo_root() / "src/winter_fleet/runner/api/lease_token.py").read_text()
     assert set(classify_get_receivers(real).values()) == {"Request.headers"}
     assert not discover(real)[1]
     _, unknown = discover('def f(x):\n x.get("a"); x.get("b")\n')
@@ -538,7 +538,7 @@ def test_nested_and_literal_mappings_do_not_hide_reassigned_receivers() -> None:
 
 def test_claim_dispatch_mapping_requires_literal_unreassigned_receiver() -> None:
     root = repo_root()
-    source = (root / "src/blizzard/runner/hub/internal/http_hub.py").read_text()
+    source = (root / "src/winter_fleet/runner/hub/internal/http_hub.py").read_text()
     assert not any("claim_models.get" in item for item in discover(source, root)[1])
     changed = source.replace(
         "    _, kind = problem.type_of(body)", "    claim_models = dynamic()\n    _, kind = problem.type_of(body)"
@@ -549,7 +549,7 @@ def test_claim_dispatch_mapping_requires_literal_unreassigned_receiver() -> None
 
 def test_settings_mapping_annotations_require_unreassigned_receivers() -> None:
     root = repo_root()
-    source = (root / "src/blizzard/runner/api/settings.py").read_text()
+    source = (root / "src/winter_fleet/runner/api/settings.py").read_text()
     _, unknown = discover(source, root)
     assert not any("snapshot.entries.get" in item or "provenance.get" in item for item in unknown)
     changed = source.replace(
@@ -558,7 +558,7 @@ def test_settings_mapping_annotations_require_unreassigned_receivers() -> None:
     )
     _, unknown = discover(changed, root)
     assert any("provenance.get" in item for item in unknown)
-    source = (root / "src/blizzard/runner/settings/effective.py").read_text()
+    source = (root / "src/winter_fleet/runner/settings/effective.py").read_text()
     _, unknown = discover(source, root)
     assert not any("snapshot.entries.get" in item for item in unknown)
     changed = source.replace("snapshot: SettingsSnapshot", "snapshot: object")
@@ -569,7 +569,7 @@ def test_settings_mapping_annotations_require_unreassigned_receivers() -> None:
 
 def test_harness_health_port_requires_its_imported_type() -> None:
     root = repo_root()
-    source = (root / "src/blizzard/runner/api/harness_health.py").read_text()
+    source = (root / "src/winter_fleet/runner/api/harness_health.py").read_text()
     _, unknown = discover(source, root)
     assert not any("health.get" in item for item in unknown)
     mutated = source.replace("health: IReadHarnessHealth", "health: object")
@@ -589,7 +589,7 @@ def test_declared_services_require_their_recognized_type() -> None:
         ("ticks.py", "stepper: FromDishka[RunnerStepper | None]", "stepper: FromDishka[object]"),
         ("ticks.py", "stepper: FromDishka[HostPassStepper]", "stepper: FromDishka[object]"),
     ]:
-        source = (root / "src/blizzard/runner/api" / filename).read_text()
+        source = (root / "src/winter_fleet/runner/api" / filename).read_text()
         assert original in source
         _, unknown = discover(source, root)
         assert not any("unknown receiver" in item for item in unknown)
@@ -599,7 +599,7 @@ def test_declared_services_require_their_recognized_type() -> None:
 
 def test_jwks_data_classification_rejects_mutated_sources() -> None:
     root = repo_root()
-    source = (root / "src/blizzard/runner/auth/internal/http_jwks_cache.py").read_text()
+    source = (root / "src/winter_fleet/runner/auth/internal/http_jwks_cache.py").read_text()
     _, unknown = discover(source, root)
     assert not any("resp.json().get" in item or "jwk.get" in item or "self._keys.get" in item for item in unknown)
     for original, replacement, expected in [
@@ -612,13 +612,13 @@ def test_jwks_data_classification_rejects_mutated_sources() -> None:
 
 
 def test_imported_port_return_mapping_and_unknown_remain_visible(tmp_path: Path) -> None:
-    module = tmp_path / "src/blizzard/example"
+    module = tmp_path / "src/winter_fleet/example"
     module.mkdir(parents=True)
     (module / "port.py").write_text(
         "class Base:\n def lookup(self) -> dict[str, str]: ...\nclass Port(Base):\n def dynamic(self): ...\n"
     )
     source = (
-        "from blizzard.example.port import Port\n"
+        "from winter_fleet.example.port import Port\n"
         'def f(port: Port):\n a = port.lookup()\n a.get("x")\n b = port.dynamic()\n b.get("x")\n'
     )
     _, unknown = discover(source, tmp_path)
@@ -659,7 +659,7 @@ def endpoint():
 
 
 def test_problem_response_producers_are_independently_detected(tmp_path: Path) -> None:
-    api = tmp_path / "src/blizzard/hub/api"
+    api = tmp_path / "src/winter_fleet/hub/api"
     api.mkdir(parents=True)
     source = api / "routes.py"
     source.write_text(
@@ -699,7 +699,7 @@ def test_jwks_wiring_keeps_dynamic_constructor_visible(tmp_path: Path) -> None:
         "class JwksCache:\n def __init__(self, client, url):\n  self._url = url\n"
     )
     (tmp_path / "app.py").write_text(
-        "from blizzard.runner.auth.internal.http_jwks_cache import JwksCache\n"
+        "from winter_fleet.runner.auth.internal.http_jwks_cache import JwksCache\n"
         'cache = JwksCache(client, "/api/auth/jwks.json")\n'
         "other = JwksCache(client, dynamic)\n"
     )
@@ -779,8 +779,8 @@ def test_planted_dependency_delegation_and_app_handler_producers() -> None:
     original = [function.__module__ for function in functions]
     try:
         for function in functions:
-            function.__module__ = "blizzard.hub.app"
-        _planted_delegated_refusal.__module__ = "blizzard.hub.new_helper"
+            function.__module__ = "winter_fleet.hub.app"
+        _planted_delegated_refusal.__module__ = "winter_fleet.hub.new_helper"
         app = FastAPI()
         app.add_api_route("/planted", _planted_endpoint, methods=["GET"])
         app.add_exception_handler(ValueError, _planted_handler)
@@ -798,8 +798,8 @@ def test_imported_hub_helper_is_traced_from_endpoint(tmp_path: Path) -> None:
     helper = tmp_path / "helper.py"
     helper.write_text("from fastapi import HTTPException\ndef refuse():\n raise HTTPException(409)\n")
     endpoint = tmp_path / "endpoint.py"
-    endpoint.write_text("from blizzard.hub.planted_helper import refuse\ndef endpoint():\n refuse()\n")
-    names = ["blizzard.hub.planted_helper", "blizzard.hub.planted_endpoint"]
+    endpoint.write_text("from winter_fleet.hub.planted_helper import refuse\ndef endpoint():\n refuse()\n")
+    names = ["winter_fleet.hub.planted_helper", "winter_fleet.hub.planted_endpoint"]
     try:
         for name, path in zip(names, (helper, endpoint), strict=True):
             spec = importlib.util.spec_from_file_location(name, path)
@@ -811,7 +811,7 @@ def test_imported_hub_helper_is_traced_from_endpoint(tmp_path: Path) -> None:
         app.add_api_route("/planted", sys.modules[names[1]].endpoint, methods=["GET"])
         routes, _ = route_inventory(app)
         found, _ = operation_producers(routes[("GET", "/planted")], app)
-        assert any("blizzard.hub.planted_helper.refuse" in item and "409" in item for item in found)
+        assert any("winter_fleet.hub.planted_helper.refuse" in item and "409" in item for item in found)
     finally:
         for name in names:
             sys.modules.pop(name, None)
@@ -830,8 +830,8 @@ def test_direct_exception_dispatch_records_only_explicit_raises() -> None:
 def test_router_include_dependency_is_traced() -> None:
     original = [_planted_dependency.__module__, _planted_delegated_refusal.__module__]
     try:
-        _planted_dependency.__module__ = "blizzard.hub.app"
-        _planted_delegated_refusal.__module__ = "blizzard.hub.app"
+        _planted_dependency.__module__ = "winter_fleet.hub.app"
+        _planted_delegated_refusal.__module__ = "winter_fleet.hub.app"
         router = APIRouter()
         router.add_api_route("/included", _plain_endpoint, methods=["GET"])
         app = FastAPI()

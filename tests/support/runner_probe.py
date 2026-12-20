@@ -7,7 +7,7 @@ from typing import Any
 
 from fastapi import APIRouter, FastAPI
 
-from blizzard.runner.app import Lane
+from winter_fleet.runner.app import Lane
 
 PROBE_PATH = "/api/probe"
 

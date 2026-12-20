@@ -11,27 +11,7 @@ import httpx2
 import pytest
 from sqlalchemy import Engine
 
-import blizzard.runner.composition as composition
-from blizzard.foundation.platform_tracing.handle import IPlatformTracing
-from blizzard.foundation.registry.scopes import OwnedChild
-from blizzard.foundation.secrets.value import SecretValue
-from blizzard.runner.composition import (
-    HostProcess,
-)
-from blizzard.runner.config import RunnerConfig
-from blizzard.runner.harness.harness_set import HarnessSets
-from blizzard.runner.host_config import BuiltRunner
-from blizzard.runner.host_layout import HostLayout
-from blizzard.runner.hosting.ports import (
-    RunnerStartFailed,
-)
-from blizzard.runner.hosting.retirement import HubNoticedRetirement, RetirementNotices
-from blizzard.runner.hub.held_token import HubTokenHolder
-from blizzard.runner.hub.identity import RunnerIdentity
-from blizzard.runner.hub.identity_service import RetiredRunnerWatch
-from blizzard.runner.hub.internal import runner_infrastructure
-from blizzard.runner.hub.internal.http_hub import RunnerIdentityTransport
-from blizzard.runner.stores import HostStores, RunnerStores
+import winter_fleet.runner.composition as composition
 from tests.support.composed_host import (
     build_host_process,
     host_get,
@@ -45,6 +25,26 @@ from tests.support.host_files import host_config_of
 from tests.support.hub_tokens import host_hub_tokens
 from tests.support.runner_fakes import migrated_store_at
 from tests.support.standalone import held_host_config
+from winter_fleet.foundation.platform_tracing.handle import IPlatformTracing
+from winter_fleet.foundation.registry.scopes import OwnedChild
+from winter_fleet.foundation.secrets.value import SecretValue
+from winter_fleet.runner.composition import (
+    HostProcess,
+)
+from winter_fleet.runner.config import RunnerConfig
+from winter_fleet.runner.harness.harness_set import HarnessSets
+from winter_fleet.runner.host_config import BuiltRunner
+from winter_fleet.runner.host_layout import HostLayout
+from winter_fleet.runner.hosting.ports import (
+    RunnerStartFailed,
+)
+from winter_fleet.runner.hosting.retirement import HubNoticedRetirement, RetirementNotices
+from winter_fleet.runner.hub.held_token import HubTokenHolder
+from winter_fleet.runner.hub.identity import RunnerIdentity
+from winter_fleet.runner.hub.identity_service import RetiredRunnerWatch
+from winter_fleet.runner.hub.internal import runner_infrastructure
+from winter_fleet.runner.hub.internal.http_hub import RunnerIdentityTransport
+from winter_fleet.runner.stores import HostStores, RunnerStores
 
 _RUNNER_ID = "rn_a"
 

@@ -7,10 +7,6 @@ from typing import Protocol
 
 import pytest
 
-from blizzard.foundation.registry.interface import Lifetime, port
-from blizzard.foundation.registry.internal.recording import RecordingRegistry
-from blizzard.foundation.registry.internal.translation import HOST_LIFETIMES, HUB_LIFETIMES
-from blizzard.foundation.registry.scopes import ScopeValues
 from tests.support.container_guards import (
     CLI_ROOTS,
     HUB_ROOTS,
@@ -25,8 +21,12 @@ from tests.support.container_guards import (
     wiring_boundary_violations,
 )
 from tests.support.repo_files import repo_root
+from winter_fleet.foundation.registry.interface import Lifetime, port
+from winter_fleet.foundation.registry.internal.recording import RecordingRegistry
+from winter_fleet.foundation.registry.internal.translation import HOST_LIFETIMES, HUB_LIFETIMES
+from winter_fleet.foundation.registry.scopes import ScopeValues
 
-_SRC = repo_root() / "src" / "blizzard"
+_SRC = repo_root() / "src" / "winter_fleet"
 
 
 class Engine:
@@ -101,18 +101,18 @@ def test_the_wiring_gate_catches_planted_cross_area_and_adapter_imports(tmp_path
         tmp_path,
         {
             "findings/wiring.py": (
-                "from blizzard.foundation.registry.interface import Registry\n"
-                "from blizzard.chunks.wiring import register\n"
-                "from blizzard.chunks.internal.store import Store\n"
-                "from blizzard.findings.service import Service\n"
+                "from winter_fleet.foundation.registry.interface import Registry\n"
+                "from winter_fleet.chunks.wiring import register\n"
+                "from winter_fleet.chunks.internal.store import Store\n"
+                "from winter_fleet.findings.service import Service\n"
             ),
-            "chunks/wiring.py": "from blizzard.foundation.registry.interface import Registry\n",
-            "chunks/service.py": "from blizzard.findings.wiring import register\n",
+            "chunks/wiring.py": "from winter_fleet.foundation.registry.interface import Registry\n",
+            "chunks/service.py": "from winter_fleet.findings.wiring import register\n",
         },
     )
     assert wiring_boundary_violations(root) == [
-        "findings/wiring.py: imports the adapter blizzard.chunks.internal.store",
-        "findings/wiring.py: imports another area's wiring blizzard.chunks.wiring",
+        "findings/wiring.py: imports the adapter winter_fleet.chunks.internal.store",
+        "findings/wiring.py: imports another area's wiring winter_fleet.chunks.wiring",
     ]
 
 
@@ -121,21 +121,21 @@ def test_the_wiring_gate_catches_a_domain_wiring_reaching_outside_the_domain(tmp
         tmp_path,
         {
             "hub/domain/chunks/wiring.py": (
-                "from blizzard.foundation.registry.interface import Registry\n"
-                "from blizzard.hub.events.broker import EventBroker\n"
-                "from blizzard.hub.work_sources.source import IWorkSourceRegistry\n"
-                "from blizzard.hub.domain.chunks.service import Service\n"
-                "from blizzard.hub.tenancy import STORE_UNAVAILABLE\n"
+                "from winter_fleet.foundation.registry.interface import Registry\n"
+                "from winter_fleet.hub.events.broker import EventBroker\n"
+                "from winter_fleet.hub.work_sources.source import IWorkSourceRegistry\n"
+                "from winter_fleet.hub.domain.chunks.service import Service\n"
+                "from winter_fleet.hub.tenancy import STORE_UNAVAILABLE\n"
             ),
             "hub/events/wiring.py": (
-                "from blizzard.foundation.registry.interface import Registry\n"
-                "from blizzard.hub.events.broker import EventBroker\n"
+                "from winter_fleet.foundation.registry.interface import Registry\n"
+                "from winter_fleet.hub.events.broker import EventBroker\n"
             ),
         },
     )
     assert wiring_boundary_violations(root) == [
-        "hub/domain/chunks/wiring.py: imports blizzard.hub.events.broker from outside the domain",
-        "hub/domain/chunks/wiring.py: imports blizzard.hub.work_sources.source from outside the domain",
+        "hub/domain/chunks/wiring.py: imports winter_fleet.hub.events.broker from outside the domain",
+        "hub/domain/chunks/wiring.py: imports winter_fleet.hub.work_sources.source from outside the domain",
     ]
 
 
@@ -144,16 +144,16 @@ def test_the_wiring_gate_catches_a_runner_area_wiring_reaching_outside_its_packa
         tmp_path,
         {
             "runner/throttle/wiring.py": (
-                "from blizzard.foundation.registry.interface import Lifetime, Registry\n"
-                "from blizzard.runner.throttle.floor_clear import SubscriptionFloorClearService\n"
-                "from blizzard.runner.leases.takeover import TakeoverService\n"
-                "from blizzard.foundation.clock import IClock\n"
+                "from winter_fleet.foundation.registry.interface import Lifetime, Registry\n"
+                "from winter_fleet.runner.throttle.floor_clear import SubscriptionFloorClearService\n"
+                "from winter_fleet.runner.leases.takeover import TakeoverService\n"
+                "from winter_fleet.foundation.clock import IClock\n"
             ),
         },
     )
     assert wiring_boundary_violations(root) == [
-        "runner/throttle/wiring.py: imports blizzard.foundation.clock from outside its own package",
-        "runner/throttle/wiring.py: imports blizzard.runner.leases.takeover from outside its own package",
+        "runner/throttle/wiring.py: imports winter_fleet.foundation.clock from outside its own package",
+        "runner/throttle/wiring.py: imports winter_fleet.runner.leases.takeover from outside its own package",
     ]
 
 
@@ -162,26 +162,26 @@ def test_the_wiring_gate_holds_a_suffixed_runner_wiring_to_its_own_package(tmp_p
         tmp_path,
         {
             "runner/cli/daemon_wiring.py": (
-                "from blizzard.foundation.registry.interface import Registry\n"
-                "from blizzard.runner.cli.daemon import DaemonDoor\n"
-                "from blizzard.runner.leases.takeover import TakeoverService\n"
+                "from winter_fleet.foundation.registry.interface import Registry\n"
+                "from winter_fleet.runner.cli.daemon import DaemonDoor\n"
+                "from winter_fleet.runner.leases.takeover import TakeoverService\n"
             )
         },
     )
     assert wiring_boundary_violations(root) == [
-        "runner/cli/daemon_wiring.py: imports blizzard.runner.leases.takeover from outside its own package"
+        "runner/cli/daemon_wiring.py: imports winter_fleet.runner.leases.takeover from outside its own package"
     ]
 
 
 @pytest.mark.parametrize(
     "text",
     [
-        "from blizzard.foundation.registry.interface import Registry\n",
-        "from blizzard.foundation.registry.interface import Lifetime, Ref\n",
-        "from blizzard.foundation.registry.interface import port as role\n",
-        "from blizzard.foundation.registry.interface import *\n",
-        "from blizzard.foundation.registry import interface\n",
-        "import blizzard.foundation.registry.interface\n",
+        "from winter_fleet.foundation.registry.interface import Registry\n",
+        "from winter_fleet.foundation.registry.interface import Lifetime, Ref\n",
+        "from winter_fleet.foundation.registry.interface import port as role\n",
+        "from winter_fleet.foundation.registry.interface import *\n",
+        "from winter_fleet.foundation.registry import interface\n",
+        "import winter_fleet.foundation.registry.interface\n",
     ],
 )
 def test_the_wiring_gate_fails_a_runner_module_registering_outside_wiring(tmp_path: Path, text: str) -> None:
@@ -195,11 +195,11 @@ def test_the_wiring_gate_admits_registration_names_in_wiring_and_roots_and_the_r
     root = _plant(
         tmp_path,
         {
-            "runner/loop/wiring.py": "from blizzard.foundation.registry.interface import Registry, port\n",
-            "runner/cli/daemon_wiring.py": "from blizzard.foundation.registry.interface import Registry\n",
-            "runner/host_root.py": "from blizzard.foundation.registry.interface import Registry\n",
+            "runner/loop/wiring.py": "from winter_fleet.foundation.registry.interface import Registry, port\n",
+            "runner/cli/daemon_wiring.py": "from winter_fleet.foundation.registry.interface import Registry\n",
+            "runner/host_root.py": "from winter_fleet.foundation.registry.interface import Registry\n",
             "runner/api/resolution.py": (
-                "from blizzard.foundation.registry.interface import Lifetime, ServiceAbsent\n"
+                "from winter_fleet.foundation.registry.interface import Lifetime, ServiceAbsent\n"
             ),
         },
     )
@@ -211,14 +211,14 @@ def test_process_command_wiring_may_use_the_foundation_clock_role(tmp_path: Path
         tmp_path,
         {
             "runner/process/wiring.py": (
-                "from blizzard.foundation.registry.interface import Registry\n"
-                "from blizzard.foundation.clock import IMonotonicClock\n"
-                "from blizzard.runner.leases.takeover import TakeoverService\n"
+                "from winter_fleet.foundation.registry.interface import Registry\n"
+                "from winter_fleet.foundation.clock import IMonotonicClock\n"
+                "from winter_fleet.runner.leases.takeover import TakeoverService\n"
             )
         },
     )
     assert wiring_boundary_violations(root) == [
-        "runner/process/wiring.py: imports blizzard.runner.leases.takeover from outside its own package"
+        "runner/process/wiring.py: imports winter_fleet.runner.leases.takeover from outside its own package"
     ]
 
 
@@ -227,33 +227,33 @@ def test_the_wiring_gate_admits_an_adapter_wiring_its_own_internal_and_a_process
         tmp_path,
         {
             "hub/store/wiring.py": (
-                "from blizzard.foundation.registry.interface import Registry\n"
-                "from blizzard.hub.store.internal.finding_store import FindingStore\n"
+                "from winter_fleet.foundation.registry.interface import Registry\n"
+                "from winter_fleet.hub.store.internal.finding_store import FindingStore\n"
             ),
             "hub/store/other.py": (
-                "from blizzard.foundation.registry.interface import Registry\n"
-                "from blizzard.hub.store.internal.finding_store import FindingStore\n"
+                "from winter_fleet.foundation.registry.interface import Registry\n"
+                "from winter_fleet.hub.store.internal.finding_store import FindingStore\n"
             ),
             "hub/domain/findings/wiring.py": (
-                "from blizzard.foundation.registry.interface import Registry\n"
-                "from blizzard.hub.store.internal.finding_store import FindingStore\n"
+                "from winter_fleet.foundation.registry.interface import Registry\n"
+                "from winter_fleet.hub.store.internal.finding_store import FindingStore\n"
             ),
             "hub/process_root.py": (
-                "from blizzard.foundation.registry.interface import Registry\n"
-                "from blizzard.hub.store.internal.finding_store import FindingStore\n"
-                "from blizzard.hub.store.wiring import register\n"
+                "from winter_fleet.foundation.registry.interface import Registry\n"
+                "from winter_fleet.hub.store.internal.finding_store import FindingStore\n"
+                "from winter_fleet.hub.store.wiring import register\n"
             ),
         },
     )
     assert wiring_boundary_violations(root) == [
-        "hub/domain/findings/wiring.py: imports the adapter blizzard.hub.store.internal.finding_store",
-        "hub/store/other.py: imports the adapter blizzard.hub.store.internal.finding_store",
+        "hub/domain/findings/wiring.py: imports the adapter winter_fleet.hub.store.internal.finding_store",
+        "hub/store/other.py: imports the adapter winter_fleet.hub.store.internal.finding_store",
     ]
     assert wiring_boundary_violations(root, roots=frozenset()) == [
-        "hub/domain/findings/wiring.py: imports the adapter blizzard.hub.store.internal.finding_store",
-        "hub/process_root.py: imports the adapter blizzard.hub.store.internal.finding_store",
-        "hub/process_root.py: imports another area's wiring blizzard.hub.store.wiring",
-        "hub/store/other.py: imports the adapter blizzard.hub.store.internal.finding_store",
+        "hub/domain/findings/wiring.py: imports the adapter winter_fleet.hub.store.internal.finding_store",
+        "hub/process_root.py: imports the adapter winter_fleet.hub.store.internal.finding_store",
+        "hub/process_root.py: imports another area's wiring winter_fleet.hub.store.wiring",
+        "hub/store/other.py: imports the adapter winter_fleet.hub.store.internal.finding_store",
     ]
 
 
@@ -262,8 +262,8 @@ def test_the_wiring_gate_passes_a_wiring_module_that_imports_its_own_area(tmp_pa
         tmp_path,
         {
             "findings/wiring.py": (
-                "from blizzard.foundation.registry.interface import Registry\n"
-                "from blizzard.findings.service import Service\n"
+                "from winter_fleet.foundation.registry.interface import Registry\n"
+                "from winter_fleet.findings.service import Service\n"
             ),
         },
     )

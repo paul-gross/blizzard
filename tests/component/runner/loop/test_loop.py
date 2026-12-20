@@ -11,30 +11,6 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.foundation.chunk_status import ChunkStatus
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.fact_kinds import ESCALATION_RECORDED
-from blizzard.foundation.node_steps import ApplyOutcome, SessionMode
-from blizzard.runner.harness.adapter import WorkerHandle
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.harness.preamble import (
-    RESUME_BLIZZARD_UNCHANGED,
-    RESUME_STANDING_UNCHANGED,
-    RESUME_UPDATED_NOTICE,
-    RESUME_WORKSPACE_UNCHANGED,
-    resume_cross_node,
-)
-from blizzard.runner.hub.client import (
-    QueueEntry,
-)
-from blizzard.runner.leases.model import NewLease
-from blizzard.runner.lifecycle.resume_intents import ResumeIntents
-from blizzard.runner.loop.context import LoopConfig
-from blizzard.runner.loop.steps import Advance, Fill, Pull, Resume
-from blizzard.runner.node_steps.chunk_state import ChunkState
-from blizzard.runner.node_steps.envelope import Envelope
-from blizzard.runner.node_steps.submissions import ApplyReply
 from tests.support.runner_fakes import (
     FIXTURE_RUNNER_ID,
     FakeHarness,
@@ -49,6 +25,30 @@ from tests.support.runner_fakes import (
     make_stores,
 )
 from tests.support.runner_mint import new_mint
+from winter_fleet.foundation.chunk_status import ChunkStatus
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.fact_kinds import ESCALATION_RECORDED
+from winter_fleet.foundation.node_steps import ApplyOutcome, SessionMode
+from winter_fleet.runner.harness.adapter import WorkerHandle
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.harness.preamble import (
+    RESUME_BLIZZARD_UNCHANGED,
+    RESUME_STANDING_UNCHANGED,
+    RESUME_UPDATED_NOTICE,
+    RESUME_WORKSPACE_UNCHANGED,
+    resume_cross_node,
+)
+from winter_fleet.runner.hub.client import (
+    QueueEntry,
+)
+from winter_fleet.runner.leases.model import NewLease
+from winter_fleet.runner.lifecycle.resume_intents import ResumeIntents
+from winter_fleet.runner.loop.context import LoopConfig
+from winter_fleet.runner.loop.steps import Advance, Fill, Pull, Resume
+from winter_fleet.runner.node_steps.chunk_state import ChunkState
+from winter_fleet.runner.node_steps.envelope import Envelope
+from winter_fleet.runner.node_steps.submissions import ApplyReply
 
 _NOW = datetime(2026, 7, 13, 12, 0, 0, tzinfo=UTC)
 _HANDLE = WorkerHandle(session_id="sess-a", pid=100, process_start_time="start-100", pgid=100)

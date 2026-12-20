@@ -23,80 +23,10 @@ import pytest
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 from sqlalchemy import Engine
 
-import blizzard.runner.app as runner_app
-import blizzard.runner.composition as composition
-import blizzard.runner.host_records_live as host_records_live
-import blizzard.runner.loop_wiring as loop_wiring
-from blizzard.foundation.clock import FixedClock, IClock, SystemClock, SystemMonotonicClock
-from blizzard.foundation.credential_renewal import RenewalResult
-from blizzard.foundation.platform_tracing.handle import IPlatformTracing, build_platform_tracing
-from blizzard.foundation.registry.scopes import OwnedChild
-from blizzard.foundation.trace_export.exporter import ITraceExporter
-from blizzard.foundation.trace_spans import FinishedSpan
-from blizzard.runner.app import HostedApp, build_hosted_app, build_hosted_app_over_process
-from blizzard.runner.composition import (
-    HostProcess,
-    RunnerCompose,
-    SpawnerExecutor,
-)
-from blizzard.runner.config import (
-    ConfigError,
-    RunnerConfig,
-    SubscriptionDeclaration,
-)
-from blizzard.runner.environments.internal.basic_provider import BasicWorkspaceProvider
-from blizzard.runner.environments.provider import WorkspaceRepo
-from blizzard.runner.environments.workspaces import HostWorkspaces
-from blizzard.runner.events.broker import EventBroker
-from blizzard.runner.events.publisher import IRunnerEventPublisher
-from blizzard.runner.harness.adapter import AcquiredEnvironment, WorkerHandle, WorkerPreamble
-from blizzard.runner.harness.autonomy import Autonomy
-from blizzard.runner.harness.claude_code.adapter import ClaudeCodeAdapter
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID, ClaudeCodeSection
-from blizzard.runner.harness.harness_set import HarnessAssemblyKey, HarnessSets
-from blizzard.runner.harness.health_cache import HarnessHealthCache, IReadHarnessHealth
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.harness.opencode.adapter import OpenCodeAdapter
-from blizzard.runner.harness.opencode.section import OPENCODE_HARNESS_ID, OpenCodeSection
-from blizzard.runner.harness.registry import HarnessBinding, HarnessRegistry
-from blizzard.runner.harness.spawn_cwd import SpawnCwd
-from blizzard.runner.harness.wiring import first_bindings, publish_harness_bundle
-from blizzard.runner.host_config import BuiltRunner
-from blizzard.runner.host_layout import HostLayout
-from blizzard.runner.host_root import HostRoot
-from blizzard.runner.hosting.model import (
-    RunnerProcess,
-)
-from blizzard.runner.hosting.reconcile import (
-    HostRunnerSet,
-    LiveRunner,
-)
-from blizzard.runner.hub.identity import RunnerIdentity
-from blizzard.runner.hub.internal.http_hub import RunnerIdentityTransport
-from blizzard.runner.leases.asks import AskService
-from blizzard.runner.leases.model import NewLease
-from blizzard.runner.lifecycle.node_defaults import RunnerNodeDefaults
-from blizzard.runner.loop.context import LoopContext
-from blizzard.runner.loop.host_tick import HostTickInForce
-from blizzard.runner.loop.tick import tick
-from blizzard.runner.loop.wake import WakeSignal
-from blizzard.runner.loop_wiring import LoopContextFactory, PeriodicDriver, ResumeMarking
-from blizzard.runner.process.internal.linux_process_probe import LinuxProcessProbe
-from blizzard.runner.stores import HostStores, RunnerReadStores, RunnerStores
-from blizzard.runner.subscriptions.credential_renewer import RenewalOutcome
-from blizzard.runner.subscriptions.internal.anthropic_subscription_sampler import AnthropicSubscriptionSampler
-from blizzard.runner.subscriptions.internal.openai_credential_renewer import OpenAICredentialRenewer
-from blizzard.runner.subscriptions.internal.openai_subscription_sampler import OpenAISubscriptionSampler
-from blizzard.runner.subscriptions.internal.usage_http_client import LazyUsageHttpClient
-from blizzard.runner.subscriptions.subscription_sampler import PROVIDER_ANTHROPIC, PROVIDER_OPENAI
-from blizzard.runner.throttle.floor import FloorTiming
-from blizzard.runner.throttle.pause import PauseService
-from blizzard.runner.throttle.resample import FloorResampleTriggers
-from blizzard.runner.tracing.bounded_export import BoundedTraceExporter
-from blizzard.runner.tracing.config import RunnerTracingConfig
-from blizzard.runner.tracing.runner_export import RunnerTraceExport
-from blizzard.runner.tracing.sweep import LeaseTraceSweep
-from blizzard.runner.transcripts.transcript_pump import TranscriptPump
+import winter_fleet.runner.app as runner_app
+import winter_fleet.runner.composition as composition
+import winter_fleet.runner.host_records_live as host_records_live
+import winter_fleet.runner.loop_wiring as loop_wiring
 from tests.support import composed_host
 from tests.support.composed_host import host_get, host_runners
 from tests.support.config_inputs import create_runner_app
@@ -134,6 +64,76 @@ from tests.support.standalone import (
     standalone_of,
     standalone_runner,
 )
+from winter_fleet.foundation.clock import FixedClock, IClock, SystemClock, SystemMonotonicClock
+from winter_fleet.foundation.credential_renewal import RenewalResult
+from winter_fleet.foundation.platform_tracing.handle import IPlatformTracing, build_platform_tracing
+from winter_fleet.foundation.registry.scopes import OwnedChild
+from winter_fleet.foundation.trace_export.exporter import ITraceExporter
+from winter_fleet.foundation.trace_spans import FinishedSpan
+from winter_fleet.runner.app import HostedApp, build_hosted_app, build_hosted_app_over_process
+from winter_fleet.runner.composition import (
+    HostProcess,
+    RunnerCompose,
+    SpawnerExecutor,
+)
+from winter_fleet.runner.config import (
+    ConfigError,
+    RunnerConfig,
+    SubscriptionDeclaration,
+)
+from winter_fleet.runner.environments.internal.basic_provider import BasicWorkspaceProvider
+from winter_fleet.runner.environments.provider import WorkspaceRepo
+from winter_fleet.runner.environments.workspaces import HostWorkspaces
+from winter_fleet.runner.events.broker import EventBroker
+from winter_fleet.runner.events.publisher import IRunnerEventPublisher
+from winter_fleet.runner.harness.adapter import AcquiredEnvironment, WorkerHandle, WorkerPreamble
+from winter_fleet.runner.harness.autonomy import Autonomy
+from winter_fleet.runner.harness.claude_code.adapter import ClaudeCodeAdapter
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID, ClaudeCodeSection
+from winter_fleet.runner.harness.harness_set import HarnessAssemblyKey, HarnessSets
+from winter_fleet.runner.harness.health_cache import HarnessHealthCache, IReadHarnessHealth
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.harness.opencode.adapter import OpenCodeAdapter
+from winter_fleet.runner.harness.opencode.section import OPENCODE_HARNESS_ID, OpenCodeSection
+from winter_fleet.runner.harness.registry import HarnessBinding, HarnessRegistry
+from winter_fleet.runner.harness.spawn_cwd import SpawnCwd
+from winter_fleet.runner.harness.wiring import first_bindings, publish_harness_bundle
+from winter_fleet.runner.host_config import BuiltRunner
+from winter_fleet.runner.host_layout import HostLayout
+from winter_fleet.runner.host_root import HostRoot
+from winter_fleet.runner.hosting.model import (
+    RunnerProcess,
+)
+from winter_fleet.runner.hosting.reconcile import (
+    HostRunnerSet,
+    LiveRunner,
+)
+from winter_fleet.runner.hub.identity import RunnerIdentity
+from winter_fleet.runner.hub.internal.http_hub import RunnerIdentityTransport
+from winter_fleet.runner.leases.asks import AskService
+from winter_fleet.runner.leases.model import NewLease
+from winter_fleet.runner.lifecycle.node_defaults import RunnerNodeDefaults
+from winter_fleet.runner.loop.context import LoopContext
+from winter_fleet.runner.loop.host_tick import HostTickInForce
+from winter_fleet.runner.loop.tick import tick
+from winter_fleet.runner.loop.wake import WakeSignal
+from winter_fleet.runner.loop_wiring import LoopContextFactory, PeriodicDriver, ResumeMarking
+from winter_fleet.runner.process.internal.linux_process_probe import LinuxProcessProbe
+from winter_fleet.runner.stores import HostStores, RunnerReadStores, RunnerStores
+from winter_fleet.runner.subscriptions.credential_renewer import RenewalOutcome
+from winter_fleet.runner.subscriptions.internal.anthropic_subscription_sampler import AnthropicSubscriptionSampler
+from winter_fleet.runner.subscriptions.internal.openai_credential_renewer import OpenAICredentialRenewer
+from winter_fleet.runner.subscriptions.internal.openai_subscription_sampler import OpenAISubscriptionSampler
+from winter_fleet.runner.subscriptions.internal.usage_http_client import LazyUsageHttpClient
+from winter_fleet.runner.subscriptions.subscription_sampler import PROVIDER_ANTHROPIC, PROVIDER_OPENAI
+from winter_fleet.runner.throttle.floor import FloorTiming
+from winter_fleet.runner.throttle.pause import PauseService
+from winter_fleet.runner.throttle.resample import FloorResampleTriggers
+from winter_fleet.runner.tracing.bounded_export import BoundedTraceExporter
+from winter_fleet.runner.tracing.config import RunnerTracingConfig
+from winter_fleet.runner.tracing.runner_export import RunnerTraceExport
+from winter_fleet.runner.tracing.sweep import LeaseTraceSweep
+from winter_fleet.runner.transcripts.transcript_pump import TranscriptPump
 
 _NO_HARNESSES = HarnessRegistry({})
 _NOW = datetime(2026, 7, 13, 12, 0, 0, tzinfo=UTC)
@@ -544,7 +544,7 @@ def test_loop_wiring_threads_runner_dir_from_the_resolved_root(tmp_path: Path) -
 
 
 def test_the_loop_context_defaults_to_no_broker(tmp_path: Path) -> None:
-    """A loop-only caller (``blizzard runner tick``) threads no
+    """A loop-only caller (``winter-fleet runner tick``) threads no
     broker, so its ``LoopContext`` publishes nothing — the disposition for the
     host-free/export app and every other path with no stream to feed."""
     config = RunnerConfig(runner_id=FIXTURE_RUNNER_ID, root=tmp_path, db_url=HostLayout(tmp_path).default_db_url)
@@ -580,7 +580,7 @@ def test_context_health_is_the_graphs_own_cache(tmp_path: Path) -> None:
 
 def test_hosted_app_threads_the_broker_into_create_apps_seam_list(tmp_path: Path) -> None:
     """The ``host`` verb's broker reaches the served app's host scope, which the stream route
-    (``src/blizzard/runner/api/events.py``) resolves it from."""
+    (``src/winter_fleet/runner/api/events.py``) resolves it from."""
     write_minimal_host(tmp_path)
     broker = EventBroker()
 
@@ -1165,7 +1165,7 @@ def test_borrowed_roots_close_independently_with_their_own_compose(tmp_path: Pat
     first.close()
     assert child_b.resolver.get(RunnerCompose) is compose_b
     opened.close()
-    from blizzard.foundation.registry.interface import ScopeClosed
+    from winter_fleet.foundation.registry.interface import ScopeClosed
 
     with pytest.raises(ScopeClosed):
         child_b.resolver.get(RunnerCompose)

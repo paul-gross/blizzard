@@ -12,7 +12,7 @@ from datetime import UTC, datetime
 
 import sqlalchemy as sa
 
-from blizzard.runner.store import schema
+from winter_fleet.runner.store import schema
 
 T0 = datetime(2026, 1, 1, tzinfo=UTC)
 

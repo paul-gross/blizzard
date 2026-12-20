@@ -8,8 +8,8 @@ from datetime import UTC, datetime
 
 import pytest
 
-from blizzard.foundation.chunk_status import ChunkStatus
-from blizzard.hub.domain.chunk.model import (
+from winter_fleet.foundation.chunk_status import ChunkStatus
+from winter_fleet.hub.domain.chunk.model import (
     CHUNK_VERB_LEGALITY,
     ChunkFacts,
     ChunkVerb,
@@ -19,8 +19,8 @@ from blizzard.hub.domain.chunk.model import (
     QuestionFact,
     RouteCreatedFact,
 )
-from blizzard.hub.domain.execution.release import ObservedBinding, ReleaseRefusalKind, refuse_release
-from blizzard.hub.domain.runners.route import Route
+from winter_fleet.hub.domain.execution.release import ObservedBinding, ReleaseRefusalKind, refuse_release
+from winter_fleet.hub.domain.runners.route import Route
 
 _T0 = datetime(2026, 1, 1, tzinfo=UTC)
 _ROUTE = Route(chunk_id="chk_1", runner_id="rn_1", workspace_id="ws_1", environment_ids=["env_1"], created_at=_T0)

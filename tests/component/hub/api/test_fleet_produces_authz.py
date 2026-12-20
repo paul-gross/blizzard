@@ -11,8 +11,8 @@ from pathlib import Path
 
 import httpx2
 
-from blizzard.hub.domain.execution.auth.produces import PRODUCES_ENFORCE
 from tests.support.scaffolding import HubHarness, build_hub, pointer_token, report_lease
+from winter_fleet.hub.domain.execution.auth.produces import PRODUCES_ENFORCE
 
 _POINTER = {"source": "default", "ref": "113"}
 

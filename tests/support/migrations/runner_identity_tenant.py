@@ -5,10 +5,6 @@ from __future__ import annotations
 import dataclasses
 from datetime import UTC, datetime
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.runner.harness.adapter import WorkerHandle
-from blizzard.runner.hub.identity import IdentityVerdictHolder, RunnerIdentityHolder
-from blizzard.runner.loop.context import LoopConfig, LoopContext
 from tests.support.runner_fakes import (
     FakeHarness,
     FakeHub,
@@ -18,6 +14,10 @@ from tests.support.runner_fakes import (
     make_context,
     serving,
 )
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.runner.harness.adapter import WorkerHandle
+from winter_fleet.runner.hub.identity import IdentityVerdictHolder, RunnerIdentityHolder
+from winter_fleet.runner.loop.context import LoopConfig, LoopContext
 
 RUNNER = "rn_01JX0000000000000000000000"
 
@@ -42,7 +42,7 @@ def started_context(store: SqlAlchemyRunnerStore, hub: FakeHub, *, checked: bool
         clock=FixedClock(NOW),
         config=LoopConfig(runner_name="r-claude", runner_id=RUNNER, bindings=serving(), agents=1),
         registered=False,
-        identity_verdict=None if checked else IdentityVerdictHolder("blizzard runner store reset /runner"),
+        identity_verdict=None if checked else IdentityVerdictHolder("winter-fleet runner store reset /runner"),
     )
     return dataclasses.replace(ctx, identity=RunnerIdentityHolder(store.runner_identity()))
 

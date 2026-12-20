@@ -9,9 +9,9 @@ if [ -z "${BLIZZARD_REHEARSAL_CANDIDATE:-}" ]; then
   ./scripts/build-wheel.sh
   candidate="$(mktemp -d)"
   trap 'rm -rf "$candidate"' EXIT
-  cp dist/blizzard-*.whl "$candidate"
-  ./scripts/export-requirements.sh candidate "$(ls dist/blizzard-*.whl)" --extra postgres --no-project \
-    > "$candidate/blizzard-candidate-requirements-pg.txt"
+  cp dist/winter_fleet-*.whl "$candidate"
+  ./scripts/export-requirements.sh candidate "$(ls dist/winter_fleet-*.whl)" --extra postgres --no-project \
+    > "$candidate/winter-fleet-candidate-requirements-pg.txt"
   export BLIZZARD_REHEARSAL_CANDIDATE="$candidate"
 fi
 

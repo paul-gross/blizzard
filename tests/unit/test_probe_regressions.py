@@ -12,10 +12,10 @@ from opentelemetry.proto.collector.logs.v1.logs_service_pb2 import ExportLogsSer
 from opentelemetry.proto.collector.metrics.v1.metrics_service_pb2 import ExportMetricsServiceRequest
 from opentelemetry.proto.collector.trace.v1.trace_service_pb2 import ExportTraceServiceRequest
 
-from blizzard.runner.harness.opencode.permissions.permission_resolver import OpenCodeEffectivePermissions
-from blizzard.runner.node_steps.envelope import Envelope
-from blizzard.runner.process.child_env import ChildEnv
-from blizzard.wire.queue import QueuePeekResponse
+from winter_fleet.runner.harness.opencode.permissions.permission_resolver import OpenCodeEffectivePermissions
+from winter_fleet.runner.node_steps.envelope import Envelope
+from winter_fleet.runner.process.child_env import ChildEnv
+from winter_fleet.wire.queue import QueuePeekResponse
 
 compaction = importlib.import_module("scripts.probe_opencode_compaction_window")
 bundle = importlib.import_module("scripts.probe_opencode_operator_bundle")

@@ -1,4 +1,4 @@
-"""In-memory doubles of every port :class:`~blizzard.runner.transfer.ingest.RunnerIngest` takes, so an ingest runs
+"""In-memory doubles of every port :class:`~winter_fleet.runner.transfer.ingest.RunnerIngest` takes, so an ingest runs
 without a disk, a store, or a hub. Each one appends what it does to one shared ``journal``, in call order."""
 
 from __future__ import annotations
@@ -9,16 +9,16 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 
-from blizzard.foundation.clock import FixedClock, IClock
-from blizzard.foundation.secrets.sealing import ISecretCipher, SealedSecret, SealedValue, SecretUnreadable
-from blizzard.foundation.secrets.value import SecretValue
-from blizzard.foundation.store.migrations import MigrationRunner
-from blizzard.runner.config_table import ConfigError
-from blizzard.runner.hub.client import HostHeldRunner, HostRecord, HostRefused
-from blizzard.runner.hub.host_identity import HostIdentity
-from blizzard.runner.hub.sealed_tokens import SealedHubToken
-from blizzard.runner.transfer.host_files import IHostFiles, NotAStoreFile
-from blizzard.runner.transfer.hosts import (
+from winter_fleet.foundation.clock import FixedClock, IClock
+from winter_fleet.foundation.secrets.sealing import ISecretCipher, SealedSecret, SealedValue, SecretUnreadable
+from winter_fleet.foundation.secrets.value import SecretValue
+from winter_fleet.foundation.store.migrations import MigrationRunner
+from winter_fleet.runner.config_table import ConfigError
+from winter_fleet.runner.hub.client import HostHeldRunner, HostRecord, HostRefused
+from winter_fleet.runner.hub.host_identity import HostIdentity
+from winter_fleet.runner.hub.sealed_tokens import SealedHubToken
+from winter_fleet.runner.transfer.host_files import IHostFiles, NotAStoreFile
+from winter_fleet.runner.transfer.hosts import (
     DeclaredBinding,
     DeclaredSubscription,
     DeclaredWorkspace,
@@ -29,10 +29,10 @@ from blizzard.runner.transfer.hosts import (
     RunnerDeclaration,
     SourceHost,
 )
-from blizzard.runner.transfer.ingest import IHostCiphers, IHostFileEditor, IIngestStores, ITokenFiles, RunnerIngest
-from blizzard.runner.transfer.rows import HostIngest, RunnerArrival
-from blizzard.runner.transfer.runner_stores import HeldBinding, IRunnerBoundStores, RunnerStoreView
-from blizzard.runner.transfer.source import SourceKind
+from winter_fleet.runner.transfer.ingest import IHostCiphers, IHostFileEditor, IIngestStores, ITokenFiles, RunnerIngest
+from winter_fleet.runner.transfer.rows import HostIngest, RunnerArrival
+from winter_fleet.runner.transfer.runner_stores import HeldBinding, IRunnerBoundStores, RunnerStoreView
+from winter_fleet.runner.transfer.source import SourceKind
 
 T0 = datetime(2026, 1, 1, tzinfo=UTC)
 HOST_ID = "hs_here"

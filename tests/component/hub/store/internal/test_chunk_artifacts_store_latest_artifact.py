@@ -9,11 +9,11 @@ from typing import cast
 
 import sqlalchemy as sa
 
-from blizzard.hub.domain.chunk.model import WorkRef, decide_close_enqueue
-from blizzard.hub.domain.chunk.ports.artifacts import IReadChunkArtifactsRepository, IWriteChunkArtifactsRepository
-from blizzard.hub.domain.chunk.ports.fence import EpochAdmission
-from blizzard.hub.store.schema import artifacts
 from tests.support.scaffolding import HubHarness, build_hub, chunk_unit, hub_store_connections, ingest, stamp
+from winter_fleet.hub.domain.chunk.model import WorkRef, decide_close_enqueue
+from winter_fleet.hub.domain.chunk.ports.artifacts import IReadChunkArtifactsRepository, IWriteChunkArtifactsRepository
+from winter_fleet.hub.domain.chunk.ports.fence import EpochAdmission
+from winter_fleet.hub.store.schema import artifacts
 
 
 def _writable(hub: HubHarness) -> IWriteChunkArtifactsRepository:

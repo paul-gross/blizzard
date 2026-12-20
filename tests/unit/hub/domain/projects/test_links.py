@@ -7,22 +7,22 @@ from datetime import UTC, datetime
 
 import pytest
 
-from blizzard.foundation.project_colors import ProjectColor
-from blizzard.hub.domain.config.changes import ChangeContext, ChangeOp, Door, FieldChange, RecordKind
-from blizzard.hub.domain.config.credential_naming import CredentialId
-from blizzard.hub.domain.config.errors import ConfigFieldError, ConfigRevisionConflict
-from blizzard.hub.domain.config.forges import ForgeId
-from blizzard.hub.domain.config.repositories import ConfiguredRepository, RepositoryFields, RepositoryId
-from blizzard.hub.domain.config.work_sources import BuiltInWorkSource, WorkSourceId
-from blizzard.hub.domain.kernel.unset import UNSET
-from blizzard.hub.domain.projects.links import (
+from winter_fleet.foundation.project_colors import ProjectColor
+from winter_fleet.hub.domain.config.changes import ChangeContext, ChangeOp, Door, FieldChange, RecordKind
+from winter_fleet.hub.domain.config.credential_naming import CredentialId
+from winter_fleet.hub.domain.config.errors import ConfigFieldError, ConfigRevisionConflict
+from winter_fleet.hub.domain.config.forges import ForgeId
+from winter_fleet.hub.domain.config.repositories import ConfiguredRepository, RepositoryFields, RepositoryId
+from winter_fleet.hub.domain.config.work_sources import BuiltInWorkSource, WorkSourceId
+from winter_fleet.hub.domain.kernel.unset import UNSET
+from winter_fleet.hub.domain.projects.links import (
     BuiltInSourceLink,
     RepositoryLink,
     SourceLink,
     built_in_source_link,
     parse_base_branch,
 )
-from blizzard.hub.domain.projects.model import Project
+from winter_fleet.hub.domain.projects.model import Project
 
 _AT = datetime(2026, 10, 9, 12, 0, tzinfo=UTC)
 _CTX = ChangeContext(actor="usr_alice", door=Door.CLI)

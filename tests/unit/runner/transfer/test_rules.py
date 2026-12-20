@@ -1,5 +1,5 @@
 """The ingest rules, pinned by value — plain views, bindings and workspace shapes, no store, no hub, no host files
-(``blizzard.runner.transfer.rules``) — and the runner standing an ingest is judged by, from plain ids."""
+(``winter_fleet.runner.transfer.rules``) — and the runner standing an ingest is judged by, from plain ids."""
 
 from __future__ import annotations
 
@@ -7,12 +7,12 @@ from datetime import UTC, datetime
 
 import pytest
 
-from blizzard.runner.environments.repository import EnvBinding
-from blizzard.runner.hub.client import HostHeldRunner, HostRecord
-from blizzard.runner.hub.host_identity import HostIdentity
-from blizzard.runner.hub.host_registration import standing_of
-from blizzard.runner.hub.identity import HostStanding
-from blizzard.runner.transfer.refusals import (
+from winter_fleet.runner.environments.repository import EnvBinding
+from winter_fleet.runner.hub.client import HostHeldRunner, HostRecord
+from winter_fleet.runner.hub.host_identity import HostIdentity
+from winter_fleet.runner.hub.host_registration import standing_of
+from winter_fleet.runner.hub.identity import HostStanding
+from winter_fleet.runner.transfer.refusals import (
     BindingConflict,
     HostNotHolding,
     RunnerAlreadyHere,
@@ -22,8 +22,8 @@ from blizzard.runner.transfer.refusals import (
     TokenConflict,
     WorkspaceConflict,
 )
-from blizzard.runner.transfer.rows import HostIngest
-from blizzard.runner.transfer.rules import (
+from winter_fleet.runner.transfer.rows import HostIngest
+from winter_fleet.runner.transfer.rules import (
     DeclaredRunner,
     WorkspacePlacement,
     WorkspaceShape,
@@ -38,7 +38,7 @@ from blizzard.runner.transfer.rules import (
     refuse_unscoped_source,
     resumes,
 )
-from blizzard.runner.transfer.runner_stores import HeldBinding, RunnerStoreView
+from winter_fleet.runner.transfer.runner_stores import HeldBinding, RunnerStoreView
 
 _AT = datetime(2026, 1, 1, tzinfo=UTC)
 _LATER = datetime(2026, 1, 2, tzinfo=UTC)

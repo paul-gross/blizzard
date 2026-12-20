@@ -4,11 +4,6 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from blizzard.hub.domain.chunk.model import Chunk, CloseEnqueueDecision, WorkRef
-from blizzard.hub.domain.chunk.ports.fence import EpochAdmission
-from blizzard.hub.store import schema as s
-from blizzard.hub.store.internal.graph_store import GraphStore
-from blizzard.hub.tenancy import StoreScope, TenantId
 from tests.support.chunk_stores import ChunkStores, build_chunk_stores
 from tests.support.scaffolding import (
     HubHarness,
@@ -17,6 +12,11 @@ from tests.support.scaffolding import (
     make_graph,
     seed_chunk_record,
 )
+from winter_fleet.hub.domain.chunk.model import Chunk, CloseEnqueueDecision, WorkRef
+from winter_fleet.hub.domain.chunk.ports.fence import EpochAdmission
+from winter_fleet.hub.store import schema as s
+from winter_fleet.hub.store.internal.graph_store import GraphStore
+from winter_fleet.hub.tenancy import StoreScope, TenantId
 
 _NOW = datetime(2026, 7, 13, tzinfo=UTC)
 

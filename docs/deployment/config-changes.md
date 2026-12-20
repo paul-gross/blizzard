@@ -56,8 +56,8 @@ slug, and `moved_chunks`, how many moved, beside `retired`. A reorder is an `edi
 the tenant's id, whose `order` field lists the live order by slug before and after. The tenant's settings are one record
 of kind `tenant_settings`, keyed by the tenant's id, and list `default_urgency` by slug; a new tenant's `create` rows
 for its `standard` urgency and its settings come from the door of the call that created it, and those
-`blizzard hub migrate` writes for a tenant that predates urgencies from the `migration` door. None of these rows names a
-project. [urgencies.md](./urgencies.md) owns the records. A routine's row lists its default urgency as
+`winter-fleet hub migrate` writes for a tenant that predates urgencies from the `migration` door. None of these rows
+names a project. [urgencies.md](./urgencies.md) owns the records. A routine's row lists its default urgency as
 `default_urgency_id`, and a cadence's row each chore's override as its `urgency_id`, by the urgency's id.
 
 A routine's scope link or unlink is an `edit` whose changed field is `scopes`. A secret's value never appears in a row,
@@ -72,5 +72,6 @@ other client. A client may claim only `cli` or `board`; every other value, or no
 
 `winter hub config apply` writes `apply` rows, and every row one apply writes shares an `apply_id`, so one apply reads
 back as one group. [Configuration documents](./config-documents.md) owns what an apply writes.
-`blizzard hub config
-import-legacy` writes `migration` rows for the records it carries over from a file-configured hub.
+`winter-fleet hub config
+import-legacy` writes `migration` rows for the records it carries over from a file-configured
+hub.

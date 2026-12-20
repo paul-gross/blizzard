@@ -7,7 +7,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from blizzard.runner.harness.claude_code.health import ClaudeCodeHealthProbe
+from winter_fleet.runner.harness.claude_code.health import ClaudeCodeHealthProbe
 
 
 class _Versions:

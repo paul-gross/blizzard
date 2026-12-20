@@ -14,15 +14,15 @@ import pytest
 import sqlalchemy as sa
 from fastapi.testclient import TestClient
 
-from blizzard import __version__
-from blizzard.hub.domain.runners.enrollment import RunnerEnrollmentService
-from blizzard.hub.domain.runners.registration import IReadRunnerRegistry
-from blizzard.hub.domain.runners.version_window import line_of
-from blizzard.hub.open_tenants import OpenTenants
-from blizzard.hub.store import schema
-from blizzard.hub.tenancy import TenantId
 from tests.support.config_inputs import VERSION_WINDOW
 from tests.support.scaffolding import HubHarness, add_tenant, build_hub, default_project, default_tenant, seed_runner_in
+from winter_fleet import __version__
+from winter_fleet.hub.domain.runners.enrollment import RunnerEnrollmentService
+from winter_fleet.hub.domain.runners.registration import IReadRunnerRegistry
+from winter_fleet.hub.domain.runners.version_window import line_of
+from winter_fleet.hub.open_tenants import OpenTenants
+from winter_fleet.hub.store import schema
+from winter_fleet.hub.tenancy import TenantId
 
 #: What a registration answers when the runner sent no bindings.
 _NO_BINDINGS: dict[str, object] = {

@@ -10,15 +10,15 @@ from datetime import UTC, datetime
 
 import pytest
 
-from blizzard.foundation.chunk_status import ChunkStatus
-from blizzard.hub.domain.chunk.dependencies import (
+from winter_fleet.foundation.chunk_status import ChunkStatus
+from winter_fleet.hub.domain.chunk.dependencies import (
     ChunkNeighbor,
     ChunkNeighborhood,
     derive_blocked_markings,
     derive_blocked_prerequisites,
     derive_chunk_neighborhood,
 )
-from blizzard.hub.domain.chunk.model import DependencyEdge
+from winter_fleet.hub.domain.chunk.model import DependencyEdge
 
 _T0 = datetime(2026, 1, 1, tzinfo=UTC)
 

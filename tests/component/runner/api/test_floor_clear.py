@@ -13,22 +13,22 @@ from unittest.mock import patch
 import pytest
 from fastapi.testclient import TestClient
 
-from blizzard.foundation.clock import FixedClock, IClock
-from blizzard.runner import composition
-from blizzard.runner.app import HostedApp, build_hosted_app_over_process
-from blizzard.runner.composition import HostProcess
-from blizzard.runner.config import RunnerConfig, SubscriptionDeclaration
-from blizzard.runner.stores import HostStores
-from blizzard.runner.subscriptions.subscription_sampler import PROVIDER_ANTHROPIC
-from blizzard.runner.throttle.floor_clear import SubscriptionFloorClearService
-from blizzard.runner.throttle.usage_limits import FloorClear
-from blizzard.wire.floor import RUNNER_SPENDS_SUBSCRIPTION
-from blizzard.wire.runner_settings import SUBSCRIPTION_UNKNOWN
 from tests.support.composed_host import host_get
 from tests.support.config_inputs import create_runner_app
 from tests.support.host_files import host_config_of
 from tests.support.runner_fakes import SqlAlchemyRunnerStore, make_host_stores, make_store
 from tests.support.standalone import held_host_config
+from winter_fleet.foundation.clock import FixedClock, IClock
+from winter_fleet.runner import composition
+from winter_fleet.runner.app import HostedApp, build_hosted_app_over_process
+from winter_fleet.runner.composition import HostProcess
+from winter_fleet.runner.config import RunnerConfig, SubscriptionDeclaration
+from winter_fleet.runner.stores import HostStores
+from winter_fleet.runner.subscriptions.subscription_sampler import PROVIDER_ANTHROPIC
+from winter_fleet.runner.throttle.floor_clear import SubscriptionFloorClearService
+from winter_fleet.runner.throttle.usage_limits import FloorClear
+from winter_fleet.wire.floor import RUNNER_SPENDS_SUBSCRIPTION
+from winter_fleet.wire.runner_settings import SUBSCRIPTION_UNKNOWN
 
 _NOW = datetime(2026, 10, 22, 12, 0, 0, tzinfo=UTC)
 _PLAN = SubscriptionDeclaration(slug="team-plan", name="Team plan", provider=PROVIDER_ANTHROPIC)

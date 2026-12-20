@@ -11,9 +11,9 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.hub.store.internal.chunk_usage_store import ChunkUsageStore
 from tests.support.scaffolding import hub_store_connections, migrate_to, seed_chunk, seed_graph
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.hub.store.internal.chunk_usage_store import ChunkUsageStore
 
 _T0 = datetime(2026, 1, 1, tzinfo=UTC)
 

@@ -17,83 +17,83 @@ snapshots:
       start: 32
       end: 66
   ? |
-    from blizzard.hub.domain.chunk.event_log import IChunkChangePublisher
+    from winter_fleet.hub.domain.chunk.event_log import IChunkChangePublisher
   : labels:
-    - source: from blizzard.hub.domain.chunk.event_log import IChunkChangePublisher
+    - source: from winter_fleet.hub.domain.chunk.event_log import IChunkChangePublisher
       style: primary
       start: 0
-      end: 69
-    - source: blizzard.hub.domain.chunk.event_log
+      end: 73
+    - source: winter_fleet.hub.domain.chunk.event_log
       style: secondary
       start: 5
-      end: 40
+      end: 44
   ? |
-    from blizzard.hub.domain.observability.hub_events import IChunkPublisher as P
+    from winter_fleet.hub.domain.observability.hub_events import IChunkPublisher as P
   : labels:
-    - source: from blizzard.hub.domain.observability.hub_events import IChunkPublisher as P
+    - source: from winter_fleet.hub.domain.observability.hub_events import IChunkPublisher as P
       style: primary
       start: 0
-      end: 77
+      end: 81
     - source: IChunkPublisher
       style: secondary
-      start: 57
-      end: 72
+      start: 61
+      end: 76
     - source: IChunkPublisher as P
       style: secondary
-      start: 57
-      end: 77
+      start: 61
+      end: 81
   ? |
-    from blizzard.hub.events.broker import EventBroker
+    from winter_fleet.hub.events.broker import EventBroker
   : labels:
-    - source: from blizzard.hub.events.broker import EventBroker
+    - source: from winter_fleet.hub.events.broker import EventBroker
       style: primary
       start: 0
-      end: 50
-    - source: blizzard.hub.events.broker
+      end: 54
+    - source: winter_fleet.hub.events.broker
       style: secondary
       start: 5
-      end: 31
+      end: 35
   ? |
-    from blizzard.runner.events.broker import RunnerEventBroker
+    from winter_fleet.runner.events.broker import RunnerEventBroker
   : labels:
-    - source: from blizzard.runner.events.broker import RunnerEventBroker
+    - source: from winter_fleet.runner.events.broker import RunnerEventBroker
       style: primary
       start: 0
-      end: 59
-    - source: blizzard.runner.events.broker
+      end: 63
+    - source: winter_fleet.runner.events.broker
       style: secondary
       start: 5
-      end: 34
-  ? |
-    import blizzard.hub.events.broker
-  : labels:
-    - source: import blizzard.hub.events.broker
-      style: primary
-      start: 0
-      end: 33
-    - source: blizzard.hub.events.broker
-      style: secondary
-      start: 7
-      end: 33
-  ? |
-    import blizzard.hub.events.broker as b
-  : labels:
-    - source: import blizzard.hub.events.broker as b
-      style: primary
-      start: 0
       end: 38
-    - source: blizzard.hub.events.broker
+  ? |
+    import winter_fleet.hub.events.broker
+  : labels:
+    - source: import winter_fleet.hub.events.broker
+      style: primary
+      start: 0
+      end: 37
+    - source: winter_fleet.hub.events.broker
+      style: secondary
+      start: 7
+      end: 37
+  ? |
+    import winter_fleet.hub.events.broker as b
+  : labels:
+    - source: import winter_fleet.hub.events.broker as b
+      style: primary
+      start: 0
+      end: 42
+    - source: winter_fleet.hub.events.broker
+      style: secondary
+      start: 7
+      end: 37
+  ? |
+    import winter_fleet.runner.events
+  : labels:
+    - source: import winter_fleet.runner.events
+      style: primary
+      start: 0
+      end: 33
+    - source: winter_fleet.runner.events
       style: secondary
       start: 7
       end: 33
-  ? |
-    import blizzard.runner.events
-  : labels:
-    - source: import blizzard.runner.events
-      style: primary
-      start: 0
-      end: 29
-    - source: blizzard.runner.events
-      style: secondary
-      start: 7
-      end: 29

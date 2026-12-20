@@ -16,24 +16,6 @@ import pytest
 from fastapi.testclient import TestClient
 from structlog.testing import capture_logs
 
-from blizzard.auth_core import Role
-from blizzard.foundation.clock import SystemClock
-from blizzard.foundation.runner_identity_state import IdentityState
-from blizzard.foundation.runner_tokens import RunnerTokenRefusalReason
-from blizzard.runner.app import build_hosted_app
-from blizzard.runner.auth.session import RunnerSession, SessionCookie
-from blizzard.runner.config import RunnerConfig
-from blizzard.runner.host_config import HostConfig
-from blizzard.runner.host_keys import ENV_HOST_SECRET_KEY
-from blizzard.runner.host_layout import HostLayout
-from blizzard.runner.hosting.model import (
-    RunnerProcess,
-)
-from blizzard.runner.hub.client import TokenIdentity, TokenRefusal
-from blizzard.runner.hub.held_token import HubTokenHolder
-from blizzard.runner.hub.sealed_tokens import HubTokens, StoredToken
-from blizzard.runner.lifecycle.identity_check import IdentityCheck
-from blizzard.runner.stores import HostStores
 from tests.support.composed_host import build_host_process, host_get, host_runners, open_host, runner_get
 from tests.support.config_inputs import create_runner_app, load_host_config
 from tests.support.host_seed import seed_runners
@@ -41,6 +23,24 @@ from tests.support.hub_tokens import host_hub_tokens, seal_runner_token
 from tests.support.loop_roots import stepper_of
 from tests.support.runner_fakes import migrated_store_at
 from tests.support.runner_sign_in import SignIn, ungated
+from winter_fleet.auth_core import Role
+from winter_fleet.foundation.clock import SystemClock
+from winter_fleet.foundation.runner_identity_state import IdentityState
+from winter_fleet.foundation.runner_tokens import RunnerTokenRefusalReason
+from winter_fleet.runner.app import build_hosted_app
+from winter_fleet.runner.auth.session import RunnerSession, SessionCookie
+from winter_fleet.runner.config import RunnerConfig
+from winter_fleet.runner.host_config import HostConfig
+from winter_fleet.runner.host_keys import ENV_HOST_SECRET_KEY
+from winter_fleet.runner.host_layout import HostLayout
+from winter_fleet.runner.hosting.model import (
+    RunnerProcess,
+)
+from winter_fleet.runner.hub.client import TokenIdentity, TokenRefusal
+from winter_fleet.runner.hub.held_token import HubTokenHolder
+from winter_fleet.runner.hub.sealed_tokens import HubTokens, StoredToken
+from winter_fleet.runner.lifecycle.identity_check import IdentityCheck
+from winter_fleet.runner.stores import HostStores
 
 _RUNNER = "rn_one"
 _HALTED = "rn_halted"
@@ -276,7 +276,7 @@ def test_an_app_handed_no_tokens_finds_an_unknown_runner_then_refuses_its_own(tm
     served = client.put(f"/api/host/runners/{_RUNNER}/token", json={"token": _NEW})
     assert (served.status_code, served.json()["detail"]) == (
         503,
-        "sealed hub tokens not wired — start via `blizzard runner host`",
+        "sealed hub tokens not wired — start via `winter-fleet runner host`",
     )
 
 

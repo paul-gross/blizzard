@@ -15,13 +15,6 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 
-from blizzard.foundation.landing_policy import LandingPolicy
-from blizzard.hub.domain.config.capabilities import Capability
-from blizzard.hub.domain.config.forges import ConfiguredForge
-from blizzard.hub.domain.config.landing_policies import POLICY_CAPABILITIES
-from blizzard.hub.domain.config.repositories import IReadRepositoryRecordRepository, RepositoryId
-from blizzard.hub.forge.registry import ForgeRegistry
-from blizzard.hub.store.schema import project_repository_positions
 from tests.support.scaffolding import (
     HubHarness,
     build_hub,
@@ -29,6 +22,13 @@ from tests.support.scaffolding import (
     ensure_fixture_credential,
     fixture_credential,
 )
+from winter_fleet.foundation.landing_policy import LandingPolicy
+from winter_fleet.hub.domain.config.capabilities import Capability
+from winter_fleet.hub.domain.config.forges import ConfiguredForge
+from winter_fleet.hub.domain.config.landing_policies import POLICY_CAPABILITIES
+from winter_fleet.hub.domain.config.repositories import IReadRepositoryRecordRepository, RepositoryId
+from winter_fleet.hub.forge.registry import ForgeRegistry
+from winter_fleet.hub.store.schema import project_repository_positions
 
 
 @pytest.fixture

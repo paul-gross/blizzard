@@ -8,14 +8,15 @@ from typing import Any, TypedDict
 
 import pytest
 
-from blizzard.hub.domain.observability.analytics.events import (
+from tests.support import trace_fixtures as fx
+from winter_fleet.hub.domain.observability.analytics.events import (
     DerivationMarker,
     DropFact,
     SegmentProvenance,
     TranscriptEvent,
 )
-from blizzard.hub.domain.observability.egress.config import EgressConfig
-from blizzard.hub.domain.observability.egress.event_rows import (
+from winter_fleet.hub.domain.observability.egress.config import EgressConfig
+from winter_fleet.hub.domain.observability.egress.event_rows import (
     EventDerivation,
     ExportedEventsEntry,
     FilePathPolicy,
@@ -25,12 +26,11 @@ from blizzard.hub.domain.observability.egress.event_rows import (
     dropped_row,
     export_paths,
 )
-from blizzard.hub.domain.observability.egress.rows import step_row
-from blizzard.hub.domain.observability.tracing.facts import StepFacts
-from blizzard.hub.domain.observability.tracing.steps import identify_steps
-from blizzard.hub.domain.observability.tracing.summary import summarize_step
-from blizzard.hub.tenancy import TenantId
-from tests.support import trace_fixtures as fx
+from winter_fleet.hub.domain.observability.egress.rows import step_row
+from winter_fleet.hub.domain.observability.tracing.facts import StepFacts
+from winter_fleet.hub.domain.observability.tracing.steps import identify_steps
+from winter_fleet.hub.domain.observability.tracing.summary import summarize_step
+from winter_fleet.hub.tenancy import TenantId
 
 EXPORTED = datetime(2026, 2, 1, tzinfo=UTC)
 DERIVED = datetime(2026, 1, 1, 0, 1, 2, 3, tzinfo=UTC)

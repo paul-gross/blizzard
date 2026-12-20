@@ -12,14 +12,6 @@ from typing import Any
 import pytest
 from sqlalchemy import Engine, insert
 
-from blizzard.foundation.chunk_status import TERMINAL_STATUSES
-from blizzard.hub.domain.chunk.model import Chunk
-from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
-from blizzard.hub.domain.graph.model import RESERVED_TERMINAL
-from blizzard.hub.domain.urgency.model import UrgencyId
-from blizzard.hub.store import schema as s
-from blizzard.hub.store.internal import urgency_chunks_store
-from blizzard.hub.store.internal.urgency_chunks_store import UrgencyChunksStore
 from tests.support.scaffolding import (
     HubHarness,
     build_hub,
@@ -30,6 +22,14 @@ from tests.support.scaffolding import (
     seed_promote,
     stamp,
 )
+from winter_fleet.foundation.chunk_status import TERMINAL_STATUSES
+from winter_fleet.hub.domain.chunk.model import Chunk
+from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
+from winter_fleet.hub.domain.graph.model import RESERVED_TERMINAL
+from winter_fleet.hub.domain.urgency.model import UrgencyId
+from winter_fleet.hub.store import schema as s
+from winter_fleet.hub.store.internal import urgency_chunks_store
+from winter_fleet.hub.store.internal.urgency_chunks_store import UrgencyChunksStore
 
 _T0 = datetime(2026, 1, 1, tzinfo=UTC)
 _URGENT, _OTHER = UrgencyId("urg_a"), UrgencyId("urg_b")

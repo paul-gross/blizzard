@@ -16,11 +16,11 @@ from typing import Any, cast
 
 import pytest
 
-from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository, IWriteChunkRecordRepository
-from blizzard.hub.domain.chunk.ports.route import IReadChunkRouteRepository, IWriteChunkRouteRepository
-from blizzard.hub.domain.kernel.transactions import LockedTransaction
-from blizzard.hub.domain.runners.route import Route
 from tests.support.scaffolding import HubHarness, build_hub, ingest
+from winter_fleet.hub.domain.chunk.ports.record import IReadChunkRecordRepository, IWriteChunkRecordRepository
+from winter_fleet.hub.domain.chunk.ports.route import IReadChunkRouteRepository, IWriteChunkRouteRepository
+from winter_fleet.hub.domain.kernel.transactions import LockedTransaction
+from winter_fleet.hub.domain.runners.route import Route
 
 
 def _writable_record(hub: HubHarness) -> IWriteChunkRecordRepository:

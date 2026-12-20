@@ -2,15 +2,15 @@
 
 from unittest.mock import Mock
 
-from blizzard.runner.harness.harness_set import (
+from winter_fleet.runner.harness.harness_set import (
     HarnessAssemblyKey,
     HarnessSet,
     HarnessSets,
     JudgeInvocation,
     WorkerInvocation,
 )
-from blizzard.runner.harness.registry import HarnessRegistry
-from blizzard.runner.loop_wiring import UsageRegistryLookup
+from winter_fleet.runner.harness.registry import HarnessRegistry
+from winter_fleet.runner.loop_wiring import UsageRegistryLookup
 
 
 def test_usage_lookup_uses_retained_worker_and_judge_then_current() -> None:

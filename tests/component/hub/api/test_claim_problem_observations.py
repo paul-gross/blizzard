@@ -7,11 +7,11 @@ import pytest
 from httpx2 import Response
 from pydantic import BaseModel
 
-from blizzard.hub.domain.runners.registration import IReadRunnerRegistry, IWriteRunnerRegistry
-from blizzard.hub.domain.runners.version_window import VersionWindow
-from blizzard.wire.route import ClaimRunnerRetiredProblem, ClaimRunnerVersionRefusedProblem
 from tests.support.refusal_observation import RefusalObservation, refusal_mismatches
 from tests.support.scaffolding import HubHarness, build_hub, ingest, seed_runner
+from winter_fleet.hub.domain.runners.registration import IReadRunnerRegistry, IWriteRunnerRegistry
+from winter_fleet.hub.domain.runners.version_window import VersionWindow
+from winter_fleet.wire.route import ClaimRunnerRetiredProblem, ClaimRunnerVersionRefusedProblem
 
 _PATH = "/api/fleet/routes"
 

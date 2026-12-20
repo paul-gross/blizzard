@@ -7,12 +7,12 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
-from blizzard.hub.domain.chunk.ports.fence import EpochAdmission
-from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
-from blizzard.hub.domain.kernel.transactions import IHubReadUnits
 from tests.support.chunk_units import chunk_unit
 from tests.support.scaffolding import HubHarness, build_hub, chunk_stores, hub_store_connections, ingest, report_lease
+from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
+from winter_fleet.hub.domain.chunk.ports.fence import EpochAdmission
+from winter_fleet.hub.domain.chunk.ports.record import IReadChunkRecordRepository
+from winter_fleet.hub.domain.kernel.transactions import IHubReadUnits
 
 
 def _minted(hub: HubHarness) -> str:

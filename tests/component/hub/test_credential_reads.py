@@ -14,27 +14,27 @@ import pytest
 import sqlalchemy as sa
 from sqlalchemy import Engine, event
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.hub.api.auth import MachineCredentials, runner_signing_in
-from blizzard.hub.auth.credential_reads import MachineCredentialReads
-from blizzard.hub.domain.runners.host import HostAddition, HostTokenRotation
-from blizzard.hub.domain.runners.registration import RunnerAddition, TokenRotation
-from blizzard.hub.process_root import HubProcess
-from blizzard.hub.store import schema
-from blizzard.hub.store.internal.host_registry_store import HostRegistryStore
-from blizzard.hub.store.internal.hub_scoped_credentials import TenantHost, TenantRunner
-from blizzard.hub.store.internal.hub_scoped_reads import HubScopedReads
-from blizzard.hub.store.internal.runner_registry_store import RunnerRegistryStore
-from blizzard.hub.store.tenant_guard import (
+from tests.support.direct_auth import machine_for
+from tests.support.scaffolding import close_tenant, configured_core, default_tenant, migrate_to
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.hub.api.auth import MachineCredentials, runner_signing_in
+from winter_fleet.hub.auth.credential_reads import MachineCredentialReads
+from winter_fleet.hub.domain.runners.host import HostAddition, HostTokenRotation
+from winter_fleet.hub.domain.runners.registration import RunnerAddition, TokenRotation
+from winter_fleet.hub.process_root import HubProcess
+from winter_fleet.hub.store import schema
+from winter_fleet.hub.store.internal.host_registry_store import HostRegistryStore
+from winter_fleet.hub.store.internal.hub_scoped_credentials import TenantHost, TenantRunner
+from winter_fleet.hub.store.internal.hub_scoped_reads import HubScopedReads
+from winter_fleet.hub.store.internal.runner_registry_store import RunnerRegistryStore
+from winter_fleet.hub.store.tenant_guard import (
     GUARD_ENVIRONMENT_VARIABLE,
     UnscopedTenantStatement,
     guard_hub_statement,
     install_tenant_guard,
 )
-from blizzard.hub.tenancy import HUB_SCOPED_OPTION, StoreScope, TenantId
-from tests.support.direct_auth import machine_for
-from tests.support.scaffolding import close_tenant, configured_core, default_tenant, migrate_to
+from winter_fleet.hub.tenancy import HUB_SCOPED_OPTION, StoreScope, TenantId
 
 _AT = datetime(2026, 10, 8, tzinfo=UTC)
 _SECOND = TenantId("ten_SECOND")

@@ -20,22 +20,7 @@ from fastapi.testclient import TestClient
 from jwt.algorithms import RSAAlgorithm
 from structlog.testing import capture_logs
 
-import blizzard.foundation.assets as assets
-from blizzard.foundation.clock import SystemClock
-from blizzard.foundation.host_registration_state import HostRegistrationState
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.runner.auth.session import CookieNames, SessionCookie
-from blizzard.runner.config import DEFAULT_AUTH_SESSION_SECONDS, RunnerConfig
-from blizzard.runner.harness.registry import HarnessRegistry
-from blizzard.runner.hub.host_identity import HostIdentity, HostIdentityHolder, ICurrentHostIdentity
-from blizzard.runner.hub.host_registration import (
-    HostRegistrationHolder,
-    HostRegistrationStatus,
-    ICurrentHostRegistration,
-)
-from blizzard.runner.hub.identity import ICurrentRunnerIdentity, RunnerIdentityHolder
-from blizzard.runner.status.view import RunnerStatusService
-from blizzard.runner.store.schema import metadata
+import winter_fleet.foundation.assets as assets
 from tests.support.config_inputs import create_runner_app
 from tests.support.runner_client import runner_base_url
 from tests.support.runner_fakes import (
@@ -46,6 +31,21 @@ from tests.support.runner_fakes import (
     single_workspace,
 )
 from tests.support.status_settings import fixed_status_settings
+from winter_fleet.foundation.clock import SystemClock
+from winter_fleet.foundation.host_registration_state import HostRegistrationState
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.runner.auth.session import CookieNames, SessionCookie
+from winter_fleet.runner.config import DEFAULT_AUTH_SESSION_SECONDS, RunnerConfig
+from winter_fleet.runner.harness.registry import HarnessRegistry
+from winter_fleet.runner.hub.host_identity import HostIdentity, HostIdentityHolder, ICurrentHostIdentity
+from winter_fleet.runner.hub.host_registration import (
+    HostRegistrationHolder,
+    HostRegistrationStatus,
+    ICurrentHostRegistration,
+)
+from winter_fleet.runner.hub.identity import ICurrentRunnerIdentity, RunnerIdentityHolder
+from winter_fleet.runner.status.view import RunnerStatusService
+from winter_fleet.runner.store.schema import metadata
 
 _KID = "hub-kid-1"
 _RUNNER_ID = "runner-a"

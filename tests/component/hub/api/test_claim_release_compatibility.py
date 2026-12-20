@@ -11,12 +11,12 @@ import pytest
 from httpx2 import Response
 from pydantic import BaseModel, ConfigDict, ValidationError
 
-from blizzard.hub.domain.chunk.dependencies import DependencyService, PrerequisiteScope
-from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
-from blizzard.hub.domain.runners.registration import IReadRunnerRegistry, IWriteRunnerRegistry
-from blizzard.hub.domain.runners.version_window import VersionWindow
 from tests.support.hub_request_auth import bearer
 from tests.support.scaffolding import build_hub, ingest, seed_runner
+from winter_fleet.hub.domain.chunk.dependencies import DependencyService, PrerequisiteScope
+from winter_fleet.hub.domain.chunk.ports.record import IReadChunkRecordRepository
+from winter_fleet.hub.domain.runners.registration import IReadRunnerRegistry, IWriteRunnerRegistry
+from winter_fleet.hub.domain.runners.version_window import VersionWindow
 
 
 class ReleasedClaim(BaseModel):

@@ -2,11 +2,11 @@
 
 from datetime import UTC, datetime
 
-from blizzard.foundation.node_steps import Executor, JudgedBy, SessionMode
-from blizzard.hub.domain.chunk.model import Chunk
-from blizzard.hub.domain.execution.eligibility import EligibilityCheck
-from blizzard.hub.domain.graph.model import RESERVED_ESCALATE, RESERVED_TERMINAL, Edge, Graph, Node
-from blizzard.hub.domain.runners.registration import RunnerCapability
+from winter_fleet.foundation.node_steps import Executor, JudgedBy, SessionMode
+from winter_fleet.hub.domain.chunk.model import Chunk
+from winter_fleet.hub.domain.execution.eligibility import EligibilityCheck
+from winter_fleet.hub.domain.graph.model import RESERVED_ESCALATE, RESERVED_TERMINAL, Edge, Graph, Node
+from winter_fleet.hub.domain.runners.registration import RunnerCapability
 
 _NOW = datetime(2026, 12, 12, tzinfo=UTC)
 _CHUNK = Chunk(chunk_id="ch", graph_id="gr", work_refs=[], minted_at=_NOW, default_harnesses=["needed"])

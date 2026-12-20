@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.runner.process.scratch_binding import BindingAction, decide_binding
+from winter_fleet.runner.process.scratch_binding import BindingAction, decide_binding
 
 OLD, NEW = Path("/scratch/old"), Path("/scratch/new")
 

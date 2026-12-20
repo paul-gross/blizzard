@@ -1,0 +1,49 @@
+"""The throttle area's registrations: the subscription floor clear, over the usage-limit store it is handed, and
+each runner child's pause service."""
+
+from __future__ import annotations
+
+from winter_fleet.foundation.registry.interface import Lifetime, Ref, Registry, port
+from winter_fleet.runner.throttle.floor_clear import (
+    IRecordSubscriptionFloorClear,
+    SubscriptionFloorClearService,
+)
+from winter_fleet.runner.throttle.pause import IReadPauseRepository, IWritePauseRepository, pause_service
+from winter_fleet.runner.throttle.usage_limits import (
+    IReadRunnerUsageLimitRepository,
+    IReadSubscriptionUsageLimitRepository,
+    IWriteRunnerUsageLimitRepository,
+    IWriteSubscriptionUsageLimitRepository,
+)
+
+
+def register(registry: Registry, usage_limits: Ref[IRecordSubscriptionFloorClear]) -> None:
+    """Declare the floor-clear write over ``usage_limits`` and the subscription floor clear, once per host."""
+    registry.alias(port(IRecordSubscriptionFloorClear), usage_limits)
+    registry.service(SubscriptionFloorClearService, lifetime=Lifetime.PROCESS)
+
+
+def register_runner_services(registry: Registry) -> None:
+    """Each runner child's pause service, over its registered pause port."""
+    registry.factory(pause_service, lifetime=Lifetime.RUNNER)
+
+
+def register_host_store_ports(
+    registry: Registry,
+    usage_limits: Ref[IWriteSubscriptionUsageLimitRepository],
+) -> None:
+    """Alias this area's host ports onto the adapters handed by the process root."""
+    registry.alias(port(IReadSubscriptionUsageLimitRepository), usage_limits)
+    registry.alias(port(IWriteSubscriptionUsageLimitRepository), usage_limits)
+
+
+def register_runner_store_ports(
+    registry: Registry,
+    pause: Ref[IWritePauseRepository],
+    usage_limits: Ref[IWriteRunnerUsageLimitRepository],
+) -> None:
+    """Alias this area's runner ports onto the runner's adapters handed by the process root."""
+    registry.alias(port(IReadPauseRepository), pause)
+    registry.alias(port(IWritePauseRepository), pause)
+    registry.alias(port(IReadRunnerUsageLimitRepository), usage_limits)
+    registry.alias(port(IWriteRunnerUsageLimitRepository), usage_limits)

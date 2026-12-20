@@ -1,4 +1,4 @@
-"""``blizzard runner store reset`` — a SQLite URL names its database file, and a store with no file cannot be set
+"""``winter-fleet runner store reset`` — a SQLite URL names its database file, and a store with no file cannot be set
 aside and says why."""
 
 from __future__ import annotations
@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.runner.runtime import (
+from winter_fleet.runner.runtime import (
     StoreResetRefused,
     sqlite_store_file,
 )

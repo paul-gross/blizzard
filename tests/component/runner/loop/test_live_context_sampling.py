@@ -7,21 +7,7 @@ from pathlib import Path
 
 import pytest
 
-import blizzard.runner.loop_wiring as loop_wiring
-from blizzard.foundation.clock import FixedClock, SystemClock
-from blizzard.foundation.fact_kinds import EVENT_RECORDED
-from blizzard.foundation.settings_record.vocabulary import Change
-from blizzard.foundation.sweep_passes import SweepPassOutcome
-from blizzard.runner.harness.adapter import WorkerHandle
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.hub.identity import RunnerIdentity
-from blizzard.runner.leases.model import NewLease
-from blizzard.runner.loop.context import LoopContext
-from blizzard.runner.settings_reader import RunnerSettingsReader
-from blizzard.runner.store.internal.identity_store import RunnerIdentityStore
-from blizzard.runner.stores import RunnerStores
-from blizzard.runner.usage.context_sample import ContextSampleSweep
+import winter_fleet.runner.loop_wiring as loop_wiring
 from tests.support.composed_host import build_host_process, host_runners, runner_child, runner_get
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import TEST_RUNNER_ID, write_minimal_host
@@ -39,6 +25,20 @@ from tests.support.runner_fakes import (
 )
 from tests.support.runner_mint import new_mint
 from tests.support.runner_units import runner_settings_unit
+from winter_fleet.foundation.clock import FixedClock, SystemClock
+from winter_fleet.foundation.fact_kinds import EVENT_RECORDED
+from winter_fleet.foundation.settings_record.vocabulary import Change
+from winter_fleet.foundation.sweep_passes import SweepPassOutcome
+from winter_fleet.runner.harness.adapter import WorkerHandle
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.hub.identity import RunnerIdentity
+from winter_fleet.runner.leases.model import NewLease
+from winter_fleet.runner.loop.context import LoopContext
+from winter_fleet.runner.settings_reader import RunnerSettingsReader
+from winter_fleet.runner.store.internal.identity_store import RunnerIdentityStore
+from winter_fleet.runner.stores import RunnerStores
+from winter_fleet.runner.usage.context_sample import ContextSampleSweep
 
 
 def test_live_warning_and_cadence_apply_only_to_next_pass(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -137,12 +137,12 @@ def test_live_warning_and_cadence_apply_only_to_next_pass(tmp_path: Path, monkey
 
 
 def test_live_chunk_cap_parks_at_completion_boundary(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from blizzard.foundation.chunk_status import ChunkStatus
-    from blizzard.foundation.fact_kinds import ESCALATION_RECORDED
-    from blizzard.foundation.node_steps import ApplyOutcome
-    from blizzard.runner.lifecycle.drain import OutboundDrain
-    from blizzard.runner.node_steps.chunk_state import ChunkSpend, ChunkState
-    from blizzard.runner.node_steps.submissions import ApplyReply
+    from winter_fleet.foundation.chunk_status import ChunkStatus
+    from winter_fleet.foundation.fact_kinds import ESCALATION_RECORDED
+    from winter_fleet.foundation.node_steps import ApplyOutcome
+    from winter_fleet.runner.lifecycle.drain import OutboundDrain
+    from winter_fleet.runner.node_steps.chunk_state import ChunkSpend, ChunkState
+    from winter_fleet.runner.node_steps.submissions import ApplyReply
 
     url = f"sqlite:///{tmp_path / 'runner.db'}"
     write_minimal_host(tmp_path, top=f'db_url = "{url}"')

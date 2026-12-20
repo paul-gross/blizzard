@@ -9,75 +9,6 @@ from httpx2 import Response
 from pydantic import BaseModel
 from pydantic.json_schema import models_json_schema
 
-from blizzard.auth_core import Role
-from blizzard.cli.config_inputs import packaged_flag_registry
-from blizzard.foundation.garden_proposals import GardenProposalOrigin
-from blizzard.foundation.tokens import TokenHash
-from blizzard.hub.app import create_app_for_export
-from blizzard.hub.domain.chunk.dependencies import DependencyService, PrerequisiteScope
-from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
-from blizzard.hub.domain.chunk.ports.route import IReadChunkRouteRepository
-from blizzard.hub.domain.execution.detach import DetachService
-from blizzard.hub.domain.execution.fleet import FleetService
-from blizzard.hub.domain.graph.model import Graph, IReadGraphRepository
-from blizzard.hub.domain.runners.host import HostTokenRotation
-from blizzard.hub.domain.runners.registration import IReadRunnerRegistry, IWriteRunnerRegistry
-from blizzard.hub.domain.runners.version_window import VersionWindow
-from blizzard.hub.store.internal.finding_store import FindingStore
-from blizzard.hub.store.internal.garden_proposal_store import GardenProposalStore
-from blizzard.hub.store.internal.host_registry_store import HostRegistryStore
-from blizzard.wire.auth import (
-    AuthenticationRequiredProblem,
-    AuthenticationRevokedProblem,
-    AuthenticationUnresolvedProblem,
-    CliPkceRequiredProblem,
-    CliRedirectRefusedProblem,
-    FederationClientRefusedProblem,
-    FederationResponseModeProblem,
-    IdpDisabledProblem,
-    MachineCredentialForbiddenProblem,
-    PermissionRequiredProblem,
-    RunnerCredentialForbiddenProblem,
-)
-from blizzard.wire.chunk import (
-    ChunkNotFoundProblem,
-    FindingNotInChunkProblem,
-    NoAnsweredProposalProblem,
-    NoRunContextProblem,
-)
-from blizzard.wire.host import HostNameTakenProblem, HostRetiredProblem
-from blizzard.wire.problem import HubStoreUnavailableProblem
-from blizzard.wire.problem_registry import ALL_PROBLEM_TYPES
-from blizzard.wire.project import UnknownProjectProblem
-from blizzard.wire.question import QuestionNotFoundProblem
-from blizzard.wire.release import ReleaseProblem
-from blizzard.wire.route import (
-    ClaimRunnerRetiredProblem,
-    ClaimRunnerUnregisteredProblem,
-    ClaimRunnerVersionRefusedProblem,
-    PinnedGraphMissingProblem,
-    RouteClaimConflictProblem,
-    RouteClaimDependencyProblem,
-    RouteClaimIncompatibleProblem,
-    RouteClaimNotReadyProblem,
-    RouteClaimPausedProblem,
-    RouteClaimTerminalProblem,
-    RouteNotFoundProblem,
-    RouteNotHeldProblem,
-    RouteTerminalProblem,
-)
-from blizzard.wire.runner import (
-    DuplicateCapabilityHarnessProblem,
-    RunnerHoldsRoutesProblem,
-    RunnerLifecycleConflictProblem,
-    RunnerOwnershipProblem,
-    RunnerRetiredProblem,
-    RunnerRetireInterruptedProblem,
-    RunnerVersionProblem,
-    UnknownServedProjectProblem,
-)
-from blizzard.wire.system_artifact import SystemArtifactNotFoundProblem
-from blizzard.wire.tenant import TenantCredentialMismatchProblem, TenantNotFoundProblem, TenantRequiredProblem
 from tests.support.hub_request_auth import bearer
 from tests.support.refusal_observation import (
     RefusalObservation,
@@ -97,6 +28,75 @@ from tests.support.scaffolding import (
     seed_user,
 )
 from tests.support.shell_claim import incompatible_holder
+from winter_fleet.auth_core import Role
+from winter_fleet.cli.config_inputs import packaged_flag_registry
+from winter_fleet.foundation.garden_proposals import GardenProposalOrigin
+from winter_fleet.foundation.tokens import TokenHash
+from winter_fleet.hub.app import create_app_for_export
+from winter_fleet.hub.domain.chunk.dependencies import DependencyService, PrerequisiteScope
+from winter_fleet.hub.domain.chunk.ports.record import IReadChunkRecordRepository
+from winter_fleet.hub.domain.chunk.ports.route import IReadChunkRouteRepository
+from winter_fleet.hub.domain.execution.detach import DetachService
+from winter_fleet.hub.domain.execution.fleet import FleetService
+from winter_fleet.hub.domain.graph.model import Graph, IReadGraphRepository
+from winter_fleet.hub.domain.runners.host import HostTokenRotation
+from winter_fleet.hub.domain.runners.registration import IReadRunnerRegistry, IWriteRunnerRegistry
+from winter_fleet.hub.domain.runners.version_window import VersionWindow
+from winter_fleet.hub.store.internal.finding_store import FindingStore
+from winter_fleet.hub.store.internal.garden_proposal_store import GardenProposalStore
+from winter_fleet.hub.store.internal.host_registry_store import HostRegistryStore
+from winter_fleet.wire.auth import (
+    AuthenticationRequiredProblem,
+    AuthenticationRevokedProblem,
+    AuthenticationUnresolvedProblem,
+    CliPkceRequiredProblem,
+    CliRedirectRefusedProblem,
+    FederationClientRefusedProblem,
+    FederationResponseModeProblem,
+    IdpDisabledProblem,
+    MachineCredentialForbiddenProblem,
+    PermissionRequiredProblem,
+    RunnerCredentialForbiddenProblem,
+)
+from winter_fleet.wire.chunk import (
+    ChunkNotFoundProblem,
+    FindingNotInChunkProblem,
+    NoAnsweredProposalProblem,
+    NoRunContextProblem,
+)
+from winter_fleet.wire.host import HostNameTakenProblem, HostRetiredProblem
+from winter_fleet.wire.problem import HubStoreUnavailableProblem
+from winter_fleet.wire.problem_registry import ALL_PROBLEM_TYPES
+from winter_fleet.wire.project import UnknownProjectProblem
+from winter_fleet.wire.question import QuestionNotFoundProblem
+from winter_fleet.wire.release import ReleaseProblem
+from winter_fleet.wire.route import (
+    ClaimRunnerRetiredProblem,
+    ClaimRunnerUnregisteredProblem,
+    ClaimRunnerVersionRefusedProblem,
+    PinnedGraphMissingProblem,
+    RouteClaimConflictProblem,
+    RouteClaimDependencyProblem,
+    RouteClaimIncompatibleProblem,
+    RouteClaimNotReadyProblem,
+    RouteClaimPausedProblem,
+    RouteClaimTerminalProblem,
+    RouteNotFoundProblem,
+    RouteNotHeldProblem,
+    RouteTerminalProblem,
+)
+from winter_fleet.wire.runner import (
+    DuplicateCapabilityHarnessProblem,
+    RunnerHoldsRoutesProblem,
+    RunnerLifecycleConflictProblem,
+    RunnerOwnershipProblem,
+    RunnerRetiredProblem,
+    RunnerRetireInterruptedProblem,
+    RunnerVersionProblem,
+    UnknownServedProjectProblem,
+)
+from winter_fleet.wire.system_artifact import SystemArtifactNotFoundProblem
+from winter_fleet.wire.tenant import TenantCredentialMismatchProblem, TenantNotFoundProblem, TenantRequiredProblem
 
 
 def test_direct_problem_responses_and_dependencies() -> None:

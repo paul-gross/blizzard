@@ -8,20 +8,20 @@ from contextlib import contextmanager
 
 from sqlalchemy import Engine
 
-from blizzard.foundation.clock import IClock
-from blizzard.foundation.secrets.sealing import SealedValue
-from blizzard.runner.hosting.join import RunnerJoin
-from blizzard.runner.hosting.model import HostedRunnerOp, HostingFact, RunnerAdmission
-from blizzard.runner.store.internal.host_hosted_runner_store import HostHostedRunnerStore
-from blizzard.runner.store.internal.host_hub_token_store import HostHubTokenStore
-from blizzard.runner.store.internal.host_lock_store import HostLockStore
-from blizzard.runner.store.internal.host_runner_audit import RunnerAudit
-from blizzard.runner.store.internal.transactions import RunnerTransactions
-from blizzard.runner.store.runner_bound import AdmittedRunners, RunnerBoundConnections
-from blizzard.runner.store.scoped import RunnerStoreConnections
-from blizzard.runner.store.wiring import settings_adapters
-from blizzard.runner.transactions import LockedRunnerTransaction, RunnerLockKey, hosting_lock, runner_lock
 from tests.support.runner_fakes import runner_store_errors
+from winter_fleet.foundation.clock import IClock
+from winter_fleet.foundation.secrets.sealing import SealedValue
+from winter_fleet.runner.hosting.join import RunnerJoin
+from winter_fleet.runner.hosting.model import HostedRunnerOp, HostingFact, RunnerAdmission
+from winter_fleet.runner.store.internal.host_hosted_runner_store import HostHostedRunnerStore
+from winter_fleet.runner.store.internal.host_hub_token_store import HostHubTokenStore
+from winter_fleet.runner.store.internal.host_lock_store import HostLockStore
+from winter_fleet.runner.store.internal.host_runner_audit import RunnerAudit
+from winter_fleet.runner.store.internal.transactions import RunnerTransactions
+from winter_fleet.runner.store.runner_bound import AdmittedRunners, RunnerBoundConnections
+from winter_fleet.runner.store.scoped import RunnerStoreConnections
+from winter_fleet.runner.store.wiring import settings_adapters
+from winter_fleet.runner.transactions import LockedRunnerTransaction, RunnerLockKey, hosting_lock, runner_lock
 
 
 def host_transactions(connections: RunnerStoreConnections) -> RunnerTransactions:

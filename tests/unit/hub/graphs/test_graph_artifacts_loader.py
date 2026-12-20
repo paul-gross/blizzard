@@ -13,12 +13,12 @@ from pathlib import Path
 import pytest
 import yaml
 
-from blizzard.hub.documents import YAML_CODEC
-from blizzard.hub.documents.codec import ConfigDecodeError
-from blizzard.hub.domain.graph.model import GraphDoc
-from blizzard.hub.domain.graph.validation import Validator
-from blizzard.hub.graphs import GraphArtifactFileMissing, GraphFile
 from tests.support.scaffolding import TEST_CATALOGUE
+from winter_fleet.hub.documents import YAML_CODEC
+from winter_fleet.hub.documents.codec import ConfigDecodeError
+from winter_fleet.hub.domain.graph.model import GraphDoc
+from winter_fleet.hub.domain.graph.validation import Validator
+from winter_fleet.hub.graphs import GraphArtifactFileMissing, GraphFile
 
 _GRAPH_YAML = """
 name: t

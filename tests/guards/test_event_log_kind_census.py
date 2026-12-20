@@ -8,13 +8,13 @@ from typing import cast, get_args
 
 import pytest
 
-from blizzard.foundation.event_log import EVENT_LOG_SEVERITY, EventLogKind, EventLogSeverity
-from blizzard.hub.domain.chunk.model import PROJECTED_EVENT_KINDS
-from blizzard.hub.domain.observability.hub_events import HUB_EVENT_SEVERITY, HubEventKind
 from tests.support.event_log_kind_census import EVENT_LOG_KIND_CENSUS as CENSUS
 from tests.support.event_log_kind_census import HUB_EVENT_KIND_CENSUS as HUB_CENSUS
 from tests.support.event_log_kind_census import HubOnly, Projected, Recorded
 from tests.support.repo_files import repo_root
+from winter_fleet.foundation.event_log import EVENT_LOG_SEVERITY, EventLogKind, EventLogSeverity
+from winter_fleet.hub.domain.chunk.model import PROJECTED_EVENT_KINDS
+from winter_fleet.hub.domain.observability.hub_events import HUB_EVENT_SEVERITY, HubEventKind
 
 _REPO_ROOT = repo_root()
 _OPERATIONS_MD = _REPO_ROOT.parent / "blizzard-context" / "domain" / "operations.md"
@@ -42,9 +42,9 @@ def test_every_disposition_is_recorded_or_projected_with_a_real_site() -> None:
 
 
 def _assert_site_exists(kind: str, site: str) -> None:
-    """``path:Qualified.name`` resolves to a file under ``src/blizzard/`` defining its last name."""
+    """``path:Qualified.name`` resolves to a file under ``src/winter_fleet/`` defining its last name."""
     path, _, qualname = site.partition(":")
-    source = (_REPO_ROOT / "src" / "blizzard" / path).read_text()
+    source = (_REPO_ROOT / "src" / "winter_fleet" / path).read_text()
     name = qualname.rsplit(".", 1)[-1]
     assert re.search(rf"\b(def|class) {re.escape(name)}\b", source), f"{kind}: {site} names no definition"
 
@@ -119,7 +119,7 @@ def _tenant_records_of_hub_kinds(path: Path) -> list[str]:
 def test_no_hub_site_records_a_hub_kind_in_a_tenants_event_log() -> None:
     """The hub's own occurrences go to ``hub_event_log`` alone: no hub module hands a hub kind to the tenant event log
     service. A runner's report of its own trace export reaches it as data, never as a literal kind."""
-    hub = _REPO_ROOT / "src" / "blizzard" / "hub"
+    hub = _REPO_ROOT / "src" / "winter_fleet" / "hub"
     found = [site for path in sorted(hub.rglob("*.py")) for site in _tenant_records_of_hub_kinds(path)]
     assert found == []
 

@@ -7,7 +7,7 @@ message: >-
   A runner CLI verb resolves its stores and services through a command root, never through a retired CLI-edge
   store-factory entrypoint (bzh:dependency-injection). Resolve the collaborator from the verb's command root instead.
 files:
-  - src/blizzard/runner/cli/**/*.py
+  - src/winter_fleet/runner/cli/**/*.py
 rule:
   any:
     - kind: call

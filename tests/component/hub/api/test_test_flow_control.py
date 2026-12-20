@@ -9,13 +9,13 @@ import pytest
 from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 
-from blizzard.auth_core import Role
-from blizzard.foundation.clock import ControlledClock
-from blizzard.hub.api.test_flow_control import flow_control_router
-from blizzard.hub.config import AUTH_MODE_OAUTH, HubConfig
-from blizzard.hub.delivery.flow_driver import FlowDriver, TickResult
 from tests.support.config_inputs import build_hosted_hub_app, create_hub_app, hosted_engine, init_hub
 from tests.support.scaffolding import build_hub, runner_token, seed_hub_admin, seed_runner, seed_session, seed_user
+from winter_fleet.auth_core import Role
+from winter_fleet.foundation.clock import ControlledClock
+from winter_fleet.hub.api.test_flow_control import flow_control_router
+from winter_fleet.hub.config import AUTH_MODE_OAUTH, HubConfig
+from winter_fleet.hub.delivery.flow_driver import FlowDriver, TickResult
 
 
 @pytest.mark.parametrize("fence", [None, "true", "0"])

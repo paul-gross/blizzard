@@ -4,16 +4,16 @@ import asyncio
 from datetime import UTC, datetime
 from pathlib import Path
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.flags import FlagRegistry
-from blizzard.foundation.settings_record.vocabulary import Change
-from blizzard.hub.app import Sweep
-from blizzard.hub.composition import build_hub_settings
-from blizzard.hub.config_keys import HUB_REGISTRY
-from blizzard.hub.domain.sweeps.names import SweepName
-from blizzard.hub.settings.footing import HubSettingsFooting
-from blizzard.hub.settings.pass_config import current_pass_config
 from tests.support.scaffolding import build_hub, hub_level_connections
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.flags import FlagRegistry
+from winter_fleet.foundation.settings_record.vocabulary import Change
+from winter_fleet.hub.app import Sweep
+from winter_fleet.hub.composition import build_hub_settings
+from winter_fleet.hub.config_keys import HUB_REGISTRY
+from winter_fleet.hub.domain.sweeps.names import SweepName
+from winter_fleet.hub.settings.footing import HubSettingsFooting
+from winter_fleet.hub.settings.pass_config import current_pass_config
 
 
 async def test_timed_pass_keeps_snapshot_after_edit(tmp_path: Path) -> None:

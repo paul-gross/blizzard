@@ -13,20 +13,20 @@ import pytest
 import sqlalchemy as sa
 from sqlalchemy import Connection, Engine, event
 
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.foundation.store.read_transaction import read_transaction
-from blizzard.hub.store import schema as hub
-from blizzard.hub.store.errors import BorrowedWrite
-from blizzard.hub.store.internal.invariants import hub_wide
-from blizzard.hub.store.scoped import UnscopedConnection, statements_of
-from blizzard.hub.store.tenant_guard import UnscopedTenantStatement
-from blizzard.hub.tenancy import StoreScope
-from blizzard.runner.store import schema as runner
-from blizzard.tools.invariants import hub_invariants, runner_invariants
 from tests.support.config_inputs import init_host, init_hub
 from tests.support.migrations.invariant_checker import NOW, insert
 from tests.support.runner_fakes import FIXTURE_RUNNER_ID, FakeProbe
 from tests.support.scaffolding import default_tenant, hub_level_connections, hub_scoped, stamp
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.foundation.store.read_transaction import read_transaction
+from winter_fleet.hub.store import schema as hub
+from winter_fleet.hub.store.errors import BorrowedWrite
+from winter_fleet.hub.store.internal.invariants import hub_wide
+from winter_fleet.hub.store.scoped import UnscopedConnection, statements_of
+from winter_fleet.hub.store.tenant_guard import UnscopedTenantStatement
+from winter_fleet.hub.tenancy import StoreScope
+from winter_fleet.runner.store import schema as runner
+from winter_fleet.tools.invariants import hub_invariants, runner_invariants
 
 
 def _land_once_after(

@@ -9,9 +9,9 @@ from __future__ import annotations
 
 import pytest
 
-from blizzard.foundation.node_steps import Executor, SessionMode
-from blizzard.hub.domain.graph.model import GraphDoc, NodeDoc
-from blizzard.hub.graphs import PACKAGED
+from winter_fleet.foundation.node_steps import Executor, SessionMode
+from winter_fleet.hub.domain.graph.model import GraphDoc, NodeDoc
+from winter_fleet.hub.graphs import PACKAGED
 
 COLD_EYES = "cold eyes"
 

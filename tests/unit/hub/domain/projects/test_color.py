@@ -8,13 +8,13 @@ from datetime import UTC, datetime
 
 import pytest
 
-from blizzard.foundation.project_colors import ProjectColor
-from blizzard.hub.domain.config.apply import ApplyEntryRefused
-from blizzard.hub.domain.config.changes import ChangeContext, Door, FieldChange
-from blizzard.hub.domain.config.errors import ConfigFieldError
-from blizzard.hub.domain.projects.color import least_used, parse_color
-from blizzard.hub.domain.projects.declarations import ProjectDeclaration, StoredProjects, plan_projects
-from blizzard.hub.domain.projects.model import Project, ProjectEdit
+from winter_fleet.foundation.project_colors import ProjectColor
+from winter_fleet.hub.domain.config.apply import ApplyEntryRefused
+from winter_fleet.hub.domain.config.changes import ChangeContext, Door, FieldChange
+from winter_fleet.hub.domain.config.errors import ConfigFieldError
+from winter_fleet.hub.domain.projects.color import least_used, parse_color
+from winter_fleet.hub.domain.projects.declarations import ProjectDeclaration, StoredProjects, plan_projects
+from winter_fleet.hub.domain.projects.model import Project, ProjectEdit
 
 _AT = datetime(2026, 10, 18, 12, 0, tzinfo=UTC)
 _CTX = ChangeContext(actor="usr_alice", door=Door.API)

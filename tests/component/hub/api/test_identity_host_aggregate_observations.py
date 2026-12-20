@@ -9,29 +9,29 @@ from fastapi.testclient import TestClient
 from httpx2 import Response
 from pydantic import BaseModel
 
-from blizzard.auth_core import Role
-from blizzard.hub.domain.runners.host_enrollment import HostEnrollmentService
-from blizzard.hub.domain.runners.registration import IReadRunnerRegistry, IWriteRunnerRegistry, RunnerRegistration
-from blizzard.wire.auth import (
+from tests.support.hub_request_auth import bearer, cookie
+from tests.support.refusal_observation import RefusalObservation, coverage_mismatches, observe_refusal
+from tests.support.scaffolding import build_hub, seed_runner, seed_session, seed_user
+from tests.support.store_free_process import store_free
+from winter_fleet.auth_core import Role
+from winter_fleet.hub.domain.runners.host_enrollment import HostEnrollmentService
+from winter_fleet.hub.domain.runners.registration import IReadRunnerRegistry, IWriteRunnerRegistry, RunnerRegistration
+from winter_fleet.wire.auth import (
     AuthenticationRequiredProblem,
     IdpDisabledProblem,
     MachineCredentialForbiddenProblem,
     PermissionRequiredProblem,
     RunnerCredentialForbiddenProblem,
 )
-from blizzard.wire.host import HostNameTakenProblem
-from blizzard.wire.problem import HubStoreUnavailableProblem
-from blizzard.wire.runner import (
+from winter_fleet.wire.host import HostNameTakenProblem
+from winter_fleet.wire.problem import HubStoreUnavailableProblem
+from winter_fleet.wire.runner import (
     RunnerAlreadyHostedProblem,
     RunnerLifecycleConflictProblem,
     RunnerNotFoundProblem,
     RunnerRetiredProblem,
 )
-from blizzard.wire.tenant import TenantCredentialMismatchProblem, TenantNotFoundProblem, TenantRequiredProblem
-from tests.support.hub_request_auth import bearer, cookie
-from tests.support.refusal_observation import RefusalObservation, coverage_mismatches, observe_refusal
-from tests.support.scaffolding import build_hub, seed_runner, seed_session, seed_user
-from tests.support.store_free_process import store_free
+from winter_fleet.wire.tenant import TenantCredentialMismatchProblem, TenantNotFoundProblem, TenantRequiredProblem
 
 
 def test_identity_and_host_problem_variants_are_aggregated(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

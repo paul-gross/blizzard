@@ -5,12 +5,12 @@ from __future__ import annotations
 from collections.abc import Callable
 from contextlib import ExitStack
 
-from blizzard.foundation.invariants import Violation
-from blizzard.hub.cli import invariants as hub_half
-from blizzard.hub.config import HubConfig
-from blizzard.runner.cli import invariants as runner_half
-from blizzard.runner.config import RunnerConfig
 from tests.support.config_inputs import hub_local_inputs
+from winter_fleet.foundation.invariants import Violation
+from winter_fleet.hub.cli import invariants as hub_half
+from winter_fleet.hub.config import HubConfig
+from winter_fleet.runner.cli import invariants as runner_half
+from winter_fleet.runner.config import RunnerConfig
 
 
 def offline_violations(

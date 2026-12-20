@@ -13,18 +13,19 @@ import pytest
 import sqlalchemy as sa
 import structlog
 
-from blizzard.auth_core import Permission, Role
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.hub.auth.errors import RepoErrorFactory
-from blizzard.hub.auth.facts import AuthFactsService
-from blizzard.hub.auth.hub_admins import HubAdminFact
-from blizzard.hub.auth.internal.auth_facts_repository import AuthFactsRepository
-from blizzard.hub.auth.internal.hub_admin_repository import HubAdminRepository
-from blizzard.hub.auth.internal.identity_transaction import IdentityTransactions
-from blizzard.hub.auth.internal.membership_repository import MembershipRepository
-from blizzard.hub.auth.internal.user_repository import UserRepository
-from blizzard.hub.auth.memberships import (
+from tests.support.scaffolding import default_tenant, hub_level_connections, hub_migration_prototype
+from winter_fleet.auth_core import Permission, Role
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.hub.auth.errors import RepoErrorFactory
+from winter_fleet.hub.auth.facts import AuthFactsService
+from winter_fleet.hub.auth.hub_admins import HubAdminFact
+from winter_fleet.hub.auth.internal.auth_facts_repository import AuthFactsRepository
+from winter_fleet.hub.auth.internal.hub_admin_repository import HubAdminRepository
+from winter_fleet.hub.auth.internal.identity_transaction import IdentityTransactions
+from winter_fleet.hub.auth.internal.membership_repository import MembershipRepository
+from winter_fleet.hub.auth.internal.user_repository import UserRepository
+from winter_fleet.hub.auth.memberships import (
     SET_BY_BOOTSTRAP,
     SET_BY_MIGRATION,
     SET_BY_OPERATOR,
@@ -39,12 +40,11 @@ from blizzard.hub.auth.memberships import (
     assignable_roles,
     membership_change_refusal,
 )
-from blizzard.hub.auth.models import ResolvedIdentity, User
-from blizzard.hub.auth.permissions import permissions_for
-from blizzard.hub.store import schema as s
-from blizzard.hub.store.errors import HubStoreErrorFactory
-from blizzard.hub.tenancy import TenantId
-from tests.support.scaffolding import default_tenant, hub_level_connections, hub_migration_prototype
+from winter_fleet.hub.auth.models import ResolvedIdentity, User
+from winter_fleet.hub.auth.permissions import permissions_for
+from winter_fleet.hub.store import schema as s
+from winter_fleet.hub.store.errors import HubStoreErrorFactory
+from winter_fleet.hub.tenancy import TenantId
 
 _T0 = datetime(2026, 1, 1, tzinfo=UTC)
 _OTHER = TenantId("ten_01J9Z3M0P8QK7V2S4W6X8Y0A1C")

@@ -9,7 +9,7 @@ message: >-
   services bag, RunnerWiring, HostedServices or LegacyRegistry, reading a served runner's seams, or registering a
   `.leaf(`/`.bag(`.
 files:
-  - src/blizzard/**/*.py
+  - src/winter_fleet/**/*.py
 rule:
   any:
     - kind: identifier

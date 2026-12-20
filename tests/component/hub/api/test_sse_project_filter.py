@@ -20,12 +20,12 @@ import pytest
 from fastapi import HTTPException, Request
 from fastapi.responses import StreamingResponse
 
-from blizzard.foundation.event_log import EventLogSeverity
-from blizzard.hub.api.events import StreamReads, events_stream
-from blizzard.hub.domain.projects.model import ProjectId
-from blizzard.hub.events.broker import EventBroker
 from tests.support.repo_files import repo_root
 from tests.support.scaffolding import build_hub, default_project, emitted_events, ingest
+from winter_fleet.foundation.event_log import EventLogSeverity
+from winter_fleet.hub.api.events import StreamReads, events_stream
+from winter_fleet.hub.domain.projects.model import ProjectId
+from winter_fleet.hub.events.broker import EventBroker
 
 _MINE = ProjectId("proj_mine")
 _THEIRS = ProjectId("proj_theirs")
@@ -208,7 +208,7 @@ _CHUNK_SCOPED = frozenset(
 
 
 def test_every_chunk_scoped_publish_site_stamps_the_chunks_project() -> None:
-    root = repo_root() / "src" / "blizzard" / "hub"
+    root = repo_root() / "src" / "winter_fleet" / "hub"
     unstamped: list[str] = []
     sites = 0
     for path in sorted(root.rglob("*.py")):

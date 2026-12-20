@@ -6,11 +6,11 @@ from pathlib import Path
 
 import sqlalchemy as sa
 
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.foundation.store.migrations import MigrationRunner
-from blizzard.hub.store import MIGRATIONS_DIR as HUB_MIGRATIONS_DIR
-from blizzard.runner.store import MIGRATIONS_DIR as RUNNER_MIGRATIONS_DIR
 from tests.support.scaffolding import MIGRATION_CLOCK
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.foundation.store.migrations import MigrationRunner
+from winter_fleet.hub.store import MIGRATIONS_DIR as HUB_MIGRATIONS_DIR
+from winter_fleet.runner.store import MIGRATIONS_DIR as RUNNER_MIGRATIONS_DIR
 
 
 def _compared_name(table_name: str, name: str | None, name_exemptions: dict[tuple[str, str], str]) -> str | None:

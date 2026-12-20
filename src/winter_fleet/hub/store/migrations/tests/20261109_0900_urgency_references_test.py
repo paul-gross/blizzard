@@ -1,0 +1,123 @@
+"""The urgency-references revision: ``routines`` gains a nullable ``default_urgency_id`` and ``cadence_chores`` a
+nullable ``urgency_id``, as ``src/winter_fleet/hub/store/schema.py`` declares them; existing rows survive reading null; a
+re-run changes nothing; and the downgrade restores the parent store exactly, after which the upgrade runs again."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+import sqlalchemy as sa
+
+from tests.support.migrations.project_columns_migration import insert
+from tests.support.migrations.store_backends import Backend, MigratedHub, Selection, hub_stores
+from tests.support.migrations.store_migrations import schema_snapshot
+from winter_fleet.hub.store import schema as s
+
+pytestmark = [pytest.mark.component]
+
+_PARENT = "20261108_0900_urgencies"
+_REVISION = "20261109_0900_urgency_references"
+_RESHAPED = ("routines", "cadence_chores")
+
+
+def _snapshot(engine: sa.Engine) -> dict[str, object]:
+    return schema_snapshot(engine, exemptions={}, name_exemptions={})
+
+
+def _seed(engine: sa.Engine) -> None:
+    insert(engine, "tenants", [{"tenant_id": "tenant_1", "name": "tenant_1"}])
+    insert(engine, "projects", [{"project_id": "prj_1", "tenant_id": "tenant_1", "slug": "p", "name": "p"}])
+    insert(engine, "scopes", [{"scope_id": "sc_1", "tenant_id": "tenant_1", "project_id": "prj_1", "slug": "scope"}])
+    insert(
+        engine,
+        "routines",
+        [
+            {
+                "routine_id": "rtn_1",
+                "tenant_id": "tenant_1",
+                "project_id": "prj_1",
+                "default_scope_id": "sc_1",
+                "name": "sweep",
+                "slug": "sweep",
+            }
+        ],
+    )
+    insert(
+        engine,
+        "cadences",
+        [{"cadence_id": "cad_1", "tenant_id": "tenant_1", "project_id": "prj_1", "slug": "nightly", "name": "nightly"}],
+    )
+    insert(
+        engine,
+        "cadence_chores",
+        [
+            {
+                "chore_id": "chr_1",
+                "cadence_id": "cad_1",
+                "key": "nightly",
+                "routine_slug": "sweep",
+                "scope_selection": "default",
+                "mode": "full",
+                "promote": True,
+                "position": 0,
+                "tenant_id": "tenant_1",
+            }
+        ],
+    )
+
+
+def test_the_upgrade_reshapes_both_tables_as_the_schema_declares(
+    migrated_hub: MigratedHub, store_backend: Backend, store_selection: Selection, tmp_path: Path
+) -> None:
+    runner, engine = migrated_hub(_PARENT)
+    runner.upgrade(_REVISION)
+    with hub_stores(store_backend, tmp_path / "declared", store_selection.postgres_url) as peer:
+        _, declared = peer("head")
+        s.metadata.drop_all(declared)
+        s.metadata.create_all(declared)
+        migrated, wanted = _snapshot(engine), _snapshot(declared)
+        assert {t: migrated[t] for t in _RESHAPED} == {t: wanted[t] for t in _RESHAPED}
+
+
+def test_existing_rows_survive_reading_null(migrated_hub: MigratedHub) -> None:
+    runner, engine = migrated_hub(_PARENT)
+    _seed(engine)
+
+    runner.upgrade(_REVISION)
+
+    with engine.connect() as conn:
+        routine = conn.execute(sa.text("SELECT routine_id, default_urgency_id FROM routines")).one()
+        chore = conn.execute(sa.text("SELECT chore_id, urgency_id FROM cadence_chores")).one()
+    assert tuple(routine) == ("rtn_1", None)
+    assert tuple(chore) == ("chr_1", None)
+
+
+def test_a_rerun_over_a_store_already_reshaped_changes_nothing(migrated_hub: MigratedHub) -> None:
+    runner, engine = migrated_hub(_REVISION)
+    schema = _snapshot(engine)
+    with engine.begin() as conn:
+        conn.execute(sa.text(f"UPDATE alembic_version SET version_num = '{_PARENT}'"))
+
+    runner.upgrade(_REVISION)
+
+    assert _snapshot(engine) == schema
+
+
+def test_the_downgrade_restores_the_parent_store_and_the_upgrade_runs_again(migrated_hub: MigratedHub) -> None:
+    runner, engine = migrated_hub(_PARENT)
+    _seed(engine)
+    before = _snapshot(engine)
+    runner.upgrade(_REVISION)
+    after = _snapshot(engine)
+
+    runner.downgrade(_PARENT)
+
+    assert runner.current_revision() == _PARENT
+    assert _snapshot(engine) == before
+    with engine.connect() as conn:
+        assert conn.execute(sa.text("SELECT COUNT(*) FROM routines")).scalar() == 1
+        assert conn.execute(sa.text("SELECT COUNT(*) FROM cadence_chores")).scalar() == 1
+    runner.upgrade(_REVISION)
+    assert runner.current_revision() == _REVISION
+    assert _snapshot(engine) == after

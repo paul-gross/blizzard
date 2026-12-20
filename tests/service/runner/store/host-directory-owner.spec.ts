@@ -123,7 +123,7 @@ test('test_a_running_host_holds_its_directory_against_every_verb_that_moves_its_
     expect(refused.code).not.toBe(0);
     expect(said(refused)).toContain(held);
   }
-  expect(said(second)).not.toContain('serving blizzard-runner');
+  expect(said(second)).not.toContain('serving the runner');
 
   const upgrade = await runnerHost.cli(['migrate', '--dir', runnerHost.dir]);
   expect(upgrade.code, said(upgrade)).toBe(0);

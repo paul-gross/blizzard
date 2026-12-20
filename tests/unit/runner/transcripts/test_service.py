@@ -1,4 +1,4 @@
-"""``src/blizzard/runner/transcripts/service.py`` — home selection for a lease's transcript.
+"""``src/winter_fleet/runner/transcripts/service.py`` — home selection for a lease's transcript.
 
 Every branch of the home-selection resolution table, driven against a real store (for
 ``lease``/``active_lease``) with fake local and archived repositories standing in for the
@@ -12,12 +12,6 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import TypedDict, Unpack
 
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.leases.model import NewLease
-from blizzard.runner.transcripts.archived_repository import ArchivedTranscript
-from blizzard.runner.transcripts.repository import Transcript, Turn
-from blizzard.runner.transcripts.service import TranscriptService
 from tests.support.factory_fields import NewLeaseFields
 from tests.support.runner_fakes import (
     FakeArchivedTranscriptRepository,
@@ -29,6 +23,12 @@ from tests.support.runner_fakes import (
 )
 from tests.support.runner_mint import new_mint
 from tests.support.spawn_records import record_closure_in_unit, record_spawn_in_unit
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.leases.model import NewLease
+from winter_fleet.runner.transcripts.archived_repository import ArchivedTranscript
+from winter_fleet.runner.transcripts.repository import Transcript, Turn
+from winter_fleet.runner.transcripts.service import TranscriptService
 
 _NOW = datetime(2026, 7, 16, 12, 0, 0, tzinfo=UTC)
 _KEY = ("ch_1", "nd_build", 1)

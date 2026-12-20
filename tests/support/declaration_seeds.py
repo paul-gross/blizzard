@@ -8,13 +8,13 @@ from contextlib import contextmanager
 from datetime import datetime
 from typing import cast
 
-from blizzard.runner.hub.outbound import COMPLETION_KIND, CompletionFacts
-from blizzard.runner.leases.model import Lease
-from blizzard.runner.leases.operator_requests import IWriteAttachmentRepository
-from blizzard.runner.lifecycle.judgement.git_commit_declaration import IWriteGitCommitDeclarationRepository
-from blizzard.runner.loop.context import LoopContext
-from blizzard.runner.node_steps.submissions import Completion
-from blizzard.runner.transactions import IRunnerTransactions, LockedRunnerTransaction
+from winter_fleet.runner.hub.outbound import COMPLETION_KIND, CompletionFacts
+from winter_fleet.runner.leases.model import Lease
+from winter_fleet.runner.leases.operator_requests import IWriteAttachmentRepository
+from winter_fleet.runner.lifecycle.judgement.git_commit_declaration import IWriteGitCommitDeclarationRepository
+from winter_fleet.runner.loop.context import LoopContext
+from winter_fleet.runner.node_steps.submissions import Completion
+from winter_fleet.runner.transactions import IRunnerTransactions, LockedRunnerTransaction
 
 
 @contextmanager

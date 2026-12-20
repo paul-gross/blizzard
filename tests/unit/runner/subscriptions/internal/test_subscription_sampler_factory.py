@@ -16,13 +16,13 @@ import httpx2
 import pytest
 from structlog.testing import capture_logs
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.subscription_miss import SampleMissReason
-from blizzard.runner.config import SubscriptionDeclaration
-from blizzard.runner.subscriptions.internal.anthropic_subscription_sampler import AnthropicSubscriptionSampler
-from blizzard.runner.subscriptions.internal.openai_subscription_sampler import OpenAISubscriptionSampler
-from blizzard.runner.subscriptions.internal.subscription_sampler_factory import select_sampler
-from blizzard.runner.subscriptions.subscription_sampler import (
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.subscription_miss import SampleMissReason
+from winter_fleet.runner.config import SubscriptionDeclaration
+from winter_fleet.runner.subscriptions.internal.anthropic_subscription_sampler import AnthropicSubscriptionSampler
+from winter_fleet.runner.subscriptions.internal.openai_subscription_sampler import OpenAISubscriptionSampler
+from winter_fleet.runner.subscriptions.internal.subscription_sampler_factory import select_sampler
+from winter_fleet.runner.subscriptions.subscription_sampler import (
     PROVIDER_ANTHROPIC,
     PROVIDER_OPENAI,
     SAMPLED_PROVIDERS,

@@ -18,11 +18,6 @@ from typing import Any
 import httpx2
 import yaml
 
-from blizzard.foundation.runner_token_names import hub_token_variable
-from blizzard.runner.hub.internal.token_file import HubTokenFile
-from blizzard.tools.compat.releases import parse_release
-from blizzard.tools.release_install import Installation
-from blizzard.wire.route import CLAIM_PAUSED
 from tests.rehearsal.claim_proxy import pause_on_claim
 from tests.rehearsal.comparison import (
     Rows,
@@ -59,6 +54,11 @@ from tests.support.scaffolding import (
     ensure_fixture_secret,
     url_of,
 )
+from winter_fleet.foundation.runner_token_names import hub_token_variable
+from winter_fleet.runner.hub.internal.token_file import HubTokenFile
+from winter_fleet.tools.compat.releases import parse_release
+from winter_fleet.tools.release_install import Installation
+from winter_fleet.wire.route import CLAIM_PAUSED
 
 _FIXTURE_TOKEN = "fixture-token"
 _HARNESS_TOKEN = "rehearsal-harness"

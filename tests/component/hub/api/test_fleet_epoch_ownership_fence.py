@@ -10,9 +10,9 @@ from typing import Any
 
 from sqlalchemy import Table, func
 
-from blizzard.hub.domain.execution.auth.route import ROUTE_TOKEN_WARN
-from blizzard.hub.store import schema as s
 from tests.support.scaffolding import HubHarness, build_hub, hub_store_connections, ingest
+from winter_fleet.hub.domain.execution.auth.route import ROUTE_TOKEN_WARN
+from winter_fleet.hub.store import schema as s
 
 _YAML = """
 name: default-delivery

@@ -7,10 +7,10 @@ message: >-
   The `open_child` function is the one door to a child scope (bzh:dependency-injection); the owner's method of the same
   name is private to foundation/registry/ and its own unit tests. Call `open_child(parent, ...)` instead.
 files:
-  - src/blizzard/**/*.py
+  - src/winter_fleet/**/*.py
   - tests/**/*.py
 ignores:
-  - src/blizzard/foundation/registry/**
+  - src/winter_fleet/foundation/registry/**
   - tests/unit/foundation/registry/**
 rule:
   pattern: $X.open_child($$$)

@@ -3,10 +3,10 @@
 import httpx2
 import pytest
 
-from blizzard.runner.hub.client import ClaimRequest, HubClientError, RouteClaimOutcome
-from blizzard.runner.hub.internal.http_hub import HttpHubClient
-from blizzard.runner.lifecycle.model import ClaimVerdict, claim_denial_fields, claim_disposition, claim_verdict
-from blizzard.wire import route
+from winter_fleet.runner.hub.client import ClaimRequest, HubClientError, RouteClaimOutcome
+from winter_fleet.runner.hub.internal.http_hub import HttpHubClient
+from winter_fleet.runner.lifecycle.model import ClaimVerdict, claim_denial_fields, claim_disposition, claim_verdict
+from winter_fleet.wire import route
 
 
 def claim(body: object, status: int = 409) -> RouteClaimOutcome:

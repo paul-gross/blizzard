@@ -5,8 +5,8 @@ from __future__ import annotations
 
 import pytest
 
-from blizzard.hub.domain.config.capabilities import Capability
-from blizzard.hub.forge.internal.github_grants import TokenVariant, covers, variant_refusals
+from winter_fleet.hub.domain.config.capabilities import Capability
+from winter_fleet.hub.forge.internal.github_grants import TokenVariant, covers, variant_refusals
 
 
 @pytest.mark.parametrize(

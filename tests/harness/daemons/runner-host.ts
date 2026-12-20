@@ -2,7 +2,7 @@ import * as path from 'node:path';
 import { type LiveDaemon, startDaemon } from './process';
 
 /**
- * `blizzard-runner host --dir <dir> --loop <loop>`, its log appended to `logPath`. Without a `port` it binds the one the
+ * `winter-fleet runner host --dir <dir> --loop <loop>`, its log appended to `logPath`. Without a `port` it binds the one the
  * host file names, `0` on a first boot; a restart pins the `port` the first boot published, so its URL holds.
  */
 export function startRunnerHost(options: {
@@ -21,7 +21,7 @@ export function startRunnerHost(options: {
       group: true,
       launch: (port, listeningFile) => ({
         command: options.binary,
-        args: ['host', '--dir', options.dir, '--loop', options.loop, '--port', String(port), '--listening-file', listeningFile],
+        args: ['runner', 'host', '--dir', options.dir, '--loop', options.loop, '--port', String(port), '--listening-file', listeningFile],
         env: options.env,
       }),
     },

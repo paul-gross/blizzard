@@ -13,29 +13,6 @@ import pytest
 from structlog.contextvars import merge_contextvars
 from structlog.testing import capture_logs
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.logging import get_logger
-from blizzard.hub.domain.cadence.sweep import CADENCE_PASS_LIMIT, CadenceSweep, CadenceTally, DueErrand, TenantCadence
-from blizzard.hub.domain.chunk.model import PendingCloseIntent, WorkRef
-from blizzard.hub.domain.chunk.ports.work_refs import TenantWorkRef, WorkRefsSignature
-from blizzard.hub.domain.observability.analytics.derivation import (
-    DerivationTally,
-    EventDerivationReconciler,
-    EventDerivationService,
-    TenantEventDerivation,
-)
-from blizzard.hub.domain.observability.analytics.events import CandidacyRead, DerivationSignature
-from blizzard.hub.domain.observability.forge_status import AnnotationReconciler, AnnotationTally, TenantAnnotation
-from blizzard.hub.domain.sweeps.fair_share import fair_share
-from blizzard.hub.domain.tenancy.teardown import IReadTenantTeardowns, TenantTeardown, TenantTeardownSweep
-from blizzard.hub.domain.work_items.closure import (
-    CLOSE_DRAIN_PASS_LIMIT,
-    CloseDrainSweep,
-    CloseDrainTally,
-    CloseIntentDrainer,
-    TenantCloseIntent,
-)
-from blizzard.hub.tenancy import TenantClosed, TenantId
 from tests.support.pass_isolation import (
     HEALTHY,
     POISONED,
@@ -49,6 +26,35 @@ from tests.support.pass_isolation import (
 from tests.support.tenant_sweeps import (
     _NOW,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.tenant_sweeps
 )
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.logging import get_logger
+from winter_fleet.hub.domain.cadence.sweep import (
+    CADENCE_PASS_LIMIT,
+    CadenceSweep,
+    CadenceTally,
+    DueErrand,
+    TenantCadence,
+)
+from winter_fleet.hub.domain.chunk.model import PendingCloseIntent, WorkRef
+from winter_fleet.hub.domain.chunk.ports.work_refs import TenantWorkRef, WorkRefsSignature
+from winter_fleet.hub.domain.observability.analytics.derivation import (
+    DerivationTally,
+    EventDerivationReconciler,
+    EventDerivationService,
+    TenantEventDerivation,
+)
+from winter_fleet.hub.domain.observability.analytics.events import CandidacyRead, DerivationSignature
+from winter_fleet.hub.domain.observability.forge_status import AnnotationReconciler, AnnotationTally, TenantAnnotation
+from winter_fleet.hub.domain.sweeps.fair_share import fair_share
+from winter_fleet.hub.domain.tenancy.teardown import IReadTenantTeardowns, TenantTeardown, TenantTeardownSweep
+from winter_fleet.hub.domain.work_items.closure import (
+    CLOSE_DRAIN_PASS_LIMIT,
+    CloseDrainSweep,
+    CloseDrainTally,
+    CloseIntentDrainer,
+    TenantCloseIntent,
+)
+from winter_fleet.hub.tenancy import TenantClosed, TenantId
 
 _A = TenantId("ten_a")
 _B = TenantId("ten_b")

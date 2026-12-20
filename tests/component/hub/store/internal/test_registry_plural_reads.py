@@ -11,12 +11,12 @@ from typing import NoReturn
 import pytest
 from fastapi.testclient import TestClient
 
-from blizzard.foundation.store import batching as batching_module
-from blizzard.hub.api.runners import hosts_of
-from blizzard.hub.domain.runners.host import IReadHostRegistry
-from blizzard.hub.domain.runners.registration import IReadRunnerRegistry
-from blizzard.hub.store.internal.runner_registry_store import RunnerRegistryStore
 from tests.support.scaffolding import HubHarness, build_hub, count_queries, seed_runner
+from winter_fleet.foundation.store import batching as batching_module
+from winter_fleet.hub.api.runners import hosts_of
+from winter_fleet.hub.domain.runners.host import IReadHostRegistry
+from winter_fleet.hub.domain.runners.registration import IReadRunnerRegistry
+from winter_fleet.hub.store.internal.runner_registry_store import RunnerRegistryStore
 
 
 def _add_host(client: TestClient, name: str) -> str:

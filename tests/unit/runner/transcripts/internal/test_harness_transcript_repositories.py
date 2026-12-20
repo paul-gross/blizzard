@@ -5,10 +5,10 @@ from __future__ import annotations
 
 import pytest
 
-from blizzard.runner.harness.registry import UnknownHarnessError
-from blizzard.runner.harness.transcript import IHarnessTranscriptSource, NullTranscriptSource
-from blizzard.runner.transcripts.internal.harness_transcript_repositories import HarnessTranscriptRepositories
-from blizzard.runner.transcripts.internal.projected_transcript_repository import ProjectedTranscriptRepository
+from winter_fleet.runner.harness.registry import UnknownHarnessError
+from winter_fleet.runner.harness.transcript import IHarnessTranscriptSource, NullTranscriptSource
+from winter_fleet.runner.transcripts.internal.harness_transcript_repositories import HarnessTranscriptRepositories
+from winter_fleet.runner.transcripts.internal.projected_transcript_repository import ProjectedTranscriptRepository
 
 
 class _TranscriptOnlyRegistry:

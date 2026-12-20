@@ -12,13 +12,6 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.runner.harness.adapter import WorkerHandle
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.leases.model import NewLease
-from blizzard.runner.lifecycle.resume_intents import ResumeIntents
-from blizzard.runner.loop.steps import Resume
-from blizzard.runner.loop.tick import tick
 from tests.support.liveness_cutoffs import HUNG_AFTER
 from tests.support.runner_fakes import (
     FakeHarness,
@@ -33,6 +26,13 @@ from tests.support.runner_fakes import (
 from tests.support.runner_mint import new_mint
 from tests.support.runner_resume_world import running_chunk
 from tests.support.takeover_unit import record_ask_in_unit
+from winter_fleet.runner.harness.adapter import WorkerHandle
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.leases.model import NewLease
+from winter_fleet.runner.lifecycle.resume_intents import ResumeIntents
+from winter_fleet.runner.loop.steps import Resume
+from winter_fleet.runner.loop.tick import tick
 
 _NOW = datetime(2026, 7, 13, 12, 0, 0, tzinfo=UTC)
 _STALE_LATER = _NOW + timedelta(hours=2)  # past HUNG_AFTER (~1h)

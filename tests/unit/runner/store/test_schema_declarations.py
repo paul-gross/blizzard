@@ -13,7 +13,7 @@ from typing import Any
 import pytest
 import sqlalchemy as sa
 
-from blizzard.runner.store import schema
+from winter_fleet.runner.store import schema
 
 _SCOPES = frozenset({"host", "runner"})
 _HOST_TABLES = frozenset(

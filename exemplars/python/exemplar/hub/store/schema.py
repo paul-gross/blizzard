@@ -1,7 +1,7 @@
 """The permit tables of the hub store's SQLAlchemy metadata."""
 
 # exemplar: bzh:tenant-keyed-table, bzh:facts-not-status, bzh:utc-instants.
-# exemplar: production declares these in ``blizzard.hub.store.schema.metadata`` beside ``tenants``; the copy stands in.
+# exemplar: production declares these in ``winter_fleet.hub.store.schema.metadata`` beside ``tenants``; this is a copy.
 
 from __future__ import annotations
 
@@ -18,8 +18,8 @@ from sqlalchemy import (
     UniqueConstraint,
 )
 
-from blizzard.foundation.store.utc import UtcDateTime
-from blizzard.hub.store import schema as hub_schema
+from winter_fleet.foundation.store.utc import UtcDateTime
+from winter_fleet.hub.store import schema as hub_schema
 
 metadata = MetaData()
 tenants = hub_schema.tenants.to_metadata(metadata)

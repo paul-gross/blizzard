@@ -14,16 +14,16 @@ from pathlib import Path
 import httpx2
 import pytest
 
-from blizzard.foundation.fact_kinds import REQUEUE_NOTED
-from blizzard.runner.cli import runner as runner_group
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.leases.model import NewLease
 from tests.support.runner_cli_home import init_runner_home, registered_store, serve_local_api
 from tests.support.runner_fakes import SqlAlchemyRunnerStore
 from tests.support.runner_mint import new_mint
 from tests.support.takeover_unit import record_takeover_in_unit
 from tests.support.worker_http import bind_local_only, bind_transport
+from winter_fleet.foundation.fact_kinds import REQUEUE_NOTED
+from winter_fleet.runner.cli import runner as runner_group
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.leases.model import NewLease
 
 pytestmark = pytest.mark.usefixtures("short_host_sockets")
 

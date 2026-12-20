@@ -7,12 +7,12 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
-from blizzard.runner.composition import HostProcess, build_host_process
-from blizzard.runner.config import RunnerConfig
-from blizzard.runner.host_layout import HostLayout
-from blizzard.runner.host_root import HostRoot
 from tests.support.host_files import host_config_of
 from tests.support.runner_fakes import migrated_store_at
+from winter_fleet.runner.composition import HostProcess, build_host_process
+from winter_fleet.runner.config import RunnerConfig
+from winter_fleet.runner.host_layout import HostLayout
+from winter_fleet.runner.host_root import HostRoot
 
 
 @contextmanager

@@ -15,40 +15,9 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-import blizzard.runner.composition as composition
-import blizzard.runner.host_pass as host_pass
-import blizzard.runner.loop_wiring as loop_wiring
-from blizzard.foundation.clock import IClock, SystemClock
-from blizzard.foundation.host_record_kind import RecordKind
-from blizzard.foundation.settings_record.refusals import SettingsInvalid
-from blizzard.foundation.sweep_passes import SweepPassOutcome
-from blizzard.runner import host_records_live
-from blizzard.runner.app import HostedApp
-from blizzard.runner.composition import HostProcess
-from blizzard.runner.config import ProjectBinding, SubscriptionDeclaration
-from blizzard.runner.config_keys import HOST_REGISTRY
-from blizzard.runner.environments.factory import HeldIds, WorkspaceLaunch, WorkspaceSettings
-from blizzard.runner.environments.provider import AcquiredEnvironment, IWorkspaceProvider
-from blizzard.runner.environments.workspaces import HostWorkspaces
-from blizzard.runner.host_records.service import HostRecordService
-from blizzard.runner.host_records_live import (
-    HostRecordsReconcile,
-    host_record_services,
-    subscription_record_service,
-    workspace_record_service,
-)
-from blizzard.runner.host_settings_reader import HostSettingsInForce, HostSettingsReader
-from blizzard.runner.hosting.retirement import RetirementNotices
-from blizzard.runner.hub.client import HostReport, IHostReportSource
-from blizzard.runner.lifecycle.env_release import EnvironmentRelease
-from blizzard.runner.loop.context import LoopContext
-from blizzard.runner.loop.host_tick import HostTickInForce
-from blizzard.runner.loop.step_passes import HostPassStepper
-from blizzard.runner.settings.authoring import RunnerSettingsAuthoring
-from blizzard.runner.settings_reader import RunnerSettingsReader
-from blizzard.runner.stores import HostStores, RunnerStores
-from blizzard.runner.throttle.gate import ThrottleGate
-from blizzard.runner.usage.repository import IWriteExternalUsageAttemptRepository
+import winter_fleet.runner.composition as composition
+import winter_fleet.runner.host_pass as host_pass
+import winter_fleet.runner.loop_wiring as loop_wiring
 from tests.support.composed_host import host_get, host_runners, runner_child, runner_get
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import TEST_WORKSPACE_ID
@@ -56,6 +25,37 @@ from tests.support.loop_roots import workspaces_of
 from tests.support.runner_fakes import FakeProvider, migrated_store_at
 from tests.support.runner_units import bound_runner_id, transactions_over
 from tests.support.seeded_host import seeded_host
+from winter_fleet.foundation.clock import IClock, SystemClock
+from winter_fleet.foundation.host_record_kind import RecordKind
+from winter_fleet.foundation.settings_record.refusals import SettingsInvalid
+from winter_fleet.foundation.sweep_passes import SweepPassOutcome
+from winter_fleet.runner import host_records_live
+from winter_fleet.runner.app import HostedApp
+from winter_fleet.runner.composition import HostProcess
+from winter_fleet.runner.config import ProjectBinding, SubscriptionDeclaration
+from winter_fleet.runner.config_keys import HOST_REGISTRY
+from winter_fleet.runner.environments.factory import HeldIds, WorkspaceLaunch, WorkspaceSettings
+from winter_fleet.runner.environments.provider import AcquiredEnvironment, IWorkspaceProvider
+from winter_fleet.runner.environments.workspaces import HostWorkspaces
+from winter_fleet.runner.host_records.service import HostRecordService
+from winter_fleet.runner.host_records_live import (
+    HostRecordsReconcile,
+    host_record_services,
+    subscription_record_service,
+    workspace_record_service,
+)
+from winter_fleet.runner.host_settings_reader import HostSettingsInForce, HostSettingsReader
+from winter_fleet.runner.hosting.retirement import RetirementNotices
+from winter_fleet.runner.hub.client import HostReport, IHostReportSource
+from winter_fleet.runner.lifecycle.env_release import EnvironmentRelease
+from winter_fleet.runner.loop.context import LoopContext
+from winter_fleet.runner.loop.host_tick import HostTickInForce
+from winter_fleet.runner.loop.step_passes import HostPassStepper
+from winter_fleet.runner.settings.authoring import RunnerSettingsAuthoring
+from winter_fleet.runner.settings_reader import RunnerSettingsReader
+from winter_fleet.runner.stores import HostStores, RunnerStores
+from winter_fleet.runner.throttle.gate import ThrottleGate
+from winter_fleet.runner.usage.repository import IWriteExternalUsageAttemptRepository
 
 _HOME = TEST_WORKSPACE_ID
 _SUBSCRIPTION = '[[subscription]]\nslug = "team"\nname = "Team"\nprovider = "anthropic"\n'

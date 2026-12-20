@@ -11,14 +11,14 @@ import httpx2
 import pytest
 from click.testing import Result
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.runner.cli import runner as runner_group
-from blizzard.runner.throttle.floor import RunnerFloorClearRefused
-from blizzard.runner.throttle.floor_clear import RunnerFloorClearService, SubscriptionFloorClearService
-from blizzard.runner.throttle.usage_limits import FloorClear
-from blizzard.wire.floor import RUNNER_SPENDS_SUBSCRIPTION
-from blizzard.wire.runner_settings import SUBSCRIPTION_UNKNOWN
 from tests.support.worker_http import Bound, bind_transport
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.runner.cli import runner as runner_group
+from winter_fleet.runner.throttle.floor import RunnerFloorClearRefused
+from winter_fleet.runner.throttle.floor_clear import RunnerFloorClearService, SubscriptionFloorClearService
+from winter_fleet.runner.throttle.usage_limits import FloorClear
+from winter_fleet.wire.floor import RUNNER_SPENDS_SUBSCRIPTION
+from winter_fleet.wire.runner_settings import SUBSCRIPTION_UNKNOWN
 
 _NOW = datetime(2026, 10, 22, 12, 0, 0, tzinfo=UTC)
 _RUNNERS: list[dict[str, object]] = [

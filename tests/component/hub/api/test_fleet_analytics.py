@@ -14,10 +14,6 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.hub.domain.chunk.model import WorkItemAuthor
-from blizzard.hub.domain.garden.run_context import RunContext
-from blizzard.hub.domain.observability.analytics.derivation import EventDerivationReconciler
-from blizzard.hub.store.internal.run_context_store import RunContextStore
 from tests.support.scaffolding import (
     HubHarness,
     build_hub,
@@ -27,6 +23,10 @@ from tests.support.scaffolding import (
     seed_scope,
     seed_work_item,
 )
+from winter_fleet.hub.domain.chunk.model import WorkItemAuthor
+from winter_fleet.hub.domain.garden.run_context import RunContext
+from winter_fleet.hub.domain.observability.analytics.derivation import EventDerivationReconciler
+from winter_fleet.hub.store.internal.run_context_store import RunContextStore
 
 _NOW = datetime(2026, 9, 2, 12, 0, 0, tzinfo=UTC)
 _ROUTINE = "nightly"

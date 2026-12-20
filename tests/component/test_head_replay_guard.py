@@ -4,11 +4,11 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from blizzard.hub.config import HubConfig
 from tests.support.config_inputs import hub_migration_runner
 from tests.support.migrations.tail import revision_before_head
 from tests.support.repo_files import repo_root
 from tests.support.scaffolding import migrate_to
+from winter_fleet.hub.config import HubConfig
 
 
 def test_a_tail_upgrade_and_a_migration_module_replay_pass(tmp_path: Path) -> None:

@@ -9,8 +9,10 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.foundation.cadence_attention import AttentionReason
-from blizzard.hub.domain.cadence.model import (
+from tests.support.packaged_graphs import packaged_default_yaml
+from tests.support.scaffolding import HubHarness, build_hub, count_queries, default_project, project_record
+from winter_fleet.foundation.cadence_attention import AttentionReason
+from winter_fleet.hub.domain.cadence.model import (
     Attention,
     Cadence,
     CadenceAdmissionRefused,
@@ -18,15 +20,13 @@ from blizzard.hub.domain.cadence.model import (
     CadenceShape,
     ChoreShape,
 )
-from blizzard.hub.domain.cadence.ports import IReadCadenceRepository
-from blizzard.hub.domain.cadence.services import CadenceAuthoring, CadenceLifecycle, CadenceReading
-from blizzard.hub.domain.config.changes import ChangeContext, Door
-from blizzard.hub.domain.garden.routines import Routine, RoutineAuthoring
-from blizzard.hub.domain.garden.scopes import ScopeRegistry, ScopeSlug
-from blizzard.hub.domain.graph.authoring import DefaultGraphService
-from blizzard.hub.graphs import PACKAGED as PACKAGED_GRAPHS
-from tests.support.packaged_graphs import packaged_default_yaml
-from tests.support.scaffolding import HubHarness, build_hub, count_queries, default_project, project_record
+from winter_fleet.hub.domain.cadence.ports import IReadCadenceRepository
+from winter_fleet.hub.domain.cadence.services import CadenceAuthoring, CadenceLifecycle, CadenceReading
+from winter_fleet.hub.domain.config.changes import ChangeContext, Door
+from winter_fleet.hub.domain.garden.routines import Routine, RoutineAuthoring
+from winter_fleet.hub.domain.garden.scopes import ScopeRegistry, ScopeSlug
+from winter_fleet.hub.domain.graph.authoring import DefaultGraphService
+from winter_fleet.hub.graphs import PACKAGED as PACKAGED_GRAPHS
 
 _CTX = ChangeContext(actor="operator", door=Door.API)
 

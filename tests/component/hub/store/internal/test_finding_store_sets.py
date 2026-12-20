@@ -12,10 +12,6 @@ import pytest
 import sqlalchemy as sa
 from sqlalchemy import Engine, insert
 
-from blizzard.foundation.store import batching as batching_module
-from blizzard.hub.store import schema as s
-from blizzard.hub.store.errors import HubStoreError
-from blizzard.hub.store.internal.finding_store import FindingSetStore
 from tests.support.scaffolding import (
     count_queries,
     count_rows_read,
@@ -27,6 +23,10 @@ from tests.support.scaffolding import (
     seed_project,
     stamp,
 )
+from winter_fleet.foundation.store import batching as batching_module
+from winter_fleet.hub.store import schema as s
+from winter_fleet.hub.store.errors import HubStoreError
+from winter_fleet.hub.store.internal.finding_store import FindingSetStore
 
 _NOW = datetime(2026, 7, 16, 12, 0, 0, tzinfo=UTC)
 

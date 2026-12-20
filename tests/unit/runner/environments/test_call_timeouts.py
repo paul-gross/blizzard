@@ -10,12 +10,12 @@ from typing import Any, cast
 
 import pytest
 
-from blizzard.runner.config import HostWorkspace
-from blizzard.runner.environments.checks import CheckOperations
-from blizzard.runner.environments.factory import WorkspaceLaunch, build_workspace_provider
-from blizzard.runner.environments.provider import IWorkspaceProvider, WorkspaceRepo
-from blizzard.runner.process.child_processes import ChildRun, IChildProcesses
 from tests.support.child_launch import tool_env
+from winter_fleet.runner.config import HostWorkspace
+from winter_fleet.runner.environments.checks import CheckOperations
+from winter_fleet.runner.environments.factory import WorkspaceLaunch, build_workspace_provider
+from winter_fleet.runner.environments.provider import IWorkspaceProvider, WorkspaceRepo
+from winter_fleet.runner.process.child_processes import ChildRun, IChildProcesses
 
 
 @dataclass

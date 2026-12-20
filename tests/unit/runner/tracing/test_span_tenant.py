@@ -6,18 +6,18 @@ from __future__ import annotations
 from dataclasses import replace
 from datetime import UTC, datetime
 
-from blizzard.foundation.cli_spans import SCOPE_NAME
-from blizzard.foundation.platform_tracing.received import ReceivedLogRecord, ReceivedSpan, Scalar
-from blizzard.foundation.trace_ids import chunk_trace_id
-from blizzard.runner.hub.identity import RunnerIdentity, RunnerIdentityHolder
-from blizzard.runner.leases.model import Lease
-from blizzard.runner.tracing.assembly import assemble_lease
-from blizzard.runner.tracing.attributes import DECLARED_ATTRIBUTES, RUNNER_ID, RUNNER_NAME, TENANT, TENANT_NAME
-from blizzard.runner.tracing.facts import RunnerFact
-from blizzard.runner.tracing.platform import identity_stamp
-from blizzard.runner.tracing.receiver import CLI_ATTRIBUTES, Allowlist, admit, admit_log_records
 from tests.support import runner_trace_fixtures as rfx
 from tests.support.runner_fakes import REGISTERED_AT
+from winter_fleet.foundation.cli_spans import SCOPE_NAME
+from winter_fleet.foundation.platform_tracing.received import ReceivedLogRecord, ReceivedSpan, Scalar
+from winter_fleet.foundation.trace_ids import chunk_trace_id
+from winter_fleet.runner.hub.identity import RunnerIdentity, RunnerIdentityHolder
+from winter_fleet.runner.leases.model import Lease
+from winter_fleet.runner.tracing.assembly import assemble_lease
+from winter_fleet.runner.tracing.attributes import DECLARED_ATTRIBUTES, RUNNER_ID, RUNNER_NAME, TENANT, TENANT_NAME
+from winter_fleet.runner.tracing.facts import RunnerFact
+from winter_fleet.runner.tracing.platform import identity_stamp
+from winter_fleet.runner.tracing.receiver import CLI_ATTRIBUTES, Allowlist, admit, admit_log_records
 
 _NOW = datetime(2026, 7, 21, 12, 0, 0, tzinfo=UTC)
 _BRAVO = RunnerIdentity(

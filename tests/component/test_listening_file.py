@@ -18,19 +18,19 @@ import httpx2
 import pytest
 from fastapi import FastAPI
 
-from blizzard.cli.runtime import bound_port, bound_tcp, build_early_shutdown_server, publish_listening_file
-from blizzard.runner.config import RunnerConfig
-from blizzard.runner.harness.adapter import WorkerPreamble
-from blizzard.runner.harness.harness_shared import build_identity_env
-from blizzard.runner.host_config import BuiltRunner
-from blizzard.runner.host_layout import HostLayout
-from blizzard.runner.listeners import AdoptedTcp, Listeners, Uds
-from blizzard.runner.process.child_env import AllowlistedEnv
 from tests.support.composed_host import build_host_process, config_of, host_get, host_runners
 from tests.support.host_files import host_config_of
 from tests.support.hub_tokens import projected_holding
 from tests.support.loop_roots import loop_context_of
 from tests.support.runner_fakes import FIXTURE_RUNNER_ID, FakeHub, migrated_store_at
+from winter_fleet.cli.runtime import bound_port, bound_tcp, build_early_shutdown_server, publish_listening_file
+from winter_fleet.runner.config import RunnerConfig
+from winter_fleet.runner.harness.adapter import WorkerPreamble
+from winter_fleet.runner.harness.harness_shared import build_identity_env
+from winter_fleet.runner.host_config import BuiltRunner
+from winter_fleet.runner.host_layout import HostLayout
+from winter_fleet.runner.listeners import AdoptedTcp, Listeners, Uds
+from winter_fleet.runner.process.child_env import AllowlistedEnv
 
 _HOST = "127.0.0.1"
 _DEADLINE_SECONDS = 10.0

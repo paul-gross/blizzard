@@ -22,7 +22,7 @@ _OLD = "20260915_1000_old_enough"
 _NEW = "20260916_1000_recent"
 
 
-def _tree(root: Path, *, store: str = "src/blizzard/hub/store/migrations") -> Path:
+def _tree(root: Path, *, store: str = "src/winter_fleet/hub/store/migrations") -> Path:
     """A ``migrations`` directory holding both revisions; returns its ``tests`` directory."""
     versions = root / store / "versions"
     versions.mkdir(parents=True)
@@ -52,7 +52,7 @@ def test_the_override_runs_a_retired_colocated_test(tmp_path: Path) -> None:
 
 
 def test_a_runner_store_test_retires_the_same_way(tmp_path: Path) -> None:
-    path = _tree(tmp_path, store="src/blizzard/runner/store/migrations") / f"{_OLD}_test.py"
+    path = _tree(tmp_path, store="src/winter_fleet/runner/store/migrations") / f"{_OLD}_test.py"
     assert isinstance(decide_colocated(path, today=_TODAY, environ={}, root=tmp_path), Retired)
 
 
@@ -76,7 +76,7 @@ def test_a_colocated_file_naming_no_sibling_revision_is_refused(tmp_path: Path) 
 
 def test_a_stem_present_only_in_the_other_stores_versions_is_refused(tmp_path: Path) -> None:
     hub_tests = _tree(tmp_path)
-    runner_versions = tmp_path / "src/blizzard/runner/store/migrations/versions"
+    runner_versions = tmp_path / "src/winter_fleet/runner/store/migrations/versions"
     runner_versions.mkdir(parents=True)
     (runner_versions / "20260914_1000_runner_only.py").write_text("")
     with pytest.raises(InvalidRevisionTest):

@@ -21,7 +21,7 @@
     {
       "id": "escalation-view-wrapped-field-optional",
       "statement": "ChunkEscalationView.wrapped_takeover_command is optional on the wire and defaults to empty; empty means no wrapped verb was composed.",
-      "owner": "src/blizzard/wire/chunk.py#ChunkEscalationView",
+      "owner": "src/winter_fleet/wire/chunk.py#ChunkEscalationView",
       "owner_kind": "wire",
       "owner_assert": {
         "quote": "empty when none was composed"
@@ -31,7 +31,7 @@
       ],
       "sites": [
         {
-          "file": "src/blizzard/wire/chunk.py",
+          "file": "src/winter_fleet/wire/chunk.py",
           "symbol": "ChunkEscalationView",
           "role": "owner"
         }
@@ -69,7 +69,7 @@
     {
       "id": "chunk-ingest-token-shape",
       "statement": "A chunk-ingest token is a source-native pointer, one of `{source}:{ref}`, `{source}#{ref}`, or a pasted work item URL.",
-      "owner": "src/blizzard/wire/chunk.py#ChunkIngestRequest",
+      "owner": "src/winter_fleet/wire/chunk.py#ChunkIngestRequest",
       "owner_kind": "wire",
       "owner_assert": {
         "quote": "resolved against the configured work sources' own grammar"
@@ -79,7 +79,7 @@
       ],
       "sites": [
         {
-          "file": "src/blizzard/wire/chunk.py",
+          "file": "src/winter_fleet/wire/chunk.py",
           "symbol": "ChunkIngestRequest",
           "role": "owner"
         },
@@ -100,7 +100,7 @@
     {
       "id": "hub-entity-id-prefixed-ulid-format",
       "statement": "A hub-entity id is a prefixed ULID: a type tag, an underscore, then a Crockford-base32 ULID whose leading 48 bits are the mint timestamp.",
-      "owner": "src/blizzard/foundation/ids.py#<module>",
+      "owner": "src/winter_fleet/foundation/ids.py#<module>",
       "owner_kind": "module",
       "owner_assert": {
         "quote": "A type tag, an underscore, then a Crockford-base32 ULID"
@@ -110,7 +110,7 @@
       ],
       "sites": [
         {
-          "file": "src/blizzard/foundation/ids.py",
+          "file": "src/winter_fleet/foundation/ids.py",
           "symbol": "<module>",
           "role": "owner"
         }
@@ -119,7 +119,7 @@
     {
       "id": "route-token-rekey-lost-plaintext-recovery",
       "statement": "Rekeying a chunk's live route capability token exists as the lost-plaintext recovery: a claim whose route-token response was never read back has no other way to learn it.",
-      "owner": "src/blizzard/hub/domain/execution/claim.py#rekey",
+      "owner": "src/winter_fleet/hub/domain/execution/claim.py#rekey",
       "owner_kind": "module",
       "owner_assert": {
         "quote": "a claim whose route-token response was never read back has no other way to learn it"
@@ -129,12 +129,12 @@
       ],
       "sites": [
         {
-          "file": "src/blizzard/hub/domain/execution/claim.py",
+          "file": "src/winter_fleet/hub/domain/execution/claim.py",
           "symbol": "rekey",
           "role": "owner"
         },
         {
-          "file": "src/blizzard/hub/api/fleet.py",
+          "file": "src/winter_fleet/hub/api/fleet.py",
           "symbol": "rekey_route_token",
           "role": "allowed",
           "reason": "This docstring generates into openapi/ and thence the generated client \u2014 a published surface with no source tree to point at; restated inline per one-prose-home.md's published-surface clause, the same structural cause as the chunk_ingest survivor."
@@ -160,13 +160,13 @@
         }
       ],
       "marker_acknowledgments": {
-        "the browser not the runner posts the federation token": "R1: 9 words, chosen because the fact's other phrasings all carry an apostrophe and so cannot normalize to themselves as a marker. The runner's generated blizzard-host.toml scaffold comment (src/blizzard/runner/host_config.py's to_toml) is a fourth, sanctioned restatement under bzh:one-prose-home's published-surface clause, but it is not carried as a site: it lives inside string literals, which prose_spans.py does not extract, so a site entry for it is unobservable and reads as stale. Named here instead of dropped."
+        "the browser not the runner posts the federation token": "R1: 9 words, chosen because the fact's other phrasings all carry an apostrophe and so cannot normalize to themselves as a marker. The runner's generated blizzard-host.toml scaffold comment (src/winter_fleet/runner/host_config.py's to_toml) is a fourth, sanctioned restatement under bzh:one-prose-home's published-surface clause, but it is not carried as a site: it lives inside string literals, which prose_spans.py does not extract, so a site entry for it is unobservable and reads as stale. Named here instead of dropped."
       }
     },
     {
       "id": "transcript-record-cap-runner-under-hub",
       "statement": "The runner's per-record transcript cap is held below the hub's: over the runner's, content is shrunk and every turn survives; over the hub's, the record is rejected and its turns stored as [].",
-      "owner": "src/blizzard/hub/domain/observability/transcripts.py#<module>",
+      "owner": "src/winter_fleet/hub/domain/observability/transcripts.py#<module>",
       "owner_kind": "module",
       "owner_assert": {
         "quote": "the rogue-runner backstop, not the working"
@@ -182,12 +182,12 @@
       },
       "sites": [
         {
-          "file": "src/blizzard/hub/domain/observability/transcripts.py",
+          "file": "src/winter_fleet/hub/domain/observability/transcripts.py",
           "symbol": "<module>",
           "role": "owner"
         },
         {
-          "file": "src/blizzard/runner/transcripts/caps.py",
+          "file": "src/winter_fleet/runner/transcripts/caps.py",
           "symbol": "<module>",
           "role": "allowed",
           "reason": "The runner cannot import the hub's constant across the daemon boundary, so its own cap must restate which side of the ordering it is on; tests/unit/runner/transcripts/test_record_caps.py asserts the gap. Moved here from transcripts/transcript_pump.py in blizzard#338, so runner.config can read the defaults it renders without importing the pump that imports it."
@@ -197,7 +197,7 @@
     {
       "id": "sse-keepalive-cadence-shared",
       "statement": "Both daemons' SSE routes idle at the one shared keepalive cadence \u2014 neither the hub's nor the runner's route overrides DEFAULT_KEEPALIVE_SECONDS; the per-daemon difference is the reserved open-of-stream comment's text alone.",
-      "owner": "src/blizzard/foundation/events/stream.py#<module>",
+      "owner": "src/winter_fleet/foundation/events/stream.py#<module>",
       "owner_kind": "module",
       "owner_assert": {
         "quote": "both production routes idle at the one shared keepalive cadence"
@@ -212,7 +212,7 @@
       },
       "sites": [
         {
-          "file": "src/blizzard/foundation/events/stream.py",
+          "file": "src/winter_fleet/foundation/events/stream.py",
           "symbol": "<module>",
           "role": "owner"
         },
@@ -267,7 +267,7 @@
     {
       "id": "docket-finding-description-bound",
       "statement": "A docket finding's description is one or two sentences, at most 300 characters, with any acting-on fact confined to a detail: continuation of at most two lines.",
-      "owner": "src/blizzard/hub/graphs/advanced-development-workflow/docket.md#docket-entry",
+      "owner": "src/winter_fleet/hub/graphs/advanced-development-workflow/docket.md#docket-entry",
       "owner_kind": "doc-section",
       "owner_assert": {
         "quote": "one or two sentences, at most 300 characters"
@@ -277,18 +277,18 @@
       ],
       "sites": [
         {
-          "file": "src/blizzard/hub/graphs/advanced-development-workflow/docket.md",
+          "file": "src/winter_fleet/hub/graphs/advanced-development-workflow/docket.md",
           "symbol": "docket-entry",
           "role": "owner"
         },
         {
-          "file": "src/blizzard/hub/graphs/advanced-development-workflow/prompts/plan-review.md",
+          "file": "src/winter_fleet/hub/graphs/advanced-development-workflow/prompts/plan-review.md",
           "symbol": "submit",
           "role": "allowed",
           "reason": "Published rendered surface: this node prompt is injected verbatim into a fleet worker's turn \u2014 a reader with no blizzard source tree to resolve a path into \u2014 so the bound is restated at the point of submission. The in-prompt docket read that would fetch the full spec is a graph-scope read that can miss, so the pointer beneath the restatement must stay additive (bzh:graph-artifact-pointer-fallback)."
         },
         {
-          "file": "src/blizzard/hub/graphs/advanced-development-workflow/prompts/review.md",
+          "file": "src/winter_fleet/hub/graphs/advanced-development-workflow/prompts/review.md",
           "symbol": "submit",
           "role": "allowed",
           "reason": "Published rendered surface: this node prompt is injected verbatim into a fleet worker's turn \u2014 a reader with no blizzard source tree to resolve a path into \u2014 so the bound is restated at the point of submission. The in-prompt docket read that would fetch the full spec is a graph-scope read that can miss, so the pointer beneath the restatement must stay additive (bzh:graph-artifact-pointer-fallback)."
@@ -317,7 +317,7 @@
     {
       "id": "opencode-admitted-version-range-current-bounds",
       "statement": "The runner OpenCode admitted-version range (ADMITTED_OPENCODE_RANGE) is currently >=1.18.25,<2.0.",
-      "owner": "src/blizzard/runner/harness/opencode/compatibility/probe.py#<module>",
+      "owner": "src/winter_fleet/runner/harness/opencode/compatibility/probe.py#<module>",
       "owner_kind": "module",
       "owner_assert": {
         "anchor": true,
@@ -332,7 +332,7 @@
       ],
       "sites": [
         {
-          "file": "src/blizzard/runner/harness/opencode/compatibility/probe.py",
+          "file": "src/winter_fleet/runner/harness/opencode/compatibility/probe.py",
           "symbol": "<module>",
           "role": "owner"
         },
@@ -365,7 +365,7 @@
     {
       "id": "claude-code-admitted-version-range-current-bounds",
       "statement": "The runner Claude Code admitted-version range (ADMITTED_CLAUDE_CODE_RANGE) is currently >=2.1,<3.0.",
-      "owner": "src/blizzard/runner/harness/claude_code/health.py#<module>",
+      "owner": "src/winter_fleet/runner/harness/claude_code/health.py#<module>",
       "owner_kind": "module",
       "owner_assert": {
         "quote": ">=2.1,<3.0"
@@ -376,7 +376,7 @@
       ],
       "sites": [
         {
-          "file": "src/blizzard/runner/harness/claude_code/health.py",
+          "file": "src/winter_fleet/runner/harness/claude_code/health.py",
           "symbol": "<module>",
           "role": "owner"
         },
@@ -408,13 +408,13 @@
       ],
       "sites": [
         {
-          "file": "src/blizzard/hub/system_artifacts/garden/proposal-format.md",
+          "file": "src/winter_fleet/hub/system_artifacts/garden/proposal-format.md",
           "symbol": "the-proposal-a-run-submits",
           "role": "allowed",
           "reason": "Published surface: this system artifact is validated directly against a garden routine's own delivered submission, and a routine author has no source tree to point at \u2014 the relaxed rule is restated plainly here rather than left as a bare pointer, the same structural cause as this registry's docs/deployment/ survivors."
         },
         {
-          "file": "src/blizzard/hub/graphs/ideation/prompts/propose.md",
+          "file": "src/winter_fleet/hub/graphs/ideation/prompts/propose.md",
           "symbol": "shape",
           "role": "allowed",
           "reason": "Authored prompt text that reaches a worker verbatim (`bzh:app-agnostic-graphs`): the worker has no source tree to point at, and the prompt's system-scope pointer at `garden/proposal-format` owes a restatement that carries the node-step on its own (`bzh:graph-artifact-pointer-fallback`), so the relaxed rule is restated plainly here rather than left as a bare pointer \u2014 the same structural cause as the proposal-format system artifact's own site."
@@ -424,7 +424,7 @@
     {
       "id": "usage-cost-partial-neither-amount",
       "statement": "The hub's derived usage/cost total (UsageTotal) flags cost_partial iff some summed row carries neither a billed nor an estimated amount; an estimate never enters cost_usd. The runner's spend caps read this same PARTIAL.",
-      "owner": "src/blizzard/hub/domain/chunk/model.py#UsageTotal",
+      "owner": "src/winter_fleet/hub/domain/chunk/model.py#UsageTotal",
       "owner_kind": "module",
       "owner_assert": {
         "quote": "iff some row carries neither a billed nor an estimated amount"
@@ -434,30 +434,30 @@
       ],
       "sites": [
         {
-          "file": "src/blizzard/hub/domain/chunk/model.py",
+          "file": "src/winter_fleet/hub/domain/chunk/model.py",
           "symbol": "UsageTotal",
           "role": "owner"
         },
         {
-          "file": "src/blizzard/wire/analytics.py",
+          "file": "src/winter_fleet/wire/analytics.py",
           "symbol": "AnalyticsChunkSpendView",
           "role": "allowed",
           "reason": "Published rendered surface: this wire model's class docstring generates into openapi/ and the client's JSDoc, whose reader has no source tree, so it states the PARTIAL rule locally rather than pointing at UsageTotal."
         },
         {
-          "file": "src/blizzard/wire/analytics.py",
+          "file": "src/winter_fleet/wire/analytics.py",
           "symbol": "AnalyticsSpendView",
           "role": "allowed",
           "reason": "Published rendered surface: this wire model's class docstring generates into openapi/ and the client's JSDoc, whose reader has no source tree, so it states the PARTIAL rule locally rather than pointing at UsageTotal."
         },
         {
-          "file": "src/blizzard/wire/chunk.py",
+          "file": "src/winter_fleet/wire/chunk.py",
           "symbol": "ChunkUsageTotalView",
           "role": "allowed",
           "reason": "Published rendered surface: this wire model's class docstring generates into openapi/ and the client's JSDoc, whose reader has no source tree, so it states the PARTIAL rule locally rather than pointing at UsageTotal."
         },
         {
-          "file": "src/blizzard/wire/fleet.py",
+          "file": "src/winter_fleet/wire/fleet.py",
           "symbol": "FleetSpendView",
           "role": "allowed",
           "reason": "Published rendered surface: this wire model's class docstring generates into openapi/ and the client's JSDoc, whose reader has no source tree, so it states the PARTIAL rule locally rather than pointing at UsageTotal."
@@ -526,7 +526,7 @@
     {
       "id": "fleet-unfulfillable-step-cases",
       "statement": "A step or acceptance criterion no fleet worker can complete is one of four cases: an action only an operator can take, an edit in a repository the leased environment does not hold, content that reaches a person only through the change request's description or a later node, or an open prerequisite the chunk does not depend on.",
-      "owner": "src/blizzard/hub/graphs/default/prompts/triage.md#test-fulfillability-first",
+      "owner": "src/winter_fleet/hub/graphs/default/prompts/triage.md#test-fulfillability-first",
       "owner_kind": "doc-section",
       "owner_assert": {
         "quote": "an open prerequisite the chunk does not depend on"
@@ -536,12 +536,12 @@
       ],
       "sites": [
         {
-          "file": "src/blizzard/hub/graphs/default/prompts/triage.md",
+          "file": "src/winter_fleet/hub/graphs/default/prompts/triage.md",
           "symbol": "test-fulfillability-first",
           "role": "owner"
         },
         {
-          "file": "src/blizzard/hub/graphs/advanced-development-workflow/prompts/plan-review.md",
+          "file": "src/winter_fleet/hub/graphs/advanced-development-workflow/prompts/plan-review.md",
           "symbol": "steps-no-fleet-worker-can-complete",
           "role": "allowed",
           "reason": "Published rendered surface: this node prompt is injected verbatim into a fleet worker's turn, and the two graphs are minted separately, so a graph cannot read another graph's graph-scope artifacts to share the list; each prompt states it where the worker applies it."

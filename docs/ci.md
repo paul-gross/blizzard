@@ -23,10 +23,10 @@ composition, story render, generated-client drift), and the Vale prose lint
 `styles/Blizzard/ChangeHistory.yml`, `styles/Blizzard/VariantHolder.yml`, `styles/Blizzard/ShortFormPointer.yml`,
 `styles/Blizzard/RouteClause.yml` and `styles/Blizzard/UiSurface.yml` against `.vale.ini`). The
 `mise run process-ref-lint` command covers Markdown, configured Python and `src/` YAML, and web TypeScript/CSS, then
-runs `tests/component/test_route_clause_rule.py`, which holds `RouteClause` to `src/blizzard/hub/cli/` and
-`src/blizzard/runner/cli/`, and `tests/component/test_ui_surface_rule.py`, which holds `UiSurface` to
-`src/blizzard/{wire,foundation,auth_core}`; both fail, rather than skips, when Vale is absent; generated API clients are
-excluded and `.html` templates are outside Vale's configured extensions. The change-history rule flags the
+runs `tests/component/test_route_clause_rule.py`, which holds `RouteClause` to `src/winter_fleet/hub/cli/` and
+`src/winter_fleet/runner/cli/`, and `tests/component/test_ui_surface_rule.py`, which holds `UiSurface` to
+`src/winter_fleet/{wire,foundation,auth_core}`; both fail, rather than skips, when Vale is absent; generated API clients
+are excluded and `.html` templates are outside Vale's configured extensions. The change-history rule flags the
 change-history phrases its own token list names, which is the one statement of what it catches. Every gate check is
 seams-mocked and token-free, needing no real forge, no tokens, and no network beyond package installs and the sibling
 checkouts the restatement sweep reads. `gate / playwright static` is a required check of its own; an operator adds it to
@@ -80,28 +80,28 @@ mise run process-ref-lint
 mise run structural-gate
 mise run restatement-check
 uv run pytest -n auto
-uv run blizzard-export-openapi --out-dir openapi && git diff --exit-code -- openapi/
-uv run blizzard-export-contracts --out-dir contracts && git diff --exit-code -- contracts/ && test -z "$(git ls-files --others --exclude-standard -- contracts/)"
-uv run blizzard-compat --commits origin/master..HEAD
-uv run blizzard-change-notes check
-uv run blizzard-change-notes owed --against origin/master
-uv run blizzard-flag-lifecycle pr
+uv run winter-fleet-export-openapi --out-dir openapi && git diff --exit-code -- openapi/
+uv run winter-fleet-export-contracts --out-dir contracts && git diff --exit-code -- contracts/ && test -z "$(git ls-files --others --exclude-standard -- contracts/)"
+uv run winter-fleet-compat --commits origin/master..HEAD
+uv run winter-fleet-change-notes check
+uv run winter-fleet-change-notes owed --against origin/master
+uv run winter-fleet-flag-lifecycle pr
 cd web && npm ci && npm run lint && npm run test && npm run structural-gate && npm run bundle-check && npm run story-render && npm run generate:client && cd .. && git diff --exit-code -- web/
 ```
 
-`blizzard:compat` (`src/blizzard/tools/compat/`) holds `HEAD`'s committed surface documents to the supported releases
-`docs/versioning.md` defines — `bzh:released-surface-additive` owns what counts as breaking. The `gate.yml` job runs on
-every trigger but a tag, with full history, over the event's own range: a pull request's base and head, a push's
+`blizzard:compat` (`src/winter_fleet/tools/compat/`) holds `HEAD`'s committed surface documents to the supported
+releases `docs/versioning.md` defines — `bzh:released-surface-additive` owns what counts as breaking. The `gate.yml` job
+runs on every trigger but a tag, with full history, over the event's own range: a pull request's base and head, a push's
 `before` and `sha`, and `--line` when the target is a `release/*` branch. A finding the range's base already carries is
 reported as inherited and does not fail; a new one fails unless a `!`-marked commit in the range acknowledges it and the
 release's baseline marked it deprecated or, with `opening` set in the window, an added breaking change note declares it,
 or unless an entry in `contracts/compat/allowances.toml` admits it — that file's README owns when one does.
 `mise run compat` reproduces it locally against `origin/master`; `--json` prints every finding with its verdict.
 
-`blizzard-change-notes check` (`src/blizzard/tools/change_notes/`) fails on a file under `changes/` that breaks the
-format [`changes/README.md`](../changes/README.md) documents, naming the file and the rule for every failure. The
+`winter-fleet-change-notes check` (`src/winter_fleet/tools/change_notes/`) fails on a file under `changes/` that breaks
+the format [`changes/README.md`](../changes/README.md) documents, naming the file and the rule for every failure. The
 `gate.yml` job runs it on every trigger. On a pull request the job then runs
-`blizzard-change-notes owed --against
+`winter-fleet-change-notes owed --against
 origin/<base branch>`, which fails when the commits since the merge-base owe a
 change note they do not add — a changed contract document, a `!` commit and a breaking note owing each other, a released
 note touched; changes/README.md §When a note is owed has the rules. A push has already been judged and runs only
@@ -111,10 +111,10 @@ The flag lifecycle step runs only on pull requests with a full tag history. It p
 release tags, reports each flag's release-derived lifetime and rule-labelled findings, and fails on lifecycle
 violations. It runs in `cut` mode on a release-cut pull request — detected by `scripts/release-cut-in-range.sh` over the
 pull request's base and head, the detector the upgrade rehearsal uses — and in `pr` mode otherwise, passing `--base` the
-base SHA. Three rules read the supported releases from `blizzard-compat releases --json`, failing the check by name when
-that call fails: `tombstone-removable` (a `NOTE`, never failing) names a `[retired]` entry no supported release holds
-live; `tombstone-removed` fails when a name a supported release holds live is in neither HEAD's live nor retired flags;
-and `flip-without-note` (`pr` mode only) fails a flag turned from `off` to `on` against `--base` when no
+base SHA. Three rules read the supported releases from `winter-fleet-compat releases --json`, failing the check by name
+when that call fails: `tombstone-removable` (a `NOTE`, never failing) names a `[retired]` entry no supported release
+holds live; `tombstone-removed` fails when a name a supported release holds live is in neither HEAD's live nor retired
+flags; and `flip-without-note` (`pr` mode only) fails a flag turned from `off` to `on` against `--base` when no
 `changes/unreleased/` note at HEAD names it. `mise run flag-lifecycle` runs `pr` mode with `--base origin/master`; pass
 `cut` or `tag` to apply the stricter due-flag policy when checking a release cut or tag.
 
@@ -233,8 +233,8 @@ release-line pull request, and a `master` run each prove against, and when it fa
 provider over a fixture of bare `file://` origins, minted with no winter source. Every checkout in a job that runs tests
 sets `persist-credentials: false`; `tests/guards/test_winter_free_ci.py` pins both.
 
-Store-migration tests live beside their revisions, in `src/blizzard/{hub,runner}/store/migrations/tests/`. Those whose
-revision is more than 30 days old report as skips in `uv run pytest -n auto`; set
+Store-migration tests live beside their revisions, in `src/winter_fleet/{hub,runner}/store/migrations/tests/`. Those
+whose revision is more than 30 days old report as skips in `uv run pytest -n auto`; set
 `BLIZZARD_RUN_RETIRED_MIGRATION_TESTS=1` to run them (`bzh:colocated-migration-tests` in blizzard-context's tier rules).
 
 Locally the mock-backed tiers need the sibling `blizzard-mock` worktree provisioned (`winter provision <env>`), and the
@@ -343,7 +343,7 @@ the hub and then the runner are upgraded to a candidate wheel the caller names, 
 release and forward again. `push.yml` calls it on every `master` push with the dev-build wheel, and `release.yml` on
 every `-rc.` tag with the wheel it is about to release; `pr.yml` calls it on a release cut's pull request, with a wheel
 built from the pull request's head. A leading `releases` job lists the supported set with
-`blizzard-compat releases --json`, leaving a tag run's own tag out with `--tag` and any tag with no published GitHub
+`winter-fleet-compat releases --json`, leaving a tag run's own tag out with `--tag` and any tag with no published GitHub
 Release — a candidate whose release run went red has no wheel to upgrade from — and each release runs as two legs,
 SQLite and Postgres, against a `postgres:16` service. With no supported release, one leg reports that there is nothing
 to rehearse and passes. Each leg checks the mock out at the release's own tag where the mock carries one, else at
@@ -511,7 +511,7 @@ On a marked tag, `release.yml` runs:
    this run's four bundles to `$RUNNER_TEMP/incoming`, outside the image context, has `fleet_release.py collect` check
    exactly the eight pairs into `$RUNNER_TEMP/checked`, verifies the root pins' published evidence
    (`fleet_release.py launcher-pins`), renders the notes and, on a marked promotion, replaces them with the candidate's
-   body (`blizzard-change-notes render --promote-from`). Immediately before the push it refuses any attempt but the
+   body (`winter-fleet-change-notes render --promote-from`). Immediately before the push it refuses any attempt but the
    first and a release for the tag (`scripts/release_publication.py first-attempt` and `unpublished`). After the push it
    copies the checked files into `inventory/` without overwriting and compares their bytes
    (`release_publication.py transfer`), runs `scripts/release-inventory.sh`, requires exactly the original files and the
@@ -635,16 +635,16 @@ so `check-version-tag.sh` can hold the commit to `origin/release/X.Y`. Unless th
 the full suite — gate, the `compat` backstop, and `upper-tiers` called with `full_suite: true` and the **full** crash
 sweep (service tier, crash sweep, ui, journey, the shell sweep and the two smokes) — builds the wheel once in `wheel`,
 rehearses the upgrade to it on an `-rc.` tag alone, proves the store baseline on a candidate or patch tag, then runs
-three jobs. `flag-lifecycle` (`release / flag lifecycle`) runs `blizzard-flag-lifecycle tag` with full history before
-any build, on every tag — a stable tag's borrowed-proof run included, which skips `gate` — and `build` waits on it.
-`compat` (`release / compatibility against supported releases`) runs `blizzard-compat --tag <version>` before any build:
-it judges the tag's tree against each supported release over that release's own `R..HEAD` range, fails a break the
-version does not admit, and uploads `compat-breaks.json`, which `build` fetches to the repository root. `wheel` checks
-the version against the tag and builds the wheel with the embedded frontend and its hashed requirements; `rehearsal`
-upgrades each supported release to that wheel and is skipped on a stable tag. `build`, which waits on both and runs only
-when nothing it needs failed, takes that same wheel, pushes a multi-arch (`linux/amd64` + `linux/arm64`) hub image to
-GHCR, signs it keylessly by its manifest-list digest (`cosign sign --yes --recursive`), attests its build provenance,
-writes three SPDX 2.3 JSON bills of materials with Syft — one for each of the hub image's `linux/amd64` and
+three jobs. `flag-lifecycle` (`release / flag lifecycle`) runs `winter-fleet-flag-lifecycle tag` with full history
+before any build, on every tag — a stable tag's borrowed-proof run included, which skips `gate` — and `build` waits on
+it. `compat` (`release / compatibility against supported releases`) runs `winter-fleet-compat --tag <version>` before
+any build: it judges the tag's tree against each supported release over that release's own `R..HEAD` range, fails a
+break the version does not admit, and uploads `compat-breaks.json`, which `build` fetches to the repository root.
+`wheel` checks the version against the tag and builds the wheel with the embedded frontend and its hashed requirements;
+`rehearsal` upgrades each supported release to that wheel and is skipped on a stable tag. `build`, which waits on both
+and runs only when nothing it needs failed, takes that same wheel, pushes a multi-arch (`linux/amd64` + `linux/arm64`)
+hub image to GHCR, signs it keylessly by its manifest-list digest (`cosign sign --yes --recursive`), attests its build
+provenance, writes three SPDX 2.3 JSON bills of materials with Syft — one for each of the hub image's `linux/amd64` and
 `linux/arm64` platform images, one for the wheel's runtime — and attests each with `attest-sbom` against the digest or
 wheel it describes, assembles the release's attached files with
 [`scripts/release-inventory.sh`](../scripts/release-inventory.sh) — the wheel, both hashed requirements files with their
@@ -653,10 +653,10 @@ or after the one that added it, so not `v0.2.0` or a patch on `release/0.2`), an
 attests the provenance of every attached file, and uploads them as one workflow artifact. `publish` then downloads that
 artifact and makes one `gh release create` call with every file attached; there is no external package-index publish.
 The release body is the file `build` renders from the tag's tree with
-`blizzard-change-notes render --breaks compat-breaks.json`, which fails `build`, before `publish`, on a recorded break
-no note names or on notes too long for a release body even with its lists collapsed, and `publish` passes it to that
-call as `--notes-file`; nothing edits the release afterwards, since it is published immutable. `verify` runs last, once
-the release page exists, holding only `contents: read` and a copy of
+`winter-fleet-change-notes render --breaks compat-breaks.json`, which fails `build`, before `publish`, on a recorded
+break no note names or on notes too long for a release body even with its lists collapsed, and `publish` passes it to
+that call as `--notes-file`; nothing edits the release afterwards, since it is published immutable. `verify` runs last,
+once the release page exists, holding only `contents: read` and a copy of
 [`scripts/verify-release.sh`](../scripts/verify-release.sh) taken from the tag's tree: it reads the tag's commit and
 root tree, where a `fleet-cli-release.toml` marks a release that must also carry every Fleet client archive and its
 `.sha256`, then proves the image's signature and attestations, the attached files, and an install from the release page,
@@ -708,9 +708,9 @@ multi-arch GHCR push — only a real tag cut's `build` run proves that.
 
 [`scripts/build-wheel.sh`](../scripts/build-wheel.sh) (`mise run build`) is the single build entrypoint for agents,
 humans, and the release workflow alike. It builds both Angular apps into the wheel-embed assets dir
-`src/blizzard/static/{hub,runner}`, builds the wheel (`uv build --wheel`) embedding those assets plus both Alembic
+`src/winter_fleet/static/{hub,runner}`, builds the wheel (`uv build --wheel`) embedding those assets plus both Alembic
 migration trees, verifies the wheel actually contains them, then proves a Node-free install by running
-`blizzard --version` from a clean node-free virtualenv. The Angular step skips `npm ci` when
+`winter-fleet --version` from a clean node-free virtualenv. The Angular step skips `npm ci` when
 `web/node_modules/.package-lock-hash` matches `package-lock.json` — the same stamp `scripts/ci-gate.sh` uses — while
 `npm run build` always runs. Delete `web/node_modules` to force a clean install.
 

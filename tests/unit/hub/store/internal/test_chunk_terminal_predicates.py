@@ -15,11 +15,6 @@ from pathlib import Path
 import pytest
 from sqlalchemy import Engine, insert
 
-from blizzard.foundation.chunk_status import ChunkStatus
-from blizzard.foundation.clock import FixedClock
-from blizzard.hub.domain.graph.model import RESERVED_TERMINAL
-from blizzard.hub.store import schema as s
-from blizzard.hub.store.internal.chunk_terminal_predicates import done_completed_at, settled_done
 from tests.support.chunk_world import complete, migration, restart, stop, transition
 from tests.support.scaffolding import (
     add_tenant,
@@ -31,6 +26,11 @@ from tests.support.scaffolding import (
     seed_graph,
     stamp,
 )
+from winter_fleet.foundation.chunk_status import ChunkStatus
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.hub.domain.graph.model import RESERVED_TERMINAL
+from winter_fleet.hub.store import schema as s
+from winter_fleet.hub.store.internal.chunk_terminal_predicates import done_completed_at, settled_done
 
 _NOW = datetime(2026, 3, 1, tzinfo=UTC)
 _AGO = timedelta(hours=1)

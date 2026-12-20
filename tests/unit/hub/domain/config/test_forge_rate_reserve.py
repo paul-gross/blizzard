@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-from blizzard.hub.domain.config.errors import ConfigFieldError
-from blizzard.hub.domain.config.forges import (
+from winter_fleet.hub.domain.config.errors import ConfigFieldError
+from winter_fleet.hub.domain.config.forges import (
     DEFAULT_RATE_RESERVE,
     ForgeEdit,
     ForgeFields,

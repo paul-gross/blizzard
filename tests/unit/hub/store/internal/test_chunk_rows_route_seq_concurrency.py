@@ -17,14 +17,14 @@ from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.sql.dml import Update
 from structlog import get_logger
 
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.hub.store import schema as s
-from blizzard.hub.store.errors import HubStoreErrorFactory
-from blizzard.hub.store.internal.chunk_rows import next_route_seq
-from blizzard.hub.store.locking import lock_chunk_row
-from blizzard.hub.store.scoped import ScopedConnections
-from blizzard.hub.tenancy import StoreScope, TenantId
 from tests.support.scaffolding import hub_store_connections, migrated_hub_at, stamp
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.hub.store import schema as s
+from winter_fleet.hub.store.errors import HubStoreErrorFactory
+from winter_fleet.hub.store.internal.chunk_rows import next_route_seq
+from winter_fleet.hub.store.locking import lock_chunk_row
+from winter_fleet.hub.store.scoped import ScopedConnections
+from winter_fleet.hub.tenancy import StoreScope, TenantId
 
 _NOW = datetime(2026, 7, 16, tzinfo=UTC)
 

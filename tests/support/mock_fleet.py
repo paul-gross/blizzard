@@ -17,7 +17,6 @@ from typing import NotRequired, TypedDict
 import httpx2
 import pytest
 
-from blizzard.runner.hub.internal.http_hub import HttpHubClient
 from tests.support.fleet_launchers import await_http, mock_bin_dir, mock_daemon_client, terminate
 from tests.support.fleet_world import REPO_NAME, scripted_build_prompt
 from tests.support.runner_join import add_runner, runner_spawn_env
@@ -28,6 +27,7 @@ from tests.support.scaffolding import (
     shared_daemon_log_dir,
     spawn_daemon,
 )
+from winter_fleet.runner.hub.internal.http_hub import HttpHubClient
 
 # The service tier's own gate — independent of the other tiers' gates so a run can select one tier.
 SERVICE_ENABLED = os.environ.get("BLIZZARD_SERVICE") == "1"

@@ -9,14 +9,25 @@ from datetime import timedelta
 
 import pytest
 
-from blizzard.foundation.artifacts import ArtifactKind
-from blizzard.foundation.escalation_causes import EscalationCause
-from blizzard.foundation.landing_policy import LandingPolicy
-from blizzard.hub.delivery.actions.landing.findings import DeliveryCause
-from blizzard.hub.domain.actions.visit import Visit
-from blizzard.hub.domain.chunk.pr_markers import pr_marker_content
-from blizzard.hub.domain.config.capabilities import Capability
-from blizzard.hub.forge.landing import (
+from tests.support.github_double import RED, GitHubDouble, change, check, comparison
+from tests.support.land_action_doubles import (
+    _GADGET,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.land_action_doubles
+    _SUBMITTED,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.land_action_doubles
+    _WIDGET,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.land_action_doubles
+    _forge,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.land_action_doubles
+    _land,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.land_action_doubles
+    _row,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.land_action_doubles
+    _Sink,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.land_action_doubles
+    _visit,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.land_action_doubles
+)
+from winter_fleet.foundation.artifacts import ArtifactKind
+from winter_fleet.foundation.escalation_causes import EscalationCause
+from winter_fleet.foundation.landing_policy import LandingPolicy
+from winter_fleet.hub.delivery.actions.landing.findings import DeliveryCause
+from winter_fleet.hub.domain.actions.visit import Visit
+from winter_fleet.hub.domain.chunk.pr_markers import pr_marker_content
+from winter_fleet.hub.domain.config.capabilities import Capability
+from winter_fleet.hub.forge.landing import (
     BranchRule,
     BranchRules,
     CheckOutcome,
@@ -33,17 +44,6 @@ from blizzard.hub.forge.landing import (
     Update,
     UpdateMethod,
     UpdateOutcome,
-)
-from tests.support.github_double import RED, GitHubDouble, change, check, comparison
-from tests.support.land_action_doubles import (
-    _GADGET,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.land_action_doubles
-    _SUBMITTED,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.land_action_doubles
-    _WIDGET,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.land_action_doubles
-    _forge,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.land_action_doubles
-    _land,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.land_action_doubles
-    _row,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.land_action_doubles
-    _Sink,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.land_action_doubles
-    _visit,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.land_action_doubles
 )
 
 _MERGE_THEN_REBASE = LandingOptions((MergeMethod.MERGE, MergeMethod.REBASE), UpdateMethod.MERGE)

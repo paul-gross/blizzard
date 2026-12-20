@@ -35,6 +35,8 @@ const TRACE_SEND_CAP_MS = '5000';
 export const WORKER_ENV_PASSTHROUGH = [FENCE_VAR, 'BZ_TRANSCRIPTS_ROOT', TRACE_SEND_CAP_VAR];
 const FENCE_FILE = '.blizzard-mock-harness-fence';
 const PLACEHOLDERS = ['workspace', 'origins', 'forgeOrigins', 'mockBin', 'mockOpencode2', 'opencode', 'usageBase', 'bundle', 'stubs'];
+const SERVICE_BINARY = 'winter-fleet';
+/** The runner's former command: it holds every runner command, the ones a running host answers included. */
 const RUNNER_BINARY = 'blizzard-runner';
 const FIRST_RUNNER = 'runner-local';
 
@@ -158,7 +160,7 @@ export const DEFAULT_RUNNER_OPTIONS: RunnerHostOptions = {
   coldInit: false,
 };
 
-/** A test-owned runner host: a real `blizzard-runner host` built only through the CLI and the documented files. */
+/** A test-owned runner host: a real `winter-fleet runner host` built only through the CLI and the documented files. */
 export interface RunnerHost extends OriginReads {
   /** The host directory. */
   readonly dir: string;
@@ -569,6 +571,7 @@ export function runnerHostBuilder(given: BuilderContext): RunnerHostBuilder {
       writeClaudeCredential(home);
       writeOpencodeCredential(home);
 
+      const service = requireBinary(binDir(), SERVICE_BINARY);
       const runner = requireBinary(binDir(), RUNNER_BINARY);
       const operatorHome = ctx.hub.operatorHome === undefined ? path.join(home, '.config') : await ctx.hub.operatorHome();
       let initHostFile: string;
@@ -583,9 +586,9 @@ export function runnerHostBuilder(given: BuilderContext): RunnerHostBuilder {
         if (index > 0 || adopted !== undefined) {
           // `init` scaffolds the file before it reaches the hub, so a first pass against nothing leaves the scaffold to
           // rename; the second pass registers the host under that name.
-          await runCommand(runner, ['init', dir, '--hub', 'http://127.0.0.1:9'], { env: cliEnv(operatorHome), cwd: root });
+          await runCommand(service, ['runner', 'init', dir, '--hub', 'http://127.0.0.1:9'], { env: cliEnv(operatorHome), cwd: root });
           if (!fs.existsSync(path.join(dir, 'blizzard-host.toml'))) {
-            throw new Error('`blizzard-runner init` left no host file when the hub was unreachable, so the second host cannot name its runner; the scaffold-then-rename step needs revisiting');
+            throw new Error('`winter-fleet runner init` left no host file when the hub was unreachable, so the second host cannot name its runner; the scaffold-then-rename step needs revisiting');
           }
           const scaffold = readHostFile(dir);
           scaffold.hub_url = ctx.hub.url;
@@ -594,7 +597,7 @@ export function runnerHostBuilder(given: BuilderContext): RunnerHostBuilder {
         }
         // An adopted runner's host is never registered: the scaffold above is the whole of `init`.
         if (adopted === undefined) {
-          const init = await run(runner, ['init', dir, '--hub', ctx.hub.url, ...(ctx.hub.tenantId === undefined ? [] : ['--tenant', ctx.hub.tenantId])], operatorHome);
+          const init = await run(service, ['runner', 'init', dir, '--hub', ctx.hub.url, ...(ctx.hub.tenantId === undefined ? [] : ['--tenant', ctx.hub.tenantId])], operatorHome);
           const hostId = /\((hs_[0-9A-Z]+)\)/.exec(init.stdout + init.stderr)?.[1];
           initHostFile = fs.readFileSync(path.join(dir, 'blizzard-host.toml'), 'utf8');
           if (hostId !== undefined) ctx.ledger.add('host', hostId);
@@ -625,7 +628,7 @@ export function runnerHostBuilder(given: BuilderContext): RunnerHostBuilder {
           });
           file.runner = entries;
           fs.writeFileSync(path.join(dir, 'blizzard-host.toml'), stringify(file));
-          await run(runner, ['init', dir, '--hub', ctx.hub.url, ...(ctx.hub.tenantId === undefined ? [] : ['--tenant', ctx.hub.tenantId])], operatorHome);
+          await run(service, ['runner', 'init', dir, '--hub', ctx.hub.url, ...(ctx.hub.tenantId === undefined ? [] : ['--tenant', ctx.hub.tenantId])], operatorHome);
           for (const joined of runnerEntries(readHostFile(dir))) ctx.ledger.add('runner', joined.id);
         }
         timings.addMs = Date.now() - started;
@@ -732,7 +735,7 @@ export function runnerHostBuilder(given: BuilderContext): RunnerHostBuilder {
       const boot = async (): Promise<void> => {
         const begun = Date.now();
         const port = url === undefined ? undefined : Number(new URL(url).port);
-        daemon = await startRunnerHost({ binary: runner, dir, port, loop: options.runnerLoop, logPath, env: { ...hostEnv(), ...clockEnv(ctx.clock.controlled) } });
+        daemon = await startRunnerHost({ binary: service, dir, port, loop: options.runnerLoop, logPath, env: { ...hostEnv(), ...clockEnv(ctx.clock.controlled) } });
         url = daemon.url;
         timings.bootMs = Date.now() - begun;
         // Aligned before the call that booted it resolves; a controlled host that took no clock fails here.
@@ -928,7 +931,7 @@ export function runnerHostBuilder(given: BuilderContext): RunnerHostBuilder {
           if (layout.runnerSubscriptions !== undefined || layout.runnerIds !== undefined) fs.writeFileSync(path.join(dir, 'blizzard-host.toml'), stringify(file));
           if (envText !== undefined) fs.writeFileSync(path.join(dir, '.env'), envText, { mode: 0o600 });
           for (const [name, token] of Object.entries(layout.runnerTokens ?? {})) {
-            const set = spawnSync(runner, ['token', 'set', '--runner', name, dir], { env: hostEnv(), cwd: root, input: token, encoding: 'utf8' });
+            const set = spawnSync(service, ['runner', 'token', 'set', '--runner', name, dir], { env: hostEnv(), cwd: root, input: token, encoding: 'utf8' });
             if (set.status !== 0) throw new Error(`\`runner token set --runner ${name}\` exited ${set.status}:\n${set.stdout}${set.stderr}`);
           }
           for (const [name, id] of Object.entries(layout.runnerIds ?? {})) {

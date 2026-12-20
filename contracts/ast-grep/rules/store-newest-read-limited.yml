@@ -8,8 +8,8 @@ message: >-
   pulls a key's whole history to keep the newest. Add `.limit(1)` to the statement
   (`bzh:newest-per-key-read`, `bzh:sql-portable`).
 files:
-  - src/blizzard/hub/store/internal/**
-  - src/blizzard/runner/store/internal/**
+  - src/winter_fleet/hub/store/internal/**
+  - src/winter_fleet/runner/store/internal/**
 rule:
   kind: function_definition
   all:

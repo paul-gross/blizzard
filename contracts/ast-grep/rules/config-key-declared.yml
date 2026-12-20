@@ -7,13 +7,13 @@ message: >-
   Decode daemon config through its loader and read keys through a ConfigView over the declared
   registry; ingested TOML documents decode through the config codec.
 files:
-  - src/blizzard/runner/**
-  - src/blizzard/hub/**
+  - src/winter_fleet/runner/**
+  - src/winter_fleet/hub/**
 ignores:
-  - src/blizzard/runner/config_table.py
-  - src/blizzard/hub/config.py
-  - src/blizzard/hub/domain/runners/version_window.py
-  - src/blizzard/hub/documents/internal/toml_codec.py
+  - src/winter_fleet/runner/config_table.py
+  - src/winter_fleet/hub/config.py
+  - src/winter_fleet/hub/domain/runners/version_window.py
+  - src/winter_fleet/hub/documents/internal/toml_codec.py
 rule:
   any:
     - pattern: import tomllib

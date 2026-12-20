@@ -10,13 +10,13 @@ from typing import Any
 
 import httpx2
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.hub.domain.config.forges import DEFAULT_ATTEMPT_TIMEOUT_SECONDS, DEFAULT_RETRY_DELAYS_SECONDS
-from blizzard.hub.forge.budget import BudgetReading
-from blizzard.hub.forge.internal.github_landing import GitHubLanding
-from blizzard.hub.forge.rates import rate_dialect
-from blizzard.hub.forge.registry import ForgeBinding
 from tests.support.forge_auth import token_authorization
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.hub.domain.config.forges import DEFAULT_ATTEMPT_TIMEOUT_SECONDS, DEFAULT_RETRY_DELAYS_SECONDS
+from winter_fleet.hub.forge.budget import BudgetReading
+from winter_fleet.hub.forge.internal.github_landing import GitHubLanding
+from winter_fleet.hub.forge.rates import rate_dialect
+from winter_fleet.hub.forge.registry import ForgeBinding
 
 _NOW = datetime(2026, 10, 4, 12, 0, 0, tzinfo=UTC)
 

@@ -8,10 +8,10 @@ from __future__ import annotations
 
 import json
 
-from blizzard.foundation.fact_kinds import LEASE_MINTED
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.hub.outbound_buffer import lease_minted_payload
-from blizzard.runner.leases.model import NewLease, NewMint
+from winter_fleet.foundation.fact_kinds import LEASE_MINTED
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.hub.outbound_buffer import lease_minted_payload
+from winter_fleet.runner.leases.model import NewLease, NewMint
 
 
 def new_mint(

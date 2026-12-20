@@ -11,8 +11,8 @@ from collections.abc import Callable
 import httpx2
 import pytest
 
-from blizzard import __version__
-from blizzard.runner.hub.client import (
+from winter_fleet import __version__
+from winter_fleet.runner.hub.client import (
     HostAddRefusalReason,
     HostAddRefused,
     HostFactPushAck,
@@ -29,8 +29,8 @@ from blizzard.runner.hub.client import (
     RetiredHostRunner,
     SubscriptionDeclaration,
 )
-from blizzard.runner.hub.internal.http_hub import HttpHostHubClient, HttpHubRunnerAdmin
-from blizzard.wire.facts import RawFact, RunnerFactBatch
+from winter_fleet.runner.hub.internal.http_hub import HttpHostHubClient, HttpHubRunnerAdmin
+from winter_fleet.wire.facts import RawFact, RunnerFactBatch
 
 _Handler = Callable[[httpx2.Request], httpx2.Response]
 

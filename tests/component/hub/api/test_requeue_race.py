@@ -13,8 +13,8 @@ import threading
 from datetime import timedelta
 from pathlib import Path
 
-from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
 from tests.support.scaffolding import HubHarness, build_hub, ingest, report_escalation, report_lease
+from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
 
 
 def _escalated_chunk(hub: HubHarness, tmp_path: Path) -> str:

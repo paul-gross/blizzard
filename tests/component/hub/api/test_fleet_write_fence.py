@@ -13,14 +13,6 @@ from typing import Any
 import pytest
 from structlog.testing import capture_logs
 
-from blizzard.foundation.artifacts import ArtifactKind
-from blizzard.foundation.migration_source import MigrationSource
-from blizzard.hub.domain.artifact.model import StoredArtifact
-from blizzard.hub.domain.chunk.model import ChunkFacts, WorkRef, decide_close_enqueue
-from blizzard.hub.domain.chunk.ports.fence import EpochAdmission, FenceRefusal
-from blizzard.hub.domain.chunk.ports.movement import MigrationWrite
-from blizzard.hub.domain.chunk.terminal import terminal_under_lock
-from blizzard.hub.store import schema as s
 from tests.support.scaffolding import (
     FactAck,
     build_hub,
@@ -31,6 +23,14 @@ from tests.support.scaffolding import (
     report_question,
 )
 from tests.support.write_fence_locks import Chunk, held_by_a_writer, restart_under_lock, stop_under_lock
+from winter_fleet.foundation.artifacts import ArtifactKind
+from winter_fleet.foundation.migration_source import MigrationSource
+from winter_fleet.hub.domain.artifact.model import StoredArtifact
+from winter_fleet.hub.domain.chunk.model import ChunkFacts, WorkRef, decide_close_enqueue
+from winter_fleet.hub.domain.chunk.ports.fence import EpochAdmission, FenceRefusal
+from winter_fleet.hub.domain.chunk.ports.movement import MigrationWrite
+from winter_fleet.hub.domain.chunk.terminal import terminal_under_lock
+from winter_fleet.hub.store import schema as s
 
 _STALE = "stale epoch 1; chunk is at 2"
 _TERMINAL = "chunk is terminal"

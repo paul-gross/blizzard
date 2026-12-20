@@ -8,28 +8,28 @@ from fastapi.testclient import TestClient
 from httpx2 import Response
 from pydantic import BaseModel
 
-from blizzard.hub.api.auth import RunnerAuth
-from blizzard.hub.api.auth_session import AdmittedTenant, resolve_tenant
-from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
-from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
-from blizzard.hub.domain.graph.model import IReadGraphRepository
-from blizzard.hub.open_tenants import OpenTenants
-from blizzard.wire.auth import (
-    AuthenticationRequiredProblem,
-    AuthenticationRevokedProblem,
-    AuthenticationUnresolvedProblem,
-)
-from blizzard.wire.chunk import ChunkNotFoundProblem
-from blizzard.wire.problem import HubStoreUnavailableProblem
-from blizzard.wire.route import PinnedGraphMissingProblem
-from blizzard.wire.runner import RunnerRetiredProblem
-from blizzard.wire.tenant import TenantCredentialMismatchProblem, TenantNotFoundProblem
 from tests.support.credential_runners import seed_credential_runners
 from tests.support.direct_auth import admission_for, machine_for
 from tests.support.hub_request_auth import bearer
 from tests.support.refusal_observation import RefusalObservation, coverage_mismatches, observe_refusal
 from tests.support.scaffolding import build_hub, close_tenant, ingest
 from tests.support.store_free_process import store_free
+from winter_fleet.hub.api.auth import RunnerAuth
+from winter_fleet.hub.api.auth_session import AdmittedTenant, resolve_tenant
+from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
+from winter_fleet.hub.domain.chunk.ports.record import IReadChunkRecordRepository
+from winter_fleet.hub.domain.graph.model import IReadGraphRepository
+from winter_fleet.hub.open_tenants import OpenTenants
+from winter_fleet.wire.auth import (
+    AuthenticationRequiredProblem,
+    AuthenticationRevokedProblem,
+    AuthenticationUnresolvedProblem,
+)
+from winter_fleet.wire.chunk import ChunkNotFoundProblem
+from winter_fleet.wire.problem import HubStoreUnavailableProblem
+from winter_fleet.wire.route import PinnedGraphMissingProblem
+from winter_fleet.wire.runner import RunnerRetiredProblem
+from winter_fleet.wire.tenant import TenantCredentialMismatchProblem, TenantNotFoundProblem
 
 
 def test_artifact_check_problem_variants_are_aggregated(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

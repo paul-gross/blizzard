@@ -8,8 +8,8 @@ from pathlib import Path
 import click
 from click.testing import CliRunner
 
-from blizzard.runner.cli import runner as runner_group
-from blizzard.runner.lifecycle.takeover import TakeoverCommand
+from winter_fleet.runner.cli import runner as runner_group
+from winter_fleet.runner.lifecycle.takeover import TakeoverCommand
 
 
 def test_takeover_cli_still_declares_the_dir_flag_and_a_chunk_id_argument() -> None:

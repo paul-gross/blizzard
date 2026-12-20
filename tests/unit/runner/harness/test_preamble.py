@@ -10,8 +10,8 @@ from __future__ import annotations
 import hashlib
 import re
 
-from blizzard.runner.environments.provider import AcquiredEnvironment
-from blizzard.runner.harness.preamble import (
+from winter_fleet.runner.environments.provider import AcquiredEnvironment
+from winter_fleet.runner.harness.preamble import (
     DEFAULT_BLIZZARD_PREAMBLE,
     RESUME_BLIZZARD_UNCHANGED,
     RESUME_STANDING_UNCHANGED,
@@ -85,7 +85,7 @@ def test_single_env_table_carries_identity_and_the_one_env() -> None:
     out = _render("You are a fleet worker.", [AcquiredEnvironment("r1", "/ws/r1")])
     # The blizzard preamble leads (the baked default, since runner_prompt is unset).
     assert out.startswith(DEFAULT_BLIZZARD_PREAMBLE)
-    # The workspace prose layers between the blizzard preamble and the facts table.
+    # The workspace prose layers between the built-in preamble and the facts table.
     assert "\n\nYou are a fleet worker.\n\n" in out
     # Machine-local identity rows.
     assert "| runner id | `runner-local` |" in out
@@ -149,7 +149,7 @@ def test_baked_preamble_explains_single_commit_and_old_peer_history() -> None:
 
 
 def test_empty_workspace_prompt_omits_that_layer() -> None:
-    # Absent/empty workspace prompt omits layer 2 — the blizzard preamble and the
+    # Absent/empty workspace prompt omits layer 2 — the built-in preamble and the
     # table still compose, back to back, with no workspace-prose layer between them.
     out = _render("", [AcquiredEnvironment("r1", "/ws/r1")])
     assert out == f"{DEFAULT_BLIZZARD_PREAMBLE}\n\n| Field | Value |\n|-------|-------|\n" + (

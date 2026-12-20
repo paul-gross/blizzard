@@ -1,4 +1,4 @@
-"""``src/blizzard/runner/harness/opencode/transcript/export.py`` — the ``opencode export`` child seam (unit).
+"""``src/winter_fleet/runner/harness/opencode/transcript/export.py`` — the ``opencode export`` child seam (unit).
 
 Mirrors ``tests/unit/runner/harness/claude_code/test_adapter.py``'s own ``observe_version`` coverage: a scripted
 launch seam, never a real ``opencode`` binary."""
@@ -11,13 +11,13 @@ from typing import IO, Any
 
 import pytest
 
-from blizzard.runner.harness.opencode.transcript.export import (
+from winter_fleet.runner.harness.opencode.transcript.export import (
     DEFAULT_EXPORT_TIMEOUT_SECONDS,
     OpenCodeExportError,
     SubprocessOpenCodeExporter,
 )
-from blizzard.runner.process.child_env import AllowlistedEnv, ChildEnv
-from blizzard.runner.process.child_processes import (
+from winter_fleet.runner.process.child_env import AllowlistedEnv, ChildEnv
+from winter_fleet.runner.process.child_processes import (
     ChildRun,
     IPtyChild,
     ISpawnedChild,

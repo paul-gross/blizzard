@@ -12,10 +12,19 @@ from typing import Any
 import httpx2
 import pytest
 
-from blizzard.hub.domain.config.forges import DEFAULT_ATTEMPT_TIMEOUT_SECONDS, FORGE_KIND_CAPABILITIES
-from blizzard.hub.domain.kernel.forge_refusals import AuthRefusal
-from blizzard.hub.forge.internal.github_landing import GitHubLanding
-from blizzard.hub.forge.landing import (
+from tests.support.github_landing_harness import (
+    _NOW,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.github_landing_harness
+    REPO,
+    Harness,
+    _Answer,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.github_landing_harness
+    pull,
+    reply,
+    workflow_run,
+)
+from winter_fleet.hub.domain.config.forges import DEFAULT_ATTEMPT_TIMEOUT_SECONDS, FORGE_KIND_CAPABILITIES
+from winter_fleet.hub.domain.kernel.forge_refusals import AuthRefusal
+from winter_fleet.hub.forge.internal.github_landing import GitHubLanding
+from winter_fleet.hub.forge.landing import (
     BranchRule,
     BranchRules,
     ChangeListing,
@@ -35,15 +44,6 @@ from blizzard.hub.forge.landing import (
     RerunOutcome,
     UpdateMethod,
     UpdateOutcome,
-)
-from tests.support.github_landing_harness import (
-    _NOW,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.github_landing_harness
-    REPO,
-    Harness,
-    _Answer,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.github_landing_harness
-    pull,
-    reply,
-    workflow_run,
 )
 
 _PRESENT = {("GET", REPO): [reply(200, {"full_name": "acme/widget"})]}
@@ -992,7 +992,7 @@ def test_a_read_takes_no_lock() -> None:
     ],
 )
 def test_commit_status_is_evidence_alongside_check_runs(state: str, expected: CheckOutcome) -> None:
-    from blizzard.hub.forge.landing import CheckSource
+    from winter_fleet.hub.forge.landing import CheckSource
 
     harness = Harness(
         {

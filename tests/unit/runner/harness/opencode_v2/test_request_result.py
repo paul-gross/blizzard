@@ -9,17 +9,17 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.runner.harness.autonomy import Autonomy
-from blizzard.runner.harness.opencode_v2.client import ModelReference
-from blizzard.runner.harness.opencode_v2.errors import ErrorKind, TurnError
-from blizzard.runner.harness.opencode_v2.request import (
+from winter_fleet.runner.harness.autonomy import Autonomy
+from winter_fleet.runner.harness.opencode_v2.client import ModelReference
+from winter_fleet.runner.harness.opencode_v2.errors import ErrorKind, TurnError
+from winter_fleet.runner.harness.opencode_v2.request import (
     DriveKind,
     DriveRequest,
     DriveRequestError,
     take_request,
     write_request,
 )
-from blizzard.runner.harness.opencode_v2.result import (
+from winter_fleet.runner.harness.opencode_v2.result import (
     SCHEMA,
     Decision,
     Outcome,
@@ -27,7 +27,7 @@ from blizzard.runner.harness.opencode_v2.result import (
     Step,
     parse_result,
 )
-from blizzard.runner.harness.opencode_v2.shapes import Tokens
+from winter_fleet.runner.harness.opencode_v2.shapes import Tokens
 
 _REQUEST = DriveRequest(
     kind=DriveKind.JUDGE,

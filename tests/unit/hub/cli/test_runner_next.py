@@ -7,9 +7,9 @@ from typing import Any
 
 import httpx2
 
-from blizzard.hub.cli import hub as hub_group
 from tests.support.hub_cli_runner import ENV, HUB_URL
 from tests.support.worker_http import bind_stubs
+from winter_fleet.hub.cli import hub as hub_group
 
 _RUNNER = "rn_01JC4Z8Q3XKQ1V5W2M7N9P0R6T"
 

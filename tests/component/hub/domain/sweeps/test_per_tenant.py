@@ -8,8 +8,6 @@ from pathlib import Path
 
 import sqlalchemy as sa
 
-from blizzard.hub.domain.work_items.closure import CloseDrainSweep
-from blizzard.hub.store import schema as s
 from tests.support.scaffolding import (
     build_hub,
     close_tenant,
@@ -20,6 +18,8 @@ from tests.support.tenant_sweeps import (
     close_events,
     landed_hub_ref,
 )
+from winter_fleet.hub.domain.work_items.closure import CloseDrainSweep
+from winter_fleet.hub.store import schema as s
 
 # --- the close drain over two tenants of one hub --------------------------------------------
 

@@ -1,4 +1,4 @@
-"""``blizzard runner init``'s hub step — keep the runner a held token names, or add one carrying
+"""``winter-fleet runner init``'s hub step — keep the runner a held token names, or add one carrying
 its issued token, and stop with nothing added wherever adding could undo an operator's act or mint a runner
 at the wrong hub. Driven in-process against the autouse ``fake_init_hub``."""
 
@@ -10,10 +10,11 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.foundation.runner_token_names import HOST_TOKEN_VARIABLE
-from blizzard.foundation.runner_tokens import RunnerTokenRefusalReason
-from blizzard.foundation.unrecognized import Unrecognized
-from blizzard.runner.hub.bootstrap import (
+from tests.support.runner_init_fakes import FakeHubRunnerAdmin, FakeTokenIdentityReader
+from winter_fleet.foundation.runner_token_names import HOST_TOKEN_VARIABLE
+from winter_fleet.foundation.runner_tokens import RunnerTokenRefusalReason
+from winter_fleet.foundation.unrecognized import Unrecognized
+from winter_fleet.runner.hub.bootstrap import (
     BootstrapStop,
     BootstrapStopped,
     JoinedRunner,
@@ -22,14 +23,13 @@ from blizzard.runner.hub.bootstrap import (
     refuse_tokenless,
     refuse_unplaced,
 )
-from blizzard.runner.hub.client import (
+from winter_fleet.runner.hub.client import (
     IssuedIdentity,
     TokenIdentity,
     TokenRefusal,
 )
-from blizzard.runner.hub.internal.token_file import HubTokenFile
-from blizzard.runner.hub.token_file import ENV_FILENAME, assigned_token, with_token
-from tests.support.runner_init_fakes import FakeHubRunnerAdmin, FakeTokenIdentityReader
+from winter_fleet.runner.hub.internal.token_file import HubTokenFile
+from winter_fleet.runner.hub.token_file import ENV_FILENAME, assigned_token, with_token
 
 #: The variable the host's own token is held under in ``.env``, the one token the file still holds.
 DEFAULT_TOKEN_ENV = HOST_TOKEN_VARIABLE

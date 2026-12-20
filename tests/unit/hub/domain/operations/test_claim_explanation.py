@@ -8,19 +8,19 @@ from typing import TypedDict
 
 import pytest
 
-from blizzard.foundation.node_steps import Executor, JudgedBy, SessionMode
-from blizzard.foundation.queue_policy import QueueMatchPolicy
-from blizzard.hub.domain.chunk.model import Chunk, ChunkFacts, WorkRef
-from blizzard.hub.domain.graph.model import Graph, Node
-from blizzard.hub.domain.operations.claim_explanation import PASSED_CAP, ClaimExplanation, explain_next_claim
-from blizzard.hub.domain.operations.queue import (
+from winter_fleet.foundation.node_steps import Executor, JudgedBy, SessionMode
+from winter_fleet.foundation.queue_policy import QueueMatchPolicy
+from winter_fleet.hub.domain.chunk.model import Chunk, ChunkFacts, WorkRef
+from winter_fleet.hub.domain.graph.model import Graph, Node
+from winter_fleet.hub.domain.operations.claim_explanation import PASSED_CAP, ClaimExplanation, explain_next_claim
+from winter_fleet.hub.domain.operations.queue import (
     PassedReason,
     matched_candidates,
     select_matched_entry,
     walk_matched_entries,
 )
-from blizzard.hub.domain.projects.model import ProjectId
-from blizzard.hub.domain.runners.registration import RunnerCapability
+from winter_fleet.hub.domain.projects.model import ProjectId
+from winter_fleet.hub.domain.runners.registration import RunnerCapability
 
 _A = ProjectId("proj_a")
 _B = ProjectId("proj_b")

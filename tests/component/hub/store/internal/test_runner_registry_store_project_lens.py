@@ -6,11 +6,11 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from blizzard.foundation.clock import IClock
-from blizzard.foundation.tokens import TokenHash
-from blizzard.hub.domain.runners.registration import IReadRunnerRegistry, RunnerAddition, ServedEntry
-from blizzard.hub.store.internal.runner_registry_store import RunnerRegistryStore
 from tests.support.scaffolding import HubHarness, build_hub, count_queries, count_rows_read, runner_token
+from winter_fleet.foundation.clock import IClock
+from winter_fleet.foundation.tokens import TokenHash
+from winter_fleet.hub.domain.runners.registration import IReadRunnerRegistry, RunnerAddition, ServedEntry
+from winter_fleet.hub.store.internal.runner_registry_store import RunnerRegistryStore
 
 _MINE = "proj_mine"
 _THEIRS = "proj_theirs"

@@ -18,35 +18,6 @@ from sqlalchemy import select
 from structlog.testing import capture_logs
 from structlog.typing import EventDict
 
-from blizzard.foundation.chunk_status import ChunkStatus
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.fact_kinds import (
-    ESCALATION_RECORDED,
-    LEASE_MINTED,
-    RUNNER_LOCALLY_PAUSED,
-    RUNNER_LOCALLY_RESUMED,
-    USAGE_RECORDED,
-)
-from blizzard.foundation.node_steps import ApplyOutcome, SessionMode
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.foundation.usage_kind import UsageKind
-from blizzard.runner.harness.adapter import WorkerHandle
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.harness.usage import UsageSample
-from blizzard.runner.hub.client import HubQuestion
-from blizzard.runner.leases.model import NewLease
-from blizzard.runner.lifecycle.attempt import Attempt
-from blizzard.runner.lifecycle.held_chunk import HeldChunk
-from blizzard.runner.lifecycle.resume_intents import ResumeIntents
-from blizzard.runner.lifecycle.spawn import Spawner
-from blizzard.runner.loop.context import LoopConfig, LoopContext
-from blizzard.runner.loop.steps import Advance, Fill, Pull, Reap
-from blizzard.runner.loop.tick import tick
-from blizzard.runner.node_steps.chunk_state import ChunkPause, ChunkState
-from blizzard.runner.node_steps.submissions import ApplyReply
-from blizzard.runner.store import schema as runner_schema
-from blizzard.runner.throttle.gate import StartKind
 from tests.support.liveness_cutoffs import HUNG_AFTER
 from tests.support.runner_fakes import (
     FIXTURE_RUNNER_ID,
@@ -64,6 +35,35 @@ from tests.support.runner_fakes import (
 )
 from tests.support.runner_mint import new_mint
 from tests.support.takeover_unit import record_local_pause_in_unit
+from winter_fleet.foundation.chunk_status import ChunkStatus
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.fact_kinds import (
+    ESCALATION_RECORDED,
+    LEASE_MINTED,
+    RUNNER_LOCALLY_PAUSED,
+    RUNNER_LOCALLY_RESUMED,
+    USAGE_RECORDED,
+)
+from winter_fleet.foundation.node_steps import ApplyOutcome, SessionMode
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.foundation.usage_kind import UsageKind
+from winter_fleet.runner.harness.adapter import WorkerHandle
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.harness.usage import UsageSample
+from winter_fleet.runner.hub.client import HubQuestion
+from winter_fleet.runner.leases.model import NewLease
+from winter_fleet.runner.lifecycle.attempt import Attempt
+from winter_fleet.runner.lifecycle.held_chunk import HeldChunk
+from winter_fleet.runner.lifecycle.resume_intents import ResumeIntents
+from winter_fleet.runner.lifecycle.spawn import Spawner
+from winter_fleet.runner.loop.context import LoopConfig, LoopContext
+from winter_fleet.runner.loop.steps import Advance, Fill, Pull, Reap
+from winter_fleet.runner.loop.tick import tick
+from winter_fleet.runner.node_steps.chunk_state import ChunkPause, ChunkState
+from winter_fleet.runner.node_steps.submissions import ApplyReply
+from winter_fleet.runner.store import schema as runner_schema
+from winter_fleet.runner.throttle.gate import StartKind
 
 _NOW = datetime(2026, 7, 16, 12, 0, 0, tzinfo=UTC)
 _HANDLE = WorkerHandle(session_id="sess-a", pid=100, process_start_time="start-100", pgid=100)

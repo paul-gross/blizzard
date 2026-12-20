@@ -92,7 +92,7 @@ def test_every_spec_is_scanned() -> None:
     assert {spec.name for spec in _SPECS} == {"hub.openapi.json", "runner.openapi.json"}
 
 
-_WIRE = _SPECS[0].parent.parent / "src" / "blizzard" / "wire"
+_WIRE = _SPECS[0].parent.parent / "src" / "winter_fleet" / "wire"
 
 
 def _unschemaed_wire_models() -> list[tuple[str, str, str]]:

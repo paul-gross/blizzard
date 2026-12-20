@@ -15,23 +15,23 @@ from typing import Any
 from fastapi import HTTPException
 from fastapi.dependencies.utils import get_dependant
 
-from blizzard.cli.config_inputs import packaged_flag_registry
-from blizzard.hub.api import auth, problems
-from blizzard.hub.api import chunks as chunks_api
-from blizzard.hub.api.problem_declarations import HUB_PROBLEM_DECLARATIONS
-from blizzard.hub.api.problem_exceptions import ProblemHTTPException
-from blizzard.hub.app import create_app_for_export
-from blizzard.wire.auth import (
-    AuthenticationRequiredProblem,
-    AuthenticationRevokedProblem,
-    AuthenticationUnresolvedProblem,
-)
-from blizzard.wire.runner import RunnerRetiredProblem
-from blizzard.wire.tenant import TenantCredentialMismatchProblem, TenantNotFoundProblem
 from tests.support import refusal_inventory_auth_host, refusal_inventory_claims, refusal_inventory_delegated
 from tests.support.repo_files import repo_root
 from tests.support.runner_dependency_inventory import inventory as dependency_inventory
 from tests.support.runner_refusal_discovery import match_operations, producers, route_inventory, runner_boundary
+from winter_fleet.cli.config_inputs import packaged_flag_registry
+from winter_fleet.hub.api import auth, problems
+from winter_fleet.hub.api import chunks as chunks_api
+from winter_fleet.hub.api.problem_declarations import HUB_PROBLEM_DECLARATIONS
+from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
+from winter_fleet.hub.app import create_app_for_export
+from winter_fleet.wire.auth import (
+    AuthenticationRequiredProblem,
+    AuthenticationRevokedProblem,
+    AuthenticationUnresolvedProblem,
+)
+from winter_fleet.wire.runner import RunnerRetiredProblem
+from winter_fleet.wire.tenant import TenantCredentialMismatchProblem, TenantNotFoundProblem
 
 
 def _normalized(expression: str) -> str:
@@ -41,7 +41,7 @@ def _normalized(expression: str) -> str:
 def _owner_candidates(root: Path, owner: str) -> dict[str, set[str]]:
     """Resolve an inventory owner to source constructors, retaining module identity."""
     parts = owner.split(".")
-    hub = root / "src/blizzard/hub"
+    hub = root / "src/winter_fleet/hub"
     paths = [hub / "app.py", *(hub / "api").glob("*.py")]
     if len(parts) > 1 and (hub / "api" / f"{parts[0]}.py").exists():
         paths = [hub / "api" / f"{parts.pop(0)}.py"]
@@ -139,7 +139,7 @@ def _unlisted_known_helpers(endpoint: Any, known: set[str], covered: set[str]) -
         for name in (_direct_helper_calls(current) & known) - reached:
             reached.add(name)
             module, *parts = name.split(".")
-            target: Any = importlib.import_module(f"blizzard.hub.api.{module}")
+            target: Any = importlib.import_module(f"winter_fleet.hub.api.{module}")
             for part in parts:
                 target = getattr(target, part)
             if inspect.isfunction(target):
@@ -171,7 +171,7 @@ def test_fleet_summary_dependency_surface() -> None:
     route.dependant.dependencies[0].dependencies.append(
         get_dependant(path=route.path, call=auth.require_host_principal)
     )
-    assert _dependency_names(route) - expected == {"blizzard.hub.api.auth.require_host_principal"}
+    assert _dependency_names(route) - expected == {"winter_fleet.hub.api.auth.require_host_principal"}
 
 
 def test_all_runner_operations_have_reviewed_effective_dependencies() -> None:
@@ -199,7 +199,7 @@ def test_every_runner_gated_operation_declares_the_shared_refusals() -> None:
     gated = {
         operation
         for operation, names in dependency_inventory().items()
-        if "blizzard.hub.api.auth.require_runner_principal" in names
+        if "winter_fleet.hub.api.auth.require_runner_principal" in names
     }
     assert gated
     for model in (
@@ -276,7 +276,7 @@ def test_claim_legacy_response_helper_is_reached_by_the_claim_route() -> None:
 
 
 def test_inventory_detects_changed_and_missing_source_constructor(tmp_path: Path) -> None:
-    api = tmp_path / "src/blizzard/hub/api"
+    api = tmp_path / "src/winter_fleet/hub/api"
     api.mkdir(parents=True)
     (api.parent / "app.py").write_text("")
     source = api / "sample.py"
@@ -301,7 +301,7 @@ def test_http_problem_handler_source_and_registration() -> None:
 
     app = create_app_for_export(packaged_flag_registry())
     handler = app.exception_handlers[StarletteHTTPException]
-    assert handler.__module__ == "blizzard.hub.api.problem_exceptions"
+    assert handler.__module__ == "winter_fleet.hub.api.problem_exceptions"
     assert handler.__name__ == "problem_http_exception"
     source = textwrap.dedent(inspect.getsource(handler))
     found = {expression for _, _, expression in producers(source)}
@@ -551,7 +551,7 @@ _RAISED_FACTORIES = {
 
 
 def test_raised_problem_factory_inventory_detects_changes() -> None:
-    hub = repo_root() / "src/blizzard/hub"
+    hub = repo_root() / "src/winter_fleet/hub"
     sources = [path.read_text() for path in sorted(hub.rglob("*.py"))]
     assert set().union(*map(_raised_problem_factories, sources)) == _RAISED_FACTORIES
     planted = "def planted():\n raise ProblemHTTPException(partial(problems.planted_problem, 1))\n"
@@ -603,7 +603,7 @@ def test_migrated_helpers_and_retired_handlers_remain_covered() -> None:
 
 
 def test_class_qualified_owner_does_not_borrow_another_class(tmp_path: Path) -> None:
-    api = tmp_path / "src/blizzard/hub/api"
+    api = tmp_path / "src/winter_fleet/hub/api"
     api.mkdir(parents=True)
     (api.parent / "app.py").write_text("")
     (api / "auth.py").write_text(
@@ -634,7 +634,7 @@ def test_reviewed_auth_dependencies_have_no_unlisted_constructors() -> None:
 
 
 def test_new_constructor_in_reviewed_helper_is_detected(tmp_path: Path) -> None:
-    api = tmp_path / "src/blizzard/hub/api"
+    api = tmp_path / "src/winter_fleet/hub/api"
     api.mkdir(parents=True)
     (api.parent / "app.py").write_text("")
     source = api / "sample.py"

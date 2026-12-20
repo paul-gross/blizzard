@@ -11,9 +11,9 @@ from typing import Any
 from fastapi import HTTPException
 from starlette.responses import Response
 
-from blizzard.hub.api.auth import HostAuth, RunnerAuth
 from tests.support.runner_refusal_discovery import producers
 from tests.support.stable_ast import stable_dump, unparse
+from winter_fleet.hub.api.auth import HostAuth, RunnerAuth
 
 
 def _inert_expression(node: ast.AST) -> bool:
@@ -43,7 +43,7 @@ def delegation_candidates(function: FunctionType, instance: object = None) -> tu
         if isinstance(original, FunctionType):
             pending.append((original, receiver))
         name = f"{current.__module__}.{current.__qualname__}"
-        if not current.__module__.startswith("blizzard.hub."):
+        if not current.__module__.startswith("winter_fleet.hub."):
             unresolved.add(f"external callable: {name}")
             continue
         try:

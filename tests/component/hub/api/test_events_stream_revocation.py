@@ -15,15 +15,15 @@ from pathlib import Path
 
 from starlette.requests import Request
 
-from blizzard.auth_core import Role
-from blizzard.foundation.events.broker import EventBroker
-from blizzard.foundation.events.stream import Cursor, Stream
-from blizzard.hub.api.auth_session import TENANT_HEADER
-from blizzard.hub.api.events import RESERVED_COMMENT
-from blizzard.hub.auth.hashing import SessionId
-from blizzard.hub.auth.models import User
-from blizzard.hub.events.broker import EventBroker as HubEventBroker
 from tests.support.scaffolding import HubHarness, build_hub, default_tenant, parse_sse_frames, seed_session, seed_user
+from winter_fleet.auth_core import Role
+from winter_fleet.foundation.events.broker import EventBroker
+from winter_fleet.foundation.events.stream import Cursor, Stream
+from winter_fleet.hub.api.auth_session import TENANT_HEADER
+from winter_fleet.hub.api.events import RESERVED_COMMENT
+from winter_fleet.hub.auth.hashing import SessionId
+from winter_fleet.hub.auth.models import User
+from winter_fleet.hub.events.broker import EventBroker as HubEventBroker
 
 
 def _until(condition: Callable[[], bool], *, within: float = 5.0) -> None:

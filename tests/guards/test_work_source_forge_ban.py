@@ -1,5 +1,5 @@
 """Ruff's ``TID251``, run with its own config over ``hub/work_sources/``, keeps the work-source family off
-``blizzard.hub.forge`` (``bzh:forge-rate-budget``). The guard runs the pinned ruff over source placed at real repo
+``winter_fleet.hub.forge`` (``bzh:forge-rate-budget``). The guard runs the pinned ruff over source placed at real repo
 paths, and holds the ``import-boundaries`` task to the config and subtree it judges."""
 
 from __future__ import annotations
@@ -13,21 +13,21 @@ import pytest
 from tests.support.repo_files import repo_root
 
 _CONFIG = "contracts/import-boundaries/work-sources.toml"
-_SUBTREE = "src/blizzard/hub/work_sources"
+_SUBTREE = "src/winter_fleet/hub/work_sources"
 _NEW_MODULE = f"{_SUBTREE}/a_new_module.py"
 _NEW_ADAPTER = f"{_SUBTREE}/internal/a_new_adapter.py"
 
 _BANNED = {
-    "plain": "import blizzard.hub.forge\n",
-    "plain submodule": "import blizzard.hub.forge.budget\n",
-    "plain aliased": "import blizzard.hub.forge.budget as b\n",
-    "from": "from blizzard.hub.forge import budget\n",
-    "from submodule": "from blizzard.hub.forge.auth import ForgeScope\n",
-    "from aliased": "from blizzard.hub.forge.auth import ForgeScope as S\n",
-    "parent package": "from blizzard.hub import forge\n",
-    "parent package aliased": "from blizzard.hub import forge as f\n",
+    "plain": "import winter_fleet.hub.forge\n",
+    "plain submodule": "import winter_fleet.hub.forge.budget\n",
+    "plain aliased": "import winter_fleet.hub.forge.budget as b\n",
+    "from": "from winter_fleet.hub.forge import budget\n",
+    "from submodule": "from winter_fleet.hub.forge.auth import ForgeScope\n",
+    "from aliased": "from winter_fleet.hub.forge.auth import ForgeScope as S\n",
+    "parent package": "from winter_fleet.hub import forge\n",
+    "parent package aliased": "from winter_fleet.hub import forge as f\n",
     "type checking only": (
-        "from typing import TYPE_CHECKING\nif TYPE_CHECKING:\n    from blizzard.hub.forge.budget import ForgeBudgets\n"
+        "from typing import TYPE_CHECKING\nif TYPE_CHECKING:\n    from winter_fleet.hub.forge.budget import ForgeBudgets\n"
     ),
 }
 
@@ -41,11 +41,11 @@ _BANNED_RELATIVE = {
 _PERMITTED = {
     "the family's own ports": (
         _NEW_MODULE,
-        "from blizzard.hub.work_sources.authorizations import IWorkSourceAuthorizations\n"
-        "from blizzard.hub.work_sources.rate_gate import IWorkSourceRateBudgets\n"
-        "from blizzard.hub.work_sources.refusal_reader import IWorkSourceRefusalReaders\n",
+        "from winter_fleet.hub.work_sources.authorizations import IWorkSourceAuthorizations\n"
+        "from winter_fleet.hub.work_sources.rate_gate import IWorkSourceRateBudgets\n"
+        "from winter_fleet.hub.work_sources.refusal_reader import IWorkSourceRefusalReaders\n",
     ),
-    "a name sharing the prefix": (_NEW_MODULE, "import blizzard.hub.forgery\n"),
+    "a name sharing the prefix": (_NEW_MODULE, "import winter_fleet.hub.forgery\n"),
 }
 
 

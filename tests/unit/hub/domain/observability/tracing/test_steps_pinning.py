@@ -6,9 +6,10 @@ from datetime import datetime, timedelta
 
 import pytest
 
-from blizzard.foundation.migration_source import MigrationSource
-from blizzard.foundation.trace_ids import StepKey
-from blizzard.hub.domain.observability.tracing.facts import (
+from tests.support import trace_fixtures as fx
+from winter_fleet.foundation.migration_source import MigrationSource
+from winter_fleet.foundation.trace_ids import StepKey
+from winter_fleet.hub.domain.observability.tracing.facts import (
     StepFacts,
     TracedChunkCompletion,
     TracedChunkStop,
@@ -21,14 +22,14 @@ from blizzard.hub.domain.observability.tracing.facts import (
     TracedRouteRelease,
     TracedTransition,
 )
-from blizzard.hub.domain.observability.tracing.position import (
+from winter_fleet.hub.domain.observability.tracing.position import (
     Position,
     arrivals_with_entry,
     movement_arrivals,
     position_of_node,
     starting_graph_id,
 )
-from blizzard.hub.domain.observability.tracing.steps import (
+from winter_fleet.hub.domain.observability.tracing.steps import (
     NodeStep,
     PrecededBy,
     StepKind,
@@ -39,7 +40,6 @@ from blizzard.hub.domain.observability.tracing.steps import (
     terminal_candidates,
     with_preceded_by,
 )
-from tests.support import trace_fixtures as fx
 
 US = timedelta(microseconds=1)
 START = fx.at(10)

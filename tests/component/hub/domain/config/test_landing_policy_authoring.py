@@ -11,46 +11,6 @@ from typing import TypedDict, Unpack
 import pytest
 from sqlalchemy import Engine, func
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.landing_policy import LandingPolicy
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.hub.domain.config.apply import (
-    ApplyEntryRefused,
-    ConfigDeclaration,
-    RepositoryDeclaration,
-    StoredConfig,
-)
-from blizzard.hub.domain.config.authoring import ConfigAuthoring
-from blizzard.hub.domain.config.capabilities import Capability
-from blizzard.hub.domain.config.changes import (
-    ChangeContext,
-    ChangeOp,
-    ConfigChange,
-    Door,
-    FieldChange,
-    RecordKind,
-    RecordState,
-)
-from blizzard.hub.domain.config.credential_naming import CredentialId, credential_lock
-from blizzard.hub.domain.config.credential_resolution import TOKEN_BINDING, CredentialChoice, token_credential_draft
-from blizzard.hub.domain.config.credentials import ConfiguredCredential, binding_named
-from blizzard.hub.domain.config.errors import ConfigFieldError
-from blizzard.hub.domain.config.forge_resolution import ForgeChoice
-from blizzard.hub.domain.config.forges import GITHUB_API_BASE, ConfiguredForge, ForgeFields, ForgeId, forge_lock
-from blizzard.hub.domain.config.landing_policies import ForgeCapabilityMissing
-from blizzard.hub.domain.config.repositories import (
-    ConfiguredRepository,
-    RepositoryDraft,
-    RepositoryEdit,
-    RepositoryFields,
-    RepositoryId,
-)
-from blizzard.hub.domain.config.secrets import SecretName
-from blizzard.hub.secrets import hub_key_provider
-from blizzard.hub.store.internal.credential_record_store import CredentialRecordStore
-from blizzard.hub.store.internal.forge_record_store import ForgeRecordStore
-from blizzard.hub.store.internal.repository_record_store import RepositoryRecordStore
-from blizzard.hub.store.schema import config_changes, repositories
 from tests.support.scaffolding import (
     OP,
     config_authoring,
@@ -59,6 +19,46 @@ from tests.support.scaffolding import (
     migrated_hub_at,
     seed_token_credential,
 )
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.landing_policy import LandingPolicy
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.hub.domain.config.apply import (
+    ApplyEntryRefused,
+    ConfigDeclaration,
+    RepositoryDeclaration,
+    StoredConfig,
+)
+from winter_fleet.hub.domain.config.authoring import ConfigAuthoring
+from winter_fleet.hub.domain.config.capabilities import Capability
+from winter_fleet.hub.domain.config.changes import (
+    ChangeContext,
+    ChangeOp,
+    ConfigChange,
+    Door,
+    FieldChange,
+    RecordKind,
+    RecordState,
+)
+from winter_fleet.hub.domain.config.credential_naming import CredentialId, credential_lock
+from winter_fleet.hub.domain.config.credential_resolution import TOKEN_BINDING, CredentialChoice, token_credential_draft
+from winter_fleet.hub.domain.config.credentials import ConfiguredCredential, binding_named
+from winter_fleet.hub.domain.config.errors import ConfigFieldError
+from winter_fleet.hub.domain.config.forge_resolution import ForgeChoice
+from winter_fleet.hub.domain.config.forges import GITHUB_API_BASE, ConfiguredForge, ForgeFields, ForgeId, forge_lock
+from winter_fleet.hub.domain.config.landing_policies import ForgeCapabilityMissing
+from winter_fleet.hub.domain.config.repositories import (
+    ConfiguredRepository,
+    RepositoryDraft,
+    RepositoryEdit,
+    RepositoryFields,
+    RepositoryId,
+)
+from winter_fleet.hub.domain.config.secrets import SecretName
+from winter_fleet.hub.secrets import hub_key_provider
+from winter_fleet.hub.store.internal.credential_record_store import CredentialRecordStore
+from winter_fleet.hub.store.internal.forge_record_store import ForgeRecordStore
+from winter_fleet.hub.store.internal.repository_record_store import RepositoryRecordStore
+from winter_fleet.hub.store.schema import config_changes, repositories
 
 _NOW = datetime(2026, 10, 29, 12, 0, 0, tzinfo=UTC)
 #: Offers every capability.

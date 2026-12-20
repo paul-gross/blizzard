@@ -13,9 +13,6 @@ from typing import NoReturn
 
 import pytest
 
-from blizzard.foundation.event_log import EventLogSeverity
-from blizzard.foundation.instants import iso_utc
-from blizzard.hub.domain.chunk.ports.fence import EpochAdmission
 from tests.support.scaffolding import (
     HubHarness,
     build_hub,
@@ -28,6 +25,9 @@ from tests.support.scaffolding import (
     seed_graph,
     seed_lease,
 )
+from winter_fleet.foundation.event_log import EventLogSeverity
+from winter_fleet.foundation.instants import iso_utc
+from winter_fleet.hub.domain.chunk.ports.fence import EpochAdmission
 
 
 def _events(hub: HubHarness, **params: str | int) -> list[dict[str, object]]:
@@ -368,8 +368,8 @@ def test_chunk_filtered_escalations_do_not_read_other_open_chunks(tmp_path: Path
 def test_noncritical_and_runner_filtered_events_skip_escalation_store(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from blizzard.hub.domain.chunk.live_reads import OpenEscalationReads
     from tests.support.scaffolding import resolve_default_tenant_with
+    from winter_fleet.hub.domain.chunk.live_reads import OpenEscalationReads
 
     hub = build_hub(tmp_path)
 

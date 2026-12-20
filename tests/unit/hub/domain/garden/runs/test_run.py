@@ -13,41 +13,41 @@ from typing import Any, cast
 
 import pytest
 
-from blizzard.foundation.chunk_status import ChunkStatus
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.run_mode import RunMode
-from blizzard.hub.domain.chunk.ingest import IngestConflict
-from blizzard.hub.domain.chunk.live_reads import LiveHolderReads
-from blizzard.hub.domain.chunk.model import (
+from winter_fleet.foundation.chunk_status import ChunkStatus
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.run_mode import RunMode
+from winter_fleet.hub.domain.chunk.ingest import IngestConflict
+from winter_fleet.hub.domain.chunk.live_reads import LiveHolderReads
+from winter_fleet.hub.domain.chunk.model import (
     Chunk,
     HubWorkItem,
     WorkItemAuthor,
     WorkRef,
 )
-from blizzard.hub.domain.chunk.ports.record import IWriteChunkRecordRepository
-from blizzard.hub.domain.chunk.ports.work_refs import work_ref_lock
-from blizzard.hub.domain.garden.findings.model import FindingSet, IReadFindingSetRepository
-from blizzard.hub.domain.garden.routines import (
+from winter_fleet.hub.domain.chunk.ports.record import IWriteChunkRecordRepository
+from winter_fleet.hub.domain.chunk.ports.work_refs import work_ref_lock
+from winter_fleet.hub.domain.garden.findings.model import FindingSet, IReadFindingSetRepository
+from winter_fleet.hub.domain.garden.routines import (
     IReadRoutineRepository,
     IReadRoutineScopeRepository,
     Routine,
     RoutineGraphUnresolvedError,
 )
-from blizzard.hub.domain.garden.run_context import IWriteRunContextRepository, RunContext
-from blizzard.hub.domain.garden.runs.run import (
+from winter_fleet.hub.domain.garden.run_context import IWriteRunContextRepository, RunContext
+from winter_fleet.hub.domain.garden.runs.run import (
     RoutineRetiredError,
     RunService,
     ScopeNotRelatedError,
     ScopeRetiredError,
     compose_charge,
 )
-from blizzard.hub.domain.garden.scopes import IReadScopeRepository, Scope
-from blizzard.hub.domain.graph.model import Graph, IReadGraphRepository
-from blizzard.hub.domain.kernel.locks import HubLock, LockKey
-from blizzard.hub.domain.kernel.transactions import IHubTransactions
-from blizzard.hub.domain.urgency.model import UrgencyId
-from blizzard.hub.domain.urgency.services import MintAhead, TenantDefault
-from blizzard.hub.domain.work_items.ports import IWriteWorkItemRepository
+from winter_fleet.hub.domain.garden.scopes import IReadScopeRepository, Scope
+from winter_fleet.hub.domain.graph.model import Graph, IReadGraphRepository
+from winter_fleet.hub.domain.kernel.locks import HubLock, LockKey
+from winter_fleet.hub.domain.kernel.transactions import IHubTransactions
+from winter_fleet.hub.domain.urgency.model import UrgencyId
+from winter_fleet.hub.domain.urgency.services import MintAhead, TenantDefault
+from winter_fleet.hub.domain.work_items.ports import IWriteWorkItemRepository
 
 _PROJECT = "proj_test"
 _T0 = datetime(2026, 1, 1, tzinfo=UTC)

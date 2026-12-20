@@ -9,14 +9,20 @@ from typing import Any
 
 import pytest
 
-from blizzard.foundation.config_keys import (
+from tests.support.config_inputs import FLAG_REGISTRY, load_host_config
+from tests.support.config_key_documents import document_carrying_every_key
+from tests.support.harness_sections import claude_code, opencode
+from tests.support.host_files import write_minimal_host
+from tests.support.hub_tokens import projected_holding
+from tests.support.runner_fakes import NO_TRACING
+from winter_fleet.foundation.config_keys import (
     OPEN_TABLE,
     ConfigRegistry,
     ConfigView,
     UndeclaredConfigKey,
 )
-from blizzard.runner import host_config
-from blizzard.runner.config import (
+from winter_fleet.runner import host_config
+from winter_fleet.runner.config import (
     DEFAULT_AUTH_SESSION_SECONDS,
     DEFAULT_CONTEXT_SAMPLE_INTERVAL_SECONDS,
     DEFAULT_RUNNER_CEILING_WINDOW_HOURS,
@@ -25,24 +31,18 @@ from blizzard.runner.config import (
     RunnerConfig,
     worker_shell_refusal,
 )
-from blizzard.runner.config_keys import HOST_REGISTRY
-from blizzard.runner.harness.claude_code.transcript_limits import TranscriptLimits
-from blizzard.runner.harness.harness_shared import env_file_text
-from blizzard.runner.host_config import (
+from winter_fleet.runner.config_keys import HOST_REGISTRY
+from winter_fleet.runner.harness.claude_code.transcript_limits import TranscriptLimits
+from winter_fleet.runner.harness.harness_shared import env_file_text
+from winter_fleet.runner.host_config import (
     GRADUATED_WORKSPACE_KEYS,
     RETIRED_KEYS,
     HostConfigError,
     graduated_raw,
     parse,
 )
-from blizzard.runner.host_layout import HostLayout
-from blizzard.runner.hosting.model import HaltedRunner
-from tests.support.config_inputs import FLAG_REGISTRY, load_host_config
-from tests.support.config_key_documents import document_carrying_every_key
-from tests.support.harness_sections import claude_code, opencode
-from tests.support.host_files import write_minimal_host
-from tests.support.hub_tokens import projected_holding
-from tests.support.runner_fakes import NO_TRACING
+from winter_fleet.runner.host_layout import HostLayout
+from winter_fleet.runner.hosting.model import HaltedRunner
 
 _TOKEN = "tok"
 

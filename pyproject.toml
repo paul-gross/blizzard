@@ -1,7 +1,7 @@
 [project]
-name = "blizzard"
+name = "winter-fleet"
 version = "0.6.0"
-description = "Blizzard: the hub, the runner, and the CLI for orchestrating autonomous fleets of coding agents — one repo, one wheel."
+description = "Winter Fleet: the hub, the runner, and the board for orchestrating autonomous fleets of coding agents — one repo, one wheel."
 license = "FSL-1.1-ALv2"
 license-files = ["LICENSE"]
 requires-python = ">=3.12"
@@ -67,7 +67,7 @@ dependencies = [
 ]
 
 # The sqlite/systemd path stays lean by default (`bzh:sql-portable`) — the postgres
-# driver is an opt-in extra, installed as `blizzard[postgres]` by the container image
+# driver is an opt-in extra, installed as `winter-fleet[postgres]` by the container image
 # (packaging/docker/Dockerfile), which is the deployment shape that actually varies
 # the store backend.
 [project.optional-dependencies]
@@ -89,35 +89,37 @@ required-version = ">=0.13,<0.14"
 
 [tool.hatch.build.targets.wheel]
 # The one wheel ships both daemons, the CLI, and the compiled frontend.
-# Everything under src/blizzard rides along, including the embedded frontend
-# assets under src/blizzard/static/{hub,runner} that the CI build fills before
-# `uv build` (see src/blizzard/static/README.md).
-packages = ["src/blizzard"]
+# Everything under src/winter_fleet rides along, including the embedded frontend
+# assets under src/winter_fleet/static/{hub,runner} that the CI build fills before
+# `uv build` (see src/winter_fleet/static/README.md).
+packages = ["src/winter_fleet"]
 # The frontend build output is a wheel-embedded asset CI fills, and those built
 # files are gitignored (only the placeholder index.html is tracked). `artifacts`
 # un-ignores the whole static tree so the real bundles ship in the wheel too. The
 # packaged default workflow graph (YAML + prompt files) rides along too, so
 # a fresh hub mints it with no authoring.
-artifacts = ["src/blizzard/static/**/*", "src/blizzard/hub/graphs/**/*"]
+artifacts = ["src/winter_fleet/static/**/*", "src/winter_fleet/hub/graphs/**/*"]
 # The store-migration tests sit beside the revisions they prove, but they are test code and never ship.
-exclude = ["src/blizzard/*/store/migrations/tests"]
+exclude = ["src/winter_fleet/*/store/migrations/tests"]
 
 # One binary, verbs namespaced by target. The hyphenated aliases are the
 # systemd / `ps` entry points for the daemon `host` personalities.
 [project.scripts]
-blizzard = "blizzard.cli.entry:blizzard"
-blizzard-hub = "blizzard.cli.entry:hub"
-blizzard-runner = "blizzard.cli.entry:runner"
+winter-fleet = "winter_fleet.cli.entry:winter_fleet"
+# The old names of `winter-fleet`.
+blizzard = "winter_fleet.cli.entry:blizzard"
+blizzard-hub = "winter_fleet.cli.entry:hub"
+blizzard-runner = "winter_fleet.cli.entry:runner"
 # OpenAPI export: dumps the hub and runner specs to a stable path. The frontend's
 # openapi-ts client generation and CI's client-drift check both consume it
 # (bzh:generated-client).
-blizzard-export-openapi = "blizzard.tools.openapi:main"
-blizzard-export-contracts = "blizzard.tools.contracts:main"
+winter-fleet-export-openapi = "winter_fleet.tools.openapi:main"
+winter-fleet-export-contracts = "winter_fleet.tools.contracts:main"
 # Holds HEAD's committed surface documents to the supported releases (bzh:released-surface-additive).
-blizzard-compat = "blizzard.tools.compat.cli:main"
+winter-fleet-compat = "winter_fleet.tools.compat.cli:main"
 # Validates the change notes under changes/ (the format is documented in changes/README.md).
-blizzard-change-notes = "blizzard.tools.change_notes.cli:main"
-blizzard-flag-lifecycle = "blizzard.tools.flag_lifecycle:main"
+winter-fleet-change-notes = "winter_fleet.tools.change_notes.cli:main"
+winter-fleet-flag-lifecycle = "winter_fleet.tools.flag_lifecycle:main"
 
 [dependency-groups]
 dev = [
@@ -155,8 +157,8 @@ mutation = [
 testpaths = [
     "tests",
     "exemplars/python/tests",
-    "src/blizzard/hub/store/migrations/tests",
-    "src/blizzard/runner/store/migrations/tests",
+    "src/winter_fleet/hub/store/migrations/tests",
+    "src/winter_fleet/runner/store/migrations/tests",
     "exemplars/python/exemplar/hub/store/migrations/tests",
 ]
 # The exemplar tests import the `exemplar` package beside them and `tests.support.scaffolding`.
@@ -200,8 +202,8 @@ markers = [
 # the first mutmut run — no manual step needed.
 # scripts/mutation.py reads this list and layers each scope's own exclusions on top.
 do_not_mutate = [
-    "src/blizzard/*/store/migrations/versions/*",
-    "src/blizzard/*/store/migrations/tests/*",
+    "src/winter_fleet/*/store/migrations/versions/*",
+    "src/winter_fleet/*/store/migrations/tests/*",
 ]
 # Applied to every mutmut-driven pytest invocation (stats collection and mutant runs
 # alike); scripts/mutation.py layers a per-scope test-selection on top via
@@ -283,8 +285,8 @@ also_copy = [
     "scripts/release-notes.sh",
     "scripts/restated-invariants.json",
     "scripts/verify-release.sh",
-    "src/blizzard/foundation/flags/registry.toml",
-    "src/blizzard/wire/window.toml",
+    "src/winter_fleet/foundation/flags/registry.toml",
+    "src/winter_fleet/wire/window.toml",
     "tests/daemon-env.json",
     "tests/shard-weights.json",
     "tests/fixtures/claude_code_telemetry",
@@ -332,16 +334,16 @@ also_copy = [
     "web/projects/hub/src/app/core/query-keys.ts",
     "web/projects/fleet/src/lib/chunk/chunk-detail/chunk-escalation.ts",
     "web/angular.json",
-    "src/blizzard/hub/system_artifacts/garden/finding-format.md",
-    "src/blizzard/hub/system_artifacts/garden/proposal-format.md",
-    "src/blizzard/hub/system_artifacts/garden/voice.md",
-    "src/blizzard/hub/system_artifacts/review/finding-format.md",
-    "src/blizzard/hub/system_artifacts/review/findings-delivered-format.md",
-    "src/blizzard/runner/harness/prompts",
+    "src/winter_fleet/hub/system_artifacts/garden/finding-format.md",
+    "src/winter_fleet/hub/system_artifacts/garden/proposal-format.md",
+    "src/winter_fleet/hub/system_artifacts/garden/voice.md",
+    "src/winter_fleet/hub/system_artifacts/review/finding-format.md",
+    "src/winter_fleet/hub/system_artifacts/review/findings-delivered-format.md",
+    "src/winter_fleet/runner/harness/prompts",
     "README.md",
     "mise.toml",
-    "src/blizzard/hub/graphs",
-    "src/blizzard/runner/harness/contracts",
+    "src/winter_fleet/hub/graphs",
+    "src/winter_fleet/runner/harness/contracts",
 ]
 
 [tool.pyright]
@@ -349,7 +351,7 @@ include = ["."]
 exclude = [
     "**/node_modules", "**/__pycache__", "**/.*", "mutants",
     "build", "dist", "web/dist", "web/tmp", "web/out-tsc", "web/bazel-out", "web/coverage", "web/typings",
-    "src/blizzard/static/hub", "src/blizzard/static/runner",
+    "src/winter_fleet/static/hub", "src/winter_fleet/static/runner",
 ]
 extraPaths = ["src", "exemplars/python"]
 pythonVersion = "3.12"
@@ -364,23 +366,23 @@ target-version = "py312"
 src = [".", "src", "exemplars/python"]
 # Alembic migration scripts are generated from a template and follow Alembic's
 # own conventions, not ours.
-extend-exclude = ["src/blizzard/*/store/migrations/versions"]
+extend-exclude = ["src/winter_fleet/*/store/migrations/versions"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "C4", "SIM", "RUF", "PLC0414", "TID251"]
 
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
-"blizzard.runner.harness.opencode_v2.transport.UrllibServiceTransport".msg = "A runner command reaches the OpenCode 2 service through its registered transport (bzh:dependency-injection)."
+"winter_fleet.runner.harness.opencode_v2.transport.UrllibServiceTransport".msg = "A runner command reaches the OpenCode 2 service through its registered transport (bzh:dependency-injection)."
 
 [tool.ruff.lint.per-file-ignores]
 # The UrllibServiceTransport ban binds runner command modules only; the adapter area's wiring builds it.
-"!src/blizzard/runner/cli/*.py" = ["TID251"]
+"!src/winter_fleet/runner/cli/*.py" = ["TID251"]
 # Wire models subclass `WireModel`, which ruff cannot see is a pydantic model; pydantic copies a field's mutable default
 # per instance, as ruff's own exemption for `BaseModel` subclasses assumes.
-"src/blizzard/wire/*" = ["RUF012"]
-"src/blizzard/hub/api/me.py" = ["RUF012"]
-"src/blizzard/runner/api/readiness.py" = ["RUF012"]
+"src/winter_fleet/wire/*" = ["RUF012"]
+"src/winter_fleet/hub/api/me.py" = ["RUF012"]
+"src/winter_fleet/runner/api/readiness.py" = ["RUF012"]
 "tests/*" = ["E501", "B008"]
-"src/blizzard/*/store/migrations/tests/*" = ["E501", "B008"]
+"src/winter_fleet/*/store/migrations/tests/*" = ["E501", "B008"]
 "exemplars/python/exemplar/hub/store/migrations/tests/*" = ["E501", "B008"]
-"src/blizzard/*/store/migrations/env.py" = ["E402"]
+"src/winter_fleet/*/store/migrations/env.py" = ["E402"]

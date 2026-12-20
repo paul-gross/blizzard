@@ -9,8 +9,8 @@ from __future__ import annotations
 
 import pytest
 
-from blizzard.hub.domain.graph.model import GraphDoc, NodeDoc
-from blizzard.hub.graphs import PACKAGED
+from winter_fleet.hub.domain.graph.model import GraphDoc, NodeDoc
+from winter_fleet.hub.graphs import PACKAGED
 
 
 def _packaged_graphs() -> list[tuple[str, GraphDoc]]:
@@ -21,7 +21,7 @@ def _packaged_graphs() -> list[tuple[str, GraphDoc]]:
 def _node_prompt_text(node: NodeDoc) -> str:
     """The node's full inlined prompt surface — main prompt, judgement prompt, and every
     choice's `prompt_addendum`. An addendum is a separate inlined surface from the main
-    prompt (`blizzard.hub.graphs.__init__.Inliner`, `ChoiceDoc.prompt_addendum`) and a
+    prompt (`winter_fleet.hub.graphs.__init__.Inliner`, `ChoiceDoc.prompt_addendum`) and a
     worker reads it the same as the rest on the path that routes through it."""
     parts = [node.prompt or ""]
     if node.judgement is not None:

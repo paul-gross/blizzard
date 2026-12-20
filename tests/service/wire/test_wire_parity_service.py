@@ -16,12 +16,6 @@ from pathlib import Path
 import httpx2
 import pytest
 
-from blizzard.foundation.fact_kinds import ESCALATION_RECORDED, QUESTION_ASKED
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.runner.config import RunnerConfig
-from blizzard.runner.environments.repository import EnvBinding
-from blizzard.runner.harness.capability_snapshot import HarnessCapability
-from blizzard.runner.hub.client import ClaimRequest, PushedFact
 from tests.support.fleet_launchers import REPO, runner_config
 from tests.support.fleet_world import mint_world
 from tests.support.mock_fleet import (
@@ -36,6 +30,12 @@ from tests.support.runner_fakes import daemon_store
 from tests.support.runner_join import fleet_headers
 from tests.support.scaffolding import url_of
 from tests.support.standalone import tick_standalone
+from winter_fleet.foundation.fact_kinds import ESCALATION_RECORDED, QUESTION_ASKED
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.runner.config import RunnerConfig
+from winter_fleet.runner.environments.repository import EnvBinding
+from winter_fleet.runner.harness.capability_snapshot import HarnessCapability
+from winter_fleet.runner.hub.client import ClaimRequest, PushedFact
 
 pytestmark = [pytest.mark.service, service_gate]
 
@@ -173,7 +173,7 @@ def test_question_ask_answer_round_trips_through_the_mock_hub() -> None:
 
 def test_the_session_harness_set_reaches_the_real_hub_clients_claim_envelope() -> None:
     """``HttpHubClient.claim_route`` deserializes the mock hub's wire reply into a real
-    :class:`~blizzard.wire.envelope.NodeConfig`; this proves ``session_harnesses`` parses
+    :class:`~winter_fleet.wire.envelope.NodeConfig`; this proves ``session_harnesses`` parses
     off that reply rather than only that the mock's own JSON carries the key."""
     bin_dir = require_mock_fleet()
     with mock_hub(bin_dir) as hub, http_hub_client(url_of(hub)) as client:

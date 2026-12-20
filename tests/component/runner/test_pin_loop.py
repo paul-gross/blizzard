@@ -9,12 +9,6 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.node_steps import ApplyOutcome
-from blizzard.runner.harness.adapter import ResumeHandle, WorkerHandle, WorkerPreamble
-from blizzard.runner.harness.session_settings import SessionSettings
-from blizzard.runner.loop.steps import Advance
-from blizzard.runner.node_steps.submissions import ApplyReply
 from tests.support.pin_runner_loop import (
     _CHOICES,  # pyright: ignore[reportPrivateUsage]
     _HANDLE,  # pyright: ignore[reportPrivateUsage]
@@ -32,6 +26,12 @@ from tests.support.runner_fakes import (
     make_context,
     make_envelope,
 )
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.node_steps import ApplyOutcome
+from winter_fleet.runner.harness.adapter import ResumeHandle, WorkerHandle, WorkerPreamble
+from winter_fleet.runner.harness.session_settings import SessionSettings
+from winter_fleet.runner.loop.steps import Advance
+from winter_fleet.runner.node_steps.submissions import ApplyReply
 
 
 class _RecordingResumeHarness(FakeHarness):

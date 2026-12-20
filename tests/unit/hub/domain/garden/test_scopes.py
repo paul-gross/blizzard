@@ -11,11 +11,11 @@ from typing import Any, cast
 
 import pytest
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.project_colors import ProjectColor
-from blizzard.hub.domain.config.changes import ChangeContext, ChangeOp, ConfigChange, Door, FieldChange, RecordKind
-from blizzard.hub.domain.config.errors import ConfigFieldError, ConfigRevisionConflict
-from blizzard.hub.domain.garden.scopes import (
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.project_colors import ProjectColor
+from winter_fleet.hub.domain.config.changes import ChangeContext, ChangeOp, ConfigChange, Door, FieldChange, RecordKind
+from winter_fleet.hub.domain.config.errors import ConfigFieldError, ConfigRevisionConflict
+from winter_fleet.hub.domain.garden.scopes import (
     IWriteScopeRepository,
     Scope,
     ScopeEdit,
@@ -24,7 +24,7 @@ from blizzard.hub.domain.garden.scopes import (
     ScopeSlug,
     ScopeSlugError,
 )
-from blizzard.hub.domain.projects.model import Project, ProjectId
+from winter_fleet.hub.domain.projects.model import Project, ProjectId
 
 _T0 = datetime(2026, 1, 1, tzinfo=UTC)
 

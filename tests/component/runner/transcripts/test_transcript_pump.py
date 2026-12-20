@@ -12,43 +12,6 @@ from typing import Any
 
 from structlog.testing import capture_logs
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.leases import LeaseClosureReason
-from blizzard.hub.domain.observability.transcripts import RECORD_MAX_BYTES as HUB_RECORD_MAX_BYTES
-from blizzard.runner.harness.adapter import WorkerHandle
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.harness.json_value import JsonValue
-from blizzard.runner.harness.transcript import (
-    IHarnessTranscriptSource,
-    LateToolOutput,
-    NormalizedTurn,
-    SidechainConversation,
-    ToolCall,
-    TranscriptBatch,
-    TranscriptPosition,
-)
-from blizzard.runner.leases.model import NewLease
-from blizzard.runner.lifecycle.attempt import Attempt
-from blizzard.runner.loop.context import LoopConfig, LoopContext
-from blizzard.runner.transcripts.ledger import (
-    BufferedTranscriptDelta,
-    TranscriptSegmentState,
-)
-from blizzard.runner.transcripts.transcript_pump import (
-    ARRAY_SEPARATOR_BYTES,
-    CHUNK_TRANSCRIPT_MAX_BYTES,
-    MAX_BUFFERED_BYTES,
-    PUMP_LEASE_MAX_SECONDS,
-    TRANSCRIPT_RECORD_MAX_BYTES,
-    TranscriptPump,
-    record_envelope,
-    record_overhead,
-    sidechain_wire,
-    tool_wire,
-    turn_wire,
-)
-from blizzard.wire.transcript_segment import TurnSegmentView
 from tests.support.runner_fakes import (
     FIXTURE_RUNNER_ID,
     FakeHarness,
@@ -68,6 +31,43 @@ from tests.support.transcript_batches import (
     normalized_turn,
     transcript_batch,
 )
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.leases import LeaseClosureReason
+from winter_fleet.hub.domain.observability.transcripts import RECORD_MAX_BYTES as HUB_RECORD_MAX_BYTES
+from winter_fleet.runner.harness.adapter import WorkerHandle
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.harness.json_value import JsonValue
+from winter_fleet.runner.harness.transcript import (
+    IHarnessTranscriptSource,
+    LateToolOutput,
+    NormalizedTurn,
+    SidechainConversation,
+    ToolCall,
+    TranscriptBatch,
+    TranscriptPosition,
+)
+from winter_fleet.runner.leases.model import NewLease
+from winter_fleet.runner.lifecycle.attempt import Attempt
+from winter_fleet.runner.loop.context import LoopConfig, LoopContext
+from winter_fleet.runner.transcripts.ledger import (
+    BufferedTranscriptDelta,
+    TranscriptSegmentState,
+)
+from winter_fleet.runner.transcripts.transcript_pump import (
+    ARRAY_SEPARATOR_BYTES,
+    CHUNK_TRANSCRIPT_MAX_BYTES,
+    MAX_BUFFERED_BYTES,
+    PUMP_LEASE_MAX_SECONDS,
+    TRANSCRIPT_RECORD_MAX_BYTES,
+    TranscriptPump,
+    record_envelope,
+    record_overhead,
+    sidechain_wire,
+    tool_wire,
+    turn_wire,
+)
+from winter_fleet.wire.transcript_segment import TurnSegmentView
 
 
 def _cap_share(fraction: float) -> int:

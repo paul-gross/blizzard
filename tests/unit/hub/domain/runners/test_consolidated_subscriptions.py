@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 
-from blizzard.hub.domain.runners.consolidated_subscriptions import (
+from winter_fleet.hub.domain.runners.consolidated_subscriptions import (
     ConsolidatedSubscription,
     SubscriptionMember,
     consolidate,
@@ -13,8 +13,8 @@ from blizzard.hub.domain.runners.consolidated_subscriptions import (
     runner_members,
     tenant_members,
 )
-from blizzard.hub.domain.runners.host import Host, HostUsage
-from blizzard.hub.domain.runners.registration import (
+from winter_fleet.hub.domain.runners.host import Host, HostUsage
+from winter_fleet.hub.domain.runners.registration import (
     CREDENTIAL_LAPSED_CONDITION,
     DeclaredSubscription,
     ExternalSubscriptionUsageWindow,

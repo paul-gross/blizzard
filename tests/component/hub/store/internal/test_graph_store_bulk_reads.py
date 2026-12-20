@@ -14,12 +14,12 @@ from pathlib import Path
 import pytest
 from sqlalchemy import Engine
 
-from blizzard.foundation.node_steps import Executor, JudgedBy, SessionMode
-from blizzard.foundation.store import batching as batching_module
-from blizzard.hub.domain.graph.model import Graph, Node, NodeExecution, graph_name_lock
-from blizzard.hub.store.internal.graph_store import GraphStore
-from blizzard.hub.store.transactions import HubTransactions
 from tests.support.scaffolding import count_queries, hub_store_connections, migrate_to
+from winter_fleet.foundation.node_steps import Executor, JudgedBy, SessionMode
+from winter_fleet.foundation.store import batching as batching_module
+from winter_fleet.hub.domain.graph.model import Graph, Node, NodeExecution, graph_name_lock
+from winter_fleet.hub.store.internal.graph_store import GraphStore
+from winter_fleet.hub.store.transactions import HubTransactions
 
 _T0 = datetime(2026, 1, 1, tzinfo=UTC)
 
@@ -306,9 +306,9 @@ def test_executors_by_node_name_is_one_statement(tmp_path: Path) -> None:
 
 
 def test_is_retired_joins_the_supplied_unit_and_rejects_expired_tokens(tmp_path: Path) -> None:
-    from blizzard.hub.domain.kernel.transactions import TransactionMisuse
-    from blizzard.hub.store.schema import graph_lifecycle_facts
-    from blizzard.hub.store.transactions import HubTransactions, connection_for
+    from winter_fleet.hub.domain.kernel.transactions import TransactionMisuse
+    from winter_fleet.hub.store.schema import graph_lifecycle_facts
+    from winter_fleet.hub.store.transactions import HubTransactions, connection_for
 
     _, engine = migrate_to(tmp_path, "head")
     scoped = hub_store_connections(engine)

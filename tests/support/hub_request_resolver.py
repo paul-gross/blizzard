@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from fastapi import Request
 
-from blizzard.foundation.registry.scopes import Resolver
+from winter_fleet.foundation.registry.scopes import Resolver
 
 #: The ``request.state`` attribute dishka's FastAPI integration resolves through.
 _RESOLVER_STATE = "dishka_container"

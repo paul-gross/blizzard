@@ -16,7 +16,7 @@ from pathlib import Path
 from tests.support.repo_files import repo_root
 
 _REPO_ROOT = repo_root()
-_SRC_DIR = _REPO_ROOT / "src" / "blizzard"
+_SRC_DIR = _REPO_ROOT / "src" / "winter_fleet"
 
 _SEAM_SIZE_LIMIT = 12
 

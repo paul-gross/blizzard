@@ -1,7 +1,7 @@
 """``POST /api/fleet/events``' broadcast side batched across a landed fact batch's
 distinct chunks (component tier) — ``IngestBroadcast.before_ingest``/``publish`` each read
-every touched chunk's state once through :class:`~blizzard.hub.api.chunk_events.ChunkChanged`'s
-and :class:`~blizzard.hub.api.chunk_events.ChunkFrameState`'s plural constructors, rather
+every touched chunk's state once through :class:`~winter_fleet.hub.api.chunk_events.ChunkChanged`'s
+and :class:`~winter_fleet.hub.api.chunk_events.ChunkFrameState`'s plural constructors, rather
 than once per fact. Also pins that the frames this path emits are unchanged, and that the
 non-batch, single-chunk ``ChunkChanged`` call sites keep their own statement counts."""
 
@@ -11,15 +11,15 @@ import json
 from pathlib import Path
 from typing import Any
 
-from blizzard.foundation.hub_event_types import HubEventType
-from blizzard.hub.api.chunk_events import ChunkChanged
-from blizzard.hub.api.chunk_frames import ChunkFrameLoader
-from blizzard.hub.api.ingest_broadcast import IngestBroadcast, pushed_facts
-from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
-from blizzard.hub.domain.execution.facts import FactIngestService
-from blizzard.hub.events.broker import EventBroker
-from blizzard.wire.facts import EscalationRecordedFact, LeaseMintedFact, RunnerFact, RunnerFactBatch
 from tests.support.scaffolding import HubHarness, build_hub, capture_statements, count_queries, emitted_events, ingest
+from winter_fleet.foundation.hub_event_types import HubEventType
+from winter_fleet.hub.api.chunk_events import ChunkChanged
+from winter_fleet.hub.api.chunk_frames import ChunkFrameLoader
+from winter_fleet.hub.api.ingest_broadcast import IngestBroadcast, pushed_facts
+from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
+from winter_fleet.hub.domain.execution.facts import FactIngestService
+from winter_fleet.hub.events.broker import EventBroker
+from winter_fleet.wire.facts import EscalationRecordedFact, LeaseMintedFact, RunnerFact, RunnerFactBatch
 
 _YAML = """
 name: default-delivery

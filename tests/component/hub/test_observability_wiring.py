@@ -7,45 +7,45 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from blizzard.foundation.registry.scopes import ScopeValues
-from blizzard.hub.domain.chunk.ports.work_sources import IWorkAnnotators
-from blizzard.hub.domain.observability.analytics.derivation import (
+from tests.support.scaffolding import HubHarness, add_tenant, build_hub, default_tenant
+from winter_fleet.foundation.registry.scopes import ScopeValues
+from winter_fleet.hub.domain.chunk.ports.work_sources import IWorkAnnotators
+from winter_fleet.hub.domain.observability.analytics.derivation import (
     EventDerivationReconciler,
     EventDerivationService,
     TenantEventDerivation,
 )
-from blizzard.hub.domain.observability.analytics.events import IReadTranscriptEvents, IWriteTranscriptEvents
-from blizzard.hub.domain.observability.analytics.operational import IReadOperationalAnalytics
-from blizzard.hub.domain.observability.analytics.queries import IReadAnalyticsEventQueries
-from blizzard.hub.domain.observability.egress.reset import EgressReset
-from blizzard.hub.domain.observability.env_timeline import EnvTimelineReading, IReadEnvTimelineFacts
-from blizzard.hub.domain.observability.forge_status import (
+from winter_fleet.hub.domain.observability.analytics.events import IReadTranscriptEvents, IWriteTranscriptEvents
+from winter_fleet.hub.domain.observability.analytics.operational import IReadOperationalAnalytics
+from winter_fleet.hub.domain.observability.analytics.queries import IReadAnalyticsEventQueries
+from winter_fleet.hub.domain.observability.egress.reset import EgressReset
+from winter_fleet.hub.domain.observability.env_timeline import EnvTimelineReading, IReadEnvTimelineFacts
+from winter_fleet.hub.domain.observability.forge_status import (
     AnnotationReconciler,
     IReadAnnotatedSources,
     IWriteAnnotatedSources,
     TenantAnnotation,
 )
-from blizzard.hub.domain.observability.hub_events import HubEventLogService, IReadHubEventLog, IWriteHubEventLog
-from blizzard.hub.domain.observability.invariants import HubInvariantCheck, IHubInvariantChecker
-from blizzard.hub.domain.observability.transcripts import (
+from winter_fleet.hub.domain.observability.hub_events import HubEventLogService, IReadHubEventLog, IWriteHubEventLog
+from winter_fleet.hub.domain.observability.invariants import HubInvariantCheck, IHubInvariantChecker
+from winter_fleet.hub.domain.observability.transcripts import (
     IReadTranscriptSegments,
     IWriteTranscriptSegments,
     TranscriptCaps,
     TranscriptIngestService,
 )
-from blizzard.hub.domain.tenancy.teardown import TenantTeardown
-from blizzard.hub.open_tenants import OpenTenants
-from blizzard.hub.store.internal.analytics_event_query_store import AnalyticsEventQueryStore
-from blizzard.hub.store.internal.analytics_operational_store import AnalyticsOperationalStore
-from blizzard.hub.store.internal.env_timeline_store import EnvTimelineStore
-from blizzard.hub.store.internal.forge_annotation_store import ForgeAnnotationStore
-from blizzard.hub.store.internal.hub_event_log_store import HubEventLogStore
-from blizzard.hub.store.internal.invariants import HubInvariants
-from blizzard.hub.store.internal.transcript_event_store import TranscriptEventStore
-from blizzard.hub.store.internal.transcript_segment_store import TranscriptSegmentStore
-from blizzard.hub.tenancy import StoreScope
-from blizzard.hub.work_sources.source import IWorkSourceRegistry
-from tests.support.scaffolding import HubHarness, add_tenant, build_hub, default_tenant
+from winter_fleet.hub.domain.tenancy.teardown import TenantTeardown
+from winter_fleet.hub.open_tenants import OpenTenants
+from winter_fleet.hub.store.internal.analytics_event_query_store import AnalyticsEventQueryStore
+from winter_fleet.hub.store.internal.analytics_operational_store import AnalyticsOperationalStore
+from winter_fleet.hub.store.internal.env_timeline_store import EnvTimelineStore
+from winter_fleet.hub.store.internal.forge_annotation_store import ForgeAnnotationStore
+from winter_fleet.hub.store.internal.hub_event_log_store import HubEventLogStore
+from winter_fleet.hub.store.internal.invariants import HubInvariants
+from winter_fleet.hub.store.internal.transcript_event_store import TranscriptEventStore
+from winter_fleet.hub.store.internal.transcript_segment_store import TranscriptSegmentStore
+from winter_fleet.hub.tenancy import StoreScope
+from winter_fleet.hub.work_sources.source import IWorkSourceRegistry
 
 # The services hold what they were built over privately; reading it is the only way to see it is shared.
 # pyright: reportPrivateUsage=false

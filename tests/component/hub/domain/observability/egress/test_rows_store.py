@@ -8,13 +8,18 @@ from pathlib import Path
 
 import sqlalchemy as sa
 
-from blizzard.hub.domain.observability.egress.rows import AttributedUsage, ExportedInvocation, ExportedStep, step_row
-from blizzard.hub.domain.observability.tracing.steps import StepKind, identify_steps
-from blizzard.hub.domain.observability.tracing.summary import summarize_step
-from blizzard.hub.store import schema as s
 from tests.support import trace_fixtures as fx
 from tests.support.scaffolding import HubHarness, ingest, stamp
 from tests.support.trace_hub import claim, pass_build, trace_hub, trace_store
+from winter_fleet.hub.domain.observability.egress.rows import (
+    AttributedUsage,
+    ExportedInvocation,
+    ExportedStep,
+    step_row,
+)
+from winter_fleet.hub.domain.observability.tracing.steps import StepKind, identify_steps
+from winter_fleet.hub.domain.observability.tracing.summary import summarize_step
+from winter_fleet.hub.store import schema as s
 
 SENTINELS = {
     "ask": "SENTINEL-ask-text",

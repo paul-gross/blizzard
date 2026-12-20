@@ -9,13 +9,6 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.fact_kinds import ESCALATION_RECORDED, EVENT_RECORDED
-from blizzard.runner.harness.adapter import WorkerHandle
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.leases.model import NewLease
-from blizzard.runner.loop.steps import Reap
 from tests.support.paused import (
     _CHOICES,  # pyright: ignore[reportPrivateUsage]
     _NOW,  # pyright: ignore[reportPrivateUsage]
@@ -34,6 +27,13 @@ from tests.support.runner_fakes import (
 )
 from tests.support.runner_mint import new_mint
 from tests.support.takeover_unit import record_ask_in_unit, record_takeover_in_unit
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.fact_kinds import ESCALATION_RECORDED, EVENT_RECORDED
+from winter_fleet.runner.harness.adapter import WorkerHandle
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.leases.model import NewLease
+from winter_fleet.runner.loop.steps import Reap
 
 _LIMIT = 30
 _PAST = _NOW + timedelta(seconds=_LIMIT + 1)

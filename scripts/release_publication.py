@@ -35,10 +35,10 @@ def client_files() -> list[str]:
 def original_files(version: str) -> list[str]:
     wheel_version = version.replace("-rc.", "rc")
     return [
-        f"blizzard-{wheel_version}-py3-none-any.whl",
-        f"blizzard-{version}-requirements.txt",
-        f"blizzard-{version}-requirements-pg.txt",
-        f"blizzard-{version}.spdx.json",
+        f"winter_fleet-{wheel_version}-py3-none-any.whl",
+        f"winter-fleet-{version}-requirements.txt",
+        f"winter-fleet-{version}-requirements-pg.txt",
+        f"winter-fleet-{version}.spdx.json",
         f"blizzard-hub-{version}-image.txt",
         f"blizzard-hub-{version}-linux-amd64.spdx.json",
         f"blizzard-hub-{version}-linux-arm64.spdx.json",

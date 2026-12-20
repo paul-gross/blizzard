@@ -8,11 +8,11 @@ from pathlib import Path
 import pytest
 from sqlalchemy import Engine, insert
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.store import batching
-from blizzard.hub.store import schema as s
-from blizzard.hub.store.internal.chunk_artifacts_store import ChunkArtifactsStore
 from tests.support.scaffolding import hub_store_connections, migrate_to, seed_chunk, seed_graph, stamp
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.store import batching
+from winter_fleet.hub.store import schema as s
+from winter_fleet.hub.store.internal.chunk_artifacts_store import ChunkArtifactsStore
 
 _T0 = datetime(2026, 1, 1, tzinfo=UTC)
 

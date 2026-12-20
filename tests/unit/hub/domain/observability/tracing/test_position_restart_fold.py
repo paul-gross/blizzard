@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from blizzard.foundation.migration_source import MigrationSource
-from blizzard.hub.domain.observability.tracing.facts import TracedMigration, TracedRestart
-from blizzard.hub.domain.observability.tracing.position import movement_arrivals, position_at
 from tests.support import trace_fixtures as fx
+from winter_fleet.foundation.migration_source import MigrationSource
+from winter_fleet.hub.domain.observability.tracing.facts import TracedMigration, TracedRestart
+from winter_fleet.hub.domain.observability.tracing.position import movement_arrivals, position_at
 
 
 def _cross_graph_restart(from_node: str | None = "g1-review"):

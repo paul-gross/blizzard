@@ -12,49 +12,49 @@ snapshots:
       start: 12
       end: 28
   ? |
-    from blizzard.runner.cli.runtime import read_host_stores
+    from winter_fleet.runner.cli.runtime import read_host_stores
   : labels:
     - source: read_host_stores
       style: primary
-      start: 40
-      end: 56
-    - source: from blizzard.runner.cli.runtime import read_host_stores
+      start: 44
+      end: 60
+    - source: from winter_fleet.runner.cli.runtime import read_host_stores
       style: secondary
       start: 0
-      end: 56
+      end: 60
   ? |
-    from blizzard.runner.composition import (
+    from winter_fleet.runner.composition import (
         host_command,
         seeded_records,
     )
   : labels:
     - source: seeded_records
       style: primary
-      start: 64
-      end: 78
+      start: 68
+      end: 82
     - source: |-
-        from blizzard.runner.composition import (
+        from winter_fleet.runner.composition import (
             host_command,
             seeded_records,
         )
       style: secondary
       start: 0
-      end: 81
+      end: 85
   ? |
-    from blizzard.runner.composition import build_host_read_stores as build
+    from winter_fleet.runner.composition import build_host_read_stores as build
   : labels:
     - source: build_host_read_stores
       style: primary
-      start: 40
-      end: 62
-    - source: from blizzard.runner.composition import build_host_read_stores as build
+      start: 44
+      end: 66
+    - source: from winter_fleet.runner.composition import build_host_read_stores as build
       style: secondary
       start: 0
-      end: 71
+      end: 75
     - source: build_host_read_stores as build
       style: secondary
-      start: 40
-      end: 71
+      start: 44
+      end: 75
   ? |
     stores = composition.build_read_stores(engine, errors=errors)
   : labels:

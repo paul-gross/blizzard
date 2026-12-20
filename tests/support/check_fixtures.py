@@ -2,12 +2,12 @@
 
 from pathlib import Path
 
-from blizzard.runner.environments.checks import CheckTarget, ICheckInspection
-from blizzard.runner.environments.internal.winter_provider import WinterWorkspaceProvider
-from blizzard.runner.environments.provider import WorktreeTarget
 from tests.support.child_launch import env_git
 from tests.support.child_launch import inspection as local_inspection
 from tests.support.winter_provider_fakes import FakeGit, FakeWinter
+from winter_fleet.runner.environments.checks import CheckTarget, ICheckInspection
+from winter_fleet.runner.environments.internal.winter_provider import WinterWorkspaceProvider
+from winter_fleet.runner.environments.provider import WorktreeTarget
 
 ORIGIN = "git@FORGE.example:prefix/org/repo.git"
 TARGET = CheckTarget(

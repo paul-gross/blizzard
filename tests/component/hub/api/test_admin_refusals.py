@@ -9,19 +9,6 @@ from typing import Any
 import httpx2
 from pydantic import BaseModel
 
-from blizzard.auth_core import Role
-from blizzard.hub.config import AUTH_MODE_OAUTH
-from blizzard.wire import config as config_wire
-from blizzard.wire import forge as forge_wire
-from blizzard.wire import graph as graph_wire
-from blizzard.wire import invitation as invitation_wire
-from blizzard.wire import project as project_wire
-from blizzard.wire import repository as repository_wire
-from blizzard.wire import secret as secret_wire
-from blizzard.wire import tenant as tenant_wire
-from blizzard.wire import user as user_wire
-from blizzard.wire import work_source as work_source_wire
-from blizzard.wire.cadence import REVISION_CONFLICT, RevisionConflictProblem
 from tests.support.refusal_observation import declared_refusal_mismatches
 from tests.support.scaffolding import (
     HubHarness,
@@ -32,6 +19,19 @@ from tests.support.scaffolding import (
     seed_session,
     seed_user,
 )
+from winter_fleet.auth_core import Role
+from winter_fleet.hub.config import AUTH_MODE_OAUTH
+from winter_fleet.wire import config as config_wire
+from winter_fleet.wire import forge as forge_wire
+from winter_fleet.wire import graph as graph_wire
+from winter_fleet.wire import invitation as invitation_wire
+from winter_fleet.wire import project as project_wire
+from winter_fleet.wire import repository as repository_wire
+from winter_fleet.wire import secret as secret_wire
+from winter_fleet.wire import tenant as tenant_wire
+from winter_fleet.wire import user as user_wire
+from winter_fleet.wire import work_source as work_source_wire
+from winter_fleet.wire.cadence import REVISION_CONFLICT, RevisionConflictProblem
 
 
 def _hub_admin_headers(hub: HubHarness) -> dict[str, str]:

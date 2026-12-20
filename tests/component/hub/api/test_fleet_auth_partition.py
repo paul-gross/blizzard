@@ -12,9 +12,9 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from blizzard.hub.domain.runners.registration import IReadRunnerRegistry
 from tests.support.hub_request_auth import bearer, seed_enrolled
 from tests.support.scaffolding import build_hub, seed_runner
+from winter_fleet.hub.domain.runners.registration import IReadRunnerRegistry
 
 # A valid runner token succeeds on a fleet verb
 # --------------------------------------------------------------------------- #

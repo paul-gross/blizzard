@@ -14,27 +14,28 @@ from typing import Any, cast
 
 import pytest
 
-from blizzard.foundation.clock import IClock, IMonotonicClock
-from blizzard.foundation.registry.scopes import OwnedChild
-from blizzard.foundation.trace_export.exporter import ITraceExporter
-from blizzard.runner import composition, edge_wiring
-from blizzard.runner.cli.runtime import host_tick_driver
-from blizzard.runner.composition import (
+from tests.support.host_runner_graph import FakeResume, FakeWiring
+from winter_fleet.foundation.clock import IClock, IMonotonicClock
+from winter_fleet.foundation.registry.scopes import OwnedChild
+from winter_fleet.foundation.trace_export.exporter import ITraceExporter
+from winter_fleet.runner import composition, edge_wiring
+from winter_fleet.runner.cli.runtime import host_tick_driver
+from winter_fleet.runner.composition import (
     HostProcess,
     RunnerCompose,
 )
-from blizzard.runner.config import RunnerConfig
-from blizzard.runner.harness.binding_selection import BindingSelection
-from blizzard.runner.harness.bundle import BundleSnapshot
-from blizzard.runner.host_config import BuiltRunner, HostConfig
-from blizzard.runner.host_root import HostRoot, OpenedHost
-from blizzard.runner.host_root import open_host as open_production_host
-from blizzard.runner.host_settings_reader import HostSettingsInForce
-from blizzard.runner.hosting.model import (
+from winter_fleet.runner.config import RunnerConfig
+from winter_fleet.runner.harness.binding_selection import BindingSelection
+from winter_fleet.runner.harness.bundle import BundleSnapshot
+from winter_fleet.runner.host_config import BuiltRunner, HostConfig
+from winter_fleet.runner.host_root import HostRoot, OpenedHost
+from winter_fleet.runner.host_root import open_host as open_production_host
+from winter_fleet.runner.host_settings_reader import HostSettingsInForce
+from winter_fleet.runner.hosting.model import (
     RunnerProcess,
     StartupNote,
 )
-from blizzard.runner.hosting.ports import (
+from winter_fleet.runner.hosting.ports import (
     IAdmittedRunners,
     IHostRunnerHub,
     IReadRunnerNames,
@@ -42,18 +43,17 @@ from blizzard.runner.hosting.ports import (
     IWriteAdmittedHubToken,
     IWriteHostedRunnerRepository,
 )
-from blizzard.runner.hosting.reconcile import (
+from winter_fleet.runner.hosting.reconcile import (
     HostRunnerRoster,
     start_runner,
 )
-from blizzard.runner.hosting.service import HostedRunnerService
-from blizzard.runner.hub.sealed_tokens import HubTokens
-from blizzard.runner.loop.periodic_pass_driver import PeriodicPassDriver
-from blizzard.runner.loop.step_passes import HostPassStepper
-from blizzard.runner.loop.wake import WakeSignals
-from blizzard.runner.settings.authoring import HostSettingsApplication
-from blizzard.runner.transactions import IHostTransactions
-from tests.support.host_runner_graph import FakeResume, FakeWiring
+from winter_fleet.runner.hosting.service import HostedRunnerService
+from winter_fleet.runner.hub.sealed_tokens import HubTokens
+from winter_fleet.runner.loop.periodic_pass_driver import PeriodicPassDriver
+from winter_fleet.runner.loop.step_passes import HostPassStepper
+from winter_fleet.runner.loop.wake import WakeSignals
+from winter_fleet.runner.settings.authoring import HostSettingsApplication
+from winter_fleet.runner.transactions import IHostTransactions
 
 
 def host_runners(host: HostProcess) -> tuple[RunnerProcess, ...]:
@@ -101,7 +101,7 @@ def build_host_process(
 ) -> HostProcess:
     """The host ``host`` declares, and each of ``runners`` composed over it in a child of its own under the options a
     boot would compose it with; closing the host closes them. ``host_options`` are
-    :func:`~blizzard.runner.composition.build_host_process`'s."""
+    :func:`~winter_fleet.runner.composition.build_host_process`'s."""
     process = composition.build_host_process(host, environ=environ, **host_options)
     compose = _compose(runners, bundles, selections, publish_bundles, environ, trace_exporter)
     try:
@@ -206,7 +206,7 @@ def serving_root(
 
 def start_on(root: HostRoot[FakeWiring, FakeResume], built: BuiltRunner) -> RunnerProcess:
     """``built`` started on ``root`` as a reconcile starts one — its child opened and its runner composed and placed —
-    and never served. Raises :class:`~blizzard.runner.hosting.ports.RunnerStartFailed`."""
+    and never served. Raises :class:`~winter_fleet.runner.hosting.ports.RunnerStartFailed`."""
     start = cast("IRunnerStart[FakeWiring, FakeResume]", _QuietStart())
     live = start_runner(built, start, root.runners).live
     _remember_child(live.runner, live.child)

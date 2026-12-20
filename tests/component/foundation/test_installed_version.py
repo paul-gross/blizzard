@@ -10,7 +10,7 @@ from pathlib import Path
 
 def test_editable_install_reports_source_train() -> None:
     output = subprocess.check_output(
-        [sys.executable, "-c", "import blizzard; print(blizzard.__version__)"], text=True
+        [sys.executable, "-c", "import winter_fleet; print(winter_fleet.__version__)"], text=True
     ).strip()
     assert output == "0.7.0.dev0"
 
@@ -33,7 +33,7 @@ def test_source_wheel_reports_its_distribution_version(tmp_path: Path) -> None:
         capture_output=True,
         text=True,
     )
-    code = "import blizzard; from importlib.metadata import version; print(blizzard.__version__); print(version('blizzard'))"
+    code = "import winter_fleet; from importlib.metadata import version; print(winter_fleet.__version__); print(version('winter-fleet'))"
     result = subprocess.check_output([str(python), "-I", "-c", code], text=True).splitlines()
     with (root / "pyproject.toml").open("rb") as file:
         expected = tomllib.load(file)["project"]["version"]

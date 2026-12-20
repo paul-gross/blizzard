@@ -11,18 +11,22 @@ from types import SimpleNamespace
 import click
 import pytest
 
-from blizzard.cli.collaborators import CliCollaborators
-from blizzard.foundation.clock import SystemClock, SystemMonotonicClock
-from blizzard.runner.cli.runtime import InitCollaborators, publish_runner_bundle
-from blizzard.runner.config import RunnerConfig
-from blizzard.runner.harness.autonomy import Autonomy
-from blizzard.runner.harness.bundle import HarnessBundleError, HarnessComposition
-from blizzard.runner.harness.internal.bundle_publisher import published_snapshot
-from blizzard.runner.harness.internal.committed_corpus import CommittedCorpus
-from blizzard.runner.harness.internal.process_launcher import ProcessLauncher
-from blizzard.runner.harness.json_value import JsonValue
-from blizzard.runner.harness.opencode.adapter import OpenCodeAdapter
-from blizzard.runner.harness.opencode.bundle import (
+from tests.support.child_launch import CHILDREN, version_probe
+from tests.support.config_inputs import init_host
+from tests.support.harness_sections import opencode, sections, with_claude_code
+from tests.support.runner_fakes import NO_TRACING, FakeProbe
+from winter_fleet.cli.collaborators import CliCollaborators
+from winter_fleet.foundation.clock import SystemClock, SystemMonotonicClock
+from winter_fleet.runner.cli.runtime import InitCollaborators, publish_runner_bundle
+from winter_fleet.runner.config import RunnerConfig
+from winter_fleet.runner.harness.autonomy import Autonomy
+from winter_fleet.runner.harness.bundle import HarnessBundleError, HarnessComposition
+from winter_fleet.runner.harness.internal.bundle_publisher import published_snapshot
+from winter_fleet.runner.harness.internal.committed_corpus import CommittedCorpus
+from winter_fleet.runner.harness.internal.process_launcher import ProcessLauncher
+from winter_fleet.runner.harness.json_value import JsonValue
+from winter_fleet.runner.harness.opencode.adapter import OpenCodeAdapter
+from winter_fleet.runner.harness.opencode.bundle import (
     ambient_plugin_sources,
     check_ambient_plugins,
     compose,
@@ -32,13 +36,9 @@ from blizzard.runner.harness.opencode.bundle import (
     plugin_identity,
     plugins,
 )
-from blizzard.runner.harness.opencode.declaration import OPENCODE_DECLARATION
-from blizzard.runner.harness.opencode.section import OpenCodeSection
-from blizzard.runner.harness.wiring import HarnessSections, first_bindings, publish_harness_bundle, shared_inputs
-from tests.support.child_launch import CHILDREN, version_probe
-from tests.support.config_inputs import init_host
-from tests.support.harness_sections import opencode, sections, with_claude_code
-from tests.support.runner_fakes import NO_TRACING, FakeProbe
+from winter_fleet.runner.harness.opencode.declaration import OPENCODE_DECLARATION
+from winter_fleet.runner.harness.opencode.section import OpenCodeSection
+from winter_fleet.runner.harness.wiring import HarnessSections, first_bindings, publish_harness_bundle, shared_inputs
 
 _COLLABORATORS = InitCollaborators.http(CliCollaborators.production().client_factory)
 

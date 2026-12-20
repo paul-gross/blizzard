@@ -2,8 +2,13 @@
 
 from datetime import UTC, datetime
 
-from blizzard.hub.api.analytics import EventScopeFilters, OperationalScopeFilters, ScopeFilters, operational_criteria
-from blizzard.hub.domain.projects.model import ProjectId
+from winter_fleet.hub.api.analytics import (
+    EventScopeFilters,
+    OperationalScopeFilters,
+    ScopeFilters,
+    operational_criteria,
+)
+from winter_fleet.hub.domain.projects.model import ProjectId
 
 
 def test_event_criteria_normalizes_non_default_scope_instants() -> None:

@@ -10,12 +10,12 @@ from typing import Any
 import pytest
 import sqlalchemy as sa
 
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.hub import composition as hub_composition
-from blizzard.hub.config import HubConfig
-from blizzard.hub.store import schema as hub_schema
-from blizzard.runner.store.internal import host_infrastructure
 from tests.support.scaffolding import stamp
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.hub import composition as hub_composition
+from winter_fleet.hub.config import HubConfig
+from winter_fleet.hub.store import schema as hub_schema
+from winter_fleet.runner.store.internal import host_infrastructure
 
 
 @dataclass

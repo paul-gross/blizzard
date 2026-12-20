@@ -6,9 +6,9 @@ from __future__ import annotations
 
 import pytest
 
-from blizzard.runner.cli import runner as runner_group
 from tests.support.work_items_proxy import CHUNK
 from tests.support.worker_http import bind_stubs
+from winter_fleet.runner.cli import runner as runner_group
 
 
 class _FakeLocalResponse:

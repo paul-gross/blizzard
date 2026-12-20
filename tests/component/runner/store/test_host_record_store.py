@@ -10,15 +10,15 @@ from pathlib import Path
 import pytest
 import sqlalchemy as sa
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.host_record_kind import RecordKind
-from blizzard.foundation.settings_record.refusals import SettingsRevisionConflict
-from blizzard.runner.host_records.model import HostRecord, RecordActor, RecordExists, RecordWrite
-from blizzard.runner.store import schema
-from blizzard.runner.store.internal.host_record_store import HostSubscriptionStore, HostWorkspaceStore
-from blizzard.runner.store.internal.host_settings_store import HostSettingsStore
 from tests.support.runner_fakes import make_store
 from tests.support.runner_units import host_records_unit
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.host_record_kind import RecordKind
+from winter_fleet.foundation.settings_record.refusals import SettingsRevisionConflict
+from winter_fleet.runner.host_records.model import HostRecord, RecordActor, RecordExists, RecordWrite
+from winter_fleet.runner.store import schema
+from winter_fleet.runner.store.internal.host_record_store import HostSubscriptionStore, HostWorkspaceStore
+from winter_fleet.runner.store.internal.host_settings_store import HostSettingsStore
 
 _AT = datetime(2026, 11, 20, tzinfo=UTC)
 _BY = RecordActor(actor="ada", door="api", at=_AT)

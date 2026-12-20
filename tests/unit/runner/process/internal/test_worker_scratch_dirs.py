@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 import pytest
 
-from blizzard.runner.process.internal.worker_scratch_dirs import WorkerScratchDirs
+from winter_fleet.runner.process.internal.worker_scratch_dirs import WorkerScratchDirs
 
 
 def test_path_is_rooted_and_keyed_on_lease_id(tmp_path: Path) -> None:
@@ -154,7 +154,7 @@ def test_reservation_survives_missing_payload_and_sweep_is_owned(tmp_path: Path)
 def test_interrupted_deletion_retains_record(tmp_path: Path, monkeypatch: object) -> None:
     dirs = WorkerScratchDirs(str(tmp_path), "rn_1111ABCD")
     path = Path(dirs.ensure("lease_1111WXYZ"))
-    with patch("blizzard.runner.process.internal.worker_scratch_dirs.shutil.rmtree", side_effect=OSError):
+    with patch("winter_fleet.runner.process.internal.worker_scratch_dirs.shutil.rmtree", side_effect=OSError):
         dirs.remove("lease_1111WXYZ")
     assert not path.exists()
     assert dirs.path("lease_1111WXYZ") == str(path)
@@ -199,7 +199,7 @@ def test_missing_payload_is_recreated_and_removed(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize("after_publish", [False, True])
 def test_recreation_interruption_recovers(tmp_path: Path, after_publish: bool) -> None:
-    from blizzard.runner.process.internal import worker_scratch_dirs as scratch
+    from winter_fleet.runner.process.internal import worker_scratch_dirs as scratch
 
     dirs = WorkerScratchDirs(str(tmp_path), "rn_1111ABCD")
     path = Path(dirs.ensure("lease_1111WXYZ"))
@@ -223,7 +223,7 @@ def test_recreation_interruption_recovers(tmp_path: Path, after_publish: bool) -
 
 
 def test_recreation_does_not_readopt_displaced_payload_after_interruption(tmp_path: Path) -> None:
-    from blizzard.runner.process.internal import worker_scratch_dirs as scratch
+    from winter_fleet.runner.process.internal import worker_scratch_dirs as scratch
 
     dirs = WorkerScratchDirs(str(tmp_path), "rn_1111ABCD")
     path = Path(dirs.ensure("lease_1111WXYZ"))
@@ -258,7 +258,7 @@ def test_deletion_resumes_after_marker_is_removed(tmp_path: Path) -> None:
         Path(target, ".owner").unlink()
         raise OSError("interrupted")
 
-    with patch("blizzard.runner.process.internal.worker_scratch_dirs.shutil.rmtree", interrupt):
+    with patch("winter_fleet.runner.process.internal.worker_scratch_dirs.shutil.rmtree", interrupt):
         dirs.remove("lease_1111WXYZ")
     tombstones = list((tmp_path / ".owners" / "r-abcd").glob(".deleting-*"))
     assert len(tombstones) == 1 and (tombstones[0] / "data").exists()
@@ -273,7 +273,7 @@ def test_deletion_resumes_after_marker_is_removed(tmp_path: Path) -> None:
 def test_deletion_resumes_after_proof_before_rename(tmp_path: Path) -> None:
     dirs = WorkerScratchDirs(str(tmp_path), "rn_1111ABCD")
     path = Path(dirs.ensure("lease_1111WXYZ"))
-    with patch("blizzard.runner.process.internal.worker_scratch_dirs.os.rename", side_effect=OSError("crash")):
+    with patch("winter_fleet.runner.process.internal.worker_scratch_dirs.os.rename", side_effect=OSError("crash")):
         dirs.remove("lease_1111WXYZ")
     assert path.exists()
     assert WorkerScratchDirs(str(tmp_path), "rn_1111ABCD").sweep_orphans(set(), strict=True) == 1
@@ -283,7 +283,7 @@ def test_deletion_resumes_after_proof_before_rename(tmp_path: Path) -> None:
 def test_deletion_refuses_replaced_payload_after_proof(tmp_path: Path) -> None:
     dirs = WorkerScratchDirs(str(tmp_path), "rn_1111ABCD")
     path = Path(dirs.ensure("lease_1111WXYZ"))
-    with patch("blizzard.runner.process.internal.worker_scratch_dirs.os.rename", side_effect=OSError("crash")):
+    with patch("winter_fleet.runner.process.internal.worker_scratch_dirs.os.rename", side_effect=OSError("crash")):
         dirs.remove("lease_1111WXYZ")
     path.rename(path.with_name("displaced"))
     path.mkdir()
@@ -295,7 +295,7 @@ def test_deletion_refuses_replaced_payload_after_proof(tmp_path: Path) -> None:
 def test_deletion_refuses_replaced_tombstone(tmp_path: Path) -> None:
     dirs = WorkerScratchDirs(str(tmp_path), "rn_1111ABCD")
     path = Path(dirs.ensure("lease_1111WXYZ"))
-    with patch("blizzard.runner.process.internal.worker_scratch_dirs.shutil.rmtree", side_effect=OSError("crash")):
+    with patch("winter_fleet.runner.process.internal.worker_scratch_dirs.shutil.rmtree", side_effect=OSError("crash")):
         dirs.remove("lease_1111WXYZ")
     tombstone = next((tmp_path / ".owners" / "r-abcd").glob(".deleting-*"))
     tombstone.rename(path)
@@ -307,7 +307,7 @@ def test_deletion_refuses_replaced_tombstone(tmp_path: Path) -> None:
 
 def test_interrupted_creation_keeps_published_reservation(tmp_path: Path) -> None:
     dirs = WorkerScratchDirs(str(tmp_path), "rn_1111ABCD")
-    from blizzard.runner.process.internal import worker_scratch_dirs as scratch
+    from winter_fleet.runner.process.internal import worker_scratch_dirs as scratch
 
     original = scratch._publish_directory  # pyright: ignore[reportPrivateUsage]
 
@@ -341,7 +341,7 @@ def test_interrupted_deletion_after_payload_removal_is_recoverable(tmp_path: Pat
 
 
 def test_ownership_directory_synced_before_payload_creation(tmp_path: Path) -> None:
-    import blizzard.runner.process.internal.worker_scratch_dirs as scratch
+    import winter_fleet.runner.process.internal.worker_scratch_dirs as scratch
 
     events: list[tuple[str, Path]] = []
     sync, publish = scratch._sync_directory, scratch._publish_directory  # pyright: ignore[reportPrivateUsage]

@@ -70,8 +70,8 @@ uv run python -m tests.support.aggregate_census
 # Regenerate the committed specs and fail on any difference. The frontend's
 # openapi-ts client is generated from these; keeping them exact is what makes
 # client drift impossible by construction.
-step "OpenAPI spec drift: blizzard-export-openapi + git diff openapi/"
-uv run blizzard-export-openapi --out-dir openapi >/dev/null
+step "OpenAPI spec drift: winter-fleet-export-openapi + git diff openapi/"
+uv run winter-fleet-export-openapi --out-dir openapi >/dev/null
 if ! git diff --quiet -- openapi/; then
   echo "ERROR: openapi/ differs from what's staged (working tree vs index, not vs the last commit)." >&2
   echo "        Run 'mise run export-openapi', then 'git add openapi/' to stage the regenerated specs." >&2
@@ -82,8 +82,8 @@ echo "OK: committed OpenAPI specs match the exporter."
 
 # --- Contract document drift --------------------------------------------------
 # Regenerate the committed store schema documents and fail on any difference.
-step "contract drift: blizzard-export-contracts + git diff contracts/"
-uv run blizzard-export-contracts --out-dir contracts >/dev/null
+step "contract drift: winter-fleet-export-contracts + git diff contracts/"
+uv run winter-fleet-export-contracts --out-dir contracts >/dev/null
 if ! git diff --quiet -- contracts/; then
   echo "ERROR: contracts/ differs from what's staged (working tree vs index, not vs the last commit)." >&2
   echo "        Run 'mise run export-contracts', then 'git add contracts/' to stage the regenerated documents." >&2

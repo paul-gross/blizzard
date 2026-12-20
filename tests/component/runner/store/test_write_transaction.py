@@ -10,8 +10,8 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.runner.store.scoped import RunnerStoreConnections
 from tests.support.runner_fakes import make_store
+from winter_fleet.runner.store.scoped import RunnerStoreConnections
 
 # Long enough that two deferred units would both read before either writes.
 _HOLD = 0.3

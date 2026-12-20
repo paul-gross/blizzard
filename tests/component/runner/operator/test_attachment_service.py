@@ -8,17 +8,17 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.runner.leases.model import Lease, NewLease
-from blizzard.runner.leases.worker_lease import WorkerLease
-from blizzard.runner.operator.attachments import (
+from tests.support.runner_fakes import FakeArtifactChecker, SqlAlchemyRunnerStore, make_store
+from tests.support.runner_mint import new_mint
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.runner.leases.model import Lease, NewLease
+from winter_fleet.runner.leases.worker_lease import WorkerLease
+from winter_fleet.runner.operator.attachments import (
     AttachmentEmpty,
     AttachmentFormatRefused,
     AttachmentOnClosedLease,
     AttachmentService,
 )
-from tests.support.runner_fakes import FakeArtifactChecker, SqlAlchemyRunnerStore, make_store
-from tests.support.runner_mint import new_mint
 
 _NOW = datetime(2026, 7, 19, 12, 0, 0, tzinfo=UTC)
 _LEASE = Lease(

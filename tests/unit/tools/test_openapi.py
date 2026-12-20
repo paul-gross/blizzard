@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from blizzard.tools.openapi import export
+from winter_fleet.tools.openapi import export
 
 
 def test_export_writes_both_specs(tmp_path: Path) -> None:

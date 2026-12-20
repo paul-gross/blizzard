@@ -1,10 +1,10 @@
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.runner.harness.binary_identity import BinaryIdentity
-from blizzard.runner.harness.binding_selection import CachedVersionProbe
-from blizzard.runner.harness.capability_snapshot import BinaryVersionCache, HarnessVersionCache
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.runner.harness.binary_identity import BinaryIdentity
+from winter_fleet.runner.harness.binding_selection import CachedVersionProbe
+from winter_fleet.runner.harness.capability_snapshot import BinaryVersionCache, HarnessVersionCache
 
 
 class Identities:

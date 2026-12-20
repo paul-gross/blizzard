@@ -10,10 +10,6 @@ from typing import Any
 
 import pytest
 
-from blizzard.auth_core import Role
-from blizzard.hub.domain.urgency.model import UrgencyId
-from blizzard.hub.store import schema as s
-from blizzard.hub.store.internal.urgency_chunks_store import UrgencyChunksStore
 from tests.support.scaffolding import (
     HubHarness,
     build_hub,
@@ -25,6 +21,10 @@ from tests.support.scaffolding import (
     seed_session,
     seed_user,
 )
+from winter_fleet.auth_core import Role
+from winter_fleet.hub.domain.urgency.model import UrgencyId
+from winter_fleet.hub.store import schema as s
+from winter_fleet.hub.store.internal.urgency_chunks_store import UrgencyChunksStore
 
 _PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 24
 

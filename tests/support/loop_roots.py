@@ -8,41 +8,41 @@ from typing import Any
 
 import pytest
 
-from blizzard.foundation.clock import IClock, IMonotonicClock
-from blizzard.foundation.platform_tracing.handle import IPlatformTracing
-from blizzard.foundation.platform_tracing.tracer import IPlatformTracer
-from blizzard.foundation.registry.scopes import OwnedChild, Resolver
-from blizzard.runner.cli import runtime as cli_runtime
-from blizzard.runner.cli import tick_stopped
-from blizzard.runner.composition import (
+from tests.support.composed_host import remember_child, runner_child, runner_get
+from winter_fleet.foundation.clock import IClock, IMonotonicClock
+from winter_fleet.foundation.platform_tracing.handle import IPlatformTracing
+from winter_fleet.foundation.platform_tracing.tracer import IPlatformTracer
+from winter_fleet.foundation.registry.scopes import OwnedChild, Resolver
+from winter_fleet.runner.cli import runtime as cli_runtime
+from winter_fleet.runner.cli import tick_stopped
+from winter_fleet.runner.composition import (
     HostProcess,
     RunnerHarnessKey,
 )
-from blizzard.runner.config import RunnerConfig
-from blizzard.runner.environments.workspaces import HostWorkspaces
-from blizzard.runner.harness.harness_set import HarnessSet, HarnessSets
-from blizzard.runner.host_config import BuiltRunner
-from blizzard.runner.host_settings_reader import HostSettingsReader
-from blizzard.runner.hosting.model import (
+from winter_fleet.runner.config import RunnerConfig
+from winter_fleet.runner.environments.workspaces import HostWorkspaces
+from winter_fleet.runner.harness.harness_set import HarnessSet, HarnessSets
+from winter_fleet.runner.host_config import BuiltRunner
+from winter_fleet.runner.host_settings_reader import HostSettingsReader
+from winter_fleet.runner.hosting.model import (
     RunnerProcess,
 )
-from blizzard.runner.hosting.ports import (
+from winter_fleet.runner.hosting.ports import (
     IRunnerDrivers,
 )
-from blizzard.runner.hub.held_token import HubTokenHolder
-from blizzard.runner.loop import context as loop
-from blizzard.runner.loop.wake import WakeSignals
-from blizzard.runner.loop_wiring import (
+from winter_fleet.runner.hub.held_token import HubTokenHolder
+from winter_fleet.runner.loop import context as loop
+from winter_fleet.runner.loop.wake import WakeSignals
+from winter_fleet.runner.loop_wiring import (
     IVerifiableHubClient,
     LoopContextFactory,
     RunnerStepper,
     loop_context_factory,
 )
-from blizzard.runner.settings_reader import RunnerSettingsReader
-from blizzard.runner.stores import RunnerStores
-from blizzard.runner.tracing.platform import identity_stamp
-from blizzard.runner.tracing.sweep import LeaseTraceSweep
-from tests.support.composed_host import remember_child, runner_child, runner_get
+from winter_fleet.runner.settings_reader import RunnerSettingsReader
+from winter_fleet.runner.stores import RunnerStores
+from winter_fleet.runner.tracing.platform import identity_stamp
+from winter_fleet.runner.tracing.sweep import LeaseTraceSweep
 
 #: An override :func:`stepper_of` leaves to the runner's child.
 _CHILDS: Any = object()

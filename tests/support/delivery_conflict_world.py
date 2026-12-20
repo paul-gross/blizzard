@@ -4,15 +4,6 @@ from __future__ import annotations
 
 from typing import TypedDict, Unpack, cast
 
-from blizzard.foundation.artifacts import ArtifactKind
-from blizzard.foundation.ids import Id, IdPrefix
-from blizzard.hub.documents import YAML_CODEC
-from blizzard.hub.domain.artifact.model import StoredArtifact
-from blizzard.hub.domain.chunk.model import WorkRef, decide_close_enqueue
-from blizzard.hub.domain.chunk.ports.fence import EpochAdmission
-from blizzard.hub.domain.chunk.ports.movement import IReadChunkMovementRepository, IWriteChunkMovementRepository
-from blizzard.hub.forge.landing import Check, Mergeability
-from blizzard.hub.graphs import PACKAGED
 from tests.support.github_double import GitHubDouble, forge_holding
 from tests.support.scaffolding import (
     HubHarness,
@@ -21,6 +12,15 @@ from tests.support.scaffolding import (
     make_ready,
     pointer_token,
 )
+from winter_fleet.foundation.artifacts import ArtifactKind
+from winter_fleet.foundation.ids import Id, IdPrefix
+from winter_fleet.hub.documents import YAML_CODEC
+from winter_fleet.hub.domain.artifact.model import StoredArtifact
+from winter_fleet.hub.domain.chunk.model import WorkRef, decide_close_enqueue
+from winter_fleet.hub.domain.chunk.ports.fence import EpochAdmission
+from winter_fleet.hub.domain.chunk.ports.movement import IReadChunkMovementRepository, IWriteChunkMovementRepository
+from winter_fleet.hub.forge.landing import Check, Mergeability
+from winter_fleet.hub.graphs import PACKAGED
 
 _COMMIT = "c" * 40
 

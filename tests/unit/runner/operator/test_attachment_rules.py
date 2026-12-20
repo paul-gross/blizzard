@@ -6,9 +6,9 @@ from datetime import UTC, datetime
 
 import pytest
 
-from blizzard.runner.leases.model import Lease
-from blizzard.runner.leases.worker_lease import WorkerLease
-from blizzard.runner.operator.attachments import (
+from winter_fleet.runner.leases.model import Lease
+from winter_fleet.runner.leases.worker_lease import WorkerLease
+from winter_fleet.runner.operator.attachments import (
     AttachmentEmpty,
     AttachmentOnClosedLease,
     AttachmentTooLate,

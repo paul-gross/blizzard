@@ -9,12 +9,12 @@ from datetime import UTC, datetime
 
 import pytest
 
-from blizzard.foundation.project_colors import ProjectColor
-from blizzard.foundation.urgency_retire_refusal import UrgencyRetireRefusal
-from blizzard.hub.domain.config.changes import ChangeContext, ChangeOp, Door, RecordKind
-from blizzard.hub.domain.config.errors import ConfigFieldError, ConfigRevisionConflict
-from blizzard.hub.domain.urgency.mark import ICON_MAX_BYTES, IconMediaType, IconShape, UrgencyMarkConflict
-from blizzard.hub.domain.urgency.model import (
+from winter_fleet.foundation.project_colors import ProjectColor
+from winter_fleet.foundation.urgency_retire_refusal import UrgencyRetireRefusal
+from winter_fleet.hub.domain.config.changes import ChangeContext, ChangeOp, Door, RecordKind
+from winter_fleet.hub.domain.config.errors import ConfigFieldError, ConfigRevisionConflict
+from winter_fleet.hub.domain.urgency.mark import ICON_MAX_BYTES, IconMediaType, IconShape, UrgencyMarkConflict
+from winter_fleet.hub.domain.urgency.model import (
     Urgency,
     UrgencyEdit,
     UrgencyId,
@@ -30,8 +30,8 @@ from blizzard.hub.domain.urgency.model import (
     require_slug_free,
     retire_refusal,
 )
-from blizzard.hub.domain.urgency.order import Placed, UrgencyOrder, UrgencyOrderIncomplete, order_change
-from blizzard.hub.domain.urgency.settings import TenantSettings
+from winter_fleet.hub.domain.urgency.order import Placed, UrgencyOrder, UrgencyOrderIncomplete, order_change
+from winter_fleet.hub.domain.urgency.settings import TenantSettings
 
 _AT = datetime(2026, 11, 8, 9, 0, tzinfo=UTC)
 _CTX = ChangeContext(actor="usr_op", door=Door.API)

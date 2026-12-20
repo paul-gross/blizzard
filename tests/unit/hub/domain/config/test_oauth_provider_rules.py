@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from blizzard.hub.domain.config.oauth_providers import (
+from winter_fleet.hub.domain.config.oauth_providers import (
     ProvidersOrphaned,
     orphaned_providers,
     require_providers_configured,

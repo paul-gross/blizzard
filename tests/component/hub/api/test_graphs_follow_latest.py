@@ -9,10 +9,6 @@ from pathlib import Path
 
 import httpx2
 
-from blizzard.foundation.migration_source import MigrationSource
-from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
-from blizzard.hub.domain.graph.model import IReadGraphRepository
-from blizzard.hub.store.schema import artifacts, graph_policy_facts
 from tests.support.scaffolding import (
     HubHarness,
     build_hub,
@@ -21,6 +17,10 @@ from tests.support.scaffolding import (
     pointer_token,
     report_lease,
 )
+from winter_fleet.foundation.migration_source import MigrationSource
+from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
+from winter_fleet.hub.domain.graph.model import IReadGraphRepository
+from winter_fleet.hub.store.schema import artifacts, graph_policy_facts
 
 _POINTER = {"source": "default", "ref": "9"}
 

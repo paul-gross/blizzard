@@ -8,18 +8,18 @@ import json
 
 import pytest
 
-from blizzard.runner.harness.admission import version_admitted
-from blizzard.runner.harness.internal.committed_corpus import CommittedCorpus
-from blizzard.runner.harness.json_value import JsonObject, JsonValue
-from blizzard.runner.harness.opencode_v2.shapes import Message, parse_message, parse_part
-from blizzard.runner.harness.opencode_v2.transcript.normalizer import (
+from winter_fleet.runner.harness.admission import version_admitted
+from winter_fleet.runner.harness.internal.committed_corpus import CommittedCorpus
+from winter_fleet.runner.harness.json_value import JsonObject, JsonValue
+from winter_fleet.runner.harness.opencode_v2.shapes import Message, parse_message, parse_part
+from winter_fleet.runner.harness.opencode_v2.transcript.normalizer import (
     is_open,
     late_outputs,
     message_turns,
     shippable,
     spawned_children,
 )
-from blizzard.runner.harness.opencode_v2.version import ADMITTED_OPENCODE_V2_RANGE
+from winter_fleet.runner.harness.opencode_v2.version import ADMITTED_OPENCODE_V2_RANGE
 
 _CORPUS = CommittedCorpus()
 _VERSIONS = sorted(v for v in _CORPUS.versions("opencode") if version_admitted(v, ADMITTED_OPENCODE_V2_RANGE))

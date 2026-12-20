@@ -9,14 +9,14 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from blizzard.foundation.registry.internal.overrides import OverrideSet
-from blizzard.foundation.registry.internal.recording import RecordingRegistry
-from blizzard.runner.api.app_roles import SessionSecret
-from blizzard.runner.api.federation import FederationSettings
-from blizzard.runner.auth.hub_auth_mode import IHubAuthMode
-from blizzard.runner.auth.session import CookieNames
-from blizzard.runner.config import RunnerConfig
 from tests.support.registry_overrides import owned_ref
+from winter_fleet.foundation.registry.internal.overrides import OverrideSet
+from winter_fleet.foundation.registry.internal.recording import RecordingRegistry
+from winter_fleet.runner.api.app_roles import SessionSecret
+from winter_fleet.runner.api.federation import FederationSettings
+from winter_fleet.runner.auth.hub_auth_mode import IHubAuthMode
+from winter_fleet.runner.auth.session import CookieNames
+from winter_fleet.runner.config import RunnerConfig
 
 
 @dataclass

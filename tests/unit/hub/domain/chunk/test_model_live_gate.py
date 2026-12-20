@@ -6,8 +6,8 @@ from dataclasses import replace
 
 import pytest
 
-from blizzard.hub.domain.chunk.model import DecisionFact
 from tests.support.completion_facts import AT_BUILD, decision_fact
+from winter_fleet.hub.domain.chunk.model import DecisionFact
 
 
 @pytest.mark.parametrize("order", [("dec_1", "dec_2"), ("dec_2", "dec_1")])

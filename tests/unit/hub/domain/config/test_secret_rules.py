@@ -10,10 +10,10 @@ from datetime import UTC, datetime
 
 import pytest
 
-from blizzard.foundation.secrets.sealing import SealedSecret, SealedValue, stale_seals, uncovered_key_ids
-from blizzard.foundation.secrets.value import SecretValue, SecretValueBlank
-from blizzard.hub.domain.config.changes import RecordKind, RecordRef
-from blizzard.hub.domain.config.secrets import (
+from winter_fleet.foundation.secrets.sealing import SealedSecret, SealedValue, stale_seals, uncovered_key_ids
+from winter_fleet.foundation.secrets.value import SecretValue, SecretValueBlank
+from winter_fleet.hub.domain.config.changes import RecordKind, RecordRef
+from winter_fleet.hub.domain.config.secrets import (
     KeysUncovered,
     SecretMetadata,
     SecretReferenced,

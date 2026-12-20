@@ -10,10 +10,6 @@ import pytest
 import sqlalchemy as sa
 from sqlalchemy import event
 
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.hub.store import schema
-from blizzard.hub.store.errors import HubStoreConnections
-from blizzard.hub.tenancy import HUB_SCOPED_OPTION
 from tests.support.scaffolding import (
     default_tenant,
     hub_level_connections,
@@ -22,6 +18,10 @@ from tests.support.scaffolding import (
     migrated_hub_at,
     stamp,
 )
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.hub.store import schema
+from winter_fleet.hub.store.errors import HubStoreConnections
+from winter_fleet.hub.tenancy import HUB_SCOPED_OPTION
 
 _T0 = datetime(2026, 1, 1, tzinfo=UTC)
 

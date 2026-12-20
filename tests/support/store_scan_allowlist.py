@@ -9,49 +9,49 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from blizzard.hub.auth.hub_admins import IReadHubAdminRepository
-from blizzard.hub.auth.invitations import IReadInvitationRepository
-from blizzard.hub.auth.memberships import IReadMembershipRepository
-from blizzard.hub.domain.cadence.ports import IReadCadenceCorpus
-from blizzard.hub.domain.chunk.ports.decisions import IReadChunkDecisionsRepository
-from blizzard.hub.domain.chunk.ports.delivery import IReadChunkDeliveryRepository
-from blizzard.hub.domain.chunk.ports.dependencies import IReadChunkDependenciesRepository
-from blizzard.hub.domain.chunk.ports.escalations import IReadChunkEscalationsRepository
-from blizzard.hub.domain.chunk.ports.events import IReadChunkEventsRepository
-from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
-from blizzard.hub.domain.chunk.ports.questions import IReadChunkQuestionsRepository
-from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
-from blizzard.hub.domain.chunk.ports.route import IReadChunkRouteRepository
-from blizzard.hub.domain.chunk.ports.work_refs import IReadChunkWorkRefsRepository, IReadWorkRefsCorpus
-from blizzard.hub.domain.config.carry_over import IReadConfigImports
-from blizzard.hub.domain.config.changes import IReadConfigChanges
-from blizzard.hub.domain.config.credentials import IReadCredentialRepository
-from blizzard.hub.domain.delivery.ports.flows import IReadFlowLinesCorpus, IReadFlowViews
-from blizzard.hub.domain.garden.findings.model import IReadFindingRepository
-from blizzard.hub.domain.garden.findings.trend import IReadGardenTrendRepository
-from blizzard.hub.domain.garden.proposals.model import IReadGardenProposalRepository
-from blizzard.hub.domain.graph.model import IReadNodeExecutors
-from blizzard.hub.domain.observability.analytics.derivation import IReadDerivationCorpus
-from blizzard.hub.domain.observability.analytics.events import IReadTranscriptEvents
-from blizzard.hub.domain.observability.analytics.operational import IReadOperationalAnalytics
-from blizzard.hub.domain.observability.analytics.queries import IReadAnalyticsEventQueries
-from blizzard.hub.domain.observability.forge_status import IReadAnnotatedSources
-from blizzard.hub.domain.observability.hub_events import IReadHubEventLog
-from blizzard.hub.domain.observability.tracing.repository import IReadTraceStatus, IReadTraceSteps
-from blizzard.hub.domain.tenancy.administration import IReadTenantDirectory
-from blizzard.hub.domain.work_items.closure import IReadCloseIntentCorpus
-from blizzard.hub.open_tenants import IReadOpenTenants
-from blizzard.hub.settings.model import IReadHubSettingsAdmin
-from blizzard.runner.environments.recovery import IReadBindingRecoveryRepository
-from blizzard.runner.host_records.ports import IReadHostRecordRepository
-from blizzard.runner.hosting.ports import IReadHostedRunnerRepository, IReadRunnerNames
-from blizzard.runner.hosting.roster import IReadHostRoster
-from blizzard.runner.hub.outbound_buffer import IReadOutboundRepository
-from blizzard.runner.hub.sealed_tokens import IReadHubTokenRepository
-from blizzard.runner.leases.chunk_hold import IReadChunkHolds
-from blizzard.runner.settings.ports import IReadHostPassSnapshot, IReadHostSettings, IReadRunnerSettings
-from blizzard.runner.tracing.repository import IReadLeaseTraceCursor
-from blizzard.runner.transcripts.ledger import IReadTranscriptLedgerRepository
+from winter_fleet.hub.auth.hub_admins import IReadHubAdminRepository
+from winter_fleet.hub.auth.invitations import IReadInvitationRepository
+from winter_fleet.hub.auth.memberships import IReadMembershipRepository
+from winter_fleet.hub.domain.cadence.ports import IReadCadenceCorpus
+from winter_fleet.hub.domain.chunk.ports.decisions import IReadChunkDecisionsRepository
+from winter_fleet.hub.domain.chunk.ports.delivery import IReadChunkDeliveryRepository
+from winter_fleet.hub.domain.chunk.ports.dependencies import IReadChunkDependenciesRepository
+from winter_fleet.hub.domain.chunk.ports.escalations import IReadChunkEscalationsRepository
+from winter_fleet.hub.domain.chunk.ports.events import IReadChunkEventsRepository
+from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
+from winter_fleet.hub.domain.chunk.ports.questions import IReadChunkQuestionsRepository
+from winter_fleet.hub.domain.chunk.ports.record import IReadChunkRecordRepository
+from winter_fleet.hub.domain.chunk.ports.route import IReadChunkRouteRepository
+from winter_fleet.hub.domain.chunk.ports.work_refs import IReadChunkWorkRefsRepository, IReadWorkRefsCorpus
+from winter_fleet.hub.domain.config.carry_over import IReadConfigImports
+from winter_fleet.hub.domain.config.changes import IReadConfigChanges
+from winter_fleet.hub.domain.config.credentials import IReadCredentialRepository
+from winter_fleet.hub.domain.delivery.ports.flows import IReadFlowLinesCorpus, IReadFlowViews
+from winter_fleet.hub.domain.garden.findings.model import IReadFindingRepository
+from winter_fleet.hub.domain.garden.findings.trend import IReadGardenTrendRepository
+from winter_fleet.hub.domain.garden.proposals.model import IReadGardenProposalRepository
+from winter_fleet.hub.domain.graph.model import IReadNodeExecutors
+from winter_fleet.hub.domain.observability.analytics.derivation import IReadDerivationCorpus
+from winter_fleet.hub.domain.observability.analytics.events import IReadTranscriptEvents
+from winter_fleet.hub.domain.observability.analytics.operational import IReadOperationalAnalytics
+from winter_fleet.hub.domain.observability.analytics.queries import IReadAnalyticsEventQueries
+from winter_fleet.hub.domain.observability.forge_status import IReadAnnotatedSources
+from winter_fleet.hub.domain.observability.hub_events import IReadHubEventLog
+from winter_fleet.hub.domain.observability.tracing.repository import IReadTraceStatus, IReadTraceSteps
+from winter_fleet.hub.domain.tenancy.administration import IReadTenantDirectory
+from winter_fleet.hub.domain.work_items.closure import IReadCloseIntentCorpus
+from winter_fleet.hub.open_tenants import IReadOpenTenants
+from winter_fleet.hub.settings.model import IReadHubSettingsAdmin
+from winter_fleet.runner.environments.recovery import IReadBindingRecoveryRepository
+from winter_fleet.runner.host_records.ports import IReadHostRecordRepository
+from winter_fleet.runner.hosting.ports import IReadHostedRunnerRepository, IReadRunnerNames
+from winter_fleet.runner.hosting.roster import IReadHostRoster
+from winter_fleet.runner.hub.outbound_buffer import IReadOutboundRepository
+from winter_fleet.runner.hub.sealed_tokens import IReadHubTokenRepository
+from winter_fleet.runner.leases.chunk_hold import IReadChunkHolds
+from winter_fleet.runner.settings.ports import IReadHostPassSnapshot, IReadHostSettings, IReadRunnerSettings
+from winter_fleet.runner.tracing.repository import IReadLeaseTraceCursor
+from winter_fleet.runner.transcripts.ledger import IReadTranscriptLedgerRepository
 
 #: The ceiling an allow-list entry's declared row bound must never exceed.
 ROW_THRESHOLD = 200
@@ -183,10 +183,10 @@ _OPEN_SEGMENTS_REASON = (
 
 # The legacy-config import runs once per hub, offline, by an operator — never on a serving path.
 _ONE_SHOT_IMPORT_REASON = (
-    "read only by `blizzard hub config import-legacy`, an offline verb an operator runs once per hub."
+    "read only by `winter-fleet hub config import-legacy`, an offline verb an operator runs once per hub."
 )
 
-# Points at the "Deliberately unindexed" comment near `asks` in src/blizzard/runner/store/schema.py (`bzh:one-prose-home`).
+# Points at the "Deliberately unindexed" comment near `asks` in src/winter_fleet/runner/store/schema.py (`bzh:one-prose-home`).
 _SCHEMA_520_REASON = (
     "schema.py's own 'Deliberately unindexed (issue #520)' comment beside `asks`: "
     "near-empty by design, so a scan beats an index's upkeep."
@@ -331,7 +331,7 @@ RUNNER_ALLOWED_SCANS: list[Allowance] = [
         200,
         "the host holds one row per subscription it ever declared, a handful by lifetime",
     ),
-    # --- the named six (src/blizzard/runner/store/schema.py, beside `asks`) --------------------------------
+    # --- the named six (src/winter_fleet/runner/store/schema.py, beside `asks`) --------------------------------
     TableWideAllowance("asks", 50, _SCHEMA_520_REASON),
     TableWideAllowance("park_facts", 50, _SCHEMA_520_REASON),
     TableWideAllowance("park_resumes", 50, _SCHEMA_520_REASON),

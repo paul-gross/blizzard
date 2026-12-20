@@ -8,9 +8,9 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from blizzard.foundation.node_steps import Executor, JudgedBy, SessionMode
-from blizzard.hub.domain.graph.model import Choice, Graph, Node
-from blizzard.hub.domain.observability.env_timeline import (
+from winter_fleet.foundation.node_steps import Executor, JudgedBy, SessionMode
+from winter_fleet.hub.domain.graph.model import Choice, Graph, Node
+from winter_fleet.hub.domain.observability.env_timeline import (
     LEASE_SLACK,
     MAX_WINDOW,
     ChunkTimelineFacts,

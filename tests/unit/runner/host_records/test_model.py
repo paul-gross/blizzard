@@ -5,10 +5,10 @@ from __future__ import annotations
 
 import pytest
 
-from blizzard.foundation.host_record_kind import RecordKind
-from blizzard.foundation.settings_record.refusals import SettingsInvalid, SettingsRevisionConflict
-from blizzard.foundation.settings_record.vocabulary import Entry, FieldChange
-from blizzard.runner.host_records.model import HostRecord, HostRecordsSnapshot, RecordFactOp
+from winter_fleet.foundation.host_record_kind import RecordKind
+from winter_fleet.foundation.settings_record.refusals import SettingsInvalid, SettingsRevisionConflict
+from winter_fleet.foundation.settings_record.vocabulary import Entry, FieldChange
+from winter_fleet.runner.host_records.model import HostRecord, HostRecordsSnapshot, RecordFactOp
 
 _WORKSPACE = HostRecord(
     RecordKind.WORKSPACE, "ws-a", revision=3, settings={"root": "/srv/a", "provider": "basic", "max_environments": 2}

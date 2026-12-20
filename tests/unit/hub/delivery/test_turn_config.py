@@ -7,13 +7,13 @@ from typing import cast
 
 import pytest
 
-from blizzard.foundation.flags import FlagRegistry
-from blizzard.hub.config import HubConfig
-from blizzard.hub.config_keys import HUB_REGISTRY
-from blizzard.hub.delivery.flow_turn import TurnRunner
-from blizzard.hub.domain.delivery.flows import Submission, Turn
-from blizzard.hub.settings.footing import HubSettingsFooting
-from blizzard.hub.settings.pass_config import bind_pass_config, current_pass_config
+from winter_fleet.foundation.flags import FlagRegistry
+from winter_fleet.hub.config import HubConfig
+from winter_fleet.hub.config_keys import HUB_REGISTRY
+from winter_fleet.hub.delivery.flow_turn import TurnRunner
+from winter_fleet.hub.domain.delivery.flows import Submission, Turn
+from winter_fleet.hub.settings.footing import HubSettingsFooting
+from winter_fleet.hub.settings.pass_config import bind_pass_config, current_pass_config
 
 
 async def test_turn_binds_fresh_config_and_restores_parent(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

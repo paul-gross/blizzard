@@ -7,8 +7,8 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from blizzard.foundation.runner_connection import RunnerConnection
-from blizzard.hub.domain.runners.host import (
+from winter_fleet.foundation.runner_connection import RunnerConnection
+from winter_fleet.hub.domain.runners.host import (
     HOST_VERBS,
     Host,
     HostHoldsRoutes,
@@ -26,12 +26,12 @@ from blizzard.hub.domain.runners.host import (
     RunnerNotUnderHost,
     origins_of,
 )
-from blizzard.hub.domain.runners.registration import (
+from winter_fleet.hub.domain.runners.registration import (
     DeclaredSubscription,
     RunnerRegistration,
     RunnerRetired,
 )
-from blizzard.hub.domain.runners.route import Route
+from winter_fleet.hub.domain.runners.route import Route
 
 _T0 = datetime(2026, 1, 1, tzinfo=UTC)
 _AT = datetime(2026, 2, 1, tzinfo=UTC)

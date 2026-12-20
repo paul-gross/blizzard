@@ -1,4 +1,4 @@
-"""``src/blizzard/runner/process/child_env.py`` — the one runner-spawned-child env builder (unit).
+"""``src/winter_fleet/runner/process/child_env.py`` — the one runner-spawned-child env builder (unit).
 
 ``bzh:worker-env-allowlist``: never a full ``os.environ`` copy, and the ``PATH``
 composition ``[worker] path_prepend`` adds."""
@@ -7,8 +7,8 @@ from __future__ import annotations
 
 import pytest
 
-from blizzard.runner.harness.harness_shared import env_file_text
-from blizzard.runner.process.child_env import AllowlistedEnv
+from winter_fleet.runner.harness.harness_shared import env_file_text
+from winter_fleet.runner.process.child_env import AllowlistedEnv
 
 
 def test_empty_prepend_leaves_the_daemons_path_unchanged(monkeypatch: pytest.MonkeyPatch) -> None:

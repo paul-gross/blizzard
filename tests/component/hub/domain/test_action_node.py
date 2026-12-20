@@ -8,13 +8,6 @@ from typing import cast
 
 import sqlalchemy as sa
 
-from blizzard.foundation.instants import iso_utc
-from blizzard.hub.domain.chunk.model import decide_close_enqueue
-from blizzard.hub.domain.chunk.ports.fence import EpochAdmission
-from blizzard.hub.domain.chunk.ports.movement import IReadChunkMovementRepository, IWriteChunkMovementRepository
-from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
-from blizzard.hub.domain.graph.model import IReadGraphRepository
-from blizzard.hub.store import schema as s
 from tests.support.chunk_units import chunk_unit
 from tests.support.scaffolding import (
     build_hub,
@@ -23,6 +16,13 @@ from tests.support.scaffolding import (
     pointer_token,
     report_lease,
 )
+from winter_fleet.foundation.instants import iso_utc
+from winter_fleet.hub.domain.chunk.model import decide_close_enqueue
+from winter_fleet.hub.domain.chunk.ports.fence import EpochAdmission
+from winter_fleet.hub.domain.chunk.ports.movement import IReadChunkMovementRepository, IWriteChunkMovementRepository
+from winter_fleet.hub.domain.chunk.ports.record import IReadChunkRecordRepository
+from winter_fleet.hub.domain.graph.model import IReadGraphRepository
+from winter_fleet.hub.store import schema as s
 
 # Component — hub-advance re-drives a chunk waiting at a node naming an action
 

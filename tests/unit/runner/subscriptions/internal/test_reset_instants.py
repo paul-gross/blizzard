@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from blizzard.runner.subscriptions.internal.reset_instants import reset_instant
+from winter_fleet.runner.subscriptions.internal.reset_instants import reset_instant
 
 _T = datetime(2026, 8, 1, 18, 0, 0, tzinfo=UTC)
 _BAD_NUMBERS: list[object] = [

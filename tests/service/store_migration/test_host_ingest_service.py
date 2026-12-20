@@ -1,7 +1,7 @@
 """A host that ingested a colliding runner resumes both (service tier): two host directories each hold one runner
 whose store collides with the other's — the same outbound and transcript ``seq``s, the same ``route_tokens`` chunk
 id, the same ``graph_artifacts`` key, and the same workspace id under another root — each with a held lease, a lease
-parked on a question, and an outbound backlog above the mock hub's mark. ``blizzard-runner ingest --workspace-id``
+parked on a question, and an outbound backlog above the mock hub's mark. ``winter-fleet runner ingest --workspace-id``
 moves one into the other's host, which then starts: both runners resume every lease, and the hub applies every
 backlog fact above each runner's mark. Run with ``BLIZZARD_SERVICE=1``."""
 
@@ -17,14 +17,12 @@ from typing import Any
 import httpx2
 import pytest
 
-from blizzard.foundation.runner_token_names import HOST_TOKEN_VARIABLE, hub_token_variable
-from blizzard.runner.hub.internal.token_file import HubTokenFile
 from tests.support.config_inputs import load_host_config
 from tests.support.fleet_launchers import await_http, terminate
 from tests.support.host_files import init_runner_environment, state_tick_seconds, write_host_file
 from tests.support.hub_tokens import seal_runner_token
 from tests.support.mock_fleet import mock_hub, poll_until, require_mock_fleet, service_gate
-from tests.support.runner_join import RUNNER_BIN, JoinedRunner, runner_spawn_env
+from tests.support.runner_join import RUNNER_COMMAND, JoinedRunner, runner_spawn_env
 from tests.support.runner_store_sql import insert as insert_rows
 from tests.support.runner_store_sql import select, utc_text
 from tests.support.scaffolding import (
@@ -36,6 +34,8 @@ from tests.support.scaffolding import (
     spawn_daemon,
     url_of,
 )
+from winter_fleet.foundation.runner_token_names import HOST_TOKEN_VARIABLE, hub_token_variable
+from winter_fleet.runner.hub.internal.token_file import HubTokenFile
 
 pytestmark = [pytest.mark.service, service_gate]
 
@@ -208,7 +208,7 @@ def test_a_host_that_ingested_a_colliding_runner_resumes_both_and_delivers_each_
 
         ingested = subprocess.run(
             [
-                str(RUNNER_BIN),
+                *RUNNER_COMMAND,
                 "ingest",
                 str(there),
                 "--runner",
@@ -240,7 +240,7 @@ def test_a_host_that_ingested_a_colliding_runner_resumes_both_and_delivers_each_
         assert HubTokenFile.of(here, hub_token_variable(_MOVING)).held() == ""
         assert HubTokenFile.of(there, hub_token_variable(_MOVING)).held() == ""
         invariants = subprocess.run(
-            [str(Path(sys.executable).parent / "blizzard"), "dev", "check-invariants", "--runner-dir", str(here)],
+            [str(Path(sys.executable).parent / "winter-fleet"), "dev", "check-invariants", "--runner-dir", str(here)],
             capture_output=True,
             text=True,
             env=runner_spawn_env(hub_url),

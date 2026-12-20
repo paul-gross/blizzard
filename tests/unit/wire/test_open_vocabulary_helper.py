@@ -4,14 +4,14 @@ from __future__ import annotations
 
 from pydantic import TypeAdapter
 
-from blizzard.foundation.cadence_anchor import CadenceAnchor
-from blizzard.foundation.landing_policy import LandingPolicy
-from blizzard.foundation.unrecognized import Unrecognized
-from blizzard.foundation.wait_kinds import WaitKind
-from blizzard.wire.cadence import CadenceView
-from blizzard.wire.chunk import PendingView
-from blizzard.wire.flow_submissions import CapturedLandingTermsView
-from blizzard.wire.vocabulary import open_value
+from winter_fleet.foundation.cadence_anchor import CadenceAnchor
+from winter_fleet.foundation.landing_policy import LandingPolicy
+from winter_fleet.foundation.unrecognized import Unrecognized
+from winter_fleet.foundation.wait_kinds import WaitKind
+from winter_fleet.wire.cadence import CadenceView
+from winter_fleet.wire.chunk import PendingView
+from winter_fleet.wire.flow_submissions import CapturedLandingTermsView
+from winter_fleet.wire.vocabulary import open_value
 
 
 def test_open_value_reads_an_enum_member_and_an_unknown_name() -> None:

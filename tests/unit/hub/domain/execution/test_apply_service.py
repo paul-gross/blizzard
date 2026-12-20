@@ -15,41 +15,6 @@ from typing import Any, cast
 
 import pytest
 
-from blizzard.foundation.artifacts import ArtifactKind
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.migration_source import MigrationSource
-from blizzard.foundation.node_steps import ApplyOutcome, Executor
-from blizzard.hub.domain.chunk.event_log import EventLogService
-from blizzard.hub.domain.chunk.model import (
-    Chunk,
-    ChunkFacts,
-    EscalationFact,
-    GateDecision,
-    IntendedMigration,
-    QuestionFact,
-    RestartFact,
-    TransitionFact,
-    decide_close_enqueue,
-)
-from blizzard.hub.domain.chunk.ports.artifacts import IReadChunkArtifactsRepository
-from blizzard.hub.domain.chunk.ports.decisions import DecisionWrite, IWriteChunkDecisionsRepository
-from blizzard.hub.domain.chunk.ports.escalations import IWriteChunkEscalationsRepository
-from blizzard.hub.domain.chunk.ports.events import IEventLogPublisher, IWriteChunkEventsRepository
-from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
-from blizzard.hub.domain.chunk.ports.fence import Claimant, EpochAdmission, FenceRefusal
-from blizzard.hub.domain.chunk.ports.movement import IWriteChunkMovementRepository, MigrationWrite, TransitionWrite
-from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
-from blizzard.hub.domain.chunk.ports.route import IReadChunkRouteRepository, IWriteChunkRouteRepository
-from blizzard.hub.domain.execution.apply import ApplyResult, ApplyService
-from blizzard.hub.domain.execution.auth.shell import ShellAdmission
-from blizzard.hub.domain.execution.completion import MigrationTargets
-from blizzard.hub.domain.execution.decisions import DecisionService
-from blizzard.hub.domain.execution.envelope import Arrival
-from blizzard.hub.domain.execution.submissions import CompletionArtifact, GateSubmission
-from blizzard.hub.domain.graph.model import RESERVED_TERMINAL
-from blizzard.hub.domain.kernel.transactions import IHubTransactions, LockedTransaction
-from blizzard.hub.domain.runners.registration import IReadRunnerRegistry, RetiredRunnerGuard
-from blizzard.hub.domain.runners.route import Route
 from tests.support.completion_facts import (
     AT_BUILD,
     BUILD,
@@ -62,6 +27,41 @@ from tests.support.completion_facts import (
     gate_decision,
     migration_fact,
 )
+from winter_fleet.foundation.artifacts import ArtifactKind
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.migration_source import MigrationSource
+from winter_fleet.foundation.node_steps import ApplyOutcome, Executor
+from winter_fleet.hub.domain.chunk.event_log import EventLogService
+from winter_fleet.hub.domain.chunk.model import (
+    Chunk,
+    ChunkFacts,
+    EscalationFact,
+    GateDecision,
+    IntendedMigration,
+    QuestionFact,
+    RestartFact,
+    TransitionFact,
+    decide_close_enqueue,
+)
+from winter_fleet.hub.domain.chunk.ports.artifacts import IReadChunkArtifactsRepository
+from winter_fleet.hub.domain.chunk.ports.decisions import DecisionWrite, IWriteChunkDecisionsRepository
+from winter_fleet.hub.domain.chunk.ports.escalations import IWriteChunkEscalationsRepository
+from winter_fleet.hub.domain.chunk.ports.events import IEventLogPublisher, IWriteChunkEventsRepository
+from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
+from winter_fleet.hub.domain.chunk.ports.fence import Claimant, EpochAdmission, FenceRefusal
+from winter_fleet.hub.domain.chunk.ports.movement import IWriteChunkMovementRepository, MigrationWrite, TransitionWrite
+from winter_fleet.hub.domain.chunk.ports.record import IReadChunkRecordRepository
+from winter_fleet.hub.domain.chunk.ports.route import IReadChunkRouteRepository, IWriteChunkRouteRepository
+from winter_fleet.hub.domain.execution.apply import ApplyResult, ApplyService
+from winter_fleet.hub.domain.execution.auth.shell import ShellAdmission
+from winter_fleet.hub.domain.execution.completion import MigrationTargets
+from winter_fleet.hub.domain.execution.decisions import DecisionService
+from winter_fleet.hub.domain.execution.envelope import Arrival
+from winter_fleet.hub.domain.execution.submissions import CompletionArtifact, GateSubmission
+from winter_fleet.hub.domain.graph.model import RESERVED_TERMINAL
+from winter_fleet.hub.domain.kernel.transactions import IHubTransactions, LockedTransaction
+from winter_fleet.hub.domain.runners.registration import IReadRunnerRegistry, RetiredRunnerGuard
+from winter_fleet.hub.domain.runners.route import Route
 
 _LOCK_WAIT = timedelta(seconds=5)
 _HAND_OFF = MigrationTargets(cross_graph=DELIVERY, intended=None, follow_latest=None)

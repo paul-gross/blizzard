@@ -5,9 +5,9 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
 
-from blizzard.hub.domain.config.forges import KNOWN_FORGE_KINDS
-from blizzard.hub.forge.budget import IForgeRateDialect
-from blizzard.hub.forge.rates import RATE_DIALECTS
+from winter_fleet.hub.domain.config.forges import KNOWN_FORGE_KINDS
+from winter_fleet.hub.forge.budget import IForgeRateDialect
+from winter_fleet.hub.forge.rates import RATE_DIALECTS
 
 
 def _kinds_without_dialect(kinds: Iterable[str], dialects: Mapping[str, IForgeRateDialect]) -> list[str]:

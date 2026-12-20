@@ -11,18 +11,18 @@ from typing import Any
 import httpx2
 import pytest
 
-from blizzard.hub.domain.cadence.model import CadenceEdit
-from blizzard.hub.domain.cadence.ports import IReadCadenceRepository
-from blizzard.hub.domain.cadence.services import CadenceAuthoring
-from blizzard.hub.domain.config.changes import ChangeContext, Door
-from blizzard.hub.domain.config.errors import ConfigRevisionConflict
-from blizzard.hub.domain.garden.routines import IReadRoutineRepository, RoutineAuthoring, RoutineEdit
-from blizzard.hub.domain.garden.scopes import ScopeSlug
-from blizzard.hub.domain.graph.authoring import DefaultGraphService
-from blizzard.hub.domain.urgency.services import UrgencyReading
-from blizzard.hub.graphs import PACKAGED as PACKAGED_GRAPHS
 from tests.support.packaged_graphs import packaged_default_yaml
 from tests.support.scaffolding import HubHarness, build_hub, default_project, project_record
+from winter_fleet.hub.domain.cadence.model import CadenceEdit
+from winter_fleet.hub.domain.cadence.ports import IReadCadenceRepository
+from winter_fleet.hub.domain.cadence.services import CadenceAuthoring
+from winter_fleet.hub.domain.config.changes import ChangeContext, Door
+from winter_fleet.hub.domain.config.errors import ConfigRevisionConflict
+from winter_fleet.hub.domain.garden.routines import IReadRoutineRepository, RoutineAuthoring, RoutineEdit
+from winter_fleet.hub.domain.garden.scopes import ScopeSlug
+from winter_fleet.hub.domain.graph.authoring import DefaultGraphService
+from winter_fleet.hub.domain.urgency.services import UrgencyReading
+from winter_fleet.hub.graphs import PACKAGED as PACKAGED_GRAPHS
 
 _CTX = ChangeContext(actor="operator", door=Door.API)
 

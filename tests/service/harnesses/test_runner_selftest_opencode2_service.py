@@ -13,22 +13,22 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.foundation.clock import SystemClock, SystemMonotonicClock
-from blizzard.runner.harness.adapter import IHarnessHealthProbe, IHarnessSelfTestSeam
-from blizzard.runner.harness.autonomy import Autonomy
-from blizzard.runner.harness.declaration import SharedHarnessInputs
-from blizzard.runner.harness.internal.committed_corpus import CommittedCorpus
-from blizzard.runner.harness.internal.process_launcher import ProcessLauncher
-from blizzard.runner.harness.opencode.section import OpenCodeSection
-from blizzard.runner.harness.opencode_v2.declaration import OPENCODE_V2_DECLARATION
-from blizzard.runner.harness.registry import HarnessAssembly
-from blizzard.runner.lifecycle.judgement.internal.elicitation_files import ElicitationFiles
-from blizzard.runner.process.child_env import AllowlistedEnv
-from blizzard.runner.process.internal.linux_process_probe import LinuxProcessProbe
-from blizzard.runner.selftest.checks import SelfTest
-from blizzard.runner.selftest.internal.subprocess_scratch_git import SubprocessScratchGit
 from tests.support.child_launch import CHILDREN, tool_env, version_probe
 from tests.support.mock_fleet import require_mock_fleet, service_gate
+from winter_fleet.foundation.clock import SystemClock, SystemMonotonicClock
+from winter_fleet.runner.harness.adapter import IHarnessHealthProbe, IHarnessSelfTestSeam
+from winter_fleet.runner.harness.autonomy import Autonomy
+from winter_fleet.runner.harness.declaration import SharedHarnessInputs
+from winter_fleet.runner.harness.internal.committed_corpus import CommittedCorpus
+from winter_fleet.runner.harness.internal.process_launcher import ProcessLauncher
+from winter_fleet.runner.harness.opencode.section import OpenCodeSection
+from winter_fleet.runner.harness.opencode_v2.declaration import OPENCODE_V2_DECLARATION
+from winter_fleet.runner.harness.registry import HarnessAssembly
+from winter_fleet.runner.lifecycle.judgement.internal.elicitation_files import ElicitationFiles
+from winter_fleet.runner.process.child_env import AllowlistedEnv
+from winter_fleet.runner.process.internal.linux_process_probe import LinuxProcessProbe
+from winter_fleet.runner.selftest.checks import SelfTest
+from winter_fleet.runner.selftest.internal.subprocess_scratch_git import SubprocessScratchGit
 
 pytestmark = [pytest.mark.service, service_gate]
 

@@ -13,10 +13,10 @@ import click
 import httpx2
 import pytest
 
-from blizzard.cli.collaborators import ClientFactory
-from blizzard.hub.cli import hub as hub_group
-from blizzard.hub.cli import login as cli_login
 from tests.support.worker_http import bind_stubs
+from winter_fleet.cli.collaborators import ClientFactory
+from winter_fleet.hub.cli import hub as hub_group
+from winter_fleet.hub.cli import login as cli_login
 
 
 class _FakeResponse:

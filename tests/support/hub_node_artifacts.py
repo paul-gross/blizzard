@@ -5,16 +5,16 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from blizzard.hub.domain.chunk.model import CloseEnqueueDecision, decide_close_enqueue
-from blizzard.hub.domain.chunk.no_code import no_code_marker
-from blizzard.hub.domain.chunk.ports.artifacts import IWriteChunkArtifactsRepository
-from blizzard.hub.domain.chunk.ports.fence import EpochAdmission
-from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
-from blizzard.hub.domain.chunk.terminal import terminal_under_lock
-from blizzard.hub.domain.config.repositories import IReadRepositoryRecordRepository
-from blizzard.hub.domain.kernel.transactions import LockedTransaction
-from blizzard.hub.work_sources.source import IWorkSourceRegistry
 from tests.support.scaffolding import HubHarness, chunk_stores, chunk_unit, hub_store_connections
+from winter_fleet.hub.domain.chunk.model import CloseEnqueueDecision, decide_close_enqueue
+from winter_fleet.hub.domain.chunk.no_code import no_code_marker
+from winter_fleet.hub.domain.chunk.ports.artifacts import IWriteChunkArtifactsRepository
+from winter_fleet.hub.domain.chunk.ports.fence import EpochAdmission
+from winter_fleet.hub.domain.chunk.ports.record import IReadChunkRecordRepository
+from winter_fleet.hub.domain.chunk.terminal import terminal_under_lock
+from winter_fleet.hub.domain.config.repositories import IReadRepositoryRecordRepository
+from winter_fleet.hub.domain.kernel.transactions import LockedTransaction
+from winter_fleet.hub.work_sources.source import IWorkSourceRegistry
 
 
 def _close_decision(hub: HubHarness, chunk_id: str) -> CloseEnqueueDecision:

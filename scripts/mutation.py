@@ -1,4 +1,4 @@
-"""Scoped, resumable mutation testing over `src/blizzard` — `mise run mutation <scope>`.
+"""Scoped, resumable mutation testing over `src/winter_fleet` — `mise run mutation <scope>`.
 
 Mutates only the source a garden scope names, runs only the unit tests import
 analysis selects for that scope, and writes `mutants/report.json`. mutmut itself lives in
@@ -94,34 +94,34 @@ class Scope:
 SCOPES: dict[str, Scope] = {
     "hub-daemon": Scope(
         slug="hub-daemon",
-        only_mutate=("src/blizzard/hub/*",),
-        do_not_mutate=("src/blizzard/hub/cli/*",),
-        test_selection_packages=("blizzard.hub",),
+        only_mutate=("src/winter_fleet/hub/*",),
+        do_not_mutate=("src/winter_fleet/hub/cli/*",),
+        test_selection_packages=("winter_fleet.hub",),
     ),
     "runner-daemon": Scope(
         slug="runner-daemon",
-        only_mutate=("src/blizzard/runner/*",),
-        do_not_mutate=("src/blizzard/runner/cli/*",),
-        test_selection_packages=("blizzard.runner",),
+        only_mutate=("src/winter_fleet/runner/*",),
+        do_not_mutate=("src/winter_fleet/runner/cli/*",),
+        test_selection_packages=("winter_fleet.runner",),
     ),
     "shared-spine": Scope(
         slug="shared-spine",
         only_mutate=(
-            "src/blizzard/foundation/*",
-            "src/blizzard/wire/*",
-            "src/blizzard/auth_core/*",
-            "src/blizzard/__init__.py",
+            "src/winter_fleet/foundation/*",
+            "src/winter_fleet/wire/*",
+            "src/winter_fleet/auth_core/*",
+            "src/winter_fleet/__init__.py",
         ),
-        test_selection_packages=("blizzard.foundation", "blizzard.wire", "blizzard.auth_core"),
+        test_selection_packages=("winter_fleet.foundation", "winter_fleet.wire", "winter_fleet.auth_core"),
     ),
     "cli-surface": Scope(
         slug="cli-surface",
         only_mutate=(
-            "src/blizzard/cli/*",
-            "src/blizzard/hub/cli/*",
-            "src/blizzard/runner/cli/*",
+            "src/winter_fleet/cli/*",
+            "src/winter_fleet/hub/cli/*",
+            "src/winter_fleet/runner/cli/*",
         ),
-        test_selection_packages=("blizzard.cli", "blizzard.hub.cli", "blizzard.runner.cli"),
+        test_selection_packages=("winter_fleet.cli", "winter_fleet.hub.cli", "winter_fleet.runner.cli"),
     ),
 }
 
@@ -129,7 +129,7 @@ _MUTMUT_PYPROJECT = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text(encod
 # Applied on top of every scope, so a scope row never has to restate the committed exclusions.
 PYPROJECT_DO_NOT_MUTATE: tuple[str, ...] = tuple(_MUTMUT_PYPROJECT["do_not_mutate"])
 # Copied into a sandbox and run by a bare interpreter, where mutmut's trampoline import cannot resolve.
-STANDALONE_SCRIPT_EXCLUSION = "src/blizzard/runner/harness/opencode/compatibility/tool_boundary.py"
+STANDALONE_SCRIPT_EXCLUSION = "src/winter_fleet/runner/harness/opencode/compatibility/tool_boundary.py"
 GLOBAL_EXCLUSIONS = (*PYPROJECT_DO_NOT_MUTATE, STANDALONE_SCRIPT_EXCLUSION)
 # The tier [tool.mutmut].pytest_add_cli_args selects; a test file with nothing in this tier
 # would only be deselected, so selection leaves it out of the fingerprint mutmut keys on.
@@ -144,7 +144,7 @@ SOURCE_INSPECTION_GUARDS = frozenset(
         "tests/guards/test_runner_refusal_discovery.py",
     }
 )
-TOOLS_PREFIX = "src/blizzard/tools/"
+TOOLS_PREFIX = "src/winter_fleet/tools/"
 
 
 class UnknownScopeError(ValueError):
@@ -165,8 +165,8 @@ def resolve_scope(slug: str) -> Scope:
 
 
 def mutable_source_paths(root: Path = REPO_ROOT) -> set[Path]:
-    """Every `.py` file under `src/blizzard`, as paths relative to `root` (e.g. `src/blizzard/hub/foo.py`)."""
-    src = root / "src" / "blizzard"
+    """Every `.py` file under `src/winter_fleet`, as paths relative to `root` (e.g. `src/winter_fleet/hub/foo.py`)."""
+    src = root / "src" / "winter_fleet"
     return {path.relative_to(root) for path in src.rglob("*.py") if "__pycache__" not in path.parts}
 
 
@@ -188,7 +188,7 @@ def files_for_scope(scope: Scope, paths: Iterable[Path]) -> set[Path]:
 def validate_scopes(root: Path = REPO_ROOT) -> None:
     """Assert the scope table is disjoint and, together, covers every mutable file.
 
-    Raises AssertionError naming the gap so a new package under `src/blizzard` that falls
+    Raises AssertionError naming the gap so a new package under `src/winter_fleet` that falls
     through every scope, or one two scopes both claim, fails loudly instead of silently
     narrowing or duplicating coverage.
     """
@@ -464,7 +464,7 @@ def install_atomic_meta_save(mutation_data_class: type[MutationData]) -> None:
 # --- delta: the functions a revision range changed, as mutant-name globs ----------------------
 
 _HUNK_HEADER = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
-_SOURCE_DIFF_ROOT = "src/blizzard"
+_SOURCE_DIFF_ROOT = "src/winter_fleet"
 
 
 def changed_line_ranges(diff_text: str) -> dict[str, list[tuple[int, int]]]:
@@ -606,7 +606,7 @@ def changed_mutant_globs(
 
 
 def changed_source_files(since: str, repo_root: Path = REPO_ROOT) -> list[str]:
-    """Every file under `src/blizzard` that differs between `since` and HEAD.
+    """Every file under `src/winter_fleet` that differs between `since` and HEAD.
 
     Raises `UnknownRevisionError` for a `since` that names no commit.
     """
@@ -1016,7 +1016,7 @@ def run_scope(
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         prog="mutation.py",
-        description="Scoped, resumable mutation testing over src/blizzard.",
+        description="Scoped, resumable mutation testing over src/winter_fleet.",
     )
     parser.add_argument(
         "scope",
@@ -1044,7 +1044,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         metavar="PATH::[CLASS.]NAME",
         action="append",
         default=None,
-        help="Mutate and report only this function of the scope (repeatable), as src/blizzard/...py::name or "
+        help="Mutate and report only this function of the scope (repeatable), as src/winter_fleet/...py::name or "
         "::Class.name. A function outside the scope's ground exits 1 without running; it cannot combine with --since.",
     )
     parser.add_argument(

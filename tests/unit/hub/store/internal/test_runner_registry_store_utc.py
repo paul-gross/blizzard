@@ -12,10 +12,10 @@ from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
 
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.hub.domain.runners.registration import RunnerAddition, RunnerCapability
-from blizzard.hub.store.internal.runner_registry_store import RunnerRegistryStore
 from tests.support.scaffolding import hub_store_connections, migrated_hub_at
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.hub.domain.runners.registration import RunnerAddition, RunnerCapability
+from winter_fleet.hub.store.internal.runner_registry_store import RunnerRegistryStore
 
 _NOW = datetime(2026, 7, 16, 12, 0, 0, tzinfo=UTC)
 

@@ -19,27 +19,6 @@ from typing import TypedDict
 import pytest
 from sqlalchemy import Engine
 
-from blizzard.foundation.chunk_status import ChunkStatus
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.store import batching as batching_module
-from blizzard.runner.harness.adapter import WorkerHandle
-from blizzard.runner.harness.claude_code.adapter import ClaudeCodeAdapter
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.harness.internal.process_launcher import ProcessLauncher
-from blizzard.runner.harness.observation import ExecutionActivity, ExecutionLiveness, ExecutionObservation
-from blizzard.runner.harness.registry import HarnessBinding, HarnessRegistry
-from blizzard.runner.leases.model import NewLease
-from blizzard.runner.leases.overload import backing_off_facts
-from blizzard.runner.lifecycle.claim import InterruptedClaims
-from blizzard.runner.lifecycle.resume_intents import ResumeIntents
-from blizzard.runner.loop.context import LoopConfig
-from blizzard.runner.loop.tick import tick
-from blizzard.runner.node_steps.chunk_state import ChunkState
-from blizzard.runner.process.child_env import AllowlistedEnv
-from blizzard.runner.process.internal.worker_scratch_dirs import WorkerScratchDirs
-from blizzard.runner.process.scratch_cleanup import sweep_closed_legacy
-from blizzard.runner.status.view import RunnerStatusService
 from tests.support import scaffolding as support
 from tests.support.child_launch import CHILDREN, version_probe
 from tests.support.liveness_cutoffs import HUNG_AFTER
@@ -62,6 +41,27 @@ from tests.support.runner_mint import new_mint
 from tests.support.runner_tick_engines import migrated_engine
 from tests.support.status_settings import fixed_status_settings
 from tests.support.takeover_unit import record_takeover_in_unit
+from winter_fleet.foundation.chunk_status import ChunkStatus
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.store import batching as batching_module
+from winter_fleet.runner.harness.adapter import WorkerHandle
+from winter_fleet.runner.harness.claude_code.adapter import ClaudeCodeAdapter
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.harness.internal.process_launcher import ProcessLauncher
+from winter_fleet.runner.harness.observation import ExecutionActivity, ExecutionLiveness, ExecutionObservation
+from winter_fleet.runner.harness.registry import HarnessBinding, HarnessRegistry
+from winter_fleet.runner.leases.model import NewLease
+from winter_fleet.runner.leases.overload import backing_off_facts
+from winter_fleet.runner.lifecycle.claim import InterruptedClaims
+from winter_fleet.runner.lifecycle.resume_intents import ResumeIntents
+from winter_fleet.runner.loop.context import LoopConfig
+from winter_fleet.runner.loop.tick import tick
+from winter_fleet.runner.node_steps.chunk_state import ChunkState
+from winter_fleet.runner.process.child_env import AllowlistedEnv
+from winter_fleet.runner.process.internal.worker_scratch_dirs import WorkerScratchDirs
+from winter_fleet.runner.process.scratch_cleanup import sweep_closed_legacy
+from winter_fleet.runner.status.view import RunnerStatusService
 
 _NOW = datetime(2026, 9, 26, 12, 0, 0, tzinfo=UTC)
 

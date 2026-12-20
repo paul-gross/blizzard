@@ -10,9 +10,9 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.hub.domain.runners.version_window import VersionWindow, VersionWindowError
-from blizzard.tools.compat.git import GitError, Repository
-from blizzard.tools.compat.releases import (
+from winter_fleet.hub.domain.runners.version_window import VersionWindow, VersionWindowError
+from winter_fleet.tools.compat.git import GitError, Repository
+from winter_fleet.tools.compat.releases import (
     Release,
     Window,
     line_of,

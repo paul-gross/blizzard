@@ -6,16 +6,16 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.hub.domain.observability.egress.backfill import BackfillWindowRefused, EgressBackfill
-from blizzard.hub.domain.observability.egress.config import EgressConfig
-from blizzard.hub.domain.observability.egress.event_rows import ExportPaths, export_paths
-from blizzard.hub.domain.observability.egress.reset import EgressReset, ResetRefused
-from blizzard.hub.domain.observability.egress.status import EgressStatusReader
-from blizzard.hub.store.internal.hub_scoped_reads import build_hub_scoped_reads
 from tests.support.egress_world import SETTLED, egress_hub, egress_store
 from tests.support.hub_event_rows import hub_event_log_of
 from tests.support.scaffolding import hub_level_connections
 from tests.support.trace_hub import trace_store
+from winter_fleet.hub.domain.observability.egress.backfill import BackfillWindowRefused, EgressBackfill
+from winter_fleet.hub.domain.observability.egress.config import EgressConfig
+from winter_fleet.hub.domain.observability.egress.event_rows import ExportPaths, export_paths
+from winter_fleet.hub.domain.observability.egress.reset import EgressReset, ResetRefused
+from winter_fleet.hub.domain.observability.egress.status import EgressStatusReader
+from winter_fleet.hub.store.internal.hub_scoped_reads import build_hub_scoped_reads
 
 
 def test_live_missing_key_diagnostic(tmp_path: Path) -> None:

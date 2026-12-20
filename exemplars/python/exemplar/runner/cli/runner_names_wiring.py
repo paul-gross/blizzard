@@ -4,8 +4,8 @@
 
 from __future__ import annotations
 
-from blizzard.foundation.registry.interface import Lifetime, Registry
-from blizzard.runner.hosting.roster import IReadHostRoster
+from winter_fleet.foundation.registry.interface import Lifetime, Registry
+from winter_fleet.runner.hosting.roster import IReadHostRoster
 
 
 class StoredNames:

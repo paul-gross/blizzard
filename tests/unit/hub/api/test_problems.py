@@ -12,21 +12,21 @@ from fastapi import HTTPException
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, ValidationError
 
-from blizzard.auth_core import Permission
-from blizzard.foundation.chunk_status import ChunkStatus
-from blizzard.foundation.claim_denials import ClaimDenialReason
-from blizzard.foundation.runner_tokens import RunnerTokenRefusalReason
-from blizzard.foundation.runner_version import VersionRefusalReason
-from blizzard.hub.api import fleet, idp, problems, system_artifacts
-from blizzard.hub.api.auth import RunnerPrincipal
-from blizzard.hub.api.problem_declarations import (
+from winter_fleet.auth_core import Permission
+from winter_fleet.foundation.chunk_status import ChunkStatus
+from winter_fleet.foundation.claim_denials import ClaimDenialReason
+from winter_fleet.foundation.runner_tokens import RunnerTokenRefusalReason
+from winter_fleet.foundation.runner_version import VersionRefusalReason
+from winter_fleet.hub.api import fleet, idp, problems, system_artifacts
+from winter_fleet.hub.api.auth import RunnerPrincipal
+from winter_fleet.hub.api.problem_declarations import (
     HUB_PROBLEM_DECLARATIONS,
     PROXY_RESOURCE_DECLARATIONS,
     ProblemDeclaration,
     problem_declarations_by_status,
 )
-from blizzard.hub.api.problem_rendering import problem_response
-from blizzard.hub.api.problems import (
+from winter_fleet.hub.api.problem_rendering import problem_response
+from winter_fleet.hub.api.problems import (
     claim_conflict_problem,
     claim_dependency_problem,
     claim_incompatible_problem,
@@ -44,8 +44,8 @@ from blizzard.hub.api.problems import (
     runner_identity_problem,
     runner_version_problem,
 )
-from blizzard.hub.domain.chunk.errors import ChunkNotFound
-from blizzard.hub.domain.execution.claim import (
+from winter_fleet.hub.domain.chunk.errors import ChunkNotFound
+from winter_fleet.hub.domain.execution.claim import (
     ClaimConflict,
     ClaimDeniedDependency,
     ClaimDeniedIncompatible,
@@ -57,25 +57,25 @@ from blizzard.hub.domain.execution.claim import (
     RekeyDeniedNotHolder,
     RekeyDeniedTerminal,
 )
-from blizzard.hub.domain.execution.envelope import NoCurrentNode
-from blizzard.hub.domain.execution.fleet import RetireInterrupted, RetireOutcome
-from blizzard.hub.domain.execution.release import ReleaseRefusalKind, ReleaseRefused
-from blizzard.hub.domain.kernel.pagination import MalformedCursor
-from blizzard.hub.domain.observability.transcripts import IReadTranscriptSegments, LeaseSegmentsNotOwned
-from blizzard.hub.domain.operations.pause import ChunkNotPausable
-from blizzard.hub.domain.projects.model import ProjectRequired
-from blizzard.hub.domain.runners.host import HostNameTaken, HostRetired, RunnerAlreadyHosted
-from blizzard.hub.domain.runners.registration import (
+from winter_fleet.hub.domain.execution.envelope import NoCurrentNode
+from winter_fleet.hub.domain.execution.fleet import RetireInterrupted, RetireOutcome
+from winter_fleet.hub.domain.execution.release import ReleaseRefusalKind, ReleaseRefused
+from winter_fleet.hub.domain.kernel.pagination import MalformedCursor
+from winter_fleet.hub.domain.observability.transcripts import IReadTranscriptSegments, LeaseSegmentsNotOwned
+from winter_fleet.hub.domain.operations.pause import ChunkNotPausable
+from winter_fleet.hub.domain.projects.model import ProjectRequired
+from winter_fleet.hub.domain.runners.host import HostNameTaken, HostRetired, RunnerAlreadyHosted
+from winter_fleet.hub.domain.runners.registration import (
     RunnerHoldsRoutes,
     RunnerLifecycleConflict,
     RunnerNeverConnected,
     RunnerRetired,
     RunnerTokenRefused,
 )
-from blizzard.hub.domain.runners.served import UnknownServedProject
-from blizzard.hub.domain.runners.version import RunnerVersionRefused, VersionJudgement, VersionRefusal
-from blizzard.wire.problem import ProblemDetails
-from blizzard.wire.route import (
+from winter_fleet.hub.domain.runners.served import UnknownServedProject
+from winter_fleet.hub.domain.runners.version import RunnerVersionRefused, VersionJudgement, VersionRefusal
+from winter_fleet.wire.problem import ProblemDetails
+from winter_fleet.wire.route import (
     CLAIM_CONFLICT,
     CLAIM_DEPENDENCY,
     CLAIM_TERMINAL,
@@ -83,7 +83,7 @@ from blizzard.wire.route import (
     RouteClaimDependencyProblem,
     RouteClaimTerminalProblem,
 )
-from blizzard.wire.runner import RunnerIdentityProblem
+from winter_fleet.wire.runner import RunnerIdentityProblem
 
 
 class TerminalProblem(ProblemDetails[str]):

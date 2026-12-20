@@ -22,15 +22,15 @@ import sqlalchemy as sa
 from sqlalchemy import Connection, Engine, event
 from structlog import get_logger
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.hub.config import HubConfig
-from blizzard.hub.domain.cadence.errands import ErrandKey
-from blizzard.hub.domain.cadence.mint import mint_lock_keys
-from blizzard.hub.domain.chunk.model import WorkRef, work_item_lock
-from blizzard.hub.domain.chunk.ports.dependencies import DEPENDENCIES_LOCK
-from blizzard.hub.domain.chunk.ports.queue import BACKLOG_RANKING_LOCK, READY_RANKING_LOCK
-from blizzard.hub.domain.config.changes import ChangeContext, ChangeOp, ConfigChange, Door
-from blizzard.hub.domain.config.check_definitions import (
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.hub.config import HubConfig
+from winter_fleet.hub.domain.cadence.errands import ErrandKey
+from winter_fleet.hub.domain.cadence.mint import mint_lock_keys
+from winter_fleet.hub.domain.chunk.model import WorkRef, work_item_lock
+from winter_fleet.hub.domain.chunk.ports.dependencies import DEPENDENCIES_LOCK
+from winter_fleet.hub.domain.chunk.ports.queue import BACKLOG_RANKING_LOCK, READY_RANKING_LOCK
+from winter_fleet.hub.domain.config.changes import ChangeContext, ChangeOp, ConfigChange, Door
+from winter_fleet.hub.domain.config.check_definitions import (
     CheckAuthoring,
     CheckEdit,
     CheckOwner,
@@ -38,31 +38,31 @@ from blizzard.hub.domain.config.check_definitions import (
     StaleChecks,
     checks_owner_lock,
 )
-from blizzard.hub.domain.config.credential_naming import CredentialId, credential_lock
-from blizzard.hub.domain.config.forges import ForgeId, forge_lock
-from blizzard.hub.domain.config.secrets import secret_lock
-from blizzard.hub.domain.garden.findings.model import finding_lock
-from blizzard.hub.domain.garden.proposals.model import garden_proposal_lock
-from blizzard.hub.domain.kernel.locks import LockKey, LockNamespace
-from blizzard.hub.domain.observability.egress.repository import EgressCheckpoint, UsagePosition
-from blizzard.hub.domain.tenancy.teardown import CloseOutcome, LastTenant, TenantTeardown
-from blizzard.hub.domain.urgency.model import UrgencyId
-from blizzard.hub.domain.urgency.ports import tenant_settings_lock, urgency_lock, urgency_order_lock
-from blizzard.hub.domain.urgency.services import default_lock_keys
-from blizzard.hub.runtime import Migrations
-from blizzard.hub.store import schema as s
-from blizzard.hub.store import transactions as tx
-from blizzard.hub.store.errors import HubStoreConnections, HubStoreErrorFactory
-from blizzard.hub.store.internal import egress_store
-from blizzard.hub.store.internal.check_definitions import CheckDefinitionStore
-from blizzard.hub.store.internal.tenant_teardown_store import DRAIN_ORDER, TenantTeardownStore
-from blizzard.hub.store.scoped import ScopedConnections
-from blizzard.hub.tenancy import StoreScope, TenantClosed, TenantId, UnknownTenant
+from winter_fleet.hub.domain.config.credential_naming import CredentialId, credential_lock
+from winter_fleet.hub.domain.config.forges import ForgeId, forge_lock
+from winter_fleet.hub.domain.config.secrets import secret_lock
+from winter_fleet.hub.domain.garden.findings.model import finding_lock
+from winter_fleet.hub.domain.garden.proposals.model import garden_proposal_lock
+from winter_fleet.hub.domain.kernel.locks import LockKey, LockNamespace
+from winter_fleet.hub.domain.observability.egress.repository import EgressCheckpoint, UsagePosition
+from winter_fleet.hub.domain.tenancy.teardown import CloseOutcome, LastTenant, TenantTeardown
+from winter_fleet.hub.domain.urgency.model import UrgencyId
+from winter_fleet.hub.domain.urgency.ports import tenant_settings_lock, urgency_lock, urgency_order_lock
+from winter_fleet.hub.domain.urgency.services import default_lock_keys
+from winter_fleet.hub.runtime import Migrations
+from winter_fleet.hub.store import schema as s
+from winter_fleet.hub.store import transactions as tx
+from winter_fleet.hub.store.errors import HubStoreConnections, HubStoreErrorFactory
+from winter_fleet.hub.store.internal import egress_store
+from winter_fleet.hub.store.internal.check_definitions import CheckDefinitionStore
+from winter_fleet.hub.store.internal.tenant_teardown_store import DRAIN_ORDER, TenantTeardownStore
+from winter_fleet.hub.store.scoped import ScopedConnections
+from winter_fleet.hub.tenancy import StoreScope, TenantClosed, TenantId, UnknownTenant
 
 if TYPE_CHECKING:
-    from blizzard.hub.domain.chunk.model import Chunk
-    from blizzard.hub.domain.projects.model import ProjectId
-    from blizzard.hub.domain.runners.host import Host
+    from winter_fleet.hub.domain.chunk.model import Chunk
+    from winter_fleet.hub.domain.projects.model import ProjectId
+    from winter_fleet.hub.domain.runners.host import Host
 
 _TENANT = "uow_proof"
 _TIMEOUT = 10.0
@@ -757,9 +757,9 @@ def _case_check_definitions(hub: _Hub) -> None:
 
 def _case_duplicate_shell_completion(hub: _Hub) -> None:
     """Both callers pass the optimistic replay probe before either takes the chunk lock."""
-    from blizzard.hub.store.internal.chunk_movement_store import ChunkMovementStore
     from tests.support.scaffolding import build_hub, chunk_rows
     from tests.support.shell_visit import ShellVisit
+    from winter_fleet.hub.store.internal.chunk_movement_store import ChunkMovementStore
 
     with tempfile.TemporaryDirectory() as root:
         harness = build_hub(Path(root), migrated_engine=hub.engine)
@@ -898,10 +898,10 @@ class _World:
     is named by :meth:`fresh`, so a case runs again under another guard without meeting its own earlier rows."""
 
     def __init__(self, hub: _Hub) -> None:
-        from blizzard.hub.domain.graph.model import IReadGraphRepository
         from tests.support.gate_decisions import GATE_YAML
         from tests.support.scaffolding import build_hub
         from tests.support.shell_visit import mint
+        from winter_fleet.hub.domain.graph.model import IReadGraphRepository
 
         self.hub = hub
         self.harness = build_hub(hub.root, migrated_engine=hub.engine)
@@ -923,8 +923,8 @@ class _World:
 
     def chunk(self) -> Chunk:
         """A fresh ready chunk of the default project, on :attr:`graph`."""
-        from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
         from tests.support.scaffolding import ingest
+        from winter_fleet.hub.domain.chunk.ports.record import IReadChunkRecordRepository
 
         self._made += 1
         chunk_id = ingest(self.harness, [{"source": "default", "ref": str(1000 + self._made)}])
@@ -952,8 +952,8 @@ class _World:
         return chunk, runner_id
 
     def host(self) -> Host:
-        from blizzard.hub.domain.runners.host import IReadHostRegistry
-        from blizzard.hub.domain.runners.host_enrollment import HostEnrollmentService
+        from winter_fleet.hub.domain.runners.host import IReadHostRegistry
+        from winter_fleet.hub.domain.runners.host_enrollment import HostEnrollmentService
 
         added = self.get(HostEnrollmentService).add(self.fresh("host"), by="proof")
         host = self.get(IReadHostRegistry).get_host(added.host_id)
@@ -979,9 +979,9 @@ def _case_claim_against_submission(hub: _Hub, *, claim_first: bool, row_lock_alo
 
     Admission never lets a chunk be claimable and in the delivery line at once, so the submission side runs the capture
     step of ``FlowLineReconciler.submit`` in a unit locking the chunk, as that verb does."""
-    from blizzard.hub.domain.execution.claim import ClaimService
-    from blizzard.hub.domain.projects.targets import BranchTarget, ChunkTargetCapture
-    from blizzard.hub.store.internal.repository_record_store import RepositoryRecordStore
+    from winter_fleet.hub.domain.execution.claim import ClaimService
+    from winter_fleet.hub.domain.projects.targets import BranchTarget, ChunkTargetCapture
+    from winter_fleet.hub.store.internal.repository_record_store import RepositoryRecordStore
 
     world = hub.world
     chunk, runner_id = world.chunk(), world.runner()
@@ -1016,8 +1016,8 @@ def _case_claim_against_submission(hub: _Hub, *, claim_first: bool, row_lock_alo
 
 def _case_two_adoptions(hub: _Hub, *, update_alone: bool) -> None:
     """Two hosts adopting one runner: the first holds it, and the second is refused ``RunnerAlreadyHosted``."""
-    from blizzard.hub.domain.runners.host import RunnerAlreadyHosted
-    from blizzard.hub.domain.runners.host_enrollment import HostEnrollmentService
+    from winter_fleet.hub.domain.runners.host import RunnerAlreadyHosted
+    from winter_fleet.hub.domain.runners.host_enrollment import HostEnrollmentService
 
     world = hub.world
     runner_id, winner, loser = world.runner(), world.host(), world.host()
@@ -1038,8 +1038,8 @@ def _case_two_adoptions(hub: _Hub, *, update_alone: bool) -> None:
 def _case_two_hosts_one_name(hub: _Hub) -> None:
     """Two adds of one host name, which the tenant row alone orders: one lands, the other is refused
     ``HostNameTaken``."""
-    from blizzard.hub.domain.runners.host import HostNameTaken
-    from blizzard.hub.domain.runners.host_enrollment import AddedHost, HostEnrollmentService
+    from winter_fleet.hub.domain.runners.host import HostNameTaken
+    from winter_fleet.hub.domain.runners.host_enrollment import AddedHost, HostEnrollmentService
 
     world = hub.world
     name = world.fresh("named")
@@ -1054,13 +1054,13 @@ def _case_host_fact_pushes(hub: _Hub, *, missed: bool) -> None:
     """Two overlapping pushes of one host's facts for one subscription, which the tenant row alone orders. With no row
     yet, seq 1 inserts and the waiting seq 2 refreshes that row. With one, seq 4 refreshes it and the waiting seq 3 is
     answered already applied. One row stands throughout, at the highest seq, and so does the mark."""
-    from blizzard.foundation.fact_kinds import (
+    from tests.support.pushed_facts import pushed_fact
+    from winter_fleet.foundation.fact_kinds import (
         EXTERNAL_SUBSCRIPTION_USAGE_MISSED,
         EXTERNAL_SUBSCRIPTION_USAGE_SAMPLED,
     )
-    from blizzard.hub.domain.execution.host_facts import HostFactIngestResult, HostFactIngestService
-    from blizzard.hub.domain.runners.host import IReadHostRegistry
-    from tests.support.pushed_facts import pushed_fact
+    from winter_fleet.hub.domain.execution.host_facts import HostFactIngestResult, HostFactIngestService
+    from winter_fleet.hub.domain.runners.host import IReadHostRegistry
 
     world = hub.world
     host = world.host()
@@ -1105,9 +1105,9 @@ class _Slugged:
 
 
 def _slugged_projects(world: _World) -> _Slugged:
-    from blizzard.hub.domain.projects.authoring import ProjectAuthoring
-    from blizzard.hub.domain.projects.model import ProjectEdit, ProjectSlugTaken
     from tests.support.scaffolding import OP
+    from winter_fleet.hub.domain.projects.authoring import ProjectAuthoring
+    from winter_fleet.hub.domain.projects.model import ProjectEdit, ProjectSlugTaken
 
     authoring = world.get(ProjectAuthoring)
     return _Slugged(
@@ -1122,9 +1122,9 @@ def _slugged_projects(world: _World) -> _Slugged:
 
 def _slugged_work_sources(world: _World) -> _Slugged:
     """Each work source names a forge and credential of its own, so two edits share no key their units declare."""
-    from blizzard.hub.domain.config.authoring import ConfigAuthoring
-    from blizzard.hub.domain.config.work_sources import WorkSourceEdit, WorkSourceFields, WorkSourceSlugTaken
     from tests.support.scaffolding import OP, seed_forge, seed_token_credential
+    from winter_fleet.hub.domain.config.authoring import ConfigAuthoring
+    from winter_fleet.hub.domain.config.work_sources import WorkSourceEdit, WorkSourceFields, WorkSourceSlugTaken
 
     authoring = world.get(ConfigAuthoring)
 
@@ -1198,11 +1198,11 @@ def _case_ingest_against_unlink(hub: _Hub, *, ingest_first: bool, key_alone: boo
     """An ingest against the unlink of its source, both on the project's source-links key. The ingest first: its chunk
     lands, then the unlink. The unlink first: the ingest, which chose its project while the link stood, is refused
     ``IngestSourceNotLinked`` and mints nothing."""
-    from blizzard.hub.domain.chunk.ingest import IngestService, IngestSourceNotLinked
-    from blizzard.hub.domain.config.work_sources import WorkSourceId
-    from blizzard.hub.domain.projects.authoring import ProjectAuthoring
-    from blizzard.hub.domain.projects.links import IReadProjectLinks
     from tests.support.scaffolding import OP, link_project, seed_fake_work_sources
+    from winter_fleet.hub.domain.chunk.ingest import IngestService, IngestSourceNotLinked
+    from winter_fleet.hub.domain.config.work_sources import WorkSourceId
+    from winter_fleet.hub.domain.projects.authoring import ProjectAuthoring
+    from winter_fleet.hub.domain.projects.links import IReadProjectLinks
 
     world = hub.world
     project_id, source = world.project(), WorkSourceId(world.fresh("source"))
@@ -1240,10 +1240,10 @@ def _case_ingest_against_unlink(hub: _Hub, *, ingest_first: bool, key_alone: boo
 def _case_two_base_branch_edits(hub: _Hub, *, compare_and_set_alone: bool) -> None:
     """Two edits of one link's base branch from one revision: the first lands, the second is refused
     ``ConfigRevisionConflict`` naming the revision the first left."""
-    from blizzard.hub.domain.config.errors import ConfigRevisionConflict
-    from blizzard.hub.domain.projects.authoring import ProjectAuthoring
-    from blizzard.hub.domain.projects.links import IReadProjectLinks
     from tests.support.scaffolding import OP, link_project
+    from winter_fleet.hub.domain.config.errors import ConfigRevisionConflict
+    from winter_fleet.hub.domain.projects.authoring import ProjectAuthoring
+    from winter_fleet.hub.domain.projects.links import IReadProjectLinks
 
     world = hub.world
     project_id = world.project()
@@ -1270,9 +1270,9 @@ def _case_two_base_branch_edits(hub: _Hub, *, compare_and_set_alone: bool) -> No
 def _case_two_decision_submissions(hub: _Hub, *, row_lock_alone: bool) -> None:
     """One gate submitted twice, the second having read no decision before it waits: both answer parked, and only the
     first writes a decision."""
-    from blizzard.foundation.node_steps import ApplyOutcome
-    from blizzard.hub.domain.execution.decisions import DecisionService, DecisionSubmitResult
-    from blizzard.hub.domain.execution.submissions import GateSubmission
+    from winter_fleet.foundation.node_steps import ApplyOutcome
+    from winter_fleet.hub.domain.execution.decisions import DecisionService, DecisionSubmitResult
+    from winter_fleet.hub.domain.execution.submissions import GateSubmission
 
     world = hub.world
     chunk, runner_id = world.leased()
@@ -1292,10 +1292,10 @@ def _case_two_decision_submissions(hub: _Hub, *, row_lock_alone: bool) -> None:
 def _case_question_against_stop(hub: _Hub, *, ask_first: bool, row_lock_alone: bool) -> None:
     """A question asked on a chunk being stopped. The ask first: the question lands, then the stop. The stop first: the
     ask reads the stop under the chunk's lock and is rejected, writing no question."""
-    from blizzard.foundation.fact_kinds import QUESTION_ASKED
-    from blizzard.hub.domain.execution.facts import FactIngestResult, FactIngestService
-    from blizzard.hub.domain.operations.stop import StopService
     from tests.support.pushed_facts import pushed_fact
+    from winter_fleet.foundation.fact_kinds import QUESTION_ASKED
+    from winter_fleet.hub.domain.execution.facts import FactIngestResult, FactIngestService
+    from winter_fleet.hub.domain.operations.stop import StopService
 
     world = hub.world
     chunk, runner_id = world.leased()

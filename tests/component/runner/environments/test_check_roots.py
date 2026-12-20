@@ -6,11 +6,11 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.runner.environments.factory import WorkspaceLaunch, check_inspection
-from blizzard.runner.environments.internal.basic_provider import BasicWorkspaceProvider
-from blizzard.runner.environments.provider import WorkspaceRepo
 from tests.support.check_fixtures import ORIGIN, TARGET, git, init, winter
 from tests.support.child_launch import CHILDREN, env_git, inspection, tool_env
+from winter_fleet.runner.environments.factory import WorkspaceLaunch, check_inspection
+from winter_fleet.runner.environments.internal.basic_provider import BasicWorkspaceProvider
+from winter_fleet.runner.environments.provider import WorkspaceRepo
 
 
 @pytest.fixture

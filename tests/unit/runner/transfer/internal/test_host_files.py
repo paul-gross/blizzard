@@ -7,9 +7,9 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.runner.runner_ingest import OfflineStoreFiles
-from blizzard.runner.transfer.host_files import NotAStoreFile
-from blizzard.runner.transfer.internal.host_files import HostFiles
+from winter_fleet.runner.runner_ingest import OfflineStoreFiles
+from winter_fleet.runner.transfer.host_files import NotAStoreFile
+from winter_fleet.runner.transfer.internal.host_files import HostFiles
 
 
 @pytest.fixture

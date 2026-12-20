@@ -6,16 +6,16 @@ from __future__ import annotations
 from dataclasses import replace
 from datetime import UTC, datetime
 
-from blizzard.foundation.runner_version import VersionRefusalReason
-from blizzard.hub.domain.runners.bindings import (
+from winter_fleet.foundation.runner_version import VersionRefusalReason
+from winter_fleet.hub.domain.runners.bindings import (
     BindingFlags,
     WorkEligibility,
     claimable_projects,
     flag_bindings,
     offered_projects,
 )
-from blizzard.hub.domain.runners.host import Host, HostWorkspace
-from blizzard.hub.domain.runners.registration import (
+from winter_fleet.hub.domain.runners.host import Host, HostWorkspace
+from winter_fleet.hub.domain.runners.registration import (
     DeclaredSubscription,
     RunnerBinding,
     RunnerRegistration,

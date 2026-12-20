@@ -13,14 +13,14 @@ from pathlib import Path
 import pytest
 import sqlalchemy as sa
 
-from blizzard.foundation.usage_kind import UsageKind
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.harness.usage import UsageSample
-from blizzard.runner.leases.model import NewLease
-from blizzard.runner.store.schema import usage_facts
 from tests.support.runner_fakes import FIXTURE_RUNNER_ID, SqlAlchemyRunnerStore, make_store, record_usage
 from tests.support.runner_mint import new_mint
+from winter_fleet.foundation.usage_kind import UsageKind
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.harness.usage import UsageSample
+from winter_fleet.runner.leases.model import NewLease
+from winter_fleet.runner.store.schema import usage_facts
 
 _NOW = datetime(2026, 7, 13, 12, 0, 0, tzinfo=UTC)
 _SESSION = "sess-shared"

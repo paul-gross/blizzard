@@ -4,8 +4,8 @@ replay tail (unit tier)."""
 
 from __future__ import annotations
 
-from blizzard.hub.events.brokers import TenantBrokers
-from blizzard.hub.tenancy import TenantId
+from winter_fleet.hub.events.brokers import TenantBrokers
+from winter_fleet.hub.tenancy import TenantId
 
 _A = TenantId("ten_A")
 _B = TenantId("ten_B")

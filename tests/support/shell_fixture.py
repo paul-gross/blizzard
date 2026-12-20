@@ -3,15 +3,6 @@
 from dataclasses import replace
 from datetime import datetime
 
-from blizzard.foundation.chunk_status import ChunkStatus
-from blizzard.runner.harness.adapter import WorkerHandle
-from blizzard.runner.hub.outbound_buffer import IWriteOutboundRepository
-from blizzard.runner.leases.model import Lease
-from blizzard.runner.leases.record import IWriteLeaseRecordRepository
-from blizzard.runner.lifecycle.spawn import Environments, Spawner
-from blizzard.runner.loop.context import LoopContext
-from blizzard.runner.node_steps.chunk_state import ChunkState
-from blizzard.runner.transactions import IRunnerTransactions
 from tests.support.declaration_seeds import lease_locked
 from tests.support.runner_fakes import (
     FIXTURE_RUNNER_ID,
@@ -23,6 +14,15 @@ from tests.support.runner_fakes import (
     make_envelope,
     make_store,
 )
+from winter_fleet.foundation.chunk_status import ChunkStatus
+from winter_fleet.runner.harness.adapter import WorkerHandle
+from winter_fleet.runner.hub.outbound_buffer import IWriteOutboundRepository
+from winter_fleet.runner.leases.model import Lease
+from winter_fleet.runner.leases.record import IWriteLeaseRecordRepository
+from winter_fleet.runner.lifecycle.spawn import Environments, Spawner
+from winter_fleet.runner.loop.context import LoopContext
+from winter_fleet.runner.node_steps.chunk_state import ChunkState
+from winter_fleet.runner.transactions import IRunnerTransactions
 
 
 def mint(hub: FakeHub, *, retries: int = 1, url: str = "sqlite://") -> tuple[LoopContext, Lease]:

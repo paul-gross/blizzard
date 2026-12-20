@@ -8,18 +8,18 @@ from pathlib import Path
 from httpx2 import Response
 from pydantic import BaseModel
 
-from blizzard.hub.api.problem_declarations_chunks import CHUNKS_DECLARATIONS
-from blizzard.wire import chunk as chunk_wire
-from blizzard.wire import decision as decision_wire
-from blizzard.wire import finding as finding_wire
-from blizzard.wire import flow as flow_wire
-from blizzard.wire import flow_submissions as flow_submissions_wire
-from blizzard.wire import graph as graph_wire
-from blizzard.wire import queue as queue_wire
-from blizzard.wire.chunk import CHUNK_NOT_FOUND, ChunkNotFoundProblem
-from blizzard.wire.question import QuestionNotFoundProblem
 from tests.support.refusal_observation import declared_refusal_mismatches
 from tests.support.scaffolding import HubHarness, build_hub, ingest
+from winter_fleet.hub.api.problem_declarations_chunks import CHUNKS_DECLARATIONS
+from winter_fleet.wire import chunk as chunk_wire
+from winter_fleet.wire import decision as decision_wire
+from winter_fleet.wire import finding as finding_wire
+from winter_fleet.wire import flow as flow_wire
+from winter_fleet.wire import flow_submissions as flow_submissions_wire
+from winter_fleet.wire import graph as graph_wire
+from winter_fleet.wire import queue as queue_wire
+from winter_fleet.wire.chunk import CHUNK_NOT_FOUND, ChunkNotFoundProblem
+from winter_fleet.wire.question import QuestionNotFoundProblem
 
 _POINTER = {"source": "default", "ref": "12"}
 

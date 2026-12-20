@@ -9,9 +9,9 @@ from typing import Any
 import httpx2
 import pytest
 
-from blizzard.hub.cli import hub as hub_group
-from blizzard.hub.cli.login import Login
 from tests.support.worker_http import Bound, bind_transport
+from winter_fleet.hub.cli import hub as hub_group
+from winter_fleet.hub.cli.login import Login
 
 _HUB = "http://elsewhere:9"
 _TOKEN = "the-token"

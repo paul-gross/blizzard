@@ -13,12 +13,14 @@ from typing import Any
 import pytest
 from sqlalchemy import select
 
-from blizzard.hub.api import chunk_dependencies as chunk_dependencies_module
-from blizzard.hub.domain.chunk.dependencies import PrerequisiteScope
-from blizzard.hub.domain.chunk.ports.lifecycle import IReadChunkLifecycleRepository
-from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
-from blizzard.hub.store import schema as s
-from blizzard.wire.chunk import (
+from tests.support.refusal_observation import app_spec, declared_refusal_mismatches
+from tests.support.scaffolding import HubHarness, build_hub, hub_scoped, ingest, report_lease, stamp
+from winter_fleet.hub.api import chunk_dependencies as chunk_dependencies_module
+from winter_fleet.hub.domain.chunk.dependencies import PrerequisiteScope
+from winter_fleet.hub.domain.chunk.ports.lifecycle import IReadChunkLifecycleRepository
+from winter_fleet.hub.domain.chunk.ports.record import IReadChunkRecordRepository
+from winter_fleet.hub.store import schema as s
+from winter_fleet.wire.chunk import (
     DEPENDENCY_WOULD_CLOSE_CYCLE,
     DEPENDENT_NOT_EDITABLE,
     NO_STANDING_DEPENDENCY,
@@ -28,8 +30,6 @@ from blizzard.wire.chunk import (
     NoStandingDependencyView,
     PrerequisiteIsEphemeralView,
 )
-from tests.support.refusal_observation import app_spec, declared_refusal_mismatches
-from tests.support.scaffolding import HubHarness, build_hub, hub_scoped, ingest, report_lease, stamp
 
 _DEPENDENT = {"source": "default", "ref": "dependent"}
 _PREREQUISITE = {"source": "default", "ref": "prereq"}

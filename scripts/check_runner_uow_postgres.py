@@ -25,50 +25,50 @@ import sqlalchemy as sa
 from sqlalchemy import Connection, Engine, event
 from structlog import get_logger
 
-from blizzard.foundation.artifacts import ArtifactKind
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.fact_kinds import LEASE_MINTED
-from blizzard.foundation.host_record_kind import RecordKind
-from blizzard.foundation.settings_record.refusals import SettingsRevisionConflict
-from blizzard.foundation.settings_record.vocabulary import Change
-from blizzard.runner.harness.adapter import WorkerHandle
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.harness.registry import HarnessBinding, HarnessRegistry
-from blizzard.runner.host_records.model import HostRecord, RecordActor, RecordExists
-from blizzard.runner.hub.identity import RunnerIdentity
-from blizzard.runner.hub.outbound_buffer import COMPLETION_KIND
-from blizzard.runner.leases.asks import AskOnClosedLease, AskService
-from blizzard.runner.leases.model import Lease, NewLease, NewMint
-from blizzard.runner.leases.worker_lease import WorkerLease
-from blizzard.runner.lifecycle.artifacts import PinnedGraphArtifact
-from blizzard.runner.lifecycle.drain import OutboundDrain
-from blizzard.runner.lifecycle.takeover import (
+from winter_fleet.foundation.artifacts import ArtifactKind
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.fact_kinds import LEASE_MINTED
+from winter_fleet.foundation.host_record_kind import RecordKind
+from winter_fleet.foundation.settings_record.refusals import SettingsRevisionConflict
+from winter_fleet.foundation.settings_record.vocabulary import Change
+from winter_fleet.runner.harness.adapter import WorkerHandle
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.harness.registry import HarnessBinding, HarnessRegistry
+from winter_fleet.runner.host_records.model import HostRecord, RecordActor, RecordExists
+from winter_fleet.runner.hub.identity import RunnerIdentity
+from winter_fleet.runner.hub.outbound_buffer import COMPLETION_KIND
+from winter_fleet.runner.leases.asks import AskOnClosedLease, AskService
+from winter_fleet.runner.leases.model import Lease, NewLease, NewMint
+from winter_fleet.runner.leases.worker_lease import WorkerLease
+from winter_fleet.runner.lifecycle.artifacts import PinnedGraphArtifact
+from winter_fleet.runner.lifecycle.drain import OutboundDrain
+from winter_fleet.runner.lifecycle.takeover import (
     SubmissionPending,
     TakeoverHeldReads,
     TakeoverOpenScope,
     TakeoverService,
 )
-from blizzard.runner.operator.attachments import AttachmentService, AttachmentTooLate
-from blizzard.runner.runtime import runner_store_migrations
-from blizzard.runner.store import schema as s
-from blizzard.runner.store.errors import RunnerStoreErrorFactory
-from blizzard.runner.store.internal.ask_store import AskStore
-from blizzard.runner.store.internal.attachment_store import AttachmentStore
-from blizzard.runner.store.internal.host_graph_artifact_store import GraphArtifactStore
-from blizzard.runner.store.internal.host_lock_store import HostLockStore
-from blizzard.runner.store.internal.host_record_store import HostWorkspaceStore
-from blizzard.runner.store.internal.host_settings_store import HostSettingsStore
-from blizzard.runner.store.internal.host_workspace_prompt_store import WorkspacePromptStore
-from blizzard.runner.store.internal.identity_store import RunnerIdentityStore
-from blizzard.runner.store.internal.lease_record_store import LeaseRecordStore
-from blizzard.runner.store.internal.outbound_store import OutboundStore
-from blizzard.runner.store.internal.pause_store import PauseStore
-from blizzard.runner.store.internal.settings_store import RunnerSettingsStore
-from blizzard.runner.store.internal.token_store import TokenStore
-from blizzard.runner.store.internal.transactions import RunnerBoundTransactions, RunnerTransactions
-from blizzard.runner.store.scoped import RunnerStoreConnections
-from blizzard.runner.transactions import (
+from winter_fleet.runner.operator.attachments import AttachmentService, AttachmentTooLate
+from winter_fleet.runner.runtime import runner_store_migrations
+from winter_fleet.runner.store import schema as s
+from winter_fleet.runner.store.errors import RunnerStoreErrorFactory
+from winter_fleet.runner.store.internal.ask_store import AskStore
+from winter_fleet.runner.store.internal.attachment_store import AttachmentStore
+from winter_fleet.runner.store.internal.host_graph_artifact_store import GraphArtifactStore
+from winter_fleet.runner.store.internal.host_lock_store import HostLockStore
+from winter_fleet.runner.store.internal.host_record_store import HostWorkspaceStore
+from winter_fleet.runner.store.internal.host_settings_store import HostSettingsStore
+from winter_fleet.runner.store.internal.host_workspace_prompt_store import WorkspacePromptStore
+from winter_fleet.runner.store.internal.identity_store import RunnerIdentityStore
+from winter_fleet.runner.store.internal.lease_record_store import LeaseRecordStore
+from winter_fleet.runner.store.internal.outbound_store import OutboundStore
+from winter_fleet.runner.store.internal.pause_store import PauseStore
+from winter_fleet.runner.store.internal.settings_store import RunnerSettingsStore
+from winter_fleet.runner.store.internal.token_store import TokenStore
+from winter_fleet.runner.store.internal.transactions import RunnerBoundTransactions, RunnerTransactions
+from winter_fleet.runner.store.scoped import RunnerStoreConnections
+from winter_fleet.runner.transactions import (
     LockedRunnerTransaction,
     RunnerLockKey,
     host_records_lock,

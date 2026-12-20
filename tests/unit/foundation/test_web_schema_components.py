@@ -13,8 +13,8 @@ import pytest
 from fastapi import FastAPI
 from pydantic import BaseModel
 
-from blizzard.foundation.web import SchemaComponentCollision, install_schema_components
-from blizzard.tools.openapi import export
+from winter_fleet.foundation.web import SchemaComponentCollision, install_schema_components
+from winter_fleet.tools.openapi import export
 
 
 class _Colour(StrEnum):

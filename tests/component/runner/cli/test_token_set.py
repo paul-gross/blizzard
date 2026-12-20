@@ -1,4 +1,4 @@
-"""``blizzard runner token set``: the token is read from stdin only and never printed. A stopped host seals it in the
+"""``winter-fleet runner token set``: the token is read from stdin only and never printed. A stopped host seals it in the
 store under the store write guard, refusing a store its runner is foreign to; a running host seals it over its
 socket, where the runner takes it up at its next identity check."""
 
@@ -16,15 +16,6 @@ import pytest
 import uvicorn
 from click.testing import CliRunner
 
-from blizzard.foundation.clock import SystemClock
-from blizzard.runner.app import build_hosted_app
-from blizzard.runner.cli import runner as runner_group
-from blizzard.runner.host_config import HostConfig
-from blizzard.runner.host_keys import ENV_HOST_SECRET_KEY
-from blizzard.runner.host_layout import HostLayout
-from blizzard.runner.hub.identity import RunnerIdentity
-from blizzard.runner.hub.sealed_tokens import StoredToken
-from blizzard.runner.listeners import Listeners, Uds
 from tests.support.composed_host import open_host
 from tests.support.config_inputs import load_host_config
 from tests.support.host_seed import seed_runners
@@ -33,6 +24,16 @@ from tests.support.runner_cli_home import (
     _await_socket,  # pyright: ignore[reportPrivateUsage]
 )
 from tests.support.runner_fakes import make_store, migrated_store_at
+from winter_fleet.foundation.clock import SystemClock
+from winter_fleet.runner.app import build_hosted_app
+from winter_fleet.runner.cli import runner as runner_group
+from winter_fleet.runner.cli import services as runner_services
+from winter_fleet.runner.host_config import HostConfig
+from winter_fleet.runner.host_keys import ENV_HOST_SECRET_KEY
+from winter_fleet.runner.host_layout import HostLayout
+from winter_fleet.runner.hub.identity import RunnerIdentity
+from winter_fleet.runner.hub.sealed_tokens import StoredToken
+from winter_fleet.runner.listeners import Listeners, Uds
 
 pytestmark = pytest.mark.usefixtures("short_host_sockets")
 
@@ -154,3 +155,21 @@ def test_a_running_host_seals_the_token_over_its_socket(tmp_path: Path, monkeypa
     assert _NEW not in output
     with host_hub_tokens(config.root, config.db_url) as tokens:
         assert tokens.stored(_RUNNER) == StoredToken.opened(_NEW, 2)
+
+
+def test_winter_fleet_seals_a_stopped_hosts_token_and_changes_nothing_on_a_running_one(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    config = _host(tmp_path, monkeypatch)
+    argv = ["token", "set", "--runner", "r-one", "--dir", str(tmp_path)]
+    stopped = CliRunner().invoke(runner_services, argv, input="tok-old", prog_name="winter-fleet runner")
+    assert stopped.exit_code == 0, stopped.output
+    assert "deprecated" not in stopped.stderr
+
+    with _serving(config):
+        running = CliRunner().invoke(runner_services, argv, input=_NEW, prog_name="winter-fleet runner")
+
+    assert running.exit_code == 1
+    assert "works only while the runner host is stopped — use `winter runner token set` while it runs" in running.stderr
+    with host_hub_tokens(config.root, config.db_url) as tokens:
+        assert tokens.stored(_RUNNER) == StoredToken.opened("tok-old", 1)

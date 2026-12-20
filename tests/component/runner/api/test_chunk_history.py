@@ -15,13 +15,6 @@ import httpx2
 import pytest
 from fastapi import FastAPI
 
-from blizzard.foundation.tokens import TokenHash
-from blizzard.runner.api.history import rows
-from blizzard.runner.config import RunnerConfig
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.leases.model import NewLease
-from blizzard.wire.history import ChunkHistoryView
 from tests.support.chunk_history_api import CHUNK, DETAIL
 from tests.support.config_inputs import create_runner_app
 from tests.support.factory_fields import NewLeaseFields
@@ -30,6 +23,13 @@ from tests.support.runner_fakes import SqlAlchemyRunnerStore, make_store, no_ret
 from tests.support.runner_mint import new_mint
 from tests.support.scaffolding import build_hub, make_ready, pointer_token, report_lease
 from tests.support.takeover_unit import record_takeover_in_unit
+from winter_fleet.foundation.tokens import TokenHash
+from winter_fleet.runner.api.history import rows
+from winter_fleet.runner.config import RunnerConfig
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.leases.model import NewLease
+from winter_fleet.wire.history import ChunkHistoryView
 
 _NOW = datetime(2026, 7, 21, 12, 0, 0, tzinfo=UTC)
 

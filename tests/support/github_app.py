@@ -19,18 +19,18 @@ import jwt
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 
-from blizzard.foundation.clock import IClock
-from blizzard.foundation.secrets.value import SecretValue
-from blizzard.hub.domain.config.credential_bindings import (
+from winter_fleet.foundation.clock import IClock
+from winter_fleet.foundation.secrets.value import SecretValue
+from winter_fleet.hub.domain.config.credential_bindings import (
     CREDENTIAL_BINDINGS,
     CredentialBinding,
     GitHubAppInstallationBinding,
 )
-from blizzard.hub.domain.config.credential_naming import CredentialId
-from blizzard.hub.domain.config.credentials import ResolvedCredential
-from blizzard.hub.domain.config.forges import ConfiguredForge, ForgeFields, ForgeId, ForgeSlug, IReadForgeRepository
-from blizzard.hub.domain.config.secrets import RevealedSecret, SecretName
-from blizzard.hub.domain.kernel.transactions import ReadTransaction
+from winter_fleet.hub.domain.config.credential_naming import CredentialId
+from winter_fleet.hub.domain.config.credentials import ResolvedCredential
+from winter_fleet.hub.domain.config.forges import ConfiguredForge, ForgeFields, ForgeId, ForgeSlug, IReadForgeRepository
+from winter_fleet.hub.domain.config.secrets import RevealedSecret, SecretName
+from winter_fleet.hub.domain.kernel.transactions import ReadTransaction
 
 API_BASE = "https://api.github.test"
 APP_ID = 12

@@ -15,10 +15,10 @@ from pathlib import Path
 import pytest
 from structlog.testing import capture_logs
 
-from blizzard.hub.delivery.action_loop import ActionLoop
-from blizzard.hub.domain.config.capabilities import Capability
-from blizzard.hub.domain.config.credential_naming import CredentialId, CredentialUnavailable
-from blizzard.hub.domain.config.forges import (
+from winter_fleet.hub.delivery.action_loop import ActionLoop
+from winter_fleet.hub.domain.config.capabilities import Capability
+from winter_fleet.hub.domain.config.credential_naming import CredentialId, CredentialUnavailable
+from winter_fleet.hub.domain.config.forges import (
     FORGE_KIND_CAPABILITIES,
     GITHUB_API_BASE,
     ConfiguredForge,
@@ -27,22 +27,22 @@ from blizzard.hub.domain.config.forges import (
     ForgeSlug,
     IReadForgeRepository,
 )
-from blizzard.hub.domain.config.repositories import (
+from winter_fleet.hub.domain.config.repositories import (
     ConfiguredRepository,
     IReadRepositoryRecordRepository,
     RepositoryFields,
     RepositoryId,
     RepositorySlug,
 )
-from blizzard.hub.domain.config.work_sources import WorkSourceId
-from blizzard.hub.domain.garden.delivery.validation import CommitResolution, ICommitResolver
-from blizzard.hub.domain.kernel.forge_refusals import AuthRefusal, ClassifiedRefusal, ForgeDiagnostic
-from blizzard.hub.domain.kernel.transactions import ReadTransaction, Transaction
-from blizzard.hub.domain.projects.links import IReadProjectLinks, RepositoryLink, SourceLink
-from blizzard.hub.domain.projects.model import ProjectId
-from blizzard.hub.forge.budget import ForgeBudgetLow, ForgePriority
-from blizzard.hub.forge.commit_check import SeamCommitResolver
-from blizzard.hub.forge.landing import (
+from winter_fleet.hub.domain.config.work_sources import WorkSourceId
+from winter_fleet.hub.domain.garden.delivery.validation import CommitResolution, ICommitResolver
+from winter_fleet.hub.domain.kernel.forge_refusals import AuthRefusal, ClassifiedRefusal, ForgeDiagnostic
+from winter_fleet.hub.domain.kernel.transactions import ReadTransaction, Transaction
+from winter_fleet.hub.domain.projects.links import IReadProjectLinks, RepositoryLink, SourceLink
+from winter_fleet.hub.domain.projects.model import ProjectId
+from winter_fleet.hub.forge.budget import ForgeBudgetLow, ForgePriority
+from winter_fleet.hub.forge.commit_check import SeamCommitResolver
+from winter_fleet.hub.forge.landing import (
     BranchRules,
     CommitEvidence,
     CommitPresence,
@@ -384,13 +384,13 @@ def test_a_forge_not_offering_commits_read_degrades_to_none_without_asking(loop:
 @pytest.mark.parametrize(
     ("module", "name"),
     [
-        ("blizzard.hub.forge.internal.commit_resolver", "GitHubCommitResolver"),
-        ("blizzard.hub.forge.repository_commits", "ICommitForge"),
-        ("blizzard.hub.forge.repository_commits", "RepositoryCommitResolver"),
+        ("winter_fleet.hub.forge.internal.commit_resolver", "GitHubCommitResolver"),
+        ("winter_fleet.hub.forge.repository_commits", "ICommitForge"),
+        ("winter_fleet.hub.forge.repository_commits", "RepositoryCommitResolver"),
     ],
 )
 def test_the_direct_commit_resolvers_are_gone(module: str, name: str) -> None:
     with pytest.raises(ModuleNotFoundError):
         importlib.import_module(module)
-    package = Path(importlib.import_module("blizzard").__file__ or "").parent
+    package = Path(importlib.import_module("winter_fleet").__file__ or "").parent
     assert not [path for path in package.rglob("*.py") if f"class {name}" in path.read_text()]

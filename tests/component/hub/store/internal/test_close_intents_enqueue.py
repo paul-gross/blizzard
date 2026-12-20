@@ -13,23 +13,6 @@ from typing import Any, cast
 import pytest
 from sqlalchemy import select
 
-from blizzard.hub.domain.chunk.model import CloseEnqueueDecision, WorkItemCloseOutcome, WorkRef
-from blizzard.hub.domain.chunk.no_code import no_code_marker
-from blizzard.hub.domain.chunk.ports.artifacts import (
-    HubArtifactWrite,
-    IReadChunkArtifactsRepository,
-    IWriteChunkArtifactsRepository,
-)
-from blizzard.hub.domain.chunk.ports.delivery import IReadChunkDeliveryRepository, IWriteChunkDeliveryRepository
-from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
-from blizzard.hub.domain.chunk.ports.fence import EpochAdmission
-from blizzard.hub.domain.chunk.ports.movement import TransitionWrite
-from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
-from blizzard.hub.domain.chunk.terminal import terminal_under_lock
-from blizzard.hub.domain.operations.delete import DeleteService
-from blizzard.hub.domain.operations.queue import GroupService
-from blizzard.hub.domain.operations.stop import StopService
-from blizzard.hub.store import schema as s
 from tests.support.scaffolding import (
     HubHarness,
     build_hub,
@@ -40,6 +23,23 @@ from tests.support.scaffolding import (
     hub_store_connections,
     ingest,
 )
+from winter_fleet.hub.domain.chunk.model import CloseEnqueueDecision, WorkItemCloseOutcome, WorkRef
+from winter_fleet.hub.domain.chunk.no_code import no_code_marker
+from winter_fleet.hub.domain.chunk.ports.artifacts import (
+    HubArtifactWrite,
+    IReadChunkArtifactsRepository,
+    IWriteChunkArtifactsRepository,
+)
+from winter_fleet.hub.domain.chunk.ports.delivery import IReadChunkDeliveryRepository, IWriteChunkDeliveryRepository
+from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
+from winter_fleet.hub.domain.chunk.ports.fence import EpochAdmission
+from winter_fleet.hub.domain.chunk.ports.movement import TransitionWrite
+from winter_fleet.hub.domain.chunk.ports.record import IReadChunkRecordRepository
+from winter_fleet.hub.domain.chunk.terminal import terminal_under_lock
+from winter_fleet.hub.domain.operations.delete import DeleteService
+from winter_fleet.hub.domain.operations.queue import GroupService
+from winter_fleet.hub.domain.operations.stop import StopService
+from winter_fleet.hub.store import schema as s
 
 
 def _land(hub: HubHarness, chunk_id: str, *, repo: str = "widget") -> HubArtifactWrite:

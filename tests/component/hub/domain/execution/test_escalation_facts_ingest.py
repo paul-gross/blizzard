@@ -11,14 +11,14 @@ from typing import Any
 import pytest
 from sqlalchemy import func, select
 
-from blizzard.foundation.chunk_status import ChunkStatus
-from blizzard.hub.api.ingest_broadcast import pushed_facts
-from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
-from blizzard.hub.domain.execution.facts import FactIngestService
-from blizzard.hub.store import schema as s
-from blizzard.hub.store.internal.chunk_record_store import ChunkRecordStore
-from blizzard.wire.facts import EscalationRecordedFact, RunnerFactBatch
 from tests.support.scaffolding import HubHarness, build_hub, emitted_events, hub_scoped, ingest
+from winter_fleet.foundation.chunk_status import ChunkStatus
+from winter_fleet.hub.api.ingest_broadcast import pushed_facts
+from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
+from winter_fleet.hub.domain.execution.facts import FactIngestService
+from winter_fleet.hub.store import schema as s
+from winter_fleet.hub.store.internal.chunk_record_store import ChunkRecordStore
+from winter_fleet.wire.facts import EscalationRecordedFact, RunnerFactBatch
 
 _RUNNER = "escalator"
 _KIND = "work-item-close-skipped"

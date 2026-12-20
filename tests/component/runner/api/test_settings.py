@@ -6,22 +6,7 @@ from pathlib import Path
 import httpx2
 import pytest
 
-import blizzard.runner.loop_wiring as loop_wiring
-from blizzard.auth_core import Role
-from blizzard.foundation.clock import SystemClock
-from blizzard.foundation.tokens import TokenHash
-from blizzard.runner.api.settings import SettingsProblem
-from blizzard.runner.auth.session import RunnerSession, SessionCookie
-from blizzard.runner.config_keys import HOST_REGISTRY
-from blizzard.runner.harness.claude_code.section import ClaudeCodeSection
-from blizzard.runner.hub.identity import RunnerIdentity
-from blizzard.runner.leases.model import NewLease
-from blizzard.runner.loop_wiring import RunnerStepper
-from blizzard.runner.settings.authoring import RunnerSettingsAuthoring
-from blizzard.runner.settings_reader import RunnerSettingsReader
-from blizzard.runner.store.internal.identity_store import RunnerIdentityStore
-from blizzard.runner.store.internal.settings_store import RunnerSettingsStore
-from blizzard.runner.stores import RunnerStores
+import winter_fleet.runner.loop_wiring as loop_wiring
 from tests.support.composed_host import build_host_process, config_of, host_runners, runner_child, runner_get
 from tests.support.config_inputs import create_runner_app, load_host_config
 from tests.support.host_files import TEST_RUNNER_ID, UnresolvableSettings, write_minimal_host
@@ -33,6 +18,21 @@ from tests.support.runner_fakes import make_store
 from tests.support.runner_mint import new_mint
 from tests.support.runner_sign_in import SignIn
 from tests.support.runner_units import bound_runner_id, runner_settings_unit, transactions_over
+from winter_fleet.auth_core import Role
+from winter_fleet.foundation.clock import SystemClock
+from winter_fleet.foundation.tokens import TokenHash
+from winter_fleet.runner.api.settings import SettingsProblem
+from winter_fleet.runner.auth.session import RunnerSession, SessionCookie
+from winter_fleet.runner.config_keys import HOST_REGISTRY
+from winter_fleet.runner.harness.claude_code.section import ClaudeCodeSection
+from winter_fleet.runner.hub.identity import RunnerIdentity
+from winter_fleet.runner.leases.model import NewLease
+from winter_fleet.runner.loop_wiring import RunnerStepper
+from winter_fleet.runner.settings.authoring import RunnerSettingsAuthoring
+from winter_fleet.runner.settings_reader import RunnerSettingsReader
+from winter_fleet.runner.store.internal.identity_store import RunnerIdentityStore
+from winter_fleet.runner.store.internal.settings_store import RunnerSettingsStore
+from winter_fleet.runner.stores import RunnerStores
 
 
 def test_first_registration_seeds_settings_for_http_without_another_tick(
@@ -40,9 +40,9 @@ def test_first_registration_seeds_settings_for_http_without_another_tick(
 ) -> None:
     from dataclasses import replace
 
-    from blizzard.foundation.settings_record.vocabulary import Entry
-    from blizzard.runner.lifecycle.registration import Registration
     from tests.support.runner_fakes import FakeHub
+    from winter_fleet.foundation.settings_record.vocabulary import Entry
+    from winter_fleet.runner.lifecycle.registration import Registration
 
     monkeypatch.setenv("BZ_HOST_TOKEN", "host-token")
     url = f"sqlite:///{tmp_path / 'host.db'}"

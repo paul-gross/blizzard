@@ -5,13 +5,13 @@ from pathlib import Path
 import pytest
 from fastapi import Request
 
-from blizzard.hub.api.auth_session import AdmittedTenant, resolve_tenant
-from blizzard.wire.auth import AUTHENTICATION_UNRESOLVED, AuthenticationUnresolvedProblem
-from blizzard.wire.tenant import TENANT_NOT_FOUND, TenantNotFoundProblem
 from tests.support.direct_auth import admission_for
 from tests.support.hub_request_auth import bearer
 from tests.support.refusal_observation import RefusalObservation, refusal_mismatches
 from tests.support.scaffolding import build_hub, close_tenant, seed_runner
+from winter_fleet.hub.api.auth_session import AdmittedTenant, resolve_tenant
+from winter_fleet.wire.auth import AUTHENTICATION_UNRESOLVED, AuthenticationUnresolvedProblem
+from winter_fleet.wire.tenant import TENANT_NOT_FOUND, TenantNotFoundProblem
 
 
 @pytest.mark.parametrize("operation", ["bootstrap", "host", "runner"])

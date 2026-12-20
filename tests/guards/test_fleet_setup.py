@@ -58,7 +58,7 @@ def _pins(digest: str) -> str:
     targets = (_MUSL, "aarch64-unknown-linux-musl", "x86_64-apple-darwin", "aarch64-apple-darwin")
     digests = "".join(f'"{target}" = "{digest}"\n' for target in targets)
     return (
-        f'schema = 1\nlauncher = "1.2.3"\nsource_sha = "{"a" * 40}"\n'
+        f'schema = 2\npublisher = "paul-gross/blizzard"\nlauncher = "1.2.3"\nsource_sha = "{"a" * 40}"\n'
         f'run = "https://github.com/c5xlabs/winter/actions/runs/77"\noffline = false\n[sha256]\n{digests}'
     )
 

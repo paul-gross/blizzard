@@ -13,9 +13,9 @@ from typing import Any
 import httpx2
 import pytest
 
-from blizzard.hub.domain.runners.version_window import VersionWindow
 from tests.support import release_0_5_runner_wire as release_0_5
 from tests.support.scaffolding import HubHarness, build_hub, seed_runner
+from winter_fleet.hub.domain.runners.version_window import VersionWindow
 
 _RUNNER = "r1"
 _CAPABILITIES = [{"harness_id": "claude", "default": True}]

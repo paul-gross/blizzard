@@ -7,12 +7,12 @@ from collections.abc import Sequence
 
 import pytest
 
-from blizzard.foundation.artifacts import ArtifactKind
-from blizzard.hub.domain.artifact.model import StoredArtifact
-from blizzard.hub.domain.chunk.delivery_read import DeliveryRead, DeliverySources
-from blizzard.hub.domain.chunk.model import ChunkFacts, LandedRepos
-from blizzard.hub.domain.chunk.no_code import no_code_marker
-from blizzard.hub.domain.chunk.pr_markers import PrMarker
+from winter_fleet.foundation.artifacts import ArtifactKind
+from winter_fleet.hub.domain.artifact.model import StoredArtifact
+from winter_fleet.hub.domain.chunk.delivery_read import DeliveryRead, DeliverySources
+from winter_fleet.hub.domain.chunk.model import ChunkFacts, LandedRepos
+from winter_fleet.hub.domain.chunk.no_code import no_code_marker
+from winter_fleet.hub.domain.chunk.pr_markers import PrMarker
 
 
 def marker(name: str, data: str, *, epoch: int = 1) -> StoredArtifact:

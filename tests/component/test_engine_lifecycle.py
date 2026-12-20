@@ -423,7 +423,7 @@ def test_session_scope_and_production_factory_aliases(tmp_path: Path, monkeypatc
     (tmp_path / "conftest.py").write_text("""\
 from pathlib import Path
 import pytest
-from blizzard.foundation.store.engine import create_engine_from_url as build
+from winter_fleet.foundation.store.engine import create_engine_from_url as build
 
 root = Path(__file__).parent
 
@@ -439,7 +439,7 @@ def shared():
     (tmp_path / "test_a.py").write_text("""\
 from pathlib import Path
 from sqlalchemy import create_engine as imported_factory
-from blizzard.foundation.store.engine import create_engine_from_url as production_factory
+from winter_fleet.foundation.store.engine import create_engine_from_url as production_factory
 root = Path(__file__).parent
 
 def test_first(shared):
@@ -576,7 +576,7 @@ from contextlib import contextmanager
 from pathlib import Path
 import pytest
 from sqlalchemy.engine import Engine
-from blizzard.foundation.store.engine import create_engine_from_url
+from winter_fleet.foundation.store.engine import create_engine_from_url
 from tests.support import engine_lifecycle, runner_fakes, scaffolding
 pytestmark = pytest.mark.unit
 root = Path(__file__).parent

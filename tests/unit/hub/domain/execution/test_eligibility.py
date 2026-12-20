@@ -10,14 +10,14 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.foundation.node_steps import Executor, JudgedBy, SessionMode
-from blizzard.foundation.queue_policy import QueueMatchPolicy
-from blizzard.foundation.unrecognized import Unrecognized
-from blizzard.hub.domain.chunk.model import Chunk, ChunkFacts, MigrationFact, RestartFact, TransitionFact, WorkRef
-from blizzard.hub.domain.execution import eligibility
-from blizzard.hub.domain.execution.eligibility import EligibilityCheck
-from blizzard.hub.domain.graph.model import RESERVED_TERMINAL, Edge, Graph, Node, SessionDecl
-from blizzard.hub.domain.operations.queue import (
+from winter_fleet.foundation.node_steps import Executor, JudgedBy, SessionMode
+from winter_fleet.foundation.queue_policy import QueueMatchPolicy
+from winter_fleet.foundation.unrecognized import Unrecognized
+from winter_fleet.hub.domain.chunk.model import Chunk, ChunkFacts, MigrationFact, RestartFact, TransitionFact, WorkRef
+from winter_fleet.hub.domain.execution import eligibility
+from winter_fleet.hub.domain.execution.eligibility import EligibilityCheck
+from winter_fleet.hub.domain.graph.model import RESERVED_TERMINAL, Edge, Graph, Node, SessionDecl
+from winter_fleet.hub.domain.operations.queue import (
     MatchedEntry,
     MatchedWalk,
     PassedReason,
@@ -26,10 +26,10 @@ from blizzard.hub.domain.operations.queue import (
     select_matched_entry,
     walk_matched_entries,
 )
-from blizzard.hub.domain.projects.model import ProjectId
-from blizzard.hub.domain.runners.registration import RunnerCapability
-from blizzard.hub.domain.urgency.model import UrgencyId
-from blizzard.hub.domain.urgency.order import Placed, UrgencyOrder
+from winter_fleet.hub.domain.projects.model import ProjectId
+from winter_fleet.hub.domain.runners.registration import RunnerCapability
+from winter_fleet.hub.domain.urgency.model import UrgencyId
+from winter_fleet.hub.domain.urgency.order import Placed, UrgencyOrder
 
 
 def _node(
@@ -413,10 +413,10 @@ _AgreementRow = tuple[str, Graph, Chunk, list[RunnerCapability], bool]
 
 @pytest.mark.parametrize("row", _agreement_rows(), ids=lambda row: row[0])
 def test_the_predicate_the_matched_peek_and_claim_admission_agree(row: _AgreementRow) -> None:
-    from blizzard.hub.domain.chunk.model import ChunkFacts
-    from blizzard.hub.domain.execution.claim import ClaimAdmission, ClaimDeniedIncompatible
-    from blizzard.hub.domain.operations.queue import select_matched_entry
-    from blizzard.hub.domain.runners.registration import RunnerRegistration, ServedEntry
+    from winter_fleet.hub.domain.chunk.model import ChunkFacts
+    from winter_fleet.hub.domain.execution.claim import ClaimAdmission, ClaimDeniedIncompatible
+    from winter_fleet.hub.domain.operations.queue import select_matched_entry
+    from winter_fleet.hub.domain.runners.registration import RunnerRegistration, ServedEntry
 
     _, graph, chunk, capabilities, expected = row
     node = graph.node_by_id(graph.entry_node_id)

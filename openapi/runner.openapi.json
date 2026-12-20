@@ -190,7 +190,7 @@
         "type": "string"
       },
       "ArtifactScope": {
-        "description": "Where an artifact is pinned \u2014 a chunk's node-step, the graph mint that baked it into\nthe graph itself (``artifacts:``), or blizzard's own published, global-namespace\ndocuments, resolved at call time (``system``).",
+        "description": "Where an artifact is pinned \u2014 a chunk's node-step, the graph mint that baked it into\nthe graph itself (``artifacts:``), or Winter Fleet's own published, global-namespace\ndocuments, resolved at call time (``system``).",
         "enum": [
           "node",
           "graph",
@@ -14791,7 +14791,7 @@
     },
     "/runners/{runner_id}/api/leases/{lease_id}/artifacts": {
       "get": {
-        "description": "The worker's own artifacts \u2014 every node-step input resolved latest-by-epoch, the graph\nmint's own baked-in declarations, and blizzard's published system-artifact set, all\nkind-discriminated. ``scope`` narrows to one; omitted, all three are read. ``scope=graph``\nnever reaches the hub; ``scope=system`` always does. ``all_epochs`` includes each node-scope\nseries' superseded epochs, newest first; with ``scope=graph``/``scope=system`` it is ``400``.",
+        "description": "The worker's own artifacts \u2014 every node-step input resolved latest-by-epoch, the graph\nmint's own baked-in declarations, and Winter Fleet's published system-artifact set, all\nkind-discriminated. ``scope`` narrows to one; omitted, all three are read. ``scope=graph``\nnever reaches the hub; ``scope=system`` always does. ``all_epochs`` includes each node-scope\nseries' superseded epochs, newest first; with ``scope=graph``/``scope=system`` it is ``400``.",
         "operationId": "list_artifacts_runners__runner_id__api_leases__lease_id__artifacts_get",
         "parameters": [
           {

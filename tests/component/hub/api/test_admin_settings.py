@@ -5,14 +5,6 @@ from __future__ import annotations
 import tomllib
 from pathlib import Path
 
-from blizzard.auth_core import Role
-from blizzard.hub.config import AUTH_MODE_OAUTH, json_literal
-from blizzard.hub.domain.observability.transcripts import TranscriptCaps
-from blizzard.hub.settings.footing import HubSettingsFooting
-from blizzard.hub.settings.model import IReadHubSettingsAdmin
-from blizzard.hub.settings.reader import HubSettingsReader
-from blizzard.hub.settings.service import HubSettingsAuthoring
-from blizzard.wire import problem as problem_types
 from tests.support.scaffolding import (
     HubHarness,
     build_hub,
@@ -20,6 +12,14 @@ from tests.support.scaffolding import (
     seed_session,
     seed_user,
 )
+from winter_fleet.auth_core import Role
+from winter_fleet.hub.config import AUTH_MODE_OAUTH, json_literal
+from winter_fleet.hub.domain.observability.transcripts import TranscriptCaps
+from winter_fleet.hub.settings.footing import HubSettingsFooting
+from winter_fleet.hub.settings.model import IReadHubSettingsAdmin
+from winter_fleet.hub.settings.reader import HubSettingsReader
+from winter_fleet.hub.settings.service import HubSettingsAuthoring
+from winter_fleet.wire import problem as problem_types
 
 
 def _hub(tmp_path: Path, auth_mode: str = "none") -> HubHarness:
@@ -382,7 +382,7 @@ def test_a_settings_less_hub_answers_an_admin_the_store_unavailable_problem_and_
         assert unavailable.json() == {
             "type": problem_types.HUB_STORE_UNAVAILABLE,
             "title": "Hub store unavailable",
-            "detail": "hub store not wired — start via `blizzard hub host`",
+            "detail": "hub store not wired — start via `winter-fleet hub host`",
             "instance": path,
             "status": 503,
         }

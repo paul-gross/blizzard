@@ -8,18 +8,18 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.runner.config import ConfigError
-from blizzard.runner.harness.autonomy import Autonomy
-from blizzard.runner.harness.bundle import HarnessBundleError
-from blizzard.runner.harness.claude_code.section import ClaudeCodeSection
-from blizzard.runner.harness.internal.bundle_publisher import bundle_source_identity, published_snapshot
-from blizzard.runner.harness.opencode.section import OpenCodeSection
-from blizzard.runner.harness.wiring import first_bindings, publish_harness_bundle
-from blizzard.runner.host_layout import HOST_CONFIG_FILENAME
 from tests.support.harness_bundle import bundle as _bundle
 from tests.support.harness_bundle import runtime as _runtime
 from tests.support.harness_sections import sections
 from tests.support.host_files import load_runner_config
+from winter_fleet.runner.config import ConfigError
+from winter_fleet.runner.harness.autonomy import Autonomy
+from winter_fleet.runner.harness.bundle import HarnessBundleError
+from winter_fleet.runner.harness.claude_code.section import ClaudeCodeSection
+from winter_fleet.runner.harness.internal.bundle_publisher import bundle_source_identity, published_snapshot
+from winter_fleet.runner.harness.opencode.section import OpenCodeSection
+from winter_fleet.runner.harness.wiring import first_bindings, publish_harness_bundle
+from winter_fleet.runner.host_layout import HOST_CONFIG_FILENAME
 
 
 def test_source_identity_follows_file_and_directory_symlinks(tmp_path: Path) -> None:

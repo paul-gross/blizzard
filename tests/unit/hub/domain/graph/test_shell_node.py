@@ -5,10 +5,10 @@ from typing import Any
 
 import pytest
 
-from blizzard.hub.domain.graph.model import CheckSpec, GraphDoc, GraphParseError, ProducesSpec
-from blizzard.hub.domain.graph.validation import Validator
-from blizzard.hub.graphs import GraphFile
 from tests.support.scaffolding import TEST_CATALOGUE
+from winter_fleet.hub.domain.graph.model import CheckSpec, GraphDoc, GraphParseError, ProducesSpec
+from winter_fleet.hub.domain.graph.validation import Validator
+from winter_fleet.hub.graphs import GraphFile
 
 
 def _shell() -> dict[str, Any]:

@@ -5,11 +5,6 @@ from __future__ import annotations
 from datetime import timedelta
 from pathlib import Path
 
-from blizzard.hub.domain.chunk.model import WorkRef, mint_chunk
-from blizzard.hub.domain.graph.authoring import DefaultGraphService
-from blizzard.hub.domain.graph.model import IReadGraphRepository
-from blizzard.hub.domain.projects.model import ProjectId
-from blizzard.hub.graphs import PACKAGED as PACKAGED_GRAPHS
 from tests.support.ingest_queue_graphs import BUILD_REVIEW_DELIVER_YAML, pass_node
 from tests.support.packaged_graphs import packaged_default_yaml
 from tests.support.scaffolding import (
@@ -25,6 +20,11 @@ from tests.support.scaffolding import (
     seed_chunk_record,
     write_chunk_pause_facts,
 )
+from winter_fleet.hub.domain.chunk.model import WorkRef, mint_chunk
+from winter_fleet.hub.domain.graph.authoring import DefaultGraphService
+from winter_fleet.hub.domain.graph.model import IReadGraphRepository
+from winter_fleet.hub.domain.projects.model import ProjectId
+from winter_fleet.hub.graphs import PACKAGED as PACKAGED_GRAPHS
 
 _P1 = {"source": "default", "ref": "1"}
 _P2 = {"source": "default", "ref": "2"}

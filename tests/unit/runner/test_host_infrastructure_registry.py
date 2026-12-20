@@ -6,56 +6,56 @@ from typing import Any, cast
 import pytest
 from sqlalchemy import Engine
 
-from blizzard.foundation.clock import IClock, IMonotonicClock, SystemClock, SystemMonotonicClock
-from blizzard.foundation.platform_tracing.handle import DisabledPlatformTracing, IPlatformTracing
-from blizzard.foundation.registry.interface import Lifetime, ServiceAbsent, port
-from blizzard.foundation.registry.internal.recording import RecordingRegistry
-from blizzard.foundation.registry.internal.translation import HOST_LIFETIMES, build_container
-from blizzard.foundation.registry.scopes import OwnedChild, ScopeValues, supply
-from blizzard.runner.composition import (
+from tests.support.composed_host import settings_application
+from tests.support.container_guards import graph_builds
+from tests.support.host_files import host_config_of
+from tests.support.host_runner_graph import FakeResume, FakeWiring, built_runner
+from winter_fleet.foundation.clock import IClock, IMonotonicClock, SystemClock, SystemMonotonicClock
+from winter_fleet.foundation.platform_tracing.handle import DisabledPlatformTracing, IPlatformTracing
+from winter_fleet.foundation.registry.interface import Lifetime, ServiceAbsent, port
+from winter_fleet.foundation.registry.internal.recording import RecordingRegistry
+from winter_fleet.foundation.registry.internal.translation import HOST_LIFETIMES, build_container
+from winter_fleet.foundation.registry.scopes import OwnedChild, ScopeValues, supply
+from winter_fleet.runner.composition import (
     build_host_of_one,
     build_host_process,
 )
-from blizzard.runner.config import RunnerConfig, SubscriptionDeclaration
-from blizzard.runner.host_config import HostConfig
-from blizzard.runner.host_root import HostRoot, open_host_infrastructure, register_host_infrastructure
-from blizzard.runner.host_settings_reader import HostSettingsInForce, HostSettingsReader
-from blizzard.runner.hosting.model import (
+from winter_fleet.runner.config import RunnerConfig, SubscriptionDeclaration
+from winter_fleet.runner.host_config import HostConfig
+from winter_fleet.runner.host_root import HostRoot, open_host_infrastructure, register_host_infrastructure
+from winter_fleet.runner.host_settings_reader import HostSettingsInForce, HostSettingsReader
+from winter_fleet.runner.hosting.model import (
     RunnerProcess,
 )
-from blizzard.runner.hosting.reconcile import (
+from winter_fleet.runner.hosting.reconcile import (
     HostRunnerRoster,
     HostRunnerSet,
     HostRunnerSets,
     LiveRunner,
 )
-from blizzard.runner.hub.host_identity import IReadHostIdentityRepository, IWriteHostIdentityRepository
-from blizzard.runner.hub.host_options import HostHubOptions
-from blizzard.runner.hub.internal.host_infrastructure import HostHubTransport
-from blizzard.runner.loop.host_tick import HostTick, HostTickInForce
-from blizzard.runner.loop.wake import WakeSignals
-from blizzard.runner.settings.authoring import HostSettingsAuthoring, HostSettingsValidator
-from blizzard.runner.settings.ports import IWakeDrivers
-from blizzard.runner.settings.wiring import HOST_SETTINGS_AUTHORING_ABSENT
-from blizzard.runner.store.internal.host_infrastructure import open_engine
-from blizzard.runner.stores import HostStores
-from blizzard.runner.subscriptions.internal.usage_http_client import LazyUsageHttpClient
-from blizzard.runner.tracing.bounded_export import BoundedTraceExporters
-from blizzard.runner.tracing.config import RunnerTracingConfig
-from blizzard.runner.tracing.host_options import HostTracingOptions, LentPlatformTracing, LentReceivedTelemetry
-from blizzard.runner.tracing.internal.host_infrastructure import (
+from winter_fleet.runner.hub.host_identity import IReadHostIdentityRepository, IWriteHostIdentityRepository
+from winter_fleet.runner.hub.host_options import HostHubOptions
+from winter_fleet.runner.hub.internal.host_infrastructure import HostHubTransport
+from winter_fleet.runner.loop.host_tick import HostTick, HostTickInForce
+from winter_fleet.runner.loop.wake import WakeSignals
+from winter_fleet.runner.settings.authoring import HostSettingsAuthoring, HostSettingsValidator
+from winter_fleet.runner.settings.ports import IWakeDrivers
+from winter_fleet.runner.settings.wiring import HOST_SETTINGS_AUTHORING_ABSENT
+from winter_fleet.runner.store.internal.host_infrastructure import open_engine
+from winter_fleet.runner.stores import HostStores
+from winter_fleet.runner.subscriptions.internal.usage_http_client import LazyUsageHttpClient
+from winter_fleet.runner.tracing.bounded_export import BoundedTraceExporters
+from winter_fleet.runner.tracing.config import RunnerTracingConfig
+from winter_fleet.runner.tracing.host_options import HostTracingOptions, LentPlatformTracing, LentReceivedTelemetry
+from winter_fleet.runner.tracing.internal.host_infrastructure import (
     HarnessSpanCounter,
     LogBounds,
     MetricBounds,
     SpanCounter,
 )
-from blizzard.runner.tracing.receiving import TelemetryReceiver
-from blizzard.runner.usage.external_usage_sample import IAttemptLaneRoster
-from blizzard.runner.wiring import HOST_SETTINGS_IN_FORCE_ABSENT, HostRuntimeOptions
-from tests.support.composed_host import settings_application
-from tests.support.container_guards import graph_builds
-from tests.support.host_files import host_config_of
-from tests.support.host_runner_graph import FakeResume, FakeWiring, built_runner
+from winter_fleet.runner.tracing.receiving import TelemetryReceiver
+from winter_fleet.runner.usage.external_usage_sample import IAttemptLaneRoster
+from winter_fleet.runner.wiring import HOST_SETTINGS_IN_FORCE_ABSENT, HostRuntimeOptions
 
 
 @pytest.mark.parametrize("settings_in_force", [False, True])
@@ -149,7 +149,7 @@ def test_engine_is_disposed_if_instrumentation_fails(tmp_path: Path, monkeypatch
     def create_engine(url: str) -> Engine:
         return engine
 
-    monkeypatch.setattr("blizzard.runner.store.internal.host_infrastructure.create_engine_from_url", create_engine)
+    monkeypatch.setattr("winter_fleet.runner.store.internal.host_infrastructure.create_engine_from_url", create_engine)
     opening = open_engine(RunnerConfig(root=tmp_path, db_url="sqlite://"), cast(IPlatformTracing, Tracing()))
     with pytest.raises(ValueError, match="instrumentation refused"):
         next(opening)
@@ -245,7 +245,7 @@ def test_borrowed_tracing_is_not_shutdown_by_host(tmp_path: Path) -> None:
 def test_settings_initialization_failure_closes_engine_and_preserves_primary(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from blizzard.foundation.store.engine import create_engine_from_url
+    from winter_fleet.foundation.store.engine import create_engine_from_url
 
     engine = create_engine_from_url("sqlite://")
     disposed: list[str] = []
@@ -263,8 +263,10 @@ def test_settings_initialization_failure_closes_engine_and_preserves_primary(
         return engine
 
     monkeypatch.setattr(engine, "dispose", dispose)
-    monkeypatch.setattr("blizzard.runner.store.internal.host_infrastructure.create_engine_from_url", open_test_engine)
-    monkeypatch.setattr("blizzard.runner.host_settings_reader.HostSettingsInForce.__init__", fail_settings)
+    monkeypatch.setattr(
+        "winter_fleet.runner.store.internal.host_infrastructure.create_engine_from_url", open_test_engine
+    )
+    monkeypatch.setattr("winter_fleet.runner.host_settings_reader.HostSettingsInForce.__init__", fail_settings)
     config = RunnerConfig(root=tmp_path, db_url="sqlite://")
     with pytest.raises(ValueError, match="settings refused") as failure:
         build_host_process(host_config_of(config))

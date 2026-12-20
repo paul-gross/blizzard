@@ -1,0 +1,1667 @@
+"""``winter-fleet runner init``/``migrate``/``host``/``tick`` — scaffold the runtime and join its hub,
+migrate, and drive the runtime."""
+
+from __future__ import annotations
+
+import os
+import signal
+import socket
+import types
+from collections.abc import Callable, Generator, Mapping, Sequence
+from contextlib import AbstractContextManager, ExitStack, contextmanager
+from dataclasses import dataclass, replace
+from functools import partial
+from pathlib import Path
+from typing import Protocol, cast
+
+import click
+
+from winter_fleet.cli import command_root
+from winter_fleet.cli.collaborators import CliCollaborators, ClientFactory
+from winter_fleet.cli.config_inputs import packaged_flag_registry, strict_config
+from winter_fleet.cli.host_directory import HostDirectory
+from winter_fleet.cli.runtime import (
+    bound_port,
+    bound_tcp,
+    build_early_shutdown_server,
+    click_exception_on,
+    listening_file_option,
+    run_init,
+    run_migrate,
+)
+from winter_fleet.foundation.clock import IClock, IMonotonicClock
+from winter_fleet.foundation.logging import get_logger
+from winter_fleet.foundation.operator_sessions import IReadSessionStore
+from winter_fleet.foundation.operator_sessions.internal.session_file import SessionFile
+from winter_fleet.foundation.registry.scopes import ScopeValues, supply
+from winter_fleet.foundation.roles import dto
+from winter_fleet.foundation.runner_identity_state import IdentityState
+from winter_fleet.foundation.runner_token_names import HOST_TOKEN_VARIABLE
+from winter_fleet.foundation.settings_record.refusals import SettingsInvalid
+from winter_fleet.foundation.store.migrations import (
+    MigrationConnectionError,
+    MigrationRunner,
+    RevisionMismatchError,
+    StoreBelowFloorError,
+)
+from winter_fleet.foundation.trace_export.settings import TracingSettings
+from winter_fleet.runner.app import HostedApp, build_hosted_app_over_process
+from winter_fleet.runner.cli import runtime_wiring
+from winter_fleet.runner.cli.children import command_children
+from winter_fleet.runner.cli.daemon import Door, daemon_holding
+from winter_fleet.runner.cli.directory import load_host
+from winter_fleet.runner.cli.env import DEFAULT_DIR, ENV_RUNNER_DIR
+from winter_fleet.runner.cli.host_command_root import host_command_root
+from winter_fleet.runner.cli.host_directories import HostDirectories, HostDirectoryCarrier
+from winter_fleet.runner.cli.recorded_host import recorded_host_of
+from winter_fleet.runner.cli.store_guard import (
+    judge_store,
+    judged_store,
+    store_held,
+    store_reason,
+)
+from winter_fleet.runner.composition import (
+    HostProcess,
+    RunnerCompose,
+    build_host_process,
+)
+from winter_fleet.runner.config import (
+    DEFAULT_RUNNER_NAME,
+    DEFAULT_TICK_SECONDS,
+    RunnerConfig,
+    SubscriptionDeclaration,
+    worker_shell_refusal,
+)
+from winter_fleet.runner.config_table import ConfigError
+from winter_fleet.runner.events.broker import EventBroker
+from winter_fleet.runner.harness.autonomy import Autonomy
+from winter_fleet.runner.harness.binding_selection import BindingSelection
+from winter_fleet.runner.harness.bundle import BundleSnapshot
+from winter_fleet.runner.harness.harness_set import HarnessSets
+from winter_fleet.runner.harness.internal.version_probe import VersionProbe
+from winter_fleet.runner.harness.wiring import HarnessSections, publish_harness_bundle, select_harness_bindings
+from winter_fleet.runner.host_config import (
+    BuiltRunner,
+    HostConfig,
+    HostConfigError,
+    ResolvedToken,
+    RunnerEntry,
+    TokenSource,
+)
+from winter_fleet.runner.host_file import write_runner_id
+from winter_fleet.runner.host_file_runners import HostedEntries, HostFileRunners
+from winter_fleet.runner.host_layout import (
+    DATA_DIRNAME,
+    HOST_CONFIG_FILENAME,
+    LEGACY_WORKER_SCRATCH_DIRNAME,
+    WORKER_SCRATCH_DIRNAME,
+)
+from winter_fleet.runner.host_record_seed import HostRecordReads, HostRecordSeed
+from winter_fleet.runner.host_root import open_host_of_one
+from winter_fleet.runner.host_seeding import (
+    HostedRunnerSeeder,
+    HostSettingsSeeder,
+    RunnerSettingsStoreFactory,
+    SeedRefused,
+)
+from winter_fleet.runner.host_settings_reader import HostSettingsReader
+from winter_fleet.runner.hosting.join import RunnerJoin
+from winter_fleet.runner.hosting.model import (
+    CLI,
+    JOIN,
+    HaltedRunner,
+    HostingFact,
+    StartupNote,
+)
+from winter_fleet.runner.hosting.ports import (
+    IRunnerDrivers,
+    RunnerStartFailed,
+)
+from winter_fleet.runner.hosting.reconcile import (
+    HostRunnerRoster,
+    NoDrivers,
+    run_startup_steps,
+)
+from winter_fleet.runner.hosting.roster import HostRoster, IReadHostRoster
+from winter_fleet.runner.hub.bootstrap import (
+    BootstrapStop,
+    BootstrapStopped,
+    HeldToken,
+    IRunnerStoreAside,
+    IStoreSetAside,
+    JoinedRunner,
+    RunnerBootstrap,
+    refuse_tokenless,
+    refuse_unplaced,
+)
+from winter_fleet.runner.hub.client import (
+    HostAddRefusalReason,
+    HostAddRefused,
+    HubClientError,
+    IHostHubClient,
+    IHostRunnerAdder,
+    IHubRunnerAdmin,
+    IRunnerAdder,
+    ITokenIdentityReader,
+    OperatorTenant,
+    RunnerAddRefusalReason,
+    RunnerAddRefused,
+    TokenIdentity,
+    TokenRefusal,
+)
+from winter_fleet.runner.hub.host_bootstrap import (
+    HostBootstrap,
+    HostBootstrapStop,
+    HostBootstrapStopped,
+    HostRunnerAdmin,
+    HostTokenNotWritten,
+    JoinedHost,
+)
+from winter_fleet.runner.hub.identity import judged
+from winter_fleet.runner.hub.internal.http_hub import HttpHostHubClient, HttpHubClient, HttpHubRunnerAdmin
+from winter_fleet.runner.hub.internal.token_file import HubTokenFile
+from winter_fleet.runner.hub.sealed_tokens import (
+    HubTokens,
+    IHostTokenKeys,
+    StoredToken,
+    StoredTokenState,
+    token_set_command,
+    unreadable_token,
+)
+from winter_fleet.runner.leases.record import IReadLeaseRecordRepository
+from winter_fleet.runner.lifecycle.identity_check import (
+    ForeignStoreKind,
+    host_store_verdict,
+    reset_hazard,
+)
+from winter_fleet.runner.listeners import ListenerError, Listeners, Uds
+from winter_fleet.runner.loop.host_tick import HostTickInForce
+from winter_fleet.runner.loop.mode import LoopMode
+from winter_fleet.runner.loop.periodic_pass_driver import PeriodicPassDriver
+from winter_fleet.runner.loop.step_passes import HostPassStepper
+from winter_fleet.runner.loop.wake import WakeSignals
+from winter_fleet.runner.loop_wiring import PeriodicDriver, RunnerStepper
+from winter_fleet.runner.process.child_processes import IChildProcesses
+from winter_fleet.runner.process.internal.scratch_binding_files import ScratchBindingFiles
+from winter_fleet.runner.process.internal.worker_scratch_dirs import WorkerScratchDirs
+from winter_fleet.runner.process.scratch_binding import RunnerScratchLeases, ScratchSweeperFactory, bind_scratch_root
+from winter_fleet.runner.process.scratch_cleanup import ClosedLeaseLookup
+from winter_fleet.runner.runtime import (
+    StoreResetRefused,
+    ensure_current_revision,
+    migration_runner,
+    named_store_socket,
+    reset_command,
+    runner_store_migrations,
+)
+from winter_fleet.runner.settings_reader import RunnerSettingsReader
+from winter_fleet.runner.store import MIGRATIONS_DIR
+from winter_fleet.runner.store.runner_bound import RunnerLeaseRecords
+from winter_fleet.runner.stores import IRunnerAudit
+
+#: Bounds each of ``init``'s hub calls, so an unresponsive hub fails the command instead of hanging it.
+_INIT_HUB_TIMEOUT_SECONDS = 15.0
+
+type InitHubClients = tuple[ITokenIdentityReader, IHubRunnerAdmin]
+
+#: The host's own hub calls, by the host token each presents.
+type HostClients = Callable[[str], IHostHubClient]
+
+
+@contextmanager
+def _http_hub_clients(
+    client_factory: ClientFactory, hub_url: str, runner_token: str, operator_token: str | None
+) -> Generator[InitHubClients, None, None]:
+    """The identity read under the runner's own token, and the add under the operator's session."""
+    runner_headers = {"Authorization": f"Bearer {runner_token}"} if runner_token else {}
+    with (
+        client_factory(base_url=hub_url, timeout=_INIT_HUB_TIMEOUT_SECONDS, headers=runner_headers) as runner_http,
+        client_factory(base_url=hub_url, timeout=_INIT_HUB_TIMEOUT_SECONDS) as operator_http,
+    ):
+        yield HttpHubClient(runner_http), HttpHubRunnerAdmin(operator_http, operator_token=operator_token)
+
+
+@contextmanager
+def _http_host_clients(client_factory: ClientFactory, hub_url: str) -> Generator[HostClients, None, None]:
+    """The host's own hub calls, each under the host token it is made with."""
+    with client_factory(base_url=hub_url, timeout=_INIT_HUB_TIMEOUT_SECONDS) as http:
+        yield lambda token: HttpHostHubClient(http, token=token)
+
+
+class ISelectRunnerBindings(Protocol):
+    """Choosing a runner's bindings, its binaries' versions run through ``children``, as
+    :func:`select_runner_bindings` does."""
+
+    def __call__(self, config: RunnerConfig, children: IChildProcesses) -> BindingSelection: ...
+
+
+class IPublishHarnessBundle(Protocol):
+    """Publishing the operator's harness-config bundle, as :func:`publish_harness_bundle` does."""
+
+    def __call__(
+        self,
+        config_dir: Path,
+        runtime_root: Path,
+        *,
+        selection: BindingSelection,
+        autonomy: Autonomy = ...,
+        sections: HarnessSections | None = ...,
+    ) -> BundleSnapshot: ...
+
+
+def select_runner_bindings(config: RunnerConfig, children: IChildProcesses) -> BindingSelection:
+    """The bindings ``config``'s binaries choose, each version-chosen one's ``--version`` run once through
+    ``children``."""
+    tool_env = config.worker_env(TracingSettings.of(os.environ)).tool()
+    return select_harness_bindings(
+        config.harness_sections,
+        versions=VersionProbe(children, tool_env),
+    )
+
+
+@dataclass(frozen=True)
+class InitCollaborators:
+    """The hub clients, store migrations, host-process builder, standalone opener, and harness-bundle publisher a
+    runtime verb acts through: an invoker hands its own to the root group as ``obj``; with none, the HTTP clients
+    and the real builders are used."""
+
+    hub_clients: Callable[[str, str, str | None], AbstractContextManager[InitHubClients]]
+    host_clients: Callable[[str], AbstractContextManager[HostClients]]
+    #: Where the operator's `winter hub login` session is read from.
+    sessions: IReadSessionStore
+    #: The runner store's migrations at a URL.
+    store_migrations: Callable[[str], MigrationRunner] = runner_store_migrations
+    build_host_process: Callable[..., HostProcess] = build_host_process
+    #: Opens the host of one a verb driving one runner off any serving host opens before its runner's child.
+    open_host_of_one: Callable[..., HostProcess] = open_host_of_one
+    publish_harness_bundle: IPublishHarnessBundle = publish_harness_bundle
+    #: The bindings a runner's configured binaries choose, probed once as it starts.
+    select_bindings: ISelectRunnerBindings = select_runner_bindings
+
+    @classmethod
+    def of(cls, ctx: click.Context) -> InitCollaborators:
+        """The invoker's collaborators, or the HTTP ones."""
+        return ctx.find_object(InitCollaborators) or cls.http(CliCollaborators.of(ctx).client_factory)
+
+    @classmethod
+    def http(cls, client_factory: ClientFactory) -> InitCollaborators:
+        return cls(
+            partial(_http_hub_clients, client_factory), partial(_http_host_clients, client_factory), SessionFile.of()
+        )
+
+    def join_with(self, hub_url: str, token: str) -> AbstractContextManager[InitHubClients]:
+        """The identity read and the add for ``hub_url``, under the held ``token`` and the operator's session."""
+        return self.hub_clients(hub_url, token, self.sessions.load(hub_url))
+
+    def identity_for(self, hub_url: str, token: str) -> AbstractContextManager[InitHubClients]:
+        """The identity read for ``hub_url`` under ``token``, with no operator session."""
+        return self.hub_clients(hub_url, token, None)
+
+
+@click.command()
+@click.argument("directory", default=DEFAULT_DIR, envvar=ENV_RUNNER_DIR)
+@click.option("--hub", "hub_url", default=None, help="The hub a fresh config names (overrides $BZ_HUB_URL).")
+@click.option(
+    "--allow-readd",
+    is_flag=True,
+    help="Add the host, or a runner, again when its hub does not know its token — only after that hub's data was "
+    "reset. A host added again sets the store aside and adds every runner again under it; a runner beside another is "
+    "never added again in place, since the store it would set aside is theirs too.",
+)
+@click.option(
+    "--tenant",
+    "tenant_id",
+    default=None,
+    metavar="TENANT_ID",
+    help="Add the host and its runners in this tenant, by id; needed only when you may enter several.",
+)
+@click.option(
+    "--project",
+    "projects",
+    multiple=True,
+    metavar="PROJECT",
+    help="A project the runner serves, by id or slug; repeat for several. Default: `default` in a fresh config.",
+)
+@click.pass_context
+def init(
+    ctx: click.Context,
+    directory: str,
+    hub_url: str | None,
+    allow_readd: bool,
+    tenant_id: str | None,
+    projects: tuple[str, ...],
+) -> None:
+    """Scaffold the host file + data dir + a migrated store under DIRECTORY, then register the host at its hub and
+    join each of its runners under it. Idempotent.
+
+    A host token the hub knows — $BZ_HOST_TOKEN, the host file's `host_token`, then DIRECTORY/.env — keeps its host.
+    Holding none, the host is added at the hub under your `winter hub login` session when you hold one, in the
+    tenant --tenant names or else the only one you may enter, named after its first `[[runner]]`; its token is
+    written to DIRECTORY/.env as BZ_HOST_TOKEN. A runner holding no token is added under the host, its token
+    sealed in the host store and its id written to its `[[runner]]`; a runner whose sealed token the hub knows is
+    kept when it stands under the host, and --allow-readd replaces a sealed token the hub does not know. A held
+    token in another tenant than --tenant names stops: neither a host nor a runner moves between tenants. A fresh
+    host serves the projects --project names, else `default`. A directory a pre-host runner left behind is refused,
+    naming graduation, unless --allow-readd sets its store aside. DIRECTORY defaults to $BZ_RUNNER_DIR, then the
+    cwd."""
+    named = projects or None
+    door = Door.of(ctx)
+    clock = CliCollaborators.of(ctx).wall_clock
+    collaborators = InitCollaborators.of(ctx)
+    with host_directories(ctx, door, collaborators.store_migrations) as directories:
+        _init(ctx, directories, Path(directory), hub_url, allow_readd, tenant_id, named, clock, collaborators)
+
+
+@contextmanager
+def host_directories(
+    ctx: click.Context, door: Door, migrations: Callable[[str], MigrationRunner]
+) -> Generator[HostDirectories]:
+    """The registered host-directory administration, resolved over ``door``, the packaged flag registry, the strict
+    mode in force and ``migrations``; its scope closes when the block ends."""
+    carrier = HostDirectoryCarrier(door, packaged_flag_registry(), strict_config(), migrations)
+    with command_root.command_scope(
+        (runtime_wiring.register,),
+        owner=ctx.command_path,
+        values=ScopeValues((supply(runtime_wiring.CARRIER, carrier),)),
+        collaborators={"directories": HostDirectories},
+    ) as resolved:
+        yield cast(HostDirectories, resolved["directories"])
+
+
+def _init(
+    ctx: click.Context,
+    directories: HostDirectories,
+    directory: Path,
+    hub_url: str | None,
+    allow_readd: bool,
+    tenant_id: str | None,
+    named: tuple[str, ...] | None,
+    clock: IClock,
+    collaborators: InitCollaborators,
+) -> None:
+    initialized: list[HostConfig] = []
+
+    def initialize(root: Path) -> HostConfig:
+        runtime = directories.of(root, hub_url=hub_url, projects=named)
+        if allow_readd and (aside := runtime.set_aside_pre_host_store(now=clock.now())) is not None:
+            for path in aside.moved:
+                click.echo(f"set the pre-host store aside as {path}")
+        initialized.append(runtime.init(partial(collaborators.select_bindings, children=command_children(ctx))))
+        return initialized[0]
+
+    run_init(
+        directory,
+        "runner",
+        init_environment=initialize,
+        migration_runner=migration_runner,
+        config_error=ConfigError,
+    )
+    (config,) = initialized
+    rerun = _Rerun(config.root, tenant_id=tenant_id, allow_readd=allow_readd, projects=named)
+    store = _RuntimeStore(config, directories, clock)
+    for entry in config.runners:
+        _refuse_tokenless(config, entry, store, rerun)
+    _ready_to_seal(config, clock)
+    with collaborators.host_clients(config.hub_url) as host_clients:
+        host = register_host(config, collaborators, host_clients, store, rerun, clock)
+        for entry in config.runners:
+            _join_runner(config, entry, collaborators, HostJoin(host, host_clients(host.token)), store, rerun, clock)
+
+
+@dataclass(frozen=True)
+class HostJoin:
+    """The host init registered, and its own hub calls under the token it holds."""
+
+    joined: JoinedHost
+    client: IHostRunnerAdder
+
+
+def register_host(
+    config: HostConfig,
+    collaborators: InitCollaborators,
+    host_clients: HostClients,
+    store: IStoreSetAside,
+    rerun: _Rerun,
+    clock: IClock,
+) -> JoinedHost:
+    """Keep the host the held host token names, or add one named after the first ``[[runner]]`` and write its
+    token; any stop exits non-zero with no host added."""
+    held_token = config.host_token
+    held = _held(held_token)
+    token_file = HubTokenFile.of(config.root, HOST_TOKEN_VARIABLE)
+    hub = config.hub_url
+    name = config.runners[0].name if config.runners else DEFAULT_RUNNER_NAME
+    with collaborators.join_with(hub, "") as (_identity, admin):
+        adopt = () if held is not None else _adoptable(config, collaborators, rerun, clock)
+        try:
+            host = HostBootstrap(host_clients, admin, token_file, store).join(
+                name, held=held, allow_readd=rerun.allow_readd, tenant_id=rerun.tenant_id, adopt=adopt
+            )
+        except HostBootstrapStopped as exc:
+            raise click.ClickException(_host_stopped(exc, config, token_file, rerun)) from exc
+        except HostTokenNotWritten as exc:
+            raise click.ClickException(
+                f"{exc}; retire it with `winter hub runner-host retire {exc.host_id} {_at(hub, rerun.tenant_id)}`, "
+                f"then re-run `{rerun.again()}`"
+            ) from exc
+        except HostAddRefused as exc:
+            raise click.ClickException(_host_add_refused(exc, name, hub, rerun)) from exc
+        except HubClientError as exc:
+            raise click.ClickException(f"cannot register this host at the hub at {hub}: {exc}") from exc
+        except (ConfigError, StoreResetRefused) as exc:
+            raise click.ClickException(str(exc)) from exc
+    record = host.record
+    where = f"host {record.host_name} ({record.host_id}) in tenant {record.tenant_id}"
+    if host.added:
+        again = " in place of the one the hub no longer knows" if host.readded else ""
+        click.echo(f"registered {where} at {hub}{again}; its token is in {token_file.path} as {HOST_TOKEN_VARIABLE}")
+    else:
+        click.echo(f"{where} keeps its token for {hub}")
+        if held_token.source is TokenSource.DOTENV:
+            _restrict(token_file)
+    return host
+
+
+def _adoptable(config: HostConfig, collaborators: InitCollaborators, rerun: _Rerun, clock: IClock) -> tuple[str, ...]:
+    """The runners a new host adopts as it is added: each whose held token the hub knows, in the tenant named if
+    one is. A token the hub refuses, or a read that fails, adopts nothing — the runner's own join reports it."""
+    adopt: list[str] = []
+    for entry in config.runners:
+        token = held_runner_token(config, entry, clock)
+        if token is None:
+            continue
+        try:
+            with collaborators.identity_for(config.hub_url, token) as (identity, _admin):
+                answer = identity.identity()
+        except HubClientError:
+            continue
+        if isinstance(answer, TokenIdentity) and answer.serves(rerun.tenant_id):
+            adopt.append(answer.runner_id)
+    return tuple(dict.fromkeys(adopt))
+
+
+def _host_stopped(exc: HostBootstrapStopped, config: HostConfig, token_file: HubTokenFile, rerun: _Rerun) -> str:
+    hub = config.hub_url
+    at = _at(hub, rerun.tenant_id)
+    match exc.stop:
+        case HostBootstrapStop.UNKNOWN_HOST_TOKEN:
+            return (
+                f"the hub at {hub} does not know this host's token, so nothing was added and {token_file.path} is "
+                f"unchanged. If that hub's data was deliberately reset, re-run `{rerun.readding()}` to add the host "
+                f"and every runner again; otherwise check that {hub} is this host's hub"
+            )
+        case HostBootstrapStop.HOST_TOKEN_OVERRIDDEN:
+            where = (
+                f"${HOST_TOKEN_VARIABLE}"
+                if config.host_token.source is TokenSource.ENVIRONMENT
+                else f"host_token in {HOST_CONFIG_FILENAME}"
+            )
+            return (
+                f"the hub at {hub} does not know the host token {where} carries, and a replacement in "
+                f"{token_file.path} would go unread while it is set, so nothing was added: remove it there and "
+                f"re-run `{rerun.again()}`"
+            )
+        case HostBootstrapStop.HOST_RETIRED:
+            return (
+                f"the hub at {hub} refuses this host's token as a retired host's, so nothing was added: remove "
+                f"{HOST_TOKEN_VARIABLE} from where it is set to register a new host, or mint the host a new token "
+                f"with `winter hub runner-host enroll <host_id> {at}`"
+            )
+        case HostBootstrapStop.HUB_WITHOUT_HOSTS:
+            return f"the hub at {hub} predates hosts, so nothing was added; upgrade it, then re-run `{rerun.again()}`"
+        case HostBootstrapStop.ANOTHER_TENANT:
+            assert exc.held is not None, "the another-tenant stop carries the held host"
+            return (
+                f"this host's token belongs to host {exc.held.host_id}, which serves tenant {exc.held.tenant_id}, "
+                f"but --tenant names tenant {rerun.tenant_id}, so nothing was added: a host never moves between "
+                f"tenants. Re-run `{rerun.keeping_the_runner()}` to keep this host, or set up a new host in tenant "
+                f"{rerun.tenant_id} from a fresh directory with "
+                f"`winter-fleet runner init <new-directory> --tenant {rerun.tenant_id}`"
+            )
+        case HostBootstrapStop.TENANT_REQUIRED:
+            return (
+                f"you may enter several tenants at {hub}, so nothing was added: name the one to add this host in "
+                f"by its id with `{rerun.naming_a_tenant()}`{_tenant_listing(exc.tenants)}"
+            )
+        case HostBootstrapStop.NO_SUCH_TENANT:
+            return (
+                f"the hub at {hub} has no tenant {rerun.tenant_id} you may enter, so nothing was added: name one "
+                f"you may enter by its id with `{rerun.naming_a_tenant()}` — a tenant is named by "
+                f"its id, never its name{_tenant_listing(exc.tenants)}"
+            )
+
+
+def _host_add_refused(exc: HostAddRefused, name: str, hub: str, rerun: _Rerun) -> str:
+    match exc.reason:
+        case HostAddRefusalReason.SIGN_IN_REQUIRED:
+            return (
+                f"the hub at {hub} requires sign-in to add a host: run `winter hub login --hub-url {hub}` "
+                f"as an operator who may add hosts, then re-run `{rerun.again()}`"
+            )
+        case HostAddRefusalReason.FORBIDDEN:
+            return f"your session at {hub} may not add hosts: {exc.detail}"
+        case HostAddRefusalReason.UNSUPPORTED:
+            return f"the hub at {hub} predates hosts, so nothing was added; upgrade it, then re-run `{rerun.again()}`"
+        case HostAddRefusalReason.RUNNER_NOT_FOUND:
+            return (
+                f"the hub at {hub} could not adopt a runner, so nothing was added: {exc.detail}. "
+                f"Check that the runner exists in the selected tenant, then re-run `{rerun.again()}`"
+            )
+        case HostAddRefusalReason.NAME_TAKEN:
+            return (
+                f"the hub at {hub} refused to add host {name}, so nothing was added: a live host already holds the "
+                f"name, or a runner this host holds a token for stands under another host or is retired "
+                f"({exc.detail}). Rename this host's first [[runner]], or retire the other host with "
+                f"`winter hub runner-host retire <host_id> {_at(hub, rerun.tenant_id)}`"
+            )
+        case HostAddRefusalReason.TENANT_REQUIRED | HostAddRefusalReason.NO_SUCH_TENANT:
+            return f"the hub at {hub} could not settle the tenant to add this host in: {exc.detail}"
+
+
+def _ready_to_seal(config: HostConfig, clock: IClock) -> None:
+    """Resolve the host's sealing key, minting it when the host holds none, so a key that cannot seal refuses
+    ``init`` before any runner is added at the hub."""
+    with (
+        _store_root(config, clock, {"tokens": HubTokens}) as opened,
+        click_exception_on(ConfigError, OSError),
+    ):
+        cast(HubTokens, opened["tokens"]).proven_to_seal()
+
+
+def _refuse_tokenless(config: HostConfig, entry: RunnerEntry, store: _RuntimeStore, rerun: _Rerun) -> None:
+    """Stop before reaching the hub when ``entry`` holds no token and init would add another runner in place of
+    the one it may not replace."""
+    held = held_runner_token(config, entry, store.clock)
+    try:
+        refuse_tokenless(
+            held,
+            entry.id,
+            None if held is not None else store.stored_runner_id(sibling_of=entry),
+            allow_readd=rerun.allow_readd,
+        )
+    except BootstrapStopped as exc:
+        raise click.ClickException(_stopped(exc, _joining_of(config, entry), rerun)) from exc
+
+
+def _join_runner(
+    config: HostConfig,
+    entry: RunnerEntry,
+    collaborators: InitCollaborators,
+    host: HostJoin,
+    store: _RuntimeStore,
+    rerun: _Rerun,
+    clock: IClock,
+) -> None:
+    """Join ``entry``'s runner to the hub under the host, then write its identity row, its hosting and an added
+    runner's sealed token into the store, then its id into the host file."""
+    held = held_runner_token(config, entry, clock)
+    with collaborators.join_with(config.hub_url, held or "") as (identity, _admin):
+        joined = _join_hub(
+            config,
+            entry,
+            held,
+            identity,
+            HostRunnerAdmin(host.client),
+            store.for_runner(entry),
+            rerun,
+            clock,
+            host=host.joined,
+        )
+    # The identity row, its hosting and an added runner's sealed token land in one transaction, so a scaffold joined
+    # on a hosting store is never judged stray. They land before the id: a crash between the two is completed by
+    # running init again, which finds the sealed token through the runner the store names, keeps that runner, and
+    # writes the id — a stale one only under --allow-readd. A configured id differing from the joined runner's
+    # reaches here only by a re-add.
+    now = clock.now()
+    try:
+        with _store_root(config, clock, {"join": RunnerJoin, "tokens": HubTokens}) as opened:
+            tokens = cast(HubTokens, opened["tokens"])
+            sealed = tokens.seal_first(joined.runner_id, joined.issued_token) if joined.added else None
+            cast(RunnerJoin, opened["join"]).record(
+                joined.identity_at(now), HostingFact(actor=JOIN, door=CLI, at=now), sealed
+            )
+    except ConfigError as exc:
+        if not joined.added:
+            raise click.ClickException(str(exc)) from exc
+        raise click.ClickException(
+            f"{exc}; the hub added runner {joined.runner_id} but its token was not sealed here — retire it with "
+            f"`winter hub runner retire {joined.runner_id} {_at(config.hub_url, joined.tenant_id)}`, then "
+            f"re-run `{rerun.again()}`"
+        ) from exc
+    if entry.id != joined.runner_id:
+        with click_exception_on(ConfigError):
+            write_runner_id(config.layout, entry.name, joined.runner_id, strict=config.strict)
+
+
+def _refuse_unsettled(config: HostConfig, entry: RunnerEntry, joined: JoinedRunner, clock: IClock) -> None:
+    """Stop a kept runner whose store holds a runner neither it nor a sibling ``[[runner]]`` is, before anything is
+    written. The configured id is not counted as ours: a store naming a stale one under a re-add is foreign too."""
+    siblings = tuple(other.id for other in config.runners if other.name != entry.name and other.id is not None)
+    # The joined runner counts among the file's ids: its join writes its hosting with its row.
+    roster = _stored_roster(config, clock)
+    verdict = host_store_verdict(roster.named, roster.hosted, (joined.runner_id, *siblings))
+    if verdict is None:
+        return
+    held = f"runner {entry.name}'s token belongs to runner {joined.runner_id}"
+    unwritten = "No host-file id or identity row was written"
+    if verdict.kind is ForeignStoreKind.MIXED:
+        raise click.ClickException(
+            f"{held}, but the store here names runners {', '.join(verdict.named)}, and "
+            f"{', '.join(verdict.foreign)} is configured by no [[runner]] of this host; it cannot be told apart from "
+            f"{joined.runner_id}'s, so it is left untouched — stop and restore the right store. {unwritten}"
+        )
+    hazard = reset_hazard(reset_command(config.root), joined.runner_id)
+    raise click.ClickException(
+        f"{held}, but the store here names runner {', '.join(verdict.foreign)}; restore the token of "
+        f"{verdict.foreign[0]}. {hazard}. {unwritten}"
+    )
+
+
+def _at(hub: str, tenant_id: str | None) -> str:
+    """The options aiming a suggested hub command at ``hub`` and, when known, its tenant."""
+    return f"--tenant {tenant_id} --hub-url {hub}" if tenant_id else f"--hub-url {hub}"
+
+
+@dto
+@dataclass(frozen=True)
+class _Rerun:
+    """How this init was asked to join — the tenant and projects it names and whether a re-add is
+    allowed — and the init command it suggests re-running, which carries the same tenant and projects."""
+
+    root: Path
+    tenant_id: str | None
+    allow_readd: bool
+    projects: tuple[str, ...] | None = None
+
+    def again(self) -> str:
+        """This init's own command, its tenant, projects and flags kept."""
+        return _init_command(self.root, tenant_id=self.tenant_id, allow_readd=self.allow_readd, projects=self.projects)
+
+    def readding(self) -> str:
+        """This init's command with a re-add allowed, its tenant and projects kept."""
+        return _init_command(self.root, tenant_id=self.tenant_id, allow_readd=True, projects=self.projects)
+
+    def naming_a_tenant(self) -> str:
+        """This init's command with a placeholder for the tenant id the operator picks."""
+        return _init_command(self.root, tenant_id="<tenant_id>", allow_readd=self.allow_readd, projects=self.projects)
+
+    def keeping_the_runner(self) -> str:
+        """This init's command naming no tenant and allowing no re-add — the one that keeps the held runner."""
+        return _init_command(self.root, tenant_id=None, allow_readd=False, projects=self.projects)
+
+
+def _init_command(
+    root: Path, *, tenant_id: str | None, allow_readd: bool, projects: tuple[str, ...] | None = None
+) -> str:
+    """``winter-fleet runner init`` for ``root``, naming ``tenant_id`` when given, each of ``projects``,
+    and passing ``--allow-readd`` when ``allow_readd``."""
+    return " ".join(
+        [f"winter-fleet runner init {root}"]
+        + ([f"--tenant {tenant_id}"] if tenant_id else [])
+        + [f"--project {project}" for project in projects or ()]
+        + (["--allow-readd"] if allow_readd else [])
+    )
+
+
+class _RuntimeStore:
+    """The host's own store, as ``init`` sees it while the host is down. It is set aside at most once per init:
+    the host added again and each runner added again share the one fresh store."""
+
+    def __init__(self, config: HostConfig, directories: HostDirectories, clock: IClock) -> None:
+        self.config = config
+        self.directories = directories
+        self.clock = clock
+        self._set_aside = False
+
+    def stored_runner_id(self, *, sibling_of: RunnerEntry) -> str | None:
+        """The runner the store's identity rows name, other than any another ``[[runner]]`` of the host configures
+        beside ``sibling_of``, or the store hosts beside the file or holds retired — asked of the cross-runner audit,
+        since no runner is bound to a view yet."""
+        return _store_named_runner(self.config, self.clock, sibling_of=sibling_of)
+
+    def is_set_aside(self) -> bool:
+        return self._set_aside
+
+    def set_aside(self) -> None:
+        if self._set_aside:
+            return
+        aside = self.directories.of(self.config.root).reset_store(now=self.clock.now())
+        self._set_aside = True
+        for path in aside.moved:
+            click.echo(f"set the old store aside as {path}")
+
+    def for_runner(self, entry: RunnerEntry) -> IRunnerStoreAside:
+        """The store as ``entry``'s runner joins it: the runners its siblings configure are theirs, not a former
+        owner's."""
+        return _RunnerStoreView(self, entry)
+
+
+@dataclass(frozen=True)
+class _RunnerStoreView:
+    """The store as one runner joins it: the facts joining judges by, and the move itself."""
+
+    store: _RuntimeStore
+    entry: RunnerEntry
+
+    def stored_runner_id(self) -> str | None:
+        return self.store.stored_runner_id(sibling_of=self.entry)
+
+    def is_set_aside(self) -> bool:
+        return self.store.is_set_aside()
+
+    def sharing(self) -> tuple[str, ...]:
+        """The names of the other ``[[runner]]`` entries of the host, which share its store."""
+        return tuple(other.name for other in self.store.config.runners if other.name != self.entry.name)
+
+    def set_aside(self) -> None:
+        self.store.set_aside()
+
+
+def _store_named_runner(config: HostConfig, clock: IClock, *, sibling_of: RunnerEntry) -> str | None:
+    """The runner the store's identity rows name, other than any another ``[[runner]]`` of the host configures beside
+    ``sibling_of``, or the store hosts beside the file or holds retired — asked of the cross-runner audit, since no
+    runner is bound to a view yet."""
+    siblings = {e.id for e in config.runners if e.name != sibling_of.name and e.id is not None}
+    return _stored_roster(config, clock).named_beside(siblings)
+
+
+@dto
+@dataclass(frozen=True)
+class _Joining:
+    """What ``init`` joins: the host's directory and hub, and the runner's name."""
+
+    root: Path
+    hub_url: str
+    name: str
+    #: The host the runner joins under; ``None`` before the host is registered.
+    host_id: str | None = None
+
+    def token_set(self) -> str:
+        """The verb that seals this runner's token, as an operator types it."""
+        return token_set_command(self.name)
+
+
+def _join_hub(
+    config: HostConfig,
+    entry: RunnerEntry,
+    held: str | None,
+    identity: ITokenIdentityReader,
+    admin: IRunnerAdder,
+    store: IRunnerStoreAside,
+    rerun: _Rerun,
+    clock: IClock,
+    *,
+    host: JoinedHost,
+) -> JoinedRunner:
+    """Keep the runner the ``held`` token names when ``host`` holds it, or add one; any stop exits non-zero with
+    nothing added."""
+    joining = _joining_of(config, entry, host_id=host.record.host_id)
+    hub = config.hub_url
+    try:
+        joined = RunnerBootstrap(identity, admin, store).join(
+            entry.name,
+            held=held,
+            allow_readd=rerun.allow_readd,
+            tenant_id=rerun.tenant_id,
+            projects=rerun.projects,
+            configured_id=entry.id,
+        )
+    except BootstrapStopped as exc:
+        raise click.ClickException(_stopped(exc, joining, rerun)) from exc
+    except RunnerAddRefused as exc:
+        raise click.ClickException(_add_refused(exc, hub, rerun)) from exc
+    except HubClientError as exc:
+        raise click.ClickException(f"cannot join the hub at {hub}, so nothing was added: {exc}") from exc
+    except (ConfigError, StoreResetRefused) as exc:
+        raise click.ClickException(str(exc)) from exc
+    if not joined.added:
+        _refuse_unsettled(config, entry, joined, clock)
+        try:
+            refuse_unplaced(joined, tuple(held.runner_id for held in host.record.runners))
+        except BootstrapStopped as exc:
+            raise click.ClickException(_stopped(exc, joining, rerun)) from exc
+    tenant = _in_tenant(joined.tenant_id, joined.tenant_name)
+    if joined.added:
+        click.echo(
+            f"added runner {joined.runner_name} ({joined.runner_id}) at {hub}{tenant}; its token is sealed in the "
+            "host store"
+        )
+        return joined
+    click.echo(f"runner {joined.runner_name} ({joined.runner_id}){tenant} keeps its token for {hub}")
+    return joined
+
+
+def _held(token: ResolvedToken) -> HeldToken | None:
+    """The host token ``token`` resolves to, as joining holds it, or ``None`` when it resolves to none."""
+    return HeldToken(token.value, from_process_env=token.source is not TokenSource.DOTENV) if token.value else None
+
+
+def _joining_of(config: HostConfig, entry: RunnerEntry, *, host_id: str | None = None) -> _Joining:
+    """What ``init`` joins for ``entry``."""
+    return _Joining(root=config.root, hub_url=config.hub_url, name=entry.name, host_id=host_id)
+
+
+def _in_tenant(tenant_id: str | None, tenant_name: str | None) -> str:
+    """`` in tenant <name> (<id>)`` for a known tenant, the id alone when its name is unknown, and
+    nothing when the tenant itself is unknown."""
+    if tenant_id is None:
+        return ""
+    return f" in tenant {tenant_name} ({tenant_id})" if tenant_name else f" in tenant {tenant_id}"
+
+
+def _tenant_listing(tenants: tuple[OperatorTenant, ...]) -> str:
+    """The tenants an operator may enter, one per line, ids beside names."""
+    if not tenants:
+        return "\nthe hub listed no tenant you may enter there"
+    return "\nthe tenants you may enter:" + "".join(f"\n  {t.tenant_id}  {t.name}" for t in tenants)
+
+
+def _restrict(token_file: HubTokenFile) -> None:
+    """Make a kept ``.env`` owner-only, or warn that another account may read the token it holds."""
+    try:
+        restricted = token_file.restrict()
+    except OSError as exc:
+        click.echo(
+            f"warning: other accounts may read {token_file.path}, which holds this host's hub token, and init "
+            f"could not make it owner-only ({exc.strerror}); run `chmod 600 {token_file.path}` as its owner"
+        )
+        return
+    if restricted:
+        click.echo(f"made {token_file.path} owner-only (0600): it holds this host's hub token")
+
+
+def _stopped(exc: BootstrapStopped, joining: _Joining, rerun: _Rerun) -> str:
+    hub, runner_id = joining.hub_url, exc.runner_id or "<id>"
+    place = f"set it with {joining.token_set()}"
+    at = _at(hub, rerun.tenant_id)
+    match exc.stop:
+        case BootstrapStop.UNKNOWN_TOKEN:
+            return (
+                f"the hub at {hub} does not know this runner's token, so nothing was added and its sealed token is "
+                f"unchanged. If that hub's data was deliberately reset, re-run `{rerun.readding()}` "
+                f"to add the runner again; otherwise check that {hub} is this runner's hub"
+            )
+        case BootstrapStop.REVOKED_TOKEN:
+            return (
+                f"the hub at {hub} has revoked the token of runner {runner_id}, so nothing was added: mint a new "
+                f"one with `winter hub runner enroll {runner_id} {at}` and {place}"
+            )
+        case BootstrapStop.RETIRED_RUNNER:
+            return (
+                f"runner {runner_id} is retired at {hub}, and retiring it revoked its token, so nothing was added: "
+                f"reinstate it with `winter hub runner reinstate {runner_id} {at}`, then mint it a new "
+                f"token with `winter hub runner enroll {runner_id} {at}` and {place}"
+            )
+        case BootstrapStop.TOKEN_NOT_RECEIVED:
+            return f"the hub at {hub} received no token from this runner, so nothing was added"
+        case BootstrapStop.TOKEN_REFUSED:
+            return f"the hub at {hub} refused this runner's token ({exc.reason}), so nothing was added"
+        case BootstrapStop.STORE_NAMES_A_RUNNER:
+            return (
+                f"this runner holds no token, but its store belongs to runner {runner_id}, so nothing was added: "
+                f"set {runner_id} as runner {joining.name}'s `id` in the host file and its token with "
+                f"{joining.token_set()}, or — if it is gone for good — re-run `{rerun.readding()}` to set its store "
+                f"aside and add a new runner, or clear the store with `{reset_command(joining.root)}`"
+            )
+        case BootstrapStop.ANOTHER_TENANT:
+            return _another_tenant(exc.held, rerun)
+        case BootstrapStop.ANOTHER_RUNNER:
+            assert exc.held is not None, "the another-runner stop carries the held token's runner"
+            return (
+                f"runner {joining.name} is configured as {runner_id}, but its token belongs to runner "
+                f"{exc.held.runner_id}; restore the token of {runner_id} (or correct the `id` in the host file), or "
+                "add a new runner in its place with --allow-readd. No host-file id or identity row was written"
+            )
+        case BootstrapStop.TOKENLESS_CONFIGURED:
+            return (
+                f"runner {joining.name} is configured as {runner_id} but holds no token, so init would add another "
+                f"runner in its place; restore its token with {joining.token_set()}, or re-run "
+                f"`{rerun.readding()}` to set its store aside and add a new one"
+            )
+        case BootstrapStop.NOT_UNDER_HOST:
+            return (
+                f"runner {joining.name}'s token belongs to runner {runner_id}, which the hub at {hub} does not hold "
+                f"under this host ({joining.host_id}), so its id and identity row were not written: place it under "
+                f"this host with `winter hub runner-host adopt {joining.host_id} {runner_id} {at}`, "
+                f"then re-run `{rerun.again()}`"
+            )
+        case BootstrapStop.STORE_SHARED:
+            name, root = joining.name, joining.root
+            return (
+                f"runner {name} cannot be added again in place: the store it would set aside also holds runner "
+                f"{', '.join(exc.sharing)}, whose backlog it would drop. Retire it with `winter-fleet runner retire "
+                f"--runner {name} --dir {root}` and add a fresh one with `winter-fleet runner add {name} --project "
+                f"<project> --dir {root}`. Nothing was added"
+            )
+
+
+def _another_tenant(held: TokenIdentity | None, rerun: _Rerun) -> str:
+    """The stop for a held token whose runner serves another tenant than ``--tenant`` names: both
+    tenants, and the two ways on — keep that runner, or set up a new one in a fresh directory."""
+    assert held is not None, "the another-tenant stop carries the held token's runner"
+    serves = _in_tenant(held.tenant_id, held.tenant_name).removeprefix(" in ")
+    return (
+        f"the token sealed in the host store belongs to runner {held.runner_id}, which serves {serves}, but "
+        f"--tenant names tenant {rerun.tenant_id}, so nothing was added: a runner never moves between tenants. "
+        f"Re-run `{rerun.keeping_the_runner()}` to keep this runner, or set up a new runner in "
+        f"tenant {rerun.tenant_id} from a fresh directory with "
+        f"`winter-fleet runner init <new-directory> --tenant {rerun.tenant_id}`"
+    )
+
+
+def _add_refused(exc: RunnerAddRefused, hub: str, rerun: _Rerun) -> str:
+    match exc.reason:
+        case RunnerAddRefusalReason.UNSUPPORTED:
+            return f"the hub at {hub} predates `hub runner add`; upgrade it, then re-run `{rerun.again()}`"
+        case RunnerAddRefusalReason.NO_SUCH_PROJECT:
+            return (
+                f"the hub at {hub} holds no project answering to every --project named, so nothing was added: "
+                f"{exc.detail}"
+            )
+
+
+@click.command("migrate")
+@click.option(
+    "--dir",
+    "directory",
+    default=DEFAULT_DIR,
+    envvar=ENV_RUNNER_DIR,
+    help="Host directory (overrides $BZ_RUNNER_DIR).",
+)
+@click.option("--down", default=None, help="Reverse migrations down to this revision (e.g. base).")
+@click.option("--head", is_flag=True, help="Print this build's runner migration head without opening a store.")
+@click.option("--knows", metavar="REV", help="Exit successfully if this build holds REV; print nothing.")
+@click.pass_context
+def migrate_cmd(ctx: click.Context, directory: str, down: str | None, head: bool, knows: str | None) -> None:
+    """Apply or reverse migrations, or inspect this build's migration tree.
+
+    A directory that has not graduated to a host is refused and left as it is. A graduated one holding a pre-host
+    `data/runner.db` and no `data/host.db` adopts that store first. Adoption and --down hold the directory and are
+    refused while a host is running; a plain upgrade is refused only while a pre-host daemon answers."""
+    door = Door.of(ctx)
+    with host_directories(ctx, door, InitCollaborators.of(ctx).store_migrations) as directories:
+
+        def migrate(root: Path, down: str | None) -> None:
+            directories.of(root).migrate(down=down)
+
+        run_migrate(
+            Path(directory),
+            down,
+            head=head,
+            knows=knows,
+            script_location=MIGRATIONS_DIR,
+            migrate=migrate,
+            config_error=ConfigError,
+        )
+
+
+@click.command()
+@click.argument("directory", required=False, default=None)
+@click.option(
+    "--dir",
+    "dir_option",
+    default=DEFAULT_DIR,
+    envvar=ENV_RUNNER_DIR,
+    help="Host directory (overrides $BZ_RUNNER_DIR).",
+)
+@click.option("--host", "host_", default=None, help="Bind host (overrides config).")
+@click.option("--port", type=int, default=None, help="Bind port (overrides config).")
+@click.option(
+    "--loop",
+    "loop",
+    type=click.Choice([str(mode) for mode in LoopMode]),
+    default=None,
+    help="Run passes on timers (timed) or only on request (stepped); overrides the host file's `loop` for this run.",
+)
+@click.option(
+    "--check",
+    is_flag=True,
+    help="Run every check a start would — the host file, the store's revision, each runner's token resolved to its "
+    "id — report each error, and start nothing.",
+)
+@listening_file_option
+@click.pass_context
+def host(
+    ctx: click.Context,
+    directory: str | None,
+    dir_option: str,
+    host_: str | None,
+    port: int | None,
+    loop: str | None,
+    check: bool,
+    listening_file: Path | None,
+) -> None:
+    """Run the runner host until stopped: each runner works its chunks, and its local API answers `runner` verbs.
+
+    DIRECTORY (positional) and --dir are equivalent — pass one; giving both requires
+    they agree. Defaults to $BZ_RUNNER_DIR, then the cwd. A directory that has not graduated to a host is
+    refused, naming the graduation procedure."""
+    directory = HostDirectory(directory, dir_option).path
+    loop_mode = LoopMode(loop) if loop is not None else None
+    if check:
+        _check(ctx, Path(directory), host=host_, port=port, loop=loop_mode)
+        return
+    config = load_host(directory, host=host_, port=port, loop=loop_mode, defer_tool_agreement=True)
+    # Bound before anything is built, so every derivation of the local API's URL sees the port actually bound.
+    with bound_tcp(config.host, config.port) as sock:
+        config = replace(config, port=bound_port(sock))
+        for warning in config.warnings:
+            click.echo(f"warning: {warning}")
+        entries = [entry for entry in config.runners if entry.id is not None]
+        halted = [
+            projection
+            for projection in config.projections()
+            if isinstance(projection, HaltedRunner) and projection.id is None
+        ]
+        clock = CliCollaborators.of(ctx).wall_clock
+        with store_held(config, action="start the host", door=Door.of(ctx)):
+            with host_command_root(
+                config, clock=clock, environ=os.environ, collaborators=_SEED_ROOT_COLLABORATORS
+            ) as opened:
+                verdict = judged_store(config, cast(IReadHostRoster, opened["roster"]), refuse_foreign=False)
+                config = seed_host(cast(HostSettingsSeeder, opened["seeder"]))
+            if verdict.foreign is not None:
+                # A store that is not the host's is left untouched: every runner the file names halts with the reason.
+                halted += [
+                    HaltedRunner(name=entry.name, id=entry.id, errors=(store_reason(verdict, entry.id) or "",))
+                    for entry in entries
+                    if entry.id is not None
+                ]
+            start(
+                config,
+                halted,
+                InitCollaborators.of(ctx),
+                tcp_socket=sock,
+                listening_file=listening_file,
+                store_is_hosts=verdict.foreign is None,
+            )
+
+
+#: The host start's seed root: the roster that judges the store, and the host's seeder.
+_SEED_ROOT_COLLABORATORS: Mapping[str, type[object]] = {
+    "roster": IReadHostRoster,
+    "seeder": HostSettingsSeeder,
+}
+
+
+def seed_host(seeder: HostSettingsSeeder) -> HostConfig:
+    """Seed the host's record and records through ``seeder``, after the store guard has passed and before any runner
+    is built; returns the host configuration they resolve to."""
+    try:
+        return seeder.seed()
+    except SeedRefused as exc:
+        raise click.ClickException(f"host: {exc.message}") from exc
+
+
+def seed_runners(
+    *,
+    seed: HostRecordSeed,
+    reads: HostRecordReads,
+    file_runners: HostFileRunners,
+    entries: HostedEntries,
+    seeder: HostedRunnerSeeder,
+    records_seeded: bool = False,
+) -> tuple[list[BuiltRunner], list[HaltedRunner]]:
+    """Host the file's runners through ``file_runners``, then seed and resolve the store's active hosted ones through
+    ``seeder``, after the store guard has passed: each runner's settings are seeded, then it is projected over its
+    stored token. Mints the host's key when it holds none. The
+    host's workspaces and subscriptions are seeded first through ``seed`` unless ``records_seeded`` —
+    :func:`seed_host` seeded them — so each runner resolves against the host's records."""
+    if not records_seeded:
+        seed.seed()
+        recorded_host_of(reads)
+    file_runners.host(click.echo)
+    try:
+        projections = seeder.seed(entries.active(), click.echo)
+    except SeedRefused as exc:
+        raise click.ClickException(exc.message) from exc
+    ready: list[BuiltRunner] = []
+    halted: list[HaltedRunner] = []
+    for projection in projections:
+        if isinstance(projection, HaltedRunner):
+            halted.append(projection)
+        else:
+            ready.append(projection)
+    return ready, halted
+
+
+def held_runner_token(config: HostConfig, entry: RunnerEntry, clock: IClock) -> str | None:
+    """The token ``entry``'s runner holds sealed in the host store, or ``None`` when it holds none: its configured
+    id's row, else the row of the runner the store names beside its siblings — a join a crash stopped before its id
+    reached the host file. A row that does not open stops the verb, naming the remedy, rather than reading as no
+    token. Never mints the host's key."""
+    candidates = (entry.id, _store_named_runner(config, clock, sibling_of=entry))
+    for runner_id in dict.fromkeys(candidate for candidate in candidates if candidate is not None):
+        stored = _stored_token(config, runner_id, clock)
+        if stored.state is StoredTokenState.OPENED:
+            return stored.value
+        if stored.state is StoredTokenState.UNREADABLE:
+            raise click.ClickException(
+                f"runner {entry.name} ({runner_id}): {unreadable_token(stored.key_id)}; set it again with "
+                f"{token_set_command(entry.name)}, or supply the key it was sealed under"
+            )
+    return None
+
+
+def _stored_token(config: HostConfig, runner_id: str, clock: IClock) -> StoredToken:
+    """``runner_id``'s stored-token outcome, read through a root over the store as it stands, without minting the
+    host's key. A malformed key variable refuses even where no row is stored."""
+    with (
+        _store_root(config, clock, {"keys": IHostTokenKeys, "tokens": HubTokens}) as opened,
+        click_exception_on(ConfigError),
+    ):
+        cast(IHostTokenKeys, opened["keys"]).opening()
+        return cast(HubTokens, opened["tokens"]).stored(runner_id)
+
+
+def _stored_roster(config: HostConfig, clock: IClock) -> HostRoster:
+    """The runners of ``config``'s store as it stands, read through a root that closes before the store can move."""
+    with _store_root(config, clock, {"roster": IReadHostRoster}) as opened:
+        return cast(IReadHostRoster, opened["roster"]).read()
+
+
+def _store_root(
+    config: HostConfig, clock: IClock, collaborators: Mapping[str, type[object]]
+) -> AbstractContextManager[dict[str, object]]:
+    """One ``init`` store read or write: a host command root over the store as it now stands. ``init`` moves the
+    store between its reads, so no root outlives the block it serves."""
+    return host_command_root(config, clock=clock, environ=os.environ, collaborators=collaborators)
+
+
+def start(
+    config: HostConfig,
+    halted: Sequence[HaltedRunner],
+    collaborators: InitCollaborators,
+    *,
+    tcp_socket: socket.socket | None = None,
+    listening_file: Path | None = None,
+    store_is_hosts: bool = False,
+) -> None:
+    """Start the host over its seeded record, reporting each halted runner; returns when the host has stopped.
+    ``tcp_socket`` is the TCP listener already bound at ``config``'s port; ``listening_file`` receives the local
+    API's URL once the host is serving. With ``store_is_hosts``, the hosted root seeds the runners the store hosts
+    before the app composes over them, and the host's tick starts each runner the store comes to host and drains
+    each it comes to hold retired."""
+    # One broker for the process: `host` is the one composer building both the
+    # served app and the ticked loops, so every writer and the stream route share it.
+    broker = EventBroker()
+    with click_exception_on(ConfigError):
+        process = collaborators.build_host_process(
+            config,
+            halted=halted,
+            events=broker,
+            trace_platform=True,
+            tcp_socket=tcp_socket,
+            store_hosts=store_is_hosts,
+        )
+    try:
+        runners: list[BuiltRunner] = []
+        if store_is_hosts:
+            resolver = process.infrastructure.resolver
+            runners, seed_halted = seed_runners(
+                seed=resolver.get(HostRecordSeed),
+                reads=resolver.get(HostRecordReads),
+                file_runners=resolver.get(HostFileRunners),
+                entries=resolver.get(HostedEntries),
+                seeder=resolver.get(HostedRunnerSeeder),
+                records_seeded=True,
+            )
+            roster = resolver.get(HostRunnerRoster)
+            roster.halted = (*roster.halted, *seed_halted)
+            halted = [*halted, *seed_halted]
+        serve_seeded(config, process, runners, halted, listening_file=listening_file)
+    finally:
+        process.close()
+
+
+def worker_env_warnings(config: RunnerConfig, tracing: TracingSettings) -> tuple[str, ...]:
+    """What a runner's start warns about its worker environment: each missing ``path_prepend`` entry, and each
+    ``env_passthrough`` name withheld from every worker."""
+    warnings = [
+        f"[worker] path_prepend entry does not exist: {missing}"
+        for missing in config.missing_worker_path_prepend_entries
+    ]
+    if dropped := config.dropped_otel_passthrough(tracing):
+        warnings.append(f"[worker] env_passthrough OTEL_* names are dropped while tracing is on: {', '.join(dropped)}")
+    if dropped := config.dropped_model_override_passthrough():
+        warnings.append(
+            f"[worker] env_passthrough names that override a session's model are dropped: {', '.join(dropped)}"
+        )
+    return tuple(warnings)
+
+
+def serve_seeded(
+    config: HostConfig,
+    process: HostProcess,
+    runners: Sequence[BuiltRunner],
+    halted: Sequence[HaltedRunner],
+    *,
+    listening_file: Path | None,
+) -> None:
+    """Report each halted runner, refuse a built one whose worker shell is missing, compose the app over ``process``
+    and its built ``runners``, and serve until stopped."""
+    for runner in halted:
+        click.echo(f"warning: {runner.describe()}")
+    for built in runners:
+        if refusal := worker_shell_refusal(built.config.worker_shell):
+            raise click.ClickException(f"runner {built.config.name}: {refusal}")
+    tracing = TracingSettings.of(os.environ)
+    for built in runners:
+        for warning in worker_env_warnings(built.config, tracing):
+            click.echo(f"warning: runner {built.config.name}: {warning}")
+    # The app is built over the host's own keys, never a runner's.
+    shared = config.host_view()
+    # A runner's bad entry, or a configured-but-missing prompt file, raises while the app composes and wires its
+    # runners, before any socket binds. The boot publishes each runner's harness bundle; a later start does not.
+    with click_exception_on(ConfigError):
+        hosted = build_hosted_app_over_process(
+            shared,
+            process,
+            host_config=config,
+            boot=runners,
+            compose=RunnerCompose(publish=frozenset(built.id for built in runners)),
+        )
+    for live in hosted.runners.live():
+        if live.child is not None and (snapshot := live.child.resolver.get(HarnessSets).current.bundle):
+            click.echo(snapshot.summary())
+    # The host's record resolved into ``config`` at its seed: its entry, else the file's, else the default.
+    tick_seconds = config.tick_seconds if config.tick_seconds is not None else DEFAULT_TICK_SECONDS
+    try:
+        _serve_host(shared, hosted, loop=config.loop, tick_seconds=tick_seconds, listening_file=listening_file)
+    finally:
+        hosted.close()
+
+
+def _check(ctx: click.Context, root: Path, *, host: str | None, port: int | None, loop: LoopMode | None) -> None:
+    """``host --check``: every error a start would meet, reported together; starts nothing and holds nothing."""
+    try:
+        config = HostConfig.load_for_store(
+            root,
+            host=host,
+            port=port,
+            loop=loop,
+            flag_registry=packaged_flag_registry(),
+            strict=strict_config(),
+            defer_tool_agreement=True,
+        )
+    except HostConfigError as exc:
+        raise click.ClickException("\n".join(f"host: {error}" for error in exc.errors)) from exc
+    except ConfigError as exc:
+        raise click.ClickException(str(exc)) from exc
+    for warning in config.warnings:
+        click.echo(f"warning: {warning}")
+    problems: list[str] = []
+    named_socket = named_store_socket(config)
+    if named_socket is not None and (held := daemon_holding(named_socket, Door.of(ctx))) is not None:
+        problems.append(
+            f"store: {held}, and it holds the store {config.db_url} the host file names; "
+            "stop it, or drop the `db_url` so the host's own store applies"
+        )
+    try:
+        ensure_current_revision(config)
+        click.echo(f"store: {config.db_url} is at the revision this build expects")
+        current = True
+    except (RevisionMismatchError, MigrationConnectionError, StoreBelowFloorError) as exc:
+        problems.append(f"store: {exc}")
+        current = False
+    collaborators = InitCollaborators.of(ctx)
+    with ExitStack() as stack:
+        reads = (
+            _CheckReads.of(
+                stack.enter_context(
+                    host_command_root(
+                        config,
+                        clock=CliCollaborators.of(ctx).wall_clock,
+                        environ=os.environ,
+                        collaborators=_CHECK_ROOT_COLLABORATORS,
+                    )
+                )
+            )
+            if current
+            else None
+        )
+        verdict = judge_store(config, reads.roster) if reads is not None else None
+        # The runners' disagreeing tool profiles are refused only while the store holds no host profile of its own.
+        if config.tool_profile_conflict is not None:
+            stored_keys: Sequence[str] = ()
+            if reads is not None:
+                stored_keys = tuple(reads.host_settings.store.snapshot().entries)
+            if not any(key.startswith("tools.") for key in stored_keys):
+                problems.append(f"host: {config.tool_profile_conflict}")
+        for entry in config.runners:
+            if entry.id is not None and reads is not None:
+                problem = store_reason(verdict, entry.id) if verdict is not None else None
+                if problem:
+                    problems.append(f"runner {entry.name} ({entry.id}): {problem}")
+                    continue
+                _, settings = reads.settings_stores.stores(entry.id)
+                try:
+                    resolved = RunnerSettingsReader(
+                        config, entry, settings, host_settings=reads.host_settings
+                    ).preview_seed()
+                except (SettingsInvalid, ValueError) as exc:
+                    problems.append(HaltedRunner(entry.name, entry.id, (str(exc),)).describe())
+                    continue
+                with click_exception_on(ConfigError):
+                    stored = reads.tokens.stored(entry.id)
+                projection = config.project(replace(entry, own=resolved, errors=()), stored)
+            else:
+                projection = config.project(entry, StoredToken.absent())
+            if isinstance(projection, HaltedRunner):
+                problems.append(projection.describe())
+                continue
+            if projection.token.state is StoredTokenState.UNREADABLE:
+                problems.append(
+                    f"runner {projection.config.name} ({projection.id}): {unreadable_token(projection.token.key_id)}; "
+                    f"set it again with {token_set_command(projection.config.name)}"
+                )
+                continue
+            problem = _resolve_token(collaborators, config.hub_url, projection)
+            if problem is None:
+                click.echo(
+                    f"runner {projection.config.name} ({projection.id}): its token (sealed in the host store) "
+                    "resolves to its id"
+                )
+            else:
+                problems.append(f"runner {projection.config.name} ({projection.id}): {problem}")
+    if problems:
+        raise click.ClickException("\n".join(problems))
+    click.echo("host ok")
+
+
+#: What ``host --check`` reads through its root over a current store.
+_CHECK_ROOT_COLLABORATORS: Mapping[str, type[object]] = {
+    "roster": IReadHostRoster,
+    "host_settings": HostSettingsReader,
+    "settings_stores": RunnerSettingsStoreFactory,
+    "tokens": HubTokens,
+}
+
+
+@dataclass(frozen=True)
+class _CheckReads:
+    """The reads ``host --check`` makes through its root: the roster, the host's settings, each runner's settings
+    stores and the stored tokens — none of them writing, none minting the host's key."""
+
+    roster: IReadHostRoster
+    host_settings: HostSettingsReader
+    settings_stores: RunnerSettingsStoreFactory
+    tokens: HubTokens
+
+    @classmethod
+    def of(cls, opened: Mapping[str, object]) -> _CheckReads:
+        return cls(
+            roster=cast(IReadHostRoster, opened["roster"]),
+            host_settings=cast(HostSettingsReader, opened["host_settings"]),
+            settings_stores=cast(RunnerSettingsStoreFactory, opened["settings_stores"]),
+            tokens=cast(HubTokens, opened["tokens"]),
+        )
+
+
+def _resolve_token(collaborators: InitCollaborators, hub_url: str, built: BuiltRunner) -> str | None:
+    """Why ``built``'s token does not resolve to its id at the hub, or ``None`` when it does."""
+    try:
+        with collaborators.identity_for(hub_url, built.config.hub_token) as (identity, _admin):
+            answer = identity.identity()
+    except HubClientError as exc:
+        return f"cannot resolve its token at the hub {hub_url}: {exc}"
+    if isinstance(answer, TokenRefusal):
+        return f"the hub at {hub_url} refuses its token ({answer.reason})"
+    if judged(built.id, answer.runner_id) is IdentityState.MISMATCHED:
+        return f"its token resolves to runner {answer.runner_id}, not the configured {built.id}"
+    return None
+
+
+def publish_runner_bundle(
+    config: RunnerConfig, collaborators: InitCollaborators, selection: BindingSelection
+) -> BundleSnapshot | None:
+    """Load the operator's harness-config bundle and publish its snapshot before any work is
+    accepted, returning it for the process graph to deliver; a runtime with no
+    `[harness] config_dir` is left untouched. ``selection`` is the bindings the runner composes."""
+    if config.harness_config_dir is None:
+        return None
+    with click_exception_on(ConfigError):
+        snapshot = collaborators.publish_harness_bundle(
+            config.harness_config_dir,
+            config.root,
+            autonomy=config.autonomy,
+            sections=config.harness_sections,
+            selection=selection,
+        )
+    click.echo(snapshot.summary())
+    return snapshot
+
+
+@dataclass(frozen=True)
+class _RunnerThreads:
+    """One runner's serving threads: its reconciliation driver and the off-tick drivers beside it."""
+
+    driver: PeriodicDriver
+    pass_drivers: list[PeriodicPassDriver]
+
+    def start(self) -> None:
+        self.driver.start()
+        for pass_driver in self.pass_drivers:
+            pass_driver.start()
+
+    def stop(self) -> None:
+        for pass_driver in self.pass_drivers:
+            pass_driver.stop()
+        self.driver.stop()
+
+
+def tick_interval(reader: HostSettingsReader) -> Callable[[], float]:
+    """The live tick interval: ``tick_seconds`` at the host record's current revision."""
+    return reader.live(lambda config: config.tick_seconds if config.tick_seconds is not None else DEFAULT_TICK_SECONDS)
+
+
+def sweep_interval(reader: HostSettingsReader) -> Callable[[], float]:
+    """The live trace-sweep interval: ``tracing.sweep_seconds`` at the host record's current revision."""
+    return reader.live(lambda config: config.tracing.sweep_seconds)
+
+
+def build_runner_threads(
+    stepper: RunnerStepper, *, reader: HostSettingsReader, wakes: WakeSignals, clock: IMonotonicClock
+) -> _RunnerThreads:
+    """One runner's timed drivers over its stepper, each waiting its live interval on its own wake signal."""
+    driver = PeriodicDriver(stepper, interval=tick_interval(reader), signal=wakes.signal(), clock=clock)
+    return _RunnerThreads(driver, _pass_drivers(stepper, reader=reader, wakes=wakes, clock=clock))
+
+
+def _serve_host(
+    config: RunnerConfig,
+    hosted: HostedApp,
+    *,
+    loop: LoopMode,
+    tick_seconds: float,
+    listening_file: Path | None = None,
+) -> None:
+    """Serve ``hosted`` until stopped. A ``timed`` loop starts every pass on its timer, each runner's tick and the
+    host tick waiting the live ``tick_seconds`` (``tick_seconds`` here is its boot value, echoed) between passes; a
+    ``stepped`` one starts none, and a pass runs only when
+    requested through its stepper. A runner the host tick starts later is driven the same way."""
+    app = hosted.app
+    stepped = loop is LoopMode.STEPPED
+    resolver = hosted.root.owner.resolver
+    audit = resolver.get(IRunnerAudit)
+    lease_records = resolver.get(RunnerLeaseRecords)
+
+    def drivers(stepper: RunnerStepper) -> IRunnerDrivers:
+        if stepped:
+            return NoDrivers()
+        return build_runner_threads(
+            stepper,
+            reader=resolver.get(HostSettingsReader),
+            wakes=resolver.get(WakeSignals),
+            clock=resolver.get(IMonotonicClock),
+        )
+
+    def no_scratch(_runner_id: str) -> None:
+        return None
+
+    def own_scratch(runner_id: str) -> None:
+        reconcile_host_scratch(config, [runner_id], audit=audit, lease_records=lease_records, every_named=False)
+
+    # The boot's runners share the one host-wide scratch reconcile below; a runner started later reconciles its own.
+    hosted.start.serving(drivers=drivers, scratch=no_scratch, said=_echo_note)
+    host_tick = (
+        None
+        if stepped
+        else host_tick_driver(
+            resolver.get(HostPassStepper),
+            interval=tick_interval(resolver.get(HostSettingsReader)),
+            wakes=resolver.get(WakeSignals),
+            clock=resolver.get(IMonotonicClock),
+        )
+    )
+
+    # Two doors onto the one app, bound up front so a clash fails startup loudly and
+    # served by the single `Server` below, which keeps the shutdown path on one frame.
+    with click_exception_on(ListenerError):
+        sockets = resolver.get(Listeners).bound()
+    cadence = "stepped: a pass runs only on request" if stepped else f"loop tick {tick_seconds}s"
+    click.echo(f"serving the runner on {config.host}:{config.port} and {config.socket_path} ({cadence})")
+
+    host_tick_started = False
+    reconciled = False
+    try:
+        server = build_early_shutdown_server(
+            app,
+            host=config.host,
+            port=config.port,
+            shutdown_signal=app.state.shutdown,
+            listening_file=listening_file,
+        )
+
+        # Installed before `server.run()`'s own `capture_signals()` window opens.
+        def _handle_signal(signum: int, frame: types.FrameType | None) -> None:
+            server.handle_exit(signum, frame)
+
+        signal.signal(signal.SIGTERM, _handle_signal)
+        signal.signal(signal.SIGINT, _handle_signal)
+
+        # Include halted runners: their active leases also bind the host's root.
+        ids = [live.runner_id for live in hosted.runners.live()]
+        ids.extend(runner.id for runner in hosted.runners.halted() if runner.id is not None)
+        reconcile_host_scratch(config, ids, audit=audit, lease_records=lease_records)
+
+        # Every runner's startup steps, before any driver or the host tick starts; a failing step fails the boot.
+        for live in hosted.runners.live():
+            try:
+                run_startup_steps(live, hosted.start)
+            except RunnerStartFailed as exc:
+                raise exc.__cause__ or exc from None
+        hosted.start.serving(drivers=drivers, scratch=own_scratch, said=_echo_note)
+
+        # Report once before any runner ticks, so a runner the hub released under this host never claims across a
+        # restart; a report that fails or times out starts the runners anyway.
+        resolver.get(HostTickInForce[SubscriptionDeclaration]).current().report()
+        reconciled = True
+        for live in hosted.runners.live():
+            if live.wired is not None and live.drivers is None:
+                live.drivers = hosted.start.drive(live.runner, live.wired)
+        if host_tick is not None:
+            host_tick.start()
+            host_tick_started = True
+        server.run(sockets=sockets)
+    finally:
+        try:
+            # Quiesce before marking; the spawner executors and engine outlive
+            # the drain and are closed by the outer host frame.
+            if host_tick is not None and host_tick_started:
+                host_tick.stop()
+            # A requested pass in flight is waited out, as a timed one is by its driver's join.
+            for marked in hosted.runners.stop_all(mark=reconciled):
+                click.echo(marked)
+        finally:
+            # uvicorn closes a pre-bound socket but does not unlink its file.
+            Uds(config.socket_path).unlink()
+
+
+def host_tick_driver(
+    stepper: HostPassStepper, *, interval: Callable[[], float], wakes: WakeSignals, clock: IMonotonicClock
+) -> PeriodicPassDriver:
+    """The host's own thread driving ``stepper``'s pass on the tick's own interval with no jitter, so a credential
+    lapsed across a restart is renewed at once; each slug's own cadence gates it within the pass. ``interval`` is the
+    live tick interval it waits between passes."""
+    return PeriodicPassDriver(
+        stepper.timed,
+        name="winter-fleet-host-tick",
+        label="host tick",
+        log=get_logger("winter_fleet.runner.subscriptions"),
+        interval=interval,
+        jitter_seconds=0,
+        signal=wakes.signal(),
+        clock=clock,
+    )
+
+
+def _pass_drivers(
+    stepper: RunnerStepper, *, reader: HostSettingsReader, wakes: WakeSignals, clock: IMonotonicClock
+) -> list[PeriodicPassDriver]:
+    """One runner's off-tick drivers."""
+    drivers: list[PeriodicPassDriver] = []
+    if stepper.traces():
+        drivers.append(
+            PeriodicPassDriver(
+                stepper.timed_trace_sweep,
+                name="winter-fleet-runner-trace-sweep",
+                label="lease trace sweep",
+                log=get_logger("winter_fleet.runner.trace_export"),
+                interval=sweep_interval(reader),
+                signal=wakes.signal(),
+                clock=clock,
+            )
+        )
+    return drivers
+
+
+class ScratchLeaseRepository(IReadLeaseRecordRepository, ClosedLeaseLookup, Protocol):
+    pass
+
+
+def reconcile_scratch_roots(
+    host_root: Path,
+    root: Path,
+    runners: Mapping[str, ScratchLeaseRepository],
+    *,
+    scratch_factory: ScratchSweeperFactory,
+) -> None:
+    """Bind and reconcile once, before any runner on this host can spawn.
+
+    Each repository is already bound to its runner, including runners that could
+    not be built. The caller holds the host lock, so reading the active leases
+    before the root is prepared is safe.
+    """
+    leases = {
+        runner_id: RunnerScratchLeases({lease.lease_id for lease in repo.list_active_leases()}, repo)
+        for runner_id, repo in runners.items()
+    }
+    bind_scratch_root(
+        ScratchBindingFiles(host_root / DATA_DIRNAME),
+        root.resolve(),
+        host_root / LEGACY_WORKER_SCRATCH_DIRNAME,
+        leases,
+        scratch_factory,
+    )
+
+
+def _echo_note(note: StartupNote) -> None:
+    click.echo(note.message)
+
+
+def reconcile_host_scratch(
+    config: RunnerConfig,
+    runner_ids: list[str],
+    *,
+    audit: IRunnerAudit,
+    lease_records: RunnerLeaseRecords,
+    every_named: bool = True,
+) -> None:
+    """Reconcile the host's worker scratch for ``runner_ids`` — and, with ``every_named``, every runner ``audit``
+    finds the store's identity rows name."""
+    if every_named:
+        runner_ids = list(dict.fromkeys((*runner_ids, *audit.named_runners())))
+    repositories = {runner_id: lease_records.of(runner_id) for runner_id in runner_ids}
+    root = config.worker_scratch_root or config.root / WORKER_SCRATCH_DIRNAME
+    reconcile_scratch_roots(config.root, root, repositories, scratch_factory=WorkerScratchDirs)

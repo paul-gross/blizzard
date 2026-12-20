@@ -7,35 +7,35 @@ import importlib
 
 import pytest
 
-from blizzard.foundation.config_keys import ARRAY_OF_TABLES, NUMBER, TABLE, ConfigKey, ConfigRegistry, Lifetime
-from blizzard.foundation.runner_token_names import HOST_TOKEN_VARIABLE
-from blizzard.hub.config_defaults import ENV_DB_URL, ENV_HOST, ENV_PORT
-from blizzard.hub.config_keys import HUB_REGISTRY, WORK_SOURCE_RECORDS
-from blizzard.runner.config import DEFAULT_TICK_SECONDS
-from blizzard.runner.config_keys import HOST_REGISTRY
+from winter_fleet.foundation.config_keys import ARRAY_OF_TABLES, NUMBER, TABLE, ConfigKey, ConfigRegistry, Lifetime
+from winter_fleet.foundation.runner_token_names import HOST_TOKEN_VARIABLE
+from winter_fleet.hub.config_defaults import ENV_DB_URL, ENV_HOST, ENV_PORT
+from winter_fleet.hub.config_keys import HUB_REGISTRY, WORK_SOURCE_RECORDS
+from winter_fleet.runner.config import DEFAULT_TICK_SECONDS
+from winter_fleet.runner.config_keys import HOST_REGISTRY
 
 _REGISTRIES = [HUB_REGISTRY, HOST_REGISTRY]
 
 #: Constants that carry no lifetime: they stay in code and never become a key. Each is ``(module, name)``.
 _PINNED: tuple[tuple[str, str], ...] = (
     # Cryptographic sizes.
-    ("blizzard.foundation.secrets.internal.key_material", "KEY_BYTES"),
-    ("blizzard.foundation.secrets.internal.aes_gcm", "_NONCE_BYTES"),
+    ("winter_fleet.foundation.secrets.internal.key_material", "KEY_BYTES"),
+    ("winter_fleet.foundation.secrets.internal.aes_gcm", "_NONCE_BYTES"),
     # Wire-format limits.
-    ("blizzard.wire.release", "RELEASE_REASON_MAX_LENGTH"),
+    ("winter_fleet.wire.release", "RELEASE_REASON_MAX_LENGTH"),
     # Slug and name lengths.
-    ("blizzard.hub.domain.kernel.slugs", "SLUG_MAX"),
+    ("winter_fleet.hub.domain.kernel.slugs", "SLUG_MAX"),
     # GitHub's own limits.
-    ("blizzard.hub.forge.internal.github_landing", "_PAGE_SIZE"),
-    ("blizzard.hub.forge.internal.github_landing", "_PAGE_MAX"),
-    ("blizzard.hub.forge.internal.github_landing", "_COMPARE_FILES_MAX"),
+    ("winter_fleet.hub.forge.internal.github_landing", "_PAGE_SIZE"),
+    ("winter_fleet.hub.forge.internal.github_landing", "_PAGE_MAX"),
+    ("winter_fleet.hub.forge.internal.github_landing", "_COMPARE_FILES_MAX"),
     # The admitted harness version ranges.
-    ("blizzard.runner.harness.claude_code.health", "ADMITTED_CLAUDE_CODE_RANGE"),
-    ("blizzard.runner.harness.opencode.compatibility.probe", "ADMITTED_OPENCODE_RANGE"),
+    ("winter_fleet.runner.harness.claude_code.health", "ADMITTED_CLAUDE_CODE_RANGE"),
+    ("winter_fleet.runner.harness.opencode.compatibility.probe", "ADMITTED_OPENCODE_RANGE"),
     # The Anthropic credential renewal lead inside Claude Code's own refresh threshold.
-    ("blizzard.runner.subscriptions.internal.anthropic_credential_renewer", "_RENEWAL_LEAD_WINDOW"),
+    ("winter_fleet.runner.subscriptions.internal.anthropic_credential_renewer", "_RENEWAL_LEAD_WINDOW"),
     # The usage-limit retention window above one week.
-    ("blizzard.runner.store.internal.usage_limit_rows", "USAGE_LIMIT_RETENTION_WINDOW"),
+    ("winter_fleet.runner.store.internal.usage_limit_rows", "USAGE_LIMIT_RETENTION_WINDOW"),
 )
 
 

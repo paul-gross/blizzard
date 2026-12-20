@@ -19,51 +19,58 @@ from unittest.mock import Mock
 import pytest
 from structlog.testing import capture_logs
 
-from blizzard.foundation.artifacts import ArtifactKind
-from blizzard.foundation.clock import SystemClock, SystemMonotonicClock
-from blizzard.runner.harness.adapter import HarnessSpawnError, ResumeHandle
-from blizzard.runner.harness.autonomy import Autonomy
-from blizzard.runner.harness.declaration import SharedHarnessInputs
-from blizzard.runner.harness.internal.committed_corpus import CommittedCorpus
-from blizzard.runner.harness.internal.process_launcher import ProcessLauncher
-from blizzard.runner.harness.json_value import JsonObject
-from blizzard.runner.harness.offline_compatibility import admitted_corpus_versions
-from blizzard.runner.harness.opencode.adapter import (
-    OpenCodeAdapter,
-)
-from blizzard.runner.harness.opencode.command import OpenCodeCommand, OpenCodeInvocationKind
-from blizzard.runner.harness.opencode.compatibility.probe import ADMITTED_OPENCODE_RANGE
-from blizzard.runner.harness.opencode.declaration import OPENCODE_DECLARATION
-from blizzard.runner.harness.opencode.model_limits import OpenCodeModelLimits
-from blizzard.runner.harness.opencode.permissions.permission_resolver import (
-    OpenCodeEffectivePermissions,
-    OpenCodePermissionResolveError,
-    SubprocessOpenCodePermissionResolver,
-)
-from blizzard.runner.harness.opencode.section import OPENCODE_HARNESS_ID, OpenCodeSection
-from blizzard.runner.harness.opencode.shapes import OpenCodePermissionRule
-from blizzard.runner.harness.opencode.usage.price_cache import (
-    FileOpenCodePriceCatalog,
-    OpenCodeContextTier,
-    OpenCodeModelPrice,
-    OpenCodeRate,
-)
-from blizzard.runner.harness.process_launch import LaunchedProcess
-from blizzard.runner.harness.registry import HarnessBinding, HarnessRegistry
-from blizzard.runner.lifecycle.session import HarnessSelection, HarnessSelector, SkippedHarness
-from blizzard.runner.node_steps.envelope import GraphArtifact
-from blizzard.runner.process.child_env import AllowlistedEnv
 from tests.support.child_launch import CHILDREN, version_probe
 from tests.support.opencode_adapter import adapter as _adapter
 from tests.support.opencode_adapter import preamble as _preamble
 from tests.support.opencode_usage_limit_fixture import USAGE_LIMIT_EVENT
 from tests.support.repo_files import repo_root
 from tests.support.runner_fakes import FakeProbe, make_envelope
+from winter_fleet.foundation.artifacts import ArtifactKind
+from winter_fleet.foundation.clock import SystemClock, SystemMonotonicClock
+from winter_fleet.runner.harness.adapter import HarnessSpawnError, ResumeHandle
+from winter_fleet.runner.harness.autonomy import Autonomy
+from winter_fleet.runner.harness.declaration import SharedHarnessInputs
+from winter_fleet.runner.harness.internal.committed_corpus import CommittedCorpus
+from winter_fleet.runner.harness.internal.process_launcher import ProcessLauncher
+from winter_fleet.runner.harness.json_value import JsonObject
+from winter_fleet.runner.harness.offline_compatibility import admitted_corpus_versions
+from winter_fleet.runner.harness.opencode.adapter import (
+    OpenCodeAdapter,
+)
+from winter_fleet.runner.harness.opencode.command import OpenCodeCommand, OpenCodeInvocationKind
+from winter_fleet.runner.harness.opencode.compatibility.probe import ADMITTED_OPENCODE_RANGE
+from winter_fleet.runner.harness.opencode.declaration import OPENCODE_DECLARATION
+from winter_fleet.runner.harness.opencode.model_limits import OpenCodeModelLimits
+from winter_fleet.runner.harness.opencode.permissions.permission_resolver import (
+    OpenCodeEffectivePermissions,
+    OpenCodePermissionResolveError,
+    SubprocessOpenCodePermissionResolver,
+)
+from winter_fleet.runner.harness.opencode.section import OPENCODE_HARNESS_ID, OpenCodeSection
+from winter_fleet.runner.harness.opencode.shapes import OpenCodePermissionRule
+from winter_fleet.runner.harness.opencode.usage.price_cache import (
+    FileOpenCodePriceCatalog,
+    OpenCodeContextTier,
+    OpenCodeModelPrice,
+    OpenCodeRate,
+)
+from winter_fleet.runner.harness.process_launch import LaunchedProcess
+from winter_fleet.runner.harness.registry import HarnessBinding, HarnessRegistry
+from winter_fleet.runner.lifecycle.session import HarnessSelection, HarnessSelector, SkippedHarness
+from winter_fleet.runner.node_steps.envelope import GraphArtifact
+from winter_fleet.runner.process.child_env import AllowlistedEnv
 
 # The oldest committed corpus inside the admitted range — stays correct as corpora are added.
 _AN_ADMITTED_OPENCODE_VERSION = admitted_corpus_versions(CommittedCorpus(), "opencode", ADMITTED_OPENCODE_RANGE)[0]
 _CORPUS_DIR = (
-    repo_root() / "src" / "blizzard" / "runner" / "harness" / "contracts" / "opencode" / _AN_ADMITTED_OPENCODE_VERSION
+    repo_root()
+    / "src"
+    / "winter_fleet"
+    / "runner"
+    / "harness"
+    / "contracts"
+    / "opencode"
+    / _AN_ADMITTED_OPENCODE_VERSION
 )
 
 

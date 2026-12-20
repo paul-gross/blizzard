@@ -7,13 +7,13 @@ from datetime import UTC, datetime
 
 import pytest
 
-from blizzard.foundation.landing_policy import LandingPolicy
-from blizzard.foundation.repository_history import RepositoryHistory
-from blizzard.hub.domain.config.changes import ChangeContext, Door, FieldChange
-from blizzard.hub.domain.config.credential_naming import CredentialId
-from blizzard.hub.domain.config.errors import ConfigFieldError
-from blizzard.hub.domain.config.forges import ForgeId
-from blizzard.hub.domain.config.repositories import (
+from winter_fleet.foundation.landing_policy import LandingPolicy
+from winter_fleet.foundation.repository_history import RepositoryHistory
+from winter_fleet.hub.domain.config.changes import ChangeContext, Door, FieldChange
+from winter_fleet.hub.domain.config.credential_naming import CredentialId
+from winter_fleet.hub.domain.config.errors import ConfigFieldError
+from winter_fleet.hub.domain.config.forges import ForgeId
+from winter_fleet.hub.domain.config.repositories import (
     MAX_NO_CI_GRACE_SECONDS,
     ConfiguredRepository,
     RepositoryEdit,

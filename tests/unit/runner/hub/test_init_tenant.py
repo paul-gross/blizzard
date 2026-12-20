@@ -1,4 +1,4 @@
-"""``blizzard runner init`` names its tenant — the join's rules by value, the HTTP adapter's wire, and the CLI's
+"""``winter-fleet runner init`` names its tenant — the join's rules by value, the HTTP adapter's wire, and the CLI's
 words: ``--tenant <tenant_id>`` adds the runner there, no flag takes the tenant the hub resolves for the operator, a
 choice the hub leaves stops listing the tenants the operator may enter, and a held token whose runner serves another
 tenant stops naming both."""
@@ -10,27 +10,27 @@ from dataclasses import dataclass, field
 import httpx2
 import pytest
 
-from blizzard.auth_core import Role
-from blizzard.foundation.runner_tokens import RunnerTokenRefusalReason
-from blizzard.hub.api.auth_session import TENANT_HEADER as HUB_TENANT_HEADER
-from blizzard.hub.api.me import MeResponse, MeTenant
-from blizzard.runner.hub.bootstrap import BootstrapStop, BootstrapStopped, RunnerBootstrap
-from blizzard.runner.hub.client import (
-    HubClientError,
-    IssuedIdentity,
-    TokenIdentity,
-    TokenRefusal,
-)
-from blizzard.runner.hub.internal.http_hub import (
-    TENANT_HEADER,
-    HttpHubRunnerAdmin,
-)
-from blizzard.wire.user import CallerTenantsView, CallerTenantView
 from tests.support.runner_init_fakes import FakeHubRunnerAdmin, FakeTokenIdentityReader
 from tests.support.runner_init_tenant import (
     _ALPHA,  # pyright: ignore[reportPrivateUsage]
     _BRAVO,  # pyright: ignore[reportPrivateUsage]
 )
+from winter_fleet.auth_core import Role
+from winter_fleet.foundation.runner_tokens import RunnerTokenRefusalReason
+from winter_fleet.hub.api.auth_session import TENANT_HEADER as HUB_TENANT_HEADER
+from winter_fleet.hub.api.me import MeResponse, MeTenant
+from winter_fleet.runner.hub.bootstrap import BootstrapStop, BootstrapStopped, RunnerBootstrap
+from winter_fleet.runner.hub.client import (
+    HubClientError,
+    IssuedIdentity,
+    TokenIdentity,
+    TokenRefusal,
+)
+from winter_fleet.runner.hub.internal.http_hub import (
+    TENANT_HEADER,
+    HttpHubRunnerAdmin,
+)
+from winter_fleet.wire.user import CallerTenantsView, CallerTenantView
 
 #: A runner's held token, sealed in the host store.
 _HELD = "t"

@@ -14,18 +14,18 @@ import pytest
 import sqlalchemy as sa
 from structlog.testing import capture_logs
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.fact_kinds import USAGE_RECORDED
-from blizzard.foundation.usage_kind import UsageKind
-from blizzard.runner.events.broker import EventBroker, RunnerEventPublisher
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.harness.usage import UsageSample
-from blizzard.runner.leases.model import Lease, NewLease
-from blizzard.runner.store.schema import usage_facts
-from blizzard.runner.usage.recorder import UsageRecorder
 from tests.support.runner_fakes import FIXTURE_RUNNER_ID, make_store, make_usage_recorder
 from tests.support.runner_mint import new_mint
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.fact_kinds import USAGE_RECORDED
+from winter_fleet.foundation.usage_kind import UsageKind
+from winter_fleet.runner.events.broker import EventBroker, RunnerEventPublisher
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.harness.usage import UsageSample
+from winter_fleet.runner.leases.model import Lease, NewLease
+from winter_fleet.runner.store.schema import usage_facts
+from winter_fleet.runner.usage.recorder import UsageRecorder
 
 _NOW = datetime(2026, 10, 5, 12, 0, 0, tzinfo=UTC)
 _REJECTED = "harness cost figure reads below what its session already banked"

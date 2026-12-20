@@ -7,15 +7,15 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import cast
 
-from blizzard.foundation.config_keys import ConfigView
-from blizzard.foundation.settings_record.validator import Validate
-from blizzard.foundation.settings_record.vocabulary import Change, Entry, FieldChange
-from blizzard.runner.config_keys import HOST_REGISTRY
-from blizzard.runner.settings.authoring import HostSettingsAuthoring, RunnerSettingsAuthoring
-from blizzard.runner.settings.ports import IWriteHostSettings, IWriteRunnerSettings
-from blizzard.runner.settings.seed import RunnerSettingsSeed
-from blizzard.runner.transactions import LockedRunnerTransaction, host_settings_lock, runner_lock
 from tests.support.fake_runner_transactions import FakeRunnerTransactions
+from winter_fleet.foundation.config_keys import ConfigView
+from winter_fleet.foundation.settings_record.validator import Validate
+from winter_fleet.foundation.settings_record.vocabulary import Change, Entry, FieldChange
+from winter_fleet.runner.config_keys import HOST_REGISTRY
+from winter_fleet.runner.settings.authoring import HostSettingsAuthoring, RunnerSettingsAuthoring
+from winter_fleet.runner.settings.ports import IWriteHostSettings, IWriteRunnerSettings
+from winter_fleet.runner.settings.seed import RunnerSettingsSeed
+from winter_fleet.runner.transactions import LockedRunnerTransaction, host_settings_lock, runner_lock
 
 
 def _valid(entries: Mapping[str, Entry]) -> Mapping[str, str]:

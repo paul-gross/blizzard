@@ -7,22 +7,6 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.foundation.chunk_status import ChunkStatus
-from blizzard.foundation.fact_kinds import LEASE_MINTED
-from blizzard.foundation.leases import LeaseClosureReason
-from blizzard.runner.harness.adapter import WorkerHandle
-from blizzard.runner.hub.client import FactPushAck, HubClientError, PushedFact
-from blizzard.runner.leases.closure import SHELL_QUARANTINED
-from blizzard.runner.leases.model import Lease, NewLease, NewMint, ShellAttempt, ShellSupervisor
-from blizzard.runner.lifecycle.advance import AdvanceSweep
-from blizzard.runner.lifecycle.attempt import Attempt
-from blizzard.runner.lifecycle.binding_recovery import BindingRecoverySweep
-from blizzard.runner.lifecycle.claim import InterruptedClaims
-from blizzard.runner.lifecycle.drain import OutboundDrain
-from blizzard.runner.lifecycle.reap import ReapSweep
-from blizzard.runner.node_steps.chunk_state import ChunkState
-from blizzard.runner.node_steps.envelope import Envelope
-from blizzard.runner.process.internal.worker_scratch_dirs import WorkerScratchDirs
 from tests.support.child_launch import supervisor_for
 from tests.support.runner_fakes import (
     FIXTURE_RUNNER_ID,
@@ -36,6 +20,22 @@ from tests.support.runner_fakes import (
 )
 from tests.support.scaffolding import count_queries
 from tests.support.shell_fixture import admit_shell, mint
+from winter_fleet.foundation.chunk_status import ChunkStatus
+from winter_fleet.foundation.fact_kinds import LEASE_MINTED
+from winter_fleet.foundation.leases import LeaseClosureReason
+from winter_fleet.runner.harness.adapter import WorkerHandle
+from winter_fleet.runner.hub.client import FactPushAck, HubClientError, PushedFact
+from winter_fleet.runner.leases.closure import SHELL_QUARANTINED
+from winter_fleet.runner.leases.model import Lease, NewLease, NewMint, ShellAttempt, ShellSupervisor
+from winter_fleet.runner.lifecycle.advance import AdvanceSweep
+from winter_fleet.runner.lifecycle.attempt import Attempt
+from winter_fleet.runner.lifecycle.binding_recovery import BindingRecoverySweep
+from winter_fleet.runner.lifecycle.claim import InterruptedClaims
+from winter_fleet.runner.lifecycle.drain import OutboundDrain
+from winter_fleet.runner.lifecycle.reap import ReapSweep
+from winter_fleet.runner.node_steps.chunk_state import ChunkState
+from winter_fleet.runner.node_steps.envelope import Envelope
+from winter_fleet.runner.process.internal.worker_scratch_dirs import WorkerScratchDirs
 
 
 def test_shell_journal_projects_routes_and_supervisors_in_one_batch() -> None:
@@ -76,7 +76,7 @@ def test_lost_admission_blocks_later_sequences_and_replays_alone(monkeypatch: py
     def observe_plan(ctx: object, lease: Lease, journal: object) -> None:
         plans.append(lease.lease_id)
 
-    monkeypatch.setattr("blizzard.runner.lifecycle.advance.advance_shell", observe_plan)
+    monkeypatch.setattr("winter_fleet.runner.lifecycle.advance.advance_shell", observe_plan)
 
     def lose_response(facts: Sequence[PushedFact]) -> FactPushAck:
         push(facts)

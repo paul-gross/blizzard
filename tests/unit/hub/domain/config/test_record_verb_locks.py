@@ -11,21 +11,21 @@ from typing import Any, cast
 
 import pytest
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.hub.domain.config.authoring import ConfigAuthoring
-from blizzard.hub.domain.config.capabilities import Capability
-from blizzard.hub.domain.config.changes import ChangeContext, Door, RecordKind, RecordRef
-from blizzard.hub.domain.config.credential_bindings import CREDENTIAL_BINDINGS
-from blizzard.hub.domain.config.credential_naming import CredentialId, CredentialUnavailable, credential_lock
-from blizzard.hub.domain.config.credential_resolution import CredentialChoice
-from blizzard.hub.domain.config.credentials import (
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.hub.domain.config.authoring import ConfigAuthoring
+from winter_fleet.hub.domain.config.capabilities import Capability
+from winter_fleet.hub.domain.config.changes import ChangeContext, Door, RecordKind, RecordRef
+from winter_fleet.hub.domain.config.credential_bindings import CREDENTIAL_BINDINGS
+from winter_fleet.hub.domain.config.credential_naming import CredentialId, CredentialUnavailable, credential_lock
+from winter_fleet.hub.domain.config.credential_resolution import CredentialChoice
+from winter_fleet.hub.domain.config.credentials import (
     ConfiguredCredential,
     CredentialDraft,
     CredentialEdit,
     CredentialInUse,
 )
-from blizzard.hub.domain.config.forge_resolution import ForgeChoice
-from blizzard.hub.domain.config.forges import (
+from winter_fleet.hub.domain.config.forge_resolution import ForgeChoice
+from winter_fleet.hub.domain.config.forges import (
     ConfiguredForge,
     ForgeEdit,
     ForgeFields,
@@ -34,22 +34,22 @@ from blizzard.hub.domain.config.forges import (
     ForgeRetired,
     forge_lock,
 )
-from blizzard.hub.domain.config.repositories import (
+from winter_fleet.hub.domain.config.repositories import (
     ConfiguredRepository,
     RepositoryDraft,
     RepositoryEdit,
     RepositoryFields,
     RepositoryId,
 )
-from blizzard.hub.domain.config.secrets import SecretMetadata, SecretReferenced, secret_lock
-from blizzard.hub.domain.config.work_sources import (
+from winter_fleet.hub.domain.config.secrets import SecretMetadata, SecretReferenced, secret_lock
+from winter_fleet.hub.domain.config.work_sources import (
     ConfiguredWorkSource,
     WorkSourceEdit,
     WorkSourceFields,
     WorkSourceId,
 )
-from blizzard.hub.domain.kernel.locks import LockKey
-from blizzard.hub.domain.kernel.transactions import LockedTransaction, Transaction
+from winter_fleet.hub.domain.kernel.locks import LockKey
+from winter_fleet.hub.domain.kernel.transactions import LockedTransaction, Transaction
 
 _AT = datetime(2026, 11, 12, 9, 0, tzinfo=UTC)
 _CTX = ChangeContext(actor="alice", door=Door.API)

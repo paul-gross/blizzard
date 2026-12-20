@@ -6,10 +6,6 @@ from __future__ import annotations
 from collections.abc import Callable
 from datetime import UTC, datetime
 
-from blizzard.runner.harness.adapter import WorkerHandle
-from blizzard.runner.harness.transcript import TranscriptBatch, TranscriptPosition
-from blizzard.runner.leases.model import NewLease
-from blizzard.runner.loop.context import LoopConfig, LoopContext
 from tests.support.runner_fakes import (
     FakeHarness,
     FakeHub,
@@ -23,6 +19,10 @@ from tests.support.runner_fakes import (
 from tests.support.runner_mint import new_mint
 from tests.support.scaffolding import capture_statements
 from tests.support.transcript_batches import incomplete_batch, normalized_turn, transcript_batch
+from winter_fleet.runner.harness.adapter import WorkerHandle
+from winter_fleet.runner.harness.transcript import TranscriptBatch, TranscriptPosition
+from winter_fleet.runner.leases.model import NewLease
+from winter_fleet.runner.loop.context import LoopConfig, LoopContext
 
 PUMP_NOW = datetime(2026, 7, 13, 12, 0, 0, tzinfo=UTC)
 

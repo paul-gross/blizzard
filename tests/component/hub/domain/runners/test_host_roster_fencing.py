@@ -14,11 +14,11 @@ from typing import Any, cast
 import pytest
 from sqlalchemy import func
 
-from blizzard.hub.domain.execution.fleet import FleetService
-from blizzard.hub.domain.runners.host import IReadHostRegistry, IWriteHostRegistry
-from blizzard.hub.domain.runners.registration import IReadRunnerRegistry, RunnerRegistration
-from blizzard.hub.store import schema as s
 from tests.support.scaffolding import HubHarness, build_hub, emitted_events, hub_store_connections, seed_runner
+from winter_fleet.hub.domain.execution.fleet import FleetService
+from winter_fleet.hub.domain.runners.host import IReadHostRegistry, IWriteHostRegistry
+from winter_fleet.hub.domain.runners.registration import IReadRunnerRegistry, RunnerRegistration
+from winter_fleet.hub.store import schema as s
 
 
 class _Crash(Exception):

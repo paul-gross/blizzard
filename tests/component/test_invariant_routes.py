@@ -12,19 +12,6 @@ import pytest
 import sqlalchemy as sa
 from fastapi.testclient import TestClient
 
-from blizzard.auth_core import Role
-from blizzard.foundation.invariants import Violation
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.hub.api.auth_session import TENANT_HEADER
-from blizzard.hub.config import AUTH_MODE_OAUTH
-from blizzard.hub.domain.observability.invariants import HubInvariantCheck
-from blizzard.hub.store import schema as hub_schema
-from blizzard.runner.config import RunnerConfig
-from blizzard.runner.host_layout import HostLayout
-from blizzard.runner.status.invariants import HostInvariantCheck
-from blizzard.runner.store import schema as runner_schema
-from blizzard.tools.invariants import runner_invariants
-from blizzard.wire.invariants import INVARIANTS_IN_PROGRESS
 from tests.support.config_inputs import create_runner_app
 from tests.support.host_files import one_workspace
 from tests.support.runner_fakes import FIXTURE_RUNNER_ID, FakeProbe, migrated_store_at
@@ -39,6 +26,19 @@ from tests.support.scaffolding import (
     seed_user,
     stamp,
 )
+from winter_fleet.auth_core import Role
+from winter_fleet.foundation.invariants import Violation
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.hub.api.auth_session import TENANT_HEADER
+from winter_fleet.hub.config import AUTH_MODE_OAUTH
+from winter_fleet.hub.domain.observability.invariants import HubInvariantCheck
+from winter_fleet.hub.store import schema as hub_schema
+from winter_fleet.runner.config import RunnerConfig
+from winter_fleet.runner.host_layout import HostLayout
+from winter_fleet.runner.status.invariants import HostInvariantCheck
+from winter_fleet.runner.store import schema as runner_schema
+from winter_fleet.tools.invariants import runner_invariants
+from winter_fleet.wire.invariants import INVARIANTS_IN_PROGRESS
 
 _NOW = datetime(2026, 8, 1, 12, 0, tzinfo=UTC)
 _HUB_ROUTE = "/api/admin/invariants"
@@ -237,5 +237,5 @@ def test_the_host_route_refuses_503_on_an_app_handed_no_check(tmp_path: Path) ->
 
     assert (refused.status_code, refused.json()["detail"]) == (
         503,
-        "host invariant check not wired — start via `blizzard runner host`",
+        "host invariant check not wired — start via `winter-fleet runner host`",
     )

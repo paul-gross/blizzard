@@ -12,30 +12,30 @@ from typing import Any, cast
 
 import pytest
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.ids import IdPrefix
-from blizzard.foundation.node_steps import Executor, JudgedBy, SessionMode
-from blizzard.hub.api.garden_formats import GardenFormats
-from blizzard.hub.domain.chunk.model import Chunk, ChunkFacts, WorkRef
-from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
-from blizzard.hub.domain.chunk.ports.fence import EpochAdmission
-from blizzard.hub.domain.config.changes import ConfigChange
-from blizzard.hub.domain.garden.findings.model import FindingFactInsert, FindingInsert, IWriteFindingRepository
-from blizzard.hub.domain.garden.formats import DeferredReviewEntry
-from blizzard.hub.domain.garden.review.materialize import (
+from tests.support.fake_chunk_facts import FakeStatusFacts
+from tests.support.fake_transactions import FakeTransactions
+from tests.support.garden_artifacts import deferred_entry
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.ids import IdPrefix
+from winter_fleet.foundation.node_steps import Executor, JudgedBy, SessionMode
+from winter_fleet.hub.api.garden_formats import GardenFormats
+from winter_fleet.hub.domain.chunk.model import Chunk, ChunkFacts, WorkRef
+from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
+from winter_fleet.hub.domain.chunk.ports.fence import EpochAdmission
+from winter_fleet.hub.domain.config.changes import ConfigChange
+from winter_fleet.hub.domain.garden.findings.model import FindingFactInsert, FindingInsert, IWriteFindingRepository
+from winter_fleet.hub.domain.garden.formats import DeferredReviewEntry
+from winter_fleet.hub.domain.garden.review.materialize import (
     IWriteReviewFindingsRepository,
     ReviewAdmission,
     ReviewFindingsMaterialize,
     ReviewFindingsOutcome,
     ReviewFindingsPlan,
 )
-from blizzard.hub.domain.garden.review.validation import ValidatedReviewFindings
-from blizzard.hub.domain.garden.scopes import IWriteScopeRepository, Scope
-from blizzard.hub.domain.graph.model import Node
-from blizzard.hub.domain.kernel.transactions import LockedTransaction, Transaction
-from tests.support.fake_chunk_facts import FakeStatusFacts
-from tests.support.fake_transactions import FakeTransactions
-from tests.support.garden_artifacts import deferred_entry
+from winter_fleet.hub.domain.garden.review.validation import ValidatedReviewFindings
+from winter_fleet.hub.domain.garden.scopes import IWriteScopeRepository, Scope
+from winter_fleet.hub.domain.graph.model import Node
+from winter_fleet.hub.domain.kernel.transactions import LockedTransaction, Transaction
 
 _T0 = datetime(2026, 1, 1, tzinfo=UTC)
 _PROJECT = "proj_test"

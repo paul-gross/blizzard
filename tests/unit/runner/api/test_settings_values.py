@@ -2,10 +2,10 @@
 
 from pathlib import Path
 
-from blizzard.runner.config import RunnerConfig
-from blizzard.runner.harness.claude_code.section import ClaudeCodeSection
-from blizzard.runner.harness.opencode.section import OpenCodeSection
 from tests.support.harness_sections import sections
+from winter_fleet.runner.config import RunnerConfig
+from winter_fleet.runner.harness.claude_code.section import ClaudeCodeSection
+from winter_fleet.runner.harness.opencode.section import OpenCodeSection
 
 
 def test_harness_values_use_each_parsed_section() -> None:

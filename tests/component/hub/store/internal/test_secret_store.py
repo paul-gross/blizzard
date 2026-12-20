@@ -11,23 +11,23 @@ from pathlib import Path
 import pytest
 from sqlalchemy import Engine
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.secrets.factories import secret_cipher
-from blizzard.foundation.secrets.sealing import SecretUnreadable
-from blizzard.foundation.store import batching as batching_module
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.hub.domain.config.changes import ChangeContext, Door
-from blizzard.hub.domain.config.secrets import (
+from tests.support.scaffolding import OP, config_authoring, hub_store_connections, migrated_hub_at
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.secrets.factories import secret_cipher
+from winter_fleet.foundation.secrets.sealing import SecretUnreadable
+from winter_fleet.foundation.store import batching as batching_module
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.hub.domain.config.changes import ChangeContext, Door
+from winter_fleet.hub.domain.config.secrets import (
     SecretAlreadyExists,
     SecretName,
     SecretNotFound,
     SecretRetired,
     SecretRevisionConflict,
 )
-from blizzard.hub.secrets import StoreSecretReader, hub_key_provider
-from blizzard.hub.store.internal.secret_store import SecretStore
-from blizzard.hub.store.schema import secrets
-from tests.support.scaffolding import OP, config_authoring, hub_store_connections, migrated_hub_at
+from winter_fleet.hub.secrets import StoreSecretReader, hub_key_provider
+from winter_fleet.hub.store.internal.secret_store import SecretStore
+from winter_fleet.hub.store.schema import secrets
 
 _NOW = datetime(2026, 10, 4, 12, 0, 0, tzinfo=UTC)
 

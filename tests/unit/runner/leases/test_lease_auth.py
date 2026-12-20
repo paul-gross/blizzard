@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import hashlib
 
-from blizzard.runner.leases.lease_auth import LeaseToken
+from winter_fleet.runner.leases.lease_auth import LeaseToken
 
 
 def _hash(token: str) -> str:

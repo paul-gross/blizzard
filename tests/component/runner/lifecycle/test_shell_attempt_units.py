@@ -5,17 +5,17 @@ from collections.abc import Callable, Sequence
 
 import pytest
 
-from blizzard.foundation.fact_kinds import LEASE_MINTED
-from blizzard.runner.hub.client import FactPushAck, PushedFact
-from blizzard.runner.hub.outbound import CompletionFacts
-from blizzard.runner.leases.model import Lease, NewLease, NewMint
-from blizzard.runner.lifecycle.drain import OutboundDrain
-from blizzard.runner.loop.context import LoopContext
-from blizzard.runner.node_steps.submissions import Completion
-from blizzard.runner.store.schema import shell_attempt_events
 from tests.support.declaration_seeds import buffer_completion, lease_locked
 from tests.support.runner_fakes import FakeHub, SqlAlchemyRunnerStore
 from tests.support.shell_fixture import mint
+from winter_fleet.foundation.fact_kinds import LEASE_MINTED
+from winter_fleet.runner.hub.client import FactPushAck, PushedFact
+from winter_fleet.runner.hub.outbound import CompletionFacts
+from winter_fleet.runner.leases.model import Lease, NewLease, NewMint
+from winter_fleet.runner.lifecycle.drain import OutboundDrain
+from winter_fleet.runner.loop.context import LoopContext
+from winter_fleet.runner.node_steps.submissions import Completion
+from winter_fleet.runner.store.schema import shell_attempt_events
 
 
 class _Interrupted(Exception):

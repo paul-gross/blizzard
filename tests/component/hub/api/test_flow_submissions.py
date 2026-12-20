@@ -7,13 +7,6 @@ from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from blizzard.auth_core import Role
-from blizzard.foundation.clock import FixedClock
-from blizzard.hub.api.auth_session import TENANT_HEADER
-from blizzard.hub.domain.delivery.flows import FlowResource, LandingTerms, Submission, Turn, TurnEvent
-from blizzard.hub.open_tenants import OpenTenants
-from blizzard.hub.store import schema as s
-from blizzard.hub.store.internal.flow_store import FlowStore
 from tests.support.hub_request_auth import bearer, cookie, enrolled_runner_token, ingest_chunk
 from tests.support.scaffolding import (
     HubHarness,
@@ -29,6 +22,13 @@ from tests.support.scaffolding import (
     seed_session,
     seed_user,
 )
+from winter_fleet.auth_core import Role
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.hub.api.auth_session import TENANT_HEADER
+from winter_fleet.hub.domain.delivery.flows import FlowResource, LandingTerms, Submission, Turn, TurnEvent
+from winter_fleet.hub.open_tenants import OpenTenants
+from winter_fleet.hub.store import schema as s
+from winter_fleet.hub.store.internal.flow_store import FlowStore
 
 _AT = datetime(2026, 10, 27, 12, 0, 0, tzinfo=UTC)
 _MAIN = FlowResource("repo_a", "main")

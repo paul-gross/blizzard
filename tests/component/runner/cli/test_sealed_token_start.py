@@ -8,20 +8,20 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.foundation.clock import SystemClock
-from blizzard.foundation.runner_identity_state import IdentityState
-from blizzard.runner.host_config import BuiltRunner, HostConfig
-from blizzard.runner.host_keys import ENV_HOST_SECRET_KEY
-from blizzard.runner.host_layout import HostLayout
-from blizzard.runner.hub.held_token import HubTokenHolder
-from blizzard.runner.hub.sealed_tokens import StoredTokenState
-from blizzard.runner.lifecycle.identity_check import IdentityCheck, TickScope, tick_scope
 from tests.support.composed_host import build_host_process, config_of, host_runners, runner_get
 from tests.support.config_inputs import load_host_config
 from tests.support.host_seed import seed_runners
 from tests.support.hub_tokens import seal_runner_token
 from tests.support.loop_roots import stepper_of
 from tests.support.runner_fakes import migrated_store_at
+from winter_fleet.foundation.clock import SystemClock
+from winter_fleet.foundation.runner_identity_state import IdentityState
+from winter_fleet.runner.host_config import BuiltRunner, HostConfig
+from winter_fleet.runner.host_keys import ENV_HOST_SECRET_KEY
+from winter_fleet.runner.host_layout import HostLayout
+from winter_fleet.runner.hub.held_token import HubTokenHolder
+from winter_fleet.runner.hub.sealed_tokens import StoredTokenState
+from winter_fleet.runner.lifecycle.identity_check import IdentityCheck, TickScope, tick_scope
 
 _RUNNERS = {"rn_env": ("r-env", "tok-env"), "rn_dot": ("r-dot", "tok-dot"), "rn_file": ("r-file", "tok-file")}
 
@@ -91,7 +91,7 @@ def test_a_lost_key_leaves_each_runner_built_and_refusing_with_the_token_set_rem
     assert {runner.config.hub_token for runner in built.values()} == {""}
     out = capsys.readouterr().out
     for name, _ in _RUNNERS.values():
-        assert f"`blizzard runner token set --runner {name}`" in out
+        assert f"`winter-fleet runner token set --runner {name}`" in out
     graph = build_host_process(config, list(built.values()))
     try:
         runner = host_runners(graph)[0]
@@ -106,7 +106,7 @@ def test_a_lost_key_leaves_each_runner_built_and_refusing_with_the_token_set_rem
         verdict = runner.identity_verdict.verdict()
         assert verdict.state is IdentityState.REFUSED
         assert verdict.reset_command is not None
-        assert f"blizzard runner token set --runner {config_of(runner).runner_id}`" in verdict.reset_command
+        assert f"winter-fleet runner token set --runner {config_of(runner).runner_id}`" in verdict.reset_command
         assert tick_scope(verdict, registration_checks=False) is TickScope.SKIP
     finally:
         graph.close()

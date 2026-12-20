@@ -1,7 +1,7 @@
 """``chunk-changed`` frame enrichment across the emit sites.
 
 Every mutating chunk route publishes through the shared
-:mod:`blizzard.hub.api.chunk_events` helper; asserted on the JSON payload the broker
+:mod:`winter_fleet.hub.api.chunk_events` helper; asserted on the JSON payload the broker
 actually recorded, driving the real routes rather than calling the broker directly.
 """
 
@@ -13,10 +13,6 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, cast
 
-from blizzard.foundation.hub_event_types import HubEventType
-from blizzard.hub.api.chunk_events import new_keyed_frames
-from blizzard.hub.domain.chunk.model import ChunkFacts, EscalationFact, MigrationFact
-from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
 from tests.support.scaffolding import (
     HubHarness,
     build_hub,
@@ -26,6 +22,10 @@ from tests.support.scaffolding import (
     report_escalation,
     report_lease,
 )
+from winter_fleet.foundation.hub_event_types import HubEventType
+from winter_fleet.hub.api.chunk_events import new_keyed_frames
+from winter_fleet.hub.domain.chunk.model import ChunkFacts, EscalationFact, MigrationFact
+from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
 
 _POINTER = {"source": "default", "ref": "212"}
 

@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import pytest
 
-from blizzard.hub.cli import _COMMANDS  # pyright: ignore[reportPrivateUsage]  # the sampled set is checked against it
 from tests.support.loaded_modules import DAEMON_STACKS, loaded_after_running, within
+from winter_fleet.hub.cli import (
+    _COMMANDS,  # pyright: ignore[reportPrivateUsage]  # the sampled set is checked against it
+)
 
 #: Nothing listens here, so each verb fails at its first request, having loaded everything it needs.
 _NOWHERE = ["--hub-url", "http://127.0.0.1:1"]
@@ -51,21 +53,21 @@ _VERBS = {
 
 #: Shrink-only. Domain vocabulary a group reads, none of it a daemon or store class.
 _ALLOWED_STACKS = {
-    "credential": ("blizzard.hub.domain",),  # its help names the domain's credential binding names.
-    "graph": ("blizzard.hub.domain",),  # it inlines a local graph file into the domain's graph model.
+    "credential": ("winter_fleet.hub.domain",),  # its help names the domain's credential binding names.
+    "graph": ("winter_fleet.hub.domain",),  # it inlines a local graph file into the domain's graph model.
 }
 
 #: Shrink-only. A group that renders another group's rows through that group's own view.
 _ALLOWED_SIBLINGS = {
-    "admin": {"blizzard.hub.cli.config"},  # ``admin settings apply`` prints ``config``'s apply listing.
-    "chunk": {"blizzard.hub.cli.flow"},  # chunk rows label their flow and place as ``flow`` does.
-    "settings": {"blizzard.hub.cli.config"},  # ``settings changes`` prints ``config``'s change listing.
+    "admin": {"winter_fleet.hub.cli.config"},  # ``admin settings apply`` prints ``config``'s apply listing.
+    "chunk": {"winter_fleet.hub.cli.flow"},  # chunk rows label their flow and place as ``flow`` does.
+    "settings": {"winter_fleet.hub.cli.config"},  # ``settings changes`` prints ``config``'s change listing.
 }
 
 #: What the local verbs sharing these groups' modules build, over and above the daemon stacks.
 _LOCAL_PROVIDERS = {
-    "config": ("blizzard.hub.config", "blizzard.hub.tenancy"),
-    "secret": ("blizzard.foundation.secrets", "blizzard.hub.config"),
+    "config": ("winter_fleet.hub.config", "winter_fleet.hub.tenancy"),
+    "secret": ("winter_fleet.foundation.secrets", "winter_fleet.hub.config"),
 }
 
 #: The lazy entries that are local verbs, or share another entry's module.
@@ -88,8 +90,8 @@ def test_a_client_verb_loads_no_daemon_stack_and_no_sibling_group(group: str) ->
     assert [stack for stack in allowed if not within(loaded, (stack,))] == []  # a stale exception fails
     assert within(loaded, tuple(stack for stack in DAEMON_STACKS if stack not in allowed)) == []
     assert siblings & loaded == _ALLOWED_SIBLINGS.get(group, set())
-    assert sorted(m for m in loaded if m.startswith("blizzard.") and m.endswith(".wiring")) == [
-        "blizzard.cli.wiring",
-        "blizzard.hub.cli.wiring",
+    assert sorted(m for m in loaded if m.startswith("winter_fleet.") and m.endswith(".wiring")) == [
+        "winter_fleet.cli.wiring",
+        "winter_fleet.hub.cli.wiring",
     ]
     assert within(loaded, _LOCAL_PROVIDERS.get(group, ())) == []

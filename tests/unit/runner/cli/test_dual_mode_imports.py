@@ -11,26 +11,26 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.foundation.runner_token_names import HOST_TOKEN_VARIABLE
-from blizzard.runner.cli.env import ENV_RUNNER_DIR
-from blizzard.runner.host_layout import HostLayout
 from tests.support.host_files import TEST_RUNNER_ID, TEST_WORKSPACE_ID, write_minimal_host
 from tests.support.loaded_modules import within
+from winter_fleet.foundation.runner_token_names import HOST_TOKEN_VARIABLE
+from winter_fleet.runner.cli.env import ENV_RUNNER_DIR
+from winter_fleet.runner.host_layout import HostLayout
 
 #: The daemon-client boundary, and the stopped host's guard and composition roots.
 _FORBIDDEN = (
     "fastapi",
     "sqlalchemy",
-    "blizzard.runner.api",
-    "blizzard.runner.app",
-    "blizzard.runner.store",
-    "blizzard.runner.composition",
-    "blizzard.runner.host_root",
-    "blizzard.runner.loop_wiring",
-    "blizzard.runner.runtime",
-    "blizzard.runner.cli.runtime",
-    "blizzard.runner.cli.store_guard",
-    "blizzard.runner.cli.host_command_root",
+    "winter_fleet.runner.api",
+    "winter_fleet.runner.app",
+    "winter_fleet.runner.store",
+    "winter_fleet.runner.composition",
+    "winter_fleet.runner.host_root",
+    "winter_fleet.runner.loop_wiring",
+    "winter_fleet.runner.runtime",
+    "winter_fleet.runner.cli.runtime",
+    "winter_fleet.runner.cli.store_guard",
+    "winter_fleet.runner.cli.host_command_root",
 )
 
 _WORKSPACE: dict[str, object] = {
@@ -98,8 +98,8 @@ _PROBE = """
 import json, sys
 import httpx2 as httpx
 from click.testing import CliRunner
-from blizzard.cli.collaborators import CliCollaborators
-from blizzard.cli.main import blizzard
+from winter_fleet.cli.collaborators import CliCollaborators
+from winter_fleet.cli.main import blizzard
 
 argv, routes, planted = json.loads(sys.argv[1])
 
@@ -161,8 +161,8 @@ def test_a_dual_mode_verb_on_a_running_host_loads_no_store_or_composition_module
 
 def test_a_planted_store_import_fails_the_boundary(tmp_path: Path) -> None:
     code, output, loaded = _run(
-        ["runner", "workspace", "list"], _host(tmp_path), planted="blizzard.runner.store.errors"
+        ["runner", "workspace", "list"], _host(tmp_path), planted="winter_fleet.runner.store.errors"
     )
 
     assert code == 0, output
-    assert "blizzard.runner.store.errors" in within(loaded, _FORBIDDEN)
+    assert "winter_fleet.runner.store.errors" in within(loaded, _FORBIDDEN)

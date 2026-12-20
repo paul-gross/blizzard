@@ -12,24 +12,24 @@ from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
-from blizzard.foundation.chunk_status import ChunkStatus
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.node_steps import Executor
-from blizzard.foundation.run_mode import RunMode
-from blizzard.hub.api.garden_formats import GardenFormats
-from blizzard.hub.domain.chunk.model import Chunk, ChunkFacts, EscalationFact, MigrationFact, TransitionFact
-from blizzard.hub.domain.chunk.ports.queue import QueueList
-from blizzard.hub.domain.chunk.ports.record import ChunkPage, QueueKey
-from blizzard.hub.domain.garden.findings.model import Finding, FindingFact, FindingPage
-from blizzard.hub.domain.garden.runs.history import (
+from winter_fleet.foundation.chunk_status import ChunkStatus
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.node_steps import Executor
+from winter_fleet.foundation.run_mode import RunMode
+from winter_fleet.hub.api.garden_formats import GardenFormats
+from winter_fleet.hub.domain.chunk.model import Chunk, ChunkFacts, EscalationFact, MigrationFact, TransitionFact
+from winter_fleet.hub.domain.chunk.ports.queue import QueueList
+from winter_fleet.hub.domain.chunk.ports.record import ChunkPage, QueueKey
+from winter_fleet.hub.domain.garden.findings.model import Finding, FindingFact, FindingPage
+from winter_fleet.hub.domain.garden.runs.history import (
     DeliveredSet,
     DeliveredSetRaw,
     GardenRunService,
     RunDeliveries,
     RunIdentity,
 )
-from blizzard.hub.domain.kernel.transactions import ReadTransaction
-from blizzard.hub.domain.projects.model import ProjectId
+from winter_fleet.hub.domain.kernel.transactions import ReadTransaction
+from winter_fleet.hub.domain.projects.model import ProjectId
 
 _PROJECT = "proj_test"
 

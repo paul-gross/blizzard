@@ -11,10 +11,10 @@ from typing import Any, cast
 
 import pytest
 
-from blizzard.foundation.logging import get_logger
-from blizzard.runner.loop.periodic_pass_driver import PeriodicPassDriver
-from blizzard.runner.loop.wake import IntervalWait, WakeSignal, WakeSignals
-from blizzard.runner.loop_wiring import PeriodicDriver
+from winter_fleet.foundation.logging import get_logger
+from winter_fleet.runner.loop.periodic_pass_driver import PeriodicPassDriver
+from winter_fleet.runner.loop.wake import IntervalWait, WakeSignal, WakeSignals
+from winter_fleet.runner.loop_wiring import PeriodicDriver
 
 _LOG = get_logger("tests.driver_interval")
 

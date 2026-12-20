@@ -97,10 +97,7 @@ mkdir -p "$FILES"
 # JSON is read by a Python that uv supplies, so the script needs no jq.
 py() { uv run --no-project --quiet python -I -c "$1" "${@:2}"; }
 
-WHEEL="blizzard-$PEP440-py3-none-any.whl"
 IMAGE_FILE="blizzard-hub-$VERSION-image.txt"
-REQ="blizzard-$VERSION-requirements.txt"
-REQ_PG="blizzard-$VERSION-requirements-pg.txt"
 
 # --- 0. the tagged tree -------------------------------------------------------------------
 
@@ -133,9 +130,11 @@ else:
     sys.exit(f"{sys.argv[2]} is not one tracked regular file: {hits}")
 ' "$TREE_JSON" "$MARKER" 2>&1)" || fail "tagged tree" "$TAG's root tree: $ENTRY"
 
-# Absent pins or schema 1 mean the original publisher and its conventions; a schema this script
-# does not know fails rather than guessing who signed.
+# Absent pins or schema 1 mean the original publisher and the original distribution name; schema 2 names
+# its publisher and ships the distribution as winter-fleet. A schema or publisher this script does not
+# know fails rather than guessing who signed.
 PUBLISHER="paul-gross/blizzard"
+DIST="blizzard"
 MARKED=false
 if [ "$ENTRY" != "absent" ]; then
   BLOB_JSON="$(gh api "repos/$LOOKUP/git/blobs/$ENTRY")" \
@@ -147,11 +146,15 @@ if b.get("encoding") != "base64" or not isinstance(b.get("content"), str):
     sys.exit("not a base64 blob")
 doc = tomllib.loads(base64.b64decode(b["content"], validate=False).decode("utf-8"))
 s = doc.get("schema")
-print(s) if type(s) is int else sys.exit("no integer schema")
+if type(s) is not int:
+    sys.exit("no integer schema")
+print(s, doc.get("publisher", "-") if s == 2 else "-")
 ' "$BLOB_JSON" 2>&1)" || fail "tagged tree" "$MARKER at $TAG cannot be read: $SCHEMA"
   case "$SCHEMA" in
-    1) PUBLISHER="paul-gross/blizzard" ;;
-    *) fail "tagged tree" "$MARKER at $TAG declares schema $SCHEMA, which this verifier does not know" ;;
+    "1 -") ;;
+    "2 paul-gross/blizzard") DIST="winter-fleet" ;;
+    2\ *) fail "tagged tree" "$MARKER at $TAG names publisher ${SCHEMA#2 }, which this verifier does not know" ;;
+    *) fail "tagged tree" "$MARKER at $TAG declares schema ${SCHEMA%% *}, which this verifier does not know" ;;
   esac
   MARKED=true
 fi
@@ -163,6 +166,11 @@ if [ "$MARKED" = true ]; then
   [[ "$ATTEST_HELP" == *--source-digest* && "$ATTEST_HELP" == *--source-ref* ]] \
     || fail "tools" "this gh ($(gh --version | head -n1)) cannot check a client file's exact source; install gh 2.68 or later"
 fi
+
+# A wheel's file name spells the distribution with underscores, and its console script is the distribution's name.
+WHEEL="${DIST//-/_}-$PEP440-py3-none-any.whl"
+REQ="$DIST-$VERSION-requirements.txt"
+REQ_PG="$DIST-$VERSION-requirements-pg.txt"
 
 IMAGE_REPO="$PUBLISHER-hub"
 IDENTITY_REGEX="^https://github\\.com/${PUBLISHER//./\\.}/\\.github/workflows/release\\.yml@refs/tags/v"
@@ -243,7 +251,7 @@ done
 # --- 3. the attached files ----------------------------------------------------------------
 
 echo "== 3. attached files"
-EXPECTED=("$WHEEL" "$REQ" "$REQ_PG" "blizzard-$VERSION.spdx.json" "$IMAGE_FILE" "SHA256SUMS"
+EXPECTED=("$WHEEL" "$REQ" "$REQ_PG" "$DIST-$VERSION.spdx.json" "$IMAGE_FILE" "SHA256SUMS"
   "blizzard-hub-$VERSION-linux-amd64.spdx.json" "blizzard-hub-$VERSION-linux-arm64.spdx.json")
 CLIENTS=()
 if [ "$MARKED" = true ]; then
@@ -261,8 +269,8 @@ case "$STATUS" in ahead | identical) EXPECTED+=("compat-breaks.json") ;; esac
 PAGE="$(gh release view "$TAG" --repo "$LOOKUP" --json assets --jq '.assets[].name' | LC_ALL=C sort)" \
   || fail "attached files" "the release page for $TAG cannot be read"
 WANT="$(printf '%s\n' "${EXPECTED[@]}" | LC_ALL=C sort)"
-MISSING="$(comm -13 <(echo "$PAGE") <(echo "$WANT"))"
-EXTRA="$(comm -23 <(echo "$PAGE") <(echo "$WANT"))"
+MISSING="$(LC_ALL=C comm -13 <(echo "$PAGE") <(echo "$WANT"))"
+EXTRA="$(LC_ALL=C comm -23 <(echo "$PAGE") <(echo "$WANT"))"
 [ -z "$MISSING" ] || fail "attached files" "the release page is missing: $(echo $MISSING)"
 [ -z "$EXTRA" ] || fail "attached files" "the release page holds files outside the inventory: $(echo $EXTRA)"
 
@@ -304,7 +312,7 @@ for ARCHIVE in "${CLIENTS[@]}"; do
 done
 
 WHEEL_SUM="$(awk -v f="$WHEEL" '$2 == f { print $1 }' "$FILES/SHA256SUMS")"
-PROJECT_LINE="blizzard @ $RELEASE_URL/$WHEEL --hash=sha256:$WHEEL_SUM"
+PROJECT_LINE="$DIST @ $RELEASE_URL/$WHEEL --hash=sha256:$WHEEL_SUM"
 for NAME in "$REQ" "$REQ_PG"; do
   [ "$(tail -n1 "$FILES/$NAME")" = "$PROJECT_LINE" ] \
     || fail "attached files" "$NAME does not end with the project line naming this release's wheel at its SHA256SUMS hash"
@@ -316,9 +324,9 @@ echo "== 4. install"
 uv venv --quiet --python 3.12 "$WORK/venv" || fail "install" "a fresh Python 3.12 virtualenv cannot be created"
 uv pip sync --quiet --python "$WORK/venv" --require-hashes "$RELEASE_URL/$REQ" \
   || fail "install" "uv pip sync --require-hashes from the release's $REQ fails"
-REPORTED="$("$WORK/venv/bin/blizzard" --version)" || fail "install" "blizzard --version fails in the fresh virtualenv"
-[ "$REPORTED" = "blizzard, version $PEP440" ] \
-  || fail "install" "blizzard --version printed '$REPORTED', expected 'blizzard, version $PEP440'"
+REPORTED="$("$WORK/venv/bin/$DIST" --version)" || fail "install" "$DIST --version fails in the fresh virtualenv"
+[ "$REPORTED" = "$DIST, version $PEP440" ] \
+  || fail "install" "$DIST --version printed '$REPORTED', expected '$DIST, version $PEP440'"
 
 # --- 5. the notes -------------------------------------------------------------------------
 

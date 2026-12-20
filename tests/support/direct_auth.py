@@ -2,14 +2,14 @@
 
 from fastapi import Request
 
-from blizzard.hub.api.auth import MachineCredentials
-from blizzard.hub.api.auth_session import AdmittedTenant, tenant_for_request
-from blizzard.hub.auth.memberships import IReadMembershipRepository
-from blizzard.hub.auth.service import AuthService
-from blizzard.hub.auth.sessions import IReadSessionRepository
-from blizzard.hub.config import HubConfig
-from blizzard.hub.open_tenants import OpenTenants
-from blizzard.hub.process_root import HubProcess
+from winter_fleet.hub.api.auth import MachineCredentials
+from winter_fleet.hub.api.auth_session import AdmittedTenant, tenant_for_request
+from winter_fleet.hub.auth.memberships import IReadMembershipRepository
+from winter_fleet.hub.auth.service import AuthService
+from winter_fleet.hub.auth.sessions import IReadSessionRepository
+from winter_fleet.hub.config import HubConfig
+from winter_fleet.hub.open_tenants import OpenTenants
+from winter_fleet.hub.process_root import HubProcess
 
 
 def machine_for(process: HubProcess) -> MachineCredentials:

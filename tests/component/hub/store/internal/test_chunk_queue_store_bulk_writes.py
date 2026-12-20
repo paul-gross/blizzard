@@ -14,11 +14,6 @@ from pathlib import Path
 import pytest
 from sqlalchemy import Engine
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.hub.domain.chunk.model import Chunk
-from blizzard.hub.domain.chunk.ports.queue import BACKLOG_RANKING_LOCK, READY_RANKING_LOCK
-from blizzard.hub.domain.kernel.locks import LockKey
-from blizzard.hub.domain.kernel.transactions import TransactionMisuse
 from tests.support.chunk_stores import ChunkStores
 from tests.support.scaffolding import (
     chunk_stores,
@@ -28,6 +23,11 @@ from tests.support.scaffolding import (
     seed_chunk_record,
     seed_graph,
 )
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.hub.domain.chunk.model import Chunk
+from winter_fleet.hub.domain.chunk.ports.queue import BACKLOG_RANKING_LOCK, READY_RANKING_LOCK
+from winter_fleet.hub.domain.kernel.locks import LockKey
+from winter_fleet.hub.domain.kernel.transactions import TransactionMisuse
 
 _T0 = datetime(2026, 1, 1, tzinfo=UTC)
 

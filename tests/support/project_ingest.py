@@ -5,7 +5,6 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from blizzard.hub.domain.projects.model import ProjectId
 from tests.support.scaffolding import (
     FakeWorkSource,
     HubHarness,
@@ -15,6 +14,7 @@ from tests.support.scaffolding import (
     seed_fake_work_sources,
     seed_project,
 )
+from winter_fleet.hub.domain.projects.model import ProjectId
 
 
 def two_projects(tmp_path: Path) -> tuple[HubHarness, ProjectId, ProjectId]:

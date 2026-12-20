@@ -6,8 +6,8 @@ from pathlib import Path
 import click
 import pytest
 
-from blizzard.hub.cli import forge as cli
-from blizzard.hub.domain.config.forges import (
+from winter_fleet.hub.cli import forge as cli
+from winter_fleet.hub.domain.config.forges import (
     DEFAULT_ATTEMPT_TIMEOUT_SECONDS,
     DEFAULT_RETRY_DELAYS_SECONDS,
     MAX_RETRY_DELAYS,

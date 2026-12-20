@@ -14,11 +14,6 @@ from typing import Any
 
 import pytest
 
-from blizzard.hub.api.queue import QueueViewAssembler
-from blizzard.hub.domain.chunk.model import ChunkFacts
-from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
-from blizzard.hub.domain.projects.model import ProjectId
-from blizzard.hub.store.internal.chunk_facts_store import ChunkFactsStore
 from tests.support.scaffolding import (
     HubHarness,
     build_hub,
@@ -34,6 +29,11 @@ from tests.support.scaffolding import (
     seed_project,
     seed_runner,
 )
+from winter_fleet.hub.api.queue import QueueViewAssembler
+from winter_fleet.hub.domain.chunk.model import ChunkFacts
+from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
+from winter_fleet.hub.domain.projects.model import ProjectId
+from winter_fleet.hub.store.internal.chunk_facts_store import ChunkFactsStore
 
 #: A capability set that satisfies any chunk with no declared harness preference.
 _CAPABILITY = [{"harness_id": "claude", "default": True}]

@@ -5,19 +5,19 @@ from pathlib import Path
 
 import pytest
 
-import blizzard.hub.domain.observability.tracing.sweep as sweep_module
-from blizzard.foundation.flags import FlagRegistry
-from blizzard.foundation.settings_record.vocabulary import Change
-from blizzard.hub.composition import build_hub_settings
-from blizzard.hub.config_keys import HUB_REGISTRY
-from blizzard.hub.domain.observability.tracing.cursor import CursorKey
-from blizzard.hub.domain.observability.tracing.repository import IReadTraceSteps
-from blizzard.hub.domain.observability.tracing.sweep import TraceExportSweep
-from blizzard.hub.domain.observability.tracing.window import TraceWindow
-from blizzard.hub.settings.footing import HubSettingsFooting
+import winter_fleet.hub.domain.observability.tracing.sweep as sweep_module
 from tests.support.hub_event_rows import hub_event_log_of
 from tests.support.scaffolding import InMemoryTraceExporter, hub_level_connections
 from tests.support.trace_hub import trace_hub, trace_store
+from winter_fleet.foundation.flags import FlagRegistry
+from winter_fleet.foundation.settings_record.vocabulary import Change
+from winter_fleet.hub.composition import build_hub_settings
+from winter_fleet.hub.config_keys import HUB_REGISTRY
+from winter_fleet.hub.domain.observability.tracing.cursor import CursorKey
+from winter_fleet.hub.domain.observability.tracing.repository import IReadTraceSteps
+from winter_fleet.hub.domain.observability.tracing.sweep import TraceExportSweep
+from winter_fleet.hub.domain.observability.tracing.window import TraceWindow
+from winter_fleet.hub.settings.footing import HubSettingsFooting
 
 
 def test_committed_edit_during_pass_reaches_only_the_next_pass(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

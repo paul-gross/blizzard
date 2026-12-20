@@ -146,9 +146,9 @@ your changes. Any other refusal names its key and reason beside it. Apply and ex
 
 Retiring a runner can leave its identity alongside retained settings and history. An unconfigured retained identity
 still triggers the wrong-store guard: stop the owned host and run
-`blizzard runner store reset <host-directory> --runner <retired-runner-id>` to archive that identity and its scoped rows
-before restarting configured siblings; its outbox counters stay in the original store. This is cleanup, not automatic
-retirement-aware resolution or a way to restore a retired runner by archive ingest. See
+`winter-fleet runner store reset <host-directory> --runner <retired-runner-id>` to archive that identity and its scoped
+rows before restarting configured siblings; its outbox counters stay in the original store. This is cleanup, not
+automatic retirement-aware resolution or a way to restore a retired runner by archive ingest. See
 [runner retirement and reset](./runner-auth.md#adding-and-retiring-a-hosts-runners).
 
 ## Host timing and tools

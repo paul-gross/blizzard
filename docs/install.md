@@ -75,20 +75,22 @@ Adding a runner against this hub, from any machine, is [`docs/remote-runner.md`]
 
 ## Installing a Fleet client
 
-The product once called Blizzard is Winter Fleet, and two clients replace the commands that talk to a running hub or
-runner:
+The product once called Blizzard is Winter Fleet. Two clients replace the commands that talk to a running hub or runner,
+and `winter-fleet` runs the services themselves:
 
-| Was               | Now             | What changed                                                                                             |
-| ----------------- | --------------- | -------------------------------------------------------------------------------------------------------- |
-| Blizzard          | Winter Fleet    | The product's name. Projects, saved work and installations named Blizzard keep their name                |
-| `blizzard hub`    | `winter hub`    | The same commands and options, from the Hub client. `blizzard hub init`, `migrate` and `host` stay       |
-| `blizzard runner` | `winter runner` | The same commands and options, from the Runner client. `blizzard runner init`, `migrate` and `host` stay |
+| Was                       | Now             | What changed                                                                                   |
+| ------------------------- | --------------- | ---------------------------------------------------------------------------------------------- |
+| Blizzard                  | Winter Fleet    | The product's name. Projects, saved work and installations named Blizzard keep their name      |
+| `blizzard hub`            | `winter hub`    | The same commands and options, from the Hub client                                             |
+| `blizzard runner`         | `winter runner` | The same commands and options, from the Runner client                                          |
+| Other `blizzard` commands | `winter-fleet`  | The same commands and options: `init`, `migrate`, `host` and the rest that act on this machine |
 
-The replaced commands still work and name their replacement on stderr; they are deprecated, to be removed in 0.8. What
-stays on `blizzard` is whatever acts on the machine's own installation, so it must run there: setting up, migrating,
-starting or repairing a hub or a runner host. So does any use on a stopped runner host, which `winter runner` cannot
-reach: `add`, `retire`, `tick`, `token set`, `prompt install`, `prompt clear`, `workspace …` and `subscription …`. Each
-client explains its own commands offline with `winter hub context` and `winter runner context`.
+The old names still work and name their replacement on stderr; they are deprecated, to be removed in 0.8, and so are
+`blizzard-hub` and `blizzard-runner`. `winter-fleet` has whatever acts on the machine's own installation, so it must run
+there: setting up, migrating, starting or repairing a hub or a runner host. It also has the commands that work on a
+stopped runner host, which `winter runner` cannot reach: `add`, `retire`, `tick`, `token set`, `prompt install`,
+`prompt clear`, `workspace …` and `subscription …`. Each client explains its own commands offline with
+`winter hub context` and `winter runner context`.
 
 A release comes in one of two shapes, decided by its tagged tree. A tree without a root `fleet-cli-release.toml` ships
 the services alone; build `winter hub` and `winter runner` from that checkout as

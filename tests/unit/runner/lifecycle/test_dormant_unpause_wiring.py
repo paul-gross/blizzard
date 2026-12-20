@@ -17,27 +17,6 @@ import pytest
 from sqlalchemy import select
 from structlog.testing import capture_logs
 
-from blizzard.foundation.chunk_status import ChunkStatus
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.instants import iso_utc
-from blizzard.runner.environments.repository import EnvBinding
-from blizzard.runner.harness.adapter import HarnessSpawnError, HarnessVersionChangedError, WorkerHandle
-from blizzard.runner.harness.capability_snapshot import HarnessVersionCache
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.leases.elicitation import PendingElicitation
-from blizzard.runner.leases.model import Lease, NewLease
-from blizzard.runner.lifecycle import dormant
-from blizzard.runner.lifecycle.dormant import DormantSession, PauseParkSettle
-from blizzard.runner.lifecycle.model import UnpauseMove
-from blizzard.runner.lifecycle.spawn import LaunchVersionRefusedError, Spawner, Suppression, SuppressionCause
-from blizzard.runner.loop.context import LoopContext
-from blizzard.runner.node_steps.chunk_state import ChunkPause, ChunkState
-from blizzard.runner.store.schema import lease_spawns
-from blizzard.runner.throttle.gate import StartKind
-from blizzard.runner.throttle.pause import PausePark, RunnerBrakes
-from blizzard.runner.throttle.settings import HoldOrRelease, ThrottleSettings
-from blizzard.runner.usage.recorder import UsageRecorder
 from tests.support.runner_fakes import (
     FIXTURE_RUNNER_ID,
     FakeHarness,
@@ -49,6 +28,27 @@ from tests.support.runner_fakes import (
     make_store,
 )
 from tests.support.runner_mint import new_mint
+from winter_fleet.foundation.chunk_status import ChunkStatus
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.instants import iso_utc
+from winter_fleet.runner.environments.repository import EnvBinding
+from winter_fleet.runner.harness.adapter import HarnessSpawnError, HarnessVersionChangedError, WorkerHandle
+from winter_fleet.runner.harness.capability_snapshot import HarnessVersionCache
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.leases.elicitation import PendingElicitation
+from winter_fleet.runner.leases.model import Lease, NewLease
+from winter_fleet.runner.lifecycle import dormant
+from winter_fleet.runner.lifecycle.dormant import DormantSession, PauseParkSettle
+from winter_fleet.runner.lifecycle.model import UnpauseMove
+from winter_fleet.runner.lifecycle.spawn import LaunchVersionRefusedError, Spawner, Suppression, SuppressionCause
+from winter_fleet.runner.loop.context import LoopContext
+from winter_fleet.runner.node_steps.chunk_state import ChunkPause, ChunkState
+from winter_fleet.runner.store.schema import lease_spawns
+from winter_fleet.runner.throttle.gate import StartKind
+from winter_fleet.runner.throttle.pause import PausePark, RunnerBrakes
+from winter_fleet.runner.throttle.settings import HoldOrRelease, ThrottleSettings
+from winter_fleet.runner.usage.recorder import UsageRecorder
 
 _NOW = datetime(2026, 7, 13, 12, 0, 0, tzinfo=UTC)
 _HANDLE = WorkerHandle(session_id="sess-a", pid=100, process_start_time="start-100", pgid=100)

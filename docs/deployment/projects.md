@@ -249,9 +249,9 @@ A binding carries no `agents` of its own: every binding shares `[[runner]] agent
 binding halts that runner at load, its error naming `[[runner]] agents`, and a runner with bindings and no effective
 `agents` setting halts the same way.
 
-`blizzard-runner init` writes a binding of `default` to the workspace `workspace-local` into a fresh host file, but no
-`[[workspace]]`: a new runner registers and is offered work on its first registration once that workspace is declared in
-the file or created with `winter runner workspace create`. A repeated `--project <id|slug>` names other projects
+`winter-fleet runner init` writes a binding of `default` to the workspace `workspace-local` into a fresh host file, but
+no `[[workspace]]`: a new runner registers and is offered work on its first registration once that workspace is declared
+in the file or created with `winter runner workspace create`. A repeated `--project <id|slug>` names other projects
 instead, and the runner is added serving them; a project the tenant does not hold refuses the add, and nothing is added.
 `winter hub runner add
 <name>` takes the same repeatable `--project`. Without one, the runner is added serving the

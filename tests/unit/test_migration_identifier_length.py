@@ -19,12 +19,12 @@ from sqlalchemy import event
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.sql.ddl import ExecutableDDLElement
 
-from blizzard.foundation.store.migrations import MigrationRunner
-from blizzard.hub.store import MIGRATIONS_DIR as HUB_MIGRATIONS_DIR
-from blizzard.hub.store import schema as hub_schema
-from blizzard.runner.store import MIGRATIONS_DIR as RUNNER_MIGRATIONS_DIR
-from blizzard.runner.store import schema as runner_schema
 from tests.support.scaffolding import MIGRATION_CLOCK
+from winter_fleet.foundation.store.migrations import MigrationRunner
+from winter_fleet.hub.store import MIGRATIONS_DIR as HUB_MIGRATIONS_DIR
+from winter_fleet.hub.store import schema as hub_schema
+from winter_fleet.runner.store import MIGRATIONS_DIR as RUNNER_MIGRATIONS_DIR
+from winter_fleet.runner.store import schema as runner_schema
 
 _LIMIT = postgresql.dialect().max_identifier_length
 _CONSTRAINT_OR_INDEX_NAME = re.compile(r"^(ix|uq|fk|pk|ck)_\w+$")

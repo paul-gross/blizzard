@@ -12,8 +12,8 @@ import re
 
 import pytest
 
-from blizzard.hub.domain.graph.model import GraphDoc, NodeDoc
-from blizzard.hub.graphs import PACKAGED
+from winter_fleet.hub.domain.graph.model import GraphDoc, NodeDoc
+from winter_fleet.hub.graphs import PACKAGED
 
 _GH_INVOCATION = re.compile(r"\bgh\s+[a-z]")
 _RETRY_VOCABULARY = re.compile(r"\bflak(?:e|y)\b")

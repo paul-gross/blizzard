@@ -6,19 +6,19 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.foundation.clock import SystemClock
-from blizzard.foundation.settings_record.refusals import SettingsInvalid, SettingsRevisionConflict
-from blizzard.runner.config import DEFAULT_TRANSCRIPTS_SHIP
-from blizzard.runner.config_keys import HOST_REGISTRY
-from blizzard.runner.host_config import HostConfig
-from blizzard.runner.host_settings_reader import HostSettingsReader
-from blizzard.runner.settings.authoring import HostSettingsAuthoring
-from blizzard.runner.settings.policy import SettingRefusal
-from blizzard.runner.store.internal.host_settings_store import HostSettingsStore
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import write_minimal_host
 from tests.support.runner_fakes import make_store
 from tests.support.runner_units import transactions_over
+from winter_fleet.foundation.clock import SystemClock
+from winter_fleet.foundation.settings_record.refusals import SettingsInvalid, SettingsRevisionConflict
+from winter_fleet.runner.config import DEFAULT_TRANSCRIPTS_SHIP
+from winter_fleet.runner.config_keys import HOST_REGISTRY
+from winter_fleet.runner.host_config import HostConfig
+from winter_fleet.runner.host_settings_reader import HostSettingsReader
+from winter_fleet.runner.settings.authoring import HostSettingsAuthoring
+from winter_fleet.runner.settings.policy import SettingRefusal
+from winter_fleet.runner.store.internal.host_settings_store import HostSettingsStore
 
 
 def _authoring(tmp_path: Path, top: str = "") -> tuple[HostSettingsAuthoring, HostSettingsReader, HostSettingsStore]:

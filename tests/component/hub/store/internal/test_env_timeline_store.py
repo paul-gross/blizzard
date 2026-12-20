@@ -9,8 +9,6 @@ from typing import Any
 import sqlalchemy as sa
 from sqlalchemy import Engine
 
-from blizzard.hub.store import schema as s
-from blizzard.hub.store.internal.env_timeline_store import EnvTimelineStore
 from tests.support.scaffolding import (
     count_queries,
     default_tenant,
@@ -21,6 +19,8 @@ from tests.support.scaffolding import (
     seed_project,
     stamp,
 )
+from winter_fleet.hub.store import schema as s
+from winter_fleet.hub.store.internal.env_timeline_store import EnvTimelineStore
 
 _T0 = datetime(2026, 3, 1, tzinfo=UTC)
 

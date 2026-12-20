@@ -2,7 +2,7 @@
 
     uv run python scripts/fold_store.py <floor-tag>
 
-``<floor-tag>`` is the ``oldest`` entry of ``blizzard-compat releases --json``. Needs ``gh`` access to download the
+``<floor-tag>`` is the ``oldest`` entry of ``winter-fleet-compat releases --json``. Needs ``gh`` access to download the
 release's wheel. Rewrites the floor revision of each tree as a baseline, deletes the revisions beneath it and their
 colocated tests, and touches nothing above the floor; a tree already folded to that floor is left as it is."""
 
@@ -11,8 +11,8 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-from blizzard.tools.store_fold.fold import fold_store
-from blizzard.tools.store_fold.tree import FoldError
+from winter_fleet.tools.store_fold.fold import fold_store
+from winter_fleet.tools.store_fold.tree import FoldError
 
 
 def main() -> int:

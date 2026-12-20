@@ -6,12 +6,12 @@ validation clean — so a fresh hub's ``POST /graphs`` of it can never be reject
 
 from __future__ import annotations
 
-from blizzard.foundation.artifacts import ArtifactKind
-from blizzard.foundation.node_steps import Executor, SessionMode
-from blizzard.hub.domain.graph.model import GraphDoc, NodeDoc
-from blizzard.hub.domain.graph.validation import Validator
-from blizzard.hub.graphs import PACKAGED
 from tests.support.scaffolding import TEST_CATALOGUE
+from winter_fleet.foundation.artifacts import ArtifactKind
+from winter_fleet.foundation.node_steps import Executor, SessionMode
+from winter_fleet.hub.domain.graph.model import GraphDoc, NodeDoc
+from winter_fleet.hub.domain.graph.validation import Validator
+from winter_fleet.hub.graphs import PACKAGED
 
 _GRAPH = PACKAGED.named("basic-harness-workflow")
 

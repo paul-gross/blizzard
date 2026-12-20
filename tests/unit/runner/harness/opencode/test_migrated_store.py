@@ -7,14 +7,14 @@ from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.runner.harness.health import HarnessHealthCause
-from blizzard.runner.harness.health_cache import HarnessHealthCache
-from blizzard.runner.harness.internal.committed_corpus import CommittedCorpus
-from blizzard.runner.harness.offline_compatibility import admitted_corpus_versions
-from blizzard.runner.harness.opencode.compatibility.probe import ADMITTED_OPENCODE_RANGE
-from blizzard.runner.harness.opencode.health import MIGRATION_KV_KEY, OpenCodeHealthProbe, store_migrated
 from tests.support.child_launch import version_probe
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.runner.harness.health import HarnessHealthCause
+from winter_fleet.runner.harness.health_cache import HarnessHealthCache
+from winter_fleet.runner.harness.internal.committed_corpus import CommittedCorpus
+from winter_fleet.runner.harness.offline_compatibility import admitted_corpus_versions
+from winter_fleet.runner.harness.opencode.compatibility.probe import ADMITTED_OPENCODE_RANGE
+from winter_fleet.runner.harness.opencode.health import MIGRATION_KV_KEY, OpenCodeHealthProbe, store_migrated
 
 _ADMITTED = admitted_corpus_versions(CommittedCorpus(), "opencode", ADMITTED_OPENCODE_RANGE)[0]
 
@@ -83,6 +83,6 @@ class _Tiers:
 
 
 def test_both_bindings_name_the_one_migration_key() -> None:
-    from blizzard.runner.harness.opencode_v2.compatibility.store_migration import MIGRATION_KV_KEY as PROVEN
+    from winter_fleet.runner.harness.opencode_v2.compatibility.store_migration import MIGRATION_KV_KEY as PROVEN
 
     assert MIGRATION_KV_KEY == PROVEN

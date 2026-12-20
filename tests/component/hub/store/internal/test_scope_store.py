@@ -14,16 +14,16 @@ import pytest
 from sqlalchemy import Connection, Engine
 from structlog.testing import capture_logs
 
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.hub.domain.config.changes import ChangeContext, ConfigChange, Door
-from blizzard.hub.domain.config.errors import ConfigRevisionConflict
-from blizzard.hub.domain.garden.scopes import Scope, ScopeEdit, ScopeSlug
-from blizzard.hub.store.errors import HubStoreError
-from blizzard.hub.store.internal import scope_store
-from blizzard.hub.store.internal.scope_store import ScopeStore
-from blizzard.hub.store.schema import config_changes, scope_lifecycle_facts, scopes
-from blizzard.hub.store.transactions import HubTransactions
 from tests.support.scaffolding import default_project, hub_store_connections, migrated_hub_at, seed_project
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.hub.domain.config.changes import ChangeContext, ConfigChange, Door
+from winter_fleet.hub.domain.config.errors import ConfigRevisionConflict
+from winter_fleet.hub.domain.garden.scopes import Scope, ScopeEdit, ScopeSlug
+from winter_fleet.hub.store.errors import HubStoreError
+from winter_fleet.hub.store.internal import scope_store
+from winter_fleet.hub.store.internal.scope_store import ScopeStore
+from winter_fleet.hub.store.schema import config_changes, scope_lifecycle_facts, scopes
+from winter_fleet.hub.store.transactions import HubTransactions
 
 _NOW = datetime(2026, 7, 16, 12, 0, 0, tzinfo=UTC)
 

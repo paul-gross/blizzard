@@ -13,9 +13,9 @@ from pathlib import Path
 from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.sql.dml import Update
 
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.hub.store.internal.work_item_store import WorkItemStore
 from tests.support.scaffolding import hub_store_connections, migrated_hub_at
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.hub.store.internal.work_item_store import WorkItemStore
 
 
 def test_next_ref_increment_locks_the_source_row_for_update() -> None:
@@ -24,7 +24,7 @@ def test_next_ref_increment_locks_the_source_row_for_update() -> None:
     across both dialects."""
     from sqlalchemy import update
 
-    from blizzard.hub.store import schema as s
+    from winter_fleet.hub.store import schema as s
 
     stmt = (
         update(s.work_item_sequence)

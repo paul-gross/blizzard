@@ -2,10 +2,10 @@
 
 import pytest
 
-from blizzard.foundation.repository_history import RepositoryHistory
-from blizzard.hub.delivery.actions.landing.history import Shape, methods, required_method, shape
-from blizzard.hub.forge.landing import CommitSummary, MergeMethod
 from tests.support.github_double import comparison
+from winter_fleet.foundation.repository_history import RepositoryHistory
+from winter_fleet.hub.delivery.actions.landing.history import Shape, methods, required_method, shape
+from winter_fleet.hub.forge.landing import CommitSummary, MergeMethod
 
 
 @pytest.mark.parametrize(

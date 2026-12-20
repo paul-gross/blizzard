@@ -5,15 +5,15 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from blizzard.wire.auth import (
+from tests.support.hub_request_auth import bearer
+from tests.support.refusal_observation import RefusalObservation, refusal_mismatches
+from tests.support.scaffolding import build_hub, seed_runner
+from winter_fleet.wire.auth import (
     AuthenticationRequiredProblem,
     AuthenticationRevokedProblem,
     AuthenticationUnresolvedProblem,
 )
-from blizzard.wire.tenant import TenantCredentialMismatchProblem
-from tests.support.hub_request_auth import bearer
-from tests.support.refusal_observation import RefusalObservation, refusal_mismatches
-from tests.support.scaffolding import build_hub, seed_runner
+from winter_fleet.wire.tenant import TenantCredentialMismatchProblem
 
 OPERATIONS = [
     ("GET", "/api/fleet/chunk-statuses"),

@@ -4,9 +4,9 @@ import pytest
 from fastapi import APIRouter
 from fastapi.testclient import TestClient
 
-from blizzard.hub.domain.runners.host import HostRetired
-from blizzard.hub.domain.runners.registration import RunnerRetired
 from tests.support.scaffolding import build_hub
+from winter_fleet.hub.domain.runners.host import HostRetired
+from winter_fleet.hub.domain.runners.registration import RunnerRetired
 
 
 @pytest.mark.parametrize(

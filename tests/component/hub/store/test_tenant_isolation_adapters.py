@@ -16,15 +16,15 @@ from typing import Any
 import pytest
 import sqlalchemy as sa
 
-from blizzard.foundation.registry.interface import Lifetime
-from blizzard.foundation.registry.internal.recording import OWNING
-from blizzard.foundation.registry.scopes import Resolver
-from blizzard.hub.process_root import registered
-from blizzard.hub.store import schema
-from blizzard.hub.store.internal.cadence_store import CadenceStore
-from blizzard.hub.tenancy import StoreScope
 from tests.support.scaffolding import build_hub, hub_scoped, scoped_connections, second_core
 from tests.support.tenant_isolation_world import Two, seeded
+from winter_fleet.foundation.registry.interface import Lifetime
+from winter_fleet.foundation.registry.internal.recording import OWNING
+from winter_fleet.foundation.registry.scopes import Resolver
+from winter_fleet.hub.process_root import registered
+from winter_fleet.hub.store import schema
+from winter_fleet.hub.store.internal.cadence_store import CadenceStore
+from winter_fleet.hub.tenancy import StoreScope
 
 
 @pytest.fixture
@@ -71,7 +71,7 @@ def _reads_of(adapter: object) -> Iterator[tuple[str, object]]:
 
 
 #: Where every adapter over the hub's tables is built.
-_STORE_PACKAGE = "blizzard.hub.store"
+_STORE_PACKAGE = "winter_fleet.hub.store"
 
 
 def _store_adapter_keys() -> list[tuple[str, type[Any]]]:

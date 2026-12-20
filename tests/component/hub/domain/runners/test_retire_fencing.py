@@ -13,16 +13,16 @@ from typing import Any, cast
 
 import pytest
 
-from blizzard.foundation.tokens import TokenHash
-from blizzard.hub.domain.execution.detach import DetachService
-from blizzard.hub.domain.execution.fleet import FleetService
-from blizzard.hub.domain.runners.registration import (
+from tests.support.scaffolding import HubHarness, build_hub, emitted_events, pointer_token
+from winter_fleet.foundation.tokens import TokenHash
+from winter_fleet.hub.domain.execution.detach import DetachService
+from winter_fleet.hub.domain.execution.fleet import FleetService
+from winter_fleet.hub.domain.runners.registration import (
     IReadRunnerRegistry,
     IWriteRunnerRegistry,
     RunnerRegistration,
     TokenRotation,
 )
-from tests.support.scaffolding import HubHarness, build_hub, emitted_events, pointer_token
 
 _RUNNER = "rn_a"
 

@@ -9,8 +9,8 @@ from datetime import UTC, datetime
 
 import pytest
 
-from blizzard.hub.domain.garden.findings.model import EXIT_KINDS
-from blizzard.hub.domain.garden.findings.trend import TrendFact, compute_trend
+from winter_fleet.hub.domain.garden.findings.model import EXIT_KINDS
+from winter_fleet.hub.domain.garden.findings.trend import TrendFact, compute_trend
 
 _SINCE = datetime(2026, 1, 1, tzinfo=UTC)
 _UNTIL = datetime(2026, 1, 15, tzinfo=UTC)  # two 7-day periods

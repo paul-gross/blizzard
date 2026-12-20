@@ -11,8 +11,8 @@ from fastapi.routing import APIRoute, APIRouter
 from fastapi.testclient import TestClient
 from starlette.routing import BaseRoute
 
-from blizzard.runner.api.wiring import HostRunnerRegistry, ServedRunner
-from blizzard.runner.route_paths import runner_prefix
+from winter_fleet.runner.api.wiring import HostRunnerRegistry, ServedRunner
+from winter_fleet.runner.route_paths import runner_prefix
 
 
 def sole_runner_id(app: FastAPI) -> str:

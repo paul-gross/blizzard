@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from blizzard.runner.harness.health import DeclaredDegradation
-from blizzard.runner.harness.json_value import JsonValue
-from blizzard.runner.harness.opencode.health import OpenCodeHealthProbe
 from tests.support.child_launch import version_probe
+from winter_fleet.runner.harness.health import DeclaredDegradation
+from winter_fleet.runner.harness.json_value import JsonValue
+from winter_fleet.runner.harness.opencode.health import OpenCodeHealthProbe
 
 
 class _Corpus:

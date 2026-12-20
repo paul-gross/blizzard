@@ -19,16 +19,16 @@ import pytest
 from starlette.requests import Request
 from starlette.types import Scope
 
-from blizzard.foundation.events.stream import DEFAULT_KEEPALIVE_SECONDS
-from blizzard.hub.api.auth_session import TENANT_HEADER
-from blizzard.hub.api.events import RESERVED_COMMENT, Cursor, Stream, StreamReads, events_stream
-from blizzard.hub.domain.runners.registration import IReadRunnerRegistry
-from blizzard.hub.events.broker import EventBroker
-from blizzard.hub.events.brokers import TenantBrokers
-from blizzard.hub.open_tenants import OpenTenants
-from blizzard.hub.tenancy import TenantId
 from tests.support.config_inputs import export_hub_app
 from tests.support.scaffolding import add_tenant, build_hub, default_tenant, parse_sse_frames, runner_token, seed_runner
+from winter_fleet.foundation.events.stream import DEFAULT_KEEPALIVE_SECONDS
+from winter_fleet.hub.api.auth_session import TENANT_HEADER
+from winter_fleet.hub.api.events import RESERVED_COMMENT, Cursor, Stream, StreamReads, events_stream
+from winter_fleet.hub.domain.runners.registration import IReadRunnerRegistry
+from winter_fleet.hub.events.broker import EventBroker
+from winter_fleet.hub.events.brokers import TenantBrokers
+from winter_fleet.hub.open_tenants import OpenTenants
+from winter_fleet.hub.tenancy import TenantId
 
 
 def _scope() -> Scope:
@@ -78,7 +78,7 @@ async def test_stream_endpoint_binds_the_default_keepalive_cadence(monkeypatch: 
 
         return _capturing_stream
 
-    monkeypatch.setattr("blizzard.hub.api.events.Stream", _capturing(real_stream))
+    monkeypatch.setattr("winter_fleet.hub.api.events.Stream", _capturing(real_stream))
     await events_stream(_FakeRequest(), _reads(EventBroker()), asyncio.Event())
     assert bound["keepalive_seconds"] == DEFAULT_KEEPALIVE_SECONDS
 
@@ -192,7 +192,7 @@ def test_a_tenants_stream_carries_only_its_own_events(tmp_path: Path, monkeypatc
 
         return build
 
-    monkeypatch.setattr("blizzard.hub.api.events.Stream", capture(real_stream))
+    monkeypatch.setattr("winter_fleet.hub.api.events.Stream", capture(real_stream))
     other, tenant = default_tenant(hub.engine), add_tenant(hub.engine, "bravo")
     hub.resolve_hub(OpenTenants).refresh()
     brokers = {named: hub.resolve(named, EventBroker) for named in (other, tenant)}

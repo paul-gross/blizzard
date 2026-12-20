@@ -13,15 +13,15 @@ from pathlib import Path
 import httpx2
 import pytest
 
-from blizzard.foundation.tokens import TokenHash
-from blizzard.runner.config import RunnerConfig
-from blizzard.runner.leases.model import NewLease
-from blizzard.wire.chunk_asks import ChunkNotesSource
 from tests.support.config_inputs import create_runner_app
 from tests.support.runner_client import runner_client
 from tests.support.runner_fakes import make_store, no_retry_clock
 from tests.support.runner_mint import new_mint
 from tests.support.scaffolding import build_hub, pointer_token, report_escalation, report_lease, report_question
+from winter_fleet.foundation.tokens import TokenHash
+from winter_fleet.runner.config import RunnerConfig
+from winter_fleet.runner.leases.model import NewLease
+from winter_fleet.wire.chunk_asks import ChunkNotesSource
 
 _NOW = datetime(2026, 7, 21, 12, 0, 0, tzinfo=UTC)
 _TOKEN = "the-lease-token"

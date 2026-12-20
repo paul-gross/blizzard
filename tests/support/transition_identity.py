@@ -9,76 +9,84 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-from blizzard.foundation.registry.scopes import Resolver
-from blizzard.hub.delivery.action_registry import HubActions
-from blizzard.hub.documents.codec import IConfigCodec
-from blizzard.hub.domain.cadence.ports import IReadCadenceRepository, IReadErrandRunsRepository, IWriteCadenceRepository
-from blizzard.hub.domain.chunk.ingest import IWorkItemProjectRead
-from blizzard.hub.domain.chunk.ports.artifacts import IReadChunkArtifactsRepository, IWriteChunkArtifactsRepository
-from blizzard.hub.domain.chunk.ports.decisions import IReadChunkDecisionsRepository, IWriteChunkDecisionsRepository
-from blizzard.hub.domain.chunk.ports.delivery import IReadChunkDeliveryRepository, IWriteChunkDeliveryRepository
-from blizzard.hub.domain.chunk.ports.dependencies import (
+from tests.support.chunk_stores import tenant_chunk_stores
+from winter_fleet.foundation.registry.scopes import Resolver
+from winter_fleet.hub.delivery.action_registry import HubActions
+from winter_fleet.hub.documents.codec import IConfigCodec
+from winter_fleet.hub.domain.cadence.ports import (
+    IReadCadenceRepository,
+    IReadErrandRunsRepository,
+    IWriteCadenceRepository,
+)
+from winter_fleet.hub.domain.chunk.ingest import IWorkItemProjectRead
+from winter_fleet.hub.domain.chunk.ports.artifacts import IReadChunkArtifactsRepository, IWriteChunkArtifactsRepository
+from winter_fleet.hub.domain.chunk.ports.decisions import IReadChunkDecisionsRepository, IWriteChunkDecisionsRepository
+from winter_fleet.hub.domain.chunk.ports.delivery import IReadChunkDeliveryRepository, IWriteChunkDeliveryRepository
+from winter_fleet.hub.domain.chunk.ports.dependencies import (
     IReadChunkDependenciesRepository,
     IWriteChunkDependenciesRepository,
 )
-from blizzard.hub.domain.chunk.ports.escalations import (
+from winter_fleet.hub.domain.chunk.ports.escalations import (
     IReadChunkEscalationsRepository,
     IWriteChunkEscalationsRepository,
 )
-from blizzard.hub.domain.chunk.ports.events import IReadChunkEventsRepository, IWriteChunkEventsRepository
-from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
-from blizzard.hub.domain.chunk.ports.flow_submissions import IReadChunkFlowSubmissions
-from blizzard.hub.domain.chunk.ports.hub_exec import IReadChunkHubExecRepository, IWriteChunkHubExecRepository
-from blizzard.hub.domain.chunk.ports.lifecycle import IReadChunkLifecycleRepository, IWriteChunkLifecycleRepository
-from blizzard.hub.domain.chunk.ports.movement import IReadChunkMovementRepository, IWriteChunkMovementRepository
-from blizzard.hub.domain.chunk.ports.questions import IReadChunkQuestionsRepository, IWriteChunkQuestionsRepository
-from blizzard.hub.domain.chunk.ports.queue import IReadChunkQueueRepository, IWriteChunkQueueRepository
-from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository, IWriteChunkRecordRepository
-from blizzard.hub.domain.chunk.ports.route import IReadChunkRouteRepository, IWriteChunkRouteRepository
-from blizzard.hub.domain.chunk.ports.usage import IReadChunkUsageRepository, IWriteChunkUsageRepository
-from blizzard.hub.domain.chunk.ports.work_refs import IReadChunkWorkRefsRepository, IWriteChunkWorkRefsRepository
-from blizzard.hub.domain.delivery.ports.flows import IReadFlows, IReadFlowViews, IWriteFlows
-from blizzard.hub.domain.garden.delivery.materialize import (
+from winter_fleet.hub.domain.chunk.ports.events import IReadChunkEventsRepository, IWriteChunkEventsRepository
+from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
+from winter_fleet.hub.domain.chunk.ports.flow_submissions import IReadChunkFlowSubmissions
+from winter_fleet.hub.domain.chunk.ports.hub_exec import IReadChunkHubExecRepository, IWriteChunkHubExecRepository
+from winter_fleet.hub.domain.chunk.ports.lifecycle import IReadChunkLifecycleRepository, IWriteChunkLifecycleRepository
+from winter_fleet.hub.domain.chunk.ports.movement import IReadChunkMovementRepository, IWriteChunkMovementRepository
+from winter_fleet.hub.domain.chunk.ports.questions import IReadChunkQuestionsRepository, IWriteChunkQuestionsRepository
+from winter_fleet.hub.domain.chunk.ports.queue import IReadChunkQueueRepository, IWriteChunkQueueRepository
+from winter_fleet.hub.domain.chunk.ports.record import IReadChunkRecordRepository, IWriteChunkRecordRepository
+from winter_fleet.hub.domain.chunk.ports.route import IReadChunkRouteRepository, IWriteChunkRouteRepository
+from winter_fleet.hub.domain.chunk.ports.usage import IReadChunkUsageRepository, IWriteChunkUsageRepository
+from winter_fleet.hub.domain.chunk.ports.work_refs import IReadChunkWorkRefsRepository, IWriteChunkWorkRefsRepository
+from winter_fleet.hub.domain.delivery.ports.flows import IReadFlows, IReadFlowViews, IWriteFlows
+from winter_fleet.hub.domain.garden.delivery.materialize import (
     IReadGardenDeliveryRepository,
     IWriteGardenDeliveryRepository,
 )
-from blizzard.hub.domain.garden.findings.model import IReadFindingRepository, IWriteFindingRepository
-from blizzard.hub.domain.garden.review.materialize import IReadReviewFindingsRepository, IWriteReviewFindingsRepository
-from blizzard.hub.domain.graph.actions import HubActionCatalogue
-from blizzard.hub.domain.graph.model import (
+from winter_fleet.hub.domain.garden.findings.model import IReadFindingRepository, IWriteFindingRepository
+from winter_fleet.hub.domain.garden.review.materialize import (
+    IReadReviewFindingsRepository,
+    IWriteReviewFindingsRepository,
+)
+from winter_fleet.hub.domain.graph.actions import HubActionCatalogue
+from winter_fleet.hub.domain.graph.model import (
     IReadGraphBodies,
     IReadGraphRepository,
     IReadNodeExecutors,
     IWriteGraphRepository,
 )
-from blizzard.hub.domain.kernel.transactions import IHubTransactions
-from blizzard.hub.domain.observability.analytics.events import IReadTranscriptEvents, IWriteTranscriptEvents
-from blizzard.hub.domain.observability.analytics.operational import IReadOperationalAnalytics
-from blizzard.hub.domain.observability.analytics.queries import IReadAnalyticsEventQueries
-from blizzard.hub.domain.observability.egress.repository import IReadEgress, IWriteEgressCursor
-from blizzard.hub.domain.observability.env_timeline import IReadEnvTimelineFacts
-from blizzard.hub.domain.observability.forge_status import IReadAnnotatedSources, IWriteAnnotatedSources
-from blizzard.hub.domain.observability.hub_events import IReadHubEventLog, IWriteHubEventLog
-from blizzard.hub.domain.observability.invariants import IHubInvariantChecker
-from blizzard.hub.domain.observability.tracing.repository import (
+from winter_fleet.hub.domain.kernel.transactions import IHubTransactions
+from winter_fleet.hub.domain.observability.analytics.events import IReadTranscriptEvents, IWriteTranscriptEvents
+from winter_fleet.hub.domain.observability.analytics.operational import IReadOperationalAnalytics
+from winter_fleet.hub.domain.observability.analytics.queries import IReadAnalyticsEventQueries
+from winter_fleet.hub.domain.observability.egress.repository import IReadEgress, IWriteEgressCursor
+from winter_fleet.hub.domain.observability.env_timeline import IReadEnvTimelineFacts
+from winter_fleet.hub.domain.observability.forge_status import IReadAnnotatedSources, IWriteAnnotatedSources
+from winter_fleet.hub.domain.observability.hub_events import IReadHubEventLog, IWriteHubEventLog
+from winter_fleet.hub.domain.observability.invariants import IHubInvariantChecker
+from winter_fleet.hub.domain.observability.tracing.repository import (
     IReadProjectLabels,
     IReadTraceStatus,
     IReadTraceSteps,
     IWriteTraceCursor,
 )
-from blizzard.hub.domain.observability.transcripts import (
+from winter_fleet.hub.domain.observability.transcripts import (
     IReadTranscriptSegments,
     IWriteTranscriptSegments,
 )
-from blizzard.hub.domain.operations.delete import IHubItemWithdrawals
-from blizzard.hub.domain.projects.bulk_resolve import IBulkProjectLookup
-from blizzard.hub.domain.projects.links import IReadProjectLinks, IWriteProjectLinks
-from blizzard.hub.domain.projects.model import IReadProjectRepository, IWriteProjectRepository
-from blizzard.hub.domain.projects.order import IReadProjectPositions, IWriteProjectPositions
-from blizzard.hub.domain.projects.targets import IReadChunkTargets, IWriteChunkTargets
-from blizzard.hub.domain.runners.host import IReadHostRegistry, IWriteHostRegistry
-from blizzard.hub.domain.runners.registration import IReadRunnerRegistry, IWriteRunnerRegistry
-from blizzard.hub.domain.urgency.ports import (
+from winter_fleet.hub.domain.operations.delete import IHubItemWithdrawals
+from winter_fleet.hub.domain.projects.bulk_resolve import IBulkProjectLookup
+from winter_fleet.hub.domain.projects.links import IReadProjectLinks, IWriteProjectLinks
+from winter_fleet.hub.domain.projects.model import IReadProjectRepository, IWriteProjectRepository
+from winter_fleet.hub.domain.projects.order import IReadProjectPositions, IWriteProjectPositions
+from winter_fleet.hub.domain.projects.targets import IReadChunkTargets, IWriteChunkTargets
+from winter_fleet.hub.domain.runners.host import IReadHostRegistry, IWriteHostRegistry
+from winter_fleet.hub.domain.runners.registration import IReadRunnerRegistry, IWriteRunnerRegistry
+from winter_fleet.hub.domain.urgency.ports import (
     IReadTenantSettings,
     IReadUrgencyChunks,
     IReadUrgencyOrder,
@@ -88,54 +96,53 @@ from blizzard.hub.domain.urgency.ports import (
     IWriteUrgencyOrder,
     IWriteUrgencyRepository,
 )
-from blizzard.hub.domain.work_items.ports import IReadWorkItemRepository, IWriteWorkItemRepository
-from blizzard.hub.graphs import PackagedGraphs
-from blizzard.hub.store.internal.analytics_event_query_store import AnalyticsEventQueryStore
-from blizzard.hub.store.internal.analytics_operational_store import AnalyticsOperationalStore
-from blizzard.hub.store.internal.cadence_store import CadenceStore
-from blizzard.hub.store.internal.chunk_targets_store import ChunkTargetsStore
-from blizzard.hub.store.internal.config_apply_store import ConfigApplyStore
-from blizzard.hub.store.internal.config_change_store import ConfigChangeStore
-from blizzard.hub.store.internal.config_import_store import ConfigImportStore
-from blizzard.hub.store.internal.config_revisions_store import ConfigRevisionsStore
-from blizzard.hub.store.internal.credential_record_store import CredentialRecordStore
-from blizzard.hub.store.internal.credential_referrers import CredentialReferrersStore
-from blizzard.hub.store.internal.egress_store import EgressStore
-from blizzard.hub.store.internal.env_timeline_store import EnvTimelineStore
-from blizzard.hub.store.internal.errand_runs_store import ErrandRunsStore
-from blizzard.hub.store.internal.finding_store import FindingStore
-from blizzard.hub.store.internal.flow_store import FlowStore
-from blizzard.hub.store.internal.forge_annotation_store import ForgeAnnotationStore
-from blizzard.hub.store.internal.forge_record_store import ForgeRecordStore
-from blizzard.hub.store.internal.forge_referrers import ForgeReferrersStore
-from blizzard.hub.store.internal.garden_delivery_store import GardenDeliveryStore
-from blizzard.hub.store.internal.garden_proposal_closure_store import GardenProposalClosureStore
-from blizzard.hub.store.internal.garden_proposal_store import GardenProposalStore
-from blizzard.hub.store.internal.graph_store import GraphStore
-from blizzard.hub.store.internal.host_registry_store import HostRegistryStore
-from blizzard.hub.store.internal.hub_event_log_store import HubEventLogStore
-from blizzard.hub.store.internal.invariants import HubInvariants
-from blizzard.hub.store.internal.invitation_store import InvitationStore
-from blizzard.hub.store.internal.project_link_store import ProjectLinkStore
-from blizzard.hub.store.internal.project_position_store import ProjectPositionStore
-from blizzard.hub.store.internal.project_store import ProjectStore
-from blizzard.hub.store.internal.repository_record_store import RepositoryRecordStore
-from blizzard.hub.store.internal.review_findings_store import ReviewFindingsStore
-from blizzard.hub.store.internal.runner_registry_store import RunnerRegistryStore
-from blizzard.hub.store.internal.secret_referrers import SecretReferrersStore
-from blizzard.hub.store.internal.secret_store import SecretStore
-from blizzard.hub.store.internal.tenant_settings_store import TenantSettingsStore
-from blizzard.hub.store.internal.trace_store import ProjectLabels, TraceStore
-from blizzard.hub.store.internal.transcript_event_store import TranscriptEventStore
-from blizzard.hub.store.internal.transcript_segment_store import TranscriptSegmentStore
-from blizzard.hub.store.internal.urgency_chunks_store import UrgencyChunksStore
-from blizzard.hub.store.internal.urgency_store import UrgencyOrderStore, UrgencyStore
-from blizzard.hub.store.internal.work_item_store import WorkItemStore
-from blizzard.hub.store.internal.work_source_record_store import WorkSourceRecordStore
-from blizzard.hub.store.scoped import ScopedConnections
-from blizzard.hub.store.transactions import HubTransactions
-from blizzard.hub.system_artifacts import PackagedSystemArtifacts
-from tests.support.chunk_stores import tenant_chunk_stores
+from winter_fleet.hub.domain.work_items.ports import IReadWorkItemRepository, IWriteWorkItemRepository
+from winter_fleet.hub.graphs import PackagedGraphs
+from winter_fleet.hub.store.internal.analytics_event_query_store import AnalyticsEventQueryStore
+from winter_fleet.hub.store.internal.analytics_operational_store import AnalyticsOperationalStore
+from winter_fleet.hub.store.internal.cadence_store import CadenceStore
+from winter_fleet.hub.store.internal.chunk_targets_store import ChunkTargetsStore
+from winter_fleet.hub.store.internal.config_apply_store import ConfigApplyStore
+from winter_fleet.hub.store.internal.config_change_store import ConfigChangeStore
+from winter_fleet.hub.store.internal.config_import_store import ConfigImportStore
+from winter_fleet.hub.store.internal.config_revisions_store import ConfigRevisionsStore
+from winter_fleet.hub.store.internal.credential_record_store import CredentialRecordStore
+from winter_fleet.hub.store.internal.credential_referrers import CredentialReferrersStore
+from winter_fleet.hub.store.internal.egress_store import EgressStore
+from winter_fleet.hub.store.internal.env_timeline_store import EnvTimelineStore
+from winter_fleet.hub.store.internal.errand_runs_store import ErrandRunsStore
+from winter_fleet.hub.store.internal.finding_store import FindingStore
+from winter_fleet.hub.store.internal.flow_store import FlowStore
+from winter_fleet.hub.store.internal.forge_annotation_store import ForgeAnnotationStore
+from winter_fleet.hub.store.internal.forge_record_store import ForgeRecordStore
+from winter_fleet.hub.store.internal.forge_referrers import ForgeReferrersStore
+from winter_fleet.hub.store.internal.garden_delivery_store import GardenDeliveryStore
+from winter_fleet.hub.store.internal.garden_proposal_closure_store import GardenProposalClosureStore
+from winter_fleet.hub.store.internal.garden_proposal_store import GardenProposalStore
+from winter_fleet.hub.store.internal.graph_store import GraphStore
+from winter_fleet.hub.store.internal.host_registry_store import HostRegistryStore
+from winter_fleet.hub.store.internal.hub_event_log_store import HubEventLogStore
+from winter_fleet.hub.store.internal.invariants import HubInvariants
+from winter_fleet.hub.store.internal.invitation_store import InvitationStore
+from winter_fleet.hub.store.internal.project_link_store import ProjectLinkStore
+from winter_fleet.hub.store.internal.project_position_store import ProjectPositionStore
+from winter_fleet.hub.store.internal.project_store import ProjectStore
+from winter_fleet.hub.store.internal.repository_record_store import RepositoryRecordStore
+from winter_fleet.hub.store.internal.review_findings_store import ReviewFindingsStore
+from winter_fleet.hub.store.internal.runner_registry_store import RunnerRegistryStore
+from winter_fleet.hub.store.internal.secret_referrers import SecretReferrersStore
+from winter_fleet.hub.store.internal.secret_store import SecretStore
+from winter_fleet.hub.store.internal.tenant_settings_store import TenantSettingsStore
+from winter_fleet.hub.store.internal.trace_store import ProjectLabels, TraceStore
+from winter_fleet.hub.store.internal.transcript_event_store import TranscriptEventStore
+from winter_fleet.hub.store.internal.transcript_segment_store import TranscriptSegmentStore
+from winter_fleet.hub.store.internal.urgency_chunks_store import UrgencyChunksStore
+from winter_fleet.hub.store.internal.urgency_store import UrgencyOrderStore, UrgencyStore
+from winter_fleet.hub.store.internal.work_item_store import WorkItemStore
+from winter_fleet.hub.store.internal.work_source_record_store import WorkSourceRecordStore
+from winter_fleet.hub.store.scoped import ScopedConnections
+from winter_fleet.hub.store.transactions import HubTransactions
+from winter_fleet.hub.system_artifacts import PackagedSystemArtifacts
 
 #: Each adapter the tenant scope owns, and the ports it is registered under.
 ADAPTER_PORTS: Mapping[type[Any], tuple[type[Any], ...]] = {

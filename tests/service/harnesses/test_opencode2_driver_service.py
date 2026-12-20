@@ -1,7 +1,7 @@
 """Service-tier proof for the OpenCode 2 driver and transcript source against a real ``mock-opencode-2 emit-engine``
 artifact, registered as the managed service under each test's isolated home (``bzh:external-cli-fake-is-service-tier``).
 Each prompt is the engine's script, run only inside its fence: the variable rides the driver's environment and the
-service's own, and the marker sits in the session's directory. Most turns run the real ``blizzard runner opencode
+service's own, and the marker sits in the session's directory. Most turns run the real ``winter-fleet runner opencode
 drive``; others run through the adapter and the real launcher, its ``attend`` takeover, and its orphan of a killed
 driver, and the transcript source reads turns back forward, children included, recovering a killed driver's usage."""
 
@@ -24,38 +24,38 @@ from typing import Any, ClassVar
 import pytest
 import structlog
 
-from blizzard.foundation.clock import SystemClock, SystemMonotonicClock
-from blizzard.runner.environments.provider import AcquiredEnvironment
-from blizzard.runner.harness.adapter import WorkerPreamble
-from blizzard.runner.harness.autonomy import Autonomy
-from blizzard.runner.harness.internal.process_launcher import ProcessLauncher
-from blizzard.runner.harness.opencode_v2.adapter import OpenCodeTwoAdapter
-from blizzard.runner.harness.opencode_v2.client import ModelReference, OpenCodeServiceClient, ServiceRequestError
-from blizzard.runner.harness.opencode_v2.declaration import live_registration, snapshot_registration
-from blizzard.runner.harness.opencode_v2.errors import ErrorKind
-from blizzard.runner.harness.opencode_v2.execution import ExecutionObserver
-from blizzard.runner.harness.opencode_v2.orphan import SessionOrphaner
-from blizzard.runner.harness.opencode_v2.registration import read_registration
-from blizzard.runner.harness.opencode_v2.request import FIXED_DENIES, DriveKind, DriveRequest, write_request
-from blizzard.runner.harness.opencode_v2.result import DriverResult, Outcome, parse_result
-from blizzard.runner.harness.opencode_v2.service import ServiceKeeper
-from blizzard.runner.harness.opencode_v2.shapes import parse_message, parse_session
-from blizzard.runner.harness.opencode_v2.transcript.source import OpenCodeTwoTranscriptSource
-from blizzard.runner.harness.opencode_v2.transport import UrllibServiceTransport
-from blizzard.runner.harness.opencode_v2.version_hold import VersionHold
-from blizzard.runner.harness.transcript import TranscriptErrorFactory, TranscriptPosition
-from blizzard.runner.process.child_env import AllowlistedEnv
-from blizzard.runner.process.internal.linux_process_probe import LinuxProcessProbe
 from tests.support.child_launch import CHILDREN, version_probe
 from tests.support.mock_fleet import require_mock_fleet, service_gate
 from tests.support.runner_fakes import make_envelope
+from winter_fleet.foundation.clock import SystemClock, SystemMonotonicClock
+from winter_fleet.runner.environments.provider import AcquiredEnvironment
+from winter_fleet.runner.harness.adapter import WorkerPreamble
+from winter_fleet.runner.harness.autonomy import Autonomy
+from winter_fleet.runner.harness.internal.process_launcher import ProcessLauncher
+from winter_fleet.runner.harness.opencode_v2.adapter import OpenCodeTwoAdapter
+from winter_fleet.runner.harness.opencode_v2.client import ModelReference, OpenCodeServiceClient, ServiceRequestError
+from winter_fleet.runner.harness.opencode_v2.declaration import live_registration, snapshot_registration
+from winter_fleet.runner.harness.opencode_v2.errors import ErrorKind
+from winter_fleet.runner.harness.opencode_v2.execution import ExecutionObserver
+from winter_fleet.runner.harness.opencode_v2.orphan import SessionOrphaner
+from winter_fleet.runner.harness.opencode_v2.registration import read_registration
+from winter_fleet.runner.harness.opencode_v2.request import FIXED_DENIES, DriveKind, DriveRequest, write_request
+from winter_fleet.runner.harness.opencode_v2.result import DriverResult, Outcome, parse_result
+from winter_fleet.runner.harness.opencode_v2.service import ServiceKeeper
+from winter_fleet.runner.harness.opencode_v2.shapes import parse_message, parse_session
+from winter_fleet.runner.harness.opencode_v2.transcript.source import OpenCodeTwoTranscriptSource
+from winter_fleet.runner.harness.opencode_v2.transport import UrllibServiceTransport
+from winter_fleet.runner.harness.opencode_v2.version_hold import VersionHold
+from winter_fleet.runner.harness.transcript import TranscriptErrorFactory, TranscriptPosition
+from winter_fleet.runner.process.child_env import AllowlistedEnv
+from winter_fleet.runner.process.internal.linux_process_probe import LinuxProcessProbe
 
 pytestmark = [pytest.mark.service, service_gate]
 
 _FENCE_VAR = "BLIZZARD_MOCK_HARNESS_FENCE"
 _FENCE_MARKER = ".blizzard-mock-harness-fence"
 _LUNA = ModelReference("openai", "gpt-6-luna", "high")
-_BLIZZARD = str(Path(sys.executable).parent / "blizzard")
+_WINTER_FLEET = str(Path(sys.executable).parent / "winter-fleet")
 _XDG = ("XDG_STATE_HOME", "XDG_DATA_HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME")
 
 
@@ -113,7 +113,7 @@ class Engine:
     def start(self, request: DriveRequest) -> subprocess.Popen[str]:
         path = write_request(self.requests, request)
         return subprocess.Popen(
-            [_BLIZZARD, "runner", "opencode", "drive", "--request", str(path)],
+            [_WINTER_FLEET, "runner", "opencode", "drive", "--request", str(path)],
             cwd=request.directory,
             env=self.env(),
             stdout=subprocess.PIPE,  # drained-pipe: this spawn reads its own stdout
@@ -316,7 +316,7 @@ def _adapter(engine: Engine, executor: ThreadPoolExecutor) -> OpenCodeTwoAdapter
         orphaner=SessionOrphaner(registration, transport, monotonic_clock=clock),
         observer=ExecutionObserver(registration, transport, monotonic_clock=clock),
         binary=str(engine.binary),
-        driver_command=(_BLIZZARD,),
+        driver_command=(_WINTER_FLEET,),
         model="openai/gpt-6-luna",
     )
 

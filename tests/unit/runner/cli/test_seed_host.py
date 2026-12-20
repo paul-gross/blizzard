@@ -8,21 +8,21 @@ from typing import cast
 import click
 import pytest
 
-from blizzard.foundation.clock import SystemClock
-from blizzard.foundation.settings_record.vocabulary import Entry
-from blizzard.runner.cli import runtime
-from blizzard.runner.config import DEFAULT_TICK_SECONDS
-from blizzard.runner.config_keys import HOST_REGISTRY
-from blizzard.runner.host_config import HostConfig
-from blizzard.runner.host_seeding import HostSettingsSeeder, SeedRefused
-from blizzard.runner.host_settings_reader import HostSettingsReader
-from blizzard.runner.settings.authoring import HostSettingsAuthoring
-from blizzard.runner.store.internal.host_settings_store import HostSettingsStore
 from tests.support.config_inputs import FLAG_REGISTRY, STRICT
 from tests.support.host_files import write_minimal_host
 from tests.support.host_seed import seed_host
 from tests.support.runner_fakes import make_store
 from tests.support.runner_units import transactions_over
+from winter_fleet.foundation.clock import SystemClock
+from winter_fleet.foundation.settings_record.vocabulary import Entry
+from winter_fleet.runner.cli import runtime
+from winter_fleet.runner.config import DEFAULT_TICK_SECONDS
+from winter_fleet.runner.config_keys import HOST_REGISTRY
+from winter_fleet.runner.host_config import HostConfig
+from winter_fleet.runner.host_seeding import HostSettingsSeeder, SeedRefused
+from winter_fleet.runner.host_settings_reader import HostSettingsReader
+from winter_fleet.runner.settings.authoring import HostSettingsAuthoring
+from winter_fleet.runner.store.internal.host_settings_store import HostSettingsStore
 
 
 def _host(tmp_path: Path, top: str = "", *, runner: str = "") -> tuple[HostConfig, HostSettingsStore]:

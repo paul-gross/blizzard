@@ -9,14 +9,14 @@ from datetime import UTC, datetime
 
 import pytest
 
-from blizzard.foundation.garden_proposals import (
+from winter_fleet.foundation.garden_proposals import (
     GardenProposalClosureKind,
     GardenProposalItemOutcome,
     GardenProposalOrigin,
 )
-from blizzard.hub.domain.chunk.model import HubWorkItem, WorkItemAuthor
-from blizzard.hub.domain.garden.findings.model import Finding
-from blizzard.hub.domain.garden.proposals.closure import (
+from winter_fleet.hub.domain.chunk.model import HubWorkItem, WorkItemAuthor
+from winter_fleet.hub.domain.garden.findings.model import Finding
+from winter_fleet.hub.domain.garden.proposals.closure import (
     GardenProposalClosure,
     GardenProposalMintFieldWithoutMint,
     GardenProposalPassReasonRequired,
@@ -24,7 +24,7 @@ from blizzard.hub.domain.garden.proposals.closure import (
     accept_reason,
     compose_minted_body,
 )
-from blizzard.hub.domain.garden.proposals.model import (
+from winter_fleet.hub.domain.garden.proposals.model import (
     GARDEN_PROPOSAL_TRANSITIONS,
     DuplicateProposalFindingError,
     GardenProposal,
@@ -45,10 +45,10 @@ from blizzard.hub.domain.garden.proposals.model import (
     pair_with_closures,
     require_text,
 )
-from blizzard.hub.domain.garden.proposals.resolution import DeliveryClosure, delivery_closure, ordered_findings
-from blizzard.hub.domain.garden.routines import Routine
-from blizzard.hub.domain.kernel.unset import UNSET
-from blizzard.hub.domain.urgency.model import StatedUrgency
+from winter_fleet.hub.domain.garden.proposals.resolution import DeliveryClosure, delivery_closure, ordered_findings
+from winter_fleet.hub.domain.garden.routines import Routine
+from winter_fleet.hub.domain.kernel.unset import UNSET
+from winter_fleet.hub.domain.urgency.model import StatedUrgency
 
 _PROJECT = "proj_test"
 

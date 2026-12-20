@@ -12,16 +12,16 @@ import pytest
 import sqlalchemy as sa
 from sqlalchemy import Engine, event
 
-from blizzard.hub.store import schema
-from blizzard.hub.store.scoped import ScopedStatements
-from blizzard.hub.store.tenant_guard import (
+from winter_fleet.hub.store import schema
+from winter_fleet.hub.store.scoped import ScopedStatements
+from winter_fleet.hub.store.tenant_guard import (
     GUARD_ENVIRONMENT_VARIABLE,
     TenantStatementGuard,
     UnscopedTenantStatement,
     guard_hub_statement,
     install_tenant_guard,
 )
-from blizzard.hub.tenancy import HUB_SCOPED_OPTION, StoreScope, TenantId
+from winter_fleet.hub.tenancy import HUB_SCOPED_OPTION, StoreScope, TenantId
 
 _T = "ten_a"
 
@@ -682,9 +682,9 @@ def test_the_hub_guard_installs_once_on_every_engine(monkeypatch: pytest.MonkeyP
 _HUB_PROCESS = textwrap.dedent(
     """
     import sqlalchemy as sa
-    from blizzard.hub.composition import open_hub_engine
-    from blizzard.hub.store import schema
-    from blizzard.hub.store.tenant_guard import UnscopedTenantStatement
+    from winter_fleet.hub.composition import open_hub_engine
+    from winter_fleet.hub.store import schema
+    from winter_fleet.hub.store.tenant_guard import UnscopedTenantStatement
 
     engine = open_hub_engine("sqlite://")
     schema.metadata.create_all(engine, tables=[schema.tenants, schema.invitations])

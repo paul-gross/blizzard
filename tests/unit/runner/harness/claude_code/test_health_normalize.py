@@ -6,8 +6,8 @@ range, pinning the tested-assumption cases the plan records."""
 
 from __future__ import annotations
 
-from blizzard.runner.harness.admission import version_admitted
-from blizzard.runner.harness.claude_code.health import (
+from winter_fleet.runner.harness.admission import version_admitted
+from winter_fleet.runner.harness.claude_code.health import (
     ADMITTED_CLAUDE_CODE_RANGE,
     normalize_claude_code_version,
 )

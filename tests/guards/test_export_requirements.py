@@ -18,7 +18,7 @@ from tests.support.repo_files import repo_root
 _ROOT = repo_root()
 _SCRIPT = _ROOT / "scripts" / "export-requirements.sh"
 _VERSION = "1.2.3"
-_WHEEL_NAME = "blizzard-1.2.3-py3-none-any.whl"
+_WHEEL_NAME = "winter_fleet-1.2.3-py3-none-any.whl"
 
 
 @pytest.fixture(scope="module")
@@ -37,7 +37,7 @@ def test_the_last_line_pins_the_wheel_by_release_address_and_digest(wheel: Path)
     assert result.returncode == 0, result.stderr
     digest = hashlib.sha256(wheel.read_bytes()).hexdigest()
     assert result.stdout.splitlines()[-1] == (
-        f"blizzard @ https://github.com/paul-gross/blizzard/releases/download/v{_VERSION}/{_WHEEL_NAME}"
+        f"winter-fleet @ https://github.com/paul-gross/blizzard/releases/download/v{_VERSION}/{_WHEEL_NAME}"
         f" --hash=sha256:{digest}"
     )
 
@@ -51,7 +51,7 @@ def test_every_dependency_is_pinned_and_hashed(wheel: Path) -> None:
 def test_no_project_omits_the_project_line(wheel: Path) -> None:
     result = _run(_VERSION, wheel, "--no-project")
     assert result.returncode == 0, result.stderr
-    assert "blizzard @" not in result.stdout
+    assert "winter-fleet @" not in result.stdout
 
 
 def test_extra_postgres_adds_the_driver(wheel: Path) -> None:

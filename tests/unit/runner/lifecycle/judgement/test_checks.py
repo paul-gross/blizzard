@@ -8,15 +8,6 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.runner.harness.adapter import WorkerHandle
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.leases.model import NewLease
-from blizzard.runner.lifecycle.judgement.check_runner import CheckOutcome
-from blizzard.runner.lifecycle.judgement.checks import ExecutedCheck
-from blizzard.runner.lifecycle.judgement.judgement import Judgement
-from blizzard.runner.lifecycle.judgement.judgement_prompt import JudgementPrompt
 from tests.support.runner_fakes import (
     FakeCheckRunner,
     FakeHarness,
@@ -29,6 +20,15 @@ from tests.support.runner_fakes import (
     make_store,
 )
 from tests.support.runner_mint import new_mint
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.runner.harness.adapter import WorkerHandle
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.leases.model import NewLease
+from winter_fleet.runner.lifecycle.judgement.check_runner import CheckOutcome
+from winter_fleet.runner.lifecycle.judgement.checks import ExecutedCheck
+from winter_fleet.runner.lifecycle.judgement.judgement import Judgement
+from winter_fleet.runner.lifecycle.judgement.judgement_prompt import JudgementPrompt
 
 _NOW = datetime(2026, 7, 25, 12, 0, 0, tzinfo=UTC)
 _CHOICES = [("pass", "meets criteria"), ("fail", "does not")]
@@ -226,8 +226,8 @@ def test_checks_block_is_empty_for_no_checks() -> None:
 
 
 def test_checks_gate_violated_predicate() -> None:
-    from blizzard.foundation.completion_gates import ChecksGate
-    from blizzard.runner.node_steps.submissions import CheckVerdict
+    from winter_fleet.foundation.completion_gates import ChecksGate
+    from winter_fleet.runner.node_steps.submissions import CheckVerdict
 
     green = [CheckVerdict(command="a", passed=True), CheckVerdict(command="b", passed=True)]
     red = [CheckVerdict(command="a", passed=True), CheckVerdict(command="b", passed=False)]

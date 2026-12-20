@@ -17,23 +17,23 @@ import pytest
 import uvicorn
 from fastapi import FastAPI
 
-from blizzard.foundation.registry.interface import ServiceAbsent
-from blizzard.foundation.registry.scopes import OwnedChild, Resolver
-from blizzard.foundation.runner_identity_state import IdentityState
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.runner.api.wiring import HostRunnerRegistry
-from blizzard.runner.app import build_hosted_app
-from blizzard.runner.cli import runner as runner_group
-from blizzard.runner.cli.daemon import RunnerDaemon
-from blizzard.runner.hub.identity import IdentityVerdictHolder, RunnerIdentity
-from blizzard.runner.listeners import Listeners, Uds
-from blizzard.runner.tracing.status import LeaseTraceStatusReader
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import declare_test_workspace, load_runner_config
 from tests.support.runner_client import runner_service
 from tests.support.runner_fakes import SqlAlchemyRunnerStore, runner_store_errors
 from tests.support.runner_init_fakes import init_runner
 from tests.support.standalone import open_standalone_of
+from winter_fleet.foundation.registry.interface import ServiceAbsent
+from winter_fleet.foundation.registry.scopes import OwnedChild, Resolver
+from winter_fleet.foundation.runner_identity_state import IdentityState
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.runner.api.wiring import HostRunnerRegistry
+from winter_fleet.runner.app import build_hosted_app
+from winter_fleet.runner.cli import runner as runner_group
+from winter_fleet.runner.cli.daemon import RunnerDaemon
+from winter_fleet.runner.hub.identity import IdentityVerdictHolder, RunnerIdentity
+from winter_fleet.runner.listeners import Listeners, Uds
+from winter_fleet.runner.tracing.status import LeaseTraceStatusReader
 
 _NOW = datetime(2026, 7, 16, 12, 0, 0, tzinfo=UTC)
 

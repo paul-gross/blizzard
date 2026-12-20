@@ -14,9 +14,6 @@ from typing import Any
 
 import pytest
 
-from blizzard.hub.delivery import hub_node
-from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
-from blizzard.hub.store import schema as s
 from tests.support.hub_command_graphs import (
     ALWAYS_PENDING_GRAPH_YAML,
     HUB_CMD_GRAPH_YAML,
@@ -26,6 +23,9 @@ from tests.support.hub_command_graphs import (
 )
 from tests.support.scaffolding import HubHarness, build_hub, chunk_rows
 from tests.support.shell_visit import SHELL_GRAPH
+from winter_fleet.hub.delivery import hub_node
+from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
+from winter_fleet.hub.store import schema as s
 
 _CROSS = HUB_CMD_GRAPH_YAML.replace(
     "description: Landed.\n          to: done", "description: Landed.\n          to: graph:@TARGET@"

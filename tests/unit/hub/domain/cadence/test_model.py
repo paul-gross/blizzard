@@ -10,11 +10,11 @@ from typing import Literal
 
 import pytest
 
-from blizzard.foundation.cadence_anchor import CadenceAnchor
-from blizzard.foundation.cadence_attention import AttentionReason
-from blizzard.foundation.ids import Id, IdPrefix
-from blizzard.foundation.run_mode import RunMode
-from blizzard.hub.domain.cadence.model import (
+from winter_fleet.foundation.cadence_anchor import CadenceAnchor
+from winter_fleet.foundation.cadence_attention import AttentionReason
+from winter_fleet.foundation.ids import Id, IdPrefix
+from winter_fleet.foundation.run_mode import RunMode
+from winter_fleet.hub.domain.cadence.model import (
     CHORES_FIELD,
     Attention,
     AttentionFacts,
@@ -31,11 +31,11 @@ from blizzard.hub.domain.cadence.model import (
     merge_chores,
     parse_chores,
 )
-from blizzard.hub.domain.config.changes import ChangeContext, Door
-from blizzard.hub.domain.config.errors import ConfigFieldError
-from blizzard.hub.domain.garden.routines import Routine
-from blizzard.hub.domain.garden.scopes import Scope
-from blizzard.hub.domain.urgency.model import UrgencyId
+from winter_fleet.hub.domain.config.changes import ChangeContext, Door
+from winter_fleet.hub.domain.config.errors import ConfigFieldError
+from winter_fleet.hub.domain.garden.routines import Routine
+from winter_fleet.hub.domain.garden.scopes import Scope
+from winter_fleet.hub.domain.urgency.model import UrgencyId
 
 _AT = datetime(2026, 11, 5, 12, tzinfo=UTC)
 _LATER = _AT + timedelta(days=1)

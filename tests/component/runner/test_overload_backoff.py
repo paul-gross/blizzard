@@ -11,18 +11,6 @@ import json
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.fact_kinds import RUNNER_LOCALLY_PAUSED
-from blizzard.foundation.instants import iso_utc
-from blizzard.runner.harness.adapter import WorkerHandle
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.harness.overload import ProviderOverload
-from blizzard.runner.leases.model import NewLease
-from blizzard.runner.leases.overload import DEFAULT_OVERLOAD_BACKOFF_BASE_SECONDS
-from blizzard.runner.lifecycle.dormant import DormantSession
-from blizzard.runner.loop.context import LoopConfig
-from blizzard.runner.loop.steps import Advance
 from tests.support.runner_fakes import (
     FakeHarness,
     FakeHub,
@@ -35,6 +23,18 @@ from tests.support.runner_fakes import (
 )
 from tests.support.runner_mint import new_mint
 from tests.support.takeover_unit import record_local_pause_in_unit
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.fact_kinds import RUNNER_LOCALLY_PAUSED
+from winter_fleet.foundation.instants import iso_utc
+from winter_fleet.runner.harness.adapter import WorkerHandle
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.harness.overload import ProviderOverload
+from winter_fleet.runner.leases.model import NewLease
+from winter_fleet.runner.leases.overload import DEFAULT_OVERLOAD_BACKOFF_BASE_SECONDS
+from winter_fleet.runner.lifecycle.dormant import DormantSession
+from winter_fleet.runner.loop.context import LoopConfig
+from winter_fleet.runner.loop.steps import Advance
 
 _NOW = datetime(2026, 7, 13, 12, 0, 0, tzinfo=UTC)
 _HANDLE = WorkerHandle(session_id="sess-a", pid=100, process_start_time="start-100", pgid=100)

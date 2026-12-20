@@ -17,75 +17,11 @@ from dishka.integrations.fastapi import FromDishka, inject_sync
 from fastapi import Depends, HTTPException, Request
 from fastapi.testclient import TestClient
 
-import blizzard.foundation.store.engine as store_engine
-import blizzard.runner.app as runner_app
-import blizzard.runner.composition as composition
-import blizzard.runner.host_seeding as host_seeding
-import blizzard.runner.loop_wiring as loop_wiring
-from blizzard.foundation.clock import SystemClock
-from blizzard.foundation.platform_tracing.handle import IPlatformTracing, SpanStamp
-from blizzard.foundation.registry.interface import ScopeClosed
-from blizzard.foundation.registry.scopes import OwnedChild
-from blizzard.foundation.secrets.sealing import SealedValue
-from blizzard.foundation.secrets.value import SecretValue
-from blizzard.foundation.settings_record.vocabulary import Entry
-from blizzard.foundation.sweep_passes import SweepPassOutcome
-from blizzard.runner.api.wiring import HostRunnerRegistry
-from blizzard.runner.app import HostedApp, build_hosted_app_over_process
-from blizzard.runner.composition import (
-    HostProcess,
-    HostReadiness,
-    RunnerCompose,
-    SpawnerExecutor,
-    _each_served,  # pyright: ignore[reportPrivateUsage]
-)
-from blizzard.runner.config import SubscriptionDeclaration
-from blizzard.runner.config_table import ConfigError
-from blizzard.runner.host_config import BuiltRunner, HostConfig
-from blizzard.runner.host_root import HostRoot
-from blizzard.runner.host_seeding import (
-    HostedRunnerSeeder,
-    StoreHostedRunners,
-)
-from blizzard.runner.host_settings_reader import HostSettingsReader
-from blizzard.runner.hosting.model import (
-    CLI,
-    OPERATOR,
-    HostedRunnerOp,
-    HostingFact,
-    RunnerAdmission,
-    RunnerProcess,
-)
-from blizzard.runner.hosting.ports import (
-    IHostedRunnerSource,
-    IRunnerDrivers,
-    RunnerStartFailed,
-)
-from blizzard.runner.hosting.reconcile import (
-    HostRunnerReconcile,
-    HostRunnerRoster,
-    HostRunnerSet,
-    LiveRunner,
-    NoDrivers,
-    RunnerStartFailures,
-)
-from blizzard.runner.hosting.retirement import HubNoticedRetirement
-from blizzard.runner.hosting.service import HostedRunnerService
-from blizzard.runner.hub.host_registration import IRunnerRetirements
-from blizzard.runner.hub.identity import HostStanding, RunnerIdentity
-from blizzard.runner.hub.identity_service import RetiredRunnerWatch
-from blizzard.runner.hub.internal.http_hub import RunnerIdentityTransport
-from blizzard.runner.hub.sealed_tokens import HubTokens
-from blizzard.runner.loop.context import LoopContext
-from blizzard.runner.loop.host_tick import HostTick, HostTickInForce
-from blizzard.runner.loop.step_passes import HostPassStepper
-from blizzard.runner.loop_wiring import RunnerStepper
-from blizzard.runner.route_paths import runner_prefix
-from blizzard.runner.store.internal.identity_store import RunnerIdentityStore
-from blizzard.runner.stores import HostStores
-from blizzard.runner.tracing.platform import identity_stamp
-from blizzard.runner.tracing.sweep import RejectedTracingAnnouncement
-from blizzard.runner.transactions import IHostTransactions, hosting_lock
+import winter_fleet.foundation.store.engine as store_engine
+import winter_fleet.runner.app as runner_app
+import winter_fleet.runner.composition as composition
+import winter_fleet.runner.host_seeding as host_seeding
+import winter_fleet.runner.loop_wiring as loop_wiring
 from tests.support.composed_host import host_get, host_runners
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import TEST_RUNNER_ID, write_minimal_host
@@ -95,6 +31,70 @@ from tests.support.hub_tokens import host_hub_tokens, seal_runner_token
 from tests.support.loop_roots import runner_threads
 from tests.support.runner_fakes import make_store, migrated_store_at
 from tests.support.runner_probe import PROBE_PATH, mount_runner_probe
+from winter_fleet.foundation.clock import SystemClock
+from winter_fleet.foundation.platform_tracing.handle import IPlatformTracing, SpanStamp
+from winter_fleet.foundation.registry.interface import ScopeClosed
+from winter_fleet.foundation.registry.scopes import OwnedChild
+from winter_fleet.foundation.secrets.sealing import SealedValue
+from winter_fleet.foundation.secrets.value import SecretValue
+from winter_fleet.foundation.settings_record.vocabulary import Entry
+from winter_fleet.foundation.sweep_passes import SweepPassOutcome
+from winter_fleet.runner.api.wiring import HostRunnerRegistry
+from winter_fleet.runner.app import HostedApp, build_hosted_app_over_process
+from winter_fleet.runner.composition import (
+    HostProcess,
+    HostReadiness,
+    RunnerCompose,
+    SpawnerExecutor,
+    _each_served,  # pyright: ignore[reportPrivateUsage]
+)
+from winter_fleet.runner.config import SubscriptionDeclaration
+from winter_fleet.runner.config_table import ConfigError
+from winter_fleet.runner.host_config import BuiltRunner, HostConfig
+from winter_fleet.runner.host_root import HostRoot
+from winter_fleet.runner.host_seeding import (
+    HostedRunnerSeeder,
+    StoreHostedRunners,
+)
+from winter_fleet.runner.host_settings_reader import HostSettingsReader
+from winter_fleet.runner.hosting.model import (
+    CLI,
+    OPERATOR,
+    HostedRunnerOp,
+    HostingFact,
+    RunnerAdmission,
+    RunnerProcess,
+)
+from winter_fleet.runner.hosting.ports import (
+    IHostedRunnerSource,
+    IRunnerDrivers,
+    RunnerStartFailed,
+)
+from winter_fleet.runner.hosting.reconcile import (
+    HostRunnerReconcile,
+    HostRunnerRoster,
+    HostRunnerSet,
+    LiveRunner,
+    NoDrivers,
+    RunnerStartFailures,
+)
+from winter_fleet.runner.hosting.retirement import HubNoticedRetirement
+from winter_fleet.runner.hosting.service import HostedRunnerService
+from winter_fleet.runner.hub.host_registration import IRunnerRetirements
+from winter_fleet.runner.hub.identity import HostStanding, RunnerIdentity
+from winter_fleet.runner.hub.identity_service import RetiredRunnerWatch
+from winter_fleet.runner.hub.internal.http_hub import RunnerIdentityTransport
+from winter_fleet.runner.hub.sealed_tokens import HubTokens
+from winter_fleet.runner.loop.context import LoopContext
+from winter_fleet.runner.loop.host_tick import HostTick, HostTickInForce
+from winter_fleet.runner.loop.step_passes import HostPassStepper
+from winter_fleet.runner.loop_wiring import RunnerStepper
+from winter_fleet.runner.route_paths import runner_prefix
+from winter_fleet.runner.store.internal.identity_store import RunnerIdentityStore
+from winter_fleet.runner.stores import HostStores
+from winter_fleet.runner.tracing.platform import identity_stamp
+from winter_fleet.runner.tracing.sweep import RejectedTracingAnnouncement
+from winter_fleet.runner.transactions import IHostTransactions, hosting_lock
 
 _ADDED = "rn_night1"
 _NOW = datetime(2026, 11, 19, 12, 0, tzinfo=UTC)
@@ -520,7 +520,7 @@ def test_a_runner_whose_row_no_key_opens_starts_with_the_warning_naming_its_reme
     assert (
         "warning: runner night-1 (rn_night1): its hub token in the host store does not open under the host's key "
         "(generation unused), so it refuses until its token is set again; set it with "
-        "`blizzard runner token set --runner night-1`\n"
+        "`winter-fleet runner token set --runner night-1`\n"
     ) in capsys.readouterr().out
 
 

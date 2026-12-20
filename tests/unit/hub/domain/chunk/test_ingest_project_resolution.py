@@ -9,27 +9,27 @@ from typing import Any, cast
 
 import pytest
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.hub.domain.chunk.ingest import (
+from tests.support.scaffolding import make_graph
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.hub.domain.chunk.ingest import (
     IngestItemProjectMismatch,
     IngestProjectAmbiguous,
     IngestProjectUnknown,
     IngestSourceNotLinked,
     choose_ingest_project,
 )
-from blizzard.hub.domain.chunk.live_reads import LiveHolderReads
-from blizzard.hub.domain.chunk.model import (
+from winter_fleet.hub.domain.chunk.live_reads import LiveHolderReads
+from winter_fleet.hub.domain.chunk.model import (
     Chunk,
     ChunkProjectMissing,
     WorkRef,
     mint_chunk,
 )
-from blizzard.hub.domain.kernel.hub_source import RESERVED_HUB_SOURCE_NAME
-from blizzard.hub.domain.projects.model import ProjectId
-from blizzard.hub.domain.urgency.model import UrgencyId
-from blizzard.hub.domain.work_items.editing import prepare_mint
-from blizzard.hub.domain.work_items.ports import IWriteWorkItemRepository
-from tests.support.scaffolding import make_graph
+from winter_fleet.hub.domain.kernel.hub_source import RESERVED_HUB_SOURCE_NAME
+from winter_fleet.hub.domain.projects.model import ProjectId
+from winter_fleet.hub.domain.urgency.model import UrgencyId
+from winter_fleet.hub.domain.work_items.editing import prepare_mint
+from winter_fleet.hub.domain.work_items.ports import IWriteWorkItemRepository
 
 _T0 = datetime(2026, 1, 1, tzinfo=UTC)
 _ALPHA = ProjectId("proj_alpha")

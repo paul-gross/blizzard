@@ -6,27 +6,27 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from blizzard.hub.api.garden_formats import GardenFormats
-from blizzard.hub.delivery.flow_turn import TurnRunner
-from blizzard.hub.domain.chunk.ports.artifacts import IReadChunkArtifactsRepository
-from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
-from blizzard.hub.domain.garden.delivery.materialize import GardenDelivery, IWriteGardenDeliveryRepository
-from blizzard.hub.domain.garden.delivery.service import GardenDeliveryRecorder
-from blizzard.hub.domain.garden.delivery.validation import IProjectCommitResolvers
-from blizzard.hub.domain.garden.findings.bucket import FindingBucketReader
-from blizzard.hub.domain.garden.findings.model import IWriteFindingRepository, IWriteFindingSetRepository
-from blizzard.hub.domain.garden.formats import IGardenFormats
-from blizzard.hub.domain.garden.proposals.model import IWriteGardenProposalRepository
-from blizzard.hub.domain.garden.review.materialize import IWriteReviewFindingsRepository, ReviewFindingsMaterialize
-from blizzard.hub.domain.garden.review.service import ReviewFindingsRecorder
-from blizzard.hub.domain.garden.scopes import IWriteScopeRepository
-from blizzard.hub.domain.kernel.transactions import IHubTransactions
-from blizzard.hub.forge.commit_check import SeamCommitResolver
-from blizzard.hub.open_tenants import OpenTenants
-from blizzard.hub.store.internal.garden_delivery_store import GardenDeliveryStore
-from blizzard.hub.store.internal.review_findings_store import ReviewFindingsStore
-from blizzard.hub.tenancy import StoreScope
 from tests.support.scaffolding import HubHarness, add_tenant, build_hub, default_tenant
+from winter_fleet.hub.api.garden_formats import GardenFormats
+from winter_fleet.hub.delivery.flow_turn import TurnRunner
+from winter_fleet.hub.domain.chunk.ports.artifacts import IReadChunkArtifactsRepository
+from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
+from winter_fleet.hub.domain.garden.delivery.materialize import GardenDelivery, IWriteGardenDeliveryRepository
+from winter_fleet.hub.domain.garden.delivery.service import GardenDeliveryRecorder
+from winter_fleet.hub.domain.garden.delivery.validation import IProjectCommitResolvers
+from winter_fleet.hub.domain.garden.findings.bucket import FindingBucketReader
+from winter_fleet.hub.domain.garden.findings.model import IWriteFindingRepository, IWriteFindingSetRepository
+from winter_fleet.hub.domain.garden.formats import IGardenFormats
+from winter_fleet.hub.domain.garden.proposals.model import IWriteGardenProposalRepository
+from winter_fleet.hub.domain.garden.review.materialize import IWriteReviewFindingsRepository, ReviewFindingsMaterialize
+from winter_fleet.hub.domain.garden.review.service import ReviewFindingsRecorder
+from winter_fleet.hub.domain.garden.scopes import IWriteScopeRepository
+from winter_fleet.hub.domain.kernel.transactions import IHubTransactions
+from winter_fleet.hub.forge.commit_check import SeamCommitResolver
+from winter_fleet.hub.open_tenants import OpenTenants
+from winter_fleet.hub.store.internal.garden_delivery_store import GardenDeliveryStore
+from winter_fleet.hub.store.internal.review_findings_store import ReviewFindingsStore
+from winter_fleet.hub.tenancy import StoreScope
 
 # The services hold what they were built over privately; reading it is the only way to see it is shared.
 # pyright: reportPrivateUsage=false

@@ -14,14 +14,15 @@ import httpx2
 import pytest
 from click.testing import CliRunner, Result
 
-from blizzard.runner.cli import runner as runner_group
-from blizzard.runner.cli.children import RunnerCliCollaborators
-from blizzard.runner.process.child_env import ChildEnv
-from blizzard.runner.process.child_processes import ShellCommand
-from blizzard.runner.process.internal.subprocess_child_processes import SubprocessChildProcesses
-from blizzard.wire.requeue import CHUNK_NOT_REQUEUEABLE, REQUEUE_BLOCKED_BY_TAKEOVER
-from blizzard.wire.runner_selftest import UNKNOWN_HARNESS
-from blizzard.wire.takeover import (
+from tests.support.worker_http import bind_transport
+from winter_fleet.runner.cli import runner as runner_group
+from winter_fleet.runner.cli.children import RunnerCliCollaborators
+from winter_fleet.runner.process.child_env import ChildEnv
+from winter_fleet.runner.process.child_processes import ShellCommand
+from winter_fleet.runner.process.internal.subprocess_child_processes import SubprocessChildProcesses
+from winter_fleet.wire.requeue import CHUNK_NOT_REQUEUEABLE, REQUEUE_BLOCKED_BY_TAKEOVER
+from winter_fleet.wire.runner_selftest import UNKNOWN_HARNESS
+from winter_fleet.wire.takeover import (
     CHUNK_NOT_TAKEABLE,
     LIVE_WORKER_CONFLICT,
     SUBMISSION_PENDING,
@@ -29,7 +30,6 @@ from blizzard.wire.takeover import (
     TAKEOVER_NOT_FOUND,
     TAKEOVER_OWNER_UNAVAILABLE,
 )
-from tests.support.worker_http import bind_transport
 
 _URL = "http://runner.local:8500"
 _UNKNOWN = "urn:blizzard:problem:unknown-here"

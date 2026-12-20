@@ -16,24 +16,6 @@ from typing import Any, cast
 
 import pytest
 
-from blizzard.hub.delivery.action_registry import HubActions
-from blizzard.hub.delivery.actions.base import IHubAction
-from blizzard.hub.delivery.hub_node import HubNodeRouter
-from blizzard.hub.domain.actions.effects import IEffectSink, Pass
-from blizzard.hub.domain.actions.visit import Visit
-from blizzard.hub.domain.chunk.model import (
-    WorkRef,
-    decide_close_enqueue,
-)
-from blizzard.hub.domain.chunk.ports.artifacts import IReadChunkArtifactsRepository, IWriteChunkArtifactsRepository
-from blizzard.hub.domain.chunk.ports.delivery import IReadChunkDeliveryRepository
-from blizzard.hub.domain.chunk.ports.events import IReadChunkEventsRepository
-from blizzard.hub.domain.chunk.ports.fence import EpochAdmission
-from blizzard.hub.domain.chunk.ports.route import IReadChunkRouteRepository
-from blizzard.hub.domain.chunk.terminal import terminal_under_lock
-from blizzard.hub.domain.graph.actions import ActionSpec
-from blizzard.hub.domain.graph.model import Graph
-from blizzard.hub.forge.landing import VisitForges
 from tests.support.hub_command_graphs import (
     _POINTER,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.hub_command_graphs
     _POLL_GRAPH_YAML,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.hub_command_graphs
@@ -55,6 +37,24 @@ from tests.support.scaffolding import (
     pointer_token,
     report_lease,
 )
+from winter_fleet.hub.delivery.action_registry import HubActions
+from winter_fleet.hub.delivery.actions.base import IHubAction
+from winter_fleet.hub.delivery.hub_node import HubNodeRouter
+from winter_fleet.hub.domain.actions.effects import IEffectSink, Pass
+from winter_fleet.hub.domain.actions.visit import Visit
+from winter_fleet.hub.domain.chunk.model import (
+    WorkRef,
+    decide_close_enqueue,
+)
+from winter_fleet.hub.domain.chunk.ports.artifacts import IReadChunkArtifactsRepository, IWriteChunkArtifactsRepository
+from winter_fleet.hub.domain.chunk.ports.delivery import IReadChunkDeliveryRepository
+from winter_fleet.hub.domain.chunk.ports.events import IReadChunkEventsRepository
+from winter_fleet.hub.domain.chunk.ports.fence import EpochAdmission
+from winter_fleet.hub.domain.chunk.ports.route import IReadChunkRouteRepository
+from winter_fleet.hub.domain.chunk.terminal import terminal_under_lock
+from winter_fleet.hub.domain.graph.actions import ActionSpec
+from winter_fleet.hub.domain.graph.model import Graph
+from winter_fleet.hub.forge.landing import VisitForges
 
 
 def _answering(choice: str) -> str:

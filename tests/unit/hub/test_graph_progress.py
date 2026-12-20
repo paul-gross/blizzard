@@ -12,21 +12,21 @@ from typing import Any, cast
 
 import pytest
 
-from blizzard.foundation.graph_progress_state import GraphProgressState
-from blizzard.foundation.hub_event_types import FlowChangeKind
-from blizzard.foundation.node_steps import Executor, JudgedBy, SessionMode
-from blizzard.hub.api.chunk_views import ChunkView
-from blizzard.hub.domain.chunk.model import BounceFact, ChunkFacts, MigrationFact, TransitionFact
-from blizzard.hub.domain.delivery.flows import (
+from tests.support.scaffolding import make_graph
+from winter_fleet.foundation.graph_progress_state import GraphProgressState
+from winter_fleet.foundation.hub_event_types import FlowChangeKind
+from winter_fleet.foundation.node_steps import Executor, JudgedBy, SessionMode
+from winter_fleet.hub.api.chunk_views import ChunkView
+from winter_fleet.hub.domain.chunk.model import BounceFact, ChunkFacts, MigrationFact, TransitionFact
+from winter_fleet.hub.domain.delivery.flows import (
     FlowFact,
     SubmissionClosure,
     SubmissionRecord,
     bounce_is_rework,
     bounce_withdrew,
 )
-from blizzard.hub.domain.graph.model import Edge, Graph, Node
-from blizzard.hub.domain.graph.progress import NodeVisit, node_progress, order_nodes
-from tests.support.scaffolding import make_graph
+from winter_fleet.hub.domain.graph.model import Edge, Graph, Node
+from winter_fleet.hub.domain.graph.progress import NodeVisit, node_progress, order_nodes
 
 _AT = datetime(2026, 1, 1, tzinfo=UTC)
 

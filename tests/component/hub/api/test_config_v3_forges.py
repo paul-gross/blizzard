@@ -5,10 +5,10 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.hub.domain.config.forges import IReadForgeRepository
-from blizzard.wire.config import CONFIG_DOCUMENT_INVALID, ConfigDocumentInvalidProblem
 from tests.support.refusal_observation import app_spec, declared_refusal_mismatches
 from tests.support.scaffolding import build_hub
+from winter_fleet.hub.domain.config.forges import IReadForgeRepository
+from winter_fleet.wire.config import CONFIG_DOCUMENT_INVALID, ConfigDocumentInvalidProblem
 
 FORGE = {"slug": "enterprise", "kind": "github", "api_base": "https://api.example.test"}
 REPO = {

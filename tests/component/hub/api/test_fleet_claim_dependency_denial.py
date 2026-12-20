@@ -12,18 +12,18 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import cast
 
-from blizzard.hub.domain.chunk.dependencies import DependencyService, PrerequisiteScope
-from blizzard.hub.domain.chunk.model import DependencyEdge
-from blizzard.hub.domain.chunk.ports.dependencies import (
+from tests.support.scaffolding import HubHarness, build_hub, count_queries, ingest
+from winter_fleet.hub.domain.chunk.dependencies import DependencyService, PrerequisiteScope
+from winter_fleet.hub.domain.chunk.model import DependencyEdge
+from winter_fleet.hub.domain.chunk.ports.dependencies import (
     IReadChunkDependenciesRepository,
     IWriteChunkDependenciesRepository,
 )
-from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
-from blizzard.hub.domain.kernel.transactions import LockedTransaction
-from blizzard.hub.domain.operations.complete import CompleteService
-from blizzard.hub.domain.runners.version_window import VersionWindow
-from blizzard.wire.route import CLAIM_DEPENDENCY
-from tests.support.scaffolding import HubHarness, build_hub, count_queries, ingest
+from winter_fleet.hub.domain.chunk.ports.record import IReadChunkRecordRepository
+from winter_fleet.hub.domain.kernel.transactions import LockedTransaction
+from winter_fleet.hub.domain.operations.complete import CompleteService
+from winter_fleet.hub.domain.runners.version_window import VersionWindow
+from winter_fleet.wire.route import CLAIM_DEPENDENCY
 
 
 def _resolve(hub: HubHarness, chunk_id: str):

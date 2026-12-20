@@ -11,8 +11,6 @@ from pathlib import Path
 
 import sqlalchemy as sa
 
-from blizzard.hub.config_defaults import DEFAULT_RUNNER_OFFLINE_AFTER_SECONDS
-from blizzard.hub.domain.runners.registration import IReadRunnerRegistry
 from tests.support.scaffolding import (
     HubHarness,
     assert_all_timestamps_utc,
@@ -23,6 +21,8 @@ from tests.support.scaffolding import (
     mint_graph,
     seed_runner,
 )
+from winter_fleet.hub.config_defaults import DEFAULT_RUNNER_OFFLINE_AFTER_SECONDS
+from winter_fleet.hub.domain.runners.registration import IReadRunnerRegistry
 
 
 def _register(

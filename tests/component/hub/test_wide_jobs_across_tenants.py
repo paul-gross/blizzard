@@ -16,32 +16,6 @@ import sqlalchemy as sa
 from click.testing import CliRunner, Result
 from sqlalchemy import Engine
 
-from blizzard.cli.main import blizzard
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.registry.scopes import Resolver
-from blizzard.foundation.secrets.factories import secret_cipher
-from blizzard.foundation.secrets.sealing import IResealSecretRepository, Reseal, SealedSecret, SecretRotationConflict
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.hub.config import ConfigError, HubConfig
-from blizzard.hub.domain.config.authoring import ConfigAuthoring
-from blizzard.hub.domain.config.credential_resolution import token_credential_draft
-from blizzard.hub.domain.config.credentials import CredentialSecretUnavailable
-from blizzard.hub.domain.config.forges import GITHUB_API_BASE, ForgeFields
-from blizzard.hub.domain.config.secrets import SecretName
-from blizzard.hub.secrets import (
-    ENV_SECRET_KEY,
-    ENV_SECRET_KEY_PREVIOUS,
-    StoreSecretReader,
-    hub_key_provider,
-    secret_keys_dir,
-)
-from blizzard.hub.secrets.rotation import rotate_keys
-from blizzard.hub.store import schema
-from blizzard.hub.store.internal.config_import_store import ConfigImportStore
-from blizzard.hub.store.internal.credential_record_store import CredentialRecordStore
-from blizzard.hub.store.internal.secret_store import SecretStore
-from blizzard.hub.store.internal.work_source_record_store import WorkSourceRecordStore
-from blizzard.hub.tenancy import StoreScope, TenantId
 from tests.support.config_inputs import build_hosted_hub_app, hosted_engine, init_hub, run_hub_verb
 from tests.support.scaffolding import (
     OP,
@@ -53,6 +27,37 @@ from tests.support.scaffolding import (
     hub_scoped,
     scoped_connections,
 )
+from winter_fleet.cli.main import blizzard
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.registry.scopes import Resolver
+from winter_fleet.foundation.secrets.factories import secret_cipher
+from winter_fleet.foundation.secrets.sealing import (
+    IResealSecretRepository,
+    Reseal,
+    SealedSecret,
+    SecretRotationConflict,
+)
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.hub.config import ConfigError, HubConfig
+from winter_fleet.hub.domain.config.authoring import ConfigAuthoring
+from winter_fleet.hub.domain.config.credential_resolution import token_credential_draft
+from winter_fleet.hub.domain.config.credentials import CredentialSecretUnavailable
+from winter_fleet.hub.domain.config.forges import GITHUB_API_BASE, ForgeFields
+from winter_fleet.hub.domain.config.secrets import SecretName
+from winter_fleet.hub.secrets import (
+    ENV_SECRET_KEY,
+    ENV_SECRET_KEY_PREVIOUS,
+    StoreSecretReader,
+    hub_key_provider,
+    secret_keys_dir,
+)
+from winter_fleet.hub.secrets.rotation import rotate_keys
+from winter_fleet.hub.store import schema
+from winter_fleet.hub.store.internal.config_import_store import ConfigImportStore
+from winter_fleet.hub.store.internal.credential_record_store import CredentialRecordStore
+from winter_fleet.hub.store.internal.secret_store import SecretStore
+from winter_fleet.hub.store.internal.work_source_record_store import WorkSourceRecordStore
+from winter_fleet.hub.tenancy import StoreScope, TenantId
 
 _NOW = datetime(2026, 10, 4, tzinfo=UTC)
 _BLOCK = """

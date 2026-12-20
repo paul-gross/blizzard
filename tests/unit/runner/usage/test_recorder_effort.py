@@ -10,18 +10,6 @@ from pathlib import Path
 
 import sqlalchemy as sa
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.fact_kinds import USAGE_RECORDED
-from blizzard.foundation.usage_kind import UsageKind
-from blizzard.runner.harness.adapter import WorkerHandle
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.harness.registry import HarnessBinding, HarnessRegistry
-from blizzard.runner.harness.usage import UsageSample
-from blizzard.runner.leases.internal.worker_stdout_files import WorkerStdoutFiles
-from blizzard.runner.leases.model import NewLease
-from blizzard.runner.store.schema import usage_facts
-from blizzard.runner.usage.recorder import UsageRecorder
 from tests.support.runner_fakes import (
     FIXTURE_RUNNER_ID,
     FakeHarness,
@@ -30,6 +18,18 @@ from tests.support.runner_fakes import (
     make_usage_recorder,
 )
 from tests.support.runner_mint import new_mint
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.fact_kinds import USAGE_RECORDED
+from winter_fleet.foundation.usage_kind import UsageKind
+from winter_fleet.runner.harness.adapter import WorkerHandle
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.harness.registry import HarnessBinding, HarnessRegistry
+from winter_fleet.runner.harness.usage import UsageSample
+from winter_fleet.runner.leases.internal.worker_stdout_files import WorkerStdoutFiles
+from winter_fleet.runner.leases.model import NewLease
+from winter_fleet.runner.store.schema import usage_facts
+from winter_fleet.runner.usage.recorder import UsageRecorder
 
 _NOW = datetime(2026, 12, 10, 12, 0, 0, tzinfo=UTC)
 _HANDLE = WorkerHandle(session_id="sess-a", pid=1, process_start_time="t", pgid=1)

@@ -13,13 +13,6 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import cast
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.hub.forge.landing import Change, ChangeListing
-from blizzard.runner.harness.adapter import WorkerHandle
-from blizzard.runner.hub.internal.http_hub import HttpHubClient
-from blizzard.runner.hub.outbound import COMPLETION_KIND
-from blizzard.runner.lifecycle.drain import OutboundDrain
-from blizzard.runner.loop.context import LoopConfig
 from tests.support.github_double import GitHubDouble, forge_holding
 from tests.support.runner_fakes import (
     FIXTURE_RUNNER_ID,
@@ -32,6 +25,13 @@ from tests.support.runner_fakes import (
     registered_identity,
 )
 from tests.support.scaffolding import HubHarness, build_hub, make_ready, pointer_token, report_lease
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.hub.forge.landing import Change, ChangeListing
+from winter_fleet.runner.harness.adapter import WorkerHandle
+from winter_fleet.runner.hub.internal.http_hub import HttpHubClient
+from winter_fleet.runner.hub.outbound import COMPLETION_KIND
+from winter_fleet.runner.lifecycle.drain import OutboundDrain
+from winter_fleet.runner.loop.context import LoopConfig
 
 _POINTER = {"source": "default", "ref": "7"}
 _COMMIT = "a" * 40

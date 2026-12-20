@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from blizzard.hub.domain.chunk.ports.fence import EpochOwner
-from blizzard.hub.domain.observability.transcripts import ships_from_lease_holder
+from winter_fleet.hub.domain.chunk.ports.fence import EpochOwner
+from winter_fleet.hub.domain.observability.transcripts import ships_from_lease_holder
 
 
 def test_the_runner_owning_the_epoch_ships_under_it() -> None:

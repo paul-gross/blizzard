@@ -7,8 +7,8 @@ from datetime import UTC, datetime
 
 import pytest
 
-from blizzard.hub.domain.garden.findings.bucket import FindingBucket
-from blizzard.hub.domain.garden.findings.model import Finding
+from winter_fleet.hub.domain.garden.findings.bucket import FindingBucket
+from winter_fleet.hub.domain.garden.findings.model import Finding
 
 _PROJECT = "proj_test"
 

@@ -7,15 +7,15 @@ from __future__ import annotations
 from collections.abc import Callable
 from datetime import datetime
 
-from blizzard.foundation.clock import IClock
-from blizzard.foundation.ids import Id
-from blizzard.foundation.logging import get_logger
-from blizzard.hub.domain.projects.model import Project
 from exemplar.hub.domain.permits.model import IWritePermitRepository, Permit, PermitFact
+from winter_fleet.foundation.clock import IClock
+from winter_fleet.foundation.ids import Id
+from winter_fleet.foundation.logging import get_logger
+from winter_fleet.hub.domain.projects.model import Project
 
 _PERMIT_PREFIX = "pm"  # exemplar: a real concept declares its prefix as an ``IdPrefix`` member.
 
-_log = get_logger("blizzard.hub.permits")
+_log = get_logger("winter_fleet.hub.permits")
 
 
 class PermitService:

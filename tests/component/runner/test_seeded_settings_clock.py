@@ -8,17 +8,17 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.runner.host_config import HostConfig
-from blizzard.runner.host_root import open_host_of_one
-from blizzard.runner.host_seeding import HostedRunnerSeeder
-from blizzard.runner.hub.identity import RunnerIdentity
-from blizzard.runner.store.internal.identity_store import RunnerIdentityStore
-from blizzard.runner.store.internal.settings_store import RunnerSettingsStore
 from tests.support.config_inputs import FLAG_REGISTRY, STRICT
 from tests.support.host_files import write_minimal_host
 from tests.support.hub_tokens import seal_runner_token
 from tests.support.runner_fakes import make_store
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.runner.host_config import HostConfig
+from winter_fleet.runner.host_root import open_host_of_one
+from winter_fleet.runner.host_seeding import HostedRunnerSeeder
+from winter_fleet.runner.hub.identity import RunnerIdentity
+from winter_fleet.runner.store.internal.identity_store import RunnerIdentityStore
+from winter_fleet.runner.store.internal.settings_store import RunnerSettingsStore
 
 _AT = datetime(2001, 2, 3, 4, 5, 6, tzinfo=UTC)
 

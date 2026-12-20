@@ -1,5 +1,5 @@
 """``SubprocessOneShotProcess.run`` — the production
-:class:`~blizzard.runner.subscriptions.one_shot_process.IOneShotProcess` binding: a real
+:class:`~winter_fleet.runner.subscriptions.one_shot_process.IOneShotProcess` binding: a real
 ``argv`` fed ``stdin``, closed after an optional settle delay, under a timeout. Never raises."""
 
 from __future__ import annotations
@@ -13,10 +13,10 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.runner.process.child_env import ChildEnv
-from blizzard.runner.process.internal import subprocess_child_processes
-from blizzard.runner.subscriptions.internal.subprocess_one_shot_process import SubprocessOneShotProcess
 from tests.support.child_launch import CHILDREN
+from winter_fleet.runner.process.child_env import ChildEnv
+from winter_fleet.runner.process.internal import subprocess_child_processes
+from winter_fleet.runner.subscriptions.internal.subprocess_one_shot_process import SubprocessOneShotProcess
 
 _INHERITED_ENV = ChildEnv(tuple(os.environ.items()))
 

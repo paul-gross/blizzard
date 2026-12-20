@@ -4,14 +4,14 @@ from __future__ import annotations
 
 import pytest
 
-from blizzard.runner.harness import harness_shared
-from blizzard.runner.harness.harness_shared import (
+from winter_fleet.runner.harness import harness_shared
+from winter_fleet.runner.harness.harness_shared import (
     CompactionWindow,
     InvalidCompactionWindow,
     cap_block,
     parse_compaction_window,
 )
-from blizzard.runner.harness.opencode.transcript.normalizer import Text as OpenCodeText
+from winter_fleet.runner.harness.opencode.transcript.normalizer import Text as OpenCodeText
 
 
 def test_the_cap_is_one_mebi_characters() -> None:

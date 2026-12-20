@@ -9,10 +9,10 @@ from pathlib import Path
 import pytest
 from fastapi import HTTPException
 
-from blizzard.hub.api.auth import RunnerPrincipal
-from blizzard.hub.api.fleet import FleetRequest
-from blizzard.hub.config import HubConfig
-from blizzard.hub.tenancy import StoreScope, TenantId
+from winter_fleet.hub.api.auth import RunnerPrincipal
+from winter_fleet.hub.api.fleet import FleetRequest
+from winter_fleet.hub.config import HubConfig
+from winter_fleet.hub.tenancy import StoreScope, TenantId
 
 _TENANT = TenantId("ten_fleet")
 _PRINCIPAL = RunnerPrincipal(runner_id="runner-a", runner_name="r-claude", workspace_id="ws-a", tenant_id=_TENANT)

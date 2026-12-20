@@ -11,11 +11,11 @@ import pytest
 import sqlalchemy as sa
 from sqlalchemy.exc import IntegrityError
 
-from blizzard.runner.tracing.cursor import LeaseCursorKey
-from blizzard.runner.tracing.repository import LeaseTraceCheckpoint
 from tests.support import runner_trace_fixtures as fx
 from tests.support.runner_fakes import SqlAlchemyRunnerStore, make_store, runner_migration_prototype
 from tests.support.runner_trace_leases import close, closed_lease
+from winter_fleet.runner.tracing.cursor import LeaseCursorKey
+from winter_fleet.runner.tracing.repository import LeaseTraceCheckpoint
 
 _START = LeaseCursorKey.opening(fx.at(0))
 

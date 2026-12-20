@@ -4,10 +4,10 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from blizzard.hub.domain.config.changes import ChangeContext, Door
-from blizzard.hub.domain.kernel import id_or_slug
-from blizzard.hub.domain.urgency.model import URGENCY_KIND, Urgency, UrgencyShape
-from blizzard.hub.domain.urgency.services import HeldUrgencies
+from winter_fleet.hub.domain.config.changes import ChangeContext, Door
+from winter_fleet.hub.domain.kernel import id_or_slug
+from winter_fleet.hub.domain.urgency.model import URGENCY_KIND, Urgency, UrgencyShape
+from winter_fleet.hub.domain.urgency.services import HeldUrgencies
 
 _AT = datetime(2026, 11, 8, 9, 0, tzinfo=UTC)
 _CTX = ChangeContext(actor="usr_op", door=Door.API)

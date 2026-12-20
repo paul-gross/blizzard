@@ -10,29 +10,29 @@ from pathlib import Path
 import pytest
 from packaging.specifiers import SpecifierSet
 
-from blizzard.runner.config import effective_autonomy_source
-from blizzard.runner.harness.admission import (
+from winter_fleet.runner.config import effective_autonomy_source
+from winter_fleet.runner.harness.admission import (
     admission_verdict,
     classification_of_manifest,
     select_reference_corpus,
     version_admitted,
 )
-from blizzard.runner.harness.bundle import HarnessBundleNotPublished, require_published
-from blizzard.runner.harness.claude_code.section import ClaudeCodeSection
-from blizzard.runner.harness.compatibility import (
+from winter_fleet.runner.harness.bundle import HarnessBundleNotPublished, require_published
+from winter_fleet.runner.harness.claude_code.section import ClaudeCodeSection
+from winter_fleet.runner.harness.compatibility import (
     CompatibilityClassification,
     CompatibilityContractError,
     CompatibilityReport,
 )
-from blizzard.runner.harness.health import (
+from winter_fleet.runner.harness.health import (
     HarnessHealthCause,
     HarnessHealthEvidence,
     HarnessHealthResult,
     evaluate_harness_health,
     reported_health,
 )
-from blizzard.runner.harness.selftest_result import LatestSelfTestResult, selftest_failed
-from blizzard.runner.harness.wiring import HarnessSections
+from winter_fleet.runner.harness.selftest_result import LatestSelfTestResult, selftest_failed
+from winter_fleet.runner.harness.wiring import HarnessSections
 
 _AT = datetime(2026, 1, 1, tzinfo=UTC)
 _RANGE = SpecifierSet(">=1.0,<2.0")

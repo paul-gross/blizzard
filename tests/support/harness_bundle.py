@@ -6,9 +6,9 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from blizzard.runner.cli import runner as runner_group
-from blizzard.runner.host_layout import HOST_CONFIG_FILENAME
 from tests.support.runner_init_fakes import FakeInitHub, init_runner
+from winter_fleet.runner.cli import runner as runner_group
+from winter_fleet.runner.host_layout import HOST_CONFIG_FILENAME
 
 SECRET = "sentinel-secret-value"
 

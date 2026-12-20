@@ -13,31 +13,9 @@ from typing import Any, NoReturn, cast
 
 import pytest
 
-import blizzard.runner.app as runner_app
-import blizzard.runner.composition as composition
-import blizzard.runner.hosting.reconcile as hosting_reconcile
-from blizzard.foundation.registry.interface import Lifetime, ScopeClosed
-from blizzard.foundation.registry.internal.recording import RecordingRegistry
-from blizzard.foundation.registry.scopes import OwnedChild, ScopeValues
-from blizzard.runner.config import RunnerConfig
-from blizzard.runner.harness.harness_set import HarnessSets
-from blizzard.runner.host_config import BuiltRunner
-from blizzard.runner.host_root import open_host
-from blizzard.runner.hosting.model import (
-    RunnerProcess,
-)
-from blizzard.runner.hosting.ports import (
-    IRunnerStart,
-    RunnerStartFailed,
-)
-from blizzard.runner.hosting.reconcile import (
-    HostRunnerRoster,
-    HostRunnerSet,
-    LiveRunner,
-    drain_runner,
-    start_runner,
-)
-from blizzard.runner.hub.sealed_tokens import IWriteHubTokenRepository
+import winter_fleet.runner.app as runner_app
+import winter_fleet.runner.composition as composition
+import winter_fleet.runner.hosting.reconcile as hosting_reconcile
 from tests.support.host_runner_graph import (
     FakeResume,
     FakeRunner,
@@ -51,6 +29,28 @@ from tests.support.host_runner_graph import (
     host_rig,
     no_harnesses,
 )
+from winter_fleet.foundation.registry.interface import Lifetime, ScopeClosed
+from winter_fleet.foundation.registry.internal.recording import RecordingRegistry
+from winter_fleet.foundation.registry.scopes import OwnedChild, ScopeValues
+from winter_fleet.runner.config import RunnerConfig
+from winter_fleet.runner.harness.harness_set import HarnessSets
+from winter_fleet.runner.host_config import BuiltRunner
+from winter_fleet.runner.host_root import open_host
+from winter_fleet.runner.hosting.model import (
+    RunnerProcess,
+)
+from winter_fleet.runner.hosting.ports import (
+    IRunnerStart,
+    RunnerStartFailed,
+)
+from winter_fleet.runner.hosting.reconcile import (
+    HostRunnerRoster,
+    HostRunnerSet,
+    LiveRunner,
+    drain_runner,
+    start_runner,
+)
+from winter_fleet.runner.hub.sealed_tokens import IWriteHubTokenRepository
 
 
 @dataclass

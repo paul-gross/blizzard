@@ -8,14 +8,15 @@ from datetime import UTC, datetime
 
 import pytest
 
-from blizzard.foundation.node_steps import ApplyOutcome
-from blizzard.foundation.unrecognized import Unrecognized
-from blizzard.runner.cli.control import echo_identity
-from blizzard.runner.cli.traces import harness_telemetry_lines
-from blizzard.runner.hub.client import IncompatibleDenial, RouteClaimOutcome
-from blizzard.runner.leases.escalations import ParkedEscalation
-from blizzard.runner.leases.model import Lease
-from blizzard.runner.lifecycle.model import (
+from tests.support.runner_fakes import make_envelope
+from winter_fleet.foundation.node_steps import ApplyOutcome
+from winter_fleet.foundation.unrecognized import Unrecognized
+from winter_fleet.runner.cli.control import echo_identity
+from winter_fleet.runner.cli.traces import harness_telemetry_lines
+from winter_fleet.runner.hub.client import IncompatibleDenial, RouteClaimOutcome
+from winter_fleet.runner.leases.escalations import ParkedEscalation
+from winter_fleet.runner.leases.model import Lease
+from winter_fleet.runner.lifecycle.model import (
     ApplyMove,
     CompletionMove,
     DecisionMove,
@@ -36,10 +37,9 @@ from blizzard.runner.lifecycle.model import (
     restart_disposition,
     spawn_hold,
 )
-from blizzard.runner.lifecycle.takeover import OpenTakeover
-from blizzard.runner.node_steps.chunk_state import ChunkGate, ChunkPause, ChunkState
-from blizzard.wire.runner_status import IdentityVerdictView
-from tests.support.runner_fakes import make_envelope
+from winter_fleet.runner.lifecycle.takeover import OpenTakeover
+from winter_fleet.runner.node_steps.chunk_state import ChunkGate, ChunkPause, ChunkState
+from winter_fleet.wire.runner_status import IdentityVerdictView
 
 _NOW = datetime(2026, 10, 21, 12, 0, tzinfo=UTC)
 _ME = "r1"
@@ -195,7 +195,7 @@ def test_the_status_identity_line_shows_an_unknown_state_raw_with_no_refusal(
             "store_runner_id": _ME,
             "token_runner_id": _ME,
             "checked_at": None,
-            "reset_command": "blizzard runner init",
+            "reset_command": "winter-fleet runner init",
         }
     )
     echo_identity(view)
@@ -203,7 +203,7 @@ def test_the_status_identity_line_shows_an_unknown_state_raw_with_no_refusal(
 
 
 def test_the_harness_telemetry_line_shows_an_unknown_outcome_raw() -> None:
-    from blizzard.wire.runner_traces import HarnessTelemetryStatus
+    from winter_fleet.wire.runner_traces import HarnessTelemetryStatus
 
     off = {"outcome": "off", "accepted": 0, "dropped": 0}
     lines = harness_telemetry_lines(

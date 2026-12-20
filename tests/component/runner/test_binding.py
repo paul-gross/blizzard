@@ -11,16 +11,6 @@ import pytest
 import sqlalchemy as sa
 from sqlalchemy import Engine
 
-from blizzard.foundation.runner_identity_state import IdentityState
-from blizzard.runner.config import RunnerConfig
-from blizzard.runner.harness.adapter import WorkerHandle
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.registry import HarnessBinding, HarnessRegistry, IHarnessRegistry
-from blizzard.runner.hub.identity import RunnerIdentity
-from blizzard.runner.loop.tick import tick
-from blizzard.runner.store import schema
-from blizzard.runner.store.runner_bound import RunnerBoundConnections
-from blizzard.runner.store.scoped import RUNNER_UNSCOPED_OPTION, RunnerAlreadyBound, RunnerUnbound
 from tests.support.config_inputs import create_runner_app, init_host
 from tests.support.host_files import declare_test_workspace, load_runner_config, with_workspace
 from tests.support.loop_roots import loop_context_of
@@ -33,6 +23,16 @@ from tests.support.runner_fakes import (
     make_store,
     runner_store_errors,
 )
+from winter_fleet.foundation.runner_identity_state import IdentityState
+from winter_fleet.runner.config import RunnerConfig
+from winter_fleet.runner.harness.adapter import WorkerHandle
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.registry import HarnessBinding, HarnessRegistry, IHarnessRegistry
+from winter_fleet.runner.hub.identity import RunnerIdentity
+from winter_fleet.runner.loop.tick import tick
+from winter_fleet.runner.store import schema
+from winter_fleet.runner.store.runner_bound import RunnerBoundConnections
+from winter_fleet.runner.store.scoped import RUNNER_UNSCOPED_OPTION, RunnerAlreadyBound, RunnerUnbound
 
 _NOW = datetime(2026, 10, 11, 12, 0, tzinfo=UTC)
 

@@ -7,9 +7,9 @@ from pathlib import Path
 import httpx2
 import pytest
 
-from blizzard.hub.cli.runtime import packaged_version_window
-from blizzard.wire.runner import RUNNER_VERSION, RunnerVersionProblem
 from tests.support.scaffolding import HubHarness, build_hub, seed_runner
+from winter_fleet.hub.cli.runtime import packaged_version_window
+from winter_fleet.wire.runner import RUNNER_VERSION, RunnerVersionProblem
 
 #: Satisfies a chunk with no declared harness preference, so an admitted runner's claim is won.
 _CAPABILITIES = [{"harness_id": "claude", "default": True}]

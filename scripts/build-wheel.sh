@@ -3,14 +3,14 @@
 #
 # Turns the source tree into the single distributable wheel and proves it:
 #   1. builds both Angular apps and writes their output into the wheel-embed
-#      assets dir (src/blizzard/static/{hub,runner});
+#      assets dir (src/winter_fleet/static/{hub,runner});
 #   2. builds the wheel (uv build --wheel), which embeds those assets plus both
 #      Alembic migration trees;
 #   3. verifies the wheel actually contains the embedded frontend assets, each
 #      naming the product and its role before any script runs; and
 #   4. installs the wheel into a clean, node-free virtualenv — its dependencies from
 #      the hashed export of uv.lock, as the image installs them — and runs
-#      `blizzard --version`, proving the released artifact needs no Node at
+#      `winter-fleet --version`, proving the released artifact needs no Node at
 #      install or runtime.
 #
 # Invoke as `mise run build` or `./scripts/build-wheel.sh`. Both CI (the tag-v*
@@ -25,8 +25,8 @@ cd "$(dirname "$0")/.."
 REPO_ROOT="$(pwd)"
 
 WEB_DIR="${WEB_DIR:-web}"
-HUB_ASSETS="src/blizzard/static/hub"
-RUNNER_ASSETS="src/blizzard/static/runner"
+HUB_ASSETS="src/winter_fleet/static/hub"
+RUNNER_ASSETS="src/winter_fleet/static/runner"
 
 log() { printf '\n\033[1;36m==> %s\033[0m\n' "$*"; }
 fail() { printf '\n\033[1;31m==> FAIL: %s\033[0m\n' "$*" >&2; exit 1; }
@@ -37,7 +37,7 @@ fail() { printf '\n\033[1;31m==> FAIL: %s\033[0m\n' "$*" >&2; exit 1; }
 # integrate step reconciles the exact paths/script names): the workspace lives
 # at $WEB_DIR and exposes `npm run build`, whose configured Angular outputPaths
 # write the compiled hub app into $HUB_ASSETS and the runner app into
-# $RUNNER_ASSETS (see src/blizzard/static/README.md). Until that workspace lands
+# $RUNNER_ASSETS (see src/winter_fleet/static/README.md). Until that workspace lands
 # the committed placeholder index.html in each dir is the embedded asset, and
 # this step is a clearly-labeled no-op so the build stays green.
 if [ -f "$WEB_DIR/package.json" ]; then
@@ -126,7 +126,7 @@ fi
 log "Building the wheel (uv build --wheel)"
 rm -rf dist
 uv build --wheel
-WHEEL="$(ls dist/blizzard-*.whl)"
+WHEEL="$(ls dist/winter_fleet-*.whl)"
 log "Built $WHEEL"
 # The version override is only for the build; `uv export --locked` (step 4) needs the
 # pyproject.toml the lock was written for.
@@ -139,9 +139,9 @@ import sys, zipfile
 wheel = sys.argv[1]
 names = zipfile.ZipFile(wheel).namelist()
 required = [
-    "blizzard/static/hub/index.html",
-    "blizzard/static/runner/index.html",
-    "blizzard/wire/window.toml",
+    "winter_fleet/static/hub/index.html",
+    "winter_fleet/static/runner/index.html",
+    "winter_fleet/wire/window.toml",
 ]
 missing = [r for r in required if r not in names]
 if missing:
@@ -149,7 +149,7 @@ if missing:
     sys.exit(1)
 # Each embedded page names the product and its role before any script runs, which a placeholder page does not.
 for role in ("hub", "runner"):
-    page = zipfile.ZipFile(wheel).read(f"blizzard/static/{role}/index.html").decode()
+    page = zipfile.ZipFile(wheel).read(f"winter_fleet/static/{role}/index.html").decode()
     if f"<title>Winter Fleet {role}" not in page or f"Loading Winter Fleet {role}" not in page:
         print(f"ERROR: wheel {wheel} embeds a {role} page that does not name Winter Fleet {role}", file=sys.stderr)
         sys.exit(1)
@@ -164,7 +164,7 @@ PY
 # --- 4. install into a clean, node-free venv and run the binary -------------
 # The venv is built with the system python only; no Node is installed or on its
 # PATH, proving the released artifact runs with zero Node dependency.
-log "Installing the wheel into a clean virtualenv and running blizzard --version"
+log "Installing the wheel into a clean virtualenv and running winter-fleet --version"
 VENV="$(mktemp -d)/venv"
 python3 -m venv "$VENV"
 "$VENV/bin/pip" install --quiet --upgrade pip
@@ -176,19 +176,20 @@ REQUIREMENTS="$(dirname "$VENV")/requirements.txt"
 "$VENV/bin/pip" install --quiet --require-hashes -r "$REQUIREMENTS"
 "$VENV/bin/pip" install --quiet --no-deps "$WHEEL"
 # Assert, don't just print: the binary must report the version this wheel was built
-# as. `blizzard.__version__` reads installed package metadata, so a build that stamps
+# as. `winter_fleet.__version__` reads installed package metadata, so a build that stamps
 # pyproject.toml and a binary that answers with something else means the two have come
 # apart — which is exactly how a hardcoded `__version__ = "0.1.0"` went unnoticed
-# through every dev build and every release, misreporting `blizzard --version`, both
+# through every dev build and every release, misreporting `winter-fleet --version`, both
 # daemons' /api/health, and both OpenAPI documents.
 # From the wheel's own filename, not from $BLIZZARD_VERSION: the filename carries the
 # PEP 427-normalized version, which is what package metadata — and so the binary —
 # reports back.
-REPORTED="$("$VENV/bin/blizzard" --version)"
-EXPECTED="blizzard, version $WHEEL_VERSION"
+REPORTED="$("$VENV/bin/winter-fleet" --version)"
+EXPECTED="winter-fleet, version $WHEEL_VERSION"
 log "$REPORTED"
 [ "$REPORTED" = "$EXPECTED" ] || fail "wheel reports '$REPORTED', expected '$EXPECTED'"
 # The daemon aliases must be installed console scripts too.
+test -x "$VENV/bin/blizzard"
 test -x "$VENV/bin/blizzard-hub"
 test -x "$VENV/bin/blizzard-runner"
 rm -rf "$(dirname "$VENV")"

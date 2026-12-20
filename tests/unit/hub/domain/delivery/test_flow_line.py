@@ -9,13 +9,13 @@ from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from typing import TypedDict, Unpack
 
-from blizzard.foundation.chunk_status import ChunkStatus
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.flow_place_state import FlowPlaceState
-from blizzard.foundation.landing_policy import LandingPolicy
-from blizzard.foundation.node_steps import Executor
-from blizzard.hub.config import NodeDefaultsConfig
-from blizzard.hub.domain.chunk.model import (
+from winter_fleet.foundation.chunk_status import ChunkStatus
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.flow_place_state import FlowPlaceState
+from winter_fleet.foundation.landing_policy import LandingPolicy
+from winter_fleet.foundation.node_steps import Executor
+from winter_fleet.hub.config import NodeDefaultsConfig
+from winter_fleet.hub.domain.chunk.model import (
     Chunk,
     ChunkFacts,
     EscalationFact,
@@ -25,9 +25,9 @@ from blizzard.hub.domain.chunk.model import (
     RestartFact,
     TransitionFact,
 )
-from blizzard.hub.domain.config.credential_naming import CredentialId
-from blizzard.hub.domain.config.forges import ForgeId
-from blizzard.hub.domain.config.repositories import (
+from winter_fleet.hub.domain.config.credential_naming import CredentialId
+from winter_fleet.hub.domain.config.forges import ForgeId
+from winter_fleet.hub.domain.config.repositories import (
     ConfiguredRepository,
     RepositoryFields,
     RepositoryId,
@@ -35,7 +35,7 @@ from blizzard.hub.domain.config.repositories import (
     RepositoryResolution,
     ResolvedRepository,
 )
-from blizzard.hub.domain.delivery.flows import (
+from winter_fleet.hub.domain.delivery.flows import (
     RECONCILE_FLOOR,
     Flow,
     FlowFact,
@@ -53,10 +53,10 @@ from blizzard.hub.domain.delivery.flows import (
     stamp_terms,
     withdrawal_for,
 )
-from blizzard.hub.domain.graph.actions import ActionSpec
-from blizzard.hub.domain.kernel.transactions import ReadTransaction, Transaction
-from blizzard.hub.domain.projects.model import ProjectId
-from blizzard.hub.store.internal.invariants import FlowLineStanding
+from winter_fleet.hub.domain.graph.actions import ActionSpec
+from winter_fleet.hub.domain.kernel.transactions import ReadTransaction, Transaction
+from winter_fleet.hub.domain.projects.model import ProjectId
+from winter_fleet.hub.store.internal.invariants import FlowLineStanding
 
 _AT = datetime(2026, 10, 27, 12, 0, 0, tzinfo=UTC)
 _POLICY = PollPolicy.of(None, NodeDefaultsConfig().node_defaults(action_pass_seconds=300))

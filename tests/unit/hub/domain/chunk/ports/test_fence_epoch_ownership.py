@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import pytest
 
-from blizzard.hub.domain.chunk.ports.fence import Claimant, EpochOwner, FenceRefusal, MintAdmission
+from winter_fleet.hub.domain.chunk.ports.fence import Claimant, EpochOwner, FenceRefusal, MintAdmission
 
 _A = Claimant("r_a")
 _B_OWNS = EpochOwner.runner("r_b")

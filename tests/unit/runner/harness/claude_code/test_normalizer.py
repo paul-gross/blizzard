@@ -1,4 +1,4 @@
-"""``src/blizzard/runner/harness/claude_code/normalizer.py``.
+"""``src/winter_fleet/runner/harness/claude_code/normalizer.py``.
 
 Unit tier: :meth:`NormalizedFile.of_lines` / ``.join_sidecars`` need no filesystem —
 thinking turns, structured tool input, sidechain assembly and its record-level link
@@ -11,10 +11,10 @@ import json
 
 import pytest
 
-from blizzard.runner.harness import harness_shared
-from blizzard.runner.harness.claude_code.normalizer import NormalizedFile, Run, TranscriptEntry
-from blizzard.runner.harness.json_value import JsonObject
 from tests.support import transcript_fixtures as fx
+from winter_fleet.runner.harness import harness_shared
+from winter_fleet.runner.harness.claude_code.normalizer import NormalizedFile, Run, TranscriptEntry
+from winter_fleet.runner.harness.json_value import JsonObject
 
 # --- TranscriptEntry collapse — env/asst/tool ---
 

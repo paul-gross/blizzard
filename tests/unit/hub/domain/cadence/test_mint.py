@@ -5,15 +5,15 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from blizzard.foundation.chunk_status import ChunkStatus
-from blizzard.hub.domain.cadence.errands import ErrandKey, ErrandRun, LastRun, holder_of
-from blizzard.hub.domain.cadence.mint import mint_lock_keys, run_moved
-from blizzard.hub.domain.chunk.model import ChunkFacts, WorkRef
-from blizzard.hub.domain.chunk.ports.queue import BACKLOG_RANKING_LOCK, READY_RANKING_LOCK
-from blizzard.hub.domain.chunk.ports.work_refs import work_ref_lock
-from blizzard.hub.domain.kernel.locks import LockNamespace
-from blizzard.hub.domain.urgency.model import UrgencyId
-from blizzard.hub.domain.urgency.services import default_lock_keys
+from winter_fleet.foundation.chunk_status import ChunkStatus
+from winter_fleet.hub.domain.cadence.errands import ErrandKey, ErrandRun, LastRun, holder_of
+from winter_fleet.hub.domain.cadence.mint import mint_lock_keys, run_moved
+from winter_fleet.hub.domain.chunk.model import ChunkFacts, WorkRef
+from winter_fleet.hub.domain.chunk.ports.queue import BACKLOG_RANKING_LOCK, READY_RANKING_LOCK
+from winter_fleet.hub.domain.chunk.ports.work_refs import work_ref_lock
+from winter_fleet.hub.domain.kernel.locks import LockNamespace
+from winter_fleet.hub.domain.urgency.model import UrgencyId
+from winter_fleet.hub.domain.urgency.services import default_lock_keys
 
 _AT = datetime(2026, 11, 5, 19, tzinfo=UTC)
 _LIVE = ChunkFacts(minted=True)

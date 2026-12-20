@@ -12,13 +12,13 @@ from typing import Any
 import pytest
 import sqlalchemy as sa
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.store.migrations import MigrationRunner
-from blizzard.runner.store import MIGRATIONS_DIR as RUNNER_MIGRATIONS_DIR
-from blizzard.tools.store_fold.baseline import write_baseline
-from blizzard.tools.store_fold.fold import fold_store, fold_tree
-from blizzard.tools.store_fold.seeds import classify, normalize
-from blizzard.tools.store_fold.tree import FoldError, read_tree
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.store.migrations import MigrationRunner
+from winter_fleet.runner.store import MIGRATIONS_DIR as RUNNER_MIGRATIONS_DIR
+from winter_fleet.tools.store_fold.baseline import write_baseline
+from winter_fleet.tools.store_fold.fold import fold_store, fold_tree
+from winter_fleet.tools.store_fold.seeds import classify, normalize
+from winter_fleet.tools.store_fold.tree import FoldError, read_tree
 
 _TENANT = "ten_01M5CVZDW2DTC3F1E61GG0K8F4"
 _PROJECT = "proj_01M5CVZF08E7RJF9XMYGV88P26"
@@ -66,7 +66,7 @@ def _repo(tmp_path: Path, chain: list[str], floors: dict[str, str]) -> Path:
     _git(repo, "config", "user.email", "t@example.com")
     _git(repo, "config", "user.name", "t")
     for tree in ("hub", "runner"):
-        migrations = repo / "src" / "blizzard" / tree / "store" / "migrations"
+        migrations = repo / "src" / "winter_fleet" / tree / "store" / "migrations"
         (migrations / "versions").mkdir(parents=True)
         (migrations / "tests").mkdir()
         for index, name in enumerate(chain):
@@ -88,7 +88,9 @@ def _rendering(tree: str) -> dict[str, Any]:
 
 
 def _names(repo: Path, tree: str) -> set[str]:
-    return {path.stem for path in (repo / "src" / "blizzard" / tree / "store" / "migrations" / "versions").glob("*.py")}
+    return {
+        path.stem for path in (repo / "src" / "winter_fleet" / tree / "store" / "migrations" / "versions").glob("*.py")
+    }
 
 
 def test_a_fold_absorbs_everything_below_the_floor_and_keeps_what_is_above(tmp_path: Path) -> None:
@@ -97,10 +99,10 @@ def test_a_fold_absorbs_everything_below_the_floor_and_keeps_what_is_above(tmp_p
 
     for tree, fold in zip(("hub", "runner"), folds, strict=True):
         assert _names(repo, tree) == {"c", "d"}
-        tests = repo / "src" / "blizzard" / tree / "store" / "migrations" / "tests"
+        tests = repo / "src" / "winter_fleet" / tree / "store" / "migrations" / "tests"
         assert {path.stem for path in tests.glob("*.py")} == {"d_test"}
         assert {path.stem for path in fold.deleted} == {"a", "b", "a_test", "b_test", "c_test"}
-        tree_after = read_tree(repo / "src" / "blizzard" / tree / "store" / "migrations" / "versions")
+        tree_after = read_tree(repo / "src" / "winter_fleet" / tree / "store" / "migrations" / "versions")
         assert tree_after["c"].down_revision is None
         assert tree_after["c"].absorbed == {"a", "b"}
         assert tree_after["d"].down_revision == "c"
@@ -112,7 +114,7 @@ def test_a_second_fold_carries_the_first_baselines_absorbed_ids_and_its_own_id(t
     fold_store(repo, "v1.0.0", _rendering)
     fold_store(repo, "v1.1.0", _rendering)
 
-    tree_after = read_tree(repo / "src" / "blizzard" / "hub" / "store" / "migrations" / "versions")
+    tree_after = read_tree(repo / "src" / "winter_fleet" / "hub" / "store" / "migrations" / "versions")
     assert set(tree_after) == {"d"}
     assert tree_after["d"].absorbed == {"a", "b", "c"}
     assert "d" not in tree_after["d"].absorbed

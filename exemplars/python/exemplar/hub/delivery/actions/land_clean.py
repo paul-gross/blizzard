@@ -10,12 +10,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from blizzard.foundation.roles import domain_model
-from blizzard.hub.domain.actions.effects import EffectStatus, IEffectSink, LandingRecord, Pass
-from blizzard.hub.domain.actions.visit import Visit
-from blizzard.hub.domain.config.repositories import RepositoryId
-from blizzard.hub.domain.graph.actions import ActionSpec
-from blizzard.hub.forge.landing import (
+from winter_fleet.foundation.roles import domain_model
+from winter_fleet.hub.domain.actions.effects import EffectStatus, IEffectSink, LandingRecord, Pass
+from winter_fleet.hub.domain.actions.visit import Visit
+from winter_fleet.hub.domain.config.repositories import RepositoryId
+from winter_fleet.hub.domain.graph.actions import ActionSpec
+from winter_fleet.hub.forge.landing import (
     ChangeListing,
     ForgeError,
     IForgeChanges,

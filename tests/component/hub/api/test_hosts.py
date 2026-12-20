@@ -14,12 +14,6 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from blizzard.hub.config_defaults import DEFAULT_RUNNER_OFFLINE_AFTER_SECONDS
-from blizzard.hub.domain.execution.fleet import FleetService
-from blizzard.hub.domain.runners.host import IReadHostRegistry
-from blizzard.hub.domain.runners.lifecycle_version import HostLifecycleVersion
-from blizzard.hub.domain.runners.route import Route
-from blizzard.hub.store.internal.host_registry_store import HostRegistryStore
 from tests.support.scaffolding import (
     HubHarness,
     TenantHarness,
@@ -30,6 +24,12 @@ from tests.support.scaffolding import (
     pointer_token,
     seed_runner,
 )
+from winter_fleet.hub.config_defaults import DEFAULT_RUNNER_OFFLINE_AFTER_SECONDS
+from winter_fleet.hub.domain.execution.fleet import FleetService
+from winter_fleet.hub.domain.runners.host import IReadHostRegistry
+from winter_fleet.hub.domain.runners.lifecycle_version import HostLifecycleVersion
+from winter_fleet.hub.domain.runners.route import Route
+from winter_fleet.hub.store.internal.host_registry_store import HostRegistryStore
 
 _YAML = """
 name: default-delivery
@@ -494,8 +494,8 @@ def test_a_token_enrolled_on_a_retired_host_is_refused_403(tmp_path: Path) -> No
     host_id = added["host_id"]
     hub.client.post(f"/api/hosts/{host_id}/retire", json={})
     hosts = HostRegistryStore(hub_store_connections(hub.engine))
-    from blizzard.foundation.tokens import TokenHash
-    from blizzard.hub.domain.runners.host import HostTokenRotation
+    from winter_fleet.foundation.tokens import TokenHash
+    from winter_fleet.hub.domain.runners.host import HostTokenRotation
 
     hosts.rotate_token(HostTokenRotation(host_id, TokenHash("late").hex, hub.clock.now(), "racer"))
 

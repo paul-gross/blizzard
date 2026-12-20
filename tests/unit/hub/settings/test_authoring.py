@@ -6,11 +6,11 @@ from collections.abc import Mapping, Sequence
 
 import pytest
 
-from blizzard.foundation.config_keys import ConfigView
-from blizzard.foundation.settings_record.refusals import SettingsInvalid, SettingsRevisionConflict
-from blizzard.foundation.settings_record.vocabulary import Change, Door, Entry, FieldChange
-from blizzard.hub.settings.model import HubSettingsApply, HubSettingsSnapshot
-from blizzard.hub.settings.service import HubSettingsAuthoring
+from winter_fleet.foundation.config_keys import ConfigView
+from winter_fleet.foundation.settings_record.refusals import SettingsInvalid, SettingsRevisionConflict
+from winter_fleet.foundation.settings_record.vocabulary import Change, Door, Entry, FieldChange
+from winter_fleet.hub.settings.model import HubSettingsApply, HubSettingsSnapshot
+from winter_fleet.hub.settings.service import HubSettingsAuthoring
 
 
 class Store:

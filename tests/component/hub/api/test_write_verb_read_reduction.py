@@ -17,21 +17,6 @@ from typing import Any
 
 import pytest
 
-from blizzard.auth_core import Role
-from blizzard.foundation.hub_event_types import HubEventType
-from blizzard.foundation.registry.internal.overrides import OverrideSet
-from blizzard.foundation.registry.internal.recording import RecordingRegistry
-from blizzard.hub.api.chunk_frames import ChunkFrameLoader
-from blizzard.hub.api.chunk_views import ChunkViewAssembler
-from blizzard.hub.auth.internal.session_repository import SessionRepository
-from blizzard.hub.domain.chunk.model import ChunkFacts
-from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
-from blizzard.hub.domain.kernel.transactions import Transaction
-from blizzard.hub.store.internal.chunk_decisions_store import ChunkDecisionsStore
-from blizzard.hub.store.internal.chunk_facts_store import ChunkFactsStore
-from blizzard.hub.store.internal.chunk_questions_store import ChunkQuestionsStore
-from blizzard.hub.store.internal.chunk_record_store import ChunkRecordStore
-from blizzard.hub.store.internal.graph_store import GraphStore
 from tests.support.chunk_questions import ask_question
 from tests.support.gate_decisions import GATE_YAML
 from tests.support.registry_overrides import owned_ref
@@ -44,6 +29,21 @@ from tests.support.scaffolding import (
     seed_session,
     seed_user,
 )
+from winter_fleet.auth_core import Role
+from winter_fleet.foundation.hub_event_types import HubEventType
+from winter_fleet.foundation.registry.internal.overrides import OverrideSet
+from winter_fleet.foundation.registry.internal.recording import RecordingRegistry
+from winter_fleet.hub.api.chunk_frames import ChunkFrameLoader
+from winter_fleet.hub.api.chunk_views import ChunkViewAssembler
+from winter_fleet.hub.auth.internal.session_repository import SessionRepository
+from winter_fleet.hub.domain.chunk.model import ChunkFacts
+from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
+from winter_fleet.hub.domain.kernel.transactions import Transaction
+from winter_fleet.hub.store.internal.chunk_decisions_store import ChunkDecisionsStore
+from winter_fleet.hub.store.internal.chunk_facts_store import ChunkFactsStore
+from winter_fleet.hub.store.internal.chunk_questions_store import ChunkQuestionsStore
+from winter_fleet.hub.store.internal.chunk_record_store import ChunkRecordStore
+from winter_fleet.hub.store.internal.graph_store import GraphStore
 
 
 class _CountingFacts:

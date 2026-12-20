@@ -2,14 +2,14 @@
 
 from __future__ import annotations
 
-from blizzard.auth_core import Role
-from blizzard.hub.auth.models import ProviderIdentity, User
-from blizzard.hub.auth.oauth.provider import OAuthExchangeError
 from tests.support.scaffolding import HubHarness, seed_user
+from winter_fleet.auth_core import Role
+from winter_fleet.hub.auth.models import ProviderIdentity, User
+from winter_fleet.hub.auth.oauth.provider import OAuthExchangeError
 
 
 class FakeOAuthProvider:
-    """A canned :class:`~blizzard.hub.auth.oauth.provider.IOAuthProvider` — resolves a
+    """A canned :class:`~winter_fleet.hub.auth.oauth.provider.IOAuthProvider` — resolves a
     fixed code -> :class:`ProviderIdentity` map; raises :class:`OAuthExchangeError` for
     an unrecognized code."""
 

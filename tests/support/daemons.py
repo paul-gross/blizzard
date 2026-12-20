@@ -9,12 +9,6 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any
 
-from blizzard.foundation.store.migrations import MigrationRunner
-from blizzard.hub import app as hub_app
-from blizzard.hub import runtime as hub_runtime
-from blizzard.runner import app as runner_app
-from blizzard.runner import runtime as runner_runtime
-from blizzard.runner.host_config import HostConfig
 from tests.support.config_inputs import (
     build_hosted_hub_app,
     export_hub_app,
@@ -26,6 +20,12 @@ from tests.support.config_inputs import (
     migrate_hub,
 )
 from tests.support.standalone import hosted_app
+from winter_fleet.foundation.store.migrations import MigrationRunner
+from winter_fleet.hub import app as hub_app
+from winter_fleet.hub import runtime as hub_runtime
+from winter_fleet.runner import app as runner_app
+from winter_fleet.runner import runtime as runner_runtime
+from winter_fleet.runner.host_config import HostConfig
 
 
 @dataclass(frozen=True)

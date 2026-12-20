@@ -6,9 +6,9 @@ from collections.abc import Mapping
 
 import pytest
 
-from blizzard.foundation.config_keys import INTEGER, ConfigKey, ConfigRegistry, ConfigView, Lifetime
-from blizzard.foundation.settings_record.vocabulary import Entry
-from blizzard.runner.settings.seed import SeedPlan, plan_seed
+from winter_fleet.foundation.config_keys import INTEGER, ConfigKey, ConfigRegistry, ConfigView, Lifetime
+from winter_fleet.foundation.settings_record.vocabulary import Entry
+from winter_fleet.runner.settings.seed import SeedPlan, plan_seed
 
 _REGISTRY = ConfigRegistry(
     "demo",

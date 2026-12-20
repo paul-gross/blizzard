@@ -2,7 +2,7 @@
 
 from typing import Protocol, get_type_hints
 
-from blizzard.foundation.registry.interface import Lifetime, Port, Ref, Registry, ScopeClosed, ServiceAbsent, port
+from winter_fleet.foundation.registry.interface import Lifetime, Port, Ref, Registry, ScopeClosed, ServiceAbsent, port
 
 
 class _IRead(Protocol):

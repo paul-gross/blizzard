@@ -9,21 +9,6 @@ from typing import Any
 
 import pytest
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.fact_kinds import ANSWER_DELIVERED
-from blizzard.foundation.leases import LeaseClosureReason
-from blizzard.runner.environments.provider import AcquiredEnvironment
-from blizzard.runner.harness.adapter import WorkerHandle
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.hub.client import HubQuestion
-from blizzard.runner.leases.model import NewLease
-from blizzard.runner.lifecycle.attempt import Attempt
-from blizzard.runner.lifecycle.dormant import DormantSession
-from blizzard.runner.lifecycle.spawn import Spawner
-from blizzard.runner.loop.context import LoopConfig
-from blizzard.runner.throttle.pause import RunnerBrakes
-from blizzard.runner.transcripts.ledger import TranscriptSegmentState
 from tests.support.runner_fakes import (
     FIXTURE_RUNNER_ID,
     FakeHarness,
@@ -39,6 +24,21 @@ from tests.support.runner_fakes import (
 from tests.support.runner_mint import new_mint
 from tests.support.spawn_records import record_spawn_in_unit
 from tests.support.takeover_unit import record_ask_in_unit
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.fact_kinds import ANSWER_DELIVERED
+from winter_fleet.foundation.leases import LeaseClosureReason
+from winter_fleet.runner.environments.provider import AcquiredEnvironment
+from winter_fleet.runner.harness.adapter import WorkerHandle
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.hub.client import HubQuestion
+from winter_fleet.runner.leases.model import NewLease
+from winter_fleet.runner.lifecycle.attempt import Attempt
+from winter_fleet.runner.lifecycle.dormant import DormantSession
+from winter_fleet.runner.lifecycle.spawn import Spawner
+from winter_fleet.runner.loop.context import LoopConfig
+from winter_fleet.runner.throttle.pause import RunnerBrakes
+from winter_fleet.runner.transcripts.ledger import TranscriptSegmentState
 
 _NOW = datetime(2026, 9, 18, 12, 0, 0, tzinfo=UTC)
 _SESSION = SessionReference(CLAUDE_CODE_HARNESS_ID, "sess-a")

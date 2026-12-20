@@ -1,5 +1,5 @@
 """The operator takeover's decisions, pinned by value — plain scopes, leases and chunk views, no
-store, no harness, no clock (``blizzard.runner.lifecycle.takeover``)."""
+store, no harness, no clock (``winter_fleet.runner.lifecycle.takeover``)."""
 
 from __future__ import annotations
 
@@ -10,14 +10,15 @@ from typing import TypedDict, Unpack
 
 import pytest
 
-from blizzard.foundation.chunk_status import ChunkStatus
-from blizzard.runner.environments.repository import EnvBinding
-from blizzard.runner.harness.adapter import IHarnessWorkerLifecycle, WorkerHandle
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.leases.chunk_hold import ChunkHoldFacts
-from blizzard.runner.leases.model import Lease
-from blizzard.runner.lifecycle.model import TakeoverHolds
-from blizzard.runner.lifecycle.takeover import (
+from tests.support.runner_fakes import FakeHarness
+from winter_fleet.foundation.chunk_status import ChunkStatus
+from winter_fleet.runner.environments.repository import EnvBinding
+from winter_fleet.runner.harness.adapter import IHarnessWorkerLifecycle, WorkerHandle
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.leases.chunk_hold import ChunkHoldFacts
+from winter_fleet.runner.leases.model import Lease
+from winter_fleet.runner.lifecycle.model import TakeoverHolds
+from winter_fleet.runner.lifecycle.takeover import (
     TAKEOVER_TRANSITIONS,
     ChunkNotTakeable,
     EscalationCommands,
@@ -38,8 +39,7 @@ from blizzard.runner.lifecycle.takeover import (
     resolve_resume_command,
     takeover_closing,
 )
-from blizzard.runner.node_steps.chunk_state import ChunkState
-from tests.support.runner_fakes import FakeHarness
+from winter_fleet.runner.node_steps.chunk_state import ChunkState
 
 _NOW = datetime(2026, 10, 4, 12, 0, tzinfo=UTC)
 _BINDING = EnvBinding(chunk_id="ch_1", environment_id="e1", workdir="/ws/e1", bound_at=_NOW)

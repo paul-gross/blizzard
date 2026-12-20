@@ -5,10 +5,10 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from blizzard.hub.api.auth import MachineCredentials, RunnerAuth
-from blizzard.hub.process_root import HubProcess
 from tests.support.scaffolding import build_hub, seed_runner
 from tests.support.store_free_process import store_free
+from winter_fleet.hub.api.auth import MachineCredentials, RunnerAuth
+from winter_fleet.hub.process_root import HubProcess
 
 
 @pytest.mark.parametrize("path", ["/api/fleet/summary", "/api/fleet/host"])

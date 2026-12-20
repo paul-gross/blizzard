@@ -8,9 +8,9 @@ from typing import NewType
 
 import pytest
 
-from blizzard.foundation.ids import Id, IdPrefix
-from blizzard.hub.domain.kernel.id_or_slug import Match, MatchedBy, SluggedKind, locate, resolve
-from blizzard.hub.domain.kernel.slugs import DisplayName, Slug
+from winter_fleet.foundation.ids import Id, IdPrefix
+from winter_fleet.hub.domain.kernel.id_or_slug import Match, MatchedBy, SluggedKind, locate, resolve
+from winter_fleet.hub.domain.kernel.slugs import DisplayName, Slug
 
 _AT = datetime(2026, 10, 12, 12, 0, tzinfo=UTC)
 

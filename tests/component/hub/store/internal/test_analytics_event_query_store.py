@@ -11,14 +11,14 @@ from typing import Any, NamedTuple, TypedDict, Unpack
 import pytest
 from sqlalchemy import Engine, insert
 
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.hub.domain.kernel.pagination import MalformedCursor, encode_cursor
-from blizzard.hub.domain.observability.analytics.events import SegmentProvenance, TranscriptEvent
-from blizzard.hub.domain.observability.analytics.queries import EventQueryCriteria
-from blizzard.hub.store import schema as s
-from blizzard.hub.store.internal.analytics_event_query_store import AnalyticsEventQueryStore
-from blizzard.hub.store.internal.transcript_event_store import TranscriptEventStore
 from tests.support.scaffolding import count_rows_read, hub_store_connections, migrated_hub_at, mint_graph, stamp
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.hub.domain.kernel.pagination import MalformedCursor, encode_cursor
+from winter_fleet.hub.domain.observability.analytics.events import SegmentProvenance, TranscriptEvent
+from winter_fleet.hub.domain.observability.analytics.queries import EventQueryCriteria
+from winter_fleet.hub.store import schema as s
+from winter_fleet.hub.store.internal.analytics_event_query_store import AnalyticsEventQueryStore
+from winter_fleet.hub.store.internal.transcript_event_store import TranscriptEventStore
 
 _VERSION = "blizzard-analytics/2"
 _OTHER_VERSION = "blizzard-analytics/1"

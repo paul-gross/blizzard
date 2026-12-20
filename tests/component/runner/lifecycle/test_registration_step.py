@@ -11,24 +11,6 @@ from typing import Any
 import pytest
 from structlog.testing import capture_logs
 
-from blizzard.foundation.clock import FixedClock, SystemClock
-from blizzard.foundation.gate_enforceability import UnenforceableGateReason
-from blizzard.foundation.runner_identity_state import IdentityState
-from blizzard.foundation.settings_record.vocabulary import Change, Entry
-from blizzard.runner.harness.adapter import WorkerHandle
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.harness.registry import HarnessRegistry
-from blizzard.runner.hub.client import BindingDeclaration, RegistrationReply, UnenforceableGate
-from blizzard.runner.hub.identity import RunnerIdentityHolder
-from blizzard.runner.hub.served_projects import ServedProject, ServedProjectsAnswer
-from blizzard.runner.leases.model import NewLease
-from blizzard.runner.lifecycle.registration import Registration
-from blizzard.runner.loop.context import LoopConfig, LoopContext
-from blizzard.runner.loop.steps import Fill, Pull, Reap, Resume
-from blizzard.runner.settings_reader import RunnerSettingsReader
-from blizzard.runner.status.view import RunnerStatusService
-from blizzard.runner.store.internal.settings_store import RunnerSettingsStore
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import TEST_RUNNER_ID, write_minimal_host
 from tests.support.liveness_cutoffs import HUNG_AFTER
@@ -47,6 +29,24 @@ from tests.support.runner_fakes import (
 from tests.support.runner_mint import new_mint
 from tests.support.runner_units import runner_settings_unit, transactions_over
 from tests.support.status_settings import fixed_status_settings
+from winter_fleet.foundation.clock import FixedClock, SystemClock
+from winter_fleet.foundation.gate_enforceability import UnenforceableGateReason
+from winter_fleet.foundation.runner_identity_state import IdentityState
+from winter_fleet.foundation.settings_record.vocabulary import Change, Entry
+from winter_fleet.runner.harness.adapter import WorkerHandle
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.harness.registry import HarnessRegistry
+from winter_fleet.runner.hub.client import BindingDeclaration, RegistrationReply, UnenforceableGate
+from winter_fleet.runner.hub.identity import RunnerIdentityHolder
+from winter_fleet.runner.hub.served_projects import ServedProject, ServedProjectsAnswer
+from winter_fleet.runner.leases.model import NewLease
+from winter_fleet.runner.lifecycle.registration import Registration
+from winter_fleet.runner.loop.context import LoopConfig, LoopContext
+from winter_fleet.runner.loop.steps import Fill, Pull, Reap, Resume
+from winter_fleet.runner.settings_reader import RunnerSettingsReader
+from winter_fleet.runner.status.view import RunnerStatusService
+from winter_fleet.runner.store.internal.settings_store import RunnerSettingsStore
 
 _ANSWERED_AT = datetime(2026, 9, 1, 12, 0, tzinfo=UTC)
 _IDLE_HANDLE = WorkerHandle(session_id="sess-idle", pid=100, process_start_time="start-100", pgid=100)

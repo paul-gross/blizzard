@@ -4,11 +4,11 @@ from datetime import UTC, datetime
 import pytest
 from pydantic import ValidationError
 
-from blizzard.runner.hub.node_steps import completion_of, completion_submission
-from blizzard.runner.hub.outbound import buffered_completion
-from blizzard.runner.hub.outbound_buffer import COMPLETION_KIND, BufferedFact
-from blizzard.runner.node_steps.submissions import Completion
-from blizzard.wire.completion import CompletionSubmission
+from winter_fleet.runner.hub.node_steps import completion_of, completion_submission
+from winter_fleet.runner.hub.outbound import buffered_completion
+from winter_fleet.runner.hub.outbound_buffer import COMPLETION_KIND, BufferedFact
+from winter_fleet.runner.node_steps.submissions import Completion
+from winter_fleet.wire.completion import CompletionSubmission
 
 
 def test_completion_reason_survives_buffer_wire_round_trip() -> None:

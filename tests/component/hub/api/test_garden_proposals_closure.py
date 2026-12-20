@@ -11,13 +11,6 @@ import json
 from datetime import UTC, datetime
 from pathlib import Path
 
-from blizzard.foundation.garden_proposals import GardenProposalOrigin
-from blizzard.foundation.hub_event_types import HubEventType
-from blizzard.hub.domain.garden.findings.model import IReadFindingRepository
-from blizzard.hub.domain.garden.proposals.closure import compose_minted_body
-from blizzard.hub.store import schema as s
-from blizzard.hub.store.internal.finding_store import FindingStore
-from blizzard.hub.store.internal.garden_proposal_store import GardenProposalStore
 from tests.support.scaffolding import (
     HubHarness,
     build_hub,
@@ -26,6 +19,13 @@ from tests.support.scaffolding import (
     hub_store_connections,
     stamp,
 )
+from winter_fleet.foundation.garden_proposals import GardenProposalOrigin
+from winter_fleet.foundation.hub_event_types import HubEventType
+from winter_fleet.hub.domain.garden.findings.model import IReadFindingRepository
+from winter_fleet.hub.domain.garden.proposals.closure import compose_minted_body
+from winter_fleet.hub.store import schema as s
+from winter_fleet.hub.store.internal.finding_store import FindingStore
+from winter_fleet.hub.store.internal.garden_proposal_store import GardenProposalStore
 
 _PROJECT = "proj_test"
 

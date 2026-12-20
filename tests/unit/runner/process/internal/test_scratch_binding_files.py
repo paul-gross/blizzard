@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.runner.process.internal.scratch_binding_files import BINDING_FILENAME, ScratchBindingFiles
+from winter_fleet.runner.process.internal.scratch_binding_files import BINDING_FILENAME, ScratchBindingFiles
 
 
 def test_no_binding_reads_as_none_and_creates_the_data_directory(tmp_path: Path) -> None:

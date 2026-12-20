@@ -7,9 +7,9 @@ import json
 import httpx2
 import pytest
 
-from blizzard.hub.cli import hub as hub_group
 from tests.support.transcript_bodies import content_body, index_body
 from tests.support.worker_http import Bound, bind_transport
+from winter_fleet.hub.cli import hub as hub_group
 
 _ENV = {"BZ_HUB_URL": "http://hub.local:8421"}
 

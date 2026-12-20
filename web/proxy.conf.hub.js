@@ -2,7 +2,7 @@
  * Dev-server proxy for the hub board (`ng serve hub`).
  *
  * The generated hub client carries an empty baseUrl (fleet/src/lib/api/hub/client.gen.ts),
- * so the board issues same-origin `/api/*` requests. Under `blizzard hub host` that is the
+ * so the board issues same-origin `/api/*` requests. Under `winter-fleet hub host` that is the
  * daemon's own origin — it serves the built bundle beside its API (foundation/web.py). Under
  * the dev server there is no API on the origin, so `/api` is proxied to the hub daemon here.
  *

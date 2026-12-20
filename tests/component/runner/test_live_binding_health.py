@@ -7,16 +7,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-import blizzard.runner.composition as composition
-from blizzard.foundation.clock import SystemClock
-from blizzard.foundation.settings_record.vocabulary import Change
-from blizzard.runner.app import build_hosted_app
-from blizzard.runner.harness.harness_set import HarnessSets
-from blizzard.runner.harness.registry import IHarnessKnownRegistry
-from blizzard.runner.hub.identity import RunnerIdentity
-from blizzard.runner.settings_reader import RunnerSettingsReader
-from blizzard.runner.store.internal.identity_store import RunnerIdentityStore
-from blizzard.runner.stores import RunnerStores
+import winter_fleet.runner.composition as composition
 from tests.support import composed_host
 from tests.support.composed_host import host_runners, runner_child, runner_get
 from tests.support.config_inputs import load_host_config
@@ -26,6 +17,15 @@ from tests.support.hub_tokens import seal_runner_token
 from tests.support.loop_roots import stepper_of
 from tests.support.runner_fakes import make_store
 from tests.support.runner_units import runner_settings_unit
+from winter_fleet.foundation.clock import SystemClock
+from winter_fleet.foundation.settings_record.vocabulary import Change
+from winter_fleet.runner.app import build_hosted_app
+from winter_fleet.runner.harness.harness_set import HarnessSets
+from winter_fleet.runner.harness.registry import IHarnessKnownRegistry
+from winter_fleet.runner.hub.identity import RunnerIdentity
+from winter_fleet.runner.settings_reader import RunnerSettingsReader
+from winter_fleet.runner.store.internal.identity_store import RunnerIdentityStore
+from winter_fleet.runner.stores import RunnerStores
 
 
 def test_binding_change_rebuilds_health_probes_at_new_workspace_root(

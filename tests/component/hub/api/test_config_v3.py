@@ -11,15 +11,15 @@ from typing import Any
 import pytest
 import sqlalchemy as sa
 
-from blizzard.hub.store import schema as s
-from blizzard.wire.config import (
+from tests.support.scaffolding import HubHarness, build_hub, hub_scoped
+from winter_fleet.hub.store import schema as s
+from winter_fleet.wire.config import (
     CONFIG_DOCUMENT_INVALID,
     ConfigDocumentV3,
     CredentialEntry,
     ForgeEntry,
     RepositoryEntryV3,
 )
-from tests.support.scaffolding import HubHarness, build_hub, hub_scoped
 
 _FORGE = {
     "slug": "enterprise",

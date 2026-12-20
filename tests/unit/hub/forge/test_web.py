@@ -7,10 +7,10 @@ from datetime import UTC, datetime
 
 import pytest
 
-from blizzard.hub.domain.config.credential_naming import CredentialId
-from blizzard.hub.domain.config.forges import ConfiguredForge, ForgeFields, ForgeId
-from blizzard.hub.domain.config.repositories import RepositoryFields
-from blizzard.hub.forge.web import web_links, web_origin
+from winter_fleet.hub.domain.config.credential_naming import CredentialId
+from winter_fleet.hub.domain.config.forges import ConfiguredForge, ForgeFields, ForgeId
+from winter_fleet.hub.domain.config.repositories import RepositoryFields
+from winter_fleet.hub.forge.web import web_links, web_origin
 
 
 @pytest.mark.parametrize(

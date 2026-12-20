@@ -10,20 +10,20 @@ from typing import TypedDict, Unpack
 
 import pytest
 
-from blizzard.foundation.tokens import TokenHash
-from blizzard.runner.environments.repository import EnvBinding
-from blizzard.runner.leases.activity import (
+from tests.support.liveness_cutoffs import HUNG_AFTER, NO_PROGRESS_AFTER
+from winter_fleet.foundation.tokens import TokenHash
+from winter_fleet.runner.environments.repository import EnvBinding
+from winter_fleet.runner.leases.activity import (
     LeaseActivity,
     Liveness,
     progress_anchor,
     warns_no_progress,
 )
-from blizzard.runner.leases.execution_observation import WarnedStall
-from blizzard.runner.leases.lease_auth import LeaseToken, LeaseTokenRejected
-from blizzard.runner.leases.liveness import ExecutionEvidence, LeaseLivenessFacts
-from blizzard.runner.leases.model import Lease
-from blizzard.runner.leases.worker_lease import WORKER_VERBS, WorkerLease, WorkerLeaseStanding, WorkerVerb
-from tests.support.liveness_cutoffs import HUNG_AFTER, NO_PROGRESS_AFTER
+from winter_fleet.runner.leases.execution_observation import WarnedStall
+from winter_fleet.runner.leases.lease_auth import LeaseToken, LeaseTokenRejected
+from winter_fleet.runner.leases.liveness import ExecutionEvidence, LeaseLivenessFacts
+from winter_fleet.runner.leases.model import Lease
+from winter_fleet.runner.leases.worker_lease import WORKER_VERBS, WorkerLease, WorkerLeaseStanding, WorkerVerb
 
 _MINT = datetime(2026, 7, 1, 12, 0, tzinfo=UTC)
 

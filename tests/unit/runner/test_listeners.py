@@ -13,8 +13,8 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.runner.config import RunnerConfig
-from blizzard.runner.listeners import SOCKET_MODE, ListenerError, Listeners, Uds
+from winter_fleet.runner.config import RunnerConfig
+from winter_fleet.runner.listeners import SOCKET_MODE, ListenerError, Listeners, Uds
 
 
 def _config(tmp_path: Path) -> RunnerConfig:

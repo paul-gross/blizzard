@@ -8,9 +8,9 @@ from datetime import UTC, datetime
 
 import pytest
 
-from blizzard.hub.domain.config.changes import ChangeContext, Door
-from blizzard.hub.domain.config.errors import ConfigFieldError
-from blizzard.hub.domain.config.forges import (
+from winter_fleet.hub.domain.config.changes import ChangeContext, Door
+from winter_fleet.hub.domain.config.errors import ConfigFieldError
+from winter_fleet.hub.domain.config.forges import (
     DEFAULT_ATTEMPT_TIMEOUT_SECONDS,
     DEFAULT_RETRY_DELAYS_SECONDS,
     ConfiguredForge,

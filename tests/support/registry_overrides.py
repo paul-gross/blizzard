@@ -10,18 +10,18 @@ from collections.abc import Callable, Mapping, Sequence
 from datetime import timedelta
 from typing import Any, get_args
 
-from blizzard.foundation.flags import Flags
-from blizzard.foundation.registry.interface import Ref
-from blizzard.foundation.registry.internal.overrides import OverrideSet
-from blizzard.foundation.registry.internal.recording import OWNING, RecordingRegistry
-from blizzard.hub.auth.oauth.registry import IOAuthProviderRegistry
-from blizzard.hub.delivery.action_loop import ActionLoop
-from blizzard.hub.delivery.action_pass import ActionPassDriver
-from blizzard.hub.domain.observability.analytics.extraction import ITurnEventExtractor, TurnEventExtractors
-from blizzard.hub.forge.readiness import ICredentialProbe
-from blizzard.hub.forge.registry import ForgeRegistry
-from blizzard.hub.work_sources.source import IWorkSourceRegistry
-from blizzard.runner.host_config import BuiltRunner
+from winter_fleet.foundation.flags import Flags
+from winter_fleet.foundation.registry.interface import Ref
+from winter_fleet.foundation.registry.internal.overrides import OverrideSet
+from winter_fleet.foundation.registry.internal.recording import OWNING, RecordingRegistry
+from winter_fleet.hub.auth.oauth.registry import IOAuthProviderRegistry
+from winter_fleet.hub.delivery.action_loop import ActionLoop
+from winter_fleet.hub.delivery.action_pass import ActionPassDriver
+from winter_fleet.hub.domain.observability.analytics.extraction import ITurnEventExtractor, TurnEventExtractors
+from winter_fleet.hub.forge.readiness import ICredentialProbe
+from winter_fleet.hub.forge.registry import ForgeRegistry
+from winter_fleet.hub.work_sources.source import IWorkSourceRegistry
+from winter_fleet.runner.host_config import BuiltRunner
 
 #: Builds a tenant's forge registry from the tenant scope's registered collaborators, named by annotation.
 type ForgeRegistryBuild = Callable[..., ForgeRegistry]

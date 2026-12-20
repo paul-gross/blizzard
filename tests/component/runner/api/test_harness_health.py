@@ -13,29 +13,29 @@ from concurrent.futures import Executor
 from datetime import UTC, datetime
 from pathlib import Path
 
-from blizzard.foundation.clock import FixedClock, SystemMonotonicClock
-from blizzard.runner.config import RunnerConfig
-from blizzard.runner.harness.claude_code.adapter import ClaudeCodeAdapter
-from blizzard.runner.harness.claude_code.health import (
-    ADMITTED_CLAUDE_CODE_RANGE_DISPLAY,
-    ClaudeCodeHealthProbe,
-)
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID, ClaudeCodeSection
-from blizzard.runner.harness.health import DeclaredDegradation
-from blizzard.runner.harness.health_cache import HarnessHealthCache, IReadHarnessHealth
-from blizzard.runner.harness.internal.committed_corpus import CommittedCorpus
-from blizzard.runner.harness.internal.process_launcher import ProcessLauncher
-from blizzard.runner.harness.opencode.adapter import OpenCodeAdapter
-from blizzard.runner.harness.opencode.compatibility.probe import ADMITTED_OPENCODE_RANGE_DISPLAY
-from blizzard.runner.harness.opencode.health import OpenCodeHealthProbe
-from blizzard.runner.harness.opencode.section import OPENCODE_HARNESS_ID, OpenCodeSection
-from blizzard.runner.harness.registry import HarnessBinding, HarnessRegistry, IHarnessRegistry
-from blizzard.runner.process.child_env import AllowlistedEnv
-from blizzard.runner.process.internal.linux_process_probe import LinuxProcessProbe
 from tests.support.child_launch import CHILDREN, version_probe
 from tests.support.config_inputs import create_runner_app
 from tests.support.harness_sections import claude_code, opencode, sections
 from tests.support.runner_client import runner_client
+from winter_fleet.foundation.clock import FixedClock, SystemMonotonicClock
+from winter_fleet.runner.config import RunnerConfig
+from winter_fleet.runner.harness.claude_code.adapter import ClaudeCodeAdapter
+from winter_fleet.runner.harness.claude_code.health import (
+    ADMITTED_CLAUDE_CODE_RANGE_DISPLAY,
+    ClaudeCodeHealthProbe,
+)
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID, ClaudeCodeSection
+from winter_fleet.runner.harness.health import DeclaredDegradation
+from winter_fleet.runner.harness.health_cache import HarnessHealthCache, IReadHarnessHealth
+from winter_fleet.runner.harness.internal.committed_corpus import CommittedCorpus
+from winter_fleet.runner.harness.internal.process_launcher import ProcessLauncher
+from winter_fleet.runner.harness.opencode.adapter import OpenCodeAdapter
+from winter_fleet.runner.harness.opencode.compatibility.probe import ADMITTED_OPENCODE_RANGE_DISPLAY
+from winter_fleet.runner.harness.opencode.health import OpenCodeHealthProbe
+from winter_fleet.runner.harness.opencode.section import OPENCODE_HARNESS_ID, OpenCodeSection
+from winter_fleet.runner.harness.registry import HarnessBinding, HarnessRegistry, IHarnessRegistry
+from winter_fleet.runner.process.child_env import AllowlistedEnv
+from winter_fleet.runner.process.internal.linux_process_probe import LinuxProcessProbe
 
 
 class _HealthyWithDegradationProbe:

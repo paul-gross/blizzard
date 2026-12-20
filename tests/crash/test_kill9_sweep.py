@@ -24,31 +24,6 @@ import httpx2
 import pytest
 from sqlalchemy import Engine, Row, insert, select, update
 
-from blizzard.foundation.clock import SystemClock
-from blizzard.foundation.node_steps import Executor
-from blizzard.foundation.runner_token_names import HOST_TOKEN_VARIABLE
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.foundation.tokens import TokenHash
-from blizzard.hub.config_defaults import DEFAULT_SWEEP_INTERVALS
-from blizzard.hub.domain.sweeps.names import SweepName
-from blizzard.hub.domain.tenancy.teardown import DRAIN_BATCH_ROWS
-from blizzard.hub.store import schema as hub_schema
-from blizzard.hub.store.scoped import is_tenant_owned
-from blizzard.hub.tenancy import TenantId
-from blizzard.runner.environments.internal.basic_provider import BasicWorkspaceProvider
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.harness.opencode.section import OPENCODE_HARNESS_ID
-from blizzard.runner.host_layout import HostLayout
-from blizzard.runner.hub.internal.http_hub import HttpHostHubClient
-from blizzard.runner.hub.outbound import COMPLETION_KIND
-from blizzard.runner.hub.sealed_tokens import StoredTokenState
-from blizzard.runner.hub.token_file import assigned_token
-from blizzard.runner.leases.model import NewLease
-from blizzard.runner.process.internal.linux_process_probe import LinuxProcessProbe
-from blizzard.runner.store import schema as runner_schema
-from blizzard.runner.store.wiring import build_host_stores
-from blizzard.runner.throttle.settings import HoldOrRelease, ThrottleSettings, UtilizationSettings
 from tests.crash.flow_graph import landing_graph_yaml
 from tests.crash.opencode2 import Service, await_path, await_true, commit_and_declare, ingest, judge, once, script
 from tests.crash.opencode2 import graph_yaml as opencode2_graph_yaml
@@ -117,7 +92,7 @@ from tests.support.runner_fakes import (
     runner_store_errors,
 )
 from tests.support.runner_ingest import RUNNER_TABLES, contents, invariant_violations, seed_runner
-from tests.support.runner_join import RUNNER_BIN, runner_spawn_env
+from tests.support.runner_join import LIVE_RUNNER_COMMAND, RUNNER_COMMAND, runner_spawn_env
 from tests.support.runner_mint import new_mint
 from tests.support.scaffolding import (
     create_repositories,
@@ -128,6 +103,31 @@ from tests.support.scaffolding import (
     seed_drainable_history,
 )
 from tests.support.takeover_unit import record_ask_in_unit
+from winter_fleet.foundation.clock import SystemClock
+from winter_fleet.foundation.node_steps import Executor
+from winter_fleet.foundation.runner_token_names import HOST_TOKEN_VARIABLE
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.foundation.tokens import TokenHash
+from winter_fleet.hub.config_defaults import DEFAULT_SWEEP_INTERVALS
+from winter_fleet.hub.domain.sweeps.names import SweepName
+from winter_fleet.hub.domain.tenancy.teardown import DRAIN_BATCH_ROWS
+from winter_fleet.hub.store import schema as hub_schema
+from winter_fleet.hub.store.scoped import is_tenant_owned
+from winter_fleet.hub.tenancy import TenantId
+from winter_fleet.runner.environments.internal.basic_provider import BasicWorkspaceProvider
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.harness.opencode.section import OPENCODE_HARNESS_ID
+from winter_fleet.runner.host_layout import HostLayout
+from winter_fleet.runner.hub.internal.http_hub import HttpHostHubClient
+from winter_fleet.runner.hub.outbound import COMPLETION_KIND
+from winter_fleet.runner.hub.sealed_tokens import StoredTokenState
+from winter_fleet.runner.hub.token_file import assigned_token
+from winter_fleet.runner.leases.model import NewLease
+from winter_fleet.runner.process.internal.linux_process_probe import LinuxProcessProbe
+from winter_fleet.runner.store import schema as runner_schema
+from winter_fleet.runner.store.wiring import build_host_stores
+from winter_fleet.runner.throttle.settings import HoldOrRelease, ThrottleSettings, UtilizationSettings
 
 pytestmark = pytest.mark.crash_sweep
 
@@ -215,7 +215,7 @@ _EGRESS_POINTS = [p for p in _ALL_POINTS if p.startswith("egress.")]
 # `teardown.*` fires inside the HUB's tenant deletion — after its close, between drain batches, and after its drain.
 # Swept by `test_kill9_at_teardown_crash_point`.
 _TEARDOWN_POINTS = [p for p in _ALL_POINTS if p.startswith("teardown.")]
-# `ingest.*` fires inside `blizzard runner ingest`, between its store copy, its configuration edits and its removal
+# `ingest.*` fires inside `winter-fleet runner ingest`, between its store copy, its configuration edits and its removal
 # from the source.
 _INGEST_POINTS = [p for p in _ALL_POINTS if p.startswith("ingest.")]
 # `hostrunner.*` fires inside a running host's add or retire of one of its runners, between the hub's answer, the
@@ -2173,7 +2173,7 @@ def test_kill9_at_crash_point_under_opencode(
     hub_dir, runner_dir = tmp_path / "hub", tmp_path / "runner"
     base = git_bare(crash_env.origins / "toy-api.git", "rev-parse", "main")
 
-    # Every named point here fires in the RUNNER's loop (`src/blizzard/runner/lifecycle/`), never the hub.
+    # Every named point here fires in the RUNNER's loop (`src/winter_fleet/runner/lifecycle/`), never the hub.
     hub_proc = start_hub(hub_dir, forge_url=crash_env.forge_url, crash_point=None)
     runner_proc = None
     hub = httpx2.Client(base_url=daemon_url(hub_dir), timeout=30.0)
@@ -4172,8 +4172,8 @@ _TRACE_SWEEP_SECONDS = 1
 def _scaffold_traced_hub(hub_dir: Path) -> None:
     """Scaffold the hub with no configured work source and the trace sweep tuned to a fast,
     zero-settle cadence — its ``[tracing]`` knobs set before the hub ever starts."""
-    hub_bin = str(Path(sys.executable).parent / "blizzard-hub")
-    subprocess.run([hub_bin, "init", str(hub_dir)], check=True, capture_output=True, text=True)
+    service_bin = str(Path(sys.executable).parent / "winter-fleet")
+    subprocess.run([service_bin, "hub", "init", str(hub_dir)], check=True, capture_output=True, text=True)
     toml = hub_dir / "blizzard-hub.toml"
     text = toml.read_text()
     for commented, live in (
@@ -4288,8 +4288,8 @@ _EGRESS_SWEEP_SECONDS = 1
 
 def _scaffold_egress_hub(hub_dir: Path, directory: Path) -> None:
     """Scaffold the hub with no work source and the egress sweep on a fast, zero-settle cadence."""
-    hub_bin = str(Path(sys.executable).parent / "blizzard-hub")
-    subprocess.run([hub_bin, "init", str(hub_dir)], check=True, capture_output=True, text=True)
+    service_bin = str(Path(sys.executable).parent / "winter-fleet")
+    subprocess.run([service_bin, "hub", "init", str(hub_dir)], check=True, capture_output=True, text=True)
     directory.mkdir()
     toml = hub_dir / "blizzard-hub.toml"
     head, marker, tail = toml.read_text().partition("[egress]\n")
@@ -4771,18 +4771,20 @@ def test_kill9_at_teardown_crash_point(crash_env: CrashEnv, tmp_path: Path, poin
         terminate(hub_proc)
 
 
-# --- Ingest — `blizzard runner ingest` moves a runner between two hosts registered at one hub ---
+# --- Ingest — `winter-fleet runner ingest` moves a runner between two hosts registered at one hub ---
 
 _INGEST_MOVING = "r2"
 _INGEST_WORKSPACE = "ws-there"
 
 
-def _runner_cli(hub_url: str, *args: str, crash_point: str | None = None) -> subprocess.CompletedProcess[str]:
+def _runner_cli(
+    hub_url: str, *args: str, crash_point: str | None = None, command: tuple[str, ...] = RUNNER_COMMAND
+) -> subprocess.CompletedProcess[str]:
     env = runner_spawn_env(hub_url)
     if crash_point is not None:
         env[ENV_CRASH_FENCE] = "1"
         env[ENV_CRASH_POINT] = crash_point
-    return subprocess.run([str(RUNNER_BIN), *args], capture_output=True, text=True, env=env, check=False, timeout=120)
+    return subprocess.run([*command, *args], capture_output=True, text=True, env=env, check=False, timeout=120)
 
 
 def _cli_ok(hub_url: str, *args: str) -> subprocess.CompletedProcess[str]:
@@ -4877,7 +4879,7 @@ def _expected_ingest(moving: dict[str, list[dict[str, Any]]]) -> dict[str, list[
 
 @pytest.mark.parametrize("point", _INGEST_SWEEP)
 def test_kill9_at_ingest_crash_point(crash_env: CrashEnv, tmp_path: Path, point: str) -> None:
-    """A ``kill -9`` of ``blizzard runner ingest`` after it copied the runner's rows and sealed its token, or after
+    """A ``kill -9`` of ``winter-fleet runner ingest`` after it copied the runner's rows and sealed its token, or after
     it moved the runner's configuration, is completed by an unarmed re-run: the end state is the one an uninterrupted ingest
     leaves, and both stores hold their invariants at every step."""
     hub_dir = tmp_path / "hub"
@@ -5009,7 +5011,7 @@ def test_kill9_at_hostrunner_crash_point(crash_env: CrashEnv, tmp_path: Path, po
         else:
             _await_listed(host_url, {first.name: "serving"}, why="before the add")
             verb = ("add", _HOSTRUNNER_ADDED, "--project", "default")
-        _runner_cli(hub_url, *verb, "--dir", str(runner_dir))
+        _runner_cli(hub_url, *verb, "--dir", str(runner_dir), command=LIVE_RUNNER_COMMAND)
         assert wait_death(proc) == -9, f"the armed host did not die at {point}"
         _assert_hosting_invariants(runner_dir, hub_dir, when=f"at the kill at {point}")
         active, retired, sealed = _hosting(runner_dir)

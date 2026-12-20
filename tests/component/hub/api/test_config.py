@@ -12,23 +12,6 @@ import httpx2
 import pytest
 from sqlalchemy import Connection
 
-from blizzard.auth_core import Role
-from blizzard.hub.api.user_names import user_names
-from blizzard.hub.auth.users import IReadUserRepository
-from blizzard.hub.domain.config.changes import ChangeContext, Door
-from blizzard.hub.domain.config.credential_naming import credential_lock
-from blizzard.hub.store.internal import repository_record_store, work_source_record_store
-from blizzard.hub.store.internal.credential_record_store import CredentialRecordStore
-from blizzard.hub.store.internal.former_slugs import SlugTables
-from blizzard.hub.store.transactions import HubTransactions
-from blizzard.wire.config import (
-    CONFIG_APPLY_CONFLICT,
-    CONFIG_DOCUMENT_INVALID,
-    CONFIG_MEDIA_TYPE_UNSUPPORTED,
-    ConfigApplyConflictProblem,
-    ConfigDocumentInvalidProblem,
-    ConfigMediaTypeUnsupportedProblem,
-)
 from tests.support.refusal_observation import app_spec, declared_refusal_mismatches
 from tests.support.scaffolding import (
     HubHarness,
@@ -37,6 +20,23 @@ from tests.support.scaffolding import (
     retire_credential,
     seed_session,
     seed_user,
+)
+from winter_fleet.auth_core import Role
+from winter_fleet.hub.api.user_names import user_names
+from winter_fleet.hub.auth.users import IReadUserRepository
+from winter_fleet.hub.domain.config.changes import ChangeContext, Door
+from winter_fleet.hub.domain.config.credential_naming import credential_lock
+from winter_fleet.hub.store.internal import repository_record_store, work_source_record_store
+from winter_fleet.hub.store.internal.credential_record_store import CredentialRecordStore
+from winter_fleet.hub.store.internal.former_slugs import SlugTables
+from winter_fleet.hub.store.transactions import HubTransactions
+from winter_fleet.wire.config import (
+    CONFIG_APPLY_CONFLICT,
+    CONFIG_DOCUMENT_INVALID,
+    CONFIG_MEDIA_TYPE_UNSUPPORTED,
+    ConfigApplyConflictProblem,
+    ConfigDocumentInvalidProblem,
+    ConfigMediaTypeUnsupportedProblem,
 )
 
 _SENTINEL = "tok-planted-840"

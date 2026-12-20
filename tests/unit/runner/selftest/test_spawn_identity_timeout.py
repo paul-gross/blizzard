@@ -6,13 +6,13 @@ from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
 
-from blizzard.foundation.clock import ManualMonotonicClock
-from blizzard.runner.config_keys import HOST_REGISTRY
-from blizzard.runner.harness.adapter import WorkerHandle
-from blizzard.runner.lifecycle.judgement.internal.elicitation_files import ElicitationFiles
-from blizzard.runner.selftest.checks import Scratch, Spawn
-from blizzard.runner.selftest.scratch_git import ScratchRepo
 from tests.support.runner_fakes import FakeHarness, FakeProbe
+from winter_fleet.foundation.clock import ManualMonotonicClock
+from winter_fleet.runner.config_keys import HOST_REGISTRY
+from winter_fleet.runner.harness.adapter import WorkerHandle
+from winter_fleet.runner.lifecycle.judgement.internal.elicitation_files import ElicitationFiles
+from winter_fleet.runner.selftest.checks import Scratch, Spawn
+from winter_fleet.runner.selftest.scratch_git import ScratchRepo
 
 
 class _UnusedScratchGit:

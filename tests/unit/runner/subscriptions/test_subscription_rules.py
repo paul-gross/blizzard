@@ -5,8 +5,8 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 
-from blizzard.runner.subscriptions.credential_renewer import renewal_due
-from blizzard.runner.subscriptions.subscription_sampler import (
+from winter_fleet.runner.subscriptions.credential_renewer import renewal_due
+from winter_fleet.runner.subscriptions.subscription_sampler import (
     ExternalSubscriptionUsageWindow,
     credential_lapsed,
     sample_due,

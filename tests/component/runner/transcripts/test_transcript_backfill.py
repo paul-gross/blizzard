@@ -11,16 +11,6 @@ from typing import Any
 
 import pytest
 
-from blizzard.runner.environments.workspaces import WorkspaceEntry, WorkspaceRegistry
-from blizzard.runner.harness.adapter import WorkerHandle
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.harness.registry import HarnessBinding, HarnessRegistry
-from blizzard.runner.harness.transcript import NormalizedTurn, TranscriptBatch, TranscriptPosition
-from blizzard.runner.leases.model import NewLease
-from blizzard.runner.loop.context import LoopConfig, LoopContext
-from blizzard.runner.transcripts.transcript_backfill import TranscriptBackfill, TranscriptReshipError
-from blizzard.runner.transcripts.transcript_pump import MAX_BUFFERED_BYTES, TranscriptPump
 from tests.support.runner_fakes import (
     FIXTURE_RUNNER_ID,
     FakeHarness,
@@ -38,6 +28,16 @@ from tests.support.runner_fakes import (
 from tests.support.runner_mint import new_mint
 from tests.support.scaffolding import capture_statements, count_queries
 from tests.support.spawn_records import record_closure_in_unit, record_spawn_in_unit
+from winter_fleet.runner.environments.workspaces import WorkspaceEntry, WorkspaceRegistry
+from winter_fleet.runner.harness.adapter import WorkerHandle
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.harness.registry import HarnessBinding, HarnessRegistry
+from winter_fleet.runner.harness.transcript import NormalizedTurn, TranscriptBatch, TranscriptPosition
+from winter_fleet.runner.leases.model import NewLease
+from winter_fleet.runner.loop.context import LoopConfig, LoopContext
+from winter_fleet.runner.transcripts.transcript_backfill import TranscriptBackfill, TranscriptReshipError
+from winter_fleet.runner.transcripts.transcript_pump import MAX_BUFFERED_BYTES, TranscriptPump
 
 _NOW = datetime(2026, 8, 10, 12, 0, 0, tzinfo=UTC)
 

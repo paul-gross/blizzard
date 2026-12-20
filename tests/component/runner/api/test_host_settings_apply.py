@@ -10,26 +10,26 @@ from typing import Any, cast
 import pytest
 from fastapi.testclient import TestClient
 
-from blizzard.foundation.clock import SystemClock
-from blizzard.foundation.settings_record.vocabulary import Entry
-from blizzard.foundation.toml_emit import toml_document
-from blizzard.runner.api.settings import SettingsProblem
-from blizzard.runner.app import HostedApp, build_hosted_app
-from blizzard.runner.composition import HostProcess, ServedApplyTargets
-from blizzard.runner.config_table import decode_host_text
-from blizzard.runner.host_config import RunnerEntry
-from blizzard.runner.hub.identity import RunnerIdentity
-from blizzard.runner.loop.wake import WakeSignals
-from blizzard.runner.store.internal.identity_store import RunnerIdentityStore
-from blizzard.runner.store.internal.settings_store import RunnerSettingsStore
-from blizzard.runner.stores import HostStores, RunnerStores
-from blizzard.runner.transactions import IHostTransactions
 from tests.support.composed_host import config_of, host_get, host_runners, open_host, runner_get, settings_application
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import TEST_RUNNER_ID, TEST_WORKSPACE_ID, write_minimal_host
 from tests.support.host_seed import seed_host, seed_runners
 from tests.support.hub_tokens import seal_runner_token
 from tests.support.runner_fakes import make_store
+from winter_fleet.foundation.clock import SystemClock
+from winter_fleet.foundation.settings_record.vocabulary import Entry
+from winter_fleet.foundation.toml_emit import toml_document
+from winter_fleet.runner.api.settings import SettingsProblem
+from winter_fleet.runner.app import HostedApp, build_hosted_app
+from winter_fleet.runner.composition import HostProcess, ServedApplyTargets
+from winter_fleet.runner.config_table import decode_host_text
+from winter_fleet.runner.host_config import RunnerEntry
+from winter_fleet.runner.hub.identity import RunnerIdentity
+from winter_fleet.runner.loop.wake import WakeSignals
+from winter_fleet.runner.store.internal.identity_store import RunnerIdentityStore
+from winter_fleet.runner.store.internal.settings_store import RunnerSettingsStore
+from winter_fleet.runner.stores import HostStores, RunnerStores
+from winter_fleet.runner.transactions import IHostTransactions
 
 _APPLY = "/api/host/settings/apply"
 _EXPORT = "/api/host/settings/export"

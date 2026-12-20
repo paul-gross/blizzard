@@ -6,8 +6,8 @@ from datetime import UTC, datetime
 
 import pytest
 
-from blizzard.hub.domain.config import secret_lifecycle
-from blizzard.hub.domain.config.changes import (
+from winter_fleet.hub.domain.config import secret_lifecycle
+from winter_fleet.hub.domain.config.changes import (
     FIELDED_RECORD_TRANSITIONS,
     SECRET_TRANSITIONS,
     ChangeContext,
@@ -19,17 +19,17 @@ from blizzard.hub.domain.config.changes import (
     RecordState,
     Verdict,
 )
-from blizzard.hub.domain.config.credential_naming import CredentialId
-from blizzard.hub.domain.config.errors import ConfigFieldError, ConfigRevisionConflict
-from blizzard.hub.domain.config.forges import ForgeId
-from blizzard.hub.domain.config.repositories import (
+from winter_fleet.hub.domain.config.credential_naming import CredentialId
+from winter_fleet.hub.domain.config.errors import ConfigFieldError, ConfigRevisionConflict
+from winter_fleet.hub.domain.config.forges import ForgeId
+from winter_fleet.hub.domain.config.repositories import (
     ConfiguredRepository,
     RepositoryEdit,
     RepositoryFields,
     RepositoryId,
 )
-from blizzard.hub.domain.config.secrets import SecretMetadata, SecretName, SecretRetired, SecretRevisionConflict
-from blizzard.hub.domain.config.work_sources import (
+from winter_fleet.hub.domain.config.secrets import SecretMetadata, SecretName, SecretRetired, SecretRevisionConflict
+from winter_fleet.hub.domain.config.work_sources import (
     BuiltInWorkSource,
     ConfiguredWorkSource,
     WorkSourceEdit,

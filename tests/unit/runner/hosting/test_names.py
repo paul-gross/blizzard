@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from blizzard.runner.hosting.names import hosted_name
+from winter_fleet.runner.hosting.names import hosted_name
 
 
 @pytest.mark.parametrize(

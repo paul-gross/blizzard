@@ -4,12 +4,12 @@ import json
 
 import pytest
 
-from blizzard.foundation.node_steps import ApplyOutcome
-from blizzard.runner.hub.node_steps import apply_reply_of
-from blizzard.wire.envelope import ApplyResponse
 from tests.service.wire.shell import drive, seed_shell
 from tests.support.mock_fleet import mock_hub, mock_runner, require_mock_fleet, service_gate
 from tests.support.scaffolding import url_of
+from winter_fleet.foundation.node_steps import ApplyOutcome
+from winter_fleet.runner.hub.node_steps import apply_reply_of
+from winter_fleet.wire.envelope import ApplyResponse
 
 pytestmark = [pytest.mark.service, service_gate]
 

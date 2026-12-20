@@ -33,7 +33,7 @@ def scan_test_tree(root: Path, pattern: str) -> list[Path]:
 def audited_roots() -> tuple[Path, ...]:
     """The test code the repo-read guard audits: ``tests/`` and the store-migration tests beside the shipped revisions."""
     root = repo_root()
-    colocated = (root / "src" / "blizzard" / component / "store" / "migrations" / "tests" for component in _STORES)
+    colocated = (root / "src" / "winter_fleet" / component / "store" / "migrations" / "tests" for component in _STORES)
     return (root / "tests", *colocated)
 
 

@@ -10,21 +10,21 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.flags import FlagRegistry
-from blizzard.foundation.settings_record.vocabulary import Change
-from blizzard.hub.app import Sweep
-from blizzard.hub.composition import build_hub_settings
-from blizzard.hub.config_keys import HUB_REGISTRY
-from blizzard.hub.domain.chunk.model import WorkItemCloseOutcome
-from blizzard.hub.domain.sweeps.names import SweepName
-from blizzard.hub.domain.work_items.closure import CloseDrainSweep
-from blizzard.hub.process_root import HubProcess
-from blizzard.hub.settings.footing import HubSettingsFooting
-from blizzard.hub.settings.pass_config import bind_pass_config
-from blizzard.hub.settings.source import HubConfigSource
 from tests.support.scaffolding import build_hub, default_tenant, hub_level_connections
 from tests.support.tenant_sweeps import landed_hub_ref
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.flags import FlagRegistry
+from winter_fleet.foundation.settings_record.vocabulary import Change
+from winter_fleet.hub.app import Sweep
+from winter_fleet.hub.composition import build_hub_settings
+from winter_fleet.hub.config_keys import HUB_REGISTRY
+from winter_fleet.hub.domain.chunk.model import WorkItemCloseOutcome
+from winter_fleet.hub.domain.sweeps.names import SweepName
+from winter_fleet.hub.domain.work_items.closure import CloseDrainSweep
+from winter_fleet.hub.process_root import HubProcess
+from winter_fleet.hub.settings.footing import HubSettingsFooting
+from winter_fleet.hub.settings.pass_config import bind_pass_config
+from winter_fleet.hub.settings.source import HubConfigSource
 
 
 def test_close_retry_base_changes_only_at_the_next_entry(tmp_path: Path) -> None:

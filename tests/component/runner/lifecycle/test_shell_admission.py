@@ -4,13 +4,6 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.runner.environments.internal.basic_provider import BasicWorkspaceProvider
-from blizzard.runner.environments.internal.winter_provider import WinterWorkspaceProvider
-from blizzard.runner.environments.workspaces import WorkspaceEntry, WorkspaceRegistry
-from blizzard.runner.harness.adapter import WorkerHandle
-from blizzard.runner.hub.client import ClaimConflict, QueueEntry, RouteClaimOutcome
-from blizzard.runner.lifecycle.fill import BindingFill
-from blizzard.runner.lifecycle.registration import Registration, shell_capable
 from tests.support.child_launch import CHECKS, env_git, inspection
 from tests.support.runner_fakes import (
     FakeHarness,
@@ -21,6 +14,13 @@ from tests.support.runner_fakes import (
     make_store,
 )
 from tests.support.winter_provider_fakes import FakeGit, FakeWinter
+from winter_fleet.runner.environments.internal.basic_provider import BasicWorkspaceProvider
+from winter_fleet.runner.environments.internal.winter_provider import WinterWorkspaceProvider
+from winter_fleet.runner.environments.workspaces import WorkspaceEntry, WorkspaceRegistry
+from winter_fleet.runner.harness.adapter import WorkerHandle
+from winter_fleet.runner.hub.client import ClaimConflict, QueueEntry, RouteClaimOutcome
+from winter_fleet.runner.lifecycle.fill import BindingFill
+from winter_fleet.runner.lifecycle.registration import Registration, shell_capable
 
 
 def test_provider_and_supervisor_must_both_support_checks(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

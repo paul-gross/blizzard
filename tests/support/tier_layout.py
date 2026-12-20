@@ -2,7 +2,7 @@
 
 Stdlib-only and importing nothing from ``tests.*``: ``scripts/mutation.py`` loads it by path, and a real ``tests``
 import there would bind ``sys.modules["tests"]`` ahead of mutmut's own conftest load. Each judgement takes the tests
-root and the mirrored package root, so it serves ``tests/`` against ``src/blizzard/`` and the exemplar's tree alike.
+root and the mirrored package root, so it serves ``tests/`` against ``src/winter_fleet/`` and the exemplar's tree alike.
 """
 
 from __future__ import annotations

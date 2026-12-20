@@ -16,23 +16,23 @@ from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.sql import ClauseElement, visitors
 from sqlalchemy.sql.elements import TextClause
 
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.hub.domain.kernel.locks import LockKey
-from blizzard.hub.domain.kernel.transactions import TransactionMisuse
-from blizzard.hub.domain.observability.transcripts import (
+from tests.support.factory_fields import TranscriptSliceFields
+from tests.support.scaffolding import SeedingTranscriptSegmentStore, hub_store_connections, migrated_hub_at
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.hub.domain.kernel.locks import LockKey
+from winter_fleet.hub.domain.kernel.transactions import TransactionMisuse
+from winter_fleet.hub.domain.observability.transcripts import (
     TranscriptSlice,
     transcript_chunk_lock,
     transcript_lane_lock,
 )
-from blizzard.hub.store import schema as s
-from blizzard.hub.store.errors import HubStoreError
-from blizzard.hub.store.internal import transcript_segment_store as store_module
-from blizzard.hub.store.internal.transcript_segment_store import TranscriptSegmentStore
-from blizzard.hub.store.scoped import ScopedStatements
-from blizzard.hub.store.transactions import HubTransactions
-from blizzard.hub.tenancy import StoreScope, TenantId
-from tests.support.factory_fields import TranscriptSliceFields
-from tests.support.scaffolding import SeedingTranscriptSegmentStore, hub_store_connections, migrated_hub_at
+from winter_fleet.hub.store import schema as s
+from winter_fleet.hub.store.errors import HubStoreError
+from winter_fleet.hub.store.internal import transcript_segment_store as store_module
+from winter_fleet.hub.store.internal.transcript_segment_store import TranscriptSegmentStore
+from winter_fleet.hub.store.scoped import ScopedStatements
+from winter_fleet.hub.store.transactions import HubTransactions
+from winter_fleet.hub.tenancy import StoreScope, TenantId
 
 _STMTS = ScopedStatements(StoreScope(TenantId("ten_transcripts")))
 

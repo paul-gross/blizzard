@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from blizzard.runner.hosting.model import HostedRoster
-from blizzard.runner.hosting.roster import HostRoster
+from winter_fleet.runner.hosting.model import HostedRoster
+from winter_fleet.runner.hosting.roster import HostRoster
 
 
 def test_a_runner_is_hosted_through_a_door_when_retired_or_hosted_beside_the_file() -> None:

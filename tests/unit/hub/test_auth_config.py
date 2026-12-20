@@ -8,8 +8,8 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.hub.config import AUTH_MODE_NONE, AUTH_MODE_OAUTH, ConfigError, HubConfig
 from tests.support.config_inputs import load_hub_config
+from winter_fleet.hub.config import AUTH_MODE_NONE, AUTH_MODE_OAUTH, ConfigError, HubConfig
 
 
 def _write(root: Path, body: str) -> None:
@@ -176,7 +176,7 @@ def test_to_toml_round_trips_through_load(tmp_path: Path) -> None:
     the same round-trip guarantee ``tests/unit/test_config.py`` pins for the rest of ``HubConfig``."""
     from dataclasses import replace
 
-    from blizzard.hub.config import AuthConfig, OAuthProviderConfig
+    from winter_fleet.hub.config import AuthConfig, OAuthProviderConfig
 
     root = tmp_path / "hub"
     root.mkdir()

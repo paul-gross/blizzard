@@ -90,7 +90,7 @@ jobs:
           python-version: "3.12"
       - run: uv sync
       - name: compatibility against supported releases (blizzard:compat)
-        run: uv run blizzard-compat --tag "${GITHUB_REF_NAME#v}"
+        run: uv run winter-fleet-compat --tag "${GITHUB_REF_NAME#v}"
       - name: hand the report to build
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
@@ -117,7 +117,7 @@ jobs:
           python-version: "3.12"
       - run: uv sync
       - name: flag lifecycle (tag)
-        run: uv run blizzard-flag-lifecycle tag
+        run: uv run winter-fleet-flag-lifecycle tag
 
   upper-tiers:
     needs: [proof, gate]
@@ -185,11 +185,11 @@ jobs:
       - name: export the locked requirements (the image installs from them)
         run: |
           VERSION="${{ steps.ver.outputs.version }}"
-          WHEEL="$(ls dist/blizzard-*.whl)"
+          WHEEL="$(ls dist/winter_fleet-*.whl)"
           ./scripts/export-requirements.sh "$VERSION" "$WHEEL" --no-project \
-            > "dist/blizzard-${VERSION}-requirements.txt"
+            > "dist/winter-fleet-${VERSION}-requirements.txt"
           ./scripts/export-requirements.sh "$VERSION" "$WHEEL" --extra postgres --no-project \
-            > "dist/blizzard-${VERSION}-requirements-pg.txt"
+            > "dist/winter-fleet-${VERSION}-requirements-pg.txt"
       - name: hand the wheel and its requirements to rehearsal and build
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
@@ -290,7 +290,7 @@ jobs:
         run: python3 scripts/fleet_release.py launcher-pins fleet-cli-release.toml
       - name: generate release notes from the tag tree
         run: |
-          uv run blizzard-change-notes render "${GITHUB_REF_NAME}" --breaks compat-breaks.json > release-notes.md
+          uv run winter-fleet-change-notes render "${GITHUB_REF_NAME}" --breaks compat-breaks.json > release-notes.md
           cat release-notes.md
       - name: a marked promotion publishes its verified candidate's notes unchanged (render --promote-from)
         # The selector renders the stable tag again, so a break no note names still fails, then prints the candidate's
@@ -302,7 +302,7 @@ jobs:
           NOTES_SHA256: ${{ needs.proof.outputs.notes_sha256 }}
         run: |
           gh api "repos/${GITHUB_REPOSITORY}/releases/tags/${CANDIDATE_TAG}" > "$RUNNER_TEMP/candidate-release.json"
-          uv run blizzard-change-notes render "${GITHUB_REF_NAME}" --breaks compat-breaks.json \
+          uv run winter-fleet-change-notes render "${GITHUB_REF_NAME}" --breaks compat-breaks.json \
             --promote-from "$CANDIDATE_TAG" --notes-sha256 "$NOTES_SHA256" \
             --candidate-release "$RUNNER_TEMP/candidate-release.json" > "$RUNNER_TEMP/promoted-notes.md"
           mv "$RUNNER_TEMP/promoted-notes.md" release-notes.md
@@ -421,29 +421,29 @@ jobs:
           # JavaScript ships compiled inside the wheel, so its lockfile stands in for the
           # packages no Python scan sees (Syft leaves the lockfile's dev packages out).
           uv venv sbom-wheel/venv
-          uv pip install --python sbom-wheel/venv --require-hashes -r "dist/blizzard-${VERSION}-requirements.txt"
-          uv pip install --python sbom-wheel/venv --no-deps dist/blizzard-*.whl
+          uv pip install --python sbom-wheel/venv --require-hashes -r "dist/winter-fleet-${VERSION}-requirements.txt"
+          uv pip install --python sbom-wheel/venv --no-deps dist/winter_fleet-*.whl
           cp web/package-lock.json sbom-wheel/package-lock.json
       - name: bill of materials for the wheel (Syft, SPDX 2.3 JSON)
         uses: anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c # v0.24.3
         with:
           path: sbom-wheel
           format: spdx-json
-          output-file: inventory/blizzard-${{ needs.wheel.outputs.version }}.spdx.json
+          output-file: inventory/winter-fleet-${{ needs.wheel.outputs.version }}.spdx.json
           upload-artifact: false
           upload-release-assets: false
       - name: attest the wheel bill of materials against the wheel
         uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
         with:
-          subject-path: dist/blizzard-*.whl
-          sbom-path: inventory/blizzard-${{ needs.wheel.outputs.version }}.spdx.json
+          subject-path: dist/winter_fleet-*.whl
+          sbom-path: inventory/winter-fleet-${{ needs.wheel.outputs.version }}.spdx.json
       - name: move the checked client files into the inventory unchanged
         run: python3 scripts/release_publication.py transfer "$RUNNER_TEMP/checked" inventory
       - name: assemble the attached files and their checksums (scripts/release-inventory.sh)
         env:
           IMAGE_DIGEST: ${{ steps.build_push.outputs.digest }}
         run: |
-          ./scripts/release-inventory.sh "$VERSION" "$(ls dist/blizzard-*.whl)" "$IMAGE_DIGEST" inventory \
+          ./scripts/release-inventory.sh "$VERSION" "$(ls dist/winter_fleet-*.whl)" "$IMAGE_DIGEST" inventory \
             --compat-breaks compat-breaks.json
           ls -l inventory
       - name: require exactly the marked inventory before attesting it

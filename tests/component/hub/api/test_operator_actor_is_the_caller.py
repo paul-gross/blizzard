@@ -12,14 +12,6 @@ from typing import Any
 
 import pytest
 
-from blizzard.auth_core import Role
-from blizzard.hub.domain.execution.fleet import FleetService, RetireInterrupted, RetireOutcome
-from blizzard.hub.domain.execution.host_retirement import (
-    HostRetirementInterrupted,
-    HostRetirementService,
-    HostRetireOutcome,
-)
-from blizzard.hub.domain.runners.registration import RunnerLifecycleConflict
 from tests.support.scaffolding import (
     HubHarness,
     build_hub,
@@ -30,6 +22,14 @@ from tests.support.scaffolding import (
     seed_session,
     seed_user,
 )
+from winter_fleet.auth_core import Role
+from winter_fleet.hub.domain.execution.fleet import FleetService, RetireInterrupted, RetireOutcome
+from winter_fleet.hub.domain.execution.host_retirement import (
+    HostRetirementInterrupted,
+    HostRetirementService,
+    HostRetireOutcome,
+)
+from winter_fleet.hub.domain.runners.registration import RunnerLifecycleConflict
 
 _SPOOF = {"by": "mallory"}
 _CALLER = "ada"

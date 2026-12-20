@@ -11,24 +11,6 @@ from typing import Any
 import pytest
 import sqlalchemy as sa
 
-from blizzard.foundation.lane_retry import BACKOFF_CAP
-from blizzard.foundation.trace_export.config import TracingConfig
-from blizzard.foundation.trace_ids import (
-    SpanRole,
-    StepKey,
-    chunk_span_id,
-    lifetime_context,
-    lifetime_trace_id,
-    span_id,
-)
-from blizzard.hub import app as hub_app
-from blizzard.hub.app import Sweep
-from blizzard.hub.domain.graph.model import IReadGraphRepository
-from blizzard.hub.domain.observability.tracing.cursor import CursorKey
-from blizzard.hub.domain.observability.tracing.repository import TraceCheckpoint
-from blizzard.hub.domain.observability.tracing.sweep import TraceExportSweep
-from blizzard.hub.domain.sweeps.names import SweepName
-from blizzard.hub.store import schema
 from tests.support.config_inputs import build_hosted_hub_app, init_hub
 from tests.support.hub_event_rows import hub_event_detail, hub_event_kinds, hub_event_rows
 from tests.support.scaffolding import (
@@ -42,6 +24,24 @@ from tests.support.scaffolding import (
 )
 from tests.support.trace_export_world import closed_pair, trace_export_sweep
 from tests.support.trace_hub import claim, pass_build, trace_hub, trace_store
+from winter_fleet.foundation.lane_retry import BACKOFF_CAP
+from winter_fleet.foundation.trace_export.config import TracingConfig
+from winter_fleet.foundation.trace_ids import (
+    SpanRole,
+    StepKey,
+    chunk_span_id,
+    lifetime_context,
+    lifetime_trace_id,
+    span_id,
+)
+from winter_fleet.hub import app as hub_app
+from winter_fleet.hub.app import Sweep
+from winter_fleet.hub.domain.graph.model import IReadGraphRepository
+from winter_fleet.hub.domain.observability.tracing.cursor import CursorKey
+from winter_fleet.hub.domain.observability.tracing.repository import TraceCheckpoint
+from winter_fleet.hub.domain.observability.tracing.sweep import TraceExportSweep
+from winter_fleet.hub.domain.sweeps.names import SweepName
+from winter_fleet.hub.store import schema
 
 _SETTLED = TracingConfig(settle_seconds=0, sweep_seconds=60, max_lag_seconds=3600)
 
@@ -395,7 +395,7 @@ def test_a_hub_with_tracing_off_has_no_trace_sweep_and_writes_no_cursor(tmp_path
     hub.app.state.shutdown = None
 
     sweeps = list(Sweep.all(hub.app))
-    assert "blizzard.hub.trace_export" not in [s.logger_name for s in sweeps]
+    assert "winter_fleet.hub.trace_export" not in [s.logger_name for s in sweeps]
     for sweep in sweeps:
         sweep.reconciler()
 
@@ -407,7 +407,7 @@ def test_a_hub_with_tracing_on_yields_the_trace_sweep(tmp_path: Path) -> None:
     assert hub.app is not None
     hub.app.state.shutdown = None
 
-    traced = [s for s in Sweep.all(hub.app) if s.logger_name == "blizzard.hub.trace_export"]
+    traced = [s for s in Sweep.all(hub.app) if s.logger_name == "winter_fleet.hub.trace_export"]
 
     assert [s.config_name for s in traced] == [SweepName.TRACE_EXPORT]
     assert traced[0].interval_seconds == _SETTLED.sweep_seconds
@@ -508,7 +508,7 @@ def test_an_open_step_that_closes_later_is_told_once_after_the_cursor_passed_its
 def test_replay_reads_window_limit_at_each_request(tmp_path: Path) -> None:
     from dataclasses import replace
 
-    from blizzard.hub.domain.observability.tracing.replay import ReplayWindowRefused, TraceReplay
+    from winter_fleet.hub.domain.observability.tracing.replay import ReplayWindowRefused, TraceReplay
 
     hub, exporter = _hub(tmp_path)
     config = _SETTLED
