@@ -175,6 +175,38 @@ async function render(rows: readonly RunnerRow[] = ROWS, canPause = false, mobil
 }
 
 describe('compact runner rail layout shell sweep (web:shell-sweep)', () => {
+  it.each([390, 320])('keeps loading runner skeletons spaced and bounded at %ipx', async (width) => {
+    await loadDesignTokens();
+    const fixture = await render([], true, true);
+    fixture.componentRef.setInput('state', 'loading');
+    const root = fixture.nativeElement as HTMLElement;
+    document.body.appendChild(root);
+    await fixture.whenStable();
+
+    try {
+      await page.viewport(width, 800);
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+
+      const panel = root.querySelector<HTMLElement>('[data-testid="runner-panel"]')!;
+      const list = root.querySelector<HTMLElement>('.mobile-loading .runners')!;
+      const rows = [...list.querySelectorAll<HTMLElement>(':scope > .runner')];
+      expect(rows).toHaveLength(2);
+      const boxes = rows.map((row) => row.getBoundingClientRect());
+      const listBox = list.getBoundingClientRect();
+      expect(boxes[1].top - boxes[0].bottom).toBeCloseTo(4);
+      for (const [index, box] of boxes.entries()) {
+        expect(box.width).toBeGreaterThan(0);
+        expect(box.left).toBeGreaterThanOrEqual(listBox.left - 1);
+        expect(box.right).toBeLessThanOrEqual(listBox.right + 1);
+        expect(rows[index].scrollWidth).toBeLessThanOrEqual(rows[index].clientWidth);
+      }
+      expect(panel.scrollWidth).toBeLessThanOrEqual(panel.clientWidth);
+      expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
+    } finally {
+      root.remove();
+    }
+  });
+
   it.each([390, 1280])('stacks each row\'s lines inside the rail with no horizontal overflow at %ipx', async (width) => {
     await loadDesignTokens();
     const fixture = await render();
@@ -318,6 +350,15 @@ describe('compact runner rail layout shell sweep (web:shell-sweep)', () => {
       const row = root.querySelector<HTMLElement>(`[data-runner="${ROW.runner_id}"]`)!;
       const link = row.querySelector<HTMLElement>('[data-testid="runner-card-link"]')!;
       const name = row.querySelector<HTMLElement>('[data-testid="runner-fleet-link"]')!;
+      const runnerItems = root.querySelectorAll<HTMLElement>('[data-testid="runner-list"] > ul > li');
+      expect(runnerItems.length).toBeGreaterThanOrEqual(2);
+      for (const item of runnerItems) {
+        expect(getComputedStyle(item).borderTopWidth).toBe('0px');
+        expect(getComputedStyle(item).borderBottomWidth).toBe('0px');
+        const card = item.querySelector<HTMLElement>('[data-testid="runner"]')!;
+        expect(getComputedStyle(card).borderTopWidth).toBe('0px');
+        expect(getComputedStyle(card).borderBottomWidth).toBe('0px');
+      }
       const linkBox = link.getBoundingClientRect();
       const nameBox = name.getBoundingClientRect();
       const destination = `/fleet/${ROW.runner_id}`;
@@ -413,6 +454,7 @@ describe('compact runner rail layout shell sweep (web:shell-sweep)', () => {
 
         const items = [...groups].map((group) => group.closest('li')!);
         expect(getComputedStyle(items[0]).borderTopWidth, `${width}px: no hairline above the first host`).toBe('0px');
+        for (const item of items) expect(getComputedStyle(item).borderBottomWidth).toBe('0px');
         for (const item of items.slice(1)) {
           expect(getComputedStyle(item).borderTopWidth, `${width}px: one hairline between hosts`).toBe('1px');
           expect(getComputedStyle(item.querySelector('[data-testid="runner-host-group"]')!).borderTopWidth).toBe('0px');

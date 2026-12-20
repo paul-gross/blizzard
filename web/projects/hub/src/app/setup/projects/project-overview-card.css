@@ -4,21 +4,16 @@
   min-width: 0;
 }
 .lines {
-  list-style: none;
-  margin: 0;
-  padding: 0;
+  --kit-divided-list-inset-inline: 0;
+  --kit-divided-list-inset-block: 0;
 }
-.lines li {
+.line {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 2px 12px;
   padding: 6px var(--panel-inset-inline);
-  border-bottom: 1px solid var(--line);
   min-width: 0;
-}
-.lines li:last-child {
-  border-bottom: none;
 }
 .name {
   color: var(--c-body);

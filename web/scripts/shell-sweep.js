@@ -116,6 +116,9 @@
  *     each runner's facts sit beside its held chunks when wide and stack under
  *     them at 900px and below, and its runner rows and environment lines never
  *     overflow, from 1400px down to 320px.
+ *   - projects/runner/src/app/settings/settings-lists.shell-sweep.spec.ts — settings
+ *     record, key, and history lists retain their dividers without overflow at
+ *     desktop and phone widths.
  *   - projects/runner/src/app/board/chunk/chunk-page-runner-layout.shell-sweep.spec.ts —
  *     the shared chunk page through the runner's own route: each of its four
  *     tabs — General, Node history, Artifacts, Transcripts — genuinely stacks its own
@@ -430,6 +433,7 @@ const { readdirSync } = require('node:fs');
 const { join, relative, sep } = require('node:path');
 
 const SWEEPS = [
+  { project: 'fleet', spec: 'projects/fleet/src/lib/kit/kit-divided-list.shell-sweep.spec.ts' },
   { project: 'hub', spec: 'projects/hub/src/app/shell/app-boot.shell-sweep.spec.ts' },
   { project: 'hub', spec: 'projects/hub/src/app/shell/nav/app-nav-menu.shell-sweep.spec.ts' },
   { project: 'hub', spec: 'projects/hub/src/app/shell/nav/side-nav.shell-sweep.spec.ts' },
@@ -450,6 +454,7 @@ const SWEEPS = [
   { project: 'runner', spec: 'projects/runner/src/app/core/identity/session-recovery-view.shell-sweep.spec.ts' },
   { project: 'runner', spec: 'projects/runner/src/app/shell/nav/app-nav.shell-sweep.spec.ts' },
   { project: 'runner', spec: 'projects/runner/src/app/host/host-page.shell-sweep.spec.ts' },
+  { project: 'runner', spec: 'projects/runner/src/app/settings/settings-lists.shell-sweep.spec.ts' },
   { project: 'runner', spec: 'projects/runner/src/app/board/chunk/chunk-page-runner-layout.shell-sweep.spec.ts' },
   { project: 'hub', spec: 'projects/hub/src/app/events/events-scroll.shell-sweep.spec.ts' },
   { project: 'hub', spec: 'projects/hub/src/app/board/hover-tint.shell-sweep.spec.ts' },

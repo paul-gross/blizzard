@@ -26,11 +26,7 @@
   align-items: center;
   gap: 10px;
   padding: 4px var(--panel-inset-inline);
-  border-bottom: 1px solid var(--line);
   font-size: var(--fs-sm);
-}
-.env:last-child {
-  border-bottom: none;
 }
 .env-dot {
   display: block;
@@ -75,4 +71,14 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
+}
+
+.runner-rows {
+  --kit-divided-list-inset-inline: 0;
+  --kit-divided-list-inset-block: 0;
+}
+
+.workspace-envs {
+  --kit-divided-list-inset-inline: 0;
+  --kit-divided-list-inset-block: 0;
 }

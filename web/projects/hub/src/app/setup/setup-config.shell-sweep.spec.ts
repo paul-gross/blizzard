@@ -11,6 +11,7 @@ import { ConfigMaster } from './config-master';
 import { ConfigFieldTreeDialog } from './config-field-tree-dialog';
 import type { RevisionRowVm } from '../core/config-history/config-history.model';
 import { ConfigFieldDiff } from '../core/config-history/config-field-diff';
+import { ConfigRevisions } from '../core/config-history/config-revisions';
 import { ConfigRecordPanel, type ConfigRecordVm } from './config-record-panel';
 import { SECRET_CREATE_FIELD_VIEWS } from './secrets/secrets.model';
 import { secretCreateRules } from './secrets/secret.form';
@@ -251,6 +252,35 @@ function expectNoOverflow(root: HTMLElement, id: string, width: number) {
 }
 
 describe('Setup config surfaces shell sweep (web:shell-sweep)', () => {
+  it.each([1280, 390, 320])('divides revision history without end borders at %ipx', async (width) => {
+    await page.viewport(width, 800);
+    await TestBed.configureTestingModule({
+      imports: [ConfigRevisions],
+      providers: [provideZonelessChangeDetection()],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(ConfigRevisions);
+    fixture.componentRef.setInput('state', 'ready');
+    fixture.componentRef.setInput('testidPrefix', 'config');
+    fixture.componentRef.setInput('rows', [2, 1].map((revision) => ({
+      id: revision, revision, op: 'update', fields: 'name', at: '2026-01-01T00:00:00Z',
+      actor: 'operator', door: 'cli',
+    })));
+    const root = fixture.nativeElement as HTMLElement;
+    document.body.appendChild(root);
+    await fixture.whenStable();
+    try {
+      const items = root.querySelectorAll<HTMLElement>('fleet-kit-divided-list > ul > li');
+      expect(items).toHaveLength(2);
+      for (const [index, item] of [...items].entries()) {
+        expect(getComputedStyle(item).borderTopWidth).toBe(index === 0 ? '0px' : '1px');
+        expect(getComputedStyle(item).borderBottomWidth).toBe('0px');
+        expect(item.getBoundingClientRect().right).toBeLessThanOrEqual(root.getBoundingClientRect().right + 1);
+      }
+      expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth);
+    } finally {
+      root.remove();
+    }
+  });
   it.each([1280, 390, 320])('field diffs at %ipx: long labels and values remain readable', async (width) => {
     for (const created of [false, true]) {
       await sweep(width, (root) => {

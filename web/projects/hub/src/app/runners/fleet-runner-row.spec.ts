@@ -84,6 +84,18 @@ describe('FleetRunnerRow', () => {
     return { fixture, el: fixture.nativeElement as HTMLElement };
   }
 
+  it('keeps held chunks in a nested list and the pause action outside their links', async () => {
+    const { el } = await render(row('rn_a', { claims: [
+      { chunkId: 'ch_01', shortId: 'C-01', node: 'build', status: 'running' },
+      { chunkId: 'ch_02', shortId: 'C-02', node: 'deliver', status: 'delivering' },
+    ] }), { canPause: true });
+    const list = el.querySelector('[data-testid="fleet-runner-claims"] ul[aria-label="Held chunks"]')!;
+    expect(list.querySelectorAll(':scope > li')).toHaveLength(2);
+    expect(list.querySelectorAll(':scope > li a')).toHaveLength(2);
+    expect(el.querySelector('article[role="listitem"]')).toBeNull();
+    expect(el.querySelector('[data-testid="fleet-runner-toggle"]')?.closest('a')).toBeNull();
+  });
+
   it('ends each claim with the chunk status', async () => {
     const { el } = await render(row('rn_a', { claims: [{ chunkId: 'ch_01', shortId: 'C-01', node: 'build', status: 'running' }] }));
 

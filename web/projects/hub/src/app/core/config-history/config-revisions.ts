@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { FleetWhen } from 'fleet/core';
-import { KitAsyncState, type KitAsyncStateValue } from 'fleet/kit';
+import { KitAsyncState, KitDividedItem, KitDividedList, type KitAsyncStateValue } from 'fleet/kit';
 
 import { ConfigFieldDiff } from './config-field-diff';
 import type { RevisionRowVm } from './config-history.model';
@@ -12,7 +12,7 @@ import type { RevisionRowVm } from './config-history.model';
 @Component({
   selector: 'app-config-revisions',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ConfigFieldDiff, FleetWhen, KitAsyncState],
+  imports: [ConfigFieldDiff, FleetWhen, KitAsyncState, KitDividedItem, KitDividedList],
   templateUrl: './config-revisions.html',
   styleUrl: './config-revisions.css',
 })

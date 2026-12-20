@@ -261,6 +261,15 @@ describe('runner desktop board shell sweep (web:shell-sweep)', () => {
             expect(pane.right).toBeLessThanOrEqual(right.right + 1);
           }
           expect(root.querySelectorAll('[data-testid="host-panel-runner"]')).toHaveLength(2);
+          const sections = [...root.querySelectorAll<HTMLElement>('fleet-kit-divided-list.sections > ul > li')];
+          expect(sections).toHaveLength(3);
+          sections.forEach((item, i) => {
+            expect(getComputedStyle(item).borderTopWidth).toBe(i ? '1px' : '0px');
+            expect(getComputedStyle(item).borderBottomWidth).toBe('0px');
+            const section = item.querySelector<HTMLElement>('section')!;
+            expect(getComputedStyle(section).borderTopWidth).toBe('0px');
+            expect(getComputedStyle(section).borderBottomWidth).toBe('0px');
+          });
           expect(root.querySelectorAll('[data-testid="host-panel-runner-binding"]').length).toBeGreaterThan(0);
           for (const runner of Array.from(root.querySelectorAll<HTMLElement>('[data-testid="host-panel-runner"]'))) {
             expect(runner.scrollWidth, `${label}: a host-panel runner row overflows`).toBeLessThanOrEqual(runner.clientWidth);

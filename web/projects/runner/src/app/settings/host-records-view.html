@@ -14,10 +14,10 @@
       [emptyText]="'NO ' + title().toUpperCase()"
       [emptyTestid]="p + '-empty'"
     >
-      <ul class="rows">
+      <fleet-kit-divided-list class="rows" label="Records">
         @for (record of records(); track record.key) {
           @let open = openKey() === record.key;
-          <li class="row" [class.retired]="record.retired" [attr.data-testid]="p + '-' + record.key">
+          <ng-template fleetKitDividedItem><div class="row" [class.retired]="record.retired" [attr.data-testid]="p + '-' + record.key">
             <div class="head">
               <span class="key">{{ record.key }}</span>
               <span class="meta">
@@ -28,9 +28,9 @@
             @if (open) {
               <ng-content />
             }
-          </li>
+          </div></ng-template>
         }
-      </ul>
+      </fleet-kit-divided-list>
     </fleet-kit-async-state>
   </div>
 </fleet-kit-panel>

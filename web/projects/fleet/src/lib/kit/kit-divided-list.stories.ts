@@ -6,13 +6,13 @@ import { KitPanel } from './kit-panel';
 const meta: Meta<KitDividedList> = {
   title: 'Kit/Divided list',
   component: KitDividedList,
-  args: { label: 'Recent runs' },
+  args: { label: 'Recent runs', ordered: false },
   render: (args) => ({
     props: { ...args, runs: ['run-0412 · clean', 'run-0411 · 2 findings', 'run-0410 · clean'] },
     moduleMetadata: { imports: [KitPanel, KitDividedItem] },
     template: `
       <fleet-kit-panel label="Recent runs">
-        <fleet-kit-divided-list [label]="label">
+        <fleet-kit-divided-list [label]="label" [ordered]="ordered">
           @for (run of runs; track run) {
             <ng-template fleetKitDividedItem>{{ run }}</ng-template>
           }
@@ -25,6 +25,22 @@ export default meta;
 type Story = StoryObj<KitDividedList>;
 
 export const Many: Story = {};
+export const Ordered: Story = { args: { ordered: true } };
+export const CompactDashed: Story = {
+  render: (args) => ({
+    props: { ...args, runs: ['run-0412 · clean', 'run-0411 · 2 findings', 'run-0410 · clean'] },
+    moduleMetadata: { imports: [KitPanel, KitDividedItem] },
+    template: `
+      <fleet-kit-panel label="Recent runs">
+        <fleet-kit-divided-list [label]="label" [ordered]="ordered"
+          style="--kit-divided-list-inset-block: 4px; --kit-divided-list-divider-style: dashed">
+          @for (run of runs; track run) {
+            <ng-template fleetKitDividedItem>{{ run }}</ng-template>
+          }
+        </fleet-kit-divided-list>
+      </fleet-kit-panel>`,
+  }),
+};
 export const One: Story = {
   render: (args) => ({
     props: args,
@@ -80,3 +96,4 @@ export const InsideInsetBody: Story = {
   }),
 };
 export const Phone: Story = { globals: { viewport: { value: 'phone', isRotated: false } } };
+export const PhoneSmall: Story = { globals: { viewport: { value: 'phone-sm', isRotated: false } } };

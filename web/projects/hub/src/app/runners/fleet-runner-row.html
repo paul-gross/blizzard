@@ -1,6 +1,5 @@
 <article
   class="runner"
-  role="listitem"
   data-testid="fleet-runner"
   [class.offline]="!row().online"
   [class.paused]="row().hub_paused"
@@ -44,9 +43,10 @@
         emptyText="HOLDS NO CHUNKS"
         emptyTestid="fleet-runner-no-claims"
       >
-        <ul class="claims" data-testid="fleet-runner-claims">
+        <fleet-kit-divided-list class="claims" data-testid="fleet-runner-claims" label="Held chunks">
           @for (claim of row().claims; track claim.chunkId) {
-            <li class="claim">
+            <ng-template fleetKitDividedItem>
+            <div class="claim">
               <a class="claim-link" data-testid="fleet-runner-claim-link" [routerLink]="['/board', 'chunk', claim.chunkId] | appLink">
                 <span fleetKitRef class="c-id" [attr.title]="claim.chunkId">{{ claim.shortId }}</span>
                 <fleet-kit-dot-join oneLine>
@@ -54,9 +54,10 @@
                   <ng-template fleetKitJoinPart><span class="c-status" data-testid="fleet-runner-claim-status" [style.color]="statusColor(claim.status)">{{ statusText(claim.status) }}</span></ng-template>
                 </fleet-kit-dot-join>
               </a>
-            </li>
+            </div>
+            </ng-template>
           }
-        </ul>
+        </fleet-kit-divided-list>
       </fleet-kit-async-state>
     </div>
   </div>

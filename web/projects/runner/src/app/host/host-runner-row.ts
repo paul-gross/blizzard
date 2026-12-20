@@ -3,6 +3,8 @@ import { RouterLink } from '@angular/router';
 import { FleetWhen } from 'fleet/core';
 import { GateBadgeGroup } from 'fleet/host';
 import {
+  KitDividedItem,
+  KitDividedList,
   KitAsyncState,
   type KitAsyncStateValue,
   KitBadge,
@@ -30,7 +32,7 @@ import type { HostRunnerRow } from './host-runner-row.model';
 @Component({
   selector: 'app-host-runner-row',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [GateBadgeGroup, FleetWhen, KitAsyncState, KitBadge, KitBeacon, KitErrorLine, KitFactList, KitSectionHead, KitSwatch, RouterLink, KitRef, KitDotJoin, KitJoinPart],
+  imports: [KitDividedItem, KitDividedList, GateBadgeGroup, FleetWhen, KitAsyncState, KitBadge, KitBeacon, KitErrorLine, KitFactList, KitSectionHead, KitSwatch, RouterLink, KitRef, KitDotJoin, KitJoinPart],
   templateUrl: './host-runner-row.html',
   styleUrl: './host-runner-row.css',
 })

@@ -4,13 +4,9 @@
 }
 .runner {
   padding: var(--panel-inset-block) var(--panel-inset-inline);
-  border-bottom: 1px solid var(--line);
   min-width: 0;
   /* The row already pads its content, so a status line inside it adds nothing. */
   --kit-async-state-pad: 0;
-}
-:host(:last-child) .runner {
-  border-bottom: none;
 }
 /* A runner held at the hub reads as stopped at a glance: faint amber hatching. */
 .runner.paused {
@@ -91,6 +87,9 @@
   display: block;
 }
 .claims {
+  --kit-divided-list-inset-inline: 0;
+  --kit-divided-list-inset-block: 0;
+  --kit-divided-list-divider-style: dashed;
   display: flex;
   flex-direction: column;
   margin: 0;
@@ -98,11 +97,7 @@
   list-style: none;
 }
 .claim {
-  border-bottom: 1px dashed var(--line);
   font-size: var(--fs-xs);
-}
-.claim:last-child {
-  border-bottom: none;
 }
 /* Each held chunk opens its chunk page, the whole line its hit target. */
 .claim-link {

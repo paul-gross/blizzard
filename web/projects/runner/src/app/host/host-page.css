@@ -25,3 +25,5 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.runners { --kit-divided-list-inset-inline: 0; --kit-divided-list-inset-block: 0; }

@@ -7,37 +7,38 @@
   [emptyTestid]="testidPrefix() + '-revisions-empty'"
   [errorTestid]="testidPrefix() + '-revisions-error'"
 >
-  <ul class="revs" [class.rich]="!compact()" [attr.data-testid]="testidPrefix() + '-revisions'">
+  <fleet-kit-divided-list class="revs" [class.rich]="!compact()" label="Revisions" [attr.data-testid]="testidPrefix() + '-revisions'">
     @for (row of rows(); track row.id) {
-      <li
-        class="rev-row"
-        [attr.aria-label]="'Revision ' + row.revision"
-        [attr.data-testid]="testidPrefix() + '-revision-' + row.revision"
-      >
-        <span class="r" [attr.data-testid]="testidPrefix() + '-revision-' + row.revision + '-number'">r{{ row.revision }}</span>
-        <div class="rev-body">
-        <div class="rev-head">
-          <span class="op" [attr.data-testid]="testidPrefix() + '-revision-' + row.revision + '-op'">{{ row.op }}</span>
-          @if (compact() && row.fields) {
-            <span class="fields">{{ row.fields }}</span>
-          }
-          <span class="who">
-            <fleet-when [iso]="row.at" [relative]="relative()" /> ·
-            <span [attr.title]="row.actorId && row.actor !== row.actorId ? row.actorId : null">{{ row.actor }}</span> via {{ row.door }}
-            @if (!compact() && row.applyId) {
-              · <span class="apply">apply {{ row.applyId }}</span>
+      <ng-template fleetKitDividedItem [label]="'Revision ' + row.revision">
+        <div
+          class="rev-row"
+          [attr.data-testid]="testidPrefix() + '-revision-' + row.revision"
+        >
+          <span class="r" [attr.data-testid]="testidPrefix() + '-revision-' + row.revision + '-number'">r{{ row.revision }}</span>
+          <div class="rev-body">
+          <div class="rev-head">
+            <span class="op" [attr.data-testid]="testidPrefix() + '-revision-' + row.revision + '-op'">{{ row.op }}</span>
+            @if (compact() && row.fields) {
+              <span class="fields">{{ row.fields }}</span>
             }
-          </span>
-        </div>
-        @if (!compact() && row.changes; as changes) {
-          @if (changes.length > 0) {
-            <app-config-field-diff [rows]="changes" [created]="row.created ?? false" />
-          } @else {
-            <div class="nodiff">{{ row.created ? 'created' : 'changed — values not shown' }}</div>
+            <span class="who">
+              <fleet-when [iso]="row.at" [relative]="relative()" /> ·
+              <span [attr.title]="row.actorId && row.actor !== row.actorId ? row.actorId : null">{{ row.actor }}</span> via {{ row.door }}
+              @if (!compact() && row.applyId) {
+                · <span class="apply">apply {{ row.applyId }}</span>
+              }
+            </span>
+          </div>
+          @if (!compact() && row.changes; as changes) {
+            @if (changes.length > 0) {
+              <app-config-field-diff [rows]="changes" [created]="row.created ?? false" />
+            } @else {
+              <div class="nodiff">{{ row.created ? 'created' : 'changed — values not shown' }}</div>
+            }
           }
-        }
+          </div>
         </div>
-      </li>
+      </ng-template>
     }
-  </ul>
+  </fleet-kit-divided-list>
 </fleet-kit-async-state>

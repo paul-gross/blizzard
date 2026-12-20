@@ -2,13 +2,8 @@
   display: block;
 }
 .changes {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-.change {
-  padding: 6px 0;
-  border-bottom: 1px solid var(--line);
+  --kit-divided-list-inset-inline: 0;
+  --kit-divided-list-inset-block: 6px;
 }
 .head {
   display: flex;

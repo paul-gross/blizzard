@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { asyncState, asyncStateOf, injectNowSignal } from 'fleet/core';
 import { runnerSubscriptionPaces, SubscriptionPaceGroup, type SubscriptionPace } from 'fleet/host';
-import { KitAsyncState, KitPanel } from 'fleet/kit';
+import { KitDividedItem, KitDividedList, KitAsyncState, KitPanel } from 'fleet/kit';
 
 import { machineChunkRows } from '../core/chunk-rows.model';
 import { hostPoolsFor, runnerFocus, runnerNameResolver } from '../core/host-pools.model';
@@ -39,6 +39,8 @@ import { HostTitle } from './host-title';
   selector: 'app-host-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    KitDividedItem,
+    KitDividedList,
     HostEnvironmentsView,
     HostRunnerRowView,
     HostTitle,

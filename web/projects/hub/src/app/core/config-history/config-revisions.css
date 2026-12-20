@@ -3,9 +3,8 @@
   container-type: inline-size;
 }
 .revs {
-  list-style: none;
-  margin: 0;
-  padding: 0;
+  --kit-divided-list-inset-inline: 0;
+  --kit-divided-list-inset-block: 0;
   font-size: var(--fs-sm);
 }
 .rev-row {
@@ -13,7 +12,6 @@
   grid-template-columns: 5ch minmax(0, 1fr);
   column-gap: 8px;
   padding: 4px 0;
-  border-bottom: 1px solid var(--line);
   min-width: 0;
 }
 .r {

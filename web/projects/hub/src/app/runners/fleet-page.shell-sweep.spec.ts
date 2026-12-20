@@ -133,6 +133,56 @@ function client(): QueryClient {
 }
 
 describe('desktop Fleet tab layout shell sweep (web:shell-sweep)', () => {
+  it.each([1280, 390, 320])('divides a selected hostless runner’s held chunks and keeps their links usable at %ipx', async (width) => {
+    await page.viewport(width, 900);
+    await loadDesignTokens();
+    await TestBed.configureTestingModule({
+      imports: [FleetView],
+      providers: [provideZonelessChangeDetection(), provideRouter([]), provideTanStackQuery(client())],
+    }).compileComponents();
+    const solo = {
+      ...row('rn_solo', 'solo', null),
+      claims: [
+        { chunkId: 'ch_first', shortId: 'C-FIRST', node: 'build', status: 'running' as const },
+        { chunkId: 'ch_second', shortId: 'C-SECOND', node: 'deliver', status: 'delivering' as const },
+      ],
+    };
+    const groups = groupHostRows([solo], []);
+    const fixture = TestBed.createComponent(FleetView);
+    fixture.componentRef.setInput('state', 'ready');
+    fixture.componentRef.setInput('list', fleetList(groups));
+    fixture.componentRef.setInput('selectedId', solo.runner_id);
+    fixture.componentRef.setInput('selection', resolveSelection(groups, solo.runner_id));
+    const root = fixture.nativeElement as HTMLElement;
+    root.style.height = '700px';
+    document.body.appendChild(root);
+    await fixture.whenStable();
+    try {
+      const detail = root.querySelector<HTMLElement>('app-hostless-runner-detail')!;
+      expect(detail).not.toBeNull();
+      const runnerItems = detail.querySelectorAll<HTMLElement>('fleet-kit-divided-list.runner-rows > ul > li');
+      expect(runnerItems).toHaveLength(1);
+      expect(getComputedStyle(runnerItems[0]).borderTopWidth).toBe('0px');
+      expect(getComputedStyle(runnerItems[0]).borderBottomWidth).toBe('0px');
+      const claims = detail.querySelectorAll<HTMLElement>('fleet-kit-divided-list.claims > ul > li');
+      expect(claims).toHaveLength(2);
+      for (const [index, item] of [...claims].entries()) {
+        expect(getComputedStyle(item).borderTopWidth).toBe(index === 0 ? '0px' : '1px');
+        expect(getComputedStyle(item).borderBottomWidth).toBe('0px');
+        const link = item.querySelector<HTMLAnchorElement>('[data-testid="fleet-runner-claim-link"]')!;
+        expect(link.getAttribute('href')).toContain(index === 0 ? '/board/chunk/ch_first' : '/board/chunk/ch_second');
+        link.scrollIntoView({ block: 'center', inline: 'nearest' });
+        const box = link.getBoundingClientRect();
+        expect(box.width).toBeGreaterThan(0);
+        expect(box.right).toBeLessThanOrEqual(detail.getBoundingClientRect().right + 1);
+        if (width < 720) expect(box.height).toBeGreaterThanOrEqual(32);
+        expect(link.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2))).toBe(true);
+      }
+      expect(detail.scrollWidth).toBeLessThanOrEqual(detail.clientWidth);
+    } finally {
+      root.remove();
+    }
+  });
   it.each([390, 1280])('renders hostless runner dates as metadata and workspace as body at %ipx', async (width) => {
     await page.viewport(width, 900);
     await loadDesignTokens();

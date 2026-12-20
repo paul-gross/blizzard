@@ -6,9 +6,9 @@ import { KitDividedItem, KitDividedList } from './kit-divided-list';
 @Component({
   imports: [KitDividedList, KitDividedItem],
   template: `
-    <fleet-kit-divided-list [label]="label()">
+    <fleet-kit-divided-list [label]="label()" [ordered]="ordered()">
       @for (row of rows(); track row.key) {
-        <ng-template fleetKitDividedItem>
+        <ng-template fleetKitDividedItem [label]="row.key === 'a' ? itemLabel() : null">
           <input [attr.data-testid]="'in-' + row.key" [value]="row.text" />
         </ng-template>
       }
@@ -20,6 +20,8 @@ import { KitDividedItem, KitDividedList } from './kit-divided-list';
 })
 class Host {
   readonly label = signal<string | null>('Fields');
+  readonly ordered = signal(false);
+  readonly itemLabel = signal<string | null>(null);
   readonly rows = signal([
     { key: 'a', text: 'alpha' },
     { key: 'b', text: 'beta' },
@@ -53,6 +55,23 @@ describe('KitDividedList', () => {
     expect(el.querySelector('ul')!.hasAttribute('aria-label')).toBe(false);
   });
 
+  it('renders a named ordered list with an optionally named item', async () => {
+    const { fixture, host, el } = await mount();
+    host.ordered.set(true);
+    host.itemLabel.set('First field');
+    await fixture.whenStable();
+    const ol = el.querySelector('ol')!;
+    expect(el.querySelector('ul')).toBeNull();
+    expect(ol.getAttribute('aria-label')).toBe('Fields');
+    const items = ol.querySelectorAll(':scope > li');
+    expect(items.length).toBe(2);
+    expect(items[0].getAttribute('aria-label')).toBe('First field');
+    expect(items[1].hasAttribute('aria-label')).toBe(false);
+    host.itemLabel.set(null);
+    await fixture.whenStable();
+    expect(items[0].hasAttribute('aria-label')).toBe(false);
+  });
+
   it('renders nothing when it has no items', async () => {
     const { fixture, host, el } = await mount();
     host.rows.set([]);
@@ -69,8 +88,10 @@ describe('KitDividedList', () => {
     expect(items[2].querySelector('[data-testid="tail"]')).not.toBeNull();
   });
 
-  it("keeps an item's element and focus across a data change", async () => {
+  it.each([false, true])("keeps an item's element and focus across a data change (ordered: %s)", async (ordered) => {
     const { fixture, host, el } = await mount();
+    host.ordered.set(ordered);
+    await fixture.whenStable();
     document.body.appendChild(el);
     try {
       const input = el.querySelector<HTMLInputElement>('[data-testid="in-a"]')!;

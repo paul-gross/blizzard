@@ -2,7 +2,7 @@ import { provideZonelessChangeDetection, type Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { QueryClient, provideTanStackQuery } from '@tanstack/angular-query-experimental';
-import { hostRunnerView, runnerDashboardView, settle, stubError, stubRunnerClient } from 'fleet/testing';
+import { hostRunnerView, runnerAskView, runnerDashboardView, settle, stubError, stubRunnerClient } from 'fleet/testing';
 import { commands, page } from 'vitest/browser';
 
 import { BoardRail } from '../board/rail/board-rail';
@@ -29,6 +29,55 @@ async function loadDesignTokens(): Promise<HTMLStyleElement> {
 }
 
 describe('unread runner notices beside the status line (web:shell-sweep)', () => {
+  it('keeps a populated asks list divided below an unreachable notice at desktop and phone widths', async () => {
+    const tokens = await loadDesignTokens();
+    const stub = stubRunnerClient({
+      'GET /api/host/runners': () => ({ items: [hostRunnerView({ runner_id: 'rn_1', name: 'r1' }), hostRunnerView({ runner_id: 'rn_2', name: 'r2' })] }),
+      'GET /api/host/environments': () => ({ workspaces: [] }),
+      'GET /api/host/workspaces': () => ({ items: [] }),
+      'GET /api/host/subscriptions': () => ({ items: [] }),
+      'GET /runners/{runner_id}/api/dashboard': (_request, { runner_id }) =>
+        runner_id === 'rn_2' ? stubError(503, { detail: 'down' }) : runnerDashboardView({
+          asks: { items: [1, 2].map((i) => runnerAskView({ question_id: `qn_${i}`, chunk_id: `ch_${i}`, question: `Question ${i}` })) },
+        }),
+    });
+    await TestBed.configureTestingModule({
+      imports: [BoardRail],
+      providers: [provideZonelessChangeDetection(), provideRouter([]), provideTanStackQuery(new QueryClient({ defaultOptions: { queries: { retry: false } } }))],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(BoardRail);
+    fixture.componentRef.setInput('openAskCount', 2);
+    const root = fixture.nativeElement as HTMLElement;
+    document.body.appendChild(root);
+    try {
+      await vi.waitFor(async () => {
+        await settle(fixture);
+        expect(root.querySelectorAll('[data-testid="ask-row"]')).toHaveLength(2);
+        expect(root.querySelector('[data-testid="asks-unreachable"]')).not.toBeNull();
+      });
+      for (const width of [1280, 390, 320]) {
+        await page.viewport(width, 800);
+        const notice = root.querySelector<HTMLElement>('[data-testid="asks-unreachable"]')!;
+        const list = root.querySelector<HTMLElement>('fleet-kit-divided-list.asks')!;
+        const items = [...list.querySelectorAll<HTMLElement>(':scope > ul > li')];
+        expect(items).toHaveLength(2);
+        expect(list.getBoundingClientRect().top).toBeGreaterThanOrEqual(notice.getBoundingClientRect().bottom);
+        expect(list.scrollWidth).toBeLessThanOrEqual(list.clientWidth);
+        items.forEach((item, i) => {
+          expect(getComputedStyle(item).borderTopWidth).toBe(i ? '1px' : '0px');
+          expect(getComputedStyle(item).borderBottomWidth).toBe('0px');
+          const row = item.querySelector<HTMLElement>('[data-testid="ask-row"]')!;
+          expect(getComputedStyle(row).borderTopWidth).toBe('0px');
+          expect(getComputedStyle(row).borderBottomWidth).toBe('0px');
+        });
+      }
+    } finally {
+      root.remove();
+      tokens.remove();
+      fixture.destroy();
+      stub.restore();
+    }
+  });
   for (const { name, component, inputs, view, notice } of VIEWS) {
     for (const { down, state } of [
       { down: ['rn_2'], state: 'empty' },

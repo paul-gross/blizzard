@@ -55,6 +55,14 @@ describe('HostRunnerRowView', () => {
 
   const text = (el: HTMLElement, testid: string) => el.querySelector(`[data-testid="${testid}"]`)?.textContent?.replace(/\s+/g, ' ').trim();
 
+  it('keeps held chunks in their own named list in order', async () => {
+    const first = ROW().held[0];
+    const el = await render(ROW({ held: [first, { ...first, chunkId: 'ch_second', ref: 'SECOND' }] }));
+    const list = el.querySelector('ul[aria-label="Held chunks"]');
+    expect(list?.querySelectorAll(':scope > li')).toHaveLength(2);
+    expect(Array.from(list!.querySelectorAll('[data-testid="host-runner-chunk"]')).map((link) => link.textContent?.trim())).toEqual([first.ref, 'SECOND']);
+  });
+
   it('renders the runner’s name, summary and state badge', async () => {
     const el = await render(ROW());
 

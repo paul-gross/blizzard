@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
-import { KitAsyncState, type KitAsyncStateValue, KitPanel } from 'fleet/kit';
+import { KitAsyncState, KitDividedItem, KitDividedList, type KitAsyncStateValue, KitPanel } from 'fleet/kit';
 
 import type { OverviewLineVm } from './project-overview.model';
 
@@ -10,7 +10,7 @@ import type { OverviewLineVm } from './project-overview.model';
 @Component({
   selector: 'app-project-overview-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KitAsyncState, KitPanel],
+  imports: [KitAsyncState, KitDividedItem, KitDividedList, KitPanel],
   templateUrl: './project-overview-card.html',
   styleUrl: './project-overview-card.css',
 })

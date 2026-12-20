@@ -22,9 +22,9 @@
             @if (group.table !== '') {
               <fleet-kit-section-head [label]="group.table" />
             }
-            <ul class="keys">
+            <fleet-kit-divided-list class="keys" [label]="group.table || 'Settings'">
               @for (row of group.rows; track row.key) {
-                <li class="key" [attr.data-testid]="p + '-key-' + row.key">
+                <ng-template fleetKitDividedItem><div class="key" [attr.data-testid]="p + '-key-' + row.key">
                   <span class="name">{{ row.name }}</span>
                   <span class="val" [attr.data-testid]="p + '-value-' + row.key">{{ row.value }}</span>
                   <span class="meta">
@@ -37,9 +37,9 @@
                       <fleet-kit-button size="compact" [disabled]="editDisabled()" [testid]="p + '-edit-' + row.key" [ariaLabel]="'Edit ' + row.key" (click)="edit.emit(row.key)">Edit</fleet-kit-button>
                     }
                   </span>
-                </li>
+                </div></ng-template>
               }
-            </ul>
+            </fleet-kit-divided-list>
           }
         }
       </div>

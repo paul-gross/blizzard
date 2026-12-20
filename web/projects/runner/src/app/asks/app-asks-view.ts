@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { KitRef } from 'fleet/kit';
+import { KitDividedItem, KitDividedList, KitRef } from 'fleet/kit';
 
 /** One resolved row for {@link LocalAsksView} — every value is already resolved for
  * display (including {@link askedFor}'s clock-driven text), so the view itself
@@ -24,7 +24,7 @@ export interface AskRow {
 @Component({
   selector: 'app-asks-view',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, KitRef],
+  imports: [KitDividedItem, KitDividedList, RouterLink, KitRef],
   templateUrl: './app-asks-view.html',
   styleUrl: './app-asks-view.css',
 })

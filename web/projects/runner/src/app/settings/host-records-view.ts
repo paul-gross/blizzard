@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
-import { KitAsyncState, type KitAsyncStateValue, KitBadge, KitButton, KitPanel } from 'fleet/kit';
+import { KitDividedItem, KitDividedList, KitAsyncState, type KitAsyncStateValue, KitBadge, KitButton, KitPanel } from 'fleet/kit';
 
 import type { HostRecordKind } from './host-records.domain';
 import type { HostRecordVm } from './host-records.model';
@@ -9,7 +9,7 @@ import type { HostRecordVm } from './host-records.model';
 @Component({
   selector: 'app-host-records-view',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KitAsyncState, KitBadge, KitButton, KitPanel],
+  imports: [KitDividedItem, KitDividedList, KitAsyncState, KitBadge, KitButton, KitPanel],
   templateUrl: './host-records-view.html',
   styleUrl: './host-records-view.css',
 })

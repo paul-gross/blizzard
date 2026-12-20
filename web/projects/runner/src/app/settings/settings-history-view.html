@@ -11,25 +11,27 @@
       emptyText="NO CHANGES"
       [emptyTestid]="p + '-empty'"
     >
-      <ol class="changes">
+      <fleet-kit-divided-list class="changes" label="History" [ordered]="true">
         @for (change of changes(); track change.id) {
-          <li class="change" [attr.data-testid]="p + '-change'">
-            <div class="head">
-              <span class="rev">revision {{ change.revision }}</span>
-              <span>{{ change.op }}</span>
-              <fleet-kit-dot-join class="by">
-                <ng-template fleetKitJoinPart>{{ change.actor }} via {{ change.door }}</ng-template>
-                <ng-template fleetKitJoinPart><fleet-when [iso]="change.at" /></ng-template>
-              </fleet-kit-dot-join>
+          <ng-template fleetKitDividedItem>
+            <div class="change" [attr.data-testid]="p + '-change'">
+              <div class="head">
+                <span class="rev">revision {{ change.revision }}</span>
+                <span>{{ change.op }}</span>
+                <fleet-kit-dot-join class="by">
+                  <ng-template fleetKitJoinPart>{{ change.actor }} via {{ change.door }}</ng-template>
+                  <ng-template fleetKitJoinPart><fleet-when [iso]="change.at" /></ng-template>
+                </fleet-kit-dot-join>
+              </div>
+              <ul class="diff">
+                @for (d of change.diff; track d.key) {
+                  <li><span>{{ d.key }}</span> {{ d.old }} → <span class="new">{{ d.new }}</span></li>
+                }
+              </ul>
             </div>
-            <ul class="diff">
-              @for (d of change.diff; track d.key) {
-                <li><span>{{ d.key }}</span> {{ d.old }} → <span class="new">{{ d.new }}</span></li>
-              }
-            </ul>
-          </li>
+          </ng-template>
         }
-      </ol>
+      </fleet-kit-divided-list>
       @if (hasNext()) {
         <div class="more">
           <fleet-kit-button [disabled]="loadingNext()" [testid]="p + '-more'" (click)="loadMore.emit()">Load more</fleet-kit-button>

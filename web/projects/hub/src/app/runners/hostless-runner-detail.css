@@ -2,3 +2,8 @@
   display: block;
   margin-top: 10px;
 }
+
+.runner-rows {
+  --kit-divided-list-inset-inline: 0;
+  --kit-divided-list-inset-block: 0;
+}

@@ -100,6 +100,15 @@ const LONG_ASK: AskSection = {
         'The failing path is web/projects/fleet/src/lib/chunk/awaiting-human/chunk-awaiting-human.spec.ts\n\n' +
         'How should I proceed?',
     }),
+    runnerAskView({
+      question_id: 'qn_second',
+      chunk_id: 'ch_01KXKVVF1J3D6H6VYZ3XYNASK1',
+      lease_id: 'lease_ask',
+      session_id: 'sess-78',
+      options: [],
+      asked_at: '2026-07-16T11:30:00.000Z',
+      question: 'A second question for the runner.',
+    }),
   ],
 };
 
@@ -255,6 +264,15 @@ describe('runner mobile board shell sweep (web:shell-sweep)', () => {
         await new Promise((resolve) => requestAnimationFrame(resolve));
 
         const ask = root.querySelector<HTMLElement>('[data-testid="ask-row"] .q');
+        const items = [...root.querySelectorAll<HTMLElement>('fleet-kit-divided-list.asks > ul > li')];
+        expect(items).toHaveLength(2);
+        items.forEach((item, i) => {
+          expect(getComputedStyle(item).borderTopWidth).toBe(i ? '1px' : '0px');
+          expect(getComputedStyle(item).borderBottomWidth).toBe('0px');
+          const row = item.querySelector<HTMLElement>('[data-testid="ask-row"]')!;
+          expect(getComputedStyle(row).borderTopWidth).toBe('0px');
+          expect(getComputedStyle(row).borderBottomWidth).toBe('0px');
+        });
         expect(ask, `width ${width}: no ask text in the DOM`).not.toBeNull();
         expect(ask!.textContent).toBe(LONG_ASK.items[0].question);
         expect(ask!.getBoundingClientRect().height).toBeGreaterThan(0);

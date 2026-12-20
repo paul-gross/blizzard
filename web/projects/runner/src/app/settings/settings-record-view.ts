@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { FleetWhen } from 'fleet/core';
 import {
+  KitDividedItem,
+  KitDividedList,
   KitAsyncState,
   type KitAsyncStateValue,
   KitBadge,
@@ -19,7 +21,7 @@ import { SettingsInForce } from './settings-in-force';
 @Component({
   selector: 'app-settings-record-view',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FleetWhen, KitAsyncState, KitBadge, KitButton, KitErrorLine, KitPanel, KitSectionHead, SettingsInForce],
+  imports: [KitDividedItem, KitDividedList, FleetWhen, KitAsyncState, KitBadge, KitButton, KitErrorLine, KitPanel, KitSectionHead, SettingsInForce],
   templateUrl: './settings-record-view.html',
   styleUrl: './settings-record-view.css',
 })

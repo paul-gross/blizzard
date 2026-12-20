@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
-import { KitButton, KitPanel } from 'fleet/kit';
+import { KitDividedItem, KitDividedList, KitButton, KitPanel } from 'fleet/kit';
 import type { RunnerInstanceVm } from './fleet-page.model';
 import { FleetRunnerRow } from './fleet-runner-row';
 import { FleetTitleBar } from './fleet-title-bar';
@@ -18,7 +18,7 @@ import { runnerSeenLabel, runnerSeenTag, runnerToggleHint, type RunnerRow } from
 @Component({
   selector: 'app-runner-instance-detail',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FleetRunnerRow, FleetTitleBar, KitButton, KitPanel, RunnerSubscriptionUsage],
+  imports: [KitDividedItem, KitDividedList, FleetRunnerRow, FleetTitleBar, KitButton, KitPanel, RunnerSubscriptionUsage],
   templateUrl: './runner-instance-detail.html',
   styleUrl: './fleet-detail.css',
 })
