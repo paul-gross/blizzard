@@ -428,6 +428,7 @@ class RunnerIngest:
             runner_name=entry.name,
             runner_id=runner_id,
             host_id=identity.host_id,
+            at=f"--tenant {record.tenant_id} --hub-url {self.host.hub_url}",
         )
         refuse_unscoped_source(
             view,
@@ -452,7 +453,7 @@ class RunnerIngest:
         if not self.host.holds_host_token:
             raise HostNotHolding(
                 f"this host holds no host token, so it is not registered at its hub: register it with "
-                f"`blizzard runner init {self.host.root}`, or add it with `blizzard hub runner-host add <name> "
+                f"`blizzard runner init {self.host.root}`, or add it with `winter hub runner-host add <name> "
                 f"--hub-url {hub}`"
             )
         try:

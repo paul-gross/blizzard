@@ -42,7 +42,7 @@ const ESCALATION = escalation({
   epoch: LEASE.epoch,
   closed_at: '2026-07-16T12:00:00.000Z',
   resume_command: 'cd /ws/beta && claude --resume sess-new',
-  wrapped_takeover_command: 'blizzard runner takeover ch_01KXKVVF1J3D6H6VYZ3XYN3YJ9',
+  wrapped_takeover_command: 'winter runner takeover ch_01KXKVVF1J3D6H6VYZ3XYN3YJ9',
   harness_id: 'claude_code',
   harness_version: '1.2.3',
 });

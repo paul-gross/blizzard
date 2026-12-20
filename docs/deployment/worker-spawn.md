@@ -281,7 +281,7 @@ with no recorded prior node there is nothing to name, and no line renders.
 That announcement is why `PUT /api/host/workspaces/{workspace_id}/prompt` is trustworthy mid-chunk: a replace applies at
 the chunk's next resumed node-step, and the worker is told it is reading something new. The workspace-prompt override is
 standing: it wins over every config knob until removed, and replacing it with empty text sets a standing empty prompt
-rather than restoring the configured one; `blizzard runner prompt clear` drops the override so config resolves again.
+rather than restoring the configured one; `winter runner prompt clear` drops the override so config resolves again.
 
 ## Workspace prompt sources
 
@@ -298,10 +298,10 @@ runtime root and a redeploy carrying a changed sample applies it on the next res
 `prompt` and `prompt_file` (which keep their file-wins-over-inline precedence): setting it alongside either fails
 startup rather than ranking them, and a name the corpus does not carry fails startup listing what it does.
 
-`blizzard runner prompt install` copies a sample into the runtime root and sets the `[[workspace]]` `prompt_file` at the
-copy — never the package knob — so `prompt diff` always has a local file and can report drift from the sample it came
-from. `prompt status` reports which source the effective prompt resolves from, exiting non-zero when a source is
-configured but resolves to nothing.
+`winter runner prompt install`, or `blizzard runner prompt install` on a stopped host, copies a sample into the runtime
+root and sets the `[[workspace]]` `prompt_file` at the copy — never the package knob — so `blizzard runner prompt diff`
+always has a local file and can report drift from the sample it came from. `blizzard runner prompt status` reports which
+source the effective prompt resolves from, exiting non-zero when a source is configured but resolves to nothing.
 
 ## Model and effort tiers
 
@@ -434,7 +434,7 @@ The runner reads the listing alone, never the service's credentials, and a healt
 running, as a launch does; a version still inside OpenCode 2's range is available again once observed. On OpenCode 1, a
 store OpenCode 2 has migrated in place — its `opencode.db` holding the `kv` key `migration.v1-v2` — leaves the
 capability unavailable as a config conflict naming the store, since nothing OpenCode 1 writes to it afterward reaches
-OpenCode 2; restart the runner on OpenCode 2 to carry on. `blizzard runner selftest opencode` tests whichever major
+OpenCode 2; restart the runner on OpenCode 2 to carry on. `winter runner selftest opencode` tests whichever major
 version the runner holds.
 
 OpenCode 2's declared limits appear in the runner-local harness-health diagnostics and the runner panel's harness

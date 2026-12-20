@@ -1,5 +1,5 @@
 import type { Urgency } from 'fleet/core';
-import { overlayUrgencies, urgencyOptions, visibleUrgencies } from './urgencies.model';
+import { overlayUrgencies, urgencyListCliHints, urgencyOptions, visibleUrgencies } from './urgencies.model';
 
 const first = { id: 'first', retired: false } as Urgency;
 const second = { id: 'second', retired: false } as Urgency;
@@ -43,5 +43,16 @@ describe('pending overlays', () => {
     expect(rows.map((row) => row.default)).toEqual([true, false, false]);
     expect(a.default).toBe(true);
     expect(b.default).toBe(false);
+  });
+});
+
+describe('urgencyListCliHints', () => {
+  it('names each change a phone cannot make, at the board\'s hub and tenant', () => {
+    const AT = '--tenant ten_a --hub-url https://hub.example.invalid';
+    expect(urgencyListCliHints({ hubUrl: 'https://hub.example.invalid', tenantId: 'ten_a' }).map((hint) => hint.command)).toEqual([
+      `winter hub urgency create <slug> ${AT}`,
+      `winter hub settings set default_urgency <slug> ${AT}`,
+      `winter hub urgency position <slug> --first ${AT}`,
+    ]);
   });
 });

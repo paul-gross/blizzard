@@ -504,6 +504,7 @@ describe('Mobile chunk drill-down', () => {
 
     expect(el.querySelector('[data-testid="mobile-artifact-missing"]')?.textContent).toContain('NO SUCH ARTIFACT');
     expect(el.querySelector('[data-testid="mobile-artifact-error"]')).toBeNull();
+    expect(el.querySelector('[data-testid="mobile-artifact-error-cli"]')).toBeNull();
   });
 
   it('gives the chunk page a back link to the board, with the originating chunk selected', async () => {
@@ -559,6 +560,8 @@ describe('Mobile chunk drill-down', () => {
 
     expect(el.querySelector('[data-testid="mobile-chunk-error"]')?.textContent).toContain('CHUNK UNAVAILABLE');
     expect(el.querySelector('[data-testid="mobile-chunk-loading"]')).toBeNull();
+    expect(el.querySelector('[data-testid="chunk-error-cli"] code')?.textContent).toContain(`winter hub chunk get ${CHUNK_ID} --tenant `);
+    expect(el.querySelector('[data-testid="chunk-error-cli"] code')?.textContent).toContain('--hub-url https://hub.example.invalid');
   });
 
   // --- Answering from a phone ----------------------------------

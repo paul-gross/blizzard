@@ -3,6 +3,8 @@ call alike."""
 
 from __future__ import annotations
 
+import shlex
+
 from blizzard.foundation.escalation_causes import EscalationCause
 from blizzard.hub.domain.actions.effects import ActionEscalation, ForgeAuthReason
 from blizzard.hub.domain.config.repositories import RepositoryId, ResolvedRepository
@@ -16,12 +18,20 @@ def credential_kind(binding: str, variant: str | None) -> str:
 
 
 def forge_auth_escalation(
-    exc: ForgeAuthRefused, *, repo: str, forge_label: str, record: ResolvedRepository, chunk_id: str
+    exc: ForgeAuthRefused,
+    *,
+    repo: str,
+    forge_label: str,
+    record: ResolvedRepository,
+    chunk_id: str,
+    tenant_id: str | None,
+    public_url: str | None,
 ) -> ActionEscalation:
     """The ``forge-auth`` escalation of a credential the forge refused for ``repo``, acting as ``record`` on the forge
     labelled ``forge_label``: what was refused and why, the forge's own sanitized words, the credential the call
     carried, and what to do about it — then, for a call carrying a credential, the commands that check it for the
-    repository record, by its slug, and requeue chunk ``chunk_id`` once it is fixed."""
+    repository record, by its slug, and requeue chunk ``chunk_id`` once it is fixed, each naming
+    the tenant and the hub's ``public_url`` so it acts here whatever the reader's client defaults to."""
     diagnostic = exc.diagnostic
     needed = OPERATION_CAPABILITY.get(diagnostic.operation)
     capability = str(needed) if needed is not None else None
@@ -32,10 +42,16 @@ def forge_auth_escalation(
         f"{_carried(diagnostic, record)}. {refusal_remedy(exc.refusal, diagnostic, capability=capability)}",
     ]
     if diagnostic.credential is not None:
-        lines.append(
-            f"Then run: blizzard hub credential check {diagnostic.credential} --repo {record.slug or record.record}; "
-            f"blizzard hub chunk requeue {chunk_id}."
-        )
+        target = f"--hub-url {shlex.quote(public_url) if public_url else '<hub>'}"
+        if tenant_id is not None:
+            target = f"--tenant {tenant_id} {target}"
+        lines += [
+            "Then run:",
+            f"winter hub credential check {diagnostic.credential} --repo {record.slug or record.record} {target}",
+            f"winter hub chunk requeue {chunk_id} {target}",
+        ]
+        if not public_url:
+            lines.append("Set public_url in the hub configuration to fill in <hub>.")
     detail = "\n".join(lines)
     reason = ForgeAuthReason(
         refusal=exc.refusal,

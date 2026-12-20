@@ -75,9 +75,9 @@ spawn sites suppressed, no retries consumed, live workers left to finish — rec
 pause's reason, the spend rendered as that figure —
 `spend ceiling $60.00 reached over the trailing 24h (spend ~$61.37+)`. The ceiling raises no escalation — runner-scoped,
 it has no one chunk to park. It does not auto-unpause when the rolling window later drops the spend back under it:
-clearing the brake is always an explicit operator act — `blizzard runner start`, or the runner panel's Resume — exactly
-as for a hand-issued pause. `GET /api/runners` and `blizzard hub status` surface the ceiling reason on a paused runner,
-and `blizzard runner status` prints it on its brake line, so it reads differently from a manual pause.
+clearing the brake is always an explicit operator act — `winter runner start`, or the runner panel's Resume — exactly as
+for a hand-issued pause. `GET /api/runners` and `winter hub status` surface the ceiling reason on a paused runner, and
+`winter runner status` prints it on its brake line, so it reads differently from a manual pause.
 
 `chunk_cap_usd` is checked between attempts, never by killing a live worker: when a chunk's total cost reaches it, the
 runner parks the chunk `needs_human` at the next step boundary with an escalation whose cause is `spend-cap`, whose
@@ -104,7 +104,7 @@ mark. A sampled window at 100% holds the floor the same way, so a subscription a
 runners too.
 
 A held runner says so to the hub: each registration reports the throttles saying no, so on its next registration the
-board's runner row reads `waiting on <subscription> — exhausted, resets <time>` and `blizzard hub status` prints
+board's runner row reads `waiting on <subscription> — exhausted, resets <time>` and `winter hub status` prints
 `[declining: floor — <subscription> exhausted, resets <time>Z]`. A runner a brake holds shows its brake instead, and an
 offline runner shows neither.
 
@@ -115,7 +115,7 @@ the host for that sample early rather than waiting out the cadence
 sampler, or a runner naming no subscription — the floor opens at the expected reset. Where a sample should confirm and
 none comes, the floor opens the subscription's
 [`unconfirmed_grace_seconds`](./runner-settings.md#subscriptionunconfirmed_grace_seconds) (default one hour) after the
-expected reset; a window sampled at 100% in its new period still holds. `blizzard runner clear-floor` opens it by hand
+expected reset; a window sampled at 100% in its new period still holds. `winter runner clear-floor` opens it by hand
 ([control-verbs.md](./control-verbs.md)).
 
 The limited lease is not failed and consumes no retry: it is parked in place, exactly like a per-chunk pause leaves a
@@ -205,7 +205,7 @@ rest. A `pace` or `utilization` table on a runner that spends no sampled subscri
 The runner's status shows each configured lever with its setting, answer, reading, and `until`, and its `on_decline` and
 `on_usage_limit` choices ([control-verbs.md](./control-verbs.md)), and the runner panel shows the same. The hub learns
 only which throttle is declining and its reading, never a setting: the board's runner row reads
-`declining — pace: <reading>`, and `blizzard hub status` prints `[declining: pace — <reading>, until <time>Z]`.
+`declining — pace: <reading>`, and `winter hub status` prints `[declining: pace — <reading>, until <time>Z]`.
 
 ## Partial totals
 
@@ -222,7 +222,7 @@ produces a PARTIAL row on its own: the shutdown drain (see [Graceful restart](./
 each marked worker's own SIGINT-triggered envelope, so only a worker SIGKILLed at the drain's deadline, one that exits
 on SIGINT without writing an envelope, or an outright crash still lands cost-absent.
 
-`blizzard hub status` shows the per-chunk cost column, the fleet total, and a paused runner's ceiling reason;
+`winter hub status` shows the per-chunk cost column, the fleet total, and a paused runner's ceiling reason;
 [Estimated cost](#estimated-cost) below owns how an estimate folds into that same figure.
 
 ## Estimated cost
@@ -351,7 +351,7 @@ provider gateway. The adapter keeps its own usage path, headers, and failure beh
 A sample that produces nothing carries one of four reasons: `credential_lapsed` (a token past its own expiry, or a 401
 from the provider), `credential_unreadable` (a missing or unparseable credential file), `endpoint_unreachable` (a
 connection failure, a timeout, or any other non-2xx status), and `response_unparseable` (a body the binding could not
-read). Every reason surfaces on the host: `blizzard runner status`, the subscriptions atop the panel's host page — which
+read). Every reason surfaces on the host: `winter runner status`, the subscriptions atop the panel's host page — which
 also show each subscription's newest usage windows and when they were sampled — and `GET /api/host/subscriptions` (each
 subscription naming the runners that spend it) show the newest attempt's outcome and its miss reason, and beside it the
 newest renewal: when it was attempted, and whether it renewed, failed (with its reason: vendor CLI unavailable, timed

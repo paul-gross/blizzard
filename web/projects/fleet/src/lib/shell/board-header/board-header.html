@@ -1,9 +1,9 @@
-<header class="mc-header" [class.bar]="variant() === 'bar'" data-testid="board-header">
+<header class="mc-header" [class.bar]="variant() === 'bar'" data-testid="board-header" [attr.aria-label]="label()">
   @if (variant() !== 'bar') {
   <div class="brand">
     <fleet-brand-mark [size]="30" />
     <div class="brand-text">
-      blizzard<small [attr.title]="tagline()" data-testid="board-header-tagline">{{ tagline() }}</small>
+      winter<small [attr.title]="tagline()" data-testid="board-header-tagline">{{ tagline() }}</small>
     </div>
   </div>
   }

@@ -16,6 +16,7 @@ const ME = session({
   permissions: [],
   tenants: [...TENANTS],
   tenant_resolved: false,
+  public_url: 'https://hub.example.invalid',
 });
 
 async function render(): Promise<{ el: HTMLElement; picker: TenantPicker }> {

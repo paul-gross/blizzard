@@ -105,8 +105,8 @@ def live_node_defaults(source: HubConfigSource) -> LiveNodeDefaults:
 
 
 def board_public_url(boot: HubConfig) -> BoardPublicUrl:
-    """The boot config's public URL, which a close note links each chunk's board page under."""
-    return BoardPublicUrl(boot.public_url)
+    """The boot config's public URL without credentials, which a close note links each chunk's board page under."""
+    return BoardPublicUrl(boot.public_address)
 
 
 def build_hub_flags(config: HubConfig) -> Flags:

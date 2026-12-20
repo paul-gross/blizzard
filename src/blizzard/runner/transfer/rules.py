@@ -98,15 +98,15 @@ def refuse_source_moved(
 
 
 def refuse_standing(
-    *, not_held: bool, tenant_differs: bool, reason: str | None, runner_name: str, runner_id: str, host_id: str
+    *, not_held: bool, tenant_differs: bool, reason: str | None, runner_name: str, runner_id: str, host_id: str, at: str
 ) -> None:
     """Raises :class:`HostNotHolding` when the hub does not hold the runner under this host (``host_id``), or holds it
     in another tenant, so this host cannot take it in. The two flags are the hub standing's verdicts, so this layer
-    names no hub type."""
+    names no hub type; ``at`` holds the options aiming a hub command at this host's hub and tenant."""
     if not_held:
         raise HostNotHolding(
             f"the hub holds runner {runner_name} ({runner_id}) {reason}: take it under this host first with "
-            f"`blizzard hub runner-host adopt {host_id} {runner_id}`"
+            f"`winter hub runner-host adopt {host_id} {runner_id} {at}`"
         )
     if tenant_differs:
         raise HostNotHolding(f"runner {runner_name} ({runner_id}) {reason}, so this host cannot take it in")

@@ -3,14 +3,14 @@
 See [settings resolution](./settings-resolution.md) for precedence and the tuning inventory.
 
 A forge is the server that hosts a tenant's repositories and work items, such as github.com or a GitHub Enterprise host.
-A hub holds each one as a stored record, managed with `blizzard hub forge`. A forge holds no credential: every
+A hub holds each one as a stored record, managed with `winter hub forge`. A forge holds no credential: every
 [repository](./repositories.md) and [work source](./work-sources.md) names the forge it lives on and a
 [credential](./credentials.md) of its own on that forge.
 
 ```bash
-blizzard hub forge create github --kind github --api-base https://api.github.com
-blizzard hub forge list
-blizzard hub forge get github
+winter hub forge create github --kind github --api-base https://api.github.com
+winter hub forge list
+winter hub forge get github
 ```
 
 ## Fields
@@ -101,14 +101,14 @@ A forge is configured through the same doors as the records that name it:
   forge and refuses an entry whose `kind` differs from the stored forge's.
 - The board's Setup page ([who sees Setup](./board.md#who-sees-setup-and-settings)), whose Forges tab lists each forge
   with its revision, history, and the records that name it, and lets a user with `config:edit` create, edit, retire and
-  enable one on a desktop. On a phone the tab is read-only and names the `blizzard hub forge` command that makes the
+  enable one on a desktop. On a phone the tab is read-only and names the `winter hub forge` command that makes the
   change. A forge's detail shows its capabilities, its attempt timeout and retry delays (the default named as such), and
   each budget's last reading, or "no reading yet" before the forge has answered. Its create and edit forms take the
   attempt timeout in seconds and the retry delays as comma-separated seconds: blank keeps the default, and `none` means
   a single attempt with no retry. Beside it, the Credentials tab lists each credential with its forge, binding, and how
   many records name it, and lets a user with `config:edit` create, edit, retire and enable one on a desktop: the binding
   offers only those of the picked forge's kind, and a credential's detail shows its authority, read-only, the records
-  naming it, and its history. On a phone the tab is read-only and names the `blizzard hub credential edit` command.
+  naming it, and its history. On a phone the tab is read-only and names the `winter hub credential edit` command.
 
 ## Records that name a forge
 
@@ -158,9 +158,9 @@ its `core` one. It is admitted through the same gate, and the budget learns the 
 `X-RateLimit-Resource`. A GraphQL answer of `200` whose errors say `RATE_LIMITED` is a refusal like a `403` with nothing
 left: it holds every caller of that key until the answer's `X-RateLimit-Reset`.
 
-`blizzard hub forge get <forge>` prints each budget's last reading as a `budget` line — the secret, or `(anonymous)`,
-the bucket, the remaining over the limit, and the reset — and `GET /api/forges/<forge>` answers the same as `budgets`,
-each naming its `authority`. Nothing is listed before the forge has answered.
+`winter hub forge get <forge>` prints each budget's last reading as a `budget` line — the secret, or `(anonymous)`, the
+bucket, the remaining over the limit, and the reset — and `GET /api/forges/<forge>` answers the same as `budgets`, each
+naming its `authority`. Nothing is listed before the forge has answered.
 
 The hub records `forge-budget-low` (warning) when a budget's remaining first falls low enough to turn a caller away, and
 `forge-rate-limited` (warning) when the forge first refuses one for its rate — each at most once per budget per reset

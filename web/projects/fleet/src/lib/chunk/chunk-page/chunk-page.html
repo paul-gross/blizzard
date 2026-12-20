@@ -99,5 +99,8 @@
       errorText="CHUNK UNAVAILABLE"
       errorTestid="mobile-chunk-error"
     />
+    @if (inspectHints(); as hints) {
+      <fleet-command-hints [hints]="hints" testid="chunk-error-cli" />
+    }
   }
 </fleet-chunk-page-shell>

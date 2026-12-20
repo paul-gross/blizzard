@@ -42,13 +42,13 @@ Use `hub repo check` for repository defaults. Use `hub project check` for worksp
 (`--repository`) to select a project link. The same five verbs work at all three scopes:
 
 ```sh
-blizzard hub repo check add backend test --command 'uv run pytest' --policy changed
-blizzard hub repo check list backend --json
-blizzard hub repo check edit backend test --command 'uv run pytest -q'
-blizzard hub project check add demo test --repo backend --command 'uv run pytest -m integration'
-blizzard hub project check get demo test --repo backend
-blizzard hub project check remove demo test --repo backend
-blizzard hub project check add demo lint --command 'mise run lint'
+winter hub repo check add backend test --command 'uv run pytest' --policy changed
+winter hub repo check list backend --json
+winter hub repo check edit backend test --command 'uv run pytest -q'
+winter hub project check add demo test --repo backend --command 'uv run pytest -m integration'
+winter hub project check get demo test --repo backend
+winter hub project check remove demo test --repo backend
+winter hub project check add demo lint --command 'mise run lint'
 ```
 
 Use `add` to override an inherited check, `edit` to change a local command or policy without changing the other field,
@@ -64,7 +64,7 @@ with `revision`, `local` and `effective`; each effective definition includes `so
 Download [verify-and-repair.yaml](./verify-and-repair.yaml) and run:
 
 ```sh
-blizzard hub graph mint verify-and-repair.yaml --tenant <tenant_id>
+winter hub graph mint verify-and-repair.yaml --tenant <tenant_id>
 ```
 
 Minting needs no live runner or matching definition. To run this graph, use a runner that serves the project, advertises

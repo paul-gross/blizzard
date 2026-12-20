@@ -290,7 +290,7 @@ def test_ingest_is_refused_until_the_hub_holds_the_runner_under_this_host(
     tmp_path: Path, fake_init_hub: FakeInitHub
 ) -> None:
     hosts = two_hosts(tmp_path, fake_init_hub, adopt=False)
-    _refuse(fake_init_hub, hosts, f"blizzard hub runner-host adopt {HERE_HOST} {MOVING_ID}")
+    _refuse(fake_init_hub, hosts, f"winter hub runner-host adopt {HERE_HOST} {MOVING_ID} --tenant ")
 
 
 def test_ingest_is_refused_on_a_host_holding_no_host_token(tmp_path: Path, fake_init_hub: FakeInitHub) -> None:

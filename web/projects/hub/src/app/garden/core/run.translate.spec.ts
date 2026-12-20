@@ -70,7 +70,7 @@ describe('toRunRow', () => {
       mode: 'delta',
       mintedAt: expect.any(String),
       laneStatus: 'needs_human',
-      escalation: { nodeName: 'survey', takeoverCommand: 'blizzard hub chunk takeover ch_1', wrappedTakeoverCommand: '' },
+      escalation: { nodeName: 'survey', takeoverCommand: 'winter runner takeover ch_1', wrappedTakeoverCommand: '' },
       delivered: [{ addedCount: 2, observedCount: 1, goneCount: 3 }],
     });
   });

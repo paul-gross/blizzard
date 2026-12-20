@@ -5,7 +5,7 @@ so do the tenant's scopes, routines, findings and garden proposals. Work sources
 and runners stay the tenant's: a project draws from a work source, and lands in a repository, only through a link, and a
 runner works the projects it declares.
 
-Use `blizzard hub project check` to manage [workspace checks](../runner-checks.md#manage-checks-from-the-cli). Add
+Use `winter hub project check` to manage [workspace checks](../runner-checks.md#manage-checks-from-the-cli). Add
 `--repo` to manage checks on a repository link, including overrides of the repository's defaults.
 
 ## Naming a project
@@ -59,19 +59,19 @@ apart: you may rename it or change its slug like any other project.
 Creating and editing a project, and linking or unlinking it, take the tenant role that holds `config:edit`. Reading
 projects and their links takes `fleet:view`.
 
-| Verb                                                                                                     | Route                                                               |
-| -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| `blizzard hub project create <slug> [--name <name>] [--description <text>] [--color <name\|#rrggbb>]`    | `POST /api/projects`                                                |
-| `blizzard hub project list`                                                                              | `GET /api/projects`                                                 |
-| `blizzard hub project get <project>`                                                                     | `GET /api/projects/{project}`, with its links                       |
-| `blizzard hub project edit <project> [--slug …] [--name …] [--description …] [--color …] [--if-match N]` | `PATCH /api/projects/{project}`                                     |
-| `blizzard hub project link <project> --source <source>`                                                  | `PUT /api/projects/{project}/source-links/{source}`                 |
-| `blizzard hub project link <project> --repository <repository>`                                          | `PUT /api/projects/{project}/repository-links/{repository}`         |
-| `blizzard hub project unlink <project> --source <source>`                                                | `POST /api/projects/{project}/source-links/{source}/retire`         |
-| `blizzard hub project unlink <project> --repository <repository>`                                        | `POST /api/projects/{project}/repository-links/{repository}/retire` |
-| `blizzard hub project order <project> <repository>…`                                                     | `PUT /api/projects/{project}/landing-order`                         |
-| `blizzard hub project position <project> <repository> (--after <repository> \| --first \| --unranked)`   | `POST /api/projects/{project}/landing-order/position`               |
-| `blizzard hub project base <project> <repository> (--branch <name> \| --inherit) [--if-match N]`         | `PATCH /api/projects/{project}/repository-links/{repository}`       |
+| Verb                                                                                                   | Route                                                               |
+| ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------- |
+| `winter hub project create <slug> [--name <name>] [--description <text>] [--color <name\|#rrggbb>]`    | `POST /api/projects`                                                |
+| `winter hub project list`                                                                              | `GET /api/projects`                                                 |
+| `winter hub project get <project>`                                                                     | `GET /api/projects/{project}`, with its links                       |
+| `winter hub project edit <project> [--slug …] [--name …] [--description …] [--color …] [--if-match N]` | `PATCH /api/projects/{project}`                                     |
+| `winter hub project link <project> --source <source>`                                                  | `PUT /api/projects/{project}/source-links/{source}`                 |
+| `winter hub project link <project> --repository <repository>`                                          | `PUT /api/projects/{project}/repository-links/{repository}`         |
+| `winter hub project unlink <project> --source <source>`                                                | `POST /api/projects/{project}/source-links/{source}/retire`         |
+| `winter hub project unlink <project> --repository <repository>`                                        | `POST /api/projects/{project}/repository-links/{repository}/retire` |
+| `winter hub project order <project> <repository>…`                                                     | `PUT /api/projects/{project}/landing-order`                         |
+| `winter hub project position <project> <repository> (--after <repository> \| --first \| --unranked)`   | `POST /api/projects/{project}/landing-order/position`               |
+| `winter hub project base <project> <repository> (--branch <name> \| --inherit) [--if-match N]`         | `PATCH /api/projects/{project}/repository-links/{repository}`       |
 
 `create` names the project after its slug unless `--name` is given. A slug that is another project's current slug
 answers `409`; a malformed slug, or a blank or padded name, answers `422` naming the field. A project cannot be retired.
@@ -92,7 +92,7 @@ work is ingested from it, or when work lands in it.
 
 - **A source link** lets a project ingest from a work source, named by its id or its slug; the link holds the source's
   id, so it survives the slug changing ([work-sources.md](./work-sources.md#naming-a-work-source)). Every project draws
-  from the built-in `hub` source without a link, and that link cannot be removed. When `blizzard hub chunk ingest` names
+  from the built-in `hub` source without a link, and that link cannot be removed. When `winter hub chunk ingest` names
   no `--project`, the hub uses the one project every pointer's source is linked to; a source linked to several projects,
   or pointers whose sources are linked to different ones, answer `422 project_required`. A pointer whose source is not
   linked to the chunk's project answers `422 source_not_linked`, naming the source
@@ -114,10 +114,10 @@ unranked one lands after them, in slug order. A project that ranks nothing lands
 linking the same repositories keep separate orders.
 
 ```bash
-blizzard hub project order blizzard blizzard-lib blizzard-app
-blizzard hub project position blizzard blizzard-docs --after blizzard-lib
-blizzard hub project position blizzard blizzard-docs --unranked
-blizzard hub project get blizzard
+winter hub project order blizzard blizzard-lib blizzard-app
+winter hub project position blizzard blizzard-docs --after blizzard-lib
+winter hub project position blizzard blizzard-docs --unranked
+winter hub project get blizzard
 ```
 
 `order` sets the whole order: the repositories it names rank `1`, `2`, … in the order given, and every other linked
@@ -146,8 +146,8 @@ one repository and work on different branches of it, while the forge, token, lan
 repository's.
 
 ```bash
-blizzard hub project base blizzard blizzard --branch rust-rewrite
-blizzard hub project base blizzard blizzard --inherit
+winter hub project base blizzard blizzard --branch rust-rewrite
+winter hub project base blizzard blizzard --inherit
 ```
 
 `--branch` names the link's branch, and `--inherit` clears it, so the link inherits again; give exactly one. Setting the
@@ -202,7 +202,7 @@ The CLI keeps no saved project, as it keeps no saved tenant. Every verb that act
   beside slugs and names, and asks for `--project`.
 - A listing verb takes `--project` to narrow what it shows to that project. Without it, it shows every project's
   records.
-- `blizzard hub chunk ingest --project` picks the project to mint the chunk in, over the inference above.
+- `winter hub chunk ingest --project` picks the project to mint the chunk in, over the inference above.
 
 The tenant is settled first, by `--tenant` ([tenants.md](./tenants.md#naming-the-tenant-a-call-acts-in)); the project is
 looked up within it. The tenant-wide reads take the same filter over HTTP as `?project=<id|slug>`: chunks, chunk counts,
@@ -251,19 +251,18 @@ binding halts that runner at load, its error naming `[[runner]] agents`, and a r
 
 `blizzard-runner init` writes a binding of `default` to the workspace `workspace-local` into a fresh host file, but no
 `[[workspace]]`: a new runner registers and is offered work on its first registration once that workspace is declared in
-the file or created with `blizzard runner workspace create`. A repeated `--project <id|slug>` names other projects
+the file or created with `winter runner workspace create`. A repeated `--project <id|slug>` names other projects
 instead, and the runner is added serving them; a project the tenant does not hold refuses the add, and nothing is added.
-`blizzard hub runner add
+`winter hub runner add
 <name>` takes the same repeatable `--project`. Without one, the runner is added serving the
 tenant's project when the tenant holds one, and serving nothing when it holds several.
 
 Registration never refuses over the declaration, because it is also the runner's heartbeat. An entry no project of the
 tenant answers to serves nothing, and is looked up again at every registration, so it starts serving once a project
-takes that slug. `blizzard-runner status` reads the hub's latest answer from the runner's own store and prints a
-`serves:` line naming each project served, each entry marked `unresolved`, and each not answered yet. On the board a
-runner that serves nothing reads as unassigned, and a project no live runner serves is marked unserved on Setup →
-Projects. A runner that is paused, retired, refused on version, or reached only through withheld bindings does not count
-as serving.
+takes that slug. `winter runner status` reads the hub's latest answer from the runner's own store and prints a `serves:`
+line naming each project served, each entry marked `unresolved`, and each not answered yet. On the board a runner that
+serves nothing reads as unassigned, and a project no live runner serves is marked unserved on Setup → Projects. A runner
+that is paused, retired, refused on version, or reached only through withheld bindings does not count as serving.
 
 [runner-auth.md](./runner-auth.md#adding-a-runner) owns adding a runner.
 

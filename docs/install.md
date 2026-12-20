@@ -75,11 +75,20 @@ Adding a runner against this hub, from any machine, is [`docs/remote-runner.md`]
 
 ## Installing a Fleet client
 
-`winter hub` and `winter runner` replace the `blizzard hub` and `blizzard runner` commands that talk to a running hub or
-runner. Those still work and name their replacement on stderr; they are deprecated, to be removed in 0.8. Commands that
-act on the machine's own installation, such as `init`, `migrate` and `host`, stay on `blizzard`. So does any use on a
-stopped runner host, which `winter runner` cannot reach: `add`, `retire`, `tick`, `token set`, `prompt install`,
-`prompt clear`, `workspace …` and `subscription …`.
+The product once called Blizzard is Winter Fleet, and two clients replace the commands that talk to a running hub or
+runner:
+
+| Was               | Now             | What changed                                                                                             |
+| ----------------- | --------------- | -------------------------------------------------------------------------------------------------------- |
+| Blizzard          | Winter Fleet    | The product's name. Projects, saved work and installations named Blizzard keep their name                |
+| `blizzard hub`    | `winter hub`    | The same commands and options, from the Hub client. `blizzard hub init`, `migrate` and `host` stay       |
+| `blizzard runner` | `winter runner` | The same commands and options, from the Runner client. `blizzard runner init`, `migrate` and `host` stay |
+
+The replaced commands still work and name their replacement on stderr; they are deprecated, to be removed in 0.8. What
+stays on `blizzard` is whatever acts on the machine's own installation, so it must run there: setting up, migrating,
+starting or repairing a hub or a runner host. So does any use on a stopped runner host, which `winter runner` cannot
+reach: `add`, `retire`, `tick`, `token set`, `prompt install`, `prompt clear`, `workspace …` and `subscription …`. Each
+client explains its own commands offline with `winter hub context` and `winter runner context`.
 
 A release comes in one of two shapes, decided by its tagged tree. A tree without a root `fleet-cli-release.toml` ships
 the services alone; build `winter hub` and `winter runner` from that checkout as
@@ -118,6 +127,18 @@ installed executable directly. Switching versions is a `.winterrc` edit and anot
 redeploy. To try a client without touching your own configuration and cache, give the install a fresh `HOME`,
 `XDG_CONFIG_HOME` and `XDG_CACHE_HOME`, as the release's own install proof does. A plain `winter install <role>` with no
 override serves the moved repository and is first proven by the first official cut after the move.
+
+### Running the Hub client from anywhere
+
+A rehearsal install answers plain `winter hub` only once it is copied into the default cache. As the account that runs
+it, put `hub = "0.6.0"` under `[versions]` in a `.winterrc` in its home, which covers every directory below it, then:
+
+```bash
+WINTER_HUB_RELEASE_REPO=paul-gross/blizzard winter install hub 0.6.0
+mkdir -p ~/.cache/winter/versions/hub
+cp -a ~/.cache/winter/rehearsals/paul-gross/blizzard/winter/versions/hub/0.6.0 ~/.cache/winter/versions/hub/
+winter hub --version
+```
 
 ### Giving workers the Runner client
 

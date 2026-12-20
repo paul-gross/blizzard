@@ -3,7 +3,7 @@ import { KitButton, KitErrorLine, type KitAsyncStateValue } from 'fleet/kit';
 import { KitDialog } from 'fleet/kit/dialog';
 import { KitSelect } from 'fleet/kit/select';
 import type { ConfigActionsVm } from '../config-actions.model';
-import type { CliHint } from '../config-cli.model';
+import type { CommandHint } from 'fleet/core';
 import type { FieldTree } from '@angular/forms/signals';
 import type { UrgencyDraft } from './urgency.domain';
 import type { UrgencyRetireSnapshot } from './urgency-detail.model';
@@ -21,7 +21,7 @@ export class UrgencyDetailView {
   readonly lastChange = input<LastChangeVm | null>(null);
   readonly changes = input<readonly RevisionRowVm[]>([]);
   readonly changesState = input.required<KitAsyncStateValue>();
-  readonly cli = input<readonly CliHint[] | null>(null);
+  readonly cli = input<readonly CommandHint[] | null>(null);
   readonly actions = input<ConfigActionsVm | null>(null);
   readonly busy = input(false);
   readonly actionError = input<string | null>(null);

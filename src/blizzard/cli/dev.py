@@ -62,7 +62,7 @@ def dev(ctx: click.Context) -> None:
     "hub_url",
     default=None,
     envvar=ENV_HUB_URL,
-    help=f"Client: ask the running hub at this URL, as the `blizzard hub login` session (overrides ${ENV_HUB_URL}).",
+    help=f"Client: ask the running hub at this URL, as the `winter hub login` session (overrides ${ENV_HUB_URL}).",
 )
 @click.option(
     "--dir",

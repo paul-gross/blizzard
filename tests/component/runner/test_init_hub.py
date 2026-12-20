@@ -184,10 +184,10 @@ def test_init_after_a_hub_reset_stops_without_allow_readd_leaving_the_env_file_a
     assert (root / ENV_FILENAME).read_bytes() == env_bytes
 
 
-_ENROLL = "blizzard hub runner enroll rn_init1"
+_ENROLL = "winter hub runner enroll rn_init1"
 
 
-_REINSTATE = "blizzard hub runner reinstate rn_init1"
+_REINSTATE = "winter hub runner reinstate rn_init1"
 
 
 @pytest.mark.parametrize(
@@ -276,7 +276,7 @@ def test_init_whose_seal_fails_after_the_add_says_how_to_retire_the_added_runner
     result = _init(fake_init_hub, tmp_path / "runner")
     assert result.exit_code != 0
     assert "the host key cannot seal" in result.output
-    assert "blizzard hub runner retire" in result.output and _HUB in result.output
+    assert "winter hub runner retire" in result.output and _HUB in result.output
 
 
 def test_init_against_a_hub_requiring_sign_in_says_to_log_in(tmp_path: Path, fake_init_hub: FakeInitHub) -> None:
@@ -285,7 +285,7 @@ def test_init_against_a_hub_requiring_sign_in_says_to_log_in(tmp_path: Path, fak
     )
     result = _init(fake_init_hub, tmp_path / "runner")
     assert result.exit_code != 0
-    assert "blizzard hub login" in result.output and "to add a host" in result.output
+    assert "winter hub login" in result.output and "to add a host" in result.output
     assert not (tmp_path / "runner" / ENV_FILENAME).exists()
 
 

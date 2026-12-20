@@ -182,6 +182,8 @@ class Visit:
     now: datetime
     final_pass: bool = False
     pending_since: datetime | None = None
+    #: The tenant the chunk belongs to, for the commands an escalation names.
+    tenant_id: str | None = None
 
     def times_out(self, answer: Pass) -> bool:
         """Whether ``answer`` leaves this visit to its poll timeout: the final pass still ``pending``.

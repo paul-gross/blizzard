@@ -1,7 +1,7 @@
 # Migrating a chunk to another graph
 
-`blizzard hub chunk migrate <chunk-id> --to-graph <graph> [--node <name>]` sets a standing intent to move the chunk onto
-another graph; `blizzard hub chunk migrate <chunk-id> --cancel` clears one. The two forms are exclusive — `--cancel`
+`winter hub chunk migrate <chunk-id> --to-graph <graph> [--node <name>]` sets a standing intent to move the chunk onto
+another graph; `winter hub chunk migrate <chunk-id> --cancel` clears one. The two forms are exclusive — `--cancel`
 cannot be combined with `--to-graph`/`--node`, and `--to-graph` is required unless `--cancel`; a PATCH of
 `intended_migration` is the API equivalent. The intent is consulted at the chunk's next transition and never applied
 eagerly — the current attempt runs to its normal verdict. `intended_migration` is editable at any non-terminal status,
@@ -38,7 +38,7 @@ visit; it may carry the landing decision when its completion clears the current 
 `follow_latest` replaces hand-aimed intents after workflow edits: a chunk pinned to a follow-latest graph re-pins to the
 newest enabled mint of its own graph's name at its next transition. The policy has two levels, the graph winning where
 it speaks: the `blizzard-hub.toml` key `follow_latest` (`true`/`false`, default `false`) is the fleet-wide default for
-graphs that say nothing, and `blizzard hub graph follow-latest <graph-id> true|false|inherit` is the mint's override —
+graphs that say nothing, and `winter hub graph follow-latest <graph-id> true|false|inherit` is the mint's override —
 `inherit`, every mint's default, defers to the hub key. `GET /api/graphs/{id}` serves the stored tri-state as-is:
 says-nothing is distinguishable from says-false. The view also carries `definition_yaml`, the graph's source exactly as
 it was minted; posted back to `POST /api/graphs`, edited or not, it mints a new version.

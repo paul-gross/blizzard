@@ -42,7 +42,7 @@ describe('MobileTitlebar', () => {
   });
 
   it('renders the brand mark and wordmark under its default testid', () => {
-    expect(el.querySelector('[data-testid="mobile-titlebar"]')?.textContent).toContain('blizzard');
+    expect(el.querySelector('[data-testid="mobile-titlebar"]')?.textContent).toContain('winter hub');
     expect(el.querySelector('fleet-brand-mark')).not.toBeNull();
   });
 

@@ -39,7 +39,7 @@ A third key, the `[[runner]]`'s `projects`, names the projects the runner serves
 
 The file's `hub_url` is authoritative: `BZ_HUB_URL` seeds it only at `blizzard-runner init` time, as `--hub <url>` does
 over it, and a running daemon reads the file alone — re-pointing a runner means editing the file and restarting, not
-exporting a variable. The same `BZ_HUB_URL` variable does live-target the operator's `blizzard hub …` client CLI — two
+exporting a variable. The same `BZ_HUB_URL` variable does live-target the operator's `winter hub …` client — two
 consumers, two behaviors; the client obeying the variable does not mean the daemon does. Init refuses a `--hub` that
 differs from the hub an existing host file names.
 
@@ -61,7 +61,7 @@ blizzard-runner init /var/lib/blizzard/runner --hub https://hub.example.net
 
 `init` binds the runner to a workspace named `workspace-local` and declares none. Declare it as a `[[workspace]]` with
 `id = "workspace-local"` in `/var/lib/blizzard/runner/blizzard-host.toml` before the host's first start, or create it on
-the running host with `blizzard runner workspace create workspace-local …`; a runner whose workspace the host does not
+the running host with `winter runner workspace create workspace-local …`; a runner whose workspace the host does not
 serve runs and claims nothing.
 
 init uses the host token it finds — `BZ_HOST_TOKEN` in the environment, the host file's `host_token`, then the runtime
@@ -74,18 +74,20 @@ A host and its runners belong to one tenant for as long as they exist
 ([tenants.md](./deployment/tenants.md#a-runner-belongs-to-one-tenant)). When you may enter several tenants at that hub,
 name the host's with `--tenant <tenant_id>`, by id; init stops and lists them otherwise.
 
-On a hub with `auth.mode = "oauth"`, the host add runs under your `blizzard hub login --hub-url …` session on the runner
-machine. Where you would rather not sign in there, add the host from any operator machine instead and put the
-`BZ_HOST_TOKEN=…` line it prints in the runtime dir's `.env` before running init:
+On a hub with `auth.mode = "oauth"`, the host add runs under your `winter hub login --hub-url …` session on the runner
+machine, signed in as the account that runs `init`, which needs
+[the Hub client](./install.md#running-the-hub-client-from-anywhere) there. Where you would rather not sign in there, add
+the host from any operator machine instead and put the `BZ_HOST_TOKEN=…` line it prints in the runtime dir's `.env`
+before running init:
 
 ```bash
-blizzard hub runner-host add runner-local --hub-url https://hub.example.net --tenant <tenant_id>
+winter hub runner-host add runner-local --hub-url https://hub.example.net --tenant <tenant_id>
 ```
 
 To keep a runner added by hand instead, add it from an operator machine:
 
 ```bash
-blizzard hub runner add runner-local --hub-url https://hub.example.net --tenant <tenant_id>
+winter hub runner add runner-local --hub-url https://hub.example.net --tenant <tenant_id>
 ```
 
 Add it as `runner-local`, the name a fresh `init` scaffolds, and rename it afterwards
@@ -94,7 +96,7 @@ Add it as `runner-local`, the name a fresh `init` scaffolds, and rename it after
 `--tenant` is needed only when you belong to several tenants.
 
 Operator verbs take the hub by URL — `--hub-url` on each call, or `BZ_HUB_URL` in the shell. A tenant-scoped verb takes
-its tenant by `--tenant` or `BZ_HUB_TENANT`. On a hub with `auth.mode = "oauth"`, `blizzard hub login --hub-url …` comes
+its tenant by `--tenant` or `BZ_HUB_TENANT`. On a hub with `auth.mode = "oauth"`, `winter hub login --hub-url …` comes
 first.
 
 `add` prints the runner's id and, once, its token on a line of its own — the runner's whole credential, which the host
@@ -112,7 +114,7 @@ sudo -u blizzard blizzard runner token set --runner runner-local /var/lib/blizza
 
 Then run the same `blizzard-runner init … --hub https://hub.example.net` there: it finds the sealed token, confirms the
 hub knows it, and keeps that runner rather than adding another; a host init adds adopts it. Replace the token later with
-`blizzard runner token set` ([runner-auth.md](./deployment/runner-auth.md#the-hosts-token-store)).
+`winter runner token set` ([runner-auth.md](./deployment/runner-auth.md#the-hosts-token-store)).
 
 Give the runner its own session-signing secret too, so board sessions survive a restart: generate one with
 `openssl rand -base64 48` and put it in the environment variable the `session_secret_env` key names (default
@@ -141,13 +143,13 @@ from a runner directory that has not graduated, with its rows, configuration and
 ## Verify
 
 ```bash
-blizzard hub runner list --hub-url https://hub.example.net
+winter hub runner list --hub-url https://hub.example.net
 ```
 
 The runner's row shows its id and name. It reads `never-connected` until the runner's first registration and `online`
 after it (`--json` carries `last_seen_at`), and the board's fleet column agrees. After that first registration it reads
 `offline` once the hub has not heard from it for `runner_offline_after_seconds`, default 300, a
-[hub setting](./deployment/hub-settings.md). On the runner machine, `blizzard-runner status` names the runner's tenant
+[hub setting](./deployment/hub-settings.md). On the runner machine, `winter runner status` names the runner's tenant
 beside its id. A runner whose token names another runner than the one its host file's `[[runner]] id` configures refuses
 to work until that is put right; [runner-auth.md](./deployment/runner-auth.md#a-token-that-names-another-runner) owns
 the fix.

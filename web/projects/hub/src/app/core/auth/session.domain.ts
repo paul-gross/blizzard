@@ -37,6 +37,8 @@ export interface Session {
   readonly permissions: readonly Permission[];
   readonly tenants: readonly Membership[];
   readonly tenant_resolved: boolean;
+  /** The address the hub gives for itself, `null` when its configuration names none. */
+  readonly public_url: string | null;
 }
 
 /** Which tenant the board acts in, settled from the caller's memberships:

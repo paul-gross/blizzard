@@ -12,6 +12,7 @@ export function session(overrides: Partial<Session> = {}): Session {
     permissions: ['fleet:view'],
     tenants: [membership()],
     tenant_resolved: true,
+    public_url: 'https://hub.example.invalid',
     ...overrides,
   };
 }

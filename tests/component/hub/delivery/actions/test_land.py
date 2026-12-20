@@ -1015,7 +1015,7 @@ def test_a_refused_check_read_escalates_forge_auth_with_the_forges_answer_and_ne
     assert lines[2].startswith("The credential of repository ") and lines[2].endswith(
         "Replace the token, or check the App's installation."
     )
-    assert "Then run:" not in escalation.detail
+    assert "winter hub" not in escalation.detail
     assert double.named("merge") == [] and sink.landings() == []
 
 
@@ -1035,9 +1035,12 @@ def test_a_forge_auth_detail_naming_a_credential_ends_with_its_check_and_the_chu
     assert answer.escalation is not None
     lines = answer.escalation.detail.splitlines()
     assert lines[2].startswith("Credential deploy (github.token, classic).")
-    assert lines[-1] == (
-        "Then run: blizzard hub credential check deploy --repo re_widget; blizzard hub chunk requeue ch_1."
-    )
+    assert lines[3:] == [
+        "Then run:",
+        "winter hub credential check deploy --repo re_widget --hub-url <hub>",
+        "winter hub chunk requeue ch_1 --hub-url <hub>",
+        "Set public_url in the hub configuration to fill in <hub>.",
+    ]
 
 
 @pytest.mark.parametrize("checks", [(), None], ids=["empty", "unreadable"])

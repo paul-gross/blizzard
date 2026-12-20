@@ -279,6 +279,7 @@ describe('ChunkDetail container', () => {
     const el = fixture.nativeElement as HTMLElement;
 
     expect(el.querySelector('[data-testid="chunk-detail-error"]')).not.toBeNull();
+    expect(el.querySelector('[data-testid="chunk-detail-error-cli"] code')?.textContent).toContain('winter hub chunk get ch_missing --tenant ');
     expect(el.querySelector('[data-testid="chunk-detail-loading"]')).toBeNull();
     expect(el.querySelector('app-chunk-detail-panel')).toBeNull();
   });

@@ -9,7 +9,7 @@ test.use({ isolation: 'fresh-hub', runnerStarted: false });
 const SUPERUSER = 'superuser@blizzard.test';
 // Two runners share this name: runner names are not unique, so only their hub-minted ids keep their cookies apart.
 const SHARED_NAME = 'runner-e2e';
-const TITLE = /blizzard runner/;
+const TITLE = /Winter Fleet runner/;
 // An open stream a restarted runner drops reconnects on the SPA's backoff ladder (1s, 2s, 4s, ... capped at 30s), and
 // which attempt carries the refusal is not fixed; the bound clears the ladder rather than racing it.
 const RECONNECT_REFUSED_MS = 45_000;

@@ -234,6 +234,10 @@ also_copy = [
     # The forge call-timing guard reads the defaults each client states.
     "web/projects/hub/src/app/setup/forges/forge.domain.ts",
     "projects/hub-cli/src/connections.rs",
+    # The docs-reference guard reads the commands the Rust clients have.
+    "projects/hub-cli/commands.json",
+    "projects/runner-cli/commands.json",
+    "projects/fleet-cli-core/context",
     ".github/workflows/gate.yml",
     ".github/workflows/pr.yml",
     ".github/workflows/push.yml",
@@ -333,7 +337,7 @@ also_copy = [
     "src/blizzard/hub/system_artifacts/garden/voice.md",
     "src/blizzard/hub/system_artifacts/review/finding-format.md",
     "src/blizzard/hub/system_artifacts/review/findings-delivered-format.md",
-    "src/blizzard/runner/harness/prompts/samples/winter/workspace-prompt.md",
+    "src/blizzard/runner/harness/prompts",
     "README.md",
     "mise.toml",
     "src/blizzard/hub/graphs",

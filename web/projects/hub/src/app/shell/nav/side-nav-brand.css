@@ -14,8 +14,15 @@
   flex: none;
 }
 .text {
+  display: flex;
+  flex-direction: column;
   color: var(--c-name);
   font-size: var(--fs-md);
   letter-spacing: 0.28em;
   text-transform: uppercase;
+}
+.text small {
+  color: var(--c-meta);
+  font-size: var(--fs-label);
+  letter-spacing: 0.18em;
 }

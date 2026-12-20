@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { type ChunkArtifact as ArtifactModel, ChunkArtifactBody } from 'fleet/chunk-detail';
+import { type CommandHint, CommandHints } from 'fleet/core';
 import { KitAsyncState, type KitAsyncStateValue, KitBackBar } from 'fleet/kit';
 import { AppLink } from 'fleet/shell';
 
@@ -15,7 +16,7 @@ import { AppLink } from 'fleet/shell';
 @Component({
   selector: 'app-artifact-view',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ChunkArtifactBody, KitAsyncState, KitBackBar, RouterLink, AppLink],
+  imports: [ChunkArtifactBody, CommandHints, KitAsyncState, KitBackBar, RouterLink, AppLink],
   templateUrl: './artifact-view.html',
   styleUrl: './artifact-view.css',
 })
@@ -32,4 +33,7 @@ export class ArtifactView {
   /** Which of the four async states to render — `empty` is a key that names
    * nothing in the store, which is a dead link rather than a fault. */
   readonly state = input.required<KitAsyncStateValue>();
+
+  /** How to read the chunk from a terminal while its read has failed, or `null`. */
+  readonly inspectHints = input<readonly CommandHint[] | null>(null);
 }

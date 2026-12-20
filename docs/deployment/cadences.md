@@ -63,7 +63,7 @@ empty when the cadence has no schedule or is retired.
 
 ## Worked cadences
 
-Each example is a cadence record, as `blizzard hub cadence create` and the chore verbs write it, or as the `cadences`
+Each example is a cadence record, as `winter hub cadence create` and the chore verbs write it, or as the `cadences`
 section of a [configuration document](./config-documents.md) holds it. The routines and scopes they name must exist in
 the project first ([routines-and-scopes.md](./routines-and-scopes.md)); a cadence naming one that does not still saves,
 and its view shows the gap under `attention`.
@@ -115,7 +115,7 @@ chores:
 
 The `finished` anchor counts the spacing from when the last run ended, so a run that waits on a person is not followed
 by another. `promote: false` leaves each minted chunk not ready until someone promotes it, as a run started by hand with
-`blizzard hub routine run` is.
+`winter hub routine run` is.
 
 ### A gardening routine's trend
 
@@ -184,18 +184,18 @@ added through the CLI. [board.md](./board.md#the-gardening-tab) owns what the bo
 ## The CLI
 
 ```bash
-blizzard hub cadence create evening --cron "0 20 * * *" --zone America/Chicago --spacing 10d [--anchor started] [--name TEXT]
-blizzard hub cadence list [--include-retired]
-blizzard hub cadence get evening
-blizzard hub cadence errands evening
-blizzard hub cadence edit evening [--name TEXT] [--cron EXPR] [--zone ZONE] [--spacing 3d] [--anchor finished]
-                                  [--no-schedule] [--no-spacing]
-blizzard hub cadence retire evening
-blizzard hub cadence enable evening
+winter hub cadence create evening --cron "0 20 * * *" --zone America/Chicago --spacing 10d [--anchor started] [--name TEXT]
+winter hub cadence list [--include-retired]
+winter hub cadence get evening
+winter hub cadence errands evening
+winter hub cadence edit evening [--name TEXT] [--cron EXPR] [--zone ZONE] [--spacing 3d] [--anchor finished]
+                                [--no-schedule] [--no-spacing]
+winter hub cadence retire evening
+winter hub cadence enable evening
 
-blizzard hub cadence chore add evening arch --routine architecture-drift [--all-scopes | --scope S ...] [--mode delta] [--note TEXT] [--hold] [--urgency U]
-blizzard hub cadence chore edit evening arch [--routine R] [--all-scopes | --scope S ... | --default-scope] [--mode M] [--note TEXT] [--hold | --promote] [--urgency U | --clear-urgency]
-blizzard hub cadence chore remove evening arch
+winter hub cadence chore add evening arch --routine architecture-drift [--all-scopes | --scope S ...] [--mode delta] [--note TEXT] [--hold] [--urgency U]
+winter hub cadence chore edit evening arch [--routine R] [--all-scopes | --scope S ... | --default-scope] [--mode M] [--note TEXT] [--hold | --promote] [--urgency U | --clear-urgency]
+winter hub cadence chore remove evening arch
 ```
 
 A cadence is named by its slug. `get` prints the count of its errands in each state, and `errands` lists them with each

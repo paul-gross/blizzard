@@ -2,7 +2,7 @@
 
 ## Diagnosing a transition
 
-Run `blizzard hub chunk get <chunk>` and inspect the transition history and its reason to understand why a judgement
+Run `winter hub chunk get <chunk>` and inspect the transition history and its reason to understand why a judgement
 selected an edge. A reason may be absent, including on older transitions; absence is not evidence of a successful
 judgement. Compare the movement with the graph and investigate the underlying issue before choosing a recovery action.
 For what a transition records, see
@@ -154,17 +154,18 @@ A chunk escalated `forge-auth` stopped at its `deliver` step because GitHub refu
 ([credentials.md](./credentials.md#what-is-refused)). Nothing it did is undone: an open change stays open, its branch
 stays on the forge, and every repository that already landed stays landed. Recover it in three steps:
 
-1. **Read the detail.** `blizzard hub chunk show <chunk>` shows the escalation's detail: the repository and the refused
+1. **Read the detail.** `winter hub chunk show <chunk>` shows the escalation's detail: the repository and the refused
    call, the refusal, GitHub's own words, the credential, and the remedy for that refusal, such as granting a permission
-   to the App installation, replacing the token, or authorizing it for the organization's SSO. Its last line is the two
-   commands below, with the credential, repository and chunk filled in. A call that carried only a secret has no such
-   line.
+   to the App installation, replacing the token, or authorizing it for the organization's SSO. After `Then run:` it
+   gives the two commands below, each on its own line with the credential, repository and chunk filled in and `--tenant`
+   and `--hub-url` naming where to run them. While the hub's `public_url` is unset they show `<hub>` for its address,
+   and a last line says so. A call that carried only a secret has no such commands.
 2. **Fix the credential, then check it.** Apply the remedy, then run
-   `blizzard hub credential check <credential> --repo <repository>`. It reads the forge as the credential and sends no
+   `winter hub credential check <credential> --repo <repository>`. It reads the forge as the credential and sends no
    write ([credentials.md](./credentials.md#checking-a-credential)); it exits 0 once it reaches the repository and
    nothing is `refused` or `unsupported`. A check that reached no use exits 1 and says why, such as an installation the
    forge did not answer for: check again before requeuing.
-3. **Requeue.** `blizzard hub chunk requeue <chunk>` sends the chunk back to its `deliver` step. The `land` action reads
+3. **Requeue.** `winter hub chunk requeue <chunk>` sends the chunk back to its `deliver` step. The `land` action reads
    the forge before it acts: it reuses the open change rather than opening another, and skips every repository already
    landed, so each repository's landing is recorded once.
 

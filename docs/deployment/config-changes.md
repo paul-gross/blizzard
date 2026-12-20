@@ -10,9 +10,9 @@ This is the tenant configuration log. Hub-wide operational settings have their o
 ## Reading the log
 
 ```bash
-blizzard hub config changes
-blizzard hub config changes --kind work_source --key blizzard --all
-blizzard hub config changes --kind forge --key github
+winter hub config changes
+winter hub config changes --kind work_source --key blizzard --all
+winter hub config changes --kind forge --key github
 ```
 
 Rows come newest first. Each carries the acting user, the door, the kind and key of the record, the record's revision
@@ -66,11 +66,11 @@ revision, because only a replace moves it.
 
 ## Doors
 
-The door names where the write came from: `cli` for `blizzard hub` verbs, `board` for the web board, and `api` for any
+The door names where the write came from: `cli` for `winter hub` verbs, `board` for the web board, and `api` for any
 other client. A client may claim only `cli` or `board`; every other value, or none, is recorded as `api`. `apply` and
 `migration` are reserved for the hub's own use and are never accepted from a caller.
 
-`blizzard hub config apply` writes `apply` rows, and every row one apply writes shares an `apply_id`, so one apply reads
+`winter hub config apply` writes `apply` rows, and every row one apply writes shares an `apply_id`, so one apply reads
 back as one group. [Configuration documents](./config-documents.md) owns what an apply writes.
 `blizzard hub config
 import-legacy` writes `migration` rows for the records it carries over from a file-configured hub.

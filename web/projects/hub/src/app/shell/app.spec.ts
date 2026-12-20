@@ -94,7 +94,7 @@ const MEMBERLESS = meResponse({
   role: null,
   permissions: [],
   tenants: [],
-  hub_admin: false,
+  hub_admin: false, public_url: null,
   assignable_roles: [],
 });
 const ACME_ADMIN = meTenant({
@@ -518,7 +518,7 @@ describe('hub App', () => {
 
     it('renders the no-access screen for a hub administrator holding no membership', async () => {
       authStub.restore();
-      authStub = stubAuth({ ...MEMBERLESS, hub_admin: true, permissions: ['tenant:admin'] }, OIDC);
+      authStub = stubAuth({ ...MEMBERLESS, hub_admin: true, public_url: null, permissions: ['tenant:admin'] }, OIDC);
 
       const fixture = TestBed.createComponent(App);
       await TestBed.inject(Router).navigateByUrl('/');

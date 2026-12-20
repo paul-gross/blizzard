@@ -16,9 +16,9 @@ _TAKEOVER = "cd /ws/e1 && mock-claude-code --resume sess-abc"
 
 
 def _wrapped_takeover(chunk_id: str) -> str:
-    """The composed shape (``blizzard runner takeover <chunk_id> --dir <runner_dir>``)
+    """The composed shape (``winter runner takeover <chunk_id> --dir <runner_dir>``)
     — ``--dir`` names the runner's flat runtime dir, not a per-chunk one."""
-    return f"blizzard runner takeover {chunk_id} --dir /var/lib/blizzard/runner"
+    return f"winter runner takeover {chunk_id} --dir /var/lib/blizzard/runner"
 
 
 _GRAPH_YAML = """

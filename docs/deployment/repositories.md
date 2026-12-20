@@ -2,24 +2,24 @@
 
 See [settings resolution](./settings-resolution.md) for precedence and the tuning inventory.
 
-A hub holds the repositories work lands in as stored records, managed with `blizzard hub repo`. Each record names one
+A hub holds the repositories work lands in as stored records, managed with `winter hub repo`. Each record names one
 repository on a [forge](./forges.md) and the [credential](./credentials.md) that authenticates against it, and has a
 slug you type, a display name, and an id the hub mints:
 
 ```bash
-printf '%s' "$TOKEN" | blizzard hub secret create gh-token
-blizzard hub forge create github --kind github --api-base https://api.github.com
-blizzard hub credential create gh-token --forge github --binding github.token --secret gh-token --variant classic
-blizzard hub repo create blizzard --forge github --owner paul-gross --repo blizzard \
+printf '%s' "$TOKEN" | winter hub secret create gh-token
+winter hub forge create github --kind github --api-base https://api.github.com
+winter hub credential create gh-token --forge github --binding github.token --secret gh-token --variant classic
+winter hub repo create blizzard --forge github --owner paul-gross --repo blizzard \
   --base-branch master --credential gh-token
-blizzard hub repo list
-blizzard hub repo get blizzard
+winter hub repo list
+winter hub repo get blizzard
 ```
 
 [forges.md](./forges.md) owns the forge record: its kind, its API and web origins, and the doors it is managed through.
 A repository stores the forge's id, and a forge in use cannot be retired.
 
-Use `blizzard hub repo check` to manage [named checks](../runner-checks.md#manage-checks-from-the-cli) inherited by
+Use `winter hub repo check` to manage [named checks](../runner-checks.md#manage-checks-from-the-cli) inherited by
 projects that link the repository.
 
 ## Naming a repository
@@ -72,7 +72,7 @@ without `forge` is refused `422 forge_required`. `landing_policy` defaults to `m
 `edit --clear no-ci-grace`, or a `PATCH` sending `null`. [Delivery policy](./delivery-policy.md) helps choose and
 operate each policy. A policy is refused `422 forge_capability_missing` when the repository's forge does not offer every
 capability it needs, naming each one; `GET /api/config/schema/repositories` lists each policy with the capabilities it
-requires, and `blizzard hub forge get` lists the capabilities a forge offers. Each `(forge, owner, repo)` belongs to one
+requires, and `winter hub forge get` lists the capabilities a forge offers. Each `(forge, owner, repo)` belongs to one
 record. The forge carries the API origin, so a `forge_api_url` is refused `422 field_moved_to_forge`, naming the forge
 ([forges.md](./forges.md#records-that-name-a-forge)).
 
@@ -114,7 +114,7 @@ is served at `GET /api/config/schema/repositories`.
 The board's Setup page ([who sees Setup](./board.md#who-sees-setup-and-settings)) lists repositories, with each record's
 revision, last change, and history. On a desktop, a user with `config:edit` can create, edit, retire, and enable them
 there, seeing the fields that will change before an edit saves. On a phone the page is read-only and names the
-`blizzard hub repo` command that makes the change. The repository form picks an enabled forge by name instead of editing
+`winter hub repo` command that makes the change. The repository form picks an enabled forge by name instead of editing
 an address, and a credential of that forge in place of a token secret — changing the forge clears the credential — and
 picks the landing policy: a policy the chosen forge cannot honour is disabled and names the capabilities it lacks. The
 form marks the forge and the credential required with the other required fields, and checks each field as it is typed,
@@ -181,7 +181,7 @@ A chunk's **effective branch** for a repository is its project's link branch whe
 claim for every repository its project links. For a repository still uncaptured (for example, one linked later), the
 first shell check selection matching it or the first `deliver` step captures the branch, whichever comes first. From
 then on every lease, retry, restart and landing of that chunk uses the captured branch, so an edit to the link's or the
-record's branch reaches only chunks that have not yet captured that repository. `blizzard hub chunk get` and
+record's branch reaches only chunks that have not yet captured that repository. `winter hub chunk get` and
 `GET /api/chunks/{id}` list each repository's branch in `repository_targets`, marked `inherited` or `override`;
 `captured_at` is `null` while it is a preview the next edit still moves. Chunks landing on different branches of one
 repository take turns on separate flows, and chunks of any projects landing on the same branch share one

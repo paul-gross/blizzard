@@ -98,12 +98,12 @@
         <!-- One root element per @if: a multi-root block is not projected by
              slot selector, so each piece names its own fleet-app-shell slot. -->
         @if (!mobile()) {
-          <aside shell-sidebar class="boot-side" [class.collapsed]="bootSideCollapsed()" aria-label="Blizzard loading">
+          <aside shell-sidebar class="boot-side" [class.collapsed]="bootSideCollapsed()" aria-label="Winter Fleet hub loading">
             <app-side-nav-brand [collapsed]="bootSideCollapsed()" />
           </aside>
         }
         @if (mobile()) {
-          <fleet-mobile-appbar shell-header testid="boot-appbar" label="Blizzard loading">
+          <fleet-mobile-appbar shell-header testid="boot-appbar" label="Winter Fleet hub loading">
             <fleet-kit-skeleton fleetMobileTitle class="boot-tenant" aria-hidden="true" [rows]="1" />
             <fleet-kit-skeleton fleetMobileTrailing class="boot-account" aria-hidden="true" [rows]="1" />
           </fleet-mobile-appbar>

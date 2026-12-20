@@ -667,8 +667,8 @@ test('test_pr_ci_escalates_a_rejected_credential_as_forge_auth', async ({ reposi
   expect(detail).toContain('Bad credentials');
   expect(detail).toMatch(/request [^\s)]+\)/);
   expect(detail).toContain('Credential ');
-  expect(detail).toMatch(/Then run: blizzard hub credential check \S+ --repo \S+; blizzard hub chunk requeue /);
-  expect(detail).toContain(`blizzard hub chunk requeue ${chunk.chunk_id}.`);
+  expect(detail).toMatch(/Then run:\nwinter hub credential check \S+ --repo \S+ --tenant \S+ --hub-url \S+\nwinter hub chunk requeue \S+ --tenant /);
+  expect(detail).toContain(`winter hub chunk requeue ${chunk.chunk_id} --tenant `);
   expect(escalated.landed).toBe(false);
   expect(escalated.current_node_name).toBe('deliver');
   type EventsBody = { events: { kind: string; chunk_id: string | null }[] };

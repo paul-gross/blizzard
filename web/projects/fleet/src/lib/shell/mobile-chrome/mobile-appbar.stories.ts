@@ -38,7 +38,7 @@ export const LongTitleSmall: Story = {
 };
 /** The boot shell's frame: skeleton placeholders where the tenant and the account will be. */
 export const Loading: Story = {
-  args: { label: 'Blizzard loading' },
+  args: { label: 'Winter Fleet hub loading' },
   render: (args) => ({
     props: args,
     template: `

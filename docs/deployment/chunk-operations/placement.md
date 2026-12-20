@@ -6,7 +6,7 @@ the whole list. A move never moves a chunk between the two lists, and no other c
 
 ## The five forms
 
-`blizzard hub queue move CHUNK_ID` and `blizzard hub backlog move CHUNK_ID` take exactly one form:
+`winter hub queue move CHUNK_ID` and `winter hub backlog move CHUNK_ID` take exactly one form:
 
 | Form                     | Where the chunk lands                                                                                 |
 | ------------------------ | ----------------------------------------------------------------------------------------------------- |
@@ -36,7 +36,7 @@ Every refusal moves nothing:
   list.
 
 A refusal that depends on the list as it stands — reversed bounds, a stale gap, a chunk no longer in the list — means
-your view is out of date. Read the list again with `blizzard hub queue get` or `blizzard hub backlog get` and choose the
+your view is out of date. Read the list again with `winter hub queue get` or `winter hub backlog get` and choose the
 place afresh; do not resend the same form.
 
 Every refusal of an option form is shown in the hub's own words, followed by the placement operation and that the

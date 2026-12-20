@@ -300,7 +300,7 @@ test('test_the_acceptance_journey_end_to_end', async ({ api, cli, forge, freshHu
   const runnerName = (await runnerHost.api.runners()).body.items[0]!.name;
   const { takeover_command: takeover, wrapped_takeover_command: wrapped } = (await detail(escalate)).escalation;
   expect(takeover, 'no pasteable takeover command on the escalation').toBeTruthy();
-  expect(wrapped).toBe(`blizzard runner takeover ${escalate} --dir ${quote(runnerHost.dir)} --runner ${quote(runnerName)}`);
+  expect(wrapped).toBe(`winter runner takeover ${escalate} --dir ${quote(runnerHost.dir)} --runner ${quote(runnerName)}`);
 
   const resumed = /--resume (\S+)/.exec(takeover);
   expect(resumed, `takeover command carries no --resume session: ${takeover}`).not.toBeNull();

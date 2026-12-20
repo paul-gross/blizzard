@@ -11,6 +11,7 @@ const MEMBERLESS = session({
   permissions: [],
   tenants: [],
   tenant_resolved: false,
+  public_url: 'https://hub.example.invalid',
 });
 
 describe('NoAccess', () => {

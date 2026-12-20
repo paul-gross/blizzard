@@ -53,12 +53,12 @@ Select a runner by id or name with `--runner` when the host has more than one. T
 its runtime directory or `--runner-url` and prints JSON:
 
 ```bash
-blizzard runner settings get --dir /var/lib/blizzard --runner <id>
-blizzard runner settings get agents --dir /var/lib/blizzard --runner <id>
-blizzard runner settings set agents 2 --dir /var/lib/blizzard --runner <id>
-blizzard runner settings set throttle.budget.usd 25.0 --dir /var/lib/blizzard --runner <id>
-blizzard runner settings unset runner_prompt --dir /var/lib/blizzard --runner <id>
-blizzard runner settings changes --dir /var/lib/blizzard --runner <id>
+winter runner settings get --dir /var/lib/blizzard --runner <id>
+winter runner settings get agents --dir /var/lib/blizzard --runner <id>
+winter runner settings set agents 2 --dir /var/lib/blizzard --runner <id>
+winter runner settings set throttle.budget.usd 25.0 --dir /var/lib/blizzard --runner <id>
+winter runner settings unset runner_prompt --dir /var/lib/blizzard --runner <id>
+winter runner settings changes --dir /var/lib/blizzard --runner <id>
 ```
 
 `set` takes a TOML literal; quote strings, lists, or inline tables for the shell. Whole lists and tables are replaced,
@@ -77,9 +77,9 @@ Add `--host` to any `settings` verb to address the host's own record instead of 
 and naming `--runner` beside it is refused:
 
 ```bash
-blizzard runner settings get --host --dir /var/lib/blizzard
-blizzard runner settings set tick_seconds 10 --host --dir /var/lib/blizzard
-blizzard runner settings changes --host --dir /var/lib/blizzard
+winter runner settings get --host --dir /var/lib/blizzard
+winter runner settings set tick_seconds 10 --host --dir /var/lib/blizzard
+winter runner settings changes --host --dir /var/lib/blizzard
 ```
 
 The host's routes are `GET` and `PATCH /api/host/settings` and `GET /api/host/settings/changes`, with the same
@@ -94,9 +94,9 @@ like `blizzard-host.toml`: its host-level live keys, and its `[[runner]]`, `[[wo
 tables. Export it, preview the change, then apply it:
 
 ```bash
-blizzard runner settings export --dir /var/lib/blizzard > host-settings.toml
-blizzard runner settings apply host-settings.toml --dry-run --dir /var/lib/blizzard
-blizzard runner settings apply host-settings.toml --dir /var/lib/blizzard
+winter runner settings export --dir /var/lib/blizzard > host-settings.toml
+winter runner settings apply host-settings.toml --dry-run --dir /var/lib/blizzard
+winter runner settings apply host-settings.toml --dir /var/lib/blizzard
 ```
 
 Neither verb takes `--host` or `--runner`: the document is the host's. A `[[runner]]` table names a runner the host

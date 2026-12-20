@@ -135,7 +135,8 @@ async function recovery({ api, clock, forge, issue, runnerHosts }: Pick<Fixtures
       .filter((event) => event.kind === 'forge-auth-refused');
     expect(refused.map((event) => event.detail?.refusal)).toEqual([refusal]);
     const detail = state.escalation!.detail || '';
-    expect(detail.trimEnd().split('\n').at(-1)).toBe(`Then run: blizzard hub credential check ${slug} --repo ${repo.name}; blizzard hub chunk requeue ${id}.`);
+    expect(detail).toContain(`\nwinter hub credential check ${slug} --repo ${repo.name} --tenant `);
+    expect(detail).toContain(`\nwinter hub chunk requeue ${id} --tenant `);
     return state;
   };
   /** Checks `slug` for `repo`, finding nothing refused or unsupported, then requeues chunk `id` and settles it landed. */

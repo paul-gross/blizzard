@@ -102,8 +102,7 @@ def test_an_escalation_composes_its_commands_only_under_a_registered_owner(tmp_p
     if harness_id == CLAUDE_CODE_HARNESS_ID:
         assert escalation.resume_command == "cd /ws/e1 && claude --resume sess-a --model stamped-model --effort high"
         assert (
-            escalation.wrapped_takeover_command
-            == "blizzard runner takeover ch_1 --dir /tmp/runner-dir --runner renamed"
+            escalation.wrapped_takeover_command == "winter runner takeover ch_1 --dir /tmp/runner-dir --runner renamed"
         )
     else:
         assert escalation.resume_command == ""
@@ -186,7 +185,7 @@ def test_an_escalation_view_carries_every_stamp_and_resumes_only_under_a_held_bi
         effort="high",
         harness_id=CLAUDE_CODE_HARNESS_ID,
         harness_version="1.2.3",
-        wrapped_takeover_command="blizzard runner takeover ch_1 --dir /tmp/runner-dir --runner runner-local",
+        wrapped_takeover_command="winter runner takeover ch_1 --dir /tmp/runner-dir --runner runner-local",
         cause="retries exhausted",
     )
     unheld = by_chunk["ch_2"]

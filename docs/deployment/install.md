@@ -34,35 +34,39 @@
 4. Install the units by copying [packaging/systemd/blizzard-hub.service](../../packaging/systemd/blizzard-hub.service)
    and [blizzard-runner.service](../../packaging/systemd/blizzard-runner.service) into `/etc/systemd/system`, then
    `systemctl daemon-reload` and `systemctl enable --now blizzard-hub`; `enable` is what starts it at boot.
-5. Give the service account [the native Runner client](../install.md#giving-workers-the-runner-client) and put `winter`
-   on the runner unit's `PATH`: every worker runs it.
+5. Install [the Hub client](../install.md#running-the-hub-client-from-anywhere) for yourself, for the `winter hub`
+   commands these pages show. Give the service account
+   [the native Runner client](../install.md#giving-workers-the-runner-client) and put `winter` on the runner unit's
+   `PATH`: every worker runs it.
 6. With the hub answering, seed the runner's runtime directory as the service account:
    `blizzard-runner init
    /var/lib/blizzard/runner` scaffolds it the same way, then adds the runner at the hub its
    config names and seals the runner's token in the host's store. Against a hub that requires sign-in, init adds both
-   under your `blizzard hub login` session; to keep a runner an operator added with
-   `blizzard hub
+   under the `winter hub login` session of the account that runs it, so give the service account the Hub client and sign
+   in as it, or put a `BZ_HOST_TOKEN` in the runtime directory's `.env` first
+   ([remote-runner.md](../remote-runner.md#add)); to keep a runner an operator added with
+   `winter hub
    runner add runner-local` instead, seal its token with `blizzard runner token set` before init
    ([remote-runner.md](../remote-runner.md#add)), and init keeps it
    ([runner-auth.md](./runner-auth.md#adding-a-runner)). Re-running init keeps the runner while the hub still knows the
    token. `init` binds the runner to a workspace named `workspace-local` but declares none: add its `[[workspace]]` to
    `/var/lib/blizzard/runner/blizzard-host.toml` (`id = "workspace-local"`, its `provider`, and its `[[workspace.repo]]`
    entries) before the first start, or create it once the host runs with
-   `blizzard runner workspace create workspace-local provider='"basic"'`; until then the runner runs and claims nothing.
-   A `winter` workspace that vendors `tools/winter-cli` is run as `uv run`, so `uv` must be on the `PATH` of the host's
+   `winter runner workspace create workspace-local provider='"basic"'`; until then the runner runs and claims nothing. A
+   `winter` workspace that vendors `tools/winter-cli` is run as `uv run`, so `uv` must be on the `PATH` of the host's
    tool children — the unit's own, or `[tools]` `path_prepend`
    ([worker-spawn.md](./worker-spawn.md#the-worker-environment)) — and so must every other tool the workspace's `winter`
    hooks run. A workspace without that directory runs `winter` from that `PATH`. Then
    `systemctl enable --now blizzard-runner`: its first start seals the token in the host's store under the key in
    `/var/lib/blizzard/runner/data/secret-keys/`, which you back up with the store, and later token changes go through
-   `blizzard runner token set` ([runner-auth.md](./runner-auth.md#the-hosts-token-store)).
+   `winter runner token set` ([runner-auth.md](./runner-auth.md#the-hosts-token-store)).
 
 ## Configuration and credentials
 
 The hub's forge credentials are stored secrets, not environment variables: its work sources are records owned by
 [work-sources.md](./work-sources.md), the repositories it delivers to are records owned by
 [repositories.md](./repositories.md), and each names a secret owned by [secrets.md](./secrets.md) — create them with
-`blizzard hub secret`, `source` and `repo` once the hub answers. `/etc/blizzard/hub.env` carries deployment values only.
+`winter hub secret`, `source` and `repo` once the hub answers. `/etc/blizzard/hub.env` carries deployment values only.
 The runner's workspace and harness bindings live in its host directory's `blizzard-host.toml` and carry no credentials.
 The host's optional `[worker_scratch] root` and the drain procedure for changing it are described in
 [Worker scratch directory](./observability.md#worker-scratch-directory).
@@ -144,9 +148,9 @@ Carry a file-configured hub across with the hub stopped, on the hub host, with i
 3. Delete the `[[work_source]]` blocks and unset the variables.
 4. Start the hub.
 
-A hosted or config-as-code deployment can skip the import: store each credential with `blizzard hub secret create`, then
+A hosted or config-as-code deployment can skip the import: store each credential with `winter hub secret create`, then
 declare the work sources and repositories in a [configuration document](./config-documents.md) and run
-`blizzard hub config apply`, removing the keys before the restart.
+`winter hub config apply`, removing the keys before the restart.
 
 Response bodies carry no rename alias: `pm_pointers` is now `work_refs` on every chunk, queue, and envelope view; a
 client reading the old name gets an empty list, not an error, so client code must change whichever path it calls.
@@ -155,8 +159,8 @@ callers, not supported forever; move to `/work-items`.
 
 ## Graph sync after a deploy
 
-Run `blizzard hub graph sync` after every deploy, once the hub is back up: the hub resolves a minted graph per chunk
-from its store and never re-reads packaged YAML, so a deploy shipping a changed graph and stopping at the restart leaves
+Run `winter hub graph sync` after every deploy, once the hub is back up: the hub resolves a minted graph per chunk from
+its store and never re-reads packaged YAML, so a deploy shipping a changed graph and stopping at the restart leaves
 every new chunk on the previous definition, with nothing in errors, logs, or status saying so.
 
 `graph sync` covers every tenant in one call: the hub reconciles its packaged graphs into each open tenant, each through
@@ -166,17 +170,17 @@ created later needs no sync of its own — creation mints the packaged graphs in
 `graph sync` compares each packaged graph's fully inlined definition against the newest mint of its name and mints only
 what differs, so it is safe to run unconditionally — an unchanged wheel mints nothing and churns no lineage. A mint
 folds every file a graph references into the stored definition, so an edit confined to a referenced file that never
-touches `graph.yaml` is a real graph change a `graph.yaml` diff misses; `blizzard hub graph mint --help` enumerates
-which keys carry file references — diff all of them before calling a deploy complete.
+touches `graph.yaml` is a real graph change a `graph.yaml` diff misses; `winter hub graph mint --help` enumerates which
+keys carry file references — diff all of them before calling a deploy complete.
 
 A packaged graph that fails to load or validate reports failed and exits `graph sync` non-zero without stopping the
-others — or the other tenants — from reconciling. Confirm a sync with `blizzard hub graph list --tenant <tenant_id>` —
-the newest mint per name should read effective.
+others — or the other tenants — from reconciling. Confirm a sync with `winter hub graph list --tenant <tenant_id>` — the
+newest mint per name should read effective.
 
 A graph whose newest stored definition no longer parses, with every mint of its name retired, is held: nothing is
 minted, the graph reports failed, and `graph sync` exits non-zero. To lift the hold, re-enable one of its mints with
-`blizzard hub graph enable <graph_id> --tenant <tenant_id>` and sync again, or mint the definition by hand with
-`blizzard hub graph mint <path> --tenant <tenant_id>`.
+`winter hub graph enable <graph_id> --tenant <tenant_id>` and sync again, or mint the definition by hand with
+`winter hub graph mint <path> --tenant <tenant_id>`.
 
 Minting is additive: the new definition becomes effective for future resolution while every in-flight chunk stays pinned
 to the definition it started under; moving one deliberately is `hub chunk migrate`, owned by

@@ -10,7 +10,7 @@ import { KitButton } from '../../kit/kit-button';
  * escalation shares. Presentational only: it takes the two wire command fields and derives
  * everything else.
  *
- * `wrapped` is the `blizzard runner takeover` form the runner composes; it is primary
+ * `wrapped` is the `winter runner takeover` form the runner composes; it is primary
  * whenever present, with Copy, and `raw` demoted to a collapsed fallback below it. With no
  * wrapped command, `raw` is the primary copyable command under framing that does not tell
  * the operator to run it — the wire carries no discriminator between a runner-composed
@@ -28,7 +28,7 @@ import { KitButton } from '../../kit/kit-button';
   styleUrl: './escalation-takeover.css',
 })
 export class EscalationTakeover {
-  /** The runner-composed `blizzard runner takeover` command; empty when absent. */
+  /** The runner-composed `winter runner takeover` command; empty when absent. */
   readonly wrapped = input<string>('');
   /** The raw takeover field — a command or guidance prose; empty when absent. */
   readonly raw = input<string>('');

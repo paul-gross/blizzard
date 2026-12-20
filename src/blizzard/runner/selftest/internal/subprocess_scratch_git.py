@@ -41,7 +41,7 @@ class SubprocessScratchGit:
             self._git(workdir, "init", "-q", "-b", "main")
             self._git(workdir, "config", "user.email", "selftest@blizzard.local")
             self._git(workdir, "config", "user.name", "blizzard selftest")
-            (workdir / "README.md").write_text("blizzard runner selftest scratch repo\n")
+            (workdir / "README.md").write_text("runner selftest scratch repo\n")
             self._git(workdir, "add", "README.md")
             self._git(workdir, "commit", "-q", "-m", "selftest: scratch repo baseline")
             yield ScratchRepo(workdir=str(workdir))

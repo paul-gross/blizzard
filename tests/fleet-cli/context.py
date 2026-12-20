@@ -439,7 +439,9 @@ def check_walkthrough(isolate: list[str]) -> None:
         argv = [hub if a == "https://factory.example.invalid" else FIXTURE.get(a, a) for a in argv]
         assert not any(a.startswith("<") for a in argv), argv
         # The factory call needs the loopback hub, so it runs outside the network namespace.
-        shown = run([launcher, *argv[1:], "--json"], env, workspace)
+        # Its own tenant and hub win over a client whose defaults name others.
+        elsewhere = dict(env, BZ_HUB_TENANT="another-tenant", BZ_HUB_URL="http://127.0.0.1:9")
+        shown = run([launcher, *argv[1:], "--json"], elsewhere, workspace)
         assert shown.returncode == 0 and shown.stderr == "", shown
         chunk = json.loads(shown.stdout)
         assert chunk["project_id"] == project, "the chunk is outside the bound project"

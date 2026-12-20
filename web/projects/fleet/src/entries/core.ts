@@ -20,6 +20,8 @@ export {
   UNKNOWN_LANE,
 } from '../lib/core/chunk-lanes';
 export { createCopyFlash } from '../lib/core/clipboard/copy-flash';
+export { CommandHints } from '../lib/core/command-hint/command-hints';
+export type { CommandHint } from '../lib/core/command-hint/command-hint.domain';
 export { shortCommitHash } from '../lib/core/commit-hash';
 export { compactRef } from '../lib/core/compact-ref';
 export { formatCost, hasCostFigure } from '../lib/core/cost-format';

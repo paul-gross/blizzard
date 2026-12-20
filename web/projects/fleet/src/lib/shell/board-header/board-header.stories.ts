@@ -10,7 +10,7 @@ const meta: Meta<BoardHeader> = {
     connection: 'ok',
     connectionLabel: 'Hub',
     overridden: [],
-    tagline: 'fleet hub · mission control',
+    tagline: 'hub · mission control',
     counts: { total: 0, terminal: 0, statuses: { not_ready: 0, ready: 0, running: 0, delivering: 0, waiting_on_human: 0, needs_human: 0, paused: 0, stopped: 0, done: 0 } },
     spendToday: headerSpend({ cost_usd: 27.5 }),
     spendYesterday: headerSpend({ cost_usd: 41.2 }),

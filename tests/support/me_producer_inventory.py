@@ -9,7 +9,7 @@ REVIEWED = {
         # This response model is a conservative census candidate, not a refusal.
         (
             "blizzard.hub.api.me.me",
-            "MeResponse(user_id=identity.user_id, username=identity.username, display_name=identity.display_name, role=role, permissions=[*sorted(permissions_for(role, identity.hub_admin))], assignable_roles=[*ASSIGNABLE_ROLES], tenants=tenants, hub_admin=identity.hub_admin)",
+            "MeResponse(user_id=identity.user_id, username=identity.username, display_name=identity.display_name, role=role, permissions=[*sorted(permissions_for(role, identity.hub_admin))], assignable_roles=[*ASSIGNABLE_ROLES], tenants=tenants, hub_admin=identity.hub_admin, public_url=config.public_address)",
         ),
         (
             "blizzard.hub.api.problem_rendering.problem_response",

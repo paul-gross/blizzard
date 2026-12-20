@@ -231,9 +231,9 @@ describe('FleetRunDelta', () => {
     };
 
     it('shows the wrapped command as primary with a copy control and the raw one as fallback', async () => {
-      const esc = await escalationOf('cd /w && claude', 'blizzard runner takeover ch_1');
+      const esc = await escalationOf('cd /w && claude', 'winter runner takeover ch_1');
 
-      expect(esc.querySelector('[data-testid="takeover-command"]')?.textContent).toContain('blizzard runner takeover ch_1');
+      expect(esc.querySelector('[data-testid="takeover-command"]')?.textContent).toContain('winter runner takeover ch_1');
       expect(esc.querySelector('[data-testid="copy-takeover"]')).not.toBeNull();
       esc.querySelector<HTMLElement>('[data-testid="takeover-command-raw-fallback"] [data-testid="accordion-section-head"]')!.click();
       await mounted.whenStable();
@@ -243,9 +243,9 @@ describe('FleetRunDelta', () => {
     });
 
     it('shows the raw field with a copy control and the may-be-guidance hint when nothing is wrapped', async () => {
-      const esc = await escalationOf('blizzard hub chunk takeover ch_1', '');
+      const esc = await escalationOf('winter runner takeover ch_1', '');
 
-      expect(esc.querySelector('[data-testid="takeover-command"]')?.textContent).toContain('blizzard hub chunk takeover ch_1');
+      expect(esc.querySelector('[data-testid="takeover-command"]')?.textContent).toContain('winter runner takeover ch_1');
       expect(esc.querySelector('[data-testid="copy-takeover"]')).not.toBeNull();
       expect(esc.querySelector('[data-testid="unwrapped-hint"]')).not.toBeNull();
       expect(esc.querySelector('[data-testid="takeover-command-raw-fallback"]')).toBeNull();

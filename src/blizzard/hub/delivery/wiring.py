@@ -46,7 +46,7 @@ from blizzard.hub.domain.projects.targets import ChunkTargets
 from blizzard.hub.events.broker import EventBroker
 from blizzard.hub.forge.registry import ForgeRegistry
 from blizzard.hub.settings.source import HubConfigSource
-from blizzard.hub.tenancy import STORE_UNAVAILABLE
+from blizzard.hub.tenancy import STORE_UNAVAILABLE, StoreScope
 from blizzard.hub.work_sources.source import IWorkSourceRegistry
 
 #: The tenant keys :func:`register` declares beyond the catalogue, for the store-free graph to declare absent.
@@ -204,6 +204,7 @@ def turn_runner(
     config: HubConfig,
     config_source: HubConfigSource,
     node_defaults: LiveNodeDefaults,
+    scope: StoreScope,
 ) -> TurnRunner:
     """The tenant's turn runner: each turn is bound to the config the settings graph resolves when it starts, and
     announces its public URL as the boot config names it."""
@@ -229,7 +230,8 @@ def turn_runner(
         review_findings=review_findings,
         garden_delivery=garden_delivery,
         run_context=run_context,
-        public_url=config.public_url,
+        tenant_id=scope.tenant,
+        public_url=config.public_address,
         work_sources=work_sources,
         tracer=tracer,
         pass_config=config_source.resolved,

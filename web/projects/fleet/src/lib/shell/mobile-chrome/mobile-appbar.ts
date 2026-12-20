@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
 import { BrandMark } from '../../core/design/brand-mark';
+import { productLabel, type ProductRole } from '../../core/product';
 
 /**
  * The mobile appbar's frame (mock screen C's `.appbar`, `../../../docs/designs/mobile/core-flows.html`) — the brand
@@ -22,6 +23,11 @@ export class MobileAppbar {
   /** The header's `data-testid`; none when unset. */
   readonly testid = input<string | null>(null);
 
-  /** The header's accessible name; none when unset. */
+  /** Which half of the product this bar tops. */
+  readonly productRole = input<ProductRole>('hub');
+
+  /** The header's accessible name; the product and role when unset. */
   readonly label = input<string | null>(null);
+
+  protected readonly name = computed(() => this.label() ?? productLabel(this.productRole()));
 }

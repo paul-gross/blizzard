@@ -1,19 +1,19 @@
 # Credentials
 
 A credential is what a [repository](./repositories.md) or a [work source](./work-sources.md) acts with when the hub
-calls its [forge](./forges.md). A hub holds each one as a stored record, managed with `blizzard hub credential`. A
+calls its [forge](./forges.md). A hub holds each one as a stored record, managed with `winter hub credential`. A
 credential reads a stored [secret](./secrets.md), which holds a token you supply or a GitHub App's private key; the
 credential says how it authenticates and which forge it acts on. Many records may name one credential, and replacing its
 token or moving it to another secret moves every one of them.
 
 ```bash
-printf '%s' "$TOKEN" | blizzard hub secret create gh-token
-blizzard hub credential create gh-token --forge github --binding github.token --secret gh-token --variant classic
-blizzard hub repo create blizzard --forge github --owner paul-gross --repo blizzard \
+printf '%s' "$TOKEN" | winter hub secret create gh-token
+winter hub credential create gh-token --forge github --binding github.token --secret gh-token --variant classic
+winter hub repo create blizzard --forge github --owner paul-gross --repo blizzard \
   --base-branch master --credential gh-token
-blizzard hub source create blizzard --provider github --locator paul-gross/blizzard --forge github \
+winter hub source create blizzard --provider github --locator paul-gross/blizzard --forge github \
   --credential gh-token --annotate
-blizzard hub credential get gh-token
+winter hub credential get gh-token
 ```
 
 ## The record
@@ -140,14 +140,14 @@ commit reads `unsupported`, making no call.
 Store the private key as a secret, then create the credential naming it:
 
 ```bash
-blizzard hub secret create gh-app-key < my-app.private-key.pem
-blizzard hub credential create gh-app --forge github --binding github.app-installation --secret gh-app-key \
+winter hub secret create gh-app-key < my-app.private-key.pem
+winter hub credential create gh-app --forge github --binding github.app-installation --secret gh-app-key \
   --app-id 123456 --installation-id 7890123
-blizzard hub repo edit blizzard --credential gh-app
-blizzard hub source edit blizzard --credential gh-app
+winter hub repo edit blizzard --credential gh-app
+winter hub source edit blizzard --credential gh-app
 ```
 
-`blizzard hub credential get gh-app` shows its authority, `app/123456/installation/7890123`, and never the key.
+`winter hub credential get gh-app` shows its authority, `app/123456/installation/7890123`, and never the key.
 
 On the board, a user with `config:edit` does the same on a desktop from the Setup page
 ([who sees Setup](./board.md#who-sees-setup-and-settings)). On the Secrets tab, create a secret and paste the whole
@@ -160,12 +160,12 @@ id as numbers. The credential's detail shows its authority, read-only.
 Generate a new private key on the App's settings page, then replace the secret's value:
 
 ```bash
-blizzard hub secret set gh-app-key < my-app.new-private-key.pem
+winter hub secret set gh-app-key < my-app.new-private-key.pem
 ```
 
 The next token is minted with the new key, with no restart. Delete the old key on GitHub once the replacement is in
 place; until then GitHub accepts both. To move the credential to another installation, edit both ids at once:
-`blizzard hub credential edit gh-app --app-id 123456 --installation-id 7890456`.
+`winter hub credential edit gh-app --app-id 123456 --installation-id 7890456`.
 
 ### When GitHub refuses the App
 
@@ -203,18 +203,18 @@ acting with the token it held before the upgrade. The change log records each cr
 Point a record at another credential with `edit --credential`:
 
 ```bash
-blizzard hub repo edit blizzard --credential gh-token-2
-blizzard hub source edit blizzard --credential gh-token-2
+winter hub repo edit blizzard --credential gh-token-2
+winter hub source edit blizzard --credential gh-token-2
 ```
 
 The hub reads a record's credential on every request it makes for it, so the next ingest, label sweep, closure or
 `deliver` pass sends the new token, with no restart. A credential edit that moves its secret, and a secret's value
-replaced with `blizzard hub secret set`, take effect the same way. Once nothing enabled names the old credential, it can
+replaced with `winter hub secret set`, take effect the same way. Once nothing enabled names the old credential, it can
 be retired.
 
 ## Checking a credential
 
-`blizzard hub credential check <credential>` asks the forge, read-only, whether the credential can do what the records
+`winter hub credential check <credential>` asks the forge, read-only, whether the credential can do what the records
 acting with it need. It checks every enabled repository and work source naming the credential, or only those given by
 `--repo` and `--source`, each by id or slug and repeatable. Over HTTP it is `POST /api/credentials/{credential}/checks`,
 its body naming `repositories` and `work_sources`, and it needs the `config:edit` permission. The board's credential,
@@ -223,7 +223,7 @@ answer in a dialog. On the built-in hub source the action is disabled, its reaso
 names no credential.
 
 ```bash
-blizzard hub credential check gh-token --repo blizzard
+winter hub credential check gh-token --repo blizzard
 ```
 
 For a repository, the check reads the repository (`access`), then makes one read per read capability its landing policy
@@ -278,7 +278,7 @@ its outcomes ([observability.md](./observability.md#the-operational-event-log)).
   `forge-auth`, its detail naming the credential's slug, and records a `forge-auth-refused` event naming the credential,
   its binding and its variant, never the token ([observability.md](./observability.md#the-operational-event-log)). A
   work source's refused token records the same event once per label-sweep pass, and its work item's `error` carries the
-  remedy. Replace the token with `blizzard hub secret set`, or rebind the record, then check the credential and requeue
+  remedy. Replace the token with `winter hub secret set`, or rebind the record, then check the credential and requeue
   the chunk ([recovery.md](./recovery.md#recovering-a-forge-auth-escalation)).
 - **Checking a record the credential does not act for.** A check naming a repository or work source that is unknown, or
   that acts with another credential, is refused `credential_not_used_by`, listing each in `uses`. A check of a

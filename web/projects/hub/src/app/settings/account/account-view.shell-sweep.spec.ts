@@ -15,6 +15,7 @@ const ME: Session = {
   permissions: [],
   tenants: [],
   tenant_resolved: true,
+  public_url: 'https://hub.example.invalid',
 };
 
 describe('account view shell sweep (web:shell-sweep)', () => {

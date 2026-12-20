@@ -84,7 +84,7 @@ def test_report_escalation_buffered_via_push_facts_lands_on_the_chunk_detail() -
                             "chunk_id": chunk_id,
                             "epoch": 4,
                             "takeover_command": "cd /ws/e1 && claude --resume sess-1",
-                            "wrapped_takeover_command": f"blizzard runner takeover {chunk_id} --dir /tmp/runner",
+                            "wrapped_takeover_command": f"winter runner takeover {chunk_id} --dir /tmp/runner",
                         }
                     ),
                 )
@@ -98,7 +98,7 @@ def test_report_escalation_buffered_via_push_facts_lands_on_the_chunk_detail() -
         assert escalation is not None, detail.text
         assert escalation["epoch"] == 4
         assert escalation["takeover_command"] == "cd /ws/e1 && claude --resume sess-1"
-        assert escalation["wrapped_takeover_command"] == f"blizzard runner takeover {chunk_id} --dir /tmp/runner"
+        assert escalation["wrapped_takeover_command"] == f"winter runner takeover {chunk_id} --dir /tmp/runner"
 
 
 def test_push_facts_rejects_bad_payloads_and_lands_a_later_escalation() -> None:

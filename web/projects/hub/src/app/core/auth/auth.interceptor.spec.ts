@@ -56,7 +56,7 @@ describe('provideAuthInterceptor (issue #93)', () => {
         role: 'contributor',
         permissions: [],
         tenants: [],
-        hub_admin: false,
+        hub_admin: false, public_url: null,
         assignable_roles: [],
       }),
     });

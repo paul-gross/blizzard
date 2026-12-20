@@ -699,6 +699,13 @@ _EGRESS_KEYS = (
 )
 
 
+def _without_credentials(url: str | None) -> str | None:
+    if url is None:
+        return None
+    parts = urlsplit(url)
+    return parts._replace(netloc=parts.netloc.rpartition("@")[2]).geturl()
+
+
 @domain_model
 @dataclass(frozen=True)
 class HubConfig:
@@ -769,6 +776,11 @@ class HubConfig:
         if parts.scheme not in {"http", "https"} or not parts.netloc:
             raise ConfigError(f"public_url must be an absolute http(s) URL, got {value!r}")
         return value.rstrip("/")
+
+    @property
+    def public_address(self) -> str | None:
+        """``public_url`` without any user name or password it carries, for showing to a signed-in person."""
+        return _without_credentials(self.public_url)
 
     @property
     def config_path(self) -> Path:

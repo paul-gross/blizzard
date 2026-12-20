@@ -23,7 +23,7 @@ The host serves one origin. What belongs to the host answers at the root:
   writing nothing. A create or edit the host file would fail at boot answers `422 settings_invalid`, an existing key
   `409 workspace_exists` or `409 subscription_exists`, an unknown one `404 workspace_unknown` or
   `404 subscription_unknown`, and a stale `If-Match` `409 revision_conflict`. Each write needs superuser authority and
-  backs `blizzard runner workspace` and `blizzard runner subscription`
+  backs `winter runner workspace` and `winter runner subscription`
   ([runner-auth.md](./runner-auth.md#the-hosts-workspaces-and-subscriptions)); the host takes a write up at its next
   tick, with no restart. And `workspaces/{workspace_id}/prompt` (`GET`, `PUT`, `DELETE`) reads and writes the workspace
   record's prompt, `PUT` setting `prompt` and `DELETE` returning it, `prompt_file` and `prompt_package` to their
@@ -31,7 +31,7 @@ The host serves one origin. What belongs to the host answers at the root:
   `PUT /api/host/runners/{runner_id}/token`, which seals a runner's hub token in the host's store and answers `204`, or
   `404 runner_unknown` for an id the host does not hold, `409 runner_retired` for a runner whose hub refused its token
   as retired, and `422 token_blank` for a blank value — it needs superuser authority, never echoes the token, and backs
-  `blizzard runner token set` ([runner-auth.md](./runner-auth.md#the-hosts-token-store)); and `POST /api/host/runners`,
+  `winter runner token set` ([runner-auth.md](./runner-auth.md#the-hosts-token-store)); and `POST /api/host/runners`,
   which adds a runner from `{name, projects, settings}` — `settings` names its `agents` — under the host's token and
   answers its view as `starting`, or `422 settings_invalid` with every failing key, `409 host_unregistered` on a host
   holding no host token, `409 host_key_unusable` when the [host's key](./runner-auth.md#the-hosts-key) cannot seal the
@@ -39,7 +39,7 @@ The host serves one origin. What belongs to the host answers at the root:
   `POST /api/host/runners/{runner_id}/retire`, which retires one from `{force}` and answers its view as `retired` with
   `released_chunk_ids` and `already`, true for a runner already retired, of which nothing is written; or
   `404 runner_unknown`, `409 host_unregistered`, `409 hub_refused` and `503 hub_unreachable` — both need superuser
-  authority and back `blizzard runner add` and `retire`
+  authority and back `winter runner add` and `retire`
   ([runner-auth.md](./runner-auth.md#adding-and-retiring-a-hosts-runners)); and `POST /api/host/ticks`, which runs one
   pass of the host's own work and answers once it has finished ([Stepping a host](./control-verbs.md#stepping-a-host));
   and `GET /api/host/invariants`, which checks the runner store's invariants across every runner on the host
@@ -68,19 +68,22 @@ the environment means the socket wins as default transport. `$BZ_RUNNER_URL` and
 affect the other.
 
 Run the local verbs as the service account: the socket is 0600 and the unit runs as `blizzard`, so any other account —
-root included — fails with EACCES; use the install steps' `sudo -u blizzard <venv>/bin/blizzard-runner` form.
+root included — fails with EACCES; run `sudo -u blizzard winter runner …` for a running host, with `winter` on the
+`PATH` sudo gives that account or named by its full path, from a directory at or below the `.winterrc` that
+[selects its version](../install.md#giving-workers-the-runner-client), such as the account's home, and
+`sudo -u blizzard <venv>/bin/blizzard-runner …` for a stopped one.
 
 If a CLI verb reports an `unreadable answer from the runner`, it reached a host but could not read its response. The
 diagnostic names the verb and the door it reached, without printing the response. Restart that runner host on the same
 build as the CLI, then try again. For a write, check its effect before retrying: the host may have performed it even
 though the CLI could not read its answer. This is distinct from a connection error against a stale socket.
 
-`blizzard runner status --json` prints the same view as one JSON object. When the command fails, it prints one
+`winter runner status --json` prints the same view as one JSON object. When the command fails, it prints one
 `{"error": {"message": …}}` object instead and exits with the same code as the text form.
 
-The board's copyable wrapped takeover command supplies only `--dir` — not the service account, the venv binary path, or
-the host: `--dir` names a path on the runner's host while the board serves from the hub, so on a split deployment a
-pasted command can land on the wrong machine entirely.
+The board's copyable wrapped takeover command supplies only `--dir` — not the service account, the directory or `PATH`
+that account needs for `winter`, or the host: `--dir` names a path on the runner's host while the board serves from the
+hub, so on a split deployment a pasted command can land on the wrong machine entirely.
 
 ## Socket lifecycle and the single-writer store
 
@@ -92,9 +95,9 @@ the directory's `data/host.lock` — or a pre-host daemon still answering on `ru
 With no daemon running, client verbs report that rather than reading the store behind its back — a client verb reaches
 the store only through the daemon that owns it. The writing offline maintenance verbs — `migrate`, `tick`,
 `transcript backfill` and `reship` ([transcripts.md](./transcripts.md)) — open the store directly and run with the
-daemon stopped, enforced by their own refusal; the read-only `prompt status`, `diff`, and `install` open it for one
-query and need no refusal, the single-writer constraint binding writers only. `prompt clear` is the one `prompt` verb
-that is a client verb: it writes the store, so it goes through the daemon, at
+daemon stopped, enforced by their own refusal; the read-only `blizzard runner prompt status`, `diff`, and `install` open
+it for one query and need no refusal, the single-writer constraint binding writers only. `prompt clear` is the one
+`prompt` verb that is a client verb: it writes the store, so it goes through the daemon, at
 `DELETE /api/host/workspaces/{workspace_id}/prompt` for the workspace the other `prompt` verbs resolve.
 
 ## Choosing the runner: `--runner`
@@ -107,10 +110,10 @@ host holds, the verb fails naming the host's runners. A runner the host holds ha
 naming why; one its hub halts is still served, so `status` reads it and names the halt. `clear-floor` takes `--runner`
 the same way, but only in place of `--subscription`: it names exactly one of the two, so omitting both fails.
 
-The offline verbs — `tick`, `transcript backfill` and `reship`, `harness status`, and the `prompt` verbs — read the host
-file rather than the running host, and take `--runner` the same way: optional on a host of one runner, required on a
-host of several. The `prompt` verbs use it only to pick the workspace — the runner's own — whose prompt they read or
-clear; the override `prompt clear` drops is the host's, per workspace.
+The offline verbs — `blizzard runner` `tick`, `transcript backfill` and `reship`, `harness status`, and the `prompt`
+verbs — read the host file rather than the running host, and take `--runner` the same way: optional on a host of one
+runner, required on a host of several. The `prompt` verbs use it only to pick the workspace — the runner's own — whose
+prompt they read or clear; the override `prompt clear` drops is the host's, per workspace.
 
 ## The web panel and its stream
 
@@ -133,16 +136,16 @@ sends none.
 ## The two brakes
 
 The local brake means start no processes on this machine — no new claims, no restart-resume, no requeue respawn, no
-judging an exited worker (judging resumes a session); the hub brake (`blizzard hub runner pause`) only stops new claims,
+judging an exited worker (judging resumes a session); the hub brake (`winter hub runner pause`) only stops new claims,
 in-flight chunks running on. Neither brake is a drain: a running worker is left alone (bar a restart's fenced-out
 worker, which the local brake still kills — [control-verbs.md](./control-verbs.md#restart)), and every lease, route, and
 retry budget the local brake defers picks up exactly where it left off once cleared, unless an operator moved the chunk
-— `blizzard-runner pause --help` carries the full contract.
+— `winter runner pause --help` carries the full contract.
 
 `runner pause` and `runner start` are pure clients of the runner's API that never contact the hub, so they keep working
-while it is unreachable. Each brake clears only where it was set: `runner start` locally, `blizzard hub runner resume`
-at the hub. Because the panel toggle can only move the local brake, the panel shows a Paused-by-hub badge whenever the
-hub brake is set, so an off toggle still explains why the runner is not filling; clearing the hub brake stays hub-only.
+while it is unreachable. Each brake clears only where it was set: `runner start` locally, `winter hub runner resume` at
+the hub. Because the panel toggle can only move the local brake, the panel shows a Paused-by-hub badge whenever the hub
+brake is set, so an off toggle still explains why the runner is not filling; clearing the hub brake stays hub-only.
 
 One non-operator trigger engages the identical local brake: a configured spend ceiling ([spend.md](./spend.md)) — so a
 runner can read `[paused: local]` with no `runner pause` ever issued; clearing is the same explicit `runner start` or

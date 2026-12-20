@@ -3,7 +3,7 @@
 See [settings resolution](./settings-resolution.md) for precedence and the tuning inventory.
 
 The hub reads every chunk's work item through a configured work source: a credentialed binding to one forge repo, stored
-as a record and managed with `blizzard hub source`. Like a [repository](./repositories.md), each record has a slug you
+as a record and managed with `winter hub source`. Like a [repository](./repositories.md), each record has a slug you
 type, a display name, and an id the hub mints. Work sources are independent of delivery's forge access: a
 [repository](./repositories.md) record controls where a chunk's PR is opened and landed, a work source record controls
 where its work item is read from, and each names a [credential](./credentials.md) of its own.
@@ -20,12 +20,12 @@ records, and [install.md](./install.md#work-sources-and-forge-settings-are-recor
 ## Work source records
 
 ```bash
-printf '%s' "$TOKEN" | blizzard hub secret create gh-token
-blizzard hub credential create gh-token --forge github --binding github.token --secret gh-token --variant classic
-blizzard hub source create blizzard --provider github --locator paul-gross/blizzard --forge github \
+printf '%s' "$TOKEN" | winter hub secret create gh-token
+winter hub credential create gh-token --forge github --binding github.token --secret gh-token --variant classic
+winter hub source create blizzard --provider github --locator paul-gross/blizzard --forge github \
   --credential gh-token --annotate
-blizzard hub source list
-blizzard hub source get blizzard
+winter hub source list
+winter hub source get blizzard
 ```
 
 - `slug` is the handle ingest tokens (`slug:ref`, `slug#ref`) and board pointer labels (`{slug}#{ref}`) use; `hub` is
@@ -92,7 +92,7 @@ the diagnostic selects the first intent on the current intent page. Keep the sel
 The board's Setup page ([who sees Setup](./board.md#who-sees-setup-and-settings)) lists work sources, with each record's
 revision, last change, and history. On a desktop, a user with `config:edit` can also create, edit, retire, and enable
 them there; an edit shows the fields that will change before it saves. On a phone the page is read-only and names the
-`blizzard hub source` command that makes the change. The built-in `hub` source is listed and cannot be changed. The form
+`winter hub source` command that makes the change. The built-in `hub` source is listed and cannot be changed. The form
 picks a matching enabled forge instead of editing its API and web origins, and a
 [configuration document](./config-documents.md) names it with `forge`. It picks the credential the source acts with from
 that forge's enabled credentials, in place of a token secret; changing the forge clears the pick. The hold and the
@@ -128,7 +128,7 @@ with a slug derived from it. Ingest tokens typed under such a name keep working 
 
 ## Ingesting work items
 
-`blizzard hub chunk ingest` takes one or more source-native tokens and mints a chunk; each token is `<source>:<ref>`,
+`winter hub chunk ingest` takes one or more source-native tokens and mints a chunk; each token is `<source>:<ref>`,
 `<source>#<ref>`, or a pasted work-item URL. The CLI parses nothing. When a token's `<source>` is an active source's id,
 slug or former slug, the hub hands the token to that source alone, and a token naming a retired source is refused `422`;
 `hub` goes to the built-in source. Any other token, a URL included, is resolved against every active source's own parse.
@@ -153,7 +153,7 @@ claims it.
 ## Hub-owned items
 
 Creating a hub item mints its resting chunk in the same write, in the project the call names
-(`blizzard hub item create
+(`winter hub item create
 --project <id|slug>`, needed only when the tenant holds several projects): POST to the hub
 source's items pins a fresh `not_ready` chunk to the default graph holding the new item's pointer and returns the chunk
 id alongside the item, so nothing separate needs ingesting.
@@ -214,8 +214,8 @@ The PR a delivery opens carries a generated body: one line per work item of the 
 the chunk's board page. When delivery uses a merge commit, its message is the PR title followed by the same work-item
 lines. A forge-sourced item appears as the forge's own cross-link (`Refs owner/repo#12`), so the issue links back to the
 PR; an item on no forge, the built-in `hub` source's included, appears as its label. With `public_url` unset the board
-link is omitted and delivery is otherwise unchanged; never set it to the bind address, which a proxied hub is not
-reached at from outside.
+link is omitted and delivery is otherwise unchanged, and the commands the board and a `forge-auth` escalation show name
+`<hub>` in place of the address; never set it to the bind address, which a proxied hub is not reached at from outside.
 
 No generated line ever puts a closing keyword (`closes`, `fixes`, `resolves`, or their variants) before a reference, and
 no item title is copied in: the forge must never close an item on merge, because the close drain below is the only

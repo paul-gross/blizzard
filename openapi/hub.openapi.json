@@ -19352,6 +19352,17 @@
             "title": "Permissions",
             "type": "array"
           },
+          "public_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Public Url"
+          },
           "role": {
             "anyOf": [
               {
@@ -19388,7 +19399,8 @@
           "permissions",
           "assignable_roles",
           "tenants",
-          "hub_admin"
+          "hub_admin",
+          "public_url"
         ],
         "title": "MeResponse",
         "type": "object"

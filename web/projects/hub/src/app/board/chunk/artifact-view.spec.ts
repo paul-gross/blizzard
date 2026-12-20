@@ -23,6 +23,20 @@ async function render(content: string, name = 'check-report') {
 }
 
 describe('ArtifactView', () => {
+  it('shows the command that reads the chunk only when it is handed one', async () => {
+    const el = await render('text');
+    expect(el.querySelector('[data-testid="mobile-artifact-error-cli"]')).toBeNull();
+
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({ imports: [ArtifactView], providers: [provideRouter([])] });
+    const failed = TestBed.createComponent(ArtifactView);
+    failed.componentRef.setInput('state', 'error');
+    failed.componentRef.setInput('inspectHints', [{ label: 'Read it', command: 'winter hub chunk get ch_1', runnable: true, needs: [] }]);
+    await failed.whenStable();
+    const shown = (failed.nativeElement as HTMLElement).querySelector('[data-testid="mobile-artifact-error-cli"] code');
+    expect(shown?.textContent).toBe('winter hub chunk get ch_1');
+  });
+
   it('shows an empty successful visit', async () => {
     const el = await render(JSON.stringify({ version: 1, summary: 'No checks run', outcome: 'pass', results: [] }));
     expect(el.textContent?.replace(/[\s\u2060]+/g, ' ')).toContain('verify · visit 4 · pass · No checks run');

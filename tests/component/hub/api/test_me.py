@@ -177,3 +177,19 @@ def test_under_auth_none_the_operator_is_an_admin_of_every_open_tenant(tmp_path:
     assert [tenant["tenant_id"] for tenant in both["tenants"]] == sorted([alpha, bravo])
     assert (both["role"], both["permissions"]) == (None, _permissions(None, hub_admin=True))
     assert _me(hub, {}, bravo)["role"] == "admin"
+
+
+@pytest.mark.parametrize(
+    ("configured", "served"),
+    [
+        (None, None),
+        ("https://hub.example.invalid", "https://hub.example.invalid"),
+        ("https://ada:pw@hub.example.invalid:8443/fleet", "https://hub.example.invalid:8443/fleet"),
+    ],
+)
+def test_the_hubs_own_address_is_served_without_credentials_and_null_when_unset(
+    tmp_path: Path, configured: str | None, served: str | None
+) -> None:
+    hub = build_hub(tmp_path, auth_mode=AUTH_MODE_NONE, public_url=configured)
+
+    assert _me(hub, {})["public_url"] == served

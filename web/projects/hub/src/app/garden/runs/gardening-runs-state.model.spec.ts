@@ -24,7 +24,7 @@ const ESCALATED_RUN = gardenRunRow({
   mode: 'delta',
   mintedAt: '2026-01-11T00:00:00Z',
   laneStatus: 'needs_human',
-  escalation: gardenRunEscalation({ takeoverCommand: 'blizzard hub chunk takeover ch_2' }),
+  escalation: gardenRunEscalation({ takeoverCommand: 'winter runner takeover ch_2' }),
 });
 
 describe('summedCounts', () => {

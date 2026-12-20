@@ -40,7 +40,7 @@ describe('injectMeQuery', () => {
         role: 'contributor',
         permissions: ['fleet:view'],
         tenants: [],
-        hub_admin: false,
+        hub_admin: false, public_url: 'https://hub.example.invalid',
         assignable_roles: [],
       }),
     });
@@ -63,6 +63,7 @@ describe('injectMeQuery', () => {
       permissions: ['fleet:view'],
       tenants: [],
       tenant_resolved: true,
+      public_url: 'https://hub.example.invalid',
     });
   });
 

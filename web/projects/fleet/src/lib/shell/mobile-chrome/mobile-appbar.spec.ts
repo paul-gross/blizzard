@@ -7,7 +7,7 @@ import { MobileAppbar } from './mobile-appbar';
   selector: 'fleet-appbar-slot-host',
   imports: [MobileAppbar],
   template: `
-    <fleet-mobile-appbar testid="appbar" label="Blizzard loading">
+    <fleet-mobile-appbar testid="appbar" label="Winter Fleet hub loading">
       <span fleetMobileTrailing data-testid="slot-trailing">t</span>
       <span fleetMobileStatus data-testid="slot-status">s</span>
       <span fleetMobileTitle data-testid="slot-title">title</span>
@@ -31,9 +31,9 @@ describe('MobileAppbar', () => {
     const el = await render();
     const bar = el.querySelector('header.mt-appbar')!;
     expect(bar.getAttribute('data-testid')).toBe('appbar');
-    expect(bar.getAttribute('aria-label')).toBe('Blizzard loading');
+    expect(bar.getAttribute('aria-label')).toBe('Winter Fleet hub loading');
     expect(bar.querySelector('fleet-brand-mark')).not.toBeNull();
-    expect(bar.querySelector('.word')?.textContent).toBe('blizzard');
+    expect(bar.querySelector('.word')?.textContent).toBe('winter hub');
   });
 
   it('projects the title after the wordmark, the status after the spacer, and the trailing slot last', async () => {

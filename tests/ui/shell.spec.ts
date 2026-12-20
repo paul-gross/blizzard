@@ -12,6 +12,20 @@ test('test_the_served_bundle_renders_the_desktop_board_shell_at_the_wide_viewpor
   await expect(page.getByText('Frontend assets are not built yet')).toHaveCount(0);
 });
 
+test('test_the_served_page_names_the_product_and_its_role_before_and_after_it_boots', async ({ page, browser, wideViewport }) => {
+  await page.setViewportSize(wideViewport);
+  await page.goto('/board');
+  await expect(page).toHaveTitle(/^Winter Fleet hub/);
+  await expect(page.getByRole('img', { name: 'Winter Fleet hub' })).toBeVisible();
+
+  const unbooted = await browser.newContext({ javaScriptEnabled: false });
+  const before = await unbooted.newPage();
+  await before.goto(new URL('/board', page.url()).href);
+  await expect(before).toHaveTitle(/^Winter Fleet hub/);
+  await expect(before.getByRole('status')).toHaveText('Loading Winter Fleet hub…');
+  await unbooted.close();
+});
+
 test('test_the_served_bundle_renders_the_glance_board_at_the_narrow_viewport', async ({ page, narrowViewport }) => {
   await page.setViewportSize(narrowViewport);
   await page.goto('/board');

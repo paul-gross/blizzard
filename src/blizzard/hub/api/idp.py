@@ -120,7 +120,7 @@ class PasteCode(Delivery):
         escaped = html.escape(self.code)
         body = (
             "<!doctype html><html><body>"
-            "<p>Copy this code and paste it into the waiting <code>blizzard hub login</code> prompt:</p>"
+            "<p>Copy this code and paste it into the waiting <code>winter hub login</code> prompt:</p>"
             f'<pre style="font-size:1.5em">{escaped}</pre>'
             "</body></html>"
         )

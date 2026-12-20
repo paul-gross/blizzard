@@ -525,6 +525,7 @@ describe('ChunkPage on a runner daemon', () => {
 
     expect(el.querySelector('[data-testid="mobile-chunk-error"]')?.textContent).toContain('CHUNK UNAVAILABLE');
     expect(el.querySelector('fleet-chunk-detail-facts')).toBeNull();
+    expect(el.querySelector('[data-testid="chunk-error-cli"]'), 'this daemon names no command').toBeNull();
   });
 
   // --- Read-only: a daemon with no actions port ----------------------------

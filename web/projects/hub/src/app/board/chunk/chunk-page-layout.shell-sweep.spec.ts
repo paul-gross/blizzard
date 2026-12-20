@@ -129,7 +129,7 @@ const NEEDS_HUMAN_DETAIL: ChunkDetailAggregate = {
       'cd /home/blizzard/runner/work/ch_01KXKVVF1J3D6H6VYZ3XYN3YJ9-nd_review-2 && ' +
       'claude --resume 5f9c2e3a-4b7d-4a1e-9c3f-8d2b6a1e7f4c',
     wrapped_takeover_command:
-      'blizzard runner takeover ch_01KXKVVF1J3D6H6VYZ3XYN3YJ9 --dir /home/blizzard/runner/data/runtime',
+      'winter runner takeover ch_01KXKVVF1J3D6H6VYZ3XYN3YJ9 --dir /home/blizzard/runner/data/runtime',
   }),
 };
 async function render(detail: ChunkDetailAggregate = DETAIL) {

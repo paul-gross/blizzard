@@ -1,0 +1,17 @@
+<div class="hints" [attr.data-testid]="testid()">
+  @for (hint of hints(); track hint.command) {
+    <div class="command">
+      <span class="label">{{ hint.label }}</span>
+      <code [class.unknown]="hint.needs.length > 0">{{ hint.command }}</code>
+      @if (hint.runnable) {
+        <fleet-kit-button size="compact" [testid]="testid() + '-copy'"
+          [ariaLabel]="(copied(hint.command) ? 'Copied: ' : 'Copy: ') + hint.command" (click)="copy(hint.command)">{{
+          copied(hint.command) ? 'Copied' : 'Copy'
+        }}</fleet-kit-button>
+      }
+    </div>
+  }
+  @for (need of needs(); track need) {
+    <p class="need" [attr.data-testid]="testid() + '-need'">{{ need }}</p>
+  }
+</div>

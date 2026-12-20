@@ -1,5 +1,5 @@
 {
-  "fixtures": "d8d24cf829a085e364e6a78af27d42778f88ecfaeeaa85409c5c98388b3c8084",
+  "fixtures": "2da95a42a6b309de12c1378973a22bc49c511e0e4e2051326a3c8288cb485d85",
   "hub": {
     "#/components/schemas/AbsorberNotLiveProblem": "53adcbd44ffb45a35dd2d37d651965898b28cdd1b647f74eb294582ad9e3b588",
     "#/components/schemas/ActiveDormantReleaseRequest": "783b29afbb34a909d77c956f49f1a1f399de4f523a55aa8e9bf21e5d930ca5a7",
@@ -406,7 +406,7 @@
     "#/components/schemas/LoginThrottledProblem": "0bd123598a81c124f228cf78a27006faa0516f51f3e13cbcd051f411443e5f81",
     "#/components/schemas/MachineCredentialForbiddenProblem": "1c8027cf0587767adcad8dcf014903967dfdb2905b9e442d2121eb75d3a8c81a",
     "#/components/schemas/MalformedCursorProblem": "da36b36ef227edec646afcdeb3a2ea1b23a116bd15bd0a1326a1dfb858623865",
-    "#/components/schemas/MeResponse": "1300c4a2dcb26be155e6f6a068d9c14c838ff4b0c9bfa4ee4d0c84689a9db96a",
+    "#/components/schemas/MeResponse": "4a1892030e837d7a43f36da0a3b04ffc240f3ff6b247e6809f1812865d9718e0",
     "#/components/schemas/MeTenant": "aa48eb648089b073593a3d923b318c7a02c8112ecb9bd911727d049d02c0fc8f",
     "#/components/schemas/MeasurementReadingView": "61ccea24263bb511221884dd804535bdd053a85322b75a0adb4c3f1465e8459b",
     "#/components/schemas/MemberNotFoundProblem": "26a64d806e5299c268d35b4d7e1e5f0379d6a4591fafba915f0820a4472c358d",

@@ -173,7 +173,7 @@ describe('MachineDetailView', () => {
     it('is primary with a copy control, and the raw string moves to the fallback', async () => {
       const writeText = vi.fn().mockResolvedValue(undefined);
       vi.stubGlobal('navigator', { clipboard: { writeText } });
-      const wrapped = 'blizzard runner takeover ch_1 --dir /opt/runner';
+      const wrapped = 'winter runner takeover ch_1 --dir /opt/runner';
       const { el } = await render({ lease: LEASE, escalation: escalation(wrapped) });
 
       expect(el.querySelector('[data-testid="detail-takeover-command"]')?.textContent).toBe(wrapped);

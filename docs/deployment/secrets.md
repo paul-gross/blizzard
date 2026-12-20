@@ -5,14 +5,15 @@ outside the store, and no API response, CLI output, log line, trace attribute, o
 
 ## The verbs
 
-`blizzard hub secret create <name>`, `set <name>`, `list [--include-retired]`, `get <name>`, `retire <name>`,
-`enable <name>`, and `rotate-key` are the verbs. A name is lowercase letters, digits, and hyphens.
+`winter hub secret create <name>`, `set <name>`, `list [--include-retired]`, `get <name>`, `retire <name>` and
+`enable <name>` are the verbs; `blizzard hub secret rotate-key`, below, runs on the hub's own machine. A name is
+lowercase letters, digits, and hyphens.
 
 `create` and `set` read the value from stdin and takes no value argument or option, so the value never lands in shell
 history or the process list:
 
 ```bash
-printf '%s' "$TOKEN" | blizzard hub secret create gh-token
+printf '%s' "$TOKEN" | winter hub secret create gh-token
 ```
 
 Trailing CR/LF is stripped and an empty value is refused. `create` stores a new secret at revision 1 and refuses a name
@@ -37,7 +38,7 @@ use each one. On a desktop, a user with `config:edit` can create a secret, repla
 there; Retire is unavailable while a record uses the secret. The value is typed or pasted into a field that keeps its
 line breaks, as a private key's need, and hides what it holds — Chromium-based browsers and Safari draw each character
 as a dot, and others, such as Firefox, blur it — and is sent as entered; it is never shown again, and no page of the
-board displays it. On a phone the page is read-only and names the `blizzard hub secret set` command.
+board displays it. On a phone the page is read-only and names the `winter hub secret set` command.
 
 Over HTTP, `POST /api/secrets` creates and `PUT /api/secrets/{name}/value` replaces. A replace carrying an `If-Match`
 header answers 409, naming the current revision, when that revision has moved.

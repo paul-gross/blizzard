@@ -525,7 +525,7 @@ alongside `platform = true`, a Claude Code worker exports its metrics, logs and 
   `env`. An edit to the default `<runner dir>/worker-settings.json` is erased by `runner init`; its durable homes are a
   bundle or a `worker_settings_path` that points elsewhere. The plan is derived when the runner starts, so a change to
   the worker settings `env` takes effect on a runner restart.
-- **Outcomes.** `blizzard runner status` and `blizzard runner traces status` show each signal as `captured`,
+- **Outcomes.** `winter runner status` and `winter runner traces status` show each signal as `captured`,
   `operator-configured (not captured)`, `no runner destination (not captured)` or `off`, one line when all are off; a
   runner with no enabled Claude Code binding is `off`. A captured signal's counts are Claude Code's alone; the traces
   count is its spans, apart from the `worker spans` line. A signal has no runner destination when the runner's own
@@ -619,8 +619,7 @@ endpoint the operator configures, with no daemon in between.
 ## Checking on tracing
 
 One trace export serves every tenant, so operating it takes `export:admin`, a hub administrator's permission
-([tenants.md](./tenants.md#hub-administrators)). `blizzard hub traces status` reads `GET /api/traces/status`. It
-reports:
+([tenants.md](./tenants.md#hub-administrators)). `winter hub traces status` reads `GET /api/traces/status`. It reports:
 
 - **State.** Tracing is on, off, or rejected. A rejected setting is one the hub cannot honor, such as a protocol other
   than `http/protobuf`; status names the setting and its value, and the fix is to point the hub at an OpenTelemetry
@@ -638,14 +637,14 @@ reports:
 
 Last export and last error are read from what the sweep recorded, so they survive a restart.
 
-`blizzard runner traces status` also reports the runner's receivers: the worker spans it accepted and dropped since it
+`winter runner traces status` also reports the runner's receivers: the worker spans it accepted and dropped since it
 started, and a `harness telemetry` section giving each signal's outcome (see [Harness telemetry](#harness-telemetry))
 and, for a captured one, its accepted and dropped counts in spans, data points or log records. These are counts held in
-memory, so they reset on a restart; `blizzard hub traces status` has no such line, since the hub has no receiver.
+memory, so they reset on a restart; `winter hub traces status` has no such line, since the hub has no receiver.
 
 ## Telling a window again
 
-`blizzard hub traces replay --since <t> --until <t>` tells every step that closed and every chunk that finished in the
+`winter hub traces replay --since <t> --until <t>` tells every step that closed and every chunk that finished in the
 window again. It is how a window the sweep skipped, or a backend that lost spans, is filled in. A `trace-window-skipped`
 event's `since` and `until` paste straight in. Replay takes `export:admin` too.
 
@@ -717,8 +716,8 @@ the hub's data is rebuilt rather than mixed. A runner's data is unchanged.
 2. Delete the hub's dataset (`blizzard-hub` unless `OTEL_SERVICE_NAME` names another), keeping the environment and its
    ingest keys. Leave the runner, CLI and worker-program datasets alone. The replay creates the lifetime spans' dataset,
    `blizzard-chunk`, when the first one arrives.
-3. Tell the hub's history again with `blizzard hub traces replay --since <t> --until <now>`; the replay tells both
-   traces of every chunk that finished in the window. No runner replay is needed. For the full history, pass a `--since`
+3. Tell the hub's history again with `winter hub traces replay --since <t> --until <now>`; the replay tells both traces
+   of every chunk that finished in the window. No runner replay is needed. For the full history, pass a `--since`
    earlier than the fleet's first chunk.
 
 Platform spans the hub told live are not stored, so no replay brings back those deleted with the dataset.
@@ -732,8 +731,8 @@ old trace ids and would sit beside the new ones as separate traces, so the backe
 2. Drop or segregate the schema 1 data however your backend allows. A backend with datasets: delete the datasets the
    fleet wrote (`blizzard-hub`, `blizzard-runner`, `blizzard-cli`, `blizzard-worker-program`, and the dataset of every
    service name `[tracing.worker_program_services]` maps a program to), keeping the environment and its ingest keys.
-3. Tell the history again. Run `blizzard hub traces replay --since <t> --until <now>`, then
-   `blizzard runner traces replay --dir <runner dir> --since <t> --until <now>` for each runner's store. For the full
+3. Tell the history again. Run `winter hub traces replay --since <t> --until <now>`, then
+   `winter runner traces replay --dir <runner dir> --since <t> --until <now>` for each runner's store. For the full
    history, pass a `--since` earlier than the fleet's first chunk, such as the date the fleet started; a window with
    nothing in it costs one quick request, and `replay_max_window` is a week by default.
 

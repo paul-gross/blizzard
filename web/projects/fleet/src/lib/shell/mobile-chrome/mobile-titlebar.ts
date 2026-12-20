@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, TemplateRef, computed, input } from
 
 import { KitBeacon } from '../../kit/kit-beacon';
 import { KitMenu } from '../../kit/kit-menu';
+import type { ProductRole } from '../../core/product';
 import { MobileAppbar } from './mobile-appbar';
 
 /**
@@ -38,6 +39,9 @@ export class MobileTitlebar {
   /** The overflow menu's panel — the `<ng-template>` holding a
    * `fleet-kit-menu-panel` and its items, declared in the consumer's own view. */
   readonly menu = input.required<TemplateRef<unknown>>();
+
+  /** Which half of the product this titlebar tops. */
+  readonly productRole = input<ProductRole>('hub');
 
   /** The root header's `data-testid`; every other handle this component
    * renders derives from it. Defaults to the hub's existing `mobile-titlebar`. */
