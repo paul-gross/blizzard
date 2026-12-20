@@ -22,6 +22,7 @@ from blizzard.foundation.runner_token_names import hub_token_variable
 from blizzard.runner.hub.internal.token_file import HubTokenFile
 from blizzard.tools.compat.releases import parse_release
 from blizzard.tools.release_install import Installation
+from blizzard.wire.route import CLAIM_PAUSED
 from tests.rehearsal.claim_proxy import pause_on_claim
 from tests.rehearsal.comparison import (
     Rows,
@@ -48,9 +49,12 @@ from tests.rehearsal.stores import (
 )
 from tests.support.fleet_launchers import REPO, run_forge
 from tests.support.fleet_world import REPO_NAME, mint_world
+from tests.support.hub_tokens import opened_hub_token
 from tests.support.repo_files import repo_root
 from tests.support.scaffolding import (
     FIXTURE_FORGE_SECRET,
+    RecordBody,
+    ensure_fixture_credential,
     ensure_fixture_forge,
     ensure_fixture_secret,
     url_of,
@@ -98,13 +102,40 @@ _BUILD = (
 #: The first line whose hub nodes name an ``action:``; an older hub knows only ``run:``, a newer one refuses it.
 _ACTIONS_LINE = (0, 3)
 
+#: The first line whose source and repository records name a ``credential``; an older hub's name a secret, which a
+#: newer one refuses.
+_CREDENTIALS_LINE = (0, 6)
+
+#: The first line whose ``runner init`` seals the runner's token in the host store; an older one's writes it to ``.env``.
+_SEALED_TOKENS_LINE = (0, 6)
+
+#: The first line whose runner reads a claim refusal's type alone; an older one's also keeps the id the refusal names.
+_REFUSAL_TYPES_LINE = (0, 6)
+
+#: The refusals whose denial carries the chunk's status, which every line reads, rather than an id.
+_STATUS_REFUSALS = ("terminal", "not_ready")
+
+
+def _at_least(baseline: str, line: tuple[int, int]) -> bool:
+    """Whether the baseline release is on ``line`` or a later one."""
+    release = parse_release(baseline)
+    return release is not None and (release.major, release.minor) >= line
+
 
 def _deliver_step(baseline: str) -> dict[str, Any]:
     """The deliver node's step in the baseline hub's own vocabulary."""
-    release = parse_release(baseline)
-    if release is not None and (release.major, release.minor) >= _ACTIONS_LINE:
+    if _at_least(baseline, _ACTIONS_LINE):
         return {"action": "land"}
     return {"run": [{"command": "python3 -m blizzard.hub.graphs.scripts.land_pr_ci"}]}
+
+
+def _forge_access(client: httpx2.Client, baseline: str, forge: str) -> tuple[RecordBody, RecordBody]:
+    """What a work source and a repository record each name to act on ``forge``, in the baseline hub's own vocabulary."""
+    if _at_least(baseline, _CREDENTIALS_LINE):
+        credential = ensure_fixture_credential(client, forge)
+        return {"credential": credential}, {"credential": credential}
+    ensure_fixture_secret(client)
+    return {"secret": FIXTURE_FORGE_SECRET}, {"secret_name": FIXTURE_FORGE_SECRET}
 
 
 def _graph_yaml(baseline: str) -> str:
@@ -315,7 +346,7 @@ class Rehearsal:
         self._hold_the_carried_credentials(client, step)
 
     def _hold_the_carried_credentials(self, client: httpx2.Client, step: str) -> None:
-        """The baseline's secret-only repository and source each name a ``github.token`` credential after the upgrade."""
+        """The baseline's repository and source each name a ``github.token`` credential after the upgrade."""
         for route in (f"/api/repositories/{REPO_NAME}", f"/api/work-sources/{REPO_NAME}"):
             record = client.get(route)
             assert record.status_code == 200, record.text
@@ -355,8 +386,7 @@ class Rehearsal:
         (self.root / "release-refusal-routes.json").write_text(
             json.dumps({route: "available" if route in paths else "unavailable" for route in routes}, indent=2) + "\n"
         )
-        # The baseline's `runner init` wrote the runner's token to `.env`; this release's init seals it instead.
-        token = HubTokenFile.of(self.work.dir, hub_token_variable("rehearsal-work")).held()
+        token = self._baseline_runner_token()
         if not token:
             raise self._fail(step, "baseline runner has no token")
         identity = client.get("/api/fleet/identity", headers={"Authorization": f"Bearer {token}"})
@@ -376,8 +406,11 @@ class Rehearsal:
                 if not observed.wait(_TIMEOUT):
                     raise self._fail(step, "runner never sent a claim through the pause proxy")
                 assert answers[0][0] == 403, answers
-                assert answers[0][1]["chunk_id"] == waiting, answers
-                assert answers[0][1]["runner_id"] == runner_id, answers
+                if _at_least(self.leg.baseline, _REFUSAL_TYPES_LINE):
+                    assert answers[0][1]["type"] == CLAIM_PAUSED, answers
+                else:
+                    assert answers[0][1]["chunk_id"] == waiting, answers
+                    assert answers[0][1]["runner_id"] == runner_id, answers
                 with httpx2.Client(base_url=f"http://127.0.0.1:{self.work.port}", timeout=30.0) as runner:
                     self._await_runner_pause(runner, runner_id, True, step)
                     detail = client.get(f"/api/chunks/{waiting}").json()
@@ -398,6 +431,13 @@ class Rehearsal:
                 self.work.stop()
                 host_file.write_text(original)
         self.work.start(self.baseline, self.hub.url)
+
+    def _baseline_runner_token(self) -> str:
+        """The work runner's hub token, read from where the baseline's ``runner init`` put it; ``""`` for none."""
+        if not _at_least(self.leg.baseline, _SEALED_TOKENS_LINE):
+            return HubTokenFile.of(self.work.dir, hub_token_variable("rehearsal-work")).held()
+        runner = tomllib.loads((self.work.dir / "blizzard-host.toml").read_text())["runner"][0]["id"]
+        return opened_hub_token(self.work.dir, self.work.store_url, runner, environ={}).value
 
     def _other_claim_refusals(self, client: httpx2.Client, token: str, runner_id: str, step: str) -> None:
         self.work.stop()
@@ -431,6 +471,9 @@ class Rehearsal:
         self.work.start(self.baseline, self.hub.url)
 
     def _release_refusal_probe(self, token: str, chunk: str, expected: str, value: str, step: str) -> None:
+        """Hold the release client to reading the refusal as ``expected``, carrying ``value`` where its line keeps it."""
+        if expected not in _STATUS_REFUSALS and _at_least(self.leg.baseline, _REFUSAL_TYPES_LINE):
+            value = ""
         probe = subprocess.run(
             [str(self.baseline.bin_dir / "python"), "-I", str(Path(__file__).with_name("release_refusals.py")),
              self.hub.url, chunk, expected, value, self.workspace_id],
@@ -575,18 +618,18 @@ class Rehearsal:
         """The journey's own project, source, and repository, so the working runner never claims a seeded chunk."""
         created = client.post("/api/projects", json={"name": "Rehearsal", "slug": _PROJECT})
         assert created.status_code == 201, created.text
-        ensure_fixture_secret(client)
         forge = ensure_fixture_forge(client, self.forge_api)
-        # The baseline hub is a previous release: its records name a secret, not a credential.
+        source_access, repository_access = _forge_access(client, self.leg.baseline, forge)
         source = {
             "slug": REPO_NAME,
             "provider": "github",
             "locator": REPO,
             "forge": forge,
             "annotate": False,
-            "secret": FIXTURE_FORGE_SECRET,
+            **source_access,
         }
-        assert client.post("/api/work-sources", json=source).status_code == 201
+        sourced = client.post("/api/work-sources", json=source)
+        assert sourced.status_code == 201, sourced.text
         assert client.put(f"/api/projects/{_PROJECT}/source-links/{source['slug']}").status_code == 200
         owner, _, repo = REPO.partition("/")
         repository = {
@@ -595,9 +638,10 @@ class Rehearsal:
             "owner": owner,
             "repo": repo,
             "base_branch": "main",
-            "secret_name": FIXTURE_FORGE_SECRET,
+            **repository_access,
         }
-        assert client.post("/api/repositories", json=repository).status_code == 201
+        recorded = client.post("/api/repositories", json=repository)
+        assert recorded.status_code == 201, recorded.text
         assert client.put(f"/api/projects/{_PROJECT}/repository-links/{repo}").status_code == 200
         minted = client.post("/api/graphs", json={"definition_yaml": _graph_yaml(self.leg.baseline)})
         assert minted.status_code == 201, minted.text
