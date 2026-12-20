@@ -7,8 +7,8 @@ import type { Tone } from './tone';
 const TONE_COLOR: Record<Tone, string> = {
   running: 'var(--amber)',
   needs: 'var(--red)',
-  waiting: 'var(--amber-hi)',
-  takeover: 'var(--amber-hi)',
+  waiting: 'var(--c-warn)',
+  takeover: 'var(--c-warn)',
   spawning: 'var(--cyan)',
   stale: 'var(--red)',
   done: 'var(--green)',
@@ -25,7 +25,7 @@ export function toneColor(tone: Tone): string {
 /** The `soft` variant's muted border companion per tone (mock screen C's pill
  * vocabulary, `../../docs/designs/mobile/core-flows.html`) — each tone reuses
  * its own existing `-dim` token rather than a new color; a tone with no dim
- * companion of its own (`waiting`/`takeover`, both `amber-hi`) reuses the
+ * companion of its own (`waiting`/`takeover`, both warning) reuses the
  * nearest existing one instead of inventing one. */
 const TONE_DIM: Record<Tone, string> = {
   running: 'var(--amber-dim)',

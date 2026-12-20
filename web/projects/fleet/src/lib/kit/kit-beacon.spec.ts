@@ -104,7 +104,7 @@ describe('KitBeacon', () => {
     await fixture.whenStable();
     const el = fixture.nativeElement as HTMLElement;
 
-    expect((el.querySelector('.beacon') as HTMLElement).getAttribute('style')).toContain('var(--amber-hi)');
+    expect((el.querySelector('.beacon') as HTMLElement).getAttribute('style')).toContain('var(--c-warn)');
   });
 
   it('is square by default and round as a dot', async () => {

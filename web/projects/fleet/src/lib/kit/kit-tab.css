@@ -31,7 +31,7 @@
   }
 }
 :host(.active) {
-  color: var(--amber-hi);
+  color: var(--c-selected);
   background: var(--header-hi);
 }
 /* Hover lifts an inactive tab like every other clickable row (kit-select-row's tokens): brighter label, hover
@@ -48,7 +48,7 @@
   outline-offset: -1px;
 }
 :host(.sub.active) {
-  color: var(--cyan);
+  color: var(--c-selected);
   background: var(--overlay-30);
   box-shadow: inset 0 -2px 0 var(--cyan-dim);
 }
@@ -68,7 +68,7 @@
 /* A count of things waiting on a person. */
 .cnt.hot,
 :host(.sub) .cnt.hot {
-  color: var(--amber-hi);
+  color: var(--c-selected);
 }
 
 /* The mobile bottom bar's tab: an equal share of the bar, its active state a bar on the top edge instead of a fill. */
@@ -81,7 +81,7 @@
   position: relative;
 }
 :host(.bottom.active) {
-  color: var(--amber);
+  color: var(--c-selected);
   background: transparent;
 }
 :host(.bottom.active)::before {
@@ -91,7 +91,7 @@
   left: 25%;
   right: 25%;
   height: 2px;
-  background: var(--amber);
+  background: var(--c-selected);
 }
 /* The kit count chip beside the label, nudged off it. */
 .chip {

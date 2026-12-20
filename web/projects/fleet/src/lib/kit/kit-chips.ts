@@ -24,7 +24,7 @@ export interface KitChipOption {
  * Fully rounded, matching `kit-badge.ts`'s `soft` variant: the
  * board's soft-pill vocabulary is one shape language, so every chips row
  * reads the same as the badges beside it rather than as a row of hard-edged
- * boxes. Selection is the amber border-and-text highlight.
+ * boxes. Selection is the selected-role border-and-text highlight.
  */
 @Component({
   selector: 'fleet-kit-chip',

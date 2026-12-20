@@ -2,11 +2,8 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
 import { KitCountBadge } from './kit-count-badge';
 
-/** Which tier a tab strip sits at: `top` is the app's primary strip (amber
- * active tab), `sub` a strip nested inside a page (cyan active tab, a shorter
- * `--panel-deep` row) — so the hierarchy reads at a glance. `bottom` is the
- * mobile shell's bottom bar: full width, equal-share tabs, the amber active tab
- * marked by an indicator on its top edge, and its count an amber chip. */
+/** Which tier a tab strip sits at: `top` is the app's primary strip, `sub` a shorter strip nested inside a page, and
+ * `bottom` the mobile shell's full-width, equal-share bar, with an indicator on the active tab's top edge. */
 export type KitTabVariant = 'top' | 'sub' | 'bottom';
 
 /**
@@ -36,7 +33,7 @@ export class KitTabStrip {
 }
 
 /**
- * One tab's chrome inside a {@link KitTabStrip} — the amber-hi-on-`--header-hi`
+ * One tab's chrome inside a {@link KitTabStrip} — the selected-on-`--header-hi`
  * active treatment and the `--line` right divider the main nav defined, now
  * the one copy the nav's routed tabs and {@link KitTabs}' page-local tabs both
  * wear. The caller supplies the element and toggles its own `.active` class;
@@ -70,6 +67,6 @@ export class KitTab {
    * would shadow the HTML global attribute. */
   readonly unavailable = input(false);
 
-  /** Reads the count in the amber-hi attention color, for a count of things waiting on a person. */
+  /** Highlights the count for things waiting on a person. */
   readonly countHot = input(false);
 }

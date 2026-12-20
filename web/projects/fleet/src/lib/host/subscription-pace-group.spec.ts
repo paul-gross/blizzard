@@ -228,7 +228,7 @@ describe('SubscriptionPaceGroup', () => {
     const color = (slug: string, testid: string) =>
       el.querySelector<HTMLElement>(`[data-subscription-slug="${slug}"] [data-testid="${testid}"]`)?.style.color;
     expect(color('a', 'subscription-pace-group-refreshed')).toBe('');
-    expect(color('b', 'subscription-pace-group-refreshed')).toBe('var(--amber-hi)');
+    expect(color('b', 'subscription-pace-group-refreshed')).toBe('var(--c-warn)');
     expect(color('c', 'subscription-pace-group-refreshed')).toBe('var(--red)');
     expect(color('c', 'subscription-pace-group-condition')).toBe('var(--red)');
     expect(color('d', 'subscription-pace-group-condition')).toBe('');

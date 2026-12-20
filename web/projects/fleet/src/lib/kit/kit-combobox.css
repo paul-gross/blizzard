@@ -51,7 +51,7 @@
   background: var(--overlay-25);
 }
 .option.current .label {
-  color: var(--amber-hi);
+  color: var(--c-selected);
 }
 .label {
   min-width: 0;

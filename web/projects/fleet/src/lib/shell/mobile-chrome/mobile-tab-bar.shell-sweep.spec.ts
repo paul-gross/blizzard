@@ -64,6 +64,9 @@ describe('mobile tab bar count badge shell sweep (web:shell-sweep)', () => {
         expect(badge.closest('fleet-kit-count-badge')).not.toBeNull();
         expect(badge.textContent?.trim()).toBe('12');
         expect(getComputedStyle(badge).backgroundColor).toBe(tokenColor('--amber'));
+        const active = root.querySelector<HTMLElement>('[data-testid="tab-board"]')!;
+        expect(getComputedStyle(active).color).toBe(tokenColor('--c-selected'));
+        expect(getComputedStyle(active, '::before').backgroundColor).toBe(tokenColor('--c-selected'));
 
         const tab = root.querySelector<HTMLElement>('[data-testid="tab-asks"]')!;
         const bar = root.querySelector<HTMLElement>('[data-testid="mobile-tab-bar"]')!;

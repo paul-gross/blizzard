@@ -88,7 +88,7 @@ function measure(root: HTMLElement, testid: string): { height: string; color: st
 
 describe('KitTabs sub-strip variant shell sweep', () => {
   for (const width of [1280, 390]) {
-    it(`renders the sub strip shorter and cyan-active beside the amber top strip at ${width}px`, async () => {
+    it(`renders the sub strip shorter and cyan-active alongside the top strip at ${width}px`, async () => {
       await page.viewport(width, 800);
       await loadDesignTokens();
       await TestBed.configureTestingModule({
@@ -106,9 +106,8 @@ describe('KitTabs sub-strip variant shell sweep', () => {
 
         expect(top.height).toBe('32px');
         expect(sub.height).toBe('30px');
-        expect(top.color).toBe(tokenColor('--amber-hi'));
-        expect(sub.color).toBe(tokenColor('--cyan'));
-        expect(sub.color).not.toBe(top.color);
+        expect(top.color).toBe(tokenColor('--c-selected'));
+        expect(sub.color).toBe(tokenColor('--c-selected'));
         expect(sub.background).toBe(tokenColor('--panel-deep'));
         expect(sub.shadow).toContain(tokenColor('--cyan-dim'));
         expect(top.shadow).toBe('none');

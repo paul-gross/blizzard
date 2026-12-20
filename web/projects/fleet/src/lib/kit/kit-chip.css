@@ -17,8 +17,8 @@
   border-color: var(--cyan);
 }
 .chip.selected {
-  border-color: var(--amber-hi);
-  color: var(--amber-hi);
+  border-color: var(--c-selected);
+  color: var(--c-selected);
 }
 .chip:disabled,
 .chip.disabled {
