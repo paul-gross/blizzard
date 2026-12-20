@@ -311,7 +311,21 @@ describe('ChunkDetailHeader', () => {
     expect(el.querySelectorAll('[data-testid="detail-pointer"]')).toHaveLength(
       1,
     );
-    expect(el.querySelectorAll('.d-sub .sep')).toHaveLength(2);
+    expect(el.querySelectorAll('.d-sub .dot')).toHaveLength(2);
+  });
+
+  it.each([
+    [{ id: 'urgent', slug: 'urgent' }, 'urgent', 2],
+    [null, undefined, 1],
+  ])('joins the urgency to the line only where the chunk has one: %j', async (urgency, shown, dots) => {
+    const fixture = TestBed.createComponent(ChunkDetailHeader);
+    fixture.componentRef.setInput('detail', { ...ISSUE_DETAIL, work_refs: [], route: null, project_name: null, urgency });
+    fixture.componentRef.setInput('renderedStatus', ISSUE_DETAIL.status as string);
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+
+    expect(el.querySelector('[data-testid="chunk-urgency"]')?.textContent).toBe(shown);
+    expect(el.querySelectorAll('.d-sub .dot')).toHaveLength(dots);
   });
 
   // --- Project and host ---------------------------------------
@@ -330,7 +344,7 @@ describe('ChunkDetailHeader', () => {
     const project = el.querySelector('[data-testid="detail-project"]');
     expect(project?.textContent?.trim()).toBe('blizzard');
     expect(project?.querySelector('fleet-kit-swatch')).not.toBeNull();
-    expect(el.querySelector('.d-sub')?.firstElementChild).toBe(project);
+    expect(el.querySelector('.d-sub')?.firstElementChild?.contains(project)).toBe(true);
 
     fixture.componentRef.setInput('projectColor', null);
     await fixture.whenStable();

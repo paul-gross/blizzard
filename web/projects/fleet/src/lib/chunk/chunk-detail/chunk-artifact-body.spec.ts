@@ -23,6 +23,11 @@ const ASSET: ChunkArtifact = assetChunkArtifact({
   content: 'the plan',
 });
 
+/** A dot-joined line's parts as read, its own dots and joiners left out. */
+function joined(join: Element): string[] {
+  return Array.from(join.querySelectorAll(':scope > .part')).map((part) => part.textContent!.replace(/\u2060·$/, '').replace(/\s+/g, ' ').trim());
+}
+
 describe('ChunkArtifactBody', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
@@ -99,8 +104,7 @@ describe('ChunkArtifactBody', () => {
     await fixture.whenStable();
     const head = (fixture.nativeElement as HTMLElement).querySelector('.a-head')!;
 
-    expect(head.querySelector('.a-key')?.nextElementSibling?.classList.contains('a-kind')).toBe(true);
-    expect(head.querySelector('.a-kind')?.textContent?.trim()).toBe(`· ${ASSET.kind as string}`);
+    expect(joined(head.querySelector('fleet-kit-dot-join')!)).toEqual([ASSET.key, ASSET.kind as string]);
   });
 
   it('renders an unknown kind by its raw name without treating it as a commit', async () => {
@@ -113,6 +117,17 @@ describe('ChunkArtifactBody', () => {
   });
 
   describe('a git_commit ref line', () => {
+    it.each([
+      ['acme/widget', 'feat/widget', ['acme/widget', 'feat/widget @ abc1234']],
+      ['acme/widget', null, ['acme/widget @ abc1234']],
+    ])('puts the commit after the last of repo and branch: %s, %s', async (repo, branch_name, parts) => {
+      const fixture = TestBed.createComponent(ChunkArtifactBody);
+      fixture.componentRef.setInput('artifact', { ...ASSET, kind: 'git_commit', repo, branch_name, branch_url: null, commit_hash: 'abc1234def5678' });
+      await fixture.whenStable();
+      const line = (fixture.nativeElement as HTMLElement).querySelector('[data-testid="artifact-ref"] fleet-kit-dot-join')!;
+      expect(joined(line)).toEqual(parts);
+    });
+
     const LINKED: ChunkArtifact = commitChunkArtifact({
       key: 'deliver.commit',
       repo: 'acme/widget',

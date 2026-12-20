@@ -153,8 +153,12 @@
   color: var(--c-meta);
   font-size: var(--fs-xs);
 }
-/* The node takes only the line's leftover room, so a long name clips before the runner, gate, or
-   status beside it; the runner clips next. */
+/* The node and runner take only the room the gate or status beside them leaves. */
+.at {
+  flex: 1 1 0;
+  max-width: max-content;
+}
+/* The node takes only what the runner leaves, so a long name clips first; the runner clips next. */
 .step {
   font-size: var(--fs-label);
   letter-spacing: 0.12em;
@@ -166,7 +170,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.where > .sep,
 .where > .gate,
 .where > .st {
   flex: none;
@@ -174,15 +177,10 @@
 fleet-chunk-blocked {
   flex: 0 1 auto;
 }
-.where > .runner {
-  flex: 0 1 auto;
-}
-.sep {
-  color: var(--c-meta);
-}
 /* A runner's host and name clip apart, each to its own ellipsis: the host gives way first,
    the separator never. */
 .runner {
+  flex: 0 1 auto;
   display: flex;
   min-width: 0;
   color: var(--c-meta);

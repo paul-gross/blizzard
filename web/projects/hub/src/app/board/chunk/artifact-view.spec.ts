@@ -25,7 +25,7 @@ async function render(content: string, name = 'check-report') {
 describe('ArtifactView', () => {
   it('shows an empty successful visit', async () => {
     const el = await render(JSON.stringify({ version: 1, summary: 'No checks run', outcome: 'pass', results: [] }));
-    expect(el.textContent).toContain('verify · visit 4 · pass · No checks run');
+    expect(el.textContent?.replace(/[\s\u2060]+/g, ' ')).toContain('verify · visit 4 · pass · No checks run');
     expect(el.querySelector('details')).toBeNull();
   });
 
@@ -41,7 +41,7 @@ describe('ArtifactView', () => {
       ],
     }));
     const sections = el.querySelectorAll('section');
-    const labels = Array.from(sections, (section) => section.textContent.replace(/\s+/g, ' '));
+    const labels = Array.from(sections, (section) => section.textContent.replace(/[\s\u2060]+/g, ' '));
     expect(labels[0]).toContain('Library:lint (lib-a) · pass · exit 0');
     expect(labels[1]).toContain('Library:lint (lib-b) · fail · exit 7');
     expect(labels[2]).toContain('Workspace / lint · fail · timed out');

@@ -344,6 +344,17 @@ describe('Delivery drawer and full-screen scroll shell sweep (web:shell-sweep)',
 
 const longId = 'ch_01KXKVVF1J3D6H6VYZ3XYN3YJ901KXKVVF1J3D6H6VYZ3XYN3YJ9';
 
+/** How many lines a joined line's dots and last part sit on, read off the parts' own text. */
+function lineCount(sub: HTMLElement): number {
+  const centres = Array.from(sub.querySelectorAll(':scope > .part')).flatMap((part) => {
+    const range = document.createRange();
+    range.selectNodeContents(part);
+    return Array.from(range.getClientRects()).filter((r) => r.width > 0).map((r) => (r.top + r.bottom) / 2);
+  }).sort((a, b) => a - b);
+  // Boxes of different type sizes share a line, so a new one starts only a clear step down.
+  return centres.filter((centre, index) => index === 0 || centre - centres[index - 1] > 6).length;
+}
+
 describe('Delivery drawer header wrapping shell sweep (web:shell-sweep)', () => {
   async function renderDrawer(width: number, closable: boolean) {
     await page.viewport(width, 800);
@@ -378,8 +389,7 @@ describe('Delivery drawer header wrapping shell sweep (web:shell-sweep)', () => 
     it(`wraps the full-page screen's sub-line and id with nothing clipped at ${width}px`, async () => {
       const { root, id, sub, cleanup } = await renderDrawer(width, false);
       try {
-        expect(getComputedStyle(sub).flexWrap).toBe('wrap');
-        expect(getComputedStyle(sub).rowGap).toBe('2px');
+        expect(lineCount(sub), 'the sub-line did not wrap').toBeGreaterThan(1);
         expect(getComputedStyle(id).whiteSpace).toBe('normal');
         expect(getComputedStyle(id).overflowWrap).toBe('anywhere');
         const small = document.createElement('span');
@@ -392,7 +402,7 @@ describe('Delivery drawer header wrapping shell sweep (web:shell-sweep)', () => 
         range.selectNodeContents(id);
         expect(new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size, 'the id did not wrap').toBeGreaterThan(1);
         const bounds = root.querySelector('.d-head')!.getBoundingClientRect();
-        for (const fact of [id, ...Array.from(sub.children) as HTMLElement[]]) {
+        for (const fact of [id, sub, ...Array.from(sub.querySelectorAll<HTMLElement>('.part, .dot'))]) {
           expect(fact.getBoundingClientRect().right, fact.textContent ?? '').toBeLessThanOrEqual(bounds.right + 0.5);
         }
       } finally {
@@ -404,7 +414,7 @@ describe('Delivery drawer header wrapping shell sweep (web:shell-sweep)', () => 
   it('keeps the drawer\'s sub-line and id on one line each at 1280px', async () => {
     const { id, sub, cleanup } = await renderDrawer(1280, true);
     try {
-      expect(getComputedStyle(sub).flexWrap).toBe('nowrap');
+      expect(lineCount(sub)).toBe(1);
       expect(getComputedStyle(id).whiteSpace).toBe('nowrap');
       const range = document.createRange();
       range.selectNodeContents(id);

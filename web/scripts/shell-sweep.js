@@ -237,7 +237,8 @@
  *     long path part that breaks inside itself, and a part whose unbreakable last
  *     word fills its line. No wrapped line starts with a dot
  *     — each dot sits on the line of the last character of the part before it — and
- *     the page never overflows sideways.
+ *     the page never overflows sideways. A `oneLine` join keeps one row, clipping
+ *     only the part its consumer lets shrink.
  *   - projects/fleet/src/lib/kit/kit-record-head.shell-sweep.spec.ts —
  *     `KitRecordHead` at set inline sizes: its actions beside the name at 560px and on
  *     their own trailing-aligned row at 559px, one hairline the width of the head, the
@@ -413,7 +414,8 @@
  *   - projects/hub/src/app/board/tracks/step-drawer-view.shell-sweep.spec.ts — the
  *     step drawer's Transcript section head labels an executor the client does not
  *     list by its raw value, inside the head with no horizontal overflow, at
- *     1280/1024px — the drawer is desktop-only.
+ *     1280/1024px — the drawer is desktop-only. Its identity line holds one row, only
+ *     the model clipping, and the links to the steps either side stay whole.
  *   - projects/hub/src/app/settings/hub-settings/hub-setting-field.shell-sweep.spec.ts — a hub
  *     setting's text, number and unit-select controls stand 37px tall at `--fs-md`, the unit
  *     trigger at least 7rem wide, with no overflow at 1280/390/320px.

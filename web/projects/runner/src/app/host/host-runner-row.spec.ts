@@ -96,6 +96,22 @@ describe('HostRunnerRowView', () => {
     expect(el.querySelector('[data-testid="host-runner-no-chunks"]')).not.toBeNull();
   });
 
+  it.each([
+    [null, 0, null, []],
+    [null, 2, null, ['2 buffered']],
+    [null, 2, '0.3.0', ['2 buffered', 'hub 0.3.0']],
+    [null, 0, '0.3.0', ['hub 0.3.0']],
+    ['2026-07-16T11:59:26.000Z', 2, '0.3.0', ['contact', '2 buffered', 'hub 0.3.0']],
+  ])('never opens the hub line with a dot: contact %s, %i buffered, version %s', async (lastContactAt, buffered, hubVersion, starts) => {
+    const el = await render(ROW({ hub: { ...ROW().hub!, lastContactAt, buffered, hubVersion } }));
+
+    const line = el.querySelector('[data-testid="host-runner-hub-facts"]')!;
+    const parts = [...line.querySelectorAll(':scope > .part')].map((part) => part.textContent!.trim());
+    expect(parts).toHaveLength(starts.length);
+    starts.forEach((start, index) => expect(parts[index].startsWith(start)).toBe(true));
+    expect(line.querySelectorAll('.dot')).toHaveLength(Math.max(0, starts.length - 1));
+  });
+
   it('renders the hub link, its refusal and its buffered facts', async () => {
     const el = await render(
       ROW({
@@ -121,7 +137,7 @@ describe('HostRunnerRowView', () => {
   it('names the hub\'s version and the window it admits, and nothing before a registration answers', async () => {
     const hub = { endpoint: 'http://hub', reachable: true, link: { label: 'CONNECTED', tone: 'done' as const }, lastContactAt: null, buffered: 0, refusal: null };
     const answered = await render(ROW({ hub: { ...hub, hubVersion: '0.3.0', window: 'admits 0.2 – 0.3' } }));
-    expect(text(answered, 'host-runner-hub-version')).toBe('· hub 0.3.0 admits 0.2 – 0.3');
+    expect(text(answered, 'host-runner-hub-version')).toBe('hub 0.3.0 admits 0.2 – 0.3');
 
     TestBed.resetTestingModule();
     const unanswered = await render(ROW({ hub: { ...hub, hubVersion: null, window: null } }));

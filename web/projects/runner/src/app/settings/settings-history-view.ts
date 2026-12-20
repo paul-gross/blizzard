@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { FleetWhen } from 'fleet/core';
-import { KitAsyncState, type KitAsyncStateValue, KitButton, KitErrorLine, KitPanel } from 'fleet/kit';
+import { KitAsyncState, type KitAsyncStateValue, KitButton, KitDotJoin, KitErrorLine, KitJoinPart, KitPanel } from 'fleet/kit';
 
 import type { SettingsChangeVm } from './settings.model';
 
@@ -9,7 +9,7 @@ import type { SettingsChangeVm } from './settings.model';
 @Component({
   selector: 'app-settings-history-view',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FleetWhen, KitAsyncState, KitButton, KitErrorLine, KitPanel],
+  imports: [FleetWhen, KitAsyncState, KitButton, KitErrorLine, KitPanel, KitDotJoin, KitJoinPart],
   templateUrl: './settings-history-view.html',
   styleUrl: './settings-history-view.css',
 })

@@ -13,7 +13,7 @@ import { type ChunkControl, ChunkUrgency } from 'fleet/chunk-detail';
 import { ChunkActionsMenu } from 'fleet/chunk-detail/actions';
 import { type ChunkDetailAggregate } from 'fleet/chunk-page';
 import { runnerDisplayName, runnerTitle } from 'fleet/core';
-import { KitCloseButton, KitRef, KitSwatch } from 'fleet/kit';
+import { KitCloseButton, KitDotJoin, KitJoinPart, KitRef, KitSwatch } from 'fleet/kit';
 import { AppLink } from 'fleet/shell';
 
 type ChunkHeaderDetail = Pick<ChunkDetailAggregate, 'chunk_id' | 'project_name' | 'work_refs' | 'pause' | 'route' | 'terminal' | 'urgency' |
@@ -39,6 +39,8 @@ type ChunkHeaderDetail = Pick<ChunkDetailAggregate, 'chunk_id' | 'project_name' 
     RouterLink,
     AppLink,
     KitRef,
+    KitDotJoin,
+    KitJoinPart,
   ],
   templateUrl: './chunk-detail-header.html',
   styleUrls: ['../drawer/drawer-header.css', './chunk-detail-header.css'],
@@ -68,7 +70,7 @@ export class ChunkDetailHeader {
   /** Whether the header draws its close button — off where the screen has its own way back. */
   readonly closable = input(true);
 
-  /** Whether the identity wraps in full rather than clipping — for a header that has a screen's width and no more. */
+  /** Whether the id wraps in full rather than clipping — for a header that has a screen's width and no more. */
   readonly wrapping = input(false, { transform: booleanAttribute });
 
   /** Emitted when the operator dismisses the dock. */

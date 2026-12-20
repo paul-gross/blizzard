@@ -5,11 +5,8 @@
       <fleet-kit-urgency-mark [emoji]="urgency.emoji" [iconUrl]="iconUrl()" />
     </div>
   } @else {
-    <span class="detail">
-      <span data-testid="chunk-urgency" [style.color]="legibleInk(urgency.color)">{{ urgency.name }}@if (urgency.retired) { (retired) }</span>
-      <span class="sep" aria-hidden="true">·</span>
-    </span>
+    <span class="detail" data-testid="chunk-urgency" [style.color]="legibleInk(urgency.color)">{{ urgency.name }}@if (urgency.retired) { (retired) }</span>
   }
 } @else if (urgency(); as reference) {
-  <span class="detail"><span data-testid="chunk-urgency">{{ reference.slug }}</span><span class="sep" aria-hidden="true">·</span></span>
+  <span class="detail" data-testid="chunk-urgency">{{ reference.slug }}</span>
 }

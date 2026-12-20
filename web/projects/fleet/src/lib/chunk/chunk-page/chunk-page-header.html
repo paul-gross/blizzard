@@ -13,31 +13,24 @@
   <!-- The same run the dock's own identity line carries (chunk-detail-header.html):
        its project, the work items it serves, the runner holding it, then its status,
        each item separated by a dot rather than each wearing its own pill. -->
-  <span class="cp-sub">
+  <fleet-kit-dot-join class="cp-sub">
     @if (projectName(); as name) {
-      <span class="project" data-testid="mobile-chunk-project" [title]="name">
-        @if (projectColor(); as color) {
-          <fleet-kit-swatch class="project-swatch" [color]="color" />
-        }
-        {{ name }}
-      </span>
-      <span class="sep" aria-hidden="true">·</span>
+      <ng-template fleetKitJoinPart>
+        <span class="project" data-testid="mobile-chunk-project" [title]="name">
+          @if (projectColor(); as color) {
+            <fleet-kit-swatch class="project-swatch" [color]="color" />
+          }{{ name }}</span>
+      </ng-template>
     }
     @for (p of pointers(); track p.source + ':' + p.ref) {
-      @if (!$first) {
-        <span class="sep" aria-hidden="true">·</span>
-      }
-      <fleet-work-ref-link [workRef]="p" appearance="wrapping" testid="mobile-chunk-pointer" />
-    }
-    @if (pointers().length) {
-      <span class="sep" aria-hidden="true">·</span>
+      <ng-template fleetKitJoinPart><fleet-work-ref-link [workRef]="p" appearance="wrapping" testid="mobile-chunk-pointer" /></ng-template>
     }
     @if (claimant(); as runner) {
-      <span class="runner" data-testid="mobile-chunk-runner" [attr.title]="claimantTitle()">{{ runner }}</span>
-      <span class="sep" aria-hidden="true">·</span>
+      <ng-template fleetKitJoinPart><span class="runner" data-testid="mobile-chunk-runner" [attr.title]="claimantTitle()">{{ runner }}</span></ng-template>
     }
-    @if (detail(); as d) { <fleet-chunk-urgency [urgency]="d.urgency" [control]="control()" /> }
-    <span class="st" data-testid="mobile-chunk-status" [style.color]="statusColor()">{{ status() }}</span>
-  </span>
+    @if (detail()?.urgency; as urgency) {
+      <ng-template fleetKitJoinPart><fleet-chunk-urgency [urgency]="urgency" [control]="control()" /></ng-template>
+    }
+    <ng-template fleetKitJoinPart><span class="st" data-testid="mobile-chunk-status" [style.color]="statusColor()">{{ status() }}</span></ng-template>
+  </fleet-kit-dot-join>
 </header>
-

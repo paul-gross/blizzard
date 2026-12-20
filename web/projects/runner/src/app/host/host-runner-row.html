@@ -108,7 +108,12 @@
     <span>{{ throttle.summary }}</span>
     <ul class="lines">
       @for (line of throttle.lines; track line.label) {
-        <li>{{ line.label }} · {{ line.text }}</li>
+        <li>
+          <fleet-kit-dot-join>
+            <ng-template fleetKitJoinPart>{{ line.label }}</ng-template>
+            <ng-template fleetKitJoinPart>{{ line.text }}</ng-template>
+          </fleet-kit-dot-join>
+        </li>
       }
     </ul>
   }
@@ -120,24 +125,30 @@
     <ul class="lines">
       @for (harness of row().harnesses; track harness.harnessId) {
         <li>
-          <fleet-kit-badge
-            variant="soft"
-            [tone]="harness.available ? 'done' : 'needs'"
-            [title]="harness.admitted ? 'admits ' + harness.admitted : ''"
-            [attr.data-harness-id]="harness.harnessId"
-            >{{ harness.name }}</fleet-kit-badge
-          >
-          @if (harness.version; as version) {
-            <span class="ver">{{ version }}</span>
-          }
-          @if (!harness.available) {
-            <span class="warn">unavailable</span>
-          }
-          @if (harness.degradations.length > 0) {
-            <span class="mut caveats" data-testid="host-runner-harness-caveats" [title]="harness.degradations.join('\n\n')"
-              >· {{ harness.degradations.length }} {{ harness.degradations.length === 1 ? 'limit' : 'limits' }}</span
-            >
-          }
+          <fleet-kit-dot-join>
+            <ng-template fleetKitJoinPart>
+              <fleet-kit-badge
+                variant="soft"
+                [tone]="harness.available ? 'done' : 'needs'"
+                [title]="harness.admitted ? 'admits ' + harness.admitted : ''"
+                [attr.data-harness-id]="harness.harnessId"
+                >{{ harness.name }}</fleet-kit-badge
+              >
+              @if (harness.version; as version) {
+                <span class="ver">{{ version }}</span>
+              }
+              @if (!harness.available) {
+                <span class="warn">unavailable</span>
+              }
+            </ng-template>
+            @if (harness.degradations.length > 0) {
+              <ng-template fleetKitJoinPart>
+                <span class="mut caveats" data-testid="host-runner-harness-caveats" [title]="harness.degradations.join('\n\n')"
+                  >{{ harness.degradations.length }} {{ harness.degradations.length === 1 ? 'limit' : 'limits' }}</span
+                >
+              </ng-template>
+            }
+          </fleet-kit-dot-join>
           @if (harness.cause; as cause) {
             <div class="note">{{ cause }}</div>
           }
@@ -153,15 +164,17 @@
       @if (hub.refusal; as refusal) {
         <fleet-kit-badge variant="soft" [tone]="refusal.tone" [title]="refusal.title ?? ''">{{ refusal.label }}</fleet-kit-badge>
       }
-      @if (hub.lastContactAt; as at) {
-        <span class="mut">contact <fleet-when [iso]="at" [relative]="true" /></span>
-      }
-      @if (hub.buffered > 0) {
-        <span class="mut">· {{ hub.buffered }} buffered</span>
-      }
-      @if (hub.hubVersion; as version) {
-        <span class="mut" data-testid="host-runner-hub-version">· hub {{ version }}{{ hub.window ? ' ' + hub.window : '' }}</span>
-      }
+      <fleet-kit-dot-join class="mut" data-testid="host-runner-hub-facts">
+        @if (hub.lastContactAt; as at) {
+          <ng-template fleetKitJoinPart>contact <fleet-when [iso]="at" [relative]="true" /></ng-template>
+        }
+        @if (hub.buffered > 0) {
+          <ng-template fleetKitJoinPart>{{ hub.buffered }} buffered</ng-template>
+        }
+        @if (hub.hubVersion; as version) {
+          <ng-template fleetKitJoinPart><span data-testid="host-runner-hub-version">hub {{ version }}{{ hub.window ? ' ' + hub.window : '' }}</span></ng-template>
+        }
+      </fleet-kit-dot-join>
     </span>
   }
 </ng-template>

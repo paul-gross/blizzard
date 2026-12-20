@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
 import type { ChunkArtifact } from './artifact.model';
@@ -12,6 +13,7 @@ import { parseFindingDelta } from './parse-finding-delta';
 import { parseFindingSurvey } from './parse-finding-survey';
 import { parseCheckReport } from './parse-check-report';
 import { openWord } from '../../core/open-vocabulary.domain';
+import { KitDotJoin, KitJoinPart } from '../../kit/kit-dot-join';
 import { KitRef } from '../../kit/kit-ref';
 
 /**
@@ -44,7 +46,7 @@ import { KitRef } from '../../kit/kit-ref';
 @Component({
   selector: 'fleet-chunk-detail-artifact-body',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ChunkArtifactBounce, ChunkArtifactDelta, ChunkArtifactSurvey, FleetWhen, KitRef],
+  imports: [ChunkArtifactBounce, ChunkArtifactDelta, ChunkArtifactSurvey, FleetWhen, KitDotJoin, KitJoinPart, KitRef, NgTemplateOutlet],
   templateUrl: './chunk-artifact-body.html',
   styleUrl: './chunk-artifact-body.css',
 })

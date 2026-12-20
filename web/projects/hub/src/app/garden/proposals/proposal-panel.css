@@ -60,20 +60,12 @@
   min-width: 0;
 }
 .pp-finding-locus {
-  margin: 0;
   color: var(--c-meta);
-  overflow-wrap: anywhere;
-  min-width: 0;
 }
 .pp-evidence li fleet-kit-prose-block {
   display: block;
   margin-top: 4px;
 }
-/* The separator between the row's three facts. `aria-hidden` in the template: it is punctuation, not content. */
-.pp-sep {
-  color: var(--c-meta-dim);
-}
-
 /* `variant="text"`, matching the finding panel's head badge rather than the list
    row's pill: this sits in a line that already has the reader's attention, and a
    pill would fight the two plain facts beside it. */

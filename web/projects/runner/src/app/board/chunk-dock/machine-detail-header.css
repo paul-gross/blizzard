@@ -34,16 +34,7 @@
   white-space: nowrap;
 }
 .d-sub {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 8px;
-  min-width: 0;
-}
-.d-sub .sep {
-  flex: none;
-  color: var(--c-meta);
-  font-size: var(--fs-label);
+  font-size: var(--fs-xs);
 }
 .st {
   font-size: var(--fs-label);
@@ -53,20 +44,9 @@
 }
 .d-sub .project {
   color: var(--c-body);
-  font-size: var(--fs-xs);
-  min-width: 0;
-  overflow-wrap: anywhere;
 }
-.d-sub .runner {
-  min-width: 0;
-  color: var(--c-meta);
-  font-size: var(--fs-xs);
-  overflow-wrap: anywhere;
-}
+.d-sub .runner,
 .d-sub .node {
-  min-width: 0;
-  overflow-wrap: anywhere;
-  font-size: var(--fs-xs);
   color: var(--c-meta);
 }
 /* The chunk's worker under the identity line: its line and pid, or the ended-session note. */

@@ -40,16 +40,13 @@
   font-size: var(--fs-xs);
   letter-spacing: 0.06em;
 }
-.grow {
-  flex: 1;
+/* The name and what follows it fill the line beside the light, wrapping within their own column. */
+.who {
+  flex: 1 1 0;
+  font-size: var(--fs-xs);
 }
 .toggle-slot {
   display: contents;
-}
-.dsep {
-  color: var(--c-meta-dim);
-  font-size: var(--fs-xs);
-  margin: 0 -4px;
 }
 .seen {
   color: var(--c-meta);
@@ -139,11 +136,6 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-.sep {
-  flex: none;
-  color: var(--c-meta-dim);
-  font-size: var(--fs-label);
 }
 .c-status {
   flex: none;

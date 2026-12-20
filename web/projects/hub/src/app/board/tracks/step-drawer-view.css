@@ -37,8 +37,16 @@
 .d-sub .chunk {
   flex: none;
 }
+/* The project leading the line: its name on the line's baseline, its swatch centred on the name. */
 .d-sub .project {
   flex: none;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  color: var(--c-body);
+}
+.d-sub .project-swatch {
+  align-self: center;
 }
 .d-sub .node {
   flex: none;
@@ -208,6 +216,9 @@
 }
 .sd-nb b {
   color: var(--c-name);
+}
+.sd-held {
+  flex: none;
 }
 
 /* Step */

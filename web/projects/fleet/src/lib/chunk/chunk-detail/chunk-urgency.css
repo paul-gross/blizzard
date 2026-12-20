@@ -31,11 +31,5 @@
   grid-row: 1;
 }
 .detail {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 6px;
   font-size: var(--fs-sm);
-}
-.sep {
-  color: var(--c-meta);
 }

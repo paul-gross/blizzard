@@ -108,7 +108,7 @@ describe('HubPanel', () => {
 
     expect(text(el, 'hub-link')).toBe('1 / 2 CONNECTED');
     expect(el.querySelector<HTMLElement>('[data-testid="hub-link"] .badge')?.style.color).toBe('var(--amber-hi)');
-    expect(text(el, 'hub-buffered')).toBe('· 7 buffered');
+    expect(text(el, 'hub-buffered')).toBe('7 buffered');
     const issues = Array.from(el.querySelectorAll('[data-testid="hub-issue"]')).map((issue) => issue.textContent?.replace(/\s+/g, ' ').trim());
     expect(issues).toEqual(['r2 cannot reach the hub']);
   });

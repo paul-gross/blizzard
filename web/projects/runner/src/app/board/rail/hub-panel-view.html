@@ -1,12 +1,14 @@
 @if (summary(); as hub) {
   <div class="link-line">
     <fleet-kit-badge variant="text" data-testid="hub-link" [tone]="link().tone">{{ link().label }}</fleet-kit-badge>
-    @if (hub.lastContactAt; as at) {
-      <span class="mut" data-testid="hub-contact"><fleet-when [iso]="at" [relative]="true" /></span>
-    }
-    @if (hub.buffered > 0) {
-      <span class="mut" data-testid="hub-buffered">· {{ hub.buffered }} buffered</span>
-    }
+    <fleet-kit-dot-join class="mut" data-testid="hub-facts">
+      @if (hub.lastContactAt; as at) {
+        <ng-template fleetKitJoinPart><span data-testid="hub-contact"><fleet-when [iso]="at" [relative]="true" /></span></ng-template>
+      }
+      @if (hub.buffered > 0) {
+        <ng-template fleetKitJoinPart><span data-testid="hub-buffered">{{ hub.buffered }} buffered</span></ng-template>
+      }
+    </fleet-kit-dot-join>
     @if (hub.endpoint; as endpoint) {
       <a fleetKitLink class="board-link" [href]="endpoint" target="_blank" rel="noopener" [title]="endpoint" data-testid="board-link">hub board ↗</a>
     }

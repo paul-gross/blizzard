@@ -44,10 +44,10 @@
                   </span>
                   <fleet-when class="time" [iso]="c.at" [relative]="true" />
                 </div>
-                <div class="who">
-                  by <span [attr.title]="c.actor !== c.actorId ? c.actorId : null">{{ c.actor }}</span> via <span class="door">{{ c.door }}</span>
-                  @if (c.applyId) { <span class="apply"> · apply {{ c.applyId }}</span> }
-                </div>
+                <fleet-kit-dot-join class="who">
+                  <ng-template fleetKitJoinPart>by <span [attr.title]="c.actor !== c.actorId ? c.actorId : null">{{ c.actor }}</span> via <span class="door">{{ c.door }}</span></ng-template>
+                  @if (c.applyId) { <ng-template fleetKitJoinPart><span class="apply">apply {{ c.applyId }}</span></ng-template> }
+                </fleet-kit-dot-join>
                 @if (c.fields.length > 0) {
                   <app-config-field-diff [rows]="visibleFields(c)" [created]="c.created" />
                   @if (folds(c)) {

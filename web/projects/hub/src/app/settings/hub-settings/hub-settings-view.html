@@ -49,7 +49,10 @@
             @if (formError(); as message) {
               <fleet-kit-error-line [message]="message" testid="hub-settings-save-error" />
             } @else if (unsaved() > 0) {
-              <span data-testid="hub-settings-unsaved">{{ unsaved() }} unsaved {{ unsaved() === 1 ? 'change' : 'changes' }}@if (invalid() > 0) { <span class="bad"> · {{ invalid() }} to fix</span> }</span>
+              <fleet-kit-dot-join data-testid="hub-settings-unsaved">
+                <ng-template fleetKitJoinPart>{{ unsaved() }} unsaved {{ unsaved() === 1 ? 'change' : 'changes' }}</ng-template>
+                @if (invalid() > 0) { <ng-template fleetKitJoinPart><span class="bad">{{ invalid() }} to fix</span></ng-template> }
+              </fleet-kit-dot-join>
             } @else {
               <span class="dim" data-testid="hub-settings-unsaved">No unsaved changes</span>
             }

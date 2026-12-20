@@ -9,10 +9,10 @@
   display: flex;
   align-items: baseline;
   gap: 6px;
+  font-size: var(--fs-xs);
 }
 .a-key {
   color: var(--c-name);
-  font-size: var(--fs-xs);
   overflow-wrap: anywhere;
 }
 .report-summary,
@@ -75,11 +75,8 @@ fleet-chunk-artifact-survey {
   margin-top: 4px;
   color: var(--c-meta);
   font-size: var(--fs-xs);
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px;
 }
-.a-sep {
-  color: var(--c-meta);
+/* The `@` never parts from the hash it introduces. */
+.a-commit {
+  white-space: nowrap;
 }

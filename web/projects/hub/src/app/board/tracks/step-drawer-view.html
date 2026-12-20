@@ -39,40 +39,42 @@
               <fleet-kit-badge tone="needs">escalated · {{ s.escalation }}</fleet-kit-badge>
             }
           </span>
-          <span class="d-sub">
+          <fleet-kit-dot-join oneLine class="d-sub">
             @if (project(); as p) {
-              <span class="project" [title]="p.name">
-                @if (p.color) {
-                  <fleet-kit-swatch class="project-swatch" [color]="p.color" />
-                }
-                {{ p.name }}
-              </span>
-              <span class="sep" aria-hidden="true">·</span>
+              <ng-template fleetKitJoinPart>
+                <span class="project" [title]="p.name">
+                  @if (p.color) {
+                    <fleet-kit-swatch class="project-swatch" [color]="p.color" />
+                  }
+                  {{ p.name }}
+                </span>
+              </ng-template>
             }
-            <a fleetKitRef class="chunk" data-testid="step-drawer-chunk" [title]="s.title ? s.chunk_id + ' · ' + s.title : s.chunk_id" [routerLink]="['/board', 'chunk', s.chunk_id] | appLink: origin()">{{
-              ref(s.chunk_id)
-            }}</a>
-            <span class="sep" aria-hidden="true">·</span>
-            @if (s.graph_id) {
-              <a fleetKitLink class="node" data-testid="step-drawer-graph" [routerLink]="['/graphs', s.graph_id] | appLink">{{ s.graph_name === null ? '' : s.graph_name + '/' }}<b>{{ s.node_name }}</b></a>
-            } @else {
-              <span class="node">{{ s.graph_name === null ? '' : s.graph_name + '/' }}<b>{{ s.node_name }}</b></span>
-            }
-            <span class="sep" aria-hidden="true">·</span>
-            <!-- The fleet page lists a host's runners on the host's own page, and only a hostless runner on its own. -->
-            <a fleetKitLink class="runner" data-testid="step-drawer-runner" [routerLink]="['/fleet', here.host_id ?? s.runner_id] | appLink">{{ host(here) }}/{{ s.runner_name }}</a>
+            <ng-template fleetKitJoinPart>
+              <a fleetKitRef class="chunk" data-testid="step-drawer-chunk" [title]="s.title ? s.chunk_id + ' · ' + s.title : s.chunk_id" [routerLink]="['/board', 'chunk', s.chunk_id] | appLink: origin()">{{
+                ref(s.chunk_id)
+              }}</a>
+            </ng-template>
+            <ng-template fleetKitJoinPart>
+              @if (s.graph_id) {
+                <a fleetKitLink class="node" data-testid="step-drawer-graph" [routerLink]="['/graphs', s.graph_id] | appLink">{{ s.graph_name === null ? '' : s.graph_name + '/' }}<b>{{ s.node_name }}</b></a>
+              } @else {
+                <span class="node">{{ s.graph_name === null ? '' : s.graph_name + '/' }}<b>{{ s.node_name }}</b></span>
+              }
+            </ng-template>
+            <ng-template fleetKitJoinPart>
+              <!-- The fleet page lists a host's runners on the host's own page, and only a hostless runner on its own. -->
+              <a fleetKitLink class="runner" data-testid="step-drawer-runner" [routerLink]="['/fleet', here.host_id ?? s.runner_id] | appLink">{{ host(here) }}/{{ s.runner_name }}</a>
+            </ng-template>
             @if (stepPending()) {
-              <span class="sep" aria-hidden="true">·</span>
-              <fleet-kit-skeleton class="sd-sk-model" [rows]="1" />
+              <ng-template fleetKitJoinPart><fleet-kit-skeleton class="sd-sk-model" [rows]="1" /></ng-template>
             } @else if (model(); as m) {
-              <span class="sep" aria-hidden="true">·</span>
-              <span class="model">{{ m }}</span>
+              <ng-template fleetKitJoinPart><span class="model">{{ m }}</span></ng-template>
             }
             @if (s.ended_at === null) {
-              <span class="sep" aria-hidden="true">·</span>
-              <fleet-kit-badge tone="running">running</fleet-kit-badge>
+              <ng-template fleetKitJoinPart><fleet-kit-badge tone="running">running</fleet-kit-badge></ng-template>
             }
-          </span>
+          </fleet-kit-dot-join>
         </div>
         <fleet-kit-close-button testid="step-drawer-close" (click)="dismiss.emit()" />
       </header>
@@ -104,7 +106,10 @@
             @if (around().previous; as p) {
               <!-- eslint-disable-next-line no-restricted-syntax -- An inline text link along the strip, not an action: the kit button's bordered chrome would outweigh the sentence it is. -->
               <button type="button" class="sd-nb" (click)="selectStep.emit(stepOf(p))">
-                ← from <b>{{ p.segment.node_name }}</b> by <i>{{ p.segment.exit_choice ?? '—' }}</i> · {{ held(p) }}
+                <fleet-kit-dot-join oneLine>
+                  <ng-template fleetKitJoinPart><span>← from <b>{{ p.segment.node_name }}</b> by <i>{{ p.segment.exit_choice ?? '—' }}</i></span></ng-template>
+                  <ng-template fleetKitJoinPart><span class="sd-held">{{ held(p) }}</span></ng-template>
+                </fleet-kit-dot-join>
               </button>
             } @else {
               <span></span>
@@ -112,7 +117,10 @@
             @if (around().next; as n) {
               <!-- eslint-disable-next-line no-restricted-syntax -- An inline text link along the strip, not an action: the kit button's bordered chrome would outweigh the sentence it is. -->
               <button type="button" class="sd-nb" (click)="selectStep.emit(stepOf(n))">
-                on to <b>{{ n.segment.node_name }}</b>{{ n.environment_id !== here.environment_id ? ' on ' + n.environment_id : '' }} · {{ held(n) }} →
+                <fleet-kit-dot-join oneLine>
+                  <ng-template fleetKitJoinPart><span>on to <b>{{ n.segment.node_name }}</b>{{ n.environment_id !== here.environment_id ? ' on ' + n.environment_id : '' }}</span></ng-template>
+                  <ng-template fleetKitJoinPart><span class="sd-held">{{ held(n) }} →</span></ng-template>
+                </fleet-kit-dot-join>
               </button>
             } @else {
               <span class="dim">{{ s.ended_at === null ? 'still here' : 'last step on an environment' }}</span>
