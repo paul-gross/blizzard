@@ -68,7 +68,7 @@
 /* A count of things waiting on a person. */
 .cnt.hot,
 :host(.sub) .cnt.hot {
-  color: var(--c-selected);
+  color: var(--c-emphasis);
 }
 
 /* The mobile bottom bar's tab: an equal share of the bar, its active state a bar on the top edge instead of a fill. */

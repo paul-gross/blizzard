@@ -12,8 +12,9 @@ import { GardeningPage } from './gardening-page';
  * A project's garden page (the tooled half of `blizzard-context:/verification/blizzard.md`'s `web:shell-sweep`
  * method) — a real, headless-Chromium proof that a bare `/p/{project}/gardening` lands on the Proposals tab; that the
  * gardening strip wears the kit's sub-strip — 30px tall on `--panel-deep`, its active tab cyan on `--overlay-30` with a
- * `--cyan-dim` underline — beneath the app's own strip; that the Proposals count turns `--c-selected` while any proposal
- * waits and stays plain at zero; and that at phone widths all six tabs wrap inside the page with 44px targets.
+ * `--cyan-dim` underline — beneath the app's own strip; that the Proposals count uses `--c-emphasis` while any proposal
+ * waits, whether its tab is active or not, and stays plain at zero; and that at phone widths all six tabs wrap inside
+ * the page with 44px targets.
  *
  * Excluded from the default `ng test hub` run (`angular.json`'s `test.exclude`) because it needs
  * `--browsers=ChromiumHeadless`, not jsdom — run it via `npm run shell-sweep` (`web/scripts/shell-sweep.js`).
@@ -86,9 +87,9 @@ async function render(proposals: ReturnType<typeof gardenProposalView>[]) {
 describe('gardening page sub-strip shell sweep (web:shell-sweep)', () => {
   beforeAll(loadDesignTokens);
 
-  it.each([1280, 390, 320])('lands on Proposals under the sub-strip, its selected count cyan, at %ipx', async (width) => {
+  it.each([1280, 390, 320])('emphasizes the waiting count on active and inactive Proposals at %ipx', async (width) => {
     await page.viewport(width, 800);
-    const { root, router, stub } = await render([waiting('gp_1'), waiting('gp_2')]);
+    const { fixture, root, router, stub } = await render([waiting('gp_1'), waiting('gp_2')]);
 
     try {
       await new Promise((resolve) => requestAnimationFrame(resolve));
@@ -113,7 +114,7 @@ describe('gardening page sub-strip shell sweep (web:shell-sweep)', () => {
 
       const count = root.querySelector<HTMLElement>('[data-testid="gardening-tab-count-proposals"]')!;
       expect(count.textContent).toBe('2');
-      expect(getComputedStyle(count).color).toBe(token('--c-selected'));
+      expect(getComputedStyle(count).color).toBe(token('--c-emphasis'));
       expect(getComputedStyle(root.querySelector<HTMLElement>('[data-testid="gardening-tab-count-scopes"]')!).color).toBe(
         token('--snow'),
       );
@@ -138,6 +139,11 @@ describe('gardening page sub-strip shell sweep (web:shell-sweep)', () => {
       const rect = active.getBoundingClientRect();
       expect(rect.width).toBeGreaterThan(0);
       expect(rect.right, `the active tab cannot be reached at ${width}px`).toBeLessThanOrEqual(width + 1);
+
+      await router.navigateByUrl('/p/blizzard/gardening/scopes');
+      await settle(fixture, 8);
+      expect(active.classList.contains('active')).toBe(false);
+      expect(getComputedStyle(count).color).toBe(token('--c-emphasis'));
     } finally {
       root.remove();
       stub.restore();
