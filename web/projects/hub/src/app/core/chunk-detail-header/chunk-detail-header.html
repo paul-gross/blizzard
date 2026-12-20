@@ -11,47 +11,33 @@
       [routerLink]="[...linkBase(), detail().chunk_id] | appLink"
       >{{ detail().chunk_id }}</a
     >
-    <span class="d-sub" [class.wrapping]="wrapping()">
+    <fleet-kit-dot-join class="d-sub">
       <!-- The project the chunk belongs to leads the line, its swatch beside its name. -->
       @if (detail().project_name; as projectName) {
-      <span class="project" data-testid="detail-project" [title]="projectName">
-        @if (projectColor(); as color) {
-        <fleet-kit-swatch class="project-swatch" [color]="color" />
-        } {{ projectName }}
-      </span>
-      <span class="sep" aria-hidden="true">·</span>
+      <ng-template fleetKitJoinPart>
+        <span class="project" data-testid="detail-project" [title]="projectName">
+          @if (projectColor(); as color) {
+          <fleet-kit-swatch class="project-swatch" [color]="color" />
+          }{{ projectName }}</span>
+      </ng-template>
       }
       <!-- Each pointer links out to its work source.
            No web_url (unconfigured source) degrades to plain text, no broken link. -->
-      @for (p of pointers(); track p.source + ':' + p.ref) { @if (!$first) {
-      <span class="sep" aria-hidden="true">·</span>
-      }
-      <fleet-work-ref-link [workRef]="p" testid="detail-pointer" />
-      } @if (pointers().length) {
-      <span class="sep" aria-hidden="true">·</span>
+      @for (p of pointers(); track p.source + ':' + p.ref) {
+      <ng-template fleetKitJoinPart><fleet-work-ref-link [workRef]="p" appearance="wrapping" testid="detail-pointer" /></ng-template>
       }
       <!-- The runner holding the chunk as `host/runner` — a plain fact; Detach, in the ⋯ menu,
            names it again in its own copy. Then where the chunk is: its status and the node it
            sits at. -->
       @if (claimant(); as runner) {
-      <span
-        class="runner"
-        data-testid="route-info"
-        [attr.title]="claimantTitle()"
-        >{{ runner }}</span
-      >
-      <span class="sep" aria-hidden="true">·</span>
+      <ng-template fleetKitJoinPart><span class="runner" data-testid="route-info" [attr.title]="claimantTitle()">{{ runner }}</span></ng-template>
       }
-      <fleet-chunk-urgency [urgency]="detail().urgency" [control]="control()" />
-      <span class="st" data-testid="detail-status">{{ renderedStatus() }}</span>
-      <span class="sep" aria-hidden="true">·</span>
-      <span
-        class="st"
-        data-testid="detail-node"
-        [attr.title]="detail().current_node_id"
-        >{{ currentNodeName() }}</span
-      >
-    </span>
+      @if (detail().urgency; as urgency) {
+      <ng-template fleetKitJoinPart><fleet-chunk-urgency [urgency]="urgency" [control]="control()" /></ng-template>
+      }
+      <ng-template fleetKitJoinPart><span class="st" data-testid="detail-status">{{ renderedStatus() }}</span></ng-template>
+      <ng-template fleetKitJoinPart><span class="st" data-testid="detail-node" [attr.title]="detail().current_node_id">{{ currentNodeName() }}</span></ng-template>
+    </fleet-kit-dot-join>
   </div>
   <div class="d-meta">
     <!-- Who paused the chunk, read off the pause fact — the header states it because

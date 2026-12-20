@@ -4,7 +4,7 @@ import { WorkRefLink } from 'fleet/chunk-card';
 import { pauseCopy, resumeCopy } from 'fleet/chunk-detail';
 import { type ChunkPause, type ChunkWorkRef } from 'fleet/chunk-page';
 import { ageMs, formatHeldFor, injectNowSignal } from 'fleet/core';
-import { KitBadge, KitCloseButton, KitRef, type Tone } from 'fleet/kit';
+import { KitBadge, KitCloseButton, KitDotJoin, KitJoinPart, KitRef, type Tone } from 'fleet/kit';
 import { KitConfirmDialog, type KitConfirmDialogPrompt } from 'fleet/kit/dialog';
 import { KitMenu, KitMenuItem, KitMenuItemSubtitle, KitMenuPanel } from 'fleet/kit/menu';
 
@@ -25,7 +25,7 @@ import { WorkerLine } from '../../runners/worker-line';
 @Component({
   selector: 'app-machine-detail-header',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [WorkRefLink, KitBadge, KitCloseButton, KitConfirmDialog, KitMenu, KitMenuItem, KitMenuItemSubtitle, KitMenuPanel, RouterLink, WorkerLine, KitRef],
+  imports: [WorkRefLink, KitBadge, KitCloseButton, KitConfirmDialog, KitMenu, KitMenuItem, KitMenuItemSubtitle, KitMenuPanel, RouterLink, WorkerLine, KitRef, KitDotJoin, KitJoinPart],
   templateUrl: './machine-detail-header.html',
   styleUrl: './machine-detail-header.css',
 })

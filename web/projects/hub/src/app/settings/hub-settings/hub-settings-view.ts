@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, ElementRef, input, output, signal, viewChild, viewChildren } from '@angular/core';
-import { KitAsyncState, KitButton, KitDividedItem, KitDividedList, KitErrorLine, KitPanel, KitPanelStack, KitSectionHead, type KitAsyncStateValue } from 'fleet/kit';
+import { KitAsyncState, KitButton, KitDividedItem, KitDividedList, KitDotJoin, KitErrorLine, KitJoinPart, KitPanel, KitPanelStack, KitSectionHead, type KitAsyncStateValue } from 'fleet/kit';
 import { type KitTabOption, KitTabContent, KitTabGroup, KitTabPanel, KitTabs } from 'fleet/kit/tabs';
 import { ConfigRevisions } from '../../core/config-history/config-revisions';
 import type { RevisionRowVm } from '../../core/config-history/config-history.model';
@@ -7,7 +7,7 @@ import type { SettingDraft, SettingGroupVm } from './hub-settings-draft.model';
 import { HubSettingField } from './hub-setting-field';
 
 @Component({ selector: 'app-hub-settings-view', changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KitAsyncState, KitButton, KitDividedItem, KitDividedList, KitErrorLine, KitPanel, KitPanelStack, KitSectionHead, KitTabs, KitTabGroup, KitTabPanel, KitTabContent, ConfigRevisions, HubSettingField],
+  imports: [KitAsyncState, KitButton, KitDividedItem, KitDividedList, KitErrorLine, KitPanel, KitPanelStack, KitSectionHead, KitTabs, KitTabGroup, KitTabPanel, KitTabContent, ConfigRevisions, HubSettingField, KitDotJoin, KitJoinPart],
   templateUrl: './hub-settings-view.html', styleUrl: './hub-settings-view.css' })
 export class HubSettingsView {
   readonly allowed = input.required<boolean>();

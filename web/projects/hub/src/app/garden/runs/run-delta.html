@@ -41,7 +41,12 @@
       @if (delta.sets.length) {
         @for (set of delta.sets; track set.findingSetId) {
           <section class="rd-set" [attr.data-testid]="'gardening-run-delta-set-' + set.findingSetId">
-            <h4 class="rd-set-hdr">Finding Set · <span class="rd-set-id" [title]="set.findingSetId">{{ compactRef(set.findingSetId) }}</span></h4>
+            <h4 class="rd-set-hdr">
+              <fleet-kit-dot-join>
+                <ng-template fleetKitJoinPart>Finding Set</ng-template>
+                <ng-template fleetKitJoinPart><span class="rd-set-id" [title]="set.findingSetId">{{ compactRef(set.findingSetId) }}</span></ng-template>
+              </fleet-kit-dot-join>
+            </h4>
             <p class="rd-set-revisions">@for (pin of set.revisions; track pin.repo) {@if (!$first) {, }{{ pin.repo }}&#64;<span fleetKitRef>{{ pin.revision }}</span>} @empty {—}</p>
             @if (set.measurement) {
               <fleet-kit-prose-block [text]="set.measurement" testid="rd-set-measurement" />

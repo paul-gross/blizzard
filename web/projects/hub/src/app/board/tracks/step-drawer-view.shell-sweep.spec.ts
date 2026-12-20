@@ -103,3 +103,60 @@ describe('step drawer unlisted executor shell sweep (web:shell-sweep)', () => {
     }
   });
 });
+
+describe('step drawer joined lines shell sweep (web:shell-sweep)', () => {
+  const MODEL = 'a-model-name-far-longer-than-any-drawer-has-the-room-to-show-beside-the-rest-of-the-identity-line'.repeat(2);
+  const placed = (epoch: number, node_name: string, ended_at: string | null): PlacedStep => ({
+    ...STEP,
+    segment: { ...STEP.segment, epoch, node_name, ended_at, lease_id: `lease_0${epoch}`, started_at: `2026-07-13T1${epoch}:00:00Z` },
+  });
+  const HERE = placed(1, 'build', null);
+  const JOINED: EnvTimelineStepView = {
+    ...VIEW,
+    step: HERE,
+    journey: [placed(0, 'plan', '2026-07-13T11:00:00Z'), HERE, placed(2, 'verify', '2026-07-13T13:00:00Z')],
+    invocations: [
+      { kind: 'spawn', harness_id: 'claude-code', model: MODEL, input_tokens: 1, output_tokens: 1, cache_read_tokens: 0, cache_create_tokens: 0, cost_usd: 1, estimated_cost_usd: null, recorded_at: '2026-07-13T11:00:00Z' },
+    ],
+  };
+
+  it.each([1280, 1024])('holds the identity line to one row, only the model clipping, and each neighbour link whole at %ipx', async (width) => {
+    await page.viewport(width, 900);
+    await loadDesignTokens();
+    TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection(), provideRouter([])] });
+    const fixture = TestBed.createComponent(StepDrawerView);
+    fixture.componentRef.setInput('nowMs', NOW);
+    fixture.componentRef.setInput('view', JOINED);
+    fixture.componentRef.setInput('placed', HERE);
+    fixture.componentRef.setInput('project', { name: 'Console', color: 'teal' });
+    const root = fixture.nativeElement as HTMLElement;
+    document.body.appendChild(root);
+    try {
+      await settle(fixture);
+      const line = root.querySelector<HTMLElement>('.d-sub')!;
+      const bounds = line.getBoundingClientRect();
+      const items = ['.project', '.chunk', '.node', '.runner', '.model', 'fleet-kit-badge'].map((name) => line.querySelector<HTMLElement>(name)!);
+      expect(line.querySelectorAll('.dot')).toHaveLength(items.length - 1);
+      let right = bounds.left - 1;
+      for (const item of items) {
+        const box = item.getBoundingClientRect();
+        expect(box.left, `${item.className} overlaps the item before it`).toBeGreaterThan(right);
+        expect(Math.abs((box.top + box.bottom - bounds.top - bounds.bottom) / 2), `${item.className} left the row`).toBeLessThan(5);
+        right = box.right;
+      }
+      expect(right).toBeLessThanOrEqual(bounds.right + 0.5);
+      const model = items[4];
+      expect(model.scrollWidth, 'the model does not clip').toBeGreaterThan(model.clientWidth);
+
+      const around = root.querySelector<HTMLElement>('.sd-around')!.getBoundingClientRect();
+      const [from, onTo] = [...root.querySelectorAll<HTMLElement>('.sd-nb')].map((link) => link.getBoundingClientRect());
+      expect(from.left).toBeCloseTo(around.left, 0);
+      expect(onTo.right).toBeCloseTo(around.right, 0);
+      expect(root.querySelectorAll('.sd-nb .dot')).toHaveLength(2);
+      expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth);
+    } finally {
+      root.remove();
+      fixture.destroy();
+    }
+  });
+});

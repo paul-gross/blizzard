@@ -40,7 +40,7 @@ describe('HubSettingsView', () => {
 
   it('counts unsaved changes and those still to fix, and holds Save while any must be fixed', () => {
     const { q } = mount({ drafts: { produces_mode: { text: 'enforce', unit: 1, reset: false }, action_pass_seconds: { text: 'x', unit: 60, reset: false } } });
-    expect(q('hub-settings-unsaved')?.textContent?.replace(/\s+/g, ' ')).toContain('2 unsaved changes · 1 to fix');
+    expect(q('hub-settings-unsaved')?.textContent?.replace(/[\s\u2060]+/g, ' ')).toContain('2 unsaved changes · 1 to fix');
     expect(q<HTMLButtonElement>('hub-settings-save')!.disabled).toBe(true);
     expect(q<HTMLButtonElement>('hub-settings-discard')!.disabled).toBe(false);
   });

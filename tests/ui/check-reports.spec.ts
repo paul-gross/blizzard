@@ -2,6 +2,9 @@ import { chunkProgress, expect, stepUntil, test, type Wire } from '../harness/fi
 
 test.use({ isolation: 'fresh-tenant' });
 
+/** Matches a dot-joined line's parts in order, whatever spacing and word joiners (U+2060) the join sets round its dots. */
+const joined = (...parts: string[]): RegExp => new RegExp(parts.join('[\\s\\u2060]*·[\\s\\u2060]*'));
+
 test('a shell retry keeps the failed and passing streams on their own visits', async ({
   api, issue, narrowViewport, page, project, repository, runnerHosts, wideViewport,
 }) => {
@@ -49,8 +52,8 @@ test('a shell retry keeps the failed and passing streams on their own visits', a
       const report = reports[index]!;
       const item = page.locator(`[data-testid="artifacts-tab-nav-item"][data-artifact-key="${report.key}"]`);
       await item.click();
-      await expect(viewer).toContainText(`verify · visit ${report.epoch} · ${index ? 'pass' : 'fail'}`);
-      await expect(viewer).toContainText(`Workspace / probe · ${index ? 'pass · exit 0' : 'fail · exit 7'}`);
+      await expect(viewer).toContainText(joined('verify', `visit ${report.epoch}`, index ? 'pass' : 'fail'));
+      await expect(viewer).toContainText(joined('Workspace / probe', ...(index ? ['pass', 'exit 0'] : ['fail', 'exit 7'])));
       for (const stream of ['out', 'err']) {
         const details = viewer.locator('details').filter({ hasText: `std${stream}` });
         const output = details.locator('pre');

@@ -10,16 +10,14 @@
 >
   <div class="r1">
     <app-status-light class="dot" [light]="light()" />
-    <span class="name" data-testid="fleet-runner-name">{{ row().runner_name }}</span>
-    <span class="dsep" aria-hidden="true">·</span>
-    <span class="ref" [title]="row().runner_id">{{ ref() }}</span>
-    @if (summary(); as text) {
-      <span class="dsep" aria-hidden="true">·</span>
-      <span class="summary" data-testid="fleet-runner-summary">{{ text }}</span>
-    }
-    <span class="dsep" aria-hidden="true">·</span>
-    <span class="seen" data-testid="fleet-runner-seen" [title]="seenLabel(row())">{{ ageTag(row()) }}</span>
-    <span class="grow"></span>
+    <fleet-kit-dot-join class="who">
+      <ng-template fleetKitJoinPart><span class="name" data-testid="fleet-runner-name">{{ row().runner_name }}</span></ng-template>
+      <ng-template fleetKitJoinPart><span class="ref" [title]="row().runner_id">{{ ref() }}</span></ng-template>
+      @if (summary(); as text) {
+        <ng-template fleetKitJoinPart><span class="summary" data-testid="fleet-runner-summary">{{ text }}</span></ng-template>
+      }
+      <ng-template fleetKitJoinPart><span class="seen" data-testid="fleet-runner-seen" [title]="seenLabel(row())">{{ ageTag(row()) }}</span></ng-template>
+    </fleet-kit-dot-join>
     @if (canPause()) {
       <span class="toggle-slot">
       <fleet-kit-button size="compact"
@@ -51,9 +49,10 @@
             <li class="claim">
               <a class="claim-link" data-testid="fleet-runner-claim-link" [routerLink]="['/board', 'chunk', claim.chunkId] | appLink">
                 <span fleetKitRef class="c-id" [attr.title]="claim.chunkId">{{ claim.shortId }}</span>
-                <span class="node" [title]="claim.node">{{ claim.node }}</span>
-                <span class="sep">·</span>
-                <span class="c-status" data-testid="fleet-runner-claim-status" [style.color]="statusColor(claim.status)">{{ statusText(claim.status) }}</span>
+                <fleet-kit-dot-join oneLine>
+                  <ng-template fleetKitJoinPart><span class="node" [title]="claim.node">{{ claim.node }}</span></ng-template>
+                  <ng-template fleetKitJoinPart><span class="c-status" data-testid="fleet-runner-claim-status" [style.color]="statusColor(claim.status)">{{ statusText(claim.status) }}</span></ng-template>
+                </fleet-kit-dot-join>
               </a>
             </li>
           }

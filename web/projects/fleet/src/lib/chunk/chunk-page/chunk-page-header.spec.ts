@@ -86,7 +86,7 @@ describe('ChunkPageHeader', () => {
     const pointers = [...el.querySelectorAll('[data-testid="mobile-chunk-pointer"]')].map((n) => n.textContent?.trim());
     expect(pointers).toEqual(['hub:5', 'hub:6']);
     // Two pointers, the status: two gaps, so two dots.
-    expect(el.querySelectorAll('.cp-sub .sep')).toHaveLength(2);
+    expect(el.querySelectorAll('.cp-sub .dot')).toHaveLength(2);
   });
 
   it('leads the line with the project and its swatch, and names the runner holding the route', async () => {
@@ -99,7 +99,7 @@ describe('ChunkPageHeader', () => {
     expect(runner?.textContent?.trim()).toContain('r-claude');
     expect(runner?.getAttribute('title')).toContain('rn_01fixture000000000000000000');
     // Project, runner, status: two gaps.
-    expect(el.querySelectorAll('.cp-sub .sep')).toHaveLength(2);
+    expect(el.querySelectorAll('.cp-sub .dot')).toHaveLength(2);
   });
 
   it('omits the project and runner facts it is not given', async () => {
@@ -107,7 +107,17 @@ describe('ChunkPageHeader', () => {
 
     expect(el.querySelector('[data-testid="mobile-chunk-project"]')).toBeNull();
     expect(el.querySelector('[data-testid="mobile-chunk-runner"]')).toBeNull();
-    expect(el.querySelectorAll('.cp-sub .sep')).toHaveLength(0);
+    expect(el.querySelectorAll('.cp-sub .dot')).toHaveLength(0);
+  });
+
+  it.each([
+    [{ id: 'urgent', slug: 'urgent' }, 'urgent', 1],
+    [null, undefined, 0],
+  ])('joins the urgency to the line only where the chunk has one: %j', async (urgency, shown, dots) => {
+    const el = await render({ detail: { ...chunkDetail(), urgency } as ChunkDetail });
+
+    expect(el.querySelector('[data-testid="chunk-urgency"]')?.textContent).toBe(shown);
+    expect(el.querySelectorAll('.cp-sub .dot')).toHaveLength(dots);
   });
 
   it('draws the ⋮ actions menu only with a control port and a detail to act on', async () => {

@@ -17,7 +17,10 @@
             <div class="head">
               <span class="rev">revision {{ change.revision }}</span>
               <span>{{ change.op }}</span>
-              <span class="by">{{ change.actor }} via {{ change.door }} · <fleet-when [iso]="change.at" /></span>
+              <fleet-kit-dot-join class="by">
+                <ng-template fleetKitJoinPart>{{ change.actor }} via {{ change.door }}</ng-template>
+                <ng-template fleetKitJoinPart><fleet-when [iso]="change.at" /></ng-template>
+              </fleet-kit-dot-join>
             </div>
             <ul class="diff">
               @for (d of change.diff; track d.key) {

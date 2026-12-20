@@ -48,16 +48,21 @@
       }
       <span class="meta">
         <span class="where">
-          <span class="step" [title]="stepLabel(row) + (row.nodeId ? ' (' + row.nodeId + ')' : '')">{{ stepLabel(row) }}</span>
-          @if (row.runner; as runner) {
-            <span class="sep">·</span>
-            <span class="runner" data-testid="glance-runner">
-              @if (runner.host; as host) {
-                <span class="r-host">{{ host }}</span><span class="r-sep">/</span>
-              }
-              <span class="r-name">{{ runner.name }}</span>
-            </span>
-          }
+          <fleet-kit-dot-join oneLine class="at">
+            <ng-template fleetKitJoinPart>
+              <span class="step" [title]="stepLabel(row) + (row.nodeId ? ' (' + row.nodeId + ')' : '')">{{ stepLabel(row) }}</span>
+            </ng-template>
+            @if (row.runner; as runner) {
+              <ng-template fleetKitJoinPart>
+                <span class="runner" data-testid="glance-runner">
+                  @if (runner.host; as host) {
+                    <span class="r-host">{{ host }}</span><span class="r-sep">/</span>
+                  }
+                  <span class="r-name">{{ runner.name }}</span>
+                </span>
+              </ng-template>
+            }
+          </fleet-kit-dot-join>
           @if (row.gated) {
             <fleet-kit-badge class="gate" tone="waiting" variant="pill">gate</fleet-kit-badge>
           }

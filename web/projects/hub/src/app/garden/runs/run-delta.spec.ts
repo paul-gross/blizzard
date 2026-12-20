@@ -79,12 +79,12 @@ describe('FleetRunDelta', () => {
     expect(el.querySelector('[data-testid="gardening-run-delta-meta"] fleet-when')).toBeNull();
   });
 
-  it('titles each finding-set heading "Finding Set · " plus its compactRef, with the full id in title', async () => {
+  it('titles each finding-set heading "Finding Set" joined to its compactRef, with the full id in title', async () => {
     const fixture = await mount({});
     const el = fixture.nativeElement as HTMLElement;
 
     const heading = el.querySelector('[data-testid="gardening-run-delta-set-fins_01M1KANH0RZEABSD44RCEH6G9B"] h4');
-    expect(heading?.textContent?.trim()).toBe('Finding Set · FS-6G9B');
+    expect(heading?.textContent?.replace(/[\s\u2060]+/g, ' ').trim()).toBe('Finding Set · FS-6G9B');
     expect(heading?.querySelector('[title]')?.getAttribute('title')).toBe('fins_01M1KANH0RZEABSD44RCEH6G9B');
   });
 

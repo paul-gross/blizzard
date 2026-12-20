@@ -3,7 +3,7 @@ import { RouterLink } from '@angular/router';
 
 import { compactRef, domainStatusTone, harnessName, type LaneStatus, openWord } from 'fleet/core';
 import { GateBadgeGroup } from 'fleet/host';
-import { KitAsyncState, KitBadge, KitButton, type KitFact, KitFactList, KitRef, KitSectionHead, toneColor } from 'fleet/kit';
+import { KitAsyncState, KitBadge, KitButton, KitDotJoin, type KitFact, KitFactList, KitJoinPart, KitRef, KitSectionHead, toneColor } from 'fleet/kit';
 import { AppLink } from 'fleet/shell';
 import { CapabilityBadgeGroup } from './capability-badge-group';
 import { runnerLight, runnerStateBadges } from './connection-status.model';
@@ -38,6 +38,8 @@ import { StatusLight } from './status-light';
     ServedProjectGroup,
     StatusLight,
     KitRef,
+    KitDotJoin,
+    KitJoinPart,
   ],
   templateUrl: './fleet-runner-row.html',
   styleUrl: './fleet-runner-row.css',

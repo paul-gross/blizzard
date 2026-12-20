@@ -47,12 +47,12 @@
               <a fleetKitLink class="log" [routerLink]="'/board/chunk/' + chunkId() + '/artifact/' + key | appLink">log</a>
             }
           </span>
-          @if (!entry.bounce && entry.repos; as repos) {
-            <span class="dim repos">
-              @for (repo of repos.split(' · '); track repo; let first = $first) {
-                <span class="part" [title]="repo">@if (!first) {·&nbsp;}{{ repo }}</span>
+          @if (!entry.bounce && entry.repos.length > 0) {
+            <fleet-kit-dot-join class="dim repos">
+              @for (repo of entry.repos; track repo) {
+                <ng-template fleetKitJoinPart><span class="part" [title]="repo">{{ repo }}</span></ng-template>
               }
-            </span>
+            </fleet-kit-dot-join>
           }
           @if (!entry.bounce && entry.detail; as detail) {
             <span class="detail" [title]="detail">{{ detail }}</span>

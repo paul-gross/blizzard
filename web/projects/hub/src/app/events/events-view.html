@@ -29,14 +29,19 @@
               </span>
             </div>
             <div class="meta">
-              @if (ev.runnerId; as runnerId) {
-                <a fleetKitLink data-testid="events-runner" [routerLink]="['/fleet', fleetId(runnerId)] | appLink" [title]="runnerTitle(runnerId, ev.runnerName)" (click)="$event.stopPropagation()">{{ runnerName(runnerId, ev.runnerName) }}</a>
-              }
-              @if (ev.runnerId && ev.chunkId) { <span aria-hidden="true"> · </span> }
-              @if (ev.chunkId; as chunkId) {
-                <a fleetKitRef data-testid="events-chunk" [attr.aria-label]="'Open chunk ' + shortId(chunkId)"
-                  [routerLink]="(mobile() ? ['/board', 'chunk', chunkId] : ['/board']) | appLink: (mobile() ? null : { chunk: chunkId })" (click)="$event.stopPropagation()">{{ shortId(chunkId) }}</a>
-              }
+              <fleet-kit-dot-join>
+                @if (ev.runnerId; as runnerId) {
+                  <ng-template fleetKitJoinPart>
+                    <a fleetKitLink data-testid="events-runner" [routerLink]="['/fleet', fleetId(runnerId)] | appLink" [title]="runnerTitle(runnerId, ev.runnerName)" (click)="$event.stopPropagation()">{{ runnerName(runnerId, ev.runnerName) }}</a>
+                  </ng-template>
+                }
+                @if (ev.chunkId; as chunkId) {
+                  <ng-template fleetKitJoinPart>
+                    <a fleetKitRef data-testid="events-chunk" [attr.aria-label]="'Open chunk ' + shortId(chunkId)"
+                      [routerLink]="(mobile() ? ['/board', 'chunk', chunkId] : ['/board']) | appLink: (mobile() ? null : { chunk: chunkId })" (click)="$event.stopPropagation()">{{ shortId(chunkId) }}</a>
+                  </ng-template>
+                }
+              </fleet-kit-dot-join>
             </div>
           </div>
         }

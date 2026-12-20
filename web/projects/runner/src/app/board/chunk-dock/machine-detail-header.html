@@ -3,29 +3,27 @@
        runner · status · node, then the chunk's worker beneath. -->
   <div class="d-title">
     <a fleetKitRef class="chunk-id" data-testid="detail-chunk-ref" [routerLink]="[...linkBase(), chunkId()]" queryParamsHandling="merge">{{ chunkId() }}</a>
-    <span class="d-sub">
+    <fleet-kit-dot-join class="d-sub">
       @if (projectName(); as project) {
-        <span class="project" data-testid="detail-project" [title]="project">{{ project }}</span>
-        <span class="sep" aria-hidden="true">·</span>
+        <ng-template fleetKitJoinPart><span class="project" data-testid="detail-project" [title]="project">{{ project }}</span></ng-template>
       }
       @for (ref of workRefs(); track ref.source + ':' + ref.ref) {
-        <fleet-work-ref-link [workRef]="ref" appearance="wrapping" testid="detail-pointer" />
-        <span class="sep" aria-hidden="true">·</span>
+        <ng-template fleetKitJoinPart><fleet-work-ref-link [workRef]="ref" appearance="wrapping" testid="detail-pointer" /></ng-template>
       }
       @if (runnerName(); as runner) {
-        <span class="runner" data-testid="detail-runner" [title]="runner">{{ runner }}</span>
-        <span class="sep" aria-hidden="true">·</span>
+        <ng-template fleetKitJoinPart><span class="runner" data-testid="detail-runner" [title]="runner">{{ runner }}</span></ng-template>
       }
-      <span class="st" data-testid="machine-detail-status">
-        @if (statusTone(); as tone) {
-          <fleet-kit-badge [tone]="tone">{{ drawerStatusLabel() }}</fleet-kit-badge>
-        } @else {
-          {{ drawerStatusLabel() }}
-        }
-      </span>
-      <span class="sep" aria-hidden="true">·</span>
-      <span class="node" data-testid="detail-node">Node: {{ nodeName() }}</span>
-    </span>
+      <ng-template fleetKitJoinPart>
+        <span class="st" data-testid="machine-detail-status">
+          @if (statusTone(); as tone) {
+            <fleet-kit-badge [tone]="tone">{{ drawerStatusLabel() }}</fleet-kit-badge>
+          } @else {
+            {{ drawerStatusLabel() }}
+          }
+        </span>
+      </ng-template>
+      <ng-template fleetKitJoinPart><span class="node" data-testid="detail-node">Node: {{ nodeName() }}</span></ng-template>
+    </fleet-kit-dot-join>
     <span class="worker" data-testid="detail-worker">
       @if (worker(); as live) {
         <span class="worker-tag">worker</span>

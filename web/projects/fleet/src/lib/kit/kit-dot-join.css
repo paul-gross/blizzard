@@ -20,3 +20,21 @@
 .sep {
   word-spacing: calc(2 * var(--join-gap) + 1px);
 }
+/* One row: the parts' own elements are the flex items, and the dot takes its width and its gaps in the line. */
+:host(.one-line) {
+  display: flex;
+  align-items: baseline;
+  padding-inline-end: 0;
+  overflow-wrap: normal;
+}
+:host(.one-line) .part {
+  display: contents;
+}
+:host(.one-line) .dot {
+  position: static;
+  flex: none;
+  margin-inline: var(--join-gap);
+}
+:host(.one-line) .sep {
+  display: none;
+}

@@ -99,8 +99,7 @@ a.name:hover, a.name:focus-visible { text-decoration: underline; }
   color: var(--c-meta);
   font-size: var(--fs-xs);
 }
-.ver,
-.caveats {
+.ver {
   margin-left: 6px;
 }
 .caveats {
@@ -125,6 +124,10 @@ a.name:hover, a.name:focus-visible { text-decoration: underline; }
   margin-left: 6px;
   color: var(--c-bad);
   font-size: var(--fs-xs);
+}
+/* Its own box, so the stamp's trailing space never widens the gap before a dot. */
+.mut fleet-when {
+  display: inline-block;
 }
 .none-inline {
   color: var(--c-meta-dim);

@@ -9,6 +9,8 @@ import {
   type KitCountCell,
   KitCountStrip,
   KitCountStripSkeleton,
+  KitDotJoin,
+  KitJoinPart,
   KitPanel,
   KitRef,
   KitSkeleton,
@@ -63,7 +65,7 @@ export interface Vitals {
 @Component({
   selector: 'app-glance-view',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [GlanceCardSkeleton, ChunkUrgency, FleetSpend, FleetWhen, NodeStrip, KitAsyncState, KitBadge, KitCountStrip, KitCountStripSkeleton, KitPanel, KitSkeleton, ChunkBlocked, LaneIcon, NgTemplateOutlet, RouterLink, AppLink, KitRef],
+  imports: [GlanceCardSkeleton, ChunkUrgency, FleetSpend, FleetWhen, NodeStrip, KitAsyncState, KitBadge, KitCountStrip, KitCountStripSkeleton, KitPanel, KitSkeleton, ChunkBlocked, LaneIcon, NgTemplateOutlet, RouterLink, AppLink, KitRef, KitDotJoin, KitJoinPart],
   templateUrl: './glance-view.html',
   styleUrl: './glance-view.css',
 })

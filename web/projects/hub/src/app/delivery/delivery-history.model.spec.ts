@@ -100,7 +100,7 @@ describe('deliveryHistory', () => {
     ]);
     expect(history.map((entry) => entry.tone)).toEqual(['done', 'idle', null]);
     expect(history[1].at).toBe(fixtureInstant(-19 * MIN));
-    expect(history.every((entry) => entry.repos === 'blizzard')).toBe(true);
+    expect(history.every((entry) => entry.repos.join() === 'blizzard')).toBe(true);
   });
 
   it('names a single poll in the singular', () => {
@@ -159,7 +159,7 @@ describe('deliveryHistory', () => {
   it('merges the same entry said on several flows at once, naming every repository', () => {
     const history = deliveryHistory(detail({ flow_record: [fact('fl_a', 'submitted', 5), fact('fl_b', 'submitted', 5)] }), FORGES, FIXTURE_NOW);
     expect(history).toHaveLength(1);
-    expect(history[0].repos).toBe('blizzard · blizzard-context');
+    expect(history[0].repos).toEqual(['blizzard', 'blizzard-context']);
   });
 
   it('keeps distinct raw outcomes at the same instant while merging identical diagnostics', () => {
@@ -167,13 +167,13 @@ describe('deliveryHistory', () => {
     const second = fact('fl_b', 'turn-ended', 5, { outcome: 'failure' });
     const distinct = deliveryHistory(detail({ flow_record: [first, { ...second, outcome: { kind: 'unknown', raw: 'future-outcome' } }] }), FORGES, FIXTURE_NOW);
     expect(distinct.map((entry) => [entry.text, entry.rawOutcome, entry.repos])).toEqual([
-      ['landing attempt delivery failed', 'failure', 'blizzard'],
-      ['landing attempt future-outcome', 'future-outcome', 'blizzard-context'],
+      ['landing attempt delivery failed', 'failure', ['blizzard']],
+      ['landing attempt future-outcome', 'future-outcome', ['blizzard-context']],
     ]);
 
     const identical = deliveryHistory(detail({ flow_record: [first, second] }), FORGES, FIXTURE_NOW);
     expect(identical.map((entry) => [entry.text, entry.rawOutcome, entry.repos])).toEqual([
-      ['landing attempt delivery failed', 'failure', 'blizzard · blizzard-context'],
+      ['landing attempt delivery failed', 'failure', ['blizzard', 'blizzard-context']],
     ]);
   });
 
@@ -207,7 +207,7 @@ describe('deliveryHistory', () => {
       assetArtifactView({ name: 'deliver-log', key: 'log-later', recorded_at: fixtureInstant(-MIN) }),
     ];
     const [entry] = deliveryHistory(detail({ bounces: [bounceView({ cause: 'failure', envelope, recorded_at: fixtureInstant(-10 * MIN) })], artifacts }), FORGES, FIXTURE_NOW);
-    expect(entry).toMatchObject({ text: 'bounced · delivery failed', tone: 'needs', repos: 'blizzard', detail: 'checks failed in test', logKey: 'log-at', age: '[10m 0s]' });
+    expect(entry).toMatchObject({ text: 'bounced · delivery failed', tone: 'needs', repos: ['blizzard'], detail: 'checks failed in test', logKey: 'log-at', age: '[10m 0s]' });
     expect(entry).not.toHaveProperty('step');
   });
 
@@ -230,7 +230,7 @@ describe('deliveryHistory', () => {
 
   it('reads a bounce whose envelope is not JSON as carrying nothing but its cause', () => {
     const [entry] = deliveryHistory(detail({ bounces: [bounceView({ cause: 'conflict', envelope: '<html>' })] }), FORGES, FIXTURE_NOW);
-    expect(entry).toMatchObject({ text: 'bounced · merge conflict', tone: 'needs', repos: null, detail: null, logKey: null });
+    expect(entry).toMatchObject({ text: 'bounced · merge conflict', tone: 'needs', repos: [], detail: null, logKey: null });
   });
 });
 

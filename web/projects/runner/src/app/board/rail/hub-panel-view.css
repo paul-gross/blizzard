@@ -11,6 +11,10 @@
 .mut {
   color: var(--c-meta);
 }
+/* Its own box, so the stamp's trailing space never widens the gap before a dot. */
+.mut fleet-when {
+  display: inline-block;
+}
 .board-link {
   margin-left: auto;
   letter-spacing: 0.06em;

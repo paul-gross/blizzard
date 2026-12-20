@@ -7,7 +7,8 @@ import { KitDotJoin, KitJoinPart } from './kit-dot-join';
 /**
  * `KitDotJoin`'s wrap, rendered — where a line breaks is layout jsdom never performs. A wrapped line may end with a
  * dot but never starts with one: between short parts, inside one long part that breaks anywhere, as a locus or a
- * workspace id does, and after an unbreakable last word that fills its line.
+ * workspace id does, and after an unbreakable last word that fills its line. A `oneLine` join holds one row instead:
+ * the part its consumer lets shrink clips, and the dots and the other parts keep their width.
  *
  * Excluded from the default `ng test fleet` run (`angular.json`'s `test.exclude`) because it needs
  * `--browsers=ChromiumHeadless`, not jsdom — run it via `npm run shell-sweep` (`web/scripts/shell-sweep.js`).
@@ -43,6 +44,20 @@ class Host {
   readonly longPart = longPart;
   readonly longWord = longWord;
   readonly squeeze = signal(0);
+}
+
+@Component({
+  imports: [KitDotJoin, KitJoinPart],
+  template: `
+    <fleet-kit-dot-join oneLine style="font-family: monospace; font-size: 15px">
+      <ng-template fleetKitJoinPart><span class="lead" style="flex: none">finding</span></ng-template>
+      <ng-template fleetKitJoinPart><span class="long" style="min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{ longPart }}</span></ng-template>
+      <ng-template fleetKitJoinPart><span class="last" style="flex: none">line 42</span></ng-template>
+    </fleet-kit-dot-join>
+  `,
+})
+class OneLineHost {
+  readonly longPart = longPart;
 }
 
 async function loadDesignTokens(): Promise<void> {
@@ -107,6 +122,38 @@ describe('KitDotJoin shell sweep', () => {
         const longRange = document.createRange();
         longRange.selectNodeContents(long);
         expect(new Set(Array.from(longRange.getClientRects()).map((r) => Math.round(r.top))).size).toBeGreaterThan(1);
+        expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(document.documentElement.clientWidth);
+      } finally {
+        root.remove();
+      }
+    });
+  }
+
+  for (const width of [390, 320]) {
+    it(`holds a one-line join to one row, clipping the part allowed to shrink, at ${width}px`, async () => {
+      await page.viewport(width, 800);
+      await loadDesignTokens();
+      await TestBed.configureTestingModule({ imports: [OneLineHost], providers: [provideZonelessChangeDetection()] }).compileComponents();
+      const fixture = TestBed.createComponent(OneLineHost);
+      const root = fixture.nativeElement as HTMLElement;
+      document.body.appendChild(root);
+      try {
+        await fixture.whenStable();
+        const join = root.querySelector('fleet-kit-dot-join')!;
+        const [lead, long, last] = ['.lead', '.long', '.last'].map((name) => join.querySelector<HTMLElement>(name)!);
+        const dots = Array.from(join.querySelectorAll<HTMLElement>('.dot'));
+        expect(dots).toHaveLength(2);
+        expect(long.scrollWidth, 'the long part clips').toBeGreaterThan(long.clientWidth);
+        for (const whole of [lead, last]) expect(whole.scrollWidth).toBeLessThanOrEqual(whole.clientWidth);
+        // In order along one row, each clear of the one before it, all inside the join.
+        const rects = [lead, dots[0], long, dots[1], last].map((el) => el.getBoundingClientRect());
+        const gap = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--join-gap'));
+        rects.forEach((rect, index) => {
+          expect(rect.width).toBeGreaterThan(0);
+          if (index > 0) expect(rect.left - rects[index - 1].right).toBeCloseTo(gap, 0);
+          expect(Math.abs(rect.top + rect.height / 2 - rects[0].top - rects[0].height / 2)).toBeLessThan(3);
+        });
+        expect(rects[4].right).toBeLessThanOrEqual(join.getBoundingClientRect().right + 0.5);
         expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(document.documentElement.clientWidth);
       } finally {
         root.remove();

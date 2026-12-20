@@ -108,7 +108,7 @@ describe('MachineDetailHeader identity', () => {
       fixture.componentRef.setInput('worker', worker);
       await fixture.whenStable();
       const el = fixture.nativeElement as HTMLElement;
-      expect(el.querySelector('.d-sub')?.firstElementChild?.getAttribute('data-testid')).toBe('detail-project');
+      expect(el.querySelector('.d-sub')?.firstElementChild?.querySelector('[data-testid="detail-project"]')).not.toBeNull();
       expect(el.querySelector('[data-testid="machine-detail-status"]')?.textContent?.trim()).toBe(displayStatus === 'waiting-ask' ? 'Waiting on human' : 'RUNNING');
       expect(el.querySelector('[data-testid="detail-node"]')?.textContent?.trim()).toBe('Node: build');
       expect(el.querySelector('[data-testid="worker-node"]')).toBeNull();

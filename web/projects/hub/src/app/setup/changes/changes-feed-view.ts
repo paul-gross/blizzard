@@ -1,7 +1,7 @@
 import { afterNextRender, ChangeDetectionStrategy, Component, DestroyRef, effect, ElementRef, inject, Injector, input, output, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { FleetWhen } from 'fleet/core';
-import { KitAsyncState, type KitAsyncStateValue, KitLink } from 'fleet/kit';
+import { KitAsyncState, type KitAsyncStateValue, KitDotJoin, KitJoinPart, KitLink } from 'fleet/kit';
 import { type KitChipOption } from 'fleet/kit/chips';
 import { KitSelect } from 'fleet/kit/select';
 import { AppLink } from 'fleet/shell';
@@ -20,7 +20,7 @@ import {
 @Component({
   selector: 'app-changes-feed-view',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppLink, ConfigFieldDiff, FleetWhen, KitAsyncState, KitSelect, RouterLink, KitLink],
+  imports: [AppLink, ConfigFieldDiff, FleetWhen, KitAsyncState, KitSelect, RouterLink, KitLink, KitDotJoin, KitJoinPart],
   templateUrl: './changes-feed-view.html',
   styleUrl: './changes-feed-view.css',
 })

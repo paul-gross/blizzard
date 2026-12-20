@@ -5,7 +5,7 @@ import { AppLink } from 'fleet/shell';
 import { fleetIdOf, type HostMembership } from '../core/runners.domain';
 
 import { compactRef, runnerDisplayName, runnerTitle, FleetWhen, openLookup, openWord } from 'fleet/core';
-import { KitAsyncState, type KitAsyncStateValue, KitGlyph, type KitGlyphName, KitLink, KitRef, KitSkeleton } from 'fleet/kit';
+import { KitAsyncState, type KitAsyncStateValue, KitDotJoin, KitGlyph, type KitGlyphName, KitJoinPart, KitLink, KitRef, KitSkeleton } from 'fleet/kit';
 import { type KitChipOption } from 'fleet/kit/chips';
 import { KitSelect } from 'fleet/kit/select';
 import { EVENT_SEVERITIES, type EventLogEntry, type EventSeverity } from './event-log.domain';
@@ -49,7 +49,7 @@ const SEVERITY_ICON = openLookup<(typeof EVENT_SEVERITIES)[number], KitGlyphName
 @Component({
   selector: 'app-events-view',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FleetWhen, KitAsyncState, KitGlyph, KitSelect, KitSkeleton, AppLink, RouterLink, KitRef, KitLink],
+  imports: [FleetWhen, KitAsyncState, KitGlyph, KitSelect, KitSkeleton, AppLink, RouterLink, KitRef, KitLink, KitDotJoin, KitJoinPart],
   templateUrl: './events-view.html',
   styleUrl: './events-view.css',
 })

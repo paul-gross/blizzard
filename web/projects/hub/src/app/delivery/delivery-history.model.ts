@@ -43,8 +43,8 @@ export interface HistoryEntry {
   readonly whenParts: { readonly day: string; readonly time: string };
   readonly whenTitle: string;
   readonly age: string;
-  /** The repositories it happened on, `blizzard · blizzard-context`, or `null` for a chunk-wide entry. */
-  readonly repos: string | null;
+  /** The repositories it happened on, each once; empty for a chunk-wide entry. */
+  readonly repos: readonly string[];
   readonly text: string;
   /** The short hash of the commit a landing wrote, read after `text`; `null` for any other entry. */
   readonly commit: string | null;
@@ -144,11 +144,7 @@ function clock(at: string): string {
   return formatWhenParts(at, new Date(at)).time;
 }
 
-interface Draft extends Omit<HistoryEntry, 'repos'> {
-  readonly repos: readonly string[];
-}
-
-function draft(id: string, at: string, now: number, repo: string | null, text: string, tone: HistoryTone): Draft {
+function draft(id: string, at: string, now: number, repo: string | null, text: string, tone: HistoryTone): HistoryEntry {
   return { id, ...stamp(at, now), repos: repo ? [repo] : [], text, commit: null, rawOutcome: null, tone, detail: null, logKey: null, transition: false, move: null };
 }
 
@@ -160,8 +156,8 @@ function draft(id: string, at: string, now: number, repo: string | null, text: s
  * fact, reads as its own `landed · no changes`. A withdrawal right after the turn entry it caused joins that entry,
  * and one right after a landing is the landing's own.
  */
-function flowEntries(facts: readonly FlowFactView[], repo: string | null, now: number): Draft[] {
-  const out: Draft[] = [];
+function flowEntries(facts: readonly FlowFactView[], repo: string | null, now: number): HistoryEntry[] {
+  const out: HistoryEntry[] = [];
   let polls: FlowFactView[] = [];
   const flushPolls = (): void => {
     const first = polls[0];
@@ -214,8 +210,8 @@ function flowEntries(facts: readonly FlowFactView[], repo: string | null, now: n
 
 /** Entries the same thing said on several flows at the same moment — a two-repo chunk's submission, its shared
  * turn's outcome — merge into one, naming every repository. */
-function mergeAcrossFlows(drafts: readonly Draft[]): Draft[] {
-  const merged = new Map<string, Draft>();
+function mergeAcrossFlows(drafts: readonly HistoryEntry[]): HistoryEntry[] {
+  const merged = new Map<string, HistoryEntry>();
   for (const entry of drafts) {
     const key = JSON.stringify([entry.text.replace(/ · \d+ polls?.*$/, ''), entry.at.slice(0, 19), entry.commit, entry.rawOutcome]);
     const held = merged.get(key);
@@ -231,7 +227,7 @@ function logKey(detail: ChunkDetail, name: string | null, at: string): string | 
   return candidates[0]?.key ?? null;
 }
 
-function bounceEntry(detail: ChunkDetail, bounce: ChunkDetail['bounces'][number], index: number, now: number): Draft {
+function bounceEntry(detail: ChunkDetail, bounce: ChunkDetail['bounces'][number], index: number, now: number): HistoryEntry {
   const envelope = parseBounceEnvelope(bounce.envelope);
   const cause = openWord(bounce.cause);
   const compact = compactBounce(bounce.envelope, cause);
@@ -287,7 +283,7 @@ export function deliveryHistory(detail: ChunkDetail, forges: ReadonlyMap<string,
   }));
   return [...flowDrafts, ...transitions, ...bounces]
     .sort((a, b) => b.at.localeCompare(a.at))
-    .map((entry) => ({ ...entry, repos: entry.repos.length ? [...new Set(entry.repos)].join(' · ') : null }));
+    .map((entry) => ({ ...entry, repos: [...new Set(entry.repos)] }));
 }
 
 /** Every repository the chunk touches, by forge-side `owner/repo`, in first-seen order. */

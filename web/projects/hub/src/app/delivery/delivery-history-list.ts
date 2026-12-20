@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { KitLink, KitRef, KitSkeleton, toneColor } from 'fleet/kit';
+import { KitDotJoin, KitJoinPart, KitLink, KitRef, KitSkeleton, toneColor } from 'fleet/kit';
 import { AppLink } from 'fleet/shell';
 import type { HistoryEntry } from './delivery-history.model';
 
@@ -12,7 +12,7 @@ import type { HistoryEntry } from './delivery-history.model';
 @Component({
   selector: 'app-delivery-history-list',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KitSkeleton, AppLink, RouterLink, KitRef, KitLink],
+  imports: [KitSkeleton, AppLink, RouterLink, KitRef, KitLink, KitDotJoin, KitJoinPart],
   templateUrl: './delivery-history-list.html',
   styleUrl: './delivery-history-list.css',
 })

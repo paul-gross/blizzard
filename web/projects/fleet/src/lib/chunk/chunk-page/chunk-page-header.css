@@ -35,45 +35,31 @@
 /* The dot-joined run under the id — the same shape as the dock's own `.d-sub`
    (chunk-detail-header.css), wrapping rather than overflowing a phone-width page. */
 .cp-sub {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 6px;
-  min-width: 0;
+  font-size: var(--fs-sm);
 }
 .cp-sub .st {
-  font-size: var(--fs-sm);
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  white-space: nowrap;
-}
-.cp-sub .sep {
-  flex: none;
-  color: var(--c-meta);
-  font-size: var(--fs-sm);
 }
 .chunk-id {
   font-size: var(--fs-md);
   min-width: 0;
   overflow-wrap: anywhere;
 }
-/* The project leading the line — swatch beside the name, baseline-aligned like the dock's. */
+/* The project leading the line — swatch beside the name, a long name wrapping as text. */
 .cp-sub .project {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 4px;
   color: var(--c-body);
-  font-size: var(--fs-sm);
-  white-space: nowrap;
 }
 .cp-sub .project-swatch {
-  align-self: center;
+  margin-right: 4px;
+  vertical-align: middle;
 }
 /* The runner holding the chunk; a long name clips, its title carrying the whole name and id. */
 .cp-sub .runner {
-  min-width: 0;
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: bottom;
   color: var(--c-meta);
-  font-size: var(--fs-sm);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

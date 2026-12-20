@@ -80,3 +80,15 @@ export const Wrapping: Story = {
       </fleet-kit-dot-join>`,
   }),
 };
+export const OneLine: Story = {
+  args: { oneLine: true },
+  render: (args) => ({
+    props: { ...args, longLocus },
+    moduleMetadata: { imports: [KitJoinPart] },
+    template: `
+      <fleet-kit-dot-join [oneLine]="oneLine" style="max-width: 280px">
+        <ng-template fleetKitJoinPart><span style="min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{ longLocus }}</span></ng-template>
+        <ng-template fleetKitJoinPart><span style="flex: none">line 42</span></ng-template>
+      </fleet-kit-dot-join>`,
+  }),
+};

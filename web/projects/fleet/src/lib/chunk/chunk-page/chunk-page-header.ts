@@ -5,6 +5,7 @@ import { ChunkUrgency } from '../chunk-detail/chunk-urgency';
 import { ChunkActionsMenu, type ChunkActionsDetail } from '../chunk-detail/chunk-actions-menu';
 import type { ChunkControl } from '../chunk-detail/chunk-control';
 import { injectRunnerHostNames, runnerDisplayName, runnerTitle } from '../../core/runner-display-name';
+import { KitDotJoin, KitJoinPart } from '../../kit/kit-dot-join';
 import { KitSwatch } from '../../kit/kit-swatch';
 import { toneColor } from '../../kit/kit-badge';
 import type { Tone } from '../../kit/tone';
@@ -24,7 +25,7 @@ import { WorkRefLink } from '../work-ref-link/work-ref-link';
 @Component({
   selector: 'fleet-chunk-page-header',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ChunkUrgency, WorkRefLink, KitSwatch, ChunkActionsMenu, KitRef],
+  imports: [ChunkUrgency, KitDotJoin, KitJoinPart, WorkRefLink, KitSwatch, ChunkActionsMenu, KitRef],
   templateUrl: './chunk-page-header.html',
   styleUrl: './chunk-page-header.css',
 })

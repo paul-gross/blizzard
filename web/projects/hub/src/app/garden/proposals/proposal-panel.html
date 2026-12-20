@@ -97,21 +97,25 @@
                 @for (row of evidence(); track row.findingId) {
                   <li [attr.data-testid]="'gardening-proposal-finding-' + row.findingId">
                     <p class="pp-finding-head">
-                      <a
-                        fleetKitRef
-                        [routerLink]="['/gardening', 'findings', row.findingId] | appLink"
-                        [attr.data-testid]="'gardening-proposal-finding-link-' + row.findingId"
-                      >{{ compactRef(row.findingId) }}</a>
-                      <span class="pp-sep" aria-hidden="true">·</span>
-                      <span class="pp-finding-locus">{{ row.locus }}</span>
-                      <span class="pp-sep" aria-hidden="true">·</span>
-                      <fleet-kit-badge
-                        class="pp-finding-state"
-                        [attr.data-testid]="'gardening-proposal-finding-state-' + row.findingId"
-                        [tone]="stateTone(row)"
-                        variant="text"
-                        >{{ text(row.state) }}</fleet-kit-badge
-                      >
+                      <fleet-kit-dot-join>
+                        <ng-template fleetKitJoinPart>
+                          <a
+                            fleetKitRef
+                            [routerLink]="['/gardening', 'findings', row.findingId] | appLink"
+                            [attr.data-testid]="'gardening-proposal-finding-link-' + row.findingId"
+                          >{{ compactRef(row.findingId) }}</a>
+                        </ng-template>
+                        <ng-template fleetKitJoinPart><span class="pp-finding-locus">{{ row.locus }}</span></ng-template>
+                        <ng-template fleetKitJoinPart>
+                          <fleet-kit-badge
+                            class="pp-finding-state"
+                            [attr.data-testid]="'gardening-proposal-finding-state-' + row.findingId"
+                            [tone]="stateTone(row)"
+                            variant="text"
+                            >{{ text(row.state) }}</fleet-kit-badge
+                          >
+                        </ng-template>
+                      </fleet-kit-dot-join>
                       <!-- Offered on any row that has not exited, gated off `state`; pinned by
                            `proposal-panel.spec.ts`'s "still offers every verb on a
                            gone-flagged row, which has not exited". Withheld without

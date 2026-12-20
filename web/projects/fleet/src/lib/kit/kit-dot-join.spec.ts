@@ -18,6 +18,10 @@ import { KitDotJoin, KitJoinPart } from './kit-dot-join';
     <fleet-kit-dot-join data-testid="passed" [parts]="passed()">
       <ng-template fleetKitJoinPart><span class="p">ignored</span></ng-template>
     </fleet-kit-dot-join>
+    <fleet-kit-dot-join oneLine data-testid="one-line">
+      <ng-template fleetKitJoinPart><span class="p">one</span></ng-template>
+      <ng-template fleetKitJoinPart><span class="p">two</span></ng-template>
+    </fleet-kit-dot-join>
   `,
 })
 class Host {
@@ -70,6 +74,17 @@ describe('KitDotJoin', () => {
     expect(read(el.querySelector('[data-testid="passed"]')!)).toEqual([
       { text: 'x', dot: true },
       { text: 'y', dot: false },
+    ]);
+  });
+
+  it('joins one line the same way, marked for its layout', async () => {
+    const { el } = await mount();
+    const join = el.querySelector('[data-testid="one-line"]')!;
+    expect(join.classList).toContain('one-line');
+    expect(el.querySelector('[data-testid="projected"]')!.classList).not.toContain('one-line');
+    expect(read(join)).toEqual([
+      { text: 'one', dot: true },
+      { text: 'two', dot: false },
     ]);
   });
 

@@ -77,11 +77,10 @@
   color: var(--tone, var(--c-body));
 }
 /* A graph transition framing a delivery event: set as the node history sets a judgement: the node engraved, the choice beside it, where it went dim; its stamp and age dimmed. */
-/* A move or a repo list is a wrapping row of parts on one baseline: a name, or a separator with the part it leads,
+/* A move is a wrapping row of parts on one baseline: a name, or a separator with the part it leads,
    never breaks inside, a line breaks only between parts, and a part wider than the whole row clips with an ellipsis,
    its title carrying the whole. */
-.move,
-.repos {
+.move {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
@@ -95,6 +94,14 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* A repository name never breaks at its hyphens; one wider than the whole line clips. */
+.repos {
+  max-width: 100%;
+}
+.repos .part {
+  display: inline-block;
+  vertical-align: bottom;
 }
 .move {
   font-size: var(--fs-label);

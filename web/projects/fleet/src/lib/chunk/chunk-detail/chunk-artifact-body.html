@@ -1,22 +1,33 @@
 <div class="a-head">
-  <span class="a-key" [attr.data-testid]="keyTestid()">{{ artifact().key }}</span>
-  <span class="a-kind">· {{ kindLabel() }}</span>
+  <fleet-kit-dot-join>
+    <ng-template fleetKitJoinPart><span class="a-key" [attr.data-testid]="keyTestid()">{{ artifact().key }}</span></ng-template>
+    <ng-template fleetKitJoinPart><span class="a-kind">{{ kindLabel() }}</span></ng-template>
+  </fleet-kit-dot-join>
   @if (artifact().recorded_at; as at) {
     <fleet-when class="a-when" [attr.data-testid]="whenTestid()" [iso]="at" />
   }
 </div>
 @if (isAsset()) {
   @if (checkReport(); as report) {
-    <div class="report-summary">
-      {{ artifact().node_name }} · visit {{ artifact().epoch }} · {{ report.outcome }} · {{ report.summary }}
-    </div>
+    <fleet-kit-dot-join class="report-summary">
+      @if (artifact().node_name; as node) {
+        <ng-template fleetKitJoinPart>{{ node }}</ng-template>
+      }
+      <ng-template fleetKitJoinPart>visit {{ artifact().epoch }}</ng-template>
+      <ng-template fleetKitJoinPart>{{ report.outcome }}</ng-template>
+      @if (report.summary; as summary) {
+        <ng-template fleetKitJoinPart>{{ summary }}</ng-template>
+      }
+    </fleet-kit-dot-join>
     @if (body() === 'full') {
       <div class="report" [attr.data-testid]="contentTestid()">
         @for (row of report.rows; track row) {
           <section>
-            <strong>{{ row.label }}</strong>
-            @if (row.qualifier) { ({{ row.qualifier }}) }
-            · {{ row.verdict }} · {{ row.status }}
+            <fleet-kit-dot-join>
+              <ng-template fleetKitJoinPart><strong>{{ row.label }}</strong>@if (row.qualifier) { ({{ row.qualifier }})}</ng-template>
+              <ng-template fleetKitJoinPart>{{ row.verdict }}</ng-template>
+              <ng-template fleetKitJoinPart>{{ row.status }}</ng-template>
+            </fleet-kit-dot-join>
             @for (stream of row.streams; track stream.name) {
               <details>
                 <summary>{{ stream.name }}{{ stream.truncated ? ' (truncated)' : '' }}</summary>
@@ -40,23 +51,33 @@
   }
 } @else if (isCommit()) {
   <div class="a-ref" [attr.data-testid]="refTestid()">
-    <span class="a-repo">{{ artifact().repo }}</span>
-    @if (artifact().branch_name) {
-      <span class="a-sep">·</span>
-      @if (artifact().branch_url && body() === 'full') {
-        <a
-          fleetKitRef
-          [attr.data-testid]="branchTestid()"
-          [href]="artifact().branch_url"
-          target="_blank"
-          rel="noreferrer"
-          [attr.title]="artifact().branch_url"
-          >{{ artifact().branch_name }}</a
-        >
-      } @else {
-        <span fleetKitRef [attr.data-testid]="branchTestid()">{{ artifact().branch_name }}</span>
+    <fleet-kit-dot-join>
+      <ng-template fleetKitJoinPart>
+        <span class="a-repo">{{ artifact().repo }}</span>
+        @if (!artifact().branch_name) {
+          <ng-container [ngTemplateOutlet]="commit" />
+        }
+      </ng-template>
+      @if (artifact().branch_name) {
+        <ng-template fleetKitJoinPart>
+          @if (artifact().branch_url && body() === 'full') {
+            <a
+              fleetKitRef
+              [attr.data-testid]="branchTestid()"
+              [href]="artifact().branch_url"
+              target="_blank"
+              rel="noreferrer"
+              [attr.title]="artifact().branch_url"
+              >{{ artifact().branch_name }}</a
+            >
+          } @else {
+            <span fleetKitRef [attr.data-testid]="branchTestid()">{{ artifact().branch_name }}</span>
+          }
+          <ng-container [ngTemplateOutlet]="commit" />
+        </ng-template>
       }
-    }
-    <span class="a-commit">&#64; <span fleetKitRef [attr.title]="artifact().commit_hash">{{ shortHash() }}</span></span>
+    </fleet-kit-dot-join>
   </div>
 }
+<!-- The pinned commit, after the branch where there is one and the repo where there is none. -->
+<ng-template #commit>&ngsp;<span class="a-commit">&#64; <span fleetKitRef [attr.title]="artifact().commit_hash">{{ shortHash() }}</span></span></ng-template>

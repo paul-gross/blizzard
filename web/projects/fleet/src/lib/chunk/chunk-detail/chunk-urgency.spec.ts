@@ -22,11 +22,11 @@ describe('ChunkUrgency', () => {
     return fixture;
   }
 
-  it.each(['normal', 'urgent'])('renders %s as plain read-only detail with a separator', async (id) => {
+  it.each(['normal', 'urgent'])('renders %s as plain read-only detail with no separator of its own', async (id) => {
     const fixture = await mount(id);
     const root = fixture.nativeElement as HTMLElement;
     expect(root.querySelector('[data-testid="chunk-urgency"]')?.textContent).toBe(id === 'normal' ? 'Normal' : 'Urgent');
-    expect(root.querySelector('.sep')?.textContent).toBe('·');
+    expect(root.textContent).not.toContain('·');
     expect(root.querySelector('button, img, .mark, [data-testid="chunk-urgency-menu"]')).toBeNull();
   });
 
@@ -41,7 +41,7 @@ describe('ChunkUrgency', () => {
     await fixture.whenStable();
     const root = fixture.nativeElement as HTMLElement;
     expect(root.querySelector('[data-testid="chunk-urgency"]')?.textContent).toBe('standard');
-    expect(root.querySelector('.sep')?.textContent).toBe('·');
+    expect(root.textContent).not.toContain('·');
     expect(root.querySelector('button, img, .mark')).toBeNull();
   });
 
