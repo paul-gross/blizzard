@@ -1,4 +1,4 @@
-"""``blizzard runner takeover``.
+"""``winter runner takeover``.
 
 Driven against a live daemon on a real unix socket: a real server, a real store, and
 the CLI wired together. the runner carrier hands in a launcher whose foreground entry is a fake, so the interactive exec

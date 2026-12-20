@@ -239,7 +239,7 @@ describe('Setup → Urgencies shell sweep', () => {
     expect(root.querySelector('[data-testid^="admin-urgencies-grip-"]')).toBeNull();
     const listHints = root.querySelector<HTMLElement>('[data-testid="admin-urgencies-cli"]')!;
     expect(listHints.textContent).toContain('urgency create <slug>');
-    expect(listHints.textContent).toContain('settings edit --default-urgency <slug>');
+    expect(listHints.textContent).toContain('settings set default_urgency <slug>');
     expect(listHints.textContent).toContain('urgency position <slug> --first');
     fits(listHints);
     fits(root.querySelector<HTMLElement>('.kmd-list')!);
@@ -251,9 +251,9 @@ describe('Setup → Urgencies shell sweep', () => {
     expect(root.querySelector('[data-testid="admin-urgency-edit"]')).toBeNull();
     expect(root.querySelector('[data-testid="admin-urgency-retire"]')).toBeNull();
     const hints = root.querySelector<HTMLElement>('[data-testid="admin-urgency-cli"]')!;
-    expect(hints.textContent).toContain(`urgency edit ${slug} --name "New name"`);
+    expect(hints.textContent).toContain(`urgency edit ${slug} --name <name>`);
     expect(hints.textContent).toContain(`urgency retire ${slug} --move-to <slug>`);
-    expect(hints.textContent).toContain(`settings edit --default-urgency ${slug}`);
+    expect(hints.textContent).toContain(`settings set default_urgency ${slug}`);
     expect(hints.textContent).toContain(`urgency position ${slug} --first`);
     fits(hints);
     fits(root.querySelector<HTMLElement>('.kmd-detail')!);

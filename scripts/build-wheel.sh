@@ -6,7 +6,8 @@
 #      assets dir (src/blizzard/static/{hub,runner});
 #   2. builds the wheel (uv build --wheel), which embeds those assets plus both
 #      Alembic migration trees;
-#   3. verifies the wheel actually contains the embedded frontend assets; and
+#   3. verifies the wheel actually contains the embedded frontend assets, each
+#      naming the product and its role before any script runs; and
 #   4. installs the wheel into a clean, node-free virtualenv — its dependencies from
 #      the hashed export of uv.lock, as the image installs them — and runs
 #      `blizzard --version`, proving the released artifact needs no Node at
@@ -146,6 +147,12 @@ missing = [r for r in required if r not in names]
 if missing:
     print(f"ERROR: wheel {wheel} is missing embedded assets: {missing}", file=sys.stderr)
     sys.exit(1)
+# Each embedded page names the product and its role before any script runs, which a placeholder page does not.
+for role in ("hub", "runner"):
+    page = zipfile.ZipFile(wheel).read(f"blizzard/static/{role}/index.html").decode()
+    if f"<title>Winter Fleet {role}" not in page or f"Loading Winter Fleet {role}" not in page:
+        print(f"ERROR: wheel {wheel} embeds a {role} page that does not name Winter Fleet {role}", file=sys.stderr)
+        sys.exit(1)
 # The wheel must also carry both migration trees (offline `init`/`migrate`).
 migs = [n for n in names if "store/migrations/versions/" in n and n.endswith(".py") and "__init__" not in n]
 if not any("hub/" in m for m in migs) or not any("runner/" in m for m in migs):

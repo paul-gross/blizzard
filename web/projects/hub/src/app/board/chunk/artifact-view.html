@@ -21,5 +21,8 @@
         />
       }
     </fleet-kit-async-state>
+    @if (inspectHints(); as hints) {
+      <fleet-command-hints [hints]="hints" testid="mobile-artifact-error-cli" />
+    }
   </div>
 </div>

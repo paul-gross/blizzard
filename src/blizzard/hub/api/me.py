@@ -73,6 +73,7 @@ def me(
         assignable_roles=[*ASSIGNABLE_ROLES],
         tenants=tenants,
         hub_admin=identity.hub_admin,
+        public_url=config.public_address,
     )
 
 

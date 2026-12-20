@@ -27,5 +27,5 @@ test('repository no-CI setting is editable on desktop and readable on a phone', 
   await expect(facts).toContainText('Yes');
   await expect(facts).toContainText('first turn of a visit');
   await expect(page.getByTestId('admin-repository-edit')).toHaveCount(0);
-  await expect(page.getByTestId('admin-repository-cli')).toContainText(`blizzard hub repo edit ${repo.name}`);
+  await expect(page.getByTestId('admin-repository-cli')).toContainText(`winter hub repo edit ${repo.name} --name <name> --tenant `);
 });

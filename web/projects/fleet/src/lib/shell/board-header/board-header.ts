@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 
 import { columnCount, LANE_COLUMNS, laneCounts, type LaneCounts } from '../../core/chunk-lanes';
 import { BrandMark } from '../../core/design/brand-mark';
+import { productLabel, type ProductRole } from '../../core/product';
 import { formatCost } from '../../core/cost-format';
 
 /** One header stat cell — a label over its live count, optionally shown as a
@@ -69,6 +70,12 @@ interface SpendCellView {
 export class BoardHeader {
   protected readonly formatCost = formatCost;
 
+  /** Which half of the product this header tops. */
+  readonly productRole = input<ProductRole>('hub');
+
+  /** Names the header whatever its width leaves visible. */
+  protected readonly label = computed(() => productLabel(this.productRole()));
+
   /** A short connection/health status shown in the header (e.g. `ok`, `offline`). */
   readonly connection = input('—');
 
@@ -89,7 +96,7 @@ export class BoardHeader {
 
   /** The brand block's subtitle line — the hub board names the tenant it is in here. A long one truncates, its full
    * text on hover, so it never widens the brand past the room the stat strip gives up. */
-  readonly tagline = input('fleet hub · mission control');
+  readonly tagline = input('hub · mission control');
 
   /** The all-time fleet counts the lane cells fold from — the hub's usage; ignored
    * once {@link stats} is given. `null` before the read resolves, when the cells are

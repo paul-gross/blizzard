@@ -104,7 +104,7 @@ export interface RunnerRow extends HubRunner {
  * spend it reported (`locally_paused_reason`); a manual pause carries none, so this
  * falls back to a generic clear-it-yourself hint. */
 export function localPauseHint(row: RunnerRow): string {
-  return row.locally_paused_reason ?? 'This runner paused itself. Clear it on the runner: blizzard runner start';
+  return row.locally_paused_reason ?? `This runner paused itself. Clear it on the runner's host, in its directory: winter runner start --runner ${row.runner_id}`;
 }
 
 /** One reason a throttle holds a runner back, in words. The floor names the subscription it waits on, with its reading and

@@ -1,4 +1,4 @@
-"""``blizzard runner takeover`` — the grammar of the verb and the commands it composes."""
+"""``winter runner takeover`` — the grammar of the verb and the commands it composes."""
 
 from __future__ import annotations
 
@@ -32,7 +32,7 @@ def test_composed_wrapped_command_parses_through_the_real_takeover_grammar() -> 
     coordinated edit the grammar rejects fails here even if string-equality tests pass."""
     composed = TakeoverCommand("ch_1", "/var/lib/blizzard/runner dir").wrapped
     argv = shlex.split(composed)
-    assert argv[:3] == ["blizzard", "runner", "takeover"]
+    assert argv[:3] == ["winter", "runner", "takeover"]
 
     takeover_cmd = runner_group.get_command(click.Context(runner_group), "takeover")
     assert takeover_cmd is not None

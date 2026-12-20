@@ -1,7 +1,7 @@
 # Identity
 
-The blizzard mark is the **hub-flake** — a snowflake that is secretly an orchestration graph: an amber hub node at the
-center, six snow-white spokes with branch chevrons, and a cyan agent node capping each tip.
+The Winter Fleet mark is the **hub-flake** — a snowflake that is secretly an orchestration graph: an amber hub node at
+the center, six snow-white spokes with branch chevrons, and a cyan agent node capping each tip.
 
 ## Files
 
@@ -24,8 +24,8 @@ mark reads as native beside the board UI.
 
 ## Wordmark
 
-The wordmark is lowercase `blizzard` in the board's `--mono` stack, set beside the mark. An optional two-tone split
-colors `bliz` `--amber` and `zard` `--text`; single-color is equally valid.
+The wordmark is lowercase `winter` in the board's `--mono` stack, set beside the mark, with the role the surface belongs
+to, `hub` or `runner`, smaller beside or under it. Where only the mark fits, its accessible name carries both.
 
 ## Variants and proposal
 

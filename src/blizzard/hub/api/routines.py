@@ -825,7 +825,7 @@ def run_routine(
             partial(
                 problems_garden.routine_scope_not_related_problem,
                 f"scope {exc.slug!r} is not related to routine {exc.routine_id!r} — link it first with "
-                f"`blizzard hub routine scope add {exc.routine_id} {exc.slug}`",
+                f"`winter hub routine scope add {exc.routine_id} {exc.slug} --tenant <tenant_id>`",
             )
         ) from exc
     except (RoutineGraphUnresolvedError, ScopeRetiredError, RoutineRetiredError) as exc:

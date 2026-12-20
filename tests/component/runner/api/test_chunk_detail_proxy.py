@@ -53,7 +53,7 @@ _DETAIL: dict[str, object] = {
             "content": "went fine",
         }
     ],
-    "escalation": {"epoch": 1, "takeover_command": "blizzard runner takeover ch_pass"},
+    "escalation": {"epoch": 1, "takeover_command": "winter runner takeover ch_pass"},
 }
 _SUMMARY: dict[str, object] = {
     "chunk_id": _CHUNK,
@@ -87,7 +87,7 @@ def test_get_chunk_forwards_to_the_fleet_route(tmp_path: Path) -> None:
     assert body["work_refs"][0]["web_url"] == "http://forge.local/42"
     assert body["history"][0]["to_node_name"] == "build"
     assert body["artifacts"][0]["content"] == "went fine"
-    assert body["escalation"]["takeover_command"] == "blizzard runner takeover ch_pass"
+    assert body["escalation"]["takeover_command"] == "winter runner takeover ch_pass"
     assert seen == [("GET", f"{_HUB_URL}/api/fleet/chunks/{_CHUNK}")]
 
 

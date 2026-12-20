@@ -17,7 +17,7 @@ stream is a projection, never a second source of truth: rows are pure computatio
 no claim, spawn, or admission; dropping the table costs only the sweep's own re-derivation, and content changed under an
 earlier derivation is re-derived next pass.
 
-`blizzard hub analytics re-derive` forces derivation sooner: `--segment` forces one segment regardless of apparent
+`winter hub analytics re-derive` forces derivation sooner: `--segment` forces one segment regardless of apparent
 freshness, but only a visible one — a superseded, non-final, or unknown segment derives nothing and is reported as not
 visible; `--chunk`, or neither flag for the fleet, derives up to `--limit` (default 50) candidates, reporting how many
 remain — call again to continue. `re-derive` drives the hub's own live in-process reconciler — never a `--dir` verb, the
@@ -25,11 +25,11 @@ hub never stopped — and requires admin and above (`analytics:admin`) since it 
 
 ## Reading the datasets
 
-`blizzard hub analytics events` reads the raw per-occurrence rows, `analytics summary` canned counts — thin wrappers
-over the `/api/analytics` routes, gated on the same `transcript:read` as the segment routes. `summary`'s seven
-operational datasets (durations and spend by node and graph, spend by model, spend by chunk, outcomes by node) take the
-shared four filters plus `--model`, `--harness-id`, `--harness-version` and `--effort` — they group over transitions and
-usage facts, not the event projection, and a usage fact records all four — and the same `transcript:read` gate, strictly
+`winter hub analytics events` reads the raw per-occurrence rows, `analytics summary` canned counts — thin wrappers over
+the `/api/analytics` routes, gated on the same `transcript:read` as the segment routes. `summary`'s seven operational
+datasets (durations and spend by node and graph, spend by model, spend by chunk, outcomes by node) take the shared four
+filters plus `--model`, `--harness-id`, `--harness-version` and `--effort` — they group over transitions and usage
+facts, not the event projection, and a usage fact records all four — and the same `transcript:read` gate, strictly
 narrower than the board's `fleet:view` gate over the same spend numbers. `spend-models` groups spend by the model each
 usage fact recorded, one row per model, key ascending; it neither pages nor streams.
 
@@ -108,31 +108,31 @@ A running pass reads six of the same rollups a different way:
 {files,skills,agent-types,nodes} --since <instant> [--until <instant>]` (`counts files`
 also takes `[--limit N]`) and `analytics spend {nodes,graphs} --since
 <instant> [--until <instant>]` — the same rows the
-matching `blizzard hub analytics summary` dataset serves for the same window, gated on the chunk's own run context
-rather than an operator credential. `--since` is required here (unlike the operator's own optional one), so no worker
-call omits a window — but that bounds the caller, not the query: `transcript_events` carries no index on `occurred_at`
-(only `(extractor_version, id)`), so `counts/*` and `spend/*` still scan the full `extractor_version` partition
-regardless of the window's width, the same full-scan deferral the operator's own routes carry (Filters, above). Neither
-verb takes `--graph`, `--source`, or any of the event projection's own narrowing flags — beyond the window, a routine
-run's only lever is `counts files --limit N`, which returns only the N paths with the highest counts. A chunk that is
-not a routine run 404s, the same refusal `winter runner garden findings` gives. It needs no hub credential in its child
-environment either, is a pure client of the runner's local API authorized by the spawn-injected lease identity, and
-shares [openapi/runner.openapi.json](../../openapi/runner.openapi.json) as its endpoint-shape home.
+matching `winter hub analytics summary` dataset serves for the same window, gated on the chunk's own run context rather
+than an operator credential. `--since` is required here (unlike the operator's own optional one), so no worker call
+omits a window — but that bounds the caller, not the query: `transcript_events` carries no index on `occurred_at` (only
+`(extractor_version, id)`), so `counts/*` and `spend/*` still scan the full `extractor_version` partition regardless of
+the window's width, the same full-scan deferral the operator's own routes carry (Filters, above). Neither verb takes
+`--graph`, `--source`, or any of the event projection's own narrowing flags — beyond the window, a routine run's only
+lever is `counts files --limit N`, which returns only the N paths with the highest counts. A chunk that is not a routine
+run 404s, the same refusal `winter runner garden findings` gives. It needs no hub credential in its child environment
+either, is a pure client of the runner's local API authorized by the spawn-injected lease identity, and shares
+[openapi/runner.openapi.json](../../openapi/runner.openapi.json) as its endpoint-shape home.
 
 The node and graph verbs also take `--by-name` (the `by_name` query param, on the operator routes too), and so does
-`blizzard hub analytics summary` for `counts-nodes`, `spend-nodes`, `spend-graphs`, `durations-nodes`,
-`durations-graphs` and `outcomes-nodes`; any other dataset refuses it. Ids split across mints, so one node's use is
-spread over a row per mint; the flag folds them into one row per name. A node's `key` is `<graph_name>/<node_name>`,
-since node names repeat across graphs, and a graph's is its `graph_name`; an outcome row's `node_id` takes the same
-`<graph_name>/<node_name>` form. A folded duration's `avg_seconds` is its summed seconds over its summed steps, never an
-average of the per-mint averages, and a folded outcome sums each choice and the attempt failures. A row with no
-resolvable name passes through under its id. A new runner against an older hub gets per-id rows with null names, since
-the hub ignores the param; an older runner against a newer hub never sends it and drops the names.
+`winter hub analytics summary` for `counts-nodes`, `spend-nodes`, `spend-graphs`, `durations-nodes`, `durations-graphs`
+and `outcomes-nodes`; any other dataset refuses it. Ids split across mints, so one node's use is spread over a row per
+mint; the flag folds them into one row per name. A node's `key` is `<graph_name>/<node_name>`, since node names repeat
+across graphs, and a graph's is its `graph_name`; an outcome row's `node_id` takes the same `<graph_name>/<node_name>`
+form. A folded duration's `avg_seconds` is its summed seconds over its summed steps, never an average of the per-mint
+averages, and a folded outcome sums each choice and the attempt failures. A row with no resolvable name passes through
+under its id. A new runner against an older hub gets per-id rows with null names, since the hub ignores the param; an
+older runner against a newer hub never sends it and drops the names.
 
 ## Errors and wire shapes
 
-A bare 401 gets the `blizzard hub login` hint ([human-auth.md](./human-auth.md)); a bare 403 — missing
-`transcript:read`, or a runner token on an operator verb — surfaces the API's own detail unchanged.
+A bare 401 gets the `winter hub login` hint ([human-auth.md](./human-auth.md)); a bare 403 — missing `transcript:read`,
+or a runner token on an operator verb — surfaces the API's own detail unchanged.
 
 Field-by-field shapes are the committed [openapi/hub.openapi.json](../../openapi/hub.openapi.json)'s record — its
 generating wire models are each dataset's one prose home.

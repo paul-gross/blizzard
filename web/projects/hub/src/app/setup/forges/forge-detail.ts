@@ -8,6 +8,7 @@ import { type KitAsyncStateValue } from 'fleet/kit';
 import { ViewportService } from 'fleet/viewport';
 import { map } from 'rxjs';
 
+import { injectCommandTarget } from '../../core/auth/command-target';
 import { hasPermission, injectMeQuery } from '../../core/auth/me.query';
 import { ProjectLens } from '../../core/project-lens';
 import { type ConfigFailure, configActions, failureFor } from '../config-actions.model';
@@ -47,7 +48,8 @@ export class ForgeDetailPage {
   protected readonly lastChange = computed(() => lastChange(this.historyQuery.data()));
   protected readonly revisions = computed(() => revisionRows(this.historyQuery.data()));
   protected readonly revisionsState = computed<KitAsyncStateValue>(() => asyncState(this.historyQuery, this.revisions().length === 0));
-  protected readonly cliCommand = computed(() => detailCliCommand(this.viewport.mode(), 'forge', this.forgeQuery.data()?.slug));
+  private readonly commandTarget = injectCommandTarget();
+  protected readonly cliCommand = computed(() => detailCliCommand(this.viewport.mode(), 'forge', this.forgeQuery.data()?.slug, this.commandTarget()));
   protected readonly actions = computed(() => configActions(this.viewport.mode(), hasPermission(this.meQuery.data(), 'config:edit'), this.forgeQuery.data()));
   /** What the edit started from — `null` while no edit is under way. A refresh of the read does not replace it. */
   protected readonly editBaseline = signal<EditBaseline<ForgeDraft> | null>(null);

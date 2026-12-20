@@ -113,7 +113,7 @@ def test_add_and_retire_refuse_a_host_holding_no_host_token_naming_how_to_add_on
     result = _run(fake_init_hub, *verb, "--dir", str(root))
 
     assert result.exit_code != 0
-    assert "blizzard hub runner-host add" in result.output
+    assert "winter hub runner-host add" in result.output
     assert HostLayout(root).config_path.read_bytes() == before
     assert fake_init_hub.admin.held == {"hs_init1": ["rn_init1"]}
 

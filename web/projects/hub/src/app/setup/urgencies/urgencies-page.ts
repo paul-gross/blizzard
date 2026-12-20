@@ -6,6 +6,7 @@ import { asyncState, errorMessage, injectPendingMutationVariables, type Urgency 
 import { createRefusalState, submitForm } from 'fleet/forms';
 import { KitMasterDetail, KitPanel } from 'fleet/kit';
 import { ViewportService } from 'fleet/viewport';
+import { injectCommandTarget } from '../../core/auth/command-target';
 import { hasPermission, injectMeQuery } from '../../core/auth/me.query';
 import { injectDomainUrgenciesQuery } from '../../core/urgencies.query';
 import { ProjectLens } from '../../core/project-lens';
@@ -43,6 +44,7 @@ export class UrgenciesPage {
   protected readonly createOpen = signal(false);
   protected readonly actionError = signal<string | null>(null);
   protected readonly selected = injectChildRouteParam('key');
+  protected readonly commandTarget = injectCommandTarget();
   protected readonly mobile = computed(() => this.viewport.mode() === 'mobile');
   protected readonly canEdit = computed(() => !this.mobile() && hasPermission(this.me.data(), 'config:edit'));
   protected readonly lifecycle = computed(() => parseLifecycleFilter(this.filters.read(LIFECYCLE_FILTER_PARAM)));

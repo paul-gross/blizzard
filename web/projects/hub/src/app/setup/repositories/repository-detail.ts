@@ -8,6 +8,7 @@ import { type KitAsyncStateValue } from 'fleet/kit';
 import { ViewportService } from 'fleet/viewport';
 import { map } from 'rxjs';
 
+import { injectCommandTarget } from '../../core/auth/command-target';
 import { hasPermission, injectMeQuery } from '../../core/auth/me.query';
 import { ProjectLens } from '../../core/project-lens';
 import { injectRepositoryLifecycleMutation } from './repositories.mutations';
@@ -70,8 +71,9 @@ export class RepositoryDetail {
   protected readonly revisionsState = computed<KitAsyncStateValue>(() =>
     asyncState(this.historyQuery, this.revisions().length === 0),
   );
+  private readonly commandTarget = injectCommandTarget();
   protected readonly cliCommand = computed(() =>
-    detailCliCommand(this.viewport.mode(), REPOSITORY_RECORD_KIND, this.repositoryQuery.data()?.slug),
+    detailCliCommand(this.viewport.mode(), REPOSITORY_RECORD_KIND, this.repositoryQuery.data()?.slug, this.commandTarget()),
   );
 
   private readonly meQuery = injectMeQuery();

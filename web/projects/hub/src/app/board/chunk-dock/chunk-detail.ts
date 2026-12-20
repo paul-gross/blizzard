@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, input, output, si
 
 import { type WorkItemsState } from 'fleet/chunk-detail';
 import { type ChunkDetailAggregate, injectHubChunkDetailQuery, injectHubChunkWorkItemsQuery } from 'fleet/chunk-page';
-import { asyncState, injectPendingMutationVariables, injectRunnerHostNames, openWord } from 'fleet/core';
+import { asyncState, CommandHints, injectPendingMutationVariables, injectRunnerHostNames, openWord } from 'fleet/core';
 import { KitAsyncState, type KitAsyncStateValue } from 'fleet/kit';
 import { hasPermission, injectMeQuery } from '../../core/auth/me.query';
 import { injectProjectDomainsQuery } from '../../core/projects.query';
@@ -12,6 +12,7 @@ import { injectAwaitingHumanService } from '../chunks/awaiting-human.service';
 import { type ChunkPauseVars } from '../chunks/pause.mutations';
 import { chunkCompleteMutationKey, chunkPauseMutationKey } from '../../core/mutation-keys';
 import { openDetail, openWorkItems, pendingStatusOverride } from './chunk-detail.model';
+import { injectInspectHints } from '../inspect-command';
 import { ChunkDetailPanel } from './chunk-detail-panel';
 import { ChunkDetailSkeleton } from './chunk-detail-skeleton';
 import { injectShowProjectColors, openProjectColor } from '../../core/project-lens-colors';
@@ -29,7 +30,7 @@ import { injectShowProjectColors, openProjectColor } from '../../core/project-le
 @Component({
   selector: 'app-chunk-detail',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ChunkDetailPanel, ChunkDetailSkeleton, KitAsyncState],
+  imports: [CommandHints, ChunkDetailPanel, ChunkDetailSkeleton, KitAsyncState],
   templateUrl: './chunk-detail.html',
   styleUrl: './chunk-detail.css',
 })
@@ -129,6 +130,9 @@ export class ChunkDetail {
    * forever. Never `'empty'`: a single aggregate either resolves or errors.
    */
   protected readonly state = computed<KitAsyncStateValue>(() => asyncState(this.detailQuery, false));
+
+  /** How to read the open chunk from a terminal, while its read has failed. */
+  protected readonly inspectHints = injectInspectHints(this.state, this.chunkId);
 
   /** The open chunk's related work items + fetch state for the Issue tab. A failed
    * read (unreachable hub / no work-source) becomes `error` so the tab shows a visible notice. */

@@ -152,11 +152,12 @@ describe('StepDrawerView', () => {
 
   it('keeps a superseded escalation in the list, without the badge', async () => {
     const settled = placed({ escalation: 'stuck', escalation_open: false });
-    const escalations = [{ cause: 'stuck', detail: null, recorded_at: '2026-07-13T10:10:00Z' }];
+    const escalations = [{ cause: 'stuck', detail: 'Then run:\nwinter hub chunk requeue ch_1', recorded_at: '2026-07-13T10:10:00Z' }];
     const { el } = await render({ view: stepView(settled, { journey: [settled], escalations }) });
 
     expect(badge(el, 'needs')).toBeNull();
     expect(el.querySelector('.sd-escalation')?.textContent).toContain('escalated · stuck');
+    expect(getComputedStyle(el.querySelector('.sd-escalation-detail')!).whiteSpace).toBe('pre-line');
   });
 
   it('names a runner step with no known session by its node, truthfully and with no hub badge', async () => {

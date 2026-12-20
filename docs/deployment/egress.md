@@ -492,14 +492,14 @@ decimal with scale nine.
 ## Backfill and reset
 
 Operating the export takes `export:admin`, a hub administrator's permission
-([tenants.md](./tenants.md#hub-administrators)): it is one export for every tenant. `blizzard hub egress status` reports
+([tenants.md](./tenants.md#hub-administrators)): it is one export for every tenant. `winter hub egress status` reports
 whether the export is on, its directory and format, each dataset's cursor and lag, the last pass and file, the last
 error and the free space. Run it first, and again after either verb below.
 
 - **Backfill** writes the rows of a window again without moving a cursor, narrowed with `--dataset`:
 
   ```sh
-  blizzard hub egress backfill --since <t> --until <t>
+  winter hub egress backfill --since <t> --until <t>
   ```
 
   A time is either naive, read in the caller's own local time, or a zoned RFC 3339 instant such as an export's own times
@@ -509,7 +509,7 @@ error and the free space. Run it first, and again after either verb below.
   itself, before it sends). A window that reaches past a dataset's live cursor is written anyway, and the live export
   writes those rows again when its cursor gets there. `--dry-run` counts and writes nothing, and works with the export
   off, which is a cheap way to size a window; without it, a hub with the export off refuses the backfill.
-- **Reset** moves one dataset's cursor: `blizzard hub egress reset --dataset <name> --to <t>`. Forward skips the window
+- **Reset** moves one dataset's cursor: `winter hub egress reset --dataset <name> --to <t>`. Forward skips the window
   for subsequent live export; back repeats it into new files. The response and `egress-cursor-reset` event report the
   actual preceding cursor and whether the window was skipped or repeated, even when resets or a pass overlap. A pass
   already in progress may still place files and a manifest after the reset; the reset does not cancel those writes. If
@@ -556,15 +556,15 @@ writes copies with the `rn_` id and the name, which the newest-copy views keep o
 dataset's cursor back to the start of the export, and the live export writes everything again:
 
 ```sh
-blizzard hub egress reset --dataset steps --to <t>
-blizzard hub egress reset --dataset invocations --to <t>
+winter hub egress reset --dataset steps --to <t>
+winter hub egress reset --dataset invocations --to <t>
 ```
 
 or backfill window by window, each within `backfill_max_window`, without moving a cursor:
 
 ```sh
-blizzard hub egress backfill --dataset steps --since <t> --until <t>
-blizzard hub egress backfill --dataset invocations --since <t> --until <t>
+winter hub egress backfill --dataset steps --since <t> --until <t>
+winter hub egress backfill --dataset invocations --since <t> --until <t>
 ```
 
 Until history is exported again, select one runner across the upgrade by its name: `runner_name`, or `runner_id` on a
@@ -596,7 +596,7 @@ window by window, each within `backfill_max_window`; a backfill writes every row
 cursor:
 
 ```sh
-blizzard hub egress backfill --since <t> --until <t>
+winter hub egress backfill --since <t> --until <t>
 ```
 
 Deleting a tenant removes its rows from the hub's store, never from a file already written; the files keep its

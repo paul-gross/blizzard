@@ -228,6 +228,10 @@
   border-left: 2px solid var(--c-bad);
   font-size: var(--fs-xs);
 }
+/* A detail may end in commands, each on its own line to paste. */
+.sd-escalation-detail {
+  white-space: pre-line;
+}
 
 /* Step: its facts and spend, then the chunk drawer's own artifacts list, cut to this step's */
 .sd-spend {

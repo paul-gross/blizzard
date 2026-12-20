@@ -34,7 +34,7 @@ const ESCALATED_RUN_ROW = runRowView({
   mode: 'delta',
   minted_at: '2026-01-11T00:00:00Z',
   outcome: 'needs_human',
-  escalation: runEscalationView({ node_name: 'survey', takeover_command: 'blizzard hub chunk takeover ch_2' }),
+  escalation: runEscalationView({ node_name: 'survey', takeover_command: 'winter runner takeover ch_2' }),
 });
 
 const RUN_DELTA = runDeltaView({

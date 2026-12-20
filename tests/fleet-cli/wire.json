@@ -130,6 +130,7 @@
       }
     ],
     "user_id": "sample",
-    "username": "sample"
+    "username": "sample",
+    "public_url": null
   }
 }

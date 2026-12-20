@@ -180,8 +180,8 @@ def test_status_renders_the_full_view_with_the_hub_unreachable(tmp_path: Path) -
     # rather than whatever a fresh resolution would produce now.
     assert "resume: cd /ws/e2 && claude --resume sess-b --model opus --effort high" in out
     # The wrapped verb leads the raw string, composed from the chunk id and the runner dir alone.
-    assert f"takeover: blizzard runner takeover ch_2 --dir {root}" in out
-    assert out.index("takeover: blizzard runner takeover ch_2") < out.index("resume: cd /ws/e2")
+    assert f"takeover: winter runner takeover ch_2 --dir {root}" in out
+    assert out.index("takeover: winter runner takeover ch_2") < out.index("resume: cd /ws/e2")
     assert "BLIZZARD_LEASE_TOKEN" not in out
     assert "session=code (opus, high)" in out  # which lineage parked, not just its id
     assert "open takeovers (1):" in out

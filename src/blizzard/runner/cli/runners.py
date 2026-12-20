@@ -219,7 +219,7 @@ def _host_token(config: HostConfig) -> str:
         raise click.ClickException(
             f"this host holds no host token ({HOST_TOKEN_VARIABLE}), so it cannot add or retire runners at its hub: "
             f"register it with `blizzard runner init {config.root}`, or add it with "
-            f"`blizzard hub runner-host add <name> --hub-url {config.hub_url}` and put the printed line in "
+            f"`winter hub runner-host add <name> --hub-url {config.hub_url}` and put the printed line in "
             f"{config.root / ENV_FILENAME}"
         )
     return config.host_token.value
@@ -244,6 +244,6 @@ def host_refused(answer: HostRefused, hub: str, act: str) -> str:
         )
     return (
         f"the hub at {hub} refuses this host's token, so it did not {act}: re-register the host with "
-        f"`blizzard runner init`, or mint it a new token with `blizzard hub runner-host enroll <host_id> --hub-url "
+        f"`blizzard runner init`, or mint it a new token with `winter hub runner-host enroll <host_id> --hub-url "
         f"{hub}` ({answer.detail})"
     )

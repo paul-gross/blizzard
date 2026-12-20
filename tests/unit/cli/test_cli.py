@@ -701,7 +701,7 @@ def test_runner_host_without_a_token_names_both_ways_to_get_one(
     assert "runner runner-local" in result.output and "is halted: has no hub token" in result.output
     assert "`blizzard runner init` adds the runner" in result.output
     assert "`blizzard runner token set --runner runner-local`" in result.output
-    assert "`blizzard hub runner enroll <id>` prints its token" in result.output
+    assert "`winter hub runner enroll <id> --hub-url http://127.0.0.1:8421` prints its token" in result.output
 
 
 def test_runner_host_probes_the_bindings_once_and_publishes_and_composes_that_one_selection(

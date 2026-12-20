@@ -209,7 +209,7 @@ describe('BoardHeader', () => {
   it('reflects connectionLabel and tagline overrides, defaulting to the hub\'s own text', async () => {
     const defaultEl = await render([]);
     expect(defaultEl.querySelector('[data-testid="conn"]')?.textContent).toContain('Hub');
-    expect(defaultEl.querySelector('.brand-text')?.textContent).toContain('fleet hub · mission control');
+    expect(defaultEl.querySelector('.brand-text')?.textContent).toContain('hub · mission control');
 
     const fixture = TestBed.createComponent(BoardHeader);
     fixture.componentRef.setInput('connectionLabel', 'Runner');

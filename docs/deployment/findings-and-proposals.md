@@ -11,7 +11,7 @@ Both belong to a project. The listing verbs take `--project <id|slug>` to show o
 
 ## Findings
 
-`blizzard hub finding list [--routine <slug>] [--scope <slug>] [--source routine|review] [--include-gone]` and
+`winter hub finding list [--routine <slug>] [--scope <slug>] [--source routine|review] [--include-gone]` and
 `get <finding_id>` are the operator's own finding reads — an operator or an integration holding a hub credential, live
 only unless `--include-gone`, which also surfaces every exited finding alongside a merely `gone` one. `--routine` and
 `--scope` each narrow the list; with neither, it lists the tenant's findings. `state`, `live`, `last_seen_at`, and
@@ -36,9 +36,9 @@ be pointed at another chunk's proposal. An id outside that set 404s the same as 
 all. It needs no hub credential in its child environment either, and shares the same endpoint-shape home.
 
 A person takes a finding out of the live set for good with one of five exit verbs, each requiring `--note`:
-`blizzard hub finding resolve <finding_id>...`, `confirm-gone <finding_id>...`, `wont-fix <finding_id>...`,
+`winter hub finding resolve <finding_id>...`, `confirm-gone <finding_id>...`, `wont-fix <finding_id>...`,
 `not-a-finding <finding_id>...`, and `supersede <finding_id>... --by <finding_id>` (the absorbing finding). Each takes
-one or many ids and exits them together, in one call. `blizzard hub finding reopen <finding_id>... --note <text>` undoes
+one or many ids and exits them together, in one call. `winter hub finding reopen <finding_id>... --note <text>` undoes
 whichever exit or `gone` fact was newest, restoring the finding to `live`. Every verb 404s on an unknown finding id and
 422s on a blank note; a hand `resolve` from this verb records no garden proposal of its own.
 
@@ -82,7 +82,7 @@ size independently of the finding count. This local ratio does not predict absol
 ### Review-sourced findings
 
 A delivery lane's review round can raise a finding too, alongside a routine's own — carrying no routine, a `severity`
-(`blocking` or `should-fix`), and the chunk that raised it. `blizzard hub finding list --scope <slug> --source review`
+(`blocking` or `should-fix`), and the chunk that raised it. `winter hub finding list --scope <slug> --source review`
 (and `GET /api/findings?scope=&source=review`) reads only these; omitting `--source` reads both kinds together. A
 routine's own bucket read — `winter runner garden findings` above — already includes any review-sourced finding filed
 under that run's own scope, answerable with the same triage verbs as any other. The board's Findings rows render one
@@ -96,15 +96,15 @@ environment, the same shape the other `winter runner` reads on this page take.
 
 ## Garden proposals
 
-`blizzard hub garden-proposal list [--origin routine-run|operator]` and `get <proposal_id>` read every proposal, or one
-by id, each naming its `origin` — a **routine's run** or an **operator** — the findings it answers (whether it must name
+`winter hub garden-proposal list [--origin routine-run|operator]` and `get <proposal_id>` read every proposal, or one by
+id, each naming its `origin` — a **routine's run** or an **operator** — the findings it answers (whether it must name
 any is
 [`blizzard-context/domain/findings-and-proposals.md`](https://github.com/paul-gross/blizzard-context/blob/master/domain/findings-and-proposals.md#a-proposals-findings-are-optional)'s
 to say), and the closure it carries once one exists. Every row renders `origin=`; `routine=` appears only when the
 proposal names a routine, and `created_by=` only on an operator-authored row. `list --origin` narrows to one origin.
 
 A proposal can be authored directly, not only raised by a routine's own delivery:
-`blizzard hub garden-proposal create
+`winter hub garden-proposal create
 --title <text> --class <text> --body-file <path>|- [--routine <slug>] [--finding <id>...]`
 mints an operator-authored proposal naming zero or more findings from any routines and scopes at once — a proposal
 carries no scope of its own — and an existing routine when `--routine` names one, or none at all.
@@ -122,9 +122,9 @@ unknown, exited, or duplicate finding id — a `delivered` or `gone` finding is 
 one already linked to that same proposal, and `detach` one that is not linked — a finding may otherwise belong to more
 than one proposal at once.
 
-`blizzard hub garden-proposal pass <proposal_id> --reason <text>` records that the proposal was considered and declined,
+`winter hub garden-proposal pass <proposal_id> --reason <text>` records that the proposal was considered and declined,
 with a reason required.
-`blizzard hub garden-proposal accept <proposal_id> [--reason <text>]
+`winter hub garden-proposal accept <proposal_id> [--reason <text>]
 [--body-file <path>|-] [--no-work-item]` records
 agreement. By default it mints a linked hub work item, resting behind the ordinary promote gate, from the proposal's own
 body — or `--body-file`'s override (`-` for stdin). The body carries a "Related findings" section listing every finding
@@ -133,7 +133,7 @@ the proposal answers (id, class, locus, and state) and naming the worker's own `
 `--no-work-item` mints nothing and records the decline. Acceptance itself never promotes the minted item and never
 changes a finding's state — but delivering the item it minted does: once that item closes, every finding the proposal
 named that is still live is closed to `delivered`, attributed to the proposal, requiring no verb of its own — unlike a
-hand `blizzard hub finding
+hand `winter hub finding
 resolve`, this is provisional: the owning garden routine's next run re-checks it, settling it
 to `resolved` if it still holds or reviving it to `live` if it does not. Re-delivering the same item delivers nothing a
 second time. Either closing verb answers 409, naming the proposal's existing closure, when called again — closure is
@@ -170,9 +170,9 @@ docket. The buttons are withheld on a row that has already exited, and withheld 
 
 ## Trend
 
-`blizzard hub routine trend <slug>` reads a routine's finding inflow-against-outflow over a window, taking `--since`,
+`winter hub routine trend <slug>` reads a routine's finding inflow-against-outflow over a window, taking `--since`,
 `--until`, and `--introduced-boundary` (each an instant, read in the operator's own local time, the same as
-`blizzard hub analytics`'s own since/until flags) plus an optional `--period-days` (default 7). Per period it reports
+`winter hub analytics`'s own since/until flags) plus an optional `--period-days` (default 7). Per period it reports
 findings created and exits per kind, plus the `outflow` (`resolved` and `gone-confirmed`) and `withdrawn` (the other
 three exit kinds) roll-ups, and `reopened` — an exited finding's own undo, counted on its own rather than folded into
 `created` or any exit count, so a resolve-reopen-resolve cycle inside one period reads as one creation, two exits, one

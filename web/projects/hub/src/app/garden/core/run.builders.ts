@@ -15,7 +15,7 @@ import type {
 
 /** A run's escalation, at the node that raised it. */
 export function gardenRunEscalation(overrides: Partial<RunEscalation> = {}): RunEscalation {
-  return { nodeName: 'survey', takeoverCommand: 'blizzard hub chunk takeover ch_1', wrappedTakeoverCommand: '', ...overrides };
+  return { nodeName: 'survey', takeoverCommand: 'winter runner takeover ch_1', wrappedTakeoverCommand: '', ...overrides };
 }
 
 /** One delivered set that added, re-observed, and found gone nothing. */

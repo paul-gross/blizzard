@@ -307,6 +307,8 @@ class RepoLanding:
                     forge_label=self.forge_label,
                     record=self.record,
                     chunk_id=self.run.visit.chunk.chunk_id,
+                    tenant_id=self.run.visit.tenant_id,
+                    public_url=self.run.visit.public_url,
                 )
             ) from exc
         except ForgeRejected as exc:

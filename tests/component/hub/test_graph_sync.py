@@ -486,7 +486,7 @@ def test_reconciling_a_fully_retired_name_whose_stored_definition_no_longer_pars
     assert outcomes[0].graph_id is None
     assert outcomes[0].detail is not None
     assert "no longer parses" in outcomes[0].detail
-    assert "blizzard hub graph enable" in outcomes[0].detail
+    assert "winter hub graph enable" in outcomes[0].detail
     assert [g["graph_id"] for g in hub.client.get("/api/graphs").json()] == [seeded]
     assert hub.default_adapter(IReadGraphRepository).get_enabled_by_name("braked") is None
 

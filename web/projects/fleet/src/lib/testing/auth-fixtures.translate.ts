@@ -29,6 +29,7 @@ export const OPERATOR_ME_RESPONSE: MeResponse = {
   assignable_roles: Object.values(Role).filter((role) => role !== Role.SUPERUSER),
   tenants: [{ tenant_id: 'ten_operator', name: 'operator', role: Role.ADMIN, permissions: OPERATOR_PERMISSIONS }],
   hub_admin: true,
+  public_url: 'https://hub.example.invalid',
 };
 
 /** A `GET /api/me` membership — an `admin` of tenant `ten_a`, `Acme` — with `overrides` applied. */
@@ -47,6 +48,7 @@ export function meResponse(overrides: Partial<MeResponse> = {}): MeResponse {
     assignable_roles: [],
     tenants: [],
     hub_admin: false,
+  public_url: 'https://hub.example.invalid',
     ...overrides,
   };
 }

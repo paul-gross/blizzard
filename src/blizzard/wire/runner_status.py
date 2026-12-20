@@ -251,7 +251,7 @@ class EscalationView(WireModel):
     #: The escalated generation's own recorded harness build version,
     #: beside ``harness_id``. ``None`` when the generation recorded none.
     harness_version: str | None = None
-    #: The ``blizzard runner takeover`` invocation. ``None`` when the runner cannot compose it.
+    #: The ``winter runner takeover`` invocation. ``None`` when the runner cannot compose it.
     #: Holds only the chunk id and runner dir.
     wrapped_takeover_command: str | None = None
     cause: str | None = None

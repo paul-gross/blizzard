@@ -1,8 +1,8 @@
 # Choosing a landing policy
 
 Each repository selects its own policy; a delivery visit keeps the policy and project landing order it took at its first
-turn. Configure it with `blizzard hub repo edit <repository> --policy <policy>`; see [repositories](./repositories.md)
-for repository management and capability discovery.
+turn. Configure it with `winter hub repo edit <repository> --policy <policy>`; see [repositories](./repositories.md) for
+repository management and capability discovery.
 
 | Policy            | Choose it when                                                                                                                                                    |
 | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -19,7 +19,7 @@ the policy.
 
 ## Required history
 
-Set `blizzard hub repo edit <repository> --history linear` (or `--history single-commit`) to opt in; `--history any`
+Set `winter hub repo edit <repository> --history linear` (or `--history single-commit`) to opt in; `--history any`
 removes the requirement. A configuration document may set the same `history` field. `any` is the default and places no
 additional history constraint. `linear` forbids merge commits among the head's commits not on the base; `single-commit`
 requires exactly one such commit, with no merge commit.
@@ -123,7 +123,7 @@ check. The exception is an empty observation with no later read that found check
 that observation and saying the deadline expired before any check appeared. The final pass may not have read the forge
 again, so inspect the forge and token permissions before deciding whether CI is missing.
 
-For a repository intentionally without CI, explicitly opt in with `blizzard hub repo edit <repository> --allow-no-ci` or
+For a repository intentionally without CI, explicitly opt in with `winter hub repo edit <repository> --allow-no-ci` or
 `allow_no_ci: true` in its configuration document. Reverse it with `--no-allow-no-ci` or `allow_no_ci: false`. This
 permits a successful empty check read for either automatic policy; it does not turn failed, pending, or unreadable
 checks green. `park` leaves the merge decision to a person.

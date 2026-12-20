@@ -314,7 +314,7 @@ def test_escalation_commands_compose_resume_and_wrapped() -> None:
     commands = _compose()
 
     assert commands.resume == "resume sess-a"
-    assert commands.wrapped == "blizzard runner takeover ch_1 --dir /runner"
+    assert commands.wrapped == "winter runner takeover ch_1 --dir /runner"
 
 
 def test_escalation_commands_compose_nothing_without_a_resume_command() -> None:
@@ -346,4 +346,4 @@ def test_escalation_commands_carry_no_wrapped_form_without_a_runner_dir() -> Non
 def test_escalation_commands_name_the_runner_in_the_wrapped_form() -> None:
     commands = _compose(runner="r-claude")
 
-    assert commands.wrapped == "blizzard runner takeover ch_1 --dir /runner --runner r-claude"
+    assert commands.wrapped == "winter runner takeover ch_1 --dir /runner --runner r-claude"

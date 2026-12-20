@@ -288,7 +288,7 @@ def test_escalation_fact_rides_events_and_derives_needs_human(tmp_path: Path) ->
     takeover = "cd /ws/e1 && mock-claude-code --resume sess-abc"
     # `--dir` names the runner's own runtime root — one flat path shared across every
     # chunk it escalates, not a per-chunk path.
-    wrapped = f"blizzard runner takeover {chunk_id} --dir /runner/data/runtime"
+    wrapped = f"winter runner takeover {chunk_id} --dir /runner/data/runtime"
     push = hub.client.post(
         "/api/fleet/events",
         json={

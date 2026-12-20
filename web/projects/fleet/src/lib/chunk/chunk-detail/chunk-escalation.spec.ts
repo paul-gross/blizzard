@@ -12,7 +12,7 @@ const WRAPPED_DETAIL: EscalationDetail = {
     takeover_command:
       'cd /work/ch_01esc00000000000000000000000 && claude --resume se_01',
     wrapped_takeover_command:
-      'blizzard runner takeover ch_01esc00000000000000000000000 --dir /var/lib/blizzard/runner',
+      'winter runner takeover ch_01esc00000000000000000000000 --dir /var/lib/blizzard/runner',
     cause: null,
     detail: null,
   },
@@ -118,7 +118,7 @@ describe('ChunkEscalation', () => {
     expect(
       el.querySelector('[data-testid="takeover-command"]')?.textContent,
     ).toContain(
-      'blizzard runner takeover ch_01esc00000000000000000000000 --dir /var/lib/blizzard/runner',
+      'winter runner takeover ch_01esc00000000000000000000000 --dir /var/lib/blizzard/runner',
     );
     // The wrapped branch's own hint text — the socket/service-account warning
     // `docs/deployment/chunk-operations.md` calls load-bearing — was never asserted by any spec case.
@@ -232,7 +232,7 @@ describe('ChunkEscalation', () => {
       fixture.detectChanges();
 
       expect(writeText).toHaveBeenCalledWith(
-        'blizzard runner takeover ch_01esc00000000000000000000000 --dir /var/lib/blizzard/runner',
+        'winter runner takeover ch_01esc00000000000000000000000 --dir /var/lib/blizzard/runner',
       );
       expect(button?.textContent).toContain('Copied');
 
@@ -313,6 +313,20 @@ describe('ChunkEscalation', () => {
         '.esc-hint',
       )?.textContent;
       expect(text).toContain('(epoch 3). bounced 5 times at review');
+    });
+
+    it('keeps each line of the detail on its own line', async () => {
+      const fixture = await render({
+        ...WRAPPED_DETAIL,
+        escalation: {
+          ...WRAPPED_DETAIL.escalation!,
+          cause: 'forge-auth',
+          detail: 'Then run:\nwinter hub credential check c_1\nwinter hub chunk requeue ch_1',
+        },
+      });
+      const detail = (fixture.nativeElement as HTMLElement).querySelector('[data-testid="escalation-detail"]')!;
+      expect(detail.textContent?.split('\n')).toHaveLength(3);
+      expect(getComputedStyle(detail).whiteSpace).toBe('pre-line');
     });
 
     it.each([

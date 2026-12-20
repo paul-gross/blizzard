@@ -5,21 +5,21 @@
 A graph's top-level `artifacts:` map — a sibling of `nodes:` and `sessions:` — declares reference content the graph
 itself carries, readable by every node of every chunk on it; each value is a path to a file beside `graph.yaml`. An
 `artifacts:` file's text folds into the definition at mint like a prompt reference — [install.md](./install.md)'s graph
-sync note owns the deploy consequence, `blizzard hub graph mint --help` the inlining rules.
+sync note owns the deploy consequence, `winter hub graph mint --help` the inlining rules.
 
 The folding rules differ from prompts, and the difference decides authoring: a prompt value inlines only when it reads
 as a path (literal prose stays literal), but every `artifacts:` value is read as a filename — inline text in a
 disk-loaded `graph.yaml` fails the load naming the entry. Inline artifact text is authorable only where no directory
-exists to resolve against — a definition piped through `blizzard hub graph mint -` or posted to `POST /api/graphs`;
-there a value that still reads as a file path (a whitespace-free token with a slash or extension) is rejected as a
-validation error rather than baked in — though a bare extension-less token like `notes` knowingly mints as content.
+exists to resolve against — a definition piped through `winter hub graph mint -` or posted to `POST /api/graphs`; there
+a value that still reads as a file path (a whitespace-free token with a slash or extension) is rejected as a validation
+error rather than baked in — though a bare extension-less token like `notes` knowingly mints as content.
 
 Because content is baked at mint, editing the referenced file changes nothing for running chunks — they stay on their
 mint until `graph sync` mints a new one. Authored order is fixed at the mint that first carried an entry: a pure reorder
 of `artifacts:` (or `sessions:`) entries is not a definitional difference, so `graph sync` reports up-to-date while
 workers keep the original order; to move an entry, pair the reorder with a substantive edit.
-`blizzard hub graph get <graph_id> --json` lists a mint's artifact names in their baked order; the default human
-rendering shows nodes and edges only.
+`winter hub graph get <graph_id> --json` lists a mint's artifact names in their baked order; the default human rendering
+shows nodes and edges only.
 
 The graph scope is read-only to workers: `artifact get <name> --scope graph` reads an entry (`--content` for raw text)
 and `artifact list` shows graph entries beside the node's own; `create`, `commit`, and `staged` refuse `--scope graph`.

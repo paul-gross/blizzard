@@ -120,7 +120,7 @@
           <p class="note">{{ note }}</p>
         }
         @if (cliHints(); as hints) {
-          <app-config-cli-hints [hints]="hints" [testid]="testidPrefix() + '-cli'" />
+          <fleet-command-hints [hints]="hints" [testid]="testidPrefix() + '-cli'" />
         }
         @if (actions(); as write) {
           @if (write.retireBlocked; as blocked) {

@@ -267,7 +267,7 @@ class InitCollaborators:
 
     hub_clients: Callable[[str, str, str | None], AbstractContextManager[InitHubClients]]
     host_clients: Callable[[str], AbstractContextManager[HostClients]]
-    #: Where the operator's `blizzard hub login` session is read from.
+    #: Where the operator's `winter hub login` session is read from.
     sessions: IReadSessionStore
     #: The runner store's migrations at a URL.
     store_migrations: Callable[[str], MigrationRunner] = runner_store_migrations
@@ -335,7 +335,7 @@ def init(
     join each of its runners under it. Idempotent.
 
     A host token the hub knows — $BZ_HOST_TOKEN, the host file's `host_token`, then DIRECTORY/.env — keeps its host.
-    Holding none, the host is added at the hub under your `blizzard hub login` session when you hold one, in the
+    Holding none, the host is added at the hub under your `winter hub login` session when you hold one, in the
     tenant --tenant names or else the only one you may enter, named after its first `[[runner]]`; its token is
     written to DIRECTORY/.env as BZ_HOST_TOKEN. A runner holding no token is added under the host, its token
     sealed in the host store and its id written to its `[[runner]]`; a runner whose sealed token the hub knows is
@@ -441,8 +441,8 @@ def register_host(
             raise click.ClickException(_host_stopped(exc, config, token_file, rerun)) from exc
         except HostTokenNotWritten as exc:
             raise click.ClickException(
-                f"{exc}; retire it with `blizzard hub runner-host retire {exc.host_id} --hub-url {hub}`, then "
-                f"re-run `{rerun.again()}`"
+                f"{exc}; retire it with `winter hub runner-host retire {exc.host_id} {_at(hub, rerun.tenant_id)}`, "
+                f"then re-run `{rerun.again()}`"
             ) from exc
         except HostAddRefused as exc:
             raise click.ClickException(_host_add_refused(exc, name, hub, rerun)) from exc
@@ -482,6 +482,7 @@ def _adoptable(config: HostConfig, collaborators: InitCollaborators, rerun: _Rer
 
 def _host_stopped(exc: HostBootstrapStopped, config: HostConfig, token_file: HubTokenFile, rerun: _Rerun) -> str:
     hub = config.hub_url
+    at = _at(hub, rerun.tenant_id)
     match exc.stop:
         case HostBootstrapStop.UNKNOWN_HOST_TOKEN:
             return (
@@ -504,7 +505,7 @@ def _host_stopped(exc: HostBootstrapStopped, config: HostConfig, token_file: Hub
             return (
                 f"the hub at {hub} refuses this host's token as a retired host's, so nothing was added: remove "
                 f"{HOST_TOKEN_VARIABLE} from where it is set to register a new host, or mint the host a new token "
-                f"with `blizzard hub runner-host enroll <host_id> --hub-url {hub}`"
+                f"with `winter hub runner-host enroll <host_id> {at}`"
             )
         case HostBootstrapStop.HUB_WITHOUT_HOSTS:
             return f"the hub at {hub} predates hosts, so nothing was added; upgrade it, then re-run `{rerun.again()}`"
@@ -534,7 +535,7 @@ def _host_add_refused(exc: HostAddRefused, name: str, hub: str, rerun: _Rerun) -
     match exc.reason:
         case HostAddRefusalReason.SIGN_IN_REQUIRED:
             return (
-                f"the hub at {hub} requires sign-in to add a host: run `blizzard hub login --hub-url {hub}` "
+                f"the hub at {hub} requires sign-in to add a host: run `winter hub login --hub-url {hub}` "
                 f"as an operator who may add hosts, then re-run `{rerun.again()}`"
             )
         case HostAddRefusalReason.FORBIDDEN:
@@ -551,7 +552,7 @@ def _host_add_refused(exc: HostAddRefused, name: str, hub: str, rerun: _Rerun) -
                 f"the hub at {hub} refused to add host {name}, so nothing was added: a live host already holds the "
                 f"name, or a runner this host holds a token for stands under another host or is retired "
                 f"({exc.detail}). Rename this host's first [[runner]], or retire the other host with "
-                f"`blizzard hub runner-host retire <host_id> --hub-url {hub}`"
+                f"`winter hub runner-host retire <host_id> {_at(hub, rerun.tenant_id)}`"
             )
         case HostAddRefusalReason.TENANT_REQUIRED | HostAddRefusalReason.NO_SUCH_TENANT:
             return f"the hub at {hub} could not settle the tenant to add this host in: {exc.detail}"
@@ -624,7 +625,8 @@ def _join_runner(
             raise click.ClickException(str(exc)) from exc
         raise click.ClickException(
             f"{exc}; the hub added runner {joined.runner_id} but its token was not sealed here — retire it with "
-            f"`blizzard hub runner retire {joined.runner_id} --hub-url {config.hub_url}`, then re-run `{rerun.again()}`"
+            f"`winter hub runner retire {joined.runner_id} {_at(config.hub_url, joined.tenant_id)}`, then "
+            f"re-run `{rerun.again()}`"
         ) from exc
     if entry.id != joined.runner_id:
         with click_exception_on(ConfigError):
@@ -653,6 +655,11 @@ def _refuse_unsettled(config: HostConfig, entry: RunnerEntry, joined: JoinedRunn
         f"{held}, but the store here names runner {', '.join(verdict.foreign)}; restore the token of "
         f"{verdict.foreign[0]}. {hazard}. {unwritten}"
     )
+
+
+def _at(hub: str, tenant_id: str | None) -> str:
+    """The options aiming a suggested hub command at ``hub`` and, when known, its tenant."""
+    return f"--tenant {tenant_id} --hub-url {hub}" if tenant_id else f"--hub-url {hub}"
 
 
 @dto
@@ -866,6 +873,7 @@ def _restrict(token_file: HubTokenFile) -> None:
 def _stopped(exc: BootstrapStopped, joining: _Joining, rerun: _Rerun) -> str:
     hub, runner_id = joining.hub_url, exc.runner_id or "<id>"
     place = f"set it with {joining.token_set()}"
+    at = _at(hub, rerun.tenant_id)
     match exc.stop:
         case BootstrapStop.UNKNOWN_TOKEN:
             return (
@@ -876,13 +884,13 @@ def _stopped(exc: BootstrapStopped, joining: _Joining, rerun: _Rerun) -> str:
         case BootstrapStop.REVOKED_TOKEN:
             return (
                 f"the hub at {hub} has revoked the token of runner {runner_id}, so nothing was added: mint a new "
-                f"one with `blizzard hub runner enroll {runner_id} --hub-url {hub}` and {place}"
+                f"one with `winter hub runner enroll {runner_id} {at}` and {place}"
             )
         case BootstrapStop.RETIRED_RUNNER:
             return (
                 f"runner {runner_id} is retired at {hub}, and retiring it revoked its token, so nothing was added: "
-                f"reinstate it with `blizzard hub runner reinstate {runner_id} --hub-url {hub}`, then mint it a new "
-                f"token with `blizzard hub runner enroll {runner_id} --hub-url {hub}` and {place}"
+                f"reinstate it with `winter hub runner reinstate {runner_id} {at}`, then mint it a new "
+                f"token with `winter hub runner enroll {runner_id} {at}` and {place}"
             )
         case BootstrapStop.TOKEN_NOT_RECEIVED:
             return f"the hub at {hub} received no token from this runner, so nothing was added"
@@ -914,7 +922,7 @@ def _stopped(exc: BootstrapStopped, joining: _Joining, rerun: _Rerun) -> str:
             return (
                 f"runner {joining.name}'s token belongs to runner {runner_id}, which the hub at {hub} does not hold "
                 f"under this host ({joining.host_id}), so its id and identity row were not written: place it under "
-                f"this host with `blizzard hub runner-host adopt {joining.host_id} {runner_id} --hub-url {hub}`, "
+                f"this host with `winter hub runner-host adopt {joining.host_id} {runner_id} {at}`, "
                 f"then re-run `{rerun.again()}`"
             )
         case BootstrapStop.STORE_SHARED:

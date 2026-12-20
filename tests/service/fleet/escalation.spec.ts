@@ -41,7 +41,7 @@ for (const harness of harnesses) {
       expect(attempts).toHaveLength(2);
       const escalation = state.detail.escalation as { takeover_command: string; wrapped_takeover_command: string };
       expect(escalation.takeover_command).toBeTruthy();
-      expect(escalation.wrapped_takeover_command).toBe(`blizzard runner takeover ${state.chunk.chunk_id} --dir ${state.host.dir} --runner runner-local`);
+      expect(escalation.wrapped_takeover_command).toBe(`winter runner takeover ${state.chunk.chunk_id} --dir ${state.host.dir} --runner runner-local`);
       const sessionId = new RegExp(`${harness.sessionFlag} (\\S+)`).exec(escalation.takeover_command)?.[1];
       expect(sessionId).toBeTruthy();
       const before = (await state.host.mockSessions()).find((session) => session.session_id === sessionId);

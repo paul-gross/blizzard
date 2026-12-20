@@ -1,4 +1,4 @@
-"""``blizzard runner takeover`` — the domain service + loop-guard (component tier).
+"""``winter runner takeover`` — the domain service + loop-guard (component tier).
 
 Drives ``TakeoverService`` against a real tmp store with fakes at the seams: the three
 parked shapes each open cleanly with no force; a live worker attempt refuses without

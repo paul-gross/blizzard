@@ -313,7 +313,7 @@ class IWriteTakeoverRepository(IReadTakeoverRepository, IReadChunkHolds, Protoco
 @domain_model
 @dataclass(frozen=True)
 class TakeoverCommand:
-    """The ``blizzard runner takeover`` CLI invocation an escalation composes when it can —
+    """The ``winter runner takeover`` CLI invocation an escalation composes when it can —
     composed here so the form lives beside the concept it names rather than inline at each
     call site. Every operand is shell-quoted: a hub-minted chunk id never needs it
     (``src/blizzard/foundation/ids.py`` grammar), but the composed string is pasted into a shell.
@@ -330,7 +330,7 @@ class TakeoverCommand:
         return self._compose()
 
     def _compose(self) -> str:
-        command = f"blizzard runner takeover {shlex.quote(self.chunk_id)} --dir {shlex.quote(self.runner_dir)}"
+        command = f"winter runner takeover {shlex.quote(self.chunk_id)} --dir {shlex.quote(self.runner_dir)}"
         return f"{command} --runner {shlex.quote(self.runner)}" if self.runner else command
 
     @classmethod
@@ -440,7 +440,7 @@ def refuse_open_takeover(chunk_id: str, open_takeover: OpenTakeover | None) -> N
     owner of the at-most-one-open-takeover refusal, run at admission and again under the unit's lock."""
     if TAKEOVER_TRANSITIONS[_state(open_takeover)][TakeoverVerb.OPEN] is TakeoverVerdict.REFUSE:
         raise ChunkNotTakeable(
-            f"chunk {chunk_id} already has an open takeover — end it with `blizzard runner takeover {chunk_id} --end`"
+            f"chunk {chunk_id} already has an open takeover — end it with `winter runner takeover {chunk_id} --end`"
         )
 
 

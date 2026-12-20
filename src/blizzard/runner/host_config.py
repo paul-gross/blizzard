@@ -471,8 +471,8 @@ class HostConfig:
         if token.state is StoredTokenState.ABSENT:
             errors.append(
                 f"has no hub token: set it with `blizzard runner token set --runner {entry.name}` — "
-                "`blizzard runner init` adds the runner; for one `blizzard hub runner list` already shows, "
-                "`blizzard hub runner enroll <id>` prints its token"
+                f"`blizzard runner init` adds the runner; for one `winter hub runner list --hub-url {self.hub_url}` "
+                f"already shows, `winter hub runner enroll <id> --hub-url {self.hub_url}` prints its token"
             )
         if errors or entry.id is None or entry.own is None:
             return HaltedRunner(entry.name, entry.id, tuple(errors))

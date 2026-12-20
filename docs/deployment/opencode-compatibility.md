@@ -176,7 +176,7 @@ at the same `src/blizzard/runner/harness/contracts/opencode/<version>/` path wit
 and `tests/unit/runner/harness/opencode_v2/compatibility/test_proof.py` and
 `tests/service/harnesses/test_opencode2_compatibility_service.py` judge it. A version an operator relies on has also
 passed OpenCode 2's release gate on a workstation running it: this proof ending `supported` or `degraded`,
-`blizzard runner selftest opencode` on the operator's service, a concurrency soak of fleet turns beside an operator
+`winter runner selftest opencode` on the operator's service, a concurrency soak of fleet turns beside an operator
 session, and one real chunk run end to end on a local hub. Its corpus's `release-gate.json`, beside the manifest the
 proof writes, records the version, the date it passed, the model, and each check's result — the proof's classification,
 the others `passed`.

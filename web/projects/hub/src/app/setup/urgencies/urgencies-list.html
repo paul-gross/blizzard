@@ -6,7 +6,7 @@
     <fleet-kit-chips ariaLabel="Urgency lifecycle" [options]="options" [selectedValue]="lifecycle()" (choose)="filter.emit($event)" />
   </div>
   @if (mobile()) {
-    <app-config-cli-hints class="cli-hints" [hints]="cliHints" testid="admin-urgencies-cli" />
+    <fleet-command-hints class="cli-hints" [hints]="cliHints()" testid="admin-urgencies-cli" />
   }
   <fleet-kit-error-line class="list-error" [message]="error()" />
   <fleet-kit-async-state [state]="state()" placement="inline" loadingText="Loading urgencies…" errorText="Could not load urgencies." emptyText="No urgencies found.">

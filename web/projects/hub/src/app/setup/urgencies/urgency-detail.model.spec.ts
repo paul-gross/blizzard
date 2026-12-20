@@ -9,6 +9,9 @@ const urgency: Urgency = {
   retireRefusal: null,
 };
 
+const TARGET = { hubUrl: 'https://hub.example.invalid', tenantId: 'ten_a' };
+const AT = '--tenant ten_a --hub-url https://hub.example.invalid';
+
 describe('urgency detail model', () => {
   it('maps a record and its default, retired and count facts', () => {
     expect(urgencyRecordVm(undefined)).toBeNull();
@@ -45,23 +48,23 @@ describe('urgency detail model', () => {
     expect(urgencyDestinations([urgency, retired, other], undefined)).toEqual([urgency, other]);
   });
   it('names the CLI commands only for a phone with a record', () => {
-    expect(urgencyCliCommand('desktop', urgency)).toBeNull();
-    expect(urgencyCliCommand('mobile', undefined)).toBeNull();
-    expect(urgencyCliCommand('mobile', urgency)).toEqual([
-      { label: 'Edit:', command: 'blizzard hub urgency edit soon --name "New name"' },
-      { label: 'Retire:', command: 'blizzard hub urgency retire soon' },
-      { label: 'Set default:', command: 'blizzard hub settings edit --default-urgency soon' },
-      { label: 'Move first:', command: 'blizzard hub urgency position soon --first' },
+    expect(urgencyCliCommand('desktop', urgency, TARGET)).toBeNull();
+    expect(urgencyCliCommand('mobile', undefined, TARGET)).toBeNull();
+    expect(urgencyCliCommand('mobile', urgency, TARGET)).toEqual([
+      { label: 'Edit:', command: `winter hub urgency edit soon --name <name> ${AT}`, runnable: false, needs: [] },
+      { label: 'Retire:', command: `winter hub urgency retire soon ${AT}`, runnable: true, needs: [] },
+      { label: 'Set default:', command: `winter hub settings set default_urgency soon ${AT}`, runnable: true, needs: [] },
+      { label: 'Move first:', command: `winter hub urgency position soon --first ${AT}`, runnable: true, needs: [] },
     ]);
-    expect(urgencyCliCommand('mobile', { ...urgency, retired: true })?.map((hint) => hint.command)).toEqual([
-      'blizzard hub urgency edit soon --name "New name"', 'blizzard hub urgency enable soon',
+    expect(urgencyCliCommand('mobile', { ...urgency, retired: true }, TARGET)?.map((hint) => hint.command)).toEqual([
+      `winter hub urgency edit soon --name <name> ${AT}`, `winter hub urgency enable soon ${AT}`,
     ]);
   });
   it.each(['in_use', 'move_refused'] as const)('names a destination on the retire command when the hub answers %s', (refusal) => {
-    expect(urgencyCliCommand('mobile', { ...urgency, retireRefusal: refusal })?.[1].command).toBe('blizzard hub urgency retire soon --move-to <slug>');
+    expect(urgencyCliCommand('mobile', { ...urgency, retireRefusal: refusal }, TARGET)?.[1].command).toBe(`winter hub urgency retire soon --move-to <slug> ${AT}`);
   });
   it.each([null, 'is_default'] as const)('names no destination when the hub answers %s', (refusal) => {
-    expect(urgencyCliCommand('mobile', { ...urgency, retireRefusal: refusal })?.[1].command).toBe('blizzard hub urgency retire soon');
+    expect(urgencyCliCommand('mobile', { ...urgency, retireRefusal: refusal }, TARGET)?.[1].command).toBe(`winter hub urgency retire soon ${AT}`);
   });
 });
 

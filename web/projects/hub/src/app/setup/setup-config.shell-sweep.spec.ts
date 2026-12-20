@@ -7,6 +7,7 @@ import { QueryClient, provideTanStackQuery } from '@tanstack/angular-query-exper
 import type { Urgency } from 'fleet/core';
 
 import type { ConfigActionsVm } from './config-actions.model';
+import { cliChangeCommand } from './config-cli.model';
 import { ConfigMaster } from './config-master';
 import { ConfigFieldTreeDialog } from './config-field-tree-dialog';
 import type { RevisionRowVm } from '../core/config-history/config-history.model';
@@ -51,7 +52,8 @@ const VM: ConfigRecordVm = {
   hasHistory: false,
 };
 const ACTIONS: ConfigActionsVm = { edit: false, replace: true, lifecycle: 'retire', retireBlocked: null };
-const CLI = `blizzard hub secret set ${LONG_NAME}`;
+const TARGET = { hubUrl: 'https://hub.example.invalid', tenantId: 'ten_01KZ0000000000000000000000' };
+const CLI = cliChangeCommand('secret', LONG_NAME, TARGET);
 const WRITE_IDS = ['sec-edit', 'sec-replace', 'sec-retire', 'sec-enable'];
 const REVISIONS: readonly RevisionRowVm[] = ['create', 'retire', 'enable'].map((op, index) => ({
   id: index + 1,
@@ -76,6 +78,7 @@ async function mountUrgenciesList() {
     providers: [provideZonelessChangeDetection(), provideTanStackQuery(new QueryClient())],
   }).compileComponents();
   const fixture = TestBed.createComponent(UrgenciesList);
+  fixture.componentRef.setInput('commandTarget', TARGET);
   fixture.componentRef.setInput('canEdit', false);
   fixture.componentRef.setInput('mobile', true);
   fixture.componentRef.setInput('pending', false);
@@ -100,7 +103,7 @@ async function mountUrgencyDetail(retired: boolean) {
   fixture.componentRef.setInput('vm', urgencyRecordVm(record));
   fixture.componentRef.setInput('state', 'ready');
   fixture.componentRef.setInput('changesState', 'ready');
-  fixture.componentRef.setInput('cli', urgencyCliCommand('mobile', record));
+  fixture.componentRef.setInput('cli', urgencyCliCommand('mobile', record, TARGET));
   fixture.componentRef.setInput('destinationOptions', []);
   await fixture.whenStable();
   return fixture;
@@ -119,7 +122,7 @@ async function mountPanel(write: boolean) {
   fixture.componentRef.setInput('emptyText', 'Pick a secret.');
   fixture.componentRef.setInput('testidPrefix', 'sec');
   fixture.componentRef.setInput('actions', write ? ACTIONS : null);
-  fixture.componentRef.setInput('cliCommand', write ? null : CLI);
+  fixture.componentRef.setInput('cliCommand', write ? null : [CLI]);
   await fixture.whenStable();
   return fixture;
 }
@@ -314,8 +317,8 @@ describe('Setup config surfaces shell sweep (web:shell-sweep)', () => {
       expect(has(root, 'admin-urgencies-new')).toBe(false);
       expect(root.querySelector('[data-testid^="admin-urgencies-grip-"]')).toBeNull();
       const hints = root.querySelector<HTMLElement>('[data-testid="admin-urgencies-cli"]')!;
-      for (const command of ['urgency create', 'settings edit --default-urgency', 'urgency position']) {
-        expect(hints.textContent).toContain(`blizzard hub ${command}`);
+      for (const command of ['urgency create', 'settings set default_urgency', 'urgency position']) {
+        expect(hints.textContent).toContain(`winter hub ${command}`);
       }
       const rows = root.querySelectorAll<HTMLElement>('.urgency-row');
       expect(rows.length).toBe(2);
@@ -334,12 +337,12 @@ describe('Setup config surfaces shell sweep (web:shell-sweep)', () => {
       await sweep(width, (root) => {
         for (const action of ['edit', 'replace', 'retire', 'enable']) expect(has(root, `admin-urgency-${action}`)).toBe(false);
         const hints = root.querySelector<HTMLElement>('[data-testid="admin-urgency-cli"]')!;
-        expect(hints.textContent).toContain(`blizzard hub urgency edit ${LONG_NAME} --name "New name"`);
-        expect(hints.textContent).toContain(`blizzard hub urgency ${retired ? 'enable' : 'retire'} ${LONG_NAME}`);
+        expect(hints.textContent).toContain(`winter hub urgency edit ${LONG_NAME} --name <name>`);
+        expect(hints.textContent).toContain(`winter hub urgency ${retired ? 'enable' : 'retire'} ${LONG_NAME}`);
         if (!retired) {
           expect(hints.textContent).toContain('--move-to <slug>');
-          expect(hints.textContent).toContain('blizzard hub settings edit --default-urgency');
-          expect(hints.textContent).toContain('blizzard hub urgency position');
+          expect(hints.textContent).toContain('winter hub settings set default_urgency');
+          expect(hints.textContent).toContain('winter hub urgency position');
         }
         expectNoOverflow(root, 'admin-urgency-detail', width);
         expectNoOverflow(root, 'admin-urgency-cli', width);
@@ -403,7 +406,7 @@ describe('Setup config surfaces shell sweep (web:shell-sweep)', () => {
       width,
       (root) => {
         for (const id of WRITE_IDS) expect(has(root, id), id).toBe(false);
-        expect(root.querySelector('[data-testid="sec-cli"]')?.textContent).toContain(CLI);
+        expect(root.querySelector('[data-testid="sec-cli"]')?.textContent).toContain(CLI.command);
         expectNoOverflow(root, 'sec-detail', width);
         expectNoOverflow(root, 'sec-cli', width);
       },

@@ -155,7 +155,7 @@
             <div class="sd-escalation">
               <b>escalated · {{ e.cause }}</b> <span class="dim">{{ when(e.recorded_at) }}</span>
               @if (e.detail) {
-                <div class="dim">{{ e.detail }}</div>
+                <div class="dim sd-escalation-detail">{{ e.detail }}</div>
               }
             </div>
           }

@@ -3,6 +3,7 @@ import { formatAbsolute, settingValueText } from 'fleet/core';
 
 import { fallbackSpec, HUB_SETTING_GROUPS, settingSpec, type SettingSpec, type SettingUnit } from './hub-settings-catalog.model';
 import type { HubSettingRow } from './hub-settings.domain';
+import { type CommandTarget, hubCommand, placeholder, UNKNOWN_TARGET } from '../../core/hub-command.model';
 
 /** What the operator holds for one key: the control's text, the unit it is typed in, and whether the key goes back
  * to its default on save. A boolean is `'true'`/`'false'`, a set is its members joined by `,`. */
@@ -67,8 +68,14 @@ function wholeUnits(text: string, unit: number, base: string): number | { error:
   return Number(sign === '-' ? -magnitude : magnitude);
 }
 
+/** How to set a value the board cannot hold exactly. */
+function tooLarge(key: string, target: CommandTarget): string {
+  const hint = hubCommand('', ['admin', 'settings', 'set', key, placeholder('value')], target, { hubWide: true });
+  return ['Too large for the board. Set the exact value with:', hint.command, ...hint.needs].join(' ');
+}
+
 /** The value a draft sends, or why it cannot be sent. */
-export function parseDraft(spec: SettingSpec, draft: SettingDraft, current: unknown): ParsedDraft {
+export function parseDraft(spec: SettingSpec, draft: SettingDraft, current: unknown, target: CommandTarget = UNKNOWN_TARGET): ParsedDraft {
   const kind = spec.kind;
   const text = draft.text.trim();
   switch (kind.type) {
@@ -86,7 +93,7 @@ export function parseDraft(spec: SettingSpec, draft: SettingDraft, current: unkn
       const product = exact ?? (kind.integer && text ? wholeUnits(text, draft.unit, kind.base) : Number(text) * draft.unit);
       if (typeof product !== 'number') return product;
       if ((kind.integer && Math.abs(product) > Number.MAX_SAFE_INTEGER) || (text === '' && outsideBoardPrecision(spec, current))) {
-        return { error: `Too large for the board. Use blizzard hub admin settings set ${spec.key} with the exact value.` };
+        return { error: tooLarge(spec.key, target) };
       }
       if (exact !== undefined) return { value: exact };
       if (text === '' || !Number.isFinite(product)) return { error: 'Enter a number.' };
@@ -168,11 +175,11 @@ export function openSpec(spec: SettingSpec, value: unknown): SettingSpec {
   return { ...spec, kind: { ...kind, choices } };
 }
 
-function fieldOf(catalogSpec: SettingSpec, row: HubSettingRow, edited: SettingDraft | undefined, unit: number | undefined): SettingFieldVm {
+function fieldOf(catalogSpec: SettingSpec, row: HubSettingRow, edited: SettingDraft | undefined, unit: number | undefined, target?: CommandTarget): SettingFieldVm {
   const spec = openSpec(catalogSpec, row.value);
   const draft = edited ?? draftOf(spec, row.value, unit);
   const overridden = row.source === 'entry';
-  const parsed = parseDraft(spec, draft, row.value);
+  const parsed = parseDraft(spec, draft, row.value, target);
   const kind = spec.kind;
   // Switching units on a saved integer outside board precision keeps its blank display and CLI guidance.
   // Only a replacement or an explicit reset should put that key in the write.
@@ -191,6 +198,7 @@ export function groupsOf(
   rows: readonly HubSettingRow[],
   drafts: Readonly<Record<string, SettingDraft>>,
   units: Readonly<Record<string, number>> = {},
+  target?: CommandTarget,
 ): readonly SettingGroupVm[] {
   const byKey = new Map(rows.map((r) => [r.key, r]));
   const groups: SettingGroupVm[] = HUB_SETTING_GROUPS.map((g) => ({
@@ -199,10 +207,10 @@ export function groupsOf(
     intro: g.intro,
     fields: g.settings.flatMap((spec) => {
       const row = byKey.get(spec.key);
-      return row ? [fieldOf(spec, row, drafts[spec.key], units[spec.key])] : [];
+      return row ? [fieldOf(spec, row, drafts[spec.key], units[spec.key], target)] : [];
     }),
   }));
-  const other = rows.filter((r) => !settingSpec(r.key)).map((r) => fieldOf(fallbackSpec(r.key), r, drafts[r.key], units[r.key]));
+  const other = rows.filter((r) => !settingSpec(r.key)).map((r) => fieldOf(fallbackSpec(r.key), r, drafts[r.key], units[r.key], target));
   if (other.length) groups.push({ id: 'other', title: 'Other', intro: 'Settings this page does not describe yet, edited as raw JSON values.', fields: other });
   return groups.filter((g) => g.fields.length > 0);
 }

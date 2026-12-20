@@ -13,6 +13,7 @@ export {
   injectHubChunkDetailQuery,
   injectHubChunkWorkItemsQuery,
 } from '../lib/chunk/chunk-page/chunk-detail.query';
+export { inspectHintsOf } from '../lib/chunk/chunk-page/chunk-inspect.model';
 export { injectChunkUrlSelection } from '../lib/chunk/chunk-page/chunk-url-selection';
 export { type ChunkPageActions, provideChunkPageDaemon } from '../lib/chunk/chunk-page/chunk-page-daemon';
 export {

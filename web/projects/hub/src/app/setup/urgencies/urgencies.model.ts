@@ -1,7 +1,8 @@
 import type { Urgency } from 'fleet/core';
 import type { KitChipOption } from 'fleet/kit/chips';
 import { filterByLifecycle, type LifecycleFilter } from '../config-filter.model';
-import type { CliHint } from '../config-cli.model';
+import type { CommandHint } from 'fleet/core';
+import { type CommandTarget, hubCommand, placeholder } from '../../core/hub-command.model';
 import type { ConfigFieldView } from '../config-field-tree.model';
 import { URGENCY_ICON_MAX_BYTES, type UrgencyDraft } from './urgency.domain';
 import { URGENCY_COLORS } from './urgency.translate';
@@ -39,11 +40,14 @@ export function urgencyOptions(records: readonly Urgency[]): readonly KitChipOpt
 }
 
 /** The commands a phone shows beside the list for the writes it cannot make there. */
-export const URGENCY_LIST_CLI_HINTS: readonly CliHint[] = [
-  { label: 'Create:', command: 'blizzard hub urgency create <slug>' },
-  { label: 'Set default:', command: 'blizzard hub settings edit --default-urgency <slug>' },
-  { label: 'Move first:', command: 'blizzard hub urgency position <slug> --first' },
-];
+export function urgencyListCliHints(target: CommandTarget): readonly CommandHint[] {
+  const slug = placeholder('slug');
+  return [
+    hubCommand('Create:', ['urgency', 'create', slug], target),
+    hubCommand('Set default:', ['settings', 'set', 'default_urgency', slug], target),
+    hubCommand('Move first:', ['urgency', 'position', slug, '--first'], target),
+  ];
+}
 
 /** The urgency fields as the create and edit surfaces show them. */
 export const URGENCY_FIELDS: readonly ConfigFieldView<UrgencyDraft>[] = [

@@ -578,6 +578,9 @@ describe('the views under the project lens', () => {
     expect(
       desktop.el.querySelector('[data-testid="project-switcher"]')?.getAttribute('aria-label'),
     ).toBe(`Project: ${BLIZZARD.name}`);
+    expect(desktop.el.querySelector('app-side-nav-brand img')?.getAttribute('alt'), 'the product, beside a project of the old name').toBe(
+      'Winter Fleet hub',
+    );
   });
 
   it('renders the mobile glance under the lens on a phone', async () => {

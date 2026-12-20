@@ -37,8 +37,8 @@ the recorded harness owner is unknown or bound but unavailable on this runner �
 escalates a chunk in place elsewhere; the index read is unaffected, since it serves metadata off the local ledger alone,
 never the owner's own content.
 
-Both reads have a terminal verb. `blizzard hub chunk transcript list CHUNK_ID` and `get CHUNK_ID SEGMENT_ID` read the
-hub's pair, and `blizzard runner transcript list CHUNK_ID` and `get CHUNK_ID SEGMENT_ID` read the runner's, through the
+Both reads have a terminal verb. `winter hub chunk transcript list CHUNK_ID` and `get CHUNK_ID SEGMENT_ID` read the
+hub's pair, and `winter runner transcript list CHUNK_ID` and `get CHUNK_ID SEGMENT_ID` read the runner's, through the
 running host. Each `list` prints one line per segment with its id first; each `get` prints the segment's turns the way
 the board's Transcripts tab shows them — a time and kind per turn, a tool call's name, input and output, a subagent's
 turns indented under the call that spawned it, a redacted thinking turn marked redacted — with a late result folded onto
@@ -106,8 +106,8 @@ resume, and a rerun costs at worst a duplicate turn range the hub's natural key 
 
 ## Reship
 
-Take the segment id from `blizzard runner transcript list CHUNK_ID` (the host up) or
-`blizzard hub chunk transcript
+Take the segment id from `winter runner transcript list CHUNK_ID` (the host up) or
+`winter hub chunk transcript
 list CHUNK_ID`: the hub and the runner name a segment by the same id.
 
 `transcript reship SEGMENT_ID` re-sends a shipped segment the hub holds in an outgrown form — most often one an older,

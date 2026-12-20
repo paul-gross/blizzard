@@ -72,7 +72,7 @@ The tenant's urgency set and default are managed under **Setup → Urgencies**. 
 routine edit dialog and the cadence chore edit dialog also offer urgency choices. Their defaults and how urgency affects
 a runner's next claim are described in [urgencies.md](./urgencies.md#on-the-board).
 
-What a runner reaches for next is read through the CLI's `blizzard hub runner next`; the walk behind it is explained in
+What a runner reaches for next is read through the CLI's `winter hub runner next`; the walk behind it is explained in
 [urgencies.md](./urgencies.md#a-runners-next-claim).
 
 ## Work item titles
@@ -197,8 +197,7 @@ marker.
 **Cadences** lists the cadences at `/gardening/cadences`, or the project's at `/p/{project}/gardening/cadences`. A row
 names the cadence, with an `attention` badge counting what stops its errands, and below it the cadence's slug and short
 id. A retired cadence reads `retired`. The board reads cadences and edits them; it does not create them or add chores to
-them, which `blizzard hub cadence create` and `blizzard hub cadence chore add` do
-([cadences.md](./cadences.md#the-cli)).
+them, which `winter hub cadence create` and `winter hub cadence chore add` do ([cadences.md](./cadences.md#the-cli)).
 
 Selecting a cadence opens its detail at `/gardening/cadences/{project}/{slug}`, or
 `/p/{project}/gardening/cadences/{slug}`: whether it is enabled or retired, its rhythm — its cron and zone, then its
@@ -219,7 +218,7 @@ made against a scope someone else has since changed is refused and says so rathe
 A routine's detail shows its graph, linked, and its default urgency, and edits both in one dialog opened from **Edit**;
 it also retires and re-enables the routine. Each carries the revision the detail read when the edit or the confirmation
 opened, so one made against a routine someone else has since changed is refused and says so rather than overwriting it.
-A routine the hub serves no revision for offers no edit. Routines are created through `blizzard hub routine create`, not
+A routine the hub serves no revision for offers no edit. Routines are created through `winter hub routine create`, not
 on the board. The board's dialogs close through **Cancel** or Escape; a click outside one leaves it open, so a half-made
 edit is not lost.
 

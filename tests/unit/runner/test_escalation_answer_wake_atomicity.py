@@ -204,7 +204,7 @@ def test_retries_exhausted_buffers_its_escalation_inside_the_closure(tmp_path: P
     payload = _assert_one_escalating_closure(store, calls)
     assert payload["cause"] == "retries-exhausted"
     assert "--resume sess-a" in str(payload["takeover_command"])
-    assert payload["wrapped_takeover_command"] == "blizzard runner takeover ch_1 --dir /tmp/runner-dir --runner r1"
+    assert payload["wrapped_takeover_command"] == "winter runner takeover ch_1 --dir /tmp/runner-dir --runner r1"
 
 
 def test_the_escalating_write_ships_the_takeover_command_under_the_registered_name(

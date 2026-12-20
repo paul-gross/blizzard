@@ -249,7 +249,7 @@ def test_a_scaffold_round_trips_through_load(tmp_path: Path) -> None:
     assert no_token.startswith(f"has no hub token: set it with `blizzard runner token set --runner {entry.name}`")
     assert "BZ_HUB_TOKEN" not in no_token
     assert "[hub_tokens]" not in no_token
-    assert "`blizzard hub runner enroll <id>`" in no_token
+    assert "`winter hub runner enroll <id> --hub-url https://hub.example`" in no_token
 
 
 @pytest.mark.usefixtures("clean_seeds")

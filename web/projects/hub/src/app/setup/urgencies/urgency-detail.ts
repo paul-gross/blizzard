@@ -6,6 +6,7 @@ import { asyncState, errorMessage, injectPendingMutationVariables, isPendingFor,
 import { createRefusalState, submitForm, type EditBaseline } from 'fleet/forms';
 import { ViewportService } from 'fleet/viewport';
 import { map } from 'rxjs';
+import { injectCommandTarget } from '../../core/auth/command-target';
 import { hasPermission, injectMeQuery } from '../../core/auth/me.query';
 import { injectDomainUrgenciesQuery } from '../../core/urgencies.query';
 import { EMPTY_URGENCY_DRAFT, type UrgencyDraft } from './urgency.domain';
@@ -76,7 +77,8 @@ export class UrgencyDetail {
   protected readonly changes = computed(() => revisionRows(this.history.data()));
   protected readonly changesState = computed(() => asyncState(this.history, this.changes().length === 0));
   protected readonly lastChange = computed(() => lastChange(this.history.data()));
-  protected readonly cli = computed(() => urgencyCliCommand(this.viewport.mode(), this.query.data()));
+  private readonly commandTarget = injectCommandTarget();
+  protected readonly cli = computed(() => urgencyCliCommand(this.viewport.mode(), this.query.data(), this.commandTarget()));
   protected onMakeDefault(): void {
     const record = this.query.data(); const settings = this.settings.data();
     if (!this.canMakeDefault() || this.defaultBusy() || !record || !settings) return;

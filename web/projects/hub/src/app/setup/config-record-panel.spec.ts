@@ -1,3 +1,4 @@
+import type { CommandHint } from 'fleet/core';
 import { Component, provideZonelessChangeDetection } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
@@ -60,7 +61,7 @@ describe('ConfigRecordPanel', () => {
 
   async function mount(
     vm: ConfigRecordVm | null,
-    extra: { cliCommand?: string | null; state?: 'ready' | 'empty'; actions?: ConfigActionsVm | null } = {},
+    extra: { cliCommand?: readonly CommandHint[] | null; state?: 'ready' | 'empty'; actions?: ConfigActionsVm | null } = {},
   ) {
     await TestBed.configureTestingModule({
       imports: [ConfigRecordPanel],
@@ -133,8 +134,10 @@ describe('ConfigRecordPanel', () => {
   it('shows the CLI command only when given one', async () => {
     expect((await mount(SECRET)).querySelector('[data-testid="sec-cli"]')).toBeNull();
     TestBed.resetTestingModule();
-    const el = await mount(SECRET, { cliCommand: 'blizzard hub secret set gh-blizzard' });
-    expect(el.querySelector('[data-testid="sec-cli"]')?.textContent).toContain('blizzard hub secret set gh-blizzard');
+    const el = await mount(SECRET, {
+      cliCommand: [{ label: 'Change it with', command: 'winter hub secret set gh-blizzard', runnable: true, needs: [] }],
+    });
+    expect(el.querySelector('[data-testid="sec-cli"]')?.textContent).toContain('winter hub secret set gh-blizzard');
   });
 
   it('offers the write controls it is given', async () => {

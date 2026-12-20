@@ -48,7 +48,7 @@ test.describe('at fresh-tenant', () => {
 
       const refused = await runnerHost.cli(['init', '--tenant', tenant.id]);
       expect(refused.code, refused.stdout).not.toBe(0);
-      expect(refused.stdout + refused.stderr).toContain(`blizzard hub runner reinstate ${runner.id}`);
+      expect(refused.stdout + refused.stderr).toContain(`winter hub runner reinstate ${runner.id}`);
       expect(runnerHost.hubTokens()).toEqual(held);
       // The list leaves a retired runner out, so any runner it shows is one init added.
       expect(await runnerIds(api)).toEqual([]);

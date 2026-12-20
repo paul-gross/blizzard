@@ -7,3 +7,8 @@
   padding: 6px;
   margin-bottom: var(--chunk-human-section-after, 8px);
 }
+/* A detail may end in commands, each on its own line to paste. */
+.detail {
+  display: block;
+  white-space: pre-line;
+}

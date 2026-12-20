@@ -40,3 +40,5 @@ class MeResponse(WireModel):
     tenants: list[MeTenant] = []
     #: Whether the caller is a hub administrator.
     hub_admin: bool = False
+    #: The hub's own ``public_url``, without credentials — the address a client reaches it at. ``None`` when unset.
+    public_url: str | None = None

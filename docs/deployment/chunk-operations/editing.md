@@ -6,11 +6,11 @@ PATCH can carry any of `graph_id`, `default_model`, `default_effort`, `default_h
 `intended_migration`, and `urgency`, all-or-nothing — the urgency with its own, wider window ([Urgency](#urgency)): a
 supplied field outside its own editable window refuses the whole request — a 409 naming the field, except the
 already-moved refusal, which names the chunk and points at migration — and nothing is applied. The CLI client is
-`blizzard hub chunk set`, which requires at least one option.
+`winter hub chunk set`, which requires at least one option.
 
 ## Re-pinning the graph
 
-`blizzard hub chunk set --graph <graph-id>` re-pins the graph; the board's graph view is read-only, so re-pinning is the
+`winter hub chunk set --graph <graph-id>` re-pins the graph; the board's graph view is read-only, so re-pinning is the
 CLI's alone. `--graph`, like `PATCH graph_id`, resolves a graph id only — never a name, unlike migration's `--to-graph`.
 Naming the chunk's current pin is a no-op, even when that graph has since retired, so any defaults sent with it still
 apply. The edit also requires that the chunk has never moved, and unclaimed and never-moved are not the same thing: a
@@ -25,7 +25,7 @@ When the window has closed, reach for the operations built for it: moving a chun
 
 ## Default model, effort, and harnesses
 
-`blizzard hub chunk set` takes `--default-model` and `--default-harnesses` repeatably — both order-significant — plus
+`winter hub chunk set` takes `--default-model` and `--default-harnesses` repeatably — both order-significant — plus
 `--default-effort`. `default_model` and `default_harnesses` are prioritized preference lists resolved at session mint,
 harness-primary/model-inner ([worker-spawn.md](../worker-spawn.md) owns that resolution order); `default_effort` is a
 single value. The entry vocabulary — `blizzard:` tier aliases or harness-native names for model, harness ids for
@@ -49,8 +49,8 @@ the detail payload's `default_model`/`default_effort`/`default_harnesses` fields
 Set the number of environments a chunk wants with a positive integer, while it is unclaimed:
 
 ```sh
-blizzard hub chunk set <chunk-id> --environments-wanted 3
-blizzard hub chunk get <chunk-id>
+winter hub chunk set <chunk-id> --environments-wanted 3
+winter hub chunk get <chunk-id>
 ```
 
 The equivalent PATCH field is `environments_wanted`; it accepts integers from 1 through 2,147,483,647. Values outside
@@ -60,7 +60,7 @@ response and chunk detail report the demand, as do the chunk list and queue entr
 
 ## Urgency
 
-`blizzard hub chunk set --urgency <urgency>`, or `urgency` on the PATCH, sets the chunk's [urgency](../urgencies.md), by
+`winter hub chunk set --urgency <urgency>`, or `urgency` on the PATCH, sets the chunk's [urgency](../urgencies.md), by
 id or slug. Its window is wider than the build properties': any chunk not yet `done` or `stopped` takes it, claimed or
 not, and a finished one refuses 409. An urgency naming none is refused `422 urgency_unknown`, a retired one
 `422 urgency_retired`, and an explicit `null` `422`, since a chunk always carries an urgency.

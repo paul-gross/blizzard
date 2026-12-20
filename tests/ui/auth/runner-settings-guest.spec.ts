@@ -9,7 +9,7 @@ test.use({ isolation: 'fresh-hub', runnerStarted: false });
 
 const SUPERUSER = 'superuser@blizzard.test';
 const NAME = 'runner-guest';
-const TITLE = /blizzard runner/;
+const TITLE = /Winter Fleet runner/;
 
 /** A runner the operator minted at the hub, adopted by a host that is booted under a guest floor and registered. */
 async function adopt(host: RunnerHost): Promise<void> {

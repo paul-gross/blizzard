@@ -2,6 +2,7 @@ import { InjectionToken, type Provider, type Signal } from '@angular/core';
 
 import type { ChunkControl } from '../chunk-detail/chunk-control';
 import type { AwaitingHumanFormActions } from '../awaiting-human/awaiting-human.domain';
+import type { CommandHint } from '../../core/command-hint/command-hint.domain';
 import type { DaemonTarget } from '../../core/daemon-target/daemon-target';
 
 /**
@@ -52,6 +53,8 @@ export interface ChunkPageDaemon {
   /** The operator-action port's factory, called from the page's injection context;
    * absent renders the page read-only. */
   readonly actions?: () => ChunkPageActions;
+  /** The command that reads the same chunk outside the page, offered when the page cannot load it. */
+  readonly inspectCommand?: (chunkId: string) => CommandHint;
   /** A project's swatch color by project id, or `null` when unknown — absent where the
    * daemon holds no projects list, so the header draws the project name alone. */
   readonly projectColor?: (projectId: string) => string | null;

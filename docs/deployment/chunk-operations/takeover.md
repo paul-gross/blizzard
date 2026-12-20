@@ -1,6 +1,6 @@
 # Taking over a parked session
 
-`blizzard runner takeover <chunk_id> [--force]` continues a parked chunk's worker session interactively in your own
+`winter runner takeover <chunk_id> [--force]` continues a parked chunk's worker session interactively in your own
 terminal.
 
 ## Running the verb
@@ -46,27 +46,27 @@ cleanly.
 ## Handing the chunk back
 
 Once you have worked a needs_human chunk, end the session and hand the chunk back to its runner with
-`blizzard runner requeue <chunk_id>`: one more try at its current node, with its retry budget carried over. Add
+`winter runner requeue <chunk_id>`: one more try at its current node, with its retry budget carried over. Add
 `--note <text>` to tell the next session what you changed or decided. The note reaches every later session on the chunk
 as a `requeue` note, recorded under the runner's name ([control-verbs.md](../control-verbs.md#notes-to-later-sessions)).
 
 ## A stranded takeover
 
-A client that dies mid-session (a dropped SSH connection) can leave its takeover open, and `blizzard runner requeue` is
-refused while one is. End it with `blizzard runner takeover <chunk> --end`: it finds the chunk's open takeover, closes
-it, and starts no session. After that the loop may touch the chunk's session again, and requeue is no longer refused for
-a takeover. With nothing open it says so and exits 0, so it is safe to repeat. `--end` and `--force` are mutually
-exclusive. `blizzard runner status` lists every open takeover.
+A client that dies mid-session (a dropped SSH connection) can leave its takeover open, and `winter runner requeue` is
+refused while one is. End it with `winter runner takeover <chunk> --end`: it finds the chunk's open takeover, closes it,
+and starts no session. After that the loop may touch the chunk's session again, and requeue is no longer refused for a
+takeover. With nothing open it says so and exits 0, so it is safe to repeat. `--end` and `--force` are mutually
+exclusive. `winter runner status` lists every open takeover.
 
-A runner crash during `blizzard runner takeover --force` can cut the entry short, after the runner recorded it but
-before it handed you the session. On restart the runner finishes what the entry began, killing the displaced worker, and
-ends that takeover. Enter again; the retry is admitted as a fresh entry. A takeover you were already in is left open.
+A runner crash during `winter runner takeover --force` can cut the entry short, after the runner recorded it but before
+it handed you the session. On restart the runner finishes what the entry began, killing the displaced worker, and ends
+that takeover. Enter again; the retry is admitted as a fresh entry. A takeover you were already in is left open.
 
 ## The verb versus the raw resume string
 
 For a runner-composed escalation the takeover verb, not the escalation record's raw resume string, is the supported way
-in; `blizzard runner status` prints the wrapped verb as a `takeover:` line above the raw `resume:` string, and the
-runner panel's chunk dock shows it as the primary command with a Copy button. The raw string resumes the transcript with
+in; `winter runner status` prints the wrapped verb as a `takeover:` line above the raw `resume:` string, and the runner
+panel's chunk dock shows it as the primary command with a Copy button. The raw string resumes the transcript with
 neither the permission mode nor the identity env: it runs at the harness's interactive permission default, and its
 `winter runner` verbs cannot reach the runner — read and edit only. The board renders the wrapped verb as the primary
 copyable command; the raw string is demoted to a collapsed unwrapped-fallback disclosure, present only when the
@@ -77,7 +77,7 @@ cause, followed by its short detail. A hub-authored cause (`bounce-cap`, `migrat
 `hub-action-missing`, `hub-action-stuck`, `unroutable-outcome`, `escalate-choice`) never names a worker. An
 `escalate-choice` escalation, written for a worker's taken choice and a gate's resolved choice alike, says only that a
 choice escalated the chunk, with any assets the node's step produced on the chunk beside it. An escalation with no
-recorded cause reads as a neutral "Escalated" naming no actor. `blizzard runner
+recorded cause reads as a neutral "Escalated" naming no actor. `winter runner
 status` prints, beneath a
 `no-acceptable-harness` escalation, each harness's id, availability, and health cause.
 

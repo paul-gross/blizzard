@@ -1,11 +1,11 @@
 import type { UrgencyIconDataUrlState } from '../../core/urgency-icon.query';
-import { openWord, type Urgency } from 'fleet/core';
+import { type CommandHint, openWord, type Urgency } from 'fleet/core';
 import type { ViewportMode } from 'fleet/viewport';
 import { configActions, type ConfigActionsVm } from '../config-actions.model';
 import type { UrgencyDraft } from './urgency.domain';
 import type { ConfigRecordVm } from '../config-record-panel';
-import type { CliHint } from '../config-cli.model';
 import type { UrgencyLifecycleVars } from './urgencies.mutations';
+import { type CommandTarget, hubCommand, placeholder } from '../../core/hub-command.model';
 import { activeDefaultUrgency } from '../../core/urgency-default.domain';
 
 export function urgencyRecordVm(urgency: Urgency | undefined): ConfigRecordVm | null {
@@ -49,16 +49,19 @@ export function urgencyDestinations(records: readonly Urgency[], urgencyId: stri
  * The commands a phone shows for the shown urgency's actions, or `null` off a phone or with no record. Retire names a
  * destination when the hub refuses a retire that names none for open chunks.
  */
-export function urgencyCliCommand(mode: ViewportMode, urgency: Urgency | undefined): readonly CliHint[] | null {
+export function urgencyCliCommand(
+  mode: ViewportMode, urgency: Urgency | undefined, target: CommandTarget,
+): readonly CommandHint[] | null {
   if (mode !== 'mobile' || !urgency) return null;
-  const edit = { label: 'Edit:', command: `blizzard hub urgency edit ${urgency.slug} --name "New name"` };
-  if (urgency.retired) return [edit, { label: 'Enable:', command: `blizzard hub urgency enable ${urgency.slug}` }];
+  const { slug } = urgency;
+  const edit = hubCommand('Edit:', ['urgency', 'edit', slug, '--name', placeholder('name')], target);
+  if (urgency.retired) return [edit, hubCommand('Enable:', ['urgency', 'enable', slug], target)];
   const moving = urgency.retireRefusal === 'in_use' || urgency.retireRefusal === 'move_refused';
   return [
     edit,
-    { label: 'Retire:', command: `blizzard hub urgency retire ${urgency.slug}${moving ? ' --move-to <slug>' : ''}` },
-    { label: 'Set default:', command: `blizzard hub settings edit --default-urgency ${urgency.slug}` },
-    { label: 'Move first:', command: `blizzard hub urgency position ${urgency.slug} --first` },
+    hubCommand('Retire:', ['urgency', 'retire', slug, ...(moving ? ['--move-to', placeholder('slug')] : [])], target),
+    hubCommand('Set default:', ['settings', 'set', 'default_urgency', slug], target),
+    hubCommand('Move first:', ['urgency', 'position', slug, '--first'], target),
   ];
 }
 

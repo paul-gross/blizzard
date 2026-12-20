@@ -28,7 +28,7 @@ reports as verified — one that lets its users claim an address they do not own
 for someone else, sign in as another person's account, or claim the superuser. The key is refused on a `github` entry
 and must be a boolean.
 
-`blizzard hub rotate-signing-key` mints a fresh current IdP signing key, demoting the old to previous; runners re-fetch
+`winter hub rotate-signing-key` mints a fresh current IdP signing key, demoting the old to previous; runners re-fetch
 JWKS on an unknown `kid`, no restart needed; under oauth the verb takes `hub-admin:grant`, a hub administrator's
 permission, and needs a logged-in session.
 
@@ -61,12 +61,12 @@ same check, with the same codes.
 
 ## CLI sessions
 
-`blizzard hub login` opens a browser to the hub's own authorize endpoint (PKCE, an ephemeral 127.0.0.1 loopback
-redirect) so login completes at the hub, storing the session token locally; `--paste` swaps in a paste-code fallback for
-a headless or remote shell with no reachable loopback listener. `blizzard hub logout` deletes the local session and
-revokes it at the hub, so a leaked token stops resolving. The revocation also ends every event stream
-(`GET /api/events/stream`) opened under that session, in every tenant; the same person's other sessions keep streaming,
-and a reconnect with the revoked session is refused with `401`.
+`winter hub login` opens a browser to the hub's own authorize endpoint (PKCE, an ephemeral 127.0.0.1 loopback redirect)
+so login completes at the hub, storing the session token locally; `--paste` swaps in a paste-code fallback for a
+headless or remote shell with no reachable loopback listener. `winter hub logout` deletes the local session and revokes
+it at the hub, so a leaked token stops resolving. The revocation also ends every event stream (`GET /api/events/stream`)
+opened under that session, in every tenant; the same person's other sessions keep streaming, and a reconnect with the
+revoked session is refused with `401`.
 
 ## Roles
 
@@ -76,7 +76,7 @@ to no tenant holds nothing beyond the public self routes (`GET /api/me`, login, 
 guest reads the tenant's fleet and mutates nothing; reading a chunk's stored transcript segments takes
 `transcript:read`, held at contributor and above, since a transcript carries everything a worker saw.
 
-A tenant's admin changes its members' roles with `blizzard hub member grant <user_id> <role>`
+A tenant's admin changes its members' roles with `winter hub member grant <user_id> <role>`
 (`PUT /api/members/{user_id}`, gated on `user:manage`), or on the board's Settings → Members page, listed only for a
 caller holding `user:manage` on a hub with a login configured. Nobody changes their own role, and the tenant's last
 admin keeps theirs. Above every tenant, a hub administrator holds the four hub-level permissions

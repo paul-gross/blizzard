@@ -1,14 +1,14 @@
 # Configuration documents
 
 A configuration document declares forges, credentials, work sources, repositories, projects, urgencies, the tenant's
-settings, scopes, routines, and cadences in one YAML, JSON, or TOML file. `blizzard hub config apply` reconciles the
-hub's stored records to it in a single transaction, and `blizzard hub config export` writes the current records back out
-as a document.
+settings, scopes, routines, and cadences in one YAML, JSON, or TOML file. `winter hub config apply` reconciles the hub's
+stored records to it in a single transaction, and `winter hub config export` writes the current records back out as a
+document.
 
 ```bash
-blizzard hub config apply config.yaml --dry-run
-blizzard hub config apply config.yaml
-blizzard hub config export --format json > config.json
+winter hub config apply config.yaml --dry-run
+winter hub config apply config.yaml
+winter hub config export --format json > config.json
 ```
 
 This is a **tenant** document: its `settings` section sets the tenant default urgency, not hub-wide operational
@@ -101,7 +101,7 @@ carries the fields its own record takes, so [work sources](./work-sources.md), [
 Schema, `/api/config/schema/forges` serves forge entries, and `/api/config/schema/credentials` credential entries — each
 at `?version=3`, the default; any other version is refused `config_version_retired`. An unknown field is refused.
 `secrets` lists secret names that must already exist and be active; a document never carries a secret's value, so set
-one first with `blizzard hub secret create`. [Credentials](#credentials) are declared under `credentials`, and
+one first with `winter hub secret create`. [Credentials](#credentials) are declared under `credentials`, and
 [credentials.md](./credentials.md) owns the credential record.
 
 A scope entry is keyed by its `slug`, and so is a routine entry, which must state it; a routine's `name` is its editable
@@ -166,7 +166,7 @@ An urgency entry is keyed by its `slug` and carries the fields [urgencies.md](./
 as its `media_type` and its bytes in base64 `data`. One the tenant does not hold is created at the least urgent end, in
 document order; one it holds is edited in the fields the entry states, and `null` on `emoji` or `icon` clears the mark.
 An entry naming a retired urgency is refused `422 urgency_retired` rather than enabled: enabling an urgency is
-`blizzard hub urgency enable`. A stated `urgency_order` is the whole live order, most urgent first, naming every urgency
+`winter hub urgency enable`. A stated `urgency_order` is the whole live order, most urgent first, naming every urgency
 live once the apply has run exactly once, else it is refused `422 urgency_order_incomplete`; left out, the order stands.
 A stated `settings.default_urgency` sets the tenant's default. An order or default naming an urgency neither stored nor
 declared is refused `422 urgency_unknown`, and one naming a retired urgency `422 urgency_retired`. An apply never

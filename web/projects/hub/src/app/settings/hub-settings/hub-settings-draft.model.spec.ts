@@ -30,6 +30,14 @@ describe('units and text', () => {
 });
 
 describe('parseDraft', () => {
+  it('names the command, and its hub, that sets a value too large for the board', () => {
+    const target = { hubUrl: 'https://hub.example.invalid', tenantId: 'ten_a' };
+    expect(parseDraft(spec('action_pass_seconds'), draft('9007199254740993'), 60, target)).toEqual({
+      error: expect.stringContaining('winter hub admin settings set action_pass_seconds <value> --hub-url https://hub.example.invalid'),
+    });
+    expect(parseDraft(spec('action_pass_seconds'), draft('9007199254740993'), 60)).toEqual({ error: expect.stringContaining('public_url') });
+  });
+
   const draft = (text: string, unit = 1): SettingDraft => ({ text, unit, reset: false });
 
   it('scales decimal minutes exactly before checking the whole seconds sent on save', () => {
@@ -48,7 +56,7 @@ describe('parseDraft', () => {
     const saved = row(key, 60);
     for (const edit of [draft('9007199254740993'), draft('150119987579017', 60), draft('1e400')]) {
       const field = fieldOf(saved, edit);
-      expect(field.parsed).toEqual({ error: expect.stringContaining(`blizzard hub admin settings set ${key}`) });
+      expect(field.parsed).toEqual({ error: expect.stringContaining(`winter hub admin settings set ${key}`) });
       expect(writeOf([field])).toBeNull();
     }
     expect(parseDraft(spec(key), draft('9007199254740991'), 60)).toEqual({ value: Number.MAX_SAFE_INTEGER });

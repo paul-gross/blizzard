@@ -1,6 +1,6 @@
-<header class="mt-appbar" [attr.data-testid]="testid()" [attr.aria-label]="label()">
+<header class="mt-appbar" [attr.data-testid]="testid()" [attr.aria-label]="name()">
   <fleet-brand-mark [size]="22" />
-  <span class="word">blizzard</span>
+  <span class="word">winter <small>{{ productRole() }}</small></span>
   <ng-content select="[fleetMobileTitle]" />
   <span class="spacer"></span>
   <ng-content select="[fleetMobileStatus]" />

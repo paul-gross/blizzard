@@ -5,6 +5,7 @@ import { type ChunkArtifact as ArtifactModel } from 'fleet/chunk-detail';
 import { injectHubChunkDetailQuery } from 'fleet/chunk-page';
 import { asyncState, compactRef } from 'fleet/core';
 
+import { injectInspectHints } from '../inspect-command';
 import { ArtifactView } from './artifact-view';
 import { artifactByKey } from './artifact-page.model';
 
@@ -53,4 +54,6 @@ export class ArtifactPage {
    * slow read (`loading`) and not a fault (`error`) — an operator following a
    * stale shared URL deserves to be told which. */
   protected readonly state = computed(() => asyncState(this.detailQuery, this.artifact() === undefined));
+
+  protected readonly inspectHints = injectInspectHints(this.state, this.chunkId);
 }

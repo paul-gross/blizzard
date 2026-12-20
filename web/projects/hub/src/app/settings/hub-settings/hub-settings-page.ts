@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, signal } from '@angular/core';
 import { asyncState } from 'fleet/core';
+import { injectCommandTarget } from '../../core/auth/command-target';
 import { injectMeQuery } from '../../core/auth/me.query';
 import { injectNavAccess } from '../../core/auth/nav-access';
 import { editBaseOf, groupsOf, hasUnsaved, withDraft, saveOf, withoutError, type SettingDraft } from './hub-settings-draft.model';
@@ -14,6 +15,7 @@ import { HubSettingsView } from './hub-settings-view';
   host: { '(window:beforeunload)': 'onBeforeUnload($event)' } })
 export class HubSettingsPage {
   protected readonly me = injectMeQuery();
+  private readonly commandTarget = injectCommandTarget();
   private readonly access = injectNavAccess();
   protected readonly allowed = computed(() => this.access().hubSettings);
   protected readonly settings = injectHubSettingsQuery(() => this.allowed());
@@ -35,7 +37,7 @@ export class HubSettingsPage {
   private readonly base = computed(() => editBaseOf(this.captured(), this.settings.data()));
   protected readonly fieldErrors = signal<Readonly<Record<string, string>>>({});
   protected readonly formError = signal<string | null>(null);
-  protected readonly groups = computed(() => groupsOf(this.base()?.settings ?? [], this.drafts(), this.units()));
+  protected readonly groups = computed(() => groupsOf(this.base()?.settings ?? [], this.drafts(), this.units(), this.commandTarget()));
   private readonly dirty = computed(() => hasUnsaved(this.groups()));
 
   protected onDraft(key: string, draft: SettingDraft): void {

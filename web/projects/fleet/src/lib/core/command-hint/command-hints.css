@@ -1,0 +1,29 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+.hints {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  font-size: var(--fs-sm);
+}
+.command {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+}
+code {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.unknown {
+  user-select: none;
+}
+.need {
+  margin: 0;
+  color: var(--c-meta);
+}

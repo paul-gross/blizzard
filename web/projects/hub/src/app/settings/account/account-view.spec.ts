@@ -14,6 +14,7 @@ const ME: Session = {
   permissions: ['fleet:view', 'user:manage'],
   tenants: [ACME, GLOBEX],
   tenant_resolved: true,
+  public_url: 'https://hub.example.invalid',
 };
 
 describe('AccountView', () => {

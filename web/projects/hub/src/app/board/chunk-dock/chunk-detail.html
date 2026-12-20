@@ -30,4 +30,7 @@
       />
     }
   </fleet-kit-async-state>
+  @if (inspectHints(); as hints) {
+    <fleet-command-hints [hints]="hints" testid="chunk-detail-error-cli" />
+  }
 }

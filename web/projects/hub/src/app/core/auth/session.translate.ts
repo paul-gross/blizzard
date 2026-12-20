@@ -46,5 +46,7 @@ export function fromMeResponse(wire: MeResponse): Session {
     permissions: permissionsOf(wire.permissions),
     tenants: (wire.tenants ?? []).map(fromMeTenant),
     tenant_resolved: wire.role !== null,
+    // A hub of an earlier release does not send it.
+    public_url: wire.public_url ?? null,
   };
 }

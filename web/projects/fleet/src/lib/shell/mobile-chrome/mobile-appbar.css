@@ -15,11 +15,19 @@ fleet-brand-mark {
   flex: none;
 }
 .word {
+  display: flex;
   flex: none;
+  flex-direction: column;
+  line-height: 1.15;
   color: var(--c-name);
   font-size: var(--fs-md);
   font-weight: 700;
   letter-spacing: 0.06em;
+}
+.word small {
+  font-weight: 400;
+  color: var(--c-meta);
+  font-size: var(--fs-sm);
 }
 .spacer {
   flex: 1;

@@ -27,13 +27,13 @@ def test_an_escalated_chunk_prints_cause_detail_and_the_wrapped_command() -> Non
             "cause": "retries-exhausted",
             "detail": "build failed 3 times",
             "takeover_command": "cd /ws && claude --resume s",
-            "wrapped_takeover_command": "blizzard runner takeover ch_1 --dir /r --runner r-claude",
+            "wrapped_takeover_command": "winter runner takeover ch_1 --dir /r --runner r-claude",
         }
     )
 
     assert "  escalated: retries-exhausted" in lines
     assert "    detail: build failed 3 times" in lines
-    assert "    takeover: blizzard runner takeover ch_1 --dir /r --runner r-claude" in lines
+    assert "    takeover: winter runner takeover ch_1 --dir /r --runner r-claude" in lines
     assert not any("claude --resume" in line for line in lines)
 
 

@@ -79,7 +79,7 @@ class _RunnerGroup(OperatorGroup):
 
 
 #: The live commands that also write a stopped host's store, which `winter runner` cannot reach.
-_STOPPED = frozenset(
+STOPPED_HOST_COMMANDS = frozenset(
     {"add", "retire", "tick", "token set", "prompt install", "prompt clear"}
     | {
         f"{record} {verb}"
@@ -94,7 +94,7 @@ _STOPPED = frozenset(
     lazy=_COMMANDS,
     trace_root="runner",
     local=_LOCAL,
-    stopped=_STOPPED,
+    stopped=STOPPED_HOST_COMMANDS,
     renamed={"attach": "artifact create", "pm-items": "work-items"},
     invoke_without_command=True,
 )

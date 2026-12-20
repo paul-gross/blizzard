@@ -44,7 +44,7 @@ export function deliveredSetDeltaView(
 export function runEscalationView(overrides: Partial<RunEscalationView> = {}): RunEscalationView {
   return {
     node_name: 'survey',
-    takeover_command: 'blizzard hub chunk takeover ch_1',
+    takeover_command: 'winter runner takeover ch_1',
     wrapped_takeover_command: '',
     ...overrides,
   };

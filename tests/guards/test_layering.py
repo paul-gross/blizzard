@@ -3691,6 +3691,7 @@ _ACTION_STDLIB = frozenset(
         "difflib",
         "enum",
         "functools",
+        "shlex",
         "hashlib",
         "itertools",
         "json",

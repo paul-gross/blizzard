@@ -73,7 +73,7 @@ describe('MobileTitlebar', () => {
     await fixture.whenStable();
     const el = fixture.nativeElement as HTMLElement;
 
-    expect(el.querySelector('[data-testid="mobile-titlebar"]')?.textContent).toContain('blizzard');
+    expect(el.querySelector('[data-testid="mobile-titlebar"]')?.textContent).toContain('winter hub');
     expect(el.querySelector('[data-testid="nav-board"]')).toBeNull();
     expect(el.querySelector('[data-testid="nav-graphs"]')).toBeNull();
   });

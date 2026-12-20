@@ -27,7 +27,7 @@ export function chunkEscalation(overrides: Partial<ChunkEscalationState> = {}): 
     cause: 'worker_stuck',
     detail: 'The worker asked for help and was not answered.',
     takeover_command: 'cd /work/ch_fixture && claude --resume se_fixture',
-    wrapped_takeover_command: 'blizzard runner takeover ch_fixture',
+    wrapped_takeover_command: 'winter runner takeover ch_fixture',
     ...overrides,
   };
 }

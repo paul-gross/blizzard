@@ -11715,6 +11715,10 @@ export type MeResponse = {
      * Permissions
      */
     permissions: Array<Permission>;
+    /**
+     * Public Url
+     */
+    public_url: string | null;
     role: Role | null;
     /**
      * Tenants

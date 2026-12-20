@@ -1,4 +1,4 @@
-<fleet-mobile-titlebar [live]="hubReachable()" testid="local-panel-mobile-titlebar" [menu]="shellMenu" />
+<fleet-mobile-titlebar productRole="runner" [live]="hubReachable()" testid="local-panel-mobile-titlebar" [menu]="shellMenu" />
 <fleet-kit-error-line class="logout-error" [message]="logout.error()" testid="local-panel-mobile-logout-error" />
 <ng-template #shellMenu>
   <fleet-kit-menu-panel testid="local-panel-mobile-titlebar-menu-panel">

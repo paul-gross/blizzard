@@ -21,6 +21,7 @@ describe('fromMeResponse', () => {
       permissions: ['fleet:view', 'user:manage'],
       tenants: [{ tenant_id: 'ten_a', name: 'Acme', permissions: ['fleet:view'] }],
       tenant_resolved: true,
+      public_url: 'https://hub.example.invalid',
     });
   });
 

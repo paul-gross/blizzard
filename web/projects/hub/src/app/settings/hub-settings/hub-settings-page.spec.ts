@@ -170,7 +170,7 @@ describe('HubSettingsPage', () => {
         expect(text(`${id}-error`)).toBeFalsy();
       } else {
         expect(byId<HTMLInputElement>(`${id}-input`)!.value).toBe('');
-        expect(text(`${id}-error`)).toContain('blizzard hub admin settings set sweeps.cadence.interval_seconds');
+        expect(text(`${id}-error`)).toContain('winter hub admin settings set sweeps.cadence.interval_seconds');
       }
       expect(text('hub-settings-unsaved')).toBe('No unsaved changes');
     }

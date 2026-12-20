@@ -559,7 +559,7 @@ def test_init_whose_kept_runner_stands_under_no_host_of_its_own_stops_naming_the
     refused = _init(fake_init_hub, root)
 
     assert refused.exit_code != 0
-    assert f"`blizzard hub runner-host adopt hs_init1 rn_init1 --hub-url {_HUB}`" in refused.output
+    assert f"`winter hub runner-host adopt hs_init1 rn_init1 --hub-url {_HUB}`" in refused.output
 
 
 def test_a_new_host_adopts_the_runner_whose_held_token_the_hub_knows(

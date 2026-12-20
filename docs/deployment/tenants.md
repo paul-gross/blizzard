@@ -18,12 +18,12 @@ that one tenant ([`upgrade.md`](../upgrade.md#tenants-boundary)).
 
 A hub administrator holds the four hub-level permissions. No tenant role holds any of them.
 
-| Permission             | What it allows                                                                                                                                                               |
-| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `tenant:admin`         | Create, list, rename and delete tenants; reconcile the packaged graphs into every tenant (`blizzard hub graph sync`); read the hub's own event log (`GET /api/admin/events`) |
-| `membership:grant-any` | Grant, change and revoke memberships, and issue, list and revoke invitations, in any tenant — one the administrator is no member of included                                 |
-| `hub-admin:grant`      | List, grant and revoke hub administrators; rotate the hub's signing key (`blizzard hub rotate-signing-key`)                                                                  |
-| `export:admin`         | Operate the egress and trace exports: `blizzard hub egress status`, `backfill` and `reset`, and `blizzard hub traces status` and `replay`                                    |
+| Permission             | What it allows                                                                                                                                                             |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tenant:admin`         | Create, list, rename and delete tenants; reconcile the packaged graphs into every tenant (`winter hub graph sync`); read the hub's own event log (`GET /api/admin/events`) |
+| `membership:grant-any` | Grant, change and revoke memberships, and issue, list and revoke invitations, in any tenant — one the administrator is no member of included                               |
+| `hub-admin:grant`      | List, grant and revoke hub administrators; rotate the hub's signing key (`winter hub rotate-signing-key`)                                                                  |
+| `export:admin`         | Operate the egress and trace exports: `winter hub egress status`, `backfill` and `reset`, and `winter hub traces status` and `replay`                                      |
 
 Being a hub administrator grants nothing inside a tenant. To read a tenant's board or work its chunks, an administrator
 needs a membership there, which `membership:grant-any` lets them grant themselves.
@@ -31,22 +31,22 @@ needs a membership there, which `membership:grant-any` lets them grant themselve
 The first hub administrator is the person `[auth].superuser` names, once they sign in
 ([human-auth.md](./human-auth.md#roles)). After that, administrators are granted by user id:
 
-| Verb                               | Route                                    | Does                                                                 |
-| ---------------------------------- | ---------------------------------------- | -------------------------------------------------------------------- |
-| `blizzard hub admin list`          | `GET /api/admin/hub-admins`              | Every hub administrator: user id, username, email                    |
-| `blizzard hub admin grant <user>`  | `PUT /api/admin/hub-admins/{user_id}`    | Makes the user a hub administrator; granting a holder writes nothing |
-| `blizzard hub admin revoke <user>` | `DELETE /api/admin/hub-admins/{user_id}` | Revokes the role; the hub's last administrator keeps it (`409`)      |
+| Verb                             | Route                                    | Does                                                                 |
+| -------------------------------- | ---------------------------------------- | -------------------------------------------------------------------- |
+| `winter hub admin list`          | `GET /api/admin/hub-admins`              | Every hub administrator: user id, username, email                    |
+| `winter hub admin grant <user>`  | `PUT /api/admin/hub-admins/{user_id}`    | Makes the user a hub administrator; granting a holder writes nothing |
+| `winter hub admin revoke <user>` | `DELETE /api/admin/hub-admins/{user_id}` | Revokes the role; the hub's last administrator keeps it (`409`)      |
 
 ## Creating, renaming and deleting a tenant
 
 Each verb takes `tenant:admin` and no `--tenant`: it names the tenant it acts on itself.
 
-| Verb                                                 | Route                                   |
-| ---------------------------------------------------- | --------------------------------------- |
-| `blizzard hub tenant create <name> [--admin <user>]` | `POST /api/admin/tenants`               |
-| `blizzard hub tenant list`                           | `GET /api/admin/tenants`                |
-| `blizzard hub tenant rename <tenant_id> <name>`      | `PATCH /api/admin/tenants/{tenant_id}`  |
-| `blizzard hub tenant delete <tenant_id> [--yes]`     | `DELETE /api/admin/tenants/{tenant_id}` |
+| Verb                                               | Route                                   |
+| -------------------------------------------------- | --------------------------------------- |
+| `winter hub tenant create <name> [--admin <user>]` | `POST /api/admin/tenants`               |
+| `winter hub tenant list`                           | `GET /api/admin/tenants`                |
+| `winter hub tenant rename <tenant_id> <name>`      | `PATCH /api/admin/tenants/{tenant_id}`  |
+| `winter hub tenant delete <tenant_id> [--yes]`     | `DELETE /api/admin/tenants/{tenant_id}` |
 
 **Create** makes the tenant in one transaction, its packaged graphs minted, its `default` project created, its one
 urgency `standard` written and named its default ([urgencies.md](./urgencies.md)), and, with `--admin <user_id>`
@@ -100,11 +100,11 @@ tenants, with a different role in each.
 
 A tenant's members are managed by user id, in the tenant the call acts in:
 
-| Verb                                         | Route                           | Needs                                    |
-| -------------------------------------------- | ------------------------------- | ---------------------------------------- |
-| `blizzard hub member list`                   | `GET /api/members`              | `user:manage`                            |
-| `blizzard hub member grant <user_id> <role>` | `PUT /api/members/{user_id}`    | `user:manage`, or `membership:grant-any` |
-| `blizzard hub member revoke <user_id>`       | `DELETE /api/members/{user_id}` | `user:manage`, or `membership:grant-any` |
+| Verb                                       | Route                           | Needs                                    |
+| ------------------------------------------ | ------------------------------- | ---------------------------------------- |
+| `winter hub member list`                   | `GET /api/members`              | `user:manage`                            |
+| `winter hub member grant <user_id> <role>` | `PUT /api/members/{user_id}`    | `user:manage`, or `membership:grant-any` |
+| `winter hub member revoke <user_id>`       | `DELETE /api/members/{user_id}` | `user:manage`, or `membership:grant-any` |
 
 `grant` gives a role or changes the one held. A tenant admin changes only existing members: a user id that is no member
 answers `404`, exactly as one that does not exist, so someone new comes in through an invitation. A hub administrator
@@ -118,11 +118,11 @@ answer, over the members of the request's tenant only.
 An invitation lets one email address into one tenant with one role. It is how a person the hub does not know yet gets
 in, since sign-in is invite-only ([human-auth.md](./human-auth.md#who-may-sign-in)).
 
-| Verb                                                                            | Route                                               |
-| ------------------------------------------------------------------------------- | --------------------------------------------------- |
-| `blizzard hub invite create --email <address> --role <role> [--expires <days>]` | `POST /api/invitations`                             |
-| `blizzard hub invite list`                                                      | `GET /api/invitations`                              |
-| `blizzard hub invite revoke <invitation_id>`                                    | `POST /api/invitations/{invitation_id}/revocations` |
+| Verb                                                                          | Route                                               |
+| ----------------------------------------------------------------------------- | --------------------------------------------------- |
+| `winter hub invite create --email <address> --role <role> [--expires <days>]` | `POST /api/invitations`                             |
+| `winter hub invite list`                                                      | `GET /api/invitations`                              |
+| `winter hub invite revoke <invitation_id>`                                    | `POST /api/invitations/{invitation_id}/revocations` |
 
 Each takes `user:manage` in the tenant, or `membership:grant-any` in any tenant.
 
@@ -168,7 +168,7 @@ tenant switcher, or on a phone from the title bar menu ([board.md](./board.md#on
 
 ## A runner belongs to one tenant
 
-A runner belongs to the tenant it was added in, for as long as it exists. `blizzard hub runner add --tenant <tenant_id>`
+A runner belongs to the tenant it was added in, for as long as it exists. `winter hub runner add --tenant <tenant_id>`
 or `blizzard runner init --tenant <tenant_id>` adds it there, by id; without the flag the operator's only tenant is
 used. Its token names that tenant on every fleet call, and it never moves: to serve another tenant, set up a new runner
 from a fresh directory. [runner-auth.md](./runner-auth.md#adding-a-runner) owns adding one. Deleting the tenant refuses

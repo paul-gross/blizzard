@@ -279,6 +279,7 @@ class TurnRunner:
         garden_delivery: GardenDeliveryRecorder,
         run_context: IReadRunContextRepository,
         requirements: Mapping[str, Requirement] = ACTION_REQUIREMENTS,
+        tenant_id: str | None = None,
         public_url: str | None = None,
         work_sources: IWorkSourceRegistry,
         tracer: IPlatformTracer,
@@ -308,6 +309,7 @@ class TurnRunner:
         self._garden_delivery = garden_delivery
         self._run_context = run_context
         self._requirements = requirements
+        self._tenant_id = tenant_id
         self._public_url = public_url
         self._work_sources = work_sources
         self._tracer = tracer
@@ -466,6 +468,7 @@ class TurnRunner:
             work_items=tuple(MappingProxyType(item) for item in self._resolve_work_items(chunk)),
             feature_title=self._resolve_feature_title(chunk),
             public_url=self._public_url,
+            tenant_id=self._tenant_id,
             project=project,
             first_turn_at=self._first_turn_at(submission),
             now=self._clock.now(),
@@ -597,7 +600,13 @@ class TurnRunner:
         it would refuse a call the pass made."""
         repo = resolution.qualified[resolution.targets.index(target)]
         escalation = forge_auth_escalation(
-            cause, repo=repo, forge_label=resolution.forge_of(target).label, record=target, chunk_id=at.chunk.chunk_id
+            cause,
+            repo=repo,
+            forge_label=resolution.forge_of(target).label,
+            record=target,
+            chunk_id=at.chunk.chunk_id,
+            tenant_id=self._tenant_id,
+            public_url=self._public_url,
         )
         assert escalation.auth is not None
         self._router.escalate_forge_auth(at.chunk, at.node, escalation, escalation.auth, epoch=at.epoch, ending=ending)

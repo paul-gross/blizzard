@@ -673,8 +673,7 @@ def test_an_escalation_carries_the_wrapped_takeover_command_when_the_runner_dir_
         item = client.get("/api/escalations").json()["items"][0]
 
     assert (
-        item["wrapped_takeover_command"]
-        == "blizzard runner takeover ch_1 --dir '/opt/runner dir' --runner runner-local"
+        item["wrapped_takeover_command"] == "winter runner takeover ch_1 --dir '/opt/runner dir' --runner runner-local"
     )
     assert item["resume_command"] == "cd /ws/e1 && claude --resume sess-a"
     assert "BLIZZARD_LEASE_TOKEN" not in str(item)

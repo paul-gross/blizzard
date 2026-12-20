@@ -122,7 +122,7 @@ def test_no_session_or_no_held_binding_carries_no_resume() -> None:
 
 def test_the_wrapped_command_needs_a_resume_command_and_a_runner_dir() -> None:
     assert TakeoverCommand.wrapped_for("ch_1", resume_command="claude --resume s", runner_dir="/opt/r") == (
-        "blizzard runner takeover ch_1 --dir /opt/r"
+        "winter runner takeover ch_1 --dir /opt/r"
     )
     assert TakeoverCommand.wrapped_for("ch_1", resume_command="", runner_dir="/opt/r") is None
     assert TakeoverCommand.wrapped_for("ch_1", resume_command="claude --resume s", runner_dir="") is None
@@ -130,4 +130,4 @@ def test_the_wrapped_command_needs_a_resume_command_and_a_runner_dir() -> None:
 
 def test_the_wrapped_command_quotes_its_operands() -> None:
     wrapped = TakeoverCommand.wrapped_for("ch_1", resume_command="x", runner_dir="/opt/runner dir")
-    assert wrapped == "blizzard runner takeover ch_1 --dir '/opt/runner dir'"
+    assert wrapped == "winter runner takeover ch_1 --dir '/opt/runner dir'"

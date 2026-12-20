@@ -14,7 +14,7 @@ each chore keeping it, with its cadence's next scheduled moment. A retired routi
 
 ## Scopes
 
-`blizzard hub scope create <slug> [--description]`, `list`, `get <slug>`, `edit <slug> --description <text>`,
+`winter hub scope create <slug> [--description]`, `list`, `get <slug>`, `edit <slug> --description <text>`,
 `retire <slug>`, and `enable <slug>` are the scope verbs. `create` is a mint-or-no-op: naming an existing slug leaves
 its stored description untouched — `edit` is the only verb that changes it. `retire`/`enable` are a reversible brake:
 retiring a scope appends `scope.retired`, `enable` appends `scope.enabled`, and neither touches the stored slug or
@@ -31,7 +31,7 @@ list. The selected child route remains in the URL, so a detail can still be open
 
 ## Routines
 
-`blizzard hub routine create <slug> <graph_name> <default_scope_slug> [--name <display name>] [--model] [--effort] [--harnesses] [--default-urgency <urgency>]`,
+`winter hub routine create <slug> <graph_name> <default_scope_slug> [--name <display name>] [--model] [--effort] [--harnesses] [--default-urgency <urgency>]`,
 `list`, `get <routine_id>`, and
 `edit <routine_id> [--name <display name>] [--graph <name>] [--scope <slug>] [--model] [--effort] [--harnesses] [--default-urgency <urgency> | --clear-default-urgency] [--clear model|effort|harnesses]`
 are the routine verbs. `edit` sends only the options given; anything left out stands. `GRAPH_NAME` must resolve to a
@@ -63,7 +63,7 @@ slug. A run's title shows the routine's display name, and its charge names the d
 run also accepts `--mode delta` like any other but always sweeps its whole scope — that graph has no delta mode.
 
 `get` also reports the routine's full linked-scopes list, beside its default scope, graph, and model/effort fields. A
-routine sweeps a set of scopes, not only its default; `blizzard hub routine scope add <routine_id> <scope_slug>` and
+routine sweeps a set of scopes, not only its default; `winter hub routine scope add <routine_id> <scope_slug>` and
 `scope remove <routine_id> <scope_slug>`, addressed by `routine_id` like `get`/`edit`, link and unlink a scope into that
 set. Both are idempotent and never mint or retire a scope — naming one `scope create` hasn't minted, or a `routine_id`
 no routine holds, refuses rather than creating either. `scope remove` also refuses removing the routine's own default
@@ -91,9 +91,9 @@ declared in a configuration document ([config-documents.md](config-documents.md)
 
 ## Running one
 
-`blizzard hub routine run <slug> [--scope <slug>] [--mode full|delta] [--note <text>] [--urgency <urgency>]` mints and
+`winter hub routine run <slug> [--scope <slug>] [--mode full|delta] [--note <text>] [--urgency <urgency>]` mints and
 ingests a hub work item from the named routine, in one act. The minted chunk rests `not_ready` — on the board, not yet
-claimable — until `blizzard hub chunk promote <chunk-id>` promotes it, exactly as for any ingested chunk; the CLI prints
+claimable — until `winter hub chunk promote <chunk-id>` promotes it, exactly as for any ingested chunk; the CLI prints
 that next step. `SLUG` resolves to the routine's `routine_id` through the routine list; `--scope` overrides the
 routine's own default with a scope already linked into the routine's own related set — naming one that is not, or a slug
 no scope row holds, refuses rather than minting it (`routine scope add` links one first). `--mode` defaults to `full`; a
@@ -119,19 +119,19 @@ routine; the dialog steers those pairs to full rather than offering a delta with
 
 ## Reading a routine's health
 
-`blizzard hub routine trend <slug> --since <time> --until <time> --introduced-boundary <time> [--period-days <n>]`
-reports finding inflow against outflow over the window: per-period created and per-kind exit counts, the outflow/
-withdrawn roll-ups, and the introduced-age cut against `--introduced-boundary`.
+`winter hub routine trend <slug> --since <time> --until <time> --introduced-boundary <time> [--period-days <n>]` reports
+finding inflow against outflow over the window: per-period created and per-kind exit counts, the outflow/ withdrawn
+roll-ups, and the introduced-age cut against `--introduced-boundary`.
 
-`blizzard hub routine sweeps <slug> --since <time> --until <time>` reports two things at once: a last-swept table — the
+`winter hub routine sweeps <slug> --since <time> --until <time>` reports two things at once: a last-swept table — the
 routine's declared scope set, retired scopes filtered out unless already swept while linked, each with its newest
 delivered finding set's instant and per-repository revisions, or `never` when the pair has recorded none — and a
 measurement series, the opaque text each delivered set records, cut to `--since`/`--until`. Unlike the last-swept table,
 the measurement series is windowed: a scope swept months ago still reads its true last-swept instant, never "never". The
 span is any positive `[since, until)` and is not capped, because comparing measurements across history needs it.
 
-`blizzard hub routine proposal-counts [<slug>] --since <time> --until <time>` reports how many garden proposals landed
-in the window, broken out by routine and class into still-open, passed, accepted-with-item, and accepted-without-item
+`winter hub routine proposal-counts [<slug>] --since <time> --until <time>` reports how many garden proposals landed in
+the window, broken out by routine and class into still-open, passed, accepted-with-item, and accepted-without-item
 counts. Name a routine to see only its rows, or omit it to see every routine's rows at once.
 
 The hub board's Gardening tab renders the trend, sweeps, and proposal-counts reads on that same Routines sub-tab, plus a
@@ -143,15 +143,15 @@ is retired.
 
 ## Reading runs
 
-`blizzard hub run list [--since <time>] [--until <time>]` and `blizzard hub run get <chunk_id>` read routine runs —
-distinct from `blizzard hub routine run`, which starts one. A **run** is one chunk a routine's own run minted:
-`run
-list` reports every run minted in `--since`/`--until` (defaulting to the last 24 hours ending now), newest first,
-each carrying its routine, scope, mode, its derived outcome, and, where it delivered, every finding-set row it published
-(revisions and measurement) — a run can deliver several lists in one act, and each is reported as its own entry, never
-merged into one. A run that escalated before delivering anything still appears, since the list is read from the run's
-own identity, not from what it delivered. A run whose chunk was later grouped away or deleted is the one exclusion: it
-is absent from both reads, since neither has a live chunk left to read outcome and identity from.
+`winter hub run list [--since <time>] [--until <time>]` and `winter hub run get <chunk_id>` read routine runs — distinct
+from `winter hub routine run`, which starts one. A **run** is one chunk a routine's own run minted: `run
+list` reports
+every run minted in `--since`/`--until` (defaulting to the last 24 hours ending now), newest first, each carrying its
+routine, scope, mode, its derived outcome, and, where it delivered, every finding-set row it published (revisions and
+measurement) — a run can deliver several lists in one act, and each is reported as its own entry, never merged into one.
+A run that escalated before delivering anything still appears, since the list is read from the run's own identity, not
+from what it delivered. A run whose chunk was later grouped away or deleted is the one exclusion: it is absent from both
+reads, since neither has a live chunk left to read outcome and identity from.
 
 `run get <chunk_id>` reads one run's full detail: the same identity and outcome, plus, per finding-set it delivered, the
 delta that set actually published — added, observed, and gone, kept as three separate groups. Each entry is described

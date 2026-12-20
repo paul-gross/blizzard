@@ -1,12 +1,13 @@
 """The operator docs' references resolve (unit tier, blizzard:docs-references).
 
-Two halves. Every relative link under ``docs/`` names a file that exists and, when it
-carries a ``#fragment``, a heading in that file. Every ``blizzard hub …`` invocation the
-deployment pages show — in an inline code span or a fenced block — walks to a command in
-``contracts/cli/hub.json``, and every option it passes is one that command declares. The
-CLI contract is itself pinned to the live tree by ``blizzard:cli-contract``, so a page
-naming a verb or option the hub does not have goes red here. The settings inventory
-is checked against live declarations, their accounts, and reciprocal pairs."""
+Every relative link under ``docs/`` names a file that exists and, when it carries a
+``#fragment``, a heading in that file. Every command a current page shows — in an inline
+code span or a fenced block — exists where its name says it does, with the options it
+passes: ``winter hub`` and ``winter runner`` in the Rust clients' ``commands.json``,
+``blizzard hub`` and ``blizzard runner`` in ``contracts/cli``. A ``blizzard`` command that
+the Rust client replaces is refused, save those that also work on a stopped host. The
+settings inventory is checked against live declarations, their accounts, and reciprocal
+pairs."""
 
 from __future__ import annotations
 
@@ -15,7 +16,6 @@ import re
 from collections.abc import Iterator
 from dataclasses import MISSING, fields
 from pathlib import Path
-from typing import Any
 
 import pytest
 
@@ -26,11 +26,16 @@ from blizzard.hub.domain.config.repositories import RepositoryFields
 from blizzard.hub.domain.config.work_sources import WorkSourceFields
 from blizzard.hub.domain.graph.model import NodeDoc
 from blizzard.runner.config_keys import HOST_REGISTRY
+from tests.support.client_commands import INVOCATION, command_trees, invocation_offenders
 from tests.support.repo_files import repo_root
 
 _DOCS = repo_root() / "docs"
 _DEPLOYMENT = _DOCS / "deployment"
-_HUB_CONTRACT = repo_root() / "contracts" / "cli" / "hub.json"
+#: Upgrade steps name the commands of the release each section is for. The README's quickstart likewise runs a
+#: published release, so it is not scanned either.
+_VERSIONED = {_DOCS / "upgrade.md"}
+#: The page that maps each deprecated command to its replacement.
+_MIGRATION_INDEX = _DOCS / "install.md"
 
 _FENCE = re.compile(r"^\s*(```|~~~)")
 _INLINE_CODE = re.compile(r"(`+)(.+?)\1")
@@ -39,9 +44,6 @@ _REFERENCE_DEF = re.compile(r"^\s{0,3}\[[^\]]+\]:\s*<?(\S+?)>?(?:\s+.*)?$")
 _HEADING = re.compile(r"^\s{0,3}#{1,6}\s+(.*?)\s*#*\s*$")
 _HTML_ANCHOR = re.compile(r"<a\s+(?:id|name)=\"([^\"]+)\"")
 _SCHEME = re.compile(r"^[a-z][a-z0-9+.-]*:", re.IGNORECASE)
-_INVOCATION = re.compile(r"\bblizzard hub\b(.*)")
-_SHELL_BREAK = re.compile(r"\s(?:\||&&|\|\||;|>|>>|2>|<)\s|\s#|\$\(|\)")
-_ALWAYS_ACCEPTED = {"--help", "-h"}
 
 
 def _prose_lines(text: str) -> Iterator[tuple[int, str]]:
@@ -135,65 +137,12 @@ def _shown(page: Path) -> Path:
     return page.relative_to(repo_root()) if page.is_relative_to(repo_root()) else page
 
 
-def _tokens(invocation: str, inline: bool) -> list[str]:
-    if inline:
-        invocation = invocation.replace("\\|", " ")
-    invocation = _SHELL_BREAK.split(f" {invocation} ", maxsplit=1)[0]
-    cleaned = re.sub(r"[\[\](){}|]", " ", invocation)
-    return cleaned.split()
-
-
-def _children(node: dict[str, Any]) -> dict[str, dict[str, Any]]:
-    by_name: dict[str, dict[str, Any]] = {}
-    for name, child in node.get("commands", {}).items():
-        by_name[name] = child
-        for alias in child.get("aliases", []):
-            by_name[alias] = child
-    return by_name
-
-
-def _declared_options(node: dict[str, Any]) -> set[str]:
-    return {
-        opt
-        for param in node.get("params", [])
-        if param["kind"] == "option"
-        for opt in [*param["opts"], *param["secondary_opts"]]
-    }
-
-
-def invocation_offenders(snippet: str, inline: bool, contract: dict[str, Any]) -> list[str]:
-    offenders: list[str] = []
-    for match in _INVOCATION.finditer(snippet):
-        node = contract
-        path = ["blizzard", "hub"]
-        walking = True
-        for token in _tokens(match.group(1), inline):
-            if walking and token.startswith("<"):
-                # A placeholder where a command goes names a family; the walk can go no further.
-                break
-            if walking and not token.startswith("-"):
-                child = _children(node).get(token)
-                if child is not None:
-                    node = child
-                    path.append(token)
-                    continue
-                if node.get("commands"):
-                    offenders.append(f"`{' '.join(path)}` has no command {token!r}")
-                    break
-                walking = False
-            if token.startswith("-") and not set(token) <= {"-"}:
-                option = token.split("=", 1)[0]
-                if option not in _ALWAYS_ACCEPTED and option not in _declared_options(node):
-                    offenders.append(f"`{' '.join(path)}` declares no option {option!r}")
-    return offenders
-
-
-def _hub_contract() -> dict[str, Any]:
-    return json.loads(_HUB_CONTRACT.read_text())
-
-
 def _pages(root: Path) -> list[Path]:
     return sorted(root.rglob("*.md"))
+
+
+def _current_pages() -> list[Path]:
+    return [p for p in _pages(_DOCS) if p not in _VERSIONED]
 
 
 @pytest.mark.parametrize("page", _pages(_DOCS), ids=lambda p: str(p.relative_to(_DOCS)))
@@ -202,13 +151,13 @@ def test_every_relative_link_resolves_to_a_file_and_heading(page: Path) -> None:
     assert not offenders, "\n".join(offenders)
 
 
-@pytest.mark.parametrize("page", _pages(_DEPLOYMENT), ids=lambda p: str(p.relative_to(_DOCS)))
-def test_every_hub_invocation_resolves_in_the_cli_contract(page: Path) -> None:
-    contract = _hub_contract()
+@pytest.mark.parametrize("page", _current_pages(), ids=lambda p: str(p.relative_to(_DOCS)))
+def test_every_shown_command_exists_and_is_current(page: Path) -> None:
+    trees = command_trees()
     offenders = [
         f"{_shown(page)}:{number}: {offender}"
         for number, snippet, inline in _code_snippets(page.read_text())
-        for offender in invocation_offenders(snippet, inline, contract)
+        for offender in invocation_offenders(snippet, inline, trees)
     ]
     assert not offenders, "\n".join(offenders)
 
@@ -216,7 +165,16 @@ def test_every_hub_invocation_resolves_in_the_cli_contract(page: Path) -> None:
 def test_the_scan_covers_the_deployment_pages() -> None:
     """A moved docs tree would otherwise reduce this guard to a green no-op."""
     assert len(_pages(_DEPLOYMENT)) > 10
-    assert any(_INVOCATION.search(s) for p in _pages(_DEPLOYMENT) for _, s, _ in _code_snippets(p.read_text()))
+    assert any(INVOCATION.search(s) for p in _pages(_DEPLOYMENT) for _, s, _ in _code_snippets(p.read_text()))
+
+
+def test_the_migration_index_maps_each_old_name_to_its_replacement() -> None:
+    rows = {
+        tuple(re.sub(r"`", "", cell).strip() for cell in line.strip().strip("|").split("|")[:2])
+        for line in _MIGRATION_INDEX.read_text().splitlines()
+        if line.startswith("|")
+    }
+    assert {("Blizzard", "Winter Fleet"), ("blizzard hub", "winter hub"), ("blizzard runner", "winter runner")} <= rows
 
 
 # Seeded failures: each defect the guard exists to catch goes red.
@@ -246,26 +204,46 @@ def test_a_link_inside_code_is_not_checked(tmp_path: Path) -> None:
 
 
 def test_an_unknown_verb_is_an_offender() -> None:
-    offenders = invocation_offenders("blizzard hub repo frobnicate blizzard", True, _hub_contract())
-    assert offenders == ["`blizzard hub repo` has no command 'frobnicate'"]
+    offenders = invocation_offenders("winter hub repo frobnicate blizzard", True, command_trees())
+    assert offenders == ["`winter hub repo` has no command 'frobnicate'"]
 
 
 def test_an_unknown_option_is_an_offender() -> None:
-    offenders = invocation_offenders(
-        "blizzard hub repo create x --owner o --repo r --colour red", True, _hub_contract()
-    )
-    assert offenders == ["`blizzard hub repo create` declares no option '--colour'"]
+    offenders = invocation_offenders("winter hub repo create x --owner o --repo r --colour red", True, command_trees())
+    assert offenders == ["`winter hub repo create` declares no option '--colour'"]
+
+
+def test_a_replaced_command_is_an_offender() -> None:
+    trees = command_trees()
+    assert invocation_offenders("blizzard hub chunk get ch_1", True, trees) == [
+        "`blizzard hub chunk get` is deprecated; show `winter hub chunk get`"
+    ]
+    assert invocation_offenders("blizzard runner token set", True, trees) == []
+    assert invocation_offenders("blizzard hub migrate --dir hub", True, trees) == []
+
+
+def test_an_unknown_context_topic_is_an_offender() -> None:
+    trees = command_trees()
+    assert invocation_offenders("winter hub context work/inspect", True, trees) == []
+    assert invocation_offenders("winter hub context gone", True, trees) == ["`winter hub context` has no topic 'gone'"]
+
+
+def test_a_service_command_is_not_the_clients() -> None:
+    assert invocation_offenders("winter runner host runner", True, command_trees()) == [
+        "`winter runner` has no command 'host'"
+    ]
+    assert invocation_offenders("winter-hubd host hub", True, command_trees()) == []
 
 
 def test_a_known_invocation_with_placeholders_and_alternations_is_clean() -> None:
-    snippet = "blizzard hub project position <project> <repository> (--after <repository> \\| --first \\| --unranked)"
-    assert invocation_offenders(snippet, True, _hub_contract()) == []
+    snippet = "winter hub project position <project> <repository> (--after <repository> \\| --first \\| --unranked)"
+    assert invocation_offenders(snippet, True, command_trees()) == []
 
 
 def test_a_piped_fenced_invocation_is_walked_from_the_hub_root() -> None:
-    contract = _hub_contract()
-    assert invocation_offenders("printf '%s' \"$T\" | blizzard hub secret create gh-token", False, contract) == []
-    assert invocation_offenders("blizzard hub secret mint gh-token | jq .", False, contract) != []
+    trees = command_trees()
+    assert invocation_offenders("printf '%s' \"$T\" | winter hub secret create gh-token", False, trees) == []
+    assert invocation_offenders("winter hub secret mint gh-token | jq .", False, trees) != []
 
 
 def _seeded(directory: Path, body: str) -> Path:

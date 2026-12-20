@@ -3,21 +3,21 @@
 See [settings resolution](./settings-resolution.md) for precedence and the tuning inventory.
 
 Hub settings govern the whole hub, independently of any tenant. Hub administrators can inspect and change live
-operational settings without restarting the hub. These are not the tenant's `blizzard hub settings` (which names its
+operational settings without restarting the hub. These are not the tenant's `winter hub settings` (which names its
 default urgency), nor the tenant configuration document ([configuration documents](./config-documents.md)).
 
 ## Inspect and edit
 
 ```bash
-blizzard hub admin settings get
-blizzard hub admin settings get auth.login_throttle.capacity
-blizzard hub admin settings set auth.login_throttle.capacity 20
-blizzard hub admin settings unset auth.login_throttle.capacity
-blizzard hub admin settings changes --all
+winter hub admin settings get
+winter hub admin settings get auth.login_throttle.capacity
+winter hub admin settings set auth.login_throttle.capacity 20
+winter hub admin settings unset auth.login_throttle.capacity
+winter hub admin settings changes --all
 ```
 
 `set` takes a TOML value: quote a string as a TOML string inside shell quotes, for example
-`blizzard hub admin settings set egress.datasets '["steps", "invocations"]'`. `unset` returns a key to its declared
+`winter hub admin settings set egress.datasets '["steps", "invocations"]'`. `unset` returns a key to its declared
 default; it does not return authority to the file. The listing shows each live key's effective value, source (`entry` or
 `default`) and lifetime. `--json` also exposes the settings revision, each key's declared `default`, and write
 provenance; a hub older than this field omits `default`. Invalid values and unknown or non-live keys are refused. Writes
@@ -43,9 +43,9 @@ nothing is written and the page says so. **Discard** drops them. The **Revisions
 ## Documents and history
 
 ```bash
-blizzard hub admin settings export > hub-settings.toml
-blizzard hub admin settings apply hub-settings.toml --dry-run
-blizzard hub admin settings apply hub-settings.toml
+winter hub admin settings export > hub-settings.toml
+winter hub admin settings apply hub-settings.toml --dry-run
+winter hub admin settings apply hub-settings.toml
 ```
 
 The document uses the same nested keys as the hub configuration, but may contain only live settings. Apply accepts YAML
@@ -177,7 +177,7 @@ Set each interval to a positive whole number of seconds. A timed sweep recalcula
 changes. A stepped sweep runs only on request. Changing a sweep's `mode` requires a restart.
 
 The board can edit intervals up to 9,007,199,254,740,991 seconds. For larger integers, use
-`blizzard hub admin settings get KEY` and `blizzard hub admin settings set KEY SECONDS` to avoid rounding.
+`winter hub admin settings get KEY` and `winter hub admin settings set KEY SECONDS` to avoid rounding.
 
 ## `sweeps.event_derivation.interval_seconds`
 

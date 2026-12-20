@@ -2141,7 +2141,7 @@ escalations = Table(
     Column("chunk_id", String, ForeignKey("chunks.chunk_id"), nullable=False),
     Column("epoch", Integer, nullable=False),  # closed by supersession, not a resolution
     Column("takeover_command", Text, nullable=False, server_default=""),  # the pasteable resume command
-    # The runner-composed ``blizzard runner takeover`` invocation, beside the raw
+    # The runner-composed ``winter runner takeover`` invocation, beside the raw
     # harness-resume ``takeover_command``. Stored pre-composed; empty when none was.
     Column("wrapped_takeover_command", Text, nullable=False, server_default=""),
     # Set only when a gate's resolved choice migrated to an unresolvable target, so the

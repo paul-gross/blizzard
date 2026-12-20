@@ -7,6 +7,8 @@ import { deriveWorkItemsState, type WorkItemsState } from '../chunk-detail/work-
 import { STATUS_TONE } from '../../core/chunk-lanes';
 import { KitAsyncState, type KitAsyncStateValue } from '../../kit/kit-async-state';
 import { KitBackBar } from '../../kit/kit-back-bar';
+import { inspectHintsOf } from './chunk-inspect.model';
+import { CommandHints } from '../../core/command-hint/command-hints';
 import { KitErrorLine } from '../../kit/kit-error-line';
 import { KitTabContent } from '../../kit/kit-tab-content';
 import { KitTabGroup } from '../../kit/kit-tab-group';
@@ -61,6 +63,7 @@ import { openWord } from '../../core/open-vocabulary.domain';
     ChunkTranscriptsContainer,
     KitAsyncState,
     KitBackBar,
+    CommandHints,
     KitTabContent,
     KitTabGroup,
     KitTabPanel,
@@ -202,6 +205,9 @@ export class ChunkPage {
     () => this.daemon.target(),
     () => this.chunkId(),
   );
+
+  /** How to read the chunk from a terminal, while the page cannot load it. */
+  protected readonly inspectHints = computed(() => inspectHintsOf(this.state(), this.chunkId(), this.daemon.inspectCommand));
 
   protected readonly canAnswer = computed(() => this.actions?.canAnswer() ?? false);
   protected readonly canResolve = computed(() => this.actions?.canResolve() ?? false);

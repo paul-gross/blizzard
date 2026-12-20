@@ -109,7 +109,7 @@ named in the runner's log — [worker-spawn.md](./worker-spawn.md#opencode-confi
 configured tier, or a recorded selftest failure, all visible with their cause in this runner's own
 `GET
 /runners/{runner_id}/api/harness-health` diagnostics. The escalation's cause is `no-acceptable-harness`, and its
-detail names each attempted harness and why it was skipped; `blizzard runner status` prints each harness's id,
+detail names each attempted harness and why it was skipped; `winter runner status` prints each harness's id,
 availability, and health cause beneath such an escalation. The chunk escalates in place rather than minting under the
 runner's default harness; with no session ever spawned, the escalation carries no takeover command either.
 
@@ -178,7 +178,7 @@ and until (exclusive), one page at a time: the default page is the newest 200 ro
 row once, open escalations interleaved. `kind` is an exact match and an unknown kind is an empty page;
 `kind=needs-human` reads only the open escalations. The board's Events tab renders the feed live over the SSE spine
 (`/api/events/stream`), each row linking to its chunk. A chunk's page links to its own events, and `/events?chunk=<id>`
-deep-links the Events tab filtered to that chunk server-side. `blizzard hub events` reads the same feed from the command
+deep-links the Events tab filtered to that chunk server-side. `winter hub events` reads the same feed from the command
 line, with `--severity`, `--runner`, `--chunk`, `--kind`, `--since`, `--until`, and `--limit` mapping onto the route's
 filters. One call reads one page and prints its next cursor for `--cursor`; `--all` follows the cursor through every
 page instead and is refused beside `--cursor` or `--limit`. `--json` prints the raw rows, `detail` included. A chunk's

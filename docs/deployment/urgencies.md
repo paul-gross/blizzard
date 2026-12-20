@@ -134,8 +134,8 @@ one is refused `409`.
 ## Claim order
 
 A tenant's ready chunks have two orders. **Rank order** is the order an operator sets with the queue's reorder and
-reposition writes, and what `GET /api/queue`, `blizzard hub queue get`, and the board's lists show. **Claim order** is
-the order runners are offered work in: the ready chunks grouped by their urgency's place in the set, most urgent group
+reposition writes, and what `GET /api/queue`, `winter hub queue get`, and the board's lists show. **Claim order** is the
+order runners are offered work in: the ready chunks grouped by their urgency's place in the set, most urgent group
 first, and within a group in rank order. It is worked out on every read from the two, never stored, and changes the
 moment either changes: move an urgency in the set, or set a chunk's urgency, and the next peek walks the new order. With
 one live urgency, claim order is rank order.
@@ -163,7 +163,7 @@ from what the hub holds of the runner: the projects it serves, its bindings, wor
 capability snapshot. It is the hub's best account, not a promise: the runner peeks with what it holds at that moment,
 and the queue can change before it does. A retired or paused runner is answered like any other.
 
-`blizzard hub runner next <runner_id>` prints the same answer. Each field of the API answers one question:
+`winter hub runner next <runner_id>` prints the same answer. Each field of the API answers one question:
 
 | Field                        | Answers                                                                                                                      |
 | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
@@ -193,21 +193,21 @@ runner can use.
 ## The CLI
 
 ```text
-blizzard hub urgency create SLUG [--name TEXT] [--color COLOR] [--emoji TEXT | --icon FILE] [--after SLUG | --first]
-blizzard hub urgency list [--include-retired]
-blizzard hub urgency get SLUG
-blizzard hub urgency edit SLUG [--name TEXT] [--color COLOR] [--emoji TEXT | --icon FILE | --clear-mark]
-blizzard hub urgency retire SLUG [--move-to SLUG]
-blizzard hub urgency enable SLUG
-blizzard hub urgency order SLUG...
-blizzard hub urgency position SLUG (--after SLUG | --first)
+winter hub urgency create SLUG [--name TEXT] [--color COLOR] [--emoji TEXT | --icon FILE] [--after SLUG | --first]
+winter hub urgency list [--include-retired]
+winter hub urgency get SLUG
+winter hub urgency edit SLUG [--name TEXT] [--color COLOR] [--emoji TEXT | --icon FILE | --clear-mark]
+winter hub urgency retire SLUG [--move-to SLUG]
+winter hub urgency enable SLUG
+winter hub urgency order SLUG...
+winter hub urgency position SLUG (--after SLUG | --first)
 
-blizzard hub settings get [KEY]
-blizzard hub settings set KEY VALUE
-blizzard hub settings unset KEY
-blizzard hub settings changes
+winter hub settings get [KEY]
+winter hub settings set KEY VALUE
+winter hub settings unset KEY
+winter hub settings changes
 
-blizzard hub runner next RUNNER
+winter hub runner next RUNNER
 ```
 
 `list` prints the urgencies in order, each with its place, name, color, mark, and open-chunk count, the default marked.
@@ -215,9 +215,9 @@ blizzard hub runner next RUNNER
 `--move-to`, on an urgency open chunks carry, prints how many and the command to run with `--move-to`:
 
 ```console
-$ blizzard hub urgency retire urgent
+$ winter hub urgency retire urgent
 Error: urgency urgent carries 2 open chunks; name where they go:
-  blizzard hub urgency retire urgent --move-to <SLUG>
+  winter hub urgency retire urgent --move-to <SLUG>
 ```
 
 `runner next` prints the runner's next chunk, then each passed chunk with its position, urgency, and reason, a blocked
@@ -228,7 +228,7 @@ with the count of chunks never offered. Against a hub that does not report the s
 hub`. With no usable chunk, a `next` line says so:
 
 ```console
-$ blizzard hub runner next rn_01JC4Z8Q3XKQ1V5W2M7N9P0R6T
+$ winter hub runner next rn_01JC4Z8Q3XKQ1V5W2M7N9P0R6T
 preparing at repository targets:
 next  3  ch_next  urgency=standard
   passed  0  ch_dep  urgency=urgent  blocked by ch_pre (+2 more)
@@ -242,7 +242,7 @@ not preparing at repository targets:
 `settings` reads and writes a key as the configuration document spells it under `settings`; `default_urgency` is the
 only key. `set default_urgency SLUG` sends the revision it read as `If-Match`, so a concurrent edit gets `409`.
 `unset default_urgency` is refused: every new chunk needs a live default urgency. `changes` prints the same rows as
-`blizzard hub config changes --kind tenant_settings`.
+`winter hub config changes --kind tenant_settings`.
 
 Each verb takes `--tenant` and `--json`. Reading takes `fleet:view`; every write takes `config:edit`.
 

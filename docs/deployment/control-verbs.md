@@ -7,7 +7,7 @@ can be reclaimed afterward and whether it ends `stopped` or `done`. `chunk delet
 gated by the chunk's status rather than by what happens to a claim, reachable only at `not_ready` or unclaimed `ready` —
 a chunk in that unacquired set holds no claim to keep, give away, or end in the first place.
 
-Every chunk control verb's full CLI contract lives in its own `blizzard hub chunk <verb> --help`; the facts here are the
+Every chunk control verb's full CLI contract lives in its own `winter hub chunk <verb> --help`; the facts here are the
 cross-verb distinctions the help text does not draw.
 
 ## Pause and resume
@@ -63,8 +63,8 @@ out changes nothing about the verb. `GET /api/chunks/{id}` carries each note bac
 resolutions — node, epoch, choice, who and when — `requeues` its hub requeues with who requeued, and `restarts` its
 restarts, each with its `note`. A resolve that loses the race drops its note along with its choice.
 
-`blizzard runner requeue <chunk> --note <text>` leaves a note the same way when a runner hands back a needs_human chunk
-it holds. The runner sends the note to the hub with its own requeue, and `GET /api/chunks/{id}` carries it back under
+`winter runner requeue <chunk> --note <text>` leaves a note the same way when a runner hands back a needs_human chunk it
+holds. The runner sends the note to the hub with its own requeue, and `GET /api/chunks/{id}` carries it back under
 `runner_requeues`, recorded under the runner's name rather than a person's. The note is not a hub requeue, so it never
 shows in `requeues`. A runner requeue that is already pending changes nothing and drops its note.
 
@@ -163,8 +163,8 @@ route, the holding runner freeing the environments on its next tick — no separ
 route is not required, so stop is allowed on `not_ready`, `ready`, and already-detached chunks alike.
 
 Stopping an escalated chunk closes its escalation (reaching `done` does the same): the chunk leaves the critical
-needs-human feed and the holding runner drops it from `blizzard runner status` and its panel on the next PULL — taking
-the composed resume command for the parked session with it.
+needs-human feed and the holding runner drops it from `winter runner status` and its panel on the next PULL — taking the
+composed resume command for the parked session with it.
 
 `chunk done`, or the board's Complete control (`POST /api/chunks/{id}/complete`, gated by `CHUNK_CONTROL` like every
 control verb here), writes its own `chunk.completed` fact — a hand-completion, not a synthetic reading of another fact —
@@ -186,7 +186,7 @@ un-stop and no un-complete, so a chunk reading `done` by either path stays there
 
 ## Delete
 
-`chunk delete <chunk_id>` (`blizzard hub chunk delete <chunk_id> [--yes]`), the board's confirmed Delete control in the
+`chunk delete <chunk_id>` (`winter hub chunk delete <chunk_id> [--yes]`), the board's confirmed Delete control in the
 chunk dock's header's `⋯` overflow menu — beside Complete — on any `not_ready` or `ready` chunk, or
 `DELETE /api/chunks/{chunk_id}` (gated by `CHUNK_CONTROL` like every control verb here) — deletes a chunk gated on the
 same unacquired predicate `chunk group` requires of every chunk it folds away: `not_ready` or unclaimed `ready`.
@@ -209,7 +209,7 @@ Delete is irreversible — there is no un-delete — and, like stop, needs no li
 
 ## Runner-level brakes
 
-The two runner-level brakes — the hub brake (`blizzard hub runner pause`/`resume`) and the runner's own local brake
+The two runner-level brakes — the hub brake (`winter hub runner pause`/`resume`) and the runner's own local brake
 (`runner pause`/`start`, or the runner panel's control; [runner-doors.md](./runner-doors.md)) — are per-runner, not
 per-chunk, and neither kills any worker: the hub brake stops only new claims, the local brake additionally blocks every
 other spawn site (restart-resume, answer-resume, requeue respawn) but never a worker already running; the one exception
@@ -217,15 +217,15 @@ is a restart's fenced-out worker, which is killed at once (see [Restart](#restar
 
 A usage limit is no brake: it holds the usage-limit floor of the subscription the runner spends — every runner of the
 host spending it — or, for a runner naming none, that runner's own floor, until a sample shows the window open or its
-reset passes. `blizzard runner clear-floor` opens it sooner, beside `pause` and `start` and taking `--by` as they do,
-and names exactly one target: `--subscription <slug>` clears that subscription's floor through
+reset passes. `winter runner clear-floor` opens it sooner, beside `pause` and `start` and taking `--by` as they do, and
+names exactly one target: `--subscription <slug>` clears that subscription's floor through
 `POST /api/host/subscriptions/{slug}/floor/clear` (`404` for a slug the host does not declare), and `--runner <id>`
 clears the floor of a runner naming no subscription through its `POST /api/runner/floor/clear`. A runner that spends a
 subscription refuses `--runner` with a `409` naming the slug to clear instead. A clear sets aside only the holds
 standing when it was made: a limit met again afterwards holds the floor again. It touches no brake — `start` still owns
 those.
 
-`blizzard runner status` prints `throttle:` immediately after the brake, beside its later `gates:` line. It names the
+`winter runner status` prints `throttle:` immediately after the brake, beside its later `gates:` line. It names the
 state (`braked`, `declining`, or `admitting`), each declining throttle, the floor's subscription or runner target,
 answer, hold (a usage-limit mark's hold names the lease that met the limit) and reset/grace or hand clear, configured
 levers, and the `on_decline` and `on_usage_limit` choices. A braked runner still shows its floor answer. The runner
@@ -239,7 +239,7 @@ A timed host — the default, `loop = "timed"` — runs each runner's tick and i
 set at the top level of `blizzard-host.toml` and 30 when the file states none. Each wait is counted from the end of one
 pass to the start of the next, so a pass that runs long is followed by the whole interval. The file seeds the key into
 the host's settings record, and from then on it is live: change it with
-`blizzard runner settings set tick_seconds
+`winter runner settings set tick_seconds
 <seconds> --host`, and every timed driver re-reads it at once rather than
 finishing its current wait ([the host's settings](./runner-settings.md#the-hosts-settings)).
 
@@ -264,7 +264,7 @@ runner's brake is.
 
 ### Retire and reinstate
 
-`blizzard hub runner retire <runner_id>` takes a runner out of service for good: it revokes the runner's token, hides it
+`winter hub runner retire <runner_id>` takes a runner out of service for good: it revokes the runner's token, hides it
 from `runner list` and the board's fleet views, and refuses every call the runner makes to the hub. With its token
 revoked, each call gets a `401`. Only a token an enroll minted in a race with the retire still resolves, and the hub
 refuses its calls with a `403` — a claim gets the same `403` denial a paused runner gets. Federation through the runner
@@ -284,13 +284,13 @@ Finished chunks don't count as held. A chunk that already reached a terminal sta
 Stop the runner process too. The hub refuses a retired runner's calls, so it never learns that its routes were released,
 and its local worktrees stay held until the process stops.
 
-`blizzard hub runner reinstate <runner_id>` records the reversal. It first releases any chunk the retirement left held —
-a retire a crash stopped before its releases — so each re-derives `ready`, as the retire would have. The runner stays
+`winter hub runner reinstate <runner_id>` records the reversal. It first releases any chunk the retirement left held — a
+retire a crash stopped before its releases — so each re-derives `ready`, as the retire would have. The runner stays
 unenrolled — `reinstate` revokes any token an enroll that raced the retire left, in the same step as the reversal — so
-run `enroll` next, and give the token it prints to the runner's host with `blizzard runner token set`
+run `enroll` next, and give the token it prints to the runner's host with `winter runner token set`
 ([runner-auth.md](./runner-auth.md#the-hosts-token-store)); `enroll` on a retired runner refuses with a `409`.
 `reinstate` on a runner that is not retired is a `409`, and so is `reinstate` on a runner still under a retired host:
-release it from that host first (`blizzard hub runner-host release <host_id> <runner_id>`,
+release it from that host first (`winter hub runner-host release <host_id> <runner_id>`,
 [runner-auth.md](./runner-auth.md#hosts)), and it is reinstated standing alone. When another retire or reinstate of the
 runner lands while `retire` — a re-run included — or `reinstate` is deciding, the verb answers `409`: it revokes no
 token the runner was enrolled with since and releases no chunk it claimed since. The `409` can follow partial progress,
@@ -299,9 +299,9 @@ the releases it wrote ahead of its refused fact; the fact and its revocation sta
 nothing. Running the verb again picks up from the current state. All three verbs need the `runner:retire` permission
 ([runner-auth.md](./runner-auth.md#revocation)).
 
-A running host refuses `blizzard runner token set` for a runner whose hub refused its token as retired, with a `409`
-`runner_retired`. A stopped host cannot tell, and seals the token regardless; its next start reports the runner retired
-as before.
+A running host refuses `winter runner token set` for a runner whose hub refused its token as retired, with a `409`
+`runner_retired`. On a stopped host `blizzard runner token set` cannot tell, and seals the token regardless; its next
+start reports the runner retired as before.
 
 ## Runner gates
 
@@ -340,8 +340,8 @@ An open gate decision shows wherever a waiting chunk does, derived from the deci
   until the runner records the transition, noting an override when there was one, with the resolution's note beneath it
   when there is one. A resolve that loses the race to another person shows the same line.
 
-`blizzard runner status` prints a `gates:` line too, which reads from the runner's own configuration and so works with
-the hub unreachable. It annotates each gate the hub flagged, as in `deliver (not enforceable: hub-executed)`, using the
+`winter runner status` prints a `gates:` line too, which reads from the runner's own configuration and so works with the
+hub unreachable. It annotates each gate the hub flagged, as in `deliver (not enforceable: hub-executed)`, using the
 answer to the runner's latest registration; until a hub has answered, no gate is annotated.
 
 Right after the open asks, `status` lists a `gate decisions (N)` section: each unresolved decision this runner's gates

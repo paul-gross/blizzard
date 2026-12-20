@@ -8,6 +8,7 @@ import { type KitAsyncStateValue } from 'fleet/kit';
 import { ViewportService } from 'fleet/viewport';
 import { map } from 'rxjs';
 
+import { injectCommandTarget } from '../../core/auth/command-target';
 import { hasPermission, injectMeQuery } from '../../core/auth/me.query';
 import { type ConfigFailure, configActions, failureFor } from '../config-actions.model';
 import { ConfigFieldTreeDialog } from '../config-field-tree-dialog';
@@ -58,8 +59,9 @@ export class SecretDetail {
   protected readonly revisionsState = computed<KitAsyncStateValue>(() =>
     asyncState(this.historyQuery, this.revisions().length === 0),
   );
+  private readonly commandTarget = injectCommandTarget();
   protected readonly cliCommand = computed(() =>
-    detailCliCommand(this.viewport.mode(), SECRET_RECORD_KIND, this.secretQuery.data()),
+    detailCliCommand(this.viewport.mode(), SECRET_RECORD_KIND, this.secretQuery.data(), this.commandTarget()),
   );
 
   private readonly meQuery = injectMeQuery();

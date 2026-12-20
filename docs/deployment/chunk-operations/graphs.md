@@ -7,11 +7,11 @@ skipping retired graph_ids.
 
 ## The controls
 
-`blizzard hub graph list`, `graph retire <graph_id>`, and `graph enable <graph_id>` — or the board graph explorer's
+`winter hub graph list`, `graph retire <graph_id>`, and `graph enable <graph_id>` — or the board graph explorer's
 Retire/Re-enable buttons and lifecycle badge — are the retirement controls. Retire appends a `graph.retired` fact, and
 `graph enable` reverses it with `graph.enabled`: the toggle is reversible, every flip is an append-only audit trail, and
 the graph's immutable row is untouched either way. The other graph-level lifecycle control,
-`blizzard hub graph
+`winter hub graph
 follow-latest`, is owned by [migration.md](./migration.md).
 
 ## A name with nothing left to resolve
