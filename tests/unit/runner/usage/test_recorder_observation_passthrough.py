@@ -7,15 +7,6 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.runner.environments.repository import EnvBinding
-from blizzard.runner.harness.adapter import WorkerHandle
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.harness.registry import HarnessBinding, HarnessRegistry
-from blizzard.runner.leases.internal.worker_stdout_files import WorkerStdoutFiles
-from blizzard.runner.leases.model import Lease, NewLease
-from blizzard.runner.usage.recorder import UsageRecorder
 from tests.support.runner_fakes import (
     FakeHarness,
     FakeProvider,
@@ -25,6 +16,15 @@ from tests.support.runner_fakes import (
     single_workspace,
 )
 from tests.support.runner_mint import new_mint
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.runner.environments.repository import EnvBinding
+from winter_fleet.runner.harness.adapter import WorkerHandle
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.harness.registry import HarnessBinding, HarnessRegistry
+from winter_fleet.runner.leases.internal.worker_stdout_files import WorkerStdoutFiles
+from winter_fleet.runner.leases.model import Lease, NewLease
+from winter_fleet.runner.usage.recorder import UsageRecorder
 
 _NOW = datetime(2026, 10, 5, 12, 0, 0, tzinfo=UTC)
 _SESSION_ID = "ses_a"

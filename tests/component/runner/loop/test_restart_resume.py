@@ -8,12 +8,6 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from pathlib import Path
 
-from blizzard.runner.harness.adapter import WorkerHandle
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.leases.model import NewLease
-from blizzard.runner.lifecycle.resume_intents import ResumeIntents
-from blizzard.runner.loop.steps import Resume
 from tests.support.runner_fakes import (
     FakeHarness,
     FakeHub,
@@ -26,6 +20,12 @@ from tests.support.runner_fakes import (
 )
 from tests.support.runner_mint import new_mint
 from tests.support.runner_resume_world import running_chunk
+from winter_fleet.runner.harness.adapter import WorkerHandle
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.leases.model import NewLease
+from winter_fleet.runner.lifecycle.resume_intents import ResumeIntents
+from winter_fleet.runner.loop.steps import Resume
 
 _NOW = datetime(2026, 7, 13, 12, 0, 0, tzinfo=UTC)
 _HANDLE = WorkerHandle(session_id="sess-a", pid=100, process_start_time="start-100", pgid=100)

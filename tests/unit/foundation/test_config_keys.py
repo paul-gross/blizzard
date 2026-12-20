@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from blizzard.foundation.config_keys import (
+from winter_fleet.foundation.config_keys import (
     ARRAY_OF_TABLES,
     INTEGER,
     OPEN_TABLE,
@@ -126,7 +126,7 @@ def test_value_returns_the_whole_list_table_or_array() -> None:
 
 
 def test_a_flag_held_key_is_not_stated() -> None:
-    from blizzard.foundation.flags import Flags
+    from winter_fleet.foundation.flags import Flags
 
     registry = ConfigRegistry("demo", (ConfigKey("held", INTEGER, lifetime=Lifetime.BOOT, flag="f"),))
     flags = Flags(known=frozenset({"f"}), retired=frozenset(), values={"f": False}, published=frozenset())

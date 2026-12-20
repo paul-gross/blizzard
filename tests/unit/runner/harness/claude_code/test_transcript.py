@@ -1,4 +1,4 @@
-"""``src/blizzard/runner/harness/claude_code/transcript.py`` — the transcript filesystem adapter.
+"""``src/winter_fleet/runner/harness/claude_code/transcript.py`` — the transcript filesystem adapter.
 Unit tier, hermetic under ``tmp_path`` as ``projects_root``.
 
 Covers forward incremental reads from a minted position, the shared batch-budget cap,
@@ -16,12 +16,12 @@ import pytest
 import structlog
 from structlog.testing import capture_logs
 
-from blizzard.runner.harness.claude_code import transcript as source_module
-from blizzard.runner.harness.claude_code.normalizer import NORMALIZER_VERSION
-from blizzard.runner.harness.claude_code.transcript import ClaudeCodeTranscriptSource
-from blizzard.runner.harness.claude_code.transcript_limits import TranscriptLimits
-from blizzard.runner.harness.transcript import TranscriptErrorFactory, TranscriptPosition
 from tests.support import transcript_fixtures as fx
+from winter_fleet.runner.harness.claude_code import transcript as source_module
+from winter_fleet.runner.harness.claude_code.normalizer import NORMALIZER_VERSION
+from winter_fleet.runner.harness.claude_code.transcript import ClaudeCodeTranscriptSource
+from winter_fleet.runner.harness.claude_code.transcript_limits import TranscriptLimits
+from winter_fleet.runner.harness.transcript import TranscriptErrorFactory, TranscriptPosition
 
 
 def _error_factory() -> TranscriptErrorFactory:
@@ -265,7 +265,7 @@ def test_a_position_past_the_files_current_size_starts_that_file_over(tmp_path: 
     """A `main` offset past the file's current size (truncated/replaced since minted)
     is as malformed as a negative offset — clamped to 0 (start over), not reaching
     `FileRead.forward`'s own clamp, whose negative delta would inflate the budget."""
-    from blizzard.runner.harness.transcript import TranscriptPosition
+    from winter_fleet.runner.harness.transcript import TranscriptPosition
 
     path = _write_main(tmp_path, [fx.user_env("hello")])
     file_size = path.stat().st_size
@@ -295,7 +295,7 @@ def test_a_malformed_position_token_starts_over_rather_than_degrading_to_unreada
     """A foreign or malformed position token degrades to "start over", never a raise
     or `available=False, reason="unreadable"` — each parametrized token targets one
     tolerant-decode branch of `Position.of`."""
-    from blizzard.runner.harness.transcript import TranscriptPosition
+    from winter_fleet.runner.harness.transcript import TranscriptPosition
 
     _write_main(tmp_path, [fx.user_env("hello")])
     source = ClaudeCodeTranscriptSource(str(tmp_path), _error_factory())
@@ -356,7 +356,7 @@ def test_turns_since_batch_budget_exhaustion_returns_incomplete_with_a_next_posi
     limits = TranscriptLimits(max_batch_bytes=line_bytes * 5)
     source = ClaudeCodeTranscriptSource(str(tmp_path), _error_factory(), limits)
 
-    from blizzard.runner.harness.transcript import TranscriptPosition
+    from winter_fleet.runner.harness.transcript import TranscriptPosition
 
     start_position = TranscriptPosition(token='{"main": 0, "sidecars": {}}')
     batch = source.turns_since("sess-1", spawn_cwd="/home/user/workspace", since=start_position)
@@ -438,7 +438,7 @@ def test_a_tool_use_tool_result_pair_straddling_a_batch_boundary_still_discovers
     limits = TranscriptLimits(max_batch_bytes=first_line_bytes)
     source = ClaudeCodeTranscriptSource(str(tmp_path), _error_factory(), limits)
 
-    from blizzard.runner.harness.transcript import TranscriptPosition
+    from winter_fleet.runner.harness.transcript import TranscriptPosition
 
     start_position = TranscriptPosition(token='{"main": 0, "sidecars": {}}')
     first = source.turns_since("sess-1", spawn_cwd="/home/user/workspace", since=start_position)
@@ -557,7 +557,7 @@ def test_forward_read_carries_a_budget_skipped_sidecar_forward_as_a_candidate(tm
     limits = TranscriptLimits(max_batch_bytes=main_path.stat().st_size)
     source = ClaudeCodeTranscriptSource(str(tmp_path), _error_factory(), limits)
 
-    from blizzard.runner.harness.transcript import TranscriptPosition
+    from winter_fleet.runner.harness.transcript import TranscriptPosition
 
     start_position = TranscriptPosition(token='{"main": 0, "sidecars": {}}')
     first = source.turns_since("sess-1", spawn_cwd="/home/user/workspace", since=start_position)
@@ -591,7 +591,7 @@ def test_forward_read_carries_a_not_yet_flushed_sidecar_forward_as_a_candidate(t
     # No `subagents/` directory at all yet -- the sidecar file doesn't exist.
     source = ClaudeCodeTranscriptSource(str(tmp_path), _error_factory())
 
-    from blizzard.runner.harness.transcript import TranscriptPosition
+    from winter_fleet.runner.harness.transcript import TranscriptPosition
 
     start_position = TranscriptPosition(token='{"main": 0, "sidecars": {}}')
     first = source.turns_since("sess-1", spawn_cwd="/home/user/workspace", since=start_position)
@@ -633,7 +633,7 @@ def test_forward_read_resumes_a_partially_delivered_sidecar_from_its_recorded_of
     sidecar_path.write_text("\n".join(sidecar_lines) + "\n")
     source = ClaudeCodeTranscriptSource(str(tmp_path), _error_factory())
 
-    from blizzard.runner.harness.transcript import TranscriptPosition
+    from winter_fleet.runner.harness.transcript import TranscriptPosition
 
     start_position = TranscriptPosition(token='{"main": 0, "sidecars": {}}')
     first = source.turns_since("sess-1", spawn_cwd="/home/user/workspace", since=start_position)
@@ -672,7 +672,7 @@ def test_a_sidecar_position_past_its_files_current_size_starts_that_sidecar_over
     sidecar_path.write_text(fx.sidecar_record("survives the restart", agent_id="agent-abc") + "\n")
     source = ClaudeCodeTranscriptSource(str(tmp_path), _error_factory())
 
-    from blizzard.runner.harness.transcript import TranscriptPosition
+    from winter_fleet.runner.harness.transcript import TranscriptPosition
 
     stale = TranscriptPosition(token=f'{{"main": {main_path.stat().st_size}, "sidecars": {{"agent-abc": 999999}}}}')
     batch = source.turns_since("sess-1", spawn_cwd="/home/user/workspace", since=stale)
@@ -700,7 +700,7 @@ def test_a_fully_caught_up_sidecar_does_not_force_an_incomplete_batch_when_the_b
     sidecar_path.write_text(fx.sidecar_record("all read", agent_id="agent-abc") + "\n")
     source = ClaudeCodeTranscriptSource(str(tmp_path), _error_factory())
 
-    from blizzard.runner.harness.transcript import TranscriptPosition
+    from winter_fleet.runner.harness.transcript import TranscriptPosition
 
     start_position = TranscriptPosition(token='{"main": 0, "sidecars": {}}')
     first = source.turns_since("sess-1", spawn_cwd="/home/user/workspace", since=start_position)
@@ -744,7 +744,7 @@ def test_a_sidecar_record_wider_than_the_leftover_budget_survives_to_a_later_cal
     limits = TranscriptLimits(max_batch_bytes=main_size + leftover)
     source = ClaudeCodeTranscriptSource(str(tmp_path), _error_factory(), limits)
 
-    from blizzard.runner.harness.transcript import TranscriptPosition
+    from winter_fleet.runner.harness.transcript import TranscriptPosition
 
     start_position = TranscriptPosition(token='{"main": 0, "sidecars": {}}')
     first = source.turns_since("sess-1", spawn_cwd="/home/user/workspace", since=start_position)

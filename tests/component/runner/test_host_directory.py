@@ -21,16 +21,16 @@ from unittest.mock import call as mock_call
 import pytest
 from click.testing import CliRunner
 
-from blizzard.cli.collaborators import Client
-from blizzard.cli.main import blizzard
-from blizzard.foundation.store.migrations import MigrationRunner
-from blizzard.runner.cli.daemon import LOCAL_CLIENT_TIMEOUT, Door
-from blizzard.runner.config_table import ConfigError
-from blizzard.runner.host_layout import HostLayout, HostLock
-from blizzard.runner.runtime import migration_runner, runner_store_migrations, sqlite_url
-from blizzard.runner.transfer.runner_stores import IRunnerBoundStoresFactory
 from tests.support.config_inputs import host_runtime_of, selector_over
 from tests.support.runner_init_fakes import init_runner
+from winter_fleet.cli.collaborators import Client
+from winter_fleet.cli.main import blizzard
+from winter_fleet.foundation.store.migrations import MigrationRunner
+from winter_fleet.runner.cli.daemon import LOCAL_CLIENT_TIMEOUT, Door
+from winter_fleet.runner.config_table import ConfigError
+from winter_fleet.runner.host_layout import HostLayout, HostLock
+from winter_fleet.runner.runtime import migration_runner, runner_store_migrations, sqlite_url
+from winter_fleet.runner.transfer.runner_stores import IRunnerBoundStoresFactory
 
 _NOW = datetime(2026, 10, 13, 9, 0, 0, tzinfo=UTC)
 _STAMP = "20261013T090000Z"
@@ -368,7 +368,7 @@ def test_host_refuses_to_start_while_the_directory_is_held_or_a_pre_host_daemon_
     finally:
         server.close()
     assert answered.exit_code != 0 and str(HostLayout(root).legacy_socket_path) in answered.output
-    assert "serving blizzard-runner" not in held.output + answered.output
+    assert "serving the runner" not in held.output + answered.output
 
 
 def test_the_lock_is_released_with_its_holder_so_a_crash_leaves_none_behind(tmp_path: Path) -> None:

@@ -26,8 +26,8 @@ data/
 # placeholder over a real build. When no build has run, index.html is simply
 # absent and the daemon serves a runtime placeholder (foundation/web.py). The
 # wheel still ships these files via pyproject's `artifacts` glob.
-/src/blizzard/static/hub/*
-/src/blizzard/static/runner/*
+/src/winter_fleet/static/hub/*
+/src/winter_fleet/static/runner/*
 
 compat-breaks.json
 test-results/

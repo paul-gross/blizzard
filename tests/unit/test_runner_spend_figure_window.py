@@ -11,14 +11,14 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.hub.api.chunk_views import usage_total_view
-from blizzard.hub.cli.views import Cost
-from blizzard.hub.domain.chunk.model import UsageFact, UsageTotal
-from blizzard.runner.harness.usage import UsageSample
-from blizzard.runner.lifecycle.model import spend_cap_detail, spend_cap_reached
-from blizzard.runner.node_steps.chunk_state import ChunkSpend
-from blizzard.runner.throttle.pause import spend_ceiling_reason
 from tests.support.runner_fakes import make_store, record_usage
+from winter_fleet.hub.api.chunk_views import usage_total_view
+from winter_fleet.hub.cli.views import Cost
+from winter_fleet.hub.domain.chunk.model import UsageFact, UsageTotal
+from winter_fleet.runner.harness.usage import UsageSample
+from winter_fleet.runner.lifecycle.model import spend_cap_detail, spend_cap_reached
+from winter_fleet.runner.node_steps.chunk_state import ChunkSpend
+from winter_fleet.runner.throttle.pause import spend_ceiling_reason
 
 _T0 = datetime(2026, 7, 13, 12, 0, 0, tzinfo=UTC)
 

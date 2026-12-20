@@ -7,7 +7,7 @@ import { placementBody } from './promote.mutations';
 import { hubBacklogKey, hubChunkKey, hubChunksKey, hubQueueKey } from '../../core/query-keys';
 
 /**
- * Demote a ready chunk back to not-ready — the board's counterpart of `blizzard hub chunk demote`.
+ * Demote a ready chunk back to not-ready — the board's counterpart of `winter hub chunk demote`.
  * `afterChunkId` places it: a backlog chunk to land right after, `null` for the head of the backlog,
  * absent for the tail.
  */

@@ -13,11 +13,6 @@ from pathlib import Path
 import pytest
 from sqlalchemy import Engine
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.store import batching as batching_module
-from blizzard.hub.domain.chunk.live_reads import LiveHolderReads
-from blizzard.hub.domain.chunk.model import Chunk, WorkRef, decide_close_enqueue
-from blizzard.hub.store.internal.chunk_rows import record_grouped_row_conn
 from tests.support.chunk_stores import ChunkStores
 from tests.support.chunk_units import chunk_unit
 from tests.support.scaffolding import (
@@ -29,6 +24,11 @@ from tests.support.scaffolding import (
     seed_graph,
     seed_promote,
 )
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.store import batching as batching_module
+from winter_fleet.hub.domain.chunk.live_reads import LiveHolderReads
+from winter_fleet.hub.domain.chunk.model import Chunk, WorkRef, decide_close_enqueue
+from winter_fleet.hub.store.internal.chunk_rows import record_grouped_row_conn
 
 _T0 = datetime(2026, 1, 1, tzinfo=UTC)
 

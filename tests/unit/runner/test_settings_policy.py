@@ -2,9 +2,9 @@
 
 import pytest
 
-from blizzard.foundation.config_keys import STRING, ConfigKey, ConfigRegistry, Lifetime
-from blizzard.runner.config_keys import HOST_REGISTRY
-from blizzard.runner.settings.policy import SettingRefusal, check_host_keys, check_keys
+from winter_fleet.foundation.config_keys import STRING, ConfigKey, ConfigRegistry, Lifetime
+from winter_fleet.runner.config_keys import HOST_REGISTRY
+from winter_fleet.runner.settings.policy import SettingRefusal, check_host_keys, check_keys
 
 
 def test_live_and_unknown_keys() -> None:

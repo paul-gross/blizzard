@@ -16,16 +16,6 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.hub.domain.chunk.delivery_read import DeliveryTrace
-from blizzard.hub.domain.chunk.model import WorkRef
-from blizzard.hub.domain.chunk.ports.work_sources import WorkAnnotateError, WorkCloseError
-from blizzard.hub.domain.chunk.status_marker import WorkStatusMarker
-from blizzard.hub.domain.config.work_sources import DEFAULT_WORK_SOURCE_HELD_FOR_SECONDS
-from blizzard.hub.open_tenants import OpenTenants
-from blizzard.hub.tenancy import StoreScope
-from blizzard.hub.work_sources.held_reads import HeldReads, HeldWorkSource
-from blizzard.hub.work_sources.source import IWorkSourceRegistry, WorkItem, WorkSourceError
 from tests.support.config_inputs import build_hosted_hub_app, hosted_engine, init_hub
 from tests.support.scaffolding import (
     ForgeDouble,
@@ -39,6 +29,16 @@ from tests.support.work_source_registry_ops import (
     create,
     forge,
 )
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.hub.domain.chunk.delivery_read import DeliveryTrace
+from winter_fleet.hub.domain.chunk.model import WorkRef
+from winter_fleet.hub.domain.chunk.ports.work_sources import WorkAnnotateError, WorkCloseError
+from winter_fleet.hub.domain.chunk.status_marker import WorkStatusMarker
+from winter_fleet.hub.domain.config.work_sources import DEFAULT_WORK_SOURCE_HELD_FOR_SECONDS
+from winter_fleet.hub.open_tenants import OpenTenants
+from winter_fleet.hub.tenancy import StoreScope
+from winter_fleet.hub.work_sources.held_reads import HeldReads, HeldWorkSource
+from winter_fleet.hub.work_sources.source import IWorkSourceRegistry, WorkItem, WorkSourceError
 
 # Re-exported so pytest resolves the shared `forge` fixture here; the tests request it by name.
 _FIXTURES = (forge,)

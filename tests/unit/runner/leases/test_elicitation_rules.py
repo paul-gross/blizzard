@@ -10,7 +10,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from blizzard.runner.leases.elicitation import (
+from winter_fleet.runner.leases.elicitation import (
     ElicitationNotRecorded,
     ElicitationState,
     ElicitationTransition,

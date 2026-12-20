@@ -11,11 +11,11 @@ from typing import Any
 
 import pytest
 
-from blizzard.hub.domain.chunk.model import Chunk
-from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
-from blizzard.hub.store.internal.chunk_record_store import ChunkRecordStore
 from tests.support.gate_decisions import GATE_YAML
 from tests.support.scaffolding import HubHarness, build_hub, emitted_events, ingest, report_lease
+from winter_fleet.hub.domain.chunk.model import Chunk
+from winter_fleet.hub.domain.chunk.ports.record import IReadChunkRecordRepository
+from winter_fleet.hub.store.internal.chunk_record_store import ChunkRecordStore
 
 _FLOW_YAML = """
 name: default-delivery

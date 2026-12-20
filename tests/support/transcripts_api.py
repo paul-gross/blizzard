@@ -4,11 +4,6 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from blizzard.runner.config import RunnerConfig
-from blizzard.runner.harness.registry import HarnessRegistry
-from blizzard.runner.transcripts.internal.harness_transcript_repositories import HarnessTranscriptRepositories
-from blizzard.runner.transcripts.repository import Transcript
-from blizzard.runner.transcripts.service import TranscriptService
 from tests.support.config_inputs import create_runner_app
 from tests.support.runner_fakes import (
     FakeArchivedTranscriptRepository,
@@ -17,6 +12,11 @@ from tests.support.runner_fakes import (
     make_store,
     single_workspace,
 )
+from winter_fleet.runner.config import RunnerConfig
+from winter_fleet.runner.harness.registry import HarnessRegistry
+from winter_fleet.runner.transcripts.internal.harness_transcript_repositories import HarnessTranscriptRepositories
+from winter_fleet.runner.transcripts.repository import Transcript
+from winter_fleet.runner.transcripts.service import TranscriptService
 
 
 class FakeTranscriptRepository:

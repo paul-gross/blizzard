@@ -11,25 +11,6 @@ from typing import Any, TypedDict, Unpack, cast
 import httpx2
 import pytest
 
-from blizzard.foundation.node_steps import Executor, SessionMode
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.hub.domain.chunk.model import Movement, MovementKind, WorkRef, decide_close_enqueue
-from blizzard.hub.domain.chunk.ports.escalations import (
-    IReadChunkEscalationsRepository,
-    IWriteChunkEscalationsRepository,
-)
-from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
-from blizzard.hub.domain.chunk.ports.fence import EpochAdmission
-from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository, IWriteChunkRecordRepository
-from blizzard.hub.domain.chunk.ports.route import IReadChunkRouteRepository
-from blizzard.hub.domain.graph.model import IReadGraphRepository
-from blizzard.hub.domain.operations import restart
-from blizzard.hub.domain.operations.edit import EditService
-from blizzard.hub.domain.operations.restart import SUPERSEDED_ANSWER, RestartGraphPinChanged, RestartService
-from blizzard.runner.hub.internal.http_hub import chunk_state
-from blizzard.runner.lifecycle.model import HeldChunkMove, held_chunk_move, owns_node_entry
-from blizzard.tools.invariants import hub_invariants
-from blizzard.wire.chunk import ChunkStatusView
 from tests.support.scaffolding import (
     HubHarness,
     assert_all_timestamps_utc,
@@ -41,6 +22,25 @@ from tests.support.scaffolding import (
     ingest,
     report_lease,
 )
+from winter_fleet.foundation.node_steps import Executor, SessionMode
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.hub.domain.chunk.model import Movement, MovementKind, WorkRef, decide_close_enqueue
+from winter_fleet.hub.domain.chunk.ports.escalations import (
+    IReadChunkEscalationsRepository,
+    IWriteChunkEscalationsRepository,
+)
+from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
+from winter_fleet.hub.domain.chunk.ports.fence import EpochAdmission
+from winter_fleet.hub.domain.chunk.ports.record import IReadChunkRecordRepository, IWriteChunkRecordRepository
+from winter_fleet.hub.domain.chunk.ports.route import IReadChunkRouteRepository
+from winter_fleet.hub.domain.graph.model import IReadGraphRepository
+from winter_fleet.hub.domain.operations import restart
+from winter_fleet.hub.domain.operations.edit import EditService
+from winter_fleet.hub.domain.operations.restart import SUPERSEDED_ANSWER, RestartGraphPinChanged, RestartService
+from winter_fleet.runner.hub.internal.http_hub import chunk_state
+from winter_fleet.runner.lifecycle.model import HeldChunkMove, held_chunk_move, owns_node_entry
+from winter_fleet.tools.invariants import hub_invariants
+from winter_fleet.wire.chunk import ChunkStatusView
 
 _POINTER = {"source": "default", "ref": "12"}
 

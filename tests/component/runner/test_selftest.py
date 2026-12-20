@@ -24,30 +24,6 @@ import uvicorn
 from click.testing import CliRunner
 from fastapi.testclient import TestClient
 
-from blizzard.foundation.clock import ManualMonotonicClock, SystemClock, SystemMonotonicClock
-from blizzard.foundation.usage_kind import UsageKind
-from blizzard.runner.cli import runner as runner_group
-from blizzard.runner.config import RunnerConfig
-from blizzard.runner.harness.adapter import ResumeHandle, WorkerHandle, WorkerPreamble
-from blizzard.runner.harness.claude_code.adapter import ClaudeCodeAdapter
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID, ClaudeCodeSection
-from blizzard.runner.harness.internal.committed_corpus import CommittedCorpus
-from blizzard.runner.harness.internal.process_launcher import ProcessLauncher
-from blizzard.runner.harness.opencode.section import OPENCODE_HARNESS_ID, OpenCodeSection
-from blizzard.runner.harness.overload import ProviderOverload
-from blizzard.runner.harness.registry import HarnessBinding, HarnessRegistry, IHarnessRegistry
-from blizzard.runner.harness.session_settings import SessionEnvironment, SessionSettings
-from blizzard.runner.harness.transcript import IHarnessTranscriptSource, NullTranscriptSource
-from blizzard.runner.harness.usage import UsageLimit, UsageSample
-from blizzard.runner.harness.wiring import build_production_harnesses, first_bindings
-from blizzard.runner.lifecycle.judgement.internal.elicitation_files import ElicitationFiles
-from blizzard.runner.listeners import Listeners, Uds
-from blizzard.runner.process.child_env import AllowlistedEnv
-from blizzard.runner.process.internal.linux_process_probe import LinuxProcessProbe
-from blizzard.runner.selftest.checks import SelfTest
-from blizzard.runner.selftest.internal.subprocess_scratch_git import SubprocessScratchGit
-from blizzard.runner.selftest.scratch_git import ScratchRepo
-from blizzard.runner.selftest.service import SelfTestService
 from tests.support.child_launch import CHILDREN, tool_env, version_probe
 from tests.support.config_inputs import create_runner_app
 from tests.support.harness_sections import sections
@@ -58,6 +34,30 @@ from tests.support.runner_init_fakes import init_runner
 from tests.support.selftest_probes import FixedPidAdapter, RecordingProcessProbe
 from tests.support.standalone import hosted_app
 from tests.support.worker_http import bind_local_only, bind_transport
+from winter_fleet.foundation.clock import ManualMonotonicClock, SystemClock, SystemMonotonicClock
+from winter_fleet.foundation.usage_kind import UsageKind
+from winter_fleet.runner.cli import runner as runner_group
+from winter_fleet.runner.config import RunnerConfig
+from winter_fleet.runner.harness.adapter import ResumeHandle, WorkerHandle, WorkerPreamble
+from winter_fleet.runner.harness.claude_code.adapter import ClaudeCodeAdapter
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID, ClaudeCodeSection
+from winter_fleet.runner.harness.internal.committed_corpus import CommittedCorpus
+from winter_fleet.runner.harness.internal.process_launcher import ProcessLauncher
+from winter_fleet.runner.harness.opencode.section import OPENCODE_HARNESS_ID, OpenCodeSection
+from winter_fleet.runner.harness.overload import ProviderOverload
+from winter_fleet.runner.harness.registry import HarnessBinding, HarnessRegistry, IHarnessRegistry
+from winter_fleet.runner.harness.session_settings import SessionEnvironment, SessionSettings
+from winter_fleet.runner.harness.transcript import IHarnessTranscriptSource, NullTranscriptSource
+from winter_fleet.runner.harness.usage import UsageLimit, UsageSample
+from winter_fleet.runner.harness.wiring import build_production_harnesses, first_bindings
+from winter_fleet.runner.lifecycle.judgement.internal.elicitation_files import ElicitationFiles
+from winter_fleet.runner.listeners import Listeners, Uds
+from winter_fleet.runner.process.child_env import AllowlistedEnv
+from winter_fleet.runner.process.internal.linux_process_probe import LinuxProcessProbe
+from winter_fleet.runner.selftest.checks import SelfTest
+from winter_fleet.runner.selftest.internal.subprocess_scratch_git import SubprocessScratchGit
+from winter_fleet.runner.selftest.scratch_git import ScratchRepo
+from winter_fleet.runner.selftest.service import SelfTestService
 
 # A fake harness binary mimicking `mock-claude-code`'s CLI surface, extended to actually
 # perform the trivial task: on a fresh spawn it edits and commits a file in its cwd.

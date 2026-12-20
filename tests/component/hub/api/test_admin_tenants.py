@@ -13,19 +13,6 @@ import pytest
 import sqlalchemy as sa
 from fastapi.testclient import TestClient
 
-from blizzard.auth_core import Role
-from blizzard.hub.api.auth_session import TENANT_HEADER
-from blizzard.hub.auth.internal.membership_repository import MembershipRepository
-from blizzard.hub.config import AUTH_MODE_OAUTH
-from blizzard.hub.domain.projects.model import IReadProjectRepository
-from blizzard.hub.domain.tenancy import teardown
-from blizzard.hub.domain.tenancy.administration import TenantAdministration
-from blizzard.hub.domain.tenancy.teardown import TenantTeardown
-from blizzard.hub.graph_sync import GraphReconciliation
-from blizzard.hub.graphs import PACKAGED, GraphFile
-from blizzard.hub.scopes.tenants import TenantContainers
-from blizzard.hub.store import schema
-from blizzard.hub.tenancy import StoreScope, TenantId
 from tests.support.scaffolding import (
     HubHarness,
     build_hub,
@@ -35,6 +22,19 @@ from tests.support.scaffolding import (
     seed_session,
     seed_user,
 )
+from winter_fleet.auth_core import Role
+from winter_fleet.hub.api.auth_session import TENANT_HEADER
+from winter_fleet.hub.auth.internal.membership_repository import MembershipRepository
+from winter_fleet.hub.config import AUTH_MODE_OAUTH
+from winter_fleet.hub.domain.projects.model import IReadProjectRepository
+from winter_fleet.hub.domain.tenancy import teardown
+from winter_fleet.hub.domain.tenancy.administration import TenantAdministration
+from winter_fleet.hub.domain.tenancy.teardown import TenantTeardown
+from winter_fleet.hub.graph_sync import GraphReconciliation
+from winter_fleet.hub.graphs import PACKAGED, GraphFile
+from winter_fleet.hub.scopes.tenants import TenantContainers
+from winter_fleet.hub.store import schema
+from winter_fleet.hub.tenancy import StoreScope, TenantId
 
 _PACKAGED_NAMES = sorted(GraphFile(path).doc.name for path in PACKAGED.paths)
 

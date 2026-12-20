@@ -10,10 +10,10 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.foundation.runner_token_names import hub_token_variable
-from blizzard.runner.lifecycle.judgement.internal.subprocess_check_runner import SubprocessCheckRunner
-from blizzard.runner.process.child_env import AllowlistedEnv
 from tests.support.child_launch import CHILDREN
+from winter_fleet.foundation.runner_token_names import hub_token_variable
+from winter_fleet.runner.lifecycle.judgement.internal.subprocess_check_runner import SubprocessCheckRunner
+from winter_fleet.runner.process.child_env import AllowlistedEnv
 
 
 def _runner(env: AllowlistedEnv | None = None, *, tail_chars: int = 4000) -> SubprocessCheckRunner:

@@ -10,18 +10,18 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Unpack
 
-from blizzard.foundation.tokens import TokenHash
-from blizzard.runner.config import RunnerConfig
-from blizzard.runner.environments.recovery import BindingRelease
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.leases.model import NewLease
 from tests.support.config_inputs import create_runner_app
 from tests.support.factory_fields import NewLeaseFields
 from tests.support.runner_client import runner_client
 from tests.support.runner_fakes import SqlAlchemyRunnerStore, make_store
 from tests.support.runner_mint import new_mint
 from tests.support.takeover_unit import connection_for_runner, record_takeover_in_unit
+from winter_fleet.foundation.tokens import TokenHash
+from winter_fleet.runner.config import RunnerConfig
+from winter_fleet.runner.environments.recovery import BindingRelease
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.leases.model import NewLease
 
 _NOW = datetime(2026, 7, 23, 12, 0, 0, tzinfo=UTC)
 _TOKEN = "the-lease-token"

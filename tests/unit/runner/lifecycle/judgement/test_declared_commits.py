@@ -12,12 +12,6 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.foundation.fact_kinds import EVENT_RECORDED
-from blizzard.foundation.repo_ref import pointer_key
-from blizzard.runner.environments.workspaces import WorkspaceEntry, WorkspaceRegistry
-from blizzard.runner.harness.adapter import WorkerHandle
-from blizzard.runner.leases.model import NewLease
-from blizzard.runner.lifecycle.judgement.git_commits import DeclaredCommits
 from tests.support.declaration_seeds import seed_git_commit_declaration
 from tests.support.runner_fakes import (
     FakeHarness,
@@ -30,6 +24,12 @@ from tests.support.runner_fakes import (
     make_store,
 )
 from tests.support.runner_mint import new_mint
+from winter_fleet.foundation.fact_kinds import EVENT_RECORDED
+from winter_fleet.foundation.repo_ref import pointer_key
+from winter_fleet.runner.environments.workspaces import WorkspaceEntry, WorkspaceRegistry
+from winter_fleet.runner.harness.adapter import WorkerHandle
+from winter_fleet.runner.leases.model import NewLease
+from winter_fleet.runner.lifecycle.judgement.git_commits import DeclaredCommits
 
 _NOW = datetime(2026, 7, 13, 12, 0, 0, tzinfo=UTC)
 _ORIGIN = "git@github.com:acme/widget.git"

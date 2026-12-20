@@ -8,13 +8,13 @@ from datetime import UTC, datetime
 
 import pytest
 
-from blizzard.foundation.store import batching
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.leases.model import NewLease
 from tests.support.runner_fakes import SqlAlchemyRunnerStore, make_store
 from tests.support.runner_mint import new_mint
 from tests.support.scaffolding import count_queries, count_rows_read
+from winter_fleet.foundation.store import batching
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.leases.model import NewLease
 
 _NOW = datetime(2026, 7, 13, 12, 0, 0, tzinfo=UTC)
 

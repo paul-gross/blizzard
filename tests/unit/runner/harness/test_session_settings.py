@@ -3,16 +3,16 @@ from dataclasses import FrozenInstanceError, replace
 
 import pytest
 
-from blizzard.foundation.clock import SystemMonotonicClock
-from blizzard.foundation.harness_telemetry_outcome import HarnessTelemetryOutcome
-from blizzard.runner.harness.harness_telemetry_plan import HarnessTelemetryPlan
-from blizzard.runner.harness.internal.process_launcher import ProcessLauncher
-from blizzard.runner.harness.opencode.adapter import OpenCodeAdapter
-from blizzard.runner.harness.session_settings import SessionEnvironment, SessionSettings
-from blizzard.runner.process.child_env import AllowlistedEnv
 from tests.support.child_launch import CHILDREN, version_probe
 from tests.support.claude_code_adapter import adapter as claude_code_adapter
 from tests.support.runner_fakes import FakeProbe
+from winter_fleet.foundation.clock import SystemMonotonicClock
+from winter_fleet.foundation.harness_telemetry_outcome import HarnessTelemetryOutcome
+from winter_fleet.runner.harness.harness_telemetry_plan import HarnessTelemetryPlan
+from winter_fleet.runner.harness.internal.process_launcher import ProcessLauncher
+from winter_fleet.runner.harness.opencode.adapter import OpenCodeAdapter
+from winter_fleet.runner.harness.session_settings import SessionEnvironment, SessionSettings
+from winter_fleet.runner.process.child_env import AllowlistedEnv
 
 SHARED_HOME_KEYS = ("HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME")
 CLAUDE_CODE_HOME_KEYS = ("CLAUDE_CONFIG_DIR",)

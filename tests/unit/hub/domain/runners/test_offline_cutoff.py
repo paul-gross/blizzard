@@ -9,10 +9,10 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.hub.config import HubConfig
-from blizzard.hub.domain.runners.host import Host
-from blizzard.hub.domain.runners.registration import RunnerLiveness, RunnerRegistration
-from blizzard.hub.settings.wiring import boot_config_source, live_offline_cutoff
+from winter_fleet.hub.config import HubConfig
+from winter_fleet.hub.domain.runners.host import Host
+from winter_fleet.hub.domain.runners.registration import RunnerLiveness, RunnerRegistration
+from winter_fleet.hub.settings.wiring import boot_config_source, live_offline_cutoff
 
 _SEEN = datetime(2026, 2, 1, tzinfo=UTC)
 _RUNNER = RunnerRegistration(

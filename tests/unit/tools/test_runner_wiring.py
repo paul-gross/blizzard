@@ -6,31 +6,31 @@ from unittest.mock import Mock
 
 from sqlalchemy import Engine, create_engine, event, text
 
-from blizzard.foundation.clock import IClock, SystemClock
-from blizzard.foundation.logging import get_logger
-from blizzard.foundation.registry.interface import Lifetime, port
-from blizzard.foundation.registry.internal.recording import RecordingRegistry
-from blizzard.foundation.registry.internal.translation import HOST_LIFETIMES, build_container
-from blizzard.foundation.registry.scopes import ScopeValues, supply
-from blizzard.runner import stores as ports
-from blizzard.runner.auth import wiring as auth
-from blizzard.runner.harness import wiring as harness
-from blizzard.runner.host_records import ports as host_record_ports
-from blizzard.runner.host_records import wiring as host_records
-from blizzard.runner.hosting import wiring as hosting
-from blizzard.runner.hub import wiring as hub
-from blizzard.runner.lifecycle import wiring as lifecycle
-from blizzard.runner.process.internal.linux_process_probe import LinuxProcessProbe
-from blizzard.runner.process.probe import IProcessProbe
-from blizzard.runner.settings import wiring as settings
-from blizzard.runner.store.errors import RunnerStoreErrorFactory
-from blizzard.runner.store.scoped import RunnerStoreConnections
-from blizzard.runner.store.wiring import build_host_stores, register_admitted_runners, register_host_stores
-from blizzard.runner.throttle import wiring as throttle
-from blizzard.runner.transfer import wiring as transfer
-from blizzard.runner.usage import wiring as usage
-from blizzard.tools.invariants import runner_invariants
 from tests.support.container_guards import default_factory_violations, duplicate_owners, role_key_violations
+from winter_fleet.foundation.clock import IClock, SystemClock
+from winter_fleet.foundation.logging import get_logger
+from winter_fleet.foundation.registry.interface import Lifetime, port
+from winter_fleet.foundation.registry.internal.recording import RecordingRegistry
+from winter_fleet.foundation.registry.internal.translation import HOST_LIFETIMES, build_container
+from winter_fleet.foundation.registry.scopes import ScopeValues, supply
+from winter_fleet.runner import stores as ports
+from winter_fleet.runner.auth import wiring as auth
+from winter_fleet.runner.harness import wiring as harness
+from winter_fleet.runner.host_records import ports as host_record_ports
+from winter_fleet.runner.host_records import wiring as host_records
+from winter_fleet.runner.hosting import wiring as hosting
+from winter_fleet.runner.hub import wiring as hub
+from winter_fleet.runner.lifecycle import wiring as lifecycle
+from winter_fleet.runner.process.internal.linux_process_probe import LinuxProcessProbe
+from winter_fleet.runner.process.probe import IProcessProbe
+from winter_fleet.runner.settings import wiring as settings
+from winter_fleet.runner.store.errors import RunnerStoreErrorFactory
+from winter_fleet.runner.store.scoped import RunnerStoreConnections
+from winter_fleet.runner.store.wiring import build_host_stores, register_admitted_runners, register_host_stores
+from winter_fleet.runner.throttle import wiring as throttle
+from winter_fleet.runner.transfer import wiring as transfer
+from winter_fleet.runner.usage import wiring as usage
+from winter_fleet.tools.invariants import runner_invariants
 
 
 def test_runner_checker_borrows_engine_and_probe() -> None:

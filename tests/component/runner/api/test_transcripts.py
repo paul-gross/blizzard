@@ -11,13 +11,6 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Unpack
 
-from blizzard.runner.config import RunnerConfig
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.harness.registry import HarnessRegistry
-from blizzard.runner.leases.model import NewLease
-from blizzard.runner.transcripts.archived_repository import ArchivedTranscript
-from blizzard.runner.transcripts.repository import Transcript, Turn
 from tests.support.config_inputs import create_runner_app
 from tests.support.factory_fields import NewLeaseFields
 from tests.support.runner_client import runner_client
@@ -28,6 +21,13 @@ from tests.support.runner_fakes import (
 from tests.support.runner_mint import new_mint
 from tests.support.scaffolding import assert_all_timestamps_utc
 from tests.support.transcripts_api import FakeTranscriptRepository, app_with_transcripts
+from winter_fleet.runner.config import RunnerConfig
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.harness.registry import HarnessRegistry
+from winter_fleet.runner.leases.model import NewLease
+from winter_fleet.runner.transcripts.archived_repository import ArchivedTranscript
+from winter_fleet.runner.transcripts.repository import Transcript, Turn
 
 _NOW = datetime(2026, 7, 16, 12, 0, 0, tzinfo=UTC)
 

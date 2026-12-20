@@ -14,18 +14,6 @@ from pathlib import Path
 import pytest
 from structlog.testing import capture_logs
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.instants import iso_utc
-from blizzard.foundation.subscription_miss import SampleMissReason
-from blizzard.foundation.usage_windows import admit_usage_window
-from blizzard.runner.subscriptions.subscription_sampler import (
-    ExternalSubscriptionUsageSnapshot,
-    ExternalSubscriptionUsageWindow,
-)
-from blizzard.runner.throttle.floor import FloorTiming
-from blizzard.runner.throttle.resample import FloorResampleTriggers
-from blizzard.runner.throttle.usage_limits import FloorClear
-from blizzard.runner.usage.external_usage_sample import ExternalUsageSamplePass, SampledSubscription
 from tests.support.runner_fakes import (
     FakeSubscriptionSampler,
     SqlAlchemyRunnerStore,
@@ -34,6 +22,18 @@ from tests.support.runner_fakes import (
     usage_limit_mark,
 )
 from tests.support.scaffolding import count_queries
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.instants import iso_utc
+from winter_fleet.foundation.subscription_miss import SampleMissReason
+from winter_fleet.foundation.usage_windows import admit_usage_window
+from winter_fleet.runner.subscriptions.subscription_sampler import (
+    ExternalSubscriptionUsageSnapshot,
+    ExternalSubscriptionUsageWindow,
+)
+from winter_fleet.runner.throttle.floor import FloorTiming
+from winter_fleet.runner.throttle.resample import FloorResampleTriggers
+from winter_fleet.runner.throttle.usage_limits import FloorClear
+from winter_fleet.runner.usage.external_usage_sample import ExternalUsageSamplePass, SampledSubscription
 
 _NOW = datetime(2026, 8, 1, 12, 0, 0, tzinfo=UTC)
 _SAMPLED_KIND = "external_subscription_usage.sampled"

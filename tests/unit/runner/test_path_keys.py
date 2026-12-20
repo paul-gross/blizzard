@@ -9,12 +9,12 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.runner.config import RunnerConfig
-from blizzard.runner.harness.declaration import RunnerPathKey
-from blizzard.runner.harness.wiring import HARNESS_SECTION_KINDS
-from blizzard.runner.host_config import RUNNER_PATH_KEYS
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import write_minimal_host
+from winter_fleet.runner.config import RunnerConfig
+from winter_fleet.runner.harness.declaration import RunnerPathKey
+from winter_fleet.runner.harness.wiring import HARNESS_SECTION_KINDS
+from winter_fleet.runner.host_config import RUNNER_PATH_KEYS
 
 #: The classes a ``[[runner]]`` is parsed onto, by the name a path key's field is declared under.
 _OWNERS: dict[str, type] = {

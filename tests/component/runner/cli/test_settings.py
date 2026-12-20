@@ -7,9 +7,9 @@ import httpx2
 import pytest
 from click.testing import CliRunner
 
-from blizzard.runner.cli import runner as runner_group
-from blizzard.runner.config_table import decode_host_text
 from tests.support.worker_http import bind_transport
+from winter_fleet.runner.cli import runner as runner_group
+from winter_fleet.runner.config_table import decode_host_text
 
 
 @pytest.mark.parametrize(

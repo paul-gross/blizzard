@@ -15,11 +15,11 @@ from typing import Any, cast
 
 import pytest
 
-from blizzard.foundation.chunk_status import ChunkStatus
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.node_steps import Executor
-from blizzard.hub.domain.chunk.errors import ChunkNotFound
-from blizzard.hub.domain.chunk.model import (
+from winter_fleet.foundation.chunk_status import ChunkStatus
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.node_steps import Executor
+from winter_fleet.hub.domain.chunk.errors import ChunkNotFound
+from winter_fleet.hub.domain.chunk.model import (
     Chunk,
     ChunkFacts,
     EscalationFact,
@@ -27,11 +27,11 @@ from blizzard.hub.domain.chunk.model import (
     RouteCreatedFact,
     TransitionFact,
 )
-from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
-from blizzard.hub.domain.chunk.ports.lifecycle import IWriteChunkLifecycleRepository
-from blizzard.hub.domain.graph.model import RESERVED_TERMINAL
-from blizzard.hub.domain.kernel.transactions import IHubTransactions, LockedTransaction, Transaction
-from blizzard.hub.domain.operations.pause import ChunkNotPausable, PauseService
+from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
+from winter_fleet.hub.domain.chunk.ports.lifecycle import IWriteChunkLifecycleRepository
+from winter_fleet.hub.domain.graph.model import RESERVED_TERMINAL
+from winter_fleet.hub.domain.kernel.transactions import IHubTransactions, LockedTransaction, Transaction
+from winter_fleet.hub.domain.operations.pause import ChunkNotPausable, PauseService
 
 _T0 = datetime(2026, 1, 1, tzinfo=UTC)
 _CHUNK = Chunk(chunk_id="chk_1", graph_id="gr_1", work_refs=[], minted_at=_T0)

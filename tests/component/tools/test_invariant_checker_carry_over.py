@@ -2,8 +2,6 @@
 
 from pathlib import Path
 
-from blizzard.hub.store import schema as hub
-from blizzard.tools.invariants import hub_invariants
 from tests.support.invariant_checker_world import (
     _flow,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.invariant_checker_world
     _forge_repository,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.invariant_checker_world
@@ -16,6 +14,8 @@ from tests.support.invariant_checker_world import (
 )
 from tests.support.migrations.invariant_checker import NOW, insert
 from tests.support.scaffolding import default_project, default_tenant, hub_scoped, stamp
+from winter_fleet.hub.store import schema as hub
+from winter_fleet.tools.invariants import hub_invariants
 
 _LANDING = {
     "hub:landing-position-on-link",

@@ -1,7 +1,7 @@
 """The operator runner registry — ``POST /api/runners`` and the by-id reads and writes beside it.
 
 ``GET /api/runners/{runner_id}`` is symmetric with ``GET /api/runners``: both render
-:func:`~blizzard.hub.api.runners.registry_view`, a runner added but never registered included.
+:func:`~winter_fleet.hub.api.runners.registry_view`, a runner added but never registered included.
 Every verb takes the hub-minted id, 404s on an unknown one, and rejects a runner's bearer token.
 """
 
@@ -15,9 +15,9 @@ from typing import Any
 import httpx2
 import pytest
 
-from blizzard.auth_core import Role
-from blizzard.hub.domain.runners.registration import IReadRunnerRegistry, RunnerRegistration
 from tests.support.scaffolding import HubHarness, build_hub, emitted_events, seed_runner, seed_session, seed_user
+from winter_fleet.auth_core import Role
+from winter_fleet.hub.domain.runners.registration import IReadRunnerRegistry, RunnerRegistration
 
 
 def _add(hub: HubHarness, name: str = "r-claude", **kwargs: Any) -> dict[str, Any]:

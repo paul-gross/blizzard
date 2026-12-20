@@ -7,19 +7,19 @@ from typing import Any, cast
 
 import pytest
 
-from blizzard.hub.domain.chunk.model import Chunk
-from blizzard.hub.domain.garden.delivery.materialize import (
+from winter_fleet.hub.domain.chunk.model import Chunk
+from winter_fleet.hub.domain.garden.delivery.materialize import (
     DeliveryOutcome,
     GardenDelivery,
 )
-from blizzard.hub.domain.garden.delivery.service import GardenDeliveryRecorder
-from blizzard.hub.domain.garden.delivery.validation import GardenDeliveryRejected, ValidatedDelivery
-from blizzard.hub.domain.garden.findings.bucket import FindingBucket
-from blizzard.hub.domain.garden.findings.model import (
+from winter_fleet.hub.domain.garden.delivery.service import GardenDeliveryRecorder
+from winter_fleet.hub.domain.garden.delivery.validation import GardenDeliveryRejected, ValidatedDelivery
+from winter_fleet.hub.domain.garden.findings.bucket import FindingBucket
+from winter_fleet.hub.domain.garden.findings.model import (
     GUARD_ATTEMPTS,
 )
-from blizzard.hub.domain.garden.run_context import RunContext
-from blizzard.hub.domain.graph.model import Node
+from winter_fleet.hub.domain.garden.run_context import RunContext
+from winter_fleet.hub.domain.graph.model import Node
 
 _PROJECT = "proj_test"
 
@@ -51,7 +51,7 @@ class _Buckets:
 
 class _Formats:
     def finding_delta(self, name: str, raw: str) -> Any:
-        from blizzard.hub.domain.garden.formats import DeliveredDelta
+        from winter_fleet.hub.domain.garden.formats import DeliveredDelta
 
         return DeliveredDelta(scope="blizzard", revisions={"blizzard": "a" * 40}, findings=[], measurement=None)
 
@@ -82,7 +82,7 @@ def _recorder(
     projects: list[str] | None = None,
     with_resolver: bool = True,
 ) -> tuple[GardenDeliveryRecorder, Any, Any]:
-    from blizzard.hub.domain.garden.delivery.validation import CommitResolution
+    from winter_fleet.hub.domain.garden.delivery.validation import CommitResolution
 
     def resolve(repo: str, sha: str) -> CommitResolution:
         resolved.append((repo, sha))

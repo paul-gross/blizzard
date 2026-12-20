@@ -19,29 +19,29 @@ from pathlib import Path
 from types import UnionType
 from typing import cast, get_args, get_origin, get_type_hints
 
-from blizzard.foundation.registry.interface import Lifetime
-from blizzard.foundation.registry.internal.recording import OWNING, Kind, RecordingRegistry, Registration
-from blizzard.foundation.registry.internal.translation import (
+from winter_fleet.foundation.registry.interface import Lifetime
+from winter_fleet.foundation.registry.internal.recording import OWNING, Kind, RecordingRegistry, Registration
+from winter_fleet.foundation.registry.internal.translation import (
     GraphRefused,
     ProcessLifetimes,
     build_container,
 )
-from blizzard.foundation.registry.scopes import OwnedChild, Resolver, ScopeValues
-from blizzard.hub.api.auth_session import AdmittedTenant
-from blizzard.hub.process_root import HubProcess
-from blizzard.hub.scopes.tenants import TenantContainers
-from blizzard.hub.settings.graph import HubSettingsGraph
-from blizzard.runner.api.app_roles import ServedRunnerView
-from blizzard.runner.composition import (
+from winter_fleet.foundation.registry.scopes import OwnedChild, Resolver, ScopeValues
+from winter_fleet.hub.api.auth_session import AdmittedTenant
+from winter_fleet.hub.process_root import HubProcess
+from winter_fleet.hub.scopes.tenants import TenantContainers
+from winter_fleet.hub.settings.graph import HubSettingsGraph
+from winter_fleet.runner.api.app_roles import ServedRunnerView
+from winter_fleet.runner.composition import (
     HostProcess,
 )
-from blizzard.runner.hosting.model import (
+from winter_fleet.runner.hosting.model import (
     RunnerProcess,
 )
-from blizzard.runner.store.scoped import RunnerStoreConnections
-from blizzard.runner.stores import HostReadStores, HostStores, RunnerStores
+from winter_fleet.runner.store.scoped import RunnerStoreConnections
+from winter_fleet.runner.stores import HostReadStores, HostStores, RunnerStores
 
-_INTERFACE = "blizzard.foundation.registry.interface"
+_INTERFACE = "winter_fleet.foundation.registry.interface"
 _REGISTRY_PACKAGE = ("foundation", "registry")
 #: The hub's and the runner host's route edges, and the one dishka module each may import.
 _ROUTE_EDGES = (("hub", "api"), ("runner", "api"))
@@ -152,7 +152,7 @@ def _defaulted(entry: Registration) -> Iterable[str]:
 
 def dishka_importers(source_root: Path) -> list[str]:
     """Modules under ``source_root`` that import dishka from outside ``foundation/registry/internal/``; a route edge
-    module under ``hub/api/`` or ``runner/api/``, or the runner app module (``src/blizzard/runner/app.py``), may import
+    module under ``hub/api/`` or ``runner/api/``, or the runner app module (``src/winter_fleet/runner/app.py``), may import
     ``dishka.integrations.fastapi`` and nothing else of dishka."""
     problems: list[str] = []
     for path in sorted(source_root.rglob("*.py")):
@@ -174,7 +174,7 @@ def _is_route_edge_dishka(name: str) -> bool:
 
 
 #: What a domain area's wiring may import beyond the domain itself: the foundation and the tenancy vocabulary.
-_DOMAIN_WIRING_REACH = ("blizzard.hub.domain.", "blizzard.foundation.", "blizzard.hub.tenancy")
+_DOMAIN_WIRING_REACH = ("winter_fleet.hub.domain.", "winter_fleet.foundation.", "winter_fleet.hub.tenancy")
 
 
 #: The registry interface's names a module registers with. ``Lifetime`` and ``ServiceAbsent`` alone register nothing.
@@ -219,7 +219,7 @@ def wiring_boundary_violations(source_root: Path, *, roots: frozenset[Path] = PR
             problems.append(f"{relative}: imports a registration name outside area wiring and the process roots")
         reported: set[str] = set()
         for name in sorted(imports):
-            if not name.startswith("blizzard."):
+            if not name.startswith("winter_fleet."):
                 continue
             parts = name.split(".")
             if "internal" in parts:
@@ -244,39 +244,39 @@ def wiring_boundary_violations(source_root: Path, *, roots: frozenset[Path] = PR
                     relative == Path("runner/wiring.py")
                     and name
                     in {
-                        "blizzard.foundation.clock",
-                        "blizzard.foundation.flags",
-                        "blizzard.foundation.logging",
-                        "blizzard.foundation.roles",
-                        "blizzard.foundation.trace_export.settings",
+                        "winter_fleet.foundation.clock",
+                        "winter_fleet.foundation.flags",
+                        "winter_fleet.foundation.logging",
+                        "winter_fleet.foundation.roles",
+                        "winter_fleet.foundation.trace_export.settings",
                     }
                 )
                 and not (
                     relative == Path("runner/store/wiring.py")
                     and name
                     in {
-                        "blizzard.foundation.clock",
-                        "blizzard.foundation.roles",
-                        "blizzard.runner.process.probe",
-                        "blizzard.runner.stores",
-                        "blizzard.runner.transactions",
+                        "winter_fleet.foundation.clock",
+                        "winter_fleet.foundation.roles",
+                        "winter_fleet.runner.process.probe",
+                        "winter_fleet.runner.stores",
+                        "winter_fleet.runner.transactions",
                     }
                 )
                 and not (
                     relative == Path("runner/harness/wiring.py")
                     and name
                     in {
-                        "blizzard.foundation.clock",
-                        "blizzard.foundation.config_keys",
-                        "blizzard.foundation.roles",
-                        "blizzard.runner.config_table",
-                        "blizzard.runner.process.child_env",
-                        "blizzard.runner.process.child_processes",
-                        "blizzard.runner.process.probe",
+                        "winter_fleet.foundation.clock",
+                        "winter_fleet.foundation.config_keys",
+                        "winter_fleet.foundation.roles",
+                        "winter_fleet.runner.config_table",
+                        "winter_fleet.runner.process.child_env",
+                        "winter_fleet.runner.process.child_processes",
+                        "winter_fleet.runner.process.probe",
                     }
                 )
                 and name != _INTERFACE
-                and not (relative == Path("runner/process/wiring.py") and name == "blizzard.foundation.clock")
+                and not (relative == Path("runner/process/wiring.py") and name == "winter_fleet.foundation.clock")
                 and name != own_area
                 and not name.startswith(f"{own_area}.")
                 and name.rpartition(".")[0] not in imports
@@ -350,7 +350,7 @@ def _module(relative: Path) -> str:
     parts = list(relative.with_suffix("").parts)
     if parts[-1] == "__init__":
         parts.pop()
-    return ".".join(["blizzard", *parts])
+    return ".".join(["winter_fleet", *parts])
 
 
 def _imports(path: Path) -> set[str]:
@@ -397,7 +397,7 @@ RETIRED_LOCATOR_NAMES = frozenset(
 )
 
 #: The loop driver's providers: they assemble the typed driver state ``LoopContext``, so they alone take its bundles.
-LOOP_DRIVER_PROVIDERS: frozenset[str] = frozenset({"blizzard.runner.loop_wiring.loop_context_factory"})
+LOOP_DRIVER_PROVIDERS: frozenset[str] = frozenset({"winter_fleet.runner.loop_wiring.loop_context_factory"})
 
 
 class EndState(Enum):
@@ -558,7 +558,7 @@ def service_bundle_violations(registry: RecordingRegistry) -> list[str]:
 #: The concrete adapter packages: a class defined under an ``internal`` package, or in the runner's store adapter.
 def _is_adapter(cls: type) -> bool:
     parts = cls.__module__.split(".")
-    return "internal" in parts or cls.__module__.startswith("blizzard.runner.store.")
+    return "internal" in parts or cls.__module__.startswith("winter_fleet.runner.store.")
 
 
 def adapter_instance_violations(registry: RecordingRegistry) -> list[str]:
@@ -822,7 +822,7 @@ def _qualified(obj: object) -> str:
 def _canonical(target: str | None) -> str | None:
     """``target``'s defining name when it names a class of an imported module, resolving a re-export to the module
     that defines it; the graphs are recorded first, so every module defining an owned class is imported."""
-    if target is None or not target.startswith("blizzard."):
+    if target is None or not target.startswith("winter_fleet."):
         return None
     parts = target.split(".")
     for split in range(len(parts) - 1, 0, -1):
@@ -851,7 +851,7 @@ _RUNNER_EDGE_PACKAGES = frozenset({"api"})
 
 
 #: The modules an edge provider may be defined in: the runner's composition and its loop wiring.
-EDGE_PROVIDER_HOMES = frozenset({"blizzard.runner.composition", "blizzard.runner.loop_wiring"})
+EDGE_PROVIDER_HOMES = frozenset({"winter_fleet.runner.composition", "winter_fleet.runner.loop_wiring"})
 
 
 def edge_admission_violations(registry: RecordingRegistry) -> list[str]:
@@ -899,7 +899,7 @@ def _named_types(annotation: object) -> Iterator[type]:
 def _runner_area(cls: type) -> str | None:
     """The runner area ``cls`` belongs to, ``""`` for the shared runner vocabulary, ``None`` outside the runner."""
     parts = cls.__module__.split(".")
-    if parts[:2] != ["blizzard", "runner"]:
+    if parts[:2] != ["winter_fleet", "runner"]:
         return None
     if len(parts) == 3 or parts[2] in _RUNNER_EDGE_PACKAGES:
         return ""

@@ -16,29 +16,6 @@ from unittest.mock import Mock
 import pytest
 from sqlalchemy import insert
 
-from blizzard.foundation.artifacts import ArtifactKind
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.node_steps import ApplyOutcome
-from blizzard.runner.harness.adapter import ResumeHandle, WorkerHandle, WorkerPreamble
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.harness_set import HarnessAssemblyKey, HarnessSet, HarnessSets, WorkerInvocation
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.harness.overload import ProviderOverload
-from blizzard.runner.harness.registry import HarnessBinding, HarnessRegistry
-from blizzard.runner.harness.session_settings import SessionSettings
-from blizzard.runner.harness.transcript import IHarnessTranscriptSource, TranscriptPosition
-from blizzard.runner.harness.usage import UsageLimit, UsageSample
-from blizzard.runner.leases.model import NewLease
-from blizzard.runner.leases.worker_lease import WorkerLease
-from blizzard.runner.lifecycle.node_defaults import RunnerNodeDefaults
-from blizzard.runner.loop.context import LoopContext
-from blizzard.runner.loop.steps import Advance, Pull, Reap
-from blizzard.runner.node_steps.envelope import ProducesSpec
-from blizzard.runner.node_steps.submissions import ApplyReply
-from blizzard.runner.operator.attachments import AttachmentService, AttachmentTooLate
-from blizzard.runner.store import schema as runner_schema
-from blizzard.runner.transcripts.transcript_pump import TranscriptPump
-from blizzard.tools.invariants import runner_invariants
 from tests.support.declaration_seeds import seed_attachment, seed_git_commit_declaration
 from tests.support.runner_fakes import (
     FIXTURE_RUNNER_ID,
@@ -58,6 +35,29 @@ from tests.support.runner_fakes import (
     with_harness_sets,
 )
 from tests.support.runner_mint import new_mint
+from winter_fleet.foundation.artifacts import ArtifactKind
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.node_steps import ApplyOutcome
+from winter_fleet.runner.harness.adapter import ResumeHandle, WorkerHandle, WorkerPreamble
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.harness_set import HarnessAssemblyKey, HarnessSet, HarnessSets, WorkerInvocation
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.harness.overload import ProviderOverload
+from winter_fleet.runner.harness.registry import HarnessBinding, HarnessRegistry
+from winter_fleet.runner.harness.session_settings import SessionSettings
+from winter_fleet.runner.harness.transcript import IHarnessTranscriptSource, TranscriptPosition
+from winter_fleet.runner.harness.usage import UsageLimit, UsageSample
+from winter_fleet.runner.leases.model import NewLease
+from winter_fleet.runner.leases.worker_lease import WorkerLease
+from winter_fleet.runner.lifecycle.node_defaults import RunnerNodeDefaults
+from winter_fleet.runner.loop.context import LoopContext
+from winter_fleet.runner.loop.steps import Advance, Pull, Reap
+from winter_fleet.runner.node_steps.envelope import ProducesSpec
+from winter_fleet.runner.node_steps.submissions import ApplyReply
+from winter_fleet.runner.operator.attachments import AttachmentService, AttachmentTooLate
+from winter_fleet.runner.store import schema as runner_schema
+from winter_fleet.runner.transcripts.transcript_pump import TranscriptPump
+from winter_fleet.tools.invariants import runner_invariants
 
 _NOW = datetime(2026, 7, 19, 12, 0, 0, tzinfo=UTC)
 

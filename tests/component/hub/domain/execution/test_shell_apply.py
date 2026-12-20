@@ -9,11 +9,11 @@ import pytest
 import sqlalchemy as sa
 from sqlalchemy import event
 
-from blizzard.foundation.check_report import Report, Result, Tail
-from blizzard.hub.store import schema as s
-from blizzard.hub.store.internal.chunk_movement_store import ChunkMovementStore
 from tests.support.scaffolding import build_hub, chunk_rows
 from tests.support.shell_visit import SHELL_GRAPH, ShellVisit, mint
+from winter_fleet.foundation.check_report import Report, Result, Tail
+from winter_fleet.hub.store import schema as s
+from winter_fleet.hub.store.internal.chunk_movement_store import ChunkMovementStore
 
 _CROSS = SHELL_GRAPH.replace("to: done", "to: graph:target")
 _AGENT_CROSS = _CROSS.replace("mode: shell\n    checks: []", "prompt: Build.").replace(

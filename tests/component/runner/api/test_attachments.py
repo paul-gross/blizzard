@@ -2,7 +2,7 @@
 counterpart ``GET /api/leases/{id}/attachments``.
 
 Exercised over a real store via TestClient: the route's shape, its 403/404/503 forms,
-and the round-trip it delegates to :class:`~blizzard.runner.operator.attachments.AttachmentService`.
+and the round-trip it delegates to :class:`~winter_fleet.runner.operator.attachments.AttachmentService`.
 """
 
 from __future__ import annotations
@@ -17,14 +17,6 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.tokens import TokenHash
-from blizzard.runner.config import RunnerConfig
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.hub.internal.http_hub import STAGE_CHECK_TIMEOUT_SECONDS, HttpHubClient
-from blizzard.runner.leases.model import NewLease
-from blizzard.runner.operator.attachments import AttachmentService
 from tests.support.config_inputs import create_runner_app
 from tests.support.factory_fields import NewLeaseFields
 from tests.support.runner_client import runner_client
@@ -36,6 +28,14 @@ from tests.support.runner_fakes import (
 )
 from tests.support.runner_mint import new_mint
 from tests.support.takeover_unit import record_takeover_in_unit
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.tokens import TokenHash
+from winter_fleet.runner.config import RunnerConfig
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.hub.internal.http_hub import STAGE_CHECK_TIMEOUT_SECONDS, HttpHubClient
+from winter_fleet.runner.leases.model import NewLease
+from winter_fleet.runner.operator.attachments import AttachmentService
 
 _NOW = datetime(2026, 7, 19, 12, 0, 0, tzinfo=UTC)
 _TOKEN = "the-lease-token"

@@ -12,9 +12,9 @@ import pytest
 from fastapi import FastAPI
 from pydantic import BaseModel
 
-from blizzard.foundation.unrecognized import Unrecognized
-from blizzard.tools.compat.surfaces.api import classify_api
-from blizzard.tools.compat.surfaces.wire import (
+from winter_fleet.foundation.unrecognized import Unrecognized
+from winter_fleet.tools.compat.surfaces.api import classify_api
+from winter_fleet.tools.compat.surfaces.wire import (
     Document,
     Operation,
     Parameter,
@@ -22,9 +22,9 @@ from blizzard.tools.compat.surfaces.wire import (
     classify_spec_diff,
     nested_schema,
 )
-from blizzard.tools.compat.violation import Violation
-from blizzard.wire.question import QuestionView
-from blizzard.wire.vocabulary import OPEN
+from winter_fleet.tools.compat.violation import Violation
+from winter_fleet.wire.question import QuestionView
+from winter_fleet.wire.vocabulary import OPEN
 
 # --- fixture-spec helpers -----------------------------------------------------------
 

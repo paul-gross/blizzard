@@ -20,7 +20,7 @@ export interface SelftestStartHandlers {
 }
 
 /**
- * `POST /runners/{runner_id}/api/selftests` — the route `blizzard runner selftest` uses, called
+ * `POST /runners/{runner_id}/api/selftests` — the route `winter runner selftest` uses, called
  * through the generated `startSelftestRunnersRunnerIdApiSelftestsPost` (`bzh:generated-client`).
  * It answers the minted run, still `running`; an unknown harness is a 422 and an unavailable one a
  * 503. Each start's outcome reaches `handlers` at the mutation level, so overlapping starts each

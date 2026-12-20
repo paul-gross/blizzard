@@ -8,11 +8,11 @@ from collections.abc import Callable
 
 import pytest
 
-from blizzard.runner.host_records.ports import IWriteHostRecordRepository
-from blizzard.runner.settings.ports import IWriteHostSettings, IWriteRunnerSettings
-from blizzard.runner.store.internal.host_record_store import HostSubscriptionStore, HostWorkspaceStore
-from blizzard.runner.store.internal.host_settings_store import HostSettingsStore
-from blizzard.runner.store.internal.settings_store import RunnerSettingsStore
+from winter_fleet.runner.host_records.ports import IWriteHostRecordRepository
+from winter_fleet.runner.settings.ports import IWriteHostSettings, IWriteRunnerSettings
+from winter_fleet.runner.store.internal.host_record_store import HostSubscriptionStore, HostWorkspaceStore
+from winter_fleet.runner.store.internal.host_settings_store import HostSettingsStore
+from winter_fleet.runner.store.internal.settings_store import RunnerSettingsStore
 
 _WRITES: dict[str, Callable[..., object]] = {
     "RunnerSettingsStore.write": RunnerSettingsStore.write,

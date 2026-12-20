@@ -9,23 +9,23 @@ from __future__ import annotations
 from concurrent.futures import Executor
 from pathlib import Path
 
-from blizzard.foundation.clock import SystemMonotonicClock
-from blizzard.runner.environments.provider import AcquiredEnvironment
-from blizzard.runner.harness.adapter import WorkerPreamble
-from blizzard.runner.harness.internal.process_launcher import ProcessLauncher
-from blizzard.runner.harness.opencode.adapter import OpenCodeAdapter
-from blizzard.runner.harness.opencode.plugin import (
+from tests.support.child_launch import CHILDREN, version_probe, wait_for_exit
+from tests.support.opencode_binary import worker_binary
+from tests.support.runner_fakes import make_envelope
+from winter_fleet.foundation.clock import SystemMonotonicClock
+from winter_fleet.runner.environments.provider import AcquiredEnvironment
+from winter_fleet.runner.harness.adapter import WorkerPreamble
+from winter_fleet.runner.harness.internal.process_launcher import ProcessLauncher
+from winter_fleet.runner.harness.opencode.adapter import OpenCodeAdapter
+from winter_fleet.runner.harness.opencode.plugin import (
     PLUGIN_DIRNAME,
     PLUGIN_FILENAME,
     plugin_reference,
     write_plugin,
 )
-from blizzard.runner.harness.opencode.worker_config import write_worker_config
-from blizzard.runner.process.child_env import AllowlistedEnv
-from blizzard.runner.process.internal.linux_process_probe import LinuxProcessProbe
-from tests.support.child_launch import CHILDREN, version_probe, wait_for_exit
-from tests.support.opencode_binary import worker_binary
-from tests.support.runner_fakes import make_envelope
+from winter_fleet.runner.harness.opencode.worker_config import write_worker_config
+from winter_fleet.runner.process.child_env import AllowlistedEnv
+from winter_fleet.runner.process.internal.linux_process_probe import LinuxProcessProbe
 
 
 def _preamble(workdir: str, *, stdout_path: str) -> WorkerPreamble:

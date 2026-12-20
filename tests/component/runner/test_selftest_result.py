@@ -9,18 +9,18 @@ import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from blizzard.foundation.clock import FixedClock, SystemMonotonicClock
-from blizzard.foundation.selftest import SelfTestTerminalStatus
-from blizzard.runner.harness.selftest_result import (
-    IWriteSelfTestResultRepository,
-    LatestSelfTestResult,
-)
-from blizzard.runner.lifecycle.judgement.internal.elicitation_files import ElicitationFiles
-from blizzard.runner.selftest.internal.subprocess_scratch_git import SubprocessScratchGit
-from blizzard.runner.selftest.service import SelfTestService
 from tests.support.child_launch import CHILDREN, tool_env
 from tests.support.runner_fakes import make_store
 from tests.support.selftest_probes import FixedPidAdapter, RecordingProcessProbe
+from winter_fleet.foundation.clock import FixedClock, SystemMonotonicClock
+from winter_fleet.foundation.selftest import SelfTestTerminalStatus
+from winter_fleet.runner.harness.selftest_result import (
+    IWriteSelfTestResultRepository,
+    LatestSelfTestResult,
+)
+from winter_fleet.runner.lifecycle.judgement.internal.elicitation_files import ElicitationFiles
+from winter_fleet.runner.selftest.internal.subprocess_scratch_git import SubprocessScratchGit
+from winter_fleet.runner.selftest.service import SelfTestService
 
 
 def test_recording_a_result_and_reading_it_back_round_trips_it(tmp_path: Path) -> None:

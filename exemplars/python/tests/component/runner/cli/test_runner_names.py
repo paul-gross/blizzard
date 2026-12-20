@@ -8,10 +8,10 @@ from pathlib import Path
 
 import httpx2
 
-from blizzard.runner.host_layout import HostLayout
 from exemplar.runner.cli.runner_names import runner_names
 from tests.support.runner_invariant_specimens import healthy
 from tests.support.worker_http import bind_transport
+from winter_fleet.runner.host_layout import HostLayout
 
 
 def _answer(request: httpx2.Request) -> httpx2.Response:

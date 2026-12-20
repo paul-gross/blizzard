@@ -6,20 +6,20 @@ from datetime import timedelta
 
 import pytest
 
-from blizzard.hub.domain.observability.egress.assembly import (
+from tests.support.trace_fixtures import at, scenarios, usage
+from winter_fleet.hub.domain.observability.egress.assembly import (
     anchor_records,
     invocation_rows,
     late_chunks,
     plan_invocations_pass,
     plan_steps_pass,
 )
-from blizzard.hub.domain.observability.egress.repository import EgressCheckpoint, EventsPosition, UsagePosition
-from blizzard.hub.domain.observability.egress.rows import AttributedUsage
-from blizzard.hub.domain.observability.egress.status import egress_state
-from blizzard.hub.domain.observability.lane_failure import failure_ongoing
-from blizzard.hub.domain.observability.tracing.cursor import CursorKey
-from blizzard.hub.domain.observability.tracing.window import TraceWindow
-from tests.support.trace_fixtures import at, scenarios, usage
+from winter_fleet.hub.domain.observability.egress.repository import EgressCheckpoint, EventsPosition, UsagePosition
+from winter_fleet.hub.domain.observability.egress.rows import AttributedUsage
+from winter_fleet.hub.domain.observability.egress.status import egress_state
+from winter_fleet.hub.domain.observability.lane_failure import failure_ongoing
+from winter_fleet.hub.domain.observability.tracing.cursor import CursorKey
+from winter_fleet.hub.domain.observability.tracing.window import TraceWindow
 
 _NOW = at(3600)
 _SETTLE = timedelta(seconds=60)

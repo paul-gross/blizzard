@@ -7,10 +7,10 @@ from __future__ import annotations
 
 import click
 
-from blizzard.hub.cli.command import FleetCommand
-from blizzard.hub.cli.project_option import project_option
 from exemplar.hub.cli import permits_wiring
 from exemplar.hub.cli.permit_reader import PermitReader
+from winter_fleet.hub.cli.command import FleetCommand
+from winter_fleet.hub.cli.project_option import project_option
 
 
 @click.command(name="permits", cls=FleetCommand, collaborators={"reader": PermitReader}, area=permits_wiring.register)

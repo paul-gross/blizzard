@@ -5,11 +5,11 @@ from pathlib import Path
 import pytest
 from click.testing import CliRunner, Result
 
-from blizzard.cli.main import blizzard
-from blizzard.hub.store.internal.invariants import HubInvariants
 from tests.support.config_inputs import hub_local_inputs, init_hub
 from tests.support.invariant_engines import land_twice, watch_engines
 from tests.support.runner_invariant_specimens import corrupt, healthy
+from winter_fleet.cli.main import blizzard
+from winter_fleet.hub.store.internal.invariants import HubInvariants
 
 
 def test_offline_runner_verdicts(tmp_path: Path) -> None:

@@ -6,10 +6,10 @@ from collections.abc import Mapping
 
 import pytest
 
-from blizzard.foundation.config_keys import INTEGER, ConfigKey, ConfigRegistry, ConfigView, Lifetime
-from blizzard.foundation.settings_record.decision import Decision, decide, seed_choice
-from blizzard.foundation.settings_record.refusals import SettingsRevisionConflict
-from blizzard.foundation.settings_record.vocabulary import Change, Entry, FieldChange
+from winter_fleet.foundation.config_keys import INTEGER, ConfigKey, ConfigRegistry, ConfigView, Lifetime
+from winter_fleet.foundation.settings_record.decision import Decision, decide, seed_choice
+from winter_fleet.foundation.settings_record.refusals import SettingsRevisionConflict
+from winter_fleet.foundation.settings_record.vocabulary import Change, Entry, FieldChange
 
 
 def _decide(existing: Mapping[str, Entry], change: Change, *, if_match: int | None = 1) -> Decision:

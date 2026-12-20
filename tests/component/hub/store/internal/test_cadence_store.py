@@ -16,23 +16,6 @@ from typing import Any
 import pytest
 import sqlalchemy as sa
 
-from blizzard.foundation.cadence_anchor import CadenceAnchor
-from blizzard.foundation.run_mode import RunMode
-from blizzard.hub.domain.cadence.model import (
-    Cadence,
-    CadenceEdit,
-    CadenceShape,
-    CadenceSlugTakenError,
-    ChoreShape,
-    ScheduleShape,
-    ScopeSelection,
-)
-from blizzard.hub.domain.cadence.ports import IReadCadenceRepository
-from blizzard.hub.domain.cadence.services import CadenceAuthoring, CadenceLifecycle
-from blizzard.hub.domain.config.changes import ChangeContext, ChangeOp, Door, RecordKind
-from blizzard.hub.domain.config.errors import ConfigRevisionConflict
-from blizzard.hub.store import schema as s
-from blizzard.hub.store.internal.cadence_store import CadenceStore
 from tests.support.scaffolding import (
     HubHarness,
     build_hub,
@@ -41,6 +24,23 @@ from tests.support.scaffolding import (
     hub_store_connections,
     project_record,
 )
+from winter_fleet.foundation.cadence_anchor import CadenceAnchor
+from winter_fleet.foundation.run_mode import RunMode
+from winter_fleet.hub.domain.cadence.model import (
+    Cadence,
+    CadenceEdit,
+    CadenceShape,
+    CadenceSlugTakenError,
+    ChoreShape,
+    ScheduleShape,
+    ScopeSelection,
+)
+from winter_fleet.hub.domain.cadence.ports import IReadCadenceRepository
+from winter_fleet.hub.domain.cadence.services import CadenceAuthoring, CadenceLifecycle
+from winter_fleet.hub.domain.config.changes import ChangeContext, ChangeOp, Door, RecordKind
+from winter_fleet.hub.domain.config.errors import ConfigRevisionConflict
+from winter_fleet.hub.store import schema as s
+from winter_fleet.hub.store.internal.cadence_store import CadenceStore
 
 _CTX = ChangeContext(actor="operator", door=Door.API)
 

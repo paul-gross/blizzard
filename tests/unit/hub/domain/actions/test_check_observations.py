@@ -5,9 +5,10 @@ from datetime import UTC, datetime, timedelta, timezone
 
 import pytest
 
-from blizzard.foundation.artifacts import ArtifactKind
-from blizzard.foundation.escalation_causes import EscalationCause
-from blizzard.hub.domain.actions.check_observations import (
+from tests.support.land_action_doubles import _row  # pyright: ignore[reportPrivateUsage]
+from winter_fleet.foundation.artifacts import ArtifactKind
+from winter_fleet.foundation.escalation_causes import EscalationCause
+from winter_fleet.hub.domain.actions.check_observations import (
     Eligibility,
     eligibility,
     marker_content,
@@ -18,8 +19,7 @@ from blizzard.hub.domain.actions.check_observations import (
     superseded_name,
     timeout_observation,
 )
-from blizzard.hub.domain.artifact.model import StoredArtifact
-from tests.support.land_action_doubles import _row  # pyright: ignore[reportPrivateUsage]
+from winter_fleet.hub.domain.artifact.model import StoredArtifact
 
 
 def test_observation_scoping_and_historical_timeout() -> None:

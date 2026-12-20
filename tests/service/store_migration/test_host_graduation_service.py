@@ -1,7 +1,7 @@
 """A pre-host runner directory graduates and its host resumes where it left off (service tier): a directory a pre-host
 runner left — ``blizzard-runner.toml``, ``data/runner.db`` at the revision before the tightening, holding a held, a
 parked and an escalated lease and an outbox backlog above the hub's mark — is converted by hand into a host directory,
-``blizzard-runner migrate`` adopts and upgrades its store, and ``blizzard-runner host`` builds its one runner against
+``winter-fleet runner migrate`` adopts and upgrades its store, and ``winter-fleet runner host`` builds its one runner against
 the mock hub, which then holds every backlog fact above the mark it had. Run with ``BLIZZARD_SERVICE=1``."""
 
 from __future__ import annotations
@@ -16,14 +16,12 @@ from pathlib import Path
 import httpx2
 import pytest
 
-from blizzard.runner.host_layout import HostLayout
-from blizzard.runner.runtime import migration_runner
 from tests.support.config_inputs import init_host, load_host_config
 from tests.support.fleet_launchers import await_http, terminate
 from tests.support.host_files import state_tick_seconds
 from tests.support.hub_tokens import seal_runner_token
 from tests.support.mock_fleet import mock_hub, poll_until, require_mock_fleet, service_gate
-from tests.support.runner_join import RUNNER_BIN, JoinedRunner, runner_spawn_env, seed_pinned_runner
+from tests.support.runner_join import RUNNER_COMMAND, JoinedRunner, runner_spawn_env, seed_pinned_runner
 from tests.support.runner_store_sql import select, utc_text
 from tests.support.scaffolding import (
     LISTENING_FILE,
@@ -33,6 +31,8 @@ from tests.support.scaffolding import (
     spawn_daemon,
     url_of,
 )
+from winter_fleet.runner.host_layout import HostLayout
+from winter_fleet.runner.runtime import migration_runner
 
 pytestmark = [pytest.mark.service, service_gate]
 
@@ -209,7 +209,7 @@ def test_a_graduated_pre_host_directory_resumes_its_leases_and_delivers_its_back
         _pre_host_directory(root, hub_url=hub_url)
         _graduate(root)
         migrated = subprocess.run(
-            [str(RUNNER_BIN), "migrate", "--dir", str(root)],
+            [*RUNNER_COMMAND, "migrate", "--dir", str(root)],
             capture_output=True,
             text=True,
             env=runner_spawn_env(hub_url),

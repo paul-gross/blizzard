@@ -13,24 +13,24 @@ import structlog
 from fastapi import APIRouter, Depends, Request
 from fastapi.testclient import TestClient
 
-from blizzard.foundation.registry.scopes import OwnedChild
-from blizzard.hub.api.auth_session import (
+from tests.support.hub_request_resolver import request_resolver
+from tests.support.scaffolding import HubHarness, build_hub, default_tenant, seed_runner_in
+from winter_fleet.foundation.registry.scopes import OwnedChild
+from winter_fleet.hub.api.auth_session import (
     TENANT_HEADER,
     AdmittedTenant,
     implicit_operator,
     tenant_bound,
     tenant_request,
 )
-from blizzard.hub.domain.tenancy.administration import TenantAdministration
-from blizzard.hub.domain.tenancy.teardown import TenantTeardown
-from blizzard.hub.forge.registry import ForgeRegistry
-from blizzard.hub.live_config import ConfigObjectCache
-from blizzard.hub.scopes.tenants import TenantContainers
-from blizzard.hub.tenancy import StoreScope, TenantClosed, TenantId, UnknownTenant
-from blizzard.hub.work_sources.source import IWorkSourceRegistry
-from blizzard.wire.tenant import TENANT_NOT_FOUND
-from tests.support.hub_request_resolver import request_resolver
-from tests.support.scaffolding import HubHarness, build_hub, default_tenant, seed_runner_in
+from winter_fleet.hub.domain.tenancy.administration import TenantAdministration
+from winter_fleet.hub.domain.tenancy.teardown import TenantTeardown
+from winter_fleet.hub.forge.registry import ForgeRegistry
+from winter_fleet.hub.live_config import ConfigObjectCache
+from winter_fleet.hub.scopes.tenants import TenantContainers
+from winter_fleet.hub.tenancy import StoreScope, TenantClosed, TenantId, UnknownTenant
+from winter_fleet.hub.work_sources.source import IWorkSourceRegistry
+from winter_fleet.wire.tenant import TENANT_NOT_FOUND
 
 
 def _scratch_router() -> APIRouter:

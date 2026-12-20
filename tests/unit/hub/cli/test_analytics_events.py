@@ -14,8 +14,8 @@ from collections.abc import Generator, Iterator
 import httpx2
 import pytest
 
-from blizzard.hub.cli import hub as hub_group
 from tests.support.worker_http import bind_stubs
+from winter_fleet.hub.cli import hub as hub_group
 
 _EVENT: dict[str, object] = {
     "id": 1,

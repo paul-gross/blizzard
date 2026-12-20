@@ -12,19 +12,6 @@ from typing import Any
 import pytest
 from sqlalchemy import Engine
 
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.hub.domain.observability.analytics.events import SegmentProvenance, TranscriptEvent
-from blizzard.hub.domain.observability.egress.repository import (
-    EgressCheckpoint,
-    EpochKey,
-    EventsPosition,
-    UsagePosition,
-)
-from blizzard.hub.domain.observability.transcripts import TranscriptSlice
-from blizzard.hub.store.internal.egress_store import EgressStore
-from blizzard.hub.store.internal.hub_scoped_corpus import SweepCorpusReads
-from blizzard.hub.store.internal.hub_scoped_reads import build_hub_scoped_reads
-from blizzard.hub.store.internal.transcript_event_store import TranscriptEventStore, drop_identities_stmt
 from tests.support.hub_event_rows import hub_events_of
 from tests.support.scaffolding import (
     SeedingTranscriptSegmentStore,
@@ -39,6 +26,19 @@ from tests.support.scaffolding import (
     seed_graph,
     seed_lease,
 )
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.hub.domain.observability.analytics.events import SegmentProvenance, TranscriptEvent
+from winter_fleet.hub.domain.observability.egress.repository import (
+    EgressCheckpoint,
+    EpochKey,
+    EventsPosition,
+    UsagePosition,
+)
+from winter_fleet.hub.domain.observability.transcripts import TranscriptSlice
+from winter_fleet.hub.store.internal.egress_store import EgressStore
+from winter_fleet.hub.store.internal.hub_scoped_corpus import SweepCorpusReads
+from winter_fleet.hub.store.internal.hub_scoped_reads import build_hub_scoped_reads
+from winter_fleet.hub.store.internal.transcript_event_store import TranscriptEventStore, drop_identities_stmt
 
 _T0 = datetime(2026, 8, 12, tzinfo=UTC)
 _V1 = "blizzard-analytics/1"
@@ -273,7 +273,7 @@ def test_drop_segments_statement_count_is_flat_within_a_batch(tmp_path: Path) ->
 
 
 def test_drop_segments_statement_count_across_batches(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    import blizzard.hub.store.internal.transcript_event_store as transcript_store
+    import winter_fleet.hub.store.internal.transcript_event_store as transcript_store
 
     monkeypatch.setattr(transcript_store, "_DROP_SEGMENTS_BATCH_SIZE", 2)
     engine = _engine(tmp_path)
@@ -376,7 +376,7 @@ def test_append_order_beats_timestamps_and_rejects_stale_or_absent_predecessor(t
 def test_absent_start_replay_cannot_replace_a_reset_for_any_dataset(tmp_path: Path, dataset: str) -> None:
     engine = _engine(tmp_path)
     store = EgressStore(hub_store_connections(engine), hub_events=hub_events_of(engine), usage=_store(engine))
-    from blizzard.hub.domain.observability.egress.reset import plan_reset
+    from winter_fleet.hub.domain.observability.egress.reset import plan_reset
 
     stale = plan_reset(dataset, _at(30), now=_at(30))
     reset = plan_reset(dataset, _at(5), now=_at(10))

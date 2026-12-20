@@ -13,9 +13,9 @@ import httpx2
 import pytest
 from fastapi.testclient import TestClient
 
-from blizzard.hub.cli import hub as hub_group
 from tests.support.config_inputs import build_hosted_hub_app, init_hub
 from tests.support.worker_http import Bound, bind_stubs
+from winter_fleet.hub.cli import hub as hub_group
 
 _HUB = "http://hub.local:8421"
 _GRAPH = """

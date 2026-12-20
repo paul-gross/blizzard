@@ -15,11 +15,11 @@ from typing import Any, cast
 
 import pytest
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.node_steps import Executor
-from blizzard.foundation.work_items import WorkItemClosure
-from blizzard.hub.domain.chunk.errors import ChunkNotFound
-from blizzard.hub.domain.chunk.model import (
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.node_steps import Executor
+from winter_fleet.foundation.work_items import WorkItemClosure
+from winter_fleet.hub.domain.chunk.errors import ChunkNotFound
+from winter_fleet.hub.domain.chunk.model import (
     Chunk,
     ChunkFacts,
     DependencyEdge,
@@ -31,13 +31,13 @@ from blizzard.hub.domain.chunk.model import (
     WorkRef,
     work_item_lock,
 )
-from blizzard.hub.domain.chunk.ports.dependencies import DEPENDENCIES_LOCK, IWriteChunkDependenciesRepository
-from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
-from blizzard.hub.domain.chunk.ports.record import IWriteChunkRecordRepository
-from blizzard.hub.domain.graph.model import RESERVED_TERMINAL
-from blizzard.hub.domain.kernel.locks import HubLock, LockKey
-from blizzard.hub.domain.kernel.transactions import IHubTransactions, LockedTransaction, Transaction
-from blizzard.hub.domain.operations.delete import ChunkHasDependents, ChunkNotDeletable, DeleteService
+from winter_fleet.hub.domain.chunk.ports.dependencies import DEPENDENCIES_LOCK, IWriteChunkDependenciesRepository
+from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
+from winter_fleet.hub.domain.chunk.ports.record import IWriteChunkRecordRepository
+from winter_fleet.hub.domain.graph.model import RESERVED_TERMINAL
+from winter_fleet.hub.domain.kernel.locks import HubLock, LockKey
+from winter_fleet.hub.domain.kernel.transactions import IHubTransactions, LockedTransaction, Transaction
+from winter_fleet.hub.domain.operations.delete import ChunkHasDependents, ChunkNotDeletable, DeleteService
 
 _T0 = datetime(2026, 1, 1, tzinfo=UTC)
 _CHUNK = Chunk(chunk_id="chk_1", graph_id="gr_1", work_refs=[], minted_at=_T0)

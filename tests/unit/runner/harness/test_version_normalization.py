@@ -9,9 +9,9 @@ from __future__ import annotations
 import pytest
 from packaging.specifiers import SpecifierSet
 
-from blizzard.runner.harness.admission import version_admitted
-from blizzard.runner.harness.claude_code.health import normalize_claude_code_version
-from blizzard.runner.harness.opencode.version import normalize_opencode_version
+from winter_fleet.runner.harness.admission import version_admitted
+from winter_fleet.runner.harness.claude_code.health import normalize_claude_code_version
+from winter_fleet.runner.harness.opencode.version import normalize_opencode_version
 
 
 def test_none_normalizes_to_none() -> None:

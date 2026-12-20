@@ -52,7 +52,7 @@ def test_local_annotations_and_nested_owners(tmp_path: Path) -> None:
 
 
 def test_reviewed_auth_internal_candidates() -> None:
-    root = Path(__file__).resolve().parents[2] / "src/blizzard/runner/auth/internal"
+    root = Path(__file__).resolve().parents[2] / "src/winter_fleet/runner/auth/internal"
     assert root.is_dir()
     assert inventory_changes(candidates(root), REVIEWED) == []
 

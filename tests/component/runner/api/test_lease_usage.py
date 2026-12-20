@@ -4,15 +4,15 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from blizzard.foundation.usage_kind import UsageKind
-from blizzard.runner.config import RunnerConfig
-from blizzard.runner.harness.usage import UsageSample
-from blizzard.runner.leases.model import NewLease
 from tests.support.config_inputs import create_runner_app
 from tests.support.runner_client import runner_client
 from tests.support.runner_fakes import make_store, record_usage
 from tests.support.runner_mint import new_mint
 from tests.support.scaffolding import assert_all_timestamps_utc
+from winter_fleet.foundation.usage_kind import UsageKind
+from winter_fleet.runner.config import RunnerConfig
+from winter_fleet.runner.harness.usage import UsageSample
+from winter_fleet.runner.leases.model import NewLease
 
 _NOW = datetime(2026, 7, 16, 12, 0, 0, tzinfo=UTC)
 

@@ -22,8 +22,8 @@ import sqlalchemy as sa
 from tests.support.migrations import skip_refusal
 
 if TYPE_CHECKING:
-    from blizzard.foundation.store.migrations import MigrationRunner
-    from blizzard.runner.host_config import HostConfig
+    from winter_fleet.foundation.store.migrations import MigrationRunner
+    from winter_fleet.runner.host_config import HostConfig
 
 BACKEND_ENV = "BLIZZARD_TEST_STORE_BACKEND"
 POSTGRES_URL_ENV = "BLIZZARD_TEST_POSTGRES_URL"
@@ -142,10 +142,10 @@ def hub_stores(backend: Backend, root: Path, postgres_url: str | None) -> Genera
     with ExitStack() as cleanup:
 
         def build(revision: str) -> tuple[MigrationRunner, sa.Engine]:
-            from blizzard.foundation.store.engine import create_engine_from_url
-            from blizzard.hub.config import HubConfig
-            from blizzard.hub.runtime import Migrations
             from tests.support.scaffolding import MIGRATION_CLOCK, migrate_to
+            from winter_fleet.foundation.store.engine import create_engine_from_url
+            from winter_fleet.hub.config import HubConfig
+            from winter_fleet.hub.runtime import Migrations
 
             claim()
             if backend is Backend.SQLITE:
@@ -169,8 +169,8 @@ def runner_hosts(backend: Backend, root: Path, postgres_url: str | None) -> Gene
     with ExitStack() as cleanup:
 
         def build(revision: str = "head") -> HostConfig:
-            from blizzard.runner import runtime
             from tests.support.config_inputs import init_host
+            from winter_fleet.runner import runtime
 
             claim()
             if backend is Backend.SQLITE:

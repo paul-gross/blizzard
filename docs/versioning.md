@@ -67,16 +67,16 @@ only by being republished later with its reason, and never earlier.
 
 ## What counts as breaking
 
-| Surface         | A release breaks it when it…                                                                                                                                                                                 |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| HTTP API        | removes a route, adds a required field to a request, removes a response field or changes its meaning, or adds a response enum value a release's clients read closed                                          |
-| hub↔runner wire | is not wire-compatible with a runner inside the [skew window](#the-hubrunner-skew-window) — an `/api/fleet/...` route, or a field the runner's `IHubClient` (`src/blizzard/runner/hub/client.py`) depends on |
-| Configuration   | renames or removes a `blizzard-hub.toml` or `blizzard-host.toml` key, moves a key's lifetime later, or moves or removes a durable path under the runtime root                                                |
-| Store schema    | ships a revision that cannot be walked back — breaking regardless of what else the release changed                                                                                                           |
-| Trace contract  | renames or removes a span name, event name or attribute, changes an attribute's type or meaning, or changes how trace and span ids are derived                                                               |
-| Egress contract | removes, renames or retypes a column of an exported dataset, or changes a column's meaning                                                                                                                   |
-| Event stream    | removes a frame kind, or removes a payload field from a kind, on either daemon's `GET /api/events/stream`                                                                                                    |
-| CLI             | removes a `blizzard hub` or `blizzard runner` command, alias, option spelling or argument, retypes one, makes an optional one required, or adds a required option or argument                                |
+| Surface         | A release breaks it when it…                                                                                                                                                                                     |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| HTTP API        | removes a route, adds a required field to a request, removes a response field or changes its meaning, or adds a response enum value a release's clients read closed                                              |
+| hub↔runner wire | is not wire-compatible with a runner inside the [skew window](#the-hubrunner-skew-window) — an `/api/fleet/...` route, or a field the runner's `IHubClient` (`src/winter_fleet/runner/hub/client.py`) depends on |
+| Configuration   | renames or removes a `blizzard-hub.toml` or `blizzard-host.toml` key, moves a key's lifetime later, or moves or removes a durable path under the runtime root                                                    |
+| Store schema    | ships a revision that cannot be walked back — breaking regardless of what else the release changed                                                                                                               |
+| Trace contract  | renames or removes a span name, event name or attribute, changes an attribute's type or meaning, or changes how trace and span ids are derived                                                                   |
+| Egress contract | removes, renames or retypes a column of an exported dataset, or changes a column's meaning                                                                                                                       |
+| Event stream    | removes a frame kind, or removes a payload field from a kind, on either daemon's `GET /api/events/stream`                                                                                                        |
+| CLI             | removes a `winter-fleet`, `blizzard hub` or `blizzard runner` command, alias, option spelling or argument, retypes one, makes an optional one required, or adds a required option or argument                    |
 
 [`docs/backup.md`](./backup.md) owns the current durable layout. Every schema revision blizzard has ever shipped keeps a
 working `downgrade()`, held mechanically for every revision in the tree by
@@ -158,8 +158,8 @@ deliberate edit to the dictionary.
 
 A hub accepts runners of any line from the window's `floor` up to its own, at any patch, and never requires a runner
 newer than itself; the hub is upgraded first and its runners after it. The `floor` is declared in
-[`src/blizzard/wire/window.toml`](../src/blizzard/wire/window.toml). Before 1.0, a CLI is supported only with a hub of
-the same minor; upgrade the CLI with the hub.
+[`src/winter_fleet/wire/window.toml`](../src/winter_fleet/wire/window.toml). Before 1.0, a CLI is supported only with a
+hub of the same minor; upgrade the CLI with the hub.
 
 Before 1.0, the `floor` rises only in the change that removes surface a released minor deprecated, to the line that
 deprecated it, so the window spans every minor since the last removal. From 1.0, a runner works against any hub of its
@@ -181,7 +181,7 @@ A vocabulary field a response carries is open: a client reads a value outside th
 and carries the raw string on, instead of failing. A response field is declared closed only where acting without knowing
 the value would do wrong work, as for the fields a runner dispatches a node-step on; a gained value there is breaking. A
 field a server takes as input stays closed, so the server refuses a value it does not know with `422`. That includes a
-class used in both directions: `TurnSegmentView.kind` (`src/blizzard/wire/transcript_segment.py`) is a closed
+class used in both directions: `TurnSegmentView.kind` (`src/winter_fleet/wire/transcript_segment.py`) is a closed
 `TurnKind`, because a runner ships transcript segments to the hub. A runner sending a kind an older hub does not know
 fails the whole ingest batch, so adding a value to `TurnKind` is breaking against the skew window, not additive. The one
 input read tolerantly is the fleet peek's `policy`: the server reads any value it does not know as pass-over, so a
@@ -210,12 +210,12 @@ their authentication dependencies, host and admin bootstrap, `/api/me`, federati
 reads, and delegated artifact and scope handlers, including operations outside `/api/fleet`. Deliberate missing-graph
 `500` refusals are included; arbitrary server failures, successful semantic outcomes and downstream proxy rewriting are
 not. Stable `urn:blizzard:problem:<refusal-name>` type URIs and their contribution sets are declared beside their models
-in concept-owned wire modules; [`src/blizzard/wire/problem.py`](../src/blizzard/wire/problem.py) holds the generic
-problem bases and its retained refusal.
-[`src/blizzard/wire/problem_registry.py`](../src/blizzard/wire/problem_registry.py) unions the contributions into the
-authoritative registry. Operation response declarations and the OpenAPI document identify which types each operation can
-return. Clients dispatch on `type`, not prose or legacy field presence; an unknown present type is an unexpected
-refusal, not a reason to guess a known outcome.
+in concept-owned wire modules; [`src/winter_fleet/wire/problem.py`](../src/winter_fleet/wire/problem.py) holds the
+generic problem bases and its retained refusal.
+[`src/winter_fleet/wire/problem_registry.py`](../src/winter_fleet/wire/problem_registry.py) unions the contributions
+into the authoritative registry. Operation response declarations and the OpenAPI document identify which types each
+operation can return. Clients dispatch on `type`, not prose or legacy field presence; an unknown present type is an
+unexpected refusal, not a reason to guess a known outcome.
 
 Hub problems carry `type`, `title`, string `detail`, `instance` and numeric HTTP `status`. HTTP status is authoritative.
 Structured validation information moves to the `errors` extension, and other structured diagnostics use named
@@ -254,7 +254,7 @@ fan-out.
 
 A tag must sit on its line: its commit has to be an ancestor of `origin/release/X.Y`, or the release workflow fails
 before building anything. The one exception is a `vX.0.0-rc.K` candidate on `master` while
-[`window.toml`](../src/blizzard/wire/window.toml) sets `opening = "X"`.
+[`window.toml`](../src/winter_fleet/wire/window.toml) sets `opening = "X"`.
 
 `pyproject.toml`'s `[project] version` names the release most recently cut on its branch; the minor counts release
 trains. A cut commit carrying `Release-Cut: X.Y.Z` moves it to `X.Y.Z`. Candidate `vX.Y.Z-rc.N` and stable `vX.Y.Z` tags
@@ -263,20 +263,20 @@ suffix when checking against `pyproject.toml`, while the release wheel stamps th
 wheels and images target the *next* minor as `X.(Y+1).0.dev<run>+g<sha>`; while the window sets `opening = "X"`, they
 target the open major as `X.0.0.dev<run>+g<sha>`.
 
-An editable source install reports the explicit `_EDITABLE_VERSION` in `src/blizzard/__init__.py` instead of the
+An editable source install reports the explicit `_EDITABLE_VERSION` in `src/winter_fleet/__init__.py` instead of the
 distribution metadata's last-cut version. After cutting a release branch, advance the marker on `master` to the next
 train; the release branch keeps its own train. This affects source installs only: a wheel always reports its stamped
 distribution version. The marker is independent of the compatibility window's floor.
 
 Release notes are assembled from the tag's `changes/<X.Y.Z>/` notes and the Conventional Commits since the previous tag
-by [`blizzard-change-notes render`](../changes/README.md#cutting-and-rendering). A line-opening release leads with
+by [`winter-fleet-change-notes render`](../changes/README.md#cutting-and-rendering). A line-opening release leads with
 **Upgrading to <line>**: promised deprecations, their retiring removals and upgrade instructions, then unrelated
-breaking notes. Run `blizzard-change-notes guide <line>` before cutting to preview the crossing, including pending
+breaking notes. Run `winter-fleet-change-notes guide <line>` before cutting to preview the crossing, including pending
 removals in `changes/unreleased/`. Before 1.0 the line is a minor such as `0.12`; from 1.0 it is a major such as `1`.
 The current removal line is the latest *released* postponement's `removes-in`, or the deprecation's own when none has
 shipped. The cut refuses a new deprecation due no later than the cut line, a non-advancing postponement, or an opening
 line with an unretired promise, before moving any notes or boundaries. `check` validates the note format and references
-independently of those release-readiness decisions. The cut and `render` also refuse a `blizzard-compat` break no
+independently of those release-readiness decisions. The cut and `render` also refuse a `winter-fleet-compat` break no
 breaking note names. Older tags without `changes/` still render their commit block.
 
 [`docs/ci.md`](./ci.md) owns the release and dev-publish workflow contracts.

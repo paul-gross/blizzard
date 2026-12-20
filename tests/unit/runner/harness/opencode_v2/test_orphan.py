@@ -10,11 +10,11 @@ from typing import Any
 
 from structlog.testing import capture_logs
 
-from blizzard.foundation.clock import ManualMonotonicClock
-from blizzard.runner.harness.opencode_v2.orphan import SessionOrphaner
-from blizzard.runner.harness.opencode_v2.registration import ServiceRegistration
-from blizzard.runner.harness.opencode_v2.transport import ServiceRequest, ServiceResponse
 from tests.support.opencode_v2_session_service import REGISTRATION, SessionService, SessionTransport
+from winter_fleet.foundation.clock import ManualMonotonicClock
+from winter_fleet.runner.harness.opencode_v2.orphan import SessionOrphaner
+from winter_fleet.runner.harness.opencode_v2.registration import ServiceRegistration
+from winter_fleet.runner.harness.opencode_v2.transport import ServiceRequest, ServiceResponse
 
 ROOT = "ses_01JROOT0000000000000000000"
 CHILD = "ses_01JCHILD000000000000000000"

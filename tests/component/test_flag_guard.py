@@ -11,20 +11,20 @@ import pytest
 from fastapi import APIRouter, Depends, FastAPI
 from fastapi.testclient import TestClient
 
-from blizzard.foundation.flags import FlagRegistry, Flags, FlagSide, resolve_flags
-from blizzard.hub.api.flag_guard import flag_guard as hub_flag_guard
-from blizzard.hub.config import HubConfig
-from blizzard.runner.api.flag_guard import flag_guard as runner_flag_guard
-from blizzard.runner.api.wiring import bind_runner
-from blizzard.runner.config import RunnerConfig
-from blizzard.runner.hub.flags import FlagsHolder
-from blizzard.runner.route_paths import RUNNER_ROUTE_PREFIX, runner_prefix
-from blizzard.wire.flags import FLAG_OFF, FlagOff, FlagOffProblem, HubFlagOffProblem
 from tests.support.config_inputs import create_hub_app, create_runner_app
 from tests.support.flag_guard import REGISTRY
 from tests.support.flag_guard import flags_for as _flags
 from tests.support.refusal_observation import declared_refusal_mismatches
 from tests.support.runner_client import sole_runner_id
+from winter_fleet.foundation.flags import FlagRegistry, Flags, FlagSide, resolve_flags
+from winter_fleet.hub.api.flag_guard import flag_guard as hub_flag_guard
+from winter_fleet.hub.config import HubConfig
+from winter_fleet.runner.api.flag_guard import flag_guard as runner_flag_guard
+from winter_fleet.runner.api.wiring import bind_runner
+from winter_fleet.runner.config import RunnerConfig
+from winter_fleet.runner.hub.flags import FlagsHolder
+from winter_fleet.runner.route_paths import RUNNER_ROUTE_PREFIX, runner_prefix
+from winter_fleet.wire.flags import FLAG_OFF, FlagOff, FlagOffProblem, HubFlagOffProblem
 
 
 def _router(guard: Any, name: str) -> APIRouter:

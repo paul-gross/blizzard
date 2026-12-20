@@ -2,9 +2,9 @@
 
 from dataclasses import replace
 
-from blizzard.foundation.artifacts import ArtifactKind
-from blizzard.hub.domain.artifact.model import StoredArtifact
-from blizzard.hub.domain.chunk.no_code import finished_repos, no_code_marker, no_code_repos
+from winter_fleet.foundation.artifacts import ArtifactKind
+from winter_fleet.hub.domain.artifact.model import StoredArtifact
+from winter_fleet.hub.domain.chunk.no_code import finished_repos, no_code_marker, no_code_repos
 
 
 def test_no_code_evidence_matches_only_its_declaration() -> None:

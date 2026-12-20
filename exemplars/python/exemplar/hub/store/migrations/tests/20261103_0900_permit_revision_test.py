@@ -16,10 +16,10 @@ import sqlalchemy as sa
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
 
-from blizzard.foundation.store.engine import create_engine_from_url
 from exemplar.hub.store import schema as s
 from tests.support.migrations.store_migrations import schema_snapshot
 from tests.support.scaffolding import default_project, default_tenant, migrate_to
+from winter_fleet.foundation.store.engine import create_engine_from_url
 
 pytestmark = pytest.mark.component
 

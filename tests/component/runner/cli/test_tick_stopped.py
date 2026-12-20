@@ -14,27 +14,6 @@ from typing import Any
 
 import pytest
 
-from blizzard.cli.collaborators import CliCollaborators
-from blizzard.foundation.clock import FixedClock, SystemClock
-from blizzard.foundation.registry.interface import ScopeClosed
-from blizzard.foundation.settings_record.vocabulary import Change
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.runner import host_root
-from blizzard.runner.cli import host_command_root
-from blizzard.runner.config import SubscriptionDeclaration
-from blizzard.runner.environments.workspaces import HostWorkspaces
-from blizzard.runner.host_layout import HostLayout
-from blizzard.runner.hosting.model import (
-    RunnerProcess,
-)
-from blizzard.runner.hosting.roster import IReadHostRoster
-from blizzard.runner.hub.client import HostRefusalReason, HostRefused
-from blizzard.runner.hub.sealed_tokens import StoredTokenState
-from blizzard.runner.loop.host_tick import HostTickInForce
-from blizzard.runner.process.child_env import ToolProfileHolder
-from blizzard.runner.store.schema import hosted_runner_facts, hosted_runners
-from blizzard.runner.store.wiring import build_host_stores
-from blizzard.runner.subscriptions.subscription_sampler import PROVIDER_ANTHROPIC
 from tests.support.composed_host import runner_get
 from tests.support.config_inputs import load_host_config
 from tests.support.hub_tokens import drop_sealed_tokens, opened_hub_token
@@ -47,6 +26,27 @@ from tests.support.runner_fakes import runner_store_errors
 from tests.support.runner_init_fakes import FakeHostHubClient, FakeInitHub
 from tests.support.runner_settings_store import runner_settings_store
 from tests.support.runner_units import runner_settings_unit
+from winter_fleet.cli.collaborators import CliCollaborators
+from winter_fleet.foundation.clock import FixedClock, SystemClock
+from winter_fleet.foundation.registry.interface import ScopeClosed
+from winter_fleet.foundation.settings_record.vocabulary import Change
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.runner import host_root
+from winter_fleet.runner.cli import host_command_root
+from winter_fleet.runner.config import SubscriptionDeclaration
+from winter_fleet.runner.environments.workspaces import HostWorkspaces
+from winter_fleet.runner.host_layout import HostLayout
+from winter_fleet.runner.hosting.model import (
+    RunnerProcess,
+)
+from winter_fleet.runner.hosting.roster import IReadHostRoster
+from winter_fleet.runner.hub.client import HostRefusalReason, HostRefused
+from winter_fleet.runner.hub.sealed_tokens import StoredTokenState
+from winter_fleet.runner.loop.host_tick import HostTickInForce
+from winter_fleet.runner.process.child_env import ToolProfileHolder
+from winter_fleet.runner.store.schema import hosted_runner_facts, hosted_runners
+from winter_fleet.runner.store.wiring import build_host_stores
+from winter_fleet.runner.subscriptions.subscription_sampler import PROVIDER_ANTHROPIC
 
 pytestmark = pytest.mark.usefixtures("short_host_sockets")
 
@@ -235,7 +235,7 @@ def test_a_stopped_tick_of_a_runner_holding_no_sealed_token_halts_naming_token_s
     result = _run(fake_init_hub, "tick", "--dir", str(root))
 
     assert result.exit_code == 1
-    assert "has no hub token: set it with `blizzard runner token set --runner runner-local`" in result.output
+    assert "has no hub token: set it with `winter-fleet runner token set --runner runner-local`" in result.output
     assert seen == []
     stored = opened_hub_token(root, load_host_config(root).db_url, "rn_init1", environ=os.environ)
     assert stored.state is StoredTokenState.ABSENT

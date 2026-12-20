@@ -7,7 +7,7 @@ from types import MappingProxyType
 
 import pytest
 
-from blizzard.foundation.usage_windows import AdmittedUsageWindow, admit_usage_window
+from winter_fleet.foundation.usage_windows import AdmittedUsageWindow, admit_usage_window
 
 
 def _entry(resets_at: object) -> dict[str, object]:

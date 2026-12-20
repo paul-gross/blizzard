@@ -15,19 +15,21 @@ from pathlib import Path
 import pytest
 import sqlalchemy as sa
 
-from blizzard.foundation.chunk_status import ChunkStatus
-from blizzard.foundation.run_mode import RunMode
-from blizzard.foundation.work_items import WorkItemClosure
-from blizzard.hub.domain.cadence.errands import Errand, ErrandRun, RunOutcome, errands
-from blizzard.hub.domain.cadence.mint import CadenceMint, ErrandPlanning, MintedErrand
-from blizzard.hub.domain.cadence.model import AttentionFacts, Cadence, CadenceShape, ChoreShape
-from blizzard.hub.domain.cadence.services import CadenceAttention, CadenceAuthoring
-from blizzard.hub.domain.chunk.model import Chunk, ErrandMark, WorkItemAuthor, WorkItemAuthorKind
-from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
-from blizzard.hub.domain.chunk.ports.queue import IReadChunkQueueRepository
-from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
-from blizzard.hub.domain.config.changes import ChangeContext, Door
-from blizzard.hub.domain.garden.routines import (
+from tests.support.packaged_graphs import packaged_default_yaml
+from tests.support.scaffolding import HubHarness, build_hub, count_queries, default_project, hub_scoped, project_record
+from winter_fleet.foundation.chunk_status import ChunkStatus
+from winter_fleet.foundation.run_mode import RunMode
+from winter_fleet.foundation.work_items import WorkItemClosure
+from winter_fleet.hub.domain.cadence.errands import Errand, ErrandRun, RunOutcome, errands
+from winter_fleet.hub.domain.cadence.mint import CadenceMint, ErrandPlanning, MintedErrand
+from winter_fleet.hub.domain.cadence.model import AttentionFacts, Cadence, CadenceShape, ChoreShape
+from winter_fleet.hub.domain.cadence.services import CadenceAttention, CadenceAuthoring
+from winter_fleet.hub.domain.chunk.model import Chunk, ErrandMark, WorkItemAuthor, WorkItemAuthorKind
+from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
+from winter_fleet.hub.domain.chunk.ports.queue import IReadChunkQueueRepository
+from winter_fleet.hub.domain.chunk.ports.record import IReadChunkRecordRepository
+from winter_fleet.hub.domain.config.changes import ChangeContext, Door
+from winter_fleet.hub.domain.garden.routines import (
     IReadRoutineRepository,
     IReadRoutineScopeRepository,
     Routine,
@@ -35,20 +37,18 @@ from blizzard.hub.domain.garden.routines import (
     RoutineLifecycle,
     RoutineScopeMembership,
 )
-from blizzard.hub.domain.garden.run_context import IReadRunContextRepository
-from blizzard.hub.domain.garden.runs.run import RoutineRetiredError, RunService
-from blizzard.hub.domain.garden.scopes import IReadScopeRepository, Scope, ScopeRegistry, ScopeSlug
-from blizzard.hub.domain.graph.authoring import DefaultGraphService
-from blizzard.hub.domain.graph.model import IReadGraphRepository
-from blizzard.hub.domain.operations.delete import DeleteService
-from blizzard.hub.domain.operations.promote import PromoteService
-from blizzard.hub.domain.operations.queue import GroupService
-from blizzard.hub.domain.operations.stop import StopService
-from blizzard.hub.graphs import PACKAGED as PACKAGED_GRAPHS
-from blizzard.hub.store import schema as s
-from blizzard.hub.store.internal.errand_runs_store import ErrandRunsStore
-from tests.support.packaged_graphs import packaged_default_yaml
-from tests.support.scaffolding import HubHarness, build_hub, count_queries, default_project, hub_scoped, project_record
+from winter_fleet.hub.domain.garden.run_context import IReadRunContextRepository
+from winter_fleet.hub.domain.garden.runs.run import RoutineRetiredError, RunService
+from winter_fleet.hub.domain.garden.scopes import IReadScopeRepository, Scope, ScopeRegistry, ScopeSlug
+from winter_fleet.hub.domain.graph.authoring import DefaultGraphService
+from winter_fleet.hub.domain.graph.model import IReadGraphRepository
+from winter_fleet.hub.domain.operations.delete import DeleteService
+from winter_fleet.hub.domain.operations.promote import PromoteService
+from winter_fleet.hub.domain.operations.queue import GroupService
+from winter_fleet.hub.domain.operations.stop import StopService
+from winter_fleet.hub.graphs import PACKAGED as PACKAGED_GRAPHS
+from winter_fleet.hub.store import schema as s
+from winter_fleet.hub.store.internal.errand_runs_store import ErrandRunsStore
 
 _CTX = ChangeContext(actor="operator", door=Door.API)
 

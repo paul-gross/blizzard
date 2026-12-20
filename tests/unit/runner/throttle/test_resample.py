@@ -2,9 +2,9 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from blizzard.runner.throttle.floor import FloorHold, HoldKind
-from blizzard.runner.throttle.resample import early_sample_due
-from blizzard.runner.throttle.usage_limits import UsageLimitMark
+from winter_fleet.runner.throttle.floor import FloorHold, HoldKind
+from winter_fleet.runner.throttle.resample import early_sample_due
+from winter_fleet.runner.throttle.usage_limits import UsageLimitMark
 
 _NOW = datetime(2026, 8, 1, tzinfo=UTC)
 _BEFORE = _NOW - timedelta(seconds=1)

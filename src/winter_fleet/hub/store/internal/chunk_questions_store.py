@@ -1,0 +1,155 @@
+"""SQLAlchemy adapter for the chunk questions seam (package-private).
+
+All ``sqlalchemy`` usage is confined here (``bzh:dependency-inversion``). Facts only
+(``bzh:facts-not-status``): every write appends a row; nothing here derives status.
+Timestamps arrive already stamped (``bzh:injected-clock``)."""
+
+from __future__ import annotations
+
+import json
+from datetime import datetime
+
+from sqlalchemy.exc import IntegrityError
+
+from winter_fleet.foundation.clock import IClock
+from winter_fleet.hub.domain.chunk.model import AnswerOutcome, NodeQuestion
+from winter_fleet.hub.domain.chunk.ports.fence import Claimant, EpochAdmission, FenceRefusal
+from winter_fleet.hub.domain.chunk.ports.questions import IWriteChunkQuestionsRepository
+from winter_fleet.hub.domain.kernel.transactions import LockedTransaction, ReadTransaction, Transaction
+from winter_fleet.hub.domain.projects.model import ProjectId
+from winter_fleet.hub.store import schema as s
+from winter_fleet.hub.store.internal.chunk_rows import QUESTIONS, fence
+from winter_fleet.hub.store.internal.chunk_terminal_predicates import maybe_live
+from winter_fleet.hub.store.scoped import ScopedConnections
+from winter_fleet.hub.store.transactions import connection_for, connection_in
+
+
+class ChunkQuestionsStore:
+    """The chunk's asked/answered/delivered question facts."""
+
+    def __init__(self, store: ScopedConnections, clock: IClock) -> None:
+        self._store = store
+        self._clock = clock
+
+    def get_question(self, question_id: str, *, transaction: Transaction | None = None) -> NodeQuestion | None:
+        with connection_in(self._store, transaction, "get_question") as conn:
+            row = conn.execute(
+                QUESTIONS.select(self._store).where(s.questions.c.question_id == question_id)
+            ).one_or_none()
+            return QUESTIONS.of(row) if row is not None else None
+
+    def list_open_questions(self, *, project: ProjectId | None = None) -> list[NodeQuestion]:
+        """The unanswered questions whose chunk has not ended — the SQL mirror of
+        :meth:`NodeQuestion.require_answerable`, pinned by
+        ``tests/component/hub/store/internal/test_chunk_questions_store_open_questions.py``.
+        Question ids are runner-minted, so the answered set is read within the scope too: another
+        tenant's answer under the same id never hides this tenant's question. ``project`` narrows to
+        one project's questions."""
+        open_ = s.questions.c.question_id.not_in(
+            self._store.select(s.question_answers, s.question_answers.c.question_id)
+        ) & maybe_live(self._store, s.questions.c.chunk_id)
+        if project is not None:
+            open_ &= s.questions.c.project_id == project
+        with self._store.read("list_open_questions") as conn:
+            rows = conn.execute(
+                QUESTIONS.select(self._store).where(open_).order_by(s.questions.c.asked_at, s.questions.c.question_id)
+            ).all()
+            return [QUESTIONS.of(row) for row in rows]
+
+    def load_questions(self, chunk_id: str, *, transaction: ReadTransaction | None = None) -> list[NodeQuestion]:
+        with connection_in(self._store, transaction, "load_questions") as conn:
+            rows = conn.execute(
+                QUESTIONS.select(self._store).where(s.questions.c.chunk_id == chunk_id).order_by(s.questions.c.asked_at)
+            ).all()
+            return [QUESTIONS.of(row) for row in rows]
+
+    def record_question(
+        self,
+        *,
+        question_id: str,
+        chunk_id: str,
+        node_id: str | None,
+        session_id: str | None,
+        runner_id: str,
+        epoch: int,
+        admission: EpochAdmission,
+        terminal: bool,
+        claimant: Claimant | None = None,
+        question: str,
+        options: list[str],
+        asked_at: datetime,
+        harness_id: str | None = None,
+        transaction: LockedTransaction,
+    ) -> FenceRefusal | None:
+        conn = connection_for(self._store, transaction, chunk=chunk_id)
+        exists = conn.execute(
+            self._store.select(s.questions, s.questions.c.question_id).where(s.questions.c.question_id == question_id)
+        ).first()
+        if exists is not None:
+            return None
+        refusal = fence(conn, chunk_id, epoch=epoch, admission=admission, terminal=terminal, claimant=claimant)
+        if refusal is not None:
+            return refusal
+        project_id = conn.execute(
+            self._store.select(s.chunks, s.chunks.c.project_id).where(s.chunks.c.chunk_id == chunk_id)
+        ).scalar_one()
+        conn.execute(
+            self._store.insert(s.questions).values(
+                question_id=question_id,
+                chunk_id=chunk_id,
+                project_id=project_id,
+                node_id=node_id,
+                session_id=session_id,
+                harness_id=harness_id,
+                runner_id=runner_id,
+                epoch=epoch,
+                question=question,
+                options=json.dumps(options),
+                asked_at=asked_at,
+            )
+        )
+        return None
+
+    def answer_question(
+        self, question_id: str, *, answer: str, answered_by: str, at: datetime, transaction: LockedTransaction
+    ) -> AnswerOutcome:
+        conn = connection_for(self._store, transaction)
+        chunk_id = conn.execute(
+            self._store.select(s.questions, s.questions.c.chunk_id).where(s.questions.c.question_id == question_id)
+        ).scalar_one()
+        connection_for(self._store, transaction, chunk=chunk_id)
+        # First-write-wins CAS: the answer row's PK is (tenant_id, question_id), so a second insert
+        # in the same tenant raises IntegrityError — in a savepoint, leaving the unit usable — and
+        # the loser reads back the winner.
+        try:
+            with conn.begin_nested():
+                conn.execute(
+                    self._store.insert(s.question_answers).values(
+                        question_id=question_id, answer=answer, answered_by=answered_by, answered_at=at
+                    )
+                )
+        except IntegrityError:
+            winner = conn.execute(
+                self._store.select(s.question_answers).where(s.question_answers.c.question_id == question_id)
+            ).one()
+            return AnswerOutcome(
+                won=False,
+                question_id=question_id,
+                answer=winner.answer,
+                answered_by=winner.answered_by,
+                answered_at=winner.answered_at,
+            )
+        return AnswerOutcome(won=True, question_id=question_id, answer=answer, answered_by=answered_by, answered_at=at)
+
+    def record_answer_delivered(
+        self, *, question_id: str, chunk_id: str, at: datetime, transaction: Transaction | None = None
+    ) -> None:
+        with connection_in(self._store, transaction, "record_answer_delivered", write=True) as conn:
+            conn.execute(
+                self._store.insert(s.answer_deliveries).values(
+                    question_id=question_id, chunk_id=chunk_id, delivered_at=at
+                )
+            )
+
+
+_questions_conforms: type[IWriteChunkQuestionsRepository] = ChunkQuestionsStore

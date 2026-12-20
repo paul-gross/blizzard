@@ -20,9 +20,9 @@ from typing import NamedTuple
 import pytest
 import yaml
 
-from blizzard.runner.config import HostWorkspace, RunnerConfig
-from blizzard.runner.environments.provider import WorkspaceRepo
 from tests.support.host_files import TEST_WORKSPACE_ID, with_workspace, write_host_file
+from winter_fleet.runner.config import HostWorkspace, RunnerConfig
+from winter_fleet.runner.environments.provider import WorkspaceRepo
 
 #: The fixture project repo the platform tiers drive and the env keying the disposable fixture world.
 REPO_NAME = "toy-api"

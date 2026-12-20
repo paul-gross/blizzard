@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from blizzard.hub.domain.garden.runs.sweeps import MeasurementReading, SweepFact, compute_sweeps
+from winter_fleet.hub.domain.garden.runs.sweeps import MeasurementReading, SweepFact, compute_sweeps
 
 _SINCE = datetime(2026, 1, 1, tzinfo=UTC)
 _UNTIL = datetime(2026, 1, 15, tzinfo=UTC)

@@ -8,10 +8,10 @@ has no host root, declares the reader absent."""
 
 from __future__ import annotations
 
-from blizzard.foundation.registry.interface import Lifetime, Registry, port
 from exemplar.runner.disk.factory import DiskProbeSettings, build_disk_probe
 from exemplar.runner.disk.probe import IDiskProbe
 from exemplar.runner.disk.reading import HostDiskReader
+from winter_fleet.foundation.registry.interface import Lifetime, Registry, port
 
 #: The probe the host reads its root's free space with.
 _PROBE = DiskProbeSettings(provider="statvfs")

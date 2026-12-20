@@ -245,9 +245,9 @@ finishing its current wait ([the host's settings](./runner-settings.md#the-hosts
 
 ### Stepping a host
 
-A host started with `loop = "stepped"` in `blizzard-host.toml`, or with `blizzard-runner host --loop stepped` for one
-run, starts no timer: no runner ticks, the host's own pass does not run, and no trace sweep runs. Everything else is as
-on a timed host. The local API is served, startup marks the sessions a crash left behind and reports the host once,
+A host started with `loop = "stepped"` in `blizzard-host.toml`, or with `winter-fleet runner host --loop stepped` for
+one run, starts no timer: no runner ticks, the host's own pass does not run, and no trace sweep runs. Everything else is
+as on a timed host. The local API is served, startup marks the sessions a crash left behind and reports the host once,
 workers a pass spawned keep running between passes, and shutdown marks the in-flight leases as before. A pass runs only
 when you ask for one:
 
@@ -300,8 +300,8 @@ nothing. Running the verb again picks up from the current state. All three verbs
 ([runner-auth.md](./runner-auth.md#revocation)).
 
 A running host refuses `winter runner token set` for a runner whose hub refused its token as retired, with a `409`
-`runner_retired`. On a stopped host `blizzard runner token set` cannot tell, and seals the token regardless; its next
-start reports the runner retired as before.
+`runner_retired`. On a stopped host `winter-fleet runner token set` cannot tell, and seals the token regardless; its
+next start reports the runner retired as before.
 
 ## Runner gates
 

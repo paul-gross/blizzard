@@ -8,7 +8,7 @@ from unittest.mock import Mock
 
 import pytest
 
-import blizzard
+import winter_fleet
 
 
 @pytest.mark.parametrize(
@@ -31,5 +31,5 @@ def test_version_tracks_installation_kind(
 
     with monkeypatch.context() as patch:
         patch.setattr(importlib.metadata, "distribution", installed_distribution)
-        assert importlib.reload(blizzard).__version__ == expected
-    importlib.reload(blizzard)
+        assert importlib.reload(winter_fleet).__version__ == expected
+    importlib.reload(winter_fleet)

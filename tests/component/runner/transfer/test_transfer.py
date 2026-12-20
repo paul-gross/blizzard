@@ -15,27 +15,27 @@ from typing import Any
 import pytest
 import sqlalchemy as sa
 
-from blizzard.foundation.clock import SystemClock
-from blizzard.foundation.logging import get_logger
-from blizzard.foundation.secrets.sealing import SealedValue
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.foundation.store.unit_errors import TransactionMisuse
-from blizzard.foundation.store.utc import UtcDateTime
-from blizzard.runner.hosting.model import API, HostingFact
-from blizzard.runner.runtime import migration_runner
-from blizzard.runner.store import schema
-from blizzard.runner.store.errors import RunnerStoreErrorFactory
-from blizzard.runner.store.internal.host_hosted_runner_store import HostHostedRunnerStore
-from blizzard.runner.store.internal.host_hub_token_store import HostHubTokenStore
-from blizzard.runner.store.internal.host_ingest_store import HostIngestStore
-from blizzard.runner.store.scoped import RunnerStoreConnections
-from blizzard.runner.store.store_files import runner_store_files
-from blizzard.runner.transactions import RunnerTransaction
-from blizzard.runner.transfer.rows import HostIngest, RunnerArrival, WorkspacePromptConflict
-from blizzard.tools.invariants import runner_invariants
 from tests.support.config_inputs import init_host
 from tests.support.runner_fakes import FakeProbe
 from tests.support.runner_scope_seeding import T0, reflect, seed_tables
+from winter_fleet.foundation.clock import SystemClock
+from winter_fleet.foundation.logging import get_logger
+from winter_fleet.foundation.secrets.sealing import SealedValue
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.foundation.store.unit_errors import TransactionMisuse
+from winter_fleet.foundation.store.utc import UtcDateTime
+from winter_fleet.runner.hosting.model import API, HostingFact
+from winter_fleet.runner.runtime import migration_runner
+from winter_fleet.runner.store import schema
+from winter_fleet.runner.store.errors import RunnerStoreErrorFactory
+from winter_fleet.runner.store.internal.host_hosted_runner_store import HostHostedRunnerStore
+from winter_fleet.runner.store.internal.host_hub_token_store import HostHubTokenStore
+from winter_fleet.runner.store.internal.host_ingest_store import HostIngestStore
+from winter_fleet.runner.store.scoped import RunnerStoreConnections
+from winter_fleet.runner.store.store_files import runner_store_files
+from winter_fleet.runner.transactions import RunnerTransaction
+from winter_fleet.runner.transfer.rows import HostIngest, RunnerArrival, WorkspacePromptConflict
+from winter_fleet.tools.invariants import runner_invariants
 
 _HERE = "rn_01JX00000000000000000000AA"
 _MOVING = "rn_01JX00000000000000000000BB"

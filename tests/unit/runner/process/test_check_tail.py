@@ -2,7 +2,7 @@
 
 import pytest
 
-from blizzard.runner.process.check_tail import CapturedStream, CheckTail
+from winter_fleet.runner.process.check_tail import CapturedStream, CheckTail
 
 
 @pytest.mark.parametrize("size", [8191, 8192, 8193])

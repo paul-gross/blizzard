@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from functools import cache
 
-from blizzard.hub.documents import YAML_CODEC
-from blizzard.hub.graphs import PACKAGED
+from winter_fleet.hub.documents import YAML_CODEC
+from winter_fleet.hub.graphs import PACKAGED
 
 
 @cache

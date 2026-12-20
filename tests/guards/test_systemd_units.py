@@ -19,11 +19,14 @@ from tests.support.repo_files import repo_root
 _REPO_ROOT = repo_root()
 _SYSTEMD_DIR = _REPO_ROOT / "packaging" / "systemd"
 
-# unit file -> (daemon entry-point, the runtime dir the colocated install uses).
+# unit file -> (the role it serves, the runtime dir the colocated install uses).
 _UNITS = {
-    "blizzard-hub.service": ("blizzard-hub", "/var/lib/blizzard/hub"),
-    "blizzard-runner.service": ("blizzard-runner", "/var/lib/blizzard/runner"),
+    "blizzard-hub.service": ("hub", "/var/lib/blizzard/hub"),
+    "blizzard-runner.service": ("runner", "/var/lib/blizzard/runner"),
 }
+
+
+_SCRIPT = "winter-fleet"
 
 
 def _packaged_scripts() -> dict[str, str]:
@@ -56,26 +59,25 @@ def test_unit_has_the_standard_service_sections(name: str) -> None:
 @pytest.mark.parametrize("name", sorted(_UNITS))
 def test_execstart_launches_a_packaged_entry_point_as_host(name: str) -> None:
     """ExecStart must invoke a real shipped console script and *become* the daemon (``host``)."""
-    entry_point, runtime_dir = _UNITS[name]
-    scripts = _packaged_scripts()
-    assert entry_point in scripts, f"{name} launches {entry_point}, not a [project.scripts] entry point"
+    role, runtime_dir = _UNITS[name]
+    assert _SCRIPT in _packaged_scripts()
 
     exec_start = _parse_unit(name).get("Service", "ExecStart")
     argv = exec_start.split()
-    assert Path(argv[0]).name == entry_point, f"{name} ExecStart runs {argv[0]}, not {entry_point}"
+    assert Path(argv[0]).name == _SCRIPT, f"{name} ExecStart runs {argv[0]}, not {_SCRIPT}"
     assert argv[0].startswith("/"), "systemd requires an absolute ExecStart path"
-    assert argv[1] == "host", f"{name} ExecStart must `host` the daemon, got {argv[1]!r}"
+    assert argv[1:3] == [role, "host"], f"{name} ExecStart must `{role} host` the daemon, got {argv[1:3]!r}"
     assert runtime_dir in argv, f"{name} ExecStart must point --dir at {runtime_dir}"
 
 
 @pytest.mark.parametrize("name", sorted(_UNITS))
 def test_schema_is_reconciled_before_the_daemon_opens_the_store(name: str) -> None:
     """ExecStartPre migrates the store so a wheel upgrade + reboot self-heals."""
-    entry_point, runtime_dir = _UNITS[name]
+    role, runtime_dir = _UNITS[name]
     pre = _parse_unit(name).get("Service", "ExecStartPre")
     argv = pre.split()
-    assert Path(argv[0]).name == entry_point, f"{name} ExecStartPre must run {entry_point}"
-    assert "migrate" in argv, f"{name} ExecStartPre must `migrate` before host"
+    assert Path(argv[0]).name == _SCRIPT, f"{name} ExecStartPre must run {_SCRIPT}"
+    assert argv[1:3] == [role, "migrate"], f"{name} ExecStartPre must `{role} migrate` before host"
     assert runtime_dir in argv, f"{name} ExecStartPre must target {runtime_dir}"
 
 

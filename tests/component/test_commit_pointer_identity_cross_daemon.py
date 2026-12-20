@@ -12,16 +12,6 @@ from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 
-from blizzard.foundation.artifacts import ArtifactKind
-from blizzard.foundation.ids import Id, IdPrefix
-from blizzard.hub.domain.artifact.model import StoredArtifact
-from blizzard.hub.domain.chunk.model import WorkRef, decide_close_enqueue
-from blizzard.hub.domain.chunk.ports.artifacts import IReadChunkArtifactsRepository
-from blizzard.hub.domain.chunk.ports.fence import EpochAdmission
-from blizzard.runner.harness.adapter import WorkerHandle
-from blizzard.runner.leases.model import NewLease
-from blizzard.runner.lifecycle.judgement.git_commits import DeclaredCommits
-from blizzard.runner.node_steps.submissions import CompletionArtifact
 from tests.support.chunk_units import chunk_unit
 from tests.support.declaration_seeds import seed_git_commit_declaration
 from tests.support.github_double import GitHubDouble
@@ -42,6 +32,16 @@ from tests.support.scaffolding import (
     hub_store_connections,
     report_lease,
 )
+from winter_fleet.foundation.artifacts import ArtifactKind
+from winter_fleet.foundation.ids import Id, IdPrefix
+from winter_fleet.hub.domain.artifact.model import StoredArtifact
+from winter_fleet.hub.domain.chunk.model import WorkRef, decide_close_enqueue
+from winter_fleet.hub.domain.chunk.ports.artifacts import IReadChunkArtifactsRepository
+from winter_fleet.hub.domain.chunk.ports.fence import EpochAdmission
+from winter_fleet.runner.harness.adapter import WorkerHandle
+from winter_fleet.runner.leases.model import NewLease
+from winter_fleet.runner.lifecycle.judgement.git_commits import DeclaredCommits
+from winter_fleet.runner.node_steps.submissions import CompletionArtifact
 
 _NOW = datetime(2026, 7, 13, 12, 0, 0, tzinfo=UTC)
 

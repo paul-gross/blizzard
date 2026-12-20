@@ -9,9 +9,9 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from urllib.parse import urlsplit
 
-from blizzard.runner.harness.json_value import JsonValue
-from blizzard.runner.harness.opencode_v2.registration import ServiceRegistration
-from blizzard.runner.harness.opencode_v2.transport import ServiceRequest, ServiceResponse, ServiceUnreachableError
+from winter_fleet.runner.harness.json_value import JsonValue
+from winter_fleet.runner.harness.opencode_v2.registration import ServiceRegistration
+from winter_fleet.runner.harness.opencode_v2.transport import ServiceRequest, ServiceResponse, ServiceUnreachableError
 
 type Route = Callable[[ServiceRequest], tuple[int, JsonValue]]
 

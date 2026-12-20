@@ -8,12 +8,12 @@ message: >-
   own process group, kills the group on timeout, closes stdin, and builds its env from the allowlist owner. Inject the
   seam instead of importing subprocess or pty.
 files:
-  - src/blizzard/runner/**
-  - src/blizzard/foundation/**
-  - src/blizzard/hub/**
+  - src/winter_fleet/runner/**
+  - src/winter_fleet/foundation/**
+  - src/winter_fleet/hub/**
 ignores:
-  - src/blizzard/runner/process/**
-  - src/blizzard/**/store/migrations/tests/**
+  - src/winter_fleet/runner/process/**
+  - src/winter_fleet/**/store/migrations/tests/**
 rule:
   any:
     - pattern: import subprocess

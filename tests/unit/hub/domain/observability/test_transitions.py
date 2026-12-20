@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import pytest
 
-from blizzard.hub.domain.observability.analytics.events import (
+from winter_fleet.hub.domain.observability.analytics.events import (
     DERIVATION_TRANSITIONS,
     DerivationAction,
     DerivationVerb,
@@ -13,13 +13,13 @@ from blizzard.hub.domain.observability.analytics.events import (
     is_candidate,
     marker_state,
 )
-from blizzard.hub.domain.observability.egress.lifecycle import (
+from winter_fleet.hub.domain.observability.egress.lifecycle import (
     EGRESS_TRANSITIONS,
     ExportState,
     ExportVerb,
     export_allows,
 )
-from blizzard.hub.domain.observability.tracing.lifecycle import (
+from winter_fleet.hub.domain.observability.tracing.lifecycle import (
     TRACE_EXPORT_TRANSITIONS,
     TraceExportState,
     TraceVerb,

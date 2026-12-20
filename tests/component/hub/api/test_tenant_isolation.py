@@ -31,27 +31,6 @@ import pytest
 import sqlalchemy as sa
 from fastapi import FastAPI
 
-from blizzard.auth_core import Role
-from blizzard.foundation.ids import Id, IdPrefix
-from blizzard.foundation.registry.scopes import Resolver
-from blizzard.foundation.trace_export.config import TracingConfig
-from blizzard.hub.app import Sweep
-from blizzard.hub.domain.config.repositories import RepositoryId
-from blizzard.hub.domain.config.work_sources import WorkSourceId
-from blizzard.hub.domain.observability.analytics.extraction import EXTRACTOR_VERSION
-from blizzard.hub.domain.observability.egress.config import EgressConfig
-from blizzard.hub.domain.projects.authoring import ProjectAuthoring
-from blizzard.hub.domain.projects.model import Project, ProjectEdit, ProjectId
-from blizzard.hub.events.broker import EventBroker
-from blizzard.hub.open_tenants import OpenTenants
-from blizzard.hub.store import schema
-from blizzard.hub.store.internal.hub_scoped_reads import build_hub_scoped_reads
-from blizzard.hub.store.internal.project_link_store import ProjectLinkStore
-from blizzard.hub.store.internal.project_position_store import ProjectPositionStore
-from blizzard.hub.store.internal.project_store import ProjectStore
-from blizzard.hub.store.internal.repository_record_store import RepositoryRecordStore
-from blizzard.hub.store.internal.work_source_record_store import WorkSourceRecordStore
-from blizzard.hub.tenancy import StoreScope, TenantId
 from tests.support.route_classes import FLEET, FLEET_CLAIM, HUB_LEVEL, HUMAN, live_routes
 from tests.support.scaffolding import (
     OP,
@@ -79,6 +58,27 @@ from tests.support.tenant_isolation_world import (
     seeded,
 )
 from tests.support.tenant_sweeps import close_events, landed_hub_ref
+from winter_fleet.auth_core import Role
+from winter_fleet.foundation.ids import Id, IdPrefix
+from winter_fleet.foundation.registry.scopes import Resolver
+from winter_fleet.foundation.trace_export.config import TracingConfig
+from winter_fleet.hub.app import Sweep
+from winter_fleet.hub.domain.config.repositories import RepositoryId
+from winter_fleet.hub.domain.config.work_sources import WorkSourceId
+from winter_fleet.hub.domain.observability.analytics.extraction import EXTRACTOR_VERSION
+from winter_fleet.hub.domain.observability.egress.config import EgressConfig
+from winter_fleet.hub.domain.projects.authoring import ProjectAuthoring
+from winter_fleet.hub.domain.projects.model import Project, ProjectEdit, ProjectId
+from winter_fleet.hub.events.broker import EventBroker
+from winter_fleet.hub.open_tenants import OpenTenants
+from winter_fleet.hub.store import schema
+from winter_fleet.hub.store.internal.hub_scoped_reads import build_hub_scoped_reads
+from winter_fleet.hub.store.internal.project_link_store import ProjectLinkStore
+from winter_fleet.hub.store.internal.project_position_store import ProjectPositionStore
+from winter_fleet.hub.store.internal.project_store import ProjectStore
+from winter_fleet.hub.store.internal.repository_record_store import RepositoryRecordStore
+from winter_fleet.hub.store.internal.work_source_record_store import WorkSourceRecordStore
+from winter_fleet.hub.tenancy import StoreScope, TenantId
 
 Kind = Literal["listing", "foreign", "own", "stream", "global"]
 

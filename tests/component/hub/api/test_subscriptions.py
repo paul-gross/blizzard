@@ -9,15 +9,6 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from blizzard.foundation.clock import IClock
-from blizzard.foundation.fact_kinds import EXTERNAL_SUBSCRIPTION_USAGE_MISSED, EXTERNAL_SUBSCRIPTION_USAGE_SAMPLED
-from blizzard.hub.api.subscriptions import SubscriptionLoader
-from blizzard.hub.domain.kernel.transactions import IHubReadUnits, ReadTransaction
-from blizzard.hub.domain.runners.host import Host, HostUsage, IReadHostRegistry
-from blizzard.hub.domain.runners.registration import RunnerRegistration
-from blizzard.hub.store.internal.host_registry_store import HostRegistryStore
-from blizzard.hub.store.internal.runner_registry_store import RunnerRegistryStore
-from blizzard.hub.store.scoped import ScopedConnections
 from tests.support.hub_request_auth import bearer
 from tests.support.scaffolding import (
     HubHarness,
@@ -29,6 +20,15 @@ from tests.support.scaffolding import (
     rebuilt_default_service,
     seed_runner,
 )
+from winter_fleet.foundation.clock import IClock
+from winter_fleet.foundation.fact_kinds import EXTERNAL_SUBSCRIPTION_USAGE_MISSED, EXTERNAL_SUBSCRIPTION_USAGE_SAMPLED
+from winter_fleet.hub.api.subscriptions import SubscriptionLoader
+from winter_fleet.hub.domain.kernel.transactions import IHubReadUnits, ReadTransaction
+from winter_fleet.hub.domain.runners.host import Host, HostUsage, IReadHostRegistry
+from winter_fleet.hub.domain.runners.registration import RunnerRegistration
+from winter_fleet.hub.store.internal.host_registry_store import HostRegistryStore
+from winter_fleet.hub.store.internal.runner_registry_store import RunnerRegistryStore
+from winter_fleet.hub.store.scoped import ScopedConnections
 
 _SHARED = "0123456789abcdef" * 4
 _OTHER = "fedcba9876543210" * 4

@@ -1,10 +1,10 @@
-"""``src/blizzard/runner/harness/opencode/paths.py`` — the OpenCode credential, store, and config-directory resolvers (unit)."""
+"""``src/winter_fleet/runner/harness/opencode/paths.py`` — the OpenCode credential, store, and config-directory resolvers (unit)."""
 
 from __future__ import annotations
 
 from pathlib import Path
 
-from blizzard.runner.harness.opencode.paths import (
+from winter_fleet.runner.harness.opencode.paths import (
     resolve_opencode_auth_path,
     resolve_opencode_config_dir,
     resolve_opencode_store_path,

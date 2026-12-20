@@ -13,29 +13,29 @@ import pytest
 import sqlalchemy as sa
 from structlog.testing import capture_logs
 
-from blizzard.foundation.chunk_status import ChunkStatus
-from blizzard.foundation.run_mode import RunMode
-from blizzard.hub.domain.cadence.errands import Errand, ErrandRun
-from blizzard.hub.domain.cadence.mint import CadenceMint, ErrandInputs, MintedErrand
-from blizzard.hub.domain.cadence.model import CadenceShape, ChoreShape
-from blizzard.hub.domain.cadence.services import CadenceAuthoring
-from blizzard.hub.domain.cadence.sweep import CADENCE_PASS_LIMIT
-from blizzard.hub.domain.chunk.ingest import IngestConflict
-from blizzard.hub.domain.chunk.model import WorkItemAuthor, WorkItemAuthorKind, WorkRef
-from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
-from blizzard.hub.domain.config.changes import ChangeContext, Door
-from blizzard.hub.domain.garden.routines import Routine, RoutineAuthoring, RoutineScopeMembership
-from blizzard.hub.domain.garden.runs.run import RoutineRetiredError, RunService
-from blizzard.hub.domain.garden.scopes import IReadScopeRepository, ScopeRegistry, ScopeSlug
-from blizzard.hub.domain.graph.authoring import DefaultGraphService
-from blizzard.hub.domain.projects.model import IReadProjectRepository, Project, ProjectId
-from blizzard.hub.domain.sweeps.roster import SweepRoster
-from blizzard.hub.events.broker import EventBroker
-from blizzard.hub.graphs import PACKAGED as PACKAGED_GRAPHS
-from blizzard.hub.store import schema as s
-from blizzard.hub.tenancy import TenantId
 from tests.support.packaged_graphs import packaged_default_yaml
 from tests.support.scaffolding import HubHarness, TenantHarness, build_hub, default_project, default_tenant, hub_scoped
+from winter_fleet.foundation.chunk_status import ChunkStatus
+from winter_fleet.foundation.run_mode import RunMode
+from winter_fleet.hub.domain.cadence.errands import Errand, ErrandRun
+from winter_fleet.hub.domain.cadence.mint import CadenceMint, ErrandInputs, MintedErrand
+from winter_fleet.hub.domain.cadence.model import CadenceShape, ChoreShape
+from winter_fleet.hub.domain.cadence.services import CadenceAuthoring
+from winter_fleet.hub.domain.cadence.sweep import CADENCE_PASS_LIMIT
+from winter_fleet.hub.domain.chunk.ingest import IngestConflict
+from winter_fleet.hub.domain.chunk.model import WorkItemAuthor, WorkItemAuthorKind, WorkRef
+from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
+from winter_fleet.hub.domain.config.changes import ChangeContext, Door
+from winter_fleet.hub.domain.garden.routines import Routine, RoutineAuthoring, RoutineScopeMembership
+from winter_fleet.hub.domain.garden.runs.run import RoutineRetiredError, RunService
+from winter_fleet.hub.domain.garden.scopes import IReadScopeRepository, ScopeRegistry, ScopeSlug
+from winter_fleet.hub.domain.graph.authoring import DefaultGraphService
+from winter_fleet.hub.domain.projects.model import IReadProjectRepository, Project, ProjectId
+from winter_fleet.hub.domain.sweeps.roster import SweepRoster
+from winter_fleet.hub.events.broker import EventBroker
+from winter_fleet.hub.graphs import PACKAGED as PACKAGED_GRAPHS
+from winter_fleet.hub.store import schema as s
+from winter_fleet.hub.tenancy import TenantId
 
 _CTX = ChangeContext(actor="operator", door=Door.API)
 

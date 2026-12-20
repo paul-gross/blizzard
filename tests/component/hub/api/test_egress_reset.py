@@ -12,11 +12,6 @@ import httpx2
 import pytest
 import sqlalchemy as sa
 
-from blizzard.foundation.instants import iso_utc
-from blizzard.hub.cli import hub as hub_group
-from blizzard.hub.domain.observability.egress.config import EgressConfig
-from blizzard.hub.domain.observability.egress.repository import UsagePosition
-from blizzard.hub.domain.observability.egress.reset import plan_reset
 from tests.support.egress_world import (
     SETTLED,
     closed_step,
@@ -29,6 +24,11 @@ from tests.support.egress_world import (
 from tests.support.hub_event_rows import hub_event_rows
 from tests.support.scaffolding import HubHarness, InMemoryEgressWriter
 from tests.support.worker_http import bind_stubs
+from winter_fleet.foundation.instants import iso_utc
+from winter_fleet.hub.cli import hub as hub_group
+from winter_fleet.hub.domain.observability.egress.config import EgressConfig
+from winter_fleet.hub.domain.observability.egress.repository import UsagePosition
+from winter_fleet.hub.domain.observability.egress.reset import plan_reset
 
 _ENV = {"BZ_HUB_URL": "http://hub.local:8421"}
 

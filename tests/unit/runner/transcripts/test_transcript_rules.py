@@ -10,9 +10,9 @@ from typing import TypedDict, Unpack
 
 import pytest
 
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.transcripts.archived_repository import ArchivedTranscript
-from blizzard.runner.transcripts.backfill import (
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.transcripts.archived_repository import ArchivedTranscript
+from winter_fleet.runner.transcripts.backfill import (
     ReshipRefused,
     SegmentOpening,
     TranscriptReshipError,
@@ -22,13 +22,13 @@ from blizzard.runner.transcripts.backfill import (
     resumable_for,
     unfinished,
 )
-from blizzard.runner.transcripts.home import (
+from winter_fleet.runner.transcripts.home import (
     ResolvedTranscript,
     home_is_local,
     segment_window,
     session_start_cursor,
 )
-from blizzard.runner.transcripts.ledger import (
+from winter_fleet.runner.transcripts.ledger import (
     CHUNK_BUDGET_EXCEEDED,
     SEGMENT_TRANSITIONS,
     TranscriptBackfillLease,
@@ -36,8 +36,8 @@ from blizzard.runner.transcripts.ledger import (
     TruncationMark,
     TruncationReason,
 )
-from blizzard.runner.transcripts.repository import MAX_TURNS, Transcript, Turn, recent_window
-from blizzard.runner.transcripts.shipping import WindowPlan, after_window, plan_window, pre_read
+from winter_fleet.runner.transcripts.repository import MAX_TURNS, Transcript, Turn, recent_window
+from winter_fleet.runner.transcripts.shipping import WindowPlan, after_window, plan_window, pre_read
 
 _T0 = datetime(2026, 1, 1, tzinfo=UTC)
 
@@ -340,7 +340,7 @@ def test_reship_refused_on_active_lease() -> None:
 
 
 def test_reship_refuses_unfinished_source() -> None:
-    with pytest.raises(ReshipRefused, match="finish it first: blizzard runner transcript backfill"):
+    with pytest.raises(ReshipRefused, match="finish it first: winter-fleet runner transcript backfill"):
         require_reshippable(_segment(), lease_active=False, chunk_shipped_bytes=0, chunk_max_bytes=10)
 
 

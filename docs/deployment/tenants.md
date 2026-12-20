@@ -169,7 +169,7 @@ tenant switcher, or on a phone from the title bar menu ([board.md](./board.md#on
 ## A runner belongs to one tenant
 
 A runner belongs to the tenant it was added in, for as long as it exists. `winter hub runner add --tenant <tenant_id>`
-or `blizzard runner init --tenant <tenant_id>` adds it there, by id; without the flag the operator's only tenant is
+or `winter-fleet runner init --tenant <tenant_id>` adds it there, by id; without the flag the operator's only tenant is
 used. Its token names that tenant on every fleet call, and it never moves: to serve another tenant, set up a new runner
 from a fresh directory. [runner-auth.md](./runner-auth.md#adding-a-runner) owns adding one. Deleting the tenant refuses
 its runners' tokens.

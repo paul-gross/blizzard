@@ -12,10 +12,6 @@ from pathlib import Path
 import sqlalchemy as sa
 from sqlalchemy import Engine, insert
 
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.hub.domain.garden.findings.model import EXIT_KINDS, FACT_KINDS, FindingFact, derive_liveness
-from blizzard.hub.store import schema as s
-from blizzard.hub.store.internal.finding_store import FindingStore
 from tests.support.scaffolding import (
     count_queries,
     count_rows_read,
@@ -25,6 +21,10 @@ from tests.support.scaffolding import (
     migrated_hub_at,
     stamp,
 )
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.hub.domain.garden.findings.model import EXIT_KINDS, FACT_KINDS, FindingFact, derive_liveness
+from winter_fleet.hub.store import schema as s
+from winter_fleet.hub.store.internal.finding_store import FindingStore
 
 _T0 = datetime(2026, 7, 16, 12, 0, 0, tzinfo=UTC)
 

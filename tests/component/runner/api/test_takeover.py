@@ -13,22 +13,6 @@ from typing import Unpack
 
 from httpx2 import Response
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.runner.config import RunnerConfig
-from blizzard.runner.harness.adapter import WorkerHandle
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.harness.registry import HarnessBinding, HarnessRegistry
-from blizzard.runner.leases.model import NewLease
-from blizzard.runner.lifecycle.takeover import TakeoverService
-from blizzard.wire.takeover import (
-    CHUNK_NOT_TAKEABLE,
-    LIVE_WORKER_CONFLICT,
-    SUBMISSION_PENDING,
-    TAKEOVER_ENDED,
-    TAKEOVER_NOT_FOUND,
-    TAKEOVER_OWNER_UNAVAILABLE,
-)
 from tests.support.config_inputs import create_runner_app
 from tests.support.factory_fields import NewLeaseFields
 from tests.support.runner_client import runner_client
@@ -43,6 +27,22 @@ from tests.support.runner_fakes import (
 from tests.support.runner_mint import new_mint
 from tests.support.runner_units import bound_runner_id
 from tests.support.takeover_unit import held_reads, record_requeue_in_unit
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.runner.config import RunnerConfig
+from winter_fleet.runner.harness.adapter import WorkerHandle
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.harness.registry import HarnessBinding, HarnessRegistry
+from winter_fleet.runner.leases.model import NewLease
+from winter_fleet.runner.lifecycle.takeover import TakeoverService
+from winter_fleet.wire.takeover import (
+    CHUNK_NOT_TAKEABLE,
+    LIVE_WORKER_CONFLICT,
+    SUBMISSION_PENDING,
+    TAKEOVER_ENDED,
+    TAKEOVER_NOT_FOUND,
+    TAKEOVER_OWNER_UNAVAILABLE,
+)
 
 _NOW = datetime(2026, 7, 17, 12, 0, 0, tzinfo=UTC)
 

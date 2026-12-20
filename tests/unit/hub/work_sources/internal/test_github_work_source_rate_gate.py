@@ -9,20 +9,20 @@ from datetime import UTC, datetime, timedelta
 import httpx2
 import pytest
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.hub.domain.chunk.model import WorkRef
-from blizzard.hub.domain.chunk.ports.work_sources import WorkAnnotateError, WorkCloseError, WorkItemGoneError
-from blizzard.hub.domain.chunk.status_marker import WorkStatusMarker
-from blizzard.hub.domain.config.credential_naming import CredentialId
-from blizzard.hub.domain.config.forges import DEFAULT_RATE_RESERVE, ConfiguredForge, ForgeFields, ForgeId
-from blizzard.hub.domain.config.work_sources import ConfiguredWorkSource, WorkSourceFields, WorkSourceId
-from blizzard.hub.forge.budget import BudgetKey, BudgetReading, ForgeBudgetLow, ForgeBudgets, ForgePriority
-from blizzard.hub.forge.rates import rate_dialect
-from blizzard.hub.work_sources.internal.client import WorkSourceClient
-from blizzard.hub.work_sources.internal.factory import WorkSourceEntry
-from blizzard.hub.work_sources.internal.github_work_source import GitHubWorkSource
-from blizzard.hub.work_sources.source import WorkSourceError
 from tests.support.forge_auth import token_authorization
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.hub.domain.chunk.model import WorkRef
+from winter_fleet.hub.domain.chunk.ports.work_sources import WorkAnnotateError, WorkCloseError, WorkItemGoneError
+from winter_fleet.hub.domain.chunk.status_marker import WorkStatusMarker
+from winter_fleet.hub.domain.config.credential_naming import CredentialId
+from winter_fleet.hub.domain.config.forges import DEFAULT_RATE_RESERVE, ConfiguredForge, ForgeFields, ForgeId
+from winter_fleet.hub.domain.config.work_sources import ConfiguredWorkSource, WorkSourceFields, WorkSourceId
+from winter_fleet.hub.forge.budget import BudgetKey, BudgetReading, ForgeBudgetLow, ForgeBudgets, ForgePriority
+from winter_fleet.hub.forge.rates import rate_dialect
+from winter_fleet.hub.work_sources.internal.client import WorkSourceClient
+from winter_fleet.hub.work_sources.internal.factory import WorkSourceEntry
+from winter_fleet.hub.work_sources.internal.github_work_source import GitHubWorkSource
+from winter_fleet.hub.work_sources.source import WorkSourceError
 
 _NOW = datetime(2026, 10, 1, 12, tzinfo=UTC)
 _RESET = _NOW + timedelta(minutes=10)

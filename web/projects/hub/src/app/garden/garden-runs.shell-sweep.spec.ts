@@ -233,7 +233,7 @@ describe('FleetRunDelta stacking shell sweep (web:shell-sweep)', () => {
 const PANEL_FINDING: FindingPanelVm = {
   findingId: 'fnd_01KXKVVF1J3D6H6VYZ3XYN3YJ9',
   findingClass: 'stale-docstring',
-  locus: 'src/blizzard/hub/store/internal/a-rather-long-module-path/invoice_ledger_reconciliation.py:142',
+  locus: 'src/winter_fleet/hub/store/internal/a-rather-long-module-path/invoice_ledger_reconciliation.py:142',
   state: 'live',
   exit: null,
   observedCount: 4,

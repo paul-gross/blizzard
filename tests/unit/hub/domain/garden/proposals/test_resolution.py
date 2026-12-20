@@ -14,14 +14,15 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.garden_proposals import (
+from tests.support.fake_transactions import FakeTransactions
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.garden_proposals import (
     GardenProposalClosureKind,
     GardenProposalItemOutcome,
     GardenProposalOrigin,
 )
-from blizzard.hub.domain.chunk.model import Chunk, WorkRef
-from blizzard.hub.domain.garden.findings.model import (
+from winter_fleet.hub.domain.chunk.model import Chunk, WorkRef
+from winter_fleet.hub.domain.garden.findings.model import (
     FactEntry,
     Finding,
     FindingExitService,
@@ -30,16 +31,15 @@ from blizzard.hub.domain.garden.findings.model import (
     FindingInsert,
     FindingPage,
 )
-from blizzard.hub.domain.garden.proposals.closure import GardenProposalClosure
-from blizzard.hub.domain.garden.proposals.model import (
+from winter_fleet.hub.domain.garden.proposals.closure import GardenProposalClosure
+from winter_fleet.hub.domain.garden.proposals.model import (
     GardenProposal,
     GardenProposalCounts,
     GardenProposalPage,
     RoutineProposalState,
 )
-from blizzard.hub.domain.garden.proposals.resolution import AnsweredFindingsReader, GardenProposalDeliveryResolution
-from blizzard.hub.domain.kernel.transactions import LockedTransaction, Transaction
-from tests.support.fake_transactions import FakeTransactions
+from winter_fleet.hub.domain.garden.proposals.resolution import AnsweredFindingsReader, GardenProposalDeliveryResolution
+from winter_fleet.hub.domain.kernel.transactions import LockedTransaction, Transaction
 
 _PROJECT = "proj_test"
 

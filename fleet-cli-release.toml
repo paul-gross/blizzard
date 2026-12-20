@@ -1,7 +1,9 @@
 # The Fleet client release marker: its presence makes a tagged tree publish and verify the native clients, and it pins
 # the published Winter launcher every release check installs them with, checked by `fleet_release.py launcher-pins`.
 # `offline` states whether that launcher accepts the `--offline` flag; it does not select how installs run.
-schema = 1
+# `publisher` is the repository whose release workflow signs the tag, and schema 2 ships the wheel as `winter-fleet`.
+schema = 2
+publisher = "paul-gross/blizzard"
 launcher = "0.2.0"
 source_sha = "730d4ac30e255bad3b6556c4432e13fdd353dad4"
 run = "https://github.com/c5xlabs/winter/actions/runs/49792862771"

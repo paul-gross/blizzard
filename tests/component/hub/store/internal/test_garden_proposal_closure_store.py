@@ -15,32 +15,6 @@ from typing import Any, cast
 import pytest
 from sqlalchemy import select
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.garden_proposals import (
-    GardenProposalClosureKind,
-    GardenProposalItemOutcome,
-    GardenProposalOrigin,
-)
-from blizzard.foundation.store import batching as batching_module
-from blizzard.hub.domain.chunk.model import WorkRef
-from blizzard.hub.domain.garden.proposals.closure import (
-    GardenProposalClosure,
-    GardenProposalClosureService,
-    IWriteGardenProposalClosureRepository,
-)
-from blizzard.hub.domain.garden.proposals.model import GardenProposalAlreadyClosed
-from blizzard.hub.domain.graph.authoring import DefaultGraphService
-from blizzard.hub.domain.kernel.transactions import LockedTransaction, Transaction
-from blizzard.hub.graphs import PACKAGED
-from blizzard.hub.store import schema as s
-from blizzard.hub.store.internal.finding_store import FindingStore
-from blizzard.hub.store.internal.garden_proposal_closure_store import (
-    GardenProposalClosureStore,
-    insert_garden_proposal_closure_row,
-)
-from blizzard.hub.store.internal.garden_proposal_store import GardenProposalStore
-from blizzard.hub.store.internal.work_item_store import WorkItemStore
-from blizzard.hub.store.transactions import HubTransactions
 from tests.support.garden_proposal_units import proposal_unit
 from tests.support.scaffolding import (
     HubHarness,
@@ -51,6 +25,32 @@ from tests.support.scaffolding import (
     hub_store_connections,
     stamp,
 )
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.garden_proposals import (
+    GardenProposalClosureKind,
+    GardenProposalItemOutcome,
+    GardenProposalOrigin,
+)
+from winter_fleet.foundation.store import batching as batching_module
+from winter_fleet.hub.domain.chunk.model import WorkRef
+from winter_fleet.hub.domain.garden.proposals.closure import (
+    GardenProposalClosure,
+    GardenProposalClosureService,
+    IWriteGardenProposalClosureRepository,
+)
+from winter_fleet.hub.domain.garden.proposals.model import GardenProposalAlreadyClosed
+from winter_fleet.hub.domain.graph.authoring import DefaultGraphService
+from winter_fleet.hub.domain.kernel.transactions import LockedTransaction, Transaction
+from winter_fleet.hub.graphs import PACKAGED
+from winter_fleet.hub.store import schema as s
+from winter_fleet.hub.store.internal.finding_store import FindingStore
+from winter_fleet.hub.store.internal.garden_proposal_closure_store import (
+    GardenProposalClosureStore,
+    insert_garden_proposal_closure_row,
+)
+from winter_fleet.hub.store.internal.garden_proposal_store import GardenProposalStore
+from winter_fleet.hub.store.internal.work_item_store import WorkItemStore
+from winter_fleet.hub.store.transactions import HubTransactions
 
 _NOW = datetime(2026, 7, 16, 12, 0, 0, tzinfo=UTC)
 

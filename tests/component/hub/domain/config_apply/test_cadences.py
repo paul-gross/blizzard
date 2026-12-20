@@ -11,16 +11,16 @@ from typing import Any
 
 import pytest
 
-from blizzard.auth_core import Permission, Role
-from blizzard.hub.api import auth_session
-from blizzard.hub.auth.permissions import permissions_for
-from blizzard.hub.domain.config.apply import UrgencyReferenceGuard
-from blizzard.hub.domain.graph.authoring import DefaultGraphService
-from blizzard.hub.graphs import PACKAGED as PACKAGED_GRAPHS
-from blizzard.hub.store.internal.config_apply_store import ConfigApplyStore
-from blizzard.wire.config import CONFIG_DOCUMENT_INVALID
 from tests.support.packaged_graphs import packaged_default_yaml
 from tests.support.scaffolding import HubHarness, build_hub
+from winter_fleet.auth_core import Permission, Role
+from winter_fleet.hub.api import auth_session
+from winter_fleet.hub.auth.permissions import permissions_for
+from winter_fleet.hub.domain.config.apply import UrgencyReferenceGuard
+from winter_fleet.hub.domain.graph.authoring import DefaultGraphService
+from winter_fleet.hub.graphs import PACKAGED as PACKAGED_GRAPHS
+from winter_fleet.hub.store.internal.config_apply_store import ConfigApplyStore
+from winter_fleet.wire.config import CONFIG_DOCUMENT_INVALID
 
 
 @pytest.fixture

@@ -13,11 +13,12 @@ from pathlib import Path
 import pytest
 from sqlalchemy import Engine
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.garden_proposals import GardenProposalOrigin
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.hub.domain.garden.proposals.closure import IWriteGardenProposalClosureRepository
-from blizzard.hub.domain.garden.proposals.model import (
+from tests.support.scaffolding import hub_store_connections, migrated_hub_at
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.garden_proposals import GardenProposalOrigin
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.hub.domain.garden.proposals.closure import IWriteGardenProposalClosureRepository
+from winter_fleet.hub.domain.garden.proposals.model import (
     GardenProposal,
     GardenProposalAlreadyClosed,
     GardenProposalAuthoring,
@@ -25,13 +26,12 @@ from blizzard.hub.domain.garden.proposals.model import (
     GardenProposalFindingAlreadyLinkedError,
     garden_proposal_lock,
 )
-from blizzard.hub.domain.kernel.locks import LockKey, LockNamespace
-from blizzard.hub.domain.kernel.transactions import LockedTransaction, TransactionMisuse
-from blizzard.hub.store.internal.garden_proposal_closure_store import GardenProposalClosureStore
-from blizzard.hub.store.internal.garden_proposal_store import GardenProposalStore
-from blizzard.hub.store.schema import garden_proposal_findings
-from blizzard.hub.store.transactions import HubTransactions, connection_for
-from tests.support.scaffolding import hub_store_connections, migrated_hub_at
+from winter_fleet.hub.domain.kernel.locks import LockKey, LockNamespace
+from winter_fleet.hub.domain.kernel.transactions import LockedTransaction, TransactionMisuse
+from winter_fleet.hub.store.internal.garden_proposal_closure_store import GardenProposalClosureStore
+from winter_fleet.hub.store.internal.garden_proposal_store import GardenProposalStore
+from winter_fleet.hub.store.schema import garden_proposal_findings
+from winter_fleet.hub.store.transactions import HubTransactions, connection_for
 
 _PROJECT = "proj_test"
 _NOW = datetime(2026, 7, 16, tzinfo=UTC)

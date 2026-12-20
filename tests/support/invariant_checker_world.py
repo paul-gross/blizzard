@@ -6,14 +6,14 @@ from pathlib import Path
 
 import sqlalchemy as sa
 
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.hub.store import schema as hub
 from tests.support.config_inputs import init_hub
 from tests.support.migrations.invariant_checker import NOW, insert
 from tests.support.scaffolding import (
     hub_scoped,
     stamp,
 )
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.hub.store import schema as hub
 
 
 def _hub_engine(tmp_path: Path) -> sa.Engine:  # pyright: ignore[reportUnusedFunction]  # imported by the test modules that share it

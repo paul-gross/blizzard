@@ -7,11 +7,11 @@ from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
 
-from blizzard.foundation.clock import SystemClock
-from blizzard.runner.cli.host_command_root import host_command_root
-from blizzard.runner.settings.ports import IWriteRunnerSettings
-from blizzard.runner.store.runner_bound import RunnerSettingsAdapters
 from tests.support.config_inputs import load_host_config
+from winter_fleet.foundation.clock import SystemClock
+from winter_fleet.runner.cli.host_command_root import host_command_root
+from winter_fleet.runner.settings.ports import IWriteRunnerSettings
+from winter_fleet.runner.store.runner_bound import RunnerSettingsAdapters
 
 
 @contextmanager

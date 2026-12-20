@@ -8,20 +8,20 @@ from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from typing import Any, cast
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.hub.domain.config.changes import ChangeContext, Door
-from blizzard.hub.domain.kernel.locks import HubLock, LockKey
-from blizzard.hub.domain.kernel.transactions import IHubTransactions, Transaction
-from blizzard.hub.domain.urgency.model import StatedUrgency, Urgency, UrgencyId
-from blizzard.hub.domain.urgency.ports import (
+from tests.support.urgency import urgency
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.hub.domain.config.changes import ChangeContext, Door
+from winter_fleet.hub.domain.kernel.locks import HubLock, LockKey
+from winter_fleet.hub.domain.kernel.transactions import IHubTransactions, Transaction
+from winter_fleet.hub.domain.urgency.model import StatedUrgency, Urgency, UrgencyId
+from winter_fleet.hub.domain.urgency.ports import (
     IReadTenantSettings,
     IWriteUrgencyChunks,
     IWriteUrgencyRepository,
     urgency_lock,
 )
-from blizzard.hub.domain.urgency.services import UrgencyLifecycle
-from blizzard.hub.domain.urgency.settings import TenantSettings
-from tests.support.urgency import urgency
+from winter_fleet.hub.domain.urgency.services import UrgencyLifecycle
+from winter_fleet.hub.domain.urgency.settings import TenantSettings
 
 _AT = datetime(2026, 11, 9, 9, 0, tzinfo=UTC)
 

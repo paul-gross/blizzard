@@ -5,8 +5,8 @@ from __future__ import annotations
 import inspect
 from pathlib import Path
 
-from blizzard.foundation.store.migrations import MigrationRunner
 from tests.support.repo_files import repo_root
+from winter_fleet.foundation.store.migrations import MigrationRunner
 
 #: The folders under ``tests/`` whose modules the guard covers beside the ones directly at the root.
 _TIER_FOLDERS = ("unit", "component", "guards")

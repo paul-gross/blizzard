@@ -9,12 +9,6 @@ from pathlib import Path
 
 import sqlalchemy as sa
 
-from blizzard.auth_core import Role
-from blizzard.hub.api.auth_session import TENANT_HEADER
-from blizzard.hub.auth.models import User
-from blizzard.hub.open_tenants import OpenTenants
-from blizzard.hub.store import schema
-from blizzard.hub.tenancy import TenantId
 from tests.support.scaffolding import (
     HubHarness,
     add_tenant,
@@ -25,6 +19,12 @@ from tests.support.scaffolding import (
     seed_session,
 )
 from tests.support.scaffolding import seed_user as _seed_user
+from winter_fleet.auth_core import Role
+from winter_fleet.hub.api.auth_session import TENANT_HEADER
+from winter_fleet.hub.auth.models import User
+from winter_fleet.hub.open_tenants import OpenTenants
+from winter_fleet.hub.store import schema
+from winter_fleet.hub.tenancy import TenantId
 
 _RUNNER = "rn_bravo"
 

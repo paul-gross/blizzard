@@ -13,13 +13,13 @@ from pathlib import Path
 import sqlalchemy as sa
 from sqlalchemy import insert
 
-from blizzard.hub.domain.garden.routines import Routine
-from blizzard.hub.domain.garden.runs.sweeps import GardenSweepsService
-from blizzard.hub.store import schema as s
-from blizzard.hub.store.internal.garden_sweeps_store import GardenSweepsStore
-from blizzard.hub.store.internal.routine_scope_store import RoutineScopeStore
-from blizzard.hub.store.internal.scope_store import ScopeStore
 from tests.support.scaffolding import default_project, hub_store_connections, migrate_to, seed_chunk, seed_graph, stamp
+from winter_fleet.hub.domain.garden.routines import Routine
+from winter_fleet.hub.domain.garden.runs.sweeps import GardenSweepsService
+from winter_fleet.hub.store import schema as s
+from winter_fleet.hub.store.internal.garden_sweeps_store import GardenSweepsStore
+from winter_fleet.hub.store.internal.routine_scope_store import RoutineScopeStore
+from winter_fleet.hub.store.internal.scope_store import ScopeStore
 
 _NOW = datetime(2026, 7, 16, 12, 0, 0, tzinfo=UTC)
 _SINCE = datetime(2026, 1, 1, tzinfo=UTC)

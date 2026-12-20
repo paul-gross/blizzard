@@ -12,31 +12,31 @@ from typing import cast
 import pytest
 import sqlalchemy as sa
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.config_keys import ConfigView
-from blizzard.foundation.host_record_kind import RecordKind
-from blizzard.foundation.settings_record.vocabulary import Change, Entry
-from blizzard.foundation.store.unit_errors import TransactionMisuse
-from blizzard.runner.config_keys import HOST_REGISTRY
-from blizzard.runner.host_records.model import HostRecord, HostRecordsSnapshot, RecordActor
-from blizzard.runner.hub.identity import RunnerIdentity
-from blizzard.runner.settings.authoring import HostSettingsApplication, HostSettingsRecords
-from blizzard.runner.settings.ports import IWriteRunnerSettings
-from blizzard.runner.store.internal.host_lock_store import HostLockStore
-from blizzard.runner.store.internal.host_record_store import HostSubscriptionStore, HostWorkspaceStore
-from blizzard.runner.store.internal.host_settings_store import HostSettingsStore
-from blizzard.runner.store.internal.identity_store import RunnerIdentityStore
-from blizzard.runner.store.internal.settings_store import RunnerSettingsStore
-from blizzard.runner.store.internal.transactions import RunnerOfflineUnits, RunnerTransactions
-from blizzard.runner.store.scoped import RunnerStoreConnections
-from blizzard.runner.transactions import (
+from tests.support.runner_fakes import make_store, runner_store_errors
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.config_keys import ConfigView
+from winter_fleet.foundation.host_record_kind import RecordKind
+from winter_fleet.foundation.settings_record.vocabulary import Change, Entry
+from winter_fleet.foundation.store.unit_errors import TransactionMisuse
+from winter_fleet.runner.config_keys import HOST_REGISTRY
+from winter_fleet.runner.host_records.model import HostRecord, HostRecordsSnapshot, RecordActor
+from winter_fleet.runner.hub.identity import RunnerIdentity
+from winter_fleet.runner.settings.authoring import HostSettingsApplication, HostSettingsRecords
+from winter_fleet.runner.settings.ports import IWriteRunnerSettings
+from winter_fleet.runner.store.internal.host_lock_store import HostLockStore
+from winter_fleet.runner.store.internal.host_record_store import HostSubscriptionStore, HostWorkspaceStore
+from winter_fleet.runner.store.internal.host_settings_store import HostSettingsStore
+from winter_fleet.runner.store.internal.identity_store import RunnerIdentityStore
+from winter_fleet.runner.store.internal.settings_store import RunnerSettingsStore
+from winter_fleet.runner.store.internal.transactions import RunnerOfflineUnits, RunnerTransactions
+from winter_fleet.runner.store.scoped import RunnerStoreConnections
+from winter_fleet.runner.transactions import (
     LockedRunnerTransaction,
     RunnerLockKey,
     host_records_lock,
     host_settings_lock,
     runner_lock,
 )
-from tests.support.runner_fakes import make_store, runner_store_errors
 
 _AT = datetime(2026, 12, 1, tzinfo=UTC)
 _BY = RecordActor(actor="ada", door="api", at=_AT)

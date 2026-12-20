@@ -4,7 +4,7 @@ from datetime import datetime, timedelta
 
 import pytest
 
-from blizzard.foundation.lane_retry import BACKOFF_CAP, OutageLatch, backoff_delay
+from winter_fleet.foundation.lane_retry import BACKOFF_CAP, OutageLatch, backoff_delay
 
 _EVERY = timedelta(seconds=60)
 _NOW = datetime(2026, 1, 1)

@@ -5,19 +5,19 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from blizzard.hub.domain.garden.findings.model import IReadFindingSetRepository
-from blizzard.hub.domain.garden.findings.trend import GardenTrendService, IReadGardenTrendRepository
-from blizzard.hub.domain.garden.formats import IGardenFormats
-from blizzard.hub.domain.garden.routines import IReadRoutineScopeRepository
-from blizzard.hub.domain.garden.runs.history import GardenRunService, IReadGardenRunRepository
-from blizzard.hub.domain.garden.runs.run import RunService
-from blizzard.hub.domain.garden.runs.sweeps import GardenSweepsService, IReadGardenSweepsRepository
-from blizzard.hub.open_tenants import OpenTenants
-from blizzard.hub.store.internal.garden_run_store import GardenRunStore
-from blizzard.hub.store.internal.garden_sweeps_store import GardenSweepsStore
-from blizzard.hub.store.internal.garden_trend_store import GardenTrendStore
-from blizzard.hub.tenancy import StoreScope
 from tests.support.scaffolding import HubHarness, add_tenant, build_hub, default_tenant
+from winter_fleet.hub.domain.garden.findings.model import IReadFindingSetRepository
+from winter_fleet.hub.domain.garden.findings.trend import GardenTrendService, IReadGardenTrendRepository
+from winter_fleet.hub.domain.garden.formats import IGardenFormats
+from winter_fleet.hub.domain.garden.routines import IReadRoutineScopeRepository
+from winter_fleet.hub.domain.garden.runs.history import GardenRunService, IReadGardenRunRepository
+from winter_fleet.hub.domain.garden.runs.run import RunService
+from winter_fleet.hub.domain.garden.runs.sweeps import GardenSweepsService, IReadGardenSweepsRepository
+from winter_fleet.hub.open_tenants import OpenTenants
+from winter_fleet.hub.store.internal.garden_run_store import GardenRunStore
+from winter_fleet.hub.store.internal.garden_sweeps_store import GardenSweepsStore
+from winter_fleet.hub.store.internal.garden_trend_store import GardenTrendStore
+from winter_fleet.hub.tenancy import StoreScope
 
 # The services hold what they were built over privately; reading it is the only way to see it is shared.
 # pyright: reportPrivateUsage=false

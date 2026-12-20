@@ -9,10 +9,11 @@ from datetime import UTC, datetime
 
 import pytest
 
-from blizzard.foundation.chunk_migration import MigrationMode
-from blizzard.foundation.chunk_status import TERMINAL_STATUSES, ChunkDeleteRefusal, ChunkStatus
-from blizzard.foundation.node_steps import Executor, JudgedBy, SessionMode
-from blizzard.hub.domain.chunk.model import (
+from tests.support.scaffolding import make_graph
+from winter_fleet.foundation.chunk_migration import MigrationMode
+from winter_fleet.foundation.chunk_status import TERMINAL_STATUSES, ChunkDeleteRefusal, ChunkStatus
+from winter_fleet.foundation.node_steps import Executor, JudgedBy, SessionMode
+from winter_fleet.hub.domain.chunk.model import (
     CHUNK_VERB_LEGALITY,
     PRE_CLAIM_STATUSES,
     Chunk,
@@ -28,19 +29,19 @@ from blizzard.hub.domain.chunk.model import (
     RouteCreatedFact,
     TransitionFact,
 )
-from blizzard.hub.domain.graph.harnesses import InvalidHarnesses
-from blizzard.hub.domain.graph.model import Node, TargetGraphRetired
-from blizzard.hub.domain.kernel.unset import UNSET
-from blizzard.hub.domain.operations.complete import is_completion_replay
-from blizzard.hub.domain.operations.delete import (
+from winter_fleet.hub.domain.graph.harnesses import InvalidHarnesses
+from winter_fleet.hub.domain.graph.model import Node, TargetGraphRetired
+from winter_fleet.hub.domain.kernel.unset import UNSET
+from winter_fleet.hub.domain.operations.complete import is_completion_replay
+from winter_fleet.hub.domain.operations.delete import (
     ChunkHasDependents,
     ChunkNotDeletable,
     delete_refusal,
     dependent_chunk_ids,
     require_deletable,
 )
-from blizzard.hub.domain.operations.demote import ChunkNotDemotable, demotion_writes
-from blizzard.hub.domain.operations.edit import (
+from winter_fleet.hub.domain.operations.demote import ChunkNotDemotable, demotion_writes
+from winter_fleet.hub.domain.operations.edit import (
     ChunkAlreadyMoved,
     ChunkDefaults,
     ChunkEdit,
@@ -49,14 +50,14 @@ from blizzard.hub.domain.operations.edit import (
     MigrationTargetIsCurrentPin,
     plan_edit,
 )
-from blizzard.hub.domain.operations.pause import ChunkNotPausable, require_pausable
-from blizzard.hub.domain.operations.promote import (
+from winter_fleet.hub.domain.operations.pause import ChunkNotPausable, require_pausable
+from winter_fleet.hub.domain.operations.promote import (
     ChunkNotPromotable,
     is_promotable,
     promotion_writes,
     withheld_by_pause,
 )
-from blizzard.hub.domain.operations.restart import (
+from winter_fleet.hub.domain.operations.restart import (
     SUPERSEDED_ANSWER,
     ChunkNotRestartable,
     RestartCurrentNodeUnknown,
@@ -66,8 +67,7 @@ from blizzard.hub.domain.operations.restart import (
     plan_restart,
     restart_landing,
 )
-from blizzard.hub.domain.operations.stop import ChunkNotStoppable, require_stoppable
-from tests.support.scaffolding import make_graph
+from winter_fleet.hub.domain.operations.stop import ChunkNotStoppable, require_stoppable
 
 _T0 = datetime(2026, 1, 1, tzinfo=UTC)
 _NON_TERMINAL = frozenset(ChunkStatus) - TERMINAL_STATUSES

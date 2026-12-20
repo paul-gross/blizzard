@@ -1,13 +1,13 @@
 """Asserts the prompt-tree byte bars over both trees they bind; the figures and their
-rationale are owned by `src/blizzard/hub/graphs/advanced-development-workflow/README.md`."""
+rationale are owned by `src/winter_fleet/hub/graphs/advanced-development-workflow/README.md`."""
 
 from __future__ import annotations
 
 import re
 from pathlib import Path
 
-from blizzard.hub.graphs import PACKAGED
-from blizzard.runner.harness.preamble import PROMPTS
+from winter_fleet.hub.graphs import PACKAGED
+from winter_fleet.runner.harness.preamble import PROMPTS
 
 NODE_PROMPT_BAR = 4_000
 PREAMBLE_BAR = 3_400

@@ -8,10 +8,10 @@ from typing import get_args
 
 import pytest
 
-from blizzard.foundation.host_record_kind import HOST_RECORD_KIND, RUNNER_RECORD_KIND, RecordKind
-from blizzard.foundation.settings_record.vocabulary import Door, Op
-from blizzard.foundation.unrecognized import Unrecognized
-from blizzard.wire.runner_settings import HostChangeView, HostSettingsOutcome
+from winter_fleet.foundation.host_record_kind import HOST_RECORD_KIND, RUNNER_RECORD_KIND, RecordKind
+from winter_fleet.foundation.settings_record.vocabulary import Door, Op
+from winter_fleet.foundation.unrecognized import Unrecognized
+from winter_fleet.wire.runner_settings import HostChangeView, HostSettingsOutcome
 
 _OPS: tuple[str, ...] = get_args(Op.__value__)
 _DOORS: tuple[str, ...] = get_args(Door.__value__)

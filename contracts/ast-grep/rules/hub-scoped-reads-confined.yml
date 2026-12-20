@@ -12,17 +12,17 @@ note: >-
   or helper (an import, an annotation, an attribute through a parent package or a re-exporting module),
   or a string spelling one for importlib or getattr.
 files:
-  - src/blizzard/**
+  - src/winter_fleet/**
 ignores:
   # The composition roots build the seam and hand it to its holders.
-  - src/blizzard/hub/process_root.py
-  - src/blizzard/hub/store/wiring.py
+  - src/winter_fleet/hub/process_root.py
+  - src/winter_fleet/hub/store/wiring.py
   # The aggregate and its member-group modules, each named hub_scoped_<kind>.
-  - src/blizzard/hub/store/internal/hub_scoped_*.py
-  - src/blizzard/hub/auth/**
-  - src/blizzard/hub/api/auth*.py
+  - src/winter_fleet/hub/store/internal/hub_scoped_*.py
+  - src/winter_fleet/hub/auth/**
+  - src/winter_fleet/hub/api/auth*.py
   # Test code colocated beside the store revisions it proves.
-  - src/blizzard/*/store/migrations/tests/**
+  - src/winter_fleet/*/store/migrations/tests/**
 rule:
   any:
     - kind: identifier

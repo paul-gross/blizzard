@@ -7,16 +7,16 @@ from collections.abc import Generator
 from contextlib import contextmanager
 from typing import Any, Protocol, cast
 
-from blizzard.runner.auth.tokens import IWriteTokenRepository
-from blizzard.runner.environments.recovery import BindingRecovery, BindingRelease, IWriteBindingRecoveryRepository
-from blizzard.runner.hub.outbound_buffer import IReadOutboundRepository
-from blizzard.runner.leases.asks import IReadAskRepository, IWriteAskRepository
-from blizzard.runner.leases.operator_requests import IWriteRequeueRepository
-from blizzard.runner.leases.record import IReadLeaseRecordRepository
-from blizzard.runner.lifecycle.takeover import IWriteTakeoverRepository, TakeoverHeldReads
-from blizzard.runner.throttle.pause import IWritePauseRepository
-from blizzard.runner.transactions import LockedRunnerTransaction, runner_lock
 from tests.support.runner_units import bound_runner_id, locked_unit
+from winter_fleet.runner.auth.tokens import IWriteTokenRepository
+from winter_fleet.runner.environments.recovery import BindingRecovery, BindingRelease, IWriteBindingRecoveryRepository
+from winter_fleet.runner.hub.outbound_buffer import IReadOutboundRepository
+from winter_fleet.runner.leases.asks import IReadAskRepository, IWriteAskRepository
+from winter_fleet.runner.leases.operator_requests import IWriteRequeueRepository
+from winter_fleet.runner.leases.record import IReadLeaseRecordRepository
+from winter_fleet.runner.lifecycle.takeover import IWriteTakeoverRepository, TakeoverHeldReads
+from winter_fleet.runner.throttle.pause import IWritePauseRepository
+from winter_fleet.runner.transactions import LockedRunnerTransaction, runner_lock
 
 
 @contextmanager

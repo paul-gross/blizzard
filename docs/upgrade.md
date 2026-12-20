@@ -21,6 +21,46 @@ gh release view v0.2.0 --repo paul-gross/blizzard
 
 ## Upgrading to the next release
 
+### The package and its command are named `winter-fleet`
+
+The Python distribution `blizzard` is now `winter-fleet`, and so is the command that runs and maintains the services:
+`blizzard hub host` is `winter-fleet hub host`, `blizzard-runner migrate` is `winter-fleet runner migrate`. `blizzard`,
+`blizzard-hub` and `blizzard-runner` still work and name their replacement on stderr; they are removed in 0.8. Settings,
+configuration files, directories, units, the image and the store are unchanged.
+
+An image upgrade needs nothing here. In a virtualenv, the old distribution must go before the new one arrives, because
+both own the files of the three old commands. With the services on it stopped, either command does that:
+
+- With `uv`, the sync removes it:
+
+  ```bash
+  uv pip sync --python /opt/blizzard/venv --require-hashes "winter-fleet-$v-requirements.txt"
+  ```
+
+- With `pip`, remove it first; `pip install` alone would leave both:
+
+  ```bash
+  /opt/blizzard/venv/bin/pip uninstall -y blizzard
+  /opt/blizzard/venv/bin/pip install --require-hashes -r "winter-fleet-$v-requirements.txt"
+  ```
+
+Then start the services again.
+
+The release's requirements files and the wheel carry the new name too, so a script that downloads
+`blizzard-<version>-requirements.txt` asks for `winter-fleet-<version>-requirements.txt` from here on. Change your units
+and scripts to the new command before 0.8; the [packaged units](../packaging/systemd/) already have it. Python code that
+imports `blizzard` imports `winter_fleet`.
+
+Going back to a release before 0.7.0 is the same move the other way, after any store downgrade
+[`rollback.md`](./rollback.md) asks for. That release's requirements file still carries the old name:
+
+```bash
+uv pip sync --python /opt/blizzard/venv --require-hashes "blizzard-$old-requirements.txt"
+# or, with pip
+/opt/blizzard/venv/bin/pip uninstall -y winter-fleet
+/opt/blizzard/venv/bin/pip install --require-hashes -r "blizzard-$old-requirements.txt"
+```
+
 ### Workers run the native Runner client
 
 Before upgrading the hub,
@@ -32,12 +72,12 @@ host's `PATH` for prompts minted before the upgrade.
 Hook files written when a host was set up keep calling `blizzard runner`, which still works. To switch them, stop the
 host and refresh each file that is in effect:
 
-| In effect                                    | To switch it                                                                                  |
-| -------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| a Claude Code bundle's composed settings     | nothing: the upgraded host composes them again when it starts                                 |
-| the default `worker-settings.json`           | re-run `blizzard runner init <dir>`, which also erases any edit made to the file              |
-| a `worker_settings_path` of your own         | replace `blizzard runner` with `winter runner` in it; `init` never writes it                  |
-| OpenCode 1's `plugins/blizzard-heartbeat.ts` | re-run `blizzard runner init <dir>`; it writes the plugin for a `[[runner]]` in the host file |
+| In effect                                    | To switch it                                                                                      |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| a Claude Code bundle's composed settings     | nothing: the upgraded host composes them again when it starts                                     |
+| the default `worker-settings.json`           | re-run `winter-fleet runner init <dir>`, which also erases any edit made to the file              |
+| a `worker_settings_path` of your own         | replace `blizzard runner` with `winter runner` in it; `init` never writes it                      |
+| OpenCode 1's `plugins/blizzard-heartbeat.ts` | re-run `winter-fleet runner init <dir>`; it writes the plugin for a `[[runner]]` in the host file |
 
 For a runner the host file does not declare, make the same replacement in its file by hand.
 
@@ -45,7 +85,7 @@ For a runner the host file does not declare, make the same replacement in its fi
 
 Upgrade the hub first. Let chunks finish before upgrading the runner that holds their workspace. The new runner records
 directory identities at acquisition and cannot run [named checks](./runner-checks.md) in an older workspace without that
-record. Stop the runner host, back up its store and run `blizzard runner migrate --dir <host-directory>` before
+record. Stop the runner host, back up its store and run `winter-fleet runner migrate --dir <host-directory>` before
 restarting. A downgrade that would remove shell support is refused while shell nodes remain in stored graphs.
 
 ## Upgrading to 0.6.0

@@ -4,9 +4,10 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.foundation.clock import IClock
-from blizzard.hub.domain.config.changes import ChangeOp, ConfigChange, IReadConfigChanges, RecordKind
-from blizzard.hub.domain.config.check_definitions import (
+from tests.support.scaffolding import OP, HubHarness, build_hub, default_project, scoped_connections
+from winter_fleet.foundation.clock import IClock
+from winter_fleet.hub.domain.config.changes import ChangeOp, ConfigChange, IReadConfigChanges, RecordKind
+from winter_fleet.hub.domain.config.check_definitions import (
     CheckAuthoring,
     CheckConfigurationError,
     CheckEdit,
@@ -18,9 +19,8 @@ from blizzard.hub.domain.config.check_definitions import (
     ProjectChecks,
     checks_owner_lock,
 )
-from blizzard.hub.domain.kernel.transactions import IHubReadUnits, IHubTransactions
-from blizzard.hub.store.schema import projects
-from tests.support.scaffolding import OP, HubHarness, build_hub, default_project, scoped_connections
+from winter_fleet.hub.domain.kernel.transactions import IHubReadUnits, IHubTransactions
+from winter_fleet.hub.store.schema import projects
 
 
 def _snapshot(hub: HubHarness, project: str) -> ProjectChecks:

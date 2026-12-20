@@ -11,12 +11,6 @@ from pathlib import Path
 import pytest
 import sqlalchemy as sa
 
-from blizzard.auth_core import Role
-from blizzard.hub.auth.internal.hub_admin_repository import HubAdminRepository
-from blizzard.hub.auth.internal.membership_repository import MembershipRepository
-from blizzard.hub.domain.runners.registration import IReadRunnerRegistry
-from blizzard.hub.store import schema
-from blizzard.hub.tenancy import TenantClosed
 from tests.support.scaffolding import (
     build_hub,
     close_tenant,
@@ -28,6 +22,12 @@ from tests.support.scaffolding import (
     seed_membership,
     seed_user,
 )
+from winter_fleet.auth_core import Role
+from winter_fleet.hub.auth.internal.hub_admin_repository import HubAdminRepository
+from winter_fleet.hub.auth.internal.membership_repository import MembershipRepository
+from winter_fleet.hub.domain.runners.registration import IReadRunnerRegistry
+from winter_fleet.hub.store import schema
+from winter_fleet.hub.tenancy import TenantClosed
 
 
 def test_a_seeded_membership_is_the_role_the_hub_reads_in_that_tenant_only(tmp_path: Path) -> None:

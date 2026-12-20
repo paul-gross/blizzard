@@ -7,9 +7,9 @@ from dataclasses import replace
 
 import pytest
 
-from blizzard.foundation.artifacts import ArtifactKind
-from blizzard.hub.domain.execution.auth.commit_pointer import CommitPointerPolicy
-from blizzard.hub.domain.execution.submissions import CompletionArtifact
+from winter_fleet.foundation.artifacts import ArtifactKind
+from winter_fleet.hub.domain.execution.auth.commit_pointer import CommitPointerPolicy
+from winter_fleet.hub.domain.execution.submissions import CompletionArtifact
 
 _SHA1 = "a" * 40
 _SHA256 = "b" * 64

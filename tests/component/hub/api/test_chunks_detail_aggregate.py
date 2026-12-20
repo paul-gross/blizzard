@@ -13,15 +13,6 @@ from typing import cast
 
 import pytest
 
-from blizzard.foundation.chunk_status import ChunkStatus
-from blizzard.hub.domain.chunk.model import Chunk, ChunkVerb, WorkRef, decide_close_enqueue, verb_legal_from
-from blizzard.hub.domain.chunk.ports.artifacts import IReadChunkArtifactsRepository, IWriteChunkArtifactsRepository
-from blizzard.hub.domain.chunk.ports.commit_links import ILandedCommitLinks
-from blizzard.hub.domain.chunk.ports.fence import EpochAdmission
-from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
-from blizzard.hub.domain.config.forges import ConfiguredForge, ForgeId, IReadForgeRepository
-from blizzard.hub.domain.kernel.transactions import ReadTransaction
-from blizzard.hub.domain.projects.repo_config import ProjectRepoConfig, ProjectRepoConfigs
 from tests.support.multi_environment import admit_two_environments
 from tests.support.scaffolding import (
     FakeWorkSource,
@@ -38,6 +29,15 @@ from tests.support.scaffolding import (
     pointer_token,
     report_lease,
 )
+from winter_fleet.foundation.chunk_status import ChunkStatus
+from winter_fleet.hub.domain.chunk.model import Chunk, ChunkVerb, WorkRef, decide_close_enqueue, verb_legal_from
+from winter_fleet.hub.domain.chunk.ports.artifacts import IReadChunkArtifactsRepository, IWriteChunkArtifactsRepository
+from winter_fleet.hub.domain.chunk.ports.commit_links import ILandedCommitLinks
+from winter_fleet.hub.domain.chunk.ports.fence import EpochAdmission
+from winter_fleet.hub.domain.chunk.ports.record import IReadChunkRecordRepository
+from winter_fleet.hub.domain.config.forges import ConfiguredForge, ForgeId, IReadForgeRepository
+from winter_fleet.hub.domain.kernel.transactions import ReadTransaction
+from winter_fleet.hub.domain.projects.repo_config import ProjectRepoConfig, ProjectRepoConfigs
 
 _POINTER = {"source": "default", "ref": "7"}
 

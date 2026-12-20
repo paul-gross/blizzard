@@ -9,8 +9,8 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.auth_core import Role
 from tests.support.scaffolding import HubHarness, build_hub, default_project, seed_project, seed_session, seed_user
+from winter_fleet.auth_core import Role
 
 
 def _changes(hub: HubHarness, headers: dict[str, str] | None = None) -> list[dict[str, object]]:

@@ -1,4 +1,4 @@
-"""``blizzard runner host --check`` (component tier): every check a start would make, each error named, and nothing
+"""``winter-fleet runner host --check`` (component tier): every check a start would make, each error named, and nothing
 started — no socket, no lock, no store write."""
 
 from __future__ import annotations
@@ -10,21 +10,21 @@ from pathlib import Path
 import pytest
 from click.testing import CliRunner, Result
 
-from blizzard.cli.main import blizzard
-from blizzard.foundation.clock import SystemClock
-from blizzard.foundation.runner_tokens import RunnerTokenRefusalReason
-from blizzard.foundation.settings_record.vocabulary import Change
-from blizzard.runner.host_layout import HostLayout, migrate_remedy
-from blizzard.runner.hub.client import HubClientError, TokenIdentity, TokenRefusal
-from blizzard.runner.runtime import migration_runner, sqlite_store_file
-from blizzard.runner.store.internal.host_settings_store import HostSettingsStore
-from blizzard.runner.store.internal.settings_store import RunnerSettingsStore
 from tests.support.config_inputs import host_runtime_of, load_host_config, selector_over
 from tests.support.host_files import load_runner_config
 from tests.support.host_seed import seed_runners
 from tests.support.runner_fakes import make_store
 from tests.support.runner_init_fakes import FakeInitHub, FakeTokenIdentityReader, InitRunner, init_runner
 from tests.support.runner_units import host_settings_unit, runner_settings_unit
+from winter_fleet.cli.main import blizzard
+from winter_fleet.foundation.clock import SystemClock
+from winter_fleet.foundation.runner_tokens import RunnerTokenRefusalReason
+from winter_fleet.foundation.settings_record.vocabulary import Change
+from winter_fleet.runner.host_layout import HostLayout, migrate_remedy
+from winter_fleet.runner.hub.client import HubClientError, TokenIdentity, TokenRefusal
+from winter_fleet.runner.runtime import migration_runner, sqlite_store_file
+from winter_fleet.runner.store.internal.host_settings_store import HostSettingsStore
+from winter_fleet.runner.store.internal.settings_store import RunnerSettingsStore
 
 _HUB = "http://hub.test:8421"
 
@@ -186,7 +186,7 @@ def test_every_host_error_is_named_and_a_file_that_is_refused_goes_no_further(
 def test_a_host_that_is_held_checks_clean_because_checking_takes_nothing(
     tmp_path: Path, fake_init_hub: FakeInitHub
 ) -> None:
-    from blizzard.runner.host_layout import HostLock
+    from winter_fleet.runner.host_layout import HostLock
 
     root = _joined(tmp_path, fake_init_hub)
 
@@ -224,7 +224,7 @@ def test_a_store_that_names_another_runner_is_reported_with_both_ids_and_the_rem
     assert result.exit_code != 0
     assert "the store belongs to runner rn_init1, not the configured rn_other" in result.output
     assert "correct the `id` in the host file to rn_init1" in result.output
-    assert f"blizzard runner store reset {root}" in result.output
+    assert f"winter-fleet runner store reset {root}" in result.output
     assert "high-water mark" in result.output
     _nothing_started(root)
 
@@ -292,7 +292,7 @@ def test_a_host_start_refuses_a_missing_worker_shell_naming_the_runner(tmp_path:
 
     import click
 
-    from blizzard.runner.cli.runtime import serve_seeded
+    from winter_fleet.runner.cli.runtime import serve_seeded
 
     built = SimpleNamespace(
         id="rn_1", config=SimpleNamespace(name="alpha", worker_shell=str(tmp_path / "no-such-shell"))

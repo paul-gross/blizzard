@@ -10,44 +10,46 @@ import pytest
 
 from tests.support.repo_files import repo_root
 
-_OPENCODE_COMMAND = "src/blizzard/runner/cli/opencode.py"
-_NEW_COMMAND = "src/blizzard/runner/cli/a_new_command.py"
-_WIRING = "src/blizzard/runner/harness/opencode_v2/transport_wiring.py"
+_OPENCODE_COMMAND = "src/winter_fleet/runner/cli/opencode.py"
+_NEW_COMMAND = "src/winter_fleet/runner/cli/a_new_command.py"
+_WIRING = "src/winter_fleet/runner/harness/opencode_v2/transport_wiring.py"
 
 _USES = {
     "direct import": (
-        "from blizzard.runner.harness.opencode_v2.transport import UrllibServiceTransport\nUrllibServiceTransport()\n"
+        "from winter_fleet.runner.harness.opencode_v2.transport import UrllibServiceTransport\nUrllibServiceTransport()\n"
     ),
-    "aliased import": ("from blizzard.runner.harness.opencode_v2.transport import UrllibServiceTransport as T\nT()\n"),
+    "aliased import": (
+        "from winter_fleet.runner.harness.opencode_v2.transport import UrllibServiceTransport as T\nT()\n"
+    ),
     "module-qualified": (
-        "from blizzard.runner.harness.opencode_v2 import transport\ntransport.UrllibServiceTransport()\n"
+        "from winter_fleet.runner.harness.opencode_v2 import transport\ntransport.UrllibServiceTransport()\n"
     ),
-    "module alias": ("import blizzard.runner.harness.opencode_v2.transport as m\nm.UrllibServiceTransport()\n"),
+    "module alias": ("import winter_fleet.runner.harness.opencode_v2.transport as m\nm.UrllibServiceTransport()\n"),
     "fully qualified": (
-        "import blizzard.runner.harness.opencode_v2.transport\n"
-        "blizzard.runner.harness.opencode_v2.transport.UrllibServiceTransport()\n"
+        "import winter_fleet.runner.harness.opencode_v2.transport\n"
+        "winter_fleet.runner.harness.opencode_v2.transport.UrllibServiceTransport()\n"
     ),
 }
 
 _PERMITTED = {
     "an unrelated import": (
         _NEW_COMMAND,
-        "from blizzard.runner.harness.opencode_v2.transport import IServiceTransport\n"
-        "from blizzard.runner.harness.opencode.compatibility.loopback import ILoopbackTransport, UrllibLoopbackTransport\n"
-        "from blizzard.runner.harness.opencode_v2.client import ModelReference\n"
+        "from winter_fleet.runner.harness.opencode_v2.transport import IServiceTransport\n"
+        "from winter_fleet.runner.harness.opencode.compatibility.loopback import ILoopbackTransport, UrllibLoopbackTransport\n"
+        "from winter_fleet.runner.harness.opencode_v2.client import ModelReference\n"
         "print(IServiceTransport, ILoopbackTransport, UrllibLoopbackTransport, ModelReference)\n",
     ),
     "daemon declaration": (
-        "src/blizzard/runner/harness/opencode_v2/declaration.py",
-        "from blizzard.runner.harness.opencode_v2.transport import UrllibServiceTransport\nUrllibServiceTransport()\n",
+        "src/winter_fleet/runner/harness/opencode_v2/declaration.py",
+        "from winter_fleet.runner.harness.opencode_v2.transport import UrllibServiceTransport\nUrllibServiceTransport()\n",
     ),
     "daemon adapter": (
-        "src/blizzard/runner/harness/opencode_v2/adapter.py",
-        "from blizzard.runner.harness.opencode_v2.transport import UrllibServiceTransport\nUrllibServiceTransport()\n",
+        "src/winter_fleet/runner/harness/opencode_v2/adapter.py",
+        "from winter_fleet.runner.harness.opencode_v2.transport import UrllibServiceTransport\nUrllibServiceTransport()\n",
     ),
     "service tests": (
         "tests/service/harnesses/test_a_service.py",
-        "from blizzard.runner.harness.opencode_v2.transport import UrllibServiceTransport\nUrllibServiceTransport()\n",
+        "from winter_fleet.runner.harness.opencode_v2.transport import UrllibServiceTransport\nUrllibServiceTransport()\n",
     ),
 }
 

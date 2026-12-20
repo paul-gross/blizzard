@@ -18,14 +18,14 @@ from typing import Any
 import pytest
 from sqlalchemy import insert, select
 
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.hub.auth.facts import AuthFactsService
-from blizzard.hub.auth.internal.identity_transaction import IdentityTransactions
-from blizzard.hub.auth.models import ProviderIdentity, User
-from blizzard.hub.auth.service import AuthService
-from blizzard.hub.config import AuthConfig, HubConfig
-from blizzard.hub.store import schema as s
 from tests.support.config_inputs import build_hosted_hub_app, init_hub, load_hub_config
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.hub.auth.facts import AuthFactsService
+from winter_fleet.hub.auth.internal.identity_transaction import IdentityTransactions
+from winter_fleet.hub.auth.models import ProviderIdentity, User
+from winter_fleet.hub.auth.service import AuthService
+from winter_fleet.hub.config import AuthConfig, HubConfig
+from winter_fleet.hub.store import schema as s
 
 _T0 = datetime(2026, 1, 1, tzinfo=UTC)
 

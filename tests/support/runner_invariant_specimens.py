@@ -4,11 +4,11 @@ from pathlib import Path
 
 import sqlalchemy as sa
 
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.runner.store import schema
 from tests.support.config_inputs import init_host, load_host_config_for_store
 from tests.support.migrations.invariant_checker import NOW, insert
 from tests.support.runner_fakes import FIXTURE_RUNNER_ID
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.runner.store import schema
 
 
 def healthy(root: Path) -> None:

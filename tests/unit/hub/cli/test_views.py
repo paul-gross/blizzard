@@ -1,9 +1,9 @@
-"""``blizzard.hub.cli.views.Cost`` (unit tier): one amount, ``~`` when estimated, ``+`` when partial."""
+"""``winter_fleet.hub.cli.views.Cost`` (unit tier): one amount, ``~`` when estimated, ``+`` when partial."""
 
 from __future__ import annotations
 
-from blizzard.hub.cli.views import Cost, RunnerLine, pointer_label
-from blizzard.wire.runner import RunnerRegistryView
+from winter_fleet.hub.cli.views import Cost, RunnerLine, pointer_label
+from winter_fleet.wire.runner import RunnerRegistryView
 
 
 def test_neither_marker_renders_a_bare_figure() -> None:

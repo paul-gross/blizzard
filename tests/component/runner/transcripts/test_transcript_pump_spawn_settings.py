@@ -8,12 +8,6 @@ from datetime import timedelta
 
 import pytest
 
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.harness.transcript import IHarnessTranscriptSource, TranscriptBatch
-from blizzard.runner.loop.context import LoopContext
-from blizzard.runner.transcripts.ledger import TruncationReason
-from blizzard.runner.transcripts.transcript_pump import TranscriptPump
 from tests.support.runner_fakes import FakeTranscriptSource, SqlAlchemyRunnerStore
 from tests.support.spawn_records import record_spawn_in_unit
 from tests.support.transcript_pump_world import (
@@ -25,6 +19,12 @@ from tests.support.transcript_pump_world import (
     read_in_windows,
     statements_touching,
 )
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.harness.transcript import IHarnessTranscriptSource, TranscriptBatch
+from winter_fleet.runner.loop.context import LoopContext
+from winter_fleet.runner.transcripts.ledger import TruncationReason
+from winter_fleet.runner.transcripts.transcript_pump import TranscriptPump
 
 
 class _RootedSource(FakeTranscriptSource):

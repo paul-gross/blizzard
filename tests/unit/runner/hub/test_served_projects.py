@@ -15,20 +15,20 @@ from collections.abc import Callable
 import httpx2
 import pytest
 
-from blizzard.foundation.claim_denials import ClaimDenialReason
-from blizzard.runner.hub.client import ClaimRequest
-from blizzard.runner.hub.internal.http_hub import HttpHubClient
-from blizzard.runner.hub.served_projects import (
-    ServedProjectsAnswer,
-    ServedProjectStatus,
-    served_projects_status,
-)
-from blizzard.runner.lifecycle.model import ClaimVerdict, claim_denial_fields, claim_verdict
 from tests.support.served_projects_answer import (
     _AT,  # pyright: ignore[reportPrivateUsage]
     _BLIZZARD,  # pyright: ignore[reportPrivateUsage]
     _UNRESOLVED,  # pyright: ignore[reportPrivateUsage]
 )
+from winter_fleet.foundation.claim_denials import ClaimDenialReason
+from winter_fleet.runner.hub.client import ClaimRequest
+from winter_fleet.runner.hub.internal.http_hub import HttpHubClient
+from winter_fleet.runner.hub.served_projects import (
+    ServedProjectsAnswer,
+    ServedProjectStatus,
+    served_projects_status,
+)
+from winter_fleet.runner.lifecycle.model import ClaimVerdict, claim_denial_fields, claim_verdict
 
 
 def test_status_lists_the_answer_then_each_configured_entry_not_yet_answered() -> None:

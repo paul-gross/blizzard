@@ -10,9 +10,6 @@ from pathlib import Path
 import pytest
 from sqlalchemy import insert
 
-from blizzard.foundation.store import batching as batching_module
-from blizzard.hub.store.internal.project_position_store import newest_positions
-from blizzard.hub.store.schema import project_repository_positions as positions
 from tests.support.position_facts import record_fact
 from tests.support.scaffolding import (
     HubHarness,
@@ -21,6 +18,9 @@ from tests.support.scaffolding import (
     count_rows_read,
     hub_store_connections,
 )
+from winter_fleet.foundation.store import batching as batching_module
+from winter_fleet.hub.store.internal.project_position_store import newest_positions
+from winter_fleet.hub.store.schema import project_repository_positions as positions
 
 _AT = datetime(2026, 1, 1, tzinfo=UTC)
 

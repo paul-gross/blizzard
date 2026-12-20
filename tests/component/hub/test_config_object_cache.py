@@ -13,28 +13,6 @@ from pathlib import Path
 import pytest
 from sqlalchemy import Engine, update
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.hub.domain.config.changes import RecordKind
-from blizzard.hub.domain.config.credential_resolution import CredentialChoice
-from blizzard.hub.domain.config.credentials import (
-    ConfiguredCredential,
-    CredentialDraft,
-    CredentialEdit,
-    resolve_credential,
-)
-from blizzard.hub.domain.config.forge_resolution import ForgeChoice
-from blizzard.hub.domain.config.secrets import SecretName
-from blizzard.hub.domain.config.work_sources import WorkSourceDraft, WorkSourceEdit
-from blizzard.hub.forge.auth import ForgeScope
-from blizzard.hub.live_config import CacheKey
-from blizzard.hub.secrets import hub_key_provider
-from blizzard.hub.store.internal.credential_record_store import CredentialRecordStore
-from blizzard.hub.store.internal.forge_record_store import ForgeRecordStore
-from blizzard.hub.store.internal.secret_store import SecretStore
-from blizzard.hub.store.internal.work_source_record_store import WorkSourceRecordStore
-from blizzard.hub.store.schema import work_sources
-from blizzard.hub.tenancy import StoreScope
 from tests.support.forge_auth import sent_token
 from tests.support.scaffolding import (
     OP,
@@ -48,6 +26,28 @@ from tests.support.scaffolding import (
     seed_token_credential,
     tenant_live,
 )
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.hub.domain.config.changes import RecordKind
+from winter_fleet.hub.domain.config.credential_resolution import CredentialChoice
+from winter_fleet.hub.domain.config.credentials import (
+    ConfiguredCredential,
+    CredentialDraft,
+    CredentialEdit,
+    resolve_credential,
+)
+from winter_fleet.hub.domain.config.forge_resolution import ForgeChoice
+from winter_fleet.hub.domain.config.secrets import SecretName
+from winter_fleet.hub.domain.config.work_sources import WorkSourceDraft, WorkSourceEdit
+from winter_fleet.hub.forge.auth import ForgeScope
+from winter_fleet.hub.live_config import CacheKey
+from winter_fleet.hub.secrets import hub_key_provider
+from winter_fleet.hub.store.internal.credential_record_store import CredentialRecordStore
+from winter_fleet.hub.store.internal.forge_record_store import ForgeRecordStore
+from winter_fleet.hub.store.internal.secret_store import SecretStore
+from winter_fleet.hub.store.internal.work_source_record_store import WorkSourceRecordStore
+from winter_fleet.hub.store.schema import work_sources
+from winter_fleet.hub.tenancy import StoreScope
 
 _NOW = datetime(2026, 10, 4, 12, 0, 0, tzinfo=UTC)
 _FIELDS = WorkSourceDraft(provider="github", locator="acme/demo", annotate=False)

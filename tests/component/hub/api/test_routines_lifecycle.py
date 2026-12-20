@@ -12,8 +12,8 @@ from typing import Any, TypedDict, Unpack
 
 import pytest
 
-from blizzard.auth_core import Role
 from tests.support.scaffolding import HubHarness, build_hub, seed_session, seed_user
+from winter_fleet.auth_core import Role
 
 _GRAPH_A = """
 name: alpha

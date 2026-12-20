@@ -8,9 +8,9 @@ from __future__ import annotations
 
 import yaml
 
-from blizzard.hub.domain.graph.model import GraphDoc
-from blizzard.hub.domain.graph.validation import Validator
 from tests.support.scaffolding import TEST_CATALOGUE
+from winter_fleet.hub.domain.graph.model import GraphDoc
+from winter_fleet.hub.domain.graph.validation import Validator
 
 
 def _doc(graph: dict[str, object]):

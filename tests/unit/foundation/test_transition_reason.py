@@ -1,4 +1,4 @@
-from blizzard.foundation.transition_reason import normalize_transition_reason
+from winter_fleet.foundation.transition_reason import normalize_transition_reason
 
 
 def test_normalizes_and_caps_unicode_codepoints() -> None:

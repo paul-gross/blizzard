@@ -13,18 +13,6 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.foundation.clock import IClock
-from blizzard.foundation.store import batching as batching_module
-from blizzard.hub.domain.chunk.model import ChunkFacts, GateDecision
-from blizzard.hub.domain.chunk.ports.decisions import IReadChunkDecisionsRepository
-from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
-from blizzard.hub.domain.chunk.ports.route import IReadChunkRouteRepository
-from blizzard.hub.domain.kernel.transactions import ReadTransaction, Transaction
-from blizzard.hub.domain.runners.route import Route
-from blizzard.hub.store.internal.chunk_decisions_store import ChunkDecisionsStore
-from blizzard.hub.store.internal.chunk_facts_store import ChunkFactsStore
-from blizzard.hub.store.internal.chunk_route_store import ChunkRouteStore
-from blizzard.hub.store.scoped import ScopedConnections
 from tests.support.scaffolding import (
     HubHarness,
     build_hub,
@@ -34,6 +22,18 @@ from tests.support.scaffolding import (
     report_lease,
     resolve_default_tenant_with,
 )
+from winter_fleet.foundation.clock import IClock
+from winter_fleet.foundation.store import batching as batching_module
+from winter_fleet.hub.domain.chunk.model import ChunkFacts, GateDecision
+from winter_fleet.hub.domain.chunk.ports.decisions import IReadChunkDecisionsRepository
+from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
+from winter_fleet.hub.domain.chunk.ports.route import IReadChunkRouteRepository
+from winter_fleet.hub.domain.kernel.transactions import ReadTransaction, Transaction
+from winter_fleet.hub.domain.runners.route import Route
+from winter_fleet.hub.store.internal.chunk_decisions_store import ChunkDecisionsStore
+from winter_fleet.hub.store.internal.chunk_facts_store import ChunkFactsStore
+from winter_fleet.hub.store.internal.chunk_route_store import ChunkRouteStore
+from winter_fleet.hub.store.scoped import ScopedConnections
 
 _YAML = """
 name: default-delivery

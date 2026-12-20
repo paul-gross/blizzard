@@ -15,17 +15,6 @@ import httpx2
 from fastapi.testclient import TestClient
 from structlog.testing import capture_logs
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.runner.api.dashboard import DASHBOARD_HUB_TIMEOUT
-from blizzard.runner.api.hub_proxy import HUB_TIMEOUT
-from blizzard.runner.config import RunnerConfig
-from blizzard.runner.harness.adapter import WorkerHandle
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.health_cache import IReadHarnessHealth
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.harness.registry import HarnessBinding, HarnessRegistry
-from blizzard.runner.leases.model import NewLease
-from blizzard.runner.status.view import RunnerStatusService
 from tests.support.config_inputs import create_runner_app
 from tests.support.factory_fields import NewLeaseFields
 from tests.support.host_files import one_workspace
@@ -43,6 +32,17 @@ from tests.support.runner_fakes import (
 from tests.support.runner_mint import new_mint
 from tests.support.status_settings import fixed_status_settings
 from tests.support.takeover_unit import record_ask_in_unit, record_takeover_in_unit
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.runner.api.dashboard import DASHBOARD_HUB_TIMEOUT
+from winter_fleet.runner.api.hub_proxy import HUB_TIMEOUT
+from winter_fleet.runner.config import RunnerConfig
+from winter_fleet.runner.harness.adapter import WorkerHandle
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.health_cache import IReadHarnessHealth
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.harness.registry import HarnessBinding, HarnessRegistry
+from winter_fleet.runner.leases.model import NewLease
+from winter_fleet.runner.status.view import RunnerStatusService
 
 _NOW = datetime(2026, 7, 16, 12, 0, 0, tzinfo=UTC)
 _HUB_URL = "http://hub.local:8421"

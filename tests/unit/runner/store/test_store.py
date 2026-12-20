@@ -16,18 +16,6 @@ from pathlib import Path
 import pytest
 import sqlalchemy as sa
 
-from blizzard.foundation.ids import Id, IdPrefix
-from blizzard.foundation.usage_kind import UsageKind
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.fingerprint import PreambleFingerprint
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.harness.usage import UsageSample
-from blizzard.runner.leases.operator_requests import IWriteAttachmentRepository
-from blizzard.runner.lifecycle.judgement.git_commit_declaration import IWriteGitCommitDeclarationRepository
-from blizzard.runner.store.internal.attachment_store import AttachmentStore
-from blizzard.runner.store.internal.git_commit_declaration_store import GitCommitDeclarationStore
-from blizzard.runner.store.schema import transcript_outbound_buffer
-from blizzard.runner.usage.repository import InvocationCost
 from tests.support.declaration_seeds import seed_attachment
 from tests.support.runner_fakes import FIXTURE_RUNNER_ID, SqlAlchemyRunnerStore, record_usage
 from tests.support.runner_store import (
@@ -39,6 +27,18 @@ from tests.support.runner_store import (
 )
 from tests.support.spawn_records import record_closure_in_unit, record_spawn_in_unit
 from tests.support.takeover_unit import record_takeover_in_unit
+from winter_fleet.foundation.ids import Id, IdPrefix
+from winter_fleet.foundation.usage_kind import UsageKind
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.fingerprint import PreambleFingerprint
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.harness.usage import UsageSample
+from winter_fleet.runner.leases.operator_requests import IWriteAttachmentRepository
+from winter_fleet.runner.lifecycle.judgement.git_commit_declaration import IWriteGitCommitDeclarationRepository
+from winter_fleet.runner.store.internal.attachment_store import AttachmentStore
+from winter_fleet.runner.store.internal.git_commit_declaration_store import GitCommitDeclarationStore
+from winter_fleet.runner.store.schema import transcript_outbound_buffer
+from winter_fleet.runner.usage.repository import InvocationCost
 
 
 def test_lease_round_trips_its_own_written_instant(tmp_path: Path):

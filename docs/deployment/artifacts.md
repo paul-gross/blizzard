@@ -31,10 +31,10 @@ a shared name would be ambiguous rather than a legal shadow.
 Blizzard itself publishes a small, global set of read-only documents — a slash-bearing namespace of its own, not a
 per-graph one — that every graph and every chunk reads the identical copy of; no graph declares it, and no worker ever
 produces it. `garden/finding-format` and `garden/proposal-format` are the shipped examples: the shapes a garden
-routine's finding and proposal artifacts are meant to conform to, held in lockstep with the `blizzard.wire.finding` and
-`blizzard.wire.garden_proposal` models by a dedicated test rather than generated from them. `review/finding-format` is a
-third: the shape a delivery lane's review round publishes as its `review-finding-delta` artifact, read by the
-`record-findings` node — see [findings-and-proposals.md](./findings-and-proposals.md).
+routine's finding and proposal artifacts are meant to conform to, held in lockstep with the `winter_fleet.wire.finding`
+and `winter_fleet.wire.garden_proposal` models by a dedicated test rather than generated from them.
+`review/finding-format` is a third: the shape a delivery lane's review round publishes as its `review-finding-delta`
+artifact, read by the `record-findings` node — see [findings-and-proposals.md](./findings-and-proposals.md).
 `review/findings-delivered-format` is the shape of the `review-findings-delivered` asset that node's delivery writes
 back on the chunk. `garden/voice` is not a shape but blizzard's default for how a garden run words a finding's `summary`
 and a proposal's `title` and `body`. The packaged garden graphs' propose steps read it only when the target's

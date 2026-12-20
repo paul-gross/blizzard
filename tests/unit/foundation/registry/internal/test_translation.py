@@ -8,10 +8,10 @@ from typing import Protocol
 import pytest
 from dishka import Container
 
-from blizzard.foundation.registry.interface import Lifetime, Ref, ScopeClosed, ServiceAbsent, port
-from blizzard.foundation.registry.internal.recording import RecordingRegistry
-from blizzard.foundation.registry.internal.resolver import ContainerOwner, ScopeValuesRefused
-from blizzard.foundation.registry.internal.translation import (
+from winter_fleet.foundation.registry.interface import Lifetime, Ref, ScopeClosed, ServiceAbsent, port
+from winter_fleet.foundation.registry.internal.recording import RecordingRegistry
+from winter_fleet.foundation.registry.internal.resolver import ContainerOwner, ScopeValuesRefused
+from winter_fleet.foundation.registry.internal.translation import (
     COMMAND_LIFETIMES,
     HOST_LIFETIMES,
     HUB_LIFETIMES,
@@ -19,7 +19,7 @@ from blizzard.foundation.registry.internal.translation import (
     ProcessLifetimes,
     build_container,
 )
-from blizzard.foundation.registry.scopes import ScopeValues, open_child, supply
+from winter_fleet.foundation.registry.scopes import ScopeValues, open_child, supply
 
 HUB = ScopeValues()
 

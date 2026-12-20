@@ -11,10 +11,10 @@ from pathlib import Path
 import pytest
 from click.testing import Result
 
-from blizzard.cli.main import blizzard
-from blizzard.runner.host_layout import HostLayout, migrate_remedy
 from tests.support.baseline_floor_trees import make_tree
 from tests.support.runner_init_fakes import FakeInitHub, init_runner
+from winter_fleet.cli.main import blizzard
+from winter_fleet.runner.host_layout import HostLayout, migrate_remedy
 
 _HUB = "http://hub.test:8421"
 
@@ -41,7 +41,7 @@ def test_absorbed_pre_host_store_is_refused_before_adoption(
         conn.execute("UPDATE alembic_version SET version_num = 'old_rev'")
         conn.commit()
     before = layout.legacy_store_path.read_bytes()
-    import blizzard.runner.runtime as runtime
+    import winter_fleet.runner.runtime as runtime
 
     monkeypatch.setattr(runtime, "MIGRATIONS_DIR", make_tree(tmp_path))
     result = _run(fake_init_hub, "runner", "migrate", "--dir", str(root))
@@ -79,7 +79,7 @@ def test_a_verb_other_than_migrate_refuses_an_unadopted_directory_and_creates_no
     assert not layout.store_path.exists()
     assert layout.legacy_store_path.exists()
 
-    migrated = _run(fake_init_hub, *remedy.removeprefix("blizzard ").split())
+    migrated = _run(fake_init_hub, *remedy.removeprefix("winter-fleet ").split())
 
     assert migrated.exit_code == 0, migrated.output
     assert layout.store_path.exists() and not layout.legacy_store_path.exists()

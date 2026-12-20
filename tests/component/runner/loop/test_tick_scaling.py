@@ -15,20 +15,6 @@ from typing import Any
 import pytest
 from sqlalchemy import Engine
 
-from blizzard.foundation.chunk_status import ChunkStatus
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.fact_kinds import RUNNER_LOCALLY_PAUSED
-from blizzard.runner.harness.adapter import WorkerHandle
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.hub.client import HubQuestion
-from blizzard.runner.hub.identity import RunnerIdentity
-from blizzard.runner.leases.model import NewLease
-from blizzard.runner.lifecycle import claim
-from blizzard.runner.lifecycle.ownership_reconcile import OwnershipReconcile
-from blizzard.runner.loop.context import LoopConfig
-from blizzard.runner.loop.tick import tick
-from blizzard.runner.node_steps.chunk_state import ChunkState
 from tests.support import scaffolding as support
 from tests.support.runner_fakes import (
     FIXTURE_RUNNER_ID,
@@ -48,6 +34,20 @@ from tests.support.runner_mint import new_mint
 from tests.support.runner_tick_engines import migrated_engine
 from tests.support.spawn_records import record_closure_in_unit, record_spawn_in_unit
 from tests.support.takeover_unit import record_ask_in_unit, record_local_pause_in_unit
+from winter_fleet.foundation.chunk_status import ChunkStatus
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.fact_kinds import RUNNER_LOCALLY_PAUSED
+from winter_fleet.runner.harness.adapter import WorkerHandle
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.hub.client import HubQuestion
+from winter_fleet.runner.hub.identity import RunnerIdentity
+from winter_fleet.runner.leases.model import NewLease
+from winter_fleet.runner.lifecycle import claim
+from winter_fleet.runner.lifecycle.ownership_reconcile import OwnershipReconcile
+from winter_fleet.runner.loop.context import LoopConfig
+from winter_fleet.runner.loop.tick import tick
+from winter_fleet.runner.node_steps.chunk_state import ChunkState
 
 _NOW = datetime(2026, 9, 26, 12, 0, 0, tzinfo=UTC)
 _SIZES = (1, 2, 4)

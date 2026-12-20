@@ -13,16 +13,16 @@ import httpx2
 from fastapi.testclient import TestClient
 from structlog.testing import capture_logs
 
-from blizzard.runner.api.hub_proxy import HubProxies
-from blizzard.runner.config import RunnerConfig
-from blizzard.runner.host_config import BuiltRunner
-from blizzard.runner.hosting.model import HaltedRunner
-from blizzard.runner.route_paths import runner_prefix
 from tests.support.composed_host import open_host
 from tests.support.config_inputs import create_runner_app
 from tests.support.host_files import host_config_of
 from tests.support.runner_client import runner_client, sole_runner_id
 from tests.support.runner_fakes import make_store, no_retry_clock
+from winter_fleet.runner.api.hub_proxy import HubProxies
+from winter_fleet.runner.config import RunnerConfig
+from winter_fleet.runner.host_config import BuiltRunner
+from winter_fleet.runner.hosting.model import HaltedRunner
+from winter_fleet.runner.route_paths import runner_prefix
 
 _HUB_URL = "http://hub.local:8421"
 _COUNTS: dict[str, object] = {"ready": 4, "running": 3, "waiting": 2, "needs": 1}
@@ -144,7 +144,7 @@ def test_proxy_503_when_the_runner_is_not_wired_to_a_hub(tmp_path: Path) -> None
     assert attempted is False
 
 
-_UNWIRED = {"detail": "runner not wired to a hub — start via `blizzard runner host`"}
+_UNWIRED = {"detail": "runner not wired to a hub — start via `winter-fleet runner host`"}
 
 
 def test_proxy_503_names_the_unwired_hub_on_a_host_free_app(tmp_path: Path) -> None:

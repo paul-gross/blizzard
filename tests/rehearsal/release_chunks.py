@@ -4,17 +4,24 @@ from __future__ import annotations
 
 import inspect
 import sys
+from importlib import import_module
+from importlib.util import find_spec
 from typing import TYPE_CHECKING, Any, cast
+
+#: The installed release's package; a release before 0.7.0 holds it as `blizzard`.
+PACKAGE = "winter_fleet" if find_spec("winter_fleet") else "blizzard"
 
 if TYPE_CHECKING:
     import httpx2 as httpx
+
+    from winter_fleet.hub.cli.context import CliContext
 else:
     try:
         import httpx2 as httpx
     except ImportError:
         import httpx
 
-from blizzard.hub.cli.context import CliContext
+    CliContext = import_module(f"{PACKAGE}.hub.cli.context").CliContext
 
 
 class PageReader(CliContext):
@@ -51,16 +58,14 @@ def main() -> None:
             object.__setattr__(reader, "pages", [])
             params = {"board_window": "true"} if board_window else {}
             if "page" in inspect.signature(CliContext.get_all).parameters:
-                from blizzard.hub.cli.chunk import (
-                    _CHUNKS,  # pyright: ignore[reportPrivateUsage]  # release's own adapter
-                )
+                chunks = import_module(f"{PACKAGE}.hub.cli.chunk")._CHUNKS  # the release's own adapter
 
                 def chunk_rows(page: Any) -> Any:
                     return page.chunks
 
                 object.__setattr__(reader, "hub_url", url)
                 pairs = cast(Any, reader).get_all(
-                    "/api/chunks", "GET /chunks", page=_CHUNKS, rows=chunk_rows, key="chunks", params=params
+                    "/api/chunks", "GET /chunks", page=chunks, rows=chunk_rows, key="chunks", params=params
                 )
                 rows = [raw for raw, _ in pairs]
             else:

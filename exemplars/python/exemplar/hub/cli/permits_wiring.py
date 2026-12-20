@@ -7,9 +7,9 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 
-from blizzard.foundation.registry.interface import Lifetime, Registry
-from blizzard.hub.cli.context import CliContext
 from exemplar.hub.cli.permit_reader import PermitReader
+from winter_fleet.foundation.registry.interface import Lifetime, Registry
+from winter_fleet.hub.cli.context import CliContext
 
 
 def _open_permit_reader(cli: CliContext) -> Iterator[PermitReader]:

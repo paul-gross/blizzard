@@ -13,8 +13,6 @@ from typing import Any
 import pytest
 from pluggy import Result
 
-from blizzard.cli.config_inputs import packaged_flag_registry
-from blizzard.hub.app import create_app_for_export
 from tests.support.refusal_observation import RefusalObservation, coverage_mismatches
 from tests.support.repo_files import repo_root
 from tests.support.runner_producer_fingerprints import FINGERPRINTS
@@ -24,6 +22,8 @@ from tests.support.runner_refusal_discovery import (
     route_inventory,
     runner_boundary,
 )
+from winter_fleet.cli.config_inputs import packaged_flag_registry
+from winter_fleet.hub.app import create_app_for_export
 
 Operation = tuple[str, str]
 

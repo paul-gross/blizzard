@@ -6,14 +6,14 @@ from typing import Any
 
 import pytest
 
-from blizzard.runner.harness.autonomy import Autonomy
-from blizzard.runner.harness.claude_code.denials import CLAUDE_CODE_DENIED_TOOLS
-from blizzard.runner.harness.claude_code.settings_compose import (
+from winter_fleet.runner.harness.autonomy import Autonomy
+from winter_fleet.runner.harness.claude_code.denials import CLAUDE_CODE_DENIED_TOOLS
+from winter_fleet.runner.harness.claude_code.settings_compose import (
     SettingsCollision,
     compose_settings,
     resolved_permission_mode,
 )
-from blizzard.runner.harness.claude_code.worker_settings import WorkerSettings
+from winter_fleet.runner.harness.claude_code.worker_settings import WorkerSettings
 
 _RUNNER = WorkerSettings.of().document
 _OP_HOOK = {"hooks": [{"type": "command", "command": "operator-hook"}]}

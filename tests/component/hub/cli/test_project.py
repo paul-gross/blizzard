@@ -18,12 +18,6 @@ import pytest
 from click.testing import CliRunner, Result
 from fastapi.testclient import TestClient
 
-from blizzard.hub.api.auth_session import TENANT_HEADER
-from blizzard.hub.cli import hub as hub_group
-from blizzard.hub.cli.project_option import project_option, project_query
-from blizzard.hub.domain.projects.model import IReadProjectRepository
-from blizzard.hub.domain.projects.order import LandingOrderConflict
-from blizzard.hub.store.internal.project_position_store import ProjectPositionStore
 from tests.support.scaffolding import (
     HubHarness,
     build_hub,
@@ -33,6 +27,12 @@ from tests.support.scaffolding import (
     seed_project,
 )
 from tests.support.worker_http import Bound, bind_stubs
+from winter_fleet.hub.api.auth_session import TENANT_HEADER
+from winter_fleet.hub.cli import hub as hub_group
+from winter_fleet.hub.cli.project_option import project_option, project_query
+from winter_fleet.hub.domain.projects.model import IReadProjectRepository
+from winter_fleet.hub.domain.projects.order import LandingOrderConflict
+from winter_fleet.hub.store.internal.project_position_store import ProjectPositionStore
 
 _HUB_URL = "http://testserver"
 

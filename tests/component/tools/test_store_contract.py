@@ -14,14 +14,14 @@ import pytest
 import sqlalchemy as sa
 from typing_extensions import TypeIs
 
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.foundation.store.migrations import MigrationRunner
-from blizzard.hub.store import MIGRATIONS_DIR as HUB_MIGRATIONS_DIR
-from blizzard.runner.store import MIGRATIONS_DIR as RUNNER_MIGRATIONS_DIR
-from blizzard.tools.store_contract import Document, document_from_engine, document_from_metadata
 from tests.support.repo_files import repo_root
 from tests.support.runner_fakes import migrated_store_at
 from tests.support.scaffolding import migrated_hub_at
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.foundation.store.migrations import MigrationRunner
+from winter_fleet.hub.store import MIGRATIONS_DIR as HUB_MIGRATIONS_DIR
+from winter_fleet.runner.store import MIGRATIONS_DIR as RUNNER_MIGRATIONS_DIR
+from winter_fleet.tools.store_contract import Document, document_from_engine, document_from_metadata
 
 _STORES = {
     "hub": (migrated_hub_at, HUB_MIGRATIONS_DIR),

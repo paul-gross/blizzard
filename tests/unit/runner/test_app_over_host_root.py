@@ -6,10 +6,10 @@ from typing import Any, cast
 
 import pytest
 
-from blizzard.foundation.registry.scopes import Resolver
-from blizzard.runner.app import create_app
-from blizzard.runner.config import RunnerConfig
-from blizzard.runner.host_layout import HostLayout
+from winter_fleet.foundation.registry.scopes import Resolver
+from winter_fleet.runner.app import create_app
+from winter_fleet.runner.config import RunnerConfig
+from winter_fleet.runner.host_layout import HostLayout
 
 
 @pytest.mark.parametrize(

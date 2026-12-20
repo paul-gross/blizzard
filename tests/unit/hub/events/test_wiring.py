@@ -2,14 +2,14 @@
 
 from __future__ import annotations
 
-from blizzard.foundation.registry.interface import Lifetime, port
-from blizzard.foundation.registry.internal.recording import RecordingRegistry
-from blizzard.foundation.registry.internal.translation import HUB_LIFETIMES, build_container
-from blizzard.foundation.registry.scopes import ScopeValues, open_child, supply
-from blizzard.hub.events import wiring
-from blizzard.hub.events.broker import EventBroker
-from blizzard.hub.events.brokers import TenantBrokers
-from blizzard.hub.tenancy import StoreScope, TenantId
+from winter_fleet.foundation.registry.interface import Lifetime, port
+from winter_fleet.foundation.registry.internal.recording import RecordingRegistry
+from winter_fleet.foundation.registry.internal.translation import HUB_LIFETIMES, build_container
+from winter_fleet.foundation.registry.scopes import ScopeValues, open_child, supply
+from winter_fleet.hub.events import wiring
+from winter_fleet.hub.events.broker import EventBroker
+from winter_fleet.hub.events.brokers import TenantBrokers
+from winter_fleet.hub.tenancy import StoreScope, TenantId
 
 _A = TenantId("ten_A")
 

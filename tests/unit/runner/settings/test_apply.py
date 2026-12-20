@@ -4,11 +4,11 @@ from __future__ import annotations
 
 import pytest
 
-from blizzard.foundation.host_record_kind import RecordKind
-from blizzard.foundation.settings_record.vocabulary import Entry
-from blizzard.runner.config_keys import HOST_REGISTRY
-from blizzard.runner.host_records.model import HostRecord
-from blizzard.runner.settings.apply import (
+from winter_fleet.foundation.host_record_kind import RecordKind
+from winter_fleet.foundation.settings_record.vocabulary import Entry
+from winter_fleet.runner.config_keys import HOST_REGISTRY
+from winter_fleet.runner.host_records.model import HostRecord
+from winter_fleet.runner.settings.apply import (
     ApplyInvalid,
     ApplyRefusal,
     HeldHostState,
@@ -17,7 +17,7 @@ from blizzard.runner.settings.apply import (
     plan_host_settings,
     stated_runners,
 )
-from blizzard.runner.settings.ports import SettingsSnapshot
+from winter_fleet.runner.settings.ports import SettingsSnapshot
 
 _WORKSPACE = HostRecord(RecordKind.WORKSPACE, "ws_1", 2, {"root": "/w"})
 _RETIRED = HostRecord(RecordKind.WORKSPACE, "ws_old", 4, {"root": "/o"}, retired=True)

@@ -7,9 +7,9 @@ from typing import Any
 
 import pytest
 
-from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
-from blizzard.hub.domain.chunk.ports.route import IReadChunkRouteRepository
 from tests.support.scaffolding import build_hub, pointer_token, runner_token
+from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
+from winter_fleet.hub.domain.chunk.ports.route import IReadChunkRouteRepository
 
 _YAML = """
 name: default-delivery

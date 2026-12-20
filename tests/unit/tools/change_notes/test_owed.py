@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 from click.testing import CliRunner, Result
 
-from blizzard.tools.change_notes.cli import main
+from winter_fleet.tools.change_notes.cli import main
 
 _HUB = "openapi/hub.openapi.json"
 _RUNNER_CLI = "contracts/cli/runner.json"
@@ -225,7 +225,7 @@ def test_an_unknown_ref_is_a_usage_error_not_a_pass(repo: _Repo, monkeypatch: py
     assert result.exit_code == 2
 
 
-_PROMPT = "src/blizzard/runner/harness/prompts/samples/winter/workspace-prompt.md"
+_PROMPT = "src/winter_fleet/runner/harness/prompts/samples/winter/workspace-prompt.md"
 _CLIENT_INPUTS = (
     "projects/hub-cli/src/main.rs",
     "projects/runner-cli/src/artifacts/render.rs",
@@ -245,7 +245,7 @@ _OUTSIDE_CLIENTS = (
     "projects/fleet-cli-core/examples/handoff-probe.rs",
     "projects/other-cli/src/main.rs",
     "rust-toolchain.toml",
-    "src/blizzard/runner/harness/prompts/samples/other/workspace-prompt.md",
+    "src/winter_fleet/runner/harness/prompts/samples/other/workspace-prompt.md",
     "docs/install.md",
 )
 

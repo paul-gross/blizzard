@@ -8,8 +8,8 @@ message: >-
   caller publishes after the commit (bzh:publish-after-commit in
   blizzard-context:/architecture/repository-access.md). The read-only observability log is not the broker.
 files:
-  - src/blizzard/hub/store/**
-  - src/blizzard/runner/store/**
+  - src/winter_fleet/hub/store/**
+  - src/winter_fleet/runner/store/**
 rule:
   any:
     - kind: call
@@ -23,12 +23,12 @@ rule:
       has:
         kind: dotted_name
         stopBy: end
-        regex: ^blizzard\.(hub\.(events(\.\w+)*|domain\.chunk\.event_log|delivery\.flow_changes)|runner\.events(\.\w+)*)$
+        regex: ^winter_fleet\.(hub\.(events(\.\w+)*|domain\.chunk\.event_log|delivery\.flow_changes)|runner\.events(\.\w+)*)$
     - kind: import_from_statement
       has:
         field: module_name
         kind: dotted_name
-        regex: ^blizzard\.(hub\.(events(\.\w+)*|domain\.chunk\.event_log|delivery\.flow_changes)|runner\.events(\.\w+)*)$
+        regex: ^winter_fleet\.(hub\.(events(\.\w+)*|domain\.chunk\.event_log|delivery\.flow_changes)|runner\.events(\.\w+)*)$
     - kind: import_from_statement
       has:
         kind: dotted_name

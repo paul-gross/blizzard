@@ -6,10 +6,10 @@ from __future__ import annotations
 
 from typing import Any
 
-from blizzard.hub.cli import hub as hub_group
-from blizzard.wire.decision import DECISION_ALREADY_RESOLVED
-from blizzard.wire.question import QUESTION_ALREADY_ANSWERED
 from tests.support.worker_http import bind_stubs
+from winter_fleet.hub.cli import hub as hub_group
+from winter_fleet.wire.decision import DECISION_ALREADY_RESOLVED
+from winter_fleet.wire.question import QUESTION_ALREADY_ANSWERED
 
 
 class _FakeResponse:

@@ -6,9 +6,9 @@ import json
 
 import pytest
 
-from blizzard.foundation.artifacts import ArtifactKind
-from blizzard.hub.domain.artifact.model import StoredArtifact
-from blizzard.hub.domain.chunk.pr_markers import (
+from winter_fleet.foundation.artifacts import ArtifactKind
+from winter_fleet.hub.domain.artifact.model import StoredArtifact
+from winter_fleet.hub.domain.chunk.pr_markers import (
     PrMarker,
     decode_pr_marker,
     is_pr_marker_name,

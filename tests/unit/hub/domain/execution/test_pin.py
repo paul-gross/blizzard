@@ -10,10 +10,10 @@ from datetime import UTC, datetime
 
 import pytest
 
-from blizzard.foundation.node_steps import Executor, JudgedBy, SessionMode
-from blizzard.hub.domain.chunk.model import Chunk, WorkRef
-from blizzard.hub.domain.execution.envelope import Envelope
-from blizzard.hub.domain.graph.model import FollowLatest, Node
+from winter_fleet.foundation.node_steps import Executor, JudgedBy, SessionMode
+from winter_fleet.hub.domain.chunk.model import Chunk, WorkRef
+from winter_fleet.hub.domain.execution.envelope import Envelope
+from winter_fleet.hub.domain.graph.model import FollowLatest, Node
 
 _T0 = datetime(2026, 7, 13, tzinfo=UTC)
 

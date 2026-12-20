@@ -26,19 +26,19 @@ from opentelemetry.trace import (
 )
 from sqlalchemy import create_engine, text
 
-from blizzard.foundation.platform_tracing.attributes import CALLER, annotate_caller
-from blizzard.foundation.platform_tracing.handle import (
+from winter_fleet.foundation.platform_tracing.attributes import CALLER, annotate_caller
+from winter_fleet.foundation.platform_tracing.handle import (
     DisabledPlatformTracing,
     IPlatformTracing,
     build_platform_tracing,
     platform_tracing_enabled,
 )
-from blizzard.foundation.platform_tracing.internal.sampling import sampler
-from blizzard.foundation.platform_tracing.redaction import RedactingExporter
-from blizzard.foundation.platform_tracing.tracer import NoopPlatformTracer
-from blizzard.foundation.trace_export.config import TracingConfig
-from blizzard.foundation.trace_ids import DerivedContext, SpanRole, StepKey
-from blizzard.runner.tracing.exclusion import is_excluded
+from winter_fleet.foundation.platform_tracing.internal.sampling import sampler
+from winter_fleet.foundation.platform_tracing.redaction import RedactingExporter
+from winter_fleet.foundation.platform_tracing.tracer import NoopPlatformTracer
+from winter_fleet.foundation.trace_export.config import TracingConfig
+from winter_fleet.foundation.trace_ids import DerivedContext, SpanRole, StepKey
+from winter_fleet.runner.tracing.exclusion import is_excluded
 
 _ENDPOINT = {"OTEL_EXPORTER_OTLP_ENDPOINT": "http://127.0.0.1:4318"}
 _RUNNER_ID = "blizzard.runner.id"
@@ -292,9 +292,9 @@ def test_a_span_started_before_the_stamp_answers_is_never_exported_and_later_spa
 def test_importing_the_package_with_tracing_off_loads_no_sdk_or_instrumentation() -> None:
     code = (
         "import sys, json\n"
-        "from blizzard.foundation.platform_tracing import attributes, handle, semconv, tracer\n"
-        "from blizzard.runner.tracing.exclusion import is_excluded\n"
-        "from blizzard.foundation.trace_export.config import TracingConfig\n"
+        "from winter_fleet.foundation.platform_tracing import attributes, handle, semconv, tracer\n"
+        "from winter_fleet.runner.tracing.exclusion import is_excluded\n"
+        "from winter_fleet.foundation.trace_export.config import TracingConfig\n"
         "h = handle.build_platform_tracing(TracingConfig(), {'OTEL_EXPORTER_OTLP_ENDPOINT': 'http://x:4318'},"
         " resource={}, scope='s', scope_version='1')\n"
         "h.fastapi_telemetry()\n"

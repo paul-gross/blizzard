@@ -8,12 +8,12 @@ from datetime import UTC, datetime
 
 import pytest
 
-from blizzard.foundation.ids import Id, IdPrefix
-from blizzard.foundation.project_colors import ProjectColor
-from blizzard.hub.domain.projects.bulk_resolve import BulkProjectResolver
-from blizzard.hub.domain.projects.model import Project, ProjectId, ProjectSlug
-from blizzard.hub.domain.runners.registration import RunnerRegistration, ServedEntry
-from blizzard.hub.domain.runners.served import (
+from winter_fleet.foundation.ids import Id, IdPrefix
+from winter_fleet.foundation.project_colors import ProjectColor
+from winter_fleet.hub.domain.projects.bulk_resolve import BulkProjectResolver
+from winter_fleet.hub.domain.projects.model import Project, ProjectId, ProjectSlug
+from winter_fleet.hub.domain.runners.registration import RunnerRegistration, ServedEntry
+from winter_fleet.hub.domain.runners.served import (
     UnknownServedProject,
     declaration_at_add,
     declaration_at_registration,

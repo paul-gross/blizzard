@@ -9,9 +9,9 @@ import time
 
 from structlog.testing import capture_logs
 
-from blizzard.foundation.clock import SystemMonotonicClock
-from blizzard.foundation.logging import get_logger
-from blizzard.runner.loop.periodic_pass_driver import PeriodicPassDriver
+from winter_fleet.foundation.clock import SystemMonotonicClock
+from winter_fleet.foundation.logging import get_logger
+from winter_fleet.runner.loop.periodic_pass_driver import PeriodicPassDriver
 
 _LOG = get_logger("tests.periodic_pass_driver")
 

@@ -19,16 +19,8 @@ from typing import Any
 import pytest
 import sqlalchemy as sa
 
-import blizzard.hub as hub_pkg
-import blizzard.runner as runner_pkg
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.hub.domain.garden.findings.model import IReadFindingRepository
-from blizzard.hub.domain.observability.egress.repository import IReadEgressEvents, IReadUsageCorpus
-from blizzard.hub.domain.observability.tracing.repository import IReadStepCorpus
-from blizzard.hub.domain.observability.transcripts import IReadTranscriptSegments
-from blizzard.hub.store import schema as hub_schema
-from blizzard.runner.store import schema as runner_schema
-from blizzard.runner.transfer.rows import IReadCarriedHostRows
+import winter_fleet.hub as hub_pkg
+import winter_fleet.runner as runner_pkg
 from tests.support import scaffolding as support
 from tests.support.runner_fakes import runner_migration_prototype
 from tests.support.store_read_census import (
@@ -53,13 +45,21 @@ from tests.support.store_scan_allowlist import (
     TableWideAllowance,
     walks_a_named_index,
 )
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.hub.domain.garden.findings.model import IReadFindingRepository
+from winter_fleet.hub.domain.observability.egress.repository import IReadEgressEvents, IReadUsageCorpus
+from winter_fleet.hub.domain.observability.tracing.repository import IReadStepCorpus
+from winter_fleet.hub.domain.observability.transcripts import IReadTranscriptSegments
+from winter_fleet.hub.store import schema as hub_schema
+from winter_fleet.runner.store import schema as runner_schema
+from winter_fleet.runner.transfer.rows import IReadCarriedHostRows
 
 
 def _reflect_read_protocol_methods(package: ModuleType) -> set[tuple[type, str]]:
     """Walk ``package`` for every ``IRead*`` ``Protocol`` class, keyed ``(ProtocolClass, method_name)``
     for each method declared **directly** in that class's own body (``vars(cls)``) — never one only inherited from a
     composed base, so an umbrella such as ``IReadRunnerStore`` contributes none of its own. Called once for
-    ``blizzard.runner`` and once for ``blizzard.hub``, rather than duplicated per store."""
+    ``winter_fleet.runner`` and once for ``winter_fleet.hub``, rather than duplicated per store."""
     keys: set[tuple[type, str]] = set()
     for modinfo in pkgutil.walk_packages(package.__path__, package.__name__ + "."):
         if modinfo.name.endswith(".migrations.env") or ".migrations.tests" in modinfo.name:

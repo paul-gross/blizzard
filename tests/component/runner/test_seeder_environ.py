@@ -8,15 +8,15 @@ from typing import cast
 
 import pytest
 
-from blizzard.foundation.clock import SystemClock
-from blizzard.runner.cli.host_command_root import host_command_root
-from blizzard.runner.host_config import BuiltRunner, HostConfig
-from blizzard.runner.host_seeding import HostedRunnerSeeder
-from blizzard.runner.hosting.model import HaltedRunner
 from tests.support.config_inputs import FLAG_REGISTRY, STRICT
 from tests.support.host_files import TEST_RUNNER_ID, write_minimal_host
 from tests.support.hub_tokens import opened_hub_token, seal_runner_token
 from tests.support.runner_fakes import make_store
+from winter_fleet.foundation.clock import SystemClock
+from winter_fleet.runner.cli.host_command_root import host_command_root
+from winter_fleet.runner.host_config import BuiltRunner, HostConfig
+from winter_fleet.runner.host_seeding import HostedRunnerSeeder
+from winter_fleet.runner.hosting.model import HaltedRunner
 
 _VARIABLE = "BZ_HUB_TOKEN_RUNNER_LOCAL"
 
@@ -50,7 +50,7 @@ def test_a_runner_holding_no_sealed_token_halts_naming_token_set_while_its_varia
     projection = _seeded(tmp_path, {_VARIABLE: "host-token"})
 
     assert isinstance(projection, HaltedRunner)
-    assert any("has no hub token: set it with `blizzard runner token set --runner" in e for e in projection.errors)
+    assert any("has no hub token: set it with `winter-fleet runner token set --runner" in e for e in projection.errors)
     assert not any(_VARIABLE in error for error in projection.errors)
     assert not opened_hub_token(tmp_path, url, TEST_RUNNER_ID, environ={}).value
 

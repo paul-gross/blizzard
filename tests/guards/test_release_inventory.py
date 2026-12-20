@@ -20,7 +20,7 @@ _DIGEST = "sha256:" + "ab" * 32
 
 
 def _wheel(tmp_path: Path, pep440: str) -> Path:
-    path = tmp_path / "wheel" / f"blizzard-{pep440}-py3-none-any.whl"
+    path = tmp_path / "wheel" / f"winter_fleet-{pep440}-py3-none-any.whl"
     path.parent.mkdir(exist_ok=True)
     path.write_bytes(b"not really a wheel")
     return path
@@ -37,9 +37,9 @@ def test_the_attached_set_has_the_contract_file_names(tmp_path: Path, version: s
     assert result.returncode == 0, result.stderr
     assert sorted(p.name for p in out.iterdir()) == sorted(
         [
-            f"blizzard-{pep440}-py3-none-any.whl",
-            f"blizzard-{version}-requirements.txt",
-            f"blizzard-{version}-requirements-pg.txt",
+            f"winter_fleet-{pep440}-py3-none-any.whl",
+            f"winter-fleet-{version}-requirements.txt",
+            f"winter-fleet-{version}-requirements-pg.txt",
             f"blizzard-hub-{version}-image.txt",
             "SHA256SUMS",
         ]
@@ -64,19 +64,19 @@ def test_both_requirements_files_end_with_the_wheel_project_line(tmp_path: Path)
     out = tmp_path / "inventory"
     assert _run("0.7.0", wheel, _DIGEST, out).returncode == 0
     digest = hashlib.sha256(wheel.read_bytes()).hexdigest()
-    for name in ("blizzard-0.7.0-requirements.txt", "blizzard-0.7.0-requirements-pg.txt"):
+    for name in ("winter-fleet-0.7.0-requirements.txt", "winter-fleet-0.7.0-requirements-pg.txt"):
         assert (out / name).read_text().splitlines()[-1].endswith(f"--hash=sha256:{digest}")
-    assert re.search(r"^psycopg", (out / "blizzard-0.7.0-requirements-pg.txt").read_text(), re.MULTILINE)
+    assert re.search(r"^psycopg", (out / "winter-fleet-0.7.0-requirements-pg.txt").read_text(), re.MULTILINE)
 
 
 def test_checksums_cover_every_other_file_sorted_and_verify(tmp_path: Path) -> None:
     out = tmp_path / "inventory"
     out.mkdir()
-    (out / "blizzard-0.7.0.spdx.json").write_text("{}")
+    (out / "winter-fleet-0.7.0.spdx.json").write_text("{}")
     assert _run("0.7.0", _wheel(tmp_path, "0.7.0"), _DIGEST, out).returncode == 0
     names = [line.split("  ", 1)[1] for line in (out / "SHA256SUMS").read_text().splitlines()]
     assert names == sorted(p.name for p in out.iterdir() if p.name != "SHA256SUMS")
-    assert "blizzard-0.7.0.spdx.json" in names
+    assert "winter-fleet-0.7.0.spdx.json" in names
     check = subprocess.run(["sha256sum", "-c", "SHA256SUMS"], cwd=out, capture_output=True, text=True)
     assert check.returncode == 0, check.stderr
 

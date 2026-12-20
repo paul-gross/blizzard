@@ -16,8 +16,8 @@ from typing import Any, cast
 
 import pytest
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.hub.domain.chunk.dependencies import (
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.hub.domain.chunk.dependencies import (
     DependencyService,
     DependencyWouldCloseCycle,
     DependentNotEditable,
@@ -25,11 +25,11 @@ from blizzard.hub.domain.chunk.dependencies import (
     PrerequisiteIsEphemeral,
     PrerequisiteScope,
 )
-from blizzard.hub.domain.chunk.model import Chunk, ChunkFacts, DependencyEdge, RouteCreatedFact
-from blizzard.hub.domain.chunk.ports.dependencies import DEPENDENCIES_LOCK, IWriteChunkDependenciesRepository
-from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
-from blizzard.hub.domain.chunk.ports.lifecycle import IReadChunkLifecycleRepository
-from blizzard.hub.domain.kernel.transactions import IHubTransactions, LockedTransaction
+from winter_fleet.hub.domain.chunk.model import Chunk, ChunkFacts, DependencyEdge, RouteCreatedFact
+from winter_fleet.hub.domain.chunk.ports.dependencies import DEPENDENCIES_LOCK, IWriteChunkDependenciesRepository
+from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
+from winter_fleet.hub.domain.chunk.ports.lifecycle import IReadChunkLifecycleRepository
+from winter_fleet.hub.domain.kernel.transactions import IHubTransactions, LockedTransaction
 
 _T0 = datetime(2026, 1, 1, tzinfo=UTC)
 TRANSACTION = object()

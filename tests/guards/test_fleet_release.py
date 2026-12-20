@@ -11,7 +11,7 @@ import pytest
 
 from tests.support.repo_files import repo_root
 
-_PROMPT = "src/blizzard/runner/harness/prompts/samples/winter/workspace-prompt.md"
+_PROMPT = "src/winter_fleet/runner/harness/prompts/samples/winter/workspace-prompt.md"
 _CARGO = """\
 import json, os, sys, tomllib
 from pathlib import Path

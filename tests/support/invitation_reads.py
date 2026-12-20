@@ -6,8 +6,8 @@ from collections.abc import Callable
 
 import pytest
 
-from blizzard.hub.auth.invitations import InvitationRecord
-from blizzard.hub.store.internal.invitation_store import InvitationStore
+from winter_fleet.hub.auth.invitations import InvitationRecord
+from winter_fleet.hub.store.internal.invitation_store import InvitationStore
 
 
 def resolved_after_first_read(monkeypatch: pytest.MonkeyPatch, rival: Callable[[], object]) -> None:

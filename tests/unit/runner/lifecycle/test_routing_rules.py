@@ -4,11 +4,11 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from blizzard.runner.environments.repository import OpenLeaseHold
-from blizzard.runner.hub.client import BindingDeclaration
-from blizzard.runner.hub.served_projects import ServedProject, ServedProjectsAnswer
-from blizzard.runner.lifecycle.model import SlotBinding, binding_usage, open_lease_count
-from blizzard.runner.lifecycle.routing import RoutedBinding, RoutingConflict, routing_map
+from winter_fleet.runner.environments.repository import OpenLeaseHold
+from winter_fleet.runner.hub.client import BindingDeclaration
+from winter_fleet.runner.hub.served_projects import ServedProject, ServedProjectsAnswer
+from winter_fleet.runner.lifecycle.model import SlotBinding, binding_usage, open_lease_count
+from winter_fleet.runner.lifecycle.routing import RoutedBinding, RoutingConflict, routing_map
 
 _AT = datetime(2026, 7, 1, 12, 0, tzinfo=UTC)
 

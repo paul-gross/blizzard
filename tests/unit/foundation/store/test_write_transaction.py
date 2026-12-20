@@ -7,7 +7,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from blizzard.foundation.store.write_transaction import write_transaction
+from winter_fleet.foundation.store.write_transaction import write_transaction
 
 
 def _engine(dialect: str) -> tuple[MagicMock, MagicMock]:

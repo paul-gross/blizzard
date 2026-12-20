@@ -11,28 +11,31 @@ from typing import IO, Any
 
 import pytest
 
-from blizzard.foundation.clock import IClock, IMonotonicClock, ManualMonotonicClock, SystemClock
-from blizzard.runner.config import RunnerConfig
-from blizzard.runner.harness.adapter import EverySpawnRootProbe, IHarnessHealthProbe
-from blizzard.runner.harness.autonomy import Autonomy
-from blizzard.runner.harness.binding_selection import BindingSelection, IVersionProbe
-from blizzard.runner.harness.bundle import HarnessLayout, HarnessSource
-from blizzard.runner.harness.claude_code.declaration import CLAUDE_CODE_DECLARATION
-from blizzard.runner.harness.claude_code.health import ClaudeCodeHealthProbe
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID, ClaudeCodeSection
-from blizzard.runner.harness.declaration import HarnessSection, IHarnessDeclaration, SharedHarnessInputs
-from blizzard.runner.harness.harness_telemetry_plan import HarnessTelemetryNames, HarnessTelemetryPlan
-from blizzard.runner.harness.internal.committed_corpus import CommittedCorpus
-from blizzard.runner.harness.internal.process_launcher import ProcessLauncher
-from blizzard.runner.harness.offline_compatibility import ICompatibilityCorpus
-from blizzard.runner.harness.opencode.declaration import OPENCODE_DECLARATION
-from blizzard.runner.harness.opencode.health import OpenCodeHealthProbe
-from blizzard.runner.harness.opencode.section import OPENCODE_HARNESS_ID
-from blizzard.runner.harness.opencode_v2.declaration import OPENCODE_V2_DECLARATION
-from blizzard.runner.harness.opencode_v2.health import OpenCodeTwoHealthProbe
-from blizzard.runner.harness.process_launch import IProcessLauncher
-from blizzard.runner.harness.registry import HarnessAssembly, HarnessBinding, HarnessRegistry
-from blizzard.runner.harness.wiring import (
+from tests.support.config_inputs import FakeVersionProbe
+from tests.support.harness_sections import claude_code, with_claude_code, with_opencode
+from tests.support.runner_fakes import NO_TRACING
+from winter_fleet.foundation.clock import IClock, IMonotonicClock, ManualMonotonicClock, SystemClock
+from winter_fleet.runner.config import RunnerConfig
+from winter_fleet.runner.harness.adapter import EverySpawnRootProbe, IHarnessHealthProbe
+from winter_fleet.runner.harness.autonomy import Autonomy
+from winter_fleet.runner.harness.binding_selection import BindingSelection, IVersionProbe
+from winter_fleet.runner.harness.bundle import HarnessLayout, HarnessSource
+from winter_fleet.runner.harness.claude_code.declaration import CLAUDE_CODE_DECLARATION
+from winter_fleet.runner.harness.claude_code.health import ClaudeCodeHealthProbe
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID, ClaudeCodeSection
+from winter_fleet.runner.harness.declaration import HarnessSection, IHarnessDeclaration, SharedHarnessInputs
+from winter_fleet.runner.harness.harness_telemetry_plan import HarnessTelemetryNames, HarnessTelemetryPlan
+from winter_fleet.runner.harness.internal.committed_corpus import CommittedCorpus
+from winter_fleet.runner.harness.internal.process_launcher import ProcessLauncher
+from winter_fleet.runner.harness.offline_compatibility import ICompatibilityCorpus
+from winter_fleet.runner.harness.opencode.declaration import OPENCODE_DECLARATION
+from winter_fleet.runner.harness.opencode.health import OpenCodeHealthProbe
+from winter_fleet.runner.harness.opencode.section import OPENCODE_HARNESS_ID
+from winter_fleet.runner.harness.opencode_v2.declaration import OPENCODE_V2_DECLARATION
+from winter_fleet.runner.harness.opencode_v2.health import OpenCodeTwoHealthProbe
+from winter_fleet.runner.harness.process_launch import IProcessLauncher
+from winter_fleet.runner.harness.registry import HarnessAssembly, HarnessBinding, HarnessRegistry
+from winter_fleet.runner.harness.wiring import (
     HarnessSections,
     HarnessSettings,
     build_production_harnesses,
@@ -48,8 +51,8 @@ from blizzard.runner.harness.wiring import (
     publish_harness_bundle,
     shared_inputs,
 )
-from blizzard.runner.process.child_env import AllowlistedEnv, ChildEnv
-from blizzard.runner.process.child_processes import (
+from winter_fleet.runner.process.child_env import AllowlistedEnv, ChildEnv
+from winter_fleet.runner.process.child_processes import (
     ChildRun,
     IChildProcesses,
     IPtyChild,
@@ -58,11 +61,8 @@ from blizzard.runner.process.child_processes import (
     Stream,
     StreamTarget,
 )
-from blizzard.runner.process.internal.linux_process_probe import LinuxProcessProbe
-from blizzard.runner.process.probe import IProcessProbe
-from tests.support.config_inputs import FakeVersionProbe
-from tests.support.harness_sections import claude_code, with_claude_code, with_opencode
-from tests.support.runner_fakes import NO_TRACING
+from winter_fleet.runner.process.internal.linux_process_probe import LinuxProcessProbe
+from winter_fleet.runner.process.probe import IProcessProbe
 
 
 class _RefusingChildren:

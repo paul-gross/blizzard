@@ -12,16 +12,16 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from blizzard.foundation.registry.scopes import OwnedChild
-from blizzard.runner.app import HostedApp, Lane, build_hosted_app
-from blizzard.runner.composition import build_host_process
-from blizzard.runner.config import RunnerConfig
-from blizzard.runner.host_config import BuiltRunner
-from blizzard.runner.host_root import open_host
-from blizzard.runner.throttle.pause import IReadPauseRepository
 from exemplar.runner.api import brakes
 from tests.support.host_files import host_config_of
 from tests.support.runner_fakes import make_store
+from winter_fleet.foundation.registry.scopes import OwnedChild
+from winter_fleet.runner.app import HostedApp, Lane, build_hosted_app
+from winter_fleet.runner.composition import build_host_process
+from winter_fleet.runner.config import RunnerConfig
+from winter_fleet.runner.host_config import BuiltRunner
+from winter_fleet.runner.host_root import open_host
+from winter_fleet.runner.throttle.pause import IReadPauseRepository
 
 _RUNNER = "rn_brakes"
 

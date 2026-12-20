@@ -9,13 +9,13 @@ from __future__ import annotations
 
 import pytest
 
-from blizzard.foundation.artifacts import ArtifactKind
-from blizzard.foundation.node_steps import Executor, JudgedBy, SessionMode
-from blizzard.hub.domain.graph.model import GraphDoc, NodeDoc
-from blizzard.hub.domain.graph.validation import Validator
-from blizzard.hub.graphs import PACKAGED
-from blizzard.hub.system_artifacts import PACKAGED as SYSTEM_ARTIFACTS
 from tests.support.scaffolding import TEST_CATALOGUE
+from winter_fleet.foundation.artifacts import ArtifactKind
+from winter_fleet.foundation.node_steps import Executor, JudgedBy, SessionMode
+from winter_fleet.hub.domain.graph.model import GraphDoc, NodeDoc
+from winter_fleet.hub.domain.graph.validation import Validator
+from winter_fleet.hub.graphs import PACKAGED
+from winter_fleet.hub.system_artifacts import PACKAGED as SYSTEM_ARTIFACTS
 
 _GRAPH = PACKAGED.named("ideation")
 

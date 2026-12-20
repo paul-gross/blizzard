@@ -9,9 +9,9 @@ from typing import Any
 
 import pytest
 
-from blizzard.runner.leases.chunk_hold import ChunkHoldFacts
-from blizzard.runner.leases.model import Lease
-from blizzard.runner.lifecycle.recovery_admission import (
+from winter_fleet.runner.leases.chunk_hold import ChunkHoldFacts
+from winter_fleet.runner.leases.model import Lease
+from winter_fleet.runner.lifecycle.recovery_admission import (
     incomplete_release_allowed,
     recovery_admissible,
     release_completion_allowed,

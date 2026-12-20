@@ -11,13 +11,13 @@ import pytest
 from fastapi import FastAPI
 from fastapi.routing import APIRoute
 
-from blizzard.cli.config_inputs import packaged_flag_registry
-from blizzard.hub.app import create_app_for_export as build_hub_app
-from blizzard.runner.app import create_app_for_export as build_runner_app
-from blizzard.wire.base import WireModel
-from blizzard.wire.problem import CommonProblemMembers
-from blizzard.wire.sse import SseFramePayload
-from blizzard.wire.sse_runner import RunnerScopedPayload
+from winter_fleet.cli.config_inputs import packaged_flag_registry
+from winter_fleet.hub.app import create_app_for_export as build_hub_app
+from winter_fleet.runner.app import create_app_for_export as build_runner_app
+from winter_fleet.wire.base import WireModel
+from winter_fleet.wire.problem import CommonProblemMembers
+from winter_fleet.wire.sse import SseFramePayload
+from winter_fleet.wire.sse_runner import RunnerScopedPayload
 
 _REF_PREFIX = "#/components/schemas/"
 
@@ -200,7 +200,7 @@ def test_a_model_that_is_sometimes_sent_without_a_field_does_not_subclass_the_wi
     sometimes_partial = [
         cls
         for cls in _subclasses(WireModel)
-        if issubclass(cls, SseFramePayload) or (cls.__module__.startswith("blizzard") and cls.__name__ in flagged)
+        if issubclass(cls, SseFramePayload) or (cls.__module__.startswith("winter_fleet") and cls.__name__ in flagged)
     ]
 
     assert not sometimes_partial, f"{name}: required fields the server can omit mislead the client: {sometimes_partial}"

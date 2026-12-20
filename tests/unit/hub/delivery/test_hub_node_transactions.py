@@ -3,12 +3,12 @@
 from typing import cast
 from unittest.mock import MagicMock
 
-from blizzard.hub.config import NodeDefaultsConfig
-from blizzard.hub.delivery.hub_node import HubNodeRouter
-from blizzard.hub.domain.chunk.model import Chunk
-from blizzard.hub.domain.delivery.node_defaults import LiveNodeDefaults
-from blizzard.hub.domain.graph.model import Node
 from tests.support.fake_transactions import FakeTransactions
+from winter_fleet.hub.config import NodeDefaultsConfig
+from winter_fleet.hub.delivery.hub_node import HubNodeRouter
+from winter_fleet.hub.domain.chunk.model import Chunk
+from winter_fleet.hub.domain.delivery.node_defaults import LiveNodeDefaults
+from winter_fleet.hub.domain.graph.model import Node
 
 
 def _router(

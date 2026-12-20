@@ -30,7 +30,7 @@ on:
       - rust-toolchain.toml
       - projects/**
       - openapi/**
-      - src/blizzard/runner/harness/prompts/samples/winter/workspace-prompt.md
+      - src/winter_fleet/runner/harness/prompts/samples/winter/workspace-prompt.md
 
 permissions:
   contents: read

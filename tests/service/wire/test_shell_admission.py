@@ -2,13 +2,13 @@
 
 import pytest
 
-from blizzard.foundation.queue_policy import QueueMatchPolicy
-from blizzard.runner.harness.capability_snapshot import HarnessCapability
-from blizzard.runner.hub.client import ClaimRequest
 from tests.service.wire.shell import drive, seed_shell
 from tests.support.mock_fleet import http_hub_client, mock_hub, mock_runner, require_mock_fleet, service_gate
 from tests.support.runner_join import add_runner
 from tests.support.scaffolding import url_of
+from winter_fleet.foundation.queue_policy import QueueMatchPolicy
+from winter_fleet.runner.harness.capability_snapshot import HarnessCapability
+from winter_fleet.runner.hub.client import ClaimRequest
 
 pytestmark = [pytest.mark.service, service_gate]
 

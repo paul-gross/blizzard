@@ -7,9 +7,10 @@ from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from typing import TypedDict, Unpack
 
-from blizzard.foundation.migration_source import MigrationSource
-from blizzard.foundation.node_steps import Executor, JudgedBy, SessionMode
-from blizzard.hub.domain.chunk.model import (
+from tests.support.scaffolding import make_graph
+from winter_fleet.foundation.migration_source import MigrationSource
+from winter_fleet.foundation.node_steps import Executor, JudgedBy, SessionMode
+from winter_fleet.hub.domain.chunk.model import (
     Chunk,
     ChunkFacts,
     DecisionChoice,
@@ -19,9 +20,8 @@ from blizzard.hub.domain.chunk.model import (
     MigrationFact,
     TransitionFact,
 )
-from blizzard.hub.domain.execution.submissions import CheckOutcome, Completion, CompletionArtifact
-from blizzard.hub.domain.graph.model import RESERVED_TERMINAL, Choice, Edge, Node
-from tests.support.scaffolding import make_graph
+from winter_fleet.hub.domain.execution.submissions import CheckOutcome, Completion, CompletionArtifact
+from winter_fleet.hub.domain.graph.model import RESERVED_TERMINAL, Choice, Edge, Node
 
 _T0 = datetime(2026, 1, 1, tzinfo=UTC)
 

@@ -12,11 +12,6 @@ from pathlib import Path
 import pytest
 import sqlalchemy as sa
 
-from blizzard.auth_core import Role
-from blizzard.hub.domain.observability.analytics.operational import IReadOperationalAnalytics, OperationalCriteria
-from blizzard.hub.store import schema
-from blizzard.hub.store.internal.analytics_operational_store import graph_names_stmt
-from blizzard.hub.store.internal.node_names import node_names_stmt
 from tests.support.analytics_durations_world import complete_node, mint_chunk, seeded_hub
 from tests.support.hub_request_auth import cookie
 from tests.support.scaffolding import (
@@ -30,6 +25,11 @@ from tests.support.scaffolding import (
     seed_session,
     seed_user,
 )
+from winter_fleet.auth_core import Role
+from winter_fleet.hub.domain.observability.analytics.operational import IReadOperationalAnalytics, OperationalCriteria
+from winter_fleet.hub.store import schema
+from winter_fleet.hub.store.internal.analytics_operational_store import graph_names_stmt
+from winter_fleet.hub.store.internal.node_names import node_names_stmt
 
 #: The same graph name as the seeded one, with a changed prompt, so posting it mints a second version.
 _REMINT_YAML = """

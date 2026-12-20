@@ -8,19 +8,19 @@ from datetime import UTC, datetime
 from types import SimpleNamespace
 from typing import Any
 
-from blizzard.foundation.clock import IClock, SystemClock
-from blizzard.runner.config import SubscriptionDeclaration
-from blizzard.runner.environments.repository import EnvBinding, HostEnvBinding
-from blizzard.runner.host_records_live import credential_renewal_pass, pool_held_ids
-from blizzard.runner.hosting.names import RecordedName
-from blizzard.runner.subscriptions.internal.anthropic_credential_renewer import AnthropicCredentialRenewer
-from blizzard.runner.subscriptions.internal.openai_credential_renewer import OpenAICredentialRenewer
-from blizzard.runner.subscriptions.internal.subprocess_one_shot_process import SubprocessOneShotProcess
-from blizzard.runner.subscriptions.internal.subscription_bindings import SubscriptionBindings
-from blizzard.runner.subscriptions.internal.usage_http_client import LazyUsageHttpClient
-from blizzard.runner.subscriptions.subscription_sampler import PROVIDER_ANTHROPIC, PROVIDER_OPENAI
-from blizzard.runner.transactions import RunnerReadTransaction
 from tests.support.child_launch import CHILDREN, tool_env
+from winter_fleet.foundation.clock import IClock, SystemClock
+from winter_fleet.runner.config import SubscriptionDeclaration
+from winter_fleet.runner.environments.repository import EnvBinding, HostEnvBinding
+from winter_fleet.runner.host_records_live import credential_renewal_pass, pool_held_ids
+from winter_fleet.runner.hosting.names import RecordedName
+from winter_fleet.runner.subscriptions.internal.anthropic_credential_renewer import AnthropicCredentialRenewer
+from winter_fleet.runner.subscriptions.internal.openai_credential_renewer import OpenAICredentialRenewer
+from winter_fleet.runner.subscriptions.internal.subprocess_one_shot_process import SubprocessOneShotProcess
+from winter_fleet.runner.subscriptions.internal.subscription_bindings import SubscriptionBindings
+from winter_fleet.runner.subscriptions.internal.usage_http_client import LazyUsageHttpClient
+from winter_fleet.runner.subscriptions.subscription_sampler import PROVIDER_ANTHROPIC, PROVIDER_OPENAI
+from winter_fleet.runner.transactions import RunnerReadTransaction
 
 _NOW = datetime(2026, 8, 1, 12, 0, tzinfo=UTC)
 

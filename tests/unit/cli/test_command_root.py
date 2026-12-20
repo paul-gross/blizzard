@@ -9,9 +9,9 @@ import click
 import pytest
 from click.testing import CliRunner
 
-from blizzard.cli.command_root import Area, command_scope
-from blizzard.foundation.registry.interface import Lifetime, Registry
-from blizzard.foundation.registry.scopes import ScopeValues
+from winter_fleet.cli.command_root import Area, command_scope
+from winter_fleet.foundation.registry.interface import Lifetime, Registry
+from winter_fleet.foundation.registry.scopes import ScopeValues
 
 
 class _Held:

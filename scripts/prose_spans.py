@@ -22,7 +22,7 @@ LEAD_SYMBOL = "<lead>"
 
 @dataclass(frozen=True)
 class ProseSpan:
-    file: str  # path as given via the scanned root (e.g. "src/blizzard/wire/chunk.py")
+    file: str  # path as given via the scanned root (e.g. "src/winter_fleet/wire/chunk.py")
     symbol: str  # stable site identity — see module docstring
     start_line: int
     text: str  # raw span text, newlines preserved

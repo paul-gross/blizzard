@@ -9,9 +9,9 @@ from __future__ import annotations
 
 import re
 
-from blizzard.hub.domain.config.capabilities import Capability
-from blizzard.hub.forge.internal.github_auth import APP_OPTIONAL_PERMISSIONS, APP_REQUIRED_PERMISSIONS
 from tests.support.repo_files import repo_root
+from winter_fleet.hub.domain.config.capabilities import Capability
+from winter_fleet.hub.forge.internal.github_auth import APP_OPTIONAL_PERMISSIONS, APP_REQUIRED_PERMISSIONS
 
 _DOC = repo_root() / "docs" / "deployment" / "credentials.md"
 _HEADING = "### App permissions"

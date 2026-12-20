@@ -15,13 +15,13 @@ from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.sql import ClauseElement, visitors
 from sqlalchemy.sql.elements import TextClause
 
-from blizzard.hub.domain.kernel.pagination import encode_cursor
-from blizzard.hub.domain.observability.analytics.operational import OperationalCriteria
-from blizzard.hub.store import schema as s
-from blizzard.hub.store.internal import analytics_operational_store as store_module
-from blizzard.hub.store.internal.node_names import node_names_stmt
-from blizzard.hub.store.scoped import ScopedStatements
-from blizzard.hub.tenancy import StoreScope, TenantId
+from winter_fleet.hub.domain.kernel.pagination import encode_cursor
+from winter_fleet.hub.domain.observability.analytics.operational import OperationalCriteria
+from winter_fleet.hub.store import schema as s
+from winter_fleet.hub.store.internal import analytics_operational_store as store_module
+from winter_fleet.hub.store.internal.node_names import node_names_stmt
+from winter_fleet.hub.store.scoped import ScopedStatements
+from winter_fleet.hub.tenancy import StoreScope, TenantId
 
 _STMTS = ScopedStatements(StoreScope(TenantId("ten_analytics")))
 

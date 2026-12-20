@@ -2,10 +2,10 @@
 
 from pathlib import Path
 
-from blizzard.hub.domain.chunk.ports.route import IReadChunkRouteRepository
-from blizzard.hub.store import schema as s
 from tests.support.hub_request_auth import ingest_chunk
 from tests.support.scaffolding import build_hub, make_ready, report_lease
+from winter_fleet.hub.domain.chunk.ports.route import IReadChunkRouteRepository
+from winter_fleet.hub.store import schema as s
 
 _SHELL = """
 name: default-delivery

@@ -8,18 +8,6 @@ import json
 from datetime import UTC, datetime
 from pathlib import Path
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.fact_kinds import USAGE_RECORDED
-from blizzard.runner.harness.adapter import WorkerHandle
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.harness.registry import HarnessBinding, HarnessRegistry
-from blizzard.runner.harness.transcript import TranscriptPosition
-from blizzard.runner.harness.usage import UsageSample
-from blizzard.runner.leases.internal.worker_stdout_files import WorkerStdoutFiles
-from blizzard.runner.leases.model import NewLease
-from blizzard.runner.transcripts.invocation_boundaries import InvocationBoundaryKind
-from blizzard.runner.usage.recorder import UsageRecorder, UsageRecorderHarnesses
 from tests.support.runner_fakes import (
     FakeHarness,
     FakeProvider,
@@ -29,6 +17,18 @@ from tests.support.runner_fakes import (
     single_workspace,
 )
 from tests.support.runner_mint import new_mint
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.fact_kinds import USAGE_RECORDED
+from winter_fleet.runner.harness.adapter import WorkerHandle
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.harness.registry import HarnessBinding, HarnessRegistry
+from winter_fleet.runner.harness.transcript import TranscriptPosition
+from winter_fleet.runner.harness.usage import UsageSample
+from winter_fleet.runner.leases.internal.worker_stdout_files import WorkerStdoutFiles
+from winter_fleet.runner.leases.model import NewLease
+from winter_fleet.runner.transcripts.invocation_boundaries import InvocationBoundaryKind
+from winter_fleet.runner.usage.recorder import UsageRecorder, UsageRecorderHarnesses
 
 _NOW = datetime(2026, 9, 18, 12, 0, 0, tzinfo=UTC)
 _SESSION_ID = "range-recovery-session"

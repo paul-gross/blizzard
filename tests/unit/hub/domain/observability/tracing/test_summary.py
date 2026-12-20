@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import pytest
 
-from blizzard.hub.domain.graph.model import RESERVED_TERMINAL
-from blizzard.hub.domain.observability.tracing import attributes as attr
-from blizzard.hub.domain.observability.tracing.assembly import assemble_step
-from blizzard.hub.domain.observability.tracing.facts import (
+from tests.support import trace_fixtures as fx
+from winter_fleet.hub.domain.graph.model import RESERVED_TERMINAL
+from winter_fleet.hub.domain.observability.tracing import attributes as attr
+from winter_fleet.hub.domain.observability.tracing.assembly import assemble_step
+from winter_fleet.hub.domain.observability.tracing.facts import (
     StepFacts,
     TracedEscalation,
     TracedPromotion,
@@ -15,9 +16,8 @@ from blizzard.hub.domain.observability.tracing.facts import (
     TracedRouteCreation,
     TracedTransition,
 )
-from blizzard.hub.domain.observability.tracing.steps import StepKind, identify_steps
-from blizzard.hub.domain.observability.tracing.summary import IntervalKind, StepSummary, summarize_step
-from tests.support import trace_fixtures as fx
+from winter_fleet.hub.domain.observability.tracing.steps import StepKind, identify_steps
+from winter_fleet.hub.domain.observability.tracing.summary import IntervalKind, StepSummary, summarize_step
 
 _WAIT_ATTRS = {
     "queue wait": attr.WAIT_QUEUE_MS,

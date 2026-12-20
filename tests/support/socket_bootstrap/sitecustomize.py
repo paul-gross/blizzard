@@ -4,7 +4,7 @@ import hashlib
 import os
 from pathlib import Path
 
-from blizzard.runner.host_layout import HostLayout
+from winter_fleet.runner.host_layout import HostLayout
 
 _runtime = Path(os.environ["BLIZZARD_TEST_SOCKET_DIR"])
 

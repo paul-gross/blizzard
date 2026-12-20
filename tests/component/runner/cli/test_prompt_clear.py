@@ -1,4 +1,4 @@
-"""``blizzard runner prompt clear`` and ``install`` — the workspace record's prompt settings written through a running
+"""``winter-fleet runner prompt clear`` and ``install`` — the workspace record's prompt settings written through a running
 host or into a stopped host's store."""
 
 from __future__ import annotations
@@ -11,17 +11,17 @@ import pytest
 from click.testing import Result
 from pydantic import TypeAdapter
 
-from blizzard.cli.collaborators import Response
-from blizzard.cli.main import blizzard
-from blizzard.runner.cli import prompt
-from blizzard.runner.cli import runner as runner_group
-from blizzard.runner.cli.daemon import RunnerDaemon
-from blizzard.runner.harness.workspace_prompts import PACKAGED, WORKSPACE_PROMPT_FILENAME
-from blizzard.wire.runner_host import HostWorkspaceListResponse, HostWorkspaceView
 from tests.support.host_files import load_runner_config
 from tests.support.runner_cli_home import init_runner_home, serve_local_api
 from tests.support.runner_init_fakes import init_runner
 from tests.support.worker_http import bind_local_only
+from winter_fleet.cli.collaborators import Response
+from winter_fleet.cli.main import blizzard
+from winter_fleet.runner.cli import prompt
+from winter_fleet.runner.cli import runner as runner_group
+from winter_fleet.runner.cli.daemon import RunnerDaemon
+from winter_fleet.runner.harness.workspace_prompts import PACKAGED, WORKSPACE_PROMPT_FILENAME
+from winter_fleet.wire.runner_host import HostWorkspaceListResponse, HostWorkspaceView
 
 pytestmark = pytest.mark.usefixtures("short_host_sockets")
 
@@ -92,13 +92,13 @@ def test_a_reinstall_over_the_copy_the_record_names_moves_the_record(tmp_path: P
     sample = PACKAGED.names[0]
     workspace_id = load_runner_config(root).home_workspace.id
     assert _run("prompt", "install", sample, "--dir", str(root)).exit_code == 0
-    first = json.loads(_run("workspace", "get", workspace_id, "--dir", str(root)).output)
+    first = json.loads(_run("workspace", "get", workspace_id, "--dir", str(root)).stdout)
 
     again = _run("prompt", "install", sample, "--force", "--dir", str(root))
 
     assert again.exit_code == 0, again.output
     assert "nothing was written" not in again.output
-    second = json.loads(_run("workspace", "get", workspace_id, "--dir", str(root)).output)
+    second = json.loads(_run("workspace", "get", workspace_id, "--dir", str(root)).stdout)
     assert second["revision"] == first["revision"] + 2
     assert second["settings"] == first["settings"]
 
@@ -116,7 +116,7 @@ def test_install_on_a_running_host_goes_through_it(tmp_path: Path) -> None:
     assert installed.exit_code == 0, installed.output
     assert "through the running host" in installed.output
     assert f"installed sample {sample} to {root / WORKSPACE_PROMPT_FILENAME}" in installed.output
-    assert json.loads(shown.output)["settings"]["prompt_file"] == str(root / WORKSPACE_PROMPT_FILENAME)
+    assert json.loads(shown.stdout)["settings"]["prompt_file"] == str(root / WORKSPACE_PROMPT_FILENAME)
     assert _run("prompt", "diff", sample, "--dir", str(root)).exit_code == 0
 
 
@@ -131,7 +131,7 @@ def test_install_on_a_running_host_addresses_a_workspace_only_its_store_holds(tm
         shown = _run("workspace", "get", "ws-store", "--dir", str(root))
 
     assert installed.exit_code == 0, installed.output
-    assert json.loads(shown.output)["settings"]["prompt_file"] == str(root / WORKSPACE_PROMPT_FILENAME)
+    assert json.loads(shown.stdout)["settings"]["prompt_file"] == str(root / WORKSPACE_PROMPT_FILENAME)
 
 
 def test_install_over_a_copy_on_a_running_host_is_refused_without_force(tmp_path: Path) -> None:
@@ -172,7 +172,7 @@ def test_a_refused_clear_over_the_runner_url_prints_the_hosts_refusal(
     assert refused.exit_code == 1, refused.output
     assert isinstance(refused.exception, SystemExit)
     # The served app shares this process, so its own JSON log lines land in the captured output too.
-    said = [line for line in refused.output.splitlines() if not line.startswith("{")]
+    said = [line for line in refused.output.splitlines() if not line.startswith("{") and "is deprecated" not in line]
     assert len(said) == 1, refused.output
     assert "did not clear the prompt of workspace ws-elsewhere" in said[0]
     assert "urn:blizzard:problem:workspace-unknown" in said[0]

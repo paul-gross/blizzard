@@ -10,11 +10,6 @@ from pathlib import Path
 import sqlalchemy as sa
 from sqlalchemy import Engine
 
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.hub.domain.chunk.model import Chunk, WorkItemAuthor, WorkRef
-from blizzard.hub.domain.garden.run_context import RunContext
-from blizzard.hub.store.internal.run_context_store import RunContextStore
-from blizzard.hub.store.internal.work_item_store import WorkItemStore
 from tests.support.scaffolding import (
     default_project,
     default_tenant,
@@ -23,6 +18,11 @@ from tests.support.scaffolding import (
     seed_graph,
     seed_work_item,
 )
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.hub.domain.chunk.model import Chunk, WorkItemAuthor, WorkRef
+from winter_fleet.hub.domain.garden.run_context import RunContext
+from winter_fleet.hub.store.internal.run_context_store import RunContextStore
+from winter_fleet.hub.store.internal.work_item_store import WorkItemStore
 
 _NOW = datetime(2026, 7, 16, 12, 0, 0, tzinfo=UTC)
 

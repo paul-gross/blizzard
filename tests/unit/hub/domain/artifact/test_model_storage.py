@@ -6,8 +6,8 @@ uncompress back to the same variant. Also pins the store key ``{node}.{name}.{ep
 
 from __future__ import annotations
 
-from blizzard.foundation.artifacts import ArtifactKind
-from blizzard.hub.domain.artifact.model import AssetArtifact, GitCommitArtifact, Provenance, StoredArtifact
+from winter_fleet.foundation.artifacts import ArtifactKind
+from winter_fleet.hub.domain.artifact.model import AssetArtifact, GitCommitArtifact, Provenance, StoredArtifact
 
 _PROV = Provenance(chunk_id="ch_x", node_id="nd_build_1", epoch=7)
 

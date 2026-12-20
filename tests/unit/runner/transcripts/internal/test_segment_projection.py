@@ -1,4 +1,4 @@
-"""``src/blizzard/runner/transcripts/internal/segment_projection.py`` — a hub segment's wire turns onto the
+"""``src/winter_fleet/runner/transcripts/internal/segment_projection.py`` — a hub segment's wire turns onto the
 runner's transcript read model.
 
 Constructs :class:`TurnSegmentView` fixtures directly, so the job here is the mapping — what
@@ -12,10 +12,10 @@ from datetime import UTC, datetime
 import pytest
 from pydantic import BaseModel
 
-from blizzard.foundation.transcripts import TurnKind
-from blizzard.runner.transcripts.internal.segment_projection import to_turn
-from blizzard.runner.transcripts.repository import Sidechain, ToolCall
-from blizzard.wire.transcript_segment import SidechainSegmentView, ToolCallSegmentView, TurnSegmentView
+from winter_fleet.foundation.transcripts import TurnKind
+from winter_fleet.runner.transcripts.internal.segment_projection import to_turn
+from winter_fleet.runner.transcripts.repository import Sidechain, ToolCall
+from winter_fleet.wire.transcript_segment import SidechainSegmentView, ToolCallSegmentView, TurnSegmentView
 
 
 def _turn(

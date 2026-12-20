@@ -6,7 +6,7 @@ from __future__ import annotations
 import base64
 import json
 
-from blizzard.runner.subscriptions.internal.account_fingerprint import (
+from winter_fleet.runner.subscriptions.internal.account_fingerprint import (
     account_fingerprint,
     anthropic_fingerprint,
     openai_fingerprint,

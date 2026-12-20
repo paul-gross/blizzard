@@ -10,10 +10,10 @@ from __future__ import annotations
 import httpx2
 import pytest
 
-from blizzard.runner.cli import runner as runner_group
-from blizzard.runner.harness.claude_code.worker_settings import WorkerSettings
-from blizzard.runner.harness.worker_hooks import SESSION_END_HOOK_COMMAND
 from tests.support.worker_http import bind_stubs
+from winter_fleet.runner.cli import runner as runner_group
+from winter_fleet.runner.harness.claude_code.worker_settings import WorkerSettings
+from winter_fleet.runner.harness.worker_hooks import SESSION_END_HOOK_COMMAND
 
 
 class _FakeResponse:

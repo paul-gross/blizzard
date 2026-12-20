@@ -10,18 +10,18 @@ from pathlib import Path
 import pytest
 from structlog.testing import capture_logs
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.sweep_passes import SweepPassOutcome
-from blizzard.hub.app import Sweep, lifespan
-from blizzard.hub.config import ConfigError
-from blizzard.hub.domain.kernel.tenant_fault import TenantFault
-from blizzard.hub.domain.sweeps.locks import SweepInProgress, SweepLocks
-from blizzard.hub.domain.sweeps.names import SweepMode, SweepModes, SweepName
-from blizzard.hub.domain.sweeps.roster import SweepRoster, SweepServesNoTenant, UnknownSweep
-from blizzard.hub.tenancy import TenantId
 from tests.support.config_inputs import load_hub_config
 from tests.support.scaffolding import build_hub
 from tests.support.sweep_roster import NOW, A, B
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.sweep_passes import SweepPassOutcome
+from winter_fleet.hub.app import Sweep, lifespan
+from winter_fleet.hub.config import ConfigError
+from winter_fleet.hub.domain.kernel.tenant_fault import TenantFault
+from winter_fleet.hub.domain.sweeps.locks import SweepInProgress, SweepLocks
+from winter_fleet.hub.domain.sweeps.names import SweepMode, SweepModes, SweepName
+from winter_fleet.hub.domain.sweeps.roster import SweepRoster, SweepServesNoTenant, UnknownSweep
+from winter_fleet.hub.tenancy import TenantId
 
 
 class _Reconciler:

@@ -2,7 +2,7 @@
 
 Exercised over a real store via TestClient: the route's shape, its 403/404/503 forms,
 and the round-trip it delegates to
-:class:`~blizzard.runner.lifecycle.judgement.git_commit_declaration.GitCommitDeclarationService`.
+:class:`~winter_fleet.runner.lifecycle.judgement.git_commit_declaration.GitCommitDeclarationService`.
 """
 
 from __future__ import annotations
@@ -13,21 +13,6 @@ from typing import Unpack
 
 import pytest
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.tokens import TokenHash
-from blizzard.runner import host_records_live
-from blizzard.runner.app import build_hosted_app
-from blizzard.runner.config import RunnerConfig
-from blizzard.runner.environments.internal.winter_provider import WinterWorkspaceProvider
-from blizzard.runner.environments.workspaces import WorkspaceEntry, WorkspaceRegistry
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.hub.identity import RunnerIdentity
-from blizzard.runner.leases.model import NewLease
-from blizzard.runner.lifecycle.judgement.git_commit_declaration import (
-    RIDES_NO_COMPLETION_NOTE,
-    GitCommitDeclarationService,
-)
 from tests.support.config_inputs import create_runner_app
 from tests.support.factory_fields import NewLeaseFields
 from tests.support.host_files import TEST_WORKSPACE_ID, one_workspace
@@ -46,6 +31,21 @@ from tests.support.runner_mint import new_mint
 from tests.support.standalone import open_standalone_of
 from tests.support.takeover_unit import record_takeover_in_unit
 from tests.support.winter_provider_fakes import FakeGit, FakeWinter
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.tokens import TokenHash
+from winter_fleet.runner import host_records_live
+from winter_fleet.runner.app import build_hosted_app
+from winter_fleet.runner.config import RunnerConfig
+from winter_fleet.runner.environments.internal.winter_provider import WinterWorkspaceProvider
+from winter_fleet.runner.environments.workspaces import WorkspaceEntry, WorkspaceRegistry
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.hub.identity import RunnerIdentity
+from winter_fleet.runner.leases.model import NewLease
+from winter_fleet.runner.lifecycle.judgement.git_commit_declaration import (
+    RIDES_NO_COMPLETION_NOTE,
+    GitCommitDeclarationService,
+)
 
 _NOW = datetime(2026, 7, 22, 12, 0, 0, tzinfo=UTC)
 _TOKEN = "the-lease-token"

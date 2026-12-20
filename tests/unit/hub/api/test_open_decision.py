@@ -8,11 +8,11 @@ from typing import cast
 
 import pytest
 
-from blizzard.hub.api.chunks import OpenDecision
-from blizzard.hub.domain.chunk.model import DecisionFact
-from blizzard.hub.domain.projects.model import ProjectId
-from blizzard.hub.events.broker import EventBroker
 from tests.support.completion_facts import AT_BUILD, CHUNK, decision_fact
+from winter_fleet.hub.api.chunks import OpenDecision
+from winter_fleet.hub.domain.chunk.model import DecisionFact
+from winter_fleet.hub.domain.projects.model import ProjectId
+from winter_fleet.hub.events.broker import EventBroker
 
 
 @dataclass

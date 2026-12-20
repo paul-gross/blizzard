@@ -17,15 +17,6 @@ from typing import Any
 
 import pytest
 
-from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
-from blizzard.hub.domain.chunk.ports.usage import IWriteChunkUsageRepository
-from blizzard.hub.domain.execution.facts import FactIngestResult, FactIngestService, PushedFact
-from blizzard.hub.domain.kernel.high_water import HighWaterConflict
-from blizzard.hub.domain.observability.egress.repository import UsagePosition
-from blizzard.hub.store import schema as s
-from blizzard.hub.store.errors import HubStoreError
-from blizzard.hub.store.internal.chunk_route_store import ChunkRouteStore
-from blizzard.hub.store.transactions import HubTransactions
 from tests.support.egress_world import egress_store
 from tests.support.pushed_facts import pushed_fact
 from tests.support.scaffolding import (
@@ -37,6 +28,15 @@ from tests.support.scaffolding import (
     pointer_token,
     report_lease,
 )
+from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
+from winter_fleet.hub.domain.chunk.ports.usage import IWriteChunkUsageRepository
+from winter_fleet.hub.domain.execution.facts import FactIngestResult, FactIngestService, PushedFact
+from winter_fleet.hub.domain.kernel.high_water import HighWaterConflict
+from winter_fleet.hub.domain.observability.egress.repository import UsagePosition
+from winter_fleet.hub.store import schema as s
+from winter_fleet.hub.store.errors import HubStoreError
+from winter_fleet.hub.store.internal.chunk_route_store import ChunkRouteStore
+from winter_fleet.hub.store.transactions import HubTransactions
 
 _POINTER = {"source": "default", "ref": "7"}
 

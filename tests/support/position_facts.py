@@ -6,8 +6,8 @@ from datetime import UTC, datetime
 
 from sqlalchemy import insert
 
-from blizzard.hub.store.schema import project_repository_positions as positions
 from tests.support.scaffolding import HubHarness, stamp
+from winter_fleet.hub.store.schema import project_repository_positions as positions
 
 _AT = datetime(2026, 1, 1, tzinfo=UTC)
 

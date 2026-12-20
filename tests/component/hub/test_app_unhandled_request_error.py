@@ -12,10 +12,10 @@ from fastapi import APIRouter, Depends
 from fastapi.testclient import TestClient
 from structlog.testing import capture_logs
 
-from blizzard.auth_core import Role
-from blizzard.hub.api.auth_session import tenant_bound
 from tests.support.scaffolding import HubHarness, build_hub, default_tenant, seed_session
 from tests.support.scaffolding import seed_user as _seed_user
+from winter_fleet.auth_core import Role
+from winter_fleet.hub.api.auth_session import tenant_bound
 
 _EVENT = "unhandled request error"
 

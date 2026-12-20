@@ -16,7 +16,7 @@ import pytest
 from tests.support.repo_files import repo_root
 
 _REPO_ROOT = repo_root()
-_RUNNER = _REPO_ROOT / "src" / "blizzard" / "runner"
+_RUNNER = _REPO_ROOT / "src" / "winter_fleet" / "runner"
 _LIFECYCLE = _RUNNER / "lifecycle"
 _SCANNED = (
     _RUNNER / "loop" / "steps.py",

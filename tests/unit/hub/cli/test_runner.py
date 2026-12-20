@@ -10,10 +10,10 @@ from typing import Any
 import httpx2
 import pytest
 
-from blizzard.hub.cli import hub as hub_group
-from blizzard.wire.runner import RunnerRegistryView
 from tests.support.hub_cli_runner import ENV, HUB_URL
 from tests.support.worker_http import Bound, bind_stubs
+from winter_fleet.hub.cli import hub as hub_group
+from winter_fleet.wire.runner import RunnerRegistryView
 
 _ADDED = {"runner_id": "rn_01JC4Z8Q3XKQ1V5W2M7N9P0R6T", "runner_name": "r-claude", "token": "sekrit-token"}
 
@@ -73,7 +73,7 @@ def test_add_names_only_the_token_set_verb(name: str) -> None:
     result = bound.runner.invoke(hub_group, ["runner", "add", name], env=ENV)
 
     assert result.exit_code == 0, result.output
-    assert f"`blizzard runner token set --runner {name}`" in result.output
+    assert f"`winter runner token set --runner {name}`" in result.output
     assert "BZ_HUB_TOKEN" not in result.output
     assert ".env" not in result.output
 
@@ -88,7 +88,7 @@ def test_enroll_names_only_the_token_set_verb_by_the_runners_id() -> None:
     assert result.exit_code == 0, result.output
     assert posted[0]["url"] == f"{HUB_URL}/api/runners/{runner_id}/enrollments"
     # The host's [[runner]] may carry another name after a rename; its id is the one it always declares.
-    assert f"`blizzard runner token set --runner {runner_id}`" in result.output
+    assert f"`winter runner token set --runner {runner_id}`" in result.output
     assert "rotated" in result.output.splitlines()
     assert "BZ_HUB_TOKEN" not in result.output
     assert ".env" not in result.output
@@ -159,7 +159,7 @@ def test_show_of_a_never_connected_runner_renders_no_missing_field_as_none() -> 
 
 
 def _detail(body: dict[str, Any]) -> list[str]:
-    from blizzard.hub.cli.runner import RunnerDetail
+    from winter_fleet.hub.cli.runner import RunnerDetail
 
     view = RunnerRegistryView.model_validate(body)
     return list(RunnerDetail(view).lines())

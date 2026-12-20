@@ -18,17 +18,17 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.testclient import TestClient
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from blizzard.auth_core import Role
-from blizzard.foundation.clock import FixedClock
-from blizzard.runner.api.app_roles import SessionSecret
-from blizzard.runner.api.federation import FederationSettings, HumanLane
-from blizzard.runner.auth.hub_auth_mode import IHubAuthMode
-from blizzard.runner.auth.session import CookieNames, RunnerSession, SessionCookie
-from blizzard.runner.config import RunnerConfig
-from blizzard.runner.hub.identity import ICurrentRunnerIdentity
 from tests.support.config_inputs import create_runner_app
 from tests.support.runner_client import live_api_routes
 from tests.support.runner_fakes import registered_identity
+from winter_fleet.auth_core import Role
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.runner.api.app_roles import SessionSecret
+from winter_fleet.runner.api.federation import FederationSettings, HumanLane
+from winter_fleet.runner.auth.hub_auth_mode import IHubAuthMode
+from winter_fleet.runner.auth.session import CookieNames, RunnerSession, SessionCookie
+from winter_fleet.runner.config import RunnerConfig
+from winter_fleet.runner.hub.identity import ICurrentRunnerIdentity
 
 
 def test_proxy_422_declares_problem_and_framework_validation(tmp_path: Path) -> None:
@@ -300,7 +300,7 @@ class _SocketPeer:
 
 
 def _fenced_oauth_client() -> TestClient:
-    from blizzard.foundation.clock import ControlledClock
+    from winter_fleet.foundation.clock import ControlledClock
 
     config = RunnerConfig(
         root=Path("/tmp/runner-gating-guard"),

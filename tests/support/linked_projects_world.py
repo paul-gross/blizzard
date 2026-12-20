@@ -5,9 +5,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from blizzard.hub.domain.config.repositories import IReadRepositoryRecordRepository, RepositoryId, RepositorySlug
-from blizzard.hub.domain.projects.model import IReadProjectRepository, ProjectId, ProjectSlug
 from tests.support.scaffolding import HubHarness, build_hub
+from winter_fleet.hub.domain.config.repositories import IReadRepositoryRecordRepository, RepositoryId, RepositorySlug
+from winter_fleet.hub.domain.projects.model import IReadProjectRepository, ProjectId, ProjectSlug
 
 N = 4
 

@@ -3,8 +3,8 @@ tier rather than at its first refused credential."""
 
 from __future__ import annotations
 
-from blizzard.hub.domain.config.forges import KNOWN_FORGE_KINDS
-from blizzard.hub.forge.refusals import REFUSAL_READERS
+from winter_fleet.hub.domain.config.forges import KNOWN_FORGE_KINDS
+from winter_fleet.hub.forge.refusals import REFUSAL_READERS
 
 
 def test_every_known_forge_kind_has_a_refusal_reader() -> None:

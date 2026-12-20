@@ -20,7 +20,7 @@ HOST_OPERATIONS = {
 def _entries(producers: dict[str, set[str]], default_module: str = "") -> set[tuple[str, str]]:
     return {
         (
-            f"blizzard.hub.api.{default_module + owner if '.' not in owner or owner.startswith('FleetRequest.') else owner}",
+            f"winter_fleet.hub.api.{default_module + owner if '.' not in owner or owner.startswith('FleetRequest.') else owner}",
             unparse(ast.parse(expr, mode="eval").body),
         )
         for owner, expressions in producers.items()
@@ -41,13 +41,13 @@ _SHARED = _entries(
     }
 ) | {
     (
-        "blizzard.hub.api.problem_rendering.problem_response",
+        "winter_fleet.hub.api.problem_rendering.problem_response",
         "JSONResponse(content=content, status_code=problem.status, headers=headers, media_type=PROBLEM_MEDIA_TYPE)",
     )
 }
 
 _RECORD = (
-    "blizzard.hub.api.fleet_host._record",
+    "winter_fleet.hub.api.fleet_host._record",
     "HostRecordResponse(host_id=host.host_id, tenant_id=principal.tenant_id, host_name=host.name, registered_at=None if host.registered_at is None else iso_utc(host.registered_at), last_seen_at=None if host.last_seen_at is None else iso_utc(host.last_seen_at), runners=[HostRunnerView(runner_id=r.runner_id, runner_name=r.name) for r in runners])",
 )
 
@@ -56,7 +56,7 @@ REVIEWED = {
     | _entries(CLAIM[CLAIM_OPERATION], "fleet.")
     | {
         (
-            "blizzard.hub.api.fleet.claim_route",
+            "winter_fleet.hub.api.fleet.claim_route",
             "RouteClaimResponse(chunk_id=result.route.chunk_id, runner_id=result.route.runner_id, workspace_id=result.route.workspace_id, environment_ids=result.route.environment_ids, envelope=node_steps.node_envelope(result.envelope), route_token=result.route_token)",
         ),
     },
@@ -66,13 +66,13 @@ REVIEWED[("GET", "/api/fleet/host")].add(_RECORD)
 REVIEWED[("POST", "/api/fleet/host")].add(_RECORD)
 REVIEWED[("POST", "/api/fleet/host/runners")].add(
     (
-        "blizzard.hub.api.fleet_host.add_host_runner",
+        "winter_fleet.hub.api.fleet_host.add_host_runner",
         "RunnerAddResponse(runner_id=added.runner_id, runner_name=added.name, token=added.token)",
     )
 )
 REVIEWED[("POST", "/api/fleet/host/runners/{runner_id}/retire")].add(
     (
-        "blizzard.hub.api.fleet_host.retire_host_runner",
+        "winter_fleet.hub.api.fleet_host.retire_host_runner",
         "RunnerRetireResponse(runner=reads.detail(refreshed), released_chunk_ids=[r.chunk_id for r in outcome.released])",
     )
 )
@@ -133,11 +133,11 @@ for op in (
 
 # Successful response models the conservative census also names as candidates.
 _COUNTS = (
-    "blizzard.hub.api.analytics.counts_response",
+    "winter_fleet.hub.api.analytics.counts_response",
     "AnalyticsCountsResponse(counts=[AnalyticsCountView(key=row.key, count=row.count, graph_name=row.graph_name, node_name=row.node_name) for row in rows])",
 )
 _SPEND = (
-    "blizzard.hub.api.analytics.spend_response",
+    "winter_fleet.hub.api.analytics.spend_response",
     "AnalyticsSpendResponse(spend=[AnalyticsSpendView(key=s.key, input_tokens=s.total.input_tokens, output_tokens=s.total.output_tokens, cache_read_tokens=s.total.cache_read_tokens, cache_create_tokens=s.total.cache_create_tokens, cost_usd=s.total.cost_usd, cost_partial=s.total.cost_partial, estimated_cost_usd=s.total.estimated_cost_usd, graph_name=s.graph_name, node_name=s.node_name) for s in stats])",
 )
 for op in READ_OPERATIONS:
@@ -146,7 +146,7 @@ for op in READ_OPERATIONS:
     elif "/analytics/spend/" in op[1]:
         REVIEWED[op].add(_SPEND)
 _APPLY = (
-    "blizzard.hub.api.node_steps.apply_response",
+    "winter_fleet.hub.api.node_steps.apply_response",
     "ApplyResponse(outcome=outcome, next_envelope=node_envelope(envelope) if envelope is not None else None, detail=detail)",
 )
 for suffix in ("completions", "decisions"):
@@ -154,63 +154,63 @@ for suffix in ("completions", "decisions"):
 _MODELS = {
     ("POST", "/api/fleet/chunks/{chunk_id}/artifact-check"): {
         (
-            "blizzard.hub.api.fleet.check_artifact",
+            "winter_fleet.hub.api.fleet.check_artifact",
             "ArtifactCheckResponse(refusal=stage_check.refusal(graph, body.name, body.content))",
         )
     },
     ("GET", "/api/fleet/runners/{runner_id}/decisions"): {
         (
-            "blizzard.hub.api.fleet.list_runner_decisions",
+            "winter_fleet.hub.api.fleet.list_runner_decisions",
             "OpenDecisionsResponse(decisions=[to_decision_view(d, runner_names, labels.fields(d.project_id)) for d in rows])",
         )
     },
     ("POST", "/api/fleet/chunks/{chunk_id}/hub-advance"): {
         (
-            "blizzard.hub.api.fleet.hub_advance",
+            "winter_fleet.hub.api.fleet.hub_advance",
             "HubAdvanceResponse(chunk_id=chunk_id, status=facts.status(), ran=False, detail='not parked at a hub command node')",
         ),
         (
-            "blizzard.hub.api.fleet.hub_advance",
+            "winter_fleet.hub.api.fleet.hub_advance",
             "HubAdvanceResponse(chunk_id=chunk_id, status=facts.status(), ran=False, detail=describe_standing(facts, node, standing, epoch=epoch, now=clock.now(), flow_name=_flow_namer(repository_records, standing.submission.flows if standing is not None else ()), defaults=node_defaults.current()))",
         ),
     },
     ("POST", "/api/fleet/chunks/{chunk_id}/release"): {
-        ("blizzard.hub.api.fleet.release_chunk", "ReleaseResponse(chunk_id=chunk_id, released_id=released_id)")
+        ("winter_fleet.hub.api.fleet.release_chunk", "ReleaseResponse(chunk_id=chunk_id, released_id=released_id)")
     },
     ("POST", "/api/fleet/chunks/{chunk_id}/release-incomplete-binding"): {
         (
-            "blizzard.hub.api.fleet.release_incomplete_binding",
+            "winter_fleet.hub.api.fleet.release_incomplete_binding",
             "ReleaseResponse(chunk_id=chunk_id, released_id=released_id)",
         )
     },
     ("POST", "/api/fleet/chunks/{chunk_id}/release-throttled"): {
-        ("blizzard.hub.api.fleet.release_throttled", "ReleaseResponse(chunk_id=chunk_id, released_id=released_id)")
+        ("winter_fleet.hub.api.fleet.release_throttled", "ReleaseResponse(chunk_id=chunk_id, released_id=released_id)")
     },
     ("POST", "/api/fleet/chunks/{chunk_id}/route-token"): {
         (
-            "blizzard.hub.api.fleet.rekey_route_token",
+            "winter_fleet.hub.api.fleet.rekey_route_token",
             "RouteTokenRekeyResponse(chunk_id=chunk_id, route_token=route_token)",
         )
     },
     ("POST", "/api/fleet/chunks/{chunk_id}/route-token/recovery"): {
         (
-            "blizzard.hub.api.fleet.rekey_route_token_for_recovery",
+            "winter_fleet.hub.api.fleet.rekey_route_token_for_recovery",
             "RouteTokenRekeyResponse(chunk_id=chunk_id, route_token=token)",
         )
     },
     ("GET", "/api/fleet/runners/{runner_id}"): {
         (
-            "blizzard.hub.api.runner_old_form.runner_view_response",
+            "winter_fleet.hub.api.runner_old_form.runner_view_response",
             "JSONResponse(content=body)",
         )
     },
     ("POST", "/api/fleet/runners"): {
         (
-            "blizzard.hub.api.runner_old_form.registration_response",
+            "winter_fleet.hub.api.runner_old_form.registration_response",
             "JSONResponse(content=body, status_code=status.HTTP_201_CREATED)",
         ),
         (
-            "blizzard.hub.api.fleet.register_runner",
+            "winter_fleet.hub.api.fleet.register_runner",
             "RunnerRegistrationResponse(runner_id=runner_id, runner_name=registered.name, first_registration=registered.first, tenant_id=fleet.scope.tenant, tenant_name=fleet.tenant_name, projects=runners_api.served_views(registered.projects, runners_api.served_projects(projects, registered.projects)), bindings=runners_api.binding_views(registered.bindings, flags), subscription=registered.subscription, subscription_unrostered=flags.subscription_unrostered, hub_version=registered.version.hub_version, window=VersionWindowView(floor=registered.version.floor, ceiling=registered.version.ceiling), unenforceable_gates=runners_api.unenforceable_views(request.gates, executors.executors_by_node_name() if request.gates else {}))",
         ),
     },
@@ -219,7 +219,7 @@ for op, models in _MODELS.items():
     REVIEWED[op] |= models
 
 _RUNNER_AUTH = {
-    ("blizzard.hub.api.auth.RunnerAuth.demand", expression)
+    ("winter_fleet.hub.api.auth.RunnerAuth.demand", expression)
     for expression in (
         "ProblemHTTPException(problems.authentication_revoked_problem)",
         "ProblemHTTPException(problem)",

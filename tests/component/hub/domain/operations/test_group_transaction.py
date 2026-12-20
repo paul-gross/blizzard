@@ -5,12 +5,12 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.hub.domain.chunk.model import Chunk, WorkRef
-from blizzard.hub.domain.operations.queue import GroupService
-from blizzard.hub.store.transactions import HubTransactions
 from tests.support.chunk_stores import build_chunk_stores
 from tests.support.scaffolding import hub_store_connections, migrate_to, seed_chunk_record, seed_graph
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.hub.domain.chunk.model import Chunk, WorkRef
+from winter_fleet.hub.domain.operations.queue import GroupService
+from winter_fleet.hub.store.transactions import HubTransactions
 
 
 def test_group_returns_joined_survivor_and_rolls_back_on_fold_failure(

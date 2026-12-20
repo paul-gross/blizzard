@@ -7,9 +7,9 @@ from datetime import UTC, datetime, timedelta
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 from opentelemetry.trace import StatusCode
 
-from blizzard.foundation.trace_export.internal.otlp import OtlpTraceExporter
-from blizzard.foundation.trace_ids import DerivedContext, SpanRole, StepKey
-from blizzard.foundation.trace_spans import FinishedSpan, SpanEvent, SpanLink, SpanStatus
+from winter_fleet.foundation.trace_export.internal.otlp import OtlpTraceExporter
+from winter_fleet.foundation.trace_ids import DerivedContext, SpanRole, StepKey
+from winter_fleet.foundation.trace_spans import FinishedSpan, SpanEvent, SpanLink, SpanStatus
 
 _KEY = StepKey.attempt("ch_1", 2)
 _PREVIOUS = StepKey.attempt("ch_1", 1)

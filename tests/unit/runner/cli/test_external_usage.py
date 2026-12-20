@@ -1,4 +1,4 @@
-"""``blizzard runner external-usage probe`` — the diagnostic CLI's SLUG argument.
+"""``winter-fleet runner external-usage probe`` — the diagnostic CLI's SLUG argument.
 
 SLUG is optional, defaulting to the legacy ``anthropic`` declaration every scaffolded runner
 still carries, so every pre-existing invocation with no positional argument keeps working."""
@@ -13,11 +13,11 @@ import httpx2
 import pytest
 from click.testing import CliRunner, Result
 
-from blizzard.cli.main import blizzard
-from blizzard.foundation.subscription_miss import SampleMissReason
-from blizzard.runner.host_layout import HOST_CONFIG_FILENAME
 from tests.support.runner_init_fakes import init_runner
 from tests.support.worker_http import Bound, bind_transport
+from winter_fleet.cli.main import blizzard
+from winter_fleet.foundation.subscription_miss import SampleMissReason
+from winter_fleet.runner.host_layout import HOST_CONFIG_FILENAME
 
 
 def _runtime(tmp_path: Path) -> Path:

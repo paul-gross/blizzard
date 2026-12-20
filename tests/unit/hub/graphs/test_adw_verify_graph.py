@@ -1,6 +1,6 @@
 """The packaged advanced-development-workflow verify node's scoped exceptions."""
 
-from blizzard.hub.graphs import PACKAGED
+from winter_fleet.hub.graphs import PACKAGED
 
 
 def test_verify_preserves_results_and_scopes_revisits() -> None:

@@ -8,13 +8,14 @@ from datetime import UTC, datetime
 
 import pytest
 
-from blizzard.foundation.artifacts import ArtifactKind
-from blizzard.foundation.ids import Id, IdPrefix
-from blizzard.foundation.node_steps import Executor, JudgedBy, SessionMode
-from blizzard.hub.domain.artifact.model import StoredArtifact
-from blizzard.hub.domain.chunk.model import Chunk, WorkRef
-from blizzard.hub.domain.garden.formats import DeferredReviewEntry
-from blizzard.hub.domain.garden.review.materialize import (
+from tests.support.garden_artifacts import deferred_entry
+from winter_fleet.foundation.artifacts import ArtifactKind
+from winter_fleet.foundation.ids import Id, IdPrefix
+from winter_fleet.foundation.node_steps import Executor, JudgedBy, SessionMode
+from winter_fleet.hub.domain.artifact.model import StoredArtifact
+from winter_fleet.hub.domain.chunk.model import Chunk, WorkRef
+from winter_fleet.hub.domain.garden.formats import DeferredReviewEntry
+from winter_fleet.hub.domain.garden.review.materialize import (
     NewReviewFinding,
     NewReviewFindingFact,
     ReviewFindingsOutcome,
@@ -22,13 +23,12 @@ from blizzard.hub.domain.garden.review.materialize import (
     review_replay_outcome,
     review_scope_description,
 )
-from blizzard.hub.domain.garden.review.validation import (
+from winter_fleet.hub.domain.garden.review.validation import (
     ReviewFindingsRejected,
     ValidatedReviewFindings,
     require_review_delta,
 )
-from blizzard.hub.domain.graph.model import Node
-from tests.support.garden_artifacts import deferred_entry
+from winter_fleet.hub.domain.graph.model import Node
 
 _AT = datetime(2026, 7, 16, 12, 0, tzinfo=UTC)
 _CHUNK = Chunk(chunk_id="ch_9", graph_id="gr_1", work_refs=[WorkRef(source="default", ref="1")], minted_at=_AT)

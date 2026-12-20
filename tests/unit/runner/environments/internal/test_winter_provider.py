@@ -10,15 +10,15 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.runner.environments.internal.winter_provider import WinterWorkspaceProvider
-from blizzard.runner.environments.provider import (
+from tests.support.winter_provider_fakes import FakeGit, FakeWinter
+from winter_fleet.runner.environments.internal.winter_provider import WinterWorkspaceProvider
+from winter_fleet.runner.environments.provider import (
     EnvironmentPreparationError,
     TargetBranchMissingError,
     TargetUnmatchedError,
     WorkspaceAcquisitionError,
     WorktreeTarget,
 )
-from tests.support.winter_provider_fakes import FakeGit, FakeWinter
 
 
 def _provider(root: str, pool: Sequence[str]) -> WinterWorkspaceProvider:

@@ -27,7 +27,7 @@ def test_test_tree_scan_excludes_only_root_runtime_output(tmp_path: Path) -> Non
 
 
 def test_undeclared_read_is_rejected_until_its_path_is_copied() -> None:
-    unlisted = Path("src/blizzard/static/README.md")
+    unlisted = Path("src/winter_fleet/static/README.md")
     assert (repo_root() / unlisted).is_file()
     with pytest.raises(AssertionError, match="Unlisted repo-file read"):
         (repo_root() / unlisted).read_text()
@@ -44,7 +44,7 @@ def test_mutmut_copy_parents_exist_without_copying_repo_roots(tmp_path: Path) ->
 
 
 def test_subprocess_rejects_an_unlisted_repo_executable() -> None:
-    unlisted = repo_root() / "src/blizzard/static/README.md"
+    unlisted = repo_root() / "src/winter_fleet/static/README.md"
     with pytest.raises(AssertionError, match="Unlisted repo-file read"):
         subprocess.run([str(unlisted)], check=False)
     result = subprocess.run([str(repo_root() / "scripts/image-tags.sh"), "v1.2.3"], capture_output=True, text=True)
@@ -61,7 +61,7 @@ def test_python_script_outside_source_and_tests_needs_the_copy_inventory() -> No
 def test_relative_os_open_checks_the_copy_inventory(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.chdir(repo_root())
     with pytest.raises(AssertionError, match="Unlisted repo-file read"):
-        os.open("src/blizzard/static/README.md", os.O_RDONLY)
+        os.open("src/winter_fleet/static/README.md", os.O_RDONLY)
     fd = os.open("openapi/hub.openapi.json", os.O_RDONLY)
     os.close(fd)
 
@@ -69,7 +69,7 @@ def test_relative_os_open_checks_the_copy_inventory(monkeypatch: pytest.MonkeyPa
 def test_shell_command_checks_repo_file_arguments(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.chdir(repo_root())
     with pytest.raises(AssertionError, match="Unlisted repo-file read"):
-        subprocess.run("cat src/blizzard/static/README.md", shell=True, check=False)
+        subprocess.run("cat src/winter_fleet/static/README.md", shell=True, check=False)
     result = subprocess.run("cat openapi/hub.openapi.json", shell=True, check=False, capture_output=True)
     assert result.returncode == 0
 

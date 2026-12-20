@@ -10,12 +10,12 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from blizzard.foundation.credential_renewal import RenewalFailureReason, RenewalResult
-from blizzard.runner.config import DEFAULT_RUNNER_NAME, RunnerConfig, SubscriptionDeclaration
-from blizzard.runner.subscriptions.credential_renewer import RenewalOutcome
-from blizzard.runner.subscriptions.subscription_sampler import PROVIDER_ANTHROPIC, PROVIDER_OPENAI
 from tests.support.config_inputs import create_runner_app
 from tests.support.runner_fakes import SqlAlchemyRunnerStore, make_store
+from winter_fleet.foundation.credential_renewal import RenewalFailureReason, RenewalResult
+from winter_fleet.runner.config import DEFAULT_RUNNER_NAME, RunnerConfig, SubscriptionDeclaration
+from winter_fleet.runner.subscriptions.credential_renewer import RenewalOutcome
+from winter_fleet.runner.subscriptions.subscription_sampler import PROVIDER_ANTHROPIC, PROVIDER_OPENAI
 
 _NOW = datetime(2026, 9, 22, 12, 0, 0, tzinfo=UTC)
 

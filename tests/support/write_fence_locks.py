@@ -8,7 +8,6 @@ from typing import Any
 
 from sqlalchemy import Table
 
-from blizzard.hub.domain.kernel.transactions import LockedTransaction
 from tests.support.scaffolding import (
     HubHarness,
     chunk_rows,
@@ -19,6 +18,7 @@ from tests.support.scaffolding import (
     report_lease,
     with_test_lock_wait,
 )
+from winter_fleet.hub.domain.kernel.transactions import LockedTransaction
 
 _YAML = """
 name: default-delivery

@@ -16,32 +16,32 @@ from fastapi import FastAPI
 from sqlalchemy import StaticPool, create_engine, event
 from sqlalchemy.engine import Engine
 
-from blizzard.cli.config_inputs import packaged_flag_registry
-from blizzard.foundation.clock import IClock, SystemClock, resolve_clock
-from blizzard.foundation.config_keys import ConfigRegistry
-from blizzard.foundation.flags import FlagRegistry, Flags, resolve_flags
-from blizzard.foundation.store.engine import set_sqlite_pragmas
-from blizzard.foundation.store.migrations import MigrationRunner
-from blizzard.hub import app as hub_app
-from blizzard.hub import runtime as hub_runtime
-from blizzard.hub.cli import hub as hub_group
-from blizzard.hub.cli.local_collaborators import HubLocalCollaborators
-from blizzard.hub.cli.local_root import event_log_opener, stored_setting_keys_reader
-from blizzard.hub.config import HubConfig
-from blizzard.hub.domain.runners.version_window import VersionWindow
-from blizzard.runner import app as runner_app
-from blizzard.runner import runtime as runner_runtime
-from blizzard.runner.config import RunnerConfig
-from blizzard.runner.harness.binding_selection import BindingSelection, IVersionProbe, select_bindings
-from blizzard.runner.harness.wiring import harness_families
-from blizzard.runner.host_config import HostConfig
-from blizzard.runner.host_file import write_scaffold
-from blizzard.runner.host_layout import HostLayout
-from blizzard.runner.loop.mode import LoopMode
-from blizzard.runner.store.runner_bound import RunnerStoreBinding
-from blizzard.runner.store.schema import metadata as runner_metadata
 from tests.support.registry_overrides import replacing, replacing_per_runner
 from tests.support.runner_fakes import SqlAlchemyRunnerStore
+from winter_fleet.cli.config_inputs import packaged_flag_registry
+from winter_fleet.foundation.clock import IClock, SystemClock, resolve_clock
+from winter_fleet.foundation.config_keys import ConfigRegistry
+from winter_fleet.foundation.flags import FlagRegistry, Flags, resolve_flags
+from winter_fleet.foundation.store.engine import set_sqlite_pragmas
+from winter_fleet.foundation.store.migrations import MigrationRunner
+from winter_fleet.hub import app as hub_app
+from winter_fleet.hub import runtime as hub_runtime
+from winter_fleet.hub.cli import hub as hub_group
+from winter_fleet.hub.cli.local_collaborators import HubLocalCollaborators
+from winter_fleet.hub.cli.local_root import event_log_opener, stored_setting_keys_reader
+from winter_fleet.hub.config import HubConfig
+from winter_fleet.hub.domain.runners.version_window import VersionWindow
+from winter_fleet.runner import app as runner_app
+from winter_fleet.runner import runtime as runner_runtime
+from winter_fleet.runner.config import RunnerConfig
+from winter_fleet.runner.harness.binding_selection import BindingSelection, IVersionProbe, select_bindings
+from winter_fleet.runner.harness.wiring import harness_families
+from winter_fleet.runner.host_config import HostConfig
+from winter_fleet.runner.host_file import write_scaffold
+from winter_fleet.runner.host_layout import HostLayout
+from winter_fleet.runner.loop.mode import LoopMode
+from winter_fleet.runner.store.runner_bound import RunnerStoreBinding
+from winter_fleet.runner.store.schema import metadata as runner_metadata
 
 #: The registry packaged with the wheel, as every root reads it.
 FLAG_REGISTRY: Final = packaged_flag_registry()
@@ -141,7 +141,7 @@ def hub_runtime_of(root: Path, *, allow_external_db: bool = False) -> hub_runtim
 
 
 def init_hub(root: Path, *, allow_external_db: bool = False) -> HubConfig:
-    """:func:`blizzard.hub.runtime.init_environment` with the suite's inputs."""
+    """:func:`winter_fleet.hub.runtime.init_environment` with the suite's inputs."""
     inputs = hub_local_inputs()
     return hub_runtime.init_environment(
         root,
@@ -156,7 +156,7 @@ def init_hub(root: Path, *, allow_external_db: bool = False) -> HubConfig:
 
 
 def migrate_hub(root: Path, *, down: str | None = None, allow_external_db: bool = False) -> None:
-    """:func:`blizzard.hub.runtime.migrate` with the suite's inputs."""
+    """:func:`winter_fleet.hub.runtime.migrate` with the suite's inputs."""
     inputs = hub_local_inputs()
     hub_runtime.migrate(
         root,
@@ -226,7 +226,7 @@ def init_host(
     versions: IVersionProbe | None = None,
     db_url: str | None = None,
 ) -> HostConfig:
-    """:func:`blizzard.runner.runtime.init_environment` with the suite's inputs; ``versions`` is what the runners'
+    """:func:`winter_fleet.runner.runtime.init_environment` with the suite's inputs; ``versions`` is what the runners'
     binaries report. ``db_url`` puts the host's store there, in a host file scaffolded ahead of ``init``."""
     if db_url is not None:
         layout = HostLayout(root.resolve())
@@ -236,12 +236,12 @@ def init_host(
 
 
 def migrate_host(root: Path, *, down: str | None = None) -> None:
-    """:func:`blizzard.runner.runtime.migrate` with the suite's inputs."""
+    """:func:`winter_fleet.runner.runtime.migrate` with the suite's inputs."""
     host_runtime_of(root).migrate(down=down)
 
 
 def create_hub_app(config: HubConfig, **kwargs: Any) -> FastAPI:
-    """:func:`blizzard.hub.app.create_app`."""
+    """:func:`winter_fleet.hub.app.create_app`."""
     return hub_app.create_app(config, **kwargs)
 
 
@@ -253,7 +253,7 @@ def create_runner_app(
     runner_services: Mapping[Any, Mapping[str, object]] | None = None,
     **kwargs: Any,
 ) -> FastAPI:
-    """:func:`blizzard.runner.app.create_app`, its flags the packaged defaults unless ``flags`` is given, its stores
+    """:func:`winter_fleet.runner.app.create_app`, its flags the packaged defaults unless ``flags`` is given, its stores
     over ``store``'s engine — over :func:`in_memory_runner_engine` when handed no ``store``, ``engine`` or
     ``host_resolver`` — each runner's bound as ``store`` is if bound, each of ``services`` replacing the
     registration of the key it is mapped from in the host-free graph, and each of ``runner_services`` replacing it
@@ -284,27 +284,27 @@ def in_memory_runner_engine() -> Engine:
 
 
 def export_hub_app() -> FastAPI:
-    """:func:`blizzard.hub.app.create_app_for_export` over the packaged registry."""
+    """:func:`winter_fleet.hub.app.create_app_for_export` over the packaged registry."""
     return hub_app.create_app_for_export(FLAG_REGISTRY)
 
 
 def export_runner_app() -> FastAPI:
-    """:func:`blizzard.runner.app.create_app_for_export` over the packaged registry."""
+    """:func:`winter_fleet.runner.app.create_app_for_export` over the packaged registry."""
     return runner_app.create_app_for_export(FLAG_REGISTRY)
 
 
 def build_hosted_hub_app(config: HubConfig, **kwargs: Any) -> FastAPI:
-    """:func:`blizzard.hub.app.build_hosted_app`, its version window the packaged one unless ``version_window`` is
+    """:func:`winter_fleet.hub.app.build_hosted_app`, its version window the packaged one unless ``version_window`` is
     given."""
     kwargs.setdefault("version_window", VERSION_WINDOW)
     kwargs.setdefault("environ", os.environ)
     kwargs.setdefault("clock", resolve_clock(os.environ))
     from contextlib import ExitStack
 
-    from blizzard import __version__
-    from blizzard.foundation.platform_tracing.handle import build_platform_tracing
-    from blizzard.hub.composition import open_hub_store
-    from blizzard.hub.domain.observability.tracing.attributes import (
+    from winter_fleet import __version__
+    from winter_fleet.foundation.platform_tracing.handle import build_platform_tracing
+    from winter_fleet.hub.composition import open_hub_store
+    from winter_fleet.hub.domain.observability.tracing.attributes import (
         PLATFORM_INSTRUMENTATION_SCOPE,
         PLATFORM_INSTRUMENTATION_SCOPE_VERSION,
         resource_attributes,

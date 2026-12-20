@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import inspect
 
-from blizzard.runner.process.child_processes import IChildProcesses
+from winter_fleet.runner.process.child_processes import IChildProcesses
 
 
 def test_the_launch_seams_run_to_completion_entry_requires_a_timeout() -> None:

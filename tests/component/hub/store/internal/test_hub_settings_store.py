@@ -8,12 +8,6 @@ from pathlib import Path
 import pytest
 import sqlalchemy as sa
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.settings_record.refusals import SettingsInvalid, SettingsRevisionConflict
-from blizzard.foundation.settings_record.vocabulary import Change, Entry, FieldChange
-from blizzard.hub.settings.reader import HubSettingsReader
-from blizzard.hub.store.internal.hub_settings_store import HubSettingsStore
-from blizzard.hub.store.schema import hub_setting_changes
 from tests.support.scaffolding import (
     capture_statements,
     count_queries,
@@ -21,6 +15,12 @@ from tests.support.scaffolding import (
     hub_level_connections,
     migrate_to,
 )
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.settings_record.refusals import SettingsInvalid, SettingsRevisionConflict
+from winter_fleet.foundation.settings_record.vocabulary import Change, Entry, FieldChange
+from winter_fleet.hub.settings.reader import HubSettingsReader
+from winter_fleet.hub.store.internal.hub_settings_store import HubSettingsStore
+from winter_fleet.hub.store.schema import hub_setting_changes
 
 
 def test_admin_reads_use_one_query_with_entries_and_paginated_history(tmp_path: Path) -> None:
@@ -122,9 +122,9 @@ def test_failure_during_audit_rolls_back_revision_and_entries(tmp_path: Path) ->
 
 
 def test_seed_only_absent_preserves_tombstone_and_atomic_values(tmp_path: Path) -> None:
-    from blizzard.foundation.flags import FlagRegistry
-    from blizzard.hub.config_keys import HUB_REGISTRY
-    from blizzard.hub.settings.footing import HubSettingsFooting, setting_keys
+    from winter_fleet.foundation.flags import FlagRegistry
+    from winter_fleet.hub.config_keys import HUB_REGISTRY
+    from winter_fleet.hub.settings.footing import HubSettingsFooting, setting_keys
 
     _, engine = migrate_to(tmp_path, "head")
     footing = HubSettingsFooting(tmp_path, None, None, False, FlagRegistry(), False, HUB_REGISTRY, {})
@@ -147,9 +147,9 @@ def test_seed_only_absent_preserves_tombstone_and_atomic_values(tmp_path: Path) 
 
 
 def test_seed_validates_all_missing_file_values_before_first_commit(tmp_path: Path) -> None:
-    from blizzard.foundation.flags import FlagRegistry
-    from blizzard.hub.config_keys import HUB_REGISTRY
-    from blizzard.hub.settings.footing import HubSettingsFooting, setting_keys
+    from winter_fleet.foundation.flags import FlagRegistry
+    from winter_fleet.hub.config_keys import HUB_REGISTRY
+    from winter_fleet.hub.settings.footing import HubSettingsFooting, setting_keys
 
     _, engine = migrate_to(tmp_path, "head")
     footing = HubSettingsFooting(tmp_path, None, None, False, FlagRegistry(), False, HUB_REGISTRY, {})
@@ -218,9 +218,9 @@ def test_nested_snapshot_values_cannot_be_mutated(tmp_path: Path) -> None:
 
 
 def test_complete_config_validation_refuses_bad_values_and_unknown_keys(tmp_path: Path) -> None:
-    from blizzard.foundation.flags import FlagRegistry
-    from blizzard.hub.config_keys import HUB_REGISTRY
-    from blizzard.hub.settings.footing import HubSettingsFooting
+    from winter_fleet.foundation.flags import FlagRegistry
+    from winter_fleet.hub.config_keys import HUB_REGISTRY
+    from winter_fleet.hub.settings.footing import HubSettingsFooting
 
     _, engine = migrate_to(tmp_path, "head")
     footing = HubSettingsFooting(tmp_path, None, None, False, FlagRegistry(), True, HUB_REGISTRY, {})
@@ -270,9 +270,9 @@ def test_two_concurrent_seeds_yield_one_entry_and_one_revision_per_key(tmp_path:
     from concurrent.futures import ThreadPoolExecutor
     from threading import Barrier
 
-    from blizzard.foundation.flags import FlagRegistry
-    from blizzard.hub.config_keys import HUB_REGISTRY
-    from blizzard.hub.settings.footing import HubSettingsFooting, setting_keys
+    from winter_fleet.foundation.flags import FlagRegistry
+    from winter_fleet.hub.config_keys import HUB_REGISTRY
+    from winter_fleet.hub.settings.footing import HubSettingsFooting, setting_keys
 
     _, engine = migrate_to(tmp_path, "head")
     footing = HubSettingsFooting(tmp_path, None, None, False, FlagRegistry(), False, HUB_REGISTRY, {})

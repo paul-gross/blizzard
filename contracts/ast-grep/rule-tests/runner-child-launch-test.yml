@@ -2,10 +2,10 @@ id: bzh:runner-child-launch
 valid:
   # Launching through the seam.
   - |
-    from blizzard.runner.process.child_processes import IChildProcesses, ShellCommand
+    from winter_fleet.runner.process.child_processes import IChildProcesses, ShellCommand
   # A module merely named like the library.
   - |
-    from blizzard.runner.lifecycle.judgement.internal import subprocess_check_runner
+    from winter_fleet.runner.lifecycle.judgement.internal import subprocess_check_runner
 invalid:
   - |
     import subprocess

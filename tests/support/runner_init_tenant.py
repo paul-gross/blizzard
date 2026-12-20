@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from blizzard.runner.hub.client import OperatorTenant
+from winter_fleet.runner.hub.client import OperatorTenant
 
 _ALPHA = OperatorTenant(tenant_id="ten_alpha", name="alpha")
 

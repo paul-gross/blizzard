@@ -6,20 +6,25 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from blizzard.hub.domain.projects.authoring import ProjectAuthoring
-from blizzard.hub.domain.projects.bulk_resolve import BulkProjectResolver, IBulkProjectLookup
-from blizzard.hub.domain.projects.color import ColorPick
-from blizzard.hub.domain.projects.links import IReadProjectLinks, IWriteProjectLinks
-from blizzard.hub.domain.projects.model import IReadProjectRepository, IWriteProjectRepository
-from blizzard.hub.domain.projects.order import IReadProjectPositions, IWriteProjectPositions
-from blizzard.hub.domain.projects.targets import ChunkTargetCapture, ChunkTargets, IReadChunkTargets, IWriteChunkTargets
-from blizzard.hub.open_tenants import OpenTenants
-from blizzard.hub.store.internal.chunk_targets_store import ChunkTargetsStore
-from blizzard.hub.store.internal.project_link_store import ProjectLinkStore
-from blizzard.hub.store.internal.project_position_store import ProjectPositionStore
-from blizzard.hub.store.internal.project_store import ProjectStore
-from blizzard.hub.tenancy import StoreScope
 from tests.support.scaffolding import HubHarness, add_tenant, build_hub, default_tenant
+from winter_fleet.hub.domain.projects.authoring import ProjectAuthoring
+from winter_fleet.hub.domain.projects.bulk_resolve import BulkProjectResolver, IBulkProjectLookup
+from winter_fleet.hub.domain.projects.color import ColorPick
+from winter_fleet.hub.domain.projects.links import IReadProjectLinks, IWriteProjectLinks
+from winter_fleet.hub.domain.projects.model import IReadProjectRepository, IWriteProjectRepository
+from winter_fleet.hub.domain.projects.order import IReadProjectPositions, IWriteProjectPositions
+from winter_fleet.hub.domain.projects.targets import (
+    ChunkTargetCapture,
+    ChunkTargets,
+    IReadChunkTargets,
+    IWriteChunkTargets,
+)
+from winter_fleet.hub.open_tenants import OpenTenants
+from winter_fleet.hub.store.internal.chunk_targets_store import ChunkTargetsStore
+from winter_fleet.hub.store.internal.project_link_store import ProjectLinkStore
+from winter_fleet.hub.store.internal.project_position_store import ProjectPositionStore
+from winter_fleet.hub.store.internal.project_store import ProjectStore
+from winter_fleet.hub.tenancy import StoreScope
 
 
 def _shared(hub: HubHarness, tenant: StoreScope) -> dict[str, list[object]]:

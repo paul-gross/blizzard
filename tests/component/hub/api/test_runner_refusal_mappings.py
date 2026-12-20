@@ -7,18 +7,18 @@ from fastapi import Depends, FastAPI
 from fastapi.testclient import TestClient
 from starlette.exceptions import HTTPException
 
-from blizzard.foundation.registry.interface import ServiceAbsent
-from blizzard.hub.api.problem_exceptions import problem_http_exception
-from blizzard.hub.api.resolution import refuse_absent_service
-from blizzard.hub.store.internal.graph_store import GraphStore
-from blizzard.hub.tenancy import STORE_UNAVAILABLE
-from blizzard.wire import problem
-from blizzard.wire import route as route_wire
-from blizzard.wire import runner as runner_wire
-from blizzard.wire.route import PinnedGraphMissingProblem
 from tests.support.hub_request_auth import bearer
 from tests.support.refusal_observation import RefusalObservation, refusal_mismatches
 from tests.support.scaffolding import build_hub, seed_runner
+from winter_fleet.foundation.registry.interface import ServiceAbsent
+from winter_fleet.hub.api.problem_exceptions import problem_http_exception
+from winter_fleet.hub.api.resolution import refuse_absent_service
+from winter_fleet.hub.store.internal.graph_store import GraphStore
+from winter_fleet.hub.tenancy import STORE_UNAVAILABLE
+from winter_fleet.wire import problem
+from winter_fleet.wire import route as route_wire
+from winter_fleet.wire import runner as runner_wire
+from winter_fleet.wire.route import PinnedGraphMissingProblem
 
 
 def test_runner_registry_refusals_and_declarations(tmp_path: Path) -> None:
@@ -75,7 +75,7 @@ def test_unwired_hub_dependency_is_scoped_to_runner_reach() -> None:
     assert response.headers["content-type"] == "application/problem+json"
     assert response.json()["type"] == problem.HUB_STORE_UNAVAILABLE
     assert response.json()["instance"] == "/api/fleet/identity"
-    assert response.json()["detail"] == "hub store not wired — start via `blizzard hub host`"
+    assert response.json()["detail"] == "hub store not wired — start via `winter-fleet hub host`"
     unrelated = client.get("/unrelated")
     assert unrelated.json() == {"detail": response.json()["detail"]}
     assert unrelated.headers["content-type"] == "application/json"

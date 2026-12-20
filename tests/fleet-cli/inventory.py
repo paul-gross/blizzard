@@ -10,8 +10,8 @@ from typing import Any
 
 import click
 
-from blizzard.cli.get_group import GET_ALIASES
-from blizzard.cli.main import blizzard
+from winter_fleet.cli.get_group import GET_ALIASES
+from winter_fleet.cli.main import blizzard
 
 HERE = Path(__file__).parent
 # Client-local Rust commands: in root help with no Click counterpart; tests/fleet-cli/context.py checks them.

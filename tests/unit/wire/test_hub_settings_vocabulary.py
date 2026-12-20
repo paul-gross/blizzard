@@ -3,12 +3,12 @@
 import pytest
 from pydantic import ValidationError
 
-from blizzard.foundation.config_keys import Lifetime
-from blizzard.foundation.unrecognized import Unrecognized
-from blizzard.hub.config import ConfigError
-from blizzard.hub.settings.footing import validate_document_values
-from blizzard.wire.config import ConfigApplyOutcome
-from blizzard.wire.hub_settings import SETTINGS_EXPORT_ADAPTER, HubSettingRow, HubSettingsChange
+from winter_fleet.foundation.config_keys import Lifetime
+from winter_fleet.foundation.unrecognized import Unrecognized
+from winter_fleet.hub.config import ConfigError
+from winter_fleet.hub.settings.footing import validate_document_values
+from winter_fleet.wire.config import ConfigApplyOutcome
+from winter_fleet.wire.hub_settings import SETTINGS_EXPORT_ADAPTER, HubSettingRow, HubSettingsChange
 
 
 def test_shared_document_graph_is_linear_and_still_checks_cycles_and_nonfinite_values() -> None:

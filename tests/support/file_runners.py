@@ -7,11 +7,11 @@ from __future__ import annotations
 from dataclasses import replace
 from pathlib import Path
 
-from blizzard.runner.host_config import SCAFFOLD_SUBSCRIPTION, runner_toml, scaffold_runner
-from blizzard.runner.host_file import append_runner
-from blizzard.runner.hub.client import IHostRunnerAdder, IssuedIdentity
 from tests.support.config_inputs import load_host_config
 from tests.support.hub_tokens import seal_runner_token
+from winter_fleet.runner.host_config import SCAFFOLD_SUBSCRIPTION, runner_toml, scaffold_runner
+from winter_fleet.runner.host_file import append_runner
+from winter_fleet.runner.hub.client import IHostRunnerAdder, IssuedIdentity
 
 
 def add_file_runner(hub: IHostRunnerAdder, root: Path, name: str, *, project: str = "default") -> str:

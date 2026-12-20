@@ -6,9 +6,9 @@ from __future__ import annotations
 
 import click
 
-from blizzard.cli.collaborators import CliCollaborators
-from blizzard.cli.operator_trace import OperatorGroup
-from blizzard.runner.cli.worker_call import WorkerSession
+from winter_fleet.cli.collaborators import CliCollaborators
+from winter_fleet.cli.operator_trace import OperatorGroup
+from winter_fleet.runner.cli.worker_call import WorkerSession
 
 
 class RunnerGroup(OperatorGroup):

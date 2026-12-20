@@ -8,13 +8,13 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.runner.config import DEFAULT_RUNNER_NAME, SCAFFOLD_PROJECTS, ProjectBinding
-from blizzard.runner.host_config import BuiltRunner, HostConfig, HostConfigError
-from blizzard.runner.hosting.model import HaltedRunner
 from tests.support import harness_sections
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import write_minimal_host
 from tests.support.hub_tokens import projected_holding
+from winter_fleet.runner.config import DEFAULT_RUNNER_NAME, SCAFFOLD_PROJECTS, ProjectBinding
+from winter_fleet.runner.host_config import BuiltRunner, HostConfig, HostConfigError
+from winter_fleet.runner.hosting.model import HaltedRunner
 
 _TOKEN = "tok"
 

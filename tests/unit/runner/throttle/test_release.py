@@ -12,10 +12,14 @@ from datetime import UTC, datetime
 import httpx2
 import pytest
 
-from blizzard.runner.hub.client import HubClientError
-from blizzard.runner.hub.internal.http_hub import HttpHubClient
-from blizzard.runner.throttle.pause import USAGE_LIMIT_PARK_CAUSE, PausePark
-from blizzard.runner.throttle.release import (
+from tests.support.runner_fakes import (
+    FakeHub,
+    ReleaseCall,
+)
+from winter_fleet.runner.hub.client import HubClientError
+from winter_fleet.runner.hub.internal.http_hub import HttpHubClient
+from winter_fleet.runner.throttle.pause import USAGE_LIMIT_PARK_CAUSE, PausePark
+from winter_fleet.runner.throttle.release import (
     Release,
     ReleaseReason,
     ReleaseRefusals,
@@ -23,14 +27,10 @@ from blizzard.runner.throttle.release import (
     releases_on_decline,
     releases_usage_limited,
 )
-from blizzard.runner.throttle.settings import HoldOrRelease, ThrottleSettings
-from blizzard.wire.chunk import CHUNK_NOT_FOUND
-from blizzard.wire.release import RELEASE_REFUSAL
-from blizzard.wire.route import ROUTE_NOT_HELD
-from tests.support.runner_fakes import (
-    FakeHub,
-    ReleaseCall,
-)
+from winter_fleet.runner.throttle.settings import HoldOrRelease, ThrottleSettings
+from winter_fleet.wire.chunk import CHUNK_NOT_FOUND
+from winter_fleet.wire.release import RELEASE_REFUSAL
+from winter_fleet.wire.route import ROUTE_NOT_HELD
 
 _NOW = datetime(2026, 10, 1, 12, 0, tzinfo=UTC)
 _ON_DECLINE = ThrottleSettings(on_decline=HoldOrRelease.RELEASE)

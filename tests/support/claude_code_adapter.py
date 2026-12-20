@@ -10,11 +10,11 @@ from __future__ import annotations
 from concurrent.futures import Executor
 from typing import Any
 
-from blizzard.runner.harness.claude_code.adapter import ClaudeCodeAdapter
-from blizzard.runner.harness.internal.process_launcher import ProcessLauncher
-from blizzard.runner.process.child_env import AllowlistedEnv
 from tests.support.child_launch import CHILDREN, version_probe
 from tests.support.runner_fakes import FakeProbe
+from winter_fleet.runner.harness.claude_code.adapter import ClaudeCodeAdapter
+from winter_fleet.runner.harness.internal.process_launcher import ProcessLauncher
+from winter_fleet.runner.process.child_env import AllowlistedEnv
 
 
 def adapter(spawn_executor: Executor, **kwargs: Any) -> ClaudeCodeAdapter:

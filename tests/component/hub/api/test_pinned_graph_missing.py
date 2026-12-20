@@ -2,14 +2,14 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
-from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
-from blizzard.hub.domain.chunk.ports.route import IReadChunkRouteRepository
-from blizzard.hub.domain.graph.model import Graph, IReadGraphRepository
-from blizzard.wire.route import PinnedGraphMissingProblem
 from tests.support.hub_request_auth import bearer
 from tests.support.refusal_observation import RefusalObservation, refusal_mismatches, unobserved_variants
 from tests.support.scaffolding import build_hub, ingest, seed_runner
+from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
+from winter_fleet.hub.domain.chunk.ports.record import IReadChunkRecordRepository
+from winter_fleet.hub.domain.chunk.ports.route import IReadChunkRouteRepository
+from winter_fleet.hub.domain.graph.model import Graph, IReadGraphRepository
+from winter_fleet.wire.route import PinnedGraphMissingProblem
 
 
 @pytest.mark.parametrize("operation", ["hub-advance", "completions", "decisions"])

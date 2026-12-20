@@ -15,14 +15,14 @@ import pytest
 import sqlalchemy as sa
 from sqlalchemy import create_engine
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.hub.domain.graph.authoring import Reification
-from blizzard.hub.domain.graph.model import GraphArtifact, GraphDoc, GraphParseError
-from blizzard.hub.domain.graph.validation import Validator
-from blizzard.hub.store.internal.graph_store import GraphStore
-from blizzard.hub.store.schema import metadata, tenants
-from blizzard.hub.tenancy import TenantId
 from tests.support.scaffolding import TEST_CATALOGUE, scoped_connections
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.hub.domain.graph.authoring import Reification
+from winter_fleet.hub.domain.graph.model import GraphArtifact, GraphDoc, GraphParseError
+from winter_fleet.hub.domain.graph.validation import Validator
+from winter_fleet.hub.store.internal.graph_store import GraphStore
+from winter_fleet.hub.store.schema import metadata, tenants
+from winter_fleet.hub.tenancy import TenantId
 
 
 def _doc(*, artifacts: dict[str, Any] | None = None, produces: list[Any] | None = None) -> dict[str, Any]:

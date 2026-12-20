@@ -7,21 +7,6 @@ from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 
-from blizzard.foundation.chunk_status import ChunkStatus
-from blizzard.foundation.fact_kinds import RUNNER_LOCALLY_PAUSED, RUNNER_LOCALLY_RESUMED
-from blizzard.foundation.node_steps import ApplyOutcome, SessionMode
-from blizzard.runner.harness.adapter import WorkerHandle
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.hub.node_steps import completion_submission
-from blizzard.runner.hub.outbound import COMPLETION_KIND
-from blizzard.runner.leases.model import NewLease
-from blizzard.runner.lifecycle.resume_intents import ResumeIntents
-from blizzard.runner.loop.context import LoopContext
-from blizzard.runner.loop.steps import Advance, Pull, Reap, Resume
-from blizzard.runner.loop.tick import tick
-from blizzard.runner.node_steps.chunk_state import ChunkPause, ChunkState
-from blizzard.runner.node_steps.submissions import ApplyReply, Completion
 from tests.support.runner_fakes import (
     FakeHarness,
     FakeHub,
@@ -35,6 +20,21 @@ from tests.support.runner_fakes import (
 )
 from tests.support.runner_mint import new_mint
 from tests.support.takeover_unit import record_ask_in_unit, record_local_pause_in_unit, record_takeover_in_unit
+from winter_fleet.foundation.chunk_status import ChunkStatus
+from winter_fleet.foundation.fact_kinds import RUNNER_LOCALLY_PAUSED, RUNNER_LOCALLY_RESUMED
+from winter_fleet.foundation.node_steps import ApplyOutcome, SessionMode
+from winter_fleet.runner.harness.adapter import WorkerHandle
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.hub.node_steps import completion_submission
+from winter_fleet.runner.hub.outbound import COMPLETION_KIND
+from winter_fleet.runner.leases.model import NewLease
+from winter_fleet.runner.lifecycle.resume_intents import ResumeIntents
+from winter_fleet.runner.loop.context import LoopContext
+from winter_fleet.runner.loop.steps import Advance, Pull, Reap, Resume
+from winter_fleet.runner.loop.tick import tick
+from winter_fleet.runner.node_steps.chunk_state import ChunkPause, ChunkState
+from winter_fleet.runner.node_steps.submissions import ApplyReply, Completion
 
 _NOW = datetime(2026, 7, 13, 12, 0, 0, tzinfo=UTC)
 _HANDLE = WorkerHandle(session_id="sess-a", pid=100, process_start_time="start-100", pgid=100)

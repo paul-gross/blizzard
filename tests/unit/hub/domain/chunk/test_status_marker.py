@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-from blizzard.foundation.chunk_status import ChunkStatus
-from blizzard.hub.domain.chunk.status_marker import WorkStatusMarker
+from winter_fleet.foundation.chunk_status import ChunkStatus
+from winter_fleet.hub.domain.chunk.status_marker import WorkStatusMarker
 
 
 def test_marker_of_is_exhaustive_over_chunk_status() -> None:

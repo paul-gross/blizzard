@@ -13,18 +13,18 @@ import httpx2
 import pytest
 import sqlalchemy as sa
 
-from blizzard.foundation.trace_export.config import TracingConfig
-from blizzard.foundation.trace_export.settings import TracingSettings
-from blizzard.foundation.trace_spans import FinishedSpan
-from blizzard.hub.cli import hub as hub_group
-from blizzard.hub.store import schema
-from blizzard.wire.traces import TRACE_REPLAY_FAILED, TraceReplayFailure
 from tests.support.hub_event_rows import hub_event_rows
 from tests.support.refusal_observation import declared_refusal_mismatches
 from tests.support.scaffolding import HubHarness, InMemoryTraceExporter, hub_scoped
 from tests.support.trace_export_world import closed_pair, trace_export_sweep
 from tests.support.trace_hub import trace_hub
 from tests.support.worker_http import Bound, bind_stubs
+from winter_fleet.foundation.trace_export.config import TracingConfig
+from winter_fleet.foundation.trace_export.settings import TracingSettings
+from winter_fleet.foundation.trace_spans import FinishedSpan
+from winter_fleet.hub.cli import hub as hub_group
+from winter_fleet.hub.store import schema
+from winter_fleet.wire.traces import TRACE_REPLAY_FAILED, TraceReplayFailure
 
 _T0 = datetime(2026, 7, 13, tzinfo=UTC)
 _CONFIG = TracingConfig(settle_seconds=0, sweep_seconds=60, max_lag_seconds=3600, replay_max_window=3600)

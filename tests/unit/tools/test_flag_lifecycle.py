@@ -5,10 +5,10 @@ from __future__ import annotations
 import pytest
 import yaml
 
-from blizzard.foundation.flags.registry import FlagRegistry
-from blizzard.tools.compat.releases import parse_release
-from blizzard.tools.flag_lifecycle_domain import Mode, Snapshot, derive
 from tests.support.repo_files import repo_root
+from winter_fleet.foundation.flags.registry import FlagRegistry
+from winter_fleet.tools.compat.releases import parse_release
+from winter_fleet.tools.flag_lifecycle_domain import Mode, Snapshot, derive
 
 
 def registry(*, on: bool | None = None, retired: bool = False) -> FlagRegistry:
@@ -135,4 +135,4 @@ def test_workflow_flag_gate() -> None:
     }
     assert './scripts/release-cut-in-range.sh "$BASE_SHA" "$HEAD_SHA"' in detect
     assert 'mode="cut"; else mode="pr"' in detect
-    assert run.strip() == 'uv run blizzard-flag-lifecycle "$mode" --base "$BASE_SHA"'
+    assert run.strip() == 'uv run winter-fleet-flag-lifecycle "$mode" --base "$BASE_SHA"'

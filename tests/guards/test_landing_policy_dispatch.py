@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-_DELIVERY = Path(__file__).parents[2] / "src/blizzard/hub/delivery"
+_DELIVERY = Path(__file__).parents[2] / "src/winter_fleet/hub/delivery"
 _OWNERS = {Path("actions/landing/policy.py"), Path("actions/landing/park.py")}
 
 
@@ -23,9 +23,9 @@ def _violations(path: Path, source: str) -> list[str]:
                     modules[alias.asname] = alias.name
         elif isinstance(node, ast.ImportFrom):
             for alias in node.names:
-                if node.module == "blizzard.foundation.landing_policy" and alias.name == "LandingPolicy":
+                if node.module == "winter_fleet.foundation.landing_policy" and alias.name == "LandingPolicy":
                     policies.add(alias.asname or alias.name)
-                if node.module == "blizzard.hub.delivery.actions.landing.park" and alias.name == "Park":
+                if node.module == "winter_fleet.hub.delivery.actions.landing.park" and alias.name == "Park":
                     parks.add(alias.asname or alias.name)
 
     def qualified(node: ast.AST) -> str:
@@ -43,13 +43,13 @@ def _violations(path: Path, source: str) -> list[str]:
                 and node.attr == "PARK"
                 and (
                     qualified(node.value) in policies
-                    or qualified(node.value) == "blizzard.foundation.landing_policy.LandingPolicy"
+                    or qualified(node.value) == "winter_fleet.foundation.landing_policy.LandingPolicy"
                 )
             ):
                 failures.append(f"{path}:{node.lineno} LandingPolicy.PARK")
             if isinstance(node, ast.Call) and (
                 qualified(node.func) in parks
-                or qualified(node.func) == "blizzard.hub.delivery.actions.landing.park.Park"
+                or qualified(node.func) == "winter_fleet.hub.delivery.actions.landing.park.Park"
             ):
                 failures.append(f"{path}:{node.lineno} Park()")
         if path == Path("flow_turn.py") and isinstance(node, ast.Compare):
@@ -81,12 +81,12 @@ def test_delivery_has_no_policy_specific_dispatch() -> None:
         ("actions/land.py", "watcher = Park()", "Park()"),
         (
             "actions/land.py",
-            "from blizzard.foundation.landing_policy import LandingPolicy as LP\nheld = LP.PARK",
+            "from winter_fleet.foundation.landing_policy import LandingPolicy as LP\nheld = LP.PARK",
             "LandingPolicy.PARK",
         ),
         (
             "actions/land.py",
-            "from blizzard.hub.delivery.actions.landing.park import Park as Watch\nwatcher = Watch()",
+            "from winter_fleet.hub.delivery.actions.landing.park import Park as Watch\nwatcher = Watch()",
             "Park()",
         ),
         ("flow_turn.py", 'watch = spec.name == "land"', "spec.name comparison"),

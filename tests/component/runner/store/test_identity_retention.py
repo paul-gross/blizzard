@@ -3,19 +3,19 @@
 from datetime import UTC, datetime
 from pathlib import Path
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.runner_tokens import RunnerTokenRefusalReason
-from blizzard.runner.hosting.model import HUB, HostedRunnerOp
-from blizzard.runner.hosting.retirement import HubNoticedRetirement, RetirementNotices
-from blizzard.runner.hub.client import TokenRefusal
-from blizzard.runner.hub.identity import RunnerIdentity
-from blizzard.runner.hub.identity_service import RetiredRunnerWatch
-from blizzard.runner.store.internal.host_hosted_runner_store import HostHostedRunnerStore
-from blizzard.runner.store.internal.identity_store import RunnerIdentityStore
-from blizzard.runner.store.scoped import RunnerStoreConnections
 from tests.support.hosting_units import host_transactions
 from tests.support.runner_fakes import make_store, runner_store_errors
 from tests.support.runner_init_fakes import FakeTokenIdentityReader
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.runner_tokens import RunnerTokenRefusalReason
+from winter_fleet.runner.hosting.model import HUB, HostedRunnerOp
+from winter_fleet.runner.hosting.retirement import HubNoticedRetirement, RetirementNotices
+from winter_fleet.runner.hub.client import TokenRefusal
+from winter_fleet.runner.hub.identity import RunnerIdentity
+from winter_fleet.runner.hub.identity_service import RetiredRunnerWatch
+from winter_fleet.runner.store.internal.host_hosted_runner_store import HostHostedRunnerStore
+from winter_fleet.runner.store.internal.identity_store import RunnerIdentityStore
+from winter_fleet.runner.store.scoped import RunnerStoreConnections
 
 _NOW = datetime(2026, 11, 1, tzinfo=UTC)
 

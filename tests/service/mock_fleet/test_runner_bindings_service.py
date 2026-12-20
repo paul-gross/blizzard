@@ -6,14 +6,14 @@ from __future__ import annotations
 import httpx2
 import pytest
 
-from blizzard.wire.queue import QueuePeekRequest, QueuePeekResponse
-from blizzard.wire.runner import (
+from tests.support.mock_fleet import mock_hub, mock_hub_chunk_spec, require_mock_fleet, service_gate
+from winter_fleet.wire.queue import QueuePeekRequest, QueuePeekResponse
+from winter_fleet.wire.runner import (
     RunnerBinding,
     RunnerCapability,
     RunnerRegistrationRequest,
     RunnerRegistrationResponse,
 )
-from tests.support.mock_fleet import mock_hub, mock_hub_chunk_spec, require_mock_fleet, service_gate
 
 pytestmark = [pytest.mark.service, service_gate]
 

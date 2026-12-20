@@ -13,17 +13,6 @@ from pathlib import Path
 import pytest
 from httpx2 import Response
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.fact_kinds import REQUEUE_NOTED
-from blizzard.foundation.registry.internal.overrides import OverrideSet
-from blizzard.foundation.registry.internal.recording import RecordingRegistry
-from blizzard.runner.config import RunnerConfig
-from blizzard.runner.environments.recovery import BindingRelease
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.leases.model import NewLease
-from blizzard.runner.operator.requeue import RequeueService
-from blizzard.wire.requeue import CHUNK_NOT_REQUEUEABLE, REQUEUE_BLOCKED_BY_TAKEOVER
 from tests.support.config_inputs import create_runner_app
 from tests.support.registry_overrides import owned_ref
 from tests.support.runner_client import runner_client
@@ -31,6 +20,17 @@ from tests.support.runner_fakes import SqlAlchemyRunnerStore, make_store
 from tests.support.runner_mint import new_mint
 from tests.support.runner_units import bound_runner_id
 from tests.support.takeover_unit import connection_for_runner, record_takeover_in_unit
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.fact_kinds import REQUEUE_NOTED
+from winter_fleet.foundation.registry.internal.overrides import OverrideSet
+from winter_fleet.foundation.registry.internal.recording import RecordingRegistry
+from winter_fleet.runner.config import RunnerConfig
+from winter_fleet.runner.environments.recovery import BindingRelease
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.leases.model import NewLease
+from winter_fleet.runner.operator.requeue import RequeueService
+from winter_fleet.wire.requeue import CHUNK_NOT_REQUEUEABLE, REQUEUE_BLOCKED_BY_TAKEOVER
 
 _NOW = datetime(2026, 7, 17, 12, 0, 0, tzinfo=UTC)
 _LATER = datetime(2026, 7, 17, 13, 0, 0, tzinfo=UTC)  # strictly after the seeded lease's _NOW

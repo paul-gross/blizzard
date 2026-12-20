@@ -6,16 +6,16 @@ from collections.abc import Callable
 from dataclasses import dataclass, field, fields
 from typing import Unpack
 
-from blizzard.foundation.registry.scopes import OwnedChild
-from blizzard.runner.composition import (
+from tests.support.composed_host import remember_child
+from winter_fleet.foundation.registry.scopes import OwnedChild
+from winter_fleet.runner.composition import (
     HostProcess,
 )
-from blizzard.runner.host_config import BuiltRunner, HostConfig
-from blizzard.runner.host_root import StandaloneOptions, open_standalone
-from blizzard.runner.hosting.model import (
+from winter_fleet.runner.host_config import BuiltRunner, HostConfig
+from winter_fleet.runner.host_root import StandaloneOptions, open_standalone
+from winter_fleet.runner.hosting.model import (
     RunnerProcess,
 )
-from tests.support.composed_host import remember_child
 
 
 @dataclass(frozen=True, kw_only=True)

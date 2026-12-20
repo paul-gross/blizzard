@@ -13,18 +13,18 @@ from pathlib import Path
 
 from sqlalchemy import insert
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.migration_source import MigrationSource
-from blizzard.foundation.node_steps import Executor
-from blizzard.hub.api.chunk_views import ChunkHistoryView
-from blizzard.hub.api.graph_names import GraphNames
-from blizzard.hub.domain.chunk.model import ChunkFacts, MigrationFact, TransitionFact
-from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
-from blizzard.hub.domain.graph.authoring import Reification
-from blizzard.hub.domain.graph.model import Graph, GraphDoc, GraphSummary
-from blizzard.hub.domain.kernel.transactions import ReadTransaction
-from blizzard.hub.store import schema as s
 from tests.support.scaffolding import build_hub, stamp
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.migration_source import MigrationSource
+from winter_fleet.foundation.node_steps import Executor
+from winter_fleet.hub.api.chunk_views import ChunkHistoryView
+from winter_fleet.hub.api.graph_names import GraphNames
+from winter_fleet.hub.domain.chunk.model import ChunkFacts, MigrationFact, TransitionFact
+from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
+from winter_fleet.hub.domain.graph.authoring import Reification
+from winter_fleet.hub.domain.graph.model import Graph, GraphDoc, GraphSummary
+from winter_fleet.hub.domain.kernel.transactions import ReadTransaction
+from winter_fleet.hub.store import schema as s
 
 _T0 = datetime(2026, 1, 1, tzinfo=UTC)
 

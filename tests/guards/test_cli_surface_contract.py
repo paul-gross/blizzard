@@ -1,10 +1,10 @@
 """The CLI surface contract — golden corpus equality (unit tier, blizzard:cli-contract).
 
-``contracts/cli/`` pins every command node under both ``blizzard hub`` and ``blizzard
+``contracts/cli/`` pins every command node under ``winter-fleet``, ``blizzard hub`` and ``blizzard
 runner`` — its full path, help text, short help, and its parameters' spellings, kinds,
 types, and required/hidden flags, in declaration order. This is the CLI's own decomposing
 guard, ahead of the by-concept package split (blizzard#cli-by-concept): the live tree
-below is built the exact same way ``blizzard.tools.cli_surface`` builds it for
+below is built the exact same way ``winter_fleet.tools.cli_surface`` builds it for
 recording, so the two can only diverge when the rendered surface itself changes."""
 
 from __future__ import annotations
@@ -16,8 +16,10 @@ import click
 import pytest
 from typing_extensions import TypeIs
 
-from blizzard.tools.cli_surface import ROOTS, build
 from tests.support.repo_files import repo_root
+from winter_fleet.cli.main import services
+from winter_fleet.runner.cli import STOPPED_HOST_COMMANDS
+from winter_fleet.tools.cli_surface import ROOTS, SERVICES, build
 
 _CONTRACTS_DIR = repo_root() / "contracts" / "cli"
 
@@ -60,16 +62,19 @@ def _diff(path: str, live: object, committed: object) -> list[str]:
     return []
 
 
-@pytest.mark.parametrize("name,root", ROOTS, ids=[name for name, _ in ROOTS])
+_RECORDED = (*ROOTS, (SERVICES, services))
+
+
+@pytest.mark.parametrize("name,root", _RECORDED, ids=[name for name, _ in _RECORDED])
 def test_live_tree_matches_the_committed_surface_contract(name: str, root: click.Group) -> None:
     live = build(name, root)
     committed = _committed(name)
     offenders = _diff(name, live, committed)
     assert not offenders, "\n".join(
         [
-            f"the live `blizzard {name}` CLI surface has drifted from contracts/cli/{name}.json:",
+            f"the live `{name}` CLI surface has drifted from contracts/cli/{name}.json:",
             *offenders,
-            "regenerate with `uv run python -m blizzard.tools.cli_surface` and commit the result "
+            "regenerate with `uv run python -m winter_fleet.tools.cli_surface` and commit the result "
             "if the drift is intended.",
         ]
     )
@@ -86,6 +91,19 @@ def test_exactly_the_commands_winter_implements_are_deprecated(name: str, root: 
     """The parity ledger says which commands the native client carries; each is deprecated here and no local one is."""
     ledger = json.loads((repo_root() / "tests" / "fleet-cli" / f"{name}.json").read_text())
     assert _leaves(build(name, root)) == {path: row["state"] == "implemented" for path, row in ledger.items()}
+
+
+@pytest.mark.parametrize("name,root", ROOTS, ids=[name for name, _ in ROOTS])
+def test_winter_fleet_has_exactly_the_commands_the_client_lacks_and_the_stopped_ones(
+    name: str, root: click.Group
+) -> None:
+    """Between them, ``winter`` and ``winter-fleet`` have every old command, and nothing under ``winter-fleet`` is
+    deprecated."""
+    old = _leaves(build(name, root))
+    carried = _leaves(build(SERVICES, services)["commands"][name] | {"path": name})
+    stopped = STOPPED_HOST_COMMANDS if name == "runner" else frozenset[str]()
+    assert {path.removeprefix(f"{name} ") for path in carried} == {p for p, gone in old.items() if not gone} | stopped
+    assert not any(carried.values())
 
 
 def _replacements(group: click.Group, ctx: click.Context) -> list[str]:
@@ -117,7 +135,7 @@ def test_every_root_is_scanned() -> None:
 def test_login_and_logout_keep_session_service_off_the_recorded_surface() -> None:
     """``session_service`` reaches ``login``/``logout`` through ``ctx.params``, never as
     a declared click option: it is one of the verb's ``collaborators``, resolved rather than typed
-    (``src/blizzard/hub/cli/auth.py``)."""
+    (``src/winter_fleet/hub/cli/auth.py``)."""
     hub_tree = build("hub", dict(ROOTS)["hub"])
     for name in ("login", "logout"):
         param_names = {p["name"] for p in hub_tree["commands"][name]["params"]}

@@ -4,7 +4,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from blizzard.runner.harness.harness_set import (
+from winter_fleet.runner.harness.harness_set import (
     HarnessAssemblyInputs,
     HarnessAssemblyKey,
     HarnessSet,
@@ -12,8 +12,8 @@ from blizzard.runner.harness.harness_set import (
     JudgeInvocation,
     WorkerInvocation,
 )
-from blizzard.runner.harness.opencode.section import OpenCodeSection
-from blizzard.runner.harness.wiring import HarnessSections
+from winter_fleet.runner.harness.opencode.section import OpenCodeSection
+from winter_fleet.runner.harness.wiring import HarnessSections
 
 
 def test_only_last_key_is_cached_and_failed_build_does_not_replace_it() -> None:

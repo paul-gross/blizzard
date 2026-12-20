@@ -1,4 +1,4 @@
-"""``blizzard runner add`` and ``retire`` over a registered host directory: a runner added under the host's own
+"""``winter-fleet runner add`` and ``retire`` over a registered host directory: a runner added under the host's own
 credential into the store alone — through a running host's route, or a stopped host's store — and one retired at the
 hub before its ``retired`` fact is recorded; neither writes ``.env`` or the host file, and both are refused, reaching no
 hub, on a host holding no host token. A registered host's ``tick`` drives its runner as one the host reports for, and a
@@ -20,36 +20,7 @@ import sqlalchemy as sa
 import uvicorn
 from sqlalchemy.exc import OperationalError
 
-import blizzard.runner.loop_wiring as loop_wiring
-from blizzard.cli.main import blizzard
-from blizzard.foundation.clock import SystemClock
-from blizzard.foundation.runner_token_names import HOST_TOKEN_VARIABLE
-from blizzard.foundation.settings_record.vocabulary import Change
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.runner.app import build_hosted_app
-from blizzard.runner.cli.host_command_root import host_command_root
-from blizzard.runner.cli.store_guard import resolve_runner
-from blizzard.runner.config_table import ConfigError
-from blizzard.runner.environments.workspaces import WorkspaceEntry, WorkspaceRegistry
-from blizzard.runner.harness.adapter import WorkerHandle
-from blizzard.runner.host_config import HostConfig
-from blizzard.runner.host_layout import HostLayout, HostLock
-from blizzard.runner.host_settings_reader import HostSettingsReader
-from blizzard.runner.hosting.model import (
-    RunnerProcess,
-)
-from blizzard.runner.hosting.roster import HostRoster, HostRosterReader, IReadHostRoster
-from blizzard.runner.hub.client import ClaimRequest, HostRunnerRetireRefused, QueueEntry, RouteClaimOutcome
-from blizzard.runner.hub.host_registration import HostRegistrationHolder
-from blizzard.runner.hub.sealed_tokens import StoredToken
-from blizzard.runner.hub.token_file import ENV_FILENAME
-from blizzard.runner.listeners import Listeners, Uds
-from blizzard.runner.loop.context import LoopContext
-from blizzard.runner.loop_wiring import LoopContextFactory
-from blizzard.runner.settings_reader import RunnerSettingsReader
-from blizzard.runner.store.schema import hosted_runner_facts, hosted_runners, lease_spawns
-from blizzard.runner.store.wiring import build_host_stores
-from blizzard.runner.stores import HostStores, RunnerStores
+import winter_fleet.runner.loop_wiring as loop_wiring
 from tests.support.child_launch import wait_for_exit
 from tests.support.composed_host import (
     build_host_process,
@@ -87,6 +58,35 @@ from tests.support.runner_fakes import (
 from tests.support.runner_init_fakes import FakeInitHub, init_runner
 from tests.support.runner_settings_store import runner_settings_store
 from tests.support.runner_units import host_settings_unit, runner_settings_unit
+from winter_fleet.cli.main import blizzard
+from winter_fleet.foundation.clock import SystemClock
+from winter_fleet.foundation.runner_token_names import HOST_TOKEN_VARIABLE
+from winter_fleet.foundation.settings_record.vocabulary import Change
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.runner.app import build_hosted_app
+from winter_fleet.runner.cli.host_command_root import host_command_root
+from winter_fleet.runner.cli.store_guard import resolve_runner
+from winter_fleet.runner.config_table import ConfigError
+from winter_fleet.runner.environments.workspaces import WorkspaceEntry, WorkspaceRegistry
+from winter_fleet.runner.harness.adapter import WorkerHandle
+from winter_fleet.runner.host_config import HostConfig
+from winter_fleet.runner.host_layout import HostLayout, HostLock
+from winter_fleet.runner.host_settings_reader import HostSettingsReader
+from winter_fleet.runner.hosting.model import (
+    RunnerProcess,
+)
+from winter_fleet.runner.hosting.roster import HostRoster, HostRosterReader, IReadHostRoster
+from winter_fleet.runner.hub.client import ClaimRequest, HostRunnerRetireRefused, QueueEntry, RouteClaimOutcome
+from winter_fleet.runner.hub.host_registration import HostRegistrationHolder
+from winter_fleet.runner.hub.sealed_tokens import StoredToken
+from winter_fleet.runner.hub.token_file import ENV_FILENAME
+from winter_fleet.runner.listeners import Listeners, Uds
+from winter_fleet.runner.loop.context import LoopContext
+from winter_fleet.runner.loop_wiring import LoopContextFactory
+from winter_fleet.runner.settings_reader import RunnerSettingsReader
+from winter_fleet.runner.store.schema import hosted_runner_facts, hosted_runners, lease_spawns
+from winter_fleet.runner.store.wiring import build_host_stores
+from winter_fleet.runner.stores import HostStores, RunnerStores
 
 pytestmark = pytest.mark.usefixtures("short_host_sockets")
 

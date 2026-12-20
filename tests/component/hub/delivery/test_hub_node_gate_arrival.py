@@ -9,10 +9,10 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.hub.delivery import hub_node
-from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
 from tests.support.hub_command_graphs import HUB_CMD_GRAPH_YAML, post_build_pass, submit_build_pass, to_merge_node
 from tests.support.scaffolding import HubHarness, build_hub
+from winter_fleet.hub.delivery import hub_node
+from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
 
 _TO_REVIEW = HUB_CMD_GRAPH_YAML.replace(
     "description: Landed.\n          to: done", "description: Landed.\n          to: review"

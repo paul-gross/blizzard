@@ -13,36 +13,6 @@ from typing import Any
 import pytest
 from sqlalchemy import Connection
 
-from blizzard.hub.domain.chunk.model import WorkRef, decide_close_enqueue
-from blizzard.hub.domain.chunk.ports.fence import EpochAdmission
-from blizzard.hub.domain.execution.fleet import FleetService
-from blizzard.hub.domain.graph.model import RESERVED_TERMINAL, Graph, IReadGraphRepository
-from blizzard.hub.domain.observability.egress.rows import step_row
-from blizzard.hub.domain.observability.hub_events import HubEventKind
-from blizzard.hub.domain.observability.tracing.assembly import assemble_step
-from blizzard.hub.domain.observability.tracing.attributes import RUNNER_ID, RUNNER_NAME
-from blizzard.hub.domain.observability.tracing.cursor import CursorKey
-from blizzard.hub.domain.observability.tracing.facts import (
-    StepFacts,
-    TracedChunkStop,
-    TracedEpochOwner,
-    TracedLease,
-    TracedRouteRelease,
-    TracedTransition,
-)
-from blizzard.hub.domain.observability.tracing.repository import ClosingCandidates, StepHydration, TraceCheckpoint
-from blizzard.hub.domain.observability.tracing.steps import StepKind, StepOutcome, identify_steps
-from blizzard.hub.domain.observability.tracing.summary import summarize_step
-from blizzard.hub.domain.observability.tracing.window import TraceWindow, oldest_unsent, read_window
-from blizzard.hub.domain.projects.model import IReadProjectRepository
-from blizzard.hub.domain.runners.registration import IReadRunnerRegistry
-from blizzard.hub.open_tenants import OpenTenants
-from blizzard.hub.store import schema as s
-from blizzard.hub.store.internal import corpus_rows
-from blizzard.hub.store.internal.fact_families import FactTable
-from blizzard.hub.store.internal.trace_store import ProjectLabels, TraceStore
-from blizzard.hub.tenancy import TenantId
-from blizzard.hub.work_sources.registry import BuiltWorkSource, StoreWorkSourceRegistry
 from tests.support.chunk_units import chunk_unit
 from tests.support.hub_event_rows import hub_event_log_of
 from tests.support.registry_statements import registry_statements, stored_registry
@@ -66,6 +36,36 @@ from tests.support.trace_hub import (
     trace_store,
     transitioned_and_stopped,
 )
+from winter_fleet.hub.domain.chunk.model import WorkRef, decide_close_enqueue
+from winter_fleet.hub.domain.chunk.ports.fence import EpochAdmission
+from winter_fleet.hub.domain.execution.fleet import FleetService
+from winter_fleet.hub.domain.graph.model import RESERVED_TERMINAL, Graph, IReadGraphRepository
+from winter_fleet.hub.domain.observability.egress.rows import step_row
+from winter_fleet.hub.domain.observability.hub_events import HubEventKind
+from winter_fleet.hub.domain.observability.tracing.assembly import assemble_step
+from winter_fleet.hub.domain.observability.tracing.attributes import RUNNER_ID, RUNNER_NAME
+from winter_fleet.hub.domain.observability.tracing.cursor import CursorKey
+from winter_fleet.hub.domain.observability.tracing.facts import (
+    StepFacts,
+    TracedChunkStop,
+    TracedEpochOwner,
+    TracedLease,
+    TracedRouteRelease,
+    TracedTransition,
+)
+from winter_fleet.hub.domain.observability.tracing.repository import ClosingCandidates, StepHydration, TraceCheckpoint
+from winter_fleet.hub.domain.observability.tracing.steps import StepKind, StepOutcome, identify_steps
+from winter_fleet.hub.domain.observability.tracing.summary import summarize_step
+from winter_fleet.hub.domain.observability.tracing.window import TraceWindow, oldest_unsent, read_window
+from winter_fleet.hub.domain.projects.model import IReadProjectRepository
+from winter_fleet.hub.domain.runners.registration import IReadRunnerRegistry
+from winter_fleet.hub.open_tenants import OpenTenants
+from winter_fleet.hub.store import schema as s
+from winter_fleet.hub.store.internal import corpus_rows
+from winter_fleet.hub.store.internal.fact_families import FactTable
+from winter_fleet.hub.store.internal.trace_store import ProjectLabels, TraceStore
+from winter_fleet.hub.tenancy import TenantId
+from winter_fleet.hub.work_sources.registry import BuiltWorkSource, StoreWorkSourceRegistry
 
 
 def test_hydrated_facts_identify_the_same_steps_as_a_hand_built_fixture(tmp_path: Path) -> None:

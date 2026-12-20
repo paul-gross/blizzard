@@ -7,15 +7,15 @@ from pathlib import Path
 
 import sqlalchemy as sa
 
-from blizzard.hub.delivery.action_registry import HubActions
-from blizzard.hub.domain.garden.findings.bucket import FindingBucketReader
-from blizzard.hub.domain.garden.findings.model import IReadFindingRepository
-from blizzard.hub.domain.observability.analytics.derivation import EventDerivationService
-from blizzard.hub.domain.observability.analytics.extraction import FileReadExtractor
-from blizzard.hub.domain.tenancy.administration import TenantAdministration
-from blizzard.hub.store import schema
-from blizzard.hub.tenancy import HUB_SCOPED_OPTION
 from tests.support.scaffolding import HubHarness, build_hub
+from winter_fleet.hub.delivery.action_registry import HubActions
+from winter_fleet.hub.domain.garden.findings.bucket import FindingBucketReader
+from winter_fleet.hub.domain.garden.findings.model import IReadFindingRepository
+from winter_fleet.hub.domain.observability.analytics.derivation import EventDerivationService
+from winter_fleet.hub.domain.observability.analytics.extraction import FileReadExtractor
+from winter_fleet.hub.domain.tenancy.administration import TenantAdministration
+from winter_fleet.hub.store import schema
+from winter_fleet.hub.tenancy import HUB_SCOPED_OPTION
 
 
 def test_the_finding_bucket_is_a_reader_bound_to_the_finding_store(tmp_path: Path) -> None:

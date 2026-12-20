@@ -4,11 +4,11 @@ id: bzh:shared-kernel
 language: Python
 severity: error
 message: >-
-  A vocabulary a wire model carries is defined once, in `src/blizzard/foundation/`, and imported from there — never an
-  enum class or a `Literal` of two or more values under `src/blizzard/wire/` (`bzh:shared-kernel`,
+  A vocabulary a wire model carries is defined once, in `src/winter_fleet/foundation/`, and imported from there — never an
+  enum class or a `Literal` of two or more values under `src/winter_fleet/wire/` (`bzh:shared-kernel`,
   blizzard-context:/architecture/clean-architecture.md).
 files:
-  - src/blizzard/wire/**
+  - src/winter_fleet/wire/**
 rule:
   any:
     - kind: class_definition

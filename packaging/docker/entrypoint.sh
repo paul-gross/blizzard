@@ -25,7 +25,7 @@ fi
 : "${BZ_HUB_DIR:=/var/lib/blizzard/hub}"
 
 if [ ! -f "$BZ_HUB_DIR/blizzard-hub.toml" ]; then
-    blizzard-hub init "$BZ_HUB_DIR"
+    winter-fleet hub init "$BZ_HUB_DIR"
 fi
-blizzard-hub migrate --dir "$BZ_HUB_DIR"
-exec blizzard-hub host --dir "$BZ_HUB_DIR"
+winter-fleet hub migrate --dir "$BZ_HUB_DIR"
+exec winter-fleet hub host --dir "$BZ_HUB_DIR"

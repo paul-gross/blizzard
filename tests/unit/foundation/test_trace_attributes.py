@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from blizzard.foundation.trace_attributes import service_name
+from winter_fleet.foundation.trace_attributes import service_name
 
 
 @pytest.mark.parametrize(

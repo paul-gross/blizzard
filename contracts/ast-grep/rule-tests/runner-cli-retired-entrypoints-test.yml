@@ -13,11 +13,11 @@ valid:
         records = opened["reads"].seeded()
 invalid:
   - |
-    from blizzard.runner.cli.runtime import read_host_stores
+    from winter_fleet.runner.cli.runtime import read_host_stores
   - |
-    from blizzard.runner.composition import build_host_read_stores as build
+    from winter_fleet.runner.composition import build_host_read_stores as build
   - |
-    from blizzard.runner.composition import (
+    from winter_fleet.runner.composition import (
         host_command,
         seeded_records,
     )

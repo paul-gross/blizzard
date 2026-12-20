@@ -9,16 +9,6 @@ from typing import Literal
 
 from sqlalchemy import select
 
-from blizzard.foundation.node_steps import Executor, JudgedBy, SessionMode
-from blizzard.hub.domain.chunk.model import WorkItemAuthor
-from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
-from blizzard.hub.domain.garden.review.materialize import ReviewFindingsOutcome
-from blizzard.hub.domain.garden.review.service import ReviewFindingsRecorder
-from blizzard.hub.domain.garden.review.validation import ReviewFindingsRejected
-from blizzard.hub.domain.graph.model import Graph, IReadGraphRepository, Node
-from blizzard.hub.domain.projects.model import ProjectId
-from blizzard.hub.store import schema as s
-from blizzard.hub.store.internal.graph_store import GraphStore
 from tests.support.hub_node_artifacts import record_hub_asset
 from tests.support.scaffolding import (
     HubHarness,
@@ -26,6 +16,16 @@ from tests.support.scaffolding import (
     hub_store_connections,
     seed_work_item,
 )
+from winter_fleet.foundation.node_steps import Executor, JudgedBy, SessionMode
+from winter_fleet.hub.domain.chunk.model import WorkItemAuthor
+from winter_fleet.hub.domain.chunk.ports.record import IReadChunkRecordRepository
+from winter_fleet.hub.domain.garden.review.materialize import ReviewFindingsOutcome
+from winter_fleet.hub.domain.garden.review.service import ReviewFindingsRecorder
+from winter_fleet.hub.domain.garden.review.validation import ReviewFindingsRejected
+from winter_fleet.hub.domain.graph.model import Graph, IReadGraphRepository, Node
+from winter_fleet.hub.domain.projects.model import ProjectId
+from winter_fleet.hub.store import schema as s
+from winter_fleet.hub.store.internal.graph_store import GraphStore
 
 NODE_ID = "nd_record_findings"
 EPOCH = 1

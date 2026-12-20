@@ -8,10 +8,14 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.runner.environments.factory import build_workspace_provider
-from blizzard.runner.environments.internal.basic_provider import BasicWorkspaceProvider
-from blizzard.runner.environments.internal.git import EnvGitError
-from blizzard.runner.environments.provider import (
+from tests.support.basic_provider import git
+from tests.support.child_launch import env_git, inspection, workspace_launch
+from tests.support.config_inputs import init_host
+from tests.support.host_files import declare_test_workspace, load_runner_config
+from winter_fleet.runner.environments.factory import build_workspace_provider
+from winter_fleet.runner.environments.internal.basic_provider import BasicWorkspaceProvider
+from winter_fleet.runner.environments.internal.git import EnvGitError
+from winter_fleet.runner.environments.provider import (
     EnvironmentPreparationError,
     TargetBranchMissingError,
     TargetUnmatchedError,
@@ -19,10 +23,6 @@ from blizzard.runner.environments.provider import (
     WorkspaceRepo,
     WorktreeTarget,
 )
-from tests.support.basic_provider import git
-from tests.support.child_launch import env_git, inspection, workspace_launch
-from tests.support.config_inputs import init_host
-from tests.support.host_files import declare_test_workspace, load_runner_config
 
 
 def origin(tmp_path: Path) -> WorkspaceRepo:

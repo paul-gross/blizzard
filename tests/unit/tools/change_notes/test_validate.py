@@ -8,12 +8,12 @@ from pathlib import Path
 import pytest
 from click.testing import CliRunner
 
-from blizzard.tools.change_notes.anchors import anchors
-from blizzard.tools.change_notes.cli import main
-from blizzard.tools.change_notes.contract import Failure, Note, check_note
-from blizzard.tools.change_notes.tree import parse_note
-from blizzard.tools.change_notes.validate import validate
 from tests.support.repo_files import repo_root
+from winter_fleet.tools.change_notes.anchors import anchors
+from winter_fleet.tools.change_notes.cli import main
+from winter_fleet.tools.change_notes.contract import Failure, Note, check_note
+from winter_fleet.tools.change_notes.tree import parse_note
+from winter_fleet.tools.change_notes.validate import validate
 
 _VALID = "---\nkind: added\n---\n\nAdds a thing.\n"
 
@@ -229,7 +229,7 @@ def test_postpones_naming_no_note_fails(tmp_path: Path) -> None:
 
 def test_flag_must_name_a_live_registry_entry(tmp_path: Path) -> None:
     root = _tree(tmp_path, {_UNR: _note("kind: added\nflag: some-flag")})
-    registry = root / "src/blizzard/foundation/flags/registry.toml"
+    registry = root / "src/winter_fleet/foundation/flags/registry.toml"
     registry.parent.mkdir(parents=True)
     registry.write_text('[flag.some-flag]\ndefault = "off"\nsummary = "A capability"\n[retired]\nold-flag = "hub"\n')
     assert validate(root) == []

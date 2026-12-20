@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from blizzard.cli.transcript_render import SegmentContentLines, SegmentIndexLines
-from blizzard.wire.transcript_segment import TranscriptSegmentContentView, TranscriptSegmentIndexView
 from tests.support.transcript_bodies import content_body, index_body, tool, turn
+from winter_fleet.cli.transcript_render import SegmentContentLines, SegmentIndexLines
+from winter_fleet.wire.transcript_segment import TranscriptSegmentContentView, TranscriptSegmentIndexView
 
 
 def _lines(body: dict[str, object]) -> list[str]:

@@ -7,14 +7,14 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.hub.domain.config.authoring import ConfigAuthoring
-from blizzard.hub.domain.config.changes import ChangeContext, Door
-from blizzard.hub.domain.config.credentials import (
+from tests.support.scaffolding import FIXTURE_FORGE_SECRET, HubHarness, build_hub, ensure_fixture_secret
+from winter_fleet.hub.domain.config.authoring import ConfigAuthoring
+from winter_fleet.hub.domain.config.changes import ChangeContext, Door
+from winter_fleet.hub.domain.config.credentials import (
     CredentialDraft,
     CredentialEdit,
 )
-from blizzard.hub.domain.config.forges import ForgeFields
-from tests.support.scaffolding import FIXTURE_FORGE_SECRET, HubHarness, build_hub, ensure_fixture_secret
+from winter_fleet.hub.domain.config.forges import ForgeFields
 
 _CLI = ChangeContext(actor="alice", door=Door.CLI)
 

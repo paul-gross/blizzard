@@ -4,18 +4,18 @@ id: bzh:cli-refusal-body-confined
 language: Python
 severity: error
 message: >-
-  A refusal body is read only by blizzard.cli.refusal, the CLI trees' one problem-details adapter. A command asks
+  A refusal body is read only by winter_fleet.cli.refusal, the CLI trees' one problem-details adapter. A command asks
   `refusal_of(resp)` for the refusal's `type`, `message`, and `members`, and dispatches on the type
   (bzh:clients-read-problem-types) — it neither reads `detail` itself, nor re-reads the body with `resp.json()` inside a
   `refusal_of` dispatch, nor reads the status code of a response it passed to `refusal_of` (or `daemon.refusal`,
   which the same two clauses match), nor compares the status code
   of a runner-local send's answer.
 files:
-  - src/blizzard/cli/**
-  - src/blizzard/hub/cli/**
-  - src/blizzard/runner/cli/**
+  - src/winter_fleet/cli/**
+  - src/winter_fleet/hub/cli/**
+  - src/winter_fleet/runner/cli/**
 ignores:
-  - src/blizzard/cli/refusal.py
+  - src/winter_fleet/cli/refusal.py
 rule:
   any:
     - pattern: $RESPONSE.json()["detail"]

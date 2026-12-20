@@ -12,9 +12,9 @@ from typing import Any
 import pytest
 from sqlalchemy import Connection
 
-from blizzard.hub.domain.chunk.ports.queue import IReadChunkQueueRepository
-from blizzard.hub.store.internal import chunk_queue_store as chunk_queue_store_module
 from tests.support.scaffolding import HubHarness, build_hub, ingest, report_lease
+from winter_fleet.hub.domain.chunk.ports.queue import IReadChunkQueueRepository
+from winter_fleet.hub.store.internal import chunk_queue_store as chunk_queue_store_module
 
 
 def _chunk(hub: HubHarness, ref: str, *, promote: bool) -> str:

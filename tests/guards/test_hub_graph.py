@@ -13,97 +13,6 @@ from dishka.integrations.fastapi import FromDishka, inject_sync
 from fastapi import APIRouter, Depends, FastAPI
 from sqlalchemy import Engine
 
-from blizzard import __version__
-from blizzard.cli.config_inputs import packaged_flag_registry
-from blizzard.foundation.clock import IClock, SystemClock
-from blizzard.foundation.flags import FlagRegistry
-from blizzard.foundation.logging import get_logger
-from blizzard.foundation.platform_tracing.handle import DisabledPlatformTracing, IPlatformTracing
-from blizzard.foundation.registry.interface import Lifetime, ServiceAbsent, port
-from blizzard.foundation.registry.internal.recording import Kind, RecordingRegistry
-from blizzard.foundation.registry.internal.translation import HUB_LIFETIMES, build_container
-from blizzard.foundation.registry.scopes import OwnedChild, Resolver, ScopeValues, supply
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.foundation.store.readiness import ReadinessService
-from blizzard.foundation.trace_export.exporter import ITraceExporter
-from blizzard.foundation.trace_export.settings import TracingSettings
-from blizzard.hub.api.auth import MachineCredentials
-from blizzard.hub.api.auth_session import tenant_bound
-from blizzard.hub.api.chunk_frames import ChunkFrameLoader
-from blizzard.hub.api.version_window import HubVersionWindow
-from blizzard.hub.app import create_app_for_export
-from blizzard.hub.auth.hub_admins import HubAdministrators
-from blizzard.hub.auth.internal.membership_repository import MembershipRepository
-from blizzard.hub.auth.invitations import InvitationService
-from blizzard.hub.auth.memberships import IReadMembershipRepository, TenantMembers
-from blizzard.hub.auth.oauth.registry import IOAuthProviderRegistry
-from blizzard.hub.auth.service import AuthService
-from blizzard.hub.auth.sessions import IReadSessionRepository
-from blizzard.hub.auth.sign_in import SignIn
-from blizzard.hub.auth.signing import SigningKeyService
-from blizzard.hub.auth.wiring import BorrowedOAuthClient
-from blizzard.hub.composition import build_hub_settings
-from blizzard.hub.config import HubConfig
-from blizzard.hub.config_keys import HUB_REGISTRY
-from blizzard.hub.delivery.action_registry import SHIPPED_ACTIONS, HubActions
-from blizzard.hub.domain.cadence.sweep import TenantCadences
-from blizzard.hub.domain.chunk.live_reads import LiveHolderReads, OpenEscalationReads
-from blizzard.hub.domain.chunk.ports.events import IReadChunkEventsRepository
-from blizzard.hub.domain.chunk.ports.route import IReadChunkRouteRepository
-from blizzard.hub.domain.chunk.ports.usage import IReadChunkUsageRepository
-from blizzard.hub.domain.config.authoring import ConfigAuthoring
-from blizzard.hub.domain.config.changes import IReadConfigChanges
-from blizzard.hub.domain.config.credentials import IReadCredentialRepository
-from blizzard.hub.domain.config.repositories import IReadRepositoryRecordRepository
-from blizzard.hub.domain.config.secrets import ISecretCatalog
-from blizzard.hub.domain.config_apply.service import ConfigApplication
-from blizzard.hub.domain.execution.fleet import FleetService
-from blizzard.hub.domain.execution.host_facts import HostFactIngestService
-from blizzard.hub.domain.execution.host_retirement import HostRetirementService
-from blizzard.hub.domain.garden.findings.model import FindingExitService, IReadFindingRepository
-from blizzard.hub.domain.graph.authoring import DefaultGraphService
-from blizzard.hub.domain.observability.analytics.derivation import EventDerivationService, TenantEventDerivations
-from blizzard.hub.domain.observability.analytics.operational import IReadOperationalAnalytics
-from blizzard.hub.domain.observability.analytics.queries import IReadAnalyticsEventQueries
-from blizzard.hub.domain.observability.egress.backfill import EgressBackfill
-from blizzard.hub.domain.observability.egress.boot import EgressBoot, EgressPathKey
-from blizzard.hub.domain.observability.egress.config import EgressConfig
-from blizzard.hub.domain.observability.egress.reset import EgressReset
-from blizzard.hub.domain.observability.egress.status import EgressStatusReader
-from blizzard.hub.domain.observability.env_timeline import EnvTimelineReading
-from blizzard.hub.domain.observability.forge_status import TenantAnnotations
-from blizzard.hub.domain.observability.hub_events import IReadHubEventLog
-from blizzard.hub.domain.observability.invariants import HubInvariantCheck
-from blizzard.hub.domain.observability.tracing.replay import TraceReplay
-from blizzard.hub.domain.observability.tracing.repository import StepHydrations
-from blizzard.hub.domain.observability.tracing.status import TraceStatusReader
-from blizzard.hub.domain.observability.transcripts import IReadTranscriptSegments, TranscriptIngestService
-from blizzard.hub.domain.projects.authoring import ProjectAuthoring
-from blizzard.hub.domain.projects.model import IReadProjectRepository
-from blizzard.hub.domain.runners.enrollment import RunnerEnrollmentService
-from blizzard.hub.domain.runners.host_enrollment import HostEnrollmentService
-from blizzard.hub.domain.runners.host_report import HostReportService
-from blizzard.hub.domain.runners.registration import IReadRunnerRegistry
-from blizzard.hub.domain.tenancy.teardown import ClosedTenantForgetting
-from blizzard.hub.domain.urgency.services import UrgencyReading
-from blizzard.hub.domain.work_items.closure import CloseIntentDrainers
-from blizzard.hub.events.broker import EventBroker
-from blizzard.hub.forge.budget import ForgeBudgets
-from blizzard.hub.forge.readiness import CredentialReadiness
-from blizzard.hub.graph_sync import GraphReconciliations
-from blizzard.hub.graphs import PACKAGED as GRAPHS_PACKAGED
-from blizzard.hub.graphs import PackagedGraphs
-from blizzard.hub.open_tenants import OpenTenants
-from blizzard.hub.process_root import HubProcess, registered
-from blizzard.hub.scopes.environ import HubEnviron
-from blizzard.hub.settings.footing import HubSettingsFooting
-from blizzard.hub.settings.graph import HubSettingsGraph
-from blizzard.hub.settings.service import HubSettingsAuthoring
-from blizzard.hub.store.errors import HubStoreConnections, HubStoreErrorFactory
-from blizzard.hub.store.internal.hub_scoped_reads import HubScopedReads
-from blizzard.hub.system_artifacts import PACKAGED as SYSTEM_ARTIFACTS_PACKAGED
-from blizzard.hub.system_artifacts import PackagedSystemArtifacts
-from blizzard.hub.work_sources.source import IWorkSourceRegistry
 from tests.support.config_inputs import VERSION_WINDOW
 from tests.support.container_guards import (
     alias_identity_violations,
@@ -124,6 +33,97 @@ from tests.support.route_resolution import (
     unresolved_route_dependencies,
 )
 from tests.support.scaffolding import InMemoryTraceExporter, hub_migration_prototype
+from winter_fleet import __version__
+from winter_fleet.cli.config_inputs import packaged_flag_registry
+from winter_fleet.foundation.clock import IClock, SystemClock
+from winter_fleet.foundation.flags import FlagRegistry
+from winter_fleet.foundation.logging import get_logger
+from winter_fleet.foundation.platform_tracing.handle import DisabledPlatformTracing, IPlatformTracing
+from winter_fleet.foundation.registry.interface import Lifetime, ServiceAbsent, port
+from winter_fleet.foundation.registry.internal.recording import Kind, RecordingRegistry
+from winter_fleet.foundation.registry.internal.translation import HUB_LIFETIMES, build_container
+from winter_fleet.foundation.registry.scopes import OwnedChild, Resolver, ScopeValues, supply
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.foundation.store.readiness import ReadinessService
+from winter_fleet.foundation.trace_export.exporter import ITraceExporter
+from winter_fleet.foundation.trace_export.settings import TracingSettings
+from winter_fleet.hub.api.auth import MachineCredentials
+from winter_fleet.hub.api.auth_session import tenant_bound
+from winter_fleet.hub.api.chunk_frames import ChunkFrameLoader
+from winter_fleet.hub.api.version_window import HubVersionWindow
+from winter_fleet.hub.app import create_app_for_export
+from winter_fleet.hub.auth.hub_admins import HubAdministrators
+from winter_fleet.hub.auth.internal.membership_repository import MembershipRepository
+from winter_fleet.hub.auth.invitations import InvitationService
+from winter_fleet.hub.auth.memberships import IReadMembershipRepository, TenantMembers
+from winter_fleet.hub.auth.oauth.registry import IOAuthProviderRegistry
+from winter_fleet.hub.auth.service import AuthService
+from winter_fleet.hub.auth.sessions import IReadSessionRepository
+from winter_fleet.hub.auth.sign_in import SignIn
+from winter_fleet.hub.auth.signing import SigningKeyService
+from winter_fleet.hub.auth.wiring import BorrowedOAuthClient
+from winter_fleet.hub.composition import build_hub_settings
+from winter_fleet.hub.config import HubConfig
+from winter_fleet.hub.config_keys import HUB_REGISTRY
+from winter_fleet.hub.delivery.action_registry import SHIPPED_ACTIONS, HubActions
+from winter_fleet.hub.domain.cadence.sweep import TenantCadences
+from winter_fleet.hub.domain.chunk.live_reads import LiveHolderReads, OpenEscalationReads
+from winter_fleet.hub.domain.chunk.ports.events import IReadChunkEventsRepository
+from winter_fleet.hub.domain.chunk.ports.route import IReadChunkRouteRepository
+from winter_fleet.hub.domain.chunk.ports.usage import IReadChunkUsageRepository
+from winter_fleet.hub.domain.config.authoring import ConfigAuthoring
+from winter_fleet.hub.domain.config.changes import IReadConfigChanges
+from winter_fleet.hub.domain.config.credentials import IReadCredentialRepository
+from winter_fleet.hub.domain.config.repositories import IReadRepositoryRecordRepository
+from winter_fleet.hub.domain.config.secrets import ISecretCatalog
+from winter_fleet.hub.domain.config_apply.service import ConfigApplication
+from winter_fleet.hub.domain.execution.fleet import FleetService
+from winter_fleet.hub.domain.execution.host_facts import HostFactIngestService
+from winter_fleet.hub.domain.execution.host_retirement import HostRetirementService
+from winter_fleet.hub.domain.garden.findings.model import FindingExitService, IReadFindingRepository
+from winter_fleet.hub.domain.graph.authoring import DefaultGraphService
+from winter_fleet.hub.domain.observability.analytics.derivation import EventDerivationService, TenantEventDerivations
+from winter_fleet.hub.domain.observability.analytics.operational import IReadOperationalAnalytics
+from winter_fleet.hub.domain.observability.analytics.queries import IReadAnalyticsEventQueries
+from winter_fleet.hub.domain.observability.egress.backfill import EgressBackfill
+from winter_fleet.hub.domain.observability.egress.boot import EgressBoot, EgressPathKey
+from winter_fleet.hub.domain.observability.egress.config import EgressConfig
+from winter_fleet.hub.domain.observability.egress.reset import EgressReset
+from winter_fleet.hub.domain.observability.egress.status import EgressStatusReader
+from winter_fleet.hub.domain.observability.env_timeline import EnvTimelineReading
+from winter_fleet.hub.domain.observability.forge_status import TenantAnnotations
+from winter_fleet.hub.domain.observability.hub_events import IReadHubEventLog
+from winter_fleet.hub.domain.observability.invariants import HubInvariantCheck
+from winter_fleet.hub.domain.observability.tracing.replay import TraceReplay
+from winter_fleet.hub.domain.observability.tracing.repository import StepHydrations
+from winter_fleet.hub.domain.observability.tracing.status import TraceStatusReader
+from winter_fleet.hub.domain.observability.transcripts import IReadTranscriptSegments, TranscriptIngestService
+from winter_fleet.hub.domain.projects.authoring import ProjectAuthoring
+from winter_fleet.hub.domain.projects.model import IReadProjectRepository
+from winter_fleet.hub.domain.runners.enrollment import RunnerEnrollmentService
+from winter_fleet.hub.domain.runners.host_enrollment import HostEnrollmentService
+from winter_fleet.hub.domain.runners.host_report import HostReportService
+from winter_fleet.hub.domain.runners.registration import IReadRunnerRegistry
+from winter_fleet.hub.domain.tenancy.teardown import ClosedTenantForgetting
+from winter_fleet.hub.domain.urgency.services import UrgencyReading
+from winter_fleet.hub.domain.work_items.closure import CloseIntentDrainers
+from winter_fleet.hub.events.broker import EventBroker
+from winter_fleet.hub.forge.budget import ForgeBudgets
+from winter_fleet.hub.forge.readiness import CredentialReadiness
+from winter_fleet.hub.graph_sync import GraphReconciliations
+from winter_fleet.hub.graphs import PACKAGED as GRAPHS_PACKAGED
+from winter_fleet.hub.graphs import PackagedGraphs
+from winter_fleet.hub.open_tenants import OpenTenants
+from winter_fleet.hub.process_root import HubProcess, registered
+from winter_fleet.hub.scopes.environ import HubEnviron
+from winter_fleet.hub.settings.footing import HubSettingsFooting
+from winter_fleet.hub.settings.graph import HubSettingsGraph
+from winter_fleet.hub.settings.service import HubSettingsAuthoring
+from winter_fleet.hub.store.errors import HubStoreConnections, HubStoreErrorFactory
+from winter_fleet.hub.store.internal.hub_scoped_reads import HubScopedReads
+from winter_fleet.hub.system_artifacts import PACKAGED as SYSTEM_ARTIFACTS_PACKAGED
+from winter_fleet.hub.system_artifacts import PackagedSystemArtifacts
+from winter_fleet.hub.work_sources.source import IWorkSourceRegistry
 
 
 def _hub(

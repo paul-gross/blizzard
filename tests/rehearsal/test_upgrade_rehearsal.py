@@ -14,8 +14,6 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.tools.compat.releases import parse_releases
-from blizzard.tools.release_install import Installation, download_release, install
 from tests.rehearsal.comparison import (
     reflection_drift,
 )
@@ -27,6 +25,8 @@ from tests.rehearsal.stores import (
 from tests.support.fleet_launchers import mock_bin_dir
 from tests.support.migrations.store_backends import postgres_database
 from tests.support.repo_files import repo_root
+from winter_fleet.tools.compat.releases import parse_releases
+from winter_fleet.tools.release_install import Installation, download_release, install
 
 _GATE = "BLIZZARD_REHEARSAL"
 _BASELINE = "BLIZZARD_REHEARSAL_BASELINE"
@@ -52,7 +52,7 @@ def _baselines() -> list[str | None]:
     if os.environ.get(_GATE) != "1":
         return [None]
     listed = subprocess.run(
-        [str(Path(sys.executable).parent / "blizzard-compat"), "releases", "--json"],
+        [str(Path(sys.executable).parent / "winter-fleet-compat"), "releases", "--json"],
         capture_output=True, text=True, check=True, cwd=repo_root(),
     )  # fmt: skip
     published = subprocess.run(

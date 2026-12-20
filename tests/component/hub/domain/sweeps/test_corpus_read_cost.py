@@ -14,20 +14,6 @@ from typing import Any, cast
 import pytest
 import sqlalchemy as sa
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.hub.domain.chunk.model import PendingCloseIntent
-from blizzard.hub.domain.chunk.ports.work_refs import TenantWorkRef
-from blizzard.hub.domain.observability.analytics.derivation import (
-    DerivationTally,
-    EventDerivationReconciler,
-    TenantEventDerivation,
-)
-from blizzard.hub.domain.observability.forge_status import AnnotationReconciler, AnnotationTally, TenantAnnotation
-from blizzard.hub.domain.work_items.closure import CloseDrainSweep, CloseDrainTally, CloseIntentDrainer
-from blizzard.hub.store import schema as s
-from blizzard.hub.store.internal.hub_scoped_reads import build_hub_scoped_reads
-from blizzard.hub.tenancy import TenantId
 from tests.support.scaffolding import (
     add_tenant,
     count_queries,
@@ -38,6 +24,20 @@ from tests.support.scaffolding import (
     hub_scoped,
     migrated_hub_at,
 )
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.hub.domain.chunk.model import PendingCloseIntent
+from winter_fleet.hub.domain.chunk.ports.work_refs import TenantWorkRef
+from winter_fleet.hub.domain.observability.analytics.derivation import (
+    DerivationTally,
+    EventDerivationReconciler,
+    TenantEventDerivation,
+)
+from winter_fleet.hub.domain.observability.forge_status import AnnotationReconciler, AnnotationTally, TenantAnnotation
+from winter_fleet.hub.domain.work_items.closure import CloseDrainSweep, CloseDrainTally, CloseIntentDrainer
+from winter_fleet.hub.store import schema as s
+from winter_fleet.hub.store.internal.hub_scoped_reads import build_hub_scoped_reads
+from winter_fleet.hub.tenancy import TenantId
 
 _AT = datetime(2026, 10, 8, tzinfo=UTC)
 #: Half a convergence floor, so two of them make a tenant due and one does not.

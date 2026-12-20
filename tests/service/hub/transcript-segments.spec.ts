@@ -6,7 +6,7 @@ import { expect, test, type TranscriptSegmentRecord, RUNNER_VERSION } from '../.
 // the test's own chunk, but each test ships through `fleet`, which refuses below a tenant of its own.
 test.use({ isolation: 'fresh-tenant' });
 
-// `RECORD_MAX_BYTES`, in `blizzard.hub.domain.observability.transcripts`: the largest record the hub stores whole.
+// `RECORD_MAX_BYTES`, in `winter_fleet.hub.domain.observability.transcripts`: the largest record the hub stores whole.
 const RECORD_MAX_BYTES = 10 * 1024 * 1024;
 
 /** One final record on `(chunkId, nd_build, 1)`'s lane: a single `asst` turn. */

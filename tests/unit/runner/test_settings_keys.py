@@ -2,11 +2,11 @@
 
 from pathlib import Path
 
-from blizzard.foundation.config_keys import Lifetime
-from blizzard.runner.config_keys import HOST_REGISTRY
-from blizzard.runner.settings.keys import runner_keys
-from blizzard.runner.transactions import RunnerReadTransaction
 from tests.support.runner_settings import SnapshotSettingsStore
+from winter_fleet.foundation.config_keys import Lifetime
+from winter_fleet.runner.config_keys import HOST_REGISTRY
+from winter_fleet.runner.settings.keys import runner_keys
+from winter_fleet.runner.transactions import RunnerReadTransaction
 
 
 def test_runner_keys_preserve_whole_arrays_and_exclude_boot_and_aliases() -> None:
@@ -33,11 +33,11 @@ def test_loader_retains_only_authored_runner_values(tmp_path: Path) -> None:
 
 
 def test_reader_resolves_stored_entries_and_defaults(tmp_path: Path) -> None:
-    from blizzard.foundation.settings_record.vocabulary import Entry
-    from blizzard.runner.settings.ports import SettingsSnapshot
-    from blizzard.runner.settings_reader import RunnerSettingsReader
     from tests.support.config_inputs import load_host_config
     from tests.support.host_files import write_minimal_host
+    from winter_fleet.foundation.settings_record.vocabulary import Entry
+    from winter_fleet.runner.settings.ports import SettingsSnapshot
+    from winter_fleet.runner.settings_reader import RunnerSettingsReader
 
     write_minimal_host(tmp_path, runner='[runner.worker]\nshell = "/bin/sh"\n')
     host = load_host_config(tmp_path)
@@ -62,11 +62,11 @@ def test_reader_resolves_stored_entries_and_defaults(tmp_path: Path) -> None:
 
 
 def test_unset_last_nested_setting_removes_its_empty_container(tmp_path: Path) -> None:
-    from blizzard.foundation.settings_record.vocabulary import Entry
-    from blizzard.runner.settings.ports import SettingsSnapshot
-    from blizzard.runner.settings_reader import RunnerSettingsReader
     from tests.support.config_inputs import load_host_config
     from tests.support.host_files import write_minimal_host
+    from winter_fleet.foundation.settings_record.vocabulary import Entry
+    from winter_fleet.runner.settings.ports import SettingsSnapshot
+    from winter_fleet.runner.settings_reader import RunnerSettingsReader
 
     write_minimal_host(tmp_path, runner="[runner.throttle.budget]\nusd = 5\n")
     host = load_host_config(tmp_path)
@@ -81,11 +81,11 @@ def test_unset_last_nested_setting_removes_its_empty_container(tmp_path: Path) -
 
 
 def test_validation_attributes_parser_errors_to_whole_setting_paths(tmp_path: Path) -> None:
-    from blizzard.foundation.settings_record.vocabulary import Entry
-    from blizzard.runner.settings.ports import SettingsSnapshot
-    from blizzard.runner.settings_reader import RunnerSettingsReader
     from tests.support.config_inputs import load_host_config
     from tests.support.host_files import write_minimal_host
+    from winter_fleet.foundation.settings_record.vocabulary import Entry
+    from winter_fleet.runner.settings.ports import SettingsSnapshot
+    from winter_fleet.runner.settings_reader import RunnerSettingsReader
 
     write_minimal_host(tmp_path)
     host = load_host_config(tmp_path)
@@ -109,10 +109,10 @@ def test_validation_attributes_parser_errors_to_whole_setting_paths(tmp_path: Pa
 
 
 def test_a_write_leaving_the_overload_cap_below_the_base_is_refused_under_both_keys(tmp_path: Path) -> None:
-    from blizzard.foundation.settings_record.vocabulary import Entry
-    from blizzard.runner.settings_reader import RunnerSettingsReader
     from tests.support.config_inputs import load_host_config
     from tests.support.host_files import write_minimal_host
+    from winter_fleet.foundation.settings_record.vocabulary import Entry
+    from winter_fleet.runner.settings_reader import RunnerSettingsReader
 
     write_minimal_host(tmp_path)
     host = load_host_config(tmp_path)
@@ -128,7 +128,7 @@ def test_a_write_leaving_the_overload_cap_below_the_base_is_refused_under_both_k
 
 
 def test_host_keys_are_the_top_level_pass_and_session_keys_each_whole() -> None:
-    from blizzard.runner.settings.keys import host_keys
+    from winter_fleet.runner.settings.keys import host_keys
 
     assert host_keys(HOST_REGISTRY) == {
         "tick_seconds": Lifetime.PASS,

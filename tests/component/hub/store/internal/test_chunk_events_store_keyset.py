@@ -4,12 +4,12 @@ from __future__ import annotations
 
 from datetime import timedelta
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.event_log import EventLogSeverity
-from blizzard.hub.domain.chunk.model import EventPosition, OperationalEvent
 from tests.support.migrations.event_log import T0
 from tests.support.migrations.store_backends import Backend, MigratedHub
 from tests.support.scaffolding import chunk_stores, seed_chunk, seed_graph
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.event_log import EventLogSeverity
+from winter_fleet.hub.domain.chunk.model import EventPosition, OperationalEvent
 
 
 def test_instant_ties_page_once_each_newest_first(migrated_hub: MigratedHub, store_backend: Backend) -> None:

@@ -4,9 +4,9 @@ import re
 
 import pytest
 
-from blizzard.foundation.runner_version import VersionRefusalReason
-from blizzard.hub.cli.runtime import packaged_version_window
-from blizzard.hub.domain.runners.version_window import (
+from winter_fleet.foundation.runner_version import VersionRefusalReason
+from winter_fleet.hub.cli.runtime import packaged_version_window
+from winter_fleet.hub.domain.runners.version_window import (
     HANDSHAKE_SINCE,
     VersionWindow,
     VersionWindowError,

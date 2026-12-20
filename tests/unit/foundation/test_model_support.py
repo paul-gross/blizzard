@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from blizzard.foundation.model_support import model_supported
+from winter_fleet.foundation.model_support import model_supported
 
 
 @pytest.mark.parametrize(

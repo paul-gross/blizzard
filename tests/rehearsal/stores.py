@@ -10,9 +10,9 @@ from typing import Any
 
 import sqlalchemy as sa
 
-from blizzard.tools.compat.git import Repository
-from blizzard.tools.store_contract import document_from_engine
 from tests.rehearsal.comparison import Rows
+from winter_fleet.tools.compat.git import Repository
+from winter_fleet.tools.store_contract import document_from_engine
 
 
 def baseline_contract(repo: Path, tag: str, store: str) -> dict[str, Any]:

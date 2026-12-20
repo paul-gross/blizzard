@@ -11,8 +11,8 @@ import httpx2
 import pytest
 from click.testing import CliRunner
 
-from blizzard.runner.cli import runner as runner_group
 from tests.support.worker_http import bind_stubs
+from winter_fleet.runner.cli import runner as runner_group
 
 _ENV = {
     "BLIZZARD_LEASE_ID": "lease_9",

@@ -10,9 +10,9 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.runner.process.check_supervisor import CleanupUnproven
-from blizzard.runner.process.check_tail import CapturedStream
 from tests.support.child_launch import CHECKS, supervisor_for
+from winter_fleet.runner.process.check_supervisor import CleanupUnproven
+from winter_fleet.runner.process.check_tail import CapturedStream
 
 
 def test_barrier_then_independent_groups_and_receipt(tmp_path: Path) -> None:
@@ -105,11 +105,11 @@ def test_runner_crash_while_detached_child_holds_pipes(tmp_path: Path) -> None:
     runner = """
 import os, threading, time
 from pathlib import Path
-from blizzard.runner.process.check_supervisor import CheckSupervisor
-from blizzard.runner.process.internal.linux_check_channel import LinuxCheckSupervision
-from blizzard.runner.process.child_env import AllowlistedEnv
-from blizzard.runner.process.wiring import child_processes
-from blizzard.foundation.clock import SystemMonotonicClock
+from winter_fleet.runner.process.check_supervisor import CheckSupervisor
+from winter_fleet.runner.process.internal.linux_check_channel import LinuxCheckSupervision
+from winter_fleet.runner.process.child_env import AllowlistedEnv
+from winter_fleet.runner.process.wiring import child_processes
+from winter_fleet.foundation.clock import SystemMonotonicClock
 clock = SystemMonotonicClock()
 checks = LinuxCheckSupervision(child_processes(clock), clock)
 

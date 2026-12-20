@@ -9,12 +9,6 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.cli.main import blizzard
-from blizzard.foundation.clock import SystemClock
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.runner.host_keys import ENV_HOST_SECRET_KEY, host_key_provider
-from blizzard.runner.host_layout import HostLayout
-from blizzard.runner.store.wiring import build_host_stores
 from tests.support.config_inputs import load_host_config
 from tests.support.runner_add_retire import (
     _registered,  # pyright: ignore[reportPrivateUsage]
@@ -22,6 +16,12 @@ from tests.support.runner_add_retire import (
 )
 from tests.support.runner_fakes import runner_store_errors
 from tests.support.runner_init_fakes import FakeInitHub, init_runner
+from winter_fleet.cli.main import blizzard
+from winter_fleet.foundation.clock import SystemClock
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.runner.host_keys import ENV_HOST_SECRET_KEY, host_key_provider
+from winter_fleet.runner.host_layout import HostLayout
+from winter_fleet.runner.store.wiring import build_host_stores
 
 pytestmark = pytest.mark.usefixtures("short_host_sockets")
 

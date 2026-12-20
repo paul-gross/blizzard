@@ -9,7 +9,6 @@ from datetime import UTC, datetime
 
 import pytest
 
-from blizzard.hub.domain.projects.model import ProjectId
 from exemplar.foundation.permits import PermitState, PermitVerb
 from exemplar.hub.domain.permits.model import (
     PERMIT_VERB_LEGALITY,
@@ -19,6 +18,7 @@ from exemplar.hub.domain.permits.model import (
     PermitVerbRefused,
     RevocationNoteRequired,
 )
+from winter_fleet.hub.domain.projects.model import ProjectId
 
 _T0 = datetime(2026, 1, 1, tzinfo=UTC)
 _AT = datetime(2026, 2, 1, tzinfo=UTC)

@@ -8,11 +8,11 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from pathlib import Path
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.hub.domain.chunk.dependencies import DependencyService
-from blizzard.hub.domain.chunk.ports.dependencies import IReadChunkDependenciesRepository
-from blizzard.hub.store.internal.chunk_dependencies_store import ChunkDependenciesStore
 from tests.support.scaffolding import build_hub, chunk_stores, migrate_to
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.hub.domain.chunk.dependencies import DependencyService
+from winter_fleet.hub.domain.chunk.ports.dependencies import IReadChunkDependenciesRepository
+from winter_fleet.hub.store.internal.chunk_dependencies_store import ChunkDependenciesStore
 
 _NOW = datetime(2026, 9, 2, tzinfo=UTC)
 

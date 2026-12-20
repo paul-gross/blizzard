@@ -8,29 +8,29 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.foundation.clock import IMonotonicClock, ManualMonotonicClock, SystemClock, SystemMonotonicClock
-from blizzard.runner.harness.autonomy import Autonomy
-from blizzard.runner.harness.binding_selection import BindingSelection
-from blizzard.runner.harness.bundle import HarnessBundleError
-from blizzard.runner.harness.declaration import SharedHarnessInputs
-from blizzard.runner.harness.internal.committed_corpus import CommittedCorpus
-from blizzard.runner.harness.internal.process_launcher import ProcessLauncher
-from blizzard.runner.harness.internal.version_probe import VersionProbe
-from blizzard.runner.harness.opencode.section import OpenCodeSection
-from blizzard.runner.harness.opencode_v2.adapter import OpenCodeTwoAdapter
-from blizzard.runner.harness.opencode_v2.declaration import OPENCODE_V2_DECLARATION, REQUEST_DIRNAME, driver_command
-from blizzard.runner.harness.opencode_v2.health import OpenCodeTwoHealthProbe
-from blizzard.runner.harness.opencode_v2.orphan import SessionOrphaner
-from blizzard.runner.harness.opencode_v2.price_catalog import SqliteOpenCodeTwoPriceCatalog
-from blizzard.runner.harness.opencode_v2.registration import ServiceRegistration
-from blizzard.runner.harness.opencode_v2.service import UNLOCATED_DETAIL, ServiceKeeper, ServiceUnavailableError
-from blizzard.runner.harness.opencode_v2.transcript.source import OpenCodeTwoTranscriptSource
-from blizzard.runner.harness.registry import HarnessAssembly
-from blizzard.runner.harness.wiring import HarnessSections, first_bindings, publish_harness_bundle
-from blizzard.runner.process.child_env import AllowlistedEnv
-from blizzard.runner.process.child_processes import IChildProcesses
-from blizzard.runner.process.internal.linux_process_probe import LinuxProcessProbe
 from tests.support.child_launch import CHILDREN
+from winter_fleet.foundation.clock import IMonotonicClock, ManualMonotonicClock, SystemClock, SystemMonotonicClock
+from winter_fleet.runner.harness.autonomy import Autonomy
+from winter_fleet.runner.harness.binding_selection import BindingSelection
+from winter_fleet.runner.harness.bundle import HarnessBundleError
+from winter_fleet.runner.harness.declaration import SharedHarnessInputs
+from winter_fleet.runner.harness.internal.committed_corpus import CommittedCorpus
+from winter_fleet.runner.harness.internal.process_launcher import ProcessLauncher
+from winter_fleet.runner.harness.internal.version_probe import VersionProbe
+from winter_fleet.runner.harness.opencode.section import OpenCodeSection
+from winter_fleet.runner.harness.opencode_v2.adapter import OpenCodeTwoAdapter
+from winter_fleet.runner.harness.opencode_v2.declaration import OPENCODE_V2_DECLARATION, REQUEST_DIRNAME, driver_command
+from winter_fleet.runner.harness.opencode_v2.health import OpenCodeTwoHealthProbe
+from winter_fleet.runner.harness.opencode_v2.orphan import SessionOrphaner
+from winter_fleet.runner.harness.opencode_v2.price_catalog import SqliteOpenCodeTwoPriceCatalog
+from winter_fleet.runner.harness.opencode_v2.registration import ServiceRegistration
+from winter_fleet.runner.harness.opencode_v2.service import UNLOCATED_DETAIL, ServiceKeeper, ServiceUnavailableError
+from winter_fleet.runner.harness.opencode_v2.transcript.source import OpenCodeTwoTranscriptSource
+from winter_fleet.runner.harness.registry import HarnessAssembly
+from winter_fleet.runner.harness.wiring import HarnessSections, first_bindings, publish_harness_bundle
+from winter_fleet.runner.process.child_env import AllowlistedEnv
+from winter_fleet.runner.process.child_processes import IChildProcesses
+from winter_fleet.runner.process.internal.linux_process_probe import LinuxProcessProbe
 
 _SECTION = OpenCodeSection(
     enabled=True,
@@ -79,7 +79,7 @@ def test_the_binding_is_the_opencode_2_adapter_over_the_shared_section(tmp_path:
 
 def test_the_driver_command_is_the_runners_own_entry_point() -> None:
     (entry,) = driver_command()
-    assert Path(entry).name == "blizzard"
+    assert Path(entry).name == "winter-fleet"
 
 
 def test_scaffold_writes_nothing_and_publish_admits_no_opencode_entry(tmp_path: Path) -> None:

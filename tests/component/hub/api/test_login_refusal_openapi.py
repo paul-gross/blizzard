@@ -4,11 +4,11 @@ import pytest
 import sqlalchemy as sa
 from pydantic import BaseModel
 
-from blizzard.hub.store import schema
-from blizzard.wire.auth import LoginDisabledProblem, LoginProviderUnknownProblem
 from tests.support.oauth_login_double import FakeOAuthProvider
 from tests.support.refusal_observation import RefusalObservation, refusal_mismatches, unobserved_variants
 from tests.support.scaffolding import build_hub, hub_scoped
+from winter_fleet.hub.store import schema
+from winter_fleet.wire.auth import LoginDisabledProblem, LoginProviderUnknownProblem
 
 
 @pytest.mark.parametrize(

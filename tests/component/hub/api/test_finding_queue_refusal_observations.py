@@ -3,12 +3,12 @@
 from datetime import UTC, datetime
 from pathlib import Path
 
-from blizzard.foundation.garden_proposals import GardenProposalOrigin
-from blizzard.hub.store.internal.garden_proposal_store import GardenProposalStore
-from blizzard.wire.chunk import ChunkNotFoundProblem, FindingNotInChunkProblem, NoAnsweredProposalProblem
-from blizzard.wire.project import UnknownProjectProblem
 from tests.support.refusal_observation import RefusalObservation, refusal_mismatches, unobserved_variants
 from tests.support.scaffolding import build_hub, default_project, hub_store_connections
+from winter_fleet.foundation.garden_proposals import GardenProposalOrigin
+from winter_fleet.hub.store.internal.garden_proposal_store import GardenProposalStore
+from winter_fleet.wire.chunk import ChunkNotFoundProblem, FindingNotInChunkProblem, NoAnsweredProposalProblem
+from winter_fleet.wire.project import UnknownProjectProblem
 
 
 def test_finding_read_distinguishes_missing_chunk_proposal_and_membership(tmp_path: Path) -> None:

@@ -13,23 +13,23 @@ from typing import Any, TypedDict
 import pytest
 from click.testing import CliRunner
 
-import blizzard.runner.composition as runner_composition
-from blizzard.runner.cli import runner as runner_group
-from blizzard.runner.cli import runtime as cli_runtime
-from blizzard.runner.config import ConfigError
-from blizzard.runner.harness.bundle import CompanionEscapes, HarnessBundleError, HarnessComposition, companion_path
-from blizzard.runner.harness.claude_code.bundle import composer
-from blizzard.runner.harness.internal import bundle_publisher as bundle_module
-from blizzard.runner.harness.internal.bundle_publisher import published_snapshot
-from blizzard.runner.harness.opencode.bundle import check_ambient_plugins, plugin_identity
-from blizzard.runner.harness.wiring import first_bindings, publish_harness_bundle
-from blizzard.runner.host_layout import HOST_CONFIG_FILENAME
+import winter_fleet.runner.composition as runner_composition
 from tests.support.config_inputs import load_host_config
 from tests.support.harness_bundle import SECRET as _SECRET
 from tests.support.harness_bundle import bundle as _bundle
 from tests.support.harness_bundle import runtime as _runtime
 from tests.support.host_files import load_runner_config
 from tests.support.runner_init_fakes import FakeInitHub, init_runner
+from winter_fleet.runner.cli import runner as runner_group
+from winter_fleet.runner.cli import runtime as cli_runtime
+from winter_fleet.runner.config import ConfigError
+from winter_fleet.runner.harness.bundle import CompanionEscapes, HarnessBundleError, HarnessComposition, companion_path
+from winter_fleet.runner.harness.claude_code.bundle import composer
+from winter_fleet.runner.harness.internal import bundle_publisher as bundle_module
+from winter_fleet.runner.harness.internal.bundle_publisher import published_snapshot
+from winter_fleet.runner.harness.opencode.bundle import check_ambient_plugins, plugin_identity
+from winter_fleet.runner.harness.wiring import first_bindings, publish_harness_bundle
+from winter_fleet.runner.host_layout import HOST_CONFIG_FILENAME
 
 
 def test_composed_opencode_config_preserves_settings_and_denials(tmp_path: Path) -> None:

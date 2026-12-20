@@ -13,35 +13,6 @@ from typing import Any, cast
 
 import sqlalchemy as sa
 
-from blizzard.foundation.hub_event_types import HubEventType
-from blizzard.foundation.work_items import WorkItemClosure
-from blizzard.hub.domain.chunk.event_log import EventLogService
-from blizzard.hub.domain.chunk.model import (
-    CloseEnqueueDecision,
-    PendingCloseIntent,
-    WorkItemCloseOutcome,
-    WorkRef,
-)
-from blizzard.hub.domain.chunk.ports.artifacts import IReadChunkArtifactsRepository, IWriteChunkArtifactsRepository
-from blizzard.hub.domain.chunk.ports.commit_links import ILandedCommitLinks
-from blizzard.hub.domain.chunk.ports.delivery import IReadChunkDeliveryRepository, IWriteChunkDeliveryRepository
-from blizzard.hub.domain.chunk.ports.events import IReadChunkEventsRepository, IWriteChunkEventsRepository
-from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
-from blizzard.hub.domain.chunk.ports.fence import EpochAdmission
-from blizzard.hub.domain.chunk.ports.movement import IReadChunkMovementRepository, IWriteChunkMovementRepository
-from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
-from blizzard.hub.domain.graph.model import RESERVED_TERMINAL
-from blizzard.hub.domain.projects.repo_config import ProjectRepoConfigs
-from blizzard.hub.domain.work_items.closure import (
-    CloseDrainSweep,
-    CloseDrainTally,
-    CloseIntentDrainer,
-)
-from blizzard.hub.store import schema as s
-from blizzard.hub.store.internal.hub_scoped_corpus import SweepCorpusReads
-from blizzard.hub.store.internal.hub_scoped_reads import build_hub_scoped_reads
-from blizzard.hub.store.internal.work_item_store import WorkItemStore
-from blizzard.hub.work_sources.registry import BuiltWorkSource
 from tests.support.registry_statements import registry_statements, stored_registry
 from tests.support.scaffolding import (
     FakeCloser,
@@ -58,6 +29,35 @@ from tests.support.scaffolding import (
     ingest,
 )
 from tests.support.work_closure import sweep_over
+from winter_fleet.foundation.hub_event_types import HubEventType
+from winter_fleet.foundation.work_items import WorkItemClosure
+from winter_fleet.hub.domain.chunk.event_log import EventLogService
+from winter_fleet.hub.domain.chunk.model import (
+    CloseEnqueueDecision,
+    PendingCloseIntent,
+    WorkItemCloseOutcome,
+    WorkRef,
+)
+from winter_fleet.hub.domain.chunk.ports.artifacts import IReadChunkArtifactsRepository, IWriteChunkArtifactsRepository
+from winter_fleet.hub.domain.chunk.ports.commit_links import ILandedCommitLinks
+from winter_fleet.hub.domain.chunk.ports.delivery import IReadChunkDeliveryRepository, IWriteChunkDeliveryRepository
+from winter_fleet.hub.domain.chunk.ports.events import IReadChunkEventsRepository, IWriteChunkEventsRepository
+from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
+from winter_fleet.hub.domain.chunk.ports.fence import EpochAdmission
+from winter_fleet.hub.domain.chunk.ports.movement import IReadChunkMovementRepository, IWriteChunkMovementRepository
+from winter_fleet.hub.domain.chunk.ports.record import IReadChunkRecordRepository
+from winter_fleet.hub.domain.graph.model import RESERVED_TERMINAL
+from winter_fleet.hub.domain.projects.repo_config import ProjectRepoConfigs
+from winter_fleet.hub.domain.work_items.closure import (
+    CloseDrainSweep,
+    CloseDrainTally,
+    CloseIntentDrainer,
+)
+from winter_fleet.hub.store import schema as s
+from winter_fleet.hub.store.internal.hub_scoped_corpus import SweepCorpusReads
+from winter_fleet.hub.store.internal.hub_scoped_reads import build_hub_scoped_reads
+from winter_fleet.hub.store.internal.work_item_store import WorkItemStore
+from winter_fleet.hub.work_sources.registry import BuiltWorkSource
 
 
 def _event_log(hub: HubHarness) -> EventLogService:
@@ -76,7 +76,7 @@ def _event_logged_frames(hub: HubHarness, *, since: int = 0) -> list[dict[str, A
 
 def _land(hub: HubHarness, chunk_id: str, *, repo: str = "widget") -> None:
     """Simulate a generic hub command node's mid-run ``merged/<repo>`` marker —
-    the current landing truth :func:`~blizzard.hub.domain.chunk.model.has_landed_repos` reads
+    the current landing truth :func:`~winter_fleet.hub.domain.chunk.model.has_landed_repos` reads
     independent of any real graph/node machinery. Enqueues a pending close
     intent as a side effect of the same write."""
     chunk = hub.default_adapter(IReadChunkRecordRepository).get(chunk_id)

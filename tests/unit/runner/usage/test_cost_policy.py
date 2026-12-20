@@ -6,8 +6,8 @@ from dataclasses import replace
 
 import pytest
 
-from blizzard.runner.harness.usage import SessionCostBasis, UsageSample
-from blizzard.runner.usage.repository import InvocationCost, derive_invocation_cost
+from winter_fleet.runner.harness.usage import SessionCostBasis, UsageSample
+from winter_fleet.runner.usage.repository import InvocationCost, derive_invocation_cost
 
 
 def _sample(cost: float | None = 1.5) -> UsageSample:

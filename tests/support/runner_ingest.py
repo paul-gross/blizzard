@@ -15,26 +15,26 @@ from typing import Any
 import sqlalchemy as sa
 from click.testing import Result
 
-from blizzard.cli.main import blizzard
-from blizzard.foundation.clock import SystemClock
-from blizzard.foundation.logging import get_logger
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.runner.cli.store_file_roots import ingest_root
-from blizzard.runner.hub.host_identity import HostIdentity
-from blizzard.runner.runner_ingest import IngestOptions
-from blizzard.runner.runtime import runner_store_migrations
-from blizzard.runner.store import schema
-from blizzard.runner.store.errors import RunnerStoreErrorFactory
-from blizzard.runner.store.wiring import build_host_stores
-from blizzard.runner.transfer.host_files import IHostFiles
-from blizzard.runner.transfer.ingest import IngestOutcome, IngestRequest
-from blizzard.tools.invariants import runner_invariants
 from tests.support.config_inputs import load_host_config
 from tests.support.file_runners import add_file_runner
 from tests.support.host_files import declare_test_workspace
 from tests.support.runner_fakes import FakeProbe
 from tests.support.runner_init_fakes import FakeInitHub, init_runner
 from tests.support.runner_scope_seeding import T0, reflect, seed_tables
+from winter_fleet.cli.main import blizzard
+from winter_fleet.foundation.clock import SystemClock
+from winter_fleet.foundation.logging import get_logger
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.runner.cli.store_file_roots import ingest_root
+from winter_fleet.runner.hub.host_identity import HostIdentity
+from winter_fleet.runner.runner_ingest import IngestOptions
+from winter_fleet.runner.runtime import runner_store_migrations
+from winter_fleet.runner.store import schema
+from winter_fleet.runner.store.errors import RunnerStoreErrorFactory
+from winter_fleet.runner.store.wiring import build_host_stores
+from winter_fleet.runner.transfer.host_files import IHostFiles
+from winter_fleet.runner.transfer.ingest import IngestOutcome, IngestRequest
+from winter_fleet.tools.invariants import runner_invariants
 
 HUB = "http://hub.test:8421"
 #: The runner ``there`` adds, and the id the fake hub mints it.

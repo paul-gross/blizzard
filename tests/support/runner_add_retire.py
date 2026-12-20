@@ -6,9 +6,9 @@ from pathlib import Path
 
 from click.testing import Result
 
-from blizzard.cli.main import blizzard
 from tests.support.host_files import declare_test_workspace
 from tests.support.runner_init_fakes import FakeInitHub, init_runner
+from winter_fleet.cli.main import blizzard
 
 _HUB = "http://hub.test:8421"
 

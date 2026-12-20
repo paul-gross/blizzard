@@ -6,9 +6,9 @@ from unittest.mock import Mock
 
 import pytest
 
-from blizzard.hub.composition import build_flow_driver
-from blizzard.hub.delivery.flow_driver import TickResult
 from tests.support.scaffolding import build_hub
+from winter_fleet.hub.composition import build_flow_driver
+from winter_fleet.hub.delivery.flow_driver import TickResult
 
 
 @pytest.mark.asyncio
@@ -33,7 +33,7 @@ async def test_delivery_tick_seconds_reaches_each_built_driver_wait(
         else:
             shutdown.set()
 
-    monkeypatch.setattr("blizzard.hub.delivery.flow_driver._first", first)
+    monkeypatch.setattr("winter_fleet.hub.delivery.flow_driver._first", first)
     driver = build_flow_driver(hub.process)
     monkeypatch.setattr(driver, "_timer", lambda: 10.0)
     monkeypatch.setattr(driver, "tick", Mock(return_value=TickResult()))
@@ -50,8 +50,8 @@ def test_blocked_interval_reader_cannot_hold_process_shutdown() -> None:
         import asyncio
         import threading
         from unittest.mock import Mock
-        from blizzard.foundation.clock import IClock
-        from blizzard.hub.delivery.flow_driver import FlowDriver, FlowLineStores, TickResult
+        from winter_fleet.foundation.clock import IClock
+        from winter_fleet.hub.delivery.flow_driver import FlowDriver, FlowLineStores, TickResult
 
         entered = threading.Event()
         never = threading.Event()
@@ -85,10 +85,10 @@ async def test_blocked_driver_reader_does_not_block_sweep_or_shutdown(
     import threading
     from typing import cast
 
-    from blizzard.hub.app import Sweep
-    from blizzard.hub.domain.sweeps.names import SweepName
-    from blizzard.hub.settings.model import IReadHubSettings
-    from blizzard.hub.settings.source import HubConfigSource
+    from winter_fleet.hub.app import Sweep
+    from winter_fleet.hub.domain.sweeps.names import SweepName
+    from winter_fleet.hub.settings.model import IReadHubSettings
+    from winter_fleet.hub.settings.source import HubConfigSource
 
     hub = build_hub(tmp_path, with_settings=True)
     assert hub.settings is not None

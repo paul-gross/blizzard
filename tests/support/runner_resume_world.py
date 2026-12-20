@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from blizzard.foundation.chunk_status import ChunkStatus
-from blizzard.runner.node_steps.chunk_state import ChunkState
+from winter_fleet.foundation.chunk_status import ChunkStatus
+from winter_fleet.runner.node_steps.chunk_state import ChunkState
 
 
 def running_chunk(chunk: str = "ch_1", *, runner_id: str = "r1") -> ChunkState:

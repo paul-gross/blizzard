@@ -11,18 +11,18 @@ from typing import Any
 import httpx2
 import pytest
 
-from blizzard.foundation.run_mode import RunMode
-from blizzard.hub.domain.chunk.model import WorkItemAuthor
-from blizzard.hub.domain.config.changes import ChangeContext, Door
-from blizzard.hub.domain.garden.routines import RoutineAuthoring
-from blizzard.hub.domain.garden.runs.run import RunService
-from blizzard.hub.domain.garden.scopes import IReadScopeRepository, ScopeSlug
-from blizzard.hub.domain.graph.authoring import DefaultGraphService
-from blizzard.hub.domain.projects.model import IReadProjectRepository
-from blizzard.hub.graphs import PACKAGED as PACKAGED_GRAPHS
-from blizzard.hub.store.internal.finding_store import FindingStore
 from tests.support.packaged_graphs import packaged_default_yaml
 from tests.support.scaffolding import HubHarness, build_hub, hub_store_connections, project_record
+from winter_fleet.foundation.run_mode import RunMode
+from winter_fleet.hub.domain.chunk.model import WorkItemAuthor
+from winter_fleet.hub.domain.config.changes import ChangeContext, Door
+from winter_fleet.hub.domain.garden.routines import RoutineAuthoring
+from winter_fleet.hub.domain.garden.runs.run import RunService
+from winter_fleet.hub.domain.garden.scopes import IReadScopeRepository, ScopeSlug
+from winter_fleet.hub.domain.graph.authoring import DefaultGraphService
+from winter_fleet.hub.domain.projects.model import IReadProjectRepository
+from winter_fleet.hub.graphs import PACKAGED as PACKAGED_GRAPHS
+from winter_fleet.hub.store.internal.finding_store import FindingStore
 
 _CTX = ChangeContext(actor="operator", door=Door.API)
 #: A month around the harness clock: runs and proposals minted at its instant fall inside it.

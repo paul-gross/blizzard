@@ -2,8 +2,8 @@
 
 from typing import NamedTuple, cast
 
-from blizzard.hub.domain.runners.registration import IReadRunnerRegistry, IWriteRunnerRegistry
 from tests.support.scaffolding import HubHarness, seed_runner
+from winter_fleet.hub.domain.runners.registration import IReadRunnerRegistry, IWriteRunnerRegistry
 
 
 class CredentialRunners(NamedTuple):

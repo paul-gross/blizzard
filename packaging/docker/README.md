@@ -10,10 +10,10 @@ precedence). This file documents the image itself.
 ## Building
 
 ```bash
-mise run build          # populates dist/blizzard-*.whl
-WHEEL="$(ls dist/blizzard-*.whl)"; VERSION="$(basename "$WHEEL" | cut -d- -f2)"
+mise run build          # populates dist/winter_fleet-*.whl
+WHEEL="$(ls dist/winter_fleet-*.whl)"; VERSION="$(basename "$WHEEL" | cut -d- -f2)"
 ./scripts/export-requirements.sh "$VERSION" "$WHEEL" --extra postgres --no-project \
-  > "dist/blizzard-$VERSION-requirements-pg.txt"   # the locked set the image installs
+  > "dist/winter-fleet-$VERSION-requirements-pg.txt"   # the locked set the image installs
 docker build -f packaging/docker/Dockerfile -t blizzard-hub:local .
 ```
 
@@ -62,9 +62,9 @@ the upgrade step.
 ## The `postgres` extra
 
 `pyproject.toml` declares `psycopg[binary]` as an optional `postgres` extra rather than a core dependency, so the
-sqlite/systemd deployment stays lean. The image installs `blizzard[postgres]`, so pointing `BZ_HUB_DB_URL` at a postgres
-URL (`bzh:sql-portable` — the store URL is the only portability knob, no code branches on the backend) needs no image
-change — see `packaging/docker/compose.yaml` for a worked example.
+sqlite/systemd deployment stays lean. The image installs `winter-fleet[postgres]`, so pointing `BZ_HUB_DB_URL` at a
+postgres URL (`bzh:sql-portable` — the store URL is the only portability knob, no code branches on the backend) needs no
+image change — see `packaging/docker/compose.yaml` for a worked example.
 
 ## Health
 

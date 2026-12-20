@@ -15,12 +15,12 @@ import subprocess
 import sys
 import time
 
-from blizzard.runner.process.internal.linux_process_probe import (
+from tests.support.runner_fakes import FakeProbe
+from winter_fleet.runner.process.internal.linux_process_probe import (
     LinuxProcessProbe,
     _read_stat,  # pyright: ignore[reportPrivateUsage]  # the zombie read has no public accessor; these tests pin it
 )
-from blizzard.runner.process.owned_process import interrupt_owned_process, kill_owned_process
-from tests.support.runner_fakes import FakeProbe
+from winter_fleet.runner.process.owned_process import interrupt_owned_process, kill_owned_process
 
 _START = "start-token"
 

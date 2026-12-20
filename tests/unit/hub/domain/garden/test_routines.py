@@ -15,11 +15,12 @@ from typing import Any, TypedDict, Unpack, cast
 
 import pytest
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.project_colors import ProjectColor
-from blizzard.hub.domain.config.changes import ChangeContext, ChangeOp, ConfigChange, Door, FieldChange, RecordKind
-from blizzard.hub.domain.config.errors import ConfigFieldError, ConfigRevisionConflict
-from blizzard.hub.domain.garden.routines import (
+from tests.support.urgency import urgency
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.project_colors import ProjectColor
+from winter_fleet.hub.domain.config.changes import ChangeContext, ChangeOp, ConfigChange, Door, FieldChange, RecordKind
+from winter_fleet.hub.domain.config.errors import ConfigFieldError, ConfigRevisionConflict
+from winter_fleet.hub.domain.garden.routines import (
     IReadRoutineScopeRepository,
     IWriteRoutineRepository,
     Routine,
@@ -37,16 +38,15 @@ from blizzard.hub.domain.garden.routines import (
     resolved_handle,
     stated_handle,
 )
-from blizzard.hub.domain.garden.scopes import IWriteScopeRepository, Scope, ScopeMint, ScopeRegistry, ScopeSlug
-from blizzard.hub.domain.graph.harnesses import InvalidHarnesses
-from blizzard.hub.domain.graph.model import Graph, IReadGraphRepository
-from blizzard.hub.domain.kernel.locks import HubLock, LockKey
-from blizzard.hub.domain.kernel.transactions import IHubTransactions, Transaction
-from blizzard.hub.domain.projects.model import Project, ProjectId
-from blizzard.hub.domain.urgency.model import Urgency, UrgencyId, UrgencyRetired, UrgencyUnknown
-from blizzard.hub.domain.urgency.ports import IReadUrgencyRepository, urgency_lock
-from blizzard.hub.domain.urgency.services import UrgencyReferences
-from tests.support.urgency import urgency
+from winter_fleet.hub.domain.garden.scopes import IWriteScopeRepository, Scope, ScopeMint, ScopeRegistry, ScopeSlug
+from winter_fleet.hub.domain.graph.harnesses import InvalidHarnesses
+from winter_fleet.hub.domain.graph.model import Graph, IReadGraphRepository
+from winter_fleet.hub.domain.kernel.locks import HubLock, LockKey
+from winter_fleet.hub.domain.kernel.transactions import IHubTransactions, Transaction
+from winter_fleet.hub.domain.projects.model import Project, ProjectId
+from winter_fleet.hub.domain.urgency.model import Urgency, UrgencyId, UrgencyRetired, UrgencyUnknown
+from winter_fleet.hub.domain.urgency.ports import IReadUrgencyRepository, urgency_lock
+from winter_fleet.hub.domain.urgency.services import UrgencyReferences
 
 _PROJECT = "proj_test"
 

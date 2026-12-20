@@ -12,18 +12,6 @@ from typing import Any
 import pytest
 from sqlalchemy import Engine
 
-from blizzard.foundation.chunk_status import ChunkStatus
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.hub.domain.chunk.model import Chunk, ErrandMark, WorkItemAuthor, WorkItemAuthorKind, WorkRef, mint_chunk
-from blizzard.hub.domain.chunk.ports.work_refs import work_ref_lock
-from blizzard.hub.domain.garden.run_mint import mint_run
-from blizzard.hub.domain.kernel.transactions import Transaction, TransactionMisuse
-from blizzard.hub.domain.projects.model import ProjectId
-from blizzard.hub.store.errors import HubStoreError
-from blizzard.hub.store.internal.run_context_store import RunContextStore
-from blizzard.hub.store.internal.work_item_store import WorkItemStore
-from blizzard.hub.store.transactions import HubTransactions
 from tests.support.chunk_stores import ChunkStores
 from tests.support.scaffolding import (
     chunk_stores,
@@ -35,6 +23,25 @@ from tests.support.scaffolding import (
     seed_graph,
     seed_scope,
 )
+from winter_fleet.foundation.chunk_status import ChunkStatus
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.hub.domain.chunk.model import (
+    Chunk,
+    ErrandMark,
+    WorkItemAuthor,
+    WorkItemAuthorKind,
+    WorkRef,
+    mint_chunk,
+)
+from winter_fleet.hub.domain.chunk.ports.work_refs import work_ref_lock
+from winter_fleet.hub.domain.garden.run_mint import mint_run
+from winter_fleet.hub.domain.kernel.transactions import Transaction, TransactionMisuse
+from winter_fleet.hub.domain.projects.model import ProjectId
+from winter_fleet.hub.store.errors import HubStoreError
+from winter_fleet.hub.store.internal.run_context_store import RunContextStore
+from winter_fleet.hub.store.internal.work_item_store import WorkItemStore
+from winter_fleet.hub.store.transactions import HubTransactions
 
 _NOW = datetime(2026, 7, 16, 12, 0, 0, tzinfo=UTC)
 

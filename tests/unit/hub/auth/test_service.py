@@ -15,15 +15,15 @@ from typing import TypedDict, Unpack
 
 import pytest
 
-from blizzard.auth_core import Role
-from blizzard.foundation.clock import FixedClock
-from blizzard.hub.auth.facts import AuthFactsService
-from blizzard.hub.auth.hashing import SessionId
-from blizzard.hub.auth.hub_admins import HubAdminFact
-from blizzard.hub.auth.identity_transaction import IdentityWrites
-from blizzard.hub.auth.invitations import IWriteInvitationRepository
-from blizzard.hub.auth.memberships import MEMBERSHIP_ROLES, Membership, MembershipFact
-from blizzard.hub.auth.models import (
+from winter_fleet.auth_core import Role
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.hub.auth.facts import AuthFactsService
+from winter_fleet.hub.auth.hashing import SessionId
+from winter_fleet.hub.auth.hub_admins import HubAdminFact
+from winter_fleet.hub.auth.identity_transaction import IdentityWrites
+from winter_fleet.hub.auth.invitations import IWriteInvitationRepository
+from winter_fleet.hub.auth.memberships import MEMBERSHIP_ROLES, Membership, MembershipFact
+from winter_fleet.hub.auth.models import (
     AuthFact,
     AuthStateEntry,
     Identity,
@@ -32,12 +32,12 @@ from blizzard.hub.auth.models import (
     SuperuserBootstrap,
     User,
 )
-from blizzard.hub.auth.permissions import permissions_for
-from blizzard.hub.auth.service import PROVIDER_LOGIN_STATE_KIND, AuthService
-from blizzard.hub.config import AuthConfig
-from blizzard.hub.domain.kernel.locks import HubLock
-from blizzard.hub.store.scoped import ScopedConnections
-from blizzard.hub.tenancy import StoreScope, TenantId
+from winter_fleet.hub.auth.permissions import permissions_for
+from winter_fleet.hub.auth.service import PROVIDER_LOGIN_STATE_KIND, AuthService
+from winter_fleet.hub.config import AuthConfig
+from winter_fleet.hub.domain.kernel.locks import HubLock
+from winter_fleet.hub.store.scoped import ScopedConnections
+from winter_fleet.hub.tenancy import StoreScope, TenantId
 
 _T0 = datetime(2026, 1, 1, tzinfo=UTC)
 _TENANT = TenantId("ten_one")
@@ -585,7 +585,7 @@ def test_revoke_deletes_the_session_row() -> None:
 
     service.revoke(session)
 
-    # Mirrors the edge's own read-then-resolve shape (src/blizzard/hub/api/auth_session.py).
+    # Mirrors the edge's own read-then-resolve shape (src/winter_fleet/hub/api/auth_session.py).
     assert sessions.get_by_hash(session.id_hash) is None
 
 

@@ -7,8 +7,9 @@ another. The set, its order, and the default belong to the tenant, not to a proj
 ## The set, the order, and the default
 
 A new tenant starts with one urgency, `standard`, slate and with no mark, and its settings name `standard` as the
-default ([tenants.md](./tenants.md#creating-renaming-and-deleting-a-tenant)). `blizzard hub migrate` gives every tenant
-that existed before urgencies the same `standard` and default, and gives every chunk it already held that urgency.
+default ([tenants.md](./tenants.md#creating-renaming-and-deleting-a-tenant)). `winter-fleet hub migrate` gives every
+tenant that existed before urgencies the same `standard` and default, and gives every chunk it already held that
+urgency.
 
 The order runs from the most urgent to the least. A created urgency lands at the least urgent end unless it is placed
 first or just after another. Two reorders move it later:

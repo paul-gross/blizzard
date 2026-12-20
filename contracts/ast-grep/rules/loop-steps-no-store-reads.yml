@@ -8,7 +8,7 @@ message: >-
   (bzh:narrow-seams) — move the read into the step the phase delegates to, which takes its
   own narrow seam.
 files:
-  - src/blizzard/runner/loop/steps.py
+  - src/winter_fleet/runner/loop/steps.py
 rule:
   any:
     - pattern: $C.stores.$M

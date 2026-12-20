@@ -4,13 +4,13 @@ from unittest.mock import Mock
 
 import pytest
 
-from blizzard.foundation.chunk_status import ChunkStatus
-from blizzard.runner.environments.provider import AcquiredEnvironment
-from blizzard.runner.environments.repository import EnvBinding
-from blizzard.runner.lifecycle.model import InterruptedClaimMove, interrupted_claim_move
-from blizzard.runner.lifecycle.route_binding import holds_route, route_is_disjoint
-from blizzard.runner.lifecycle.spawn import Spawner
-from blizzard.runner.node_steps.chunk_state import ChunkState
+from winter_fleet.foundation.chunk_status import ChunkStatus
+from winter_fleet.runner.environments.provider import AcquiredEnvironment
+from winter_fleet.runner.environments.repository import EnvBinding
+from winter_fleet.runner.lifecycle.model import InterruptedClaimMove, interrupted_claim_move
+from winter_fleet.runner.lifecycle.route_binding import holds_route, route_is_disjoint
+from winter_fleet.runner.lifecycle.spawn import Spawner
+from winter_fleet.runner.node_steps.chunk_state import ChunkState
 
 _VIEW = ChunkState("ch", ChunkStatus.RUNNING, route_workspace_id="ws", route_environment_ids=["a", "b"])
 _A = EnvBinding("ch", "a", "/a", datetime(2026, 1, 1, tzinfo=UTC), workspace_id="ws")

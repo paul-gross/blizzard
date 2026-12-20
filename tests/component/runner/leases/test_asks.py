@@ -5,14 +5,14 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.runner.leases.asks import AskService
-from blizzard.runner.leases.model import NewLease
-from blizzard.runner.leases.worker_lease import WorkerLease
 from tests.support.lease_lock_spy import locked_leases
 from tests.support.runner_fakes import make_store
 from tests.support.runner_mint import new_mint
 from tests.support.runner_units import bound_runner_id
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.runner.leases.asks import AskService
+from winter_fleet.runner.leases.model import NewLease
+from winter_fleet.runner.leases.worker_lease import WorkerLease
 
 _NOW = datetime(2026, 7, 17, 12, 0, 0, tzinfo=UTC)
 

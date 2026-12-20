@@ -9,7 +9,7 @@ import { GardeningProposalPassDialogView } from './gardening-proposal-pass-dialo
 
 /**
  * The garden proposal docket's Pass dialog container —
- * `blizzard hub garden-proposal pass <id> --reason <text>`'s own UI: a single
+ * `winter hub garden-proposal pass <id> --reason <text>`'s own UI: a single
  * required-reason field. It owns the draft and its `form()`, and answers the view's
  * `save` with `submitForm` over the pass service. Closure is terminal, so a 409 (a
  * raced second close) is a real outcome: it lands on the form line and keeps the

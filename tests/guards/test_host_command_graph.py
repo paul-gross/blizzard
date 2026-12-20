@@ -10,21 +10,6 @@ from dataclasses import dataclass
 
 import pytest
 
-from blizzard.foundation.registry.interface import Lifetime
-from blizzard.foundation.registry.internal.recording import OWNING, Kind, RecordingRegistry
-from blizzard.foundation.registry.internal.translation import HOST_LIFETIMES
-from blizzard.foundation.registry.scopes import ScopeValues
-from blizzard.runner.host_file_runners import HostedEntries, HostFileRunners
-from blizzard.runner.host_record_seed import HostRecordReads, HostRecordSeed
-from blizzard.runner.host_records.service import HostRecordServices
-from blizzard.runner.host_records_live import HostRecordsReconcile
-from blizzard.runner.host_seeding import HostedRunnerSeeder
-from blizzard.runner.host_settings_reader import HostSettingsReader
-from blizzard.runner.hosting.roster import IReadHostRoster
-from blizzard.runner.hosting.service import HostedRunnerService
-from blizzard.runner.hub.sealed_tokens import HubTokens
-from blizzard.runner.process.child_env import ToolProfileHolder
-from blizzard.runner.store.runner_bound import RunnerSettingsAdapters
 from tests.support.container_guards import (
     alias_identity_violations,
     default_factory_violations,
@@ -35,6 +20,21 @@ from tests.support.container_guards import (
     typed_accessor_violations,
 )
 from tests.support.recorded_graphs import HOST_COMMAND_GRAPHS, HOSTS_OF_ONE
+from winter_fleet.foundation.registry.interface import Lifetime
+from winter_fleet.foundation.registry.internal.recording import OWNING, Kind, RecordingRegistry
+from winter_fleet.foundation.registry.internal.translation import HOST_LIFETIMES
+from winter_fleet.foundation.registry.scopes import ScopeValues
+from winter_fleet.runner.host_file_runners import HostedEntries, HostFileRunners
+from winter_fleet.runner.host_record_seed import HostRecordReads, HostRecordSeed
+from winter_fleet.runner.host_records.service import HostRecordServices
+from winter_fleet.runner.host_records_live import HostRecordsReconcile
+from winter_fleet.runner.host_seeding import HostedRunnerSeeder
+from winter_fleet.runner.host_settings_reader import HostSettingsReader
+from winter_fleet.runner.hosting.roster import IReadHostRoster
+from winter_fleet.runner.hosting.service import HostedRunnerService
+from winter_fleet.runner.hub.sealed_tokens import HubTokens
+from winter_fleet.runner.process.child_env import ToolProfileHolder
+from winter_fleet.runner.store.runner_bound import RunnerSettingsAdapters
 
 #: What the command root composes for every verb that opens it.
 _COMPOSED: tuple[object, ...] = (

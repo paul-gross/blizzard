@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
-from blizzard.hub.domain.chunk.model import (
+from winter_fleet.hub.domain.chunk.model import (
     ChunkFacts,
     EscalationFact,
     LeaseFact,
@@ -13,7 +13,7 @@ from blizzard.hub.domain.chunk.model import (
     RouteCreatedFact,
     RouteReleasedFact,
 )
-from blizzard.hub.domain.chunk.ports.escalations import open_escalations
+from winter_fleet.hub.domain.chunk.ports.escalations import open_escalations
 
 _T0 = datetime(2026, 7, 13, 12, 0, 0, tzinfo=UTC)
 

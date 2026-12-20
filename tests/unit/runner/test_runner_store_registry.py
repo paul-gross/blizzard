@@ -7,57 +7,57 @@ from typing import Any
 
 import pytest
 
-from blizzard.foundation.registry.scopes import OwnedChild
-from blizzard.runner.auth.tokens import IReadTokenRepository, IWriteTokenRepository
-from blizzard.runner.environments.recovery import IReadBindingRecoveryRepository, IWriteBindingRecoveryRepository
-from blizzard.runner.environments.repository import IReadEnvironmentRepository, IWriteEnvironmentRepository
-from blizzard.runner.harness.selftest_result import IReadSelfTestResultRepository, IWriteSelfTestResultRepository
-from blizzard.runner.host_config import BuiltRunner
-from blizzard.runner.hosting.model import (
+from tests.support.served_host_root import served_host_root
+from winter_fleet.foundation.registry.scopes import OwnedChild
+from winter_fleet.runner.auth.tokens import IReadTokenRepository, IWriteTokenRepository
+from winter_fleet.runner.environments.recovery import IReadBindingRecoveryRepository, IWriteBindingRecoveryRepository
+from winter_fleet.runner.environments.repository import IReadEnvironmentRepository, IWriteEnvironmentRepository
+from winter_fleet.runner.harness.selftest_result import IReadSelfTestResultRepository, IWriteSelfTestResultRepository
+from winter_fleet.runner.host_config import BuiltRunner
+from winter_fleet.runner.hosting.model import (
     RunnerProcess,
 )
-from blizzard.runner.hub.identity import IReadRunnerIdentityRepository, IRunnerIdentityStore
-from blizzard.runner.hub.outbound_buffer import IReadOutboundRepository, IWriteOutboundRepository
-from blizzard.runner.hub.served_projects import IReadServedProjectsRepository, IWriteServedProjectsRepository
-from blizzard.runner.leases.asks import IReadAskRepository, IWriteAskRepository
-from blizzard.runner.leases.elicitation import IReadElicitationRepository, IWriteElicitationRepository
-from blizzard.runner.leases.escalations import IReadEscalationRepository, IWriteEscalationRepository
-from blizzard.runner.leases.execution_observation import (
+from winter_fleet.runner.hub.identity import IReadRunnerIdentityRepository, IRunnerIdentityStore
+from winter_fleet.runner.hub.outbound_buffer import IReadOutboundRepository, IWriteOutboundRepository
+from winter_fleet.runner.hub.served_projects import IReadServedProjectsRepository, IWriteServedProjectsRepository
+from winter_fleet.runner.leases.asks import IReadAskRepository, IWriteAskRepository
+from winter_fleet.runner.leases.elicitation import IReadElicitationRepository, IWriteElicitationRepository
+from winter_fleet.runner.leases.escalations import IReadEscalationRepository, IWriteEscalationRepository
+from winter_fleet.runner.leases.execution_observation import (
     IReadExecutionObservationRepository,
     IWriteExecutionObservationRepository,
 )
-from blizzard.runner.leases.git_commit_declaration import IReadGitCommitDeclarationRepository
-from blizzard.runner.leases.liveness import IReadLeaseLivenessRepository, IWriteLeaseLivenessRepository
-from blizzard.runner.leases.operator_requests import (
+from winter_fleet.runner.leases.git_commit_declaration import IReadGitCommitDeclarationRepository
+from winter_fleet.runner.leases.liveness import IReadLeaseLivenessRepository, IWriteLeaseLivenessRepository
+from winter_fleet.runner.leases.operator_requests import (
     IReadAttachmentRepository,
     IReadRequeueRepository,
     IWriteAttachmentRepository,
     IWriteRequeueRepository,
 )
-from blizzard.runner.leases.overload import IReadOverloadRepository, IWriteOverloadRepository
-from blizzard.runner.leases.record import IReadChunkLeaseRepository, IWriteLeaseRecordRepository
-from blizzard.runner.leases.resume_intent import IReadLeaseResumeIntentRepository, IWriteLeaseResumeIntentRepository
-from blizzard.runner.leases.session import IReadLeaseSessionRepository, IWriteLeaseSessionRepository
-from blizzard.runner.lifecycle.judgement.checks import IReadCheckRepository, IWriteCheckRepository
-from blizzard.runner.lifecycle.judgement.git_commit_declaration import IWriteGitCommitDeclarationRepository
-from blizzard.runner.lifecycle.takeover import IReadTakeoverRepository, IWriteTakeoverRepository
-from blizzard.runner.settings.ports import IReadRunnerSettings, IWriteRunnerSettings
-from blizzard.runner.store.runner_bound import RunnerBoundConnections
-from blizzard.runner.stores import RunnerStores
-from blizzard.runner.throttle.pause import IReadPauseRepository, IWritePauseRepository
-from blizzard.runner.throttle.usage_limits import IReadRunnerUsageLimitRepository, IWriteRunnerUsageLimitRepository
-from blizzard.runner.tracing.repository import IReadLeaseTraces, IWriteLeaseTraces
-from blizzard.runner.transactions import IRunnerLockOwner, IRunnerTransactions
-from blizzard.runner.transcripts.invocation_boundaries import (
+from winter_fleet.runner.leases.overload import IReadOverloadRepository, IWriteOverloadRepository
+from winter_fleet.runner.leases.record import IReadChunkLeaseRepository, IWriteLeaseRecordRepository
+from winter_fleet.runner.leases.resume_intent import IReadLeaseResumeIntentRepository, IWriteLeaseResumeIntentRepository
+from winter_fleet.runner.leases.session import IReadLeaseSessionRepository, IWriteLeaseSessionRepository
+from winter_fleet.runner.lifecycle.judgement.checks import IReadCheckRepository, IWriteCheckRepository
+from winter_fleet.runner.lifecycle.judgement.git_commit_declaration import IWriteGitCommitDeclarationRepository
+from winter_fleet.runner.lifecycle.takeover import IReadTakeoverRepository, IWriteTakeoverRepository
+from winter_fleet.runner.settings.ports import IReadRunnerSettings, IWriteRunnerSettings
+from winter_fleet.runner.store.runner_bound import RunnerBoundConnections
+from winter_fleet.runner.stores import RunnerStores
+from winter_fleet.runner.throttle.pause import IReadPauseRepository, IWritePauseRepository
+from winter_fleet.runner.throttle.usage_limits import IReadRunnerUsageLimitRepository, IWriteRunnerUsageLimitRepository
+from winter_fleet.runner.tracing.repository import IReadLeaseTraces, IWriteLeaseTraces
+from winter_fleet.runner.transactions import IRunnerLockOwner, IRunnerTransactions
+from winter_fleet.runner.transcripts.invocation_boundaries import (
     IReadInvocationBoundaryRepository,
     IWriteInvocationBoundaryRepository,
 )
-from blizzard.runner.transcripts.ledger import IReadTranscriptLedgerRepository, IWriteTranscriptLedgerRepository
-from blizzard.runner.usage.repository import (
+from winter_fleet.runner.transcripts.ledger import IReadTranscriptLedgerRepository, IWriteTranscriptLedgerRepository
+from winter_fleet.runner.usage.repository import (
     IReadUsageRepository,
     IWriteUsageRepository,
 )
-from tests.support.served_host_root import served_host_root
 
 #: Each ``RunnerStores`` field's ports: every one a child must resolve to the field's own object.
 _PORTS: dict[str, tuple[type[Any], ...]] = {

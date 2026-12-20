@@ -6,7 +6,7 @@ import json
 import sqlite3
 from pathlib import Path
 
-_CONTRACTS = Path(__file__).resolve().parents[2] / "src/blizzard/runner/harness/contracts/opencode"
+_CONTRACTS = Path(__file__).resolve().parents[2] / "src/winter_fleet/runner/harness/contracts/opencode"
 
 #: Each OpenCode version's catalog fixture and the ``kv`` key that version stores it under.
 CATALOG_FIXTURES: dict[str, tuple[Path, str]] = {

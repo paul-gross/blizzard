@@ -1,4 +1,4 @@
-"""The scoped store seam (``src/blizzard/hub/store/scoped.py``): every builder shape confines a statement to
+"""The scoped store seam (``src/winter_fleet/hub/store/scoped.py``): every builder shape confines a statement to
 the scope's tenant, the insert stamps the key, an insert into a project-keyed table naming no project and an
 execute-time ``tenant_id`` are refused, a write on a closed tenant is refused inside its transaction, and a global table passes through untouched.
 
@@ -19,10 +19,11 @@ import sqlalchemy as sa
 from sqlalchemy import Column, Engine, Integer, MetaData, String, Table
 from structlog import get_logger
 
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.hub.store import schema as s
-from blizzard.hub.store.errors import HubStoreConnections, HubStoreError, HubStoreErrorFactory
-from blizzard.hub.store.scoped import (
+from tests.support.scaffolding import capture_statements, close_tenant
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.hub.store import schema as s
+from winter_fleet.hub.store.errors import HubStoreConnections, HubStoreError, HubStoreErrorFactory
+from winter_fleet.hub.store.scoped import (
     ProjectKeyMissing,
     ScopedConnections,
     TenantKeySupplied,
@@ -30,8 +31,7 @@ from blizzard.hub.store.scoped import (
     is_tenant_owned,
     statements_of,
 )
-from blizzard.hub.tenancy import HUB_SCOPED_OPTION, StoreScope, TenantClosed, TenantId, UnknownTenant
-from tests.support.scaffolding import capture_statements, close_tenant
+from winter_fleet.hub.tenancy import HUB_SCOPED_OPTION, StoreScope, TenantClosed, TenantId, UnknownTenant
 
 TEN_A = TenantId("ten_A")
 TEN_B = TenantId("ten_B")

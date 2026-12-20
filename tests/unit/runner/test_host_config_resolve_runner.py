@@ -6,11 +6,11 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.runner.config_table import ConfigError
-from blizzard.runner.hosting.model import HostedRoster
-from blizzard.runner.hosting.roster import HostRoster
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import TEST_RUNNER_ID, write_minimal_host
+from winter_fleet.runner.config_table import ConfigError
+from winter_fleet.runner.hosting.model import HostedRoster
+from winter_fleet.runner.hosting.roster import HostRoster
 
 
 def _roster(*, active: tuple[str, ...] = (), retired: frozenset[str] = frozenset(), **names: str) -> HostRoster:

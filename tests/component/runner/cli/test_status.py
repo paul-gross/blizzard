@@ -20,19 +20,6 @@ import pytest
 import uvicorn
 from click.testing import CliRunner
 
-from blizzard.foundation.credential_renewal import RenewalFailureReason, RenewalResult
-from blizzard.runner.app import build_hosted_app
-from blizzard.runner.cli import runner as runner_group
-from blizzard.runner.cli.daemon import RunnerDaemon
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.host_config import BuiltRunner
-from blizzard.runner.hosting.model import HaltedRunner
-from blizzard.runner.hub.identity import RunnerIdentity
-from blizzard.runner.hub.served_projects import ServedProject
-from blizzard.runner.leases.model import NewLease
-from blizzard.runner.listeners import Listeners, Uds
-from blizzard.runner.subscriptions.credential_renewer import RenewalOutcome
 from tests.support.composed_host import host_get, open_host
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import load_runner_config
@@ -52,6 +39,19 @@ from tests.support.runner_mint import new_mint
 from tests.support.runner_units import record_served_answer
 from tests.support.takeover_unit import record_ask_in_unit, record_local_pause_in_unit, record_takeover_in_unit
 from tests.support.worker_http import Bound, bind_local_only
+from winter_fleet.foundation.credential_renewal import RenewalFailureReason, RenewalResult
+from winter_fleet.runner.app import build_hosted_app
+from winter_fleet.runner.cli import runner as runner_group
+from winter_fleet.runner.cli.daemon import RunnerDaemon
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.host_config import BuiltRunner
+from winter_fleet.runner.hosting.model import HaltedRunner
+from winter_fleet.runner.hub.identity import RunnerIdentity
+from winter_fleet.runner.hub.served_projects import ServedProject
+from winter_fleet.runner.leases.model import NewLease
+from winter_fleet.runner.listeners import Listeners, Uds
+from winter_fleet.runner.subscriptions.credential_renewer import RenewalOutcome
 
 pytestmark = pytest.mark.usefixtures("short_host_sockets")
 
@@ -316,7 +316,7 @@ def test_status_names_both_runners_and_the_reset_command_while_refusing(tmp_path
     assert "token belongs to runner rn_other" in refusing
     assert "not the configured rn_store" in refusing
     (hosted,) = load_host_config(root).runners
-    assert f"`blizzard runner token set --runner {hosted.id}`" in refusing and "`[[runner]] id`" in refusing
+    assert f"`winter-fleet runner token set --runner {hosted.id}`" in refusing and "`[[runner]] id`" in refusing
     assert "store reset" not in refusing
 
 
@@ -918,7 +918,7 @@ def test_status_json_reads_the_optional_sections_unavailable_with_the_refusal(
         "state": "unavailable",
         "status": 503,
         "type": None,
-        "message": "trace status reader not wired — start via `blizzard runner host`",
+        "message": "trace status reader not wired — start via `winter-fleet runner host`",
     }
     assert body["gate_decisions"] == {"state": "unavailable", "status": 503, "type": None, "message": None}
     assert body["harness_health"] == {"state": "not-requested"}
@@ -1059,4 +1059,4 @@ open takeovers (1):
 subscriptions (1):
   anthropic (anthropic): never sampled
 
-harness telemetry: unavailable — trace status reader not wired — start via `blizzard runner host`"""
+harness telemetry: unavailable — trace status reader not wired — start via `winter-fleet runner host`"""

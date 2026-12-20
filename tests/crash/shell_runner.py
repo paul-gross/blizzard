@@ -12,17 +12,6 @@ from dataclasses import asdict, replace
 from pathlib import Path
 from unittest.mock import patch
 
-from blizzard.foundation.crash import ENV_CRASH_POINT, CrashPoint
-from blizzard.foundation.node_steps import ApplyOutcome, SessionMode
-from blizzard.runner.harness.adapter import WorkerHandle
-from blizzard.runner.hub.check_plan import Candidate, Plan, PlanRequest
-from blizzard.runner.hub.client import FactPushAck, PushedFact
-from blizzard.runner.lifecycle import shell_crash
-from blizzard.runner.lifecycle.drain import OutboundDrain
-from blizzard.runner.lifecycle.spawn import Spawner
-from blizzard.runner.loop.steps import Advance, Reap
-from blizzard.runner.node_steps.submissions import ApplyReply, Completion
-from blizzard.runner.process.internal.worker_scratch_dirs import WorkerScratchDirs
 from tests.support.child_launch import inspection
 from tests.support.runner_fakes import (
     FIXTURE_PROJECT_ID,
@@ -36,6 +25,17 @@ from tests.support.runner_fakes import (
     make_store,
 )
 from tests.support.runner_resume_world import running_chunk
+from winter_fleet.foundation.crash import ENV_CRASH_POINT, CrashPoint
+from winter_fleet.foundation.node_steps import ApplyOutcome, SessionMode
+from winter_fleet.runner.harness.adapter import WorkerHandle
+from winter_fleet.runner.hub.check_plan import Candidate, Plan, PlanRequest
+from winter_fleet.runner.hub.client import FactPushAck, PushedFact
+from winter_fleet.runner.lifecycle import shell_crash
+from winter_fleet.runner.lifecycle.drain import OutboundDrain
+from winter_fleet.runner.lifecycle.spawn import Spawner
+from winter_fleet.runner.loop.steps import Advance, Reap
+from winter_fleet.runner.node_steps.submissions import ApplyReply, Completion
+from winter_fleet.runner.process.internal.worker_scratch_dirs import WorkerScratchDirs
 
 CHUNK = "ch_shell"
 

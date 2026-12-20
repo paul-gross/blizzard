@@ -13,27 +13,27 @@ from typing import TypedDict, Unpack
 import pytest
 import yaml
 
-from blizzard.foundation.artifacts import ArtifactKind
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.node_steps import Executor
-from blizzard.hub.config import NodeDefaultsConfig
-from blizzard.hub.domain.actions.declarations import GitCommits, UnconvergedDeliveryError
-from blizzard.hub.domain.artifact.model import StoredArtifact
-from blizzard.hub.domain.chunk.model import (
-    ChunkFacts,
-    HubNodePollFact,
-    TransitionFact,
-)
-from blizzard.hub.domain.delivery.flows import PollPolicy
-from blizzard.hub.domain.graph.authoring import Reification
-from blizzard.hub.domain.graph.model import GraphDoc
-from blizzard.hub.domain.graph.validation import Validator
 from tests.support.hub_command_graphs import (
     HUB_CMD_GRAPH_YAML,
 )
 from tests.support.scaffolding import (
     TEST_CATALOGUE,
 )
+from winter_fleet.foundation.artifacts import ArtifactKind
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.node_steps import Executor
+from winter_fleet.hub.config import NodeDefaultsConfig
+from winter_fleet.hub.domain.actions.declarations import GitCommits, UnconvergedDeliveryError
+from winter_fleet.hub.domain.artifact.model import StoredArtifact
+from winter_fleet.hub.domain.chunk.model import (
+    ChunkFacts,
+    HubNodePollFact,
+    TransitionFact,
+)
+from winter_fleet.hub.domain.delivery.flows import PollPolicy
+from winter_fleet.hub.domain.graph.authoring import Reification
+from winter_fleet.hub.domain.graph.model import GraphDoc
+from winter_fleet.hub.domain.graph.validation import Validator
 
 # Unit — validation
 

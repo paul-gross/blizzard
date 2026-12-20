@@ -5,10 +5,10 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.foundation.chunk_status import ChunkStatus
-from blizzard.hub.domain.execution import detach as detach_module
-from blizzard.hub.domain.runners.route import Route
 from tests.support.scaffolding import build_hub, ingest, report_lease
+from winter_fleet.foundation.chunk_status import ChunkStatus
+from winter_fleet.hub.domain.execution import detach as detach_module
+from winter_fleet.hub.domain.runners.route import Route
 
 
 def _claim_body(chunk_id: str, runner: str) -> dict[str, object]:

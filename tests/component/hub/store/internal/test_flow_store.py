@@ -16,23 +16,6 @@ from pathlib import Path
 import pytest
 from sqlalchemy import Engine, Table, func, select
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.hub.domain.chunk.flow_writes import FlowFactWritten
-from blizzard.hub.domain.delivery.flows import (
-    FlowResource,
-    LandingTerms,
-    QueueStanding,
-    Submission,
-    Turn,
-    TurnEvent,
-    Withdrawal,
-    flow_lock,
-)
-from blizzard.hub.domain.kernel.transactions import TransactionMisuse
-from blizzard.hub.store import schema as s
-from blizzard.hub.store.internal.flow_rows import withdraw_waiting
-from blizzard.hub.store.internal.flow_store import FlowStore
-from blizzard.hub.store.transactions import HubTransactions
 from tests.support.scaffolding import (
     build_hub,
     capture_statements,
@@ -43,6 +26,23 @@ from tests.support.scaffolding import (
     hub_store_connections,
     stamp,
 )
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.hub.domain.chunk.flow_writes import FlowFactWritten
+from winter_fleet.hub.domain.delivery.flows import (
+    FlowResource,
+    LandingTerms,
+    QueueStanding,
+    Submission,
+    Turn,
+    TurnEvent,
+    Withdrawal,
+    flow_lock,
+)
+from winter_fleet.hub.domain.kernel.transactions import TransactionMisuse
+from winter_fleet.hub.store import schema as s
+from winter_fleet.hub.store.internal.flow_rows import withdraw_waiting
+from winter_fleet.hub.store.internal.flow_store import FlowStore
+from winter_fleet.hub.store.transactions import HubTransactions
 
 _AT = datetime(2026, 10, 27, 12, 0, 0, tzinfo=UTC)
 _MAIN = FlowResource("repo_a", "main")
@@ -147,7 +147,7 @@ def test_submit_and_visit_standing_batch_work(world: _World, monkeypatch: pytest
 
     small = exercise(2)
     assert small == exercise(8)
-    from blizzard.foundation.store import batching
+    from winter_fleet.foundation.store import batching
 
     monkeypatch.setattr(batching, "BATCH_SIZE", 2)
     boundary = exercise(5)
@@ -155,7 +155,7 @@ def test_submit_and_visit_standing_batch_work(world: _World, monkeypatch: pytest
 
 
 def test_visit_standing_counts_only_earlier_open_submissions(world: _World, monkeypatch: pytest.MonkeyPatch) -> None:
-    from blizzard.foundation.store import batching
+    from winter_fleet.foundation.store import batching
 
     monkeypatch.setattr(batching, "BATCH_SIZE", 2)
     first = world.submit("ch_first", resources=[_MAIN, _OTHER])
@@ -213,7 +213,7 @@ def test_withdraw_waiting_batches_and_preserves_order(world: _World, monkeypatch
 
     small = exercise(2)
     assert small == exercise(8)
-    from blizzard.foundation.store import batching
+    from winter_fleet.foundation.store import batching
 
     monkeypatch.setattr(batching, "BATCH_SIZE", 2)
     assert exercise(5) == small + 6

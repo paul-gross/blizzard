@@ -10,9 +10,9 @@ from typing import Any
 
 import pytest
 
-from blizzard.hub.domain.graph.model import GraphDoc, GraphParseError, NodeDoc, SessionDecl
-from blizzard.hub.domain.graph.validation import Validator
 from tests.support.scaffolding import TEST_CATALOGUE
+from winter_fleet.hub.domain.graph.model import GraphDoc, GraphParseError, NodeDoc, SessionDecl
+from winter_fleet.hub.domain.graph.validation import Validator
 
 
 @pytest.mark.parametrize("value, expected", [("3", 3), (2.5, 2), (b"4", 4), (True, 1)])

@@ -7,13 +7,13 @@ import copy
 from collections.abc import Iterable
 from typing import Any
 
-from blizzard.tools.compat.surfaces.cli import classify_cli
-from blizzard.tools.compat.surfaces.config import classify_config
-from blizzard.tools.compat.surfaces.egress import classify_egress
-from blizzard.tools.compat.surfaces.sse import classify_sse
-from blizzard.tools.compat.surfaces.store import classify_store
-from blizzard.tools.compat.surfaces.traces import classify_traces
-from blizzard.tools.compat.violation import Violation
+from winter_fleet.tools.compat.surfaces.cli import classify_cli
+from winter_fleet.tools.compat.surfaces.config import classify_config
+from winter_fleet.tools.compat.surfaces.egress import classify_egress
+from winter_fleet.tools.compat.surfaces.sse import classify_sse
+from winter_fleet.tools.compat.surfaces.store import classify_store
+from winter_fleet.tools.compat.surfaces.traces import classify_traces
+from winter_fleet.tools.compat.violation import Violation
 
 
 def _reasons(findings: Iterable[Violation]) -> list[tuple[str, str, bool]]:

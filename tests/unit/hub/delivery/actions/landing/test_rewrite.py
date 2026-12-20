@@ -2,7 +2,7 @@
 
 from dataclasses import replace
 
-from blizzard.hub.delivery.actions.landing.rewrite import Commit, RewritePlan, TreeEntry, prepare, proves
+from winter_fleet.hub.delivery.actions.landing.rewrite import Commit, RewritePlan, TreeEntry, prepare, proves
 
 
 def entry(path: str, content: bytes) -> TreeEntry:
@@ -126,8 +126,8 @@ async def test_large_unchanged_tree_loads_only_changed_blobs_and_proves_replay()
     from typing import TypeVar, cast
     from unittest.mock import AsyncMock
 
-    from blizzard.hub.delivery.actions.landing.repo import RepoLanding
-    from blizzard.hub.delivery.actions.landing.rewrite_admission import (
+    from winter_fleet.hub.delivery.actions.landing.repo import RepoLanding
+    from winter_fleet.hub.delivery.actions.landing.rewrite_admission import (
         _commit,  # pyright: ignore[reportPrivateUsage]  # Exercise evidence loading.
         _hydrate,  # pyright: ignore[reportPrivateUsage]  # Exercise evidence loading.
         _prepare,  # pyright: ignore[reportPrivateUsage]  # Exercise evidence loading.
@@ -189,8 +189,8 @@ async def test_conflicting_mode_changes_do_not_fetch_blobs() -> None:
     from typing import TypeVar, cast
     from unittest.mock import AsyncMock
 
-    from blizzard.hub.delivery.actions.landing.repo import RepoLanding
-    from blizzard.hub.delivery.actions.landing.rewrite_admission import (
+    from winter_fleet.hub.delivery.actions.landing.repo import RepoLanding
+    from winter_fleet.hub.delivery.actions.landing.rewrite_admission import (
         _prepare,  # pyright: ignore[reportPrivateUsage]  # Exercise evidence loading.
     )
 

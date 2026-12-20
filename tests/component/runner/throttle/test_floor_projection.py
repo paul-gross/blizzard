@@ -4,11 +4,11 @@ from datetime import UTC, datetime
 
 import pytest
 
-from blizzard.runner.api.control import throttle_view
-from blizzard.runner.status.view import ThrottleStatus
-from blizzard.runner.throttle.floor import FloorTiming, floor_answer
-from blizzard.runner.throttle.gate import GateVerdict
 from tests.support.runner_fakes import usage_limit_mark
+from winter_fleet.runner.api.control import throttle_view
+from winter_fleet.runner.status.view import ThrottleStatus
+from winter_fleet.runner.throttle.floor import FloorTiming, floor_answer
+from winter_fleet.runner.throttle.gate import GateVerdict
 
 
 @pytest.mark.parametrize("sampled, expected", [(True, "2026-10-01T14:00:00Z"), (False, None)])

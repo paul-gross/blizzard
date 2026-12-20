@@ -16,37 +16,6 @@ from datetime import UTC, datetime, timedelta
 import httpx2
 import pytest
 
-from blizzard.foundation.clock import ControlledClock
-from blizzard.hub.domain.chunk.model import WorkRef
-from blizzard.hub.domain.config.capabilities import Capability
-from blizzard.hub.domain.config.credentials import ResolvedCredential
-from blizzard.hub.domain.config.forges import (
-    DEFAULT_ATTEMPT_TIMEOUT_SECONDS,
-    DEFAULT_RETRY_DELAYS_SECONDS,
-    FORGE_KIND_CAPABILITIES,
-)
-from blizzard.hub.domain.kernel.forge_refusals import (
-    AuthRefusal,
-    ForgeAccessUnavailable,
-    ForgeMintRefused,
-    refusal_remedy,
-)
-from blizzard.hub.forge.auth import ForgeAuthorization, ForgeScope
-from blizzard.hub.forge.internal.authorizations import ForgeAuthorizations
-from blizzard.hub.forge.internal.github_auth import (
-    APP_CALL_TIMEOUT_SECONDS,
-    APP_OPTIONAL_PERMISSIONS,
-    APP_REQUIRED_PERMISSIONS,
-    RENEW_BEFORE,
-    InstallationTokens,
-)
-from blizzard.hub.forge.internal.github_landing import GitHubLanding
-from blizzard.hub.forge.internal.github_refusals import CallCredential, classify_mint_refusal
-from blizzard.hub.forge.landing import ForgeAuthRefused, ForgeNotFound, ForgeObject, ForgeUnavailable
-from blizzard.hub.forge.rates import rate_dialect
-from blizzard.hub.forge.registry import ForgeBinding
-from blizzard.hub.work_sources.internal.github_work_source import GitHubWorkSource
-from blizzard.hub.work_sources.source import WorkSourceAuthRefused, WorkSourceError
 from tests.support.github_app import (
     API_BASE,
     FULL_GRANT,
@@ -58,6 +27,37 @@ from tests.support.github_app import (
     app_credential,
     app_key_pem,
 )
+from winter_fleet.foundation.clock import ControlledClock
+from winter_fleet.hub.domain.chunk.model import WorkRef
+from winter_fleet.hub.domain.config.capabilities import Capability
+from winter_fleet.hub.domain.config.credentials import ResolvedCredential
+from winter_fleet.hub.domain.config.forges import (
+    DEFAULT_ATTEMPT_TIMEOUT_SECONDS,
+    DEFAULT_RETRY_DELAYS_SECONDS,
+    FORGE_KIND_CAPABILITIES,
+)
+from winter_fleet.hub.domain.kernel.forge_refusals import (
+    AuthRefusal,
+    ForgeAccessUnavailable,
+    ForgeMintRefused,
+    refusal_remedy,
+)
+from winter_fleet.hub.forge.auth import ForgeAuthorization, ForgeScope
+from winter_fleet.hub.forge.internal.authorizations import ForgeAuthorizations
+from winter_fleet.hub.forge.internal.github_auth import (
+    APP_CALL_TIMEOUT_SECONDS,
+    APP_OPTIONAL_PERMISSIONS,
+    APP_REQUIRED_PERMISSIONS,
+    RENEW_BEFORE,
+    InstallationTokens,
+)
+from winter_fleet.hub.forge.internal.github_landing import GitHubLanding
+from winter_fleet.hub.forge.internal.github_refusals import CallCredential, classify_mint_refusal
+from winter_fleet.hub.forge.landing import ForgeAuthRefused, ForgeNotFound, ForgeObject, ForgeUnavailable
+from winter_fleet.hub.forge.rates import rate_dialect
+from winter_fleet.hub.forge.registry import ForgeBinding
+from winter_fleet.hub.work_sources.internal.github_work_source import GitHubWorkSource
+from winter_fleet.hub.work_sources.source import WorkSourceAuthRefused, WorkSourceError
 
 _NOW = datetime(2026, 11, 14, 12, 0, 0, tzinfo=UTC)
 _KIND = FORGE_KIND_CAPABILITIES["github"]

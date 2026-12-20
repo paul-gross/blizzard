@@ -6,11 +6,11 @@ to fail and does not establish coverage beyond the traversal's capabilities.
 
 import argparse
 
-from blizzard.cli.config_inputs import packaged_flag_registry
-from blizzard.hub.app import create_app_for_export
 from tests.support.producer_delegation import operation_evidence
 from tests.support.repo_files import repo_root
 from tests.support.runner_refusal_discovery import match_operations, route_inventory, runner_boundary
+from winter_fleet.cli.config_inputs import packaged_flag_registry
+from winter_fleet.hub.app import create_app_for_export
 
 
 def render_report(

@@ -6,8 +6,8 @@ from __future__ import annotations
 
 import click
 
-from blizzard.foundation.registry.interface import Lifetime, Registry
-from blizzard.runner.stores import IRunnerAudit
+from winter_fleet.foundation.registry.interface import Lifetime, Registry
+from winter_fleet.runner.stores import IRunnerAudit
 
 
 class RunnerRoster:

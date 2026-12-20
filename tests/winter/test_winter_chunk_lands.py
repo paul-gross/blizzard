@@ -16,10 +16,6 @@ from pathlib import Path
 import pytest
 import yaml
 
-from blizzard import __version__
-from blizzard.foundation.runner_token_names import HOST_TOKEN_VARIABLE
-from blizzard.runner.config import ProjectBinding
-from blizzard.runner.hub.internal.token_file import HubTokenFile
 from tests.support.fleet_launchers import (
     MOCK_HARNESS_FENCE_VAR,
     REPO,
@@ -35,6 +31,10 @@ from tests.support.host_files import TEST_WORKSPACE_ID, with_workspace, write_ho
 from tests.support.runner_join import held_token
 from tests.support.scaffolding import bound_socket, url_of
 from tests.winter.support import require_winter_source, winter_binding_gate
+from winter_fleet import __version__
+from winter_fleet.foundation.runner_token_names import HOST_TOKEN_VARIABLE
+from winter_fleet.runner.config import ProjectBinding
+from winter_fleet.runner.hub.internal.token_file import HubTokenFile
 
 pytestmark = [pytest.mark.winter_binding, winter_binding_gate]
 

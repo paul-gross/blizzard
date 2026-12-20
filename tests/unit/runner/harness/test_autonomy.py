@@ -13,32 +13,32 @@ from typing import Any
 
 import pytest
 
-from blizzard.foundation.clock import SystemMonotonicClock
-from blizzard.runner.config import ConfigError, RunnerConfig
-from blizzard.runner.environments.provider import AcquiredEnvironment
-from blizzard.runner.harness.adapter import HarnessSpawnError, WorkerPreamble
-from blizzard.runner.harness.autonomy import Autonomy
-from blizzard.runner.harness.bundle import HarnessBundleError
-from blizzard.runner.harness.claude_code.adapter import ClaudeCodeAdapter
-from blizzard.runner.harness.claude_code.bundle import ClaudeCodeBundleDelivery
-from blizzard.runner.harness.claude_code.denials import CLAUDE_CODE_DENIED_TOOLS
-from blizzard.runner.harness.claude_code.section import WORKER_SETTINGS_FILENAME
-from blizzard.runner.harness.opencode.adapter import OpenCodeAdapter
-from blizzard.runner.harness.opencode.permissions.permission_resolver import (
-    OpenCodeEffectivePermissions,
-    OpenCodePermissionResolveError,
-)
-from blizzard.runner.harness.opencode.section import OPENCODE_WORKER_CONFIG_FILENAME
-from blizzard.runner.harness.opencode.shapes import OpenCodePermissionRule
-from blizzard.runner.harness.process_launch import LaunchedProcess
-from blizzard.runner.host_layout import HOST_CONFIG_FILENAME
-from blizzard.runner.process.child_env import AllowlistedEnv, ChildEnv
-from blizzard.runner.process.child_processes import StreamTarget
 from tests.support.child_launch import version_probe
 from tests.support.config_inputs import host_runtime_of, selector_over
 from tests.support.harness_sections import claude_code
 from tests.support.host_files import load_runner_config, write_minimal_host
 from tests.support.runner_fakes import FakeProbe, make_envelope
+from winter_fleet.foundation.clock import SystemMonotonicClock
+from winter_fleet.runner.config import ConfigError, RunnerConfig
+from winter_fleet.runner.environments.provider import AcquiredEnvironment
+from winter_fleet.runner.harness.adapter import HarnessSpawnError, WorkerPreamble
+from winter_fleet.runner.harness.autonomy import Autonomy
+from winter_fleet.runner.harness.bundle import HarnessBundleError
+from winter_fleet.runner.harness.claude_code.adapter import ClaudeCodeAdapter
+from winter_fleet.runner.harness.claude_code.bundle import ClaudeCodeBundleDelivery
+from winter_fleet.runner.harness.claude_code.denials import CLAUDE_CODE_DENIED_TOOLS
+from winter_fleet.runner.harness.claude_code.section import WORKER_SETTINGS_FILENAME
+from winter_fleet.runner.harness.opencode.adapter import OpenCodeAdapter
+from winter_fleet.runner.harness.opencode.permissions.permission_resolver import (
+    OpenCodeEffectivePermissions,
+    OpenCodePermissionResolveError,
+)
+from winter_fleet.runner.harness.opencode.section import OPENCODE_WORKER_CONFIG_FILENAME
+from winter_fleet.runner.harness.opencode.shapes import OpenCodePermissionRule
+from winter_fleet.runner.harness.process_launch import LaunchedProcess
+from winter_fleet.runner.host_layout import HOST_CONFIG_FILENAME
+from winter_fleet.runner.process.child_env import AllowlistedEnv, ChildEnv
+from winter_fleet.runner.process.child_processes import StreamTarget
 
 _ALL = list(Autonomy)
 

@@ -1,5 +1,5 @@
 """An in-memory status-facts reader for a unit test whose domain caller derives a fenced write's terminal verdict
-(``blizzard.hub.domain.chunk.terminal``): ``facts`` keyed by chunk id, an absent id read as an unknown chunk, and
+(``winter_fleet.hub.domain.chunk.terminal``): ``facts`` keyed by chunk id, an absent id read as an unknown chunk, and
 each read's ``transaction`` recorded in ``transactions``."""
 
 from __future__ import annotations
@@ -8,9 +8,9 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any, cast
 
-from blizzard.hub.domain.chunk.model import ChunkFacts
-from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
-from blizzard.hub.domain.kernel.transactions import Transaction
+from winter_fleet.hub.domain.chunk.model import ChunkFacts
+from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
+from winter_fleet.hub.domain.kernel.transactions import Transaction
 
 
 @dataclass

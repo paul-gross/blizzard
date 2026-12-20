@@ -13,13 +13,6 @@ from typing import Any
 import pytest
 import sqlalchemy as sa
 
-from blizzard.auth_core import Permission, Role
-from blizzard.hub.api.auth_session import TENANT_HEADER
-from blizzard.hub.auth.internal.identity_transaction import IdentityTransactions
-from blizzard.hub.auth.models import User
-from blizzard.hub.auth.permissions import HUB_PERMISSIONS
-from blizzard.hub.store import schema
-from blizzard.hub.tenancy import TenantId
 from tests.support.scaffolding import (
     HubHarness,
     add_tenant,
@@ -30,6 +23,13 @@ from tests.support.scaffolding import (
     seed_session,
     seed_user,
 )
+from winter_fleet.auth_core import Permission, Role
+from winter_fleet.hub.api.auth_session import TENANT_HEADER
+from winter_fleet.hub.auth.internal.identity_transaction import IdentityTransactions
+from winter_fleet.hub.auth.models import User
+from winter_fleet.hub.auth.permissions import HUB_PERMISSIONS
+from winter_fleet.hub.store import schema
+from winter_fleet.hub.tenancy import TenantId
 
 _ALPHA_RUNNER = "rn_alpha"
 _BRAVO_RUNNER = "rn_bravo"

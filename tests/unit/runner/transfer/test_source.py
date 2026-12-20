@@ -2,9 +2,9 @@
 
 import pytest
 
-from blizzard.runner.hosting.graduation import Graduation
-from blizzard.runner.transfer.refusals import SourceUnsupported
-from blizzard.runner.transfer.source import SQLITE_HEADER, SourceKind, classify_source
+from winter_fleet.runner.hosting.graduation import Graduation
+from winter_fleet.runner.transfer.refusals import SourceUnsupported
+from winter_fleet.runner.transfer.source import SQLITE_HEADER, SourceKind, classify_source
 
 
 @pytest.mark.parametrize(

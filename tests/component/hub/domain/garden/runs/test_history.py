@@ -17,21 +17,6 @@ from pathlib import Path
 import pytest
 from sqlalchemy import insert, select
 
-from blizzard.foundation.chunk_status import ChunkStatus
-from blizzard.foundation.run_mode import RunMode
-from blizzard.foundation.store import batching as batching_module
-from blizzard.hub.domain.chunk.model import Chunk, WorkItemAuthor
-from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
-from blizzard.hub.domain.config.changes import ChangeContext, Door
-from blizzard.hub.domain.garden.routines import Routine, RoutineAuthoring
-from blizzard.hub.domain.garden.runs.history import GardenRunService
-from blizzard.hub.domain.garden.runs.run import RunService
-from blizzard.hub.domain.garden.scopes import IReadScopeRepository, ScopeSlug
-from blizzard.hub.domain.graph.authoring import DefaultGraphService
-from blizzard.hub.domain.graph.model import Graph
-from blizzard.hub.domain.operations.queue import GroupService
-from blizzard.hub.graphs import PACKAGED as PACKAGED_GRAPHS
-from blizzard.hub.store import schema as s
 from tests.support.packaged_graphs import packaged_default_yaml
 from tests.support.scaffolding import (
     HubHarness,
@@ -42,6 +27,21 @@ from tests.support.scaffolding import (
     project_record,
     stamp,
 )
+from winter_fleet.foundation.chunk_status import ChunkStatus
+from winter_fleet.foundation.run_mode import RunMode
+from winter_fleet.foundation.store import batching as batching_module
+from winter_fleet.hub.domain.chunk.model import Chunk, WorkItemAuthor
+from winter_fleet.hub.domain.chunk.ports.record import IReadChunkRecordRepository
+from winter_fleet.hub.domain.config.changes import ChangeContext, Door
+from winter_fleet.hub.domain.garden.routines import Routine, RoutineAuthoring
+from winter_fleet.hub.domain.garden.runs.history import GardenRunService
+from winter_fleet.hub.domain.garden.runs.run import RunService
+from winter_fleet.hub.domain.garden.scopes import IReadScopeRepository, ScopeSlug
+from winter_fleet.hub.domain.graph.authoring import DefaultGraphService
+from winter_fleet.hub.domain.graph.model import Graph
+from winter_fleet.hub.domain.operations.queue import GroupService
+from winter_fleet.hub.graphs import PACKAGED as PACKAGED_GRAPHS
+from winter_fleet.hub.store import schema as s
 
 _CTX = ChangeContext(actor="operator", door=Door.API)
 

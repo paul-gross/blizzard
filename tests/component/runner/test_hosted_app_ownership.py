@@ -9,15 +9,15 @@ from typing import NoReturn
 import pytest
 from sqlalchemy import Engine
 
-from blizzard.runner.api.app_roles import AppHubClient, ArchivedTranscriptClient, HubProxyClient
-from blizzard.runner.app import build_hosted_app, build_hosted_app_over_process
-from blizzard.runner.config import RunnerConfig
-from blizzard.runner.host_layout import HostLayout
-from blizzard.runner.leases import wiring as leases_wiring
-from blizzard.runner.subscriptions.internal.usage_http_client import LazyUsageHttpClient
-from blizzard.runner.throttle import wiring as throttle_wiring
 from tests.support.runner_fakes import FIXTURE_RUNNER_ID, migrated_store_at
 from tests.support.standalone import held_host_config, hosted_app, open_standalone_of, standalone_runner
+from winter_fleet.runner.api.app_roles import AppHubClient, ArchivedTranscriptClient, HubProxyClient
+from winter_fleet.runner.app import build_hosted_app, build_hosted_app_over_process
+from winter_fleet.runner.config import RunnerConfig
+from winter_fleet.runner.host_layout import HostLayout
+from winter_fleet.runner.leases import wiring as leases_wiring
+from winter_fleet.runner.subscriptions.internal.usage_http_client import LazyUsageHttpClient
+from winter_fleet.runner.throttle import wiring as throttle_wiring
 
 
 @pytest.mark.parametrize("ownership", ["owned", "host"])

@@ -1,4 +1,4 @@
-"""``src/blizzard/runner/harness/opencode/usage/price_cache.py`` — the OpenCode price-cache seam (unit).
+"""``src/winter_fleet/runner/harness/opencode/usage/price_cache.py`` — the OpenCode price-cache seam (unit).
 
 Mirrors ``tests/unit/runner/harness/opencode/transcript/test_export.py``'s own shape: the value object and its tier
 rule are tested directly (no file I/O), and the file-backed catalog is tested against
@@ -12,7 +12,7 @@ from typing import TypedDict, Unpack
 
 import pytest
 
-from blizzard.runner.harness.opencode.usage.price_cache import (
+from winter_fleet.runner.harness.opencode.usage.price_cache import (
     FileOpenCodePriceCatalog,
     OpenCodeContextTier,
     OpenCodeModelPrice,

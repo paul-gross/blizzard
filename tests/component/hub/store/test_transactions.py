@@ -9,18 +9,6 @@ import pytest
 import sqlalchemy as sa
 from structlog import get_logger
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.hub.domain.chunk.model import Chunk
-from blizzard.hub.domain.chunk.ports.dependencies import DEPENDENCIES_LOCK
-from blizzard.hub.domain.kernel.locks import LockKey, LockNamespace
-from blizzard.hub.domain.kernel.transactions import GraduationError, TransactionMisuse
-from blizzard.hub.store import schema as s
-from blizzard.hub.store import transactions as tx
-from blizzard.hub.store.borrowed import BorrowedConnections, PinnedConnections
-from blizzard.hub.store.errors import HubStoreConnections, HubStoreErrorFactory
-from blizzard.hub.store.scoped import ScopedConnections
-from blizzard.hub.tenancy import StoreScope, TenantId
 from tests.support.chunk_stores import build_chunk_stores
 from tests.support.chunk_units import chunk_unit
 from tests.support.scaffolding import (
@@ -30,6 +18,18 @@ from tests.support.scaffolding import (
     seed_chunk_record,
     seed_graph,
 )
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.hub.domain.chunk.model import Chunk
+from winter_fleet.hub.domain.chunk.ports.dependencies import DEPENDENCIES_LOCK
+from winter_fleet.hub.domain.kernel.locks import LockKey, LockNamespace
+from winter_fleet.hub.domain.kernel.transactions import GraduationError, TransactionMisuse
+from winter_fleet.hub.store import schema as s
+from winter_fleet.hub.store import transactions as tx
+from winter_fleet.hub.store.borrowed import BorrowedConnections, PinnedConnections
+from winter_fleet.hub.store.errors import HubStoreConnections, HubStoreErrorFactory
+from winter_fleet.hub.store.scoped import ScopedConnections
+from winter_fleet.hub.tenancy import StoreScope, TenantId
 
 
 @pytest.fixture

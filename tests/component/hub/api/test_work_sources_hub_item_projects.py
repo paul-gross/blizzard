@@ -10,11 +10,6 @@ from typing import Any
 
 import sqlalchemy as sa
 
-from blizzard.foundation.garden_proposals import GardenProposalOrigin
-from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
-from blizzard.hub.domain.projects.model import ProjectId
-from blizzard.hub.store import schema as s
-from blizzard.hub.store.internal.garden_proposal_store import GardenProposalStore
 from tests.support.scaffolding import (
     HubHarness,
     build_hub,
@@ -23,6 +18,11 @@ from tests.support.scaffolding import (
     hub_store_connections,
     seed_project,
 )
+from winter_fleet.foundation.garden_proposals import GardenProposalOrigin
+from winter_fleet.hub.domain.chunk.ports.record import IReadChunkRecordRepository
+from winter_fleet.hub.domain.projects.model import ProjectId
+from winter_fleet.hub.store import schema as s
+from winter_fleet.hub.store.internal.garden_proposal_store import GardenProposalStore
 
 _NOW = datetime(2026, 7, 16, 12, 0, 0, tzinfo=UTC)
 

@@ -47,7 +47,7 @@ const PROPOSAL = gardenProposalView({
 
 const FINDING = gardenEvidenceFindingView({
   finding_id: 'fin_1',
-  locus: 'src/blizzard/hub/store/internal/a-rather-long-module-path/invoice_ledger_reconciliation.py:142',
+  locus: 'src/winter_fleet/hub/store/internal/a-rather-long-module-path/invoice_ledger_reconciliation.py:142',
   summary: 'Module docstring narrates the change history rather than stating the contract.',
 });
 

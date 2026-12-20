@@ -11,20 +11,20 @@ from pathlib import Path
 
 from sqlalchemy import insert
 
-from blizzard.foundation.garden_proposals import (
+from tests.support.scaffolding import HubHarness, build_hub, default_project, hub_store_connections, stamp
+from winter_fleet.foundation.garden_proposals import (
     GardenProposalClosureKind,
     GardenProposalOrigin,
 )
-from blizzard.foundation.ids import Id, IdPrefix
-from blizzard.foundation.instants import iso_utc
-from blizzard.hub.domain.config.changes import ChangeContext, ChangeOp, ConfigChange, Door, RecordKind
-from blizzard.hub.domain.garden.routines import Routine
-from blizzard.hub.domain.projects.model import IReadProjectRepository
-from blizzard.hub.store import schema as s
-from blizzard.hub.store.internal.garden_proposal_closure_store import insert_garden_proposal_closure_row
-from blizzard.hub.store.internal.garden_proposal_store import GardenProposalStore
-from blizzard.hub.store.internal.routine_store import RoutineStore
-from tests.support.scaffolding import HubHarness, build_hub, default_project, hub_store_connections, stamp
+from winter_fleet.foundation.ids import Id, IdPrefix
+from winter_fleet.foundation.instants import iso_utc
+from winter_fleet.hub.domain.config.changes import ChangeContext, ChangeOp, ConfigChange, Door, RecordKind
+from winter_fleet.hub.domain.garden.routines import Routine
+from winter_fleet.hub.domain.projects.model import IReadProjectRepository
+from winter_fleet.hub.store import schema as s
+from winter_fleet.hub.store.internal.garden_proposal_closure_store import insert_garden_proposal_closure_row
+from winter_fleet.hub.store.internal.garden_proposal_store import GardenProposalStore
+from winter_fleet.hub.store.internal.routine_store import RoutineStore
 
 _CTX = ChangeContext(actor="operator", door=Door.API)
 

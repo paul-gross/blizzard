@@ -8,8 +8,8 @@ from datetime import UTC, datetime
 
 import pytest
 
-from blizzard.hub.domain.delivery.flows import Flow, QueueStanding, Submission, flow_lock
-from blizzard.hub.domain.kernel.locks import LockKey, LockNamespace
+from winter_fleet.hub.domain.delivery.flows import Flow, QueueStanding, Submission, flow_lock
+from winter_fleet.hub.domain.kernel.locks import LockKey, LockNamespace
 
 _AT = datetime(2026, 11, 13, 9, 0, tzinfo=UTC)
 _MAIN = Flow(flow_id="flw_main", repository_id="repo_a", branch="main", created_at=_AT)

@@ -1,4 +1,4 @@
-"""``blizzard hub config check-forges`` against a migrated store on disk (component tier)."""
+"""``winter-fleet hub config check-forges`` against a migrated store on disk (component tier)."""
 
 from __future__ import annotations
 
@@ -6,8 +6,8 @@ from pathlib import Path
 
 from click.testing import CliRunner, Result
 
-from blizzard.cli.main import blizzard
 from tests.support.config_inputs import init_hub
+from winter_fleet.cli.main import blizzard
 
 
 def _check(directory: Path) -> Result:

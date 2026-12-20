@@ -12,10 +12,10 @@ from pathlib import Path
 import httpx2
 import pytest
 
-from blizzard.foundation.chunk_status import ChunkStatus
-from blizzard.hub.domain.execution.auth.route import ROUTE_TOKEN_ENFORCE
-from blizzard.hub.domain.execution.claim import ClaimService, RekeyDeniedNotHolder, RekeyDeniedTerminal
 from tests.support.scaffolding import HubHarness, build_hub, pointer_token, report_lease, runner_token
+from winter_fleet.foundation.chunk_status import ChunkStatus
+from winter_fleet.hub.domain.execution.auth.route import ROUTE_TOKEN_ENFORCE
+from winter_fleet.hub.domain.execution.claim import ClaimService, RekeyDeniedNotHolder, RekeyDeniedTerminal
 
 _POINTER = {"source": "default", "ref": "84"}
 
@@ -221,7 +221,7 @@ def test_escalation_from_a_non_holder_is_rejected_under_enforce(tmp_path: Path) 
 
 
 def test_usage_recorded_applies_without_a_token_even_under_enforce(tmp_path: Path) -> None:
-    """The regression guard for the deliberate exclusion (src/blizzard/hub/domain/execution/facts.py's own no-fence
+    """The regression guard for the deliberate exclusion (src/winter_fleet/hub/domain/execution/facts.py's own no-fence
     rationale, epic #57/#60 cost attribution): unlike lease/escalation/question, a
     usage row from a caller presenting no token at all is still applied."""
     hub = build_hub(tmp_path, route_token_mode=ROUTE_TOKEN_ENFORCE)

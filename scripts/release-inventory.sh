@@ -49,9 +49,9 @@ mkdir -p "$OUT_DIR"
 
 cp "$WHEEL" "$OUT_DIR/$(basename "$WHEEL")"
 "$SCRIPTS/export-requirements.sh" "$VERSION" "$WHEEL" \
-  > "$OUT_DIR/blizzard-${VERSION}-requirements.txt"
+  > "$OUT_DIR/winter-fleet-${VERSION}-requirements.txt"
 "$SCRIPTS/export-requirements.sh" "$VERSION" "$WHEEL" --extra postgres \
-  > "$OUT_DIR/blizzard-${VERSION}-requirements-pg.txt"
+  > "$OUT_DIR/winter-fleet-${VERSION}-requirements-pg.txt"
 printf 'ghcr.io/paul-gross/blizzard-hub@%s\n' "$IMAGE_DIGEST" \
   > "$OUT_DIR/blizzard-hub-${VERSION}-image.txt"
 

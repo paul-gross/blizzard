@@ -13,13 +13,16 @@ from typing import Any, cast
 
 import pytest
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.ids import Id, IdPrefix
-from blizzard.foundation.node_steps import Executor, JudgedBy, SessionMode
-from blizzard.hub.domain.chunk.model import Chunk, ChunkFacts, WorkRef
-from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
-from blizzard.hub.domain.chunk.ports.fence import EpochAdmission
-from blizzard.hub.domain.garden.delivery.materialize import (
+from tests.support.fake_chunk_facts import FakeStatusFacts
+from tests.support.fake_transactions import FakeTransactions
+from tests.support.garden_artifacts import add_op, candidate
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.ids import Id, IdPrefix
+from winter_fleet.foundation.node_steps import Executor, JudgedBy, SessionMode
+from winter_fleet.hub.domain.chunk.model import Chunk, ChunkFacts, WorkRef
+from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
+from winter_fleet.hub.domain.chunk.ports.fence import EpochAdmission
+from winter_fleet.hub.domain.garden.delivery.materialize import (
     DeliveryOutcome,
     DeliveryPlan,
     DeliverySurvivors,
@@ -27,8 +30,8 @@ from blizzard.hub.domain.garden.delivery.materialize import (
     IWriteGardenDeliveryRepository,
     NewProposal,
 )
-from blizzard.hub.domain.garden.delivery.validation import GardenDeliveryRejected, ValidatedDelivery
-from blizzard.hub.domain.garden.findings.model import (
+from winter_fleet.hub.domain.garden.delivery.validation import GardenDeliveryRejected, ValidatedDelivery
+from winter_fleet.hub.domain.garden.findings.model import (
     FindingFactInsert,
     FindingInsert,
     FindingSet,
@@ -36,21 +39,18 @@ from blizzard.hub.domain.garden.findings.model import (
     IWriteFindingSetRepository,
     finding_lock,
 )
-from blizzard.hub.domain.garden.formats import (
+from winter_fleet.hub.domain.garden.formats import (
     DeliveredDelta,
     FindingAddOp,
     FindingGoneOp,
     FindingObservedOp,
     ProposalCandidate,
 )
-from blizzard.hub.domain.garden.proposals.model import DeliveredProposal, IWriteGardenProposalRepository
-from blizzard.hub.domain.garden.run_context import RunContext
-from blizzard.hub.domain.graph.model import Node
-from blizzard.hub.domain.kernel.garden_delivery_fault import GardenDeliveryFault
-from blizzard.hub.domain.kernel.transactions import LockedTransaction
-from tests.support.fake_chunk_facts import FakeStatusFacts
-from tests.support.fake_transactions import FakeTransactions
-from tests.support.garden_artifacts import add_op, candidate
+from winter_fleet.hub.domain.garden.proposals.model import DeliveredProposal, IWriteGardenProposalRepository
+from winter_fleet.hub.domain.garden.run_context import RunContext
+from winter_fleet.hub.domain.graph.model import Node
+from winter_fleet.hub.domain.kernel.garden_delivery_fault import GardenDeliveryFault
+from winter_fleet.hub.domain.kernel.transactions import LockedTransaction
 
 _PROJECT = "proj_test"
 

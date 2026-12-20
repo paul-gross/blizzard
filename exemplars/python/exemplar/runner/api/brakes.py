@@ -11,8 +11,8 @@ from __future__ import annotations
 from dishka.integrations.fastapi import FromDishka, inject_sync
 from fastapi import APIRouter
 
-from blizzard.runner.throttle.pause import IReadPauseRepository
-from blizzard.wire.base import WireModel
+from winter_fleet.runner.throttle.pause import IReadPauseRepository
+from winter_fleet.wire.base import WireModel
 
 router = APIRouter(prefix="/api")
 

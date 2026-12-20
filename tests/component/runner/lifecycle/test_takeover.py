@@ -16,46 +16,6 @@ from pathlib import Path
 import pytest
 from sqlalchemy.exc import SQLAlchemyError
 
-from blizzard.foundation.chunk_status import ChunkStatus
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.fact_kinds import LEASE_MINTED
-from blizzard.foundation.harness_telemetry_outcome import HarnessTelemetryOutcome
-from blizzard.foundation.node_steps import SessionMode
-from blizzard.foundation.tokens import TokenHash
-from blizzard.runner.api.chunk_scope import takeover_close_scope
-from blizzard.runner.environments.provider import AcquiredEnvironment
-from blizzard.runner.environments.recovery import BindingRecovery, BindingRelease
-from blizzard.runner.environments.workspaces import WorkspaceEntry, WorkspaceRegistry
-from blizzard.runner.harness.adapter import IHarnessAdapter, WorkerHandle
-from blizzard.runner.harness.claude_code.adapter import ClaudeCodeAdapter
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.harness_telemetry_plan import HarnessTelemetryPlan
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.harness.internal.process_launcher import ProcessLauncher
-from blizzard.runner.harness.registry import HarnessBinding, HarnessRegistry
-from blizzard.runner.leases.asks import AskDuringRecovery, AskOnClosedLease, AskService
-from blizzard.runner.leases.closure import SHELL_QUARANTINED
-from blizzard.runner.leases.model import NewLease
-from blizzard.runner.leases.worker_lease import WorkerLease
-from blizzard.runner.lifecycle.recovery_admission import recovery_admissible
-from blizzard.runner.lifecycle.session import SessionResolver
-from blizzard.runner.lifecycle.spawn import Spawner
-from blizzard.runner.lifecycle.takeover import (
-    ChunkNotTakeable,
-    LiveWorkerConflict,
-    SubmissionPending,
-    TakeoverCloseScope,
-    TakeoverEndedElsewhere,
-    TakeoverNotFound,
-    TakeoverOpenScope,
-    TakeoverRecovery,
-    TakeoverService,
-)
-from blizzard.runner.loop.steps import Advance, Fill, Pull, Reap, Resume
-from blizzard.runner.node_steps.chunk_state import ChunkState
-from blizzard.runner.process.child_env import AllowlistedEnv
-from blizzard.runner.store.schema import lease_tokens
-from blizzard.runner.transactions import runner_lock
 from tests.support import scaffolding as support
 from tests.support.child_launch import CHILDREN, version_probe
 from tests.support.lease_lock_spy import locked_leases
@@ -81,6 +41,46 @@ from tests.support.takeover_unit import (
     record_requeue_in_unit,
     record_takeover_in_unit,
 )
+from winter_fleet.foundation.chunk_status import ChunkStatus
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.fact_kinds import LEASE_MINTED
+from winter_fleet.foundation.harness_telemetry_outcome import HarnessTelemetryOutcome
+from winter_fleet.foundation.node_steps import SessionMode
+from winter_fleet.foundation.tokens import TokenHash
+from winter_fleet.runner.api.chunk_scope import takeover_close_scope
+from winter_fleet.runner.environments.provider import AcquiredEnvironment
+from winter_fleet.runner.environments.recovery import BindingRecovery, BindingRelease
+from winter_fleet.runner.environments.workspaces import WorkspaceEntry, WorkspaceRegistry
+from winter_fleet.runner.harness.adapter import IHarnessAdapter, WorkerHandle
+from winter_fleet.runner.harness.claude_code.adapter import ClaudeCodeAdapter
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.harness_telemetry_plan import HarnessTelemetryPlan
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.harness.internal.process_launcher import ProcessLauncher
+from winter_fleet.runner.harness.registry import HarnessBinding, HarnessRegistry
+from winter_fleet.runner.leases.asks import AskDuringRecovery, AskOnClosedLease, AskService
+from winter_fleet.runner.leases.closure import SHELL_QUARANTINED
+from winter_fleet.runner.leases.model import NewLease
+from winter_fleet.runner.leases.worker_lease import WorkerLease
+from winter_fleet.runner.lifecycle.recovery_admission import recovery_admissible
+from winter_fleet.runner.lifecycle.session import SessionResolver
+from winter_fleet.runner.lifecycle.spawn import Spawner
+from winter_fleet.runner.lifecycle.takeover import (
+    ChunkNotTakeable,
+    LiveWorkerConflict,
+    SubmissionPending,
+    TakeoverCloseScope,
+    TakeoverEndedElsewhere,
+    TakeoverNotFound,
+    TakeoverOpenScope,
+    TakeoverRecovery,
+    TakeoverService,
+)
+from winter_fleet.runner.loop.steps import Advance, Fill, Pull, Reap, Resume
+from winter_fleet.runner.node_steps.chunk_state import ChunkState
+from winter_fleet.runner.process.child_env import AllowlistedEnv
+from winter_fleet.runner.store.schema import lease_tokens
+from winter_fleet.runner.transactions import runner_lock
 
 _NOW = datetime(2026, 7, 17, 12, 0, 0, tzinfo=UTC)
 _HANDLE = WorkerHandle(session_id="sess-a", pid=100, process_start_time="start-100", pgid=100)

@@ -1,5 +1,5 @@
 """Whether a command some text shows exists: walks it through the Rust clients' ``commands.json`` and the Python
-CLIs' ``contracts/cli``."""
+command's ``contracts/cli``."""
 
 from __future__ import annotations
 
@@ -8,12 +8,11 @@ import re
 import shlex
 from typing import Any
 
-from blizzard.runner.cli import STOPPED_HOST_COMMANDS
 from tests.support.repo_files import repo_root
 
 _ROLES = ("hub", "runner")
 INVOCATION = re.compile(
-    r"(?<![\w/-])(?<!--entrypoint )(blizzard|winter)[ -](hub|runner)(?![\w./:-])(.*?)(?=(?<![\w/-])(?:blizzard|winter)[ -](?:hub|runner)(?![\w./:-])|$)"
+    r"(?<![\w/-])(?<!--entrypoint )(blizzard|winter-fleet|winter)[ -](hub|runner)(?![\w./:-])(.*?)(?=(?<![\w/-])(?:blizzard|winter-fleet|winter)[ -](?:hub|runner)(?![\w./:-])|$)"
 )
 _SHELL_BREAK = re.compile(r"\s(?:\||&&|\|\||;|>|>>|2>|<)\s|\s#|\$\(|\)")
 _ALWAYS_ACCEPTED = {"--help", "-h", "--version"}
@@ -110,23 +109,20 @@ def invocation_offenders(snippet: str, inline: bool, trees: dict[tuple[str, str]
                 option = token.split("=", 1)[0]
                 if option not in _ALWAYS_ACCEPTED and option not in _declared_options(node):
                     offenders.append(f"`{' '.join(path)}` declares no option {option!r}")
-        if program == "blizzard" and _replaced(role, path[2:], trees):
-            offenders.append(f"`{' '.join(path)}` is deprecated; show `winter {' '.join(path[1:])}`")
+        if program == "blizzard" and (current := _current_program(role, path[2:], trees)) is not None:
+            offenders.append(f"`{' '.join(path)}` is deprecated; show `{current} {' '.join(path[1:])}`")
     return offenders
 
 
-def _replaced(role: str, words: list[str], trees: dict[tuple[str, str], dict[str, Any]]) -> bool:
-    """Whether the Rust client answers this command, or family, and nothing needs the Python one."""
-    shown = " ".join(words)
-    if not words or (role == "runner" and any(f"{kept} ".startswith(f"{shown} ") for kept in STOPPED_HOST_COMMANDS)):
-        return False
-    node = trees["winter", role]
-    for word in words:
-        child = _children(node).get(word)
-        if child is None:
-            return False
-        node = child
-    return True
+def _current_program(role: str, words: list[str], trees: dict[tuple[str, str], dict[str, Any]]) -> str | None:
+    """The program that has this old command, or family, under its current name: the Rust client first."""
+    for program in ("winter", "winter-fleet"):
+        node: dict[str, Any] | None = trees[program, role]
+        for word in words:
+            node = _children(node).get(word) if node is not None else None
+        if words and node is not None:
+            return program
+    return None
 
 
 def _client_tree(role: str) -> dict[str, Any]:
@@ -164,7 +160,9 @@ def _operands(arguments: list[dict[str, Any]]) -> tuple[int, int | None]:
 
 def command_trees() -> dict[tuple[str, str], dict[str, Any]]:
     contracts = repo_root() / "contracts" / "cli"
+    services = json.loads((contracts / "winter-fleet.json").read_text())
     return {
         **{("blizzard", role): json.loads((contracts / f"{role}.json").read_text()) for role in _ROLES},
+        **{("winter-fleet", role): services["commands"][role] for role in _ROLES},
         **{("winter", role): _client_tree(role) for role in _ROLES},
     }

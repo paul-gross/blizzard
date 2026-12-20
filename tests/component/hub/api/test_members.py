@@ -14,14 +14,6 @@ from pathlib import Path
 import pytest
 import sqlalchemy as sa
 
-from blizzard.auth_core import Role
-from blizzard.hub.api.auth_session import TENANT_HEADER
-from blizzard.hub.auth.facts import AuthFactsService
-from blizzard.hub.auth.internal.membership_repository import MembershipRepository
-from blizzard.hub.auth.models import User
-from blizzard.hub.store import schema
-from blizzard.hub.tenancy import TenantId
-from blizzard.wire.tenant import TENANT_NOT_FOUND
 from tests.support.scaffolding import (
     HubHarness,
     build_hub,
@@ -31,6 +23,14 @@ from tests.support.scaffolding import (
     seed_session,
     seed_user,
 )
+from winter_fleet.auth_core import Role
+from winter_fleet.hub.api.auth_session import TENANT_HEADER
+from winter_fleet.hub.auth.facts import AuthFactsService
+from winter_fleet.hub.auth.internal.membership_repository import MembershipRepository
+from winter_fleet.hub.auth.models import User
+from winter_fleet.hub.store import schema
+from winter_fleet.hub.tenancy import TenantId
+from winter_fleet.wire.tenant import TENANT_NOT_FOUND
 
 
 def _as(hub: HubHarness, user: User, tenant: TenantId | None = None) -> dict[str, str]:

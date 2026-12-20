@@ -12,8 +12,8 @@ from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
-from blizzard.runner.harness.opencode_v2.registration import ServiceRegistration
-from blizzard.runner.harness.opencode_v2.transport import ServiceRequest, ServiceResponse, ServiceUnreachableError
+from winter_fleet.runner.harness.opencode_v2.registration import ServiceRegistration
+from winter_fleet.runner.harness.opencode_v2.transport import ServiceRequest, ServiceResponse, ServiceUnreachableError
 
 REGISTRATION = ServiceRegistration(
     id="svc-1", version="2.1.4", url="http://127.0.0.1:49374", pid=100, password="s3cret-password"

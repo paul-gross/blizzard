@@ -8,13 +8,16 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.foundation.config_keys import Lifetime
-from blizzard.foundation.runner_token_names import HOST_TOKEN_VARIABLE
-from blizzard.foundation.settings_record.vocabulary import Entry
-from blizzard.runner import config as runner_config
-from blizzard.runner.config import ConfigError
-from blizzard.runner.config_keys import HOST_REGISTRY
-from blizzard.runner.host_config import (
+from tests.support.config_inputs import FLAG_REGISTRY, STRICT, load_host_config
+from tests.support.host_files import TEST_WORKSPACE_ID
+from tests.support.hub_tokens import projected_holding
+from winter_fleet.foundation.config_keys import Lifetime
+from winter_fleet.foundation.runner_token_names import HOST_TOKEN_VARIABLE
+from winter_fleet.foundation.settings_record.vocabulary import Entry
+from winter_fleet.runner import config as runner_config
+from winter_fleet.runner.config import ConfigError
+from winter_fleet.runner.config_keys import HOST_REGISTRY
+from winter_fleet.runner.host_config import (
     BuiltRunner,
     HostConfig,
     HostConfigError,
@@ -23,16 +26,13 @@ from blizzard.runner.host_config import (
     resolve_token,
     workspace_toml,
 )
-from blizzard.runner.host_layout import HostLayout
-from blizzard.runner.hosting.model import HaltedRunner
-from blizzard.runner.hub.sealed_tokens import StoredToken
-from blizzard.runner.loop.mode import LoopMode
-from blizzard.runner.settings.ports import SettingsSnapshot
-from blizzard.runner.settings_reader import RunnerSettingsReader
-from blizzard.runner.transactions import RunnerReadTransaction
-from tests.support.config_inputs import FLAG_REGISTRY, STRICT, load_host_config
-from tests.support.host_files import TEST_WORKSPACE_ID
-from tests.support.hub_tokens import projected_holding
+from winter_fleet.runner.host_layout import HostLayout
+from winter_fleet.runner.hosting.model import HaltedRunner
+from winter_fleet.runner.hub.sealed_tokens import StoredToken
+from winter_fleet.runner.loop.mode import LoopMode
+from winter_fleet.runner.settings.ports import SettingsSnapshot
+from winter_fleet.runner.settings_reader import RunnerSettingsReader
+from winter_fleet.runner.transactions import RunnerReadTransaction
 
 _TOKEN = "tok-one"
 
@@ -246,7 +246,7 @@ def test_a_scaffold_round_trips_through_load(tmp_path: Path) -> None:
     assert isinstance(halted, HaltedRunner)
     no_id, no_token = halted.errors
     assert no_id == "has no id"
-    assert no_token.startswith(f"has no hub token: set it with `blizzard runner token set --runner {entry.name}`")
+    assert no_token.startswith(f"has no hub token: set it with `winter-fleet runner token set --runner {entry.name}`")
     assert "BZ_HUB_TOKEN" not in no_token
     assert "[hub_tokens]" not in no_token
     assert "`winter hub runner enroll <id> --hub-url https://hub.example`" in no_token
@@ -303,7 +303,7 @@ def test_a_scaffold_seeds_its_runner_from_the_environment_and_declares_no_worksp
         ('[[runner]]\nid = "x"\nprojects = []\n', ["[[runner]] #1 has no name"]),
         ('port = "abc"\n', ["port"]),
         ("public_url = 5\n", ["public_url"]),
-        ('[hub_tokens]\nr-one = "tok"\n', ["'hub_tokens' has no home under a host", "blizzard runner token set"]),
+        ('[hub_tokens]\nr-one = "tok"\n', ["'hub_tokens' has no home under a host", "winter-fleet runner token set"]),
     ],
 )
 def test_a_host_error_refuses_the_file_naming_its_entry(tmp_path: Path, text: str, names: list[str]) -> None:
@@ -553,7 +553,7 @@ def test_a_runner_projects_over_its_stored_token_alone(
     if isinstance(projection, BuiltRunner):
         assert (projection.config.hub_token, projection.token) == (token, stored)
     else:
-        assert any("`blizzard runner token set --runner r-one`" in error for error in projection.errors)
+        assert any("`winter-fleet runner token set --runner r-one`" in error for error in projection.errors)
 
 
 def test_a_credential_file_others_can_read_earns_a_warning_and_a_private_one_does_not(tmp_path: Path) -> None:

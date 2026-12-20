@@ -7,10 +7,10 @@ from datetime import UTC, datetime
 
 import pytest
 
-from blizzard.foundation.chunk_status import ChunkStatus
-from blizzard.hub.domain.chunk.dependencies import derive_blocked_prerequisites
-from blizzard.hub.domain.chunk.model import ChunkFacts, DependencyEdge
-from blizzard.hub.domain.execution.claim import first_unmet_prerequisite
+from winter_fleet.foundation.chunk_status import ChunkStatus
+from winter_fleet.hub.domain.chunk.dependencies import derive_blocked_prerequisites
+from winter_fleet.hub.domain.chunk.model import ChunkFacts, DependencyEdge
+from winter_fleet.hub.domain.execution.claim import first_unmet_prerequisite
 
 _T0 = datetime(2026, 1, 1, tzinfo=UTC)
 

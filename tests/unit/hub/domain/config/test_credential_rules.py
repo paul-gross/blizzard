@@ -8,16 +8,16 @@ from datetime import UTC, datetime
 
 import pytest
 
-from blizzard.foundation.credential_setting_kind import SettingKind
-from blizzard.hub.domain.config.capabilities import Capability
-from blizzard.hub.domain.config.changes import ChangeContext, ChangeOp, Door, FieldChange, RecordKind
-from blizzard.hub.domain.config.credential_bindings import (
+from winter_fleet.foundation.credential_setting_kind import SettingKind
+from winter_fleet.hub.domain.config.capabilities import Capability
+from winter_fleet.hub.domain.config.changes import ChangeContext, ChangeOp, Door, FieldChange, RecordKind
+from winter_fleet.hub.domain.config.credential_bindings import (
     CREDENTIAL_BINDINGS,
     CredentialSettingsInvalid,
     secret_of_authority,
 )
-from blizzard.hub.domain.config.credential_naming import CredentialId
-from blizzard.hub.domain.config.credentials import (
+from winter_fleet.hub.domain.config.credential_naming import CredentialId
+from winter_fleet.hub.domain.config.credentials import (
     ConfiguredCredential,
     CredentialBindingImmutable,
     CredentialBindingUnknown,
@@ -25,8 +25,8 @@ from blizzard.hub.domain.config.credentials import (
     CredentialEdit,
     binding_named,
 )
-from blizzard.hub.domain.config.errors import ConfigFieldError, ConfigRevisionConflict
-from blizzard.hub.domain.config.forges import ForgeId
+from winter_fleet.hub.domain.config.errors import ConfigFieldError, ConfigRevisionConflict
+from winter_fleet.hub.domain.config.forges import ForgeId
 
 _AT = datetime(2026, 11, 13, 9, 0, tzinfo=UTC)
 _CTX = ChangeContext(actor="ops", door=Door.CLI)

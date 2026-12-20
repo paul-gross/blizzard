@@ -11,7 +11,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from blizzard.hub.domain.chunk.model import ChunkFacts, UsageFact, UsageTotal
+from winter_fleet.hub.domain.chunk.model import ChunkFacts, UsageFact, UsageTotal
 
 _T0 = datetime(2026, 1, 1, tzinfo=UTC)
 

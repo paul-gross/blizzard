@@ -8,17 +8,17 @@ from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 
-from blizzard.foundation.clock import SystemClock
-from blizzard.runner.app import HostedApp, build_hosted_app
-from blizzard.runner.composition import HostProcess, RegistryOverrides
-from blizzard.runner.hub.identity import RunnerIdentity
-from blizzard.runner.store.internal.identity_store import RunnerIdentityStore
 from tests.support.composed_host import config_of, open_host
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import TEST_RUNNER_ID, write_minimal_host
 from tests.support.host_seed import seed_host, seed_runners
 from tests.support.hub_tokens import seal_runner_token
 from tests.support.runner_fakes import make_store
+from winter_fleet.foundation.clock import SystemClock
+from winter_fleet.runner.app import HostedApp, build_hosted_app
+from winter_fleet.runner.composition import HostProcess, RegistryOverrides
+from winter_fleet.runner.hub.identity import RunnerIdentity
+from winter_fleet.runner.store.internal.identity_store import RunnerIdentityStore
 
 
 @contextmanager

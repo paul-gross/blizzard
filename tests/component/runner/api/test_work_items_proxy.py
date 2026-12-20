@@ -12,13 +12,13 @@ import httpx2
 import pytest
 from fastapi.testclient import TestClient
 
-from blizzard.runner.config import RunnerConfig
-from blizzard.runner.hosting.model import HaltedRunner
-from blizzard.runner.route_paths import runner_prefix
 from tests.support.config_inputs import create_runner_app
 from tests.support.runner_client import runner_client, sole_runner_id
 from tests.support.runner_fakes import no_retry_clock
 from tests.support.work_items_proxy import CHUNK
+from winter_fleet.runner.config import RunnerConfig
+from winter_fleet.runner.hosting.model import HaltedRunner
+from winter_fleet.runner.route_paths import runner_prefix
 
 _HUB_URL = "http://hub.local:8421"
 
@@ -211,7 +211,7 @@ def test_proxy_503s_naming_the_unwired_hub_before_any_forward(tmp_path: Path, pa
 
     assert (response.status_code, response.json()) == (
         503,
-        {"detail": "runner not wired to a hub — start via `blizzard runner host`"},
+        {"detail": "runner not wired to a hub — start via `winter-fleet runner host`"},
     )
     assert attempted == []
 

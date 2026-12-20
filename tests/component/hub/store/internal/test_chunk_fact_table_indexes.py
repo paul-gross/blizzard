@@ -19,17 +19,26 @@ import sqlalchemy as sa
 from sqlalchemy import Engine, Row, Select
 from sqlalchemy.dialects import sqlite
 
-from blizzard.foundation.clock import FixedClock, SystemClock
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.hub.domain.observability.analytics.operational import OperationalCriteria
-from blizzard.hub.domain.projects.model import ProjectId
-from blizzard.hub.store import schema as s
-from blizzard.hub.store.internal.analytics_operational_store import (
+from tests.support.chunk_world import transition
+from tests.support.scaffolding import (
+    capture_statements,
+    chunk_stores,
+    hub_store_connections,
+    migrated_hub_at,
+    seed_chunk,
+    seed_graph,
+)
+from winter_fleet.foundation.clock import FixedClock, SystemClock
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.hub.domain.observability.analytics.operational import OperationalCriteria
+from winter_fleet.hub.domain.projects.model import ProjectId
+from winter_fleet.hub.store import schema as s
+from winter_fleet.hub.store.internal.analytics_operational_store import (
     duration_window_groups_stmt,
     spend_by_model_stmt,
     spend_by_node_stmt,
 )
-from blizzard.hub.store.internal.chunk_events_store import (
+from winter_fleet.hub.store.internal.chunk_events_store import (
     bounded_stmt,
     chunk_completed_activity_stmt,
     chunk_deleted_activity_stmt,
@@ -51,20 +60,11 @@ from blizzard.hub.store.internal.chunk_events_store import (
     route_released_activity_stmt,
     transitions_activity_stmt,
 )
-from blizzard.hub.store.internal.chunk_facts_store import ChunkFactsStore
-from blizzard.hub.store.internal.env_timeline_store import EnvTimelineStore
-from blizzard.hub.store.internal.transcript_event_store import visible_segment_ids_stmt
-from blizzard.hub.store.scoped import ScopedStatements
-from blizzard.hub.tenancy import StoreScope, TenantId
-from tests.support.chunk_world import transition
-from tests.support.scaffolding import (
-    capture_statements,
-    chunk_stores,
-    hub_store_connections,
-    migrated_hub_at,
-    seed_chunk,
-    seed_graph,
-)
+from winter_fleet.hub.store.internal.chunk_facts_store import ChunkFactsStore
+from winter_fleet.hub.store.internal.env_timeline_store import EnvTimelineStore
+from winter_fleet.hub.store.internal.transcript_event_store import visible_segment_ids_stmt
+from winter_fleet.hub.store.scoped import ScopedStatements
+from winter_fleet.hub.tenancy import StoreScope, TenantId
 
 _NOW = datetime(2026, 8, 29, 12, 0, 0, tzinfo=UTC)
 

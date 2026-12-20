@@ -17,35 +17,6 @@ import httpx2
 import pytest
 from sqlalchemy import Engine
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.registry.scopes import Resolver
-from blizzard.hub.auth.users import IReadUserRepository
-from blizzard.hub.domain.chunk.delivery_read import DeliveryTrace, TraceLanding
-from blizzard.hub.domain.chunk.model import WorkRef
-from blizzard.hub.domain.chunk.ports.work_sources import WorkAnnotateError, WorkCloseError, WorkItemGoneError
-from blizzard.hub.domain.chunk.status_marker import WorkStatusMarker
-from blizzard.hub.domain.config.authoring import ConfigAuthoring
-from blizzard.hub.domain.config.credential_naming import CredentialId
-from blizzard.hub.domain.config.forges import DEFAULT_RATE_RESERVE, GITHUB_API_BASE, ForgeId
-from blizzard.hub.domain.config.secrets import SecretName
-from blizzard.hub.domain.config.work_sources import WorkSourceFields, WorkSourceId
-from blizzard.hub.domain.garden.proposals.resolution import GardenProposalDeliveryResolution
-from blizzard.hub.domain.work_items.editing import WorkItemEditService
-from blizzard.hub.forge.auth import ForgeScope, ScopedAuthorizations
-from blizzard.hub.forge.budget import ForgeBudgets
-from blizzard.hub.forge.rates import rate_dialect
-from blizzard.hub.secrets import hub_key_provider
-from blizzard.hub.store.internal.credential_record_store import CredentialRecordStore
-from blizzard.hub.store.internal.forge_record_store import ForgeRecordStore
-from blizzard.hub.store.internal.secret_store import SecretStore
-from blizzard.hub.store.internal.work_item_store import WorkItemStore
-from blizzard.hub.store.internal.work_source_record_store import WorkSourceRecordStore
-from blizzard.hub.tenancy import StoreScope
-from blizzard.hub.work_sources.held_reads import HeldReads
-from blizzard.hub.work_sources.internal.client import WorkSourceClient
-from blizzard.hub.work_sources.internal.factory import WorkSourceEntry
-from blizzard.hub.work_sources.internal.github_work_source import GitHubWorkSource
-from blizzard.hub.work_sources.source import IWorkSourceRegistry, WorkSourceError
 from tests.support.scaffolding import (
     OMIT_TITLE,
     OP,
@@ -63,6 +34,35 @@ from tests.support.scaffolding import (
     tenant_live,
 )
 from tests.support.work_source_registry_ops import annotator_of
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.registry.scopes import Resolver
+from winter_fleet.hub.auth.users import IReadUserRepository
+from winter_fleet.hub.domain.chunk.delivery_read import DeliveryTrace, TraceLanding
+from winter_fleet.hub.domain.chunk.model import WorkRef
+from winter_fleet.hub.domain.chunk.ports.work_sources import WorkAnnotateError, WorkCloseError, WorkItemGoneError
+from winter_fleet.hub.domain.chunk.status_marker import WorkStatusMarker
+from winter_fleet.hub.domain.config.authoring import ConfigAuthoring
+from winter_fleet.hub.domain.config.credential_naming import CredentialId
+from winter_fleet.hub.domain.config.forges import DEFAULT_RATE_RESERVE, GITHUB_API_BASE, ForgeId
+from winter_fleet.hub.domain.config.secrets import SecretName
+from winter_fleet.hub.domain.config.work_sources import WorkSourceFields, WorkSourceId
+from winter_fleet.hub.domain.garden.proposals.resolution import GardenProposalDeliveryResolution
+from winter_fleet.hub.domain.work_items.editing import WorkItemEditService
+from winter_fleet.hub.forge.auth import ForgeScope, ScopedAuthorizations
+from winter_fleet.hub.forge.budget import ForgeBudgets
+from winter_fleet.hub.forge.rates import rate_dialect
+from winter_fleet.hub.secrets import hub_key_provider
+from winter_fleet.hub.store.internal.credential_record_store import CredentialRecordStore
+from winter_fleet.hub.store.internal.forge_record_store import ForgeRecordStore
+from winter_fleet.hub.store.internal.secret_store import SecretStore
+from winter_fleet.hub.store.internal.work_item_store import WorkItemStore
+from winter_fleet.hub.store.internal.work_source_record_store import WorkSourceRecordStore
+from winter_fleet.hub.tenancy import StoreScope
+from winter_fleet.hub.work_sources.held_reads import HeldReads
+from winter_fleet.hub.work_sources.internal.client import WorkSourceClient
+from winter_fleet.hub.work_sources.internal.factory import WorkSourceEntry
+from winter_fleet.hub.work_sources.internal.github_work_source import GitHubWorkSource
+from winter_fleet.hub.work_sources.source import IWorkSourceRegistry, WorkSourceError
 
 
 @dataclass(frozen=True)

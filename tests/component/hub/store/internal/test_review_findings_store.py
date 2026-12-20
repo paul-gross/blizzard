@@ -13,16 +13,6 @@ import pytest
 import sqlalchemy as sa
 from sqlalchemy import Connection, Engine, FromClause, Select
 
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.hub.domain.chunk.ports.fence import EpochAdmission
-from blizzard.hub.domain.garden.review.materialize import (
-    NewReviewFinding,
-    NewReviewFindingFact,
-    ReviewFindingsOutcome,
-    ReviewFindingsPlan,
-)
-from blizzard.hub.store.schema import artifacts, chunks, config_changes, finding_facts, findings, scopes
-from blizzard.hub.store.scoped import ScopedStatements
 from tests.support.delivery_writes import ReviewFindingsWrites
 from tests.support.scaffolding import (
     chunk_unit,
@@ -33,6 +23,16 @@ from tests.support.scaffolding import (
     seed_graph,
     stamp,
 )
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.hub.domain.chunk.ports.fence import EpochAdmission
+from winter_fleet.hub.domain.garden.review.materialize import (
+    NewReviewFinding,
+    NewReviewFindingFact,
+    ReviewFindingsOutcome,
+    ReviewFindingsPlan,
+)
+from winter_fleet.hub.store.schema import artifacts, chunks, config_changes, finding_facts, findings, scopes
+from winter_fleet.hub.store.scoped import ScopedStatements
 
 _NOW = datetime(2026, 7, 16, 12, 0, 0, tzinfo=UTC)
 
@@ -229,7 +229,7 @@ def test_deliver_survives_a_racing_mint_of_the_same_unseen_scope(
     with engine.begin() as conn:
         conn.execute(sa.insert(scopes).values(stamp(scopes, slug="brand-new", description="winner", created_at=_NOW)))
 
-    import blizzard.hub.store.internal.review_findings_store as module
+    import winter_fleet.hub.store.internal.review_findings_store as module
 
     real_statements_of = module.statements_of
 

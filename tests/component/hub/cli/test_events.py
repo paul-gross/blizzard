@@ -10,9 +10,6 @@ from pathlib import Path
 import httpx2
 from click.testing import Result
 
-from blizzard.auth_core import Role
-from blizzard.foundation.event_log import EventLogSeverity
-from blizzard.hub.cli import hub as hub_group
 from tests.support.scaffolding import (
     HubHarness,
     build_hub,
@@ -23,6 +20,9 @@ from tests.support.scaffolding import (
     seed_user,
 )
 from tests.support.worker_http import Bound, bind_stubs
+from winter_fleet.auth_core import Role
+from winter_fleet.foundation.event_log import EventLogSeverity
+from winter_fleet.hub.cli import hub as hub_group
 
 _HUB_URL = "http://hub.local:8421"
 

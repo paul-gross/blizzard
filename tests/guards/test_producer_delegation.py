@@ -8,9 +8,6 @@ from types import FunctionType, ModuleType
 import pytest
 from fastapi import Depends, FastAPI
 
-from blizzard.cli.config_inputs import packaged_flag_registry
-from blizzard.hub.app import create_app_for_export
-from blizzard.hub.auth.internal.membership_repository import MembershipRepository
 from tests.support.fleet_producer_inventory import REVIEWED as FLEET_REVIEWED
 from tests.support.me_producer_inventory import REVIEWED
 from tests.support.non_fleet_producer_inventory import REVIEWED as NON_FLEET_REVIEWED
@@ -25,6 +22,9 @@ from tests.support.producer_delegation_baseline import EVIDENCE
 from tests.support.producer_delegation_report import closure_failures, render_report
 from tests.support.repo_files import repo_root
 from tests.support.runner_refusal_discovery import match_operations, route_inventory, runner_boundary
+from winter_fleet.cli.config_inputs import packaged_flag_registry
+from winter_fleet.hub.app import create_app_for_export
+from winter_fleet.hub.auth.internal.membership_repository import MembershipRepository
 
 # Concrete implementation wired for the unresolved /api/me memberships call.
 COLLABORATOR_SOURCES = {
@@ -73,7 +73,7 @@ def test_reviewed_collaborator_sources() -> None:
 def test_collaborator_source_mutation_is_detected(tmp_path: Path) -> None:
     path = tmp_path / "collaborator.py"
     path.write_text("def lookup():\n return 1\n")
-    spec = importlib.util.spec_from_file_location("blizzard.hub.planted_collaborator", path)
+    spec = importlib.util.spec_from_file_location("winter_fleet.hub.planted_collaborator", path)
     assert spec and spec.loader
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -87,10 +87,10 @@ def test_transitive_module_attribute_and_dynamic_calls(tmp_path: Path) -> None:
     helper.write_text("from fastapi import HTTPException\ndef refuse():\n raise HTTPException(409)\n")
     endpoint = tmp_path / "endpoint.py"
     endpoint.write_text(
-        "import blizzard.hub.planted_helper as helper\n"
+        "import winter_fleet.hub.planted_helper as helper\n"
         "def endpoint(service, name):\n helper.refuse()\n service.refuse()\n getattr(service, name)()\n"
     )
-    names = ("blizzard.hub.planted_helper", "blizzard.hub.planted_endpoint")
+    names = ("winter_fleet.hub.planted_helper", "winter_fleet.hub.planted_endpoint")
     try:
         modules: list[ModuleType] = []
         for name, path in zip(names, (helper, endpoint), strict=True):
@@ -123,7 +123,7 @@ def test_definition_expressions_only_execute_for_nested_definitions(tmp_path: Pa
         " @decorator\n def nested(value=refuse()):\n  pass\n"
         " callback()\n"
     )
-    spec = importlib.util.spec_from_file_location("blizzard.hub.planted_definition", path)
+    spec = importlib.util.spec_from_file_location("winter_fleet.hub.planted_definition", path)
     assert spec and spec.loader
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -138,7 +138,7 @@ def test_local_shadow_and_descriptor_are_not_resolved(tmp_path: Path) -> None:
     path.write_text(
         "def endpoint(helper, obj):\n helper.refuse()\n obj.property()\n callback()\n callback = helper.refuse\n"
     )
-    spec = importlib.util.spec_from_file_location("blizzard.hub.planted_endpoint", path)
+    spec = importlib.util.spec_from_file_location("winter_fleet.hub.planted_endpoint", path)
     assert spec and spec.loader
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -160,7 +160,7 @@ def test_local_alias_and_rebindings(tmp_path: Path) -> None:
         " conditional()\n"
         " if callback:\n  conditional = refuse\n"
     )
-    spec = importlib.util.spec_from_file_location("blizzard.hub.planted_alias", path)
+    spec = importlib.util.spec_from_file_location("winter_fleet.hub.planted_alias", path)
     assert spec and spec.loader
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -188,7 +188,7 @@ def test_class_factory_delegation_and_unsafe_variants(tmp_path: Path) -> None:
         "def descriptor():\n return Factory.dynamic()\n"
         "def nested():\n return wrap(Factory.build(1))\n"
     )
-    spec = importlib.util.spec_from_file_location("blizzard.hub.planted_factory", path)
+    spec = importlib.util.spec_from_file_location("winter_fleet.hub.planted_factory", path)
     assert spec and spec.loader
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -205,7 +205,7 @@ def test_class_factory_delegation_and_unsafe_variants(tmp_path: Path) -> None:
 
 
 def test_real_class_factory_is_traversed() -> None:
-    from blizzard.hub.api.auth import reject_runner_principal, require_host_principal, require_runner_principal
+    from winter_fleet.hub.api.auth import reject_runner_principal, require_host_principal, require_runner_principal
 
     found, unknown = delegation_candidates(require_runner_principal)
     assert any("RunnerAuth.demand" in item and "HTTPException" in item for item in found)
@@ -222,19 +222,19 @@ def test_real_class_factory_is_traversed() -> None:
 
 
 def test_auth_factory_candidates_are_additive_and_static(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from blizzard.hub.api.auth import RunnerAuth
+    from winter_fleet.hub.api.auth import RunnerAuth
 
     path = tmp_path / "auth_candidate.py"
     path.write_text(
         "from fastapi import HTTPException\n"
-        "from blizzard.hub.api.auth import RunnerAuth, HostAuth\n"
+        "from winter_fleet.hub.api.auth import RunnerAuth, HostAuth\n"
         "def planted(self):\n raise HTTPException(418)\n"
         "def endpoint(request, services):\n return RunnerAuth.of(request).demand()\n"
         "def shadow(RunnerAuth):\n return RunnerAuth.of(1, 2).demand()\n"
         "def imported():\n from other import RunnerAuth\n return RunnerAuth.of(1, 2).demand()\n"
         "def wrong(request, services):\n return HostAuth.of(request).refuse_runner()\n"
     )
-    spec = importlib.util.spec_from_file_location("blizzard.hub.planted_auth_candidate", path)
+    spec = importlib.util.spec_from_file_location("winter_fleet.hub.planted_auth_candidate", path)
     assert spec and spec.loader
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -262,7 +262,7 @@ def test_bound_dependency_traverses_method_and_keeps_instance_calls_unknown(tmp_
         "  self.delegate()\n"
         "  raise HTTPException(409)\n"
     )
-    spec = importlib.util.spec_from_file_location("blizzard.hub.planted_dependency", path)
+    spec = importlib.util.spec_from_file_location("winter_fleet.hub.planted_dependency", path)
     assert spec and spec.loader
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -292,7 +292,7 @@ def test_bound_dependency_resolves_plain_inherited_method_without_descriptors(tm
         " def check_dynamic(self):\n  self.dynamic()\n"
         " @property\n def dynamic(self):\n  raise RuntimeError('must not execute')\n"
     )
-    spec = importlib.util.spec_from_file_location("blizzard.hub.planted_bound", path)
+    spec = importlib.util.spec_from_file_location("winter_fleet.hub.planted_bound", path)
     assert spec and spec.loader
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -321,7 +321,7 @@ def test_bound_delegate_literal_arguments_and_unsafe_arguments(tmp_path: Path) -
         " def rebound(self, value):\n  self = value\n  return self.delegate(value)\n"
         " def star(self, args):\n  return self.delegate(*args)\n"
     )
-    spec = importlib.util.spec_from_file_location("blizzard.hub.planted_literals", path)
+    spec = importlib.util.spec_from_file_location("winter_fleet.hub.planted_literals", path)
     assert spec and spec.loader
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -430,11 +430,11 @@ def test_non_fleet_inventory_rejects_unreviewed_producer(operation: tuple[str, s
     routes, unknown = route_inventory(create_app_for_export(packaged_flag_registry()))
     assert not unknown
     found, _ = operation_evidence(routes[operation])
-    found.add("blizzard.hub.planted.refuse:1: HTTPException(status_code=409)")
+    found.add("winter_fleet.hub.planted.refuse:1: HTTPException(status_code=409)")
     other = next(op for op in NON_FLEET_REVIEWED if op != operation)
     inventory = {
         **NON_FLEET_REVIEWED,
-        other: NON_FLEET_REVIEWED[other] | {("blizzard.hub.planted.refuse", "HTTPException(status_code=409)")},
+        other: NON_FLEET_REVIEWED[other] | {("winter_fleet.hub.planted.refuse", "HTTPException(status_code=409)")},
     }
     failures = producer_inventory_failures(operation, found, inventory)
     assert any("planted.refuse" in failure and "409" in failure for failure in failures)
@@ -455,16 +455,18 @@ def test_claim_and_host_detect_transitive_producer(
     helper = tmp_path / "helper.py"
     helper.write_text("from fastapi import HTTPException\ndef refuse():\n raise HTTPException(409)\n")
     delegate = tmp_path / "delegate.py"
-    delegate.write_text("import blizzard.hub.planted_helper as helper\ndef call(*args, **kwargs):\n helper.refuse()\n")
+    delegate.write_text(
+        "import winter_fleet.hub.planted_helper as helper\ndef call(*args, **kwargs):\n helper.refuse()\n"
+    )
     modules: list[ModuleType] = []
-    for name, path in (("blizzard.hub.planted_helper", helper), ("blizzard.hub.planted_delegate", delegate)):
+    for name, path in (("winter_fleet.hub.planted_helper", helper), ("winter_fleet.hub.planted_delegate", delegate)):
         spec = importlib.util.spec_from_file_location(name, path)
         assert spec and spec.loader
         module = importlib.util.module_from_spec(spec)
         monkeypatch.setitem(sys.modules, name, module)
         spec.loader.exec_module(module)
         modules.append(module)
-    from blizzard.hub.api.problem_rendering import problem_response
+    from winter_fleet.hub.api.problem_rendering import problem_response
 
     for module in list(sys.modules.values()):
         if getattr(module, "problem_response", None) is problem_response:
@@ -480,8 +482,8 @@ def test_real_operation_detects_new_transitive_module_refusal(tmp_path: Path, mo
     helper = tmp_path / "helper.py"
     helper.write_text("from fastapi import HTTPException\ndef refuse():\n raise HTTPException(409)\n")
     delegate = tmp_path / "delegate.py"
-    delegate.write_text("import blizzard.hub.planted_helper as helper\ndef call(*args):\n helper.refuse()\n")
-    names = ("blizzard.hub.planted_helper", "blizzard.hub.planted_delegate")
+    delegate.write_text("import winter_fleet.hub.planted_helper as helper\ndef call(*args):\n helper.refuse()\n")
+    names = ("winter_fleet.hub.planted_helper", "winter_fleet.hub.planted_delegate")
     modules: list[ModuleType] = []
     for name, path in zip(names, (helper, delegate), strict=True):
         spec = importlib.util.spec_from_file_location(name, path)

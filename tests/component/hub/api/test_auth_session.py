@@ -10,10 +10,10 @@ from __future__ import annotations
 from datetime import timedelta
 from pathlib import Path
 
-from blizzard.auth_core import Role
-from blizzard.hub.auth.hashing import SessionId
-from blizzard.hub.auth.internal.session_repository import SessionRepository
 from tests.support.scaffolding import build_hub, pointer_token, seed_session, seed_user
+from winter_fleet.auth_core import Role
+from winter_fleet.hub.auth.hashing import SessionId
+from winter_fleet.hub.auth.internal.session_repository import SessionRepository
 
 _POINTER = {"source": "default", "ref": "7"}
 

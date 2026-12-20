@@ -11,11 +11,30 @@ from datetime import timedelta
 
 import pytest
 
-from blizzard.foundation.artifacts import ArtifactKind
-from blizzard.foundation.escalation_causes import EscalationCause
-from blizzard.foundation.migration_source import MigrationSource
-from blizzard.foundation.node_steps import Executor
-from blizzard.hub.domain.chunk.model import (
+from tests.support.completion_facts import (
+    _GATE,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.completion_facts
+    _LAND,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.completion_facts
+    _REVIEW,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.completion_facts
+    _T0,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.completion_facts
+    AT_BUILD,
+    BUILD,
+    CHUNK,
+    DELIVERY,
+    GRAPH,
+    T1,
+    _node,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.completion_facts
+    arrived_at,
+    completion_submission,
+    decision_fact,
+    gate_decision,
+    migration_fact,
+)
+from tests.support.scaffolding import make_graph
+from winter_fleet.foundation.artifacts import ArtifactKind
+from winter_fleet.foundation.escalation_causes import EscalationCause
+from winter_fleet.foundation.migration_source import MigrationSource
+from winter_fleet.foundation.node_steps import Executor
+from winter_fleet.hub.domain.chunk.model import (
     Chunk,
     DecisionChoice,
     EscalationFact,
@@ -26,8 +45,8 @@ from blizzard.hub.domain.chunk.model import (
     QuestionFact,
     TransitionFact,
 )
-from blizzard.hub.domain.execution.apply import ApplyResult
-from blizzard.hub.domain.execution.completion import (
+from winter_fleet.hub.domain.execution.apply import ApplyResult
+from winter_fleet.hub.domain.execution.completion import (
     AmbiguousGateDecision,
     ChunkEscalated,
     CompletionNotAtCurrentNode,
@@ -55,27 +74,8 @@ from blizzard.hub.domain.execution.completion import (
     stored_artifacts,
     visit_gate,
 )
-from blizzard.hub.domain.execution.submissions import CheckOutcome, Completion, CompletionArtifact
-from blizzard.hub.domain.graph.model import RESERVED_TERMINAL, Edge, FollowLatest, Node, ProducesSpec
-from tests.support.completion_facts import (
-    _GATE,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.completion_facts
-    _LAND,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.completion_facts
-    _REVIEW,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.completion_facts
-    _T0,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.completion_facts
-    AT_BUILD,
-    BUILD,
-    CHUNK,
-    DELIVERY,
-    GRAPH,
-    T1,
-    _node,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.completion_facts
-    arrived_at,
-    completion_submission,
-    decision_fact,
-    gate_decision,
-    migration_fact,
-)
-from tests.support.scaffolding import make_graph
+from winter_fleet.hub.domain.execution.submissions import CheckOutcome, Completion, CompletionArtifact
+from winter_fleet.hub.domain.graph.model import RESERVED_TERMINAL, Edge, FollowLatest, Node, ProducesSpec
 
 # --- Attempt coherence -------------------------------------------------------
 

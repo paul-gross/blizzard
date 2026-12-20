@@ -6,8 +6,8 @@ from datetime import UTC, datetime
 
 import sqlalchemy as sa
 
-from blizzard.foundation.store.migrations import MigrationRunner
-from blizzard.foundation.store.utc import UtcDateTime
+from winter_fleet.foundation.store.migrations import MigrationRunner
+from winter_fleet.foundation.store.utc import UtcDateTime
 
 NEW = datetime(2026, 10, 1, 12, tzinfo=UTC)
 

@@ -12,15 +12,6 @@ from dataclasses import replace
 from datetime import UTC, datetime
 from typing import Any
 
-from blizzard.runner.harness.adapter import WorkerHandle
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.harness.opencode.section import OPENCODE_HARNESS_ID
-from blizzard.runner.harness.opencode.transcript.export import OpenCodeExportError
-from blizzard.runner.harness.opencode.transcript.transcript_source import OpenCodeTranscriptSource
-from blizzard.runner.harness.registry import HarnessBinding, HarnessRegistry
-from blizzard.runner.leases.model import NewLease
-from blizzard.runner.loop.context import LoopConfig, LoopContext
-from blizzard.runner.transcripts.transcript_pump import TranscriptPump
 from tests.support.opencode_export_fakes import (
     FakeExporter,
     assistant_message,
@@ -41,6 +32,15 @@ from tests.support.runner_fakes import (
 )
 from tests.support.runner_mint import new_mint
 from tests.support.spawn_records import record_spawn_in_unit
+from winter_fleet.runner.harness.adapter import WorkerHandle
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.harness.opencode.section import OPENCODE_HARNESS_ID
+from winter_fleet.runner.harness.opencode.transcript.export import OpenCodeExportError
+from winter_fleet.runner.harness.opencode.transcript.transcript_source import OpenCodeTranscriptSource
+from winter_fleet.runner.harness.registry import HarnessBinding, HarnessRegistry
+from winter_fleet.runner.leases.model import NewLease
+from winter_fleet.runner.loop.context import LoopConfig, LoopContext
+from winter_fleet.runner.transcripts.transcript_pump import TranscriptPump
 
 _NOW = datetime(2026, 7, 13, 12, 0, 0, tzinfo=UTC)
 
@@ -253,7 +253,7 @@ def test_an_unresolved_child_sidechain_is_visible_and_picked_up_on_a_later_windo
 
 
 def test_a_live_capture_ships_a_timestamp_on_every_turn_and_sidechain_turn() -> None:
-    capture = repo_root() / "src/blizzard/runner/harness/contracts/opencode/1.18.32"
+    capture = repo_root() / "src/winter_fleet/runner/harness/contracts/opencode/1.18.32"
     children = ["ses_f6070f70bffeyvhNqEiKNcjN1F", "ses_f6058d7ddffew6JulFmKVefJx1"]
     scripts: dict[str, str | Exception] = {"sess-1": (capture / "root_export.json").read_text()}
     scripts.update({child: (capture / f"child_{child}.json").read_text() for child in children})

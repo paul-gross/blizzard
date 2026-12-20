@@ -11,14 +11,14 @@ from pathlib import Path
 import pytest
 import sqlalchemy as sa
 
-from blizzard.runner.leases.overload import InvocationKind
-from blizzard.runner.store.internal.host_usage_limit_store import SubscriptionUsageLimitStore
-from blizzard.runner.store.internal.usage_limit_store import RunnerUsageLimitStore
-from blizzard.runner.store.runner_guard import UnscopedRunnerStatement
-from blizzard.runner.store.schema import runner_usage_limits
-from blizzard.runner.store.scoped import RunnerStoreConnections, RunnerUnbound
-from blizzard.runner.throttle.usage_limits import FloorClear, UsageLimitMark
 from tests.support.runner_fakes import SqlAlchemyRunnerStore, make_store, runner_store_errors
+from winter_fleet.runner.leases.overload import InvocationKind
+from winter_fleet.runner.store.internal.host_usage_limit_store import SubscriptionUsageLimitStore
+from winter_fleet.runner.store.internal.usage_limit_store import RunnerUsageLimitStore
+from winter_fleet.runner.store.runner_guard import UnscopedRunnerStatement
+from winter_fleet.runner.store.schema import runner_usage_limits
+from winter_fleet.runner.store.scoped import RunnerStoreConnections, RunnerUnbound
+from winter_fleet.runner.throttle.usage_limits import FloorClear, UsageLimitMark
 
 _T0 = datetime(2026, 10, 1, 12, 0, tzinfo=UTC)
 

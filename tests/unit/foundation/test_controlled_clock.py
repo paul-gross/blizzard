@@ -8,7 +8,7 @@ from datetime import UTC, datetime, timedelta, timezone
 import pytest
 from structlog.testing import capture_logs
 
-from blizzard.foundation.clock import (
+from winter_fleet.foundation.clock import (
     ENV_CLOCK,
     ENV_CLOCK_FENCE,
     ClockBackwards,

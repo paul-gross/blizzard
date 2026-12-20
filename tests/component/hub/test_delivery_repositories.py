@@ -12,26 +12,6 @@ from typing import cast
 import pytest
 import sqlalchemy as sa
 
-from blizzard.foundation.artifacts import ArtifactKind
-from blizzard.foundation.hub_event_types import HubEventType
-from blizzard.foundation.ids import Id, IdPrefix
-from blizzard.hub.documents import YAML_CODEC
-from blizzard.hub.domain.artifact.model import StoredArtifact
-from blizzard.hub.domain.chunk.model import decide_close_enqueue
-from blizzard.hub.domain.chunk.ports.artifacts import IReadChunkArtifactsRepository
-from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
-from blizzard.hub.domain.chunk.ports.movement import IReadChunkMovementRepository, IWriteChunkMovementRepository
-from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
-from blizzard.hub.domain.config.credentials import IReadCredentialRepository
-from blizzard.hub.domain.config.forges import FORGE_KIND_CAPABILITIES, IReadForgeRepository
-from blizzard.hub.domain.config.repositories import IReadRepositoryRecordRepository
-from blizzard.hub.forge.auth import IForgeAuthorizations
-from blizzard.hub.forge.budget import ForgeBudgets
-from blizzard.hub.forge.rates import rate_dialect
-from blizzard.hub.forge.registry import ForgeBinding, ForgeRegistry, IForgeAdapter, WriteLocks
-from blizzard.hub.graphs import PACKAGED
-from blizzard.hub.live_config import ConfigObjectCache
-from blizzard.hub.store import schema
 from tests.support.chunk_units import chunk_unit
 from tests.support.forge_auth import retire_secrets, sent_token
 from tests.support.github_double import GitHubDouble
@@ -50,6 +30,26 @@ from tests.support.scaffolding import (
     report_lease,
     seed_project,
 )
+from winter_fleet.foundation.artifacts import ArtifactKind
+from winter_fleet.foundation.hub_event_types import HubEventType
+from winter_fleet.foundation.ids import Id, IdPrefix
+from winter_fleet.hub.documents import YAML_CODEC
+from winter_fleet.hub.domain.artifact.model import StoredArtifact
+from winter_fleet.hub.domain.chunk.model import decide_close_enqueue
+from winter_fleet.hub.domain.chunk.ports.artifacts import IReadChunkArtifactsRepository
+from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
+from winter_fleet.hub.domain.chunk.ports.movement import IReadChunkMovementRepository, IWriteChunkMovementRepository
+from winter_fleet.hub.domain.chunk.ports.record import IReadChunkRecordRepository
+from winter_fleet.hub.domain.config.credentials import IReadCredentialRepository
+from winter_fleet.hub.domain.config.forges import FORGE_KIND_CAPABILITIES, IReadForgeRepository
+from winter_fleet.hub.domain.config.repositories import IReadRepositoryRecordRepository
+from winter_fleet.hub.forge.auth import IForgeAuthorizations
+from winter_fleet.hub.forge.budget import ForgeBudgets
+from winter_fleet.hub.forge.rates import rate_dialect
+from winter_fleet.hub.forge.registry import ForgeBinding, ForgeRegistry, IForgeAdapter, WriteLocks
+from winter_fleet.hub.graphs import PACKAGED
+from winter_fleet.hub.live_config import ConfigObjectCache
+from winter_fleet.hub.store import schema
 
 _FORGE = "http://forge.example"
 _COMMIT = "a" * 40
@@ -112,7 +112,7 @@ def _seed_at_deliver(
             at=hub.clock.now(),
             artifacts=rows,
             admission=__import__(
-                "blizzard.hub.domain.chunk.ports.fence", fromlist=["EpochAdmission"]
+                "winter_fleet.hub.domain.chunk.ports.fence", fromlist=["EpochAdmission"]
             ).EpochAdmission.AT_OR_ABOVE,
             terminal=False,
             transaction=tx,

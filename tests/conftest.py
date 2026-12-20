@@ -28,7 +28,7 @@ def refused_url() -> Iterator[str]:
 def spawn_executor() -> Iterator[Executor]:
     """The one executor every test ``ProcessLauncher`` forks through — the composition root's
     own single-worker shape, owned by the session rather than by any test module."""
-    executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="blizzard-spawner")
+    executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="winter-fleet-spawner")
     try:
         yield executor
     finally:

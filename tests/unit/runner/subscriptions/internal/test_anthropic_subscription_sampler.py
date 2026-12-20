@@ -16,10 +16,10 @@ import httpx2
 import pytest
 from structlog.testing import capture_logs
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.subscription_miss import SampleMissReason
-from blizzard.runner.subscriptions.internal.anthropic_subscription_sampler import AnthropicSubscriptionSampler
-from blizzard.runner.subscriptions.subscription_sampler import ExternalSubscriptionUsageSnapshot, SampleMiss
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.subscription_miss import SampleMissReason
+from winter_fleet.runner.subscriptions.internal.anthropic_subscription_sampler import AnthropicSubscriptionSampler
+from winter_fleet.runner.subscriptions.subscription_sampler import ExternalSubscriptionUsageSnapshot, SampleMiss
 
 _NOW = datetime(2026, 8, 1, 12, 0, 0, tzinfo=UTC)
 _ORGANIZATION = "org-5d2f0a17"

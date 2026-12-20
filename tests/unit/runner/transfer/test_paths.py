@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from blizzard.runner.transfer.paths import rebase_path_keys
+from winter_fleet.runner.transfer.paths import rebase_path_keys
 
 
 def test_rebase_paths_and_ordered_duplicate_copies() -> None:

@@ -8,16 +8,16 @@ from __future__ import annotations
 
 from typing import cast
 
-from blizzard.cli import wiring as cli_shared
-from blizzard.cli.command_root import registered
-from blizzard.foundation.registry.interface import port
-from blizzard.foundation.registry.internal.translation import COMMAND_LIFETIMES
-from blizzard.foundation.registry.scopes import ScopeValues, supply
-from blizzard.hub.cli import wiring as hub_client
 from exemplar.hub.cli import permits_wiring
 from exemplar.hub.cli.permits import permits
 from tests.support.container_guards import duplicate_owners, graph_builds
 from tests.support.recorded_graphs import RecordedGraph
+from winter_fleet.cli import wiring as cli_shared
+from winter_fleet.cli.command_root import registered
+from winter_fleet.foundation.registry.interface import port
+from winter_fleet.foundation.registry.internal.translation import COMMAND_LIFETIMES
+from winter_fleet.foundation.registry.scopes import ScopeValues, supply
+from winter_fleet.hub.cli import wiring as hub_client
 
 
 def _graph() -> RecordedGraph:

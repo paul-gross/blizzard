@@ -13,16 +13,6 @@ from typing import Any
 import sqlalchemy as sa
 from sqlalchemy import Engine
 
-from blizzard.foundation.chunk_status import ChunkStatus
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.node_steps import ApplyOutcome
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.runner.harness.adapter import WorkerHandle
-from blizzard.runner.hub.client import QueueEntry
-from blizzard.runner.leases.model import NewLease
-from blizzard.runner.loop.tick import tick
-from blizzard.runner.node_steps.chunk_state import ChunkState
-from blizzard.runner.node_steps.submissions import ApplyReply
 from tests.support import scaffolding as support
 from tests.support.config_inputs import init_host
 from tests.support.declaration_seeds import seed_attachment
@@ -39,6 +29,16 @@ from tests.support.runner_fakes import (
     runner_store_errors,
 )
 from tests.support.runner_mint import new_mint
+from winter_fleet.foundation.chunk_status import ChunkStatus
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.node_steps import ApplyOutcome
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.runner.harness.adapter import WorkerHandle
+from winter_fleet.runner.hub.client import QueueEntry
+from winter_fleet.runner.leases.model import NewLease
+from winter_fleet.runner.loop.tick import tick
+from winter_fleet.runner.node_steps.chunk_state import ChunkState
+from winter_fleet.runner.node_steps.submissions import ApplyReply
 
 _NOW = datetime(2026, 9, 13, 12, 0, 0, tzinfo=UTC)
 _ALIVE = (100, "start-100")  # (pid, start_time) for a running worker

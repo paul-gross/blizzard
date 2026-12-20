@@ -4,13 +4,13 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from blizzard.hub.domain.observability.transcripts import TranscriptCaps
-from blizzard.wire import transcript_segment as transcript_segment_wire
-from blizzard.wire.auth import AuthenticationRequiredProblem
-from blizzard.wire.transcript_segment import LeaseOwnershipProblem
 from tests.support.hub_request_auth import bearer, ingest_chunk
 from tests.support.refusal_observation import RefusalObservation, refusal_mismatches
 from tests.support.scaffolding import build_hub, seed_runner
+from winter_fleet.hub.domain.observability.transcripts import TranscriptCaps
+from winter_fleet.wire import transcript_segment as transcript_segment_wire
+from winter_fleet.wire.auth import AuthenticationRequiredProblem
+from winter_fleet.wire.transcript_segment import LeaseOwnershipProblem
 
 _TEMPLATE = "/api/fleet/chunks/{chunk_id}/transcript-segments"
 

@@ -2,9 +2,9 @@
 
 import json
 
-from blizzard.tools.compat.surfaces.wire import is_wire_operation
 from tests.support.repo_files import repo_root
 from tests.support.runner_refusal_discovery import match_operations, runner_boundary
+from winter_fleet.tools.compat.surfaces.wire import is_wire_operation
 
 
 def test_discovered_runner_operations_are_in_wire_selection() -> None:

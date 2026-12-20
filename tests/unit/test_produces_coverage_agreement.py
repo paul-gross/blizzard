@@ -1,6 +1,6 @@
 """The hub backstop and the runner nudge agree on produces-coverage.
 
-Both must call the one shared :class:`~blizzard.foundation.completion_gates.Coverage` rather
+Both must call the one shared :class:`~winter_fleet.foundation.completion_gates.Coverage` rather
 than each re-derive "covered" inline. Drives both predicates over one scenario matrix and
 asserts they agree on the expected verdict.
 """
@@ -11,15 +11,15 @@ from dataclasses import asdict
 
 import pytest
 
-from blizzard.foundation.artifacts import ArtifactKind
-from blizzard.foundation.node_steps import Executor, JudgedBy, SessionMode
-from blizzard.hub.domain.execution.auth.produces import PRODUCES_ENFORCE, Produces
-from blizzard.hub.domain.execution.submissions import CompletionArtifact as HubArtifact
-from blizzard.hub.domain.graph.model import Node, ProducesSpec
-from blizzard.runner.lifecycle.judgement.produces import ProducesReconciler
-from blizzard.runner.node_steps.envelope import ProducesSpec as RunnerProducesSpec
-from blizzard.runner.node_steps.submissions import CompletionArtifact
 from tests.support.runner_fakes import make_envelope
+from winter_fleet.foundation.artifacts import ArtifactKind
+from winter_fleet.foundation.node_steps import Executor, JudgedBy, SessionMode
+from winter_fleet.hub.domain.execution.auth.produces import PRODUCES_ENFORCE, Produces
+from winter_fleet.hub.domain.execution.submissions import CompletionArtifact as HubArtifact
+from winter_fleet.hub.domain.graph.model import Node, ProducesSpec
+from winter_fleet.runner.lifecycle.judgement.produces import ProducesReconciler
+from winter_fleet.runner.node_steps.envelope import ProducesSpec as RunnerProducesSpec
+from winter_fleet.runner.node_steps.submissions import CompletionArtifact
 
 
 def _node(*, produces: list[str | ProducesSpec]) -> Node:

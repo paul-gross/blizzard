@@ -13,16 +13,20 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any, cast
 
-from blizzard.foundation.chunk_status import ChunkStatus
-from blizzard.foundation.clock import FixedClock
-from blizzard.hub.domain.chunk.model import Chunk, ChunkFacts, PauseFact
-from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
-from blizzard.hub.domain.chunk.ports.queue import BACKLOG_RANKING_LOCK, READY_RANKING_LOCK, IWriteChunkQueueRepository
-from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
-from blizzard.hub.domain.kernel.locks import HubLock, LockKey
-from blizzard.hub.domain.kernel.transactions import IHubTransactions, LockedTransaction, Transaction
-from blizzard.hub.domain.operations.promote import PromoteService
-from blizzard.hub.domain.operations.queue import Placement
+from winter_fleet.foundation.chunk_status import ChunkStatus
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.hub.domain.chunk.model import Chunk, ChunkFacts, PauseFact
+from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
+from winter_fleet.hub.domain.chunk.ports.queue import (
+    BACKLOG_RANKING_LOCK,
+    READY_RANKING_LOCK,
+    IWriteChunkQueueRepository,
+)
+from winter_fleet.hub.domain.chunk.ports.record import IReadChunkRecordRepository
+from winter_fleet.hub.domain.kernel.locks import HubLock, LockKey
+from winter_fleet.hub.domain.kernel.transactions import IHubTransactions, LockedTransaction, Transaction
+from winter_fleet.hub.domain.operations.promote import PromoteService
+from winter_fleet.hub.domain.operations.queue import Placement
 
 _T0 = datetime(2026, 1, 1, tzinfo=UTC)
 

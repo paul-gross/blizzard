@@ -9,11 +9,11 @@ from pathlib import Path
 import sqlalchemy as sa
 from sqlalchemy.dialects import sqlite
 
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.hub.store.internal import chunk_usage_store as store_module
-from blizzard.hub.store.scoped import ScopedStatements
-from blizzard.hub.tenancy import StoreScope, TenantId
 from tests.support.scaffolding import migrated_hub_at, seed_chunk, seed_graph
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.hub.store.internal import chunk_usage_store as store_module
+from winter_fleet.hub.store.scoped import ScopedStatements
+from winter_fleet.hub.tenancy import StoreScope, TenantId
 
 _SINCE = datetime(2026, 8, 12, tzinfo=UTC)
 _STMTS = ScopedStatements(StoreScope(TenantId("ten_usage")))

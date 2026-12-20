@@ -11,11 +11,6 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.hub.api.chunk_detail import ChunkDetailLoader
-from blizzard.hub.domain.graph.model import Graph, IReadGraphRepository
-from blizzard.hub.domain.kernel.transactions import ReadTransaction
-from blizzard.hub.store.internal.graph_store import GraphStore
-from blizzard.hub.store.scoped import ScopedConnections
 from tests.support.scaffolding import (
     build_hub,
     hub_store_connections,
@@ -23,6 +18,11 @@ from tests.support.scaffolding import (
     rebuilt_default_service,
     resolve_default_tenant_with,
 )
+from winter_fleet.hub.api.chunk_detail import ChunkDetailLoader
+from winter_fleet.hub.domain.graph.model import Graph, IReadGraphRepository
+from winter_fleet.hub.domain.kernel.transactions import ReadTransaction
+from winter_fleet.hub.store.internal.graph_store import GraphStore
+from winter_fleet.hub.store.scoped import ScopedConnections
 
 
 class _CountingGraphStore(GraphStore):

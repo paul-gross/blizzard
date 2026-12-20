@@ -7,9 +7,9 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.runner.environments.internal.winter_provider import WinterWorkspaceProvider
 from tests.support.child_launch import winter_cli
 from tests.support.winter_provider_fakes import FakeGit
+from winter_fleet.runner.environments.internal.winter_provider import WinterWorkspaceProvider
 
 
 @pytest.fixture

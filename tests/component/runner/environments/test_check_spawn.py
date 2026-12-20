@@ -6,17 +6,17 @@ from threading import Event
 
 import pytest
 
-from blizzard.runner.environments.checks import check_root, run_check
-from blizzard.runner.environments.factory import WorkspaceLaunch, check_inspection
-from blizzard.runner.environments.repository import EnvBinding, IdentifiedBinding
-from blizzard.runner.hub.check_plan import Candidate, Plan, PlanRequest
-from blizzard.runner.lifecycle.shell_worker import ShellWorker
-from blizzard.runner.process.check_supervisor import CheckSupervisor
-from blizzard.runner.process.child_env import AllowlistedEnv, ToolProfileHolder
-from blizzard.runner.process.internal.worker_scratch_dirs import WorkerScratchDirs
 from tests.support.check_fixtures import TARGET, git, init, winter
 from tests.support.child_launch import CHECKS, CHILDREN, supervisor_for, tool_env
 from tests.support.runner_fakes import FakeHub
+from winter_fleet.runner.environments.checks import check_root, run_check
+from winter_fleet.runner.environments.factory import WorkspaceLaunch, check_inspection
+from winter_fleet.runner.environments.repository import EnvBinding, IdentifiedBinding
+from winter_fleet.runner.hub.check_plan import Candidate, Plan, PlanRequest
+from winter_fleet.runner.lifecycle.shell_worker import ShellWorker
+from winter_fleet.runner.process.check_supervisor import CheckSupervisor
+from winter_fleet.runner.process.child_env import AllowlistedEnv, ToolProfileHolder
+from winter_fleet.runner.process.internal.worker_scratch_dirs import WorkerScratchDirs
 
 
 def test_workspace_tools_reach_standalone_and_attempt_checks(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

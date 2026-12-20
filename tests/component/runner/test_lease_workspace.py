@@ -10,22 +10,6 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from pathlib import Path
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.runner.environments.provider import AcquiredEnvironment
-from blizzard.runner.environments.workspaces import WorkspaceEntry, WorkspaceRegistry
-from blizzard.runner.harness.adapter import WorkerHandle
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.harness.registry import HarnessBinding, HarnessRegistry
-from blizzard.runner.hub.client import BindingDeclaration, HubQuestion, QueueEntry
-from blizzard.runner.leases.internal.worker_stdout_files import WorkerStdoutFiles
-from blizzard.runner.leases.model import NewLease
-from blizzard.runner.lifecycle.spawn import Spawner
-from blizzard.runner.loop.context import LoopConfig
-from blizzard.runner.loop.steps import Advance, Fill
-from blizzard.runner.transcripts.repository import Transcript
-from blizzard.runner.transcripts.service import TranscriptService
-from blizzard.runner.usage.recorder import UsageRecorder
 from tests.support.runner_fakes import (
     FIXTURE_RUNNER_ID,
     FakeArchivedTranscriptRepository,
@@ -43,6 +27,22 @@ from tests.support.runner_fakes import (
 )
 from tests.support.runner_mint import new_mint
 from tests.support.takeover_unit import record_ask_in_unit
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.runner.environments.provider import AcquiredEnvironment
+from winter_fleet.runner.environments.workspaces import WorkspaceEntry, WorkspaceRegistry
+from winter_fleet.runner.harness.adapter import WorkerHandle
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.harness.registry import HarnessBinding, HarnessRegistry
+from winter_fleet.runner.hub.client import BindingDeclaration, HubQuestion, QueueEntry
+from winter_fleet.runner.leases.internal.worker_stdout_files import WorkerStdoutFiles
+from winter_fleet.runner.leases.model import NewLease
+from winter_fleet.runner.lifecycle.spawn import Spawner
+from winter_fleet.runner.loop.context import LoopConfig
+from winter_fleet.runner.loop.steps import Advance, Fill
+from winter_fleet.runner.transcripts.repository import Transcript
+from winter_fleet.runner.transcripts.service import TranscriptService
+from winter_fleet.runner.usage.recorder import UsageRecorder
 
 _NOW = datetime(2026, 7, 13, 12, 0, 0, tzinfo=UTC)
 

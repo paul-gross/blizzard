@@ -26,7 +26,7 @@ pub(crate) fn run(i: &Input, c: &Port) -> Result<String, Failure> {
         let scope = i.arg("scope").unwrap_or("node");
         let reason = match scope {
             "graph" => Some("a graph's declarations are baked at mint"),
-            "system" => Some("a system artifact is published by blizzard itself"),
+            "system" => Some("a system artifact is published by Winter Fleet itself"),
             _ => None,
         };
         if let Some(reason) = reason {

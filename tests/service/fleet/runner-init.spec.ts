@@ -3,7 +3,7 @@ import { expect, test } from '../../harness/fixtures';
 // The subject is `init`, so every host here runs it for real.
 test.use({ coldInit: true });
 
-// `blizzard-runner init` against a real hub that signs no one in: the operator's local-to-local bootstrap, and what a
+// `winter-fleet runner init` against a real hub that signs no one in: the operator's local-to-local bootstrap, and what a
 // runner's hub-minted id survives: a rename, a deleted store, a retirement, and a reset of its hub's data. The hosts are
 // stepped, so "online" and "renamed" are read after a completed step.
 
@@ -88,7 +88,7 @@ test.describe('at fresh-tenant', () => {
     // The token went with the store, so init adds no runner in its place until the token is set again.
     const refused = await runnerHost.cli(['init', '--tenant', tenant.id]);
     expect(refused.code).not.toBe(0);
-    expect(refused.stderr).toContain(`blizzard runner token set --runner ${NAME}`);
+    expect(refused.stderr).toContain(`winter-fleet runner token set --runner ${NAME}`);
     const set = await runnerHost.shell(`"${runnerHost.cliBinary}" runner token set --runner ${NAME}`, token);
     expect(set.code, set.stdout + set.stderr).toBe(0);
     // Init then keeps the runner, whose token the hub still knows.

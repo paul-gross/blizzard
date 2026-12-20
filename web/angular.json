@@ -18,7 +18,7 @@
           "builder": "@angular/build:application",
           "options": {
             "outputPath": {
-              "base": "../src/blizzard/static/hub",
+              "base": "../src/winter_fleet/static/hub",
               "browser": ""
             },
             "browser": "projects/hub/src/main.ts",
@@ -122,7 +122,7 @@
           "builder": "@angular/build:application",
           "options": {
             "outputPath": {
-              "base": "../src/blizzard/static/runner",
+              "base": "../src/winter_fleet/static/runner",
               "browser": ""
             },
             "browser": "projects/runner/src/main.ts",

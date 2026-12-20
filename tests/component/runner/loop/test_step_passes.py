@@ -12,27 +12,27 @@ from typing import Any, cast
 import pytest
 from fastapi.testclient import TestClient
 
-import blizzard.runner.loop_wiring as loop_wiring
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.logging import get_logger
-from blizzard.foundation.sweep_passes import SweepPassOutcome
-from blizzard.runner.app import build_hosted_app
-from blizzard.runner.cli import runtime
-from blizzard.runner.config import RunnerConfig, SubscriptionDeclaration
-from blizzard.runner.host_config import BuiltRunner
-from blizzard.runner.host_layout import HostLayout
-from blizzard.runner.listeners import Listeners
-from blizzard.runner.loop.context import LoopContext
-from blizzard.runner.loop.host_tick import HostTick, HostTickInForce
-from blizzard.runner.loop.mode import LoopMode
-from blizzard.runner.loop.step_passes import HostPassStepper, PassResult, TickInProgress
-from blizzard.runner.loop_wiring import RunnerStepper
-from blizzard.wire.tick_passes import TICK_IN_PROGRESS
+import winter_fleet.runner.loop_wiring as loop_wiring
 from tests.support.composed_host import host_get, open_host
 from tests.support.config_inputs import create_runner_app
 from tests.support.host_files import host_config_of, one_workspace
 from tests.support.loop_roots import stepper_of
 from tests.support.runner_fakes import FIXTURE_RUNNER_ID, loop_graph, migrated_store_at
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.logging import get_logger
+from winter_fleet.foundation.sweep_passes import SweepPassOutcome
+from winter_fleet.runner.app import build_hosted_app
+from winter_fleet.runner.cli import runtime
+from winter_fleet.runner.config import RunnerConfig, SubscriptionDeclaration
+from winter_fleet.runner.host_config import BuiltRunner
+from winter_fleet.runner.host_layout import HostLayout
+from winter_fleet.runner.listeners import Listeners
+from winter_fleet.runner.loop.context import LoopContext
+from winter_fleet.runner.loop.host_tick import HostTick, HostTickInForce
+from winter_fleet.runner.loop.mode import LoopMode
+from winter_fleet.runner.loop.step_passes import HostPassStepper, PassResult, TickInProgress
+from winter_fleet.runner.loop_wiring import RunnerStepper
+from winter_fleet.wire.tick_passes import TICK_IN_PROGRESS
 
 _NOW = datetime(2026, 8, 1, 12, 0, tzinfo=UTC)
 _LOG = get_logger("tests.step_passes")
@@ -369,7 +369,7 @@ class _ServingNothing:
     def handle_exit(self, *_: object) -> None: ...
 
 
-_LOOP_THREADS = {"blizzard-runner-loop", "blizzard-host-tick"}
+_LOOP_THREADS = {"winter-fleet-runner-loop", "winter-fleet-host-tick"}
 
 
 @pytest.mark.parametrize("loop", list(LoopMode))

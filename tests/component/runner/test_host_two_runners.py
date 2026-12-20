@@ -17,46 +17,46 @@ from opentelemetry.sdk.metrics.export import MetricExporter, MetricExportResult,
 from opentelemetry.sdk.trace import ReadableSpan
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
-from blizzard.foundation.clock import SystemMonotonicClock
-from blizzard.foundation.platform_tracing.handle import IPlatformTracing, build_platform_tracing
-from blizzard.foundation.tokens import TokenHash
-from blizzard.foundation.trace_ids import StepKey, trace_id
-from blizzard.runner.api.wiring import HostRunnerRegistry
-from blizzard.runner.app import build_hosted_app
-from blizzard.runner.cli.runtime import (
-    reconcile_host_scratch,
-    reconcile_scratch_roots,
-)
-from blizzard.runner.composition import (
-    HostProcess,
-)
-from blizzard.runner.config import RunnerConfig
-from blizzard.runner.host_config import BuiltRunner, HostConfig
-from blizzard.runner.host_layout import WORKER_SCRATCH_DIRNAME, HostLayout
-from blizzard.runner.host_root import OpenedHost
-from blizzard.runner.hosting.model import (
-    RunnerProcess,
-)
-from blizzard.runner.hub.identity import RunnerIdentity
-from blizzard.runner.leases.model import NewLease
-from blizzard.runner.process.internal.worker_scratch_dirs import WorkerScratchDirs
-from blizzard.runner.status.view import RunnerStatusService
-from blizzard.runner.store.runner_bound import RunnerLeaseRecords
-from blizzard.runner.stores import HostStores, IRunnerAudit, RunnerStores
-from blizzard.runner.tracing.attributes import RUNNER_ID
-from blizzard.runner.tracing.config import RunnerTracingConfig
-from blizzard.runner.tracing.platform import (
-    PLATFORM_INSTRUMENTATION_SCOPE,
-    PLATFORM_INSTRUMENTATION_SCOPE_VERSION,
-    host_stamp,
-)
-from blizzard.runner.tracing.received_export import IReceivedTelemetryExport, build_received_telemetry_export
 from tests.support import claude_code_telemetry
 from tests.support.composed_host import build_host_process, config_of, host_get, host_runners, open_host, runner_get
 from tests.support.host_files import host_config_of
 from tests.support.loop_roots import loop_context_of, tracer_of
 from tests.support.runner_fakes import REGISTERED_AT, FakeHub, migrated_store_at
 from tests.support.runner_mint import new_mint
+from winter_fleet.foundation.clock import SystemMonotonicClock
+from winter_fleet.foundation.platform_tracing.handle import IPlatformTracing, build_platform_tracing
+from winter_fleet.foundation.tokens import TokenHash
+from winter_fleet.foundation.trace_ids import StepKey, trace_id
+from winter_fleet.runner.api.wiring import HostRunnerRegistry
+from winter_fleet.runner.app import build_hosted_app
+from winter_fleet.runner.cli.runtime import (
+    reconcile_host_scratch,
+    reconcile_scratch_roots,
+)
+from winter_fleet.runner.composition import (
+    HostProcess,
+)
+from winter_fleet.runner.config import RunnerConfig
+from winter_fleet.runner.host_config import BuiltRunner, HostConfig
+from winter_fleet.runner.host_layout import WORKER_SCRATCH_DIRNAME, HostLayout
+from winter_fleet.runner.host_root import OpenedHost
+from winter_fleet.runner.hosting.model import (
+    RunnerProcess,
+)
+from winter_fleet.runner.hub.identity import RunnerIdentity
+from winter_fleet.runner.leases.model import NewLease
+from winter_fleet.runner.process.internal.worker_scratch_dirs import WorkerScratchDirs
+from winter_fleet.runner.status.view import RunnerStatusService
+from winter_fleet.runner.store.runner_bound import RunnerLeaseRecords
+from winter_fleet.runner.stores import HostStores, IRunnerAudit, RunnerStores
+from winter_fleet.runner.tracing.attributes import RUNNER_ID
+from winter_fleet.runner.tracing.config import RunnerTracingConfig
+from winter_fleet.runner.tracing.platform import (
+    PLATFORM_INSTRUMENTATION_SCOPE,
+    PLATFORM_INSTRUMENTATION_SCOPE_VERSION,
+    host_stamp,
+)
+from winter_fleet.runner.tracing.received_export import IReceivedTelemetryExport, build_received_telemetry_export
 
 _ENDPOINT = {"OTEL_EXPORTER_OTLP_ENDPOINT": "http://127.0.0.1:4318"}
 _RUNNERS = ("rn_000a", "rn_000b")

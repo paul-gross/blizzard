@@ -1,4 +1,4 @@
-# Recorded allowances for blizzard-compat, each keyed on a release line. README.md beside this file owns the format.
+# Recorded allowances for winter-fleet-compat, each keyed on a release line. README.md beside this file owns the format.
 
 [[allowance]]
 line = "0.5"
@@ -20,28 +20,28 @@ line = "0.5"
 surface = "wire"
 where = "RunnerBindingView.agents"
 reason = "response property removed"
-because = "0.5's runner parses this view twice, the registration response (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:496) and its own read in fetch_runner_paused (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:520, called every registration tick at v0.5.0:src/blizzard/runner/lifecycle/registration.py:230), and requires binding agents in both; src/blizzard/hub/api/runner_old_form.py still serves it to a runner reporting a version below 0.6 on exactly those two routes, so that runner survives. 0.5's hub CLI parses the operator registry's RunnerRegistryView with it required (v0.5.0:src/blizzard/hub/cli/runner.py:36, v0.5.0:src/blizzard/hub/cli/status.py:34) and no seam serves that read, so a 0.5 CLI against this hub fails on a runner with bindings: the 0.5.0 deprecation admits that and this change's breaking note names it. 0.5's board reads it (v0.5.0:web/projects/hub/src/app/core/runners.translate.ts:114) but the hub serves the board, so a reload brings the new release's board."
+because = "0.5's runner parses this view twice, the registration response (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:496) and its own read in fetch_runner_paused (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:520, called every registration tick at v0.5.0:src/blizzard/runner/lifecycle/registration.py:230), and requires binding agents in both; src/winter_fleet/hub/api/runner_old_form.py still serves it to a runner reporting a version below 0.6 on exactly those two routes, so that runner survives. 0.5's hub CLI parses the operator registry's RunnerRegistryView with it required (v0.5.0:src/blizzard/hub/cli/runner.py:36, v0.5.0:src/blizzard/hub/cli/status.py:34) and no seam serves that read, so a 0.5 CLI against this hub fails on a runner with bindings: the 0.5.0 deprecation admits that and this change's breaking note names it. 0.5's board reads it (v0.5.0:web/projects/hub/src/app/core/runners.translate.ts:114) but the hub serves the board, so a reload brings the new release's board."
 
 [[allowance]]
 line = "0.5"
 surface = "wire"
 where = "RunnerBindingView.agents"
 reason = "response property stopped being required"
-because = "0.5's runner parses this view twice, the registration response (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:496) and its own read in fetch_runner_paused (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:520, called every registration tick at v0.5.0:src/blizzard/runner/lifecycle/registration.py:230), and requires binding agents in both; src/blizzard/hub/api/runner_old_form.py still serves it to a runner reporting a version below 0.6 on exactly those two routes, so that runner survives. 0.5's hub CLI parses the operator registry's RunnerRegistryView with it required (v0.5.0:src/blizzard/hub/cli/runner.py:36, v0.5.0:src/blizzard/hub/cli/status.py:34) and no seam serves that read, so a 0.5 CLI against this hub fails on a runner with bindings: the 0.5.0 deprecation admits that and this change's breaking note names it. 0.5's board reads it (v0.5.0:web/projects/hub/src/app/core/runners.translate.ts:114) but the hub serves the board, so a reload brings the new release's board."
+because = "0.5's runner parses this view twice, the registration response (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:496) and its own read in fetch_runner_paused (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:520, called every registration tick at v0.5.0:src/blizzard/runner/lifecycle/registration.py:230), and requires binding agents in both; src/winter_fleet/hub/api/runner_old_form.py still serves it to a runner reporting a version below 0.6 on exactly those two routes, so that runner survives. 0.5's hub CLI parses the operator registry's RunnerRegistryView with it required (v0.5.0:src/blizzard/hub/cli/runner.py:36, v0.5.0:src/blizzard/hub/cli/status.py:34) and no seam serves that read, so a 0.5 CLI against this hub fails on a runner with bindings: the 0.5.0 deprecation admits that and this change's breaking note names it. 0.5's board reads it (v0.5.0:web/projects/hub/src/app/core/runners.translate.ts:114) but the hub serves the board, so a reload brings the new release's board."
 
 [[allowance]]
 line = "0.5"
 surface = "wire"
 where = "RunnerDecliningView.lever"
 reason = "response property removed"
-because = "0.5's runner parses this view in its own read, fetch_runner_paused, requiring a declining lever (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:520, called every registration tick at v0.5.0:src/blizzard/runner/lifecycle/registration.py:230); src/blizzard/hub/api/runner_old_form.py still serves it to a runner reporting a version below 0.6 on that route, so that runner survives. 0.5's hub CLI parses the operator registry's RunnerRegistryView with it required (v0.5.0:src/blizzard/hub/cli/runner.py:36, v0.5.0:src/blizzard/hub/cli/status.py:34) and no seam serves that read, so a 0.5 CLI against this hub fails on a runner with a declining throttle: the 0.5.0 deprecation admits that and this change's breaking note names it. 0.5's board reads it (v0.5.0:web/projects/hub/src/app/core/runners.translate.ts:87) but the hub serves the board, so a reload brings the new release's board."
+because = "0.5's runner parses this view in its own read, fetch_runner_paused, requiring a declining lever (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:520, called every registration tick at v0.5.0:src/blizzard/runner/lifecycle/registration.py:230); src/winter_fleet/hub/api/runner_old_form.py still serves it to a runner reporting a version below 0.6 on that route, so that runner survives. 0.5's hub CLI parses the operator registry's RunnerRegistryView with it required (v0.5.0:src/blizzard/hub/cli/runner.py:36, v0.5.0:src/blizzard/hub/cli/status.py:34) and no seam serves that read, so a 0.5 CLI against this hub fails on a runner with a declining throttle: the 0.5.0 deprecation admits that and this change's breaking note names it. 0.5's board reads it (v0.5.0:web/projects/hub/src/app/core/runners.translate.ts:87) but the hub serves the board, so a reload brings the new release's board."
 
 [[allowance]]
 line = "0.5"
 surface = "wire"
 where = "RunnerDecliningView.lever"
 reason = "response property stopped being required"
-because = "0.5's runner parses this view in its own read, fetch_runner_paused, requiring a declining lever (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:520, called every registration tick at v0.5.0:src/blizzard/runner/lifecycle/registration.py:230); src/blizzard/hub/api/runner_old_form.py still serves it to a runner reporting a version below 0.6 on that route, so that runner survives. 0.5's hub CLI parses the operator registry's RunnerRegistryView with it required (v0.5.0:src/blizzard/hub/cli/runner.py:36, v0.5.0:src/blizzard/hub/cli/status.py:34) and no seam serves that read, so a 0.5 CLI against this hub fails on a runner with a declining throttle: the 0.5.0 deprecation admits that and this change's breaking note names it. 0.5's board reads it (v0.5.0:web/projects/hub/src/app/core/runners.translate.ts:87) but the hub serves the board, so a reload brings the new release's board."
+because = "0.5's runner parses this view in its own read, fetch_runner_paused, requiring a declining lever (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:520, called every registration tick at v0.5.0:src/blizzard/runner/lifecycle/registration.py:230); src/winter_fleet/hub/api/runner_old_form.py still serves it to a runner reporting a version below 0.6 on that route, so that runner survives. 0.5's hub CLI parses the operator registry's RunnerRegistryView with it required (v0.5.0:src/blizzard/hub/cli/runner.py:36, v0.5.0:src/blizzard/hub/cli/status.py:34) and no seam serves that read, so a 0.5 CLI against this hub fails on a runner with a declining throttle: the 0.5.0 deprecation admits that and this change's breaking note names it. 0.5's board reads it (v0.5.0:web/projects/hub/src/app/core/runners.translate.ts:87) but the hub serves the board, so a reload brings the new release's board."
 
 [[allowance]]
 line = "0.5"
@@ -2783,7 +2783,7 @@ line = "0.5"
 surface = "wire"
 where = "ClaimRunnerRetiredProblem.chunk_id"
 reason = "response property removed"
-because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/blizzard/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
+because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/winter_fleet/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
 
 
 [[allowance]]
@@ -2791,7 +2791,7 @@ line = "0.5"
 surface = "wire"
 where = "ClaimRunnerRetiredProblem.chunk_id"
 reason = "response property stopped being required"
-because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/blizzard/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
+because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/winter_fleet/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
 
 
 [[allowance]]
@@ -2799,7 +2799,7 @@ line = "0.5"
 surface = "wire"
 where = "ClaimRunnerRetiredProblem.runner_id"
 reason = "response property removed"
-because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/blizzard/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
+because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/winter_fleet/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
 
 
 [[allowance]]
@@ -2807,7 +2807,7 @@ line = "0.5"
 surface = "wire"
 where = "ClaimRunnerRetiredProblem.runner_id"
 reason = "response property stopped being required"
-because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/blizzard/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
+because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/winter_fleet/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
 
 
 [[allowance]]
@@ -2815,7 +2815,7 @@ line = "0.5"
 surface = "wire"
 where = "ClaimRunnerUnregisteredProblem.chunk_id"
 reason = "response property removed"
-because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/blizzard/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
+because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/winter_fleet/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
 
 
 [[allowance]]
@@ -2823,7 +2823,7 @@ line = "0.5"
 surface = "wire"
 where = "ClaimRunnerUnregisteredProblem.chunk_id"
 reason = "response property stopped being required"
-because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/blizzard/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
+because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/winter_fleet/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
 
 
 [[allowance]]
@@ -2831,7 +2831,7 @@ line = "0.5"
 surface = "wire"
 where = "ClaimRunnerUnregisteredProblem.runner_id"
 reason = "response property removed"
-because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/blizzard/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
+because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/winter_fleet/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
 
 
 [[allowance]]
@@ -2839,7 +2839,7 @@ line = "0.5"
 surface = "wire"
 where = "ClaimRunnerUnregisteredProblem.runner_id"
 reason = "response property stopped being required"
-because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/blizzard/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
+because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/winter_fleet/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
 
 
 [[allowance]]
@@ -2847,7 +2847,7 @@ line = "0.5"
 surface = "wire"
 where = "ClaimRunnerVersionRefusedProblem.chunk_id"
 reason = "response property removed"
-because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/blizzard/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
+because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/winter_fleet/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
 
 
 [[allowance]]
@@ -2855,7 +2855,7 @@ line = "0.5"
 surface = "wire"
 where = "ClaimRunnerVersionRefusedProblem.chunk_id"
 reason = "response property stopped being required"
-because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/blizzard/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
+because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/winter_fleet/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
 
 
 [[allowance]]
@@ -2863,7 +2863,7 @@ line = "0.5"
 surface = "wire"
 where = "ClaimRunnerVersionRefusedProblem.runner_id"
 reason = "response property removed"
-because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/blizzard/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
+because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/winter_fleet/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
 
 
 [[allowance]]
@@ -2871,7 +2871,7 @@ line = "0.5"
 surface = "wire"
 where = "ClaimRunnerVersionRefusedProblem.runner_id"
 reason = "response property stopped being required"
-because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/blizzard/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
+because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/winter_fleet/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
 
 
 [[allowance]]
@@ -2895,7 +2895,7 @@ line = "0.5"
 surface = "wire"
 where = "POST /api/fleet/routes 403 application/problem+json ClaimRunnerRetiredProblem.chunk_id"
 reason = "response property removed"
-because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/blizzard/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
+because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/winter_fleet/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
 
 
 [[allowance]]
@@ -2903,7 +2903,7 @@ line = "0.5"
 surface = "wire"
 where = "POST /api/fleet/routes 403 application/problem+json ClaimRunnerRetiredProblem.runner_id"
 reason = "response property removed"
-because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/blizzard/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
+because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/winter_fleet/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
 
 
 [[allowance]]
@@ -2911,7 +2911,7 @@ line = "0.5"
 surface = "wire"
 where = "POST /api/fleet/routes 403 application/problem+json ClaimRunnerUnregisteredProblem.chunk_id"
 reason = "response property removed"
-because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/blizzard/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
+because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/winter_fleet/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
 
 
 [[allowance]]
@@ -2919,7 +2919,7 @@ line = "0.5"
 surface = "wire"
 where = "POST /api/fleet/routes 403 application/problem+json ClaimRunnerUnregisteredProblem.runner_id"
 reason = "response property removed"
-because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/blizzard/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
+because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/winter_fleet/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
 
 
 [[allowance]]
@@ -2927,7 +2927,7 @@ line = "0.5"
 surface = "wire"
 where = "POST /api/fleet/routes 403 application/problem+json ClaimRunnerVersionRefusedProblem.chunk_id"
 reason = "response property removed"
-because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/blizzard/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
+because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/winter_fleet/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
 
 
 [[allowance]]
@@ -2935,7 +2935,7 @@ line = "0.5"
 surface = "wire"
 where = "POST /api/fleet/routes 403 application/problem+json ClaimRunnerVersionRefusedProblem.runner_id"
 reason = "response property removed"
-because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/blizzard/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
+because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/winter_fleet/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
 
 
 [[allowance]]
@@ -2943,7 +2943,7 @@ line = "0.5"
 surface = "wire"
 where = "POST /api/fleet/routes 403 application/problem+json RouteClaimPausedProblem.chunk_id"
 reason = "response property removed"
-because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/blizzard/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
+because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/winter_fleet/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
 
 
 [[allowance]]
@@ -2951,7 +2951,7 @@ line = "0.5"
 surface = "wire"
 where = "POST /api/fleet/routes 403 application/problem+json RouteClaimPausedProblem.runner_id"
 reason = "response property removed"
-because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/blizzard/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
+because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/winter_fleet/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
 
 
 [[allowance]]
@@ -2959,7 +2959,7 @@ line = "0.5"
 surface = "wire"
 where = "POST /api/fleet/routes 409 application/problem+json RouteClaimConflictProblem.chunk_id"
 reason = "response property removed"
-because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/blizzard/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
+because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/winter_fleet/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
 
 
 [[allowance]]
@@ -2967,7 +2967,7 @@ line = "0.5"
 surface = "wire"
 where = "POST /api/fleet/routes 409 application/problem+json RouteClaimConflictProblem.held_by_runner_id"
 reason = "response property removed"
-because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/blizzard/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
+because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/winter_fleet/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
 
 
 [[allowance]]
@@ -2975,7 +2975,7 @@ line = "0.5"
 surface = "wire"
 where = "POST /api/fleet/routes 409 application/problem+json RouteClaimDependencyProblem.chunk_id"
 reason = "response property removed"
-because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/blizzard/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
+because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/winter_fleet/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
 
 
 [[allowance]]
@@ -2983,7 +2983,7 @@ line = "0.5"
 surface = "wire"
 where = "POST /api/fleet/routes 409 application/problem+json RouteClaimDependencyProblem.prerequisite_chunk_id"
 reason = "response property removed"
-because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/blizzard/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
+because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/winter_fleet/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
 
 
 [[allowance]]
@@ -2991,7 +2991,7 @@ line = "0.5"
 surface = "wire"
 where = "POST /api/fleet/routes 409 application/problem+json RouteClaimIncompatibleProblem.chunk_id"
 reason = "response property removed"
-because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/blizzard/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
+because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/winter_fleet/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
 
 
 [[allowance]]
@@ -2999,7 +2999,7 @@ line = "0.5"
 surface = "wire"
 where = "POST /api/fleet/routes 409 application/problem+json RouteClaimIncompatibleProblem.incompatible_runner_id"
 reason = "response property removed"
-because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/blizzard/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
+because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/winter_fleet/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
 
 
 [[allowance]]
@@ -3007,7 +3007,7 @@ line = "0.5"
 surface = "wire"
 where = "POST /api/fleet/routes 409 application/problem+json RouteClaimNotReadyProblem.chunk_id"
 reason = "response property removed"
-because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/blizzard/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
+because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/winter_fleet/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
 
 
 [[allowance]]
@@ -3015,7 +3015,7 @@ line = "0.5"
 surface = "wire"
 where = "POST /api/fleet/routes 409 application/problem+json RouteClaimNotReadyProblem.status"
 reason = "response property type changed"
-because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/blizzard/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
+because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/winter_fleet/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
 
 
 [[allowance]]
@@ -3023,7 +3023,7 @@ line = "0.5"
 surface = "wire"
 where = "POST /api/fleet/routes 409 application/problem+json RouteClaimTerminalProblem.chunk_id"
 reason = "response property removed"
-because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/blizzard/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
+because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/winter_fleet/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
 
 
 [[allowance]]
@@ -3031,7 +3031,7 @@ line = "0.5"
 surface = "wire"
 where = "POST /api/fleet/routes 409 application/problem+json RouteClaimTerminalProblem.status"
 reason = "response property type changed"
-because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/blizzard/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
+because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/winter_fleet/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
 
 
 [[allowance]]
@@ -3071,7 +3071,7 @@ line = "0.5"
 surface = "wire"
 where = "RouteClaimConflictProblem.chunk_id"
 reason = "response property removed"
-because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/blizzard/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
+because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/winter_fleet/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
 
 
 [[allowance]]
@@ -3079,7 +3079,7 @@ line = "0.5"
 surface = "wire"
 where = "RouteClaimConflictProblem.chunk_id"
 reason = "response property stopped being required"
-because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/blizzard/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
+because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/winter_fleet/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
 
 
 [[allowance]]
@@ -3087,7 +3087,7 @@ line = "0.5"
 surface = "wire"
 where = "RouteClaimConflictProblem.held_by_runner_id"
 reason = "response property removed"
-because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/blizzard/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
+because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/winter_fleet/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
 
 
 [[allowance]]
@@ -3095,7 +3095,7 @@ line = "0.5"
 surface = "wire"
 where = "RouteClaimConflictProblem.held_by_runner_id"
 reason = "response property stopped being required"
-because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/blizzard/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
+because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/winter_fleet/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
 
 
 [[allowance]]
@@ -3103,7 +3103,7 @@ line = "0.5"
 surface = "wire"
 where = "RouteClaimDependencyProblem.chunk_id"
 reason = "response property removed"
-because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/blizzard/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
+because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/winter_fleet/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
 
 
 [[allowance]]
@@ -3111,7 +3111,7 @@ line = "0.5"
 surface = "wire"
 where = "RouteClaimDependencyProblem.chunk_id"
 reason = "response property stopped being required"
-because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/blizzard/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
+because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/winter_fleet/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
 
 
 [[allowance]]
@@ -3119,7 +3119,7 @@ line = "0.5"
 surface = "wire"
 where = "RouteClaimDependencyProblem.prerequisite_chunk_id"
 reason = "response property removed"
-because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/blizzard/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
+because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/winter_fleet/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
 
 
 [[allowance]]
@@ -3127,7 +3127,7 @@ line = "0.5"
 surface = "wire"
 where = "RouteClaimDependencyProblem.prerequisite_chunk_id"
 reason = "response property stopped being required"
-because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/blizzard/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
+because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/winter_fleet/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
 
 
 [[allowance]]
@@ -3135,7 +3135,7 @@ line = "0.5"
 surface = "wire"
 where = "RouteClaimIncompatibleProblem.chunk_id"
 reason = "response property removed"
-because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/blizzard/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
+because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/winter_fleet/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
 
 
 [[allowance]]
@@ -3143,7 +3143,7 @@ line = "0.5"
 surface = "wire"
 where = "RouteClaimIncompatibleProblem.chunk_id"
 reason = "response property stopped being required"
-because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/blizzard/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
+because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/winter_fleet/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
 
 
 [[allowance]]
@@ -3151,7 +3151,7 @@ line = "0.5"
 surface = "wire"
 where = "RouteClaimIncompatibleProblem.incompatible_runner_id"
 reason = "response property removed"
-because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/blizzard/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
+because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/winter_fleet/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
 
 
 [[allowance]]
@@ -3159,7 +3159,7 @@ line = "0.5"
 surface = "wire"
 where = "RouteClaimIncompatibleProblem.incompatible_runner_id"
 reason = "response property stopped being required"
-because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/blizzard/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
+because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/winter_fleet/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
 
 
 [[allowance]]
@@ -3167,7 +3167,7 @@ line = "0.5"
 surface = "wire"
 where = "RouteClaimNotReadyProblem.chunk_id"
 reason = "response property removed"
-because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/blizzard/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
+because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/winter_fleet/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
 
 
 [[allowance]]
@@ -3175,7 +3175,7 @@ line = "0.5"
 surface = "wire"
 where = "RouteClaimNotReadyProblem.chunk_id"
 reason = "response property stopped being required"
-because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/blizzard/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
+because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/winter_fleet/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
 
 
 [[allowance]]
@@ -3183,7 +3183,7 @@ line = "0.5"
 surface = "wire"
 where = "RouteClaimNotReadyProblem.status"
 reason = "response property type changed"
-because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/blizzard/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
+because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/winter_fleet/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
 
 
 [[allowance]]
@@ -3191,7 +3191,7 @@ line = "0.5"
 surface = "wire"
 where = "RouteClaimPausedProblem.chunk_id"
 reason = "response property removed"
-because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/blizzard/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
+because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/winter_fleet/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
 
 
 [[allowance]]
@@ -3199,7 +3199,7 @@ line = "0.5"
 surface = "wire"
 where = "RouteClaimPausedProblem.chunk_id"
 reason = "response property stopped being required"
-because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/blizzard/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
+because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/winter_fleet/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
 
 
 [[allowance]]
@@ -3207,7 +3207,7 @@ line = "0.5"
 surface = "wire"
 where = "RouteClaimPausedProblem.runner_id"
 reason = "response property removed"
-because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/blizzard/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
+because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/winter_fleet/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
 
 
 [[allowance]]
@@ -3215,7 +3215,7 @@ line = "0.5"
 surface = "wire"
 where = "RouteClaimPausedProblem.runner_id"
 reason = "response property stopped being required"
-because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/blizzard/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
+because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/winter_fleet/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
 
 
 [[allowance]]
@@ -3223,7 +3223,7 @@ line = "0.5"
 surface = "wire"
 where = "RouteClaimTerminalProblem.chunk_id"
 reason = "response property removed"
-because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/blizzard/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
+because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/winter_fleet/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
 
 
 [[allowance]]
@@ -3231,7 +3231,7 @@ line = "0.5"
 surface = "wire"
 where = "RouteClaimTerminalProblem.chunk_id"
 reason = "response property stopped being required"
-because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/blizzard/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
+because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/winter_fleet/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
 
 
 [[allowance]]
@@ -3239,7 +3239,7 @@ line = "0.5"
 surface = "wire"
 where = "RouteClaimTerminalProblem.status"
 reason = "response property type changed"
-because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/blizzard/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
+because = "The 0.5 runner dispatches claim types to models requiring these legacy members (v0.5.0:src/blizzard/runner/hub/internal/http_hub.py:198-227, :341-351; v0.5.0:src/blizzard/wire/route.py:51-102). The hub registration-version claim seam emits their released shape for registered 0.5 runners (src/winter_fleet/hub/api/fleet.py:_legacy_claim_line and _released_claim_response); remove that seam when the runner floor reaches 0.6. An absent registration has no reported version and gets the canonical response by design; it is not claimed to survive."
 
 
 [[allowance]]

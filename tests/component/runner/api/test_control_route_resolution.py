@@ -15,19 +15,6 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.runner.api.app_roles import HubProxyClient
-from blizzard.runner.config import RunnerConfig
-from blizzard.runner.harness.harness_set import HarnessAssemblyKey, HarnessSets
-from blizzard.runner.harness.health import HarnessHealthResult
-from blizzard.runner.harness.health_cache import HarnessHealthCache, IReadHarnessHealth
-from blizzard.runner.harness.registry import HarnessRegistry, IHarnessKnownRegistry, IHarnessSelfTestRegistry
-from blizzard.runner.host_layout import HostLayout
-from blizzard.runner.hosting.model import HaltedRunner
-from blizzard.runner.route_paths import runner_prefix
-from blizzard.runner.status.view import RunnerStatusService
-from blizzard.runner.store.runner_bound import RunnerBoundConnections
-from blizzard.runner.throttle.usage_limits import FloorClear
 from tests.support.config_inputs import create_runner_app
 from tests.support.host_files import one_workspace
 from tests.support.runner_client import runner_client
@@ -44,6 +31,19 @@ from tests.support.runner_fakes import (
 )
 from tests.support.standalone import standalone_child
 from tests.support.status_settings import fixed_status_settings
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.runner.api.app_roles import HubProxyClient
+from winter_fleet.runner.config import RunnerConfig
+from winter_fleet.runner.harness.harness_set import HarnessAssemblyKey, HarnessSets
+from winter_fleet.runner.harness.health import HarnessHealthResult
+from winter_fleet.runner.harness.health_cache import HarnessHealthCache, IReadHarnessHealth
+from winter_fleet.runner.harness.registry import HarnessRegistry, IHarnessKnownRegistry, IHarnessSelfTestRegistry
+from winter_fleet.runner.host_layout import HostLayout
+from winter_fleet.runner.hosting.model import HaltedRunner
+from winter_fleet.runner.route_paths import runner_prefix
+from winter_fleet.runner.status.view import RunnerStatusService
+from winter_fleet.runner.store.runner_bound import RunnerBoundConnections
+from winter_fleet.runner.throttle.usage_limits import FloorClear
 
 _NOW = datetime(2026, 7, 19, 12, 0, 0, tzinfo=UTC)
 _RUNNERS = ("rn_a", "rn_b")
@@ -194,7 +194,7 @@ def test_a_runners_harness_roles_stay_the_boot_sets_while_its_health_follows_the
 
 
 def _not_wired(label: str) -> tuple[int, dict[str, str]]:
-    return 503, {"detail": f"{label} not wired — start via `blizzard runner host`"}
+    return 503, {"detail": f"{label} not wired — start via `winter-fleet runner host`"}
 
 
 _UNBOUND = (

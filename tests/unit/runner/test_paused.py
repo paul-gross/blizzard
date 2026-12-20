@@ -13,15 +13,6 @@ from pathlib import Path
 
 from structlog.testing import capture_logs
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.fact_kinds import (
-    RUNNER_LOCALLY_PAUSED,
-)
-from blizzard.runner.hub.client import (
-    QueueEntry,
-)
-from blizzard.runner.loop.steps import Fill, SpendCeiling
-from blizzard.runner.loop.tick import tick
 from tests.support.paused import (
     _CHOICES,  # pyright: ignore[reportPrivateUsage]
     _HANDLE,  # pyright: ignore[reportPrivateUsage]
@@ -42,6 +33,15 @@ from tests.support.runner_fakes import (
     make_context,
     make_envelope,
 )
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.fact_kinds import (
+    RUNNER_LOCALLY_PAUSED,
+)
+from winter_fleet.runner.hub.client import (
+    QueueEntry,
+)
+from winter_fleet.runner.loop.steps import Fill, SpendCeiling
+from winter_fleet.runner.loop.tick import tick
 
 
 def test_ceiling_crossing_engages_the_local_brake_and_logs_ceiling_and_spend(tmp_path: Path):

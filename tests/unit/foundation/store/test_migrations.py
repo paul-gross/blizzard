@@ -11,14 +11,14 @@ from pathlib import Path
 import pytest
 import sqlalchemy as sa
 
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.foundation.store.migrations import RevisionMismatchError
-from blizzard.hub.store import schema as hub_schema
-from blizzard.runner.store import schema as runner_schema
 from tests.support.daemons import Daemon
 from tests.support.migrations.store_migrations import (
     schema_snapshot,
 )
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.foundation.store.migrations import RevisionMismatchError
+from winter_fleet.hub.store import schema as hub_schema
+from winter_fleet.runner.store import schema as runner_schema
 
 _SCHEMA_METADATA = {"hub": hub_schema.metadata, "runner": runner_schema.metadata}
 
@@ -26,7 +26,7 @@ _SCHEMA_METADATA = {"hub": hub_schema.metadata, "runner": runner_schema.metadata
 # the two agree.
 _SERVER_DEFAULT_EXEMPTIONS: dict[str, set[str]] = {}
 
-# Constraint names a hub migration gave that src/blizzard/hub/store/schema.py leaves unnamed, keyed by (table,
+# Constraint names a hub migration gave that src/winter_fleet/hub/store/schema.py leaves unnamed, keyed by (table,
 # migrated name); each value is the revision that rebuilds the table and settles the name.
 _CONSTRAINT_NAME_EXEMPTIONS: dict[tuple[str, str], str] = {}
 
@@ -150,7 +150,7 @@ def test_schema_snapshot_tells_constraint_shapes_and_names_apart(
 
 
 def test_a_percent_encoded_store_url_does_not_break_alembic_config(tmp_path: Path) -> None:
-    from blizzard.foundation.store.migrations import MigrationRunner
+    from winter_fleet.foundation.store.migrations import MigrationRunner
 
     runner = MigrationRunner(script_location=tmp_path, url="postgresql://user:p%40ss@host/db")
 

@@ -7,13 +7,6 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.foundation.store.unit_errors import TransactionMisuse
-from blizzard.runner.environments.recovery import BindingRecovery, BindingRelease
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.leases.chunk_hold import ChunkHoldFacts
-from blizzard.runner.leases.closure import SHELL_QUARANTINED
-from blizzard.runner.leases.model import NewLease
 from tests.support.runner_fakes import SqlAlchemyRunnerStore, make_store
 from tests.support.runner_mint import new_mint
 from tests.support.takeover_unit import (
@@ -23,6 +16,13 @@ from tests.support.takeover_unit import (
     record_requeue_in_unit,
     record_takeover_in_unit,
 )
+from winter_fleet.foundation.store.unit_errors import TransactionMisuse
+from winter_fleet.runner.environments.recovery import BindingRecovery, BindingRelease
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.leases.chunk_hold import ChunkHoldFacts
+from winter_fleet.runner.leases.closure import SHELL_QUARANTINED
+from winter_fleet.runner.leases.model import NewLease
 
 _NOW = datetime(2026, 7, 17, 12, 0, 0, tzinfo=UTC)
 _LATER = _NOW + timedelta(minutes=1)

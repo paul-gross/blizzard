@@ -10,15 +10,6 @@ from typing import Any
 
 import pytest
 
-from blizzard.auth_core import Permission, Role
-from blizzard.hub.api import auth_session
-from blizzard.hub.auth.permissions import permissions_for
-from blizzard.hub.domain.config.changes import ChangeContext, Door
-from blizzard.hub.domain.garden.routines import RoutineAuthoring
-from blizzard.hub.domain.garden.scopes import ScopeRegistry, ScopeSlug
-from blizzard.hub.domain.graph.authoring import DefaultGraphService
-from blizzard.hub.graphs import PACKAGED as PACKAGED_GRAPHS
-from blizzard.wire.cadence import REVISION_CONFLICT, RevisionConflictProblem
 from tests.support.packaged_graphs import packaged_default_yaml
 from tests.support.refusal_observation import app_spec, declared_refusal_mismatches
 from tests.support.scaffolding import (
@@ -29,6 +20,15 @@ from tests.support.scaffolding import (
     default_project,
     project_record,
 )
+from winter_fleet.auth_core import Permission, Role
+from winter_fleet.hub.api import auth_session
+from winter_fleet.hub.auth.permissions import permissions_for
+from winter_fleet.hub.domain.config.changes import ChangeContext, Door
+from winter_fleet.hub.domain.garden.routines import RoutineAuthoring
+from winter_fleet.hub.domain.garden.scopes import ScopeRegistry, ScopeSlug
+from winter_fleet.hub.domain.graph.authoring import DefaultGraphService
+from winter_fleet.hub.graphs import PACKAGED as PACKAGED_GRAPHS
+from winter_fleet.wire.cadence import REVISION_CONFLICT, RevisionConflictProblem
 
 _CTX = ChangeContext(actor="operator", door=Door.API)
 

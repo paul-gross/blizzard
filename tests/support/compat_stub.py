@@ -1,4 +1,4 @@
-"""A ``blizzard-compat`` stub for tests of the tools that run it: ``releases --json`` and ``--tag`` answers."""
+"""A ``winter-fleet-compat`` stub for tests of the tools that run it: ``releases --json`` and ``--tag`` answers."""
 
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ def stub_compat(
     breaks: Sequence[dict[str, str | None]] | None = None,
     tag_exit: int = 0,
 ) -> Path:
-    """Put a ``blizzard-compat`` first on ``PATH``; returns its call log.
+    """Put a ``winter-fleet-compat`` first on ``PATH``; returns its call log.
 
     ``releases --json`` lists ``supported``. ``--tag V`` writes ``compat-breaks.json`` for ``vV`` holding ``breaks`` into
     its working directory (when ``breaks`` is given), prints a line, and exits ``tag_exit``."""
@@ -27,7 +27,7 @@ def stub_compat(
     bin_dir.mkdir(exist_ok=True)
     log = bin_dir / "calls"
     releases = json.dumps({"releases": [{"tag": t} for t in supported]})
-    script = bin_dir / "blizzard-compat"
+    script = bin_dir / "winter-fleet-compat"
     lines = [
         "#!/bin/sh",
         f"echo \"$@\" >> '{log}'",

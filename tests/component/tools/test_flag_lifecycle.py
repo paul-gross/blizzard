@@ -11,9 +11,9 @@ from pathlib import Path
 import pytest
 from click.testing import CliRunner
 
-from blizzard.tools.flag_lifecycle import main
+from winter_fleet.tools.flag_lifecycle import main
 
-_PATH = "src/blizzard/foundation/flags/registry.toml"
+_PATH = "src/winter_fleet/foundation/flags/registry.toml"
 
 
 def flag_toml(name: str, *, on: bool) -> str:
@@ -23,12 +23,12 @@ def flag_toml(name: str, *, on: bool) -> str:
 
 
 def stub_compat(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, tags: list[str], *, exit_code: int = 0) -> Path:
-    """Put a ``blizzard-compat`` first on ``PATH`` that answers ``releases --json`` with ``tags``; returns its call log."""
+    """Put a ``winter-fleet-compat`` first on ``PATH`` that answers ``releases --json`` with ``tags``; returns its call log."""
     bin_dir = tmp_path.parent / f"{tmp_path.name}-bin"
     bin_dir.mkdir(exist_ok=True)
     log = bin_dir / "calls"
     document = json.dumps({"releases": [{"tag": tag} for tag in tags]})
-    script = bin_dir / "blizzard-compat"
+    script = bin_dir / "winter-fleet-compat"
     script.write_text(f"#!/bin/sh\necho \"$@\" >> '{log}'\necho '{document}'\nexit {exit_code}\n")
     script.chmod(script.stat().st_mode | stat.S_IEXEC)
     monkeypatch.setenv("PATH", f"{bin_dir}:{os.environ['PATH']}")
@@ -93,7 +93,7 @@ def test_command_fails_by_name_when_compat_cannot_resolve(tmp_path: Path, monkey
     stub_compat(tmp_path, monkeypatch, [], exit_code=1)
     result = CliRunner().invoke(main)
     assert result.exit_code == 1
-    assert "blizzard-compat releases --json failed" in result.output
+    assert "winter-fleet-compat releases --json failed" in result.output
 
 
 def test_command_does_not_consult_compat_before_any_registry_is_tagged(

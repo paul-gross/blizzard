@@ -1,5 +1,5 @@
 """``RunnerIngest`` over in-memory ports: every path it resolves, probes, copies or makes goes through
-:class:`~blizzard.runner.transfer.host_files.IHostFiles`."""
+:class:`~winter_fleet.runner.transfer.host_files.IHostFiles`."""
 
 from __future__ import annotations
 
@@ -9,13 +9,6 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.foundation.runner_token_names import hub_token_variable
-from blizzard.foundation.secrets.value import SecretValue
-from blizzard.runner.hub.sealed_tokens import FIRST_REVISION, SealedHubToken, sealed_name
-from blizzard.runner.transfer.ingest import IngestOutcome, IngestRequest
-from blizzard.runner.transfer.refusals import SourceTokenUnreadable, SourceUnsupported, TokenConflict
-from blizzard.runner.transfer.rows import HostIngest
-from blizzard.runner.transfer.source import SourceKind
 from tests.support.runner_ingest_fakes import (
     HERE,
     HERE_URL,
@@ -27,6 +20,13 @@ from tests.support.runner_ingest_fakes import (
     ingest_world,
     source_store,
 )
+from winter_fleet.foundation.runner_token_names import hub_token_variable
+from winter_fleet.foundation.secrets.value import SecretValue
+from winter_fleet.runner.hub.sealed_tokens import FIRST_REVISION, SealedHubToken, sealed_name
+from winter_fleet.runner.transfer.ingest import IngestOutcome, IngestRequest
+from winter_fleet.runner.transfer.refusals import SourceTokenUnreadable, SourceUnsupported, TokenConflict
+from winter_fleet.runner.transfer.rows import HostIngest
+from winter_fleet.runner.transfer.source import SourceKind
 
 THERE = Path("/hosts/there")
 LINK = Path("/links/there")

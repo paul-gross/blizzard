@@ -11,14 +11,15 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.leases.asks import OpenAsk
-from blizzard.runner.leases.elicitation import PendingElicitation
-from blizzard.runner.leases.model import Lease
-from blizzard.runner.lifecycle.judgement.checks import CheckPlan, ExecutedCheck
-from blizzard.runner.lifecycle.judgement.collect import CollectOutcome, ElicitationExit
-from blizzard.runner.lifecycle.judgement.exit_route import (
+from tests.support.runner_fakes import make_envelope
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.leases.asks import OpenAsk
+from winter_fleet.runner.leases.elicitation import PendingElicitation
+from winter_fleet.runner.leases.model import Lease
+from winter_fleet.runner.lifecycle.judgement.checks import CheckPlan, ExecutedCheck
+from winter_fleet.runner.lifecycle.judgement.collect import CollectOutcome, ElicitationExit
+from winter_fleet.runner.lifecycle.judgement.exit_route import (
     ExitEntry,
     ExitNotJudgeable,
     ExitRoute,
@@ -26,9 +27,8 @@ from blizzard.runner.lifecycle.judgement.exit_route import (
     remaining_nudges,
     route_exit,
 )
-from blizzard.runner.lifecycle.judgement.verdict import Verdict, VerdictOutcome
-from blizzard.runner.node_steps.envelope import Choice
-from tests.support.runner_fakes import make_envelope
+from winter_fleet.runner.lifecycle.judgement.verdict import Verdict, VerdictOutcome
+from winter_fleet.runner.node_steps.envelope import Choice
 
 _LAUNCHED = datetime(2026, 7, 13, 12, 0, 0, tzinfo=UTC)
 _BOUND = timedelta(minutes=7)

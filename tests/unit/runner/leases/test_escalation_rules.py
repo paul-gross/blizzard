@@ -7,11 +7,11 @@ from datetime import UTC, datetime
 
 import pytest
 
-from blizzard.foundation.chunk_status import ChunkStatus
-from blizzard.foundation.leases import LeaseClosureReason
-from blizzard.runner.environments.repository import EnvBinding
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.leases.closure import (
+from winter_fleet.foundation.chunk_status import ChunkStatus
+from winter_fleet.foundation.leases import LeaseClosureReason
+from winter_fleet.runner.environments.repository import EnvBinding
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.leases.closure import (
     ESCALATION_MINT,
     ESCALATION_REASONS,
     HARNESS_VERSION_REFUSED,
@@ -20,15 +20,15 @@ from blizzard.runner.leases.closure import (
     UNSPENT_REASONS,
     cause_of,
 )
-from blizzard.runner.leases.escalations import (
+from winter_fleet.runner.leases.escalations import (
     ESCALATION_TRANSITIONS,
     EscalationState,
     EscalationVerb,
     ParkedEscalation,
     resume_workdir,
 )
-from blizzard.runner.lifecycle.takeover import TakeoverCommand
-from blizzard.runner.node_steps.chunk_state import ChunkState
+from winter_fleet.runner.lifecycle.takeover import TakeoverCommand
+from winter_fleet.runner.node_steps.chunk_state import ChunkState
 
 _AT = datetime(2026, 7, 1, 12, 0, tzinfo=UTC)
 _SESSION = SessionReference("claude-code", "sess-a")

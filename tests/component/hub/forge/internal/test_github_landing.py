@@ -11,14 +11,15 @@ from typing import cast
 
 import pytest
 
-from blizzard.hub.delivery.actions.landing.merge_on_checks import PullRequest as _PullRequest
-from blizzard.hub.delivery.actions.landing.repo import LandingRun as _Run
-from blizzard.hub.delivery.actions.landing.repo import RepoLanding as _Target
-from blizzard.hub.domain.config.forges import DEFAULT_RATE_RESERVE, ForgeId
-from blizzard.hub.domain.config.repositories import RepositoryId, ResolvedRepository
-from blizzard.hub.forge.budget import BudgetKey, ForgeBudgetLow, ForgeBudgets, ForgePriority
-from blizzard.hub.forge.internal.github_landing import GitHubLanding
-from blizzard.hub.forge.landing import (
+from tests.support.github_landing_harness import REPO, Harness, reply
+from winter_fleet.hub.delivery.actions.landing.merge_on_checks import PullRequest as _PullRequest
+from winter_fleet.hub.delivery.actions.landing.repo import LandingRun as _Run
+from winter_fleet.hub.delivery.actions.landing.repo import RepoLanding as _Target
+from winter_fleet.hub.domain.config.forges import DEFAULT_RATE_RESERVE, ForgeId
+from winter_fleet.hub.domain.config.repositories import RepositoryId, ResolvedRepository
+from winter_fleet.hub.forge.budget import BudgetKey, ForgeBudgetLow, ForgeBudgets, ForgePriority
+from winter_fleet.hub.forge.internal.github_landing import GitHubLanding
+from winter_fleet.hub.forge.landing import (
     ForgeRateLimited,
     ForgeRejected,
     ForgeUnavailable,
@@ -27,9 +28,8 @@ from blizzard.hub.forge.landing import (
     UpdateMethod,
     UpdateOutcome,
 )
-from blizzard.hub.forge.rates import rate_dialect
-from blizzard.hub.forge.registry import BudgetGate
-from tests.support.github_landing_harness import REPO, Harness, reply
+from winter_fleet.hub.forge.rates import rate_dialect
+from winter_fleet.hub.forge.registry import BudgetGate
 
 
 def test_pending_polls_make_one_conditional_filtered_lookup_each() -> None:

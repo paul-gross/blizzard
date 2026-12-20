@@ -7,11 +7,11 @@ A pure value over a :class:`Node` plus the submission's own artifact list
 
 from __future__ import annotations
 
-from blizzard.foundation.artifacts import ArtifactKind
-from blizzard.foundation.node_steps import Executor, JudgedBy, SessionMode
-from blizzard.hub.domain.execution.auth.produces import PRODUCES_ENFORCE, PRODUCES_WARN, Produces
-from blizzard.hub.domain.execution.submissions import CompletionArtifact
-from blizzard.hub.domain.graph.model import Node, ProducesSpec
+from winter_fleet.foundation.artifacts import ArtifactKind
+from winter_fleet.foundation.node_steps import Executor, JudgedBy, SessionMode
+from winter_fleet.hub.domain.execution.auth.produces import PRODUCES_ENFORCE, PRODUCES_WARN, Produces
+from winter_fleet.hub.domain.execution.submissions import CompletionArtifact
+from winter_fleet.hub.domain.graph.model import Node, ProducesSpec
 
 
 def _node(*, produces: list[str]) -> Node:
@@ -92,7 +92,7 @@ def test_missing_names_are_all_named_in_the_rejection_detail() -> None:
 def test_a_git_commit_covered_produces_name_is_accepted_under_enforce() -> None:
     """A `produces:` name legitimately covered by a pushed git commit carries
     `attached=False` on its `GIT_COMMIT` `CompletionArtifact` — must not be rejected as
-    an unattached name (`~blizzard.foundation.completion_gates.Coverage.satisfied_names`)."""
+    an unattached name (`~winter_fleet.foundation.completion_gates.Coverage.satisfied_names`)."""
     node = _node(produces=["backend"])
     artifacts = [_git_commit_artifact("backend")]
 

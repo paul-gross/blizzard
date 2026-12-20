@@ -13,8 +13,8 @@ from typing import Any
 import pytest
 import sqlalchemy as sa
 
-from blizzard.hub.store import schema as s
 from tests.support.scaffolding import HubHarness, build_hub, hub_scoped, pointer_token, report_escalation, report_lease
+from winter_fleet.hub.store import schema as s
 
 _POINTER = {"source": "default", "ref": "9"}
 

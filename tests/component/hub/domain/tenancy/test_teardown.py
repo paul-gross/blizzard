@@ -18,31 +18,6 @@ import sqlalchemy as sa
 from fastapi import Request
 from fastapi.testclient import TestClient
 
-from blizzard.auth_core import Role
-from blizzard.foundation.clock import IClock
-from blizzard.foundation.instants import as_utc
-from blizzard.foundation.tenants import TenantDeletionState
-from blizzard.hub.api.auth_session import AdmittedTenant, resolve_tenant
-from blizzard.hub.config import AUTH_MODE_OAUTH
-from blizzard.hub.domain.execution.fleet import FleetService
-from blizzard.hub.domain.observability.hub_events import HubEventLogService, IReadHubEventLog
-from blizzard.hub.domain.runners.registration import IReadRunnerRegistry
-from blizzard.hub.domain.tenancy import teardown
-from blizzard.hub.domain.tenancy.administration import TenantAdministration
-from blizzard.hub.domain.tenancy.teardown import (
-    CloseOutcome,
-    LastTenant,
-    TenantAlreadyDeleted,
-    TenantTeardown,
-    TenantTeardownSweep,
-)
-from blizzard.hub.open_tenants import OpenTenants
-from blizzard.hub.store import schema
-from blizzard.hub.store.internal.tenant_teardown_store import DRAIN_ORDER, TenantTeardownStore
-from blizzard.hub.store.scoped import is_tenant_owned
-from blizzard.hub.store.transactions import HubTransactions
-from blizzard.hub.tenancy import HUB_SCOPED_OPTION, StoreScope, TenantClosed, TenantId, UnknownTenant
-from blizzard.wire.tenant import TENANT_NOT_FOUND
 from tests.support.direct_auth import admission_for
 from tests.support.scaffolding import (
     HubHarness,
@@ -60,6 +35,31 @@ from tests.support.scaffolding import (
     seed_session,
     seed_user,
 )
+from winter_fleet.auth_core import Role
+from winter_fleet.foundation.clock import IClock
+from winter_fleet.foundation.instants import as_utc
+from winter_fleet.foundation.tenants import TenantDeletionState
+from winter_fleet.hub.api.auth_session import AdmittedTenant, resolve_tenant
+from winter_fleet.hub.config import AUTH_MODE_OAUTH
+from winter_fleet.hub.domain.execution.fleet import FleetService
+from winter_fleet.hub.domain.observability.hub_events import HubEventLogService, IReadHubEventLog
+from winter_fleet.hub.domain.runners.registration import IReadRunnerRegistry
+from winter_fleet.hub.domain.tenancy import teardown
+from winter_fleet.hub.domain.tenancy.administration import TenantAdministration
+from winter_fleet.hub.domain.tenancy.teardown import (
+    CloseOutcome,
+    LastTenant,
+    TenantAlreadyDeleted,
+    TenantTeardown,
+    TenantTeardownSweep,
+)
+from winter_fleet.hub.open_tenants import OpenTenants
+from winter_fleet.hub.store import schema
+from winter_fleet.hub.store.internal.tenant_teardown_store import DRAIN_ORDER, TenantTeardownStore
+from winter_fleet.hub.store.scoped import is_tenant_owned
+from winter_fleet.hub.store.transactions import HubTransactions
+from winter_fleet.hub.tenancy import HUB_SCOPED_OPTION, StoreScope, TenantClosed, TenantId, UnknownTenant
+from winter_fleet.wire.tenant import TENANT_NOT_FOUND
 
 #: Chunks the measured tenant holds — the handful a service test ingests.
 _CHUNKS = 8

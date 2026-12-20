@@ -11,28 +11,28 @@ from typing import Any
 import httpx2
 import pytest
 
-from blizzard.foundation.clock import FixedClock, ManualMonotonicClock
-from blizzard.foundation.credential_check import CheckOutcome, UseKind
-from blizzard.foundation.landing_policy import LandingPolicy
-from blizzard.foundation.secrets.value import SecretValue
-from blizzard.hub.domain.config.capabilities import Capability
-from blizzard.hub.domain.config.credential_naming import CredentialId
-from blizzard.hub.domain.config.forges import DEFAULT_RATE_RESERVE, FORGE_KIND_CAPABILITIES
-from blizzard.hub.domain.config.landing_policies import POLICY_CAPABILITIES
-from blizzard.hub.domain.kernel.forge_refusals import (
+from winter_fleet.foundation.clock import FixedClock, ManualMonotonicClock
+from winter_fleet.foundation.credential_check import CheckOutcome, UseKind
+from winter_fleet.foundation.landing_policy import LandingPolicy
+from winter_fleet.foundation.secrets.value import SecretValue
+from winter_fleet.hub.domain.config.capabilities import Capability
+from winter_fleet.hub.domain.config.credential_naming import CredentialId
+from winter_fleet.hub.domain.config.forges import DEFAULT_RATE_RESERVE, FORGE_KIND_CAPABILITIES
+from winter_fleet.hub.domain.config.landing_policies import POLICY_CAPABILITIES
+from winter_fleet.hub.domain.kernel.forge_refusals import (
     AuthRefusal,
     ClassifiedRefusal,
     ForgeDiagnostic,
     ForgeMintRefused,
     refusal_sentence,
 )
-from blizzard.hub.forge.auth import ForgeAuthorization
-from blizzard.hub.forge.budget import ForgeBudgets, SweepingGate
-from blizzard.hub.forge.internal.github_auth import GitHubTokenAuth
-from blizzard.hub.forge.internal.github_readiness import GitHubReadinessProbe
-from blizzard.hub.forge.internal.read_only_transport import ForgeWriteRefused, ReadOnlyTransport
-from blizzard.hub.forge.rates import rate_dialect
-from blizzard.hub.forge.readiness import (
+from winter_fleet.hub.forge.auth import ForgeAuthorization
+from winter_fleet.hub.forge.budget import ForgeBudgets, SweepingGate
+from winter_fleet.hub.forge.internal.github_auth import GitHubTokenAuth
+from winter_fleet.hub.forge.internal.github_readiness import GitHubReadinessProbe
+from winter_fleet.hub.forge.internal.read_only_transport import ForgeWriteRefused, ReadOnlyTransport
+from winter_fleet.hub.forge.rates import rate_dialect
+from winter_fleet.hub.forge.readiness import (
     CheckBudget,
     CheckDeadline,
     CheckedUse,

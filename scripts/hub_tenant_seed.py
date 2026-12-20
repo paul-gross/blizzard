@@ -15,9 +15,9 @@ from typing import Any, cast
 import sqlalchemy as sa
 from sqlalchemy import Column, Connection, Table
 
-from blizzard.hub.store import schema as s
-from blizzard.hub.store.internal.tenant_teardown_store import DRAIN_ORDER
-from blizzard.hub.store.scoped import ScopedConnections, is_tenant_owned
+from winter_fleet.hub.store import schema as s
+from winter_fleet.hub.store.internal.tenant_teardown_store import DRAIN_ORDER
+from winter_fleet.hub.store.scoped import ScopedConnections, is_tenant_owned
 
 _MOMENT = dt.datetime(2026, 1, 1, tzinfo=dt.UTC)
 

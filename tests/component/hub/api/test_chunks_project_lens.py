@@ -10,10 +10,6 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.hub.domain.config.changes import ChangeContext, Door
-from blizzard.hub.domain.projects.authoring import ProjectAuthoring
-from blizzard.hub.domain.projects.model import IReadProjectRepository, ProjectEdit, ProjectId
-from blizzard.hub.store.internal.chunk_usage_store import ChunkUsageStore
 from tests.support.scaffolding import (
     HubHarness,
     build_hub,
@@ -24,6 +20,10 @@ from tests.support.scaffolding import (
     link_project,
     seed_project,
 )
+from winter_fleet.hub.domain.config.changes import ChangeContext, Door
+from winter_fleet.hub.domain.projects.authoring import ProjectAuthoring
+from winter_fleet.hub.domain.projects.model import IReadProjectRepository, ProjectEdit, ProjectId
+from winter_fleet.hub.store.internal.chunk_usage_store import ChunkUsageStore
 
 
 def _two_project_hub(tmp_path: Path) -> tuple[HubHarness, ProjectId]:

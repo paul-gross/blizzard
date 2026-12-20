@@ -1,4 +1,4 @@
-"""``blizzard runner opencode compatibility``, ``drive`` and ``attend`` reach the OpenCode 2 service through the
+"""``winter-fleet runner opencode compatibility``, ``drive`` and ``attend`` reach the OpenCode 2 service through the
 carrier's transport: a fake handed in as ``obj`` is the one every command talks to, with no socket opened."""
 
 from __future__ import annotations
@@ -16,24 +16,6 @@ import httpx2
 import pytest
 from click.testing import CliRunner
 
-from blizzard.foundation.clock import ManualMonotonicClock, SystemMonotonicClock
-from blizzard.runner.cli import runner as runner_group
-from blizzard.runner.cli.children import RunnerCliCollaborators
-from blizzard.runner.harness.autonomy import Autonomy
-from blizzard.runner.harness.opencode_v2.attend import DEFAULT_STOP_SECONDS
-from blizzard.runner.harness.opencode_v2.drive import DEFAULT_GRACE_SECONDS
-from blizzard.runner.harness.opencode_v2.request import METADATA_KEY, DriveKind, DriveRequest, write_request
-from blizzard.runner.harness.opencode_v2.result import Outcome, parse_result
-from blizzard.runner.harness.opencode_v2.transport import (
-    IServiceTransport,
-    ServiceRequest,
-    ServiceResponse,
-    ServiceUnreachableError,
-    UrllibServiceTransport,
-)
-from blizzard.runner.process.child_env import ChildEnv
-from blizzard.runner.process.child_processes import ChildRun
-from blizzard.runner.process.internal.subprocess_child_processes import SubprocessChildProcesses
 from tests.support.opencode_v2_session_service import (
     REGISTRATION,
     Record,
@@ -44,6 +26,24 @@ from tests.support.opencode_v2_session_service import (
     tool,
 )
 from tests.support.worker_http import bind_local_only, bind_transport
+from winter_fleet.foundation.clock import ManualMonotonicClock, SystemMonotonicClock
+from winter_fleet.runner.cli import runner as runner_group
+from winter_fleet.runner.cli.children import RunnerCliCollaborators
+from winter_fleet.runner.harness.autonomy import Autonomy
+from winter_fleet.runner.harness.opencode_v2.attend import DEFAULT_STOP_SECONDS
+from winter_fleet.runner.harness.opencode_v2.drive import DEFAULT_GRACE_SECONDS
+from winter_fleet.runner.harness.opencode_v2.request import METADATA_KEY, DriveKind, DriveRequest, write_request
+from winter_fleet.runner.harness.opencode_v2.result import Outcome, parse_result
+from winter_fleet.runner.harness.opencode_v2.transport import (
+    IServiceTransport,
+    ServiceRequest,
+    ServiceResponse,
+    ServiceUnreachableError,
+    UrllibServiceTransport,
+)
+from winter_fleet.runner.process.child_env import ChildEnv
+from winter_fleet.runner.process.child_processes import ChildRun
+from winter_fleet.runner.process.internal.subprocess_child_processes import SubprocessChildProcesses
 
 
 class _RefusingService:

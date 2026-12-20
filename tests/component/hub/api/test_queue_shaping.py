@@ -10,9 +10,9 @@ from __future__ import annotations
 from datetime import timedelta
 from pathlib import Path
 
-from blizzard.hub.domain.chunk.ports.dependencies import IReadChunkDependenciesRepository
-from blizzard.hub.domain.operations.queue import GroupService
 from tests.support.scaffolding import HubHarness, build_hub, capture_statements, pointer_token, write_chunk_pause_facts
+from winter_fleet.hub.domain.chunk.ports.dependencies import IReadChunkDependenciesRepository
+from winter_fleet.hub.domain.operations.queue import GroupService
 
 
 def _declare(hub: HubHarness, dependent_id: str, prerequisite_id: str):

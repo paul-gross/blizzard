@@ -2,11 +2,11 @@
 
 The golden corpus for both daemons' `GET /api/events/stream` frame shapes. Two scopes, each self-contained: the **hub**
 scope at this directory's top level — `manifest.json` lists the ten frame kinds the hub emits
-(`blizzard.hub.events.broker`) plus the framing constants — and the **runner** scope at `runner/`, structured
-identically: its own `manifest.json` lists the six frame kinds the runner emits (`blizzard.runner.events.broker`) plus
-its own framing constants, `reserved_comment` included — each daemon's stream opens with its own name. In both scopes,
-each `<kind>.json` holds the named cases for that kind — the exact JSON payload object the owning daemon emits for that
-call.
+(`winter_fleet.hub.events.broker`) plus the framing constants — and the **runner** scope at `runner/`, structured
+identically: its own `manifest.json` lists the six frame kinds the runner emits (`winter_fleet.runner.events.broker`)
+plus its own framing constants, `reserved_comment` included — each daemon's stream opens with its own name. In both
+scopes, each `<kind>.json` holds the named cases for that kind — the exact JSON payload object the owning daemon emits
+for that call.
 
 The runner scope is the runner host's one stream, carrying every runner it serves: each runner-scoped frame —
 `lease-changed`, `ask-changed`, `escalation-changed`, `takeover-changed`, and `fact-changed` — carries `runner_id`, its
@@ -21,7 +21,7 @@ changing a side's shape without moving the golden reddens that side.
 ## Compatibility
 
 A frame kind or payload field a supported release carries cannot be removed except as `bzh:released-surface-additive`
-and [`docs/versioning.md`](../../docs/versioning.md) allow; `blizzard-compat` holds both scopes to it. A consumer
+and [`docs/versioning.md`](../../docs/versioning.md) allow; `winter-fleet-compat` holds both scopes to it. A consumer
 ignores unknown `event:` kinds and unknown payload fields, which is what makes an added kind or field additive.
 `manifest.json` may list a `deprecated` array of `<kind>` and `<kind>.<field>` entries.
 

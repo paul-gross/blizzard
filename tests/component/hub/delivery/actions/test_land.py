@@ -14,36 +14,61 @@ import httpx2
 import pytest
 from sqlalchemy import insert, select, update
 
-from blizzard.foundation.artifacts import ArtifactKind
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.escalation_causes import EscalationCause
-from blizzard.foundation.hub_event_types import HubEventType
-from blizzard.foundation.landing_policy import LandingPolicy
-from blizzard.foundation.repository_history import RepositoryHistory
-from blizzard.hub.delivery.actions.land import Land
-from blizzard.hub.delivery.hub_node import HubNodeRouter
-from blizzard.hub.domain.actions.declarations import GitCommits
-from blizzard.hub.domain.actions.effects import (
+from tests.support.forge_auth import retire_secrets, token_authorization
+from tests.support.github_double import GREEN, GitHubDouble, change, check, comparison
+from tests.support.hub_node_artifacts import record_hub_asset
+from tests.support.land_action_doubles import (
+    _GADGET,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.land_action_doubles
+    _SUBMITTED,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.land_action_doubles
+    _WIDGET,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.land_action_doubles
+    _forge,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.land_action_doubles
+    _land,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.land_action_doubles
+    _row,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.land_action_doubles
+    _Sink,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.land_action_doubles
+    _visit,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.land_action_doubles
+)
+from tests.support.scaffolding import (
+    OP,
+    HubHarness,
+    RepositorySeed,
+    build_hub,
+    chunk_unit,
+    emitted_events,
+    hub_scoped,
+    hub_store_connections,
+    seed_work_item,
+    stamp,
+)
+from winter_fleet.foundation.artifacts import ArtifactKind
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.escalation_causes import EscalationCause
+from winter_fleet.foundation.hub_event_types import HubEventType
+from winter_fleet.foundation.landing_policy import LandingPolicy
+from winter_fleet.foundation.repository_history import RepositoryHistory
+from winter_fleet.hub.delivery.actions.land import Land
+from winter_fleet.hub.delivery.hub_node import HubNodeRouter
+from winter_fleet.hub.domain.actions.declarations import GitCommits
+from winter_fleet.hub.domain.actions.effects import (
     ActionEscalation,
     ForgeAuthReason,
     LandingRecord,
     MissingCapability,
     Pass,
 )
-from blizzard.hub.domain.actions.visit import Visit
-from blizzard.hub.domain.chunk.model import WorkItemAuthor, decide_close_enqueue
-from blizzard.hub.domain.chunk.no_code import no_code_marker
-from blizzard.hub.domain.chunk.ports.artifacts import IReadChunkArtifactsRepository
-from blizzard.hub.domain.chunk.ports.delivery import IReadChunkDeliveryRepository
-from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
-from blizzard.hub.domain.chunk.ports.fence import EpochAdmission
-from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
-from blizzard.hub.domain.chunk.terminal import terminal_under_lock
-from blizzard.hub.domain.config.authoring import ConfigAuthoring
-from blizzard.hub.domain.config.capabilities import Capability
-from blizzard.hub.domain.config.credential_naming import CredentialId
-from blizzard.hub.domain.config.credentials import CredentialDraft
-from blizzard.hub.domain.config.forges import (
+from winter_fleet.hub.domain.actions.visit import Visit
+from winter_fleet.hub.domain.chunk.model import WorkItemAuthor, decide_close_enqueue
+from winter_fleet.hub.domain.chunk.no_code import no_code_marker
+from winter_fleet.hub.domain.chunk.ports.artifacts import IReadChunkArtifactsRepository
+from winter_fleet.hub.domain.chunk.ports.delivery import IReadChunkDeliveryRepository
+from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
+from winter_fleet.hub.domain.chunk.ports.fence import EpochAdmission
+from winter_fleet.hub.domain.chunk.ports.record import IReadChunkRecordRepository
+from winter_fleet.hub.domain.chunk.terminal import terminal_under_lock
+from winter_fleet.hub.domain.config.authoring import ConfigAuthoring
+from winter_fleet.hub.domain.config.capabilities import Capability
+from winter_fleet.hub.domain.config.credential_naming import CredentialId
+from winter_fleet.hub.domain.config.credentials import CredentialDraft
+from winter_fleet.hub.domain.config.forges import (
     DEFAULT_ATTEMPT_TIMEOUT_SECONDS,
     DEFAULT_RETRY_DELAYS_SECONDS,
     FORGE_KIND_CAPABILITIES,
@@ -51,18 +76,18 @@ from blizzard.hub.domain.config.forges import (
     ForgeId,
     IReadForgeRepository,
 )
-from blizzard.hub.domain.config.repositories import (
+from winter_fleet.hub.domain.config.repositories import (
     IReadRepositoryRecordRepository,
     RepositoryId,
     ResolvedRepository,
 )
-from blizzard.hub.domain.config.secrets import SecretName
-from blizzard.hub.domain.graph.model import IReadGraphRepository
-from blizzard.hub.domain.kernel.forge_refusals import AuthRefusal, ClassifiedRefusal, ForgeDiagnostic
-from blizzard.hub.domain.operations.stop import StopService
-from blizzard.hub.forge.auth import ForgeAuthorization
-from blizzard.hub.forge.internal.github_landing import GitHubLanding
-from blizzard.hub.forge.landing import (
+from winter_fleet.hub.domain.config.secrets import SecretName
+from winter_fleet.hub.domain.graph.model import IReadGraphRepository
+from winter_fleet.hub.domain.kernel.forge_refusals import AuthRefusal, ClassifiedRefusal, ForgeDiagnostic
+from winter_fleet.hub.domain.operations.stop import StopService
+from winter_fleet.hub.forge.auth import ForgeAuthorization
+from winter_fleet.hub.forge.internal.github_landing import GitHubLanding
+from winter_fleet.hub.forge.landing import (
     Change,
     ChangeState,
     Check,
@@ -89,35 +114,10 @@ from blizzard.hub.forge.landing import (
     UpdateMethod,
     UpdateOutcome,
 )
-from blizzard.hub.forge.rates import rate_dialect
-from blizzard.hub.forge.registry import ForgeBinding, ForgeRegistry
-from blizzard.hub.store import schema as s
-from blizzard.hub.store.internal.chunk_artifacts_store import ChunkArtifactsStore
-from tests.support.forge_auth import retire_secrets, token_authorization
-from tests.support.github_double import GREEN, GitHubDouble, change, check, comparison
-from tests.support.hub_node_artifacts import record_hub_asset
-from tests.support.land_action_doubles import (
-    _GADGET,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.land_action_doubles
-    _SUBMITTED,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.land_action_doubles
-    _WIDGET,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.land_action_doubles
-    _forge,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.land_action_doubles
-    _land,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.land_action_doubles
-    _row,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.land_action_doubles
-    _Sink,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.land_action_doubles
-    _visit,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.land_action_doubles
-)
-from tests.support.scaffolding import (
-    OP,
-    HubHarness,
-    RepositorySeed,
-    build_hub,
-    chunk_unit,
-    emitted_events,
-    hub_scoped,
-    hub_store_connections,
-    seed_work_item,
-    stamp,
-)
+from winter_fleet.hub.forge.rates import rate_dialect
+from winter_fleet.hub.forge.registry import ForgeBinding, ForgeRegistry
+from winter_fleet.hub.store import schema as s
+from winter_fleet.hub.store.internal.chunk_artifacts_store import ChunkArtifactsStore
 
 # --- the action, over a recording sink ----------------------------------------
 
@@ -311,7 +311,7 @@ def test_the_pr_title_body_and_merge_message_carry_the_feature_and_its_work_item
     ((_, opened),) = double.named("open_change")
     assert opened["title"] == "Add the widget"
     assert opened["body"] == (
-        "Delivered by blizzard.\n\nWork items:\n- Refs acme/widget#7\n- default:8\n\nChunk: ch_1\n\n"
+        "Delivered by Winter Fleet.\n\nWork items:\n- Refs acme/widget#7\n- default:8\n\nChunk: ch_1\n\n"
         "Board: https://board.example/board/chunk/ch_1\n"
     )
     assert double.named("merge")[0][1]["message"] == "Add the widget\n\nRefs acme/widget#7\ndefault:8"

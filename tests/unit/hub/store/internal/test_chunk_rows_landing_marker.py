@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from blizzard.hub.domain.chunk.no_code import no_code_marker
-from blizzard.hub.store.internal.chunk_rows import is_landing_marker
+from winter_fleet.hub.domain.chunk.no_code import no_code_marker
+from winter_fleet.hub.store.internal.chunk_rows import is_landing_marker
 
 _DECLARATION = {"repo": "widget", "record": "rec", "base_branch": "master", "branch": "feat", "commit": "abc"}
 

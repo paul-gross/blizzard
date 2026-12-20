@@ -1,4 +1,4 @@
-"""``blizzard.hub.cli_login`` — the loopback listener + paste-code mechanics (#96).
+"""``winter_fleet.hub.cli_login`` — the loopback listener + paste-code mechanics (#96).
 
 No real hub: ``webbrowser.open`` and the exchange's client are stubbed.
 The loopback case drives a real HTTP GET at the ephemeral port ``Loopback`` binds, proving the listener itself, not just the seam around it.
@@ -14,8 +14,8 @@ import click
 import httpx2
 import pytest
 
-from blizzard.hub.cli import login as cli_login
 from tests.support.worker_http import bind_stubs
+from winter_fleet.hub.cli import login as cli_login
 
 _NO_HTTP = bind_stubs().collaborators.client_factory
 

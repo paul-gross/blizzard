@@ -20,12 +20,12 @@ from typing import Any, cast
 
 import pytest
 
-from blizzard.foundation.chunk_status import ChunkStatus
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.node_steps import Executor
-from blizzard.hub.domain.chunk.errors import ChunkNotFound
-from blizzard.hub.domain.chunk.flow_writes import LeverWrite, OpenSubmission
-from blizzard.hub.domain.chunk.model import (
+from winter_fleet.foundation.chunk_status import ChunkStatus
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.node_steps import Executor
+from winter_fleet.hub.domain.chunk.errors import ChunkNotFound
+from winter_fleet.hub.domain.chunk.flow_writes import LeverWrite, OpenSubmission
+from winter_fleet.hub.domain.chunk.model import (
     Chunk,
     ChunkFacts,
     EscalationFact,
@@ -33,11 +33,11 @@ from blizzard.hub.domain.chunk.model import (
     RouteCreatedFact,
     TransitionFact,
 )
-from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
-from blizzard.hub.domain.chunk.ports.lifecycle import IWriteChunkLifecycleRepository
-from blizzard.hub.domain.graph.model import RESERVED_TERMINAL
-from blizzard.hub.domain.kernel.transactions import IHubTransactions, LockedTransaction, Transaction
-from blizzard.hub.domain.operations.stop import ChunkNotStoppable, StopService
+from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
+from winter_fleet.hub.domain.chunk.ports.lifecycle import IWriteChunkLifecycleRepository
+from winter_fleet.hub.domain.graph.model import RESERVED_TERMINAL
+from winter_fleet.hub.domain.kernel.transactions import IHubTransactions, LockedTransaction, Transaction
+from winter_fleet.hub.domain.operations.stop import ChunkNotStoppable, StopService
 
 _T0 = datetime(2026, 1, 1, tzinfo=UTC)
 _LOCK_WAIT = timedelta(seconds=5)
@@ -146,7 +146,7 @@ def _needs_human_facts() -> ChunkFacts:
 
 
 def _paused_facts() -> ChunkFacts:
-    from blizzard.hub.domain.chunk.model import PauseFact
+    from winter_fleet.hub.domain.chunk.model import PauseFact
 
     return ChunkFacts(
         minted=True,

@@ -6,21 +6,25 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from blizzard.hub.domain.cadence.mint import CadenceMint, ErrandPlanning
-from blizzard.hub.domain.cadence.ports import IReadCadenceRepository, IReadErrandRunsRepository, IWriteCadenceRepository
-from blizzard.hub.domain.cadence.services import (
+from tests.support.scaffolding import HubHarness, add_tenant, build_hub, default_tenant
+from winter_fleet.hub.domain.cadence.mint import CadenceMint, ErrandPlanning
+from winter_fleet.hub.domain.cadence.ports import (
+    IReadCadenceRepository,
+    IReadErrandRunsRepository,
+    IWriteCadenceRepository,
+)
+from winter_fleet.hub.domain.cadence.services import (
     CadenceAttention,
     CadenceAuthoring,
     CadenceLifecycle,
     CadenceReading,
     CadenceUrgencyClearing,
 )
-from blizzard.hub.domain.cadence.sweep import CadenceSweep, MintAnnouncement, TenantCadence
-from blizzard.hub.open_tenants import OpenTenants
-from blizzard.hub.store.internal.cadence_store import CadenceStore
-from blizzard.hub.store.internal.errand_runs_store import ErrandRunsStore
-from blizzard.hub.tenancy import StoreScope
-from tests.support.scaffolding import HubHarness, add_tenant, build_hub, default_tenant
+from winter_fleet.hub.domain.cadence.sweep import CadenceSweep, MintAnnouncement, TenantCadence
+from winter_fleet.hub.open_tenants import OpenTenants
+from winter_fleet.hub.store.internal.cadence_store import CadenceStore
+from winter_fleet.hub.store.internal.errand_runs_store import ErrandRunsStore
+from winter_fleet.hub.tenancy import StoreScope
 
 # The services hold what they were built over privately; reading it is the only way to see it is shared.
 # pyright: reportPrivateUsage=false

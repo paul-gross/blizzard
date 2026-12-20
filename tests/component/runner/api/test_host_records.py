@@ -14,15 +14,15 @@ import httpx2
 import pytest
 from fastapi.testclient import TestClient
 
-from blizzard.auth_core import Role
-from blizzard.runner.app import HostedApp
-from blizzard.runner.auth.session import RunnerSession, SessionCookie
-from blizzard.runner.config import RunnerConfig
-from blizzard.runner.subscriptions.subscription_sampler import PROVIDER_ANTHROPIC
 from tests.support.config_inputs import create_runner_app
 from tests.support.host_files import TEST_RUNNER_ID, TEST_WORKSPACE_ID, one_workspace
 from tests.support.runner_sign_in import SignIn
 from tests.support.seeded_host import seeded_host
+from winter_fleet.auth_core import Role
+from winter_fleet.runner.app import HostedApp
+from winter_fleet.runner.auth.session import RunnerSession, SessionCookie
+from winter_fleet.runner.config import RunnerConfig
+from winter_fleet.runner.subscriptions.subscription_sampler import PROVIDER_ANTHROPIC
 
 _WORKSPACES = "/api/host/workspaces"
 _SUBSCRIPTIONS = "/api/host/subscriptions"

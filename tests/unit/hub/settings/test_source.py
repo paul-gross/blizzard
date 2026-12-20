@@ -4,14 +4,14 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from blizzard.foundation.flags import FlagRegistry
-from blizzard.foundation.settings_record.vocabulary import Entry
-from blizzard.hub.config import HubConfig
-from blizzard.hub.config_keys import HUB_REGISTRY
-from blizzard.hub.settings.footing import HubSettingsFooting
-from blizzard.hub.settings.model import HubSettingsSnapshot
-from blizzard.hub.settings.reader import HubSettingsReader
-from blizzard.hub.settings.source import HubConfigSource
+from winter_fleet.foundation.flags import FlagRegistry
+from winter_fleet.foundation.settings_record.vocabulary import Entry
+from winter_fleet.hub.config import HubConfig
+from winter_fleet.hub.config_keys import HUB_REGISTRY
+from winter_fleet.hub.settings.footing import HubSettingsFooting
+from winter_fleet.hub.settings.model import HubSettingsSnapshot
+from winter_fleet.hub.settings.reader import HubSettingsReader
+from winter_fleet.hub.settings.source import HubConfigSource
 
 
 class _Settings:

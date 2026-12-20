@@ -30,28 +30,6 @@ from sqlalchemy import (
 )
 from structlog import get_logger
 
-from blizzard.foundation.chunk_status import TERMINAL_STATUSES, ChunkStatus
-from blizzard.hub.domain.chunk.model import Chunk, ChunkFacts
-from blizzard.hub.domain.chunk.ports.decisions import IReadChunkDecisionsRepository
-from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
-from blizzard.hub.domain.chunk.ports.fence import EpochAdmission
-from blizzard.hub.domain.chunk.ports.questions import IReadChunkQuestionsRepository
-from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
-from blizzard.hub.domain.graph.model import RESERVED_TERMINAL
-from blizzard.hub.domain.projects.model import ProjectId
-from blizzard.hub.store import schema as s
-from blizzard.hub.store.errors import HubStoreErrorFactory
-from blizzard.hub.store.internal import chunk_rows
-from blizzard.hub.store.internal.chunk_rows import QUESTIONS, ephemeral_ids_select, fence
-from blizzard.hub.store.internal.chunk_terminal_predicates import (
-    chunk_is_terminal,
-    maybe_live,
-    settled_done,
-    settled_stopped,
-)
-from blizzard.hub.store.locking import lock_chunk_row
-from blizzard.hub.store.scoped import ScopedConnections
-from blizzard.hub.tenancy import StoreScope, TenantId
 from tests.support.chunk_world import (
     OLD,
     complete,
@@ -72,6 +50,28 @@ from tests.support.scaffolding import (
     seed_project,
     stamp,
 )
+from winter_fleet.foundation.chunk_status import TERMINAL_STATUSES, ChunkStatus
+from winter_fleet.hub.domain.chunk.model import Chunk, ChunkFacts
+from winter_fleet.hub.domain.chunk.ports.decisions import IReadChunkDecisionsRepository
+from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
+from winter_fleet.hub.domain.chunk.ports.fence import EpochAdmission
+from winter_fleet.hub.domain.chunk.ports.questions import IReadChunkQuestionsRepository
+from winter_fleet.hub.domain.chunk.ports.record import IReadChunkRecordRepository
+from winter_fleet.hub.domain.graph.model import RESERVED_TERMINAL
+from winter_fleet.hub.domain.projects.model import ProjectId
+from winter_fleet.hub.store import schema as s
+from winter_fleet.hub.store.errors import HubStoreErrorFactory
+from winter_fleet.hub.store.internal import chunk_rows
+from winter_fleet.hub.store.internal.chunk_rows import QUESTIONS, ephemeral_ids_select, fence
+from winter_fleet.hub.store.internal.chunk_terminal_predicates import (
+    chunk_is_terminal,
+    maybe_live,
+    settled_done,
+    settled_stopped,
+)
+from winter_fleet.hub.store.locking import lock_chunk_row
+from winter_fleet.hub.store.scoped import ScopedConnections
+from winter_fleet.hub.tenancy import StoreScope, TenantId
 
 _EPOCH = 99
 

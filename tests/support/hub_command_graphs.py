@@ -6,13 +6,13 @@ from collections.abc import Mapping
 
 import httpx2
 
-from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
-from blizzard.hub.domain.graph.model import Graph, IReadGraphRepository
 from tests.support.scaffolding import (
     HubHarness,
     pointer_token,
     report_lease,
 )
+from winter_fleet.hub.domain.chunk.ports.record import IReadChunkRecordRepository
+from winter_fleet.hub.domain.graph.model import Graph, IReadGraphRepository
 
 _POINTER = {"source": "default", "ref": "42"}
 
@@ -59,7 +59,7 @@ def to_merge_node(
     """Ingest, promote, claim, and complete ``build`` -> ``merge`` for one chunk.
 
     Returns ``(chunk_id, build_node_id, graph)``. The completion's own apply already
-    runs the hub node executor synchronously (``src/blizzard/hub/domain/execution/apply.py``'s hub-node branch) — most
+    runs the hub node executor synchronously (``src/winter_fleet/hub/domain/execution/apply.py``'s hub-node branch) — most
     tests below want that; the barrier test bypasses it (:func:`_park_at_merge`)."""
     assert hub.client.post("/api/graphs", json={"definition_yaml": graph_yaml}).status_code == 201
     resp = hub.client.post("/api/chunks", json={"tokens": tokens or [pointer_token(pointer)]})

@@ -10,10 +10,10 @@ from dataclasses import dataclass
 import click
 from pydantic import TypeAdapter
 
-from blizzard.foundation.roles import dto
-from blizzard.hub.cli.context import CliContext
-from blizzard.hub.cli.project_option import project_query
 from exemplar.wire.permit import PermitListResponse, PermitView
+from winter_fleet.foundation.roles import dto
+from winter_fleet.hub.cli.context import CliContext
+from winter_fleet.hub.cli.project_option import project_query
 
 _PERMITS = TypeAdapter(PermitListResponse)
 

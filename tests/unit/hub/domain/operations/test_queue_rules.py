@@ -8,12 +8,12 @@ from datetime import UTC, datetime
 
 import pytest
 
-from blizzard.foundation.chunk_status import ChunkStatus
-from blizzard.hub.domain.chunk.model import Chunk, ChunkFacts, DependencyEdge, PauseFact, RouteCreatedFact
-from blizzard.hub.domain.chunk.ports.queue import QueueList
-from blizzard.hub.domain.chunk.ports.record import QueueKey
-from blizzard.hub.domain.kernel.pagination import encode_cursor
-from blizzard.hub.domain.operations.queue import (
+from winter_fleet.foundation.chunk_status import ChunkStatus
+from winter_fleet.hub.domain.chunk.model import Chunk, ChunkFacts, DependencyEdge, PauseFact, RouteCreatedFact
+from winter_fleet.hub.domain.chunk.ports.queue import QueueList
+from winter_fleet.hub.domain.chunk.ports.record import QueueKey
+from winter_fleet.hub.domain.kernel.pagination import encode_cursor
+from winter_fleet.hub.domain.operations.queue import (
     ChunkNotGroupable,
     ContradictoryPlacement,
     DuplicateReorderIds,
@@ -39,7 +39,7 @@ from blizzard.hub.domain.operations.queue import (
     require_groupable,
     resolve_landing,
 )
-from blizzard.hub.domain.projects.model import ProjectId
+from winter_fleet.hub.domain.projects.model import ProjectId
 
 _T0 = datetime(2026, 1, 1, tzinfo=UTC)
 _PROMOTED = datetime(2026, 2, 1, tzinfo=UTC)

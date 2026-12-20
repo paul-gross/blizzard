@@ -10,22 +10,22 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.runner.harness.claude_code.adapter import ResultEnvelope
-from blizzard.runner.harness.claude_code.execution_stream import (
+from tests.support.claude_code_adapter import adapter as _adapter
+from tests.support.repo_files import repo_root
+from winter_fleet.runner.harness.claude_code.adapter import ResultEnvelope
+from winter_fleet.runner.harness.claude_code.execution_stream import (
     EVIDENCE_FRESHNESS,
     StreamSnapshot,
     observe_stream,
 )
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.harness.observation import (
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.harness.observation import (
     ExecutionActivity,
     ExecutionLiveness,
     ExecutionObservationRequest,
 )
-from tests.support.claude_code_adapter import adapter as _adapter
-from tests.support.repo_files import repo_root
 
-_CORPUS = repo_root() / "src" / "blizzard" / "runner" / "harness" / "contracts" / "claude_code"
+_CORPUS = repo_root() / "src" / "winter_fleet" / "runner" / "harness" / "contracts" / "claude_code"
 _RECORDED = sorted(_CORPUS.glob("*/*.jsonl"))
 _NOW = datetime(2026, 11, 14, 12, 0, tzinfo=UTC)
 

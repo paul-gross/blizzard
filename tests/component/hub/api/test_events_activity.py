@@ -13,10 +13,6 @@ from typing import Any
 
 import pytest
 
-from blizzard.foundation.event_log import EventLogSeverity
-from blizzard.foundation.instants import iso_utc
-from blizzard.foundation.store import batching as batching_module
-from blizzard.hub.store.internal.chunk_rows import record_deleted_row
 from tests.support.hub_request_auth import bearer, seed_enrolled
 from tests.support.scaffolding import (
     HubHarness,
@@ -31,6 +27,10 @@ from tests.support.scaffolding import (
     seed_promote,
     seed_runner,
 )
+from winter_fleet.foundation.event_log import EventLogSeverity
+from winter_fleet.foundation.instants import iso_utc
+from winter_fleet.foundation.store import batching as batching_module
+from winter_fleet.hub.store.internal.chunk_rows import record_deleted_row
 
 
 def _activity(hub: HubHarness, **params: str | int) -> list[dict[str, Any]]:

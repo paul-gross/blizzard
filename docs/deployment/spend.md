@@ -199,8 +199,9 @@ place. If the hub refuses the release, or is an older one without it, the runner
 `"hold"`.
 
 An invalid throttle halts that runner alone and names the key, for example `throttle.pace.taper[2].from_pct`, or
-`throttle.on_decline` set to anything but `"hold"` or `"release"`; `blizzard runner host --check` reports it with the
-rest. A `pace` or `utilization` table on a runner that spends no sampled subscription is invalid for the same reason.
+`throttle.on_decline` set to anything but `"hold"` or `"release"`; `winter-fleet runner host --check` reports it with
+the rest. A `pace` or `utilization` table on a runner that spends no sampled subscription is invalid for the same
+reason.
 
 The runner's status shows each configured lever with its setting, answer, reading, and `until`, and its `on_decline` and
 `on_usage_limit` choices ([control-verbs.md](./control-verbs.md)), and the runner panel shows the same. The hub learns
@@ -291,11 +292,11 @@ pause reason and escalation detail render the figure with the same markers.
 ## External subscription usage
 
 A harness on a metered subscription tracks its own account's rate-limit window utilization independently of anything
-blizzard spends or caps; the host samples it. `blizzard runner host` samples every `[[subscription]]` that
+blizzard spends or caps; the host samples it. `winter-fleet runner host` samples every `[[subscription]]` that
 `blizzard-host.toml` declares, once per `sample_interval_seconds` (default 300 seconds when the key is absent), however
 many of its runners spend that subscription — and a subscription no runner names is still sampled. Sampling runs on the
 host's own thread, apart from every runner's tick, so a slow provider endpoint never holds a runner up;
-`blizzard runner
+`winter-fleet runner
 tick` never samples. The usage-limit floor ([Usage limits](#usage-limits) above) and the pace and
 utilization throttles ([Throttles](#throttles) below) judge by the sampled utilization; no cost cap consults it, and the
 hub decides nothing by it.
@@ -332,10 +333,10 @@ that file** — the vendor CLI owns the refresh flow, its lock, and its refresh-
 to it, per provider. `openai` carries a renewal binding: once the access token is within ten minutes of its own expiry,
 the runner asks `codex app-server` for a proactive refresh, at most once per the subscription's own sampling interval,
 so an idle runner keeps sampling without anyone running `codex` by hand. Renewal runs on its own schedule inside
-`blizzard runner host`, apart from sampling, so a slow or hung `codex` never holds up the runner's other work; a sample
-taken just before a renewal lands can still miss as `credential_lapsed`, and the next sample after it succeeds.
-`blizzard runner tick` never renews. The runner records each renewal attempt before asking `codex`, so a renewal whose
-outcome is lost, to a crash or a failed write, is never repeated within that interval. It needs the `codex` binary
+`winter-fleet runner host`, apart from sampling, so a slow or hung `codex` never holds up the runner's other work; a
+sample taken just before a renewal lands can still miss as `credential_lapsed`, and the next sample after it succeeds.
+`winter-fleet runner tick` never renews. The runner records each renewal attempt before asking `codex`, so a renewal
+whose outcome is lost, to a crash or a failed write, is never repeated within that interval. It needs the `codex` binary
 reachable from the runner's environment; a renewal that times out or is refused is recorded as a failed outcome with its
 reason, never a raise. `anthropic` binds a renewer too: within 4 minutes of expiry it runs a minimal headless `claude`
 one-shot (haiku, one turn, no tools, MCP servers, settings or session) and counts the renewal done once `expiresAt` in
@@ -388,10 +389,10 @@ provider = "openai"
 sample_interval_seconds = 300
 ```
 
-`blizzard runner external-usage probe <slug>` samples one subscription the host declares, by its slug, once and prints
-the parsed snapshot without writing, ticking, or reporting to the hub — confirming that subscription's credentials and
-cadence without waiting on a scheduled sample. It is also where the two silent outcomes separate: a declaration whose
-`provider` names no binding — a typo, most often — prints that it has no sampler, where a declared-and-bound
-subscription that got nothing back prints its miss reason instead — `credential lapsed: log in again` for a token past
-its expiry. A runner with no `[[subscription]]` declared has exactly one slug to name: `anthropic`, the legacy table's
-own subscription.
+`winter-fleet runner external-usage probe <slug>` samples one subscription the host declares, by its slug, once and
+prints the parsed snapshot without writing, ticking, or reporting to the hub — confirming that subscription's
+credentials and cadence without waiting on a scheduled sample. It is also where the two silent outcomes separate: a
+declaration whose `provider` names no binding — a typo, most often — prints that it has no sampler, where a
+declared-and-bound subscription that got nothing back prints its miss reason instead — `credential lapsed: log in again`
+for a token past its expiry. A runner with no `[[subscription]]` declared has exactly one slug to name: `anthropic`, the
+legacy table's own subscription.

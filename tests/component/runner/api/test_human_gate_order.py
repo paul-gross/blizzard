@@ -8,11 +8,11 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from blizzard.runner.auth.roles import Role
-from blizzard.runner.auth.session import RunnerSession, SessionCookie
-from blizzard.runner.config import RunnerConfig
 from tests.support.config_inputs import create_runner_app
 from tests.support.runner_sign_in import SignIn
+from winter_fleet.runner.auth.roles import Role
+from winter_fleet.runner.auth.session import RunnerSession, SessionCookie
+from winter_fleet.runner.config import RunnerConfig
 
 _RUNNER = "rn_served"
 

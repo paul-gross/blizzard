@@ -16,18 +16,24 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from blizzard.auth_core import Role
-from blizzard.foundation.clock import SystemClock
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.runner.api.wiring import HostRunnerRegistry
-from blizzard.runner.app import build_hosted_app
-from blizzard.runner.auth.session import RunnerSession, SessionCookie
-from blizzard.runner.host_config import HostConfig
-from blizzard.runner.host_keys import ENV_HOST_SECRET_KEY
-from blizzard.runner.host_layout import HostLayout
-from blizzard.runner.hosting.model import HaltedRunner
-from blizzard.runner.hosting.reconcile import RunnerStartFailure, RunnerStartFailures
-from blizzard.runner.hub.client import (
+from tests.support.composed_host import hosted_runners_asking, open_host
+from tests.support.config_inputs import load_host_config
+from tests.support.host_seed import seed_runners
+from tests.support.hub_tokens import host_hub_tokens, seal_runner_token
+from tests.support.runner_fakes import migrated_store_at, runner_store_errors
+from tests.support.runner_sign_in import SignIn
+from winter_fleet.auth_core import Role
+from winter_fleet.foundation.clock import SystemClock
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.runner.api.wiring import HostRunnerRegistry
+from winter_fleet.runner.app import build_hosted_app
+from winter_fleet.runner.auth.session import RunnerSession, SessionCookie
+from winter_fleet.runner.host_config import HostConfig
+from winter_fleet.runner.host_keys import ENV_HOST_SECRET_KEY
+from winter_fleet.runner.host_layout import HostLayout
+from winter_fleet.runner.hosting.model import HaltedRunner
+from winter_fleet.runner.hosting.reconcile import RunnerStartFailure, RunnerStartFailures
+from winter_fleet.runner.hub.client import (
     HostRefused,
     HostRunnerRetireRefused,
     HubClientError,
@@ -36,14 +42,8 @@ from blizzard.runner.hub.client import (
     RunnerAddRefusalReason,
     RunnerAddRefused,
 )
-from blizzard.runner.hub.sealed_tokens import StoredToken
-from blizzard.runner.store.wiring import build_host_stores
-from tests.support.composed_host import hosted_runners_asking, open_host
-from tests.support.config_inputs import load_host_config
-from tests.support.host_seed import seed_runners
-from tests.support.hub_tokens import host_hub_tokens, seal_runner_token
-from tests.support.runner_fakes import migrated_store_at, runner_store_errors
-from tests.support.runner_sign_in import SignIn
+from winter_fleet.runner.hub.sealed_tokens import StoredToken
+from winter_fleet.runner.store.wiring import build_host_stores
 
 _RUNNER = "rn_one"
 

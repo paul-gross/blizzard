@@ -5,9 +5,9 @@ from __future__ import annotations
 
 from datetime import timedelta
 
-from blizzard.hub.domain.chunk.model import Chunk
-from blizzard.hub.forge.commit_links import LandedCommitLinks
 from tests.support.repo_configs import AT, PROJECT, config, forge, link, repository
+from winter_fleet.hub.domain.chunk.model import Chunk
+from winter_fleet.hub.forge.commit_links import LandedCommitLinks
 
 _WIDGET = repository("widget")
 _GADGET = repository("gadget", retired_at=AT + timedelta(days=1))

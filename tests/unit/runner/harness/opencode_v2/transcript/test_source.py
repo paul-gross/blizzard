@@ -10,11 +10,6 @@ from typing import Any
 
 import structlog
 
-from blizzard.foundation.clock import IMonotonicClock, ManualMonotonicClock
-from blizzard.runner.harness.opencode_v2.transcript.normalizer import NORMALIZER_VERSION
-from blizzard.runner.harness.opencode_v2.transcript.source import OpenCodeTwoTranscriptSource
-from blizzard.runner.harness.opencode_v2.transport import ServiceRequest, ServiceResponse
-from blizzard.runner.harness.transcript import TranscriptBatch, TranscriptErrorFactory, TranscriptPosition
 from tests.support.opencode_v2_session_service import (
     REGISTRATION,
     TOKENS,
@@ -24,6 +19,11 @@ from tests.support.opencode_v2_session_service import (
     idle,
     tool,
 )
+from winter_fleet.foundation.clock import IMonotonicClock, ManualMonotonicClock
+from winter_fleet.runner.harness.opencode_v2.transcript.normalizer import NORMALIZER_VERSION
+from winter_fleet.runner.harness.opencode_v2.transcript.source import OpenCodeTwoTranscriptSource
+from winter_fleet.runner.harness.opencode_v2.transport import ServiceRequest, ServiceResponse
+from winter_fleet.runner.harness.transcript import TranscriptBatch, TranscriptErrorFactory, TranscriptPosition
 
 ROOT = "ses_root"
 CHILD = "ses_child"

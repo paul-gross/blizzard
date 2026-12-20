@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-from blizzard.foundation.toml_emit import toml_document
-from blizzard.runner.config_table import decode_host_text
+from winter_fleet.foundation.toml_emit import toml_document
+from winter_fleet.runner.config_table import decode_host_text
 
 
 @pytest.mark.parametrize(

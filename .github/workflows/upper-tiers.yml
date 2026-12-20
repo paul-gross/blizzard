@@ -398,7 +398,7 @@ jobs:
         run: cd blizzard/tests && npm ci
       - name: install the frontend's dependencies (the ui task builds it into the wheel-embed dir)
         # The ui projects drive the *served* board: `mise run ui` depends on `web-build`, which fills
-        # src/blizzard/static/{hub,runner} and needs `npm ci` first.
+        # src/winter_fleet/static/{hub,runner} and needs `npm ci` first.
         run: cd blizzard/web && npm ci
       - name: install Chromium for the ui projects (Playwright)
         run: cd blizzard/tests && npx playwright install --with-deps chromium

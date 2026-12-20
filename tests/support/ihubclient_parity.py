@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from blizzard.runner.hub.client import IHubClient
+from winter_fleet.runner.hub.client import IHubClient
 
 #: One row per ``IHubClient`` endpoint method, verbatim from
-#: ``src/blizzard/runner/hub/internal/http_hub.py`` (the reference binding).
+#: ``src/winter_fleet/runner/hub/internal/http_hub.py`` (the reference binding).
 _IHUBCLIENT_ENDPOINTS: dict[str, tuple[str, str]] = {
     "peek_queue": ("POST", "/api/fleet/queue/peek"),
     "claim_route": ("POST", "/api/fleet/routes"),
@@ -57,7 +57,7 @@ def assert_ihubclient_endpoint_table_matches_protocol() -> None:
     assert not grown, (
         f"IHubClient grew method(s) with no path mapping in the guard: {grown} — "
         "add each to _IHUBCLIENT_ENDPOINTS in this file AND serve it on the mock hub "
-        "(src/blizzard_mock/mock_hub/api/routes.py)"
+        "(src/winter_fleet_mock/mock_hub/api/routes.py)"
     )
 
     shrunk = sorted(declared - actual)

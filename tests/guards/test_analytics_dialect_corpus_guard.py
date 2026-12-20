@@ -1,7 +1,7 @@
 """This registration guard: every tool name a dialect registers for a kind must
 actually occur in a live capture of that dialect's harness — the one test
 in the analytics-extraction lane that reads
-``src/blizzard/runner/harness/contracts/opencode/<version>/`` directly, where the corpus
+``src/winter_fleet/runner/harness/contracts/opencode/<version>/`` directly, where the corpus
 files are the subject, not an in-file builder. A fixture its version's manifest marks
 ``source: synthetic`` is hand-authored, so it proves nothing and is excluded."""
 
@@ -15,11 +15,11 @@ from typing import cast
 import pytest
 from packaging.version import Version
 
-from blizzard.hub.domain.observability.analytics.dialects import DIALECTS
-from blizzard.runner.harness.wiring import declared_normalizer_versions
 from tests.support.repo_files import repo_root
+from winter_fleet.hub.domain.observability.analytics.dialects import DIALECTS
+from winter_fleet.runner.harness.wiring import declared_normalizer_versions
 
-_PACKAGE_ROOT = repo_root() / "src" / "blizzard" / "runner" / "harness"
+_PACKAGE_ROOT = repo_root() / "src" / "winter_fleet" / "runner" / "harness"
 
 
 @dataclass(frozen=True)
@@ -100,7 +100,7 @@ def test_every_corpus_backed_dialect_is_registered() -> None:
 
 @pytest.mark.parametrize("normalizer_version", declared_normalizer_versions())
 def test_every_runner_normalizer_version_is_registered(normalizer_version: str) -> None:
-    """The hub's `DIALECTS` keys are literals, deliberately not imported from `blizzard.runner`;
+    """The hub's `DIALECTS` keys are literals, deliberately not imported from `winter_fleet.runner`;
     this test ties them to every normalizer stamp the harness catalog declares, so a newly
     declared harness with no dialect entry fails here."""
     assert normalizer_version in DIALECTS, (

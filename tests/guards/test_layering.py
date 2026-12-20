@@ -17,9 +17,9 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.runner.harness.wiring import HARNESS_SECTION_KINDS
 from tests.support.loaded_modules import loaded_after_running
 from tests.support.repo_files import repo_root, scan_test_tree
+from winter_fleet.runner.harness.wiring import HARNESS_SECTION_KINDS
 
 
 def _production_files(root: Path) -> list[Path]:
@@ -33,7 +33,7 @@ def _production_files(root: Path) -> list[Path]:
 
 
 _REPO_ROOT = repo_root()
-_SRC_DIR = _REPO_ROOT / "src" / "blizzard"
+_SRC_DIR = _REPO_ROOT / "src" / "winter_fleet"
 _TESTS_DIR = _REPO_ROOT / "tests"
 _FOUNDATION_DIR = _SRC_DIR / "foundation"
 _HUB_DIR = _SRC_DIR / "hub"
@@ -46,176 +46,176 @@ _AUTH_CORE_DIR = _SRC_DIR / "auth_core"
 
 #: ``bzh:shared-kernel`` — the packages both daemons import and that import no daemon.
 _KERNEL_DIRS = (_FOUNDATION_DIR, _WIRE_DIR, _AUTH_CORE_DIR)
-_NON_KERNEL_PACKAGES = ("blizzard.hub", "blizzard.runner", "blizzard.cli", "blizzard.tools")
+_NON_KERNEL_PACKAGES = ("winter_fleet.hub", "winter_fleet.runner", "winter_fleet.cli", "winter_fleet.tools")
 
 _MOVED_HOMES = {
-    "ColumnSpec": "blizzard.hub.domain.observability.egress.ports",
-    "ColumnType": "blizzard.hub.domain.observability.egress.ports",
-    "DatasetSchema": "blizzard.hub.domain.observability.egress.ports",
-    "EgressBatch": "blizzard.hub.domain.observability.egress.ports",
-    "EgressFailure": "blizzard.hub.domain.observability.egress.ports",
-    "EgressFailureCause": "blizzard.hub.domain.observability.egress.ports",
-    "EgressPass": "blizzard.hub.domain.observability.egress.ports",
-    "EgressValues": "blizzard.hub.domain.observability.egress.ports",
-    "FilesWritten": "blizzard.hub.domain.observability.egress.ports",
-    "IEgressWriter": "blizzard.hub.domain.observability.egress.ports",
-    "ManifestCommitted": "blizzard.hub.domain.observability.egress.ports",
-    "PlacedFile": "blizzard.hub.domain.observability.egress.ports",
-    "rfc3339_utc": "blizzard.hub.domain.observability.egress.ports",
-    "IWorkClosers": "blizzard.hub.domain.chunk.ports.work_sources",
-    "IWorkAnnotators": "blizzard.hub.domain.chunk.ports.work_sources",
-    "IWorkCloser": "blizzard.hub.domain.chunk.ports.work_sources",
-    "IWorkAnnotator": "blizzard.hub.domain.chunk.ports.work_sources",
-    "WorkCloseError": "blizzard.hub.domain.chunk.ports.work_sources",
-    "WorkItemGoneError": "blizzard.hub.domain.chunk.ports.work_sources",
-    "WorkAnnotateError": "blizzard.hub.domain.chunk.ports.work_sources",
-    "WorkStatusMarker": "blizzard.hub.domain.chunk.status_marker",
-    "RenewalFailureReason": "blizzard.foundation.credential_renewal",
-    "RenewalResult": "blizzard.foundation.credential_renewal",
-    "SampleMissReason": "blizzard.foundation.subscription_miss",
-    "OperatorWindow": "blizzard.foundation.operator_window",
-    "WindowFault": "blizzard.foundation.operator_window",
-    "fault_message": "blizzard.foundation.operator_window",
-    "EgressState": "blizzard.foundation.egress_state",
-    "IdentityState": "blizzard.foundation.runner_identity_state",
-    "HostRegistrationState": "blizzard.foundation.host_registration_state",
-    "HostRunnerState": "blizzard.foundation.host_runner_state",
-    "HOST_TOKEN_VARIABLE": "blizzard.foundation.runner_token_names",
-    "runner_prefix": "blizzard.runner.route_paths",
-    "is_api_path": "blizzard.runner.route_paths",
-    "within_runner": "blizzard.runner.route_paths",
-    "RUNNER_ROUTE_PREFIX": "blizzard.runner.route_paths",
-    "RUNNERS_SEGMENT": "blizzard.runner.route_paths",
-    "OTLP_PATHS": "blizzard.runner.route_paths",
-    "PublicOrigins": "blizzard.runner.public_origins",
-    "RedactingExporter": "blizzard.foundation.platform_tracing.redaction",
-    "redacted": "blizzard.foundation.platform_tracing.redaction",
-    "EnabledReceivedTelemetryExport": "blizzard.runner.tracing.internal.received_pipeline",
-    "TenantState": "blizzard.foundation.tenants",
-    "TenantDeletionState": "blizzard.foundation.tenants",
-    "TENANT_NAME_MAX_LENGTH": "blizzard.foundation.tenants",
-    "TENANT_NAME_PATTERN": "blizzard.foundation.tenants",
-    "is_tenant_name": "blizzard.foundation.tenants",
-    "HUB_PERMISSIONS": "blizzard.hub.auth.permissions",
-    "permissions_for": "blizzard.hub.auth.permissions",
-    "Permission": "blizzard.auth_core",
-    "ROLE_PERMISSIONS": "blizzard.hub.auth.permissions",
-    "expand": "blizzard.hub.auth.permissions",
-    "PRE_CLAIM_STATUSES": "blizzard.hub.domain.chunk.model",
-    "CLI_ATTRIBUTES": "blizzard.runner.tracing.receiver",
-    "MEMBERSHIP_ROLES": "blizzard.hub.auth.memberships",
-    "HubEventKind": "blizzard.hub.domain.observability.hub_events",
-    "HUB_EVENT_SEVERITY": "blizzard.hub.domain.observability.hub_events",
-    "narrow_hub_event_kind": "blizzard.hub.domain.observability.hub_events",
-    "RESERVED_HUB_SOURCE_NAME": "blizzard.hub.domain.kernel.hub_source",
-    "KNOWN_WORK_SOURCE_PROVIDERS": "blizzard.hub.domain.config.work_sources",
-    "ROUTE_TOKEN_WARN": "blizzard.hub.domain.execution.auth.route",
-    "ROUTE_TOKEN_ENFORCE": "blizzard.hub.domain.execution.auth.route",
-    "PRODUCES_WARN": "blizzard.hub.domain.execution.auth.produces",
-    "PRODUCES_ENFORCE": "blizzard.hub.domain.execution.auth.produces",
-    "ENV_FORGE_URL": "blizzard.hub.domain.config.legacy_keys",
-    "ENV_FORGE_OWNER": "blizzard.hub.domain.config.legacy_keys",
-    "ENV_FORGE_BASE_BRANCH": "blizzard.hub.domain.config.legacy_keys",
-    "ENV_FORGE_TOKEN": "blizzard.hub.domain.config.legacy_keys",
-    "LEGACY_FORGE_VARIABLES": "blizzard.hub.domain.config.legacy_keys",
-    "WorkSourceConfig": "blizzard.hub.domain.config.legacy_keys",
-    "LegacyKeys": "blizzard.hub.domain.config.legacy_keys",
-    "EgressConfig": "blizzard.hub.domain.observability.egress.config",
-    "EGRESS_DATASETS": "blizzard.hub.domain.observability.egress.config",
-    "ChunkStatus": "blizzard.foundation.chunk_status",
-    "TERMINAL_STATUSES": "blizzard.foundation.chunk_status",
-    "ArtifactKind": "blizzard.foundation.artifacts",
-    "ArtifactScope": "blizzard.foundation.artifacts",
-    "Executor": "blizzard.foundation.node_steps",
-    "JudgedBy": "blizzard.foundation.node_steps",
-    "SessionMode": "blizzard.foundation.node_steps",
-    "LEASE_MINTED": "blizzard.foundation.fact_kinds",
-    "ESCALATION_RECORDED": "blizzard.foundation.fact_kinds",
-    "QUESTION_ASKED": "blizzard.foundation.fact_kinds",
-    "ANSWER_DELIVERED": "blizzard.foundation.fact_kinds",
-    "RUNNER_LOCALLY_PAUSED": "blizzard.foundation.fact_kinds",
-    "RUNNER_LOCALLY_RESUMED": "blizzard.foundation.fact_kinds",
-    "USAGE_RECORDED": "blizzard.foundation.fact_kinds",
-    "EVENT_RECORDED": "blizzard.foundation.fact_kinds",
-    "EXTERNAL_SUBSCRIPTION_USAGE_SAMPLED": "blizzard.foundation.fact_kinds",
-    "EXTERNAL_SUBSCRIPTION_USAGE_MISSED": "blizzard.foundation.fact_kinds",
-    "TIER_PREFIX": "blizzard.foundation.node_steps",
-    "ApplyOutcome": "blizzard.foundation.node_steps",
-    "ChunkChangeCause": "blizzard.foundation.hub_event_types",
-    "ActivityChunkChangeCause": "blizzard.foundation.hub_event_types",
-    "RunnerChangeKind": "blizzard.foundation.hub_event_types",
-    "LeaseChangeCause": "blizzard.foundation.runner_event_types",
-    "AskChangeCause": "blizzard.foundation.runner_event_types",
-    "EscalationChangeCause": "blizzard.foundation.runner_event_types",
-    "TakeoverChangeCause": "blizzard.foundation.runner_event_types",
-    "EnvironmentChangeCause": "blizzard.foundation.runner_event_types",
-    "TokenHash": "blizzard.foundation.tokens",
-    "EventLogKind": "blizzard.foundation.event_log",
-    "EventLogSeverity": "blizzard.foundation.event_log",
-    "EVENT_LOG_SEVERITY": "blizzard.foundation.event_log",
-    "RunMode": "blizzard.foundation.run_mode",
-    "PROVIDER_ANTHROPIC": "blizzard.runner.subscriptions.subscription_sampler",
-    "PROVIDER_OPENAI": "blizzard.runner.subscriptions.subscription_sampler",
-    "Coverage": "blizzard.foundation.completion_gates",
-    "ChecksGate": "blizzard.foundation.completion_gates",
-    "SpanEvent": "blizzard.foundation.trace_spans",
-    "FinishedSpan": "blizzard.foundation.trace_spans",
-    "SpanLink": "blizzard.foundation.trace_spans",
-    "SpanKind": "blizzard.foundation.trace_spans",
-    "SpanStatus": "blizzard.foundation.trace_spans",
-    "AttributeValue": "blizzard.foundation.trace_spans",
-    "Attributes": "blizzard.foundation.trace_spans",
-    "GENAI_SEMCONV_VERSION": "blizzard.foundation.trace_attributes",
-    "SHARED_ATTRIBUTES": "blizzard.foundation.trace_attributes",
-    "genai_usage": "blizzard.foundation.trace_attributes",
-    "service_name": "blizzard.foundation.trace_attributes",
-    "ITraceExporter": "blizzard.foundation.trace_export.exporter",
-    "TracingSettings": "blizzard.foundation.trace_export.settings",
-    "TracingState": "blizzard.foundation.trace_export.settings",
-    "endpoint_origin": "blizzard.foundation.trace_export.settings",
-    "OtlpTraceExporter": "blizzard.foundation.trace_export.internal.otlp",
-    "TracingConfig": "blizzard.foundation.trace_export.config",
-    "JumpReason": "blizzard.foundation.trace_export.cursor",
-    "CursorJump": "blizzard.foundation.trace_export.cursor",
-    "first_pass_jump": "blizzard.foundation.trace_export.cursor",
-    "lag_cap_jump": "blizzard.foundation.trace_export.cursor",
-    "SecretValue": "blizzard.foundation.secrets.value",
-    "SecretValueBlank": "blizzard.foundation.secrets.value",
-    "KeyGeneration": "blizzard.foundation.secrets.sealing",
-    "SealedValue": "blizzard.foundation.secrets.sealing",
-    "SealedSecret": "blizzard.foundation.secrets.sealing",
-    "Reseal": "blizzard.foundation.secrets.sealing",
-    "SecretUnreadable": "blizzard.foundation.secrets.sealing",
-    "SecretRotationConflict": "blizzard.foundation.secrets.sealing",
-    "ISecretCipher": "blizzard.foundation.secrets.sealing",
-    "ISealedSecretRepository": "blizzard.foundation.secrets.sealing",
-    "IResealSecretRepository": "blizzard.foundation.secrets.sealing",
-    "IKeyProvider": "blizzard.foundation.secrets.sealing",
-    "IRotatableKeyProvider": "blizzard.foundation.secrets.sealing",
-    "stale_seals": "blizzard.foundation.secrets.sealing",
-    "uncovered_key_ids": "blizzard.foundation.secrets.sealing",
-    "AesGcmSecretCipher": "blizzard.foundation.secrets.internal.aes_gcm",
-    "EnvKeyProvider": "blizzard.foundation.secrets.internal.env_keys",
-    "DirectoryKeyProvider": "blizzard.foundation.secrets.internal.directory_keys",
-    "KeyVariables": "blizzard.foundation.secrets.key_variables",
-    "RotationResult": "blizzard.foundation.secrets.rotation",
-    "BACKOFF_CAP": "blizzard.foundation.lane_retry",
-    "OutageLatch": "blizzard.foundation.lane_retry",
-    "WorkItemPriority": "blizzard.foundation.work_items",
-    "WorkItemClosure": "blizzard.foundation.work_items",
-    "MigrationMode": "blizzard.foundation.chunk_migration",
-    "GardenProposalOrigin": "blizzard.foundation.garden_proposals",
-    "GardenProposalClosureKind": "blizzard.foundation.garden_proposals",
-    "GardenProposalItemOutcome": "blizzard.foundation.garden_proposals",
-    "LeaseState": "blizzard.foundation.leases",
-    "TurnKind": "blizzard.foundation.transcripts",
-    "TranscriptUnavailable": "blizzard.foundation.transcripts",
-    "TranscriptProvenance": "blizzard.foundation.transcripts",
+    "ColumnSpec": "winter_fleet.hub.domain.observability.egress.ports",
+    "ColumnType": "winter_fleet.hub.domain.observability.egress.ports",
+    "DatasetSchema": "winter_fleet.hub.domain.observability.egress.ports",
+    "EgressBatch": "winter_fleet.hub.domain.observability.egress.ports",
+    "EgressFailure": "winter_fleet.hub.domain.observability.egress.ports",
+    "EgressFailureCause": "winter_fleet.hub.domain.observability.egress.ports",
+    "EgressPass": "winter_fleet.hub.domain.observability.egress.ports",
+    "EgressValues": "winter_fleet.hub.domain.observability.egress.ports",
+    "FilesWritten": "winter_fleet.hub.domain.observability.egress.ports",
+    "IEgressWriter": "winter_fleet.hub.domain.observability.egress.ports",
+    "ManifestCommitted": "winter_fleet.hub.domain.observability.egress.ports",
+    "PlacedFile": "winter_fleet.hub.domain.observability.egress.ports",
+    "rfc3339_utc": "winter_fleet.hub.domain.observability.egress.ports",
+    "IWorkClosers": "winter_fleet.hub.domain.chunk.ports.work_sources",
+    "IWorkAnnotators": "winter_fleet.hub.domain.chunk.ports.work_sources",
+    "IWorkCloser": "winter_fleet.hub.domain.chunk.ports.work_sources",
+    "IWorkAnnotator": "winter_fleet.hub.domain.chunk.ports.work_sources",
+    "WorkCloseError": "winter_fleet.hub.domain.chunk.ports.work_sources",
+    "WorkItemGoneError": "winter_fleet.hub.domain.chunk.ports.work_sources",
+    "WorkAnnotateError": "winter_fleet.hub.domain.chunk.ports.work_sources",
+    "WorkStatusMarker": "winter_fleet.hub.domain.chunk.status_marker",
+    "RenewalFailureReason": "winter_fleet.foundation.credential_renewal",
+    "RenewalResult": "winter_fleet.foundation.credential_renewal",
+    "SampleMissReason": "winter_fleet.foundation.subscription_miss",
+    "OperatorWindow": "winter_fleet.foundation.operator_window",
+    "WindowFault": "winter_fleet.foundation.operator_window",
+    "fault_message": "winter_fleet.foundation.operator_window",
+    "EgressState": "winter_fleet.foundation.egress_state",
+    "IdentityState": "winter_fleet.foundation.runner_identity_state",
+    "HostRegistrationState": "winter_fleet.foundation.host_registration_state",
+    "HostRunnerState": "winter_fleet.foundation.host_runner_state",
+    "HOST_TOKEN_VARIABLE": "winter_fleet.foundation.runner_token_names",
+    "runner_prefix": "winter_fleet.runner.route_paths",
+    "is_api_path": "winter_fleet.runner.route_paths",
+    "within_runner": "winter_fleet.runner.route_paths",
+    "RUNNER_ROUTE_PREFIX": "winter_fleet.runner.route_paths",
+    "RUNNERS_SEGMENT": "winter_fleet.runner.route_paths",
+    "OTLP_PATHS": "winter_fleet.runner.route_paths",
+    "PublicOrigins": "winter_fleet.runner.public_origins",
+    "RedactingExporter": "winter_fleet.foundation.platform_tracing.redaction",
+    "redacted": "winter_fleet.foundation.platform_tracing.redaction",
+    "EnabledReceivedTelemetryExport": "winter_fleet.runner.tracing.internal.received_pipeline",
+    "TenantState": "winter_fleet.foundation.tenants",
+    "TenantDeletionState": "winter_fleet.foundation.tenants",
+    "TENANT_NAME_MAX_LENGTH": "winter_fleet.foundation.tenants",
+    "TENANT_NAME_PATTERN": "winter_fleet.foundation.tenants",
+    "is_tenant_name": "winter_fleet.foundation.tenants",
+    "HUB_PERMISSIONS": "winter_fleet.hub.auth.permissions",
+    "permissions_for": "winter_fleet.hub.auth.permissions",
+    "Permission": "winter_fleet.auth_core",
+    "ROLE_PERMISSIONS": "winter_fleet.hub.auth.permissions",
+    "expand": "winter_fleet.hub.auth.permissions",
+    "PRE_CLAIM_STATUSES": "winter_fleet.hub.domain.chunk.model",
+    "CLI_ATTRIBUTES": "winter_fleet.runner.tracing.receiver",
+    "MEMBERSHIP_ROLES": "winter_fleet.hub.auth.memberships",
+    "HubEventKind": "winter_fleet.hub.domain.observability.hub_events",
+    "HUB_EVENT_SEVERITY": "winter_fleet.hub.domain.observability.hub_events",
+    "narrow_hub_event_kind": "winter_fleet.hub.domain.observability.hub_events",
+    "RESERVED_HUB_SOURCE_NAME": "winter_fleet.hub.domain.kernel.hub_source",
+    "KNOWN_WORK_SOURCE_PROVIDERS": "winter_fleet.hub.domain.config.work_sources",
+    "ROUTE_TOKEN_WARN": "winter_fleet.hub.domain.execution.auth.route",
+    "ROUTE_TOKEN_ENFORCE": "winter_fleet.hub.domain.execution.auth.route",
+    "PRODUCES_WARN": "winter_fleet.hub.domain.execution.auth.produces",
+    "PRODUCES_ENFORCE": "winter_fleet.hub.domain.execution.auth.produces",
+    "ENV_FORGE_URL": "winter_fleet.hub.domain.config.legacy_keys",
+    "ENV_FORGE_OWNER": "winter_fleet.hub.domain.config.legacy_keys",
+    "ENV_FORGE_BASE_BRANCH": "winter_fleet.hub.domain.config.legacy_keys",
+    "ENV_FORGE_TOKEN": "winter_fleet.hub.domain.config.legacy_keys",
+    "LEGACY_FORGE_VARIABLES": "winter_fleet.hub.domain.config.legacy_keys",
+    "WorkSourceConfig": "winter_fleet.hub.domain.config.legacy_keys",
+    "LegacyKeys": "winter_fleet.hub.domain.config.legacy_keys",
+    "EgressConfig": "winter_fleet.hub.domain.observability.egress.config",
+    "EGRESS_DATASETS": "winter_fleet.hub.domain.observability.egress.config",
+    "ChunkStatus": "winter_fleet.foundation.chunk_status",
+    "TERMINAL_STATUSES": "winter_fleet.foundation.chunk_status",
+    "ArtifactKind": "winter_fleet.foundation.artifacts",
+    "ArtifactScope": "winter_fleet.foundation.artifacts",
+    "Executor": "winter_fleet.foundation.node_steps",
+    "JudgedBy": "winter_fleet.foundation.node_steps",
+    "SessionMode": "winter_fleet.foundation.node_steps",
+    "LEASE_MINTED": "winter_fleet.foundation.fact_kinds",
+    "ESCALATION_RECORDED": "winter_fleet.foundation.fact_kinds",
+    "QUESTION_ASKED": "winter_fleet.foundation.fact_kinds",
+    "ANSWER_DELIVERED": "winter_fleet.foundation.fact_kinds",
+    "RUNNER_LOCALLY_PAUSED": "winter_fleet.foundation.fact_kinds",
+    "RUNNER_LOCALLY_RESUMED": "winter_fleet.foundation.fact_kinds",
+    "USAGE_RECORDED": "winter_fleet.foundation.fact_kinds",
+    "EVENT_RECORDED": "winter_fleet.foundation.fact_kinds",
+    "EXTERNAL_SUBSCRIPTION_USAGE_SAMPLED": "winter_fleet.foundation.fact_kinds",
+    "EXTERNAL_SUBSCRIPTION_USAGE_MISSED": "winter_fleet.foundation.fact_kinds",
+    "TIER_PREFIX": "winter_fleet.foundation.node_steps",
+    "ApplyOutcome": "winter_fleet.foundation.node_steps",
+    "ChunkChangeCause": "winter_fleet.foundation.hub_event_types",
+    "ActivityChunkChangeCause": "winter_fleet.foundation.hub_event_types",
+    "RunnerChangeKind": "winter_fleet.foundation.hub_event_types",
+    "LeaseChangeCause": "winter_fleet.foundation.runner_event_types",
+    "AskChangeCause": "winter_fleet.foundation.runner_event_types",
+    "EscalationChangeCause": "winter_fleet.foundation.runner_event_types",
+    "TakeoverChangeCause": "winter_fleet.foundation.runner_event_types",
+    "EnvironmentChangeCause": "winter_fleet.foundation.runner_event_types",
+    "TokenHash": "winter_fleet.foundation.tokens",
+    "EventLogKind": "winter_fleet.foundation.event_log",
+    "EventLogSeverity": "winter_fleet.foundation.event_log",
+    "EVENT_LOG_SEVERITY": "winter_fleet.foundation.event_log",
+    "RunMode": "winter_fleet.foundation.run_mode",
+    "PROVIDER_ANTHROPIC": "winter_fleet.runner.subscriptions.subscription_sampler",
+    "PROVIDER_OPENAI": "winter_fleet.runner.subscriptions.subscription_sampler",
+    "Coverage": "winter_fleet.foundation.completion_gates",
+    "ChecksGate": "winter_fleet.foundation.completion_gates",
+    "SpanEvent": "winter_fleet.foundation.trace_spans",
+    "FinishedSpan": "winter_fleet.foundation.trace_spans",
+    "SpanLink": "winter_fleet.foundation.trace_spans",
+    "SpanKind": "winter_fleet.foundation.trace_spans",
+    "SpanStatus": "winter_fleet.foundation.trace_spans",
+    "AttributeValue": "winter_fleet.foundation.trace_spans",
+    "Attributes": "winter_fleet.foundation.trace_spans",
+    "GENAI_SEMCONV_VERSION": "winter_fleet.foundation.trace_attributes",
+    "SHARED_ATTRIBUTES": "winter_fleet.foundation.trace_attributes",
+    "genai_usage": "winter_fleet.foundation.trace_attributes",
+    "service_name": "winter_fleet.foundation.trace_attributes",
+    "ITraceExporter": "winter_fleet.foundation.trace_export.exporter",
+    "TracingSettings": "winter_fleet.foundation.trace_export.settings",
+    "TracingState": "winter_fleet.foundation.trace_export.settings",
+    "endpoint_origin": "winter_fleet.foundation.trace_export.settings",
+    "OtlpTraceExporter": "winter_fleet.foundation.trace_export.internal.otlp",
+    "TracingConfig": "winter_fleet.foundation.trace_export.config",
+    "JumpReason": "winter_fleet.foundation.trace_export.cursor",
+    "CursorJump": "winter_fleet.foundation.trace_export.cursor",
+    "first_pass_jump": "winter_fleet.foundation.trace_export.cursor",
+    "lag_cap_jump": "winter_fleet.foundation.trace_export.cursor",
+    "SecretValue": "winter_fleet.foundation.secrets.value",
+    "SecretValueBlank": "winter_fleet.foundation.secrets.value",
+    "KeyGeneration": "winter_fleet.foundation.secrets.sealing",
+    "SealedValue": "winter_fleet.foundation.secrets.sealing",
+    "SealedSecret": "winter_fleet.foundation.secrets.sealing",
+    "Reseal": "winter_fleet.foundation.secrets.sealing",
+    "SecretUnreadable": "winter_fleet.foundation.secrets.sealing",
+    "SecretRotationConflict": "winter_fleet.foundation.secrets.sealing",
+    "ISecretCipher": "winter_fleet.foundation.secrets.sealing",
+    "ISealedSecretRepository": "winter_fleet.foundation.secrets.sealing",
+    "IResealSecretRepository": "winter_fleet.foundation.secrets.sealing",
+    "IKeyProvider": "winter_fleet.foundation.secrets.sealing",
+    "IRotatableKeyProvider": "winter_fleet.foundation.secrets.sealing",
+    "stale_seals": "winter_fleet.foundation.secrets.sealing",
+    "uncovered_key_ids": "winter_fleet.foundation.secrets.sealing",
+    "AesGcmSecretCipher": "winter_fleet.foundation.secrets.internal.aes_gcm",
+    "EnvKeyProvider": "winter_fleet.foundation.secrets.internal.env_keys",
+    "DirectoryKeyProvider": "winter_fleet.foundation.secrets.internal.directory_keys",
+    "KeyVariables": "winter_fleet.foundation.secrets.key_variables",
+    "RotationResult": "winter_fleet.foundation.secrets.rotation",
+    "BACKOFF_CAP": "winter_fleet.foundation.lane_retry",
+    "OutageLatch": "winter_fleet.foundation.lane_retry",
+    "WorkItemPriority": "winter_fleet.foundation.work_items",
+    "WorkItemClosure": "winter_fleet.foundation.work_items",
+    "MigrationMode": "winter_fleet.foundation.chunk_migration",
+    "GardenProposalOrigin": "winter_fleet.foundation.garden_proposals",
+    "GardenProposalClosureKind": "winter_fleet.foundation.garden_proposals",
+    "GardenProposalItemOutcome": "winter_fleet.foundation.garden_proposals",
+    "LeaseState": "winter_fleet.foundation.leases",
+    "TurnKind": "winter_fleet.foundation.transcripts",
+    "TranscriptUnavailable": "winter_fleet.foundation.transcripts",
+    "TranscriptProvenance": "winter_fleet.foundation.transcripts",
     # ``IProcessProbe`` is left out: the leases domain declares its own narrower protocol by that name.
-    "LinuxProcessProbe": "blizzard.runner.process.internal.linux_process_probe",
-    "HarnessTelemetryPlan": "blizzard.runner.harness.harness_telemetry_plan",
-    "HEARTBEAT_HOOK_COMMAND": "blizzard.runner.harness.worker_hooks",
-    "SESSION_END_HOOK_COMMAND": "blizzard.runner.harness.worker_hooks",
+    "LinuxProcessProbe": "winter_fleet.runner.process.internal.linux_process_probe",
+    "HarnessTelemetryPlan": "winter_fleet.runner.harness.harness_telemetry_plan",
+    "HEARTBEAT_HOOK_COMMAND": "winter_fleet.runner.harness.worker_hooks",
+    "SESSION_END_HOOK_COMMAND": "winter_fleet.runner.harness.worker_hooks",
 }
 
 
@@ -254,7 +254,7 @@ def _misrouted_moved_names(root: Path) -> list[str]:
                 home = _MOVED_HOMES.get(alias.name)
                 if home is None:
                     continue
-                misrouted = node.level > 0 or (node.module is not None and node.module.startswith("blizzard"))
+                misrouted = node.level > 0 or (node.module is not None and node.module.startswith("winter_fleet"))
                 if misrouted and node.module != home:
                     origin = f"{'.' * node.level}{node.module or ''}"
                     shown = path.relative_to(_REPO_ROOT) if path.is_relative_to(_REPO_ROOT) else path
@@ -270,10 +270,10 @@ def test_kernel_imports_no_non_kernel_blizzard_package() -> None:
 #: Kernel modules that stay shared despite one side reaching them, each with the reason — an entry the check no longer
 #: needs fails it (``bzh:shared-kernel``).
 _SINGLE_SIDE_KERNEL_ALLOWLIST: dict[str, str] = {
-    "blizzard.foundation.secrets.rotation": (
+    "winter_fleet.foundation.secrets.rotation": (
         "only the hub reaches it until the host rotates the key its runners' tokens are sealed under"
     ),
-    "blizzard.foundation.store.write_transaction": (
+    "winter_fleet.foundation.store.write_transaction": (
         "the write twin of read_transaction; only the runner reaches it until the hub's unit of work opens through it"
     ),
 }
@@ -299,7 +299,7 @@ def _reaching_sides(src_root: Path) -> tuple[dict[str, set[str]], dict[str, Path
     module passes on the tags of whatever imports it, a wire module adding ``wire``; a tool is no side. An import
     names the longest dotted prefix that is a module, so ``from pkg import name`` reaches ``pkg`` and
     ``from pkg import sub`` reaches ``pkg.sub``, never both."""
-    files = {_module_name(path, src_root): path for path in _production_files(src_root / "blizzard")}
+    files = {_module_name(path, src_root): path for path in _production_files(src_root / "winter_fleet")}
     imports: dict[str, set[str]] = {name: set() for name in files}
     for name, path in files.items():
         for _, bound in _import_statements(path, src_root):
@@ -310,19 +310,19 @@ def _reaching_sides(src_root: Path) -> tuple[dict[str, set[str]], dict[str, Path
                 if reached is not None and reached != name:
                     imports[name].add(reached)
     tags: dict[str, set[str]] = {name: set() for name in files}
-    fixed = {"blizzard.hub": "hub", "blizzard.runner": "runner"}
+    fixed = {"winter_fleet.hub": "hub", "winter_fleet.runner": "runner"}
     for name in files:
         for prefix, side in fixed.items():
             if name == prefix or name.startswith(f"{prefix}."):
                 tags[name].add(side)
-        if name.startswith("blizzard.wire"):
+        if name.startswith("winter_fleet.wire"):
             tags[name].add("wire")
     passes_on = {n for n in files if n.split(".")[1:2] in (["wire"], ["foundation"], ["auth_core"], ["cli"])}
     changed = True
     while changed:
         changed = False
         for name, reached in imports.items():
-            if name.startswith("blizzard.tools"):
+            if name.startswith("winter_fleet.tools"):
                 continue
             for target in reached:
                 if target in passes_on and not tags[name] <= tags[target]:
@@ -339,7 +339,7 @@ def _single_side_kernel_modules(src_root: Path, allowlist: Mapping[str, str]) ->
     judged = [
         name
         for name, path in files.items()
-        if name.split(".")[:2] in (["blizzard", "foundation"], ["blizzard", "auth_core"])
+        if name.split(".")[:2] in (["winter_fleet", "foundation"], ["winter_fleet", "auth_core"])
         and "internal" not in name.split(".")
         and not _defines_nothing(ast.parse(path.read_text(), filename=str(path)))
     ]
@@ -373,7 +373,7 @@ def _plant_kernel(tmp_path: Path, files: Mapping[str, str]) -> Path:
     ``__init__.py``."""
     root = tmp_path / "src"
     for rel, text in files.items():
-        path = root / "blizzard" / rel
+        path = root / "winter_fleet" / rel
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text)
     for package in {p for path in root.rglob("*.py") for p in path.parents if p != root.parent and root in p.parents}:
@@ -381,7 +381,7 @@ def _plant_kernel(tmp_path: Path, files: Mapping[str, str]) -> Path:
     return root
 
 
-_SHARED = "from blizzard.foundation import shared\n"
+_SHARED = "from winter_fleet.foundation import shared\n"
 
 
 @pytest.mark.parametrize(
@@ -394,8 +394,8 @@ _SHARED = "from blizzard.foundation import shared\n"
         pytest.param({"wire/w.py": _SHARED, "foundation/shared.py": "X = 1\n"}, 0, id="wire-reached"),
         pytest.param(
             {
-                "wire/w.py": "from blizzard.foundation import mid\n",
-                "foundation/mid.py": "from blizzard.foundation import shared\n",
+                "wire/w.py": "from winter_fleet.foundation import mid\n",
+                "foundation/mid.py": "from winter_fleet.foundation import shared\n",
                 "foundation/shared.py": "X = 1\n",
             },
             0,
@@ -403,8 +403,8 @@ _SHARED = "from blizzard.foundation import shared\n"
         ),
         pytest.param(
             {
-                "hub/h.py": "from blizzard.cli import drive\n",
-                "runner/r.py": "from blizzard.cli import drive\n",
+                "hub/h.py": "from winter_fleet.cli import drive\n",
+                "runner/r.py": "from winter_fleet.cli import drive\n",
                 "cli/drive.py": _SHARED,
                 "foundation/shared.py": "X = 1\n",
             },
@@ -413,7 +413,7 @@ _SHARED = "from blizzard.foundation import shared\n"
         ),
         pytest.param(
             {
-                "hub/h.py": "from blizzard.cli import drive\n",
+                "hub/h.py": "from winter_fleet.cli import drive\n",
                 "cli/drive.py": _SHARED,
                 "foundation/shared.py": "X = 1\n",
             },
@@ -425,7 +425,7 @@ _SHARED = "from blizzard.foundation import shared\n"
         ),
         pytest.param({"tools/t.py": _SHARED, "foundation/shared.py": "X = 1\n"}, 1, id="reached-only-by-a-tool"),
         pytest.param(
-            {"hub/a.py": "from blizzard.foundation import shared\n", "foundation/shared.py": "X = 1\n"},
+            {"hub/a.py": "from winter_fleet.foundation import shared\n", "foundation/shared.py": "X = 1\n"},
             1,
             id="a-symbol-import-names-the-module-not-its-package",
         ),
@@ -435,7 +435,7 @@ _SHARED = "from blizzard.foundation import shared\n"
             id="an-internal-module-is-not-judged",
         ),
         pytest.param(
-            {"hub/a.py": "from blizzard.foundation.pkg import sub\n", "foundation/pkg/sub.py": "Z = 1\n"},
+            {"hub/a.py": "from winter_fleet.foundation.pkg import sub\n", "foundation/pkg/sub.py": "Z = 1\n"},
             1,
             id="a-docstring-only-package-init-is-not-judged",
         ),
@@ -451,26 +451,26 @@ def test_the_single_side_check_judges_each_planted_module(
 def test_the_single_side_check_fails_a_stale_allowlist_entry(tmp_path: Path) -> None:
     shared = {"hub/a.py": _SHARED, "runner/b.py": _SHARED, "foundation/shared.py": "X = 1\n"}
     root = _plant_kernel(tmp_path, shared)
-    assert _single_side_kernel_modules(root, {"blizzard.foundation.shared": "no longer one-sided"}) == [
-        "blizzard.foundation.shared is on the allowlist but is shared — drop the entry"
+    assert _single_side_kernel_modules(root, {"winter_fleet.foundation.shared": "no longer one-sided"}) == [
+        "winter_fleet.foundation.shared is on the allowlist but is shared — drop the entry"
     ]
-    assert _single_side_kernel_modules(root, {"blizzard.foundation.gone": "deleted"}) == [
-        "blizzard.foundation.gone is on the allowlist but is no judged kernel module"
+    assert _single_side_kernel_modules(root, {"winter_fleet.foundation.gone": "deleted"}) == [
+        "winter_fleet.foundation.gone is on the allowlist but is no judged kernel module"
     ]
 
 
 def test_the_single_side_check_admits_an_allowlisted_one_sided_module(tmp_path: Path) -> None:
     root = _plant_kernel(tmp_path, {"hub/a.py": _SHARED, "foundation/shared.py": "X = 1\n"})
-    assert _single_side_kernel_modules(root, {"blizzard.foundation.shared": "kept low on purpose"}) == []
+    assert _single_side_kernel_modules(root, {"winter_fleet.foundation.shared": "kept low on purpose"}) == []
 
 
 def test_hub_does_not_import_runner() -> None:
-    violations = _violations(_HUB_DIR, ("blizzard.runner",))
+    violations = _violations(_HUB_DIR, ("winter_fleet.runner",))
     assert not violations, f"B — hub must not import the runner: {violations}"
 
 
 def test_runner_does_not_import_hub() -> None:
-    violations = _violations(_RUNNER_DIR, ("blizzard.hub",))
+    violations = _violations(_RUNNER_DIR, ("winter_fleet.hub",))
     assert not violations, f"C — the runner must not import the hub: {violations}"
 
 
@@ -480,7 +480,7 @@ def test_runner_hub_client_port_does_not_import_wire() -> None:
         f"{path.relative_to(_REPO_ROOT)}:{line} imports {'.'.join(name)}"
         for line, names in _import_statements(path, _SRC_DIR.parent)
         for name in names
-        if name[:2] == ["blizzard", "wire"]
+        if name[:2] == ["winter_fleet", "wire"]
     ]
     assert not violations, f"runner hub client port must not import wire: {violations}"
 
@@ -510,17 +510,17 @@ def test_kernel_loads_no_non_kernel_blizzard_module_transitively() -> None:
 
 def test_neither_daemon_root_loads_the_other_daemon() -> None:
     """B and C, transitively: no composition root drags in the other daemon through the kernel."""
-    hub_roots = ["blizzard.hub.app", "blizzard.hub.composition"]
-    runner_roots = ["blizzard.runner.app", "blizzard.runner.composition", "blizzard.runner.loop_wiring"]
+    hub_roots = ["winter_fleet.hub.app", "winter_fleet.hub.composition"]
+    runner_roots = ["winter_fleet.runner.app", "winter_fleet.runner.composition", "winter_fleet.runner.loop_wiring"]
     leaks = [
         f"{root} loads {m}"
         for root in hub_roots
-        for m in _loaded_non_kernel(_loaded_after_importing(root), ("blizzard.runner",))
+        for m in _loaded_non_kernel(_loaded_after_importing(root), ("winter_fleet.runner",))
     ]
     leaks += [
         f"{root} loads {m}"
         for root in runner_roots
-        for m in _loaded_non_kernel(_loaded_after_importing(root), ("blizzard.hub",))
+        for m in _loaded_non_kernel(_loaded_after_importing(root), ("winter_fleet.hub",))
     ]
     assert not leaks, f"B/C — a daemon root loaded the other daemon: {leaks}"
 
@@ -528,11 +528,11 @@ def test_neither_daemon_root_loads_the_other_daemon() -> None:
 @pytest.mark.parametrize(
     ("text", "misrouted"),
     [
-        ("from blizzard.runner.subscriptions.credential_renewer import RenewalFailureReason\n", True),
-        ("from blizzard.runner.subscriptions.subscription_sampler import SampleMissReason\n", True),
-        ("from blizzard.runner.subscriptions.credential_renewer import RenewalResult\n", True),
-        ("from blizzard.foundation.credential_renewal import RenewalFailureReason, RenewalResult\n", False),
-        ("from blizzard.foundation.subscription_miss import SampleMissReason\n", False),
+        ("from winter_fleet.runner.subscriptions.credential_renewer import RenewalFailureReason\n", True),
+        ("from winter_fleet.runner.subscriptions.subscription_sampler import SampleMissReason\n", True),
+        ("from winter_fleet.runner.subscriptions.credential_renewer import RenewalResult\n", True),
+        ("from winter_fleet.foundation.credential_renewal import RenewalFailureReason, RenewalResult\n", False),
+        ("from winter_fleet.foundation.subscription_miss import SampleMissReason\n", False),
     ],
 )
 def test_moved_vocabulary_check_fails_a_runner_module_reexporting_a_kernel_name(
@@ -575,7 +575,7 @@ def _daemon_named_strings(root: Path, forbidden_prefixes: tuple[str, ...]) -> li
 def test_foundation_names_neither_daemon_in_a_string_literal() -> None:
     """A-C only see imports; a module path threaded as a string is invisible to them,
     so this walker catches a daemon named by string inside foundation."""
-    violations = _daemon_named_strings(_FOUNDATION_DIR, ("blizzard.hub.", "blizzard.runner."))
+    violations = _daemon_named_strings(_FOUNDATION_DIR, ("winter_fleet.hub.", "winter_fleet.runner."))
     assert not violations, f"N — foundation must not name either daemon, even as a string: {violations}"
 
 
@@ -601,7 +601,7 @@ def test_hub_acquires_no_connection_outside_the_store_seam() -> None:
     assert not violations, f"E — hub/ must route every connection through HubStoreConnections: {violations}"
 
 
-_TENANT_GUARD_MODULE = "blizzard.hub.store.tenant_guard"
+_TENANT_GUARD_MODULE = "winter_fleet.hub.store.tenant_guard"
 _HUB_SCOPED_NAMES = frozenset({"HUB_SCOPED_OPTION", "blizzard_hub_scoped"})
 
 
@@ -675,7 +675,7 @@ def test_the_tenant_seam_is_reached_only_through_its_own_doors() -> None:
 
 
 def _plant_tenant_seam(tmp_path: Path, rel: str, text: str) -> list[str]:
-    src = tmp_path / "blizzard"
+    src = tmp_path / "winter_fleet"
     (src / rel).parent.mkdir(parents=True, exist_ok=True)
     (src / rel).write_text(text)
     return _tenant_seam_breaches(src)
@@ -684,20 +684,20 @@ def _plant_tenant_seam(tmp_path: Path, rel: str, text: str) -> list[str]:
 @pytest.mark.parametrize(
     ("rel", "text"),
     [
-        ("hub/domain/x.py", "from blizzard.hub.store.tenant_guard import install_tenant_guard\n"),
-        ("hub/domain/x.py", "import blizzard.hub.store.tenant_guard\n"),
-        ("hub/domain/x.py", "from blizzard.hub.store import tenant_guard\n"),
+        ("hub/domain/x.py", "from winter_fleet.hub.store.tenant_guard import install_tenant_guard\n"),
+        ("hub/domain/x.py", "import winter_fleet.hub.store.tenant_guard\n"),
+        ("hub/domain/x.py", "from winter_fleet.hub.store import tenant_guard\n"),
         ("hub/app.py", "from .store.tenant_guard import install_tenant_guard\n"),
-        ("hub/cli/runtime.py", "import blizzard.hub.store.tenant_guard as guard\n"),
-        ("hub/domain/x.py", "from blizzard.hub.tenancy import HUB_SCOPED_OPTION\n"),
-        ("hub/api/x.py", "import blizzard.hub.tenancy as t\nOPTIONS = {t.HUB_SCOPED_OPTION: True}\n"),
+        ("hub/cli/runtime.py", "import winter_fleet.hub.store.tenant_guard as guard\n"),
+        ("hub/domain/x.py", "from winter_fleet.hub.tenancy import HUB_SCOPED_OPTION\n"),
+        ("hub/api/x.py", "import winter_fleet.hub.tenancy as t\nOPTIONS = {t.HUB_SCOPED_OPTION: True}\n"),
         ("hub/api/x.py", 'OPTIONS = {"blizzard_hub_scoped": True}\n'),
         ("hub/domain/x.py", "conn = ScopedConnections(engine, errors, scope)\n"),
         ("hub/composition.py", "conn = scoped.ScopedConnections(engine, errors, scope)\n"),
         ("hub/api/x.py", "with conns.read(op) as c:\n    c = c.execution_options(blizzard_hub_scoped=True)\n"),
-        ("hub/store/internal/chunks_store.py", "from blizzard.hub.tenancy import HUB_SCOPED_OPTION\n"),
+        ("hub/store/internal/chunks_store.py", "from winter_fleet.hub.tenancy import HUB_SCOPED_OPTION\n"),
         ("hub/store/internal/chunks_store.py", "OPTIONS = {tenancy.HUB_SCOPED_OPTION: True}\n"),
-        ("hub/store/scoped.py", "from blizzard.hub.tenancy import HUB_SCOPED_OPTION\n"),
+        ("hub/store/scoped.py", "from winter_fleet.hub.tenancy import HUB_SCOPED_OPTION\n"),
         ("hub/store/errors.py", 'conn.execution_options(**{"blizzard_hub_scoped": True})\n'),
     ],
 )
@@ -710,12 +710,12 @@ def test_tenant_seam_check_catches_every_breach(tmp_path: Path, rel: str, text: 
     [
         ("hub/composition.py", "from .store.tenant_guard import install_tenant_guard\n"),
         ("hub/store/scoped.py", "ScopedConnections(e, r, s)\n"),
-        ("hub/store/internal/x.py", "from blizzard.hub.store.tenant_guard import install_tenant_guard\n"),
-        ("hub/store/internal/hub_scoped_reads.py", "from blizzard.hub.tenancy import HUB_SCOPED_OPTION\n"),
-        ("hub/store/tenant_guard.py", "from blizzard.hub.tenancy import HUB_SCOPED_OPTION\n"),
-        ("hub/store/migrations/versions/x.py", "from blizzard.hub.tenancy import HUB_SCOPED_OPTION\n"),
+        ("hub/store/internal/x.py", "from winter_fleet.hub.store.tenant_guard import install_tenant_guard\n"),
+        ("hub/store/internal/hub_scoped_reads.py", "from winter_fleet.hub.tenancy import HUB_SCOPED_OPTION\n"),
+        ("hub/store/tenant_guard.py", "from winter_fleet.hub.tenancy import HUB_SCOPED_OPTION\n"),
+        ("hub/store/migrations/versions/x.py", "from winter_fleet.hub.tenancy import HUB_SCOPED_OPTION\n"),
         ("hub/tenancy.py", 'HUB_SCOPED_OPTION = "blizzard_hub_scoped"\n'),
-        ("hub/store/internal/invariants.py", "from blizzard.hub.tenancy import HUB_SCOPED_OPTION\n"),
+        ("hub/store/internal/invariants.py", "from winter_fleet.hub.tenancy import HUB_SCOPED_OPTION\n"),
         ("hub/domain/x.py", "connections = core.connections.scoped(scope)\n"),
     ],
 )
@@ -756,14 +756,17 @@ def test_the_hub_scoped_seam_is_taken_whole() -> None:
 @pytest.mark.parametrize(
     ("text", "taken_apart"),
     [
-        ("from blizzard.hub.store.internal.hub_scoped_reads import HubScopedReads, TenantStateReads\n", True),
+        ("from winter_fleet.hub.store.internal.hub_scoped_reads import HubScopedReads, TenantStateReads\n", True),
         ("from .store.internal.hub_scoped_reads import hub_scoped_read\n", True),
-        ("from blizzard.hub.store.internal import hub_scoped_reads\n", True),
-        ("from blizzard.hub.store.internal.hub_scoped_reads import HubScopedReads, build_hub_scoped_reads\n", False),
+        ("from winter_fleet.hub.store.internal import hub_scoped_reads\n", True),
+        (
+            "from winter_fleet.hub.store.internal.hub_scoped_reads import HubScopedReads, build_hub_scoped_reads\n",
+            False,
+        ),
     ],
 )
 def test_hub_scoped_seam_check_refuses_a_member_taken_apart(tmp_path: Path, text: str, taken_apart: bool) -> None:
-    src = tmp_path / "blizzard"
+    src = tmp_path / "winter_fleet"
     (src / "hub").mkdir(parents=True)
     (src / "hub" / "composition.py").write_text(text)
 
@@ -855,7 +858,7 @@ def _host_store_breaches(src_root: Path) -> list[str]:
 
 def _runner_seam_breaches(src_root: Path) -> list[str]:
     """Each place under ``src_root`` that names the runner-scoped exemption outside its own holders: the seam that
-    declares it (``src/blizzard/runner/store/scoped.py``), the guard (``src/blizzard/runner/store/runner_guard.py``), ``HostStores``' exempt
+    declares it (``src/winter_fleet/runner/store/scoped.py``), the guard (``src/winter_fleet/runner/store/runner_guard.py``), ``HostStores``' exempt
     members' modules, and runner migrations — mirroring :func:`_tenant_seam_breaches`."""
     store = src_root / "runner" / "store"
     holders = {store / "scoped.py", store / "runner_guard.py"} | {
@@ -895,7 +898,7 @@ _PLANTED_SCHEMA = (
 
 
 def _plant_host_store(tmp_path: Path, rel: str, text: str) -> list[str]:
-    src = tmp_path / "blizzard"
+    src = tmp_path / "winter_fleet"
     (src / "runner" / "store").mkdir(parents=True)
     (src / "runner" / "store" / "schema.py").write_text(_PLANTED_SCHEMA)
     (src / rel).parent.mkdir(parents=True, exist_ok=True)
@@ -906,24 +909,27 @@ def _plant_host_store(tmp_path: Path, rel: str, text: str) -> list[str]:
 @pytest.mark.parametrize(
     ("rel", "text"),
     [
-        ("runner/store/internal/pause_store.py", "from blizzard.runner.store.schema import daemon_liveness\n"),
+        ("runner/store/internal/pause_store.py", "from winter_fleet.runner.store.schema import daemon_liveness\n"),
         ("runner/store/internal/usage_store.py", "rows = schema.external_usage_samples.select()\n"),
-        ("runner/store/internal/host_daemon_liveness_store.py", "from blizzard.runner.store.schema import leases\n"),
+        (
+            "runner/store/internal/host_daemon_liveness_store.py",
+            "from winter_fleet.runner.store.schema import leases\n",
+        ),
         (
             "runner/store/internal/host_external_usage_store.py",
             "def prune_external_usage_samples(self):\n    return outbound_buffer.delete()\n",
         ),
-        ("tools/invariants.py", "from blizzard.runner.store.scoped import RUNNER_UNSCOPED_OPTION\n"),
+        ("tools/invariants.py", "from winter_fleet.runner.store.scoped import RUNNER_UNSCOPED_OPTION\n"),
         ("runner/store/internal/pause_store.py", 'OPTIONS = {"blizzard_runner_unscoped": True}\n'),
         (
             "runner/store/internal/identity_store.py",
-            "from blizzard.runner.store.internal.host_runner_audit import RunnerAudit\n",
+            "from winter_fleet.runner.store.internal.host_runner_audit import RunnerAudit\n",
         ),
         (
             "runner/store/internal/host_daemon_liveness_store.py",
             "conn.execution_options(**{RUNNER_UNSCOPED_OPTION: 1})\n",
         ),
-        ("runner/composition.py", "from blizzard.runner.store.scoped import RUNNER_UNSCOPED_OPTION\n"),
+        ("runner/composition.py", "from winter_fleet.runner.store.scoped import RUNNER_UNSCOPED_OPTION\n"),
     ],
 )
 def test_host_store_check_catches_every_breach(tmp_path: Path, rel: str, text: str) -> None:
@@ -933,32 +939,35 @@ def test_host_store_check_catches_every_breach(tmp_path: Path, rel: str, text: s
 @pytest.mark.parametrize(
     ("rel", "text"),
     [
-        ("runner/store/internal/pause_store.py", "from blizzard.runner.store.schema import leases\n"),
+        ("runner/store/internal/pause_store.py", "from winter_fleet.runner.store.schema import leases\n"),
         ("runner/store/internal/host_daemon_liveness_store.py", "rows = daemon_liveness.select()\n"),
         (
             "runner/store/internal/host_external_usage_store.py",
-            "from blizzard.runner.store.schema import outbound_buffer\n"
+            "from winter_fleet.runner.store.schema import outbound_buffer\n"
             "def record_external_usage_attempt(self):\n    return outbound_buffer.insert()\n",
         ),
         ("runner/store/internal/host_runner_audit.py", "OPTIONS = {RUNNER_UNSCOPED_OPTION: True}\nleases\n"),
         (
             "runner/store/internal/host_runner_audit.py",
-            "from blizzard.runner.store.scoped import RUNNER_UNSCOPED_OPTION\n",
+            "from winter_fleet.runner.store.scoped import RUNNER_UNSCOPED_OPTION\n",
         ),
-        ("runner/store/runner_guard.py", "from blizzard.runner.store.scoped import RUNNER_UNSCOPED_OPTION\n"),
+        ("runner/store/runner_guard.py", "from winter_fleet.runner.store.scoped import RUNNER_UNSCOPED_OPTION\n"),
         ("runner/store/scoped.py", 'RUNNER_UNSCOPED_OPTION = "blizzard_runner_unscoped"\n'),
-        ("runner/store/migrations/versions/x.py", "from blizzard.runner.store.scoped import RUNNER_UNSCOPED_OPTION\n"),
+        (
+            "runner/store/migrations/versions/x.py",
+            "from winter_fleet.runner.store.scoped import RUNNER_UNSCOPED_OPTION\n",
+        ),
     ],
 )
 def test_host_store_check_admits_its_own_doors(tmp_path: Path, rel: str, text: str) -> None:
     assert _plant_host_store(tmp_path, rel, text) == []
 
 
-_HOST_ADAPTER_PREFIX = "blizzard.runner.store.internal.host_"
+_HOST_ADAPTER_PREFIX = "winter_fleet.runner.store.internal.host_"
 
 
 def _host_construction_breaches(src_root: Path) -> list[str]:
-    """Each place ``src/blizzard/runner/store/wiring.py`` builds a host adapter around ``HostStores``: a class of a
+    """Each place ``src/winter_fleet/runner/store/wiring.py`` builds a host adapter around ``HostStores``: a class of a
     ``store/internal/host_*`` module constructed outside ``host_stores`` and the registered provider of that one class
     (the one annotated to return it), or ``build_runner_audit``, itself such a provider, called outside
     ``host_stores``."""
@@ -1003,13 +1012,13 @@ def test_the_store_wiring_takes_host_members_from_the_host_stores() -> None:
 
 
 _PLANTED_HOST_IMPORTS = (
-    "from blizzard.runner.store.internal.host_hosted_runner_store import HostHostedRunnerStore\n"
-    "from blizzard.runner.store.internal import host_hub_token_store\n"
+    "from winter_fleet.runner.store.internal.host_hosted_runner_store import HostHostedRunnerStore\n"
+    "from winter_fleet.runner.store.internal import host_hub_token_store\n"
 )
 
 
 def _plant_store_wiring(tmp_path: Path, text: str) -> list[str]:
-    src = tmp_path / "blizzard"
+    src = tmp_path / "winter_fleet"
     (src / "runner" / "store").mkdir(parents=True)
     (src / "runner" / "store" / "wiring.py").write_text(_PLANTED_HOST_IMPORTS + text)
     return _host_construction_breaches(src)
@@ -1058,7 +1067,7 @@ def _sibling_adapter_breaches(src_root: Path, admitted: frozenset[tuple[str, str
     ``admitted``'s pairs; and each admitted pair no longer imported, so the list holds only live exceptions. A shared
     helper module (one not named ``*_store``) is not an adapter, so importing it is no breach."""
     internal = src_root / "runner" / "store" / "internal"
-    prefix = "blizzard.runner.store.internal."
+    prefix = "winter_fleet.runner.store.internal."
     seen: set[tuple[str, str]] = set()
     breaches: list[str] = []
     for path in sorted(internal.glob("*_store.py")) if internal.is_dir() else []:
@@ -1086,14 +1095,14 @@ def test_runner_store_adapters_do_not_import_one_another() -> None:
 
 
 def _plant_adapter(tmp_path: Path, name: str, text: str) -> Path:
-    src = tmp_path / "blizzard"
+    src = tmp_path / "winter_fleet"
     internal = src / "runner" / "store" / "internal"
     internal.mkdir(parents=True, exist_ok=True)
     (internal / name).write_text(text)
     return src
 
 
-_SIBLING_IMPORT = "from blizzard.runner.store.internal.host_hosted_runner_store import host_locked\n"
+_SIBLING_IMPORT = "from winter_fleet.runner.store.internal.host_hosted_runner_store import host_locked\n"
 
 
 def test_the_sibling_adapter_check_catches_an_adapter_importing_another(tmp_path: Path) -> None:
@@ -1103,7 +1112,7 @@ def test_the_sibling_adapter_check_catches_an_adapter_importing_another(tmp_path
 
 def test_the_sibling_adapter_check_admits_a_shared_helper_and_a_declared_pair(tmp_path: Path) -> None:
     src = _plant_adapter(
-        tmp_path, "host_ingest_store.py", "from blizzard.runner.store.internal.row_transfer import remapped\n"
+        tmp_path, "host_ingest_store.py", "from winter_fleet.runner.store.internal.row_transfer import remapped\n"
     )
     assert _sibling_adapter_breaches(src, frozenset()) == []
     _plant_adapter(tmp_path, "identity_store.py", _SIBLING_IMPORT)
@@ -1124,7 +1133,7 @@ _OWNED_OUTBOX_TABLES = frozenset({"outbound_buffer", "transcript_outbound_buffer
 _SQLALCHEMY_RECEIVERS = frozenset({"sa", "sqlalchemy"})
 _MAYBE_SET_UPDATE = "update?"
 
-#: ``(module, function)`` pairs under ``src/blizzard/runner/store/internal/`` whose writes the owner guard does not
+#: ``(module, function)`` pairs under ``src/winter_fleet/runner/store/internal/`` whose writes the owner guard does not
 #: judge: the seam's own helpers, which write the table their caller names; the lock-row writer; and the declared bulk
 #: exception of ``decision:runner-transactions/bulk-transfer-exception`` — the transfer copy, the removal, and the host
 #: merge the copy reaches, with the private writers it calls; and the own-area writers handed their table at run time
@@ -1250,7 +1259,7 @@ def _table_aliases(tree: ast.Module, owners: Mapping[str, str]) -> dict[str, str
 
 def _table_owner_breaches(src_root: Path, admitted: frozenset[tuple[str, str]]) -> list[str]:
     """Each write under ``src_root``'s ``runner/store/internal/`` to a table its module's ``AREA`` does not own, read
-    against ``src/blizzard/runner/store/schema.py``'s ``info["owner"]``: a builder's target, or the table a seam helper
+    against ``src/winter_fleet/runner/store/schema.py``'s ``info["owner"]``: a builder's target, or the table a seam helper
     is handed, attributed to the calling module. An outbox table handed to an outbox seam helper is admitted from any area. A write whose target
     the scan cannot resolve to a schema table is a breach unless its ``(module, function)`` is in ``admitted``, whose
     every write is left unjudged; and each admitted entry that no longer writes is itself a breach."""
@@ -1312,7 +1321,7 @@ def _annotation_names(annotation: ast.expr) -> set[str]:
 def _repository_port_breaches(src_root: Path) -> list[str]:
     """Each ``__init__`` parameter of an adapter module under ``src_root``'s ``runner/store/internal/`` annotated with
     a ``Protocol`` declared under ``runner/`` — an adapter handed another repository's port.
-    ``src/blizzard/runner/store/internal/transactions.py`` opens the units rather than adapting a repository, so it is
+    ``src/winter_fleet/runner/store/internal/transactions.py`` opens the units rather than adapting a repository, so it is
     not judged; a foundation protocol (``IClock``) is not a runner one."""
     internal = src_root / "runner" / "store" / "internal"
     protocols = _runner_protocols(src_root)
@@ -1411,7 +1420,7 @@ def test_runner_has_no_handle_or_locked_twin() -> None:
 
 
 def _plant_runner_store(tmp_path: Path, files: Mapping[str, str]) -> Path:
-    src = tmp_path / "blizzard"
+    src = tmp_path / "winter_fleet"
     (src / "runner" / "store").mkdir(parents=True, exist_ok=True)
     (src / "runner" / "store" / "schema.py").write_text(_PLANTED_OWNED_SCHEMA)
     for rel, text in files.items():
@@ -1425,7 +1434,7 @@ _PLANTED_OWNED_SCHEMA = (
     'requeues = Table("requeues", metadata, info={"scope": "runner", "owner": "requeues"})\n'
     'outbound_buffer = Table("outbound_buffer", metadata, info={"scope": "runner", "owner": "outbound"})\n'
 )
-_REQUEUE_AREA = 'from blizzard.runner.store.schema import leases, requeues\nAREA = "requeues"\n'
+_REQUEUE_AREA = 'from winter_fleet.runner.store.schema import leases, requeues\nAREA = "requeues"\n'
 _REQUEUE_MODULE = "runner/store/internal/requeue_store.py"
 
 
@@ -1440,7 +1449,7 @@ _REQUEUE_MODULE = "runner/store/internal/requeue_store.py"
         "def f(self, c):\n    c.execute(self._dest.insert(leases))\n",
         "def f(self, c):\n    st.update(leases)\n",
         "from sqlalchemy import delete\ndef f(c):\n    c.execute(delete(leases))\n",
-        "from blizzard.runner.store.schema import leases as ls\ndef f(self, c):\n    c.execute(self._store.insert(ls))\n",
+        "from winter_fleet.runner.store.schema import leases as ls\ndef f(self, c):\n    c.execute(self._store.insert(ls))\n",
         "def f(self, c):\n    events = leases\n    c.execute(self._store.delete(events))\n",
         "def f(self, c):\n    insert_fact_row(self._store, c, leases, lease_id='l')\n",
         "def f(self, c):\n    replace_keyed_row(self._store, c, table=leases, key='k')\n",
@@ -1591,7 +1600,7 @@ def test_the_port_check_admits_foundation_ports_methods_the_unit_seam_and_the_do
 @pytest.mark.parametrize(
     ("rel", "text"),
     [
-        ("runner/hosting/admission.py", "from blizzard.runner.store.handles import AdmissionHandle\n"),
+        ("runner/hosting/admission.py", "from winter_fleet.runner.store.handles import AdmissionHandle\n"),
         ("runner/lifecycle/drain.py", "def f(unit):\n    return unit_conn(unit)\n"),
         ("runner/settings/apply.py", "class HostSettingsApplyStore:\n    pass\n"),
         ("runner/lifecycle/lease.py", "def f(x):\n    return x.handle_of\n"),
@@ -1641,7 +1650,7 @@ def _insert_breaches(
     src_root: Path, tables: frozenset[str], raw_insert: re.Pattern[str], what: str, *, exempt: tuple[Path, ...] = ()
 ) -> list[str]:
     """Each place under ``src_root`` (a ``blizzard`` package root) that inserts into one of ``tables`` other than
-    through the seam in ``src/blizzard/runner/store/internal/base.py``: an insert builder (``insert``, ``insert_rows``,
+    through the seam in ``src/winter_fleet/runner/store/internal/base.py``: an insert builder (``insert``, ``insert_rows``,
     ``insert_from_select``, called on a store, on ``sqlalchemy``, or on the table itself) given one, under any name it
     was imported as, or raw ``INSERT INTO`` text matching ``raw_insert``. Runner migrations write the tables as they
     were and are not judged, nor is anything under an ``exempt`` root."""
@@ -1678,7 +1687,7 @@ def _fact_insert_breaches(src_root: Path) -> list[str]:
 
 
 def test_every_outbox_row_is_inserted_through_the_seam() -> None:
-    """Every outbox ``seq`` comes from the runner's durable counter (``src/blizzard/runner/store/internal/base.py``'s
+    """Every outbox ``seq`` comes from the runner's durable counter (``src/winter_fleet/runner/store/internal/base.py``'s
     ``insert_outbox_rows``), advanced in the transaction that writes the rows: an adapter that inserts into
     ``outbound_buffer`` or ``transcript_outbound_buffer`` any other way would mint a ``seq`` the counter never saw."""
     breaches = _outbox_insert_breaches(_SRC_DIR)
@@ -1687,7 +1696,7 @@ def test_every_outbox_row_is_inserted_through_the_seam() -> None:
 
 def test_every_sequenced_fact_row_is_inserted_through_the_seam() -> None:
     """Every ``seq`` on a bind, release, park, resume, requeue or lease comes from the runner's durable fact counter
-    (``src/blizzard/runner/store/internal/base.py``'s ``insert_fact_row``), advanced in the transaction that writes the
+    (``src/winter_fleet/runner/store/internal/base.py``'s ``insert_fact_row``), advanced in the transaction that writes the
     row: an adapter that inserts into one of them any other way writes a row no closure can order."""
     breaches = _fact_insert_breaches(_SRC_DIR)
     assert not breaches, f"fact inserts — a row written around its counter: {breaches}"
@@ -1699,8 +1708,8 @@ _DIALECT_OPTION_ALLOWLIST = {"in_flight_elicitations", "host_outbound_buffer"}
 
 
 def _tables_with_dialect_options() -> set[str]:
-    from blizzard.hub.store.schema import metadata as hub_metadata
-    from blizzard.runner.store.schema import metadata as runner_metadata
+    from winter_fleet.hub.store.schema import metadata as hub_metadata
+    from winter_fleet.runner.store.schema import metadata as runner_metadata
 
     return {
         table.name for metadata in (runner_metadata, hub_metadata) for table in metadata.tables.values() if table.kwargs
@@ -1718,7 +1727,7 @@ def test_dialect_table_options_are_all_admitted() -> None:
 
 
 def _plant_outbox_insert(tmp_path: Path, rel: str, text: str) -> list[str]:
-    src = tmp_path / "blizzard"
+    src = tmp_path / "winter_fleet"
     (src / rel).parent.mkdir(parents=True, exist_ok=True)
     (src / rel).write_text(text)
     return _outbox_insert_breaches(src)
@@ -1738,7 +1747,7 @@ def _plant_outbox_insert(tmp_path: Path, rel: str, text: str) -> list[str]:
         ("runner/store/internal/usage_store.py", "def f(conn):\n    conn.execute(outbound_buffer.insert())\n"),
         (
             "runner/store/internal/usage_store.py",
-            "from blizzard.runner.store.schema import outbound_buffer as ob\ndef f(s):\n    return s.insert_rows(ob, [])\n",
+            "from winter_fleet.runner.store.schema import outbound_buffer as ob\ndef f(s):\n    return s.insert_rows(ob, [])\n",
         ),
         ("runner/store/internal/usage_store.py", "SQL = 'INSERT INTO outbound_buffer (kind) VALUES (1)'\n"),
         ("tools/invariants.py", "def f(c):\n    c.execute(insert(transcript_outbound_buffer))\n"),
@@ -1779,7 +1788,7 @@ def test_outbox_insert_check_admits_the_seam_and_other_tables(tmp_path: Path, re
 
 
 def _plant_fact_insert(tmp_path: Path, rel: str, text: str) -> list[str]:
-    src = tmp_path / "blizzard"
+    src = tmp_path / "winter_fleet"
     (src / rel).parent.mkdir(parents=True, exist_ok=True)
     (src / rel).write_text(text)
     return _fact_insert_breaches(src)
@@ -1795,7 +1804,7 @@ def _plant_fact_insert(tmp_path: Path, rel: str, text: str) -> list[str]:
         ("runner/store/internal/requeue_store.py", "def f(conn):\n    conn.execute(requeues.insert())\n"),
         (
             "runner/store/internal/lease_record_store.py",
-            "from blizzard.runner.store.schema import leases as ls\ndef f(s):\n    return s.insert_rows(ls, [])\n",
+            "from winter_fleet.runner.store.schema import leases as ls\ndef f(s):\n    return s.insert_rows(ls, [])\n",
         ),
         ("runner/store/internal/pause_store.py", "def f(c):\n    c.execute(sa.insert(schema.pause_park_resumes))\n"),
         ("runner/store/internal/pause_store.py", "SQL = 'INSERT INTO pause_parks (lease_id) VALUES (1)'\n"),
@@ -1846,7 +1855,7 @@ def _record_event_call_sites(root: Path) -> list[str]:
 
 def test_record_event_is_called_only_through_event_log_service() -> None:
     """Recording an event is what publishes it (``bzh:operational-event-log``):
-    ``EventLogService.record`` (``src/blizzard/hub/domain/chunk/event_log.py``) is the only caller of the write
+    ``EventLogService.record`` (``src/winter_fleet/hub/domain/chunk/event_log.py``) is the only caller of the write
     repository's ``record_event`` — every event-authoring call site takes the service
     instead, so a new one can never land a row that stays unbroadcast."""
     violations = _record_event_call_sites(_SRC_DIR)
@@ -1906,8 +1915,8 @@ _RUNNER_APP_FILE = _RUNNER_DIR / "app.py"
 # store surface this criterion polices. ``None`` allows every name from that import;
 # a tuple narrows to only those names.
 _SQLALCHEMY_EXCEPTIONS: dict[Path, tuple[str, ...] | None] = {
-    # Engine only, for DI typing — shared with src/blizzard/hub/composition.py, permanently out of
-    # scope (plan's "Out of scope": "Engine in a composition root"). ``src/blizzard/hub/app.py`` holds the
+    # Engine only, for DI typing — shared with src/winter_fleet/hub/composition.py, permanently out of
+    # scope (plan's "Out of scope": "Engine in a composition root"). ``src/winter_fleet/hub/app.py`` holds the
     # graph's engine only as the handle it hands its own callers to dispose.
     _RUNNER_COMPOSITION_FILE: ("Engine",),
     _RUNNER_APP_FILE: ("Engine",),
@@ -1962,7 +1971,7 @@ def test_sqlalchemy_is_imported_only_from_the_store_seam() -> None:
 
 #: The runner host's composition modules: the composition that composes each runner, and the host root over it.
 _RUNNER_HOST_COMPOSITION = frozenset({_RUNNER_COMPOSITION_FILE, _RUNNER_DIR / "host_root.py"})
-_REGISTRY_INTERFACE_MODULE = "blizzard.foundation.registry.interface"
+_REGISTRY_INTERFACE_MODULE = "winter_fleet.foundation.registry.interface"
 
 
 def _is_runner_area_wiring(path: Path, runner_dir: Path) -> bool:
@@ -2045,7 +2054,7 @@ def test_the_host_composition_is_the_only_code_constructing_the_runner_process_g
 def _plant_runner_tree(tmp_path: Path, files: Mapping[str, str]) -> Path:
     """A planted ``blizzard`` source tree holding a runner-store adapter and each of ``files``, keyed by path under
     ``blizzard/``."""
-    root = tmp_path / "blizzard"
+    root = tmp_path / "winter_fleet"
     planted = {
         "runner/store/internal/pause_store.py": "class PauseStore:\n    pass\n",
         "runner/store/internal/settings_store.py": "class RunnerSettingsStore:\n    pass\n",
@@ -2057,10 +2066,10 @@ def _plant_runner_tree(tmp_path: Path, files: Mapping[str, str]) -> Path:
     return root
 
 
-_NAMES_AN_ADAPTER = "from blizzard.runner.store.internal.pause_store import PauseStore\n"
-_NAMES_THE_SETTINGS_ADAPTER = "from blizzard.runner.store.internal.settings_store import RunnerSettingsStore\n"
-_BUILDS_STORES = "from blizzard.runner.store.wiring import runner_store_bundle\nstores = runner_store_bundle()\n"
-_DECLARES = "from blizzard.foundation.registry.interface import Registry\n"
+_NAMES_AN_ADAPTER = "from winter_fleet.runner.store.internal.pause_store import PauseStore\n"
+_NAMES_THE_SETTINGS_ADAPTER = "from winter_fleet.runner.store.internal.settings_store import RunnerSettingsStore\n"
+_BUILDS_STORES = "from winter_fleet.runner.store.wiring import runner_store_bundle\nstores = runner_store_bundle()\n"
+_DECLARES = "from winter_fleet.foundation.registry.interface import Registry\n"
 
 
 @pytest.mark.parametrize(
@@ -2123,7 +2132,7 @@ _COMPOSITION_ROOTS = frozenset(
     }
 )
 
-_RUNNER_COMPOSITION_MODULE = "blizzard.runner.composition"
+_RUNNER_COMPOSITION_MODULE = "winter_fleet.runner.composition"
 
 
 def _resolved_imports(path: Path, tree: ast.Module, src_root: Path) -> list[tuple[int, str]]:
@@ -2156,18 +2165,18 @@ def _runner_composition_imports(root: Path, *, exempt: frozenset[Path], src_root
 
 
 def test_only_the_composition_roots_import_the_runner_composition_module() -> None:
-    """`blizzard.runner.composition` is a wiring module, not a Protocol or a
+    """`winter_fleet.runner.composition` is a wiring module, not a Protocol or a
     bundle seam — importing it in any form outside the composition roots means
     constructing runner stores outside their one approved wiring site
     (``bzh:dependency-injection``). Fail-closed: no name exemptions."""
     violations = _runner_composition_imports(_SRC_DIR, exempt=_COMPOSITION_ROOTS)
     assert not violations, (
-        f"D5 — blizzard.runner.composition must only be imported at its composition roots: {violations}"
+        f"D5 — winter_fleet.runner.composition must only be imported at its composition roots: {violations}"
     )
 
 
 #: What the hosting area, and the edge module seeding its runners, never import: the CLI framework and the CLI.
-_HOSTING_REFUSED_IMPORTS = ("click", "blizzard.runner.cli")
+_HOSTING_REFUSED_IMPORTS = ("click", "winter_fleet.runner.cli")
 _IMPORT_CALLS = frozenset({"import_module", "__import__"})
 
 
@@ -2177,8 +2186,8 @@ def _hosting_area_files(src_root: Path) -> list[Path]:
 
 
 def _hosting_cli_imports(src_root: Path) -> list[str]:
-    """Each import of ``click`` or ``blizzard.runner.cli`` under ``src/blizzard/runner/hosting/`` or in
-    ``src/blizzard/runner/host_seeding.py``: a plain, aliased, from-, relative or deferred import, or a string import
+    """Each import of ``click`` or ``winter_fleet.runner.cli`` under ``src/winter_fleet/runner/hosting/`` or in
+    ``src/winter_fleet/runner/host_seeding.py``: a plain, aliased, from-, relative or deferred import, or a string import
     through ``importlib``."""
     violations: list[str] = []
     for path in _hosting_area_files(src_root):
@@ -2216,17 +2225,17 @@ def test_the_hosting_area_imports_no_click_or_runner_cli() -> None:
         ("runner/hosting/new.py", "import click.exceptions as failures"),
         ("runner/hosting/new.py", "from click import ClickException"),
         ("runner/hosting/new.py", "def f():\n    import click"),
-        ("runner/hosting/inner/new.py", "from blizzard.runner.cli.runtime import seed_runners"),
-        ("runner/hosting/new.py", "from blizzard.runner import cli"),
+        ("runner/hosting/inner/new.py", "from winter_fleet.runner.cli.runtime import seed_runners"),
+        ("runner/hosting/new.py", "from winter_fleet.runner import cli"),
         ("runner/hosting/new.py", "from .. import cli"),
         ("runner/hosting/new.py", "from ..cli import runtime"),
-        ("runner/hosting/new.py", "import importlib\nimportlib.import_module('blizzard.runner.cli.runtime')"),
+        ("runner/hosting/new.py", "import importlib\nimportlib.import_module('winter_fleet.runner.cli.runtime')"),
         ("runner/host_seeding.py", "import click"),
         ("runner/host_seeding.py", "from .cli.runtime import seed_runners"),
     ],
 )
 def test_the_hosting_cli_guard_catches_a_planted_import(tmp_path: Path, relative: str, statement: str) -> None:
-    src = tmp_path / "blizzard"
+    src = tmp_path / "winter_fleet"
     path = src / relative
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(f"{statement}\n")
@@ -2234,22 +2243,22 @@ def test_the_hosting_cli_guard_catches_a_planted_import(tmp_path: Path, relative
 
 
 def test_the_hosting_cli_guard_passes_a_clean_tree(tmp_path: Path) -> None:
-    src = tmp_path / "blizzard"
+    src = tmp_path / "winter_fleet"
     (src / "runner" / "hosting").mkdir(parents=True)
-    (src / "runner" / "hosting" / "new.py").write_text("from blizzard.runner.hosting.model import SEED\n")
-    (src / "runner" / "host_seeding.py").write_text("from blizzard.runner.client import x\nimport clickhouse\n")
+    (src / "runner" / "hosting" / "new.py").write_text("from winter_fleet.runner.hosting.model import SEED\n")
+    (src / "runner" / "host_seeding.py").write_text("from winter_fleet.runner.client import x\nimport clickhouse\n")
     assert _hosting_cli_imports(src) == []
 
 
 def test_the_composition_import_guard_fails_a_planted_import_outside_the_roots(tmp_path: Path) -> None:
-    root = tmp_path / "src" / "blizzard"
-    importer = "from blizzard.runner.composition import HostProcess\n"
+    root = tmp_path / "src" / "winter_fleet"
+    importer = "from winter_fleet.runner.composition import HostProcess\n"
     for relative in ("runner/loop/steps.py", "runner/host_root.py"):
         (root / relative).parent.mkdir(parents=True, exist_ok=True)
         (root / relative).write_text(importer)
     exempt = frozenset({root / "runner" / "host_root.py"})
     assert _runner_composition_imports(root, exempt=exempt, src_root=root) == [
-        "src/blizzard/runner/loop/steps.py:1 imports blizzard.runner.composition"
+        "src/winter_fleet/runner/loop/steps.py:1 imports winter_fleet.runner.composition"
     ]
 
 
@@ -2380,7 +2389,7 @@ def _internal_crossings(src_root: Path, *, exempt: frozenset[Path]) -> list[str]
 def test_internal_is_imported_only_by_its_owner_or_a_composition_root() -> None:
     """``<pkg>/internal/`` is private to ``<pkg>`` and everything below it — any other
     importer is a composition root (``bzh:internal-visibility``). One generic check over
-    every ``internal/`` under ``src/blizzard/``, no per-name roster beyond the roots."""
+    every ``internal/`` under ``src/winter_fleet/``, no per-name roster beyond the roots."""
     violations = _internal_crossings(_SRC_DIR, exempt=_COMPOSITION_ROOTS)
     assert not violations, f"P — internal/ is importable only by its owner or a composition root: {violations}"
 
@@ -2388,7 +2397,7 @@ def test_internal_is_imported_only_by_its_owner_or_a_composition_root() -> None:
 def _plant(tmp_path: Path, importer: str, statement: str) -> list[str]:
     """A two-package tree where ``blizzard/a/internal/x.py`` is a's private module and
     ``importer`` holds one ``statement`` — the crossings the generic check must catch."""
-    src = tmp_path / "blizzard"
+    src = tmp_path / "winter_fleet"
     for rel, text in {
         "__init__.py": "",
         "a/__init__.py": "",
@@ -2406,10 +2415,10 @@ def _plant(tmp_path: Path, importer: str, statement: str) -> list[str]:
 @pytest.mark.parametrize(
     ("importer", "statement"),
     [
-        ("b/mod.py", "from blizzard.a.internal.x import VALUE"),
-        ("b/mod.py", "import blizzard.a.internal.x"),
-        ("b/mod.py", "from blizzard.a import internal"),
-        ("b/mod.py", "from blizzard.a.internal import x"),
+        ("b/mod.py", "from winter_fleet.a.internal.x import VALUE"),
+        ("b/mod.py", "import winter_fleet.a.internal.x"),
+        ("b/mod.py", "from winter_fleet.a import internal"),
+        ("b/mod.py", "from winter_fleet.a.internal import x"),
         ("b/mod.py", "from ..a.internal.x import VALUE"),
         ("b/mod.py", "from ..a import internal"),
     ],
@@ -2417,17 +2426,17 @@ def _plant(tmp_path: Path, importer: str, statement: str) -> list[str]:
 def test_internal_check_catches_every_import_form(tmp_path: Path, importer: str, statement: str) -> None:
     violations = _plant(tmp_path, importer, statement)
     assert len(violations) == 1
-    assert violations[0].endswith("(internal to blizzard.a)")
+    assert violations[0].endswith("(internal to winter_fleet.a)")
 
 
 @pytest.mark.parametrize(
     ("importer", "statement"),
     [
-        ("a/sibling.py", "from blizzard.a.internal.x import VALUE"),
+        ("a/sibling.py", "from winter_fleet.a.internal.x import VALUE"),
         ("a/sibling.py", "from .internal.x import VALUE"),
-        ("a/internal/y.py", "from blizzard.a.internal import x"),
+        ("a/internal/y.py", "from winter_fleet.a.internal import x"),
         ("a/__init__.py", "from .internal import x"),
-        ("b/mod.py", "from blizzard.a import sibling"),
+        ("b/mod.py", "from winter_fleet.a import sibling"),
     ],
 )
 def test_internal_check_admits_the_owner_and_public_imports(tmp_path: Path, importer: str, statement: str) -> None:
@@ -2475,7 +2484,7 @@ def _adapter_breach(module: str, *, harness: str, in_harness: bool, own: str | N
 def _adapter_isolation_violations(src_root: Path, *, exempt: frozenset[Path]) -> list[str]:
     """Every import statement breaching the harness adapter boundary under ``src_root``: the
     harness core or any other module naming an adapter package, an adapter naming the other, and
-    any harness module importing ``runner/loop`` or its composition root. ``src/blizzard/runner/harness/wiring.py`` and
+    any harness module importing ``runner/loop`` or its composition root. ``src/winter_fleet/runner/harness/wiring.py`` and
     ``exempt`` may name an adapter; since wiring names both, any other harness module importing it
     reaches every adapter through it."""
     harness = f"{src_root.name}.runner.harness"
@@ -2499,7 +2508,7 @@ def _adapter_isolation_violations(src_root: Path, *, exempt: frozenset[Path]) ->
 
 def test_adapters_are_named_only_by_the_harness_wiring_and_the_composition_roots() -> None:
     """The harness core names no adapter, an adapter never names the other, and only
-    ``src/blizzard/runner/harness/wiring.py`` and the composition roots import an adapter package
+    ``src/winter_fleet/runner/harness/wiring.py`` and the composition roots import an adapter package
     (``bzh:pluggable-seams``); nothing under ``harness/`` imports ``runner/loop``."""
     violations = _adapter_isolation_violations(
         _SRC_DIR,
@@ -2513,7 +2522,7 @@ def test_adapters_are_named_only_by_the_harness_wiring_and_the_composition_roots
 def _plant_harness(tmp_path: Path, importer: str, statement: str) -> list[str]:
     """A harness tree with both adapter packages, a core module, the wiring module, and a loop
     package, where ``importer`` holds one ``statement``."""
-    src = tmp_path / "blizzard"
+    src = tmp_path / "winter_fleet"
     for rel in (
         "__init__.py",
         "runner/__init__.py",
@@ -2542,25 +2551,33 @@ def _plant_harness(tmp_path: Path, importer: str, statement: str) -> list[str]:
 @pytest.mark.parametrize(
     ("importer", "statement", "breach"),
     [
-        ("runner/harness/core.py", "from blizzard.runner.harness.opencode.a import X", "adapter named outside"),
-        ("runner/harness/core.py", "from blizzard.runner.harness import claude_code", "adapter named outside"),
+        ("runner/harness/core.py", "from winter_fleet.runner.harness.opencode.a import X", "adapter named outside"),
+        ("runner/harness/core.py", "from winter_fleet.runner.harness import claude_code", "adapter named outside"),
         ("runner/harness/core.py", "from .opencode import a", "adapter named outside"),
-        ("runner/harness/opencode/a.py", "from blizzard.runner.harness.claude_code.section import X", "other adapter"),
-        ("runner/harness/opencode/a.py", "from ..claude_code import section", "other adapter"),
-        ("runner/harness/opencode/compatibility/x.py", "from ...claude_code import section", "other adapter"),
-        ("runner/api/x.py", "import blizzard.runner.harness.claude_code.section", "adapter named outside"),
-        ("runner/harness/opencode_v2/a.py", "from blizzard.runner.harness.opencode.paths import X", "other adapter"),
         (
-            "runner/harness/opencode_v2/a.py",
-            "from blizzard.runner.harness.claude_code.section import X",
+            "runner/harness/opencode/a.py",
+            "from winter_fleet.runner.harness.claude_code.section import X",
             "other adapter",
         ),
-        ("runner/harness/opencode/a.py", "from blizzard.runner.harness.opencode_v2.a import X", "other adapter"),
-        ("runner/harness/core.py", "from blizzard.runner.loop.steps import X", "harness -> loop"),
-        ("runner/harness/opencode/a.py", "from blizzard.runner import loop", "harness -> loop"),
-        ("runner/harness/core.py", "from blizzard.runner.loop_wiring import X", "harness -> loop"),
-        ("runner/harness/claude_code/section.py", "from blizzard.runner.harness.wiring import X", "-> wiring"),
-        ("runner/harness/claude_code/section.py", "from blizzard.runner.harness import wiring", "-> wiring"),
+        ("runner/harness/opencode/a.py", "from ..claude_code import section", "other adapter"),
+        ("runner/harness/opencode/compatibility/x.py", "from ...claude_code import section", "other adapter"),
+        ("runner/api/x.py", "import winter_fleet.runner.harness.claude_code.section", "adapter named outside"),
+        (
+            "runner/harness/opencode_v2/a.py",
+            "from winter_fleet.runner.harness.opencode.paths import X",
+            "other adapter",
+        ),
+        (
+            "runner/harness/opencode_v2/a.py",
+            "from winter_fleet.runner.harness.claude_code.section import X",
+            "other adapter",
+        ),
+        ("runner/harness/opencode/a.py", "from winter_fleet.runner.harness.opencode_v2.a import X", "other adapter"),
+        ("runner/harness/core.py", "from winter_fleet.runner.loop.steps import X", "harness -> loop"),
+        ("runner/harness/opencode/a.py", "from winter_fleet.runner import loop", "harness -> loop"),
+        ("runner/harness/core.py", "from winter_fleet.runner.loop_wiring import X", "harness -> loop"),
+        ("runner/harness/claude_code/section.py", "from winter_fleet.runner.harness.wiring import X", "-> wiring"),
+        ("runner/harness/claude_code/section.py", "from winter_fleet.runner.harness import wiring", "-> wiring"),
         ("runner/harness/opencode/a.py", "from ..wiring import X", "-> wiring"),
         ("runner/harness/core.py", "from .wiring import X", "-> wiring"),
     ],
@@ -2574,15 +2591,15 @@ def test_adapter_isolation_catches_every_breach(tmp_path: Path, importer: str, s
 @pytest.mark.parametrize(
     ("importer", "statement"),
     [
-        ("runner/harness/wiring.py", "from blizzard.runner.harness.opencode.a import X"),
+        ("runner/harness/wiring.py", "from winter_fleet.runner.harness.opencode.a import X"),
         ("runner/harness/wiring.py", "from .claude_code import section"),
-        ("runner/composition.py", "from blizzard.runner.harness.claude_code.section import X"),
-        ("runner/harness/opencode/compatibility/x.py", "from blizzard.runner.harness.opencode import paths"),
+        ("runner/composition.py", "from winter_fleet.runner.harness.claude_code.section import X"),
+        ("runner/harness/opencode/compatibility/x.py", "from winter_fleet.runner.harness.opencode import paths"),
         ("runner/harness/opencode/a.py", "from .compatibility import x"),
-        ("runner/harness/opencode_v2/a.py", "from blizzard.runner.harness.opencode.section import X"),
-        ("runner/harness/opencode/a.py", "from blizzard.runner.harness.core import X"),
-        ("runner/api/x.py", "from blizzard.runner.harness.core import X"),
-        ("runner/api/x.py", "from blizzard.runner.harness.wiring import X"),
+        ("runner/harness/opencode_v2/a.py", "from winter_fleet.runner.harness.opencode.section import X"),
+        ("runner/harness/opencode/a.py", "from winter_fleet.runner.harness.core import X"),
+        ("runner/api/x.py", "from winter_fleet.runner.harness.core import X"),
+        ("runner/api/x.py", "from winter_fleet.runner.harness.wiring import X"),
     ],
 )
 def test_adapter_isolation_admits_wiring_roots_and_own_adapter(tmp_path: Path, importer: str, statement: str) -> None:
@@ -2674,7 +2691,7 @@ _PLANTED_SEAM = _FlatSeam(
 def _plant_flat_seam(tmp_path: Path, importer: str, statement: str) -> list[str]:
     """A flat forge seam with two adapters, a helper, its factory and a kind selector beside it, where ``importer``
     holds one ``statement``."""
-    src = tmp_path / "blizzard"
+    src = tmp_path / "winter_fleet"
     for rel in (
         "__init__.py",
         "hub/__init__.py",
@@ -2698,12 +2715,16 @@ def _plant_flat_seam(tmp_path: Path, importer: str, statement: str) -> list[str]
 @pytest.mark.parametrize(
     ("importer", "statement", "breach"),
     [
-        ("hub/forge/internal/alpha.py", "from blizzard.hub.forge.internal.beta import X", ":1 imports blizzard.hub."),
+        (
+            "hub/forge/internal/alpha.py",
+            "from winter_fleet.hub.forge.internal.beta import X",
+            ":1 imports winter_fleet.hub.",
+        ),
         ("hub/forge/internal/alpha.py", "from .beta import X", "other adapter"),
-        ("hub/forge/internal/alpha.py", "from blizzard.hub.forge.internal import beta", "other adapter"),
+        ("hub/forge/internal/alpha.py", "from winter_fleet.hub.forge.internal import beta", "other adapter"),
         ("hub/forge/internal/shared.py", "from .alpha import X", "adapter named outside"),
-        ("hub/forge/rates.py", "from blizzard.hub.forge.internal.alpha import X", "adapter named outside"),
-        ("hub/api/x.py", "from blizzard.hub.forge.internal.beta import X", "adapter named outside"),
+        ("hub/forge/rates.py", "from winter_fleet.hub.forge.internal.alpha import X", "adapter named outside"),
+        ("hub/api/x.py", "from winter_fleet.hub.forge.internal.beta import X", "adapter named outside"),
         ("hub/forge/internal/gamma.py", "", "internal/gamma.py:1 is unclassed"),
     ],
 )
@@ -2716,12 +2737,12 @@ def test_flat_seam_check_catches_every_breach(tmp_path: Path, importer: str, sta
 @pytest.mark.parametrize(
     ("importer", "statement"),
     [
-        ("hub/forge/internal/alpha.py", "from blizzard.hub.forge.internal.shared import X"),
+        ("hub/forge/internal/alpha.py", "from winter_fleet.hub.forge.internal.shared import X"),
         ("hub/forge/internal/beta.py", "from .shared import X"),
         ("hub/forge/internal/factory.py", "from .alpha import X"),
-        ("hub/forge/web.py", "from blizzard.hub.forge.internal.beta import X"),
-        ("hub/app.py", "from blizzard.hub.forge.internal.alpha import X"),
-        ("hub/forge/rates.py", "from blizzard.hub.forge.internal.shared import X"),
+        ("hub/forge/web.py", "from winter_fleet.hub.forge.internal.beta import X"),
+        ("hub/app.py", "from winter_fleet.hub.forge.internal.alpha import X"),
+        ("hub/forge/rates.py", "from winter_fleet.hub.forge.internal.shared import X"),
     ],
 )
 def test_flat_seam_check_admits_helpers_wiring_and_roots(tmp_path: Path, importer: str, statement: str) -> None:
@@ -2752,7 +2773,7 @@ _LOOP_CONTEXT = frozenset({"LoopContext"})
 
 
 def _without_dispatch(tree: ast.Module) -> ast.Module:
-    """``tree`` minus the dispatch code of ``src/blizzard/runner/loop/steps.py``: the ``LoopContext`` import
+    """``tree`` minus the dispatch code of ``src/winter_fleet/runner/loop/steps.py``: the ``LoopContext`` import
     and the ``Step`` base class's ``ctx`` field. Every phase body is left in, so it is held to the same
     guards as any step."""
     tree.body = [
@@ -2927,7 +2948,7 @@ def test_loop_context_has_a_conformance_sentinel_for_every_step_context() -> Non
 
 
 def _plant_tree(tmp_path: Path, files: dict[str, str]) -> Path:
-    src = tmp_path / "src" / "blizzard"
+    src = tmp_path / "src" / "winter_fleet"
     for rel, text in files.items():
         (src / rel).parent.mkdir(parents=True, exist_ok=True)
         (src / rel).write_text(text)
@@ -2940,26 +2961,26 @@ _TYPE_CHECKING_IMPORT = "from typing import TYPE_CHECKING\nif TYPE_CHECKING:\n  
 @pytest.mark.parametrize(
     "statement",
     [
-        "from blizzard.runner.loop.context import LoopContext",
+        "from winter_fleet.runner.loop.context import LoopContext",
         "from .context import LoopContext",
-        "from blizzard.runner.loop import context\nx: context.LoopContext",
-        "import blizzard.runner.loop.context as c\nx: c.LoopContext",
-        _TYPE_CHECKING_IMPORT.format("from blizzard.runner.loop.context import LoopContext"),
+        "from winter_fleet.runner.loop import context\nx: context.LoopContext",
+        "import winter_fleet.runner.loop.context as c\nx: c.LoopContext",
+        _TYPE_CHECKING_IMPORT.format("from winter_fleet.runner.loop.context import LoopContext"),
     ],
 )
 def test_loop_context_check_catches_every_naming_form(tmp_path: Path, statement: str) -> None:
     src = _plant_tree(tmp_path, {"runner/loop/step.py": statement})
     violations = _naming_sites(src, _LOOP_CONTEXT, exempt=frozenset(), src_root=src)
     assert len(violations) == 1
-    assert violations[0].startswith("src/blizzard/runner/loop/step.py:")
+    assert violations[0].startswith("src/winter_fleet/runner/loop/step.py:")
 
 
 def test_loop_context_check_admits_the_driver_and_other_context_names(tmp_path: Path) -> None:
     src = _plant_tree(
         tmp_path,
         {
-            "runner/loop/tick.py": "from blizzard.runner.loop.context import LoopContext",
-            "runner/loop/step.py": "from blizzard.runner.loop.context import LoopConfig, ResolvedSubscription",
+            "runner/loop/tick.py": "from winter_fleet.runner.loop.context import LoopContext",
+            "runner/loop/step.py": "from winter_fleet.runner.loop.context import LoopConfig, ResolvedSubscription",
         },
     )
     exempt = frozenset({src / "runner/loop/tick.py"})
@@ -2967,8 +2988,8 @@ def test_loop_context_check_admits_the_driver_and_other_context_names(tmp_path: 
 
 
 _BUNDLE_FORMS = (
-    "from blizzard.runner.stores import {}",
-    _TYPE_CHECKING_IMPORT.format("from blizzard.runner.stores import {}"),
+    "from winter_fleet.runner.stores import {}",
+    _TYPE_CHECKING_IMPORT.format("from winter_fleet.runner.stores import {}"),
     "def build(stores: {}) -> None: ...",
 )
 
@@ -2978,11 +2999,11 @@ _BUNDLE_FORMS = (
 def test_store_bundle_check_catches_a_bundle_outside_the_edges(tmp_path: Path, name: str, form: str) -> None:
     src = _plant_tree(tmp_path, {"runner/leases/service.py": form.format(name)})
     violations = _naming_sites(src / "runner", _STORE_BUNDLES, exempt=frozenset(), src_root=src)
-    assert violations == [f"src/blizzard/runner/leases/service.py:{len(form.splitlines())} names {name}"]
+    assert violations == [f"src/winter_fleet/runner/leases/service.py:{len(form.splitlines())} names {name}"]
 
 
 def test_store_bundle_check_admits_the_edges_and_driver(tmp_path: Path) -> None:
-    statement = "from blizzard.runner.stores import RunnerStores, RunnerReadStores"
+    statement = "from winter_fleet.runner.stores import RunnerStores, RunnerReadStores"
     src = _plant_tree(
         tmp_path,
         dict.fromkeys(("runner/api/route.py", "runner/cli/verb.py", "runner/loop/steps.py"), statement),
@@ -2995,16 +3016,16 @@ def test_store_bundle_check_admits_the_edges_and_driver(tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     "statement",
     [
-        "import blizzard.runner.composition",
-        "from blizzard.runner.composition import HostProcess",
-        "from blizzard.runner import composition",
+        "import winter_fleet.runner.composition",
+        "from winter_fleet.runner.composition import HostProcess",
+        "from winter_fleet.runner import composition",
         "from .. import composition",
     ],
 )
 def test_loop_composition_check_catches_every_import_form(tmp_path: Path, statement: str) -> None:
     src = _plant_tree(tmp_path, {"runner/loop/step.py": statement})
     violations = _runner_composition_imports(src / "runner/loop", exempt=frozenset(), src_root=src)
-    assert violations == [f"src/blizzard/runner/loop/step.py:1 imports {_RUNNER_COMPOSITION_MODULE}"]
+    assert violations == [f"src/winter_fleet/runner/loop/step.py:1 imports {_RUNNER_COMPOSITION_MODULE}"]
 
 
 _STEP_PROTOCOL = "from typing import Protocol\nclass StepContext(Protocol): ...\n"
@@ -3014,11 +3035,11 @@ _STEP_PROTOCOL = "from typing import Protocol\nclass StepContext(Protocol): ...\
     "body",
     [
         "def step(ctx: LoopContext) -> None: ...",
-        "from blizzard.runner.lifecycle.spawn import SpawnContext\ndef step(ctx: SpawnContext) -> None: ...",
+        "from winter_fleet.runner.lifecycle.spawn import SpawnContext\ndef step(ctx: SpawnContext) -> None: ...",
         "@dataclass\nclass Step:\n    ctx: LoopContext",
         "def step(context: LoopContext) -> None: ...",
         "@dataclass\nclass Step:\n    loop: LoopContext | None",
-        "from blizzard.runner.loop import other\ndef step(context: other.OtherContext) -> None: ...",
+        "from winter_fleet.runner.loop import other\ndef step(context: other.OtherContext) -> None: ...",
     ],
 )
 def test_step_context_check_catches_a_foreign_or_bundle_context(tmp_path: Path, body: str) -> None:
@@ -3028,7 +3049,7 @@ def test_step_context_check_catches_a_foreign_or_bundle_context(tmp_path: Path, 
     src = _plant_tree(tmp_path, {"runner/loop/step.py": _STEP_PROTOCOL + body, "runner/loop/other.py": other})
     violations, _ = _step_contexts(src / "runner", exempt=frozenset(), exempt_dirs=(), src_root=src)
     assert len(violations) == 1
-    assert violations[0].startswith("src/blizzard/runner/loop/step.py:")
+    assert violations[0].startswith("src/winter_fleet/runner/loop/step.py:")
 
 
 def test_step_context_check_admits_a_local_protocol(tmp_path: Path) -> None:
@@ -3042,7 +3063,7 @@ def test_step_context_check_admits_a_local_protocol(tmp_path: Path) -> None:
 
 _STEPS_DISPATCH = (
     "from dataclasses import dataclass\n"
-    "from blizzard.runner.loop.context import LoopContext\n"
+    "from winter_fleet.runner.loop.context import LoopContext\n"
     "@dataclass(frozen=True)\nclass Step:\n    ctx: LoopContext\n"
 )
 
@@ -3070,7 +3091,7 @@ def test_steps_py_phase_naming_loop_context_is_caught(tmp_path: Path, phase: str
     steps = frozenset({src / "runner/loop/steps.py"})
     named = _naming_sites(src, _LOOP_CONTEXT, exempt=frozenset(), src_root=src, dispatch=steps)
     assert len(named) == 1
-    assert named[0].startswith("src/blizzard/runner/loop/steps.py:")
+    assert named[0].startswith("src/winter_fleet/runner/loop/steps.py:")
     if phase.startswith("def"):
         violations, _ = _step_contexts(src / "runner", exempt=frozenset(), exempt_dirs=(), src_root=src, dispatch=steps)
         assert len(violations) == 1
@@ -3184,7 +3205,9 @@ def test_domain_core_driver_gate_flags_a_driver_and_honours_its_exemptions(tmp_p
 def test_the_hub_domain_core_gate_bans_the_container_framework(tmp_path: Path) -> None:
     planted = tmp_path / "hub" / "domain" / "findings" / "service.py"
     planted.parent.mkdir(parents=True)
-    planted.write_text("from dishka import FromDishka\nfrom blizzard.foundation.registry.interface import Registry\n")
+    planted.write_text(
+        "from dishka import FromDishka\nfrom winter_fleet.foundation.registry.interface import Registry\n"
+    )
     modules = _imported_modules(planted)
     assert [package for package in _DOMAIN_CORE_FORBIDDEN if _imports_package(modules, package)] == ["dishka"]
 
@@ -3232,7 +3255,7 @@ _HUB_DOMAIN_EDGES = ("config", "delivery")
 
 def _hub_domain_tree(domain_dir: Path, layers: Mapping[str, frozenset[str]]) -> _LayeredTree:
     """The hub domain as a layered tree: ``kernel`` is its shared node, its edge modules are refused."""
-    umbrella = ("blizzard", "hub", "domain")
+    umbrella = ("winter_fleet", "hub", "domain")
     refused = tuple((*umbrella[:-1], edge) for edge in _HUB_DOMAIN_EDGES)
     return _LayeredTree(domain_dir, umbrella, layers, shared=_DOMAIN_SHARED_KERNEL, refused=refused)
 
@@ -3519,7 +3542,7 @@ def _layer_second_spellings(tree: _LayeredTree, importer_roots: Iterable[Path]) 
 
 _DECLARED_HUB_DOMAIN_REEXPORTS: dict[str, frozenset[str]] = {
     # The hub's kernel names the shared unit errors so a hub caller catches them through its own transaction port.
-    "blizzard.hub.domain.kernel.transactions": frozenset({"GraduationError", "TransactionMisuse"}),
+    "winter_fleet.hub.domain.kernel.transactions": frozenset({"GraduationError", "TransactionMisuse"}),
 }
 
 
@@ -3535,10 +3558,10 @@ def test_each_hub_domain_name_has_one_import_path() -> None:
 
 
 def _plant_second_spelling(tmp_path: Path, rel: str, text: str) -> list[str]:
-    """A two-package hub domain — ``src/blizzard/hub/domain/operations/queue.py`` imports ``ChunkNotFound`` from
-    ``src/blizzard/hub/domain/chunk/errors.py``, which defines it — with ``text`` written at ``rel`` under ``tmp_path``."""
+    """A two-package hub domain — ``src/winter_fleet/hub/domain/operations/queue.py`` imports ``ChunkNotFound`` from
+    ``src/winter_fleet/hub/domain/chunk/errors.py``, which defines it — with ``text`` written at ``rel`` under ``tmp_path``."""
     src = tmp_path / "src"
-    domain = src / "blizzard" / "hub" / "domain"
+    domain = src / "winter_fleet" / "hub" / "domain"
     for path, body in {
         domain / "__init__.py": "",
         domain / "chunk" / "__init__.py": "",
@@ -3546,10 +3569,10 @@ def _plant_second_spelling(tmp_path: Path, rel: str, text: str) -> list[str]:
         domain / "operations" / "__init__.py": "",
         domain / "operations" / "queue.py": (
             "from typing import TYPE_CHECKING\n"
-            "from blizzard.hub.domain.chunk.errors import ChunkNotFound\n"
-            "from blizzard.hub.domain.chunk import errors as chunk_errors\n"
-            "if TYPE_CHECKING:\n    from blizzard.hub.domain.chunk.errors import ChunkNotFound as Missing\n"
-            "from blizzard.foundation.ids import Id\nId = Id\n"
+            "from winter_fleet.hub.domain.chunk.errors import ChunkNotFound\n"
+            "from winter_fleet.hub.domain.chunk import errors as chunk_errors\n"
+            "if TYPE_CHECKING:\n    from winter_fleet.hub.domain.chunk.errors import ChunkNotFound as Missing\n"
+            "from winter_fleet.foundation.ids import Id\nId = Id\n"
             "RenamedAssign = Id\ntype RenamedTypeAlias = Id\nComputed = Id | None\n"
             "class GroupService:\n    pass\n"
         ),
@@ -3558,27 +3581,31 @@ def _plant_second_spelling(tmp_path: Path, rel: str, text: str) -> list[str]:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(body)
     tree = _hub_domain_tree(domain, {"chunk": frozenset(), "operations": frozenset({"chunk"})})
-    return _layer_second_spellings(tree, (src / "blizzard", tmp_path / "tests"))
+    return _layer_second_spellings(tree, (src / "winter_fleet", tmp_path / "tests"))
 
 
 @pytest.mark.parametrize(
     ("rel", "text", "caught"),
     [
-        ("tests/test_queue.py", "from blizzard.hub.domain.operations.queue import ChunkNotFound\n", True),
-        ("tests/test_queue.py", "from blizzard.hub.domain.operations.queue import chunk_errors\n", True),
-        ("tests/test_queue.py", "from blizzard.hub.domain.operations.queue import Missing\n", True),
-        ("tests/test_queue.py", "def f():\n    from blizzard.hub.domain.operations.queue import ChunkNotFound\n", True),
-        ("src/blizzard/hub/domain/operations/run.py", "from .queue import ChunkNotFound\n", True),
-        ("src/blizzard/hub/api/chunks.py", "from ..domain.operations.queue import ChunkNotFound\n", True),
-        ("tests/test_queue.py", "from blizzard.hub.domain.chunk.errors import ChunkNotFound\n", False),
-        ("tests/test_queue.py", "from blizzard.hub.domain.operations.queue import GroupService\n", False),
-        ("tests/test_queue.py", "from blizzard.hub.domain.operations.queue import Id\n", True),
-        ("tests/test_queue.py", "from blizzard.hub.domain.operations.queue import RenamedAssign\n", True),
-        ("tests/test_queue.py", "from blizzard.hub.domain.operations.queue import RenamedTypeAlias\n", True),
-        ("tests/test_queue.py", "from blizzard.hub.domain.operations.queue import Computed\n", False),
-        ("tests/test_queue.py", "from blizzard.hub.domain.operations import queue\n", False),
-        ("src/blizzard/hub/domain/operations/run.py", "from ..chunk.errors import ChunkNotFound\n", False),
-        ("tests/test_queue.py", "from blizzard.foundation.ids import Id\n", False),
+        ("tests/test_queue.py", "from winter_fleet.hub.domain.operations.queue import ChunkNotFound\n", True),
+        ("tests/test_queue.py", "from winter_fleet.hub.domain.operations.queue import chunk_errors\n", True),
+        ("tests/test_queue.py", "from winter_fleet.hub.domain.operations.queue import Missing\n", True),
+        (
+            "tests/test_queue.py",
+            "def f():\n    from winter_fleet.hub.domain.operations.queue import ChunkNotFound\n",
+            True,
+        ),
+        ("src/winter_fleet/hub/domain/operations/run.py", "from .queue import ChunkNotFound\n", True),
+        ("src/winter_fleet/hub/api/chunks.py", "from ..domain.operations.queue import ChunkNotFound\n", True),
+        ("tests/test_queue.py", "from winter_fleet.hub.domain.chunk.errors import ChunkNotFound\n", False),
+        ("tests/test_queue.py", "from winter_fleet.hub.domain.operations.queue import GroupService\n", False),
+        ("tests/test_queue.py", "from winter_fleet.hub.domain.operations.queue import Id\n", True),
+        ("tests/test_queue.py", "from winter_fleet.hub.domain.operations.queue import RenamedAssign\n", True),
+        ("tests/test_queue.py", "from winter_fleet.hub.domain.operations.queue import RenamedTypeAlias\n", True),
+        ("tests/test_queue.py", "from winter_fleet.hub.domain.operations.queue import Computed\n", False),
+        ("tests/test_queue.py", "from winter_fleet.hub.domain.operations import queue\n", False),
+        ("src/winter_fleet/hub/domain/operations/run.py", "from ..chunk.errors import ChunkNotFound\n", False),
+        ("tests/test_queue.py", "from winter_fleet.foundation.ids import Id\n", False),
     ],
 )
 def test_domain_second_spelling_check_flags_an_import_through_an_importer(
@@ -3598,7 +3625,7 @@ def test_hub_domain_package_layers_are_acyclic() -> None:
 def _plant_domain(tmp_path: Path, files: dict[str, str]) -> list[str]:
     """A three-package hub domain — ``chunk`` may import neither ``garden`` nor anything but ``kernel`` —
     with ``files`` laid over it."""
-    domain = tmp_path / "blizzard" / "hub" / "domain"
+    domain = tmp_path / "winter_fleet" / "hub" / "domain"
     for rel, text in {
         "../../__init__.py": "",
         "../__init__.py": "",
@@ -3628,33 +3655,33 @@ def _plant_domain(tmp_path: Path, files: dict[str, str]) -> list[str]:
 @pytest.mark.parametrize(
     ("rel", "text", "caught"),
     [
-        ("chunk/ports.py", "from blizzard.hub.domain.garden.run import Y", True),
-        ("chunk/ports.py", "import blizzard.hub.domain.garden.run", True),
-        ("chunk/ports.py", "from blizzard.hub.domain import garden", True),
-        ("chunk/ports.py", "from blizzard.hub.domain.garden import run", True),
-        ("chunk/ports.py", "def f():\n    from blizzard.hub.domain.garden.run import Y", True),
+        ("chunk/ports.py", "from winter_fleet.hub.domain.garden.run import Y", True),
+        ("chunk/ports.py", "import winter_fleet.hub.domain.garden.run", True),
+        ("chunk/ports.py", "from winter_fleet.hub.domain import garden", True),
+        ("chunk/ports.py", "from winter_fleet.hub.domain.garden import run", True),
+        ("chunk/ports.py", "def f():\n    from winter_fleet.hub.domain.garden.run import Y", True),
         (
             "chunk/ports.py",
-            "from typing import TYPE_CHECKING\nif TYPE_CHECKING:\n    from blizzard.hub.domain.garden.run import Y",
+            "from typing import TYPE_CHECKING\nif TYPE_CHECKING:\n    from winter_fleet.hub.domain.garden.run import Y",
             True,
         ),
         ("chunk/ports.py", "from ..garden.run import Y", True),
         ("chunk/ports.py", "from .. import garden", True),
-        ("chunk/ports.py", "import blizzard.hub.domain", True),
-        ("__init__.py", "from blizzard.hub.domain.chunk.model import X", True),
+        ("chunk/ports.py", "import winter_fleet.hub.domain", True),
+        ("__init__.py", "from winter_fleet.hub.domain.chunk.model import X", True),
         ("stray.py", "", True),
         ("mystery/__init__.py", "", True),
-        ("newpkg/mod.py", "from blizzard.hub.domain.chunk.model import X", True),
-        ("chunk/ports.py", "from blizzard.hub.domain.chunk.model import X", False),
+        ("newpkg/mod.py", "from winter_fleet.hub.domain.chunk.model import X", True),
+        ("chunk/ports.py", "from winter_fleet.hub.domain.chunk.model import X", False),
         ("chunk/ports.py", "from .model import X", False),
-        ("chunk/ports.py", "from blizzard.hub.domain.kernel.unset import UNSET", False),
-        ("chunk/ports.py", "from blizzard.hub.domain import kernel", False),
-        ("garden/ports.py", "def f():\n    from blizzard.hub.domain.chunk.model import X", False),
-        ("chunk/ports.py", "import blizzard.hub.config", True),
-        ("chunk/ports.py", "from blizzard.hub.delivery.hub_node import HubNodeRouter", True),
+        ("chunk/ports.py", "from winter_fleet.hub.domain.kernel.unset import UNSET", False),
+        ("chunk/ports.py", "from winter_fleet.hub.domain import kernel", False),
+        ("garden/ports.py", "def f():\n    from winter_fleet.hub.domain.chunk.model import X", False),
+        ("chunk/ports.py", "import winter_fleet.hub.config", True),
+        ("chunk/ports.py", "from winter_fleet.hub.delivery.hub_node import HubNodeRouter", True),
         ("chunk/ports.py", "from ...config import X", True),
-        ("chunk/ports.py", "from blizzard.hub import config", True),
-        ("garden/ports.py", "from blizzard.hub.domain.config.legacy_keys import Z", False),
+        ("chunk/ports.py", "from winter_fleet.hub import config", True),
+        ("garden/ports.py", "from winter_fleet.hub.domain.config.legacy_keys import Z", False),
     ],
 )
 def test_domain_layer_check_counts_every_import_form(tmp_path: Path, rel: str, text: str, caught: bool) -> None:
@@ -3704,7 +3731,7 @@ _ACTION_STDLIB = frozenset(
     }
 )
 _ACTION_FOUNDATION = frozenset(
-    f"blizzard.foundation.{name}"
+    f"winter_fleet.foundation.{name}"
     for name in (
         "roles",
         "escalation_causes",
@@ -3718,17 +3745,17 @@ _ACTION_FOUNDATION = frozenset(
 )
 _ACTION_BLIZZARD = frozenset(
     {
-        "blizzard.hub.domain.actions",
-        "blizzard.hub.domain.graph.actions",
-        "blizzard.hub.domain.artifact.model",
-        "blizzard.hub.domain.chunk.pr_markers",
-        "blizzard.hub.domain.kernel.garden_delivery_fault",
-        "blizzard.hub.domain.kernel.forge_refusals",
-        "blizzard.hub.domain.config.repositories",
-        "blizzard.hub.domain.config.capabilities",
-        "blizzard.hub.domain.config.landing_policies",
-        "blizzard.hub.forge.landing",
-        "blizzard.hub.delivery.actions",
+        "winter_fleet.hub.domain.actions",
+        "winter_fleet.hub.domain.graph.actions",
+        "winter_fleet.hub.domain.artifact.model",
+        "winter_fleet.hub.domain.chunk.pr_markers",
+        "winter_fleet.hub.domain.kernel.garden_delivery_fault",
+        "winter_fleet.hub.domain.kernel.forge_refusals",
+        "winter_fleet.hub.domain.config.repositories",
+        "winter_fleet.hub.domain.config.capabilities",
+        "winter_fleet.hub.domain.config.landing_policies",
+        "winter_fleet.hub.forge.landing",
+        "winter_fleet.hub.delivery.actions",
     }
 )
 #: ``asyncio`` is admitted whole, so the attributes reaching a process or a connection are refused by name.
@@ -3775,9 +3802,9 @@ def _within(module: str, prefixes: Iterable[str]) -> bool:
 
 def _action_import_admitted(module: str, name: str | None) -> bool:
     """A plain import of an allowlisted module, or a name taken from one — or a submodule taken from a package
-    whose submodule is allowlisted (``from blizzard.foundation import roles``)."""
+    whose submodule is allowlisted (``from winter_fleet.foundation import roles``)."""
     # Test-fenced crash points are the sole admitted process-affecting hook, not the crash module's other API.
-    if module == "blizzard.foundation.crash" and name == "crashpoint":
+    if module == "winter_fleet.foundation.crash" and name == "crashpoint":
         return True
     candidates = [module] if name is None else [module, f"{module}.{name}"]
     for candidate in candidates:
@@ -3842,10 +3869,10 @@ def _reached_violations(
                     crash_hook
                     and path.relative_to(module_root).as_posix()
                     in {
-                        "blizzard/hub/delivery/actions/landing/park.py",
-                        "blizzard/hub/delivery/actions/landing/fast_forward.py",
+                        "winter_fleet/hub/delivery/actions/landing/park.py",
+                        "winter_fleet/hub/delivery/actions/landing/fast_forward.py",
                     }
-                    and imported == "blizzard.foundation.crash"
+                    and imported == "winter_fleet.foundation.crash"
                     and name == "crashpoint"
                 ):
                     continue
@@ -3853,7 +3880,7 @@ def _reached_violations(
                     violations.append(
                         f"{path.relative_to(module_root)}:{line} imports {imported}, reached by an action"
                     )
-                elif imported.startswith("blizzard."):
+                elif imported.startswith("winter_fleet."):
                     reached += [imported, f"{imported}.{name}"] if name is not None else [imported]
             if os_misuse:
                 violations += _os_misuses(path, module_root)
@@ -3873,15 +3900,15 @@ def _hub_action_purity_violations(actions_dir: Path, src_root: Path, module_root
         rel = path.relative_to(src_root)
         for line, module, name in _action_imports(path, src_root):
             crash_allowed = rel.as_posix() in {
-                "blizzard/hub/delivery/actions/landing/park.py",
-                "blizzard/hub/delivery/actions/landing/fast_forward.py",
+                "winter_fleet/hub/delivery/actions/landing/park.py",
+                "winter_fleet/hub/delivery/actions/landing/fast_forward.py",
             }
             if not _action_import_admitted(module, name) or (
-                module == "blizzard.foundation.crash" and not crash_allowed
+                module == "winter_fleet.foundation.crash" and not crash_allowed
             ):
                 violations.append(f"{rel}:{line} imports {module if name is None else f'{module}.{name}'}")
-            elif module.startswith("blizzard.") and not (
-                module == "blizzard.foundation.crash" and name == "crashpoint"
+            elif module.startswith("winter_fleet.") and not (
+                module == "winter_fleet.foundation.crash" and name == "crashpoint"
             ):
                 reached += [module, f"{module}.{name}"] if name is not None else [module]
         violations += [
@@ -3934,7 +3961,7 @@ def _hub_delivery_process_violations(delivery_dir: Path, src_root: Path) -> list
                 name is not None and _within(f"{module}.{name}", _DELIVERY_REFUSED)
             ):
                 violations.append(f"{rel}:{line} imports {module}")
-            elif module.startswith("blizzard."):
+            elif module.startswith("winter_fleet."):
                 reached += [module, f"{module}.{name}"] if name is not None else [module]
         violations += _asyncio_process_calls(path, src_root)
     violations += _reached_violations(reached, src_root, _DELIVERY_REFUSED, os_misuse=False, process_calls=True)
@@ -3954,51 +3981,55 @@ def _plant_actions(tmp_path: Path, files: Mapping[str, str]) -> list[str]:
     """A blizzard tree holding one clean action and an allowlisted domain module, with ``files`` laid over it."""
     root = tmp_path / "src"
     for rel, text in {
-        "blizzard/__init__.py": "",
-        "blizzard/hub/__init__.py": "",
-        "blizzard/hub/domain/__init__.py": "",
-        "blizzard/hub/domain/actions/__init__.py": "",
-        "blizzard/hub/domain/actions/visit.py": "import os\n\nID = os.urandom(4)\n",
-        "blizzard/hub/delivery/__init__.py": "",
-        "blizzard/hub/delivery/actions/__init__.py": "",
-        "blizzard/hub/delivery/actions/clean.py": (
+        "winter_fleet/__init__.py": "",
+        "winter_fleet/hub/__init__.py": "",
+        "winter_fleet/hub/domain/__init__.py": "",
+        "winter_fleet/hub/domain/actions/__init__.py": "",
+        "winter_fleet/hub/domain/actions/visit.py": "import os\n\nID = os.urandom(4)\n",
+        "winter_fleet/hub/delivery/__init__.py": "",
+        "winter_fleet/hub/delivery/actions/__init__.py": "",
+        "winter_fleet/hub/delivery/actions/clean.py": (
             "from __future__ import annotations\n\nimport asyncio\n\n"
-            "from blizzard.hub.domain.actions.visit import ID\n\n"
+            "from winter_fleet.hub.domain.actions.visit import ID\n\n"
             "async def take() -> bytes:\n    await asyncio.sleep(0)\n    return ID\n"
         ),
         **files,
     }.items():
         (root / rel).parent.mkdir(parents=True, exist_ok=True)
         (root / rel).write_text(text)
-    return _hub_action_purity_violations(root / "blizzard" / "hub" / "delivery" / "actions", root)
+    return _hub_action_purity_violations(root / "winter_fleet" / "hub" / "delivery" / "actions", root)
 
 
 @pytest.mark.parametrize(
     ("rel", "text", "caught"),
     [
-        ("blizzard/hub/delivery/actions/a.py", "from blizzard.hub.store import schema", True),
-        ("blizzard/hub/delivery/actions/a.py", "import os", True),
-        ("blizzard/hub/delivery/actions/a.py", "import httpx2", True),
-        ("blizzard/hub/delivery/actions/a.py", "from ...store import schema", True),
-        ("blizzard/hub/delivery/actions/a.py", "from blizzard.foundation import process", True),
-        ("blizzard/hub/delivery/actions/a.py", "from blizzard.foundation.crash import crashpoint", True),
-        ("blizzard/hub/delivery/actions/landing/park.py", "from blizzard.foundation.crash import crashpoint", False),
-        ("blizzard/hub/delivery/actions/a.py", "from blizzard.foundation.crash import CrashPoint", True),
-        ("blizzard/hub/delivery/actions/a.py", "import blizzard.foundation.crash", True),
-        ("blizzard/hub/delivery/actions/a.py", "import asyncio\n\nasyncio.create_subprocess_exec('true')", True),
-        ("blizzard/hub/delivery/actions/a.py", "from asyncio import open_connection", True),
-        ("blizzard/hub/domain/actions/visit.py", "import subprocess", True),
-        ("blizzard/hub/domain/actions/visit.py", "import os\n\nKEY = os.environ", True),
-        ("blizzard/hub/domain/actions/visit.py", "from os import environ", True),
-        ("blizzard/hub/delivery/actions/a.py", "from blizzard.foundation import roles", False),
+        ("winter_fleet/hub/delivery/actions/a.py", "from winter_fleet.hub.store import schema", True),
+        ("winter_fleet/hub/delivery/actions/a.py", "import os", True),
+        ("winter_fleet/hub/delivery/actions/a.py", "import httpx2", True),
+        ("winter_fleet/hub/delivery/actions/a.py", "from ...store import schema", True),
+        ("winter_fleet/hub/delivery/actions/a.py", "from winter_fleet.foundation import process", True),
+        ("winter_fleet/hub/delivery/actions/a.py", "from winter_fleet.foundation.crash import crashpoint", True),
         (
-            "blizzard/hub/delivery/actions/a.py",
-            "from blizzard.foundation.repository_history import RepositoryHistory",
+            "winter_fleet/hub/delivery/actions/landing/park.py",
+            "from winter_fleet.foundation.crash import crashpoint",
             False,
         ),
-        ("blizzard/hub/delivery/actions/a.py", "from .clean import take", False),
-        ("blizzard/hub/delivery/actions/a.py", "import asyncio\n\nasyncio.sleep(0)", False),
-        ("blizzard/hub/delivery/actions/a.py", "from difflib import SequenceMatcher", False),
+        ("winter_fleet/hub/delivery/actions/a.py", "from winter_fleet.foundation.crash import CrashPoint", True),
+        ("winter_fleet/hub/delivery/actions/a.py", "import winter_fleet.foundation.crash", True),
+        ("winter_fleet/hub/delivery/actions/a.py", "import asyncio\n\nasyncio.create_subprocess_exec('true')", True),
+        ("winter_fleet/hub/delivery/actions/a.py", "from asyncio import open_connection", True),
+        ("winter_fleet/hub/domain/actions/visit.py", "import subprocess", True),
+        ("winter_fleet/hub/domain/actions/visit.py", "import os\n\nKEY = os.environ", True),
+        ("winter_fleet/hub/domain/actions/visit.py", "from os import environ", True),
+        ("winter_fleet/hub/delivery/actions/a.py", "from winter_fleet.foundation import roles", False),
+        (
+            "winter_fleet/hub/delivery/actions/a.py",
+            "from winter_fleet.foundation.repository_history import RepositoryHistory",
+            False,
+        ),
+        ("winter_fleet/hub/delivery/actions/a.py", "from .clean import take", False),
+        ("winter_fleet/hub/delivery/actions/a.py", "import asyncio\n\nasyncio.sleep(0)", False),
+        ("winter_fleet/hub/delivery/actions/a.py", "from difflib import SequenceMatcher", False),
     ],
 )
 def test_the_hub_action_purity_gate_judges_each_planted_module(
@@ -4012,8 +4043,8 @@ def test_repository_history_remains_subject_to_the_action_transitive_gate(tmp_pa
     violations = _plant_actions(
         tmp_path,
         {
-            "blizzard/hub/delivery/actions/a.py": "from blizzard.foundation.repository_history import RepositoryHistory\n",
-            "blizzard/foundation/repository_history.py": "import subprocess\n",
+            "winter_fleet/hub/delivery/actions/a.py": "from winter_fleet.foundation.repository_history import RepositoryHistory\n",
+            "winter_fleet/foundation/repository_history.py": "import subprocess\n",
         },
     )
     assert violations
@@ -4023,11 +4054,11 @@ def test_the_hub_action_purity_gate_follows_an_allowlisted_module_through_anothe
     violations = _plant_actions(
         tmp_path,
         {
-            "blizzard/hub/domain/actions/visit.py": "from blizzard.hub.domain.helper import X\n",
-            "blizzard/hub/domain/helper.py": "import socket\n\nX = socket\n",
+            "winter_fleet/hub/domain/actions/visit.py": "from winter_fleet.hub.domain.helper import X\n",
+            "winter_fleet/hub/domain/helper.py": "import socket\n\nX = socket\n",
         },
     )
-    assert violations == ["blizzard/hub/domain/helper.py:1 imports socket, reached by an action"]
+    assert violations == ["winter_fleet/hub/domain/helper.py:1 imports socket, reached by an action"]
 
 
 #: The exemplar action package, held to the same purity gate as ``src/``'s (``bzh:exemplar-conformance``).
@@ -4057,31 +4088,31 @@ def _plant_delivery(tmp_path: Path, files: Mapping[str, str]) -> list[str]:
     """A blizzard tree holding one clean delivery module that reaches a domain module, with ``files`` laid over it."""
     root = tmp_path / "src"
     for rel, text in {
-        "blizzard/__init__.py": "",
-        "blizzard/hub/__init__.py": "",
-        "blizzard/hub/domain/__init__.py": "",
-        "blizzard/hub/domain/model.py": "import json\n\nX = json\n",
-        "blizzard/hub/delivery/__init__.py": "",
-        "blizzard/hub/delivery/executor.py": "from blizzard.hub.domain.model import X\n",
+        "winter_fleet/__init__.py": "",
+        "winter_fleet/hub/__init__.py": "",
+        "winter_fleet/hub/domain/__init__.py": "",
+        "winter_fleet/hub/domain/model.py": "import json\n\nX = json\n",
+        "winter_fleet/hub/delivery/__init__.py": "",
+        "winter_fleet/hub/delivery/executor.py": "from winter_fleet.hub.domain.model import X\n",
         **files,
     }.items():
         (root / rel).parent.mkdir(parents=True, exist_ok=True)
         (root / rel).write_text(text)
-    return _hub_delivery_process_violations(root / "blizzard" / "hub" / "delivery", root)
+    return _hub_delivery_process_violations(root / "winter_fleet" / "hub" / "delivery", root)
 
 
 @pytest.mark.parametrize(
     ("rel", "text", "caught"),
     [
-        ("blizzard/hub/delivery/runner.py", "import subprocess", True),
-        ("blizzard/hub/delivery/internal/runner.py", "from subprocess import run", True),
-        ("blizzard/hub/delivery/runner.py", "import asyncio\n\nasyncio.create_subprocess_exec('true')", True),
-        ("blizzard/hub/delivery/runner.py", "from asyncio import create_subprocess_shell", True),
-        ("blizzard/hub/domain/model.py", "import subprocess", True),
-        ("blizzard/hub/domain/model.py", "import asyncio\n\nasyncio.create_subprocess_shell('true')", True),
-        ("blizzard/hub/domain/__init__.py", "from subprocess import PIPE", True),
-        ("blizzard/hub/delivery/runner.py", "import asyncio\n\nasyncio.sleep(0)", False),
-        ("blizzard/hub/elsewhere.py", "import subprocess", False),
+        ("winter_fleet/hub/delivery/runner.py", "import subprocess", True),
+        ("winter_fleet/hub/delivery/internal/runner.py", "from subprocess import run", True),
+        ("winter_fleet/hub/delivery/runner.py", "import asyncio\n\nasyncio.create_subprocess_exec('true')", True),
+        ("winter_fleet/hub/delivery/runner.py", "from asyncio import create_subprocess_shell", True),
+        ("winter_fleet/hub/domain/model.py", "import subprocess", True),
+        ("winter_fleet/hub/domain/model.py", "import asyncio\n\nasyncio.create_subprocess_shell('true')", True),
+        ("winter_fleet/hub/domain/__init__.py", "from subprocess import PIPE", True),
+        ("winter_fleet/hub/delivery/runner.py", "import asyncio\n\nasyncio.sleep(0)", False),
+        ("winter_fleet/hub/elsewhere.py", "import subprocess", False),
     ],
 )
 def test_the_delivery_process_gate_judges_each_planted_module(
@@ -4094,12 +4125,12 @@ def test_the_delivery_process_gate_judges_each_planted_module(
 @pytest.mark.parametrize(
     ("rel", "text"),
     [
-        ("actions/visit.py", "from blizzard.hub.domain.execution.apply import X"),
-        ("graph/model.py", "from blizzard.hub.domain.actions.visit import Visit"),
+        ("actions/visit.py", "from winter_fleet.hub.domain.execution.apply import X"),
+        ("graph/model.py", "from winter_fleet.hub.domain.actions.visit import Visit"),
     ],
 )
 def test_the_layer_walker_holds_the_actions_package_in_its_row(tmp_path: Path, rel: str, text: str) -> None:
-    domain = tmp_path / "blizzard" / "hub" / "domain"
+    domain = tmp_path / "winter_fleet" / "hub" / "domain"
     for path, body in {
         "../../__init__.py": "",
         "../__init__.py": "",
@@ -4110,7 +4141,7 @@ def test_the_layer_walker_holds_the_actions_package_in_its_row(tmp_path: Path, r
         "execution/__init__.py": "",
         "execution/apply.py": "X = 1\n",
         "actions/__init__.py": "",
-        "actions/effects.py": "from blizzard.hub.domain.graph.actions import RESERVED_WAITS\n",
+        "actions/effects.py": "from winter_fleet.hub.domain.graph.actions import RESERVED_WAITS\n",
         rel: f"{text}\n",
     }.items():
         (domain / path).parent.mkdir(parents=True, exist_ok=True)
@@ -4243,7 +4274,7 @@ def _runner_tree(runner_dir: Path, layers: Mapping[str, frozenset[str]]) -> _Lay
     of ``harness`` it holds beside itself are its binding packages and ``wiring``."""
     return _LayeredTree(
         runner_dir,
-        ("blizzard", "runner"),
+        ("winter_fleet", "runner"),
         layers,
         subnodes=_RUNNER_SUBNODES,
         exempt=_RUNNER_EDGE_PACKAGES | _RUNNER_EDGE_MODULES,
@@ -4266,13 +4297,13 @@ _BINDING_FACTS_RULE = _REPO_ROOT / "contracts" / "ast-grep" / "rules" / "seam-an
 
 
 def _declaration_packages(harness_dir: Path) -> set[str]:
-    """Every package directly under ``harness_dir`` holding its ``src/blizzard/runner/harness/<id>/declaration.py``."""
+    """Every package directly under ``harness_dir`` holding its ``src/winter_fleet/runner/harness/<id>/declaration.py``."""
     return {path.parent.name for path in harness_dir.glob("*/declaration.py")}
 
 
 def test_the_harness_ids_are_the_declaration_packages() -> None:
     """A harness id is its package's name: every catalog id names a ``harness/<id>/`` package holding its
-    ``src/blizzard/runner/harness/<id>/declaration.py``, and only a version-chosen binding package holds another."""
+    ``src/winter_fleet/runner/harness/<id>/declaration.py``, and only a version-chosen binding package holds another."""
     assert _declaration_packages(_RUNNER_DIR / "harness") == set(_ADAPTER_PACKAGES)
 
 
@@ -4293,7 +4324,7 @@ def test_the_binding_facts_rule_names_exactly_the_catalog_harnesses() -> None:
     alternations = re.findall(r"regex: \^\(([\w|]+)\)\$", text)
     assert len(alternations) == 2
     assert [set(alternation.split("|")) for alternation in alternations] == [set(_HARNESS_IDS)] * 2
-    globs = set(re.findall(r"^  - src/blizzard/runner/harness/(\w+)/\*\*$", text, re.MULTILINE))
+    globs = set(re.findall(r"^  - src/winter_fleet/runner/harness/(\w+)/\*\*$", text, re.MULTILINE))
     assert globs == set(_HARNESS_IDS)
 
 
@@ -4430,7 +4461,7 @@ def test_the_disk_call_scope_reaches_exactly_the_planted_domain_core(tmp_path: P
 
 def _disk_call_binding_ignores(text: str) -> set[str]:
     """The harness binding packages the disk-call rule names in its ``ignores:``."""
-    return set(re.findall(r"^  - src/blizzard/runner/harness/(\w+)/\*\*$", text, re.MULTILINE))
+    return set(re.findall(r"^  - src/winter_fleet/runner/harness/(\w+)/\*\*$", text, re.MULTILINE))
 
 
 def test_the_disk_call_rule_ignores_exactly_the_catalog_bindings() -> None:
@@ -4441,8 +4472,8 @@ def test_the_disk_call_rule_ignores_exactly_the_catalog_bindings() -> None:
 
 def test_the_disk_call_binding_pin_fails_a_missing_or_extra_binding() -> None:
     text = _DISK_CALLS_RULE.read_text()
-    dropped = text.replace("  - src/blizzard/runner/harness/opencode_v2/**\n", "")
-    added = text + "  - src/blizzard/runner/harness/codex/**\n"
+    dropped = text.replace("  - src/winter_fleet/runner/harness/opencode_v2/**\n", "")
+    added = text + "  - src/winter_fleet/runner/harness/codex/**\n"
     assert _disk_call_binding_ignores(dropped) != set(_ADAPTER_PACKAGES)
     assert _disk_call_binding_ignores(added) != set(_ADAPTER_PACKAGES)
 
@@ -4520,7 +4551,7 @@ _PLANTED_RUNNER_LAYERS: dict[str, frozenset[str]] = {
 
 
 def _plant_runner(tmp_path: Path, files: dict[str, str]) -> Path:
-    runner = tmp_path / "blizzard" / "runner"
+    runner = tmp_path / "winter_fleet" / "runner"
     for rel, text in {
         "../__init__.py": "",
         "__init__.py": "",
@@ -4544,29 +4575,29 @@ def _plant_runner(tmp_path: Path, files: dict[str, str]) -> Path:
 @pytest.mark.parametrize(
     ("rel", "text", "caught"),
     [
-        ("leases/ports.py", "from blizzard.runner.hub.client import H", True),
-        ("leases/ports.py", "import blizzard.runner.hub.client", True),
-        ("leases/ports.py", "from blizzard.runner import hub", True),
-        ("leases/ports.py", "def f():\n    from blizzard.runner.hub.client import H", True),
-        ("leases/ports.py", _TYPE_CHECKING_IMPORT.format("from blizzard.runner.hub.client import H"), True),
+        ("leases/ports.py", "from winter_fleet.runner.hub.client import H", True),
+        ("leases/ports.py", "import winter_fleet.runner.hub.client", True),
+        ("leases/ports.py", "from winter_fleet.runner import hub", True),
+        ("leases/ports.py", "def f():\n    from winter_fleet.runner.hub.client import H", True),
+        ("leases/ports.py", _TYPE_CHECKING_IMPORT.format("from winter_fleet.runner.hub.client import H"), True),
         ("leases/ports.py", "from ..hub.client import H", True),
         ("leases/ports.py", "from .. import hub", True),
-        ("leases/ports.py", "from blizzard.runner.config import C", True),
-        ("leases/ports.py", "import blizzard.runner", True),
-        ("leases/__init__.py", "from blizzard.runner.hub.client import H", True),
-        ("harness/claude_code/plan.py", "from blizzard.runner.harness.wiring import W", True),
-        ("harness/claude_code/plan.py", "from blizzard.runner.harness import wiring", True),
-        ("harness/claude_code/plan.py", "from blizzard.runner.config_table import T", True),
-        ("harness/core.py", "from blizzard.runner.harness.claude_code.section import S", True),
-        ("hub/ports.py", "from blizzard.runner.leases.record import R", False),
+        ("leases/ports.py", "from winter_fleet.runner.config import C", True),
+        ("leases/ports.py", "import winter_fleet.runner", True),
+        ("leases/__init__.py", "from winter_fleet.runner.hub.client import H", True),
+        ("harness/claude_code/plan.py", "from winter_fleet.runner.harness.wiring import W", True),
+        ("harness/claude_code/plan.py", "from winter_fleet.runner.harness import wiring", True),
+        ("harness/claude_code/plan.py", "from winter_fleet.runner.config_table import T", True),
+        ("harness/core.py", "from winter_fleet.runner.harness.claude_code.section import S", True),
+        ("hub/ports.py", "from winter_fleet.runner.leases.record import R", False),
         ("hub/ports.py", "from ..leases import record", False),
         ("leases/ports.py", "from .record import R", False),
-        ("harness/claude_code/plan.py", "from blizzard.runner.harness import H", False),
+        ("harness/claude_code/plan.py", "from winter_fleet.runner.harness import H", False),
         ("harness/claude_code/plan.py", "from .section import S", False),
-        ("harness/wiring.py", "from blizzard.runner.harness.claude_code.section import S", False),
-        ("harness/core.py", "from blizzard.runner.config_table import T", False),
-        ("config.py", "from blizzard.runner.hub.client import H", False),
-        ("leases/ports.py", "import blizzard.hub.config", False),
+        ("harness/wiring.py", "from winter_fleet.runner.harness.claude_code.section import S", False),
+        ("harness/core.py", "from winter_fleet.runner.config_table import T", False),
+        ("config.py", "from winter_fleet.runner.hub.client import H", False),
+        ("leases/ports.py", "import winter_fleet.hub.config", False),
     ],
 )
 def test_runner_layer_check_counts_every_import_form(tmp_path: Path, rel: str, text: str, caught: bool) -> None:
@@ -4594,10 +4625,10 @@ def test_runner_unused_edge_check_catches_an_edge_no_import_walks(tmp_path: Path
     runner = _plant_runner(
         tmp_path,
         {
-            "hub/ports.py": "from blizzard.runner.leases.record import R\n",
-            "harness/core.py": "from blizzard.runner.config_table import T\n",
-            "harness/claude_code/plan.py": "from blizzard.runner.harness import H\n",
-            "harness/wiring.py": "from .claude_code import section\nfrom blizzard.runner import harness\n",
+            "hub/ports.py": "from winter_fleet.runner.leases.record import R\n",
+            "harness/core.py": "from winter_fleet.runner.config_table import T\n",
+            "harness/claude_code/plan.py": "from winter_fleet.runner.harness import H\n",
+            "harness/wiring.py": "from .claude_code import section\nfrom winter_fleet.runner import harness\n",
         },
     )
     assert _unused_layer_edges(_runner_tree(runner, _PLANTED_RUNNER_LAYERS)) == []
@@ -4609,18 +4640,18 @@ def test_runner_second_spelling_check_flags_an_import_through_an_importer(tmp_pa
     runner = _plant_runner(
         tmp_path,
         {
-            "hub/ports.py": "from blizzard.runner.leases.record import R\n",
-            "leases/uses.py": "from blizzard.runner.hub.ports import R\nfrom blizzard.runner.hub.client import H\n",
+            "hub/ports.py": "from winter_fleet.runner.leases.record import R\n",
+            "leases/uses.py": "from winter_fleet.runner.hub.ports import R\nfrom winter_fleet.runner.hub.client import H\n",
         },
     )
     tree = _runner_tree(runner, _PLANTED_RUNNER_LAYERS)
     assert _layer_second_spellings(tree, (runner,)) == [
-        "runner/leases/uses.py:1 imports R from blizzard.runner.hub.ports"
+        "runner/leases/uses.py:1 imports R from winter_fleet.runner.hub.ports"
     ]
 
 
 def test_hub_domain_unused_edge_check_catches_an_edge_no_import_walks(tmp_path: Path) -> None:
-    domain = tmp_path / "blizzard" / "hub" / "domain"
+    domain = tmp_path / "winter_fleet" / "hub" / "domain"
     for rel, text in {
         "../../__init__.py": "",
         "../__init__.py": "",
@@ -4628,7 +4659,7 @@ def test_hub_domain_unused_edge_check_catches_an_edge_no_import_walks(tmp_path: 
         "chunk/__init__.py": "",
         "chunk/model.py": "X = 1\n",
         "garden/__init__.py": "",
-        "garden/run.py": "from blizzard.hub.domain.chunk.model import X\n",
+        "garden/run.py": "from winter_fleet.hub.domain.chunk.model import X\n",
         "kernel/__init__.py": "",
     }.items():
         (domain / rel).parent.mkdir(parents=True, exist_ok=True)
@@ -4649,7 +4680,7 @@ def test_runner_domain_core_selection_keys_on_every_node_module_outside_internal
     runner = _plant_runner(
         tmp_path,
         {
-            "leases/model.py": "from blizzard.foundation.roles import domain_model\n@domain_model\nclass Lease: ...\n",
+            "leases/model.py": "from winter_fleet.foundation.roles import domain_model\n@domain_model\nclass Lease: ...\n",
             "leases/requeue.py": "import fastapi\nclass RequeueService: ...\n",
             "leases/internal/__init__.py": "",
             "leases/internal/http_leases.py": "import httpx2\n",
@@ -4673,7 +4704,7 @@ def _blizzard_constructions(path: Path) -> list[tuple[str, int]]:
     imported = {
         alias.asname or alias.name
         for node in ast.walk(tree)
-        if isinstance(node, ast.ImportFrom) and node.module is not None and node.module.startswith("blizzard.")
+        if isinstance(node, ast.ImportFrom) and node.module is not None and node.module.startswith("winter_fleet.")
         for alias in node.names
     }
     return [
@@ -4696,9 +4727,9 @@ _HUB_STORE_WIRING_ROOTS = (
     "hub/cli/runtime.py",
     "hub/cli/local_root.py",
 )
-_HUB_CONNECTIONS_TARGET = "blizzard.hub.store.errors.HubStoreConnections"
+_HUB_CONNECTIONS_TARGET = "winter_fleet.hub.store.errors.HubStoreConnections"
 _ENGINE_OPEN_TARGETS = frozenset(
-    {"blizzard.foundation.store.engine.create_engine_from_url", "sqlalchemy.create_engine"}
+    {"winter_fleet.foundation.store.engine.create_engine_from_url", "sqlalchemy.create_engine"}
 )
 
 
@@ -4738,7 +4769,7 @@ def _canonical_blizzard_constructions(path: Path, src_root: Path) -> list[tuple[
     for node in ast.walk(tree):
         if isinstance(node, ast.Call) and (target := _wiring_target(node.func, bindings)):
             name = target.rsplit(".", 1)[-1]
-            if target.startswith("blizzard.") and name[:1].isupper() and not name.isupper():
+            if target.startswith("winter_fleet.") and name[:1].isupper() and not name.isupper():
                 constructions.append((target, node.lineno))
     return constructions
 
@@ -4770,11 +4801,11 @@ def _hub_store_wiring_breaches(src_root: Path) -> list[str]:
             if target in _ENGINE_OPEN_TARGETS and relative != "hub/composition.py":
                 breaches.append(f"{where} opens an engine outside hub composition")
             if target in {
-                "blizzard.hub.composition.open_hub_engine",
-                "blizzard.hub.composition.connections_for_engine",
+                "winter_fleet.hub.composition.open_hub_engine",
+                "winter_fleet.hub.composition.connections_for_engine",
             } and (relative == "hub/cli/runtime.py" or (relative == "hub/app.py" and function == "build_hosted_app")):
                 breaches.append(f"{where} bypasses the shared store opener")
-            if target == "blizzard.hub.composition.open_hub_store":
+            if target == "winter_fleet.hub.composition.open_hub_store":
                 if relative == "hub/cli/runtime.py":
                     hosted_acquisitions.append(where)
                 if relative == "hub/app.py" and function == "build_hosted_app":
@@ -4792,9 +4823,9 @@ _STORE_ACQUISITIONS = frozenset(
     {
         _HUB_CONNECTIONS_TARGET,
         *_ENGINE_OPEN_TARGETS,
-        "blizzard.hub.composition.open_hub_store",
-        "blizzard.hub.composition.open_hub_engine",
-        "blizzard.hub.composition.connections_for_engine",
+        "winter_fleet.hub.composition.open_hub_store",
+        "winter_fleet.hub.composition.open_hub_engine",
+        "winter_fleet.hub.composition.connections_for_engine",
     }
 )
 
@@ -4837,7 +4868,7 @@ def _registered_store_acquisitions(src_root: Path) -> list[str]:
                         relative == Path("runner/store/internal/host_infrastructure.py")
                         and getattr(scope, "name", "") == "open_engine"
                         and _wiring_target(node.func, bindings)
-                        == "blizzard.foundation.store.engine.create_engine_from_url"
+                        == "winter_fleet.foundation.store.engine.create_engine_from_url"
                     ):
                         continue
                     owner = "a wiring module" if wiring else f"the registered {getattr(scope, 'name', '')}"
@@ -4859,7 +4890,7 @@ def _engine_opens_in(node: ast.AST, scope: tuple[str, ...], bindings: Mapping[st
 
 
 def _runner_engine_opens(src_root: Path) -> list[str]:
-    """Each engine open under ``runner/cli/`` and in ``src/blizzard/runner/runtime.py``, as its allowlist key."""
+    """Each engine open under ``runner/cli/`` and in ``src/winter_fleet/runner/runtime.py``, as its allowlist key."""
     paths = [*sorted((src_root / "runner" / "cli").rglob("*.py")), src_root / "runner" / "runtime.py"]
     opens: list[str] = []
     for path in paths:
@@ -4874,7 +4905,7 @@ def _runner_engine_opens(src_root: Path) -> list[str]:
 
 
 def _runner_store_wiring_breaches(src_root: Path) -> list[str]:
-    """Each engine open under ``runner/cli/`` or in ``src/blizzard/runner/runtime.py``: the stopped-host CLI and the
+    """Each engine open under ``runner/cli/`` or in ``src/winter_fleet/runner/runtime.py``: the stopped-host CLI and the
     runner's runtime module read the store through a command root's registered stores and open no engine of their own."""
     return [
         f"{key} opens an engine; read the store through the composition's reader"
@@ -4886,7 +4917,7 @@ def test_runner_store_wiring_opens_no_engine() -> None:
     assert not (breaches := _runner_store_wiring_breaches(_SRC_DIR)), breaches
 
 
-_RUNNER_OPEN = "from blizzard.foundation.store.engine import create_engine_from_url{alias}\n"
+_RUNNER_OPEN = "from winter_fleet.foundation.store.engine import create_engine_from_url{alias}\n"
 
 
 @pytest.mark.parametrize(
@@ -4899,14 +4930,14 @@ _RUNNER_OPEN = "from blizzard.foundation.store.engine import create_engine_from_
         ),
         (
             "runner/cli/new.py",
-            "from blizzard.foundation.store import engine\ndef f(c):\n    return engine.create_engine_from_url(c)\n",
+            "from winter_fleet.foundation.store import engine\ndef f(c):\n    return engine.create_engine_from_url(c)\n",
         ),
         ("runner/cli/new.py", "import sqlalchemy\ndef f(c):\n    return sqlalchemy.create_engine(c)\n"),
         ("runner/runtime.py", _RUNNER_OPEN.format(alias="") + "def f(c):\n    return create_engine_from_url(c)\n"),
     ],
 )
 def test_runner_store_wiring_catches_an_engine_open(tmp_path: Path, relative: str, source: str) -> None:
-    src = tmp_path / "blizzard"
+    src = tmp_path / "winter_fleet"
     path = src / relative
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(source)
@@ -4914,7 +4945,7 @@ def test_runner_store_wiring_catches_an_engine_open(tmp_path: Path, relative: st
 
 
 def test_runner_store_wiring_passes_an_open_outside_the_runner_cli_and_runtime(tmp_path: Path) -> None:
-    src = tmp_path / "blizzard"
+    src = tmp_path / "winter_fleet"
     other = src / "runner/composition.py"
     other.parent.mkdir(parents=True)
     other.write_text(_RUNNER_OPEN.format(alias="") + "def f(c):\n    return create_engine_from_url(c)\n")
@@ -4931,13 +4962,13 @@ def test_hub_store_wiring_goes_through_composition() -> None:
     [
         (
             "hub/composition.py",
-            "from blizzard.hub.store.errors import HubStoreConnections\n"
+            "from winter_fleet.hub.store.errors import HubStoreConnections\n"
             "def built(engine: Engine) -> HubStoreConnections:\n    return HubStoreConnections(engine, errors)\n"
             "def register(registry):\n    registry.factory(built, lifetime=PROCESS)\n",
         ),
         (
             "hub/process_root.py",
-            "from blizzard.hub.composition import open_hub_store\n"
+            "from winter_fleet.hub.composition import open_hub_store\n"
             "def opened(url: str) -> Engine:\n    return open_hub_store(url)[0]\n"
             "def register(registry):\n    registry.resource(opened, lifetime=PROCESS)\n",
         ),
@@ -4945,7 +4976,7 @@ def test_hub_store_wiring_goes_through_composition() -> None:
     ],
 )
 def test_hub_store_wiring_catches_a_registered_store_acquisition(tmp_path: Path, relative: str, source: str) -> None:
-    src = tmp_path / "blizzard"
+    src = tmp_path / "winter_fleet"
     path = src / relative
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(source)
@@ -4954,16 +4985,16 @@ def test_hub_store_wiring_catches_a_registered_store_acquisition(tmp_path: Path,
 
 _PLANTED_PROVIDERS = "runner/store/internal/host_infrastructure.py"
 _PLANTED_REGISTRARS = (
-    "from blizzard.runner.store.internal.host_infrastructure import open_engine, connections as unbound\n"
+    "from winter_fleet.runner.store.internal.host_infrastructure import open_engine, connections as unbound\n"
     "def register(registry):\n    registry.resource(open_engine, lifetime=x)\n    registry.factory(unbound, lifetime=x)\n",
-    "from blizzard.runner.store.internal import host_infrastructure as infra\n"
+    "from winter_fleet.runner.store.internal import host_infrastructure as infra\n"
     "def register(registry):\n    registry.resource(infra.open_engine, lifetime=x)\n"
     "    registry.factory(infra.connections, lifetime=x)\n",
 )
 
 
 def _plant_cross_module_registration(tmp_path: Path, registrar: str, providers: str) -> list[str]:
-    src = tmp_path / "blizzard"
+    src = tmp_path / "winter_fleet"
     (src / _PLANTED_PROVIDERS).parent.mkdir(parents=True)
     (src / _PLANTED_PROVIDERS).write_text(_RUNNER_OPEN.format(alias="") + providers)
     (src / "runner" / "host_root.py").write_text(registrar)
@@ -4983,11 +5014,11 @@ def test_store_acquisition_check_admits_the_engine_resource_opening_its_engine(t
 
 
 def test_hub_store_wiring_passes_a_registered_builder_over_borrowed_connections(tmp_path: Path) -> None:
-    src = tmp_path / "blizzard"
+    src = tmp_path / "winter_fleet"
     path = src / "hub/composition.py"
     path.parent.mkdir(parents=True)
     path.write_text(
-        "from blizzard.hub.composition import open_hub_store\n"
+        "from winter_fleet.hub.composition import open_hub_store\n"
         "def reads(connections: C) -> Reads:\n    return Reads(connections)\n"
         "def register(registry):\n    registry.factory(reads, lifetime=PROCESS)\n"
         "def offline(url):\n    return open_hub_store(url)\n"
@@ -4998,27 +5029,30 @@ def test_hub_store_wiring_passes_a_registered_builder_over_borrowed_connections(
 @pytest.mark.parametrize(
     ("relative", "source"),
     [
-        ("hub/cli/runtime.py", "from blizzard.hub.store.errors import HubStoreConnections as C\nC(e, errors)\n"),
-        ("hub/cli/local_root.py", "import blizzard.hub.store.errors as errors\nerrors.HubStoreConnections(e, err)\n"),
+        ("hub/cli/runtime.py", "from winter_fleet.hub.store.errors import HubStoreConnections as C\nC(e, errors)\n"),
+        (
+            "hub/cli/local_root.py",
+            "import winter_fleet.hub.store.errors as errors\nerrors.HubStoreConnections(e, err)\n",
+        ),
         (
             "hub/app.py",
-            "from blizzard.foundation.store.engine import create_engine_from_url as open_engine\nopen_engine(url)\n",
+            "from winter_fleet.foundation.store.engine import create_engine_from_url as open_engine\nopen_engine(url)\n",
         ),
         ("hub/cli/local_root.py", "import sqlalchemy as sa\nsa.create_engine(url)\n"),
-        ("hub/cli/runtime.py", "from blizzard.hub.composition import open_hub_engine as open_it\nopen_it(url)\n"),
-        ("hub/cli/runtime.py", "import blizzard.hub.composition as c\nc.connections_for_engine(engine)\n"),
+        ("hub/cli/runtime.py", "from winter_fleet.hub.composition import open_hub_engine as open_it\nopen_it(url)\n"),
+        ("hub/cli/runtime.py", "import winter_fleet.hub.composition as c\nc.connections_for_engine(engine)\n"),
         (
             "hub/app.py",
             "from .composition import open_hub_store as acquire\ndef build_hosted_app():\n    acquire(url)\n",
         ),
         (
             "hub/cli/runtime.py",
-            "from blizzard.hub.composition import open_hub_store as acquire\nacquire(url)\nacquire(url)\n",
+            "from winter_fleet.hub.composition import open_hub_store as acquire\nacquire(url)\nacquire(url)\n",
         ),
     ],
 )
 def test_hub_store_wiring_catches_bypasses(tmp_path: Path, relative: str, source: str) -> None:
-    src = tmp_path / "blizzard"
+    src = tmp_path / "winter_fleet"
     path = src / relative
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(source)
@@ -5026,36 +5060,36 @@ def test_hub_store_wiring_catches_bypasses(tmp_path: Path, relative: str, source
 
 
 def test_hub_store_wiring_catches_duplicate_connections_with_aliases(tmp_path: Path) -> None:
-    src = tmp_path / "blizzard"
+    src = tmp_path / "winter_fleet"
     path = src / "hub/composition.py"
     path.parent.mkdir(parents=True)
     path.write_text(
-        "from blizzard.hub.store.errors import HubStoreConnections as C\n"
+        "from winter_fleet.hub.store.errors import HubStoreConnections as C\n"
         "from .store import errors as store_errors\nC(e, err)\nstore_errors.HubStoreConnections(e, err)\n"
     )
     assert _hub_store_wiring_breaches(src)
 
 
 def test_blizzard_constructions_resolve_aliases_and_qualified_names(tmp_path: Path) -> None:
-    src = tmp_path / "blizzard"
+    src = tmp_path / "winter_fleet"
     path = src / "hub/composition.py"
     path.parent.mkdir(parents=True)
     path.write_text(
-        "from blizzard.hub.store.errors import HubStoreConnections as C\n"
+        "from winter_fleet.hub.store.errors import HubStoreConnections as C\n"
         "from .store import errors as store_errors\nC(e, err)\nstore_errors.HubStoreConnections(e, err)\n"
     )
     assert _canonical_blizzard_constructions(path, src) == [(_HUB_CONNECTIONS_TARGET, 3), (_HUB_CONNECTIONS_TARGET, 4)]
 
 
 def test_hub_store_wiring_admits_independent_roots(tmp_path: Path) -> None:
-    src = tmp_path / "blizzard"
+    src = tmp_path / "winter_fleet"
     for relative, source in {
         "hub/composition.py": "from .store.errors import HubStoreConnections\n"
-        "from blizzard.foundation.store.engine import create_engine_from_url\n"
+        "from winter_fleet.foundation.store.engine import create_engine_from_url\n"
         "e = create_engine_from_url(url)\nconnections = HubStoreConnections(e, errors)\n"
         "def open_hub_store(url): ...\nopen_hub_store(url)\n",
-        "hub/cli/runtime.py": "from blizzard.hub.composition import open_hub_store\nopen_hub_store(url)\n",
-        "hub/cli/local_root.py": "from blizzard.hub.composition import open_hub_store\nopen_hub_store(url)\n",
+        "hub/cli/runtime.py": "from winter_fleet.hub.composition import open_hub_store\nopen_hub_store(url)\n",
+        "hub/cli/local_root.py": "from winter_fleet.hub.composition import open_hub_store\nopen_hub_store(url)\n",
     }.items():
         path = src / relative
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -5103,7 +5137,7 @@ def _app_state_reads(api: Path, bridge: Path) -> list[str]:
 
 def test_only_the_runner_wiring_reads_app_state_under_runner_api() -> None:
     """bzh:dependency-injection: a runner route resolves what it needs from the container, and only the read
-    functions in ``src/blizzard/runner/api/wiring.py`` read the lifecycle and bridge slots on ``app.state``; no other
+    functions in ``src/winter_fleet/runner/api/wiring.py`` read the lifecycle and bridge slots on ``app.state``; no other
     module anywhere under ``runner/api/`` reads it."""
     reads = _app_state_reads(_RUNNER_DIR / "api", _RUNNER_DIR / "api" / "wiring.py")
     assert not reads, f"read app.state outside runner/api/wiring.py: {reads}"
@@ -5111,7 +5145,7 @@ def test_only_the_runner_wiring_reads_app_state_under_runner_api() -> None:
 
 def test_only_the_hub_resolution_bridge_reads_app_state_under_hub_api() -> None:
     """bzh:dependency-injection: a hub route resolves what it needs from the container, and only the request bridge
-    ``src/blizzard/hub/api/resolution.py`` reads the slots on ``app.state``; no other module under ``hub/api/`` does."""
+    ``src/winter_fleet/hub/api/resolution.py`` reads the slots on ``app.state``; no other module under ``hub/api/`` does."""
     reads = _app_state_reads(_HUB_DIR / "api", _HUB_DIR / "api" / "resolution.py")
     assert not reads, f"read app.state outside hub/api/resolution.py: {reads}"
 
@@ -5144,15 +5178,15 @@ def test_a_worker_verb_loads_no_opentelemetry() -> None:
     heavy = sorted(m for m in loaded if m.split(".")[0] == "opentelemetry")
     assert not heavy, (
         f"a worker verb loaded {len(heavy)} opentelemetry modules, first {heavy[:3]}. Command modules "
-        "load on demand through the lazy registries in blizzard.cli.main and blizzard.runner.cli "
-        "(blizzard.cli.lazy_group.LazyGroup): register a new verb there by 'module:attribute' and keep "
+        "load on demand through the lazy registries in winter_fleet.cli.main and winter_fleet.runner.cli "
+        "(winter_fleet.cli.lazy_group.LazyGroup): register a new verb there by 'module:attribute' and keep "
         "its module free of module-level imports of the hub, fastapi, or telemetry stacks"
     )
 
 
 def _adapter_modules_beyond_sections(loaded: set[str]) -> list[str]:
     """Every loaded harness adapter module other than an adapter package and its ``section`` module."""
-    adapters = tuple(f"blizzard.runner.harness.{name}" for name in _ADAPTER_PACKAGES)
+    adapters = tuple(f"winter_fleet.runner.harness.{name}" for name in _ADAPTER_PACKAGES)
     return sorted(
         module
         for module in loaded
@@ -5164,14 +5198,14 @@ def _adapter_modules_beyond_sections(loaded: set[str]) -> list[str]:
 @pytest.mark.parametrize(
     "load",
     [
-        lambda: _loaded_after_importing("blizzard.runner.cli.worker"),
+        lambda: _loaded_after_importing("winter_fleet.runner.cli.worker"),
         lambda: loaded_after_running(["runner", "heartbeat", "--help"]),
     ],
     ids=["hook-entry-point", "heartbeat-verb"],
 )
 def test_a_worker_hook_loads_no_harness_adapter_beyond_its_section(load: Callable[[], set[str]]) -> None:
     """The per-tool-call ``heartbeat`` and ``session-end`` hooks load no adapter's declaration graph, whatever
-    they reach of ``src/blizzard/runner/harness/wiring.py`` (``bzh:pluggable-seams``)."""
+    they reach of ``src/winter_fleet/runner/harness/wiring.py`` (``bzh:pluggable-seams``)."""
     loaded = load()
     adapters = _adapter_modules_beyond_sections(loaded)
     assert not adapters, (
@@ -5183,16 +5217,16 @@ def test_a_worker_hook_loads_no_harness_adapter_beyond_its_section(load: Callabl
 
 def test_the_adapter_module_filter_keeps_only_what_lies_beyond_a_section() -> None:
     loaded = {
-        "blizzard.runner.harness.claude_code",
-        "blizzard.runner.harness.claude_code.section",
-        "blizzard.runner.harness.opencode.section",
-        "blizzard.runner.harness.opencode.compatibility.probe",
-        "blizzard.runner.harness.claude_code.declaration",
-        "blizzard.runner.harness.wiring",
+        "winter_fleet.runner.harness.claude_code",
+        "winter_fleet.runner.harness.claude_code.section",
+        "winter_fleet.runner.harness.opencode.section",
+        "winter_fleet.runner.harness.opencode.compatibility.probe",
+        "winter_fleet.runner.harness.claude_code.declaration",
+        "winter_fleet.runner.harness.wiring",
     }
     assert _adapter_modules_beyond_sections(loaded) == [
-        "blizzard.runner.harness.claude_code.declaration",
-        "blizzard.runner.harness.opencode.compatibility.probe",
+        "winter_fleet.runner.harness.claude_code.declaration",
+        "winter_fleet.runner.harness.opencode.compatibility.probe",
     ]
 
 
@@ -5202,7 +5236,7 @@ def test_a_hub_client_verb_loads_no_opentelemetry() -> None:
     heavy = sorted(m for m in loaded if m.split(".")[0] == "opentelemetry")
     assert not heavy, (
         f"a hub client verb loaded {len(heavy)} opentelemetry modules, first {heavy[:3]}. Command modules "
-        "load on demand through the lazy registry in blizzard.hub.cli (blizzard.cli.lazy_group.LazyGroup): "
+        "load on demand through the lazy registry in winter_fleet.hub.cli (winter_fleet.cli.lazy_group.LazyGroup): "
         "register a new verb there by 'module:attribute' and keep a client verb's module free of "
         "module-level imports of the hub app, fastapi, or telemetry stacks"
     )
@@ -5216,26 +5250,28 @@ def test_an_operator_trace_loads_no_opentelemetry_and_an_untraced_command_no_emi
     untraced = loaded_after_running(argv, {"OTEL_EXPORTER_OTLP_ENDPOINT": ""})
     heavy = sorted(m for m in traced if m.split(".")[0] == "opentelemetry")
     assert not heavy, f"an operator trace loaded {len(heavy)} opentelemetry modules, first {heavy[:3]}"
-    assert "blizzard.foundation.cli_spans" in traced
-    assert "blizzard.foundation.cli_spans" not in untraced
+    assert "winter_fleet.foundation.cli_spans" in traced
+    assert "winter_fleet.foundation.cli_spans" not in untraced
 
 
 def test_trace_ids_load_no_driver_or_hub_store() -> None:
     """The runner imports the id derivation, so it loads nothing but the standard library and the kernel."""
-    loaded = _loaded_after_importing("blizzard.foundation.trace_ids")
-    heavy = {m for m in loaded if m.split(".")[0] in ("sqlalchemy", "httpx2") or m.startswith("blizzard.hub")}
+    loaded = _loaded_after_importing("winter_fleet.foundation.trace_ids")
+    heavy = {m for m in loaded if m.split(".")[0] in ("sqlalchemy", "httpx2") or m.startswith("winter_fleet.hub")}
     assert not heavy, heavy
 
 
 def test_trace_step_rules_load_no_http_driver_or_hub_store() -> None:
-    loaded = _loaded_after_importing("blizzard.hub.domain.observability.tracing.steps")
-    heavy = {m for m in loaded if m.split(".")[0] == "httpx2" or m.startswith("blizzard.hub.store")}
+    loaded = _loaded_after_importing("winter_fleet.hub.domain.observability.tracing.steps")
+    heavy = {m for m in loaded if m.split(".")[0] == "httpx2" or m.startswith("winter_fleet.hub.store")}
     assert not heavy, heavy
 
 
 def test_trace_assembly_loads_no_http_driver_opentelemetry_or_hub_store() -> None:
-    loaded = _loaded_after_importing("blizzard.hub.domain.observability.tracing.assembly")
-    heavy = {m for m in loaded if m.split(".")[0] in ("httpx2", "opentelemetry") or m.startswith("blizzard.hub.store")}
+    loaded = _loaded_after_importing("winter_fleet.hub.domain.observability.tracing.assembly")
+    heavy = {
+        m for m in loaded if m.split(".")[0] in ("httpx2", "opentelemetry") or m.startswith("winter_fleet.hub.store")
+    }
     assert not heavy, heavy
 
 
@@ -5261,7 +5297,9 @@ def test_only_the_parquet_binding_imports_pyarrow() -> None:
     assert not violations, violations
 
 
-@pytest.mark.parametrize("module", ["blizzard.hub.egress", "blizzard.hub.egress.factory", "blizzard.hub.app"])
+@pytest.mark.parametrize(
+    "module", ["winter_fleet.hub.egress", "winter_fleet.hub.egress.factory", "winter_fleet.hub.app"]
+)
 def test_importing_the_egress_package_or_the_hub_loads_no_pyarrow(module: str) -> None:
     loaded = _loaded_after_importing(module)
     assert not {m for m in loaded if m.split(".")[0] == "pyarrow"}
@@ -5277,7 +5315,7 @@ def test_the_trace_sweep_and_cursor_import_no_store_or_opentelemetry() -> None:
         for path in paths
         for module in sorted(_imported_modules(path))
         if module.split(".")[0] in ("opentelemetry", "sqlalchemy")
-        or module.startswith(("blizzard.hub.store", "blizzard.runner.store"))
+        or module.startswith(("winter_fleet.hub.store", "winter_fleet.runner.store"))
     ]
     assert not violations, violations
 
@@ -5288,10 +5326,12 @@ def test_the_egress_sweep_imports_no_store_filesystem_or_format_library() -> Non
         f"{path.relative_to(_REPO_ROOT)} imports {module}"
         for path in sorted(domain.glob("*.py"))
         for module in sorted(_imported_modules(path))
-        # `src/blizzard/foundation/trace_export/config.py` only declares the export's directory as a `Path` value; it never touches the filesystem.
+        # `src/winter_fleet/foundation/trace_export/config.py` only declares the export's directory as a `Path` value; it never touches the filesystem.
         if module.split(".")[0] in ("opentelemetry", "sqlalchemy", "pyarrow", "gzip", "os", "shutil")
         or (module == "pathlib" and path.name != "config.py")
-        or module.startswith(("blizzard.hub.store", "blizzard.hub.egress.internal", "blizzard.hub.egress.factory"))
+        or module.startswith(
+            ("winter_fleet.hub.store", "winter_fleet.hub.egress.internal", "winter_fleet.hub.egress.factory")
+        )
     ]
     assert not violations, violations
 
@@ -5307,18 +5347,18 @@ def test_only_the_composition_root_builds_an_egress_writer() -> None:
     )
     violations = [
         v
-        for v in _violations(_SRC_DIR, ("blizzard.hub.egress.factory", "blizzard.hub.egress.internal"))
+        for v in _violations(_SRC_DIR, ("winter_fleet.hub.egress.factory", "winter_fleet.hub.egress.internal"))
         if not v.startswith(homes)
     ]
     assert not violations, violations
-    callers = [v for v in _violations(_SRC_DIR, ("blizzard.hub.egress",)) if not v.startswith(homes)]
+    callers = [v for v in _violations(_SRC_DIR, ("winter_fleet.hub.egress",)) if not v.startswith(homes)]
     assert not callers, callers
 
 
 def test_the_domain_imports_no_outer_hub_package() -> None:
     """``bzh:dependency-inversion``: an inner concept owns the ports and vocabulary it consumes — nothing under
     ``hub/domain`` reaches the egress or work-source packages, which implement domain ports instead."""
-    assert not _violations(_HUB_DIR / "domain", ("blizzard.hub.egress", "blizzard.hub.work_sources"))
+    assert not _violations(_HUB_DIR / "domain", ("winter_fleet.hub.egress", "winter_fleet.hub.work_sources"))
 
 
 _SECRET_PLAINTEXT_NAMES = frozenset({"SecretValue", "RevealedSecret", "ISecretReader", "ISealedSecretRepository"})
@@ -5350,10 +5390,10 @@ def test_no_request_plane_module_imports_the_secret_plaintext_seams() -> None:
 
 def test_secret_plaintext_guard_catches_every_import_form(tmp_path: Path) -> None:
     for statement in (
-        "from blizzard.hub.domain.config.secrets import SecretValue",
-        "from blizzard.hub.domain.config.secrets import ISecretReader as Reader",
-        "from blizzard.hub.domain.config.secrets import ISealedSecretRepository",
-        "import blizzard.hub.domain.config.secrets.SecretValue",
+        "from winter_fleet.hub.domain.config.secrets import SecretValue",
+        "from winter_fleet.hub.domain.config.secrets import ISecretReader as Reader",
+        "from winter_fleet.hub.domain.config.secrets import ISealedSecretRepository",
+        "import winter_fleet.hub.domain.config.secrets.SecretValue",
     ):
         module = tmp_path / "m.py"
         module.write_text(statement + "\n")
@@ -5459,9 +5499,9 @@ def test_only_config_authoring_holds_a_configured_write_repository() -> None:
 
 def test_configured_write_guard_catches_a_second_holder(tmp_path: Path) -> None:
     for statement in (
-        "from blizzard.hub.domain.config.work_sources import IWriteWorkSourceRepository",
-        "from blizzard.hub.domain.config.repositories import IWriteRepositoryRecordRepository",
-        "from blizzard.hub.domain.config.secrets import IWriteSecretRepository as Writer",
+        "from winter_fleet.hub.domain.config.work_sources import IWriteWorkSourceRepository",
+        "from winter_fleet.hub.domain.config.repositories import IWriteRepositoryRecordRepository",
+        "from winter_fleet.hub.domain.config.secrets import IWriteSecretRepository as Writer",
     ):
         module = tmp_path / "rogue.py"
         module.write_text(statement + "\n")
@@ -5471,7 +5511,7 @@ def test_configured_write_guard_catches_a_second_holder(tmp_path: Path) -> None:
 # Data roles (``bzh:data-roles``). Every check reads source only — no scanned module is imported.
 
 _ROLE_MARKERS = frozenset({"domain_model", "dto", "adapter_model", "collaborator"})
-_ROLES_MODULE = "blizzard.foundation.roles"
+_ROLES_MODULE = "winter_fleet.foundation.roles"
 _PORT_NAME = re.compile(r"^I[A-Z]")
 _EXCEPTION_NAMES = frozenset(
     name for name, value in vars(builtins).items() if isinstance(value, type) and issubclass(value, BaseException)
@@ -5581,7 +5621,7 @@ def _absolute_module(path: Path, src_root: Path, node: ast.ImportFrom) -> str:
 
 
 def _marker_bindings(path: Path, src_root: Path, tree: ast.Module) -> tuple[dict[str, str], set[str]]:
-    """The module-level names bound to a role marker imported from ``blizzard.foundation.roles``,
+    """The module-level names bound to a role marker imported from ``winter_fleet.foundation.roles``,
     and the dotted spellings bound to that module — in statement order, so a later rebinding of a
     marker's name (a local ``def dto``, an import from elsewhere) unbinds it."""
     markers: dict[str, str] = {}
@@ -5957,13 +5997,13 @@ def _adapter_model_violations(src_root: Path, paths: Iterable[Path] | None = Non
 
 def _wire_import_violations(src_root: Path, *, exempt: frozenset[Path]) -> list[str]:
     """Every module under ``src_root`` — outside the app boundary, the wire adapters, and
-    ``exempt`` — importing ``blizzard.wire``."""
+    ``exempt`` — importing ``winter_fleet.wire``."""
     violations: list[str] = []
     for path in _production_files(src_root):
         rel = path.relative_to(src_root)
         if _in_app_boundary(rel) or any(rel.is_relative_to(a) for a in _WIRE_ADAPTERS) or path in exempt:
             continue
-        if any(m == "blizzard.wire" or m.startswith("blizzard.wire.") for m in _imported_modules(path)):
+        if any(m == "winter_fleet.wire" or m.startswith("winter_fleet.wire.") for m in _imported_modules(path)):
             violations.append(f"{rel.as_posix()} imports a wire/ model outside the app boundary")
     return violations
 
@@ -6150,8 +6190,8 @@ from typing import Literal, NamedTuple, Optional, Protocol, Self
 import httpx2
 from sqlalchemy import Connection
 
-from blizzard.foundation.roles import adapter_model, collaborator, domain_model, dto
-from blizzard.ports import AppError, Driver, IClock, IThing, Service, SystemClock
+from winter_fleet.foundation.roles import adapter_model, collaborator, domain_model, dto
+from winter_fleet.ports import AppError, Driver, IClock, IThing, Service, SystemClock
 """
 
 _ROLE_FIXTURE_BASE = {
@@ -6169,7 +6209,7 @@ _ROLE_FIXTURE_BASE = {
         "class SystemClock:\n    pass\n\n"
         "class Service:\n    def __init__(self, thing: IThing) -> None:\n        self.thing = thing\n\n"
         "    def run(self) -> None: ...\n\n"
-        "from dataclasses import dataclass\nfrom blizzard.foundation.roles import collaborator\n\n"
+        "from dataclasses import dataclass\nfrom winter_fleet.foundation.roles import collaborator\n\n"
         "@collaborator\n@dataclass\nclass Driver:\n    url: str\n\n    def go(self) -> None: ...\n"
     ),
 }
@@ -6178,7 +6218,7 @@ _ROLE_FIXTURE_BASE = {
 def _plant_roles(tmp_path: Path, files: Mapping[str, str]) -> Path:
     """A ``blizzard`` source tree holding the fixture ports plus ``files``, each under the fixture
     header; the returned root is what every data-role check takes."""
-    src = tmp_path / "blizzard"
+    src = tmp_path / "winter_fleet"
     planted = {
         **_ROLE_FIXTURE_BASE,
         **{rel: _ROLE_FIXTURE_HEADER + textwrap.dedent(text) for rel, text in files.items()},
@@ -6230,8 +6270,8 @@ def test_role_marker_check_catches_a_misdeclared_data_class(tmp_path: Path, sour
     [
         "@dto\n@dataclass(frozen=True)\nclass Page:\n    x: int\n",
         "@adapter_model\nclass Row(NamedTuple):\n    x: int\n",
-        "from blizzard.foundation import roles\n\n@roles.domain_model\n@dataclass\nclass Model:\n    x: int\n",
-        "import blizzard.foundation.roles\n\n@blizzard.foundation.roles.dto\n@dataclass\nclass Dotted:\n    x: int\n",
+        "from winter_fleet.foundation import roles\n\n@roles.domain_model\n@dataclass\nclass Model:\n    x: int\n",
+        "import winter_fleet.foundation.roles\n\n@winter_fleet.foundation.roles.dto\n@dataclass\nclass Dotted:\n    x: int\n",
         "from ...foundation.roles import dto as data\n\n@data\n@dataclass\nclass Relative:\n    x: int\n",
         "@dataclass\nclass Failure(AppError):\n    x: int\n",
         "@dataclass\nclass Wired:\n    x: int\n    thing: IThing\n",
@@ -6260,7 +6300,7 @@ def test_role_marker_check_admits_a_declared_or_inferred_role(tmp_path: Path, so
 
 
 _ROW_MODEL = "@adapter_model\n@dataclass\nclass NodeRow:\n    x: int\n"
-_ROW_IMPORT = "from blizzard.hub.store.internal.rows import NodeRow\n\n"
+_ROW_IMPORT = "from winter_fleet.hub.store.internal.rows import NodeRow\n\n"
 
 
 @pytest.mark.parametrize(
@@ -6287,7 +6327,7 @@ def test_adapter_model_check_catches_one_in_a_protocol_signature(tmp_path: Path,
 
 def test_adapter_model_check_catches_one_under_an_import_alias(tmp_path: Path) -> None:
     protocol = (
-        "from blizzard.hub.store.internal.rows import NodeRow as R\n\n"
+        "from winter_fleet.hub.store.internal.rows import NodeRow as R\n\n"
         "class IRepo(Protocol):\n    def get(self) -> R: ...\n"
     )
     src = _plant_roles(tmp_path, {"hub/store/internal/rows.py": _ROW_MODEL, "hub/domain/repo.py": protocol})
@@ -6349,14 +6389,14 @@ def test_boundary_check_admits_a_class_on_its_own_side(tmp_path: Path, rel: str,
     assert _boundary_violations(_plant_roles(tmp_path, {rel: source})) == []
 
 
-_WIRE_IMPORT = "from blizzard.wire.chunk import ChunkView\n"
+_WIRE_IMPORT = "from winter_fleet.wire.chunk import ChunkView\n"
 
 
 @pytest.mark.parametrize(
     ("rel", "source"),
     [
         ("hub/domain/mod.py", _WIRE_IMPORT),
-        ("runner/leases/mod.py", "import blizzard.wire.chunk\n"),
+        ("runner/leases/mod.py", "import winter_fleet.wire.chunk\n"),
         ("hub/store/internal/mod_store.py", _WIRE_IMPORT),
         ("runner/transcripts/internal/other.py", _WIRE_IMPORT),
     ],
@@ -6510,7 +6550,7 @@ _CONFIGURED_RECORD_NOUNS = {
 def test_every_configured_record_noun_carries_its_whole_verb_set() -> None:
     import click
 
-    from blizzard.hub.cli import hub
+    from winter_fleet.hub.cli import hub
 
     ctx = click.Context(hub)
     missing: dict[str, set[str]] = {}
@@ -6675,14 +6715,14 @@ def _offline_runner_checker_breaches(source: str) -> list[str]:
     used = {
         name
         for name in called
-        if imported.get(name) in {("blizzard.runner.store.wiring", required_name) for required_name in required}
+        if imported.get(name) in {("winter_fleet.runner.store.wiring", required_name) for required_name in required}
     }
     found = {imported[name][1] for name in used}
     breaches = sorted(required - found)
     for name in called:
         module, original = imported.get(name, ("", name))
         if original in {"RunnerInvariants", "RunnerAudit", "build_host_stores", "host_stores"} or (
-            module == "blizzard.runner.composition"
+            module == "winter_fleet.runner.composition"
         ):
             breaches.append(name)
     return breaches
@@ -6707,7 +6747,7 @@ def test_offline_runner_checker_uses_bounded_registered_store_factories() -> Non
 @pytest.mark.parametrize("replacement", ["RunnerInvariants", "build_host_stores", "RunnerAudit"])
 def test_offline_runner_checker_guard_refuses_bypasses(replacement: str) -> None:
     source = f"""
-from blizzard.runner.store.wiring import build_runner_audit, runner_invariant_checker
+from winter_fleet.runner.store.wiring import build_runner_audit, runner_invariant_checker
 from elsewhere import {replacement}
 def runner_invariants(engine):
     return {replacement}(engine)

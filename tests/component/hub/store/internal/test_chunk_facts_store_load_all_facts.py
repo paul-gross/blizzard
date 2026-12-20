@@ -16,29 +16,6 @@ import pytest
 import sqlalchemy as sa
 from sqlalchemy import Engine
 
-from blizzard.foundation.chunk_status import TERMINAL_STATUSES, ChunkStatus
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.store import batching as batching_module
-from blizzard.hub.api.chunks import FleetPulse
-from blizzard.hub.domain.chunk.model import (
-    BounceFact,
-    Chunk,
-    ChunkFacts,
-    DecisionChoice,
-    EpochOwnerFact,
-    FleetSummary,
-    HubNodePollFact,
-    RouteTokenMintedFact,
-    UsageFact,
-    decide_close_enqueue,
-)
-from blizzard.hub.domain.chunk.ports.fence import EpochAdmission
-from blizzard.hub.domain.kernel.transactions import Transaction
-from blizzard.hub.store.internal import chunk_rows as chunk_rows_module
-from blizzard.hub.store.internal.chunk_fact_loading import ALL_FAMILIES, STATUS_FAMILIES
-from blizzard.hub.store.internal.chunk_facts_store import ChunkFactsStore
-from blizzard.hub.store.internal.chunk_record_store import ChunkRecordStore
-from blizzard.hub.store.scoped import ScopedConnections
 from tests.support.chunk_stores import ChunkStores
 from tests.support.chunk_units import chunk_unit
 from tests.support.load_all_facts_seed import (
@@ -59,6 +36,29 @@ from tests.support.scaffolding import (
     seed_graph,
     seed_promote,
 )
+from winter_fleet.foundation.chunk_status import TERMINAL_STATUSES, ChunkStatus
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.store import batching as batching_module
+from winter_fleet.hub.api.chunks import FleetPulse
+from winter_fleet.hub.domain.chunk.model import (
+    BounceFact,
+    Chunk,
+    ChunkFacts,
+    DecisionChoice,
+    EpochOwnerFact,
+    FleetSummary,
+    HubNodePollFact,
+    RouteTokenMintedFact,
+    UsageFact,
+    decide_close_enqueue,
+)
+from winter_fleet.hub.domain.chunk.ports.fence import EpochAdmission
+from winter_fleet.hub.domain.kernel.transactions import Transaction
+from winter_fleet.hub.store.internal import chunk_rows as chunk_rows_module
+from winter_fleet.hub.store.internal.chunk_fact_loading import ALL_FAMILIES, STATUS_FAMILIES
+from winter_fleet.hub.store.internal.chunk_facts_store import ChunkFactsStore
+from winter_fleet.hub.store.internal.chunk_record_store import ChunkRecordStore
+from winter_fleet.hub.store.scoped import ScopedConnections
 
 
 def test_bulk_read_status_matches_per_chunk_load_facts_across_every_derived_status(tmp_path: Path) -> None:
@@ -83,7 +83,7 @@ def test_bulk_read_bucket_counts_match_the_per_chunk_fold(tmp_path: Path) -> Non
 
     via_bulk = FleetSummary.of(facts.status() for facts in store.facts.load_all_facts().values())
     # The pre-#374 shape ``FleetPulse.view()`` used, called out here as the equivalence
-    # baseline rather than imported from ``src/blizzard/hub/api/chunks.py``, since that call site is gone.
+    # baseline rather than imported from ``src/winter_fleet/hub/api/chunks.py``, since that call site is gone.
     via_per_chunk = FleetSummary.of(
         (store.facts.load_facts(c.chunk_id) or ChunkFacts(minted=True)).status() for c in store.record.list_all()
     )
@@ -117,7 +117,7 @@ def test_bulk_read_resolves_a_migrated_landing_node_against_its_own_graph(tmp_pa
     assert bulk["ch_multigraph"].status() is ChunkStatus.DELIVERING
     migration = bulk["ch_multigraph"].newest_migration()
     assert migration is not None
-    from blizzard.foundation.node_steps import Executor
+    from winter_fleet.foundation.node_steps import Executor
 
     assert migration.landed_node_executor is Executor.HUB
 

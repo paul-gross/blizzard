@@ -13,15 +13,15 @@ from pathlib import Path
 import pytest
 from packaging.specifiers import SpecifierSet
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.runner.harness.compatibility import CompatibilityClassification
-from blizzard.runner.harness.health import DeclaredDegradation, HarnessHealthCause
-from blizzard.runner.harness.health_cache import HarnessHealthCache
-from blizzard.runner.harness.internal.committed_corpus import CommittedCorpus
-from blizzard.runner.harness.offline_compatibility import ICompatibilityCorpus, classify_offline
-from blizzard.runner.harness.opencode.compatibility.probe import ADMITTED_OPENCODE_RANGE, PINNED_OPENCODE_VERSION
-from blizzard.runner.harness.opencode.version import normalize_opencode_version
-from blizzard.runner.harness.selftest_result import LatestSelfTestResult
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.runner.harness.compatibility import CompatibilityClassification
+from winter_fleet.runner.harness.health import DeclaredDegradation, HarnessHealthCause
+from winter_fleet.runner.harness.health_cache import HarnessHealthCache
+from winter_fleet.runner.harness.internal.committed_corpus import CommittedCorpus
+from winter_fleet.runner.harness.offline_compatibility import ICompatibilityCorpus, classify_offline
+from winter_fleet.runner.harness.opencode.compatibility.probe import ADMITTED_OPENCODE_RANGE, PINNED_OPENCODE_VERSION
+from winter_fleet.runner.harness.opencode.version import normalize_opencode_version
+from winter_fleet.runner.harness.selftest_result import LatestSelfTestResult
 
 _HARNESS_ID = "opencode"
 _NOW = datetime(2026, 1, 1, tzinfo=UTC)
@@ -261,8 +261,8 @@ def test_a_version_above_every_committed_corpus_still_resolves_against_the_real_
 
 def test_a_raw_version_outside_the_admitted_range_is_incompatible() -> None:
     """A version genuinely outside the admitted range is `incompatible_version`, reached
-    through the real evaluation path — `HarnessHealthCache.refresh` (src/blizzard/runner/harness/health_cache.py)
-    into `evaluate_harness_health` (src/blizzard/runner/harness/health.py) — never a synthetic evidence construction.
+    through the real evaluation path — `HarnessHealthCache.refresh` (src/winter_fleet/runner/harness/health_cache.py)
+    into `evaluate_harness_health` (src/winter_fleet/runner/harness/health.py) — never a synthetic evidence construction.
     No corpus entry exists for this version at all; the sibling test below pins the harder
     case where one does."""
     clock = FixedClock(_NOW)

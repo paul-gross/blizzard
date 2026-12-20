@@ -9,10 +9,10 @@ from datetime import UTC, datetime
 
 import pytest
 
-from blizzard.hub.domain.config.apply import REPOSITORIES_SECTION, WORK_SOURCES_SECTION
-from blizzard.hub.domain.config.changes import ChangeContext, Door
-from blizzard.hub.domain.config.errors import ConfigFieldError
-from blizzard.hub.domain.config.forge_resolution import (
+from winter_fleet.hub.domain.config.apply import REPOSITORIES_SECTION, WORK_SOURCES_SECTION
+from winter_fleet.hub.domain.config.changes import ChangeContext, Door
+from winter_fleet.hub.domain.config.errors import ConfigFieldError
+from winter_fleet.hub.domain.config.forge_resolution import (
     FORGE_FIELD,
     FieldMovedToForge,
     ForgeChoice,
@@ -20,7 +20,7 @@ from blizzard.hub.domain.config.forge_resolution import (
     MovedField,
     resolve_forge,
 )
-from blizzard.hub.domain.config.forges import (
+from winter_fleet.hub.domain.config.forges import (
     GITHUB_API_BASE,
     ConfiguredForge,
     ForgeFields,
@@ -30,7 +30,7 @@ from blizzard.hub.domain.config.forges import (
     origin_identity,
     suffixed_slug,
 )
-from blizzard.hub.domain.config.origin_forges import (
+from winter_fleet.hub.domain.config.origin_forges import (
     REPOSITORY_ORIGIN_RULES,
     WORK_SOURCE_ORIGIN_RULES,
     OriginChoice,

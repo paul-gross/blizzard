@@ -12,7 +12,6 @@ from pathlib import Path
 
 from sqlalchemy import select
 
-from blizzard.hub.store import schema as s
 from tests.support.review_recorder_world import (
     ARTIFACT_NAME,
     EPOCH,
@@ -31,6 +30,7 @@ from tests.support.scaffolding import (
     seed_lease,
     seed_project,
 )
+from winter_fleet.hub.store import schema as s
 
 
 def _deferred(ref: str = "F1", *, scope: str = "blizzard", severity: str = "should-fix") -> dict[str, object]:

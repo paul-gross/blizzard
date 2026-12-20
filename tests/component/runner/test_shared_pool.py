@@ -17,27 +17,6 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.foundation.chunk_status import ChunkStatus
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.node_steps import ApplyOutcome
-from blizzard.runner.config import RunnerConfig
-from blizzard.runner.environments.provider import AcquiredEnvironment, WorktreeTarget
-from blizzard.runner.environments.workspaces import WorkspaceEntry, WorkspaceRegistry
-from blizzard.runner.harness.adapter import WorkerHandle
-from blizzard.runner.host_config import BuiltRunner
-from blizzard.runner.hosting.model import HaltedRunner
-from blizzard.runner.hosting.reconcile import (
-    HostRunnerRoster,
-)
-from blizzard.runner.hub.client import ClaimConflict, ClaimRequest, HubClientError, QueueEntry, RouteClaimOutcome
-from blizzard.runner.leases.model import NewLease
-from blizzard.runner.lifecycle.attempt import Attempt
-from blizzard.runner.lifecycle.claim import InterruptedClaims, ReadyQueue
-from blizzard.runner.lifecycle.held_chunk import HeldChunk
-from blizzard.runner.loop.context import LoopConfig
-from blizzard.runner.loop.tick import tick
-from blizzard.runner.node_steps.chunk_state import ChunkState
-from blizzard.runner.stores import HostStores, RunnerStores
 from tests.support.composed_host import build_host_process, host_get, host_runners, runner_get
 from tests.support.host_files import host_config_of
 from tests.support.runner_fakes import (
@@ -55,6 +34,27 @@ from tests.support.runner_fakes import (
     serving,
 )
 from tests.support.runner_mint import new_mint
+from winter_fleet.foundation.chunk_status import ChunkStatus
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.node_steps import ApplyOutcome
+from winter_fleet.runner.config import RunnerConfig
+from winter_fleet.runner.environments.provider import AcquiredEnvironment, WorktreeTarget
+from winter_fleet.runner.environments.workspaces import WorkspaceEntry, WorkspaceRegistry
+from winter_fleet.runner.harness.adapter import WorkerHandle
+from winter_fleet.runner.host_config import BuiltRunner
+from winter_fleet.runner.hosting.model import HaltedRunner
+from winter_fleet.runner.hosting.reconcile import (
+    HostRunnerRoster,
+)
+from winter_fleet.runner.hub.client import ClaimConflict, ClaimRequest, HubClientError, QueueEntry, RouteClaimOutcome
+from winter_fleet.runner.leases.model import NewLease
+from winter_fleet.runner.lifecycle.attempt import Attempt
+from winter_fleet.runner.lifecycle.claim import InterruptedClaims, ReadyQueue
+from winter_fleet.runner.lifecycle.held_chunk import HeldChunk
+from winter_fleet.runner.loop.context import LoopConfig
+from winter_fleet.runner.loop.tick import tick
+from winter_fleet.runner.node_steps.chunk_state import ChunkState
+from winter_fleet.runner.stores import HostStores, RunnerStores
 
 _NOW = datetime(2026, 7, 13, 12, 0, 0, tzinfo=UTC)
 _WAIT = 5.0

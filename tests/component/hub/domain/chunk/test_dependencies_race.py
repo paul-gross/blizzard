@@ -12,22 +12,22 @@ from datetime import datetime
 from pathlib import Path
 from typing import cast
 
-from blizzard.hub.domain.chunk.dependencies import (
+from tests.support.scaffolding import HubHarness, build_hub, ingest
+from winter_fleet.hub.domain.chunk.dependencies import (
     DependencyService,
     DependencyWouldCloseCycle,
     PrerequisiteIsEphemeral,
     PrerequisiteScope,
 )
-from blizzard.hub.domain.chunk.model import Chunk, DependencyEdge
-from blizzard.hub.domain.chunk.ports.dependencies import (
+from winter_fleet.hub.domain.chunk.model import Chunk, DependencyEdge
+from winter_fleet.hub.domain.chunk.ports.dependencies import (
     FoldTarget,
     IReadChunkDependenciesRepository,
     IWriteChunkDependenciesRepository,
 )
-from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
-from blizzard.hub.domain.kernel.transactions import LockedTransaction
-from blizzard.hub.domain.operations.queue import GroupService
-from tests.support.scaffolding import HubHarness, build_hub, ingest
+from winter_fleet.hub.domain.chunk.ports.record import IReadChunkRecordRepository
+from winter_fleet.hub.domain.kernel.transactions import LockedTransaction
+from winter_fleet.hub.domain.operations.queue import GroupService
 
 
 def _writable_dependencies(hub: HubHarness) -> IWriteChunkDependenciesRepository:

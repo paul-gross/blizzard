@@ -23,7 +23,7 @@ test('an untyped identity failure is retried, then a typed refusal halts until c
 
   const token = (await mockHub.enroll.rotate(runner.id)).body.token;
   await host.stop();
-  const set = await host.shell(`blizzard-runner token set --runner runner-local --dir '${host.dir}'`, `${token}\n`);
+  const set = await host.shell(`winter-fleet runner token set --runner runner-local --dir '${host.dir}'`, `${token}\n`);
   expect(set.code, set.stdout + set.stderr).toBe(0);
   await host.restart();
   const reader = (await mockHub.enroll.runner({ name: 'reader' })).body.token;

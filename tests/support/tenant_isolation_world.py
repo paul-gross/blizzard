@@ -8,14 +8,6 @@ from typing import Any
 
 import httpx2
 
-from blizzard.auth_core import Role
-from blizzard.hub.domain.cadence.model import CadenceShape, ChoreShape
-from blizzard.hub.domain.cadence.services import CadenceAuthoring
-from blizzard.hub.domain.config.changes import ChangeContext, Door
-from blizzard.hub.domain.delivery.flows import FlowResource
-from blizzard.hub.domain.projects.model import IReadProjectRepository, Project, ProjectId
-from blizzard.hub.store.internal.finding_store import FindingStore
-from blizzard.hub.store.internal.flow_store import FlowStore
 from tests.support.scaffolding import (
     HubHarness,
     TenantHarness,
@@ -27,6 +19,14 @@ from tests.support.scaffolding import (
     seed_session,
     seed_user,
 )
+from winter_fleet.auth_core import Role
+from winter_fleet.hub.domain.cadence.model import CadenceShape, ChoreShape
+from winter_fleet.hub.domain.cadence.services import CadenceAuthoring
+from winter_fleet.hub.domain.config.changes import ChangeContext, Door
+from winter_fleet.hub.domain.delivery.flows import FlowResource
+from winter_fleet.hub.domain.projects.model import IReadProjectRepository, Project, ProjectId
+from winter_fleet.hub.store.internal.finding_store import FindingStore
+from winter_fleet.hub.store.internal.flow_store import FlowStore
 
 _GRAPH = """
 name: {name}

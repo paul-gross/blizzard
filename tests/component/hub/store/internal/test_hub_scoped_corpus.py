@@ -14,20 +14,6 @@ import pytest
 import sqlalchemy as sa
 from sqlalchemy import event
 
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.hub.domain.chunk.model import WorkRef, WorkRefLabel
-from blizzard.hub.domain.observability.egress.events_window import EventsItem, position_of
-from blizzard.hub.domain.observability.egress.repository import (
-    EgressCheckpoint,
-    EpochKey,
-    EventsPosition,
-    UsagePosition,
-)
-from blizzard.hub.store import schema as s
-from blizzard.hub.store.internal.egress_store import EgressStore
-from blizzard.hub.store.internal.fact_families import Projection, tables
-from blizzard.hub.store.internal.hub_scoped_reads import build_hub_scoped_reads
-from blizzard.hub.tenancy import HUB_SCOPED_OPTION, TenantId
 from tests.support.hub_event_rows import hub_events_of
 from tests.support.scaffolding import (
     close_tenant,
@@ -38,6 +24,20 @@ from tests.support.scaffolding import (
     hub_scoped,
     migrated_hub_at,
 )
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.hub.domain.chunk.model import WorkRef, WorkRefLabel
+from winter_fleet.hub.domain.observability.egress.events_window import EventsItem, position_of
+from winter_fleet.hub.domain.observability.egress.repository import (
+    EgressCheckpoint,
+    EpochKey,
+    EventsPosition,
+    UsagePosition,
+)
+from winter_fleet.hub.store import schema as s
+from winter_fleet.hub.store.internal.egress_store import EgressStore
+from winter_fleet.hub.store.internal.fact_families import Projection, tables
+from winter_fleet.hub.store.internal.hub_scoped_reads import build_hub_scoped_reads
+from winter_fleet.hub.tenancy import HUB_SCOPED_OPTION, TenantId
 
 _AT = datetime(2026, 10, 8, tzinfo=UTC)
 _BEFORE = _AT - timedelta(seconds=1)

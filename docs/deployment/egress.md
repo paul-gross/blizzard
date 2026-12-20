@@ -30,8 +30,8 @@ filesystem has less than `min_free_bytes` free, so it cannot fill the disk the h
 - **`ndjson`** is the default and needs nothing extra. A file is gzip-compressed, `.ndjson.gz`, with one JSON object per
   row in column order. Times are RFC 3339 strings with a `Z` suffix, money is a string at scale nine so no reader rounds
   it through a float, and lists are JSON arrays.
-- **`parquet`** needs `pyarrow`, which only the `blizzard[egress]` install extra brings. A file is zstd-compressed with
-  its schema inside it: times are `timestamp[us, UTC]`, money is `decimal(18, 9)` and lists are `list<string>`.
+- **`parquet`** needs `pyarrow`, which only the `winter-fleet[egress]` install extra brings. A file is zstd-compressed
+  with its schema inside it: times are `timestamp[us, UTC]`, money is `decimal(18, 9)` and lists are `list<string>`.
 
 One export writes one format. A hub configured for Parquet without the extra still starts: the export stays off, the hub
 records one `egress-config-rejected` event naming the missing extra, and `egress status` reports it.

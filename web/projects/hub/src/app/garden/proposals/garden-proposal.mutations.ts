@@ -11,7 +11,7 @@ import { acceptGardenProposalMutationKey, passGardenProposalMutationKey } from '
 import { hubGardenProposalKey, hubGardenProposalsKey, hubRoutineProposalCountsPrefixKey } from '../../core/query-keys';
 
 /** `POST /api/garden-proposals/{proposal_id}/pass` with `{ reason }` —
- * `blizzard hub garden-proposal pass <id> --reason <text>`'s own body. */
+ * `winter hub garden-proposal pass <id> --reason <text>`'s own body. */
 export interface GardenProposalPassVars {
   readonly proposalId: string;
   readonly reason: string;

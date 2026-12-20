@@ -5,7 +5,7 @@ import pytest
 from click import ClickException
 from pydantic import TypeAdapter
 
-from blizzard.runner.cli.daemon import RunnerDaemon
+from winter_fleet.runner.cli.daemon import RunnerDaemon
 
 
 def _daemon(response: httpx2.Response, selector: str | None = None) -> RunnerDaemon:

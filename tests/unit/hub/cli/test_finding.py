@@ -9,8 +9,8 @@ from typing import TypedDict, Unpack
 
 import httpx2
 
-from blizzard.hub.cli import hub as hub_group
 from tests.support.worker_http import bind_stubs
+from winter_fleet.hub.cli import hub as hub_group
 
 
 class _FakeResponse:

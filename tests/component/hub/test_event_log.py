@@ -10,17 +10,6 @@ from pathlib import Path
 import pytest
 import sqlalchemy as sa
 
-from blizzard import __version__
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.event_log import EVENT_LOG_SEVERITY, EventLogSeverity, narrow_event_log_kind
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.foundation.trace_export.settings import TracingSettings
-from blizzard.hub import app as hub_app
-from blizzard.hub import process_root
-from blizzard.hub.cli import local_root
-from blizzard.hub.domain.observability.hub_events import HubEvent, HubEventLogService
-from blizzard.hub.secrets import ENV_SECRET_KEY
-from blizzard.hub.store import schema
 from tests.support.config_inputs import (
     build_hosted_hub_app,
     hosted_engine,
@@ -38,6 +27,17 @@ from tests.support.hub_event_rows import (
     hub_events_of,
 )
 from tests.support.scaffolding import build_hub, hub_scoped
+from winter_fleet import __version__
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.event_log import EVENT_LOG_SEVERITY, EventLogSeverity, narrow_event_log_kind
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.foundation.trace_export.settings import TracingSettings
+from winter_fleet.hub import app as hub_app
+from winter_fleet.hub import process_root
+from winter_fleet.hub.cli import local_root
+from winter_fleet.hub.domain.observability.hub_events import HubEvent, HubEventLogService
+from winter_fleet.hub.secrets import ENV_SECRET_KEY
+from winter_fleet.hub.store import schema
 
 _T0 = datetime(2026, 1, 1, tzinfo=UTC)
 

@@ -15,28 +15,6 @@ from typing import Any, Unpack
 import pytest
 from structlog.testing import capture_logs
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.store import batching as batching_module
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.hub.domain.chunk.model import Chunk, ChunkFacts, decide_close_enqueue
-from blizzard.hub.domain.chunk.ports.fence import EpochAdmission
-from blizzard.hub.domain.kernel.transactions import ReadTransaction, Transaction
-from blizzard.hub.domain.observability.analytics.derivation import (
-    EventDerivationReconciler,
-    EventDerivationService,
-    GraphPins,
-    TenantEventDerivation,
-)
-from blizzard.hub.domain.observability.analytics.events import KIND_FILE_READ
-from blizzard.hub.domain.observability.analytics.extraction import EXTRACTOR_VERSION, shipped_extractors
-from blizzard.hub.domain.observability.transcripts import TranscriptSlice
-from blizzard.hub.store import schema as s
-from blizzard.hub.store.internal.chunk_facts_store import ChunkFactsStore
-from blizzard.hub.store.internal.chunk_record_store import ChunkRecordStore
-from blizzard.hub.store.internal.hub_scoped_reads import build_hub_scoped_reads
-from blizzard.hub.store.internal.transcript_event_store import TranscriptEventStore
-from blizzard.hub.store.scoped import ScopedConnections
-from blizzard.hub.tenancy import TenantId
 from tests.support.chunk_units import chunk_unit
 from tests.support.factory_fields import TranscriptSliceFields
 from tests.support.scaffolding import (
@@ -50,6 +28,28 @@ from tests.support.scaffolding import (
     seed_chunk_record,
     seed_lease,
 )
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.store import batching as batching_module
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.hub.domain.chunk.model import Chunk, ChunkFacts, decide_close_enqueue
+from winter_fleet.hub.domain.chunk.ports.fence import EpochAdmission
+from winter_fleet.hub.domain.kernel.transactions import ReadTransaction, Transaction
+from winter_fleet.hub.domain.observability.analytics.derivation import (
+    EventDerivationReconciler,
+    EventDerivationService,
+    GraphPins,
+    TenantEventDerivation,
+)
+from winter_fleet.hub.domain.observability.analytics.events import KIND_FILE_READ
+from winter_fleet.hub.domain.observability.analytics.extraction import EXTRACTOR_VERSION, shipped_extractors
+from winter_fleet.hub.domain.observability.transcripts import TranscriptSlice
+from winter_fleet.hub.store import schema as s
+from winter_fleet.hub.store.internal.chunk_facts_store import ChunkFactsStore
+from winter_fleet.hub.store.internal.chunk_record_store import ChunkRecordStore
+from winter_fleet.hub.store.internal.hub_scoped_reads import build_hub_scoped_reads
+from winter_fleet.hub.store.internal.transcript_event_store import TranscriptEventStore
+from winter_fleet.hub.store.scoped import ScopedConnections
+from winter_fleet.hub.tenancy import TenantId
 
 _NOW = datetime(2026, 8, 12, tzinfo=UTC)
 

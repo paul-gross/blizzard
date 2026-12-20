@@ -16,15 +16,6 @@ import pytest
 import sqlalchemy as sa
 from sqlalchemy import event
 
-from blizzard.auth_core import Role
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.hub.store import schema as hub
-from blizzard.hub.store.internal.tenant_teardown_store import TenantTeardownStore
-from blizzard.hub.store.scoped import is_tenant_owned
-from blizzard.hub.tenancy import TenantId
-from blizzard.runner.store import schema as runner
-from blizzard.tools.invariants import hub_invariants, runner_invariants
 from tests.support.config_inputs import init_host
 from tests.support.invariant_checker_world import (
     _flow,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.invariant_checker_world
@@ -51,6 +42,15 @@ from tests.support.scaffolding import (
     seed_membership,
     stamp,
 )
+from winter_fleet.auth_core import Role
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.hub.store import schema as hub
+from winter_fleet.hub.store.internal.tenant_teardown_store import TenantTeardownStore
+from winter_fleet.hub.store.scoped import is_tenant_owned
+from winter_fleet.hub.tenancy import TenantId
+from winter_fleet.runner.store import schema as runner
+from winter_fleet.tools.invariants import hub_invariants, runner_invariants
 
 
 def _runner_engine(tmp_path: Path) -> sa.Engine:

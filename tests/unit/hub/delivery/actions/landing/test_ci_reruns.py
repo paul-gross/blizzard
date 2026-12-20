@@ -5,8 +5,6 @@ from __future__ import annotations
 
 import pytest
 
-from blizzard.hub.delivery.actions.landing.checks import rerun_marker, reruns_of
-from blizzard.hub.forge.landing import Check, CheckOutcome
 from tests.support.github_double import check
 from tests.support.land_action_doubles import (
     _SUBMITTED,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.land_action_doubles
@@ -15,6 +13,8 @@ from tests.support.land_action_doubles import (
     _land,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.land_action_doubles
     _visit,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.land_action_doubles
 )
+from winter_fleet.hub.delivery.actions.landing.checks import rerun_marker, reruns_of
+from winter_fleet.hub.forge.landing import Check, CheckOutcome
 
 
 def _failing(name: str = "build") -> Check:

@@ -585,7 +585,7 @@ export const getAnalyticsSpendNodesRunnersRunnerIdApiLeasesLeaseIdAnalyticsSpend
  * List Artifacts
  *
  * The worker's own artifacts — every node-step input resolved latest-by-epoch, the graph
- * mint's own baked-in declarations, and blizzard's published system-artifact set, all
+ * mint's own baked-in declarations, and Winter Fleet's published system-artifact set, all
  * kind-discriminated. ``scope`` narrows to one; omitted, all three are read. ``scope=graph``
  * never reaches the hub; ``scope=system`` always does. ``all_epochs`` includes each node-scope
  * series' superseded epochs, newest first; with ``scope=graph``/``scope=system`` it is ``400``.

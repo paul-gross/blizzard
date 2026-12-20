@@ -11,47 +11,47 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from blizzard.foundation.cli_spans import SCOPE_NAME
-from blizzard.foundation.platform_tracing.handle import DisabledPlatformTracing
-from blizzard.foundation.platform_tracing.received import (
+from tests.support.runner_fakes import REGISTERED_AT
+from winter_fleet.foundation.cli_spans import SCOPE_NAME
+from winter_fleet.foundation.platform_tracing.handle import DisabledPlatformTracing
+from winter_fleet.foundation.platform_tracing.received import (
     ReceivedDataPoint,
     ReceivedLogRecord,
     ReceivedMetrics,
     ReceivedSpan,
 )
-from blizzard.foundation.trace_export.cursor import CursorJump, JumpReason
-from blizzard.foundation.trace_export.settings import TracingSettings
-from blizzard.foundation.trace_ids import chunk_trace_id
-from blizzard.runner.harness.claude_code.telemetry_plan import (
+from winter_fleet.foundation.trace_export.cursor import CursorJump, JumpReason
+from winter_fleet.foundation.trace_export.settings import TracingSettings
+from winter_fleet.foundation.trace_ids import chunk_trace_id
+from winter_fleet.runner.harness.claude_code.telemetry_plan import (
     CLAUDE_CODE_LOGS_SCOPE,
     CLAUDE_CODE_METRICS_SCOPE,
     CLAUDE_CODE_SERVICE_NAME,
     CLAUDE_CODE_TELEMETRY_NAMES,
     CLAUDE_CODE_TRACING_SCOPE,
 )
-from blizzard.runner.harness.harness_telemetry_plan import HarnessTelemetryNames
-from blizzard.runner.hub.identity import RunnerIdentity, RunnerIdentityHolder
-from blizzard.runner.leases.model import Lease
-from blizzard.runner.tracing.cursor import LeaseCursorKey
-from blizzard.runner.tracing.received_export import DisabledReceivedTelemetryExport, IReceivedTelemetryExport
-from blizzard.runner.tracing.receiver import (
+from winter_fleet.runner.harness.harness_telemetry_plan import HarnessTelemetryNames
+from winter_fleet.runner.hub.identity import RunnerIdentity, RunnerIdentityHolder
+from winter_fleet.runner.leases.model import Lease
+from winter_fleet.runner.tracing.cursor import LeaseCursorKey
+from winter_fleet.runner.tracing.received_export import DisabledReceivedTelemetryExport, IReceivedTelemetryExport
+from winter_fleet.runner.tracing.receiver import (
     PROGRAM_SERVICE_NAME,
     route_spans,
     service_name_for,
 )
-from blizzard.runner.tracing.receiver_limits import (
+from winter_fleet.runner.tracing.receiver_limits import (
     Bucket,
     ReceiverBounds,
     ReceiverCount,
     ReceiverCounter,
     SpanRateLimiter,
 )
-from blizzard.runner.tracing.receiving import RateExceeded, ReceiverOff, ReceiverTracing, TelemetryReceiver
-from blizzard.runner.tracing.replay import ReplayWindow, ReplayWindowRefused
-from blizzard.runner.tracing.repository import LeaseTraceCheckpoint, LeaseTraceExportFailure
-from blizzard.runner.tracing.status import cursor_lag, export_failure_ongoing
-from blizzard.runner.tracing.sweep import cursor_after, rejected_tracing_report, skipped_window_report
-from tests.support.runner_fakes import REGISTERED_AT
+from winter_fleet.runner.tracing.receiving import RateExceeded, ReceiverOff, ReceiverTracing, TelemetryReceiver
+from winter_fleet.runner.tracing.replay import ReplayWindow, ReplayWindowRefused
+from winter_fleet.runner.tracing.repository import LeaseTraceCheckpoint, LeaseTraceExportFailure
+from winter_fleet.runner.tracing.status import cursor_lag, export_failure_ongoing
+from winter_fleet.runner.tracing.sweep import cursor_after, rejected_tracing_report, skipped_window_report
 
 _RUNNER = RunnerIdentity(runner_id="r1", runner_name="r-claude", registered_at=REGISTERED_AT)
 

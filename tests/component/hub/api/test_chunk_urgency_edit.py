@@ -10,8 +10,8 @@ from pathlib import Path
 import pytest
 import sqlalchemy as sa
 
-from blizzard.hub.store import schema as s
 from tests.support.scaffolding import HubHarness, build_hub, default_urgency, emitted_events, hub_scoped, ingest
+from winter_fleet.hub.store import schema as s
 
 
 @pytest.fixture

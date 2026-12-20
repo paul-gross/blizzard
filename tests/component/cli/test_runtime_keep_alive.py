@@ -13,8 +13,8 @@ from typing import Any
 
 import httpx2
 
-from blizzard.cli.runtime import build_early_shutdown_server
 from tests.support.scaffolding import bound_socket
+from winter_fleet.cli.runtime import build_early_shutdown_server
 
 _REQUEST = b"GET / HTTP/1.1\r\nHost: daemon\r\n\r\n"
 

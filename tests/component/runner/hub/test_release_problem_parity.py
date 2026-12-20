@@ -1,8 +1,8 @@
 import httpx2
 
-from blizzard.hub.api.problems import runner_retired_problem
-from blizzard.hub.domain.runners.registration import RunnerRetired
-from blizzard.runner.hub.internal.http_hub import HttpHubClient
+from winter_fleet.hub.api.problems import runner_retired_problem
+from winter_fleet.hub.domain.runners.registration import RunnerRetired
+from winter_fleet.runner.hub.internal.http_hub import HttpHubClient
 
 
 def test_release_accepts_the_hubs_retired_runner_problem() -> None:

@@ -4,10 +4,10 @@ from __future__ import annotations
 
 from typing import cast
 
-from blizzard.hub.documents import YAML_CODEC
-from blizzard.hub.domain.chunk.ports.movement import IReadChunkMovementRepository, IWriteChunkMovementRepository
-from blizzard.hub.graphs import PACKAGED
 from tests.support.scaffolding import HubHarness, pointer_token
+from winter_fleet.hub.documents import YAML_CODEC
+from winter_fleet.hub.domain.chunk.ports.movement import IReadChunkMovementRepository, IWriteChunkMovementRepository
+from winter_fleet.hub.graphs import PACKAGED
 
 
 def writable(hub: HubHarness) -> IWriteChunkMovementRepository:

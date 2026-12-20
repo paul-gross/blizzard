@@ -8,11 +8,11 @@ from typing import TypedDict, Unpack
 
 import pytest
 
-from blizzard.foundation.chunk_status import ChunkStatus
-from blizzard.foundation.node_steps import Executor, JudgedBy, SessionMode
-from blizzard.hub.domain.chunk.model import CHUNK_VERB_LEGALITY, ChunkFacts, ChunkVerb, TransitionFact
-from blizzard.hub.domain.graph.model import Node
 from tests.support.scaffolding import make_graph
+from winter_fleet.foundation.chunk_status import ChunkStatus
+from winter_fleet.foundation.node_steps import Executor, JudgedBy, SessionMode
+from winter_fleet.hub.domain.chunk.model import CHUNK_VERB_LEGALITY, ChunkFacts, ChunkVerb, TransitionFact
+from winter_fleet.hub.domain.graph.model import Node
 
 _T0 = datetime(2026, 1, 1, tzinfo=UTC)
 

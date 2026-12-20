@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 
-from blizzard.hub.auth.models import Session
+from winter_fleet.hub.auth.models import Session
 
 _T0 = datetime(2026, 1, 1, tzinfo=UTC)
 _IDLE = timedelta(hours=1)

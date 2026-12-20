@@ -16,19 +16,19 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
 from jwt.algorithms import RSAAlgorithm
 
-from blizzard.foundation.clock import FixedClock, SystemClock
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.runner.auth.internal.http_jwks_cache import JwksCache
-from blizzard.runner.auth.validate import (
+from tests.support.runner_fakes import runner_store_errors
+from winter_fleet.foundation.clock import FixedClock, SystemClock
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.runner.auth.internal.http_jwks_cache import JwksCache
+from winter_fleet.runner.auth.validate import (
     CLOCK_SKEW_LEEWAY_SECONDS,
     FederatedIdentity,
     FederationToken,
     FederationTokenError,
 )
-from blizzard.runner.store.internal.host_jti_cache_store import JtiCacheRepository
-from blizzard.runner.store.schema import metadata
-from blizzard.runner.store.scoped import RunnerStoreConnections
-from tests.support.runner_fakes import runner_store_errors
+from winter_fleet.runner.store.internal.host_jti_cache_store import JtiCacheRepository
+from winter_fleet.runner.store.schema import metadata
+from winter_fleet.runner.store.scoped import RunnerStoreConnections
 
 _KID = "test-kid"
 _RUNNER_ID = "runner-a"

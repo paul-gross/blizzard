@@ -1,5 +1,5 @@
 """``GET /api/fleet/scopes`` — the deployment's scope vocabulary, worker-facing
-(component tier). Reuses ``src/blizzard/hub/api/scopes.py``'s own ``scope_view`` projection,
+(component tier). Reuses ``src/winter_fleet/hub/api/scopes.py``'s own ``scope_view`` projection,
 the ``tests/component/hub/api/test_fleet_garden_findings.py`` shape."""
 
 from __future__ import annotations

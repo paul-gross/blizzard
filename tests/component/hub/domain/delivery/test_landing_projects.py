@@ -8,13 +8,13 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.hub.domain.actions.visit import LandingProject
-from blizzard.hub.domain.delivery.landing_projects import read_landing_project, read_landing_projects
-from blizzard.hub.domain.projects.links import IReadProjectLinks
-from blizzard.hub.domain.projects.model import IReadProjectRepository, ProjectId
 from tests.support.linked_projects_world import N, build_links_hub, project_id, repository_id
 from tests.support.position_facts import record_fact
 from tests.support.scaffolding import HubHarness, count_queries
+from winter_fleet.hub.domain.actions.visit import LandingProject
+from winter_fleet.hub.domain.delivery.landing_projects import read_landing_project, read_landing_projects
+from winter_fleet.hub.domain.projects.links import IReadProjectLinks
+from winter_fleet.hub.domain.projects.model import IReadProjectRepository, ProjectId
 
 
 @pytest.fixture

@@ -6,7 +6,7 @@ from datetime import UTC, datetime, timedelta, timezone
 
 import pytest
 
-from blizzard.runner.leases.execution_observation import ExecutionObservationState
+from winter_fleet.runner.leases.execution_observation import ExecutionObservationState
 
 _OBSERVED = datetime(2026, 7, 14, 12, 0, tzinfo=UTC)
 _EARLIER = _OBSERVED - timedelta(minutes=5)

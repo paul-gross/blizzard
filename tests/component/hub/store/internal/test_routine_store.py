@@ -18,18 +18,6 @@ import pytest
 from sqlalchemy import Engine, select
 from sqlalchemy.exc import IntegrityError
 
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.hub.domain.config.changes import ChangeContext, ChangeOp, ConfigChange, Door, RecordKind
-from blizzard.hub.domain.config.errors import ConfigRevisionConflict
-from blizzard.hub.domain.garden.routines import Routine, RoutineSlugTakenError
-from blizzard.hub.domain.garden.scopes import Scope, ScopeMint, ScopeSlug
-from blizzard.hub.domain.kernel.transactions import Transaction
-from blizzard.hub.store import schema as s
-from blizzard.hub.store.internal.finding_store import FindingStore
-from blizzard.hub.store.internal.routine_scope_store import RoutineScopeStore
-from blizzard.hub.store.internal.routine_store import RoutineStore, set_linked_scopes
-from blizzard.hub.store.internal.scope_store import ScopeStore
-from blizzard.hub.store.transactions import HubTransactions
 from tests.support.scaffolding import (
     count_queries,
     default_project,
@@ -38,6 +26,18 @@ from tests.support.scaffolding import (
     migrated_hub_at,
     stamp,
 )
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.hub.domain.config.changes import ChangeContext, ChangeOp, ConfigChange, Door, RecordKind
+from winter_fleet.hub.domain.config.errors import ConfigRevisionConflict
+from winter_fleet.hub.domain.garden.routines import Routine, RoutineSlugTakenError
+from winter_fleet.hub.domain.garden.scopes import Scope, ScopeMint, ScopeSlug
+from winter_fleet.hub.domain.kernel.transactions import Transaction
+from winter_fleet.hub.store import schema as s
+from winter_fleet.hub.store.internal.finding_store import FindingStore
+from winter_fleet.hub.store.internal.routine_scope_store import RoutineScopeStore
+from winter_fleet.hub.store.internal.routine_store import RoutineStore, set_linked_scopes
+from winter_fleet.hub.store.internal.scope_store import ScopeStore
+from winter_fleet.hub.store.transactions import HubTransactions
 
 _NOW = datetime(2026, 7, 16, 12, 0, 0, tzinfo=UTC)
 
@@ -467,7 +467,7 @@ def test_set_linked_scopes_missing_scope_rolls_back_revision_and_links(tmp_path:
 def test_set_linked_scopes_batches_and_preserves_retained_stamp(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import blizzard.foundation.store.batching as batching
+    import winter_fleet.foundation.store.batching as batching
 
     monkeypatch.setattr(batching, "BATCH_SIZE", 2)
     store, engine = _store_and_engine(tmp_path)

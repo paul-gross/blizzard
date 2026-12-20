@@ -9,11 +9,11 @@ from typing import cast
 
 import click
 
-from blizzard.cli.collaborators import CliCollaborators
-from blizzard.runner.cli.host_command_root import host_command_root
-from blizzard.runner.host_config import HostConfig
 from exemplar.runner.cli import runner_names_wiring
 from exemplar.runner.cli.runner_names_wiring import StoredNames
+from winter_fleet.cli.collaborators import CliCollaborators
+from winter_fleet.runner.cli.host_command_root import host_command_root
+from winter_fleet.runner.host_config import HostConfig
 
 
 def stored_names(ctx: click.Context, config: HostConfig) -> list[str]:

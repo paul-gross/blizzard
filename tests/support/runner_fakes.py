@@ -21,21 +21,26 @@ from pathlib import Path
 import structlog
 from sqlalchemy import Engine, MetaData, make_url
 
-from blizzard.foundation.chunk_status import ChunkStatus
-from blizzard.foundation.clock import FixedClock, IClock, ManualMonotonicClock, SystemClock
-from blizzard.foundation.credential_renewal import RenewalResult
-from blizzard.foundation.invariants import Violation
-from blizzard.foundation.node_steps import ApplyOutcome, SessionMode
-from blizzard.foundation.queue_policy import QueueMatchPolicy
-from blizzard.foundation.runner_identity_state import IdentityState
-from blizzard.foundation.runner_tokens import RunnerTokenRefusalReason
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.foundation.subscription_miss import SampleMissReason
-from blizzard.foundation.trace_export.settings import TracingSettings
-from blizzard.foundation.usage_kind import UsageKind
-from blizzard.runner.config import RunnerConfig
-from blizzard.runner.environments import checks
-from blizzard.runner.environments.provider import (
+from tests.support import engine_lifecycle
+from tests.support.child_launch import CHECKS
+from tests.support.loop_roots import loop_context_of
+from tests.support.runner_process import StandaloneRunner, build_runner_process
+from tests.support.runner_units import pause_service_over, record_served_answer, transactions_over
+from winter_fleet.foundation.chunk_status import ChunkStatus
+from winter_fleet.foundation.clock import FixedClock, IClock, ManualMonotonicClock, SystemClock
+from winter_fleet.foundation.credential_renewal import RenewalResult
+from winter_fleet.foundation.invariants import Violation
+from winter_fleet.foundation.node_steps import ApplyOutcome, SessionMode
+from winter_fleet.foundation.queue_policy import QueueMatchPolicy
+from winter_fleet.foundation.runner_identity_state import IdentityState
+from winter_fleet.foundation.runner_tokens import RunnerTokenRefusalReason
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.foundation.subscription_miss import SampleMissReason
+from winter_fleet.foundation.trace_export.settings import TracingSettings
+from winter_fleet.foundation.usage_kind import UsageKind
+from winter_fleet.runner.config import RunnerConfig
+from winter_fleet.runner.environments import checks
+from winter_fleet.runner.environments.provider import (
     AcquiredEnvironment,
     EnvironmentPreparationError,
     IWorkspaceProvider,
@@ -43,10 +48,10 @@ from blizzard.runner.environments.provider import (
     WorkspaceAcquisitionError,
     WorktreeTarget,
 )
-from blizzard.runner.environments.workspaces import IWorkspaces, WorkspaceEntry, WorkspaceRegistry
-from blizzard.runner.environments.worktree import IWorktreeGit
-from blizzard.runner.events.broker import EventBroker, RunnerEventPublisher
-from blizzard.runner.harness.adapter import (
+from winter_fleet.runner.environments.workspaces import IWorkspaces, WorkspaceEntry, WorkspaceRegistry
+from winter_fleet.runner.environments.worktree import IWorktreeGit
+from winter_fleet.runner.events.broker import EventBroker, RunnerEventPublisher
+from winter_fleet.runner.harness.adapter import (
     IHarnessAdapter,
     PendingWorkerHandle,
     ResumeHandle,
@@ -54,21 +59,21 @@ from blizzard.runner.harness.adapter import (
     WorkerIdentityError,
     WorkerPreamble,
 )
-from blizzard.runner.harness.capability_snapshot import HarnessCapability, HarnessVersionCache
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.harness_set import HarnessSets
-from blizzard.runner.harness.health import HarnessHealthResult
-from blizzard.runner.harness.health_cache import HarnessHealthCache
-from blizzard.runner.harness.observation import ExecutionObservation, ExecutionObservationRequest
-from blizzard.runner.harness.overload import ProviderOverload
-from blizzard.runner.harness.registry import HarnessBinding, HarnessRegistry
-from blizzard.runner.harness.session_settings import SessionEnvironment, SessionSettings
-from blizzard.runner.harness.transcript import IHarnessTranscriptSource, TranscriptBatch, TranscriptPosition
-from blizzard.runner.harness.usage import UsageLimit, UsageSample
-from blizzard.runner.host_config import BuiltRunner, HostConfig
-from blizzard.runner.hub.check_plan import Plan, PlanRequest
-from blizzard.runner.hub.chunk_status_cache import IChunkViews, ReadThroughChunkViews
-from blizzard.runner.hub.client import (
+from winter_fleet.runner.harness.capability_snapshot import HarnessCapability, HarnessVersionCache
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.harness_set import HarnessSets
+from winter_fleet.runner.harness.health import HarnessHealthResult
+from winter_fleet.runner.harness.health_cache import HarnessHealthCache
+from winter_fleet.runner.harness.observation import ExecutionObservation, ExecutionObservationRequest
+from winter_fleet.runner.harness.overload import ProviderOverload
+from winter_fleet.runner.harness.registry import HarnessBinding, HarnessRegistry
+from winter_fleet.runner.harness.session_settings import SessionEnvironment, SessionSettings
+from winter_fleet.runner.harness.transcript import IHarnessTranscriptSource, TranscriptBatch, TranscriptPosition
+from winter_fleet.runner.harness.usage import UsageLimit, UsageSample
+from winter_fleet.runner.host_config import BuiltRunner, HostConfig
+from winter_fleet.runner.hub.check_plan import Plan, PlanRequest
+from winter_fleet.runner.hub.chunk_status_cache import IChunkViews, ReadThroughChunkViews
+from winter_fleet.runner.hub.client import (
     BindingDeclaration,
     ChunkEndedError,
     ChunkNotFoundError,
@@ -93,100 +98,95 @@ from blizzard.runner.hub.client import (
     UnenforceableGate,
     VersionRefusal,
 )
-from blizzard.runner.hub.held_token import HubTokenHolder
-from blizzard.runner.hub.identity import IdentityVerdictHolder, RunnerIdentity, RunnerIdentityHolder
-from blizzard.runner.hub.served_projects import ServedProject
-from blizzard.runner.hub.verified import VerifiedHubClient
-from blizzard.runner.leases.internal.worker_stdout_files import WorkerStdoutFiles
-from blizzard.runner.leases.operator_requests import IReadAttachmentRepository
-from blizzard.runner.lifecycle.env_release import EnvironmentRelease
-from blizzard.runner.lifecycle.judgement.check_runner import CheckOutcome, ICheckRunner
-from blizzard.runner.lifecycle.judgement.internal.elicitation_files import ElicitationFiles
-from blizzard.runner.lifecycle.routing import RoutedBinding
-from blizzard.runner.lifecycle.session import HarnessSelector, SessionResolver
-from blizzard.runner.lifecycle.shell_runs import ShellRuns
-from blizzard.runner.loop.context import LoopConfig, LoopContext, ResolvedSubscription, lease_transcript_source
-from blizzard.runner.loop_wiring import UsageRegistryLookup
-from blizzard.runner.node_steps.chunk_state import ChunkState
-from blizzard.runner.node_steps.envelope import Envelope, EnvelopeNode, GraphArtifact, ProducesSpec, RotateBounds
-from blizzard.runner.node_steps.submissions import ApplyReply, Completion, GateSubmission
-from blizzard.runner.process.internal.worker_scratch_dirs import WorkerScratchDirs
-from blizzard.runner.process.probe import IProcessProbe
-from blizzard.runner.runtime import migration_runner
-from blizzard.runner.store.errors import RunnerStoreErrorFactory
-from blizzard.runner.store.internal.ask_store import AskStore
-from blizzard.runner.store.internal.attachment_store import AttachmentStore
-from blizzard.runner.store.internal.binding_recovery_store import BindingRecoveryStore
-from blizzard.runner.store.internal.check_store import CheckStore
-from blizzard.runner.store.internal.elicitation_store import ElicitationStore
-from blizzard.runner.store.internal.environment_store import EnvironmentStore
-from blizzard.runner.store.internal.escalation_store import EscalationStore
-from blizzard.runner.store.internal.execution_observation_store import ExecutionObservationStore
-from blizzard.runner.store.internal.git_commit_declaration_store import GitCommitDeclarationStore
-from blizzard.runner.store.internal.host_daemon_liveness_store import DaemonLivenessStore
-from blizzard.runner.store.internal.host_external_usage_store import ExternalUsageStore
-from blizzard.runner.store.internal.host_graph_artifact_store import GraphArtifactStore
-from blizzard.runner.store.internal.host_hosted_runner_store import HostHostedRunnerStore
-from blizzard.runner.store.internal.host_hub_token_store import HostHubTokenStore
-from blizzard.runner.store.internal.host_identity_store import HostIdentityStore
-from blizzard.runner.store.internal.host_ingest_store import HostIngestStore
-from blizzard.runner.store.internal.host_jti_cache_store import JtiCacheRepository
-from blizzard.runner.store.internal.host_lane_store import HostLaneStore
-from blizzard.runner.store.internal.host_lock_store import HostLockStore
-from blizzard.runner.store.internal.host_pass_snapshot_store import HostPassSnapshotStore
-from blizzard.runner.store.internal.host_record_store import HostSubscriptionStore, HostWorkspaceStore
-from blizzard.runner.store.internal.host_runner_audit import RunnerAudit
-from blizzard.runner.store.internal.host_settings_store import HostSettingsStore
-from blizzard.runner.store.internal.host_usage_limit_store import SubscriptionUsageLimitStore
-from blizzard.runner.store.internal.host_workspace_prompt_store import WorkspacePromptStore
-from blizzard.runner.store.internal.identity_store import RunnerIdentityStore
-from blizzard.runner.store.internal.invocation_boundary_store import InvocationBoundaryStore
-from blizzard.runner.store.internal.lease_liveness_store import LeaseLivenessStore
-from blizzard.runner.store.internal.lease_record_store import LeaseRecordStore
-from blizzard.runner.store.internal.lease_resume_intent_store import LeaseResumeIntentStore
-from blizzard.runner.store.internal.lease_session_store import LeaseSessionStore
-from blizzard.runner.store.internal.lease_trace_facts_store import LeaseTraceFactsStore
-from blizzard.runner.store.internal.outbound_store import OutboundStore
-from blizzard.runner.store.internal.overload_store import OverloadStore
-from blizzard.runner.store.internal.pause_store import PauseStore
-from blizzard.runner.store.internal.projects_answer_store import ServedProjectsStore
-from blizzard.runner.store.internal.requeue_store import RequeueStore
-from blizzard.runner.store.internal.selftest_result_store import SelfTestResultStore
-from blizzard.runner.store.internal.settings_store import RunnerSettingsStore
-from blizzard.runner.store.internal.takeover_store import TakeoverStore
-from blizzard.runner.store.internal.token_store import TokenStore
-from blizzard.runner.store.internal.transactions import RunnerBoundTransactions
-from blizzard.runner.store.internal.transcript_ledger_store import TranscriptLedgerStore
-from blizzard.runner.store.internal.usage_limit_store import RunnerUsageLimitStore
-from blizzard.runner.store.internal.usage_store import UsageStore
-from blizzard.runner.store.schema import metadata as runner_metadata
-from blizzard.runner.store.schema import transcript_outbound_buffer, transcript_segments
-from blizzard.runner.store.scoped import RunnerStoreConnections
-from blizzard.runner.stores import (
+from winter_fleet.runner.hub.held_token import HubTokenHolder
+from winter_fleet.runner.hub.identity import IdentityVerdictHolder, RunnerIdentity, RunnerIdentityHolder
+from winter_fleet.runner.hub.served_projects import ServedProject
+from winter_fleet.runner.hub.verified import VerifiedHubClient
+from winter_fleet.runner.leases.internal.worker_stdout_files import WorkerStdoutFiles
+from winter_fleet.runner.leases.operator_requests import IReadAttachmentRepository
+from winter_fleet.runner.lifecycle.env_release import EnvironmentRelease
+from winter_fleet.runner.lifecycle.judgement.check_runner import CheckOutcome, ICheckRunner
+from winter_fleet.runner.lifecycle.judgement.internal.elicitation_files import ElicitationFiles
+from winter_fleet.runner.lifecycle.routing import RoutedBinding
+from winter_fleet.runner.lifecycle.session import HarnessSelector, SessionResolver
+from winter_fleet.runner.lifecycle.shell_runs import ShellRuns
+from winter_fleet.runner.loop.context import LoopConfig, LoopContext, ResolvedSubscription, lease_transcript_source
+from winter_fleet.runner.loop_wiring import UsageRegistryLookup
+from winter_fleet.runner.node_steps.chunk_state import ChunkState
+from winter_fleet.runner.node_steps.envelope import Envelope, EnvelopeNode, GraphArtifact, ProducesSpec, RotateBounds
+from winter_fleet.runner.node_steps.submissions import ApplyReply, Completion, GateSubmission
+from winter_fleet.runner.process.internal.worker_scratch_dirs import WorkerScratchDirs
+from winter_fleet.runner.process.probe import IProcessProbe
+from winter_fleet.runner.runtime import migration_runner
+from winter_fleet.runner.store.errors import RunnerStoreErrorFactory
+from winter_fleet.runner.store.internal.ask_store import AskStore
+from winter_fleet.runner.store.internal.attachment_store import AttachmentStore
+from winter_fleet.runner.store.internal.binding_recovery_store import BindingRecoveryStore
+from winter_fleet.runner.store.internal.check_store import CheckStore
+from winter_fleet.runner.store.internal.elicitation_store import ElicitationStore
+from winter_fleet.runner.store.internal.environment_store import EnvironmentStore
+from winter_fleet.runner.store.internal.escalation_store import EscalationStore
+from winter_fleet.runner.store.internal.execution_observation_store import ExecutionObservationStore
+from winter_fleet.runner.store.internal.git_commit_declaration_store import GitCommitDeclarationStore
+from winter_fleet.runner.store.internal.host_daemon_liveness_store import DaemonLivenessStore
+from winter_fleet.runner.store.internal.host_external_usage_store import ExternalUsageStore
+from winter_fleet.runner.store.internal.host_graph_artifact_store import GraphArtifactStore
+from winter_fleet.runner.store.internal.host_hosted_runner_store import HostHostedRunnerStore
+from winter_fleet.runner.store.internal.host_hub_token_store import HostHubTokenStore
+from winter_fleet.runner.store.internal.host_identity_store import HostIdentityStore
+from winter_fleet.runner.store.internal.host_ingest_store import HostIngestStore
+from winter_fleet.runner.store.internal.host_jti_cache_store import JtiCacheRepository
+from winter_fleet.runner.store.internal.host_lane_store import HostLaneStore
+from winter_fleet.runner.store.internal.host_lock_store import HostLockStore
+from winter_fleet.runner.store.internal.host_pass_snapshot_store import HostPassSnapshotStore
+from winter_fleet.runner.store.internal.host_record_store import HostSubscriptionStore, HostWorkspaceStore
+from winter_fleet.runner.store.internal.host_runner_audit import RunnerAudit
+from winter_fleet.runner.store.internal.host_settings_store import HostSettingsStore
+from winter_fleet.runner.store.internal.host_usage_limit_store import SubscriptionUsageLimitStore
+from winter_fleet.runner.store.internal.host_workspace_prompt_store import WorkspacePromptStore
+from winter_fleet.runner.store.internal.identity_store import RunnerIdentityStore
+from winter_fleet.runner.store.internal.invocation_boundary_store import InvocationBoundaryStore
+from winter_fleet.runner.store.internal.lease_liveness_store import LeaseLivenessStore
+from winter_fleet.runner.store.internal.lease_record_store import LeaseRecordStore
+from winter_fleet.runner.store.internal.lease_resume_intent_store import LeaseResumeIntentStore
+from winter_fleet.runner.store.internal.lease_session_store import LeaseSessionStore
+from winter_fleet.runner.store.internal.lease_trace_facts_store import LeaseTraceFactsStore
+from winter_fleet.runner.store.internal.outbound_store import OutboundStore
+from winter_fleet.runner.store.internal.overload_store import OverloadStore
+from winter_fleet.runner.store.internal.pause_store import PauseStore
+from winter_fleet.runner.store.internal.projects_answer_store import ServedProjectsStore
+from winter_fleet.runner.store.internal.requeue_store import RequeueStore
+from winter_fleet.runner.store.internal.selftest_result_store import SelfTestResultStore
+from winter_fleet.runner.store.internal.settings_store import RunnerSettingsStore
+from winter_fleet.runner.store.internal.takeover_store import TakeoverStore
+from winter_fleet.runner.store.internal.token_store import TokenStore
+from winter_fleet.runner.store.internal.transactions import RunnerBoundTransactions
+from winter_fleet.runner.store.internal.transcript_ledger_store import TranscriptLedgerStore
+from winter_fleet.runner.store.internal.usage_limit_store import RunnerUsageLimitStore
+from winter_fleet.runner.store.internal.usage_store import UsageStore
+from winter_fleet.runner.store.schema import metadata as runner_metadata
+from winter_fleet.runner.store.schema import transcript_outbound_buffer, transcript_segments
+from winter_fleet.runner.store.scoped import RunnerStoreConnections
+from winter_fleet.runner.stores import (
     HostStores,
     IReadRunnerStore,
     IWriteRunnerStore,
     RunnerStores,
 )
-from blizzard.runner.subscriptions.credential_renewer import ICredentialRenewer, RenewalOutcome
-from blizzard.runner.subscriptions.subscription_sampler import (
+from winter_fleet.runner.subscriptions.credential_renewer import ICredentialRenewer, RenewalOutcome
+from winter_fleet.runner.subscriptions.subscription_sampler import (
     ExternalSubscriptionUsageSnapshot,
     ISubscriptionSampler,
     SampleMiss,
 )
-from blizzard.runner.throttle.usage_limits import UsageLimitMark
-from blizzard.runner.transactions import RunnerReadTransaction, RunnerTransaction
-from blizzard.runner.transcripts.archived_repository import ArchivedTranscript
-from blizzard.runner.transcripts.repository import IReadTranscriptRepository
-from blizzard.runner.usage.recorder import UsageRecorder
-from blizzard.runner.usage.repository import IWriteUsageRepository, derive_invocation_cost
-from blizzard.tools.invariants import runner_invariants
-from blizzard.wire.transcript_segment import TranscriptSegmentRecord
-from tests.support import engine_lifecycle
-from tests.support.child_launch import CHECKS
-from tests.support.loop_roots import loop_context_of
-from tests.support.runner_process import StandaloneRunner, build_runner_process
-from tests.support.runner_units import pause_service_over, record_served_answer, transactions_over
+from winter_fleet.runner.throttle.usage_limits import UsageLimitMark
+from winter_fleet.runner.transactions import RunnerReadTransaction, RunnerTransaction
+from winter_fleet.runner.transcripts.archived_repository import ArchivedTranscript
+from winter_fleet.runner.transcripts.repository import IReadTranscriptRepository
+from winter_fleet.runner.usage.recorder import UsageRecorder
+from winter_fleet.runner.usage.repository import IWriteUsageRepository, derive_invocation_cost
+from winter_fleet.tools.invariants import runner_invariants
+from winter_fleet.wire.transcript_segment import TranscriptSegmentRecord
 
 #: The runner every test store is bound to unless a test names another — the id :class:`FakeHub` mints by default, so
 #: a fixture's registration adopts the binding it already holds.
@@ -233,7 +233,7 @@ class SqlAlchemyRunnerStore(
 ):
     """The flat, every-concept-at-once runner store — test support only:
     production composes the extracted concept adapters individually via
-    :func:`~blizzard.runner.store.wiring.runner_store_bundle`, never this class. Kept here because a
+    :func:`~winter_fleet.runner.store.wiring.runner_store_bundle`, never this class. Kept here because a
     test fixture wants one object standing in for every concept at once, structurally
     satisfying every one of the nineteen concept Protocols by inheritance.
 
@@ -555,7 +555,7 @@ REGISTERED_AT = datetime(2026, 7, 13, 12, 0, 0, tzinfo=UTC)
 
 def matched_verdict() -> IdentityVerdictHolder:
     """A verdict already matched — the state a hosted runner's check reaches against its own hub."""
-    return IdentityVerdictHolder("blizzard runner store reset /runner", state=IdentityState.MATCHED)
+    return IdentityVerdictHolder("winter-fleet runner store reset /runner", state=IdentityState.MATCHED)
 
 
 def usage_limit_mark(
@@ -1839,7 +1839,7 @@ class FakeProbe:
         self.killed_groups: list[int] = []
         self.interrupted_groups: list[int] = []
         # Every call, counted — a test proving a caller never re-probes a launcher's
-        # own already-recorded start time (e.g. `src/blizzard/runner/lifecycle/dormant.py::_wake`) reads this directly.
+        # own already-recorded start time (e.g. `src/winter_fleet/runner/lifecycle/dormant.py::_wake`) reads this directly.
         self.start_time_calls: list[int] = []
 
     def start_time(self, pid: int) -> str | None:
@@ -1885,7 +1885,7 @@ class FakeWorktreeGit:
 
 
 class FakeCheckRunner:
-    """A scriptable :class:`~blizzard.runner.lifecycle.judgement.check_runner.ICheckRunner`: canned outcomes
+    """A scriptable :class:`~winter_fleet.runner.lifecycle.judgement.check_runner.ICheckRunner`: canned outcomes
     per command, records every call.
 
     ``outcomes`` maps a command to its :class:`CheckOutcome`; unlisted returns ``default``."""
@@ -2172,10 +2172,10 @@ def make_envelope(
     """A minimal runner-node envelope for a step test.
 
     ``epoch`` defaults to 0 (never-leased); ``session`` defaults ``FRESH``; ``produces`` is a bare name
-    (``kind=asset``) or explicit :class:`~blizzard.wire.graph.ProducesSpec`; ``graph_artifacts`` defaults empty;
+    (``kind=asset``) or explicit :class:`~winter_fleet.wire.graph.ProducesSpec`; ``graph_artifacts`` defaults empty;
     ``retries_max`` defaults to 2, with ``None`` modeling an omitted `retries:`."""
-    from blizzard.foundation.node_steps import Executor, JudgedBy
-    from blizzard.runner.node_steps.envelope import Choice
+    from winter_fleet.foundation.node_steps import Executor, JudgedBy
+    from winter_fleet.runner.node_steps.envelope import Choice
 
     gated = requires_checks or set()
     node = EnvelopeNode(

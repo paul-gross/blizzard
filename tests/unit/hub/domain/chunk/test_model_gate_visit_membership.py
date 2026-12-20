@@ -5,9 +5,9 @@ from __future__ import annotations
 from dataclasses import replace
 from datetime import timedelta
 
-from blizzard.foundation.node_steps import Executor
-from blizzard.hub.domain.chunk.model import ChunkFacts, LeaseFact, RestartFact, TransitionFact
 from tests.support.completion_facts import AT_BUILD, T1, arrived_at, decision_fact
+from winter_fleet.foundation.node_steps import Executor
+from winter_fleet.hub.domain.chunk.model import ChunkFacts, LeaseFact, RestartFact, TransitionFact
 
 _T2 = T1 + timedelta(minutes=1)
 

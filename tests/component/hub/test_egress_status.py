@@ -10,16 +10,16 @@ from typing import Any, Literal
 import httpx2
 import pytest
 
-from blizzard.hub.cli import hub as hub_group
-from blizzard.hub.domain.observability.egress.config import EgressConfig
-from blizzard.hub.domain.observability.egress.repository import EgressCheckpoint, UsagePosition
-from blizzard.hub.egress.factory import EgressUnavailable
-from blizzard.hub.store.internal.egress_store import EgressStore
-from blizzard.hub.store.internal.hub_scoped_reads import HubScopedReads
 from tests.support.egress_world import closed_step, egress_hub
 from tests.support.hub_event_rows import hub_events_of
 from tests.support.scaffolding import HubHarness, egress_sweep_of, hub_level_connections
 from tests.support.worker_http import bind_stubs
+from winter_fleet.hub.cli import hub as hub_group
+from winter_fleet.hub.domain.observability.egress.config import EgressConfig
+from winter_fleet.hub.domain.observability.egress.repository import EgressCheckpoint, UsagePosition
+from winter_fleet.hub.egress.factory import EgressUnavailable
+from winter_fleet.hub.store.internal.egress_store import EgressStore
+from winter_fleet.hub.store.internal.hub_scoped_reads import HubScopedReads
 
 
 def _on(tmp_path: Path) -> EgressConfig:
@@ -46,7 +46,7 @@ def test_a_rejected_export_names_the_setting_and_value(tmp_path: Path, monkeypat
     def without_pyarrow(format: Literal["ndjson", "parquet"]) -> EgressUnavailable:
         return EgressUnavailable("parquet needs pyarrow")
 
-    monkeypatch.setattr("blizzard.hub.egress.factory.writer_unavailable", without_pyarrow)
+    monkeypatch.setattr("winter_fleet.hub.egress.factory.writer_unavailable", without_pyarrow)
     config = EgressConfig(directory=tmp_path / "out", format="parquet")
     hub, _ = egress_hub(tmp_path, config)
     body = _status(hub)

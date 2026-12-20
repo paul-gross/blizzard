@@ -15,15 +15,6 @@ from typing import Unpack
 import pytest
 from fastapi.testclient import TestClient
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.runner.config import RunnerConfig
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.leases.activity import LocalLeaseService
-from blizzard.runner.leases.model import NewLease
-from blizzard.runner.store.internal.host_lock_store import HostLockStore
-from blizzard.runner.store.internal.transactions import RunnerOfflineUnits
-from blizzard.wire.lease import LeaseView
 from tests.support.config_inputs import create_runner_app
 from tests.support.declaration_seeds import seed_git_commit_declaration
 from tests.support.factory_fields import NewLeaseFields
@@ -38,6 +29,15 @@ from tests.support.runner_fakes import (
 from tests.support.runner_mint import new_mint
 from tests.support.scaffolding import assert_all_timestamps_utc, count_queries
 from tests.support.takeover_unit import record_ask_in_unit
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.runner.config import RunnerConfig
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.leases.activity import LocalLeaseService
+from winter_fleet.runner.leases.model import NewLease
+from winter_fleet.runner.store.internal.host_lock_store import HostLockStore
+from winter_fleet.runner.store.internal.transactions import RunnerOfflineUnits
+from winter_fleet.wire.lease import LeaseView
 
 _NOW = datetime(2026, 7, 16, 12, 0, 0, tzinfo=UTC)
 

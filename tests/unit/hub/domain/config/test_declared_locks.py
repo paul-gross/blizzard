@@ -12,11 +12,11 @@ from typing import Any, cast
 
 import pytest
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.project_colors import ProjectColor
-from blizzard.foundation.secrets.sealing import SealedValue
-from blizzard.foundation.secrets.value import SecretValue
-from blizzard.hub.domain.config.apply import (
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.project_colors import ProjectColor
+from winter_fleet.foundation.secrets.sealing import SealedValue
+from winter_fleet.foundation.secrets.value import SecretValue
+from winter_fleet.hub.domain.config.apply import (
     ApplyPlan,
     ConfigDeclaration,
     CredentialDeclaration,
@@ -29,8 +29,8 @@ from blizzard.hub.domain.config.apply import (
     WorkSourceDeclaration,
     reconcile,
 )
-from blizzard.hub.domain.config.authoring import ConfigAuthoring
-from blizzard.hub.domain.config.carry_over import (
+from winter_fleet.hub.domain.config.authoring import ConfigAuthoring
+from winter_fleet.hub.domain.config.carry_over import (
     ConfigImportFact,
     ExistingConfig,
     ImportRead,
@@ -38,33 +38,33 @@ from blizzard.hub.domain.config.carry_over import (
     LegacyImport,
     SealedSecretWrite,
 )
-from blizzard.hub.domain.config.changes import ChangeContext, Door, RecordState
-from blizzard.hub.domain.config.credential_naming import CredentialId, credential_lock
-from blizzard.hub.domain.config.credentials import CredentialDraft, CredentialEdit
-from blizzard.hub.domain.config.forges import ConfiguredForge, ForgeEdit, ForgeFields, ForgeId, forge_lock
-from blizzard.hub.domain.config.legacy_keys import LegacyKeys, WorkSourceConfig
-from blizzard.hub.domain.config.repositories import (
+from winter_fleet.hub.domain.config.changes import ChangeContext, Door, RecordState
+from winter_fleet.hub.domain.config.credential_naming import CredentialId, credential_lock
+from winter_fleet.hub.domain.config.credentials import CredentialDraft, CredentialEdit
+from winter_fleet.hub.domain.config.forges import ConfiguredForge, ForgeEdit, ForgeFields, ForgeId, forge_lock
+from winter_fleet.hub.domain.config.legacy_keys import LegacyKeys, WorkSourceConfig
+from winter_fleet.hub.domain.config.repositories import (
     ConfiguredRepository,
     RepositoryEdit,
     RepositoryFields,
     RepositoryId,
     RepositoryRef,
 )
-from blizzard.hub.domain.config.secrets import secret_lock
-from blizzard.hub.domain.config.work_sources import (
+from winter_fleet.hub.domain.config.secrets import secret_lock
+from winter_fleet.hub.domain.config.work_sources import (
     ConfiguredWorkSource,
     WorkSourceEdit,
     WorkSourceFields,
     WorkSourceId,
     WorkSourceRef,
 )
-from blizzard.hub.domain.kernel.locks import LockKey
-from blizzard.hub.domain.kernel.transactions import LockedTransaction, Transaction
-from blizzard.hub.domain.projects.declarations import ProjectDeclaration, StoredProjects, plan_projects
-from blizzard.hub.domain.projects.links import RepositoryLink, SourceLink, project_source_links_lock
-from blizzard.hub.domain.projects.model import Project, ProjectEdit
-from blizzard.hub.domain.urgency.model import UrgencyId
-from blizzard.hub.domain.urgency.ports import tenant_settings_lock, urgency_lock
+from winter_fleet.hub.domain.kernel.locks import LockKey
+from winter_fleet.hub.domain.kernel.transactions import LockedTransaction, Transaction
+from winter_fleet.hub.domain.projects.declarations import ProjectDeclaration, StoredProjects, plan_projects
+from winter_fleet.hub.domain.projects.links import RepositoryLink, SourceLink, project_source_links_lock
+from winter_fleet.hub.domain.projects.model import Project, ProjectEdit
+from winter_fleet.hub.domain.urgency.model import UrgencyId
+from winter_fleet.hub.domain.urgency.ports import tenant_settings_lock, urgency_lock
 
 _AT = datetime(2026, 11, 12, 9, 0, tzinfo=UTC)
 _CTX = ChangeContext(actor="alice", door=Door.APPLY, apply_id="apl_X")

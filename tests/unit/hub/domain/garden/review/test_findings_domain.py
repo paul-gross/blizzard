@@ -13,14 +13,14 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
-from blizzard.hub.api.garden_formats import GardenFormats
-from blizzard.hub.domain.garden.formats import DeferredReviewEntry, ReviewDelta, SettledReviewEntry
-from blizzard.hub.domain.garden.review.validation import (
+from tests.support.garden_artifacts import deferred_entry
+from winter_fleet.hub.api.garden_formats import GardenFormats
+from winter_fleet.hub.domain.garden.formats import DeferredReviewEntry, ReviewDelta, SettledReviewEntry
+from winter_fleet.hub.domain.garden.review.validation import (
     ReviewFindingsRejected,
     validate_review_findings,
 )
-from blizzard.wire.finding import DeferredReviewFindingEntry
-from tests.support.garden_artifacts import deferred_entry
+from winter_fleet.wire.finding import DeferredReviewFindingEntry
 
 _FORMATS = GardenFormats()
 

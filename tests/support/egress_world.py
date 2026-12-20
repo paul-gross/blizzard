@@ -15,29 +15,6 @@ import duckdb
 import pytest
 import sqlalchemy as sa
 
-from blizzard.hub.domain.graph.model import Graph
-from blizzard.hub.domain.observability.analytics.events import SegmentProvenance, TranscriptEvent
-from blizzard.hub.domain.observability.analytics.extraction import EXTRACTOR_VERSION
-from blizzard.hub.domain.observability.egress import sweep as sweep_module
-from blizzard.hub.domain.observability.egress.config import EgressConfig
-from blizzard.hub.domain.observability.egress.event_rows import FilePathPolicy
-from blizzard.hub.domain.observability.egress.ports import (
-    ColumnSpec,
-    ColumnType,
-    DatasetSchema,
-    EgressBatch,
-    EgressPass,
-    EgressValues,
-    IEgressWriter,
-)
-from blizzard.hub.domain.observability.egress.sweep import EgressSweep
-from blizzard.hub.domain.observability.tracing.repository import IReadTraceSteps
-from blizzard.hub.domain.observability.transcripts import TranscriptSlice
-from blizzard.hub.domain.projects.model import IReadProjectRepository, ProjectId
-from blizzard.hub.store import schema
-from blizzard.hub.store.internal.egress_store import EgressStore
-from blizzard.hub.store.internal.hub_scoped_reads import build_hub_scoped_reads
-from blizzard.hub.store.internal.transcript_event_store import TranscriptEventStore
 from tests.support.hub_event_rows import hub_event_kinds, hub_event_log_of, hub_events_of
 from tests.support.repo_files import repo_root
 from tests.support.scaffolding import (
@@ -52,6 +29,29 @@ from tests.support.scaffolding import (
     ingest,
 )
 from tests.support.trace_hub import claim, pass_build, trace_hub, trace_store
+from winter_fleet.hub.domain.graph.model import Graph
+from winter_fleet.hub.domain.observability.analytics.events import SegmentProvenance, TranscriptEvent
+from winter_fleet.hub.domain.observability.analytics.extraction import EXTRACTOR_VERSION
+from winter_fleet.hub.domain.observability.egress import sweep as sweep_module
+from winter_fleet.hub.domain.observability.egress.config import EgressConfig
+from winter_fleet.hub.domain.observability.egress.event_rows import FilePathPolicy
+from winter_fleet.hub.domain.observability.egress.ports import (
+    ColumnSpec,
+    ColumnType,
+    DatasetSchema,
+    EgressBatch,
+    EgressPass,
+    EgressValues,
+    IEgressWriter,
+)
+from winter_fleet.hub.domain.observability.egress.sweep import EgressSweep
+from winter_fleet.hub.domain.observability.tracing.repository import IReadTraceSteps
+from winter_fleet.hub.domain.observability.transcripts import TranscriptSlice
+from winter_fleet.hub.domain.projects.model import IReadProjectRepository, ProjectId
+from winter_fleet.hub.store import schema
+from winter_fleet.hub.store.internal.egress_store import EgressStore
+from winter_fleet.hub.store.internal.hub_scoped_reads import build_hub_scoped_reads
+from winter_fleet.hub.store.internal.transcript_event_store import TranscriptEventStore
 
 SETTLED = EgressConfig(directory=Path("unused"), settle_seconds=0, sweep_seconds=60)
 

@@ -4,8 +4,8 @@ type annotation except where the status projection has a different contract."""
 
 from __future__ import annotations
 
-from blizzard.wire.chunk import ChunkDecisionStatusView, ChunkDetail, ChunkStatusView
-from blizzard.wire.decision import DecisionView
+from winter_fleet.wire.chunk import ChunkDecisionStatusView, ChunkDetail, ChunkStatusView
+from winter_fleet.wire.decision import DecisionView
 
 
 def test_chunk_status_view_fields_match_chunk_detail_annotations() -> None:

@@ -9,10 +9,10 @@ from __future__ import annotations
 
 import pytest
 
-from blizzard.foundation.node_steps import Executor, SessionMode
-from blizzard.hub.domain.graph.validation import Validator
-from blizzard.hub.graphs import PACKAGED
 from tests.support.scaffolding import TEST_CATALOGUE
+from winter_fleet.foundation.node_steps import Executor, SessionMode
+from winter_fleet.hub.domain.graph.validation import Validator
+from winter_fleet.hub.graphs import PACKAGED
 
 
 def test_default_graph_validates_with_no_errors_or_warnings() -> None:

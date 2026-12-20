@@ -14,12 +14,12 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.hub.domain.graph.authoring import DefaultGraphRetired, DefaultGraphService
-from blizzard.hub.domain.graph.lifecycle import GraphLifecycleService
-from blizzard.hub.domain.graph.model import IReadGraphRepository
-from blizzard.hub.graphs import PACKAGED as PACKAGED_GRAPHS
 from tests.support.packaged_graphs import packaged_default_yaml
 from tests.support.scaffolding import HubHarness, build_hub, count_queries, default_tenant
+from winter_fleet.hub.domain.graph.authoring import DefaultGraphRetired, DefaultGraphService
+from winter_fleet.hub.domain.graph.lifecycle import GraphLifecycleService
+from winter_fleet.hub.domain.graph.model import IReadGraphRepository
+from winter_fleet.hub.graphs import PACKAGED as PACKAGED_GRAPHS
 
 _GRAPH_A = """
 name: alpha

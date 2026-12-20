@@ -6,29 +6,29 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.foundation.artifacts import ArtifactKind
-from blizzard.foundation.check_report import Report
-from blizzard.foundation.chunk_status import ChunkStatus
-from blizzard.foundation.fact_kinds import EVENT_RECORDED, LEASE_MINTED
-from blizzard.foundation.leases import LeaseClosureReason
-from blizzard.foundation.node_steps import ApplyOutcome
-from blizzard.runner.hub.chunk_status_cache import MemoizingChunkViewCache
-from blizzard.runner.hub.client import CompletionRefused, HubClientError
-from blizzard.runner.hub.outbound import CompletionFacts
-from blizzard.runner.hub.outbound_buffer import COMPLETION_KIND
-from blizzard.runner.leases.model import Lease, NewLease, NewMint
-from blizzard.runner.lifecycle import drain, shell_run
-from blizzard.runner.lifecycle.advance import AdvanceSweep
-from blizzard.runner.lifecycle.drain import DRAIN_LIMIT, OutboundDrain
-from blizzard.runner.lifecycle.reap import ReapSweep
-from blizzard.runner.loop.context import LoopContext
-from blizzard.runner.node_steps.chunk_state import ChunkState
-from blizzard.runner.node_steps.submissions import ApplyReply, Completion, CompletionArtifact
 from tests.support.capture_recording import CommittedFacts, assert_buffered_under_the_lease_lock
 from tests.support.declaration_seeds import lease_locked
 from tests.support.runner_fakes import FakeHub, SqlAlchemyRunnerStore
 from tests.support.scaffolding import capture_statements
 from tests.support.shell_fixture import admit_shell, mint
+from winter_fleet.foundation.artifacts import ArtifactKind
+from winter_fleet.foundation.check_report import Report
+from winter_fleet.foundation.chunk_status import ChunkStatus
+from winter_fleet.foundation.fact_kinds import EVENT_RECORDED, LEASE_MINTED
+from winter_fleet.foundation.leases import LeaseClosureReason
+from winter_fleet.foundation.node_steps import ApplyOutcome
+from winter_fleet.runner.hub.chunk_status_cache import MemoizingChunkViewCache
+from winter_fleet.runner.hub.client import CompletionRefused, HubClientError
+from winter_fleet.runner.hub.outbound import CompletionFacts
+from winter_fleet.runner.hub.outbound_buffer import COMPLETION_KIND
+from winter_fleet.runner.leases.model import Lease, NewLease, NewMint
+from winter_fleet.runner.lifecycle import drain, shell_run
+from winter_fleet.runner.lifecycle.advance import AdvanceSweep
+from winter_fleet.runner.lifecycle.drain import DRAIN_LIMIT, OutboundDrain
+from winter_fleet.runner.lifecycle.reap import ReapSweep
+from winter_fleet.runner.loop.context import LoopContext
+from winter_fleet.runner.node_steps.chunk_state import ChunkState
+from winter_fleet.runner.node_steps.submissions import ApplyReply, Completion, CompletionArtifact
 
 
 def submitted(hub: FakeHub) -> tuple[LoopContext, Lease]:

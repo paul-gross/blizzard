@@ -5,8 +5,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from blizzard.hub.domain.chunk.ports.route import IReadChunkRouteRepository
 from tests.support.scaffolding import HubHarness, build_hub, pointer_token, report_lease, runner_token
+from winter_fleet.hub.domain.chunk.ports.route import IReadChunkRouteRepository
 
 _YAML = """
 name: default-delivery

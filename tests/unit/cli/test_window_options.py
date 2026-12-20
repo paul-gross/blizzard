@@ -12,7 +12,7 @@ import click
 import pytest
 from click.testing import CliRunner
 
-from blizzard.cli.window import refuse_bad_window, replay_windows, since_option, until_option
+from winter_fleet.cli.window import refuse_bad_window, replay_windows, since_option, until_option
 
 _OPTIONS = [
     pytest.param(since_option, "since", id="since"),

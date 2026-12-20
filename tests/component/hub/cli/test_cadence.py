@@ -15,11 +15,11 @@ import pytest
 from click.testing import Result
 from fastapi.testclient import TestClient
 
-from blizzard.hub.app import Sweep
-from blizzard.hub.cli import hub as hub_group
-from blizzard.hub.domain.sweeps.names import SweepMode, SweepModes, SweepName
 from tests.support.config_inputs import build_hosted_hub_app, init_hub
 from tests.support.worker_http import Bound, bind_stubs
+from winter_fleet.hub.app import Sweep
+from winter_fleet.hub.cli import hub as hub_group
+from winter_fleet.hub.domain.sweeps.names import SweepMode, SweepModes, SweepName
 
 _HUB = "http://hub.local:8421"
 _GRAPH = """

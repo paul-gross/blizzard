@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import pytest
 
-from blizzard.foundation.host_record_kind import RecordKind
-from blizzard.runner.host_records.model import HostRecord
-from blizzard.runner.host_records.prompt import PromptChange
+from winter_fleet.foundation.host_record_kind import RecordKind
+from winter_fleet.runner.host_records.model import HostRecord
+from winter_fleet.runner.host_records.prompt import PromptChange
 
 
 def _workspace(**settings: object) -> HostRecord:

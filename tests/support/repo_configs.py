@@ -6,14 +6,14 @@ from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from datetime import UTC, datetime
 
-from blizzard.foundation.project_colors import ProjectColor
-from blizzard.hub.domain.config.changes import ChangeContext, Door
-from blizzard.hub.domain.config.credential_naming import CredentialId
-from blizzard.hub.domain.config.forges import ConfiguredForge, ForgeFields, ForgeId
-from blizzard.hub.domain.config.repositories import ConfiguredRepository, RepositoryFields, RepositoryId
-from blizzard.hub.domain.projects.links import RepositoryLink
-from blizzard.hub.domain.projects.model import Project, ProjectId
-from blizzard.hub.domain.projects.repo_config import ProjectRepoConfig
+from winter_fleet.foundation.project_colors import ProjectColor
+from winter_fleet.hub.domain.config.changes import ChangeContext, Door
+from winter_fleet.hub.domain.config.credential_naming import CredentialId
+from winter_fleet.hub.domain.config.forges import ConfiguredForge, ForgeFields, ForgeId
+from winter_fleet.hub.domain.config.repositories import ConfiguredRepository, RepositoryFields, RepositoryId
+from winter_fleet.hub.domain.projects.links import RepositoryLink
+from winter_fleet.hub.domain.projects.model import Project, ProjectId
+from winter_fleet.hub.domain.projects.repo_config import ProjectRepoConfig
 
 AT = datetime(2026, 11, 11, 9, 0, tzinfo=UTC)
 FORGE = ForgeId("frg_fixture")

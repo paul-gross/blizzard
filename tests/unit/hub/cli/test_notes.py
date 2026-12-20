@@ -8,8 +8,8 @@ from typing import Any
 import httpx2
 import pytest
 
-from blizzard.hub.cli import hub as hub_group
 from tests.support.worker_http import Bound, bind_stubs
+from winter_fleet.hub.cli import hub as hub_group
 
 _RESOLVED = {
     "decision_id": "dec_1",

@@ -6,9 +6,9 @@ from datetime import timedelta
 
 import pytest
 
-from blizzard.foundation.config_keys import ConfigView
-from blizzard.hub.config import AuthConfig, ConfigError
-from blizzard.hub.config_keys import HUB_REGISTRY
+from winter_fleet.foundation.config_keys import ConfigView
+from winter_fleet.hub.config import AuthConfig, ConfigError
+from winter_fleet.hub.config_keys import HUB_REGISTRY
 
 
 def _auth(table: dict[str, object]) -> AuthConfig:

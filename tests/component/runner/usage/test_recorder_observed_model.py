@@ -12,24 +12,6 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.foundation.clock import FixedClock, SystemMonotonicClock
-from blizzard.foundation.fact_kinds import USAGE_RECORDED
-from blizzard.foundation.usage_kind import UsageKind
-from blizzard.runner.harness.adapter import WorkerHandle
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.harness.internal.process_launcher import ProcessLauncher
-from blizzard.runner.harness.opencode.adapter import OpenCodeAdapter
-from blizzard.runner.harness.opencode.section import OPENCODE_HARNESS_ID
-from blizzard.runner.harness.opencode.usage.descendant_usage import OpenCodeDescendantUsage
-from blizzard.runner.harness.opencode.usage.price_cache import OpenCodeModelPrice, OpenCodeRate
-from blizzard.runner.harness.registry import HarnessBinding, HarnessRegistry
-from blizzard.runner.harness.usage import UsageSample
-from blizzard.runner.leases.internal.worker_stdout_files import WorkerStdoutFiles
-from blizzard.runner.leases.model import NewLease
-from blizzard.runner.process.child_env import AllowlistedEnv
-from blizzard.runner.transcripts.invocation_boundaries import InvocationBoundaryKind
-from blizzard.runner.usage.recorder import UsageRecorder
 from tests.support.child_launch import CHILDREN, version_probe
 from tests.support.opencode_export_fakes import FakeExporter
 from tests.support.repo_files import repo_root
@@ -43,6 +25,24 @@ from tests.support.runner_fakes import (
     single_workspace,
 )
 from tests.support.runner_mint import new_mint
+from winter_fleet.foundation.clock import FixedClock, SystemMonotonicClock
+from winter_fleet.foundation.fact_kinds import USAGE_RECORDED
+from winter_fleet.foundation.usage_kind import UsageKind
+from winter_fleet.runner.harness.adapter import WorkerHandle
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.harness.internal.process_launcher import ProcessLauncher
+from winter_fleet.runner.harness.opencode.adapter import OpenCodeAdapter
+from winter_fleet.runner.harness.opencode.section import OPENCODE_HARNESS_ID
+from winter_fleet.runner.harness.opencode.usage.descendant_usage import OpenCodeDescendantUsage
+from winter_fleet.runner.harness.opencode.usage.price_cache import OpenCodeModelPrice, OpenCodeRate
+from winter_fleet.runner.harness.registry import HarnessBinding, HarnessRegistry
+from winter_fleet.runner.harness.usage import UsageSample
+from winter_fleet.runner.leases.internal.worker_stdout_files import WorkerStdoutFiles
+from winter_fleet.runner.leases.model import NewLease
+from winter_fleet.runner.process.child_env import AllowlistedEnv
+from winter_fleet.runner.transcripts.invocation_boundaries import InvocationBoundaryKind
+from winter_fleet.runner.usage.recorder import UsageRecorder
 
 _NOW = datetime(2026, 9, 23, 12, 0, 0, tzinfo=UTC)
 _SESSION_ID = "ses_a"
@@ -324,7 +324,7 @@ def test_a_pinned_lease_hands_its_stamp_to_both_samples_without_observing(tmp_pa
 def test_an_opencode_generation_records_its_descendant_sessions_steps_in_the_one_fact(
     tmp_path: Path, spawn_executor: Executor
 ) -> None:
-    capture = repo_root() / "src/blizzard/runner/harness/contracts/opencode/1.18.32"
+    capture = repo_root() / "src/winter_fleet/runner/harness/contracts/opencode/1.18.32"
     child = "ses_f6070f70bffeyvhNqEiKNcjN1F"
     exporter = FakeExporter(
         {

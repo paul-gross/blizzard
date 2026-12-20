@@ -14,12 +14,6 @@ import httpx2
 import pytest
 from click.testing import Result
 
-from blizzard.auth_core import Role
-from blizzard.hub.api.auth_session import TENANT_HEADER
-from blizzard.hub.auth.pkce import Pkce
-from blizzard.hub.cli import hub as hub_group
-from blizzard.hub.cli.command import AdminCommand, FleetCommand
-from blizzard.hub.config import AUTH_MODE_OAUTH
 from tests.support.scaffolding import (
     HubHarness,
     build_hub,
@@ -30,6 +24,12 @@ from tests.support.scaffolding import (
     seed_user,
 )
 from tests.support.worker_http import Bound, bind_stubs
+from winter_fleet.auth_core import Role
+from winter_fleet.hub.api.auth_session import TENANT_HEADER
+from winter_fleet.hub.auth.pkce import Pkce
+from winter_fleet.hub.cli import hub as hub_group
+from winter_fleet.hub.cli.command import AdminCommand, FleetCommand
+from winter_fleet.hub.config import AUTH_MODE_OAUTH
 
 _HUB_URL = "http://testserver"
 _LOOPBACK_REDIRECT = "http://127.0.0.1:54321/callback"

@@ -13,9 +13,9 @@ from pathlib import Path
 import pytest
 from sqlalchemy import Connection
 
-from blizzard.hub.domain.execution.fleet import FleetService
-from blizzard.hub.store.internal import chunk_record_store as work_item_store_module
 from tests.support.scaffolding import added_runner, build_hub, ingest, seed_runner
+from winter_fleet.hub.domain.execution.fleet import FleetService
+from winter_fleet.hub.store.internal import chunk_record_store as work_item_store_module
 
 
 def _claim_body(chunk_id: str, runner: str = "r1") -> dict[str, object]:

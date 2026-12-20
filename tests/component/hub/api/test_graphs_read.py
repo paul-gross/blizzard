@@ -8,11 +8,11 @@ from pathlib import Path
 
 import yaml
 
-from blizzard.hub.domain.graph.authoring import DefaultGraphService
-from blizzard.hub.domain.kernel.pagination import DEFAULT_LIMIT
-from blizzard.hub.graphs import PACKAGED as PACKAGED_GRAPHS
 from tests.support.packaged_graphs import packaged_default_yaml
 from tests.support.scaffolding import HubHarness, build_hub, count_queries
+from winter_fleet.hub.domain.graph.authoring import DefaultGraphService
+from winter_fleet.hub.domain.kernel.pagination import DEFAULT_LIMIT
+from winter_fleet.hub.graphs import PACKAGED as PACKAGED_GRAPHS
 
 _GRAPH_A = """
 name: alpha

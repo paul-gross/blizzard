@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from blizzard.wire.queue import NextClaimResponse
+from winter_fleet.wire.queue import NextClaimResponse
 
 
 def test_a_body_without_the_target_free_scenario_parses_as_not_reported() -> None:

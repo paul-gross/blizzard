@@ -5,15 +5,15 @@ from typing import Any
 
 import pytest
 
-from blizzard.hub.domain.execution.fleet import FleetService, RetireInterrupted, RetireOutcome
-from blizzard.hub.domain.execution.host_facts import HostFactIngestService
-from blizzard.hub.domain.runners.host import HostRetired
-from blizzard.hub.domain.runners.host_report import HostReportService
-from blizzard.hub.domain.runners.registration import RunnerLifecycleConflict
-from blizzard.wire import host as host_wire
-from blizzard.wire import runner as runner_wire
 from tests.support.hub_request_auth import bearer
 from tests.support.scaffolding import build_hub
+from winter_fleet.hub.domain.execution.fleet import FleetService, RetireInterrupted, RetireOutcome
+from winter_fleet.hub.domain.execution.host_facts import HostFactIngestService
+from winter_fleet.hub.domain.runners.host import HostRetired
+from winter_fleet.hub.domain.runners.host_report import HostReportService
+from winter_fleet.hub.domain.runners.registration import RunnerLifecycleConflict
+from winter_fleet.wire import host as host_wire
+from winter_fleet.wire import runner as runner_wire
 
 
 def _assert_problem(response: Any, code: int, kind: str, detail: str, path: str) -> None:

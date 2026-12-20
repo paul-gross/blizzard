@@ -9,33 +9,6 @@ from fastapi.testclient import TestClient
 from httpx2 import Response
 from pydantic import BaseModel
 
-from blizzard.foundation.tokens import TokenHash
-from blizzard.hub.api.auth import HostAuth
-from blizzard.hub.api.auth_session import AdmittedTenant, resolve_tenant
-from blizzard.hub.domain.chunk.model import Chunk
-from blizzard.hub.domain.execution.detach import DetachService
-from blizzard.hub.domain.execution.fleet import FleetService
-from blizzard.hub.domain.runners.host import HostTokenRotation
-from blizzard.hub.domain.runners.lifecycle_version import RunnerLifecycleVersion
-from blizzard.hub.domain.runners.registration import IReadRunnerRegistry, IWriteRunnerRegistry
-from blizzard.hub.domain.runners.route import Route
-from blizzard.hub.open_tenants import OpenTenants
-from blizzard.hub.store.internal.host_registry_store import HostRegistryStore
-from blizzard.wire.auth import (
-    AuthenticationRequiredProblem,
-    AuthenticationRevokedProblem,
-    AuthenticationUnresolvedProblem,
-)
-from blizzard.wire.host import HostRetiredProblem
-from blizzard.wire.problem import HubStoreUnavailableProblem
-from blizzard.wire.runner import (
-    RunnerHoldsRoutesProblem,
-    RunnerLifecycleConflictProblem,
-    RunnerNotFoundProblem,
-    RunnerRetireInterruptedProblem,
-    UnknownServedProjectProblem,
-)
-from blizzard.wire.tenant import TenantCredentialMismatchProblem, TenantNotFoundProblem
 from tests.support.direct_auth import admission_for, machine_for
 from tests.support.hub_request_auth import bearer
 from tests.support.refusal_observation import (
@@ -53,6 +26,33 @@ from tests.support.scaffolding import (
     seed_runner,
 )
 from tests.support.store_free_process import store_free
+from winter_fleet.foundation.tokens import TokenHash
+from winter_fleet.hub.api.auth import HostAuth
+from winter_fleet.hub.api.auth_session import AdmittedTenant, resolve_tenant
+from winter_fleet.hub.domain.chunk.model import Chunk
+from winter_fleet.hub.domain.execution.detach import DetachService
+from winter_fleet.hub.domain.execution.fleet import FleetService
+from winter_fleet.hub.domain.runners.host import HostTokenRotation
+from winter_fleet.hub.domain.runners.lifecycle_version import RunnerLifecycleVersion
+from winter_fleet.hub.domain.runners.registration import IReadRunnerRegistry, IWriteRunnerRegistry
+from winter_fleet.hub.domain.runners.route import Route
+from winter_fleet.hub.open_tenants import OpenTenants
+from winter_fleet.hub.store.internal.host_registry_store import HostRegistryStore
+from winter_fleet.wire.auth import (
+    AuthenticationRequiredProblem,
+    AuthenticationRevokedProblem,
+    AuthenticationUnresolvedProblem,
+)
+from winter_fleet.wire.host import HostRetiredProblem
+from winter_fleet.wire.problem import HubStoreUnavailableProblem
+from winter_fleet.wire.runner import (
+    RunnerHoldsRoutesProblem,
+    RunnerLifecycleConflictProblem,
+    RunnerNotFoundProblem,
+    RunnerRetireInterruptedProblem,
+    UnknownServedProjectProblem,
+)
+from winter_fleet.wire.tenant import TenantCredentialMismatchProblem, TenantNotFoundProblem
 
 OPERATIONS = [
     ("GET", "/api/fleet/host"),

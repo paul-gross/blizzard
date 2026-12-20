@@ -7,29 +7,29 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from blizzard.hub.api.version_window import HubVersionWindow
-from blizzard.hub.domain.execution.apply import ApplyService
-from blizzard.hub.domain.execution.claim import ClaimService
-from blizzard.hub.domain.execution.decisions import DecisionService
-from blizzard.hub.domain.execution.detach import DetachService
-from blizzard.hub.domain.execution.facts import FactIngestService
-from blizzard.hub.domain.execution.fleet import FleetService
-from blizzard.hub.domain.execution.host_facts import HostFactIngestService
-from blizzard.hub.domain.execution.host_retirement import HostRetirementService
-from blizzard.hub.domain.observability.transcripts import TranscriptIngestService
-from blizzard.hub.domain.projects.bulk_resolve import BulkProjectResolver
-from blizzard.hub.domain.runners.enrollment import RunnerEnrollmentService
-from blizzard.hub.domain.runners.host import IReadHostRegistry, IWriteHostRegistry
-from blizzard.hub.domain.runners.host_enrollment import HostEnrollmentService
-from blizzard.hub.domain.runners.host_report import HostReportService
-from blizzard.hub.domain.runners.registration import IReadRunnerRegistry, IWriteRunnerRegistry, RetiredRunnerGuard
-from blizzard.hub.domain.runners.served import IServedProjects
-from blizzard.hub.domain.runners.version import IVersionWindow
-from blizzard.hub.open_tenants import OpenTenants
-from blizzard.hub.store.internal.host_registry_store import HostRegistryStore
-from blizzard.hub.store.internal.runner_registry_store import RunnerRegistryStore
-from blizzard.hub.tenancy import StoreScope
 from tests.support.scaffolding import HubHarness, add_tenant, build_hub, default_tenant
+from winter_fleet.hub.api.version_window import HubVersionWindow
+from winter_fleet.hub.domain.execution.apply import ApplyService
+from winter_fleet.hub.domain.execution.claim import ClaimService
+from winter_fleet.hub.domain.execution.decisions import DecisionService
+from winter_fleet.hub.domain.execution.detach import DetachService
+from winter_fleet.hub.domain.execution.facts import FactIngestService
+from winter_fleet.hub.domain.execution.fleet import FleetService
+from winter_fleet.hub.domain.execution.host_facts import HostFactIngestService
+from winter_fleet.hub.domain.execution.host_retirement import HostRetirementService
+from winter_fleet.hub.domain.observability.transcripts import TranscriptIngestService
+from winter_fleet.hub.domain.projects.bulk_resolve import BulkProjectResolver
+from winter_fleet.hub.domain.runners.enrollment import RunnerEnrollmentService
+from winter_fleet.hub.domain.runners.host import IReadHostRegistry, IWriteHostRegistry
+from winter_fleet.hub.domain.runners.host_enrollment import HostEnrollmentService
+from winter_fleet.hub.domain.runners.host_report import HostReportService
+from winter_fleet.hub.domain.runners.registration import IReadRunnerRegistry, IWriteRunnerRegistry, RetiredRunnerGuard
+from winter_fleet.hub.domain.runners.served import IServedProjects
+from winter_fleet.hub.domain.runners.version import IVersionWindow
+from winter_fleet.hub.open_tenants import OpenTenants
+from winter_fleet.hub.store.internal.host_registry_store import HostRegistryStore
+from winter_fleet.hub.store.internal.runner_registry_store import RunnerRegistryStore
+from winter_fleet.hub.tenancy import StoreScope
 
 
 def _shared(hub: HubHarness, tenant: StoreScope) -> dict[str, list[object]]:

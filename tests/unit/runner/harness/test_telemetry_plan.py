@@ -9,29 +9,29 @@ from typing import NoReturn, TypedDict, Unpack
 
 import pytest
 
-from blizzard.foundation.harness_telemetry_outcome import HarnessTelemetryOutcome
-from blizzard.runner.config import RunnerConfig
-from blizzard.runner.harness.adapter import AcquiredEnvironment, WorkerPreamble
-from blizzard.runner.harness.bundle import BundleSnapshot
-from blizzard.runner.harness.claude_code.adapter import ClaudeCodeAdapter
-from blizzard.runner.harness.claude_code.section import WORKER_SETTINGS_FILENAME, ClaudeCodeSection
-from blizzard.runner.harness.claude_code.telemetry_plan import CLAUDE_CODE_TELEMETRY_NAMES
-from blizzard.runner.harness.harness_telemetry_plan import HarnessTelemetryPlan
-from blizzard.runner.harness.process_launch import LaunchedProcess
-from blizzard.runner.harness.telemetry_signals import TelemetrySignal
-from blizzard.runner.harness.wiring import (
+from tests.support.child_launch import version_probe
+from tests.support.config_inputs import host_runtime_of, selector_over
+from tests.support.harness_sections import sections
+from tests.support.runner_fakes import NO_TRACING, FakeProbe, make_envelope
+from winter_fleet.foundation.harness_telemetry_outcome import HarnessTelemetryOutcome
+from winter_fleet.runner.config import RunnerConfig
+from winter_fleet.runner.harness.adapter import AcquiredEnvironment, WorkerPreamble
+from winter_fleet.runner.harness.bundle import BundleSnapshot
+from winter_fleet.runner.harness.claude_code.adapter import ClaudeCodeAdapter
+from winter_fleet.runner.harness.claude_code.section import WORKER_SETTINGS_FILENAME, ClaudeCodeSection
+from winter_fleet.runner.harness.claude_code.telemetry_plan import CLAUDE_CODE_TELEMETRY_NAMES
+from winter_fleet.runner.harness.harness_telemetry_plan import HarnessTelemetryPlan
+from winter_fleet.runner.harness.process_launch import LaunchedProcess
+from winter_fleet.runner.harness.telemetry_signals import TelemetrySignal
+from winter_fleet.runner.harness.wiring import (
     HarnessSections,
     combined_telemetry_plan,
     declared_telemetry_names,
     first_bindings,
     publish_harness_bundle,
 )
-from blizzard.runner.process.child_env import AllowlistedEnv, ChildEnv
-from blizzard.runner.process.child_processes import StreamTarget
-from tests.support.child_launch import version_probe
-from tests.support.config_inputs import host_runtime_of, selector_over
-from tests.support.harness_sections import sections
-from tests.support.runner_fakes import NO_TRACING, FakeProbe, make_envelope
+from winter_fleet.runner.process.child_env import AllowlistedEnv, ChildEnv
+from winter_fleet.runner.process.child_processes import StreamTarget
 
 CAPTURED = HarnessTelemetryOutcome.CAPTURED
 YIELDED = HarnessTelemetryOutcome.OPERATOR_CONFIGURED
@@ -386,8 +386,8 @@ def test_the_combined_plan_takes_the_most_engaged_outcome_per_signal() -> None:
 
 
 def test_opencode_answers_no_names_and_an_all_off_plan() -> None:
-    from blizzard.runner.harness.opencode.declaration import OPENCODE_DECLARATION
-    from blizzard.runner.harness.opencode.section import OpenCodeSection
+    from winter_fleet.runner.harness.opencode.declaration import OPENCODE_DECLARATION
+    from winter_fleet.runner.harness.opencode.section import OpenCodeSection
 
     assert OPENCODE_DECLARATION.telemetry_names is None
     shared = shared_inputs_for_tests()
@@ -395,7 +395,7 @@ def test_opencode_answers_no_names_and_an_all_off_plan() -> None:
 
 
 def shared_inputs_for_tests():
-    from blizzard.runner.harness.wiring import shared_inputs
+    from winter_fleet.runner.harness.wiring import shared_inputs
 
     return shared_inputs(
         _config(Path("/tmp")).harness_settings(NO_TRACING), harness_telemetry_enabled=True, runner_environ=RUNNER_ENV

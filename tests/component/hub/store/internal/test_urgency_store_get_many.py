@@ -8,12 +8,12 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.foundation.store import batching as batching_module
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.hub.domain.config.changes import ChangeContext, Door
-from blizzard.hub.domain.urgency.model import NO_MARK, Urgency, UrgencyId
-from blizzard.hub.store.internal.urgency_store import UrgencyStore
 from tests.support.scaffolding import hub_store_connections, migrated_hub_at, most_bound_per_statement
+from winter_fleet.foundation.store import batching as batching_module
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.hub.domain.config.changes import ChangeContext, Door
+from winter_fleet.hub.domain.urgency.model import NO_MARK, Urgency, UrgencyId
+from winter_fleet.hub.store.internal.urgency_store import UrgencyStore
 
 _T0 = datetime(2026, 1, 1, tzinfo=UTC)
 

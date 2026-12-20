@@ -7,18 +7,18 @@ from datetime import UTC, datetime
 
 import pytest
 
-from blizzard.foundation.chunk_status import ChunkStatus
-from blizzard.foundation.node_steps import Executor
-from blizzard.hub.domain.chunk.dependencies import (
+from winter_fleet.foundation.chunk_status import ChunkStatus
+from winter_fleet.foundation.node_steps import Executor
+from winter_fleet.hub.domain.chunk.dependencies import (
     DependencyWouldCloseCycle,
     DependentNotEditable,
     EdgeToDeclare,
     PrerequisiteIsEphemeral,
     decide_declare,
 )
-from blizzard.hub.domain.chunk.errors import ChunkNotFound
-from blizzard.hub.domain.chunk.model import Chunk, ChunkFacts, DependencyEdge, RouteCreatedFact, TransitionFact
-from blizzard.hub.domain.graph.model import RESERVED_TERMINAL
+from winter_fleet.hub.domain.chunk.errors import ChunkNotFound
+from winter_fleet.hub.domain.chunk.model import Chunk, ChunkFacts, DependencyEdge, RouteCreatedFact, TransitionFact
+from winter_fleet.hub.domain.graph.model import RESERVED_TERMINAL
 
 _T0 = datetime(2026, 1, 1, tzinfo=UTC)
 _DEPENDENT = Chunk(chunk_id="chk_a", graph_id="gr_1", work_refs=[], minted_at=_T0)

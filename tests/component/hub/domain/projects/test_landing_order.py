@@ -12,22 +12,6 @@ from pathlib import Path
 import pytest
 from sqlalchemy import Engine, func
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.hub.domain.config.authoring import ConfigAuthoring
-from blizzard.hub.domain.config.credential_resolution import CredentialChoice
-from blizzard.hub.domain.config.forge_resolution import ForgeChoice
-from blizzard.hub.domain.config.repositories import ConfiguredRepository, RepositoryDraft
-from blizzard.hub.domain.projects.authoring import ProjectAuthoring
-from blizzard.hub.domain.projects.model import Project
-from blizzard.hub.domain.projects.order import LandingOrderConflict, PositionFact, RepositoryNotLinked
-from blizzard.hub.secrets import hub_key_provider
-from blizzard.hub.store.internal.forge_record_store import ForgeRecordStore
-from blizzard.hub.store.internal.project_link_store import ProjectLinkStore
-from blizzard.hub.store.internal.project_position_store import ProjectPositionStore
-from blizzard.hub.store.internal.project_store import ProjectStore
-from blizzard.hub.store.schema import config_changes, project_repository_positions
-from blizzard.hub.store.scoped import ScopedConnections
 from tests.support.scaffolding import (
     OP,
     config_authoring,
@@ -39,6 +23,22 @@ from tests.support.scaffolding import (
     seed_forge,
     seed_token_credential,
 )
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.hub.domain.config.authoring import ConfigAuthoring
+from winter_fleet.hub.domain.config.credential_resolution import CredentialChoice
+from winter_fleet.hub.domain.config.forge_resolution import ForgeChoice
+from winter_fleet.hub.domain.config.repositories import ConfiguredRepository, RepositoryDraft
+from winter_fleet.hub.domain.projects.authoring import ProjectAuthoring
+from winter_fleet.hub.domain.projects.model import Project
+from winter_fleet.hub.domain.projects.order import LandingOrderConflict, PositionFact, RepositoryNotLinked
+from winter_fleet.hub.secrets import hub_key_provider
+from winter_fleet.hub.store.internal.forge_record_store import ForgeRecordStore
+from winter_fleet.hub.store.internal.project_link_store import ProjectLinkStore
+from winter_fleet.hub.store.internal.project_position_store import ProjectPositionStore
+from winter_fleet.hub.store.internal.project_store import ProjectStore
+from winter_fleet.hub.store.schema import config_changes, project_repository_positions
+from winter_fleet.hub.store.scoped import ScopedConnections
 
 _T0 = datetime(2026, 10, 29, 12, 0, tzinfo=UTC)
 

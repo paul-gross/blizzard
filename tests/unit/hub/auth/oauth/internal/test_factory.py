@@ -9,10 +9,10 @@ import os
 import httpx2
 import pytest
 
-from blizzard.hub.auth.oauth.internal.factory import ProviderEntry
-from blizzard.hub.auth.oauth.internal.github_provider import GithubProvider
-from blizzard.hub.auth.oauth.internal.oidc_provider import OidcProvider
-from blizzard.hub.config import ConfigError, OAuthProviderConfig
+from winter_fleet.hub.auth.oauth.internal.factory import ProviderEntry
+from winter_fleet.hub.auth.oauth.internal.github_provider import GithubProvider
+from winter_fleet.hub.auth.oauth.internal.oidc_provider import OidcProvider
+from winter_fleet.hub.config import ConfigError, OAuthProviderConfig
 
 
 def _client() -> httpx2.Client:

@@ -13,21 +13,6 @@ from cryptography.hazmat.primitives.asymmetric.rsa import RSAPublicKey
 from httpx2 import Response
 from jwt.algorithms import RSAAlgorithm
 
-from blizzard.auth_core import Role
-from blizzard.hub.api.auth_session import TENANT_HEADER
-from blizzard.hub.auth.models import User
-from blizzard.hub.config import AUTH_MODE_NONE, AUTH_MODE_OAUTH
-from blizzard.hub.domain.execution.fleet import FleetService
-from blizzard.hub.domain.runners.host import (
-    HostAddition,
-    HostLifecycleFact,
-    HostReport,
-    IReadHostRegistry,
-    IWriteHostRegistry,
-)
-from blizzard.hub.domain.runners.lifecycle_version import HostLifecycleVersion
-from blizzard.hub.domain.runners.registration import IReadRunnerRegistry, IWriteRunnerRegistry
-from blizzard.wire import auth as auth_wire
 from tests.support.scaffolding import (
     HubHarness,
     TenantHarness,
@@ -39,6 +24,21 @@ from tests.support.scaffolding import (
     seed_session,
     seed_user,
 )
+from winter_fleet.auth_core import Role
+from winter_fleet.hub.api.auth_session import TENANT_HEADER
+from winter_fleet.hub.auth.models import User
+from winter_fleet.hub.config import AUTH_MODE_NONE, AUTH_MODE_OAUTH
+from winter_fleet.hub.domain.execution.fleet import FleetService
+from winter_fleet.hub.domain.runners.host import (
+    HostAddition,
+    HostLifecycleFact,
+    HostReport,
+    IReadHostRegistry,
+    IWriteHostRegistry,
+)
+from winter_fleet.hub.domain.runners.lifecycle_version import HostLifecycleVersion
+from winter_fleet.hub.domain.runners.registration import IReadRunnerRegistry, IWriteRunnerRegistry
+from winter_fleet.wire import auth as auth_wire
 
 _DEFAULT_REDIRECT_URIS = ("https://runner-a.example/api/auth/callback",)
 

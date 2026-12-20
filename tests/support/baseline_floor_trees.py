@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from blizzard.runner.store import MIGRATIONS_DIR
+from winter_fleet.runner.store import MIGRATIONS_DIR
 
 
 def make_tree(tmp_path: Path) -> Path:

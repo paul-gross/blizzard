@@ -12,10 +12,10 @@ from enum import StrEnum
 from types import MappingProxyType
 from typing import Protocol
 
-from blizzard.foundation.roles import domain_model
-from blizzard.hub.domain.kernel.transactions import Transaction
-from blizzard.hub.domain.projects.model import ProjectId
 from exemplar.foundation.permits import PermitState, PermitVerb
+from winter_fleet.foundation.roles import domain_model
+from winter_fleet.hub.domain.kernel.transactions import Transaction
+from winter_fleet.hub.domain.projects.model import ProjectId
 
 
 class PermitFactKind(StrEnum):
@@ -161,7 +161,8 @@ class IReadPermitRepository(Protocol):
 
     def list_page(self, *, project: ProjectId | None, holder: str | None, limit: int, cursor: str | None) -> PermitPage:
         """Permits newest requested first, narrowed to ``project`` and ``holder`` when given, resuming after
-        ``cursor``. A cursor no page minted raises :class:`~blizzard.hub.domain.kernel.pagination.MalformedCursor`."""
+        ``cursor``. A cursor no page minted raises
+        :class:`~winter_fleet.hub.domain.kernel.pagination.MalformedCursor`."""
         ...
 
 

@@ -12,10 +12,10 @@ import httpx2
 import pytest
 from click.testing import CliRunner, Result
 
-from blizzard.runner.cli import runner as runner_group
-from blizzard.wire.transcript_segment import TRANSCRIPT_OWNER_UNAVAILABLE, TRANSCRIPT_SEGMENT_NOT_FOUND
 from tests.support.transcript_bodies import content_body, index_body
 from tests.support.worker_http import Bound, bind_transport
+from winter_fleet.runner.cli import runner as runner_group
+from winter_fleet.wire.transcript_segment import TRANSCRIPT_OWNER_UNAVAILABLE, TRANSCRIPT_SEGMENT_NOT_FOUND
 
 _URL = "http://runner.local:8500"
 _RUNNERS = {"items": [{"name": "local", "runner_id": "rn_1", "state": "serving", "served": True}]}
@@ -104,7 +104,7 @@ def test_the_group_loads_on_a_click_without_the_unknown_verb_error() -> None:
 import click.exceptions
 from click.testing import CliRunner
 vars(click.exceptions).pop("NoSuchCommand", None)
-from blizzard.runner.cli import runner
+from winter_fleet.runner.cli import runner
 for argv in (["--help"], ["transcript", "--help"], ["transcript", "reship", "--help"]):
     result = CliRunner().invoke(runner, argv)
     assert result.exit_code == 0, (argv, result.output, result.exception)

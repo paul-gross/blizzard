@@ -6,8 +6,8 @@ from typing import TypedDict, Unpack
 
 import pytest
 
-from blizzard.tools.change_notes.breaks import BreakEntry, cross_check
-from blizzard.tools.change_notes.contract import Note
+from winter_fleet.tools.change_notes.breaks import BreakEntry, cross_check
+from winter_fleet.tools.change_notes.contract import Note
 
 
 class _NoteFields(TypedDict, total=False):

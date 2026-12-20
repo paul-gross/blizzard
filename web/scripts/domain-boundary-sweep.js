@@ -64,7 +64,7 @@ const BACKEND_PACKAGES = ["auth_core", "cli", "foundation", "hub", "runner", "to
  * or a dotted `blizzard.<package>…` module path. A dotted path stops at a dot that ends a
  * sentence, and never ends inside a longer word or a hyphenated key. */
 const BACKEND_CITATION = new RegExp(
-  String.raw`[\w./-]*\w\.py\b|\bblizzard\.(?:${BACKEND_PACKAGES.join("|")})(?:\.[A-Za-z_]\w*)*(?![\w-]|\.\w)`,
+  String.raw`[\w./-]*\w\.py\b|\bwinter_fleet\.(?:${BACKEND_PACKAGES.join("|")})(?:\.[A-Za-z_]\w*)*(?![\w-]|\.\w)`,
   "g",
 );
 
@@ -141,16 +141,16 @@ function backendCitations(source) {
 function assertBackendCitationDetectorWorks() {
   const hits = [
     [
-      "// mirrors src/blizzard/hub/routes/chunks.py",
-      "src/blizzard/hub/routes/chunks.py",
+      "// mirrors src/winter_fleet/hub/routes/chunks.py",
+      "src/winter_fleet/hub/routes/chunks.py",
     ],
     ["/** see `models.py` */", "models.py"],
-    ["const origin = 'blizzard/runner/app.py';", "blizzard/runner/app.py"],
+    ["const origin = 'winter_fleet/runner/app.py';", "winter_fleet/runner/app.py"],
     ["// the _wire_shapes.py model", "_wire_shapes.py"],
-    ["// proxied by `blizzard.runner.api.chunk_detail`", "blizzard.runner.api.chunk_detail"],
-    ["// see blizzard.hub.config.", "blizzard.hub.config"],
-    ["/** mirrors blizzard.wire.chunk.ChunkDetail */", "blizzard.wire.chunk.ChunkDetail"],
-    ["// the blizzard.wire package", "blizzard.wire"],
+    ["// proxied by `winter_fleet.runner.api.chunk_detail`", "winter_fleet.runner.api.chunk_detail"],
+    ["// see winter_fleet.hub.config.", "winter_fleet.hub.config"],
+    ["/** mirrors winter_fleet.wire.chunk.ChunkDetail */", "winter_fleet.wire.chunk.ChunkDetail"],
+    ["// the winter_fleet.wire package", "winter_fleet.wire"],
   ];
   for (const [source, expected] of hits) {
     const found = backendCitations(source).map((c) => c.match);

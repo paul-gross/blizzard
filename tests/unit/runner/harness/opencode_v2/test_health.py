@@ -12,17 +12,17 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.runner.harness.health import HarnessHealthCause
-from blizzard.runner.harness.health_cache import HarnessHealthCache
-from blizzard.runner.harness.internal.committed_corpus import CommittedCorpus
-from blizzard.runner.harness.internal.version_probe import VersionProbe
-from blizzard.runner.harness.opencode_v2.driver import ServiceIdentity
-from blizzard.runner.harness.opencode_v2.health import OpenCodeTwoHealthProbe
-from blizzard.runner.harness.opencode_v2.service import ServiceDisabledError, ServiceUnavailableError
-from blizzard.runner.harness.opencode_v2.shapes import ListedModel
-from blizzard.runner.harness.opencode_v2.version_hold import VersionHold
 from tests.support.child_launch import CHILDREN, tool_env
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.runner.harness.health import HarnessHealthCause
+from winter_fleet.runner.harness.health_cache import HarnessHealthCache
+from winter_fleet.runner.harness.internal.committed_corpus import CommittedCorpus
+from winter_fleet.runner.harness.internal.version_probe import VersionProbe
+from winter_fleet.runner.harness.opencode_v2.driver import ServiceIdentity
+from winter_fleet.runner.harness.opencode_v2.health import OpenCodeTwoHealthProbe
+from winter_fleet.runner.harness.opencode_v2.service import ServiceDisabledError, ServiceUnavailableError
+from winter_fleet.runner.harness.opencode_v2.shapes import ListedModel
+from winter_fleet.runner.harness.opencode_v2.version_hold import VersionHold
 
 _LUNA = ListedModel("openai", "gpt-6-luna", ("low", "medium", "high"))
 _TIERS = (("tier:deep", "openai/gpt-6-luna"),)

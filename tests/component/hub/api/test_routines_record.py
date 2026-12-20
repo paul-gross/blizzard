@@ -11,11 +11,6 @@ from typing import TypedDict, Unpack
 import pytest
 import sqlalchemy as sa
 
-from blizzard.auth_core import Role
-from blizzard.hub.domain.config.changes import ChangeContext, Door
-from blizzard.hub.domain.garden.routines import IReadRoutineScopeRepository
-from blizzard.hub.domain.garden.scopes import IReadScopeRepository, ScopeRegistry, ScopeSlug
-from blizzard.hub.store.schema import config_changes
 from tests.support.scaffolding import (
     HubHarness,
     build_hub,
@@ -26,6 +21,11 @@ from tests.support.scaffolding import (
     seed_session,
     seed_user,
 )
+from winter_fleet.auth_core import Role
+from winter_fleet.hub.domain.config.changes import ChangeContext, Door
+from winter_fleet.hub.domain.garden.routines import IReadRoutineScopeRepository
+from winter_fleet.hub.domain.garden.scopes import IReadScopeRepository, ScopeRegistry, ScopeSlug
+from winter_fleet.hub.store.schema import config_changes
 
 _GRAPH = """
 name: {name}

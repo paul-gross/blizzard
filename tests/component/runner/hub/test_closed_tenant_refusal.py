@@ -7,13 +7,13 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from blizzard.hub.api.auth_session import refuse_closed_tenant
-from blizzard.hub.tenancy import TenantClosed, TenantId
-from blizzard.runner.hub.client import HostRefusalReason, HostRefused, HubClientError
-from blizzard.runner.hub.internal.http_hub import HttpHostHubClient
-from blizzard.wire.tenant import TENANT_NOT_FOUND, TenantNotFoundProblem
 from tests.support.refusal_observation import RefusalObservation, refusal_mismatches
 from tests.support.scaffolding import build_hub
+from winter_fleet.hub.api.auth_session import refuse_closed_tenant
+from winter_fleet.hub.tenancy import TenantClosed, TenantId
+from winter_fleet.runner.hub.client import HostRefusalReason, HostRefused, HubClientError
+from winter_fleet.runner.hub.internal.http_hub import HttpHostHubClient
+from winter_fleet.wire.tenant import TENANT_NOT_FOUND, TenantNotFoundProblem
 
 
 def test_closed_tenant_race_is_a_host_refusal(tmp_path: Path) -> None:

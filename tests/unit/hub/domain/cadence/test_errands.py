@@ -10,12 +10,12 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from blizzard.foundation.cadence_anchor import CadenceAnchor
-from blizzard.foundation.cadence_attention import AttentionReason, ErrandState
-from blizzard.foundation.chunk_status import ChunkStatus
-from blizzard.foundation.run_mode import RunMode
-from blizzard.foundation.work_items import WorkItemClosure
-from blizzard.hub.domain.cadence.errands import (
+from winter_fleet.foundation.cadence_anchor import CadenceAnchor
+from winter_fleet.foundation.cadence_attention import AttentionReason, ErrandState
+from winter_fleet.foundation.chunk_status import ChunkStatus
+from winter_fleet.foundation.run_mode import RunMode
+from winter_fleet.foundation.work_items import WorkItemClosure
+from winter_fleet.hub.domain.cadence.errands import (
     Errand,
     ErrandKey,
     Holder,
@@ -29,7 +29,7 @@ from blizzard.hub.domain.cadence.errands import (
     holder_of,
     is_due,
 )
-from blizzard.hub.domain.cadence.model import (
+from winter_fleet.hub.domain.cadence.model import (
     Attention,
     AttentionFacts,
     Cadence,
@@ -38,9 +38,9 @@ from blizzard.hub.domain.cadence.model import (
     Rhythm,
     ScopeSelection,
 )
-from blizzard.hub.domain.chunk.model import ChunkFacts
-from blizzard.hub.domain.garden.routines import Routine
-from blizzard.hub.domain.garden.scopes import Scope
+from winter_fleet.hub.domain.chunk.model import ChunkFacts
+from winter_fleet.hub.domain.garden.routines import Routine
+from winter_fleet.hub.domain.garden.scopes import Scope
 
 _AT = datetime(2026, 11, 2, 12, tzinfo=UTC)  # a Monday, noon UTC
 _PROJECT = "proj_test"

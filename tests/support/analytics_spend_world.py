@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from blizzard.auth_core import Role
 from tests.support.scaffolding import FakeWorkSource, HubHarness, build_hub, pointer_token, seed_session, seed_user
+from winter_fleet.auth_core import Role
 
 #: Named to match the packaged default graph's own name, so `POST /api/chunks` mints
 #: onto *this* graph — see `tests/component/hub/api/test_analytics_durations.py`'s own note.

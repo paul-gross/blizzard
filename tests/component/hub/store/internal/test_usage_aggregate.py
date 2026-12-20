@@ -9,11 +9,11 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.hub.domain.observability.analytics.operational import OperationalCriteria
-from blizzard.hub.store.internal.analytics_operational_store import AnalyticsOperationalStore
-from blizzard.hub.store.internal.chunk_usage_store import ChunkUsageStore
 from tests.support.scaffolding import hub_store_connections, migrate_to, seed_chunk, seed_graph
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.hub.domain.observability.analytics.operational import OperationalCriteria
+from winter_fleet.hub.store.internal.analytics_operational_store import AnalyticsOperationalStore
+from winter_fleet.hub.store.internal.chunk_usage_store import ChunkUsageStore
 
 _T0 = datetime(2026, 1, 1, tzinfo=UTC)
 

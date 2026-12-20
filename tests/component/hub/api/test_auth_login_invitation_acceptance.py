@@ -25,16 +25,6 @@ import pytest
 import sqlalchemy as sa
 import structlog
 
-from blizzard.auth_core import Role
-from blizzard.foundation.sign_in_refusal import SignInRefusal
-from blizzard.hub.auth.errors import RepoErrorFactory
-from blizzard.hub.auth.internal.identity_repository import IdentityRepository
-from blizzard.hub.auth.internal.membership_repository import MembershipRepository
-from blizzard.hub.auth.invitations import InvitationToken, TenantInvitation
-from blizzard.hub.auth.models import Identity, ProviderIdentity
-from blizzard.hub.auth.service import AuthService
-from blizzard.hub.store import schema
-from blizzard.hub.tenancy import TenantClosed, TenantId
 from tests.support.invitation_reads import resolved_after_first_read
 from tests.support.oauth_login_double import FakeOAuthProvider, state_from_redirect
 from tests.support.scaffolding import (
@@ -48,6 +38,16 @@ from tests.support.scaffolding import (
     seed_session,
     seed_user,
 )
+from winter_fleet.auth_core import Role
+from winter_fleet.foundation.sign_in_refusal import SignInRefusal
+from winter_fleet.hub.auth.errors import RepoErrorFactory
+from winter_fleet.hub.auth.internal.identity_repository import IdentityRepository
+from winter_fleet.hub.auth.internal.membership_repository import MembershipRepository
+from winter_fleet.hub.auth.invitations import InvitationToken, TenantInvitation
+from winter_fleet.hub.auth.models import Identity, ProviderIdentity
+from winter_fleet.hub.auth.service import AuthService
+from winter_fleet.hub.store import schema
+from winter_fleet.hub.tenancy import TenantClosed, TenantId
 
 _WORK = "Ada.Work@Example.com"
 

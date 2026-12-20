@@ -12,16 +12,6 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.foundation.clock import FixedClock, SystemMonotonicClock
-from blizzard.foundation.credential_renewal import RenewalFailureReason, RenewalResult
-from blizzard.foundation.logging import get_logger
-from blizzard.runner.harness.adapter import WorkerHandle
-from blizzard.runner.loop.context import LoopConfig
-from blizzard.runner.loop.periodic_pass_driver import PeriodicPassDriver
-from blizzard.runner.loop.tick import tick
-from blizzard.runner.subscriptions.credential_renewer import RenewalOutcome
-from blizzard.runner.usage.credential_renewal import CredentialRenewalPass, RenewableSubscription
-from blizzard.runner.usage.repository import CredentialRenewalSummary, IWriteCredentialRenewalRepository
 from tests.support.runner_fakes import (
     FIXTURE_RUNNER_ID,
     FakeCredentialRenewer,
@@ -34,6 +24,16 @@ from tests.support.runner_fakes import (
     make_store,
     serving,
 )
+from winter_fleet.foundation.clock import FixedClock, SystemMonotonicClock
+from winter_fleet.foundation.credential_renewal import RenewalFailureReason, RenewalResult
+from winter_fleet.foundation.logging import get_logger
+from winter_fleet.runner.harness.adapter import WorkerHandle
+from winter_fleet.runner.loop.context import LoopConfig
+from winter_fleet.runner.loop.periodic_pass_driver import PeriodicPassDriver
+from winter_fleet.runner.loop.tick import tick
+from winter_fleet.runner.subscriptions.credential_renewer import RenewalOutcome
+from winter_fleet.runner.usage.credential_renewal import CredentialRenewalPass, RenewableSubscription
+from winter_fleet.runner.usage.repository import CredentialRenewalSummary, IWriteCredentialRenewalRepository
 
 _NOW = datetime(2026, 10, 5, 12, 0, 0, tzinfo=UTC)
 _SLUG = "codex"

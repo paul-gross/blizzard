@@ -68,102 +68,6 @@ wheels = [
 ]
 
 [[package]]
-name = "blizzard"
-version = "0.6.0"
-source = { editable = "." }
-dependencies = [
-    { name = "alembic" },
-    { name = "click" },
-    { name = "cronsim" },
-    { name = "cryptography" },
-    { name = "dishka" },
-    { name = "fastapi" },
-    { name = "httpx2" },
-    { name = "opentelemetry-exporter-otlp-proto-http" },
-    { name = "opentelemetry-instrumentation-httpx" },
-    { name = "opentelemetry-instrumentation-sqlalchemy" },
-    { name = "opentelemetry-proto" },
-    { name = "opentelemetry-sdk" },
-    { name = "packaging" },
-    { name = "platformdirs" },
-    { name = "pydantic" },
-    { name = "pyjwt", extra = ["crypto"] },
-    { name = "pyyaml" },
-    { name = "sqlalchemy" },
-    { name = "structlog" },
-    { name = "tomli-w" },
-    { name = "tzdata" },
-    { name = "uvicorn", extra = ["standard"] },
-]
-
-[package.optional-dependencies]
-egress = [
-    { name = "pyarrow" },
-]
-postgres = [
-    { name = "psycopg", extra = ["binary"] },
-]
-
-[package.dev-dependencies]
-dev = [
-    { name = "ast-grep-cli" },
-    { name = "duckdb" },
-    { name = "hypothesis" },
-    { name = "pyarrow" },
-    { name = "pyright" },
-    { name = "pytest" },
-    { name = "pytest-asyncio" },
-    { name = "pytest-xdist" },
-    { name = "ruff" },
-]
-mutation = [
-    { name = "mutmut" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "alembic", specifier = ">=1.13.0" },
-    { name = "click", specifier = ">=8.4.0" },
-    { name = "cronsim", specifier = ">=2.7" },
-    { name = "cryptography", specifier = ">=50.0.0" },
-    { name = "dishka", specifier = ">=1.10,<2" },
-    { name = "fastapi", specifier = ">=0.142.0" },
-    { name = "httpx2", specifier = ">=2.16.0" },
-    { name = "opentelemetry-exporter-otlp-proto-http", specifier = ">=1.45.2" },
-    { name = "opentelemetry-instrumentation-httpx", specifier = "==0.66b2" },
-    { name = "opentelemetry-instrumentation-sqlalchemy", specifier = "==0.66b2" },
-    { name = "opentelemetry-proto", specifier = ">=1.45.2" },
-    { name = "opentelemetry-sdk", specifier = ">=1.45.2" },
-    { name = "packaging", specifier = ">=24.0" },
-    { name = "platformdirs", specifier = ">=4.0.0" },
-    { name = "psycopg", extras = ["binary"], marker = "extra == 'postgres'", specifier = ">=3.2.0" },
-    { name = "pyarrow", marker = "extra == 'egress'", specifier = ">=25.0.1" },
-    { name = "pydantic", specifier = ">=2.0.0" },
-    { name = "pyjwt", extras = ["crypto"], specifier = ">=2.15.0" },
-    { name = "pyyaml", specifier = ">=6.0" },
-    { name = "sqlalchemy", specifier = ">=2.0,<3.0" },
-    { name = "structlog", specifier = ">=24.0.0" },
-    { name = "tomli-w", specifier = ">=1.2.0" },
-    { name = "tzdata" },
-    { name = "uvicorn", extras = ["standard"], specifier = ">=0.32.0" },
-]
-provides-extras = ["postgres", "egress"]
-
-[package.metadata.requires-dev]
-dev = [
-    { name = "ast-grep-cli", specifier = "==0.45.3" },
-    { name = "duckdb", specifier = ">=1.1.0" },
-    { name = "hypothesis", specifier = ">=6.170.15" },
-    { name = "pyarrow", specifier = ">=25.0.1" },
-    { name = "pyright", specifier = ">=1.1.380" },
-    { name = "pytest", specifier = ">=8.0.0" },
-    { name = "pytest-asyncio", specifier = ">=0.23.0" },
-    { name = "pytest-xdist", specifier = ">=3.6.0" },
-    { name = "ruff", specifier = ">=0.8.0" },
-]
-mutation = [{ name = "mutmut", specifier = "==3.8.0" }]
-
-[[package]]
 name = "certifi"
 version = "2026.11.20"
 source = { registry = "https://pypi.org/simple" }
@@ -2129,6 +2033,102 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/d3/de/37edf1260ff0fbbd2f82433489c4cfbe799ac2ff21355331609879329fe6/websockets-16.1-cp314-cp314t-win_amd64.whl", hash = "sha256:2c0e0857c30bbbc2bb5c30687508f0b7ec19aa026cd9f2ff8424d0fee42dcc07", size = 180291, upload-time = "2026-07-10T06:32:47.119Z" },
     { url = "https://files.pythonhosted.org/packages/66/58/bd83247f39ddc26ffc2c24eb05087a3b749e00cb4509fc6d19daa23c8495/websockets-16.1-py3-none-any.whl", hash = "sha256:c5149dfe490ec7e5ee5dbf624c642fb725f93a5575c7f00ab594ca9eddb8dd81", size = 174031, upload-time = "2026-07-10T06:32:56.079Z" },
 ]
+
+[[package]]
+name = "winter-fleet"
+version = "0.6.0"
+source = { editable = "." }
+dependencies = [
+    { name = "alembic" },
+    { name = "click" },
+    { name = "cronsim" },
+    { name = "cryptography" },
+    { name = "dishka" },
+    { name = "fastapi" },
+    { name = "httpx2" },
+    { name = "opentelemetry-exporter-otlp-proto-http" },
+    { name = "opentelemetry-instrumentation-httpx" },
+    { name = "opentelemetry-instrumentation-sqlalchemy" },
+    { name = "opentelemetry-proto" },
+    { name = "opentelemetry-sdk" },
+    { name = "packaging" },
+    { name = "platformdirs" },
+    { name = "pydantic" },
+    { name = "pyjwt", extra = ["crypto"] },
+    { name = "pyyaml" },
+    { name = "sqlalchemy" },
+    { name = "structlog" },
+    { name = "tomli-w" },
+    { name = "tzdata" },
+    { name = "uvicorn", extra = ["standard"] },
+]
+
+[package.optional-dependencies]
+egress = [
+    { name = "pyarrow" },
+]
+postgres = [
+    { name = "psycopg", extra = ["binary"] },
+]
+
+[package.dev-dependencies]
+dev = [
+    { name = "ast-grep-cli" },
+    { name = "duckdb" },
+    { name = "hypothesis" },
+    { name = "pyarrow" },
+    { name = "pyright" },
+    { name = "pytest" },
+    { name = "pytest-asyncio" },
+    { name = "pytest-xdist" },
+    { name = "ruff" },
+]
+mutation = [
+    { name = "mutmut" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "alembic", specifier = ">=1.13.0" },
+    { name = "click", specifier = ">=8.4.0" },
+    { name = "cronsim", specifier = ">=2.7" },
+    { name = "cryptography", specifier = ">=50.0.0" },
+    { name = "dishka", specifier = ">=1.10,<2" },
+    { name = "fastapi", specifier = ">=0.142.0" },
+    { name = "httpx2", specifier = ">=2.16.0" },
+    { name = "opentelemetry-exporter-otlp-proto-http", specifier = ">=1.45.2" },
+    { name = "opentelemetry-instrumentation-httpx", specifier = "==0.66b2" },
+    { name = "opentelemetry-instrumentation-sqlalchemy", specifier = "==0.66b2" },
+    { name = "opentelemetry-proto", specifier = ">=1.45.2" },
+    { name = "opentelemetry-sdk", specifier = ">=1.45.2" },
+    { name = "packaging", specifier = ">=24.0" },
+    { name = "platformdirs", specifier = ">=4.0.0" },
+    { name = "psycopg", extras = ["binary"], marker = "extra == 'postgres'", specifier = ">=3.2.0" },
+    { name = "pyarrow", marker = "extra == 'egress'", specifier = ">=25.0.1" },
+    { name = "pydantic", specifier = ">=2.0.0" },
+    { name = "pyjwt", extras = ["crypto"], specifier = ">=2.15.0" },
+    { name = "pyyaml", specifier = ">=6.0" },
+    { name = "sqlalchemy", specifier = ">=2.0,<3.0" },
+    { name = "structlog", specifier = ">=24.0.0" },
+    { name = "tomli-w", specifier = ">=1.2.0" },
+    { name = "tzdata" },
+    { name = "uvicorn", extras = ["standard"], specifier = ">=0.32.0" },
+]
+provides-extras = ["postgres", "egress"]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "ast-grep-cli", specifier = "==0.45.3" },
+    { name = "duckdb", specifier = ">=1.1.0" },
+    { name = "hypothesis", specifier = ">=6.170.15" },
+    { name = "pyarrow", specifier = ">=25.0.1" },
+    { name = "pyright", specifier = ">=1.1.380" },
+    { name = "pytest", specifier = ">=8.0.0" },
+    { name = "pytest-asyncio", specifier = ">=0.23.0" },
+    { name = "pytest-xdist", specifier = ">=3.6.0" },
+    { name = "ruff", specifier = ">=0.8.0" },
+]
+mutation = [{ name = "mutmut", specifier = "==3.8.0" }]
 
 [[package]]
 name = "wrapt"

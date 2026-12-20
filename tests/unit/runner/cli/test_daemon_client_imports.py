@@ -35,41 +35,41 @@ _VERBS = [
 _FORBIDDEN = (
     "fastapi",
     "sqlalchemy",
-    "blizzard.runner.api",
-    "blizzard.runner.app",
-    "blizzard.runner.store",
-    "blizzard.runner.composition",
-    "blizzard.runner.host_root",
-    "blizzard.runner.loop_wiring",
-    "blizzard.runner.runtime",
-    "blizzard.runner.cli.runtime",
+    "winter_fleet.runner.api",
+    "winter_fleet.runner.app",
+    "winter_fleet.runner.store",
+    "winter_fleet.runner.composition",
+    "winter_fleet.runner.host_root",
+    "winter_fleet.runner.loop_wiring",
+    "winter_fleet.runner.runtime",
+    "winter_fleet.runner.cli.runtime",
 )
 
 #: The local command family and the areas only its verbs compose, and the host command root.
 _LOCAL_ONLY = (
-    "blizzard.runner.cli.local_command",
-    "blizzard.runner.subscriptions.wiring",
-    "blizzard.runner.harness.opencode.compatibility.wiring",
-    "blizzard.runner.cli.host_command_root",
+    "winter_fleet.runner.cli.local_command",
+    "winter_fleet.runner.subscriptions.wiring",
+    "winter_fleet.runner.harness.opencode.compatibility.wiring",
+    "winter_fleet.runner.cli.host_command_root",
 )
 
-_AREAS = {"blizzard.cli.wiring", "blizzard.runner.cli.daemon_wiring"}
+_AREAS = {"winter_fleet.cli.wiring", "winter_fleet.runner.cli.daemon_wiring"}
 #: What ``takeover`` loads beyond a daemon client: process wiring, and the launcher's adapter.
-_TAKEOVER_WIRING = {"blizzard.runner.process.wiring"}
+_TAKEOVER_WIRING = {"winter_fleet.runner.process.wiring"}
 _TAKEOVER_ADAPTERS = {
-    "blizzard.runner.process.internal",
-    "blizzard.runner.process.internal.subprocess_child_processes",
+    "winter_fleet.runner.process.internal",
+    "winter_fleet.runner.process.internal.subprocess_child_processes",
 }
 #: The container's own translation, which every command graph is built through.
-_REGISTRY_INTERNAL = "blizzard.foundation.registry.internal"
+_REGISTRY_INTERNAL = "winter_fleet.foundation.registry.internal"
 
 
 def _wiring_modules(loaded: set[str]) -> set[str]:
-    return {m for m in loaded if m.startswith("blizzard.") and m.rpartition(".")[2].endswith("wiring")}
+    return {m for m in loaded if m.startswith("winter_fleet.") and m.rpartition(".")[2].endswith("wiring")}
 
 
 def _adapters(loaded: set[str]) -> set[str]:
-    adapters = {m for m in loaded if m.startswith("blizzard.") and "internal" in m.split(".")}
+    adapters = {m for m in loaded if m.startswith("winter_fleet.") and "internal" in m.split(".")}
     return adapters - set(within(adapters, (_REGISTRY_INTERNAL,)))
 
 
@@ -78,8 +78,8 @@ def _run(argv: list[str]) -> tuple[list[str], set[str]]:
     code = """
 import json, sys
 from click.testing import CliRunner
-from blizzard.cli import command_root
-from blizzard.cli.main import blizzard
+from winter_fleet.cli import command_root
+from winter_fleet.cli.main import blizzard
 
 builds = []
 original = command_root.build_container
@@ -105,12 +105,16 @@ def test_a_daemon_client_verb_loads_no_daemon_stack_and_no_other_areas_wiring(ve
     takeover = verb[0] == "takeover"
     assert _wiring_modules(loaded) - _AREAS - (_TAKEOVER_WIRING if takeover else set()) == set()
     assert _adapters(loaded) == (_TAKEOVER_ADAPTERS if takeover else set())
-    assert ("blizzard.runner.cli.children" in loaded) is takeover
-    assert "blizzard.runner.cli.transcript_local" not in loaded
+    assert ("winter_fleet.runner.cli.children" in loaded) is takeover
+    assert "winter_fleet.runner.cli.transcript_local" not in loaded
 
 
 def test_the_boundary_catches_a_planted_store_and_wiring_import() -> None:
-    loaded = {"blizzard.runner.store.internal.db", "blizzard.runner.cli.wiring", f"{_REGISTRY_INTERNAL}.translation"}
-    assert within(loaded, _FORBIDDEN) == ["blizzard.runner.store.internal.db"]
-    assert _adapters(loaded) == {"blizzard.runner.store.internal.db"}
-    assert _wiring_modules(loaded) - _AREAS == {"blizzard.runner.cli.wiring"}
+    loaded = {
+        "winter_fleet.runner.store.internal.db",
+        "winter_fleet.runner.cli.wiring",
+        f"{_REGISTRY_INTERNAL}.translation",
+    }
+    assert within(loaded, _FORBIDDEN) == ["winter_fleet.runner.store.internal.db"]
+    assert _adapters(loaded) == {"winter_fleet.runner.store.internal.db"}
+    assert _wiring_modules(loaded) - _AREAS == {"winter_fleet.runner.cli.wiring"}

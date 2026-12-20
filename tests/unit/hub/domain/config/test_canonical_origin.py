@@ -7,8 +7,8 @@ from typing import Any
 
 import pytest
 
-from blizzard.hub.domain.config.forges import OriginRefused, canonical_origin
 from tests.support.repo_files import repo_root
+from winter_fleet.hub.domain.config.forges import OriginRefused, canonical_origin
 
 _CASES: list[dict[str, Any]] = json.loads(
     (repo_root() / "tests" / "fixtures" / "canonical_origin_cases.json").read_text()

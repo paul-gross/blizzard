@@ -9,18 +9,18 @@ import click
 import httpx2
 import pytest
 
-from blizzard.cli.collaborators import CliCollaborators
-from blizzard.foundation.clock import ManualMonotonicClock
-from blizzard.foundation.registry.interface import Lifetime, Registry
-from blizzard.runner.cli import runner
-from blizzard.runner.cli.children import RunnerCliCollaborators
-from blizzard.runner.cli.daemon import DaemonDoor
-from blizzard.runner.cli.daemon_command import ContainerDaemonCommand
-from blizzard.runner.cli.takeover import ContainerTakeoverCommand
-from blizzard.runner.process.child_env import ChildEnv
-from blizzard.runner.process.child_processes import IChildProcesses, ShellCommand
-from blizzard.runner.process.internal.subprocess_child_processes import SubprocessChildProcesses
 from tests.support.worker_http import Bound, bind_transport
+from winter_fleet.cli.collaborators import CliCollaborators
+from winter_fleet.foundation.clock import ManualMonotonicClock
+from winter_fleet.foundation.registry.interface import Lifetime, Registry
+from winter_fleet.runner.cli import runner
+from winter_fleet.runner.cli.children import RunnerCliCollaborators
+from winter_fleet.runner.cli.daemon import DaemonDoor
+from winter_fleet.runner.cli.daemon_command import ContainerDaemonCommand
+from winter_fleet.runner.cli.takeover import ContainerTakeoverCommand
+from winter_fleet.runner.process.child_env import ChildEnv
+from winter_fleet.runner.process.child_processes import IChildProcesses, ShellCommand
+from winter_fleet.runner.process.internal.subprocess_child_processes import SubprocessChildProcesses
 
 _URL = ["--runner-url", "http://host"]
 _RUNNERS: list[dict[str, object]] = [
@@ -71,8 +71,8 @@ def _host(calls: list[str]) -> Bound:
 
 
 def _runner_carrier(bound: Bound, launcher: IChildProcesses) -> RunnerCliCollaborators:
-    from blizzard.runner.harness.opencode.compatibility.wiring import loopback_transport
-    from blizzard.runner.harness.opencode_v2.transport_wiring import service_transport
+    from winter_fleet.runner.harness.opencode.compatibility.wiring import loopback_transport
+    from winter_fleet.runner.harness.opencode_v2.transport_wiring import service_transport
 
     shared = bound.collaborators
     return RunnerCliCollaborators(

@@ -8,16 +8,16 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from blizzard.foundation.fact_kinds import RUNNER_LOCALLY_PAUSED, RUNNER_LOCALLY_RESUMED
-from blizzard.foundation.spend import SpendFigure
-from blizzard.runner.leases.overload import (
+from winter_fleet.foundation.fact_kinds import RUNNER_LOCALLY_PAUSED, RUNNER_LOCALLY_RESUMED
+from winter_fleet.foundation.spend import SpendFigure
+from winter_fleet.runner.leases.overload import (
     DEFAULT_OVERLOAD_ATTEMPTS,
     DEFAULT_OVERLOAD_BACKOFF_BASE_SECONDS,
     DEFAULT_OVERLOAD_BACKOFF_CAP_SECONDS,
     OverloadExit,
     OverloadStreak,
 )
-from blizzard.runner.throttle.pause import (
+from winter_fleet.runner.throttle.pause import (
     BRAKE_TRANSITIONS,
     BrakeState,
     BrakeVerb,

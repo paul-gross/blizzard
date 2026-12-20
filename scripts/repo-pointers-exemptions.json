@@ -34,7 +34,7 @@
   {
     "file": "scripts/mutation.py",
     "symbol": "mutable_source_paths",
-    "target": "src/blizzard/hub/foo.py",
+    "target": "src/winter_fleet/hub/foo.py",
     "count": 1,
     "kind": "illustration",
     "reason": "An example of the relative-path shape the function returns, not a reference to a real module."

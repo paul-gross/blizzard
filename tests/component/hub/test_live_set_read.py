@@ -13,11 +13,6 @@ from typing import cast
 
 from sqlalchemy import Engine, insert
 
-from blizzard.foundation.chunk_status import TERMINAL_STATUSES
-from blizzard.hub.domain.chunk.model import Chunk, WorkRef
-from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
-from blizzard.hub.domain.graph.model import RESERVED_TERMINAL
-from blizzard.hub.store import schema as s
 from tests.support.hub_request_auth import bearer, enroll_runner, register_runner
 from tests.support.scaffolding import (
     HubHarness,
@@ -32,6 +27,11 @@ from tests.support.scaffolding import (
     seed_promote,
     stamp,
 )
+from winter_fleet.foundation.chunk_status import TERMINAL_STATUSES
+from winter_fleet.hub.domain.chunk.model import Chunk, WorkRef
+from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
+from winter_fleet.hub.domain.graph.model import RESERVED_TERMINAL
+from winter_fleet.hub.store import schema as s
 
 _T0 = datetime(2026, 1, 1, tzinfo=UTC)
 _CAPABILITIES = [{"harness_id": "claude", "default": True}]

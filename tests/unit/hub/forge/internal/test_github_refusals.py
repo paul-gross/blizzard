@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from blizzard.hub.domain.kernel.forge_refusals import AuthRefusal, ForgeDiagnostic
-from blizzard.hub.forge.internal.github_refusals import CallCredential, classify_auth_refusal
+from winter_fleet.hub.domain.kernel.forge_refusals import AuthRefusal, ForgeDiagnostic
+from winter_fleet.hub.forge.internal.github_refusals import CallCredential, classify_auth_refusal
 
 _ENDPOINT = "GET /repos/{owner}/{repo}/commits/{ref}/check-runs"
 

@@ -21,15 +21,15 @@ pytestmark = pytest.mark.skipif(
 )
 
 _GATED = [
-    "src/blizzard/wire/sample.py",
-    "src/blizzard/foundation/sample.py",
-    "src/blizzard/foundation/nested/sample.py",
-    "src/blizzard/auth_core/sample.py",
+    "src/winter_fleet/wire/sample.py",
+    "src/winter_fleet/foundation/sample.py",
+    "src/winter_fleet/foundation/nested/sample.py",
+    "src/winter_fleet/auth_core/sample.py",
 ]
 _UNGATED = [
-    "src/blizzard/hub/sample.py",
-    "src/blizzard/runner/sample.py",
-    "src/blizzard/cli/sample.py",
+    "src/winter_fleet/hub/sample.py",
+    "src/winter_fleet/runner/sample.py",
+    "src/winter_fleet/cli/sample.py",
     "tests/sample.py",
 ]
 

@@ -14,17 +14,17 @@ import httpx2
 import pytest
 from structlog.testing import capture_logs
 
-from blizzard import __version__
-from blizzard.foundation.artifacts import ArtifactKind
-from blizzard.foundation.gate_enforceability import UnenforceableGateReason
-from blizzard.foundation.node_steps import Executor, JudgedBy, SessionMode
-from blizzard.foundation.queue_policy import QueueMatchPolicy
-from blizzard.foundation.runner_tokens import RunnerTokenRefusalReason
-from blizzard.foundation.runner_version import VersionRefusalReason
-from blizzard.foundation.unrecognized import Unrecognized
-from blizzard.runner.harness.capability_snapshot import HarnessCapability
-from blizzard.runner.hub.check_plan import PlanRequest
-from blizzard.runner.hub.client import (
+from winter_fleet import __version__
+from winter_fleet.foundation.artifacts import ArtifactKind
+from winter_fleet.foundation.gate_enforceability import UnenforceableGateReason
+from winter_fleet.foundation.node_steps import Executor, JudgedBy, SessionMode
+from winter_fleet.foundation.queue_policy import QueueMatchPolicy
+from winter_fleet.foundation.runner_tokens import RunnerTokenRefusalReason
+from winter_fleet.foundation.runner_version import VersionRefusalReason
+from winter_fleet.foundation.unrecognized import Unrecognized
+from winter_fleet.runner.harness.capability_snapshot import HarnessCapability
+from winter_fleet.runner.hub.check_plan import PlanRequest
+from winter_fleet.runner.hub.client import (
     CheckPlanRefused,
     ChunkEndedError,
     ChunkNotFoundError,
@@ -44,22 +44,22 @@ from blizzard.runner.hub.client import (
     UnenforceableGate,
     VersionRefusal,
 )
-from blizzard.runner.hub.internal import http_hub as http_hub_module
-from blizzard.runner.hub.internal.http_hub import HttpHostHubClient, HttpHubClient, HttpHubRunnerAdmin
-from blizzard.runner.hub.node_steps import envelope_of
-from blizzard.runner.node_steps.envelope import Choice, EnvelopeNode, ProducesSpec, RotateBounds
-from blizzard.runner.node_steps.submissions import Completion
-from blizzard.wire import auth as auth_wire
-from blizzard.wire import chunk as chunk_wire
-from blizzard.wire import host as host_wire
-from blizzard.wire import route as route_wire
-from blizzard.wire import runner as runner_wire
-from blizzard.wire import tenant as tenant_wire
-from blizzard.wire.envelope import EnvelopeChoice, NodeConfig, NodeEnvelope
-from blizzard.wire.graph import ProducesEntry, RotatePolicyView
-from blizzard.wire.queue import QueuePeekRequest
-from blizzard.wire.runner import RunnerCapability
-from blizzard.wire.transcript_segment import TranscriptSegmentBatch, TranscriptSegmentRecord
+from winter_fleet.runner.hub.internal import http_hub as http_hub_module
+from winter_fleet.runner.hub.internal.http_hub import HttpHostHubClient, HttpHubClient, HttpHubRunnerAdmin
+from winter_fleet.runner.hub.node_steps import envelope_of
+from winter_fleet.runner.node_steps.envelope import Choice, EnvelopeNode, ProducesSpec, RotateBounds
+from winter_fleet.runner.node_steps.submissions import Completion
+from winter_fleet.wire import auth as auth_wire
+from winter_fleet.wire import chunk as chunk_wire
+from winter_fleet.wire import host as host_wire
+from winter_fleet.wire import route as route_wire
+from winter_fleet.wire import runner as runner_wire
+from winter_fleet.wire import tenant as tenant_wire
+from winter_fleet.wire.envelope import EnvelopeChoice, NodeConfig, NodeEnvelope
+from winter_fleet.wire.graph import ProducesEntry, RotatePolicyView
+from winter_fleet.wire.queue import QueuePeekRequest
+from winter_fleet.wire.runner import RunnerCapability
+from winter_fleet.wire.transcript_segment import TranscriptSegmentBatch, TranscriptSegmentRecord
 
 
 def _client(handler: Callable[[httpx2.Request], httpx2.Response]) -> HttpHubClient:
@@ -595,7 +595,7 @@ def test_chunk_statuses_parses_the_batch_response() -> None:
 def test_chunk_statuses_batches_across_the_query_param_limit(monkeypatch: pytest.MonkeyPatch) -> None:
     """A primed id set larger than the per-request cap becomes more than one GET, each
     within the cap — never one URL whose query string grows with the caller's own id
-    count (`src/blizzard/runner/lifecycle/drain.py`'s ``DRAIN_LIMIT`` precedent, applied to the outbound HTTP edge)."""
+    count (`src/winter_fleet/runner/lifecycle/drain.py`'s ``DRAIN_LIMIT`` precedent, applied to the outbound HTTP edge)."""
     monkeypatch.setattr(http_hub_module, "_CHUNK_STATUSES_BATCH_LIMIT", 2)
     seen_batches: list[list[str]] = []
 

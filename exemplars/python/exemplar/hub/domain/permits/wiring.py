@@ -7,10 +7,10 @@ names no adapter."""
 
 from __future__ import annotations
 
-from blizzard.foundation.registry.interface import Lifetime, Ref, Registry, port
 from exemplar.hub.domain.permits.holders import PermitHolderReader
 from exemplar.hub.domain.permits.model import IReadPermitRepository, IWritePermitRepository
 from exemplar.hub.domain.permits.service import PermitService
+from winter_fleet.foundation.registry.interface import Lifetime, Ref, Registry, port
 
 #: The permit reads a consumer depends on.
 READ_PERMITS = port(IReadPermitRepository)

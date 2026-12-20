@@ -5,19 +5,6 @@ from typing import NoReturn
 
 import pytest
 
-from blizzard.foundation.artifacts import ArtifactKind
-from blizzard.foundation.escalation_causes import EscalationCause
-from blizzard.foundation.landing_policy import LandingPolicy
-from blizzard.hub.domain.actions.visit import Visit
-from blizzard.hub.forge.landing import (
-    Check,
-    CheckOutcome,
-    CommitSummary,
-    ComparisonStatus,
-    FileChange,
-    ForgeRejected,
-    Mergeability,
-)
 from tests.support.github_double import RED, GitHubDouble, check, comparison
 from tests.support.land_action_doubles import (
     _GADGET,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.land_action_doubles
@@ -28,6 +15,19 @@ from tests.support.land_action_doubles import (
     _row,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.land_action_doubles
     _Sink,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.land_action_doubles
     _visit,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.land_action_doubles
+)
+from winter_fleet.foundation.artifacts import ArtifactKind
+from winter_fleet.foundation.escalation_causes import EscalationCause
+from winter_fleet.foundation.landing_policy import LandingPolicy
+from winter_fleet.hub.domain.actions.visit import Visit
+from winter_fleet.hub.forge.landing import (
+    Check,
+    CheckOutcome,
+    CommitSummary,
+    ComparisonStatus,
+    FileChange,
+    ForgeRejected,
+    Mergeability,
 )
 
 

@@ -10,7 +10,7 @@ message: >-
   transaction's own row lock is the one exclusivity mechanism that holds across
   processes.
 files:
-  - src/blizzard/hub/**
+  - src/winter_fleet/hub/**
 rule:
   any:
     - kind: import_statement

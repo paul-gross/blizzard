@@ -16,14 +16,6 @@ from typing import Any
 import pytest
 import sqlalchemy as sa
 
-from blizzard.foundation.hub_event_types import HubEventType
-from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
-from blizzard.hub.domain.operations.complete import CompleteService
-from blizzard.hub.domain.operations.stop import StopService
-from blizzard.hub.store import schema as s
-from blizzard.hub.store.internal.chunk_facts_store import ChunkFactsStore
-from blizzard.hub.store.internal.chunk_questions_store import ChunkQuestionsStore
-from blizzard.hub.store.transactions import HubTransactions
 from tests.support.scaffolding import (
     HubHarness,
     assert_all_timestamps_utc,
@@ -34,6 +26,14 @@ from tests.support.scaffolding import (
     pointer_token,
     report_lease,
 )
+from winter_fleet.foundation.hub_event_types import HubEventType
+from winter_fleet.hub.domain.chunk.ports.record import IReadChunkRecordRepository
+from winter_fleet.hub.domain.operations.complete import CompleteService
+from winter_fleet.hub.domain.operations.stop import StopService
+from winter_fleet.hub.store import schema as s
+from winter_fleet.hub.store.internal.chunk_facts_store import ChunkFactsStore
+from winter_fleet.hub.store.internal.chunk_questions_store import ChunkQuestionsStore
+from winter_fleet.hub.store.transactions import HubTransactions
 
 _POINTER = {"source": "default", "ref": "7"}
 
@@ -123,7 +123,7 @@ def test_forwarded_question_parks_chunk_and_surfaces(tmp_path: Path) -> None:
 
 
 def test_ask_and_answer_carry_distinct_causes(tmp_path: Path) -> None:
-    """The two routes share one call site (``src/blizzard/hub/api/questions.py``) —
+    """The two routes share one call site (``src/winter_fleet/hub/api/questions.py``) —
     asserted separately so a hardcoded or defaulted cause on either route shows up here."""
     hub = build_hub(tmp_path)
     chunk_id = _claim(hub)

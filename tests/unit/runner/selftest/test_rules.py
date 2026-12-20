@@ -7,8 +7,8 @@ from datetime import UTC, datetime
 
 import pytest
 
-from blizzard.runner.harness.selftest_result import LatestSelfTestResult
-from blizzard.runner.selftest.model import (
+from winter_fleet.runner.harness.selftest_result import LatestSelfTestResult
+from winter_fleet.runner.selftest.model import (
     AUTOMATED_RESUME,
     END_TO_END_EDIT_COMMIT,
     RESUME_COMMAND,

@@ -4,7 +4,7 @@ import ast
 
 from tests.support.repo_files import repo_root
 
-_HUB = repo_root() / "src/blizzard/hub"
+_HUB = repo_root() / "src/winter_fleet/hub"
 
 
 def _is_locked_type(name: str) -> bool:
@@ -47,14 +47,14 @@ def test_guard_fails_on_planted_locked_helper_and_type() -> None:
     assert _violations("def record_stop_locked(self):\n    pass\n") == [1]
     assert _violations("async def x_locked():\n    pass\n") == [1]
     assert _violations("class ILockedChunkRead:\n    pass\n") == [1]
-    assert _violations("from blizzard.hub.ports import ILockedThing as Read\n") == [1]
+    assert _violations("from winter_fleet.hub.ports import ILockedThing as Read\n") == [1]
     assert _violations("def f(read: ILockedThing) -> None:\n    pass\n") == [1]
     assert _violations("def f(read: 'ILockedThing') -> None:\n    pass\n") == [1]
 
 
 def test_guard_passes_on_clean_source() -> None:
     source = """\
-from blizzard.hub.domain.kernel.transactions import LockedTransaction
+from winter_fleet.hub.domain.kernel.transactions import LockedTransaction
 def record_stop(chunk_id: str, *, transaction: LockedTransaction) -> None:
     keys_locked = []
     self.graph_lock.locked(ids)

@@ -12,24 +12,24 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
-from blizzard.wire.attachments import AttachmentRequest
-from blizzard.wire.chunk import ChunkDetail, ChunkIngestRequest
-from blizzard.wire.git_commits import GitCommitDeclarationRequest
-from blizzard.wire.graph import GraphPolicyRequest
-from blizzard.wire.history import ChunkHistoryView
-from blizzard.wire.transcript_segment import ToolCallSegmentView
 from tests.support.config_inputs import export_hub_app, export_runner_app
+from winter_fleet.wire.attachments import AttachmentRequest
+from winter_fleet.wire.chunk import ChunkDetail, ChunkIngestRequest
+from winter_fleet.wire.git_commits import GitCommitDeclarationRequest
+from winter_fleet.wire.graph import GraphPolicyRequest
+from winter_fleet.wire.history import ChunkHistoryView
+from winter_fleet.wire.transcript_segment import ToolCallSegmentView
 
 
 def _runner_schemas() -> dict[str, Any]:
     """The component schemas of the runner's exported OpenAPI spec — the same build the
-    exporter (``blizzard.tools.openapi.export``) dumps for the generated TS client."""
+    exporter (``winter_fleet.tools.openapi.export``) dumps for the generated TS client."""
     return export_runner_app().openapi()["components"]["schemas"]
 
 
 def _hub_schemas() -> dict[str, Any]:
     """The component schemas of the hub's exported OpenAPI spec — the same build the
-    exporter (``blizzard.tools.openapi.export``) dumps for the generated TS client."""
+    exporter (``winter_fleet.tools.openapi.export``) dumps for the generated TS client."""
     return export_hub_app().openapi()["components"]["schemas"]
 
 
@@ -92,7 +92,7 @@ def test_graph_policy_request_follow_latest_carries_no_default() -> None:
 def test_chunk_detail_carries_no_transcript_field() -> None:
     """Transcript content only ever leaves via the lazy per-segment reads
     — chunk detail's payload size must not grow with a chunk's stored transcript,
-    the anti-pattern named against ``src/blizzard/hub/api/chunk_views.py``'s own ``_artifacts``."""
+    the anti-pattern named against ``src/winter_fleet/hub/api/chunk_views.py``'s own ``_artifacts``."""
     assert "transcript" not in ChunkDetail.model_fields
     assert not [name for name in ChunkDetail.model_fields if "transcript" in name.lower()]
 

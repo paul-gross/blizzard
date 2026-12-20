@@ -5,13 +5,13 @@ from __future__ import annotations
 import re
 from collections.abc import Callable
 
-from blizzard.hub.domain.config.revisions import IReadConfigRevisions
-from blizzard.hub.domain.config.work_sources import ConfiguredWorkSource, IReadWorkSourceRepository
-from blizzard.hub.live_config import ConfigObjectCache
-from blizzard.hub.store.internal.config_revisions_store import ConfigRevisionsStore
-from blizzard.hub.work_sources.internal.hub_work_source import HubWorkSource
-from blizzard.hub.work_sources.registry import BuiltWorkSource, StoreWorkSourceRegistry
 from tests.support.scaffolding import HubHarness, capture_statements, hub_store_connections
+from winter_fleet.hub.domain.config.revisions import IReadConfigRevisions
+from winter_fleet.hub.domain.config.work_sources import ConfiguredWorkSource, IReadWorkSourceRepository
+from winter_fleet.hub.live_config import ConfigObjectCache
+from winter_fleet.hub.store.internal.config_revisions_store import ConfigRevisionsStore
+from winter_fleet.hub.work_sources.internal.hub_work_source import HubWorkSource
+from winter_fleet.hub.work_sources.registry import BuiltWorkSource, StoreWorkSourceRegistry
 
 _REGISTRY_TABLES = re.compile(r"\b(?:FROM|JOIN)\s+(?:work_sources|work_source_lifecycle_facts)\b")
 

@@ -13,26 +13,26 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.secrets.factories import secret_cipher
-from blizzard.foundation.secrets.sealing import ISecretCipher, SealedValue
-from blizzard.foundation.secrets.value import SecretValue, SecretValueBlank
-from blizzard.runner.config_table import ConfigError
-from blizzard.runner.host_keys import (
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.secrets.factories import secret_cipher
+from winter_fleet.foundation.secrets.sealing import ISecretCipher, SealedValue
+from winter_fleet.foundation.secrets.value import SecretValue, SecretValueBlank
+from winter_fleet.runner.config_table import ConfigError
+from winter_fleet.runner.host_keys import (
     ENV_HOST_SECRET_KEY,
     host_key_provider,
     host_token_keys,
     sealing_key_provider,
 )
-from blizzard.runner.host_layout import HostLayout
-from blizzard.runner.hub.sealed_tokens import (
+from winter_fleet.runner.host_layout import HostLayout
+from winter_fleet.runner.hub.sealed_tokens import (
     HubTokenRetired,
     HubTokens,
     SealedHubToken,
     StoredToken,
     StoredTokenState,
 )
-from blizzard.runner.transactions import RunnerTransaction
+from winter_fleet.runner.transactions import RunnerTransaction
 
 _AT = datetime(2026, 11, 18, tzinfo=UTC)
 _KEY = base64.b64encode(bytes(range(32))).decode()

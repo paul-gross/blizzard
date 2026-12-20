@@ -16,10 +16,6 @@ from typing import Any
 import pytest
 import sqlalchemy as sa
 
-from blizzard.hub.domain.chunk.model import ChunkFacts
-from blizzard.hub.domain.execution import apply
-from blizzard.hub.domain.graph.model import Graph
-from blizzard.hub.store import schema as s
 from tests.support.scaffolding import (
     HubHarness,
     assert_all_timestamps_utc,
@@ -31,6 +27,10 @@ from tests.support.scaffolding import (
     report_escalation,
     report_lease,
 )
+from winter_fleet.hub.domain.chunk.model import ChunkFacts
+from winter_fleet.hub.domain.execution import apply
+from winter_fleet.hub.domain.graph.model import Graph
+from winter_fleet.hub.store import schema as s
 
 _POINTER = {"source": "default", "ref": "7"}
 

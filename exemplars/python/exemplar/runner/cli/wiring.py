@@ -6,8 +6,8 @@ from __future__ import annotations
 
 import click
 
-from blizzard.foundation.registry.interface import Lifetime, Registry
-from blizzard.runner.cli.worker_call import WorkerCall
+from winter_fleet.foundation.registry.interface import Lifetime, Registry
+from winter_fleet.runner.cli.worker_call import WorkerCall
 
 
 class HistoryReader:

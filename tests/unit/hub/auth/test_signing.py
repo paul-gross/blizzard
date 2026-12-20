@@ -14,7 +14,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec, rsa
 from jwt.algorithms import RSAAlgorithm
 
-from blizzard.hub.auth.signing import SigningKeyService
+from winter_fleet.hub.auth.signing import SigningKeyService
 
 
 def _jwks_keys(jwks: dict[str, object]) -> list[dict[str, str]]:

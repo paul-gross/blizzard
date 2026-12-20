@@ -14,14 +14,14 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from blizzard.auth_core import Role
-from blizzard.runner.api.hub_proxy import HUB_RETRY_CEILING
-from blizzard.runner.auth.session import RunnerSession, SessionCookie
-from blizzard.runner.cli import runner as runner_group
-from blizzard.runner.cli.worker_call import READ_TIMEOUT
-from blizzard.runner.config import RunnerConfig
 from tests.support.config_inputs import create_runner_app
 from tests.support.worker_http import bind_stubs
+from winter_fleet.auth_core import Role
+from winter_fleet.runner.api.hub_proxy import HUB_RETRY_CEILING
+from winter_fleet.runner.auth.session import RunnerSession, SessionCookie
+from winter_fleet.runner.cli import runner as runner_group
+from winter_fleet.runner.cli.worker_call import READ_TIMEOUT
+from winter_fleet.runner.config import RunnerConfig
 
 
 def test_an_unconfigured_session_minted_before_a_restart_is_refused_after_it() -> None:

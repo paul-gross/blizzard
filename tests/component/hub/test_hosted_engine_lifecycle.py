@@ -16,24 +16,24 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine
 
-from blizzard.cli.main import blizzard
-from blizzard.foundation.clock import FixedClock, IClock
-from blizzard.foundation.platform_tracing import handle as tracing_handle
-from blizzard.foundation.platform_tracing.handle import DisabledPlatformTracing, IPlatformTracing
-from blizzard.hub import app as hub_app
-from blizzard.hub import composition as hub_composition
-from blizzard.hub.cli import hub as hub_group
-from blizzard.hub.cli import local_collaborators, local_root
-from blizzard.hub.cli import runtime as hub_cli
-from blizzard.hub.config import HubConfig
-from blizzard.hub.delivery import flow_driver
-from blizzard.hub.delivery.action_loop import ActionLoop
-from blizzard.hub.domain.runners.version_window import VersionWindow
-from blizzard.hub.process_root import HubProcess
-from blizzard.hub.settings.graph import HubSettingsGraph
-from blizzard.hub.store.errors import HubStoreConnections
 from tests.support.config_inputs import build_hosted_hub_app, hosted_engine, hub_local_inputs, init_hub
 from tests.support.open_file_guard import inspect
+from winter_fleet.cli.main import blizzard
+from winter_fleet.foundation.clock import FixedClock, IClock
+from winter_fleet.foundation.platform_tracing import handle as tracing_handle
+from winter_fleet.foundation.platform_tracing.handle import DisabledPlatformTracing, IPlatformTracing
+from winter_fleet.hub import app as hub_app
+from winter_fleet.hub import composition as hub_composition
+from winter_fleet.hub.cli import hub as hub_group
+from winter_fleet.hub.cli import local_collaborators, local_root
+from winter_fleet.hub.cli import runtime as hub_cli
+from winter_fleet.hub.config import HubConfig
+from winter_fleet.hub.delivery import flow_driver
+from winter_fleet.hub.delivery.action_loop import ActionLoop
+from winter_fleet.hub.domain.runners.version_window import VersionWindow
+from winter_fleet.hub.process_root import HubProcess
+from winter_fleet.hub.settings.graph import HubSettingsGraph
+from winter_fleet.hub.store.errors import HubStoreConnections
 
 
 def _pooled_connection(engine: Engine) -> sqlite3.Connection:
@@ -383,7 +383,7 @@ def test_owned_oauth_client_closes(tmp_path: Path, monkeypatch: pytest.MonkeyPat
 
 @pytest.mark.parametrize("phase", ["acquire", "seed", "bind", "construct", "serve"])
 def test_host_failure_releases_resources_in_order(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, phase: str) -> None:
-    from blizzard.hub.settings.service import HubSettingsAuthoring
+    from winter_fleet.hub.settings.service import HubSettingsAuthoring
 
     root = tmp_path / "hub"
     init_hub(root)

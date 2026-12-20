@@ -11,8 +11,8 @@ import os
 
 import pytest
 
-from blizzard.foundation import crash
 from tests.support.crash_points import discover_crash_points
+from winter_fleet.foundation import crash
 
 
 def test_registry_enumerates_the_daemon_loop_points() -> None:

@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-from blizzard.hub.domain.tenancy.teardown import LastTenant, require_not_last
-from blizzard.hub.tenancy import TenantId
+from winter_fleet.hub.domain.tenancy.teardown import LastTenant, require_not_last
+from winter_fleet.hub.tenancy import TenantId
 
 _ALPHA = TenantId("alpha")
 _BETA = TenantId("beta")

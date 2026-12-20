@@ -13,9 +13,9 @@ from sqlalchemy.sql import visitors
 from sqlalchemy.sql.elements import BinaryExpression, TextClause
 from sqlalchemy.sql.functions import Function
 
-from blizzard.hub.store.internal import chunk_usage_store as store_module
-from blizzard.hub.store.scoped import ScopedStatements
-from blizzard.hub.tenancy import StoreScope, TenantId
+from winter_fleet.hub.store.internal import chunk_usage_store as store_module
+from winter_fleet.hub.store.scoped import ScopedStatements
+from winter_fleet.hub.tenancy import StoreScope, TenantId
 
 _SINCE = datetime(2026, 8, 12, tzinfo=UTC)
 _UNTIL = datetime(2026, 8, 13, tzinfo=UTC)

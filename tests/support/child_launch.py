@@ -8,18 +8,18 @@ import contextlib
 import os
 from pathlib import Path
 
-from blizzard.foundation.clock import SystemMonotonicClock
-from blizzard.runner.config import DEFAULT_WINTER_TIMEOUT_SECONDS
-from blizzard.runner.environments.checks import ICheckInspection
-from blizzard.runner.environments.factory import WorkspaceLaunch, check_inspection
-from blizzard.runner.environments.internal.basic_provider import CLONE_TIMEOUT
-from blizzard.runner.environments.internal.git import SubprocessEnvGit
-from blizzard.runner.environments.internal.winter_cli import SubprocessWinterCli
-from blizzard.runner.harness.internal.version_probe import VersionProbe
-from blizzard.runner.process.check_supervisor import CheckSupervisor
-from blizzard.runner.process.child_env import AllowlistedEnv, ChildEnv
-from blizzard.runner.process.internal.linux_check_channel import LinuxCheckSupervision
-from blizzard.runner.process.internal.subprocess_child_processes import SubprocessChildProcesses
+from winter_fleet.foundation.clock import SystemMonotonicClock
+from winter_fleet.runner.config import DEFAULT_WINTER_TIMEOUT_SECONDS
+from winter_fleet.runner.environments.checks import ICheckInspection
+from winter_fleet.runner.environments.factory import WorkspaceLaunch, check_inspection
+from winter_fleet.runner.environments.internal.basic_provider import CLONE_TIMEOUT
+from winter_fleet.runner.environments.internal.git import SubprocessEnvGit
+from winter_fleet.runner.environments.internal.winter_cli import SubprocessWinterCli
+from winter_fleet.runner.harness.internal.version_probe import VersionProbe
+from winter_fleet.runner.process.check_supervisor import CheckSupervisor
+from winter_fleet.runner.process.child_env import AllowlistedEnv, ChildEnv
+from winter_fleet.runner.process.internal.linux_check_channel import LinuxCheckSupervision
+from winter_fleet.runner.process.internal.subprocess_child_processes import SubprocessChildProcesses
 
 #: The seam's one driver; stateless, so every test shares it.
 CHILDREN = SubprocessChildProcesses(SystemMonotonicClock())

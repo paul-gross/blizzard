@@ -8,8 +8,8 @@ import pytest
 
 from tests.support.migrations.census import ROOTS, Case, MigrationCensus, gaps, tally
 
-HUB = "src/blizzard/hub/store/migrations/tests/20200101_0000_old_test.py::test_case"
-RUNNER = "src/blizzard/runner/store/migrations/tests/20200101_0000_old_test.py::test_case"
+HUB = "src/winter_fleet/hub/store/migrations/tests/20200101_0000_old_test.py::test_case"
+RUNNER = "src/winter_fleet/runner/store/migrations/tests/20200101_0000_old_test.py::test_case"
 
 
 def _case(base: str, variant: str, backend: str | None, category: str | None = None, reason: str | None = None) -> Case:

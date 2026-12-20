@@ -15,16 +15,16 @@ import pytest
 import sqlalchemy as sa
 from sqlalchemy import create_engine
 
-from blizzard import __version__
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.node_steps import SessionMode
-from blizzard.hub.domain.graph.authoring import Reification
-from blizzard.hub.domain.graph.model import SESSION_KNOWN_KEYS, GraphDoc, GraphParseError, RotatePolicy, SessionDecl
-from blizzard.hub.domain.graph.validation import Validator
-from blizzard.hub.store.internal.graph_store import GraphStore
-from blizzard.hub.store.schema import metadata, tenants
-from blizzard.hub.tenancy import TenantId
 from tests.support.scaffolding import TEST_CATALOGUE, scoped_connections
+from winter_fleet import __version__
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.node_steps import SessionMode
+from winter_fleet.hub.domain.graph.authoring import Reification
+from winter_fleet.hub.domain.graph.model import SESSION_KNOWN_KEYS, GraphDoc, GraphParseError, RotatePolicy, SessionDecl
+from winter_fleet.hub.domain.graph.validation import Validator
+from winter_fleet.hub.store.internal.graph_store import GraphStore
+from winter_fleet.hub.store.schema import metadata, tenants
+from winter_fleet.hub.tenancy import TenantId
 
 
 def _doc(*, sessions: dict[str, Any] | None = None, build_session: str = "resume") -> dict[str, Any]:
@@ -181,7 +181,7 @@ def test_an_unknown_session_key_error_lists_every_recognised_key() -> None:
 
 
 def test_an_unknown_session_key_error_names_the_session_and_the_hub_version() -> None:
-    from blizzard import __version__
+    from winter_fleet import __version__
 
     with pytest.raises(GraphParseError) as exc_info:
         GraphDoc.of(_doc(sessions={"code": {"typo_field": "x"}}))
@@ -477,6 +477,6 @@ def test_the_unknown_session_key_message_reads_whole() -> None:
         GraphDoc.of(_doc(sessions={"code": {"efort": "high"}}))
 
     assert str(refused.value) == (
-        f"session 'code': unknown key(s) efort — this hub (blizzard {__version__}) "
+        f"session 'code': unknown key(s) efort — this hub (Winter Fleet {__version__}) "
         f"recognizes only {sorted(SESSION_KNOWN_KEYS)}"
     )

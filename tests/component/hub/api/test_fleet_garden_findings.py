@@ -1,7 +1,7 @@
 """``GET /api/fleet/chunks/{chunk_id}/garden/findings`` — the worker-scoped fleet read
 of a run's finding bucket (component tier): the routine's non-exited findings in
 every scope, plus review findings on the run's scope. Derives the routine and scope from the chunk's own ``RunContext`` rather than a
-caller-supplied flag, reuses ``src/blizzard/hub/api/findings.py``'s own ``finding_view`` projection, and
+caller-supplied flag, reuses ``src/winter_fleet/hub/api/findings.py``'s own ``finding_view`` projection, and
 refuses — rather than answering an empty bucket for — an unknown chunk or one with no
 run context at all."""
 
@@ -12,11 +12,6 @@ from pathlib import Path
 
 from sqlalchemy import insert
 
-from blizzard.hub.domain.chunk.model import WorkItemAuthor
-from blizzard.hub.domain.garden.run_context import RunContext
-from blizzard.hub.store import schema as s
-from blizzard.hub.store.internal.finding_store import FindingStore
-from blizzard.hub.store.internal.run_context_store import RunContextStore
 from tests.support.finding_units import seed_fact
 from tests.support.scaffolding import (
     HubHarness,
@@ -27,6 +22,11 @@ from tests.support.scaffolding import (
     seed_work_item,
     stamp,
 )
+from winter_fleet.hub.domain.chunk.model import WorkItemAuthor
+from winter_fleet.hub.domain.garden.run_context import RunContext
+from winter_fleet.hub.store import schema as s
+from winter_fleet.hub.store.internal.finding_store import FindingStore
+from winter_fleet.hub.store.internal.run_context_store import RunContextStore
 
 _NOW = datetime(2026, 9, 2, 12, 0, 0, tzinfo=UTC)
 _ROUTINE = "nightly"

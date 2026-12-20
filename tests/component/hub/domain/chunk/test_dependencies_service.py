@@ -12,23 +12,23 @@ from pathlib import Path
 import pytest
 from sqlalchemy import select
 
-from blizzard.hub.domain.chunk.dependencies import (
+from tests.support.scaffolding import HubHarness, build_hub, claim_route, hub_scoped, ingest
+from winter_fleet.hub.domain.chunk.dependencies import (
     DependencyService,
     NoStandingDependencyToRelease,
     PrerequisiteIsEphemeral,
     PrerequisiteScope,
 )
-from blizzard.hub.domain.chunk.errors import ChunkNotFound
-from blizzard.hub.domain.chunk.model import DependencyEdge
-from blizzard.hub.domain.chunk.ports.dependencies import IReadChunkDependenciesRepository
-from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
-from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
-from blizzard.hub.domain.operations.complete import CompleteService
-from blizzard.hub.domain.operations.delete import DeleteService
-from blizzard.hub.domain.operations.queue import GroupService
-from blizzard.hub.domain.operations.stop import StopService
-from blizzard.hub.store import schema as s
-from tests.support.scaffolding import HubHarness, build_hub, claim_route, hub_scoped, ingest
+from winter_fleet.hub.domain.chunk.errors import ChunkNotFound
+from winter_fleet.hub.domain.chunk.model import DependencyEdge
+from winter_fleet.hub.domain.chunk.ports.dependencies import IReadChunkDependenciesRepository
+from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
+from winter_fleet.hub.domain.chunk.ports.record import IReadChunkRecordRepository
+from winter_fleet.hub.domain.operations.complete import CompleteService
+from winter_fleet.hub.domain.operations.delete import DeleteService
+from winter_fleet.hub.domain.operations.queue import GroupService
+from winter_fleet.hub.domain.operations.stop import StopService
+from winter_fleet.hub.store import schema as s
 
 
 def _resolve(hub: HubHarness, chunk_id: str):

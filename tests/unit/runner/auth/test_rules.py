@@ -9,9 +9,9 @@ from typing import TypedDict, Unpack
 
 import pytest
 
-from blizzard.auth_core import Role
-from blizzard.runner.auth.session import IMPLICIT_SESSION, RunnerSession, resolve_human_session
-from blizzard.runner.auth.validate import (
+from winter_fleet.auth_core import Role
+from winter_fleet.runner.auth.session import IMPLICIT_SESSION, RunnerSession, resolve_human_session
+from winter_fleet.runner.auth.validate import (
     CLOCK_SKEW_LEEWAY_SECONDS,
     FederatedIdentity,
     FederationTokenError,

@@ -1,4 +1,4 @@
-"""``blizzard runner init`` chooses each version-chosen binding by running its binary's ``--version`` through the
+"""``winter-fleet runner init`` chooses each version-chosen binding by running its binary's ``--version`` through the
 invoker carrier's launcher, never one it builds for itself."""
 
 from __future__ import annotations
@@ -10,14 +10,14 @@ from typing import IO
 
 import click
 
-from blizzard.cli.collaborators import CliCollaborators
-from blizzard.runner.cli import runner as runner_group
-from blizzard.runner.cli.children import RunnerCliCollaborators
-from blizzard.runner.host_layout import HOST_CONFIG_FILENAME
-from blizzard.runner.process.child_env import ChildEnv
-from blizzard.runner.process.child_processes import ChildRun, ShellCommand
-from blizzard.runner.process.internal.subprocess_child_processes import SubprocessChildProcesses
 from tests.support.runner_init_fakes import FakeInitHub, init_runner
+from winter_fleet.cli.collaborators import CliCollaborators
+from winter_fleet.runner.cli import runner as runner_group
+from winter_fleet.runner.cli.children import RunnerCliCollaborators
+from winter_fleet.runner.host_layout import HOST_CONFIG_FILENAME
+from winter_fleet.runner.process.child_env import ChildEnv
+from winter_fleet.runner.process.child_processes import ChildRun, ShellCommand
+from winter_fleet.runner.process.internal.subprocess_child_processes import SubprocessChildProcesses
 
 
 class _RecordingChildren(SubprocessChildProcesses):

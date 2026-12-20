@@ -10,13 +10,13 @@ from typing import Any
 import pytest
 from pydantic import BaseModel
 
-from blizzard.foundation.declared_lever import DeclaredLever
-from blizzard.foundation.unrecognized import Unrecognized
-from blizzard.hub.api import runners as runners_api
-from blizzard.hub.domain.execution.fleet import FleetService
-from blizzard.hub.domain.runners.registration import IReadRunnerRegistry, RunnerDeclining
-from blizzard.wire.runner import RunnerRegistrationRequest
 from tests.support.scaffolding import HubHarness, build_hub, seed_runner
+from winter_fleet.foundation.declared_lever import DeclaredLever
+from winter_fleet.foundation.unrecognized import Unrecognized
+from winter_fleet.hub.api import runners as runners_api
+from winter_fleet.hub.domain.execution.fleet import FleetService
+from winter_fleet.hub.domain.runners.registration import IReadRunnerRegistry, RunnerDeclining
+from winter_fleet.wire.runner import RunnerRegistrationRequest
 
 _RUNNER = "runner-a"
 _RESET = datetime(2026, 10, 22, 14, tzinfo=UTC)

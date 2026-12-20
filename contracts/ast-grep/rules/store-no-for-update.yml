@@ -8,6 +8,6 @@ message: >-
   there. Lock the row with a no-op `UPDATE` as the transaction's first statement, then
   read (`bzh:store-exclusive-write`, blizzard-context:/architecture/system-shape/exclusive-writes.md).
 files:
-  - src/blizzard/hub/**
+  - src/winter_fleet/hub/**
 rule:
   pattern: $X.with_for_update($$$)

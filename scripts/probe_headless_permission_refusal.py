@@ -21,21 +21,21 @@ from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from blizzard.foundation.clock import SystemMonotonicClock
-from blizzard.foundation.node_steps import Executor, JudgedBy
-from blizzard.runner.environments.provider import AcquiredEnvironment
-from blizzard.runner.harness.adapter import WorkerPreamble
-from blizzard.runner.harness.autonomy import Autonomy
-from blizzard.runner.harness.claude_code.adapter import ClaudeCodeAdapter
-from blizzard.runner.harness.internal.process_launcher import ProcessLauncher
-from blizzard.runner.harness.internal.version_probe import VersionProbe
-from blizzard.runner.harness.opencode.adapter import OpenCodeAdapter
-from blizzard.runner.harness.opencode.permissions.permission_resolver import SubprocessOpenCodePermissionResolver
-from blizzard.runner.node_steps.envelope import Envelope, EnvelopeNode
-from blizzard.runner.process.child_env import AllowlistedEnv
-from blizzard.runner.process.internal.linux_process_probe import LinuxProcessProbe
-from blizzard.runner.process.internal.subprocess_child_processes import SubprocessChildProcesses
-from blizzard.wire.graph import SessionMode
+from winter_fleet.foundation.clock import SystemMonotonicClock
+from winter_fleet.foundation.node_steps import Executor, JudgedBy
+from winter_fleet.runner.environments.provider import AcquiredEnvironment
+from winter_fleet.runner.harness.adapter import WorkerPreamble
+from winter_fleet.runner.harness.autonomy import Autonomy
+from winter_fleet.runner.harness.claude_code.adapter import ClaudeCodeAdapter
+from winter_fleet.runner.harness.internal.process_launcher import ProcessLauncher
+from winter_fleet.runner.harness.internal.version_probe import VersionProbe
+from winter_fleet.runner.harness.opencode.adapter import OpenCodeAdapter
+from winter_fleet.runner.harness.opencode.permissions.permission_resolver import SubprocessOpenCodePermissionResolver
+from winter_fleet.runner.node_steps.envelope import Envelope, EnvelopeNode
+from winter_fleet.runner.process.child_env import AllowlistedEnv
+from winter_fleet.runner.process.internal.linux_process_probe import LinuxProcessProbe
+from winter_fleet.runner.process.internal.subprocess_child_processes import SubprocessChildProcesses
+from winter_fleet.wire.graph import SessionMode
 
 _TIMEOUT_SECONDS = 120
 _FINAL_TEXT = "probe-finished"

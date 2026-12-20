@@ -6,14 +6,14 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.hub.config import ConfigError, HubConfig
-from blizzard.hub.domain.config.repositories import IReadRepositoryRecordRepository
-from blizzard.hub.domain.config.work_sources import IReadWorkSourceRepository
-from blizzard.hub.domain.kernel.hub_source import RESERVED_HUB_SOURCE_NAME
-from blizzard.hub.secrets import ENV_SECRET_KEY
-from blizzard.hub.work_sources.source import IWorkSourceRegistry
 from tests.support.config_inputs import build_hosted_hub_app, hosted_engine, init_hub, load_hub_config, run_hub_verb
 from tests.support.scaffolding import tenant_adapter_of
+from winter_fleet.hub.config import ConfigError, HubConfig
+from winter_fleet.hub.domain.config.repositories import IReadRepositoryRecordRepository
+from winter_fleet.hub.domain.config.work_sources import IReadWorkSourceRepository
+from winter_fleet.hub.domain.kernel.hub_source import RESERVED_HUB_SOURCE_NAME
+from winter_fleet.hub.secrets import ENV_SECRET_KEY
+from winter_fleet.hub.work_sources.source import IWorkSourceRegistry
 
 _TOKEN_ENV = "BZ_WORK_SOURCE_TOKEN"
 _LEGACY_BLOCK = f"""
@@ -52,7 +52,7 @@ def test_legacy_keys_without_an_import_refuse_naming_the_import_command(
     with pytest.raises(ConfigError) as refused:
         _start(hub)
 
-    assert f"blizzard hub config import-legacy --dir {hub.root}" in str(refused.value)
+    assert f"winter-fleet hub config import-legacy --dir {hub.root}" in str(refused.value)
     assert _SECRET_VALUE not in str(refused.value)
 
 

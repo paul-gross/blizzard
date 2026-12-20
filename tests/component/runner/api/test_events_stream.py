@@ -17,12 +17,12 @@ from fastapi.responses import StreamingResponse
 from starlette.requests import Request
 from starlette.types import Message, Scope
 
-from blizzard.foundation.events.broker import EventBroker
-from blizzard.foundation.events.stream import DEFAULT_KEEPALIVE_SECONDS, Stream
-from blizzard.foundation.leases import LeaseClosureReason
-from blizzard.runner.api.events import RESERVED_COMMENT, events_stream
-from blizzard.runner.events.broker import EventBroker as RunnerEventBroker
 from tests.support.config_inputs import export_runner_app
+from winter_fleet.foundation.events.broker import EventBroker
+from winter_fleet.foundation.events.stream import DEFAULT_KEEPALIVE_SECONDS, Stream
+from winter_fleet.foundation.leases import LeaseClosureReason
+from winter_fleet.runner.api.events import RESERVED_COMMENT, events_stream
+from winter_fleet.runner.events.broker import EventBroker as RunnerEventBroker
 
 
 class _Resolver:
@@ -82,7 +82,7 @@ async def test_stream_endpoint_returns_an_sse_response() -> None:
 
 
 async def test_stream_endpoint_degrades_cleanly_with_no_broker() -> None:
-    """Every composer with no stream to feed (``blizzard runner
+    """Every composer with no stream to feed (``winter-fleet runner
     tick``, the host-free/export app) resolves no broker — the route
     still opens cleanly rather than 500ing."""
     response = await _stream(_request(None))
@@ -105,7 +105,7 @@ async def test_stream_endpoint_binds_the_default_keepalive_cadence(monkeypatch: 
 
         return _capturing_stream
 
-    monkeypatch.setattr("blizzard.runner.api.events.Stream", _capturing(Stream))
+    monkeypatch.setattr("winter_fleet.runner.api.events.Stream", _capturing(Stream))
     await _stream(_request(EventBroker()))
     assert bound["keepalive_seconds"] == DEFAULT_KEEPALIVE_SECONDS
 

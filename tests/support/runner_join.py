@@ -1,4 +1,4 @@
-"""Join a runner directory to a live hub the way an operator does — ``blizzard runner init <dir> --hub <url>``
+"""Join a runner directory to a live hub the way an operator does — ``winter-fleet runner init <dir> --hub <url>``
 in its own process, against a hub on ``auth.mode = "none"`` (or blizzard-mock's mirror of the add route) —
 and the environment every runner daemon a subprocess tier spawns starts under.
 
@@ -17,14 +17,16 @@ from pathlib import Path
 
 import httpx2
 
-from blizzard.foundation.runner_token_names import HUB_TOKEN_VARIABLE_PREFIX
-from blizzard.runner.config import ENV_HUB_URL
-from blizzard.runner.host_file import write_runner_id
-from blizzard.runner.host_layout import HostLayout
 from tests.support.config_inputs import init_host, load_host_config
 from tests.support.hub_tokens import opened_hub_token, seal_runner_token
+from winter_fleet.foundation.runner_token_names import HUB_TOKEN_VARIABLE_PREFIX
+from winter_fleet.runner.config import ENV_HUB_URL
+from winter_fleet.runner.host_file import write_runner_id
+from winter_fleet.runner.host_layout import HostLayout
 
-RUNNER_BIN = Path(sys.executable).parent / "blizzard-runner"
+RUNNER_COMMAND = (str(Path(sys.executable).parent / "winter-fleet"), "runner")
+#: The command that asks a running host: ``winter-fleet runner`` serves a stopped one only.
+LIVE_RUNNER_COMMAND = (str(Path(sys.executable).parent / "blizzard-runner"),)
 
 
 @dataclass(frozen=True)
@@ -82,9 +84,9 @@ def runner_spawn_env(
 def run_runner_init(
     runner_dir: Path, hub_url: str, *, allow_readd: bool = False, pin_hub: bool = True
 ) -> subprocess.CompletedProcess[str]:
-    """``blizzard runner init <runner_dir>`` against ``hub_url``; the completed process, refusals included.
+    """``winter-fleet runner init <runner_dir>`` against ``hub_url``; the completed process, refusals included.
     ``pin_hub=False`` leaves ``--hub`` off, so the hub comes from the directory's config or ``BZ_HUB_URL``."""
-    args = [str(RUNNER_BIN), "init", str(runner_dir)]
+    args = [*RUNNER_COMMAND, "init", str(runner_dir)]
     if pin_hub:
         args += ["--hub", hub_url]
     if allow_readd:

@@ -13,15 +13,15 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.foundation.clock import SystemMonotonicClock
-from blizzard.foundation.runner_token_names import hub_token_variable
-from blizzard.foundation.trace_export.settings import TracingSettings
-from blizzard.runner.config import RunnerConfig
-from blizzard.runner.harness.internal.version_probe import VersionProbe
-from blizzard.runner.process.child_env import AllowlistedEnv
-from blizzard.runner.process.child_processes import ChildLaunchError, ShellCommand, Stream
-from blizzard.runner.process.groups import group_exists, signal_group
-from blizzard.runner.process.internal.subprocess_child_processes import SubprocessChildProcesses
+from winter_fleet.foundation.clock import SystemMonotonicClock
+from winter_fleet.foundation.runner_token_names import hub_token_variable
+from winter_fleet.foundation.trace_export.settings import TracingSettings
+from winter_fleet.runner.config import RunnerConfig
+from winter_fleet.runner.harness.internal.version_probe import VersionProbe
+from winter_fleet.runner.process.child_env import AllowlistedEnv
+from winter_fleet.runner.process.child_processes import ChildLaunchError, ShellCommand, Stream
+from winter_fleet.runner.process.groups import group_exists, signal_group
+from winter_fleet.runner.process.internal.subprocess_child_processes import SubprocessChildProcesses
 
 _TOOL = AllowlistedEnv.of(()).tool()
 

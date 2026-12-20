@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from blizzard.foundation.flags import FlagRegistry
+from winter_fleet.foundation.flags import FlagRegistry
 
 _TOKEN = "tok"
 

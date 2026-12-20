@@ -1,7 +1,7 @@
 """A host directory's configuration, as a test reads and rewrites it.
 
-The runner tiers join a runner with ``blizzard runner init`` — which scaffolds ``blizzard-host.toml`` — then
-load that runner's :class:`~blizzard.runner.config.RunnerConfig`, replace the fields a scenario sets (its ports, its
+The runner tiers join a runner with ``winter-fleet runner init`` — which scaffolds ``blizzard-host.toml`` — then
+load that runner's :class:`~winter_fleet.runner.config.RunnerConfig`, replace the fields a scenario sets (its ports, its
 hub, its gates), and write the host file back so the daemon it spawns reads them."""
 
 from __future__ import annotations
@@ -12,8 +12,11 @@ from typing import Any
 
 import pytest
 
-from blizzard.foundation.config_keys import ConfigView
-from blizzard.runner.config import (
+from tests.support.config_inputs import STRICT, init_host, load_host_config
+from tests.support.hub_tokens import seal_runner_token
+from tests.support.runner_fakes import FIXTURE_RUNNER_ID
+from winter_fleet.foundation.config_keys import ConfigView
+from winter_fleet.runner.config import (
     SCAFFOLD_PROJECTS,
     Auth,
     HostWorkspace,
@@ -23,13 +26,10 @@ from blizzard.runner.config import (
     Transcripts,
     WorkerStdout,
 )
-from blizzard.runner.host_config import HostConfig, RunnerEntry, workspace_toml
-from blizzard.runner.host_file import append_workspace, write_runner_id
-from blizzard.runner.host_layout import HostLayout
-from blizzard.runner.subscriptions.subscription_sampler import PROVIDER_ANTHROPIC
-from tests.support.config_inputs import STRICT, init_host, load_host_config
-from tests.support.hub_tokens import seal_runner_token
-from tests.support.runner_fakes import FIXTURE_RUNNER_ID
+from winter_fleet.runner.host_config import HostConfig, RunnerEntry, workspace_toml
+from winter_fleet.runner.host_file import append_workspace, write_runner_id
+from winter_fleet.runner.host_layout import HostLayout
+from winter_fleet.runner.subscriptions.subscription_sampler import PROVIDER_ANTHROPIC
 
 #: The id of the runner a test host file declares.
 TEST_RUNNER_ID = "rn_host_test"

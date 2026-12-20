@@ -10,12 +10,12 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.foundation.secrets.internal.directory_keys import DirectoryKeyProvider
-from blizzard.foundation.secrets.internal.env_keys import EnvKeyProvider
-from blizzard.foundation.secrets.internal.key_material import generation_of
-from blizzard.foundation.secrets.key_variables import KeyVariables
-from blizzard.hub.config import ConfigError
-from blizzard.hub.secrets import ENV_SECRET_KEY, ENV_SECRET_KEY_PREVIOUS
+from winter_fleet.foundation.secrets.internal.directory_keys import DirectoryKeyProvider
+from winter_fleet.foundation.secrets.internal.env_keys import EnvKeyProvider
+from winter_fleet.foundation.secrets.internal.key_material import generation_of
+from winter_fleet.foundation.secrets.key_variables import KeyVariables
+from winter_fleet.hub.config import ConfigError
+from winter_fleet.hub.secrets import ENV_SECRET_KEY, ENV_SECRET_KEY_PREVIOUS
 
 _VARIABLES = KeyVariables(current=ENV_SECRET_KEY, previous=ENV_SECRET_KEY_PREVIOUS)
 _MATERIAL = bytes(range(32))
@@ -203,3 +203,7 @@ def test_a_meta_naming_no_current_generation_is_refused_as_configuration(tmp_pat
 
     with pytest.raises(ConfigError, match="does not name a current secret key generation"):
         provider.current()
+
+
+def test_a_keys_generation_id_is_the_one_every_released_hub_recorded() -> None:
+    assert generation_of(bytes(range(32))).key_id == "f8b50964562c29328228b6eb"

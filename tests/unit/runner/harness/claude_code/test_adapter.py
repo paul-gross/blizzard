@@ -21,16 +21,22 @@ from unittest.mock import Mock
 import pytest
 from structlog.testing import capture_logs
 
-from blizzard.foundation.artifacts import ArtifactKind
-from blizzard.runner.environments.provider import AcquiredEnvironment
-from blizzard.runner.harness.adapter import ResumeHandle, WorkerPreamble
-from blizzard.runner.harness.claude_code.adapter import ClaudeCodeAdapter
-from blizzard.runner.harness.internal.process_launcher import ProcessLauncher
-from blizzard.runner.harness.internal.version_probe import VersionProbe
-from blizzard.runner.harness.process_launch import LaunchedProcess
-from blizzard.runner.node_steps.envelope import Envelope, GraphArtifact
-from blizzard.runner.process.child_env import AllowlistedEnv, ChildEnv
-from blizzard.runner.process.child_processes import (
+from tests.support import transcript_fixtures
+from tests.support.child_launch import CHILDREN, tool_env, version_probe
+from tests.support.claude_code_adapter import SENTINEL_UNLISTED_VAR as _SENTINEL_UNLISTED_VAR
+from tests.support.claude_code_adapter import adapter as _adapter
+from tests.support.runner_fakes import FakeProbe, make_envelope
+from tests.support.suite_plugin import DAEMON_ENV
+from winter_fleet.foundation.artifacts import ArtifactKind
+from winter_fleet.runner.environments.provider import AcquiredEnvironment
+from winter_fleet.runner.harness.adapter import ResumeHandle, WorkerPreamble
+from winter_fleet.runner.harness.claude_code.adapter import ClaudeCodeAdapter
+from winter_fleet.runner.harness.internal.process_launcher import ProcessLauncher
+from winter_fleet.runner.harness.internal.version_probe import VersionProbe
+from winter_fleet.runner.harness.process_launch import LaunchedProcess
+from winter_fleet.runner.node_steps.envelope import Envelope, GraphArtifact
+from winter_fleet.runner.process.child_env import AllowlistedEnv, ChildEnv
+from winter_fleet.runner.process.child_processes import (
     ChildRun,
     IPtyChild,
     ISpawnedChild,
@@ -38,12 +44,6 @@ from blizzard.runner.process.child_processes import (
     Stream,
     StreamTarget,
 )
-from tests.support import transcript_fixtures
-from tests.support.child_launch import CHILDREN, tool_env, version_probe
-from tests.support.claude_code_adapter import SENTINEL_UNLISTED_VAR as _SENTINEL_UNLISTED_VAR
-from tests.support.claude_code_adapter import adapter as _adapter
-from tests.support.runner_fakes import FakeProbe, make_envelope
-from tests.support.suite_plugin import DAEMON_ENV
 
 _JSON_PASS = '{"type":"result","subtype":"success","is_error":false,"result":"Looks good. <Choice>pass</Choice>","session_id":"s1"}'
 

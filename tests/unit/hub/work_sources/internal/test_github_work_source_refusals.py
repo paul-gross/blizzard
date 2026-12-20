@@ -9,17 +9,17 @@ from datetime import UTC, datetime, timedelta
 import httpx2
 import pytest
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.hub.domain.chunk.model import WorkRef
-from blizzard.hub.domain.chunk.ports.work_sources import WorkAnnotateError
-from blizzard.hub.domain.chunk.status_marker import WorkStatusMarker
-from blizzard.hub.domain.config.forges import DEFAULT_RATE_RESERVE
-from blizzard.hub.domain.kernel.forge_refusals import AuthRefusal, ForgeDiagnostic
-from blizzard.hub.forge.budget import ForgeBudgets
-from blizzard.hub.forge.rates import rate_dialect
-from blizzard.hub.forge.refusals import refusal_reader
-from blizzard.hub.work_sources.internal.github_work_source import GitHubWorkSource
-from blizzard.hub.work_sources.source import WorkSourceAuthRefused, WorkSourceError
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.hub.domain.chunk.model import WorkRef
+from winter_fleet.hub.domain.chunk.ports.work_sources import WorkAnnotateError
+from winter_fleet.hub.domain.chunk.status_marker import WorkStatusMarker
+from winter_fleet.hub.domain.config.forges import DEFAULT_RATE_RESERVE
+from winter_fleet.hub.domain.kernel.forge_refusals import AuthRefusal, ForgeDiagnostic
+from winter_fleet.hub.forge.budget import ForgeBudgets
+from winter_fleet.hub.forge.rates import rate_dialect
+from winter_fleet.hub.forge.refusals import refusal_reader
+from winter_fleet.hub.work_sources.internal.github_work_source import GitHubWorkSource
+from winter_fleet.hub.work_sources.source import WorkSourceAuthRefused, WorkSourceError
 
 _NOW = datetime(2026, 10, 1, 12, tzinfo=UTC)
 _FORGE = "frg_example"

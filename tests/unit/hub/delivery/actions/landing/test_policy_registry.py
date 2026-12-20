@@ -1,11 +1,11 @@
 """The implementation registry names every landing policy exactly once."""
 
-from blizzard.foundation.landing_policy import LandingPolicy
-from blizzard.hub.delivery.actions.landing.fast_forward import FastForward
-from blizzard.hub.delivery.actions.landing.merge_on_checks import MergeOnChecks
-from blizzard.hub.delivery.actions.landing.park import Park
-from blizzard.hub.delivery.actions.landing.policy import POLICIES, WATCHERS
-from blizzard.hub.domain.config.landing_policies import POLICY_FACTS
+from winter_fleet.foundation.landing_policy import LandingPolicy
+from winter_fleet.hub.delivery.actions.landing.fast_forward import FastForward
+from winter_fleet.hub.delivery.actions.landing.merge_on_checks import MergeOnChecks
+from winter_fleet.hub.delivery.actions.landing.park import Park
+from winter_fleet.hub.delivery.actions.landing.policy import POLICIES, WATCHERS
+from winter_fleet.hub.domain.config.landing_policies import POLICY_FACTS
 
 
 def test_every_policy_names_its_implementation() -> None:

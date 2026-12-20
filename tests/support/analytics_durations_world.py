@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from blizzard.auth_core import Role
 from tests.support.hub_request_auth import cookie
 from tests.support.scaffolding import (
     FakeWorkSource,
@@ -15,6 +14,7 @@ from tests.support.scaffolding import (
     seed_session,
     seed_user,
 )
+from winter_fleet.auth_core import Role
 
 #: Named to match the packaged default graph's own name, so `POST /api/chunks` mints
 #: onto *this* graph — `DefaultGraphService.ensure_default` is idempotent by name.

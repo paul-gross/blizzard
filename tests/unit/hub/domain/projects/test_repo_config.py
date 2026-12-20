@@ -5,9 +5,9 @@ from __future__ import annotations
 
 from datetime import timedelta
 
-from blizzard.hub.domain.projects.repo_config import chunk_repository_targets
-from blizzard.hub.domain.projects.targets import BranchTarget, TargetChunk
 from tests.support.repo_configs import AT, PROJECT, config, link, repository
+from winter_fleet.hub.domain.projects.repo_config import chunk_repository_targets
+from winter_fleet.hub.domain.projects.targets import BranchTarget, TargetChunk
 
 _WIDGET = repository("widget")
 _RETIRED = repository("gadget", retired_at=AT + timedelta(days=1))

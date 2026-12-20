@@ -30,9 +30,9 @@ from pathlib import Path
 from typing import TypedDict, TypeVar
 from unittest.mock import patch
 
-from blizzard.runner.harness.internal.bundle_publisher import published_snapshot
-from blizzard.runner.harness.wiring import first_bindings, publish_harness_bundle
-from blizzard.runner.host_config import HostConfig
+from winter_fleet.runner.harness.internal.bundle_publisher import published_snapshot
+from winter_fleet.runner.harness.wiring import first_bindings, publish_harness_bundle
+from winter_fleet.runner.host_config import HostConfig
 
 
 class Chunk(TypedDict):
@@ -230,7 +230,7 @@ def _runtime(root: Path, scratch: Path, env: dict[str, str], proxy_url: str) -> 
     config = root / "blizzard-host.toml"
     config.write_text(scaffold.to_toml())
     subprocess.run(
-        ["uv", "run", "blizzard", "runner", "init", str(root), "--hub", env["BZ_HUB_URL"]],
+        ["uv", "run", "winter-fleet", "runner", "init", str(root), "--hub", env["BZ_HUB_URL"]],
         env=env,
         check=True,
         capture_output=True,
@@ -306,7 +306,7 @@ def main() -> None:
         bundle_dir = _runtime(root, scratch, env, proxy_url)
         with log.open("wb") as output:
             process = subprocess.Popen(
-                ["uv", "run", "blizzard", "runner", "host", "--dir", str(root), "--port", str(args.port)],
+                ["uv", "run", "winter-fleet", "runner", "host", "--dir", str(root), "--port", str(args.port)],
                 env=env,
                 stdout=output,
                 stderr=subprocess.STDOUT,
@@ -328,7 +328,7 @@ def main() -> None:
         ]
         runner = f"{base}/runners/{served['runner_id']}"
         bundle_status = subprocess.run(
-            ["uv", "run", "blizzard", "runner", "harness", "status", "--dir", str(root)],
+            ["uv", "run", "winter-fleet", "runner", "harness", "status", "--dir", str(root)],
             env=env,
             text=True,
             capture_output=True,

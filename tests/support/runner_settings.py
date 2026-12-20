@@ -2,8 +2,8 @@
 
 from collections.abc import Mapping
 
-from blizzard.runner.settings.ports import SettingsChange, SettingsSnapshot
-from blizzard.runner.transactions import RunnerReadTransaction
+from winter_fleet.runner.settings.ports import SettingsChange, SettingsSnapshot
+from winter_fleet.runner.transactions import RunnerReadTransaction
 
 
 class SnapshotSettingsStore:

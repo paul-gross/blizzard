@@ -7,12 +7,12 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.runner.harness.opencode_v2.price_catalog import (
+from tests.support.opencode2_store import CATALOG_FIXTURES, seed_store
+from winter_fleet.runner.harness.opencode_v2.price_catalog import (
     SqliteOpenCodeTwoPriceCatalog,
     resolve_catalog_store_path,
 )
-from blizzard.runner.harness.opencode_v2.shapes import Tokens
-from tests.support.opencode2_store import CATALOG_FIXTURES, seed_store
+from winter_fleet.runner.harness.opencode_v2.shapes import Tokens
 
 
 @pytest.fixture

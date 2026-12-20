@@ -15,13 +15,13 @@ from pathlib import Path
 
 import httpx2
 
-from blizzard.foundation.clock import SystemMonotonicClock
-from blizzard.runner.harness.opencode_v2.client import ServiceRequestError
-from blizzard.runner.harness.opencode_v2.driver import DriverCore
-from blizzard.runner.harness.opencode_v2.registration import ServiceRegistration, read_registration
-from blizzard.runner.harness.opencode_v2.transport import UrllibServiceTransport
 from tests.crash.support import ENV_HARNESS_FENCE, REPO, REPO_NAME, land_node
 from tests.support.fleet_world import BUILD_BRANCH
+from winter_fleet.foundation.clock import SystemMonotonicClock
+from winter_fleet.runner.harness.opencode_v2.client import ServiceRequestError
+from winter_fleet.runner.harness.opencode_v2.driver import DriverCore
+from winter_fleet.runner.harness.opencode_v2.registration import ServiceRegistration, read_registration
+from winter_fleet.runner.harness.opencode_v2.transport import UrllibServiceTransport
 
 #: The graph-level named session an OpenCode 2 ``build`` (and ``review``) node resumes, constrained to ``opencode``.
 OPENCODE2_SESSION_NAME = "crash-sweep-opencode2"

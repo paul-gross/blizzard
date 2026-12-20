@@ -1,7 +1,7 @@
 """``GET /api/fleet/chunks/{chunk_id}/garden/proposals`` — the worker-scoped fleet read
 of a routine's garden-proposal docket, filtered by a ``state`` selector (``open`` by
 default, plus ``closed`` and ``all``) (component tier). Derives the routine from the
-chunk's own ``RunContext``, reuses ``src/blizzard/hub/api/garden_proposals.py``'s own ``garden_proposal_view``, and
+chunk's own ``RunContext``, reuses ``src/winter_fleet/hub/api/garden_proposals.py``'s own ``garden_proposal_view``, and
 refuses — rather than answering an empty bucket — an unknown chunk or one with no run
 context. No scope column exists here, so unlike findings there is no scope case."""
 
@@ -12,13 +12,6 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.foundation.garden_proposals import GardenProposalOrigin
-from blizzard.hub.domain.chunk.model import WorkItemAuthor
-from blizzard.hub.domain.garden.run_context import RunContext
-from blizzard.hub.store.internal.finding_store import FindingStore
-from blizzard.hub.store.internal.garden_proposal_closure_store import GardenProposalClosureStore
-from blizzard.hub.store.internal.garden_proposal_store import GardenProposalStore
-from blizzard.hub.store.internal.run_context_store import RunContextStore
 from tests.support.garden_proposal_units import proposal_unit
 from tests.support.scaffolding import (
     HubHarness,
@@ -28,6 +21,13 @@ from tests.support.scaffolding import (
     seed_scope,
     seed_work_item,
 )
+from winter_fleet.foundation.garden_proposals import GardenProposalOrigin
+from winter_fleet.hub.domain.chunk.model import WorkItemAuthor
+from winter_fleet.hub.domain.garden.run_context import RunContext
+from winter_fleet.hub.store.internal.finding_store import FindingStore
+from winter_fleet.hub.store.internal.garden_proposal_closure_store import GardenProposalClosureStore
+from winter_fleet.hub.store.internal.garden_proposal_store import GardenProposalStore
+from winter_fleet.hub.store.internal.run_context_store import RunContextStore
 
 _NOW = datetime(2026, 9, 2, 12, 0, 0, tzinfo=UTC)
 _ROUTINE = "nightly"

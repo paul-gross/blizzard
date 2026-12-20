@@ -7,7 +7,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from blizzard.runner.transcripts.invocation_boundaries import (
+from winter_fleet.runner.transcripts.invocation_boundaries import (
     BOUNDARY_TRANSITIONS,
     BoundaryTransition,
     InvocationBoundary,

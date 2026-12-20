@@ -8,14 +8,14 @@ message: >-
   consumer that takes one reads services through it (bzh:dependency-injection). Declare the narrow capability the code
   reads as its own parameter or field instead.
 files:
-  - src/blizzard/**/*.py
+  - src/winter_fleet/**/*.py
 ignores:
-  - src/blizzard/runner/composition.py
-  - src/blizzard/runner/host_root.py
-  - src/blizzard/runner/hosting/ports.py
-  - src/blizzard/runner/hosting/reconcile.py
-  - src/blizzard/runner/app.py
-  - src/blizzard/runner/cli/runtime.py
+  - src/winter_fleet/runner/composition.py
+  - src/winter_fleet/runner/host_root.py
+  - src/winter_fleet/runner/hosting/ports.py
+  - src/winter_fleet/runner/hosting/reconcile.py
+  - src/winter_fleet/runner/app.py
+  - src/winter_fleet/runner/cli/runtime.py
 utils:
   names-owner:
     any:

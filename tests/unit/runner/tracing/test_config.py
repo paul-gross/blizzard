@@ -9,12 +9,12 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.foundation.toml_emit import toml_literal
-from blizzard.foundation.trace_export.config import TracingConfig
-from blizzard.runner import config as runner_config
-from blizzard.runner.host_config import HostConfig, HostConfigError
-from blizzard.runner.tracing.config import RESERVED_SERVICE_NAMES, RunnerTracingConfig
 from tests.support.config_inputs import load_host_config
+from winter_fleet.foundation.toml_emit import toml_literal
+from winter_fleet.foundation.trace_export.config import TracingConfig
+from winter_fleet.runner import config as runner_config
+from winter_fleet.runner.host_config import HostConfig, HostConfigError
+from winter_fleet.runner.tracing.config import RESERVED_SERVICE_NAMES, RunnerTracingConfig
 
 pytestmark = pytest.mark.usefixtures("clean_seeds")
 
@@ -100,9 +100,9 @@ def test_worker_program_services_refuses_a_non_table(tmp_path: Path) -> None:
 
 
 def test_reserved_service_names_cover_each_daemons_own_name() -> None:
-    from blizzard.hub.domain.observability.tracing.attributes import CHUNK_SERVICE_NAME as CHUNK
-    from blizzard.hub.domain.observability.tracing.attributes import DEFAULT_SERVICE_NAME as HUB
-    from blizzard.runner.tracing.attributes import DEFAULT_SERVICE_NAME as RUNNER
+    from winter_fleet.hub.domain.observability.tracing.attributes import CHUNK_SERVICE_NAME as CHUNK
+    from winter_fleet.hub.domain.observability.tracing.attributes import DEFAULT_SERVICE_NAME as HUB
+    from winter_fleet.runner.tracing.attributes import DEFAULT_SERVICE_NAME as RUNNER
 
     assert {HUB, RUNNER, CHUNK} <= RESERVED_SERVICE_NAMES
 

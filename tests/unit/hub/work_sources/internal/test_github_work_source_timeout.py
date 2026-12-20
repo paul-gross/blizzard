@@ -6,11 +6,11 @@ from functools import partial
 
 import httpx2
 
-from blizzard.hub.domain.chunk.model import WorkRef
-from blizzard.hub.domain.config.work_sources import DEFAULT_WORK_SOURCE_TIMEOUT_SECONDS
-from blizzard.hub.work_sources.internal.client import WorkSourceClient
-from blizzard.hub.work_sources.internal.github_work_source import GitHubWorkSource
-from blizzard.hub.work_sources.source import WorkSourceError
+from winter_fleet.hub.domain.chunk.model import WorkRef
+from winter_fleet.hub.domain.config.work_sources import DEFAULT_WORK_SOURCE_TIMEOUT_SECONDS
+from winter_fleet.hub.work_sources.internal.client import WorkSourceClient
+from winter_fleet.hub.work_sources.internal.github_work_source import GitHubWorkSource
+from winter_fleet.hub.work_sources.source import WorkSourceError
 
 _POINTER = WorkRef(source="widget", ref="12")
 #: How long the forge takes to answer, in seconds.

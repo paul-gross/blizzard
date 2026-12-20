@@ -12,17 +12,17 @@ from typing import cast
 import pytest
 from fastapi import FastAPI
 
-from blizzard.foundation.registry.interface import Lifetime, Registry, ServiceAbsent, port
-from blizzard.foundation.registry.internal.recording import Kind, RecordingRegistry
-from blizzard.foundation.registry.internal.translation import HOST_LIFETIMES, build_container
-from blizzard.foundation.registry.scopes import OwnedChild, ScopeValues, open_child, supply
-from blizzard.runner.config import RunnerConfig
-from blizzard.runner.host_config import BuiltRunner
 from exemplar.runner import host_root
 from exemplar.runner.api import disk as disk_api
 from exemplar.runner.disk import wiring as disk
 from exemplar.runner.disk.reading import HostDiskReader
 from tests.support.route_resolution import RouteDependency, route_dependencies, unanswered_host_free_dependencies
+from winter_fleet.foundation.registry.interface import Lifetime, Registry, ServiceAbsent, port
+from winter_fleet.foundation.registry.internal.recording import Kind, RecordingRegistry
+from winter_fleet.foundation.registry.internal.translation import HOST_LIFETIMES, build_container
+from winter_fleet.foundation.registry.scopes import OwnedChild, ScopeValues, open_child, supply
+from winter_fleet.runner.config import RunnerConfig
+from winter_fleet.runner.host_config import BuiltRunner
 
 
 def _contexts(registry: RecordingRegistry) -> ScopeValues:

@@ -16,7 +16,7 @@ function templatesDir(): string {
 }
 
 /**
- * A hub directory `blizzard-hub init` wrote, built once per run with an empty profile and returned as the template
+ * A hub directory `winter-fleet hub init` wrote, built once per run with an empty profile and returned as the template
  * directory (the one holding `hub/`). Every stack restores it instead of running `init` again.
  */
 export async function hubTemplate(): Promise<string> {
@@ -26,7 +26,7 @@ export async function hubTemplate(): Promise<string> {
 }
 
 /**
- * The runner store `blizzard-runner init` migrates before it reaches the hub, built once per run against an address
+ * The runner store `winter-fleet runner init` migrates before it reaches the hub, built once per run against an address
  * nothing answers on (so `init` exits non-zero by design, after the migration), and returned as the path of its
  * `data/host.db`. It holds no identity: the file is the schema alone.
  */
@@ -38,7 +38,7 @@ export async function runnerStoreTemplate(): Promise<string> {
 }
 
 async function buildRunnerStore(root: string): Promise<void> {
-  const binary = requireBinary(binDir(), 'blizzard-runner');
+  const binary = requireBinary(binDir(), 'winter-fleet');
   const home = path.join(root, 'home');
   fs.mkdirSync(home, { recursive: true });
   const env = daemonEnv({ HOME: home, XDG_DATA_HOME: path.join(home, '.local', 'share'), XDG_CACHE_HOME: path.join(home, '.cache') }, path.join(home, '.config'));
@@ -49,13 +49,13 @@ async function buildRunnerStore(root: string): Promise<void> {
   }
   const dir = path.join(root, 'h');
   try {
-    await run(binary, ['init', dir, '--hub', 'http://127.0.0.1:9'], { env, cwd: root });
+    await run(binary, ['runner', 'init', dir, '--hub', 'http://127.0.0.1:9'], { env, cwd: root });
   } catch {
     // Expected: the hub is unreachable, and `init` exits non-zero after it migrated the store.
   }
   const store = path.join(dir, RUNNER_STORE);
-  if (!fs.existsSync(store)) throw new Error(`blizzard-runner init left no ${store}; the runner store template cannot be built`);
+  if (!fs.existsSync(store)) throw new Error(`winter-fleet runner init left no ${store}; the runner store template cannot be built`);
   for (const sidecar of ['-wal', '-shm']) {
-    if (fs.existsSync(`${store}${sidecar}`)) throw new Error(`blizzard-runner init left ${store}${sidecar} beside the store; the template would not be self-contained`);
+    if (fs.existsSync(`${store}${sidecar}`)) throw new Error(`winter-fleet runner init left ${store}${sidecar} beside the store; the template would not be self-contained`);
   }
 }

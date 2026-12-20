@@ -1,4 +1,4 @@
-"""``blizzard.foundation.operator_sessions.internal.session_file`` — the CLI's local
+"""``winter_fleet.foundation.operator_sessions.internal.session_file`` — the CLI's local
 session-token file (unit tier).
 
 Pins the two acceptance-criteria facts directly: the file (and its parent directory)
@@ -12,7 +12,7 @@ import stat
 
 import pytest
 
-from blizzard.foundation.operator_sessions.internal.session_file import SessionFile
+from winter_fleet.foundation.operator_sessions.internal.session_file import SessionFile
 
 
 def test_load_session_is_none_when_nothing_stored() -> None:

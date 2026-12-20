@@ -10,9 +10,9 @@ from typing import Any
 
 import pytest
 
-from blizzard.foundation.store import batching as batching_module
-from blizzard.hub.domain.config.credentials import CredentialSlug, IReadCredentialRepository
 from tests.support.scaffolding import HubHarness, build_hub, capture_statements, count_queries
+from winter_fleet.foundation.store import batching as batching_module
+from winter_fleet.hub.domain.config.credentials import CredentialSlug, IReadCredentialRepository
 
 _FORGE = {"slug": "enterprise", "name": "enterprise", "kind": "github", "api_base": "https://api.enterprise.test"}
 _N = 4

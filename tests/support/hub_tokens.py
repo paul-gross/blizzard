@@ -8,13 +8,13 @@ from collections.abc import Generator, Mapping
 from contextlib import contextmanager
 from pathlib import Path
 
-from blizzard.foundation.clock import SystemClock
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.runner.cli.host_command_root import host_command_root
-from blizzard.runner.host_config import BuiltRunner, HostConfig
-from blizzard.runner.hosting.model import HaltedRunner
-from blizzard.runner.hub.sealed_tokens import FIRST_REVISION, HubTokens, StoredToken
-from blizzard.runner.store.schema import runner_hub_tokens
+from winter_fleet.foundation.clock import SystemClock
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.runner.cli.host_command_root import host_command_root
+from winter_fleet.runner.host_config import BuiltRunner, HostConfig
+from winter_fleet.runner.hosting.model import HaltedRunner
+from winter_fleet.runner.hub.sealed_tokens import FIRST_REVISION, HubTokens, StoredToken
+from winter_fleet.runner.store.schema import runner_hub_tokens
 
 
 @contextmanager
@@ -47,7 +47,7 @@ def seal_runner_token(
     root: Path, db_url: str, runner_id: str, token: str, *, environ: Mapping[str, str] | None = None
 ) -> None:
     """Seal ``token`` as runner ``runner_id``'s hub token in the host at ``root``'s migrated store ``db_url``, at its
-    next revision, as `blizzard runner token set` does; the host's key is minted when it holds none."""
+    next revision, as `winter-fleet runner token set` does; the host's key is minted when it holds none."""
     with host_hub_tokens(root, db_url, environ=environ) as tokens:
         tokens.replace(runner_id, token, verdict=None)
 

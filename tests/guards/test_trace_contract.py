@@ -13,13 +13,17 @@ from typing import Any, cast
 
 import pytest
 
-from blizzard.foundation import cli_spans
-from blizzard.foundation import trace_attributes as shared
-from blizzard.foundation.node_steps import Executor
-from blizzard.foundation.platform_tracing import attributes as platform_attr
-from blizzard.foundation.platform_tracing.semconv import DATABASE_SEMCONV_VERSION, HTTP_SEMCONV_VERSION
-from blizzard.foundation.span_clock import Clock
-from blizzard.foundation.trace_ids import (
+from tests.support import runner_trace_fixtures as rfx
+from tests.support import trace_fixtures as fx
+from tests.support.repo_files import repo_root
+from tests.support.trace_contract import PARAMETERIZED_NAMES, dictionary, otlp_type, required_by_role, role_of_name
+from winter_fleet.foundation import cli_spans
+from winter_fleet.foundation import trace_attributes as shared
+from winter_fleet.foundation.node_steps import Executor
+from winter_fleet.foundation.platform_tracing import attributes as platform_attr
+from winter_fleet.foundation.platform_tracing.semconv import DATABASE_SEMCONV_VERSION, HTTP_SEMCONV_VERSION
+from winter_fleet.foundation.span_clock import Clock
+from winter_fleet.foundation.trace_ids import (
     ChunkRole,
     DerivedContext,
     RunnerSpanRole,
@@ -33,19 +37,19 @@ from blizzard.foundation.trace_ids import (
     span_id,
     trace_id,
 )
-from blizzard.foundation.trace_spans import FinishedSpan, SpanEvent, SpanLink
-from blizzard.hub.domain.chunk.model import UsageFact
-from blizzard.hub.domain.observability.tracing import attributes as attr
-from blizzard.hub.domain.observability.tracing import platform as hub_platform
-from blizzard.hub.domain.observability.tracing.assembly import assemble_step
-from blizzard.hub.domain.observability.tracing.chunk_spans import (
+from winter_fleet.foundation.trace_spans import FinishedSpan, SpanEvent, SpanLink
+from winter_fleet.hub.domain.chunk.model import UsageFact
+from winter_fleet.hub.domain.observability.tracing import attributes as attr
+from winter_fleet.hub.domain.observability.tracing import platform as hub_platform
+from winter_fleet.hub.domain.observability.tracing.assembly import assemble_step
+from winter_fleet.hub.domain.observability.tracing.chunk_spans import (
     assemble_completion,
     assemble_lifetime,
     assemble_work,
     chunk_end,
     completion_instant,
 )
-from blizzard.hub.domain.observability.tracing.facts import (
+from winter_fleet.hub.domain.observability.tracing.facts import (
     StepFacts,
     TracedBounce,
     TracedChunkCompletion,
@@ -66,16 +70,12 @@ from blizzard.hub.domain.observability.tracing.facts import (
     TracedRouteCreation,
     TracedRouteRelease,
 )
-from blizzard.hub.domain.observability.tracing.steps import LinkReason, PrecededBy, StepOutcome, identify_steps
-from blizzard.runner.tracing import attributes as runner_attr
-from blizzard.runner.tracing import platform as runner_platform
-from blizzard.runner.tracing.assembly import assemble_lease
-from blizzard.runner.tracing.facts import LeaseTraceFacts
-from blizzard.runner.tracing.receiver import CLI_ATTRIBUTES
-from tests.support import runner_trace_fixtures as rfx
-from tests.support import trace_fixtures as fx
-from tests.support.repo_files import repo_root
-from tests.support.trace_contract import PARAMETERIZED_NAMES, dictionary, otlp_type, required_by_role, role_of_name
+from winter_fleet.hub.domain.observability.tracing.steps import LinkReason, PrecededBy, StepOutcome, identify_steps
+from winter_fleet.runner.tracing import attributes as runner_attr
+from winter_fleet.runner.tracing import platform as runner_platform
+from winter_fleet.runner.tracing.assembly import assemble_lease
+from winter_fleet.runner.tracing.facts import LeaseTraceFacts
+from winter_fleet.runner.tracing.receiver import CLI_ATTRIBUTES
 
 _ROOT = repo_root()
 _CONTRACT_DIR = _ROOT / "contracts" / "traces"

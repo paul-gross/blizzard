@@ -17,41 +17,6 @@ from typing import Any
 import pytest
 from structlog.testing import capture_logs
 
-from blizzard.foundation.chunk_status import ChunkStatus
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.fact_kinds import (
-    ANSWER_DELIVERED,
-    ESCALATION_RECORDED,
-    LEASE_MINTED,
-    RUNNER_LOCALLY_PAUSED,
-    RUNNER_LOCALLY_RESUMED,
-)
-from blizzard.foundation.instants import iso_utc
-from blizzard.foundation.node_steps import ApplyOutcome
-from blizzard.runner.harness.adapter import WorkerHandle
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.harness.usage import UsageLimit
-from blizzard.runner.hub.client import (
-    HubClientError,
-    HubQuestion,
-    PausedDenial,
-    QueueEntry,
-    RouteClaimOutcome,
-    TerminalDenial,
-)
-from blizzard.runner.leases.model import NewLease
-from blizzard.runner.lifecycle.dormant import DormantSession
-from blizzard.runner.lifecycle.resume_intents import ResumeIntents
-from blizzard.runner.lifecycle.usage_limit import mark_and_park_worker
-from blizzard.runner.loop.context import LoopConfig, LoopContext, ResolvedSubscription
-from blizzard.runner.loop.steps import Advance, Fill, Pull, Reap, Resume, SpendCeiling
-from blizzard.runner.loop.tick import tick
-from blizzard.runner.node_steps.chunk_state import ChunkPause, ChunkState
-from blizzard.runner.node_steps.submissions import ApplyReply
-from blizzard.runner.throttle.pause import LocalBrake, PauseService
-from blizzard.runner.throttle.usage_limits import FloorClear
-from blizzard.runner.transactions import RunnerReadTransaction
 from tests.support.liveness_cutoffs import HUNG_AFTER
 from tests.support.paused import (
     _CHOICES,  # pyright: ignore[reportPrivateUsage]
@@ -82,6 +47,41 @@ from tests.support.runner_fakes import (
 from tests.support.runner_mint import new_mint
 from tests.support.runner_units import pause_service_over
 from tests.support.takeover_unit import record_ask_in_unit
+from winter_fleet.foundation.chunk_status import ChunkStatus
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.fact_kinds import (
+    ANSWER_DELIVERED,
+    ESCALATION_RECORDED,
+    LEASE_MINTED,
+    RUNNER_LOCALLY_PAUSED,
+    RUNNER_LOCALLY_RESUMED,
+)
+from winter_fleet.foundation.instants import iso_utc
+from winter_fleet.foundation.node_steps import ApplyOutcome
+from winter_fleet.runner.harness.adapter import WorkerHandle
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.harness.usage import UsageLimit
+from winter_fleet.runner.hub.client import (
+    HubClientError,
+    HubQuestion,
+    PausedDenial,
+    QueueEntry,
+    RouteClaimOutcome,
+    TerminalDenial,
+)
+from winter_fleet.runner.leases.model import NewLease
+from winter_fleet.runner.lifecycle.dormant import DormantSession
+from winter_fleet.runner.lifecycle.resume_intents import ResumeIntents
+from winter_fleet.runner.lifecycle.usage_limit import mark_and_park_worker
+from winter_fleet.runner.loop.context import LoopConfig, LoopContext, ResolvedSubscription
+from winter_fleet.runner.loop.steps import Advance, Fill, Pull, Reap, Resume, SpendCeiling
+from winter_fleet.runner.loop.tick import tick
+from winter_fleet.runner.node_steps.chunk_state import ChunkPause, ChunkState
+from winter_fleet.runner.node_steps.submissions import ApplyReply
+from winter_fleet.runner.throttle.pause import LocalBrake, PauseService
+from winter_fleet.runner.throttle.usage_limits import FloorClear
+from winter_fleet.runner.transactions import RunnerReadTransaction
 
 
 class _BlipOnceHub(FakeHub):

@@ -5,8 +5,8 @@ from __future__ import annotations
 import click
 import pytest
 
-from blizzard.hub.cli.command import FleetCommand
-from blizzard.hub.cli.context import CliContext
+from winter_fleet.hub.cli.command import FleetCommand
+from winter_fleet.hub.cli.context import CliContext
 
 
 @pytest.mark.parametrize("name", ["project", "tenant"])

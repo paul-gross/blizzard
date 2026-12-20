@@ -14,15 +14,17 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.runner.lifecycle.takeover import TakeoverCommand
 from tests.support.client_commands import command_trees, incomplete, invocation_offenders
 from tests.support.repo_files import repo_root
+from winter_fleet.runner.lifecycle.takeover import TakeoverCommand
 
-_SERVICES = repo_root() / "src" / "blizzard"
+_SERVICES = repo_root() / "src" / "winter_fleet"
 _WEB = repo_root() / "web" / "projects"
 
 #: A command as a message quotes it: up to the quote, backtick, tag or line that ends it.
-_QUOTED_COMMAND = re.compile(r"(?:winter|blizzard) (?:hub|runner) (?!event stream)[a-z](?:<[\w |-]+>|[^`\"'\n<;,.()])*")
+_QUOTED_COMMAND = re.compile(
+    r"(?:winter-fleet|winter|blizzard) (?:hub|runner) (?!event stream)[a-z](?:<[\w |-]+>|[^`\"'\n<;,.()])*"
+)
 #: A comment in a web source, which no reader sees.
 _WEB_COMMENT = re.compile(r"/\*.*?\*/|<!--.*?-->|^\s*//[^\n]*", re.DOTALL | re.MULTILINE)
 #: A value a TypeScript template or an Angular binding fills in.
@@ -161,9 +163,9 @@ def test_an_unknown_option_after_a_placeholder_is_an_offender() -> None:
 @pytest.mark.parametrize(
     ("source", "expected"),
     [
-        ("src/blizzard/hub/delivery/actions/forge_auth.py", "winter hub credential check <value> --repo <value>"),
-        ("src/blizzard/runner/cli/runtime.py", "winter hub runner reinstate <value>"),
-        ("src/blizzard/runner/lifecycle/takeover.py", "winter runner takeover"),
+        ("src/winter_fleet/hub/delivery/actions/forge_auth.py", "winter hub credential check <value> --repo <value>"),
+        ("src/winter_fleet/runner/cli/runtime.py", "winter hub runner reinstate <value>"),
+        ("src/winter_fleet/runner/lifecycle/takeover.py", "winter runner takeover"),
         ("web/projects/hub/src/app/setup/config-cli.model.ts", "winter hub secret set"),
         ("web/projects/hub/src/app/setup/urgencies/urgencies.model.ts", "winter hub urgency position --first"),
         ("web/projects/hub/src/app/board/inspect-command.ts", "winter hub chunk get"),

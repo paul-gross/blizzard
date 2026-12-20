@@ -16,21 +16,21 @@ from typing import Any, cast
 
 import pytest
 
-from blizzard.foundation.chunk_status import ChunkStatus
-from blizzard.foundation.clock import FixedClock
-from blizzard.hub.domain.chunk.model import Chunk
-from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
-from blizzard.hub.domain.chunk.ports.queue import (
+from winter_fleet.foundation.chunk_status import ChunkStatus
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.hub.domain.chunk.model import Chunk
+from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
+from winter_fleet.hub.domain.chunk.ports.queue import (
     BACKLOG_RANKING_LOCK,
     READY_RANKING_LOCK,
     IReadChunkQueueRepository,
     IWriteChunkQueueRepository,
     QueueList,
 )
-from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository, QueueKey
-from blizzard.hub.domain.kernel.locks import HubLock, LockKey
-from blizzard.hub.domain.kernel.transactions import IHubTransactions, LockedTransaction, Transaction
-from blizzard.hub.domain.operations.queue import (
+from winter_fleet.hub.domain.chunk.ports.record import IReadChunkRecordRepository, QueueKey
+from winter_fleet.hub.domain.kernel.locks import HubLock, LockKey
+from winter_fleet.hub.domain.kernel.transactions import IHubTransactions, LockedTransaction, Transaction
+from winter_fleet.hub.domain.operations.queue import (
     PlaceAfter,
     PlaceBetween,
     PlaceFront,
@@ -40,7 +40,7 @@ from blizzard.hub.domain.operations.queue import (
     QueueRanking,
     QueueService,
 )
-from blizzard.hub.domain.urgency.ports import IReadUrgencyOrder
+from winter_fleet.hub.domain.urgency.ports import IReadUrgencyOrder
 
 _NO_STATUSES: dict[str, ChunkStatus] = {}
 """The fake repo below pre-filters `ready`/`not_ready` itself, so neither service

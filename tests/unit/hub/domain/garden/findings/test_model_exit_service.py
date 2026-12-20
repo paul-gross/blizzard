@@ -12,8 +12,9 @@ from typing import cast
 
 import pytest
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.hub.domain.garden.findings.model import (
+from tests.support.fake_transactions import FakeTransactions
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.hub.domain.garden.findings.model import (
     GUARD_ATTEMPTS,
     AbsorberNotLive,
     FactEntry,
@@ -25,8 +26,7 @@ from blizzard.hub.domain.garden.findings.model import (
     IWriteFindingRepository,
     finding_lock,
 )
-from blizzard.hub.domain.kernel.transactions import LockedTransaction
-from tests.support.fake_transactions import FakeTransactions
+from winter_fleet.hub.domain.kernel.transactions import LockedTransaction
 
 _PROJECT = "proj_test"
 

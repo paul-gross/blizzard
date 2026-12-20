@@ -16,27 +16,27 @@ from typing import cast
 
 import pytest
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.instants import iso_utc
-from blizzard.runner.harness.adapter import WorkerHandle
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.harness.opencode.section import OPENCODE_HARNESS_ID
-from blizzard.runner.harness.overload import ProviderOverload
-from blizzard.runner.harness.registry import HarnessBinding, HarnessRegistry
-from blizzard.runner.leases.elicitation import PendingElicitation
-from blizzard.runner.leases.model import Lease
-from blizzard.runner.leases.overload import (
+from tests.support.runner_fakes import FakeHarness, make_store
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.instants import iso_utc
+from winter_fleet.runner.harness.adapter import WorkerHandle
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.harness.opencode.section import OPENCODE_HARNESS_ID
+from winter_fleet.runner.harness.overload import ProviderOverload
+from winter_fleet.runner.harness.registry import HarnessBinding, HarnessRegistry
+from winter_fleet.runner.leases.elicitation import PendingElicitation
+from winter_fleet.runner.leases.model import Lease
+from winter_fleet.runner.leases.overload import (
     OverloadExit,
     backing_off_facts,
 )
-from blizzard.runner.loop.context import LoopConfig, LoopContext
-from blizzard.runner.throttle.overload import (
+from winter_fleet.runner.loop.context import LoopConfig, LoopContext
+from winter_fleet.runner.throttle.overload import (
     classify_judge_overload,
     classify_worker_overload,
     record_worker_overload,
 )
-from tests.support.runner_fakes import FakeHarness, make_store
 
 _NOW = datetime(2026, 7, 13, 12, 0, 0, tzinfo=UTC)
 

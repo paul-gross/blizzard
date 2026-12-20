@@ -16,18 +16,18 @@ import structlog
 from fastapi import FastAPI
 from structlog.testing import capture_logs
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.platform_tracing.handle import DisabledPlatformTracing
-from blizzard.hub.app import Sweep, lifespan
-from blizzard.hub.config import HubConfig
-from blizzard.hub.delivery.action_loop import ActionLoop
-from blizzard.hub.domain.sweeps.locks import SweepLocks
-from blizzard.hub.domain.sweeps.names import SweepMode, SweepModes, SweepName
-from blizzard.hub.domain.sweeps.roster import ISweepsEveryTenant, SweepRoster
-from blizzard.hub.settings.service import HubSettingsAuthoring
-from blizzard.hub.settings.source import HubConfigSource
-from blizzard.hub.store.errors import HubStoreErrorFactory
 from tests.support.config_inputs import load_hub_config
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.platform_tracing.handle import DisabledPlatformTracing
+from winter_fleet.hub.app import Sweep, lifespan
+from winter_fleet.hub.config import HubConfig
+from winter_fleet.hub.delivery.action_loop import ActionLoop
+from winter_fleet.hub.domain.sweeps.locks import SweepLocks
+from winter_fleet.hub.domain.sweeps.names import SweepMode, SweepModes, SweepName
+from winter_fleet.hub.domain.sweeps.roster import ISweepsEveryTenant, SweepRoster
+from winter_fleet.hub.settings.service import HubSettingsAuthoring
+from winter_fleet.hub.settings.source import HubConfigSource
+from winter_fleet.hub.store.errors import HubStoreErrorFactory
 
 
 class _CountingReconciler:
@@ -449,7 +449,7 @@ def no_early_second_pass(monkeypatch: pytest.MonkeyPatch) -> None:
     def _whole_interval(low: float, high: float) -> float:
         return high
 
-    monkeypatch.setattr("blizzard.hub.app.random.uniform", _whole_interval)
+    monkeypatch.setattr("winter_fleet.hub.app.random.uniform", _whole_interval)
 
 
 @pytest.mark.usefixtures("no_early_second_pass")
@@ -490,7 +490,7 @@ async def test_the_sweep_set_carries_the_injected_annotator_when_one_is_present(
 
     sweeps = list(Sweep.all(app))
 
-    [sweep] = [sweep for sweep in sweeps if sweep.logger_name == "blizzard.hub.forge_status"]
+    [sweep] = [sweep for sweep in sweeps if sweep.logger_name == "winter_fleet.hub.forge_status"]
     sweep.reconciler()
     assert annotator.calls == 1
     assert sweep.interval_seconds == services.config.annotation_interval_seconds
@@ -505,7 +505,7 @@ async def test_the_sweep_set_has_no_forge_status_sweep_without_an_annotator(tmp_
 
     sweeps = list(Sweep.all(app))
 
-    assert all(sweep.logger_name != "blizzard.hub.forge_status" for sweep in sweeps)
+    assert all(sweep.logger_name != "winter_fleet.hub.forge_status" for sweep in sweeps)
 
 
 # --------------------------------------------------------------------------- #
@@ -589,7 +589,7 @@ async def test_a_pass_exceeding_its_interval_logs_a_warning_naming_the_sweep() -
     warnings = [entry for entry in logs if entry["log_level"] == "warning"]
     assert len(warnings) == 1
     assert warnings[0]["event"] == "sweep pass exceeded its own interval"
-    assert warnings[0]["sweep"] == "blizzard.hub.work_closure"
+    assert warnings[0]["sweep"] == "winter_fleet.hub.work_closure"
 
 
 async def test_a_pass_within_its_interval_logs_no_overrun_warning() -> None:

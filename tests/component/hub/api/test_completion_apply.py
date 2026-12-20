@@ -12,14 +12,6 @@ from typing import Any
 
 import pytest
 
-from blizzard.foundation.node_steps import ApplyOutcome
-from blizzard.runner.harness.adapter import WorkerHandle
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.hub.node_steps import completion_submission
-from blizzard.runner.leases.model import NewLease
-from blizzard.runner.loop.steps import Advance, Pull
-from blizzard.runner.node_steps.submissions import ApplyReply
 from tests.support.runner_fakes import (
     FakeHarness,
     FakeHub,
@@ -32,6 +24,14 @@ from tests.support.runner_fakes import (
 )
 from tests.support.runner_mint import new_mint
 from tests.support.scaffolding import HubHarness, build_hub, make_ready, pointer_token, report_lease
+from winter_fleet.foundation.node_steps import ApplyOutcome
+from winter_fleet.runner.harness.adapter import WorkerHandle
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.hub.node_steps import completion_submission
+from winter_fleet.runner.leases.model import NewLease
+from winter_fleet.runner.loop.steps import Advance, Pull
+from winter_fleet.runner.node_steps.submissions import ApplyReply
 
 _POINTER = {"source": "default", "ref": "9"}
 

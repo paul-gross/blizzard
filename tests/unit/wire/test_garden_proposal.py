@@ -10,7 +10,7 @@ from typing import TypedDict, Unpack
 import pytest
 from pydantic import ValidationError
 
-from blizzard.wire.garden_proposal import GardenProposalCandidate
+from winter_fleet.wire.garden_proposal import GardenProposalCandidate
 
 
 class _CandidateOverrides(TypedDict, total=False):

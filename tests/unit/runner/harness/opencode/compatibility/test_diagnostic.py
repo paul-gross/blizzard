@@ -19,14 +19,14 @@ from __future__ import annotations
 
 import pytest
 
-from blizzard.runner.harness.compatibility import (
+from winter_fleet.runner.harness.compatibility import (
     PROBE_ROSTER,
     CompatibilityDiagnostic,
     CompatibilityProbe,
     IncompleteProbeReportError,
     ProbeObservation,
 )
-from blizzard.runner.harness.opencode.compatibility.probe import (
+from winter_fleet.runner.harness.opencode.compatibility.probe import (
     ADMITTED_OPENCODE_RANGE_DISPLAY,
     PINNED_OPENCODE_VERSION,
 )

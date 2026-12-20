@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.hub.domain.config.carry_over import (
+from winter_fleet.hub.domain.config.carry_over import (
     MIGRATION_CONTEXT,
     CommitCoordinate,
     ExistingConfig,
@@ -20,13 +20,13 @@ from blizzard.hub.domain.config.carry_over import (
     plan_import,
     secret_name_of,
 )
-from blizzard.hub.domain.config.changes import Door, RecordKind
-from blizzard.hub.domain.config.credential_naming import CredentialId
-from blizzard.hub.domain.config.credentials import ConfiguredCredential, CredentialDraft, binding_named
-from blizzard.hub.domain.config.forges import ConfiguredForge, ForgeFields, ForgeId
-from blizzard.hub.domain.config.legacy_keys import LegacyKeys, WorkSourceConfig
-from blizzard.hub.domain.config.repositories import ConfiguredRepository, RepositoryFields, RepositoryId
-from blizzard.hub.domain.config.work_sources import ConfiguredWorkSource, WorkSourceFields, WorkSourceId
+from winter_fleet.hub.domain.config.changes import Door, RecordKind
+from winter_fleet.hub.domain.config.credential_naming import CredentialId
+from winter_fleet.hub.domain.config.credentials import ConfiguredCredential, CredentialDraft, binding_named
+from winter_fleet.hub.domain.config.forges import ConfiguredForge, ForgeFields, ForgeId
+from winter_fleet.hub.domain.config.legacy_keys import LegacyKeys, WorkSourceConfig
+from winter_fleet.hub.domain.config.repositories import ConfiguredRepository, RepositoryFields, RepositoryId
+from winter_fleet.hub.domain.config.work_sources import ConfiguredWorkSource, WorkSourceFields, WorkSourceId
 
 _AT = datetime(2026, 10, 6, 9, 0, tzinfo=UTC)
 _NONE = ExistingConfig(secrets=frozenset(), work_sources=(), repositories=())
@@ -307,7 +307,7 @@ def test_legacy_start_refuses_before_an_import_naming_the_command() -> None:
         LegacyStart(recorded=False, keys=_legacy(variables=("BZ_FORGE_URL",))).check()
     assert str(refused.value) == (
         "this hub is still configured by legacy keys — run "
-        "`blizzard hub config import-legacy --dir /hub`, then remove them and restart"
+        "`winter-fleet hub config import-legacy --dir /hub`, then remove them and restart"
     )
 
 

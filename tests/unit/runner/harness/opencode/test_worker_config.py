@@ -6,8 +6,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from blizzard.runner.harness.opencode.shapes import parse_worker_config
-from blizzard.runner.harness.opencode.worker_config import render_worker_config, write_worker_config
+from winter_fleet.runner.harness.opencode.shapes import parse_worker_config
+from winter_fleet.runner.harness.opencode.worker_config import render_worker_config, write_worker_config
 
 
 def test_render_worker_config_denies_the_question_tool() -> None:

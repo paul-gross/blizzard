@@ -8,12 +8,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
-from blizzard.foundation.clock import IClock
-from blizzard.foundation.logging import get_logger
 from exemplar.runner.disk.model import DiskBrakeFact, DiskFloorMove, IWriteDiskBrakeRepository, disk_floor_move
 from exemplar.runner.disk.probe import DiskUnreadable, IDiskProbe
+from winter_fleet.foundation.clock import IClock
+from winter_fleet.foundation.logging import get_logger
 
-_log = get_logger("blizzard.runner.disk")
+_log = get_logger("winter_fleet.runner.disk")
 
 
 class DiskFloorStores(Protocol):

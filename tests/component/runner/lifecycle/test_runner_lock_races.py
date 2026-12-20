@@ -18,22 +18,6 @@ from typing import Any
 import pytest
 import sqlalchemy as sa
 
-from blizzard.foundation.chunk_status import ChunkStatus
-from blizzard.foundation.clock import FixedClock
-from blizzard.runner.environments.provider import AcquiredEnvironment
-from blizzard.runner.harness.adapter import WorkerHandle
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.harness.registry import HarnessBinding, HarnessRegistry
-from blizzard.runner.hub.client import HubClientError
-from blizzard.runner.leases.asks import AskDuringRecovery, AskService
-from blizzard.runner.leases.model import ClosedLease, NewLease
-from blizzard.runner.leases.worker_lease import WorkerLease
-from blizzard.runner.lifecycle.binding_recovery import BindingRecoverySweep
-from blizzard.runner.lifecycle.spawn import Spawner
-from blizzard.runner.lifecycle.takeover import ChunkNotTakeable, TakeoverOpenScope, TakeoverService
-from blizzard.runner.node_steps.chunk_state import ChunkState
-from blizzard.runner.operator.requeue import RequeueBlockedByOpenTakeover, RequeueScope, RequeueService
 from tests.support.runner_fakes import (
     FakeHarness,
     FakeHub,
@@ -48,6 +32,22 @@ from tests.support.runner_fakes import (
 from tests.support.runner_mint import new_mint
 from tests.support.runner_units import bound_runner_id, pause_service_over
 from tests.support.takeover_unit import held_reads
+from winter_fleet.foundation.chunk_status import ChunkStatus
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.runner.environments.provider import AcquiredEnvironment
+from winter_fleet.runner.harness.adapter import WorkerHandle
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.harness.registry import HarnessBinding, HarnessRegistry
+from winter_fleet.runner.hub.client import HubClientError
+from winter_fleet.runner.leases.asks import AskDuringRecovery, AskService
+from winter_fleet.runner.leases.model import ClosedLease, NewLease
+from winter_fleet.runner.leases.worker_lease import WorkerLease
+from winter_fleet.runner.lifecycle.binding_recovery import BindingRecoverySweep
+from winter_fleet.runner.lifecycle.spawn import Spawner
+from winter_fleet.runner.lifecycle.takeover import ChunkNotTakeable, TakeoverOpenScope, TakeoverService
+from winter_fleet.runner.node_steps.chunk_state import ChunkState
+from winter_fleet.runner.operator.requeue import RequeueBlockedByOpenTakeover, RequeueScope, RequeueService
 
 _NOW = datetime(2026, 12, 14, 12, 0, 0, tzinfo=UTC)
 _LATER = _NOW + timedelta(minutes=1)

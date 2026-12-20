@@ -13,9 +13,9 @@ from alembic.runtime.migration import MigrationContext
 from alembic.script import ScriptDirectory
 from sqlalchemy.engine.interfaces import ReflectedColumn
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.store.migrations import MIGRATION_CLOCK_ATTRIBUTE
-from blizzard.hub.store import MIGRATIONS_DIR
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.store.migrations import MIGRATION_CLOCK_ATTRIBUTE
+from winter_fleet.hub.store import MIGRATIONS_DIR
 
 T0 = datetime(2026, 1, 1, tzinfo=UTC)
 

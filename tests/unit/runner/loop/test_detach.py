@@ -14,16 +14,6 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.foundation.chunk_status import ChunkStatus
-from blizzard.foundation.fact_kinds import ESCALATION_RECORDED, EVENT_RECORDED, LEASE_MINTED
-from blizzard.runner.harness.adapter import WorkerHandle
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.hub.client import FactPushAck, PushedFact
-from blizzard.runner.leases.model import NewLease
-from blizzard.runner.loop.context import LoopContext
-from blizzard.runner.loop.steps import Advance, Fill, Pull, Reap
-from blizzard.runner.node_steps.chunk_state import ChunkState
 from tests.support.runner_fakes import (
     FakeHarness,
     FakeHub,
@@ -34,6 +24,16 @@ from tests.support.runner_fakes import (
     make_store,
 )
 from tests.support.runner_mint import new_mint
+from winter_fleet.foundation.chunk_status import ChunkStatus
+from winter_fleet.foundation.fact_kinds import ESCALATION_RECORDED, EVENT_RECORDED, LEASE_MINTED
+from winter_fleet.runner.harness.adapter import WorkerHandle
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.hub.client import FactPushAck, PushedFact
+from winter_fleet.runner.leases.model import NewLease
+from winter_fleet.runner.loop.context import LoopContext
+from winter_fleet.runner.loop.steps import Advance, Fill, Pull, Reap
+from winter_fleet.runner.node_steps.chunk_state import ChunkState
 
 _NOW = datetime(2026, 7, 13, 12, 0, 0, tzinfo=UTC)
 _HANDLE = WorkerHandle(session_id="sess-a", pid=100, process_start_time="start-100", pgid=100)

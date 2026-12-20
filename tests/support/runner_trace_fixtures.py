@@ -5,9 +5,9 @@ from __future__ import annotations
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
-from blizzard.foundation.usage_kind import UsageKind
-from blizzard.runner.hub.identity import RunnerIdentity
-from blizzard.runner.tracing.facts import (
+from winter_fleet.foundation.usage_kind import UsageKind
+from winter_fleet.runner.hub.identity import RunnerIdentity
+from winter_fleet.runner.tracing.facts import (
     BoundaryFact,
     CheckResultFact,
     ChecksRanFact,
@@ -27,7 +27,7 @@ from blizzard.runner.tracing.facts import (
     TakeoverFact,
     TokenUsageFact,
 )
-from blizzard.runner.transcripts.invocation_boundaries import InvocationBoundaryKind
+from winter_fleet.runner.transcripts.invocation_boundaries import InvocationBoundaryKind
 
 T0 = datetime(2026, 1, 1, tzinfo=UTC)
 #: The registration the store's identity row holds, which every fixture lease's spans carry.

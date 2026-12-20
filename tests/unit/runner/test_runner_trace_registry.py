@@ -6,24 +6,24 @@ from typing import cast
 
 import pytest
 
-from blizzard.foundation.clock import SystemClock, SystemMonotonicClock
-from blizzard.foundation.registry.interface import Lifetime, ScopeClosed, port
-from blizzard.foundation.registry.scopes import OwnedChild, ScopeValues, open_child, supply
-from blizzard.foundation.trace_spans import FinishedSpan
-from blizzard.runner.composition import (
+from winter_fleet.foundation.clock import SystemClock, SystemMonotonicClock
+from winter_fleet.foundation.registry.interface import Lifetime, ScopeClosed, port
+from winter_fleet.foundation.registry.scopes import OwnedChild, ScopeValues, open_child, supply
+from winter_fleet.foundation.trace_spans import FinishedSpan
+from winter_fleet.runner.composition import (
     RunnerCompose,
 )
-from blizzard.runner.config import RunnerConfig
-from blizzard.runner.host_config import BuiltRunner, HostConfig
-from blizzard.runner.host_root import open_host_infrastructure
-from blizzard.runner.hosting.reconcile import (
+from winter_fleet.runner.config import RunnerConfig
+from winter_fleet.runner.host_config import BuiltRunner, HostConfig
+from winter_fleet.runner.host_root import open_host_infrastructure
+from winter_fleet.runner.hosting.reconcile import (
     HostRunnerRoster,
 )
-from blizzard.runner.hub.host_options import HostHubOptions
-from blizzard.runner.loop.host_tick import HostTick, HostTickInForce
-from blizzard.runner.tracing.host_options import HostTracingOptions
-from blizzard.runner.tracing.runner_export import RunnerTraceExport, RunnerTraceOptions
-from blizzard.runner.wiring import HostRuntimeOptions
+from winter_fleet.runner.hub.host_options import HostHubOptions
+from winter_fleet.runner.loop.host_tick import HostTick, HostTickInForce
+from winter_fleet.runner.tracing.host_options import HostTracingOptions
+from winter_fleet.runner.tracing.runner_export import RunnerTraceExport, RunnerTraceOptions
+from winter_fleet.runner.wiring import HostRuntimeOptions
 
 _ENDPOINT = {"OTEL_EXPORTER_OTLP_ENDPOINT": "http://127.0.0.1:4318"}
 
@@ -86,7 +86,7 @@ def test_default_exporters_are_per_runner_and_finalized_once(
         transports.append(transport)
         return transport
 
-    monkeypatch.setattr("blizzard.runner.tracing.internal.runner_export.otlp_trace_exporter", make)
+    monkeypatch.setattr("winter_fleet.runner.tracing.internal.runner_export.otlp_trace_exporter", make)
     one, two = (
         child(owner, RunnerTraceOptions(_ENDPOINT, None), "one"),
         child(owner, RunnerTraceOptions(_ENDPOINT, None), "two"),
@@ -123,7 +123,7 @@ def test_disabled_export_does_not_acquire_or_close_transport(
     def refused(resource: object, *, scope: str, scope_version: str) -> Transport:
         raise AssertionError("disabled tracing acquired an exporter")
 
-    monkeypatch.setattr("blizzard.runner.tracing.internal.runner_export.otlp_trace_exporter", refused)
+    monkeypatch.setattr("winter_fleet.runner.tracing.internal.runner_export.otlp_trace_exporter", refused)
     borrowed = Transport()
     runner = child(owner, RunnerTraceOptions({}, borrowed), "one")
     assert runner.resolver.get(RunnerTraceExport).exporter is None

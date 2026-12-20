@@ -13,19 +13,19 @@ import pytest
 import structlog
 from sqlalchemy import Engine, create_engine
 
-from blizzard.foundation.registry.interface import Lifetime, ScopeClosed, port
-from blizzard.foundation.registry.internal.recording import RecordingRegistry
-from blizzard.foundation.registry.internal.translation import HUB_LIFETIMES, build_container
-from blizzard.foundation.registry.scopes import OwnedChild, ScopeValues, open_child, supply
-from blizzard.hub.delivery.action_loop import ActionLoop
-from blizzard.hub.events import wiring as events_wiring
-from blizzard.hub.events.broker import EventBroker
-from blizzard.hub.events.brokers import TenantBrokers
-from blizzard.hub.scopes import wiring as scopes_wiring
-from blizzard.hub.scopes.tenants import TenantContainers
-from blizzard.hub.settings.graph import HubSettingsGraph
-from blizzard.hub.store.errors import HubStoreConnections, HubStoreErrorFactory
-from blizzard.hub.tenancy import StoreScope, TenantClosed, TenantId, UnknownTenant
+from winter_fleet.foundation.registry.interface import Lifetime, ScopeClosed, port
+from winter_fleet.foundation.registry.internal.recording import RecordingRegistry
+from winter_fleet.foundation.registry.internal.translation import HUB_LIFETIMES, build_container
+from winter_fleet.foundation.registry.scopes import OwnedChild, ScopeValues, open_child, supply
+from winter_fleet.hub.delivery.action_loop import ActionLoop
+from winter_fleet.hub.events import wiring as events_wiring
+from winter_fleet.hub.events.broker import EventBroker
+from winter_fleet.hub.events.brokers import TenantBrokers
+from winter_fleet.hub.scopes import wiring as scopes_wiring
+from winter_fleet.hub.scopes.tenants import TenantContainers
+from winter_fleet.hub.settings.graph import HubSettingsGraph
+from winter_fleet.hub.store.errors import HubStoreConnections, HubStoreErrorFactory
+from winter_fleet.hub.tenancy import StoreScope, TenantClosed, TenantId, UnknownTenant
 
 T1, T2, T3 = TenantId("ten_1"), TenantId("ten_2"), TenantId("ten_3")
 

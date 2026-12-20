@@ -7,12 +7,12 @@ from typing import TypedDict, Unpack
 
 import pytest
 
-from blizzard.hub.domain.chunk.model import HubNodePollFact
-from blizzard.hub.domain.delivery.flows import PollPolicy
-from blizzard.hub.domain.graph.actions import SHIPPED_CATALOGUE, TEST_ANSWER, HubActionCatalogue
-from blizzard.hub.domain.graph.model import GraphDoc
-from blizzard.hub.domain.graph.validation import Validator
 from tests.support.scaffolding import TEST_CATALOGUE
+from winter_fleet.hub.domain.chunk.model import HubNodePollFact
+from winter_fleet.hub.domain.delivery.flows import PollPolicy
+from winter_fleet.hub.domain.graph.actions import SHIPPED_CATALOGUE, TEST_ANSWER, HubActionCatalogue
+from winter_fleet.hub.domain.graph.model import GraphDoc
+from winter_fleet.hub.domain.graph.validation import Validator
 
 _BUILD = {
     "executor": "runner",

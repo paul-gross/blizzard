@@ -9,16 +9,6 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from blizzard.auth_core import Role
-from blizzard.hub.api.transcripts import content_view
-from blizzard.hub.domain.observability.transcripts import (
-    SegmentRecordContent,
-    TranscriptCaps,
-    records_final,
-    records_truncated,
-    stored_turns,
-)
-from blizzard.wire.transcript_segment import TranscriptSegmentContentView, TurnSegmentView
 from tests.support.hub_request_auth import (
     bearer,
     cookie,
@@ -28,6 +18,16 @@ from tests.support.hub_request_auth import (
     register_runner,
 )
 from tests.support.scaffolding import HubHarness, build_hub, seed_runner, seed_session, seed_user
+from winter_fleet.auth_core import Role
+from winter_fleet.hub.api.transcripts import content_view
+from winter_fleet.hub.domain.observability.transcripts import (
+    SegmentRecordContent,
+    TranscriptCaps,
+    records_final,
+    records_truncated,
+    stored_turns,
+)
+from winter_fleet.wire.transcript_segment import TranscriptSegmentContentView, TurnSegmentView
 
 
 def _turn(index: int, text: str = "hi") -> dict[str, object]:

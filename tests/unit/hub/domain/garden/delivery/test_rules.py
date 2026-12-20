@@ -10,18 +10,19 @@ from typing import TypedDict
 
 import pytest
 
-from blizzard.foundation.artifacts import ArtifactKind
-from blizzard.foundation.ids import Id, IdPrefix
-from blizzard.foundation.node_steps import Executor, JudgedBy, SessionMode
-from blizzard.hub.domain.artifact.model import StoredArtifact
-from blizzard.hub.domain.chunk.model import Chunk, WorkRef
-from blizzard.hub.domain.garden.delivery.materialize import (
+from tests.support.garden_artifacts import candidate, delivered_delta
+from winter_fleet.foundation.artifacts import ArtifactKind
+from winter_fleet.foundation.ids import Id, IdPrefix
+from winter_fleet.foundation.node_steps import Executor, JudgedBy, SessionMode
+from winter_fleet.hub.domain.artifact.model import StoredArtifact
+from winter_fleet.hub.domain.chunk.model import Chunk, WorkRef
+from winter_fleet.hub.domain.garden.delivery.materialize import (
     DeliveryOutcome,
     NewFindingFact,
     build_delivery_plan,
     delivery_replay_outcome,
 )
-from blizzard.hub.domain.garden.delivery.validation import (
+from winter_fleet.hub.domain.garden.delivery.validation import (
     GardenDeliveryRejected,
     SelectedArtifacts,
     ValidatedDelivery,
@@ -29,11 +30,10 @@ from blizzard.hub.domain.garden.delivery.validation import (
     select_delta_artifacts,
     select_proposal_artifacts,
 )
-from blizzard.hub.domain.garden.formats import DeliveredDelta, ProposalCandidate
-from blizzard.hub.domain.garden.run_context import RunContext
-from blizzard.hub.domain.graph.model import Node
-from blizzard.hub.domain.kernel.garden_delivery_fault import GardenDeliveryFault
-from tests.support.garden_artifacts import candidate, delivered_delta
+from winter_fleet.hub.domain.garden.formats import DeliveredDelta, ProposalCandidate
+from winter_fleet.hub.domain.garden.run_context import RunContext
+from winter_fleet.hub.domain.graph.model import Node
+from winter_fleet.hub.domain.kernel.garden_delivery_fault import GardenDeliveryFault
 
 _PROJECT = "proj_test"
 

@@ -10,12 +10,12 @@ from typing import Any
 import pytest
 from click.testing import CliRunner, Result
 
-from blizzard.auth_core import Role
-from blizzard.hub.auth.models import User
-from blizzard.hub.cli import hub as hub_group
-from blizzard.hub.config import AUTH_MODE_OAUTH
 from tests.support.scaffolding import HubHarness, build_hub, default_tenant, seed_hub_admin, seed_session, seed_user
 from tests.support.worker_http import bind_stubs
+from winter_fleet.auth_core import Role
+from winter_fleet.hub.auth.models import User
+from winter_fleet.hub.cli import hub as hub_group
+from winter_fleet.hub.config import AUTH_MODE_OAUTH
 
 _HUB_URL = "http://testserver"
 

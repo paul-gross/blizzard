@@ -10,11 +10,12 @@ from typing import Any, cast
 
 import pytest
 
-from blizzard.foundation.chunk_status import TERMINAL_STATUSES, ChunkStatus
-from blizzard.foundation.claim_denials import ClaimDenialReason
-from blizzard.foundation.node_steps import Executor, JudgedBy, SessionMode
-from blizzard.foundation.runner_version import VersionRefusalReason
-from blizzard.hub.domain.chunk.model import (
+from tests.support.scaffolding import make_graph
+from winter_fleet.foundation.chunk_status import TERMINAL_STATUSES, ChunkStatus
+from winter_fleet.foundation.claim_denials import ClaimDenialReason
+from winter_fleet.foundation.node_steps import Executor, JudgedBy, SessionMode
+from winter_fleet.foundation.runner_version import VersionRefusalReason
+from winter_fleet.hub.domain.chunk.model import (
     CHUNK_VERB_LEGALITY,
     Chunk,
     ChunkFacts,
@@ -23,7 +24,7 @@ from blizzard.hub.domain.chunk.model import (
     PauseFact,
     RouteCreatedFact,
 )
-from blizzard.hub.domain.execution.claim import (
+from winter_fleet.hub.domain.execution.claim import (
     ClaimAdmission,
     ClaimConflict,
     ClaimDeniedDependency,
@@ -41,10 +42,10 @@ from blizzard.hub.domain.execution.claim import (
     refuse_rekey,
     refuse_unserved_project,
 )
-from blizzard.hub.domain.graph.model import Choice, Edge, Node
-from blizzard.hub.domain.projects.model import ProjectId
-from blizzard.hub.domain.runners.host import Host, HostWorkspace
-from blizzard.hub.domain.runners.registration import (
+from winter_fleet.hub.domain.graph.model import Choice, Edge, Node
+from winter_fleet.hub.domain.projects.model import ProjectId
+from winter_fleet.hub.domain.runners.host import Host, HostWorkspace
+from winter_fleet.hub.domain.runners.registration import (
     ClaimBar,
     RunnerBinding,
     RunnerCapability,
@@ -52,8 +53,7 @@ from blizzard.hub.domain.runners.registration import (
     RunnerRetired,
     ServedEntry,
 )
-from blizzard.hub.domain.runners.route import Route
-from tests.support.scaffolding import make_graph
+from winter_fleet.hub.domain.runners.route import Route
 
 _T0 = datetime(2026, 1, 1, tzinfo=UTC)
 _NON_TERMINAL = frozenset(ChunkStatus) - TERMINAL_STATUSES

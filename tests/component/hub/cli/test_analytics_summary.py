@@ -15,8 +15,6 @@ import click
 import httpx2
 from click.testing import Result
 
-from blizzard.hub.cli import hub as hub_group
-from blizzard.hub.cli.analytics import DATASETS
 from tests.support.analytics_events_world import seeded_hub
 from tests.support.analytics_spend_world import mint_chunk, push_usage
 from tests.support.analytics_spend_world import seeded_hub as _seeded_spend_hub
@@ -24,6 +22,8 @@ from tests.support.hub_request_auth import cookie
 from tests.support.repo_files import repo_root
 from tests.support.scaffolding import HubHarness
 from tests.support.worker_http import Bound, bind_stubs
+from winter_fleet.hub.cli import hub as hub_group
+from winter_fleet.hub.cli.analytics import DATASETS
 
 _HUB_URL = "http://hub.local:8421"
 

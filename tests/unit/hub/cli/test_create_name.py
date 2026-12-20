@@ -5,11 +5,11 @@ from __future__ import annotations
 
 import pytest
 
-from blizzard.hub.cli import hub as hub_group
-from blizzard.wire.project import ProjectView
-from blizzard.wire.repository import RepositorySummary
-from blizzard.wire.work_source import WorkSourceSummary
 from tests.support.worker_http import bind_stubs
+from winter_fleet.hub.cli import hub as hub_group
+from winter_fleet.wire.project import ProjectView
+from winter_fleet.wire.repository import RepositorySummary
+from winter_fleet.wire.work_source import WorkSourceSummary
 
 
 class _Response:

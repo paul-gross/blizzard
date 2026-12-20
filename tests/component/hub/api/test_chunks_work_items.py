@@ -4,13 +4,6 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from blizzard.hub.domain.chunk.live_reads import LiveHolderReads
-from blizzard.hub.domain.chunk.model import Chunk, WorkItemAuthor, WorkRef
-from blizzard.hub.domain.graph.authoring import DefaultGraphService
-from blizzard.hub.graphs import PACKAGED as PACKAGED_GRAPHS
-from blizzard.hub.store.internal.chunk_facts_store import ChunkFactsStore
-from blizzard.hub.store.internal.chunk_work_refs_store import ChunkWorkRefsStore
-from blizzard.hub.work_sources.source import WorkItem
 from tests.support.chunk_units import chunk_unit
 from tests.support.packaged_graphs import packaged_default_yaml
 from tests.support.scaffolding import (
@@ -23,6 +16,13 @@ from tests.support.scaffolding import (
     seed_runner,
     seed_work_item,
 )
+from winter_fleet.hub.domain.chunk.live_reads import LiveHolderReads
+from winter_fleet.hub.domain.chunk.model import Chunk, WorkItemAuthor, WorkRef
+from winter_fleet.hub.domain.graph.authoring import DefaultGraphService
+from winter_fleet.hub.graphs import PACKAGED as PACKAGED_GRAPHS
+from winter_fleet.hub.store.internal.chunk_facts_store import ChunkFactsStore
+from winter_fleet.hub.store.internal.chunk_work_refs_store import ChunkWorkRefsStore
+from winter_fleet.hub.work_sources.source import WorkItem
 
 _POINTER = {"source": "widget", "ref": "42"}
 _POINTER_2 = {"source": "widget", "ref": "43"}

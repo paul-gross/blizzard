@@ -6,8 +6,8 @@ from pathlib import Path
 
 from sqlalchemy import Engine
 
-from blizzard.foundation.store.engine import create_engine_from_url
 from tests.support.config_inputs import init_host
+from winter_fleet.foundation.store.engine import create_engine_from_url
 
 
 def migrated_engine(tmp_path: Path) -> Engine:

@@ -14,14 +14,14 @@ from typing import Unpack
 import httpx2
 from fastapi import FastAPI
 
-from blizzard.foundation.tokens import TokenHash
-from blizzard.runner.config import RunnerConfig
-from blizzard.runner.leases.model import NewLease
 from tests.support.config_inputs import create_runner_app
 from tests.support.factory_fields import NewLeaseFields
 from tests.support.runner_client import runner_client
 from tests.support.runner_fakes import SqlAlchemyRunnerStore, make_store, no_retry_clock
 from tests.support.runner_mint import new_mint
+from winter_fleet.foundation.tokens import TokenHash
+from winter_fleet.runner.config import RunnerConfig
+from winter_fleet.runner.leases.model import NewLease
 
 _NOW = datetime(2026, 9, 2, 12, 0, 0, tzinfo=UTC)
 _TOKEN = "the-lease-token"

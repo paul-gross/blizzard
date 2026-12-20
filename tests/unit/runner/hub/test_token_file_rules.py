@@ -5,8 +5,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from blizzard.runner.hub.internal.token_file import HubTokenFile
-from blizzard.runner.hub.token_file import assigned_token, with_token, without_token
+from winter_fleet.runner.hub.internal.token_file import HubTokenFile
+from winter_fleet.runner.hub.token_file import assigned_token, with_token, without_token
 
 
 def test_a_removed_token_takes_every_assignment_of_it_and_keeps_every_other_line() -> None:

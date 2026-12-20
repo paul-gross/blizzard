@@ -10,14 +10,14 @@ from typing import TypedDict
 import pytest
 from click.testing import CliRunner
 
-from blizzard.tools.change_notes.cli import main
-from blizzard.tools.change_notes.contract import Note
-from blizzard.tools.change_notes.guide import guide
-from blizzard.tools.change_notes.render import render
-from blizzard.tools.change_notes.schedule import due_without_removal
 from tests.support.change_notes_repo import commit, git
 from tests.support.compat_stub import stub_compat
 from tests.support.repo_files import repo_root
+from winter_fleet.tools.change_notes.cli import main
+from winter_fleet.tools.change_notes.contract import Note
+from winter_fleet.tools.change_notes.guide import guide
+from winter_fleet.tools.change_notes.render import render
+from winter_fleet.tools.change_notes.schedule import due_without_removal
 
 _NoteFront = TypedDict(
     "_NoteFront",

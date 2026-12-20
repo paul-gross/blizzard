@@ -14,20 +14,26 @@ from typing import cast
 
 import pytest
 
-from blizzard.foundation.config_keys import ConfigView
-from blizzard.foundation.toml_emit import toml_literal
-from blizzard.foundation.trace_export.config import TracingConfig
-from blizzard.hub.config import ConfigError as HubConfigError
-from blizzard.hub.config import HubConfig, NodeDefaultsConfig, parse_egress_config, read_legacy_keys, render_egress_toml
-from blizzard.hub.config_defaults import ENV_DB_URL as HUB_ENV_DB_URL
-from blizzard.hub.config_defaults import ENV_HOST as HUB_ENV_HOST
-from blizzard.hub.config_defaults import ENV_PORT as HUB_ENV_PORT
-from blizzard.hub.config_keys import HUB_REGISTRY
-from blizzard.hub.domain.config.legacy_keys import LegacyKeys, WorkSourceConfig
-from blizzard.hub.domain.execution.auth.produces import PRODUCES_ENFORCE
-from blizzard.hub.domain.observability.egress.config import EgressConfig
-from blizzard.hub.domain.sweeps.names import SweepName
 from tests.support.config_inputs import STRICT, hub_migration_runner, init_hub, load_hub_config, migrate_hub
+from winter_fleet.foundation.config_keys import ConfigView
+from winter_fleet.foundation.toml_emit import toml_literal
+from winter_fleet.foundation.trace_export.config import TracingConfig
+from winter_fleet.hub.config import ConfigError as HubConfigError
+from winter_fleet.hub.config import (
+    HubConfig,
+    NodeDefaultsConfig,
+    parse_egress_config,
+    read_legacy_keys,
+    render_egress_toml,
+)
+from winter_fleet.hub.config_defaults import ENV_DB_URL as HUB_ENV_DB_URL
+from winter_fleet.hub.config_defaults import ENV_HOST as HUB_ENV_HOST
+from winter_fleet.hub.config_defaults import ENV_PORT as HUB_ENV_PORT
+from winter_fleet.hub.config_keys import HUB_REGISTRY
+from winter_fleet.hub.domain.config.legacy_keys import LegacyKeys, WorkSourceConfig
+from winter_fleet.hub.domain.execution.auth.produces import PRODUCES_ENFORCE
+from winter_fleet.hub.domain.observability.egress.config import EgressConfig
+from winter_fleet.hub.domain.sweeps.names import SweepName
 
 
 def test_hub_default_db_url_is_sqlite_under_data_dir(tmp_path: Path) -> None:
@@ -159,7 +165,7 @@ def test_work_source_duplicate_provider_and_repo_raises(tmp_path: Path) -> None:
 
 
 def test_work_source_name_with_a_colon_raises(tmp_path: Path) -> None:
-    # see src/blizzard/hub/cli/chunk.py's ingest token parsing.
+    # see src/winter_fleet/hub/cli/chunk.py's ingest token parsing.
     with pytest.raises(HubConfigError, match=":"):
         _legacy(tmp_path, _BLOCK.replace('"blizzard"', '"acme:blizzard"'))
 
@@ -656,7 +662,7 @@ def test_hub_malformed_port_env_raises_from_load(tmp_path: Path, monkeypatch: py
 
 
 def test_hub_db_url_honored_identically_by_host_and_migrate(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """`blizzard hub host` and `blizzard hub migrate` both resolve through
+    """`winter-fleet hub host` and `winter-fleet hub migrate` both resolve through
     `HubConfig.load`/`scaffold` — the override needs no per-verb wiring."""
     root = tmp_path / "hub"
     init_hub(root)  # scaffolds + migrates the default sqlite store
@@ -783,7 +789,7 @@ def test_a_freshly_scaffolded_dir_copied_elsewhere_re_derives_its_own_db_url(tmp
 
 
 def test_hub_transcript_caps_default_to_none_so_the_domain_keeps_its_own(tmp_path: Path) -> None:
-    from blizzard.hub.config import HubConfig
+    from winter_fleet.hub.config import HubConfig
 
     caps = HubConfig(root=tmp_path, db_url=HubConfig.default_db_url(tmp_path)).transcripts
 
@@ -793,7 +799,7 @@ def test_hub_transcript_caps_default_to_none_so_the_domain_keeps_its_own(tmp_pat
 
 
 def test_hub_transcript_caps_parse_and_round_trip_through_to_toml(tmp_path: Path) -> None:
-    from blizzard.hub.config import HubConfig, TranscriptCapsConfig
+    from winter_fleet.hub.config import HubConfig, TranscriptCapsConfig
 
     root = tmp_path / "hub"
     root.mkdir()
@@ -814,8 +820,8 @@ def test_hub_transcript_caps_parse_and_round_trip_through_to_toml(tmp_path: Path
 
 
 def test_the_hub_template_shows_each_ingest_ceiling_at_its_domain_default(tmp_path: Path) -> None:
-    from blizzard.hub.config import HubConfig
-    from blizzard.hub.domain.observability.transcripts import TranscriptCaps
+    from winter_fleet.hub.config import HubConfig
+    from winter_fleet.hub.domain.observability.transcripts import TranscriptCaps
 
     rendered = HubConfig(root=tmp_path, db_url=HubConfig.default_db_url(tmp_path)).to_toml()
     defaults = TranscriptCaps()
@@ -828,7 +834,7 @@ def test_the_hub_template_shows_each_ingest_ceiling_at_its_domain_default(tmp_pa
 @pytest.mark.parametrize("key", ["record_max_bytes", "chunk_budget_max_bytes", "runner_daily_rate_max_bytes"])
 @pytest.mark.parametrize("value", ["0", '"10485760"', "false"])
 def test_a_hub_ingest_cap_refuses_a_non_positive_or_non_integer_value(tmp_path: Path, key: str, value: str) -> None:
-    from blizzard.hub.config import ConfigError
+    from winter_fleet.hub.config import ConfigError
 
     root = tmp_path / "hub"
     root.mkdir()
@@ -841,8 +847,8 @@ def test_a_hub_ingest_cap_refuses_a_non_positive_or_non_integer_value(tmp_path: 
 def test_the_configured_hub_caps_reach_the_wired_ingest_service(tmp_path: Path) -> None:
     """The resolution seam itself: a configured ceiling must reach the
     service, and an unconfigured one must fall back to the domain default rather than None."""
-    from blizzard.hub.config import HubConfig, TranscriptCapsConfig
-    from blizzard.hub.domain.observability.transcripts import TranscriptCaps
+    from winter_fleet.hub.config import HubConfig, TranscriptCapsConfig
+    from winter_fleet.hub.domain.observability.transcripts import TranscriptCaps
 
     resolved = HubConfig(
         root=tmp_path,
@@ -1193,7 +1199,7 @@ auth_path = "/a/auth.json"
 )
 @pytest.mark.parametrize("value", ["0", "-1", '"4"', "true"])
 def test_hub_pass_durations_must_be_positive_integers(tmp_path: Path, key: str, value: str) -> None:
-    from blizzard.hub.config import ConfigError
+    from winter_fleet.hub.config import ConfigError
 
     (tmp_path / "blizzard-hub.toml").write_text(f"{key} = {value}\n")
     with pytest.raises(ConfigError, match=key):
@@ -1202,7 +1208,7 @@ def test_hub_pass_durations_must_be_positive_integers(tmp_path: Path, key: str, 
 
 @pytest.mark.parametrize("key", ["runner_offline_after_seconds", "runner_usage_stale_after_seconds"])
 def test_runner_thresholds_must_fit_timedelta(tmp_path: Path, key: str) -> None:
-    from blizzard.hub.config import ConfigError
+    from winter_fleet.hub.config import ConfigError
 
     config = tmp_path / "blizzard-hub.toml"
     config.write_text(f"{key} = 86399999999999\n")

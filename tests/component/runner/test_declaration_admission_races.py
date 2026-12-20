@@ -15,21 +15,6 @@ from typing import cast
 
 import pytest
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.leases import LeaseClosureReason
-from blizzard.runner.environments.workspaces import WorkspaceRegistry
-from blizzard.runner.harness.adapter import WorkerHandle
-from blizzard.runner.hub.outbound_buffer import COMPLETION_KIND, DECISION_KIND
-from blizzard.runner.leases.git_commit_declaration import GitCommitDeclarationTooLate
-from blizzard.runner.leases.model import Lease, NewLease
-from blizzard.runner.leases.worker_lease import WorkerLease
-from blizzard.runner.lifecycle.judgement.git_commit_declaration import GitCommitDeclarationService, GitCommitScope
-from blizzard.runner.lifecycle.judgement.git_commits import DeclaredCommits
-from blizzard.runner.lifecycle.judgement.judgement import Judgement
-from blizzard.runner.loop.context import LoopConfig, LoopContext
-from blizzard.runner.node_steps.submissions import CompletionArtifact
-from blizzard.runner.operator.attachments import AttachmentService, AttachmentTooLate
-from blizzard.runner.transactions import LockedRunnerTransaction
 from tests.support.capture_recording import CommittedFacts, assert_buffered_under_the_lease_lock
 from tests.support.declaration_seeds import seed_git_commit_declaration
 from tests.support.runner_fakes import (
@@ -49,6 +34,21 @@ from tests.support.runner_fakes import (
 )
 from tests.support.runner_mint import new_mint
 from tests.support.scaffolding import capture_statements
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.leases import LeaseClosureReason
+from winter_fleet.runner.environments.workspaces import WorkspaceRegistry
+from winter_fleet.runner.harness.adapter import WorkerHandle
+from winter_fleet.runner.hub.outbound_buffer import COMPLETION_KIND, DECISION_KIND
+from winter_fleet.runner.leases.git_commit_declaration import GitCommitDeclarationTooLate
+from winter_fleet.runner.leases.model import Lease, NewLease
+from winter_fleet.runner.leases.worker_lease import WorkerLease
+from winter_fleet.runner.lifecycle.judgement.git_commit_declaration import GitCommitDeclarationService, GitCommitScope
+from winter_fleet.runner.lifecycle.judgement.git_commits import DeclaredCommits
+from winter_fleet.runner.lifecycle.judgement.judgement import Judgement
+from winter_fleet.runner.loop.context import LoopConfig, LoopContext
+from winter_fleet.runner.node_steps.submissions import CompletionArtifact
+from winter_fleet.runner.operator.attachments import AttachmentService, AttachmentTooLate
+from winter_fleet.runner.transactions import LockedRunnerTransaction
 
 _NOW = datetime(2026, 7, 13, 12, 0, 0, tzinfo=UTC)
 _ORIGIN = "git@github.com:acme/widget.git"

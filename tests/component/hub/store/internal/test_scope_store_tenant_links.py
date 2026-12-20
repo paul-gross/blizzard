@@ -19,21 +19,21 @@ import sqlalchemy as sa
 from sqlalchemy import Engine
 from sqlalchemy.exc import IntegrityError
 
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.foundation.store.utc import UtcDateTime
-from blizzard.hub.domain.config.changes import ChangeContext, ChangeOp, ConfigChange, Door, RecordKind
-from blizzard.hub.domain.garden.routines import Routine
-from blizzard.hub.domain.garden.run_context import RunContext
-from blizzard.hub.domain.garden.scopes import Scope, ScopeSlug
-from blizzard.hub.store import schema as s
-from blizzard.hub.store.internal.finding_store import FindingSetStore, FindingStore
-from blizzard.hub.store.internal.routine_scope_store import RoutineScopeStore
-from blizzard.hub.store.internal.routine_store import RoutineStore
-from blizzard.hub.store.internal.run_context_store import RunContextStore
-from blizzard.hub.store.internal.scope_store import ScopeStore
-from blizzard.hub.store.scoped import ScopedConnections
-from blizzard.hub.tenancy import TenantId
 from tests.support.scaffolding import default_project, default_tenant, hub_scoped, migrated_hub_at, scoped_connections
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.foundation.store.utc import UtcDateTime
+from winter_fleet.hub.domain.config.changes import ChangeContext, ChangeOp, ConfigChange, Door, RecordKind
+from winter_fleet.hub.domain.garden.routines import Routine
+from winter_fleet.hub.domain.garden.run_context import RunContext
+from winter_fleet.hub.domain.garden.scopes import Scope, ScopeSlug
+from winter_fleet.hub.store import schema as s
+from winter_fleet.hub.store.internal.finding_store import FindingSetStore, FindingStore
+from winter_fleet.hub.store.internal.routine_scope_store import RoutineScopeStore
+from winter_fleet.hub.store.internal.routine_store import RoutineStore
+from winter_fleet.hub.store.internal.run_context_store import RunContextStore
+from winter_fleet.hub.store.internal.scope_store import ScopeStore
+from winter_fleet.hub.store.scoped import ScopedConnections
+from winter_fleet.hub.tenancy import TenantId
 
 _PROJECT = "proj_test"
 

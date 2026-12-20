@@ -19,19 +19,19 @@ from click.testing import CliRunner
 from fastapi import FastAPI
 from httpx2 import Response
 
-from blizzard.hub.auth.facts import AuthFactsService
-from blizzard.hub.auth.models import ProviderIdentity
-from blizzard.hub.auth.oauth.internal.factory import ProviderEntry
-from blizzard.hub.auth.oauth.registry import OAuthProviderRegistry
-from blizzard.hub.auth.service import AuthService
-from blizzard.hub.cli import runtime
-from blizzard.hub.config import AuthConfig, LoginThrottleConfig
-from blizzard.hub.store import schema
-from blizzard.wire import auth as auth_wire
 from tests.support.config_inputs import init_hub
 from tests.support.oauth_login_double import ADA, FakeOAuthProvider, known_ada, state_from_redirect
 from tests.support.runner_client import UntimedTestClient
 from tests.support.scaffolding import HubHarness, build_hub, hub_scoped
+from winter_fleet.hub.auth.facts import AuthFactsService
+from winter_fleet.hub.auth.models import ProviderIdentity
+from winter_fleet.hub.auth.oauth.internal.factory import ProviderEntry
+from winter_fleet.hub.auth.oauth.registry import OAuthProviderRegistry
+from winter_fleet.hub.auth.service import AuthService
+from winter_fleet.hub.cli import runtime
+from winter_fleet.hub.config import AuthConfig, LoginThrottleConfig
+from winter_fleet.hub.store import schema
+from winter_fleet.wire import auth as auth_wire
 
 # --- providers ------------------------------------------------------------------
 

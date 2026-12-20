@@ -12,10 +12,10 @@ from typing import Any
 import httpx2
 import pytest
 
-from blizzard.hub.api.problem_exceptions import ProblemHTTPException
-from blizzard.hub.api.project_params import UNKNOWN_PROJECT, body_project
-from blizzard.hub.domain.projects.model import IReadProjectRepository
 from tests.support.scaffolding import HubHarness, build_hub, default_project
+from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
+from winter_fleet.hub.api.project_params import UNKNOWN_PROJECT, body_project
+from winter_fleet.hub.domain.projects.model import IReadProjectRepository
 
 
 @pytest.fixture

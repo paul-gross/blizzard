@@ -10,8 +10,8 @@ from datetime import UTC, datetime
 
 import pytest
 
-from blizzard.foundation.findings import FindingExit, FindingState
-from blizzard.hub.domain.garden.findings.model import (
+from winter_fleet.foundation.findings import FindingExit, FindingState
+from winter_fleet.hub.domain.garden.findings.model import (
     FindingFact,
     FindingFactSummary,
     derive_liveness,

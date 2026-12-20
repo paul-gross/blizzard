@@ -29,16 +29,20 @@ OLDER_REVISION=$(docker run --rm --entrypoint blizzard-hub ghcr.io/paul-gross/bl
 printf '%s\n' "$OLDER_REVISION"
 ```
 
-It prints a revision id such as `20260713_1218_hub_walking_skeleton`.
+It prints a revision id such as `20260713_1218_hub_walking_skeleton`. An image from 0.7.0 on takes
+`--entrypoint winter-fleet` and `hub migrate --head`.
 
 For a runner host rollback, read the older wheel's runner-store head without opening its directory or store:
 
 ```bash
-blizzard runner migrate --head
+older/bin/blizzard-runner migrate --head
 ```
 
-Run this command with the older wheel installed in a separate environment; the runner migration tree is independent of
-the hub's.
+Here `older` is a separate virtualenv with the older wheel installed; the runner migration tree is independent of the
+hub's. A wheel before 0.7.0 keeps the old command names, which is why this step reads `blizzard-runner`; a wheel from
+0.7.0 on has it as `winter-fleet runner migrate --head`. Downgrade the store from the venv being rolled back from, with
+`winter-fleet runner migrate --dir <host-directory> --down <revision>`, then swap the venv's package as
+[`upgrade.md`](./upgrade.md#the-package-and-its-command-are-named-winter-fleet) describes for going back.
 
 An older wheel loads a host file that carries `[runner.throttle]` and ignores it, so the runner would run unthrottled;
 remove the table before installing the older wheel.
@@ -48,7 +52,7 @@ remove the table before installing the older wheel.
 Reverse the store to that revision:
 
 ```bash
-docker compose run --rm hub blizzard-hub migrate --dir /var/lib/blizzard/hub --down "$OLDER_REVISION"
+docker compose run --rm hub winter-fleet hub migrate --dir /var/lib/blizzard/hub --down "$OLDER_REVISION"
 ```
 
 The downgrade must be run using the **new** image — the one being rolled back from — because a revision's `downgrade()`
@@ -113,7 +117,7 @@ is underway, and the refusal names them: only a hub that holds `default` alone r
 
 A runner store rolled back past the `runner_hub_tokens` migration drops every sealed runner hub token. The older host
 reads each runner's token from its `.env` again, which still holds the token from before the upgrade, but not one set
-with `winter runner token set` or moved in by `blizzard runner ingest` since: put that one in `.env` as
+with `winter runner token set` or moved in by `winter-fleet runner ingest` since: put that one in `.env` as
 `BZ_HUB_TOKEN_<NAME>` first ([`docs/upgrade.md`](./upgrade.md#runner-hub-tokens-move-into-the-host-store)).
 
 A runner store rolled back past the `hosted_runners` migration drops the record of which runners are the host's. The

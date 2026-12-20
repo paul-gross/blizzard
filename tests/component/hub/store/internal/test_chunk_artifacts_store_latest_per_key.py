@@ -6,10 +6,6 @@ from __future__ import annotations
 from functools import partial
 from pathlib import Path
 
-from blizzard.hub.domain.chunk.ports.artifacts import IReadChunkArtifactsRepository
-from blizzard.hub.domain.execution.envelope import LatestArtifacts
-from blizzard.hub.store import schema as s
-from blizzard.hub.store.scoped import ScopedConnections
 from tests.support.scaffolding import (
     HubHarness,
     add_tenant,
@@ -19,6 +15,10 @@ from tests.support.scaffolding import (
     ingest,
     scoped_connections,
 )
+from winter_fleet.hub.domain.chunk.ports.artifacts import IReadChunkArtifactsRepository
+from winter_fleet.hub.domain.execution.envelope import LatestArtifacts
+from winter_fleet.hub.store import schema as s
+from winter_fleet.hub.store.scoped import ScopedConnections
 
 
 def _seed(hub: HubHarness, conns: ScopedConnections, chunk_id: str, *rows: tuple[str, str, str, int, int]) -> None:

@@ -4,8 +4,8 @@ Every relative link under ``docs/`` names a file that exists and, when it carrie
 ``#fragment``, a heading in that file. Every command a current page shows — in an inline
 code span or a fenced block — exists where its name says it does, with the options it
 passes: ``winter hub`` and ``winter runner`` in the Rust clients' ``commands.json``,
-``blizzard hub`` and ``blizzard runner`` in ``contracts/cli``. A ``blizzard`` command that
-the Rust client replaces is refused, save those that also work on a stopped host. The
+``winter-fleet`` and ``blizzard`` in ``contracts/cli``. A ``blizzard`` command is refused
+by naming the program that has it now. The
 settings inventory is checked against live declarations, their accounts, and reciprocal
 pairs."""
 
@@ -19,15 +19,15 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.foundation.config_keys import Lifetime
-from blizzard.hub.config_keys import HUB_REGISTRY
-from blizzard.hub.domain.config.forges import ForgeFields
-from blizzard.hub.domain.config.repositories import RepositoryFields
-from blizzard.hub.domain.config.work_sources import WorkSourceFields
-from blizzard.hub.domain.graph.model import NodeDoc
-from blizzard.runner.config_keys import HOST_REGISTRY
 from tests.support.client_commands import INVOCATION, command_trees, invocation_offenders
 from tests.support.repo_files import repo_root
+from winter_fleet.foundation.config_keys import Lifetime
+from winter_fleet.hub.config_keys import HUB_REGISTRY
+from winter_fleet.hub.domain.config.forges import ForgeFields
+from winter_fleet.hub.domain.config.repositories import RepositoryFields
+from winter_fleet.hub.domain.config.work_sources import WorkSourceFields
+from winter_fleet.hub.domain.graph.model import NodeDoc
+from winter_fleet.runner.config_keys import HOST_REGISTRY
 
 _DOCS = repo_root() / "docs"
 _DEPLOYMENT = _DOCS / "deployment"
@@ -218,8 +218,8 @@ def test_a_replaced_command_is_an_offender() -> None:
     assert invocation_offenders("blizzard hub chunk get ch_1", True, trees) == [
         "`blizzard hub chunk get` is deprecated; show `winter hub chunk get`"
     ]
-    assert invocation_offenders("blizzard runner token set", True, trees) == []
-    assert invocation_offenders("blizzard hub migrate --dir hub", True, trees) == []
+    assert invocation_offenders("winter-fleet runner token set", True, trees) == []
+    assert invocation_offenders("winter-fleet hub migrate --dir hub", True, trees) == []
 
 
 def test_an_unknown_context_topic_is_an_offender() -> None:

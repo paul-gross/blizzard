@@ -8,9 +8,12 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.runner.host_config import BuiltRunner, throttle_toml
-from blizzard.runner.hosting.model import HaltedRunner
-from blizzard.runner.throttle.settings import (
+from tests.support.config_inputs import load_host_config
+from tests.support.host_files import write_minimal_host
+from tests.support.hub_tokens import projected_holding
+from winter_fleet.runner.host_config import BuiltRunner, throttle_toml
+from winter_fleet.runner.hosting.model import HaltedRunner
+from winter_fleet.runner.throttle.settings import (
     BudgetSettings,
     HoldOrRelease,
     PaceSettings,
@@ -20,9 +23,6 @@ from blizzard.runner.throttle.settings import (
     ThrottleSettings,
     UtilizationSettings,
 )
-from tests.support.config_inputs import load_host_config
-from tests.support.host_files import write_minimal_host
-from tests.support.hub_tokens import projected_holding
 
 _TOKEN = "tok"
 _SUBSCRIPTION = '[[subscription]]\nslug = "plan"\nname = "Plan"\nprovider = "{provider}"\n'

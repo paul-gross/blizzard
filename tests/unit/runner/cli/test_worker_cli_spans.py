@@ -17,11 +17,11 @@ import pytest
 from google.protobuf.json_format import Parse
 from opentelemetry.proto.collector.trace.v1.trace_service_pb2 import ExportTraceServiceRequest
 
-from blizzard.foundation import cli_spans
-from blizzard.foundation.span_clock import Clock
-from blizzard.foundation.trace_ids import DerivedContext, format_traceparent, parse_traceparent
-from blizzard.runner.cli import runner as runner_group
 from tests.support.worker_http import Bound, bind_transport
+from winter_fleet.foundation import cli_spans
+from winter_fleet.foundation.span_clock import Clock
+from winter_fleet.foundation.trace_ids import DerivedContext, format_traceparent, parse_traceparent
+from winter_fleet.runner.cli import runner as runner_group
 
 _TRACE = "0af7651916cd43dd8448eb211c80319c"
 _PARENT_SPAN = "b7ad6b7169203331"
@@ -265,8 +265,8 @@ def test_a_traceparent_round_trips() -> None:
 
 def _loaded(env: dict[str, str]) -> set[str]:
     code = (
-        "import sys, json; from click.testing import CliRunner; from blizzard.cli.main import blizzard; "
-        "import blizzard.runner.cli.worker_call; print(json.dumps(sorted(sys.modules)))"
+        "import sys, json; from click.testing import CliRunner; from winter_fleet.cli.main import blizzard; "
+        "import winter_fleet.runner.cli.worker_call; print(json.dumps(sorted(sys.modules)))"
     )
     out = subprocess.run(
         [sys.executable, "-c", code], capture_output=True, text=True, check=True, env={**os.environ, **env}
@@ -278,7 +278,7 @@ def test_the_module_set_after_import_is_the_same_with_tracing_on_and_off() -> No
     on = _loaded({"BLIZZARD_TRACEPARENT": _PARENT, "BLIZZARD_RUNNER_URL": "http://127.0.0.1:1"})
     off = _loaded({"BLIZZARD_TRACEPARENT": "", "BLIZZARD_RUNNER_URL": ""})
     assert on == off
-    assert "blizzard.foundation.cli_spans" not in on
+    assert "winter_fleet.foundation.cli_spans" not in on
 
 
 def test_an_untraced_command_invocation_never_loads_the_span_emitter() -> None:
@@ -286,7 +286,7 @@ def test_an_untraced_command_invocation_never_loads_the_span_emitter() -> None:
 
     for argv in (["runner", "chunk", "--help"], ["hub", "chunk", "--help"]):
         loaded = loaded_after_running(argv, {"BLIZZARD_TRACEPARENT": "", "BLIZZARD_RUNNER_URL": ""})
-        assert "blizzard.foundation.cli_spans" not in loaded, argv
+        assert "winter_fleet.foundation.cli_spans" not in loaded, argv
 
 
 class _Post:

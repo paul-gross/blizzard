@@ -9,35 +9,35 @@ from pathlib import Path
 import httpx2
 from pydantic import BaseModel
 
-from blizzard.foundation.trace_export.config import TracingConfig
-from blizzard.foundation.trace_export.settings import TracingSettings
-from blizzard.wire import egress as egress_wire
-from blizzard.wire import fleet as fleet_wire
-from blizzard.wire import host as host_wire
-from blizzard.wire import runner as runner_wire
-from blizzard.wire import traces as traces_wire
-from blizzard.wire import transcript_segment as transcript_segment_wire
-from blizzard.wire.egress import (
+from tests.support.egress_world import egress_hub
+from tests.support.refusal_observation import declared_refusal_mismatches
+from tests.support.scaffolding import HubHarness, build_hub, pointer_token
+from tests.support.trace_hub import trace_hub
+from winter_fleet.foundation.trace_export.config import TracingConfig
+from winter_fleet.foundation.trace_export.settings import TracingSettings
+from winter_fleet.wire import egress as egress_wire
+from winter_fleet.wire import fleet as fleet_wire
+from winter_fleet.wire import host as host_wire
+from winter_fleet.wire import runner as runner_wire
+from winter_fleet.wire import traces as traces_wire
+from winter_fleet.wire import transcript_segment as transcript_segment_wire
+from winter_fleet.wire.egress import (
     EgressBackfillUnavailableProblem,
     EgressBackfillWindowRefusedProblem,
     EgressResetRefusedProblem,
     EgressResetUnavailableProblem,
 )
-from blizzard.wire.fleet import SpendInstantInvalidProblem
-from blizzard.wire.host import HostNotEnrolledProblem, HostNotFoundProblem, HostRetiredProblem
-from blizzard.wire.problem import ProblemDetails
-from blizzard.wire.runner import (
+from winter_fleet.wire.fleet import SpendInstantInvalidProblem
+from winter_fleet.wire.host import HostNotEnrolledProblem, HostNotFoundProblem, HostRetiredProblem
+from winter_fleet.wire.problem import ProblemDetails
+from winter_fleet.wire.runner import (
     RunnerNotEnrolledProblem,
     RunnerNotFoundProblem,
     RunnerNotRetiredProblem,
     UnknownServedProjectProblem,
 )
-from blizzard.wire.traces import TraceReplayUnavailableProblem, TraceReplayWindowRefusedProblem
-from blizzard.wire.transcript_segment import TranscriptSegmentNotFoundProblem
-from tests.support.egress_world import egress_hub
-from tests.support.refusal_observation import declared_refusal_mismatches
-from tests.support.scaffolding import HubHarness, build_hub, pointer_token
-from tests.support.trace_hub import trace_hub
+from winter_fleet.wire.traces import TraceReplayUnavailableProblem, TraceReplayWindowRefusedProblem
+from winter_fleet.wire.transcript_segment import TranscriptSegmentNotFoundProblem
 
 
 def _refused(
@@ -184,7 +184,7 @@ def test_an_egress_reset_refusal_and_unavailability_are_typed(tmp_path: Path) ->
 
 
 def test_an_egress_reset_of_a_future_instant_is_refused(tmp_path: Path) -> None:
-    from blizzard.hub.domain.observability.egress.config import EgressConfig
+    from winter_fleet.hub.domain.observability.egress.config import EgressConfig
 
     config = EgressConfig(directory=tmp_path / "out", settle_seconds=0, datasets=("steps",))
     hub, _ = egress_hub(tmp_path, config)

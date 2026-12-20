@@ -51,6 +51,6 @@ printf '%s\n' "$REQUIREMENTS"
 
 if [ "$EMIT_PROJECT" -eq 1 ]; then
   DIGEST="$(sha256sum "$WHEEL" | cut -d' ' -f1)"
-  printf 'blizzard @ https://github.com/paul-gross/blizzard/releases/download/v%s/%s --hash=sha256:%s\n' \
+  printf 'winter-fleet @ https://github.com/paul-gross/blizzard/releases/download/v%s/%s --hash=sha256:%s\n' \
     "$VERSION" "$(basename "$WHEEL")" "$DIGEST"
 fi

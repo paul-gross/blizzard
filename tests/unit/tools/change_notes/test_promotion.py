@@ -10,17 +10,22 @@ from pathlib import Path
 import pytest
 from click.testing import CliRunner, Result
 
-from blizzard.tools.change_notes.cli import main
-from blizzard.tools.change_notes.promotion import CandidateRelease, PromotionRefused, parse_candidate_release, select
 from tests.support.change_notes_repo import commit, git, repo
 from tests.support.compat_stub import entry, stub_compat
+from winter_fleet.tools.change_notes.cli import main
+from winter_fleet.tools.change_notes.promotion import (
+    CandidateRelease,
+    PromotionRefused,
+    parse_candidate_release,
+    select,
+)
 
 # Re-exported so pytest resolves the shared `repo` fixture here; the tests request it by name.
 _FIXTURES = (repo,)
 
 _BODY = "## Upgrade notes\r\n\r\nKeep the CRLF and the trailing space. \n"
 _DIGEST = hashlib.sha256(_BODY.encode("utf-8")).hexdigest()
-_REGISTRY = "src/blizzard/foundation/flags/registry.toml"
+_REGISTRY = "src/winter_fleet/foundation/flags/registry.toml"
 _FLAG_OFF = '[flag.alpha]\ndefault = "off"\nsummary = "Alpha capability"\n'
 _UPGRADE_DOC = "# Upgrading\n\n## Upgrading to the next release\n\n### Runner verb renamed\n\nRename it.\n\n## Upgrading to 0.2.0\n\n"
 _BREAK = "winter runner old"

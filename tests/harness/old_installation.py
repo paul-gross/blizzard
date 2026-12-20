@@ -12,15 +12,15 @@ from pathlib import Path
 
 import httpx2
 
-from blizzard.foundation.runner_token_names import hub_token_variable
-from blizzard.runner.hub.internal.token_file import HubTokenFile
-from blizzard.tools.compat.releases import parse_releases
-from blizzard.tools.release_install import Installation, install
 from tests.rehearsal.installation import Leg, baseline_daemon_port, shape_host_file
 from tests.rehearsal.journey import Rehearsal, forge_publishes
 from tests.support.fleet_launchers import mock_bin_dir, run_forge
 from tests.support.fleet_world import mint_world
 from tests.support.scaffolding import url_of
+from winter_fleet.foundation.runner_token_names import hub_token_variable
+from winter_fleet.runner.hub.internal.token_file import HubTokenFile
+from winter_fleet.tools.compat.releases import parse_releases
+from winter_fleet.tools.release_install import Installation, install
 
 
 def release(root: Path) -> tuple[str, Path]:
@@ -30,7 +30,7 @@ def release(root: Path) -> tuple[str, Path]:
         tags = [named]
     else:
         listed = subprocess.run(
-            [str(Path(sys.executable).parent / "blizzard-compat"), "releases", "--json"],
+            [str(Path(sys.executable).parent / "winter-fleet-compat"), "releases", "--json"],
             capture_output=True,
             text=True,
             check=True,

@@ -12,19 +12,19 @@ from pathlib import Path
 import pytest
 from sqlalchemy.exc import OperationalError
 
-from blizzard.foundation.clock import FixedClock, IClock
-from blizzard.foundation.event_log import EventLogSeverity
-from blizzard.foundation.store.migrations import MigrationConnectionError, MigrationRunner
-from blizzard.hub import runtime as hub_runtime
-from blizzard.hub.config import ConfigError, HubConfig
-from blizzard.hub.domain.observability.hub_events import (
+from tests.support.config_inputs import FLAG_REGISTRY, STRICT, hub_migration_runner, init_hub
+from winter_fleet.foundation.clock import FixedClock, IClock
+from winter_fleet.foundation.event_log import EventLogSeverity
+from winter_fleet.foundation.store.migrations import MigrationConnectionError, MigrationRunner
+from winter_fleet.hub import runtime as hub_runtime
+from winter_fleet.hub.config import ConfigError, HubConfig
+from winter_fleet.hub.domain.observability.hub_events import (
     HubEvent,
     HubEventEntry,
     HubEventKind,
     HubEventLogService,
 )
-from blizzard.hub.store import MIGRATIONS_DIR
-from tests.support.config_inputs import FLAG_REGISTRY, STRICT, hub_migration_runner, init_hub
+from winter_fleet.hub.store import MIGRATIONS_DIR
 
 _AT = datetime(2026, 3, 4, 5, 6, tzinfo=UTC)
 

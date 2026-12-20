@@ -19,40 +19,6 @@ import sqlalchemy as sa
 from sqlalchemy import Engine
 from sqlalchemy.exc import IntegrityError
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.secrets.factories import secret_cipher
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.foundation.store.utc import UtcDateTime
-from blizzard.hub.domain.chunk.model import AnswerOutcome, WorkRef
-from blizzard.hub.domain.chunk.ports.work_refs import work_ref_lock
-from blizzard.hub.domain.config.authoring import ConfigAuthoring
-from blizzard.hub.domain.config.changes import ChangeContext, Door
-from blizzard.hub.domain.config.credential_resolution import CredentialChoice, token_credential_draft
-from blizzard.hub.domain.config.credentials import CredentialSlugTaken
-from blizzard.hub.domain.config.forge_resolution import ForgeChoice
-from blizzard.hub.domain.config.forges import GITHUB_API_BASE, ForgeFields, ForgeKindOffers
-from blizzard.hub.domain.config.repositories import RepositoryCoordinateTaken, RepositoryDraft, RepositorySlugTaken
-from blizzard.hub.domain.config.secrets import SecretAlreadyExists, SecretName
-from blizzard.hub.domain.config.work_sources import WorkSourceDraft, WorkSourceLocatorTaken, WorkSourceSlugTaken
-from blizzard.hub.domain.graph.model import graph_name_lock
-from blizzard.hub.domain.kernel.locks import LockNamespace
-from blizzard.hub.secrets import hub_key_provider
-from blizzard.hub.store import schema
-from blizzard.hub.store.internal.chunk_questions_store import ChunkQuestionsStore
-from blizzard.hub.store.internal.config_apply_store import ConfigApplyStore
-from blizzard.hub.store.internal.config_import_store import ConfigImportStore
-from blizzard.hub.store.internal.credential_record_store import CredentialRecordStore
-from blizzard.hub.store.internal.credential_referrers import CredentialReferrersStore
-from blizzard.hub.store.internal.forge_record_store import ForgeRecordStore
-from blizzard.hub.store.internal.forge_referrers import ForgeReferrersStore
-from blizzard.hub.store.internal.repository_record_store import RepositoryRecordStore
-from blizzard.hub.store.internal.secret_referrers import SecretReferrersStore
-from blizzard.hub.store.internal.secret_store import SecretStore
-from blizzard.hub.store.internal.work_item_store import WorkItemStore
-from blizzard.hub.store.internal.work_source_record_store import WorkSourceRecordStore
-from blizzard.hub.store.scoped import is_project_keyed
-from blizzard.hub.store.transactions import HubTransactions
-from blizzard.hub.tenancy import TenantId
 from tests.support.chunk_units import chunk_unit as locked_unit
 from tests.support.scaffolding import (
     chunk_unit,
@@ -62,6 +28,40 @@ from tests.support.scaffolding import (
     migrated_hub_at,
     scoped_connections,
 )
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.secrets.factories import secret_cipher
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.foundation.store.utc import UtcDateTime
+from winter_fleet.hub.domain.chunk.model import AnswerOutcome, WorkRef
+from winter_fleet.hub.domain.chunk.ports.work_refs import work_ref_lock
+from winter_fleet.hub.domain.config.authoring import ConfigAuthoring
+from winter_fleet.hub.domain.config.changes import ChangeContext, Door
+from winter_fleet.hub.domain.config.credential_resolution import CredentialChoice, token_credential_draft
+from winter_fleet.hub.domain.config.credentials import CredentialSlugTaken
+from winter_fleet.hub.domain.config.forge_resolution import ForgeChoice
+from winter_fleet.hub.domain.config.forges import GITHUB_API_BASE, ForgeFields, ForgeKindOffers
+from winter_fleet.hub.domain.config.repositories import RepositoryCoordinateTaken, RepositoryDraft, RepositorySlugTaken
+from winter_fleet.hub.domain.config.secrets import SecretAlreadyExists, SecretName
+from winter_fleet.hub.domain.config.work_sources import WorkSourceDraft, WorkSourceLocatorTaken, WorkSourceSlugTaken
+from winter_fleet.hub.domain.graph.model import graph_name_lock
+from winter_fleet.hub.domain.kernel.locks import LockNamespace
+from winter_fleet.hub.secrets import hub_key_provider
+from winter_fleet.hub.store import schema
+from winter_fleet.hub.store.internal.chunk_questions_store import ChunkQuestionsStore
+from winter_fleet.hub.store.internal.config_apply_store import ConfigApplyStore
+from winter_fleet.hub.store.internal.config_import_store import ConfigImportStore
+from winter_fleet.hub.store.internal.credential_record_store import CredentialRecordStore
+from winter_fleet.hub.store.internal.credential_referrers import CredentialReferrersStore
+from winter_fleet.hub.store.internal.forge_record_store import ForgeRecordStore
+from winter_fleet.hub.store.internal.forge_referrers import ForgeReferrersStore
+from winter_fleet.hub.store.internal.repository_record_store import RepositoryRecordStore
+from winter_fleet.hub.store.internal.secret_referrers import SecretReferrersStore
+from winter_fleet.hub.store.internal.secret_store import SecretStore
+from winter_fleet.hub.store.internal.work_item_store import WorkItemStore
+from winter_fleet.hub.store.internal.work_source_record_store import WorkSourceRecordStore
+from winter_fleet.hub.store.scoped import is_project_keyed
+from winter_fleet.hub.store.transactions import HubTransactions
+from winter_fleet.hub.tenancy import TenantId
 
 _AT = datetime(2026, 10, 8, 12, 0, 0, tzinfo=UTC)
 _SECOND = TenantId("ten_01KTENANTKEYSSECOND000000")

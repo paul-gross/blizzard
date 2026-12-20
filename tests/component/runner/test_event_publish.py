@@ -11,33 +11,6 @@ import json
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from blizzard.foundation.chunk_status import ChunkStatus
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.fact_kinds import (
-    EVENT_RECORDED,
-    RUNNER_LOCALLY_PAUSED,
-    USAGE_RECORDED,
-)
-from blizzard.foundation.tokens import TokenHash
-from blizzard.runner.api.chunk_scope import takeover_close_scope
-from blizzard.runner.config import RunnerConfig
-from blizzard.runner.environments.provider import AcquiredEnvironment
-from blizzard.runner.events.broker import EventBroker, RunnerEventPublisher
-from blizzard.runner.harness.adapter import WorkerHandle
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.harness.registry import HarnessBinding, HarnessRegistry
-from blizzard.runner.harness.usage import UsageSample
-from blizzard.runner.hub.client import HubQuestion, QueueEntry
-from blizzard.runner.hub.outbound import OutboundFacts
-from blizzard.runner.leases.model import NewLease
-from blizzard.runner.lifecycle.dormant import DormantSession
-from blizzard.runner.lifecycle.drain import OutboundDrain
-from blizzard.runner.lifecycle.takeover import TakeoverCloseScope, TakeoverOpenScope, TakeoverService
-from blizzard.runner.loop.context import LoopConfig
-from blizzard.runner.loop.steps import Advance, ContextSample, Fill, Pull, SpendCeiling
-from blizzard.runner.node_steps.chunk_state import ChunkPause, ChunkState
-from blizzard.runner.status.view import RunnerStatusService
 from tests.support.config_inputs import create_runner_app
 from tests.support.host_files import one_workspace
 from tests.support.runner_client import runner_client
@@ -62,6 +35,33 @@ from tests.support.runner_mint import new_mint
 from tests.support.runner_units import bound_runner_id
 from tests.support.status_settings import fixed_status_settings
 from tests.support.takeover_unit import held_reads, record_ask_in_unit, record_takeover_in_unit
+from winter_fleet.foundation.chunk_status import ChunkStatus
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.fact_kinds import (
+    EVENT_RECORDED,
+    RUNNER_LOCALLY_PAUSED,
+    USAGE_RECORDED,
+)
+from winter_fleet.foundation.tokens import TokenHash
+from winter_fleet.runner.api.chunk_scope import takeover_close_scope
+from winter_fleet.runner.config import RunnerConfig
+from winter_fleet.runner.environments.provider import AcquiredEnvironment
+from winter_fleet.runner.events.broker import EventBroker, RunnerEventPublisher
+from winter_fleet.runner.harness.adapter import WorkerHandle
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.harness.registry import HarnessBinding, HarnessRegistry
+from winter_fleet.runner.harness.usage import UsageSample
+from winter_fleet.runner.hub.client import HubQuestion, QueueEntry
+from winter_fleet.runner.hub.outbound import OutboundFacts
+from winter_fleet.runner.leases.model import NewLease
+from winter_fleet.runner.lifecycle.dormant import DormantSession
+from winter_fleet.runner.lifecycle.drain import OutboundDrain
+from winter_fleet.runner.lifecycle.takeover import TakeoverCloseScope, TakeoverOpenScope, TakeoverService
+from winter_fleet.runner.loop.context import LoopConfig
+from winter_fleet.runner.loop.steps import Advance, ContextSample, Fill, Pull, SpendCeiling
+from winter_fleet.runner.node_steps.chunk_state import ChunkPause, ChunkState
+from winter_fleet.runner.status.view import RunnerStatusService
 
 _NOW = datetime(2026, 7, 13, 12, 0, 0, tzinfo=UTC)
 _HANDLE = WorkerHandle(session_id="sess-a", pid=100, process_start_time="start-100", pgid=100)

@@ -8,9 +8,10 @@ from decimal import Decimal
 
 import pytest
 
-from blizzard.foundation.trace_ids import StepKey, step_root
-from blizzard.hub.domain.chunk.model import UsageFact
-from blizzard.hub.domain.observability.egress.rows import (
+from tests.support import trace_fixtures as fx
+from winter_fleet.foundation.trace_ids import StepKey, step_root
+from winter_fleet.hub.domain.chunk.model import UsageFact
+from winter_fleet.hub.domain.observability.egress.rows import (
     AttributedUsage,
     ExportedInvocation,
     ExportedStep,
@@ -18,18 +19,17 @@ from blizzard.hub.domain.observability.egress.rows import (
     money,
     step_row,
 )
-from blizzard.hub.domain.observability.tracing import attributes as attr
-from blizzard.hub.domain.observability.tracing.assembly import assemble_step
-from blizzard.hub.domain.observability.tracing.facts import (
+from winter_fleet.hub.domain.observability.tracing import attributes as attr
+from winter_fleet.hub.domain.observability.tracing.assembly import assemble_step
+from winter_fleet.hub.domain.observability.tracing.facts import (
     StepFacts,
     TracedDecision,
     TracedDecisionResolution,
     TracedQuestion,
 )
-from blizzard.hub.domain.observability.tracing.steps import StepKind, StepOutcome, identify_steps
-from blizzard.hub.domain.observability.tracing.summary import StepSummary, summarize_step
-from blizzard.hub.tenancy import TenantId
-from tests.support import trace_fixtures as fx
+from winter_fleet.hub.domain.observability.tracing.steps import StepKind, StepOutcome, identify_steps
+from winter_fleet.hub.domain.observability.tracing.summary import StepSummary, summarize_step
+from winter_fleet.hub.tenancy import TenantId
 
 SENTINEL = "SENTINEL-do-not-leak"
 EXPORTED = datetime(2026, 2, 1, tzinfo=UTC)

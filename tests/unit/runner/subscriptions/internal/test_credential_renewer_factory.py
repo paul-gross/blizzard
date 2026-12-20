@@ -8,15 +8,15 @@ from __future__ import annotations
 from collections.abc import Sequence
 from datetime import UTC, datetime
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.runner.config import SubscriptionDeclaration
-from blizzard.runner.process.child_env import ChildEnv
-from blizzard.runner.subscriptions.internal.anthropic_credential_renewer import AnthropicCredentialRenewer
-from blizzard.runner.subscriptions.internal.credential_renewer_factory import select_renewer
-from blizzard.runner.subscriptions.internal.openai_credential_renewer import OpenAICredentialRenewer
-from blizzard.runner.subscriptions.one_shot_process import OneShotResult
-from blizzard.runner.subscriptions.subscription_sampler import PROVIDER_ANTHROPIC, PROVIDER_OPENAI
 from tests.support.child_launch import tool_env
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.runner.config import SubscriptionDeclaration
+from winter_fleet.runner.process.child_env import ChildEnv
+from winter_fleet.runner.subscriptions.internal.anthropic_credential_renewer import AnthropicCredentialRenewer
+from winter_fleet.runner.subscriptions.internal.credential_renewer_factory import select_renewer
+from winter_fleet.runner.subscriptions.internal.openai_credential_renewer import OpenAICredentialRenewer
+from winter_fleet.runner.subscriptions.one_shot_process import OneShotResult
+from winter_fleet.runner.subscriptions.subscription_sampler import PROVIDER_ANTHROPIC, PROVIDER_OPENAI
 
 _NOW = datetime(2026, 9, 22, 12, 0, tzinfo=UTC)
 

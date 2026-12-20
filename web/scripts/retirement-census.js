@@ -368,14 +368,14 @@ function assertRetirementCensusWorks() {
   // Use a real tree to prove the exact generated-output exclusions do not hide source siblings.
   const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'retirement-sources-'));
   try {
-    for (const name of ['src/blizzard/static/hub/generated.js', 'src/blizzard/static/runner/generated.js',
-      'src/blizzard/static/other/handwritten.js', 'src/blizzard/hub/handwritten.py']) {
+    for (const name of ['src/winter_fleet/static/hub/generated.js', 'src/winter_fleet/static/runner/generated.js',
+      'src/winter_fleet/static/other/handwritten.js', 'src/winter_fleet/hub/handwritten.py']) {
       const file = path.join(fixture, name);
       fs.mkdirSync(path.dirname(file), { recursive: true });
       fs.writeFileSync(file, 'injectProjectsQuery');
     }
     const files = walk(path.join(fixture, 'src'), fixture).map((file) => path.relative(fixture, file));
-    for (const name of ['src/blizzard/static/other/handwritten.js', 'src/blizzard/hub/handwritten.py']) {
+    for (const name of ['src/winter_fleet/static/other/handwritten.js', 'src/winter_fleet/hub/handwritten.py']) {
       if (!files.includes(name)) throw new Error(`retirement census skipped handwritten source ${name}`);
     }
     if (files.some((file) => file.includes('/generated.js'))) throw new Error('retirement census entered generated static output');
@@ -391,7 +391,7 @@ function assertRetirementCensusWorks() {
 }
 
 function walk(dir, repo = path.dirname(ROOT)) {
-  const generated = [path.join(repo, 'src/blizzard/static/hub'), path.join(repo, 'src/blizzard/static/runner')];
+  const generated = [path.join(repo, 'src/winter_fleet/static/hub'), path.join(repo, 'src/winter_fleet/static/runner')];
   if (generated.includes(dir) || !fs.existsSync(dir)) return [];
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const file = path.join(dir, entry.name);

@@ -6,11 +6,11 @@ from __future__ import annotations
 from dataclasses import replace
 from datetime import UTC, datetime
 
-from blizzard.foundation.project_colors import ProjectColor
-from blizzard.hub.api.routines import effective_urgency
-from blizzard.hub.domain.garden.routines import Routine
-from blizzard.hub.domain.urgency.model import Urgency, UrgencyId
-from blizzard.wire.urgency import UrgencyRef
+from winter_fleet.foundation.project_colors import ProjectColor
+from winter_fleet.hub.api.routines import effective_urgency
+from winter_fleet.hub.domain.garden.routines import Routine
+from winter_fleet.hub.domain.urgency.model import Urgency, UrgencyId
+from winter_fleet.wire.urgency import UrgencyRef
 
 _T0 = datetime(2026, 7, 16, 12, 0, 0, tzinfo=UTC)
 

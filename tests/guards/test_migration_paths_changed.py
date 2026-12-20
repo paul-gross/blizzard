@@ -21,7 +21,7 @@ _GIT_ENV = {
     "GIT_COMMITTER_NAME": "t",
     "GIT_COMMITTER_EMAIL": "t@example.test",
 }
-_TREES = tuple(f"src/blizzard/{store}/store/migrations/tests" for store in ("hub", "runner"))
+_TREES = tuple(f"src/winter_fleet/{store}/store/migrations/tests" for store in ("hub", "runner"))
 _PACKAGE = "tests/support/migrations"
 #: The fixtures that select a backend, so a test taking one runs under the proof's second pass.
 _FIXTURES = {"store_backend", "store_selection", "migrated_hub", "runner_host"}
@@ -52,7 +52,7 @@ def _commit(repo: Path, path: str) -> None:
 @pytest.fixture
 def pull_request(tmp_path: Path) -> Path:
     _git(tmp_path, "init", "-q", "-b", "master")
-    _commit(tmp_path, "src/blizzard/hub/store/schema.py")
+    _commit(tmp_path, "src/winter_fleet/hub/store/schema.py")
     _git(tmp_path, "tag", "base")
     _git(tmp_path, "switch", "-q", "-c", "head")
     return tmp_path
@@ -66,16 +66,16 @@ def _changed(repo: Path, base: str = "base") -> str:
 @pytest.mark.parametrize(
     "path",
     [
-        "src/blizzard/hub/store/migrations/versions/20990101_0000_new.py",
-        "src/blizzard/runner/store/migrations/env.py",
-        "src/blizzard/runner/store/migrations/tests/20990101_0000_new_test.py",
-        "src/blizzard/hub/store/schema.py",
-        "src/blizzard/runner/store/schema.py",
-        "src/blizzard/foundation/store/migrations.py",
-        "src/blizzard/foundation/store/utc.py",
-        "src/blizzard/foundation/store/engine.py",
-        "src/blizzard/hub/store/__init__.py",
-        "src/blizzard/runner/store/__init__.py",
+        "src/winter_fleet/hub/store/migrations/versions/20990101_0000_new.py",
+        "src/winter_fleet/runner/store/migrations/env.py",
+        "src/winter_fleet/runner/store/migrations/tests/20990101_0000_new_test.py",
+        "src/winter_fleet/hub/store/schema.py",
+        "src/winter_fleet/runner/store/schema.py",
+        "src/winter_fleet/foundation/store/migrations.py",
+        "src/winter_fleet/foundation/store/utc.py",
+        "src/winter_fleet/foundation/store/engine.py",
+        "src/winter_fleet/hub/store/__init__.py",
+        "src/winter_fleet/runner/store/__init__.py",
         "tests/support/migrations/census.py",
         "tests/support/scaffolding.py",
         "tests/support/revision_age.py",
@@ -91,7 +91,7 @@ def test_a_diff_touching_a_listed_path_is_relevant(pull_request: Path, path: str
 
 
 def test_a_diff_touching_only_other_paths_is_not(pull_request: Path) -> None:
-    for path in ("README.md", "pyproject.toml", "src/blizzard/hub/runtime.py", "tests/support/repo_files.py"):
+    for path in ("README.md", "pyproject.toml", "src/winter_fleet/hub/runtime.py", "tests/support/repo_files.py"):
         _commit(pull_request, path)
     assert _changed(pull_request) == "false"
 
@@ -99,7 +99,7 @@ def test_a_diff_touching_only_other_paths_is_not(pull_request: Path) -> None:
 def test_a_change_the_base_gained_since_the_branch_left_it_is_not_the_pull_requests(pull_request: Path) -> None:
     _commit(pull_request, "README.md")
     _git(pull_request, "switch", "-q", "master")
-    _commit(pull_request, "src/blizzard/hub/store/schema.py")
+    _commit(pull_request, "src/winter_fleet/hub/store/schema.py")
     _git(pull_request, "switch", "-q", "head")
     assert _changed(pull_request, "master") == "false"
 

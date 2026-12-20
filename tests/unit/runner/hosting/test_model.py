@@ -7,7 +7,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from blizzard.runner.hosting.model import (
+from winter_fleet.runner.hosting.model import (
     CLI,
     JOIN,
     OPERATOR,

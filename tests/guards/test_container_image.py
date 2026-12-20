@@ -46,10 +46,10 @@ def test_image_installs_the_locked_set_with_hashes_then_the_wheel_without_resolv
     assert re.search(r"pip install .*--require-hashes -r /tmp/requirements\.txt", text), (
         "the image must install its dependencies from the hashed lock export"
     )
-    assert re.search(r"pip install .*--no-deps /tmp/blizzard-\*\.whl", text), (
+    assert re.search(r"pip install .*--no-deps /tmp/winter_fleet-\*\.whl", text), (
         "the wheel goes on top of the locked set without resolving anything"
     )
-    assert re.search(r"COPY dist/blizzard-\*-requirements-pg\.txt /tmp/requirements\.txt", text), (
+    assert re.search(r"COPY dist/winter-fleet-\*-requirements-pg\.txt /tmp/requirements\.txt", text), (
         "the requirements file carries the `postgres` extra (bzh:sql-portable — the driver "
         "makes the store URL a real choice, not just a declared one)"
     )
@@ -72,11 +72,11 @@ def test_healthcheck_hits_the_health_endpoint_with_no_curl() -> None:
 
 def test_entrypoint_scaffolds_then_migrates_then_execs_host() -> None:
     text = _entrypoint()
-    init_idx = text.index("blizzard-hub init")
-    migrate_idx = text.index("blizzard-hub migrate")
-    host_idx = text.index("blizzard-hub host")
+    init_idx = text.index("winter-fleet hub init")
+    migrate_idx = text.index("winter-fleet hub migrate")
+    host_idx = text.index("winter-fleet hub host")
     assert init_idx < migrate_idx < host_idx, "entrypoint must scaffold (if absent), then migrate, then host"
-    host_line = next(ln for ln in text.splitlines() if "blizzard-hub host" in ln)
+    host_line = next(ln for ln in text.splitlines() if "winter-fleet hub host" in ln)
     assert host_line.strip().startswith("exec "), "the host step must be `exec`'d — the entrypoint becomes the daemon"
 
 
@@ -94,7 +94,7 @@ def test_daemon_startup_path_carries_no_migrate_call() -> None:
     """``hub host``'s CLI command must never call migrate itself — the systemd unit's
     ``ExecStartPre`` owns that step; folding it in would let a concurrent instance race
     a migration against a daemon that just started serving."""
-    cli_text = (_REPO_ROOT / "src" / "blizzard" / "hub" / "cli" / "runtime.py").read_text()
+    cli_text = (_REPO_ROOT / "src" / "winter_fleet" / "hub" / "cli" / "runtime.py").read_text()
     match = re.search(r"\ndef host\(.*?(?=\n@|\Z|\ndef )", cli_text, re.DOTALL)
     assert match, "could not locate hub cli's host() command body"
     assert "migrate" not in match.group(0), "hub host's CLI command must not call migrate itself"

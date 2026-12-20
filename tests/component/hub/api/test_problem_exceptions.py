@@ -8,15 +8,15 @@ from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from blizzard.auth_core import Permission
-from blizzard.hub.api import problems
-from blizzard.hub.api.problem_exceptions import ProblemFactory, ProblemHTTPException, problem_http_exception
-from blizzard.wire import auth as auth_wire
-from blizzard.wire import problem as problem_types
-from blizzard.wire import project as project_wire
-from blizzard.wire import tenant as tenant_wire
-from blizzard.wire.auth import AUTHENTICATION_REQUIRED
-from blizzard.wire.chunk import CHUNK_NOT_FOUND
+from winter_fleet.auth_core import Permission
+from winter_fleet.hub.api import problems
+from winter_fleet.hub.api.problem_exceptions import ProblemFactory, ProblemHTTPException, problem_http_exception
+from winter_fleet.wire import auth as auth_wire
+from winter_fleet.wire import problem as problem_types
+from winter_fleet.wire import project as project_wire
+from winter_fleet.wire import tenant as tenant_wire
+from winter_fleet.wire.auth import AUTHENTICATION_REQUIRED
+from winter_fleet.wire.chunk import CHUNK_NOT_FOUND
 
 
 def _app() -> FastAPI:
@@ -181,7 +181,7 @@ def test_cli_token_store_unavailable_is_declared_and_typed() -> None:
     assert response.headers["retry-after"] == "5"
     assert response.json()["type"] == problem_types.HUB_STORE_UNAVAILABLE
     assert response.json()["instance"] == "/api/auth/cli/token"
-    assert client.post("/other/token").json() == {"detail": "hub store not wired — start via `blizzard hub host`"}
+    assert client.post("/other/token").json() == {"detail": "hub store not wired — start via `winter-fleet hub host`"}
 
 
 @pytest.mark.parametrize("path", ["/api/fleet/queue/peek", "/api/fleet/chunks/c1/pm-items"])

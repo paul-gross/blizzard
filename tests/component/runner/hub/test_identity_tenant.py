@@ -10,17 +10,17 @@ from pathlib import Path
 import pytest
 import sqlalchemy as sa
 
-from blizzard.foundation.runner_identity_state import IdentityState
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.runner.hub.identity import RunnerIdentity
-from blizzard.runner.lifecycle.identity_check import IdentityCheck
-from blizzard.runner.lifecycle.registration import Registration
-from blizzard.runner.store import schema as runner_schema
 from tests.support.migrations.runner_identity_tenant import NOW, REGISTERED, RUNNER, started_context, tenant_hub
 from tests.support.runner_fakes import (
     make_store,
     migrated_store_at,
 )
+from winter_fleet.foundation.runner_identity_state import IdentityState
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.runner.hub.identity import RunnerIdentity
+from winter_fleet.runner.lifecycle.identity_check import IdentityCheck
+from winter_fleet.runner.lifecycle.registration import Registration
+from winter_fleet.runner.store import schema as runner_schema
 
 
 def test_no_table_but_the_identity_rows_carries_a_tenant(tmp_path: Path) -> None:

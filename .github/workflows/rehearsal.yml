@@ -61,7 +61,7 @@ jobs:
           set -euo pipefail
           args=(releases --json)
           [ -z "$TAG" ] || args+=(--tag "${TAG#v}")
-          listed="$(uv run blizzard-compat "${args[@]}")"
+          listed="$(uv run winter-fleet-compat "${args[@]}")"
           # A tag whose release run never published has no wheel to upgrade from, so it is no baseline.
           published="$(gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --limit 1000 --json tagName --jq '[.[].tagName]')"
           baselines="$(jq -c --argjson published "$published" '[.releases[].tag | select(IN($published[]))] | if . == [] then [""] else . end' <<<"$listed")"

@@ -13,13 +13,13 @@ from pathlib import Path
 import pytest
 from sqlalchemy import insert, select
 
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.harness.observation import ExecutionActivity, ExecutionLiveness, ExecutionObservation
-from blizzard.runner.leases.model import NewLease
-from blizzard.runner.store import schema as runner
 from tests.support.runner_fakes import FIXTURE_RUNNER_ID, SqlAlchemyRunnerStore, make_store
 from tests.support.runner_mint import new_mint
 from tests.support.scaffolding import count_rows_read
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.harness.observation import ExecutionActivity, ExecutionLiveness, ExecutionObservation
+from winter_fleet.runner.leases.model import NewLease
+from winter_fleet.runner.store import schema as runner
 
 _NOW = datetime(2026, 7, 14, tzinfo=UTC)
 

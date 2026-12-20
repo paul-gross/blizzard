@@ -5,15 +5,15 @@ from __future__ import annotations
 from concurrent.futures import Executor
 from pathlib import Path
 
-from blizzard.foundation.clock import ManualMonotonicClock, SystemClock
-from blizzard.runner.config import RunnerConfig
-from blizzard.runner.harness.internal.committed_corpus import CommittedCorpus
-from blizzard.runner.harness.opencode.health import OpenCodeHealthProbe
-from blizzard.runner.harness.opencode.section import OPENCODE_HARNESS_ID
-from blizzard.runner.harness.wiring import build_production_harnesses, first_bindings
-from blizzard.runner.process.internal.linux_process_probe import LinuxProcessProbe
 from tests.support.child_launch import CHILDREN, version_probe
 from tests.support.runner_fakes import NO_TRACING
+from winter_fleet.foundation.clock import ManualMonotonicClock, SystemClock
+from winter_fleet.runner.config import RunnerConfig
+from winter_fleet.runner.harness.internal.committed_corpus import CommittedCorpus
+from winter_fleet.runner.harness.opencode.health import OpenCodeHealthProbe
+from winter_fleet.runner.harness.opencode.section import OPENCODE_HARNESS_ID
+from winter_fleet.runner.harness.wiring import build_production_harnesses, first_bindings
+from winter_fleet.runner.process.internal.linux_process_probe import LinuxProcessProbe
 
 
 def test_the_production_opencode_probe_admits_against_the_injected_corpus(

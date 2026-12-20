@@ -8,9 +8,9 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.hub.domain.config.forges import DEFAULT_RATE_RESERVE, RateReserve
-from blizzard.hub.forge.budget import (
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.hub.domain.config.forges import DEFAULT_RATE_RESERVE, RateReserve
+from winter_fleet.hub.forge.budget import (
     BudgetKey,
     BudgetNoticeKind,
     BudgetReading,
@@ -18,8 +18,8 @@ from blizzard.hub.forge.budget import (
     ForgeBudgets,
     ForgePriority,
 )
-from blizzard.hub.forge.landing import ForgeRateLimited
-from blizzard.hub.forge.rates import rate_dialect
+from winter_fleet.hub.forge.landing import ForgeRateLimited
+from winter_fleet.hub.forge.rates import rate_dialect
 
 _NOW = datetime(2026, 10, 4, 12, 0, 0, tzinfo=UTC)
 _RESET = _NOW + timedelta(seconds=600)

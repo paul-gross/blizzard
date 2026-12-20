@@ -5,8 +5,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from blizzard.hub.api.auth_session import TENANT_HEADER
 from tests.support.scaffolding import build_hub, default_tenant, ingest
+from winter_fleet.hub.api.auth_session import TENANT_HEADER
 
 
 def test_a_tenant_neither_reads_nor_operates_on_another_tenants_chunk(tmp_path: Path) -> None:

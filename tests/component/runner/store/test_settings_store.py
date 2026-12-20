@@ -9,18 +9,18 @@ from typing import Any
 
 import pytest
 
-from blizzard.foundation.clock import FixedClock, IClock
-from blizzard.foundation.config_keys import ConfigView
-from blizzard.foundation.settings_record.refusals import SettingsInvalid, SettingsRevisionConflict
-from blizzard.foundation.settings_record.vocabulary import Change, Entry, FieldChange
-from blizzard.runner.hub.identity import RunnerIdentity
-from blizzard.runner.store.internal.identity_store import RunnerIdentityStore
-from blizzard.runner.store.internal.settings_store import RunnerSettingsStore
-from blizzard.runner.store.scoped import RunnerStoreConnections
 from tests.support.runner_fakes import make_store, runner_store_errors
 from tests.support.runner_units import runner_settings_unit
 from tests.support.scaffolding import count_queries, count_rows_read
 from tests.support.straddle import read_straddling
+from winter_fleet.foundation.clock import FixedClock, IClock
+from winter_fleet.foundation.config_keys import ConfigView
+from winter_fleet.foundation.settings_record.refusals import SettingsInvalid, SettingsRevisionConflict
+from winter_fleet.foundation.settings_record.vocabulary import Change, Entry, FieldChange
+from winter_fleet.runner.hub.identity import RunnerIdentity
+from winter_fleet.runner.store.internal.identity_store import RunnerIdentityStore
+from winter_fleet.runner.store.internal.settings_store import RunnerSettingsStore
+from winter_fleet.runner.store.scoped import RunnerStoreConnections
 
 
 def _valid(entries: Mapping[str, Entry]) -> Mapping[str, str]:

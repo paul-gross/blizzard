@@ -197,7 +197,7 @@ def test_publish_and_verify_follow_only_a_successful_predecessor() -> None:
 def test_release_notes_are_generated_not_auto_generated() -> None:
     """The published notes come from the tag-tree renderer, including its flag summaries."""
     steps = _build_job()["steps"]
-    notes_gen = steps[_step_index(steps, lambda s: "blizzard-change-notes render" in str(s.get("run", "")))]
+    notes_gen = steps[_step_index(steps, lambda s: "winter-fleet-change-notes render" in str(s.get("run", "")))]
     assert 'render "${GITHUB_REF_NAME}" --breaks compat-breaks.json > release-notes.md' in notes_gen["run"]
     publish_steps = _publish_job()["steps"]
     publish_run = str(
@@ -211,7 +211,7 @@ def test_the_notes_are_rendered_after_the_breaks_are_fetched_and_before_publish(
     """An unnamed compat break fails `build`, which `publish` (holding `gh release create`) needs."""
     steps = _build_job()["steps"]
     fetch = _step_index(steps, lambda s: s.get("with", {}).get("name") == "compat-breaks")
-    render_step = _step_index(steps, lambda s: "blizzard-change-notes render" in str(s.get("run", "")))
+    render_step = _step_index(steps, lambda s: "winter-fleet-change-notes render" in str(s.get("run", "")))
     assert fetch < render_step
     assert "compat" in _build_job()["needs"]
     assert _publish_job()["needs"] == ["build"] or "build" in _publish_job()["needs"]
@@ -321,7 +321,7 @@ def test_the_bills_of_materials_are_made_and_attested_after_the_push_before_the_
         assert attest["sbom-path"] == scan["with"]["output-file"]
     wheel_scan = next(steps[i] for i in scans if steps[i]["with"].get("path") == "sbom-wheel")
     wheel_attest = next(steps[i]["with"] for i in attests if "subject-path" in steps[i]["with"])
-    assert wheel_attest["subject-path"] == "dist/blizzard-*.whl"
+    assert wheel_attest["subject-path"] == "dist/winter_fleet-*.whl"
     assert wheel_attest["sbom-path"] == wheel_scan["with"]["output-file"]
 
 
@@ -337,7 +337,7 @@ def test_the_compat_job_runs_before_any_build_with_read_only_scope() -> None:
     assert job["name"] == "compatibility against supported releases"
     assert job["permissions"] == {"contents": "read"}
     assert job["steps"][0]["with"]["fetch-depth"] == 0
-    assert any(s.get("run") == 'uv run blizzard-compat --tag "${GITHUB_REF_NAME#v}"' for s in job["steps"])
+    assert any(s.get("run") == 'uv run winter-fleet-compat --tag "${GITHUB_REF_NAME#v}"' for s in job["steps"])
     upload = next(s for s in job["steps"] if _uses(s, "actions/upload-artifact"))
     assert re.fullmatch(r".+@[0-9a-f]{40}", upload["uses"])
     assert upload["with"]["path"] == "compat-breaks.json"
@@ -520,7 +520,7 @@ def test_the_flag_lifecycle_job_runs_tag_mode_before_any_build_on_every_tag() ->
     job = _job("flag-lifecycle")
     assert job["permissions"] == {"contents": "read"}
     assert job["steps"][0]["with"]["fetch-depth"] == 0
-    assert job["steps"][-1]["run"] == "uv run blizzard-flag-lifecycle tag"
+    assert job["steps"][-1]["run"] == "uv run winter-fleet-flag-lifecycle tag"
     assert "needs" not in job and "if" not in job
     assert "flag-lifecycle" in _build_job()["needs"]
 

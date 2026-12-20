@@ -8,11 +8,11 @@ from datetime import UTC, datetime
 
 import pytest
 
-from blizzard.foundation.runner_tokens import RunnerTokenRefusalReason
-from blizzard.runner.hub.client import HubClientError, TokenIdentity, TokenRefusal
-from blizzard.runner.hub.identity import RunnerIdentity, proves_retired
-from blizzard.runner.hub.identity_service import RetiredRunnerWatch
 from tests.support.runner_init_fakes import FakeTokenIdentityReader
+from winter_fleet.foundation.runner_tokens import RunnerTokenRefusalReason
+from winter_fleet.runner.hub.client import HubClientError, TokenIdentity, TokenRefusal
+from winter_fleet.runner.hub.identity import RunnerIdentity, proves_retired
+from winter_fleet.runner.hub.identity_service import RetiredRunnerWatch
 
 _AT = datetime(2026, 11, 2, 12, 0, tzinfo=UTC)
 _RETIRED = TokenRefusal(RunnerTokenRefusalReason.RETIRED, runner_id="rn_a")

@@ -12,8 +12,8 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.ids import Id, IdPrefix
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.ids import Id, IdPrefix
 
 
 def _clock(seconds: int = 0) -> FixedClock:

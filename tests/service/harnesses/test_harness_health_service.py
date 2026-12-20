@@ -13,17 +13,17 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.runner.harness.claude_code.adapter import ClaudeCodeAdapter
-from blizzard.runner.harness.claude_code.health import ClaudeCodeHealthProbe
-from blizzard.runner.harness.health_cache import HarnessHealthCache
-from blizzard.runner.harness.internal.committed_corpus import CommittedCorpus
-from blizzard.runner.harness.internal.process_launcher import ProcessLauncher
-from blizzard.runner.harness.opencode.health import OpenCodeHealthProbe
-from blizzard.runner.process.child_env import AllowlistedEnv
-from blizzard.runner.process.internal.linux_process_probe import LinuxProcessProbe
 from tests.support.child_launch import CHILDREN, version_probe
 from tests.support.mock_fleet import require_mock_fleet, require_opencode_cli_surface, service_gate
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.runner.harness.claude_code.adapter import ClaudeCodeAdapter
+from winter_fleet.runner.harness.claude_code.health import ClaudeCodeHealthProbe
+from winter_fleet.runner.harness.health_cache import HarnessHealthCache
+from winter_fleet.runner.harness.internal.committed_corpus import CommittedCorpus
+from winter_fleet.runner.harness.internal.process_launcher import ProcessLauncher
+from winter_fleet.runner.harness.opencode.health import OpenCodeHealthProbe
+from winter_fleet.runner.process.child_env import AllowlistedEnv
+from winter_fleet.runner.process.internal.linux_process_probe import LinuxProcessProbe
 
 pytestmark = [pytest.mark.service, service_gate]
 

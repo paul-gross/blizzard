@@ -9,14 +9,14 @@ from typing import Any
 import click
 import pytest
 
-from blizzard.cli.collaborators import CliCollaborators
-from blizzard.foundation import cli_spans
-from blizzard.foundation.clock import SystemClock, SystemMonotonicClock
-from blizzard.foundation.otlp_destination import TRACES_PATH
-from blizzard.foundation.span_clock import Clock
-from blizzard.runner.cli.worker_call import LEASE_TOKEN_HEADER, WorkerCall, WorkerPolicy, WorkerSession
 from tests.support.loaded_modules import loaded_after_running
 from tests.support.worker_http import StubClient
+from winter_fleet.cli.collaborators import CliCollaborators
+from winter_fleet.foundation import cli_spans
+from winter_fleet.foundation.clock import SystemClock, SystemMonotonicClock
+from winter_fleet.foundation.otlp_destination import TRACES_PATH
+from winter_fleet.foundation.span_clock import Clock
+from winter_fleet.runner.cli.worker_call import LEASE_TOKEN_HEADER, WorkerCall, WorkerPolicy, WorkerSession
 
 _PARENT = "00-" + "1" * 32 + "-" + "2" * 16 + "-01"
 _ENV = {
@@ -244,7 +244,7 @@ def test_a_worker_call_verb_under_a_sampled_traceparent_loads_no_opentelemetry()
 
     heavy = sorted(m for m in loaded if m.split(".")[0] == "opentelemetry")
     assert not heavy, f"a call-making worker verb loaded {len(heavy)} opentelemetry modules, first {heavy[:3]}"
-    assert "blizzard.foundation.cli_spans" in loaded
+    assert "winter_fleet.foundation.cli_spans" in loaded
 
 
 def test_a_worker_call_outside_a_runner_invocation_fails_rather_than_building_a_session() -> None:

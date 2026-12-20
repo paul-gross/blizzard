@@ -9,11 +9,11 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import TypedDict
 
-from blizzard.foundation.garden_proposals import GardenProposalOrigin
-from blizzard.hub.domain.garden.proposals.closure import GardenProposalClosureService
-from blizzard.hub.store.internal.finding_store import FindingStore
-from blizzard.hub.store.internal.garden_proposal_store import GardenProposalStore
 from tests.support.scaffolding import HubHarness, build_hub, default_project, hub_store_connections
+from winter_fleet.foundation.garden_proposals import GardenProposalOrigin
+from winter_fleet.hub.domain.garden.proposals.closure import GardenProposalClosureService
+from winter_fleet.hub.store.internal.finding_store import FindingStore
+from winter_fleet.hub.store.internal.garden_proposal_store import GardenProposalStore
 
 _GRAPH = """
 name: alpha

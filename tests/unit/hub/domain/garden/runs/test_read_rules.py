@@ -7,32 +7,32 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from blizzard.foundation.chunk_status import ChunkStatus
-from blizzard.foundation.ids import Id
-from blizzard.foundation.run_mode import RunMode
-from blizzard.hub.domain.chunk.model import Chunk
-from blizzard.hub.domain.garden.findings.model import FindingSet
-from blizzard.hub.domain.garden.runs.baselines import (
+from winter_fleet.foundation.chunk_status import ChunkStatus
+from winter_fleet.foundation.ids import Id
+from winter_fleet.foundation.run_mode import RunMode
+from winter_fleet.hub.domain.chunk.model import Chunk
+from winter_fleet.hub.domain.garden.findings.model import FindingSet
+from winter_fleet.hub.domain.garden.runs.baselines import (
     MalformedFindingSetIdError,
     RepoLandings,
     RoutineBaseline,
     newest_swept_first,
     recorded_at_of,
 )
-from blizzard.hub.domain.garden.runs.history import (
+from winter_fleet.hub.domain.garden.runs.history import (
     RunDeliveries,
     RunIdentity,
     RunWindow,
     run_rows,
 )
-from blizzard.hub.domain.garden.runs.sweeps import (
+from winter_fleet.hub.domain.garden.runs.sweeps import (
     MeasurementReading,
     SweepFact,
     SweepWindow,
     declared_readings,
     sweep_coverage,
 )
-from blizzard.hub.domain.garden.runs.window import InvalidWindowError
+from winter_fleet.hub.domain.garden.runs.window import InvalidWindowError
 
 _PROJECT = "proj_test"
 

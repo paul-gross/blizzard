@@ -20,7 +20,7 @@ admitted.
 This section and the next five are for OpenCode 1; OpenCode 2 has its own in [OpenCode 2](#opencode-2). Have these
 ready:
 
-- A `blizzard` installation containing `runner opencode compatibility`.
+- A `winter-fleet` installation containing `runner opencode compatibility`.
 - An OpenCode executable at an explicit path. The diagnostic observes its version and checks it for membership in the
   runner's admitted OpenCode version range (currently `>=1.18.25,<2.0`).
 - The provider/model reference and variant to test. The model must use `provider/model` form.
@@ -54,7 +54,7 @@ For the `openai/gpt-5.6-luna` model and `max` variant, an invocation is:
 ```bash
 umask 077
 mkdir -p /var/tmp/blizzard-opencode-compatibility
-blizzard runner opencode compatibility \
+winter-fleet runner opencode compatibility \
   --binary /path/to/opencode \
   --model openai/gpt-5.6-luna \
   --variant max \
@@ -152,10 +152,10 @@ standalone/provider-prefixed, underscore, quoted, serialized, bearer, query-secr
 disposable scratch, isolation, and evidence paths in retained values. Inspect both files before sharing them; never
 share raw provider output or a credential alongside them.
 
-The run copies the account's credential file into a temporary isolation root named `blizzard-opencode-isolation-*` under
-the system temporary directory, mode `0600`. The runner removes that root when the run unwinds, including on error — but
-not when the process is `SIGKILL`ed, the machine loses power, or the OOM killer fires. After any such abnormal end,
-delete the leftover `blizzard-opencode-isolation-*` directory yourself before treating the host as clean.
+The run copies the account's credential file into a temporary isolation root named `winter-fleet-opencode-isolation-*`
+under the system temporary directory, mode `0600`. The runner removes that root when the run unwinds, including on error
+— but not when the process is `SIGKILL`ed, the machine loses power, or the OOM killer fires. After any such abnormal
+end, delete the leftover `winter-fleet-opencode-isolation-*` directory yourself before treating the host as clean.
 
 Treat the run as failed or unusable when:
 
@@ -171,9 +171,9 @@ exit status, and the sanitized evidence together.
 ## Admitting a candidate version
 
 This section covers OpenCode 1. OpenCode 2 admits by `ADMITTED_OPENCODE_V2_RANGE`
-(`src/blizzard/runner/harness/opencode_v2/version.py`), normalized by `normalize_opencode_v2_version`; its corpus lives
-at the same `src/blizzard/runner/harness/contracts/opencode/<version>/` path with `"major_version": 2` in its manifest,
-and `tests/unit/runner/harness/opencode_v2/compatibility/test_proof.py` and
+(`src/winter_fleet/runner/harness/opencode_v2/version.py`), normalized by `normalize_opencode_v2_version`; its corpus
+lives at the same `src/winter_fleet/runner/harness/contracts/opencode/<version>/` path with `"major_version": 2` in its
+manifest, and `tests/unit/runner/harness/opencode_v2/compatibility/test_proof.py` and
 `tests/service/harnesses/test_opencode2_compatibility_service.py` judge it. A version an operator relies on has also
 passed OpenCode 2's release gate on a workstation running it: this proof ending `supported` or `degraded`,
 `winter runner selftest opencode` on the operator's service, a concurrency soak of fleet turns beside an operator
@@ -182,15 +182,15 @@ proof writes, records the version, the date it passed, the model, and each check
 the others `passed`.
 
 This page's live diagnostic (above) runs against a version already inside the runner's admitted range —
-`ADMITTED_OPENCODE_RANGE` (`src/blizzard/runner/harness/opencode/compatibility/probe.py`), a
+`ADMITTED_OPENCODE_RANGE` (`src/winter_fleet/runner/harness/opencode/compatibility/probe.py`), a
 `packaging.specifiers.SpecifierSet`. Admission is judged on the *normalized* observed version — the bare semantic
-version `normalize_opencode_version` (`src/blizzard/runner/harness/opencode/version.py`) extracts from the binary's raw
-`--version` output — checked for range membership, never against the raw output text itself or as an equality check
+version `normalize_opencode_version` (`src/winter_fleet/runner/harness/opencode/version.py`) extracts from the binary's
+raw `--version` output — checked for range membership, never against the raw output text itself or as an equality check
 against one pinned literal; a pre-release version is always excluded, and a version that fails to parse reads as not
 admitted rather than raising.
 
 Corpus fixtures stay pinned per exact version regardless:
-`src/blizzard/runner/harness/contracts/opencode/<version>/manifest.json`. An observed version that falls inside the
+`src/winter_fleet/runner/harness/contracts/opencode/<version>/manifest.json`. An observed version that falls inside the
 range resolves to a *reference corpus* — the newest committed corpus version at or below it — so a candidate already
 inside the range needs no code change at all to be admitted; it is judged offline against whichever committed corpus is
 closest below it. Landing something new is owed only when either of the following is true, and the two are independent:
@@ -207,8 +207,8 @@ Either way, the same four-tier proof plus this page's own live diagnostic is owe
 
 1. On that exact candidate version, pass every earlier tier first:
    - `blizzard:unit-test` — the fixture suite: the committed
-     `src/blizzard/runner/harness/contracts/opencode/<version>/manifest.json` and its captured probe fixtures classify
-     cleanly for the candidate (`tests/unit/runner/harness/test_offline_compatibility.py`,
+     `src/winter_fleet/runner/harness/contracts/opencode/<version>/manifest.json` and its captured probe fixtures
+     classify cleanly for the candidate (`tests/unit/runner/harness/test_offline_compatibility.py`,
      `tests/unit/runner/harness/opencode/test_compatibility.py`).
    - `blizzard:component-test` — the generic OpenCode selftest: the runner's per-harness selftest checks
      (`tests/component/runner/test_selftest.py`) pass against the candidate's CLI surface, independent of the live
@@ -269,7 +269,7 @@ The required options are the same as for OpenCode 1. Two more options are option
 
 ```bash
 umask 077
-blizzard runner opencode compatibility \
+winter-fleet runner opencode compatibility \
   --binary /path/to/opencode \
   --model openai/gpt-6-luna \
   --variant high \

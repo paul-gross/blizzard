@@ -9,17 +9,17 @@ import click
 import httpx2
 import pytest
 
-from blizzard.cli.collaborators import CliCollaborators
-from blizzard.cli.flag_guard import check_declared
-from blizzard.foundation.flags import FlagRegistry
-from blizzard.hub.cli.collaborators import HubCliCollaborators
-from blizzard.hub.cli.command import FleetCommand
-from blizzard.hub.cli.context import CliContext
-from blizzard.hub.cli.flag_gate import hub_flag_command, hub_flag_option
-from blizzard.hub.cli.session_service import SessionService
-from blizzard.wire.flags import FLAG_OFF, FlagOff
 from tests.support.session_store_fakes import InMemorySessionStore
 from tests.support.worker_http import Bound, bind_stubs
+from winter_fleet.cli.collaborators import CliCollaborators
+from winter_fleet.cli.flag_guard import check_declared
+from winter_fleet.foundation.flags import FlagRegistry
+from winter_fleet.hub.cli.collaborators import HubCliCollaborators
+from winter_fleet.hub.cli.command import FleetCommand
+from winter_fleet.hub.cli.context import CliContext
+from winter_fleet.hub.cli.flag_gate import hub_flag_command, hub_flag_option
+from winter_fleet.hub.cli.session_service import SessionService
+from winter_fleet.wire.flags import FLAG_OFF, FlagOff
 
 _REGISTRY = FlagRegistry.parse(
     """
@@ -179,7 +179,7 @@ def test_a_declaration_naming_an_undeclared_flag_or_the_wrong_scope_is_refused()
 def test_a_flag_off_404_from_the_host_renders_the_same_message() -> None:
     """The body here has no problem ``type`` — the shape the runner's flag guard answers with, and the one the host
     path matches by its ``detail.code``."""
-    from blizzard.runner.cli.daemon import RunnerDaemon
+    from winter_fleet.runner.cli.daemon import RunnerDaemon
 
     body = {"detail": FlagOff.of("hub-thing").model_dump()}
     client = httpx2.Client(
@@ -205,7 +205,7 @@ def test_a_flag_off_404_from_the_host_renders_the_same_message() -> None:
 def test_a_404_from_the_host_that_is_not_flag_off_takes_the_shared_refusal(
     response: httpx2.Response, words: str
 ) -> None:
-    from blizzard.runner.cli.daemon import RunnerDaemon
+    from winter_fleet.runner.cli.daemon import RunnerDaemon
 
     client = httpx2.Client(transport=httpx2.MockTransport(lambda request: response), base_url="http://r")
     with pytest.raises(click.ClickException) as raised:

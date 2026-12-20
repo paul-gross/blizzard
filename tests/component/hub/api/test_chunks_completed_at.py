@@ -12,9 +12,9 @@ from pathlib import Path
 
 from sqlalchemy import insert as sa_insert
 
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.hub.store import schema
 from tests.support.scaffolding import HubHarness, assert_all_timestamps_utc, build_hub, ingest, report_lease, stamp
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.hub.store import schema
 
 _POINTER = {"source": "default", "ref": "12"}
 

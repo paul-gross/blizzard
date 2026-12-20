@@ -11,8 +11,8 @@ import httpx2
 import pytest
 from click.testing import CliRunner
 
-from blizzard.hub.cli import hub
 from tests.support.worker_http import bind_stubs
+from winter_fleet.hub.cli import hub
 
 
 @pytest.mark.parametrize(

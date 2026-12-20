@@ -1,8 +1,8 @@
 from pathlib import Path
 
-from blizzard.runner.harness.binary_identity import BinaryIdentity
-from blizzard.runner.harness.internal.binary_identity import ToolBinaryIdentity
-from blizzard.runner.process.child_env import ChildEnv
+from winter_fleet.runner.harness.binary_identity import BinaryIdentity
+from winter_fleet.runner.harness.internal.binary_identity import ToolBinaryIdentity
+from winter_fleet.runner.process.child_env import ChildEnv
 
 
 def test_identity_uses_tool_path_and_resolved_target(tmp_path: Path) -> None:

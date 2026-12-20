@@ -12,17 +12,6 @@ import pytest
 import yaml
 from sqlalchemy import select, update
 
-from blizzard.hub.domain.chunk.model import OperationalEvent, WorkRef, decide_close_enqueue
-from blizzard.hub.domain.chunk.ports.artifacts import IReadChunkArtifactsRepository
-from blizzard.hub.domain.chunk.ports.events import IReadChunkEventsRepository
-from blizzard.hub.domain.chunk.ports.fence import EpochAdmission
-from blizzard.hub.domain.chunk.ports.movement import IReadChunkMovementRepository, IWriteChunkMovementRepository
-from blizzard.hub.domain.delivery.ports.flows import IReadFlows
-from blizzard.hub.domain.delivery.reconcile import FlowLineReconciler
-from blizzard.hub.domain.graph.model import GraphDoc, IReadGraphRepository
-from blizzard.hub.domain.graph.validation import ValidationResult, Validator
-from blizzard.hub.store import schema as s
-from blizzard.tools.invariants import hub_invariants
 from tests.support.chunk_units import chunk_unit
 from tests.support.scaffolding import (
     TEST_CATALOGUE,
@@ -33,6 +22,17 @@ from tests.support.scaffolding import (
     pointer_token,
     report_lease,
 )
+from winter_fleet.hub.domain.chunk.model import OperationalEvent, WorkRef, decide_close_enqueue
+from winter_fleet.hub.domain.chunk.ports.artifacts import IReadChunkArtifactsRepository
+from winter_fleet.hub.domain.chunk.ports.events import IReadChunkEventsRepository
+from winter_fleet.hub.domain.chunk.ports.fence import EpochAdmission
+from winter_fleet.hub.domain.chunk.ports.movement import IReadChunkMovementRepository, IWriteChunkMovementRepository
+from winter_fleet.hub.domain.delivery.ports.flows import IReadFlows
+from winter_fleet.hub.domain.delivery.reconcile import FlowLineReconciler
+from winter_fleet.hub.domain.graph.model import GraphDoc, IReadGraphRepository
+from winter_fleet.hub.domain.graph.validation import ValidationResult, Validator
+from winter_fleet.hub.store import schema as s
+from winter_fleet.tools.invariants import hub_invariants
 
 _LEGACY_RUN = json.dumps([{"command": "./ship.sh --now", "name": "ship", "produces": None}])
 

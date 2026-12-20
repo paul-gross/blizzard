@@ -1,4 +1,4 @@
-"""``blizzard runner add`` binding each project to its workspace, or refusing by value."""
+"""``winter-fleet runner add`` binding each project to its workspace, or refusing by value."""
 
 from __future__ import annotations
 
@@ -6,12 +6,12 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.runner.host_config import HostConfigError
 from tests.support.config_inputs import load_host_config
 from tests.support.runner_add_retire import (
     _registered,  # pyright: ignore[reportPrivateUsage]
 )
 from tests.support.runner_init_fakes import FakeInitHub
+from winter_fleet.runner.host_config import HostConfigError
 
 
 def test_the_host_binds_each_project_to_its_workspace_or_refuses_by_value(

@@ -8,7 +8,7 @@ import pytest
 from tests.support.repo_files import repo_root
 
 _REPO_ROOT = repo_root()
-_SRC_DIR = _REPO_ROOT / "src" / "blizzard"
+_SRC_DIR = _REPO_ROOT / "src" / "winter_fleet"
 _FOUNDATION_DIR = _SRC_DIR / "foundation"
 _HUB_DIR = _SRC_DIR / "hub"
 _RUNNER_DIR = _SRC_DIR / "runner"
@@ -24,7 +24,7 @@ _CLOCK_IMPLEMENTATION_FILE = _FOUNDATION_DIR / "clock.py"
 _COMPATIBILITY_PACKAGE = "compatibility"
 
 # AST-based (plan blizzard-context#clean-architecture): a literal-token grep would
-# misfire on `src/blizzard/foundation/clock.py`'s and `src/blizzard/hub/auth/signing.py`'s docstring mentions of
+# misfire on `src/winter_fleet/foundation/clock.py`'s and `src/winter_fleet/hub/auth/signing.py`'s docstring mentions of
 # `datetime.now()`.
 _WALL_CLOCK_CALLS: frozenset[tuple[str, str]] = frozenset(
     {
@@ -104,7 +104,7 @@ def _is_compatibility_tooling(path: Path) -> bool:
 def test_no_direct_wall_clock_read_outside_the_clock_implementation() -> None:
     """bzh:injected-clock: every timestamp flows through an injected ``IClock`` — a direct
     ``datetime.now()``, ``datetime.utcnow()``, ``time.time()``, ``time.time_ns()``, or ``func.now()`` read is a
-    violation everywhere under ``src/blizzard`` except the clock's own implementation."""
+    violation everywhere under ``src/winter_fleet`` except the clock's own implementation."""
     violations: list[str] = []
     for path in sorted(_SRC_DIR.rglob("*.py")):
         if path == _CLOCK_IMPLEMENTATION_FILE:
@@ -116,7 +116,7 @@ def test_no_direct_wall_clock_read_outside_the_clock_implementation() -> None:
 
 def test_no_ambient_monotonic_read_or_sleep_outside_the_clock_implementation() -> None:
     """bzh:injected-clock: every mechanical deadline flows through an injected ``IMonotonicClock`` — a direct
-    ``time.monotonic()`` or ``time.sleep()`` call is a violation everywhere under ``src/blizzard`` except the clock's
+    ``time.monotonic()`` or ``time.sleep()`` call is a violation everywhere under ``src/winter_fleet`` except the clock's
     own implementation and the hand-run OpenCode compatibility tooling."""
     violations: list[str] = []
     for path in sorted(_SRC_DIR.rglob("*.py")):

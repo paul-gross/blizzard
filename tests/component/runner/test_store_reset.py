@@ -1,4 +1,4 @@
-"""``blizzard runner store reset`` — the store moves aside under a timestamped name with every file that held it, a
+"""``winter-fleet runner store reset`` — the store moves aside under a timestamped name with every file that held it, a
 fresh one is migrated in its place, nothing is ever deleted, and the verb refuses a store a daemon still holds or one
 that is not a SQLite file."""
 
@@ -15,16 +15,16 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.cli.main import blizzard
-from blizzard.runner.host_layout import HostLayout, HostLock
-from blizzard.runner.runtime import (
+from tests.support.host_files import load_runner_config
+from tests.support.runner_init_fakes import init_runner
+from winter_fleet.cli.main import blizzard
+from winter_fleet.runner.host_layout import HostLayout, HostLock
+from winter_fleet.runner.runtime import (
     StoreResetRefused,
     migration_runner,
     set_aside_sqlite,
     sqlite_store_file,
 )
-from tests.support.host_files import load_runner_config
-from tests.support.runner_init_fakes import init_runner
 
 _NOW = datetime(2026, 10, 8, 12, 30, 5, tzinfo=UTC)
 

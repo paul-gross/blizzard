@@ -9,16 +9,16 @@ import { type LiveDaemon, startDaemon } from './process';
 
 const run = promisify(execFile);
 
-/** `blizzard-hub init <dir>/hub` and the profile merged over the TOML it produced; returns the hub's directory. */
+/** `winter-fleet hub init <dir>/hub` and the profile merged over the TOML it produced; returns the hub's directory. */
 export async function initHub(dir: string, profile: TomlTable): Promise<string> {
-  const binary = requireBinary(binDir(), 'blizzard-hub');
+  const binary = requireBinary(binDir(), 'winter-fleet');
   const hubDir = path.join(dir, 'hub');
   fs.mkdirSync(dir, { recursive: true });
   try {
-    await run(binary, ['init', hubDir], { env: daemonEnv(), cwd: dir });
+    await run(binary, ['hub', 'init', hubDir], { env: daemonEnv(), cwd: dir });
   } catch (error) {
     const { stdout, stderr } = error as { stdout?: string; stderr?: string };
-    throw new Error(`blizzard-hub init failed:\n${stdout ?? ''}${stderr ?? ''}`, { cause: error });
+    throw new Error(`winter-fleet hub init failed:\n${stdout ?? ''}${stderr ?? ''}`, { cause: error });
   }
   mergeHubProfile(hubDir, profile);
   return hubDir;
@@ -59,7 +59,7 @@ export const IDP_SECRET = 'blizzard-tests-idp-secret';
  * included; a `port` pins the hub to a URL it held before.
  */
 export function hostHub(dir: string, options: { env?: Record<string, string>; port?: number } = {}): Promise<LiveDaemon> {
-  const binary = requireBinary(binDir(), 'blizzard-hub');
+  const binary = requireBinary(binDir(), 'winter-fleet');
   const hubDir = path.join(dir, 'hub');
   return startDaemon(
     {
@@ -68,7 +68,7 @@ export function hostHub(dir: string, options: { env?: Record<string, string>; po
       logPath: path.join(dir, 'hub.log'),
       launch: (port, listeningFile) => ({
         command: binary,
-        args: ['host', '--dir', hubDir, '--host', '127.0.0.1', '--port', String(port), '--listening-file', listeningFile],
+        args: ['hub', 'host', '--dir', hubDir, '--host', '127.0.0.1', '--port', String(port), '--listening-file', listeningFile],
         env: daemonEnv({ BLIZZARD_TEST_IDP_SECRET: IDP_SECRET, ...options.env }),
       }),
     },

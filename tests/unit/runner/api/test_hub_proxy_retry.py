@@ -14,9 +14,9 @@ import pytest
 from fastapi.exceptions import HTTPException
 from structlog.testing import capture_logs
 
-from blizzard.foundation.clock import ManualMonotonicClock
-from blizzard.runner.api.hub_proxy import HUB_RETRY_CEILING, RETRY_BACKOFF_SECONDS, HubProxy
-from blizzard.runner.config import RunnerConfig
+from winter_fleet.foundation.clock import ManualMonotonicClock
+from winter_fleet.runner.api.hub_proxy import HUB_RETRY_CEILING, RETRY_BACKOFF_SECONDS, HubProxy
+from winter_fleet.runner.config import RunnerConfig
 
 _HUB_URL = "http://hub.local:8421"
 

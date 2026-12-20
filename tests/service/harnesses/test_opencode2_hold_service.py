@@ -16,25 +16,25 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.foundation.clock import SystemClock, SystemMonotonicClock
-from blizzard.runner.environments.provider import AcquiredEnvironment
-from blizzard.runner.harness.adapter import HarnessVersionChangedError, WorkerPreamble
-from blizzard.runner.harness.autonomy import Autonomy
-from blizzard.runner.harness.declaration import SharedHarnessInputs
-from blizzard.runner.harness.internal.committed_corpus import CommittedCorpus
-from blizzard.runner.harness.internal.process_launcher import ProcessLauncher
-from blizzard.runner.harness.opencode.section import OpenCodeSection
-from blizzard.runner.harness.opencode_v2.adapter import OpenCodeTwoAdapter
-from blizzard.runner.harness.opencode_v2.declaration import OPENCODE_V2_DECLARATION
-from blizzard.runner.harness.opencode_v2.health import OpenCodeTwoHealthProbe
-from blizzard.runner.harness.opencode_v2.registration import read_registration
-from blizzard.runner.harness.opencode_v2.service import ServiceKeeper
-from blizzard.runner.harness.opencode_v2.transcript.source import OpenCodeTwoTranscriptSource
-from blizzard.runner.process.child_env import AllowlistedEnv
-from blizzard.runner.process.internal.linux_process_probe import LinuxProcessProbe
 from tests.support.child_launch import CHILDREN, version_probe
 from tests.support.mock_fleet import require_mock_fleet, service_gate
 from tests.support.runner_fakes import make_envelope
+from winter_fleet.foundation.clock import SystemClock, SystemMonotonicClock
+from winter_fleet.runner.environments.provider import AcquiredEnvironment
+from winter_fleet.runner.harness.adapter import HarnessVersionChangedError, WorkerPreamble
+from winter_fleet.runner.harness.autonomy import Autonomy
+from winter_fleet.runner.harness.declaration import SharedHarnessInputs
+from winter_fleet.runner.harness.internal.committed_corpus import CommittedCorpus
+from winter_fleet.runner.harness.internal.process_launcher import ProcessLauncher
+from winter_fleet.runner.harness.opencode.section import OpenCodeSection
+from winter_fleet.runner.harness.opencode_v2.adapter import OpenCodeTwoAdapter
+from winter_fleet.runner.harness.opencode_v2.declaration import OPENCODE_V2_DECLARATION
+from winter_fleet.runner.harness.opencode_v2.health import OpenCodeTwoHealthProbe
+from winter_fleet.runner.harness.opencode_v2.registration import read_registration
+from winter_fleet.runner.harness.opencode_v2.service import ServiceKeeper
+from winter_fleet.runner.harness.opencode_v2.transcript.source import OpenCodeTwoTranscriptSource
+from winter_fleet.runner.process.child_env import AllowlistedEnv
+from winter_fleet.runner.process.internal.linux_process_probe import LinuxProcessProbe
 
 pytestmark = [pytest.mark.service, service_gate]
 

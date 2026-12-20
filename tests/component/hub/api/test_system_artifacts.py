@@ -9,8 +9,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from blizzard.hub.system_artifacts import PackagedSystemArtifacts
 from tests.support.scaffolding import build_hub
+from winter_fleet.hub.system_artifacts import PackagedSystemArtifacts
 
 
 def _packaged(tmp_path: Path) -> PackagedSystemArtifacts:

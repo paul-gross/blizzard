@@ -14,23 +14,23 @@ from fastapi import Depends
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, event
 
-from blizzard.foundation.clock import FixedClock, SystemMonotonicClock
-from blizzard.foundation.platform_tracing.handle import DisabledPlatformTracing
-from blizzard.runner import composition, wiring
-from blizzard.runner.api.resolution import host_request
-from blizzard.runner.app import HostedApp, Lane, build_hosted_app
-from blizzard.runner.config import RunnerConfig
-from blizzard.runner.hosting.reconcile import (
-    HostRunnerRoster,
-)
-from blizzard.runner.hub.host_options import HostHubOptions
-from blizzard.runner.loop.host_tick import HostTick, HostTickInForce
-from blizzard.runner.tracing.host_options import HostTracingOptions, LentPlatformTracing
 from exemplar.runner.api import disk
 from exemplar.runner.disk.reading import DiskReading, HostDiskReader
 from exemplar.runner.host_root import open_infrastructure, open_serving
 from tests.support.host_files import host_config_of
 from tests.support.runner_fakes import make_store
+from winter_fleet.foundation.clock import FixedClock, SystemMonotonicClock
+from winter_fleet.foundation.platform_tracing.handle import DisabledPlatformTracing
+from winter_fleet.runner import composition, wiring
+from winter_fleet.runner.api.resolution import host_request
+from winter_fleet.runner.app import HostedApp, Lane, build_hosted_app
+from winter_fleet.runner.config import RunnerConfig
+from winter_fleet.runner.hosting.reconcile import (
+    HostRunnerRoster,
+)
+from winter_fleet.runner.hub.host_options import HostHubOptions
+from winter_fleet.runner.loop.host_tick import HostTick, HostTickInForce
+from winter_fleet.runner.tracing.host_options import HostTracingOptions, LentPlatformTracing
 
 _NOW = datetime(2026, 10, 15, 12, 0, 0, tzinfo=UTC)
 

@@ -5,17 +5,17 @@ from typing import Any
 
 import pytest
 
-from blizzard.hub.domain.chunk.model import ChunkFacts
-from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
-from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
-from blizzard.hub.domain.chunk.ports.route import IReadChunkRouteRepository
-from blizzard.hub.domain.execution import apply as apply_module
-from blizzard.hub.domain.execution import decisions as decisions_module
-from blizzard.hub.domain.execution.decisions import RequeueService
 from tests.support.gate_decisions import (
     _open_decision,  # pyright: ignore[reportPrivateUsage]  # shared test helper
 )
 from tests.support.scaffolding import build_hub, ingest, report_escalation, report_lease
+from winter_fleet.hub.domain.chunk.model import ChunkFacts
+from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
+from winter_fleet.hub.domain.chunk.ports.record import IReadChunkRecordRepository
+from winter_fleet.hub.domain.chunk.ports.route import IReadChunkRouteRepository
+from winter_fleet.hub.domain.execution import apply as apply_module
+from winter_fleet.hub.domain.execution import decisions as decisions_module
+from winter_fleet.hub.domain.execution.decisions import RequeueService
 
 
 def test_transition_is_visible_to_gate_arrival_and_rolled_back_on_failure(

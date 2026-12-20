@@ -5,8 +5,8 @@ from datetime import UTC, datetime
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
-from blizzard.hub.domain.observability.egress.repository import EgressCheckpoint, UsagePosition
-from blizzard.hub.store.internal.egress_store import (
+from winter_fleet.hub.domain.observability.egress.repository import EgressCheckpoint, UsagePosition
+from winter_fleet.hub.store.internal.egress_store import (
     EgressStore,
     _current,  # pyright: ignore[reportPrivateUsage] — exercise the authority query directly
 )
@@ -21,9 +21,9 @@ def test_append_requires_exact_predecessor_and_advances_order() -> None:
     record = EgressCheckpoint("invocations", None, UsagePosition(now), 0, (), now)
     previous = SimpleNamespace(id=7, append_order=3)
     with (
-        patch("blizzard.hub.store.internal.egress_store.lock_hub"),
-        patch("blizzard.hub.store.internal.egress_store._current", return_value=previous),
-        patch("blizzard.hub.store.internal.egress_store._insert") as insert,
+        patch("winter_fleet.hub.store.internal.egress_store.lock_hub"),
+        patch("winter_fleet.hub.store.internal.egress_store._current", return_value=previous),
+        patch("winter_fleet.hub.store.internal.egress_store._insert") as insert,
     ):
         assert not store.append_cursor(record, after=None)
         assert not store.append_cursor(record, after=8)

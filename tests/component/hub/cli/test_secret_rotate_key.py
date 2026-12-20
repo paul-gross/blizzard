@@ -1,4 +1,4 @@
-"""``blizzard hub secret rotate-key`` (component tier) — a real store and key source."""
+"""``winter-fleet hub secret rotate-key`` (component tier) — a real store and key source."""
 
 from __future__ import annotations
 
@@ -11,25 +11,25 @@ import pytest
 from click.testing import CliRunner
 from sqlalchemy import update
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.secrets.factories import secret_cipher
-from blizzard.foundation.secrets.sealing import SecretRotationConflict
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.hub.cli import hub as hub_group
-from blizzard.hub.config import ConfigError, HubConfig
-from blizzard.hub.domain.config.secrets import SecretName
-from blizzard.hub.secrets import (
+from tests.support.config_inputs import init_hub
+from tests.support.scaffolding import OP, config_authoring, hub_scoped, hub_store_connections
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.secrets.factories import secret_cipher
+from winter_fleet.foundation.secrets.sealing import SecretRotationConflict
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.hub.cli import hub as hub_group
+from winter_fleet.hub.config import ConfigError, HubConfig
+from winter_fleet.hub.domain.config.secrets import SecretName
+from winter_fleet.hub.secrets import (
     ENV_SECRET_KEY,
     ENV_SECRET_KEY_PREVIOUS,
     StoreSecretReader,
     hub_key_provider,
     secret_keys_dir,
 )
-from blizzard.hub.secrets.rotation import rotate_keys
-from blizzard.hub.store import schema
-from blizzard.hub.store.internal.secret_store import SecretStore
-from tests.support.config_inputs import init_hub
-from tests.support.scaffolding import OP, config_authoring, hub_scoped, hub_store_connections
+from winter_fleet.hub.secrets.rotation import rotate_keys
+from winter_fleet.hub.store import schema
+from winter_fleet.hub.store.internal.secret_store import SecretStore
 
 _NOW = datetime(2026, 10, 4, tzinfo=UTC)
 _KEY_A = base64.b64encode(bytes(range(32))).decode()

@@ -12,21 +12,21 @@ from unittest.mock import Mock
 
 from packaging.version import Version
 
-from blizzard.runner.harness.claude_code.health import ADMITTED_CLAUDE_CODE_RANGE, ClaudeCodeHealthProbe
-from blizzard.runner.harness.compatibility import CompatibilityProbe
-from blizzard.runner.harness.internal.committed_corpus import DEFAULT_CORPUS_ROOT, CommittedCorpus
-from blizzard.runner.harness.offline_compatibility import admitted_corpus_versions
-from blizzard.runner.harness.opencode.compatibility.probe import ADMITTED_OPENCODE_RANGE
-from blizzard.runner.harness.opencode.health import OpenCodeHealthProbe
-from blizzard.runner.harness.opencode_v2.compatibility.rows import DECLARED_DEGRADATIONS
-from blizzard.runner.harness.opencode_v2.health import OpenCodeTwoHealthProbe
-from blizzard.runner.harness.opencode_v2.service import IServiceKeeper
-from blizzard.runner.harness.opencode_v2.version import ADMITTED_OPENCODE_V2_RANGE
-from blizzard.runner.harness.opencode_v2.version_hold import VersionHold
 from tests.support.child_launch import version_probe
 from tests.support.repo_files import repo_root
+from winter_fleet.runner.harness.claude_code.health import ADMITTED_CLAUDE_CODE_RANGE, ClaudeCodeHealthProbe
+from winter_fleet.runner.harness.compatibility import CompatibilityProbe
+from winter_fleet.runner.harness.internal.committed_corpus import DEFAULT_CORPUS_ROOT, CommittedCorpus
+from winter_fleet.runner.harness.offline_compatibility import admitted_corpus_versions
+from winter_fleet.runner.harness.opencode.compatibility.probe import ADMITTED_OPENCODE_RANGE
+from winter_fleet.runner.harness.opencode.health import OpenCodeHealthProbe
+from winter_fleet.runner.harness.opencode_v2.compatibility.rows import DECLARED_DEGRADATIONS
+from winter_fleet.runner.harness.opencode_v2.health import OpenCodeTwoHealthProbe
+from winter_fleet.runner.harness.opencode_v2.service import IServiceKeeper
+from winter_fleet.runner.harness.opencode_v2.version import ADMITTED_OPENCODE_V2_RANGE
+from winter_fleet.runner.harness.opencode_v2.version_hold import VersionHold
 
-_PACKAGE_ROOT = repo_root() / "src" / "blizzard" / "runner" / "harness"
+_PACKAGE_ROOT = repo_root() / "src" / "winter_fleet" / "runner" / "harness"
 # Keyed off the admitted range's own committed corpus — there is exactly
 # one committed corpus today, but this stays correct once a second one lands.
 _AN_ADMITTED_OPENCODE_VERSION = admitted_corpus_versions(CommittedCorpus(), "opencode", ADMITTED_OPENCODE_RANGE)[0]

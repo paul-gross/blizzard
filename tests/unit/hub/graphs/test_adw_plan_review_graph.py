@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from blizzard.hub.graphs import PACKAGED
+from winter_fleet.hub.graphs import PACKAGED
 
 
 def test_plan_review_routes_to_build_plan_or_escalation() -> None:

@@ -25,7 +25,7 @@ _VERSIONS = ("hub", "runner")
 _TEST_FILE = re.compile(r"^(?P<stem>\d{8}_\d{4}_.+)_test\.py$")
 
 #: The stores whose revisions retire by age; the exemplar's colocated test is held to the naming rule only.
-_SHIPPED_STORES = tuple(Path("src") / "blizzard" / component / "store" / "migrations" for component in _VERSIONS)
+_SHIPPED_STORES = tuple(Path("src") / "winter_fleet" / component / "store" / "migrations" for component in _VERSIONS)
 
 
 class InvalidRevisionTest(ValueError):

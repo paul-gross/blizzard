@@ -70,7 +70,7 @@ run = "scripts/playwright-shard.sh"
 
 [tasks.ui]
 description = "Run the UI tier (blizzard:ui) — the Playwright package's `ui*` projects, a Chromium page against the board each test's hub serves; needs the sibling blizzard-mock worktree provisioned and Chromium (cd tests && npx playwright install chromium)"
-# The projects drive the *built* bundle the hub serves out of src/blizzard/static/, so a stale bundle silently tests the
+# The projects drive the *built* bundle the hub serves out of src/winter_fleet/static/, so a stale bundle silently tests the
 # previous UI; depending on web-build makes that unfireable.
 depends = ["worker-client", "web-build"]
 dir = "tests"
@@ -98,15 +98,15 @@ run = "web/scripts/exemplar-check.sh"
 
 [tasks.structural-gate]
 description = "blizzard:structural-gate — the ast-grep structural channel (contracts/ast-grep/), gated on a reintroduced violation, a stale `# ast-grep-ignore`, and a rule-tests fixture regression alike"
-run = "uv run ast-grep scan --error=unused-suppression --no-ignore vcs --no-ignore dot --no-ignore exclude --no-ignore global --no-ignore parent --globs '!**/node_modules/**' --globs '!**/__pycache__/**' --globs '!/mutants/**' --globs '!/build/**' --globs '!/dist/**' --globs '!/web/dist/**' --globs '!/web/tmp/**' --globs '!/web/out-tsc/**' --globs '!/web/bazel-out/**' --globs '!/web/coverage/**' --globs '!/web/typings/**' --globs '!/src/blizzard/static/hub/**' --globs '!/src/blizzard/static/runner/**' . && uv run ast-grep test"
+run = "uv run ast-grep scan --error=unused-suppression --no-ignore vcs --no-ignore dot --no-ignore exclude --no-ignore global --no-ignore parent --globs '!**/node_modules/**' --globs '!**/__pycache__/**' --globs '!/mutants/**' --globs '!/build/**' --globs '!/dist/**' --globs '!/web/dist/**' --globs '!/web/tmp/**' --globs '!/web/out-tsc/**' --globs '!/web/bazel-out/**' --globs '!/web/coverage/**' --globs '!/web/typings/**' --globs '!/src/winter_fleet/static/hub/**' --globs '!/src/winter_fleet/static/runner/**' . && uv run ast-grep test"
 
 [tasks.lint]
 description = "Lint with ruff, then the import boundaries"
 run = ["uv run ruff check .", "mise run import-boundaries"]
 
 [tasks."import-boundaries"]
-description = "blizzard:import-boundaries — Ruff's banned-api rule, under its own config, keeps hub/work_sources/ off blizzard.hub.forge"
-run = "uv run ruff check --config contracts/import-boundaries/work-sources.toml src/blizzard/hub/work_sources"
+description = "blizzard:import-boundaries — Ruff's banned-api rule, under its own config, keeps hub/work_sources/ off winter_fleet.hub.forge"
+run = "uv run ruff check --config contracts/import-boundaries/work-sources.toml src/winter_fleet/hub/work_sources"
 
 [tasks.format]
 description = "Format with ruff"
@@ -118,11 +118,11 @@ run = "uv run pyright"
 
 [tasks.export-openapi]
 description = "Export the hub and runner OpenAPI specs to ./openapi (frontend codegen + CI drift baseline)"
-run = "uv run blizzard-export-openapi --out-dir openapi"
+run = "uv run winter-fleet-export-openapi --out-dir openapi"
 
 [tasks.export-contracts]
 description = "Export the store schema and daemon config documents to ./contracts (CI drift baseline and reflection-test input)"
-run = "uv run blizzard-export-contracts --out-dir contracts"
+run = "uv run winter-fleet-export-contracts --out-dir contracts"
 
 [tasks."process-ref-lint"]
 description = "blizzard:process-ref-lint — Vale prose gate for process references, change-history narration, UI-surface words in shared seams and CLI route clauses, then the rule fixtures (Vale required)"
@@ -130,19 +130,19 @@ run = "vale --output=line . && BLIZZARD_REQUIRE_VALE=1 uv run pytest tests/compo
 
 [tasks.compat]
 description = "blizzard:compat — hold HEAD's committed surface documents to the supported releases, with this branch's commits since origin/master as the range a `!` may sit in"
-run = "uv run blizzard-compat --commits origin/master..HEAD"
+run = "uv run winter-fleet-compat --commits origin/master..HEAD"
 
 [tasks.change-notes]
-description = "Validate the change notes under changes/ with blizzard-change-notes check, then fail on a note the branch owes with blizzard-change-notes owed --against origin/master — the format and the rules changes/README.md documents"
-run = "uv run blizzard-change-notes check && uv run blizzard-change-notes owed --against origin/master"
+description = "Validate the change notes under changes/ with winter-fleet-change-notes check, then fail on a note the branch owes with winter-fleet-change-notes owed --against origin/master — the format and the rules changes/README.md documents"
+run = "uv run winter-fleet-change-notes check && uv run winter-fleet-change-notes owed --against origin/master"
 
 [tasks.flag-lifecycle]
 description = "Check release-derived flag lifetimes against HEAD (pr mode by default; cut and tag also available)"
-run = "uv run blizzard-flag-lifecycle --base origin/master"
+run = "uv run winter-fleet-flag-lifecycle --base origin/master"
 
 [tasks.release-notes]
-description = "Print the release notes a tag publishes with blizzard-change-notes render: `mise run release-notes v0.8.0`"
-run = "uv run blizzard-change-notes render"
+description = "Print the release notes a tag publishes with winter-fleet-change-notes render: `mise run release-notes v0.8.0`"
+run = "uv run winter-fleet-change-notes render"
 
 [tasks.collector-config-check]
 description = "blizzard:collector-config — validate the example operator collector config (packaging/otel-collector/collector.yaml) with the pinned otelcol-contrib."
@@ -163,7 +163,7 @@ description = "The one build entrypoint: build both Angular apps into the embed 
 run = "./scripts/build-wheel.sh"
 
 [tasks.mutation]
-description = "blizzard:mutation — scoped, resumable mutation testing (mutmut) over src/blizzard: mutates only the scope's source, runs only the unit tests import analysis selects for it, and writes mutants/report.json. `mise run mutation <scope> [--budget SECONDS] [--function PATH::[Class.]name]...`, or `--since REV` alone for every scope a delta touches; scopes: hub-daemon, runner-daemon, shared-spine, cli-surface. Runs in its own project environment, never .venv."
+description = "blizzard:mutation — scoped, resumable mutation testing (mutmut) over src/winter_fleet: mutates only the scope's source, runs only the unit tests import analysis selects for it, and writes mutants/report.json. `mise run mutation <scope> [--budget SECONDS] [--function PATH::[Class.]name]...`, or `--since REV` alone for every scope a delta touches; scopes: hub-daemon, runner-daemon, shared-spine, cli-surface. Runs in its own project environment, never .venv."
 run = "UV_PROJECT_ENVIRONMENT=.mutation-env uv run --group mutation python scripts/mutation.py"
 
 [tasks.image-smoke]
@@ -192,7 +192,7 @@ dir = "web"
 run = "npm run test"
 
 [tasks.web-build]
-description = "Build both apps into src/blizzard/static/{hub,runner} for the wheel embed"
+description = "Build both apps into src/winter_fleet/static/{hub,runner} for the wheel embed"
 dir = "web"
 run = "npm run build"
 

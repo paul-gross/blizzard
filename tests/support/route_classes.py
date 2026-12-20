@@ -7,7 +7,7 @@ from typing import Protocol, runtime_checkable
 from fastapi import APIRouter, FastAPI
 from fastapi.routing import APIRoute
 
-from blizzard.auth_core import Permission
+from winter_fleet.auth_core import Permission
 
 
 @runtime_checkable

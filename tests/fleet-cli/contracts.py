@@ -126,7 +126,7 @@ def independent(role: str) -> None:
             shutil.copytree(ROOT / "projects" / package, root / "projects" / package)
         if role == "runner":
             # The prompt is shared data, embedded into the executable at build time.
-            sample = Path("src/blizzard/runner/harness/prompts/samples/winter/workspace-prompt.md")
+            sample = Path("src/winter_fleet/runner/harness/prompts/samples/winter/workspace-prompt.md")
             (root / sample).parent.mkdir(parents=True)
             shutil.copy(ROOT / sample, root / sample)
         other = "hub" if role == "runner" else "runner"

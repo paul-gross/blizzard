@@ -9,11 +9,11 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.runner.harness.internal.committed_corpus import CommittedCorpus
-from blizzard.runner.harness.json_value import JsonObject, JsonValue
-from blizzard.runner.harness.opencode_v2.client import ModelReference
-from blizzard.runner.harness.opencode_v2.errors import ErrorKind, classify_error
-from blizzard.runner.harness.opencode_v2.shapes import (
+from winter_fleet.runner.harness.internal.committed_corpus import CommittedCorpus
+from winter_fleet.runner.harness.json_value import JsonObject, JsonValue
+from winter_fleet.runner.harness.opencode_v2.client import ModelReference
+from winter_fleet.runner.harness.opencode_v2.errors import ErrorKind, classify_error
+from winter_fleet.runner.harness.opencode_v2.shapes import (
     OpenCodeTwoShapeError,
     parse_error,
     parse_event,
@@ -24,7 +24,7 @@ from blizzard.runner.harness.opencode_v2.shapes import (
     parse_permission_request,
     parse_session,
 )
-from blizzard.runner.harness.opencode_v2.version import ADMITTED_OPENCODE_V2_RANGE
+from winter_fleet.runner.harness.opencode_v2.version import ADMITTED_OPENCODE_V2_RANGE
 
 _CORPUS = CommittedCorpus()
 _VERSIONS = sorted(version for version in _CORPUS.versions("opencode") if version in ADMITTED_OPENCODE_V2_RANGE)

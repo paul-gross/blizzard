@@ -10,10 +10,10 @@ from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
-from blizzard.foundation.logging import configure
-from blizzard.foundation.platform_tracing.attributes import TENANT, TENANT_NAME
-from blizzard.hub.api.auth_session import AdmittedTenant, implicit_operator, tenant_bound
-from blizzard.hub.tenancy import StoreScope, TenantId
+from winter_fleet.foundation.logging import configure
+from winter_fleet.foundation.platform_tracing.attributes import TENANT, TENANT_NAME
+from winter_fleet.hub.api.auth_session import AdmittedTenant, implicit_operator, tenant_bound
+from winter_fleet.hub.tenancy import StoreScope, TenantId
 
 
 def test_the_resolved_tenant_joins_every_log_line_and_the_requests_span() -> None:

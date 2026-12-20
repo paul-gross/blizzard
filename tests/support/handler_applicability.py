@@ -116,7 +116,7 @@ def transitive_dispatch(route: Any, app: Any) -> tuple[dict[str, set[str]], set[
                 ):
                     continue
                 if inspect.isfunction(target) and (
-                    target.__module__.startswith("blizzard.") or target.__module__ == function.__module__
+                    target.__module__.startswith("winter_fleet.") or target.__module__ == function.__module__
                 ):
                     visit(target)
                 else:
@@ -167,10 +167,10 @@ def dispatch_diagnostic(
 
 def main() -> int:
     """Print the runner-operation diagnostic; unresolved analysis exits nonzero."""
-    from blizzard.cli.config_inputs import packaged_flag_registry
-    from blizzard.hub.app import create_app_for_export
     from tests.support.repo_files import repo_root
     from tests.support.runner_refusal_discovery import match_operations, route_inventory, runner_boundary
+    from winter_fleet.cli.config_inputs import packaged_flag_registry
+    from winter_fleet.hub.app import create_app_for_export
 
     app = create_app_for_export(packaged_flag_registry())
     routes, route_unknown = route_inventory(app)
@@ -228,7 +228,7 @@ def _dependencies(handler: Any) -> dict[str, str]:
                 owner = function.__globals__.get(node.value.id)
                 if isinstance(owner, types.ModuleType):
                     target = getattr(owner, node.attr, None)
-            if not inspect.isfunction(target) or not target.__module__.startswith("blizzard."):
+            if not inspect.isfunction(target) or not target.__module__.startswith("winter_fleet."):
                 continue
             try:
                 dependency_source = inspect.getsource(target)

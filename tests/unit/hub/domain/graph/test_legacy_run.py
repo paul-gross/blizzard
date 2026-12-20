@@ -6,14 +6,14 @@ from typing import cast
 
 import pytest
 
-from blizzard.hub.documents import YAML_CODEC
-from blizzard.hub.domain.graph.authoring import GraphMintService
-from blizzard.hub.domain.graph.legacy_run import legacy_action, translated
-from blizzard.hub.domain.graph.model import GraphDoc, IReadGraphRepository, RunStepDoc
-from blizzard.hub.domain.graph.validation import Validator
-from blizzard.hub.graph_sync import GraphReconciliation
-from blizzard.hub.graphs import PACKAGED
 from tests.support.scaffolding import TEST_CATALOGUE
+from winter_fleet.hub.documents import YAML_CODEC
+from winter_fleet.hub.domain.graph.authoring import GraphMintService
+from winter_fleet.hub.domain.graph.legacy_run import legacy_action, translated
+from winter_fleet.hub.domain.graph.model import GraphDoc, IReadGraphRepository, RunStepDoc
+from winter_fleet.hub.domain.graph.validation import Validator
+from winter_fleet.hub.graph_sync import GraphReconciliation
+from winter_fleet.hub.graphs import PACKAGED
 
 #: Every hub-node ``run:`` body the packaged graphs shipped, with the action and ``with:`` it was.
 _SHIPPED_RUN_BODIES: list[tuple[list[dict[str, str]], str, dict[str, tuple[str, ...]]]] = [
@@ -117,7 +117,7 @@ def test_a_repeated_flag_gathers_into_its_arguments_list() -> None:
             RunStepDoc(command="python3 -m blizzard.hub.graphs.scripts.review_deliver"),
             RunStepDoc(command="python3 -m blizzard.hub.graphs.scripts.land_pr_ci"),
         ],
-        [RunStepDoc(command="python3 blizzard/hub/graphs/scripts/land_pr_ci.py")],
+        [RunStepDoc(command="python3 winter_fleet/hub/graphs/scripts/land_pr_ci.py")],
         [RunStepDoc(command="python3.12 -m blizzard.hub.graphs.scripts.land_pr_ci")],
         [RunStepDoc(command="python3 -m blizzard.hub.graphs.scripts.land_pr_ci_v2")],
         [RunStepDoc(command="./deploy.sh")],

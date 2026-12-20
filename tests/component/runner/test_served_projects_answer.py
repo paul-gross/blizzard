@@ -16,17 +16,6 @@ from pathlib import Path
 import pytest
 from click.testing import Result
 
-from blizzard.cli.main import blizzard
-from blizzard.runner.harness.adapter import WorkerHandle
-from blizzard.runner.host_config import HostConfig
-from blizzard.runner.hub.client import RunnerAddRefusalReason, RunnerAddRefused
-from blizzard.runner.hub.identity import RunnerIdentity, RunnerIdentityHolder
-from blizzard.runner.hub.served_projects import (
-    ServedProject,
-    ServedProjectsAnswer,
-)
-from blizzard.runner.lifecycle.registration import Registration
-from blizzard.runner.loop.context import LoopConfig, LoopContext
 from tests.support.host_files import load_runner_config
 from tests.support.runner_fakes import (
     FIXTURE_RUNNER_ID,
@@ -45,6 +34,17 @@ from tests.support.served_projects_answer import (
     _BLIZZARD,  # pyright: ignore[reportPrivateUsage]
     _UNRESOLVED,  # pyright: ignore[reportPrivateUsage]
 )
+from winter_fleet.cli.main import blizzard
+from winter_fleet.runner.harness.adapter import WorkerHandle
+from winter_fleet.runner.host_config import HostConfig
+from winter_fleet.runner.hub.client import RunnerAddRefusalReason, RunnerAddRefused
+from winter_fleet.runner.hub.identity import RunnerIdentity, RunnerIdentityHolder
+from winter_fleet.runner.hub.served_projects import (
+    ServedProject,
+    ServedProjectsAnswer,
+)
+from winter_fleet.runner.lifecycle.registration import Registration
+from winter_fleet.runner.loop.context import LoopConfig, LoopContext
 
 _LATER = datetime(2026, 10, 8, 12, 0, tzinfo=UTC)
 

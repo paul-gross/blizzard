@@ -8,7 +8,7 @@ message: >-
   (blizzard-context:/standards/python.md#a-property-body-only-delegates-bzhproperty-delegates)
   — move the branch, boolean operator, or comparison into a plain method or function the property returns.
 files:
-  - src/blizzard/**
+  - src/winter_fleet/**
 rule:
   all:
     - kind: function_definition

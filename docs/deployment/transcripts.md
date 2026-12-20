@@ -30,7 +30,7 @@ sink. Reads through the hub's API are operator-only, requiring `transcript:read`
 fleet token can push to ingest but never read back through it. A runner's own local panel is a separate case: it reads
 its own chunk-scoped segments straight from that runner's local store, through the runner daemon's own
 `GET /runners/{runner_id}/api/chunks/{chunk_id}/transcripts[/{segment_id}]` pair
-(`src/blizzard/runner/api/transcript_segments.py`) — a runner-local read never routed through the hub or gated by
+(`src/winter_fleet/runner/api/transcript_segments.py`) — a runner-local read never routed through the hub or gated by
 `transcript:read`, since it never crosses the fleet token boundary the hub's API guards. Both content reads — the
 segment-content read and the lease-keyed `GET /runners/{runner_id}/api/leases/{lease_id}/transcript` — are `503` when
 the recorded harness owner is unknown or bound but unavailable on this runner — the same unresolvable-owner shape that
@@ -77,7 +77,7 @@ latches on the segment, freeing the next segment, never the stopped one.
 
 ## Backfill
 
-`blizzard runner transcript backfill` imports pre-lane history: it walks this runner's own lease records — never the
+`winter-fleet runner transcript backfill` imports pre-lane history: it walks this runner's own lease records — never the
 harness directory, mostly the operator's own sessions — opening a segment per still-readable session file onto the
 ordinary outbound lane. One accepted imperfection: a pre-lane session resumed in place recorded no resume offsets and
 imports as one merged segment on the lease it began, not split at resume seams.
@@ -88,9 +88,9 @@ daemon counts); with no `transcripts_root`, Claude Code sessions read from the w
 passed-through `CLAUDE_CONFIG_DIR`, otherwise `HOME/.claude` — under `projects`, so another user reads every session as
 gone — OpenCode sessions are unaffected, since neither OpenCode source reads `transcripts_root`: OpenCode 1 shells
 `opencode export <session-id>` directly, and OpenCode 2 reads through the service this user registered, reading a
-session no blizzard runner minted, or one the service no longer holds, as gone; a runner with a `[harness] config_dir`
-whose bundle was never published is refused (start the runner once to publish it); and the hub token comes from the
-process environment, without which every flush is refused.
+session no Winter Fleet runner minted, or one the service no longer holds, as gone; a runner with a
+`[harness] config_dir` whose bundle was never published is refused (start the runner once to publish it); and the hub
+token comes from the process environment, without which every flush is refused.
 
 `backfill --limit N` bounds one run — on a long history, content past the hub's per-runner daily rate is rejected rather
 than queued; the verb refuses outright while `ship = false`. `backfill --dry-run` classifies without opening or shipping

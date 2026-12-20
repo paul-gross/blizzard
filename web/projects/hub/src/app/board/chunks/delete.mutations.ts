@@ -6,7 +6,7 @@ import { chunkDeleteMutationKey } from '../../core/mutation-keys';
 import { hubBacklogKey, hubChunkKey, hubChunksKey, hubQueueKey } from '../../core/query-keys';
 
 /** Delete an unacquired chunk — the board's counterpart of
- * `blizzard hub chunk delete`. Withdraws the chunk's hub item(s); there is no undo.
+ * `winter hub chunk delete`. Withdraws the chunk's hub item(s); there is no undo.
  * Reachable only from `not_ready`/`ready`, mirroring Detach's own live-route
  * guard: an unacquired chunk has no route to release, so it has no runner to
  * protect from an in-flight delete either. */

@@ -10,10 +10,6 @@ from datetime import UTC, datetime
 
 import pytest
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.project_colors import ProjectColor
-from blizzard.hub.domain.kernel.transactions import Transaction
-from blizzard.hub.domain.projects.model import Project, ProjectId
 from exemplar.foundation.permits import PermitState
 from exemplar.hub.domain.permits.model import (
     IWritePermitRepository,
@@ -26,6 +22,10 @@ from exemplar.hub.domain.permits.model import (
     PermitVerbRefused,
 )
 from exemplar.hub.domain.permits.service import PermitService
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.project_colors import ProjectColor
+from winter_fleet.hub.domain.kernel.transactions import Transaction
+from winter_fleet.hub.domain.projects.model import Project, ProjectId
 
 _T0 = datetime(2026, 1, 1, tzinfo=UTC)
 _AT = datetime(2026, 2, 1, tzinfo=UTC)

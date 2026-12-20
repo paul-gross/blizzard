@@ -8,20 +8,20 @@ from typing import Annotated, Any
 import pytest
 from pydantic import BaseModel
 
-from blizzard.foundation.release_refusals import ReleaseRefusalReason
-from blizzard.foundation.unrecognized import Unrecognized
-from blizzard.tools.compat import allowances, gate
-from blizzard.tools.compat.surfaces.api import classify_api
-from blizzard.tools.compat.surfaces.wire import classify_spec_diff, is_wire_operation
-from blizzard.wire.base import WireModel
-from blizzard.wire.release import ReleaseProblem
-from blizzard.wire.runner import (
+from winter_fleet.foundation.release_refusals import ReleaseRefusalReason
+from winter_fleet.foundation.unrecognized import Unrecognized
+from winter_fleet.tools.compat import allowances, gate
+from winter_fleet.tools.compat.surfaces.api import classify_api
+from winter_fleet.tools.compat.surfaces.wire import classify_spec_diff, is_wire_operation
+from winter_fleet.wire.base import WireModel
+from winter_fleet.wire.release import ReleaseProblem
+from winter_fleet.wire.runner import (
     RunnerIdentityProblem,
     RunnerIdentityRefusal,
     RunnerVersionProblem,
     RunnerVersionRefusal,
 )
-from blizzard.wire.vocabulary import OPEN
+from winter_fleet.wire.vocabulary import OPEN
 
 
 class ReleaseRefusal(WireModel):

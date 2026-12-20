@@ -13,9 +13,9 @@ from typing import Any
 
 import pytest
 
-from blizzard.foundation.instants import iso_utc
 from tests.support.hub_request_auth import seed_enrolled
 from tests.support.scaffolding import HubHarness, build_hub, make_ready, pointer_token, report_lease
+from winter_fleet.foundation.instants import iso_utc
 
 _POINTER_A = {"source": "default", "ref": "7"}
 _POINTER_B = {"source": "default", "ref": "8"}

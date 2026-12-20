@@ -5,12 +5,12 @@ from pathlib import Path
 from httpx2 import Response
 from pydantic import BaseModel
 
-from blizzard.hub.domain.execution.auth.route import ROUTE_TOKEN_ENFORCE
-from blizzard.wire.release import ReleaseProblem
-from blizzard.wire.route import RouteNotHeldProblem
 from tests.support.hub_request_auth import bearer
 from tests.support.refusal_observation import RefusalObservation, refusal_mismatches
 from tests.support.scaffolding import HubHarness, build_hub, ingest, seed_runner
+from winter_fleet.hub.domain.execution.auth.route import ROUTE_TOKEN_ENFORCE
+from winter_fleet.wire.release import ReleaseProblem
+from winter_fleet.wire.route import RouteNotHeldProblem
 
 
 def _observe(hub: HubHarness, response: Response, suffix: str, status: int, model: type[BaseModel]) -> None:

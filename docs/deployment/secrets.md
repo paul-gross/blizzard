@@ -6,7 +6,7 @@ outside the store, and no API response, CLI output, log line, trace attribute, o
 ## The verbs
 
 `winter hub secret create <name>`, `set <name>`, `list [--include-retired]`, `get <name>`, `retire <name>` and
-`enable <name>` are the verbs; `blizzard hub secret rotate-key`, below, runs on the hub's own machine. A name is
+`enable <name>` are the verbs; `winter-fleet hub secret rotate-key`, below, runs on the hub's own machine. A name is
 lowercase letters, digits, and hyphens.
 
 `create` and `set` read the value from stdin and takes no value argument or option, so the value never lands in shell
@@ -51,8 +51,8 @@ another row or restored at an older revision fails to open. The key has two sour
 1. **`BZ_HUB_SECRET_KEY`**, 32 random bytes in base64, is the only generation when set. `BZ_HUB_SECRET_KEY_PREVIOUS`
    optionally names the generation it replaced, so rows sealed under it stay readable until rotated. A malformed value
    fails the hub start naming the variable, never its content. Both are read once at start.
-2. **`data/auth/secret-keys/`** in the hub's runtime directory otherwise. `blizzard hub init` and the first hub start
-   mint it. The directory is `0700`, each key file `0600`, and `meta.json` names the `current` and `previous`
+2. **`data/auth/secret-keys/`** in the hub's runtime directory otherwise. `winter-fleet hub init` and the first hub
+   start mint it. The directory is `0700`, each key file `0600`, and `meta.json` names the `current` and `previous`
    generations.
 
 The hub refuses to start when any stored secret, retired ones included, is sealed under a generation its key source does
@@ -60,7 +60,7 @@ not hold, and names the missing generation.
 
 ## Rotating the key
 
-`blizzard hub secret rotate-key [--dir <hub runtime dir>]` runs offline, on the hub host, against the store and key
+`winter-fleet hub secret rotate-key [--dir <hub runtime dir>]` runs offline, on the hub host, against the store and key
 source directly. The key is the hub's, so it re-seals every open tenant's rows under the new current key, one
 transaction per tenant, leaving each secret's revision unchanged. A concurrent replace between a tenant's read and
 commit rolls that tenant's re-seal back and exits non-zero, leaving the old key current; run it again.

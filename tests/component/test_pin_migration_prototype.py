@@ -11,13 +11,13 @@ from pathlib import Path
 
 import sqlalchemy as sa
 
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.hub.config import HubConfig
-from blizzard.runner.config import RunnerConfig
-from blizzard.runner.runtime import migration_runner as runner_migration_runner
 from tests.support.config_inputs import hub_migration_runner
 from tests.support.runner_fakes import runner_migration_prototype
 from tests.support.scaffolding import build_hub, checkpoint_sqlite, hub_migration_prototype
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.hub.config import HubConfig
+from winter_fleet.runner.config import RunnerConfig
+from winter_fleet.runner.runtime import migration_runner as runner_migration_runner
 
 
 def _normalize_ddl(sql: str) -> str:

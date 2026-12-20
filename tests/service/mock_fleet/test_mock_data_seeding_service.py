@@ -43,11 +43,12 @@ def _zero_work_source_hub(hub_dir: Path) -> Generator[httpx2.Client]:
 
     Mirrors ``tests.support.fleet_launchers.run_hub`` minus ``create_work_sources`` — every
     row here is seeded directly, never ingested, so no work source is needed."""
-    hub_bin = str(Path(sys.executable).parent / "blizzard-hub")
-    subprocess.run([hub_bin, "init", str(hub_dir)], check=True, capture_output=True, text=True)
+    service_bin = str(Path(sys.executable).parent / "winter-fleet")
+    subprocess.run([service_bin, "hub", "init", str(hub_dir)], check=True, capture_output=True, text=True)
     log, listening = hub_dir / "daemon.log", hub_dir / LISTENING_FILE
     proc = spawn_daemon(
-        [hub_bin, "host", "--dir", str(hub_dir), "--host", "127.0.0.1", *listening_args(listening, 0)], log=log
+        [service_bin, "hub", "host", "--dir", str(hub_dir), "--host", "127.0.0.1", *listening_args(listening, 0)],
+        log=log,
     )
     try:
         client = httpx2.Client(base_url=await_listening_url(proc, listening, log=log), timeout=30.0)

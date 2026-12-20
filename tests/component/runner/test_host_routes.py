@@ -16,26 +16,6 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.host_registration_state import HostRegistrationState
-from blizzard.foundation.runner_identity_state import IdentityState
-from blizzard.foundation.web import Frontend
-from blizzard.runner.api.wiring import ServedWorkspace
-from blizzard.runner.config import ProjectBinding, RunnerConfig, SubscriptionDeclaration
-from blizzard.runner.harness.registry import HarnessRegistry
-from blizzard.runner.hosting.model import SEED, HaltedRunner, HostingFact
-from blizzard.runner.hub.client import BindingDeclaration
-from blizzard.runner.hub.host_identity import HostIdentity, HostIdentityHolder, ICurrentHostIdentity
-from blizzard.runner.hub.host_registration import (
-    HostRegistrationHolder,
-    HostRegistrationStatus,
-    ICurrentHostRegistration,
-)
-from blizzard.runner.hub.identity import HostStanding, ICurrentIdentityVerdict, IdentityVerdictHolder
-from blizzard.runner.route_paths import is_api_path
-from blizzard.runner.selftest.service import SelfTestService
-from blizzard.runner.status.view import RunnerStatusService
-from blizzard.runner.stores import RunnerStores
 from tests.support.config_inputs import create_runner_app, export_runner_app
 from tests.support.host_files import one_workspace
 from tests.support.hosting_units import host_in_unit
@@ -49,6 +29,26 @@ from tests.support.runner_fakes import (
     single_workspace,
 )
 from tests.support.status_settings import fixed_status_settings
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.host_registration_state import HostRegistrationState
+from winter_fleet.foundation.runner_identity_state import IdentityState
+from winter_fleet.foundation.web import Frontend
+from winter_fleet.runner.api.wiring import ServedWorkspace
+from winter_fleet.runner.config import ProjectBinding, RunnerConfig, SubscriptionDeclaration
+from winter_fleet.runner.harness.registry import HarnessRegistry
+from winter_fleet.runner.hosting.model import SEED, HaltedRunner, HostingFact
+from winter_fleet.runner.hub.client import BindingDeclaration
+from winter_fleet.runner.hub.host_identity import HostIdentity, HostIdentityHolder, ICurrentHostIdentity
+from winter_fleet.runner.hub.host_registration import (
+    HostRegistrationHolder,
+    HostRegistrationStatus,
+    ICurrentHostRegistration,
+)
+from winter_fleet.runner.hub.identity import HostStanding, ICurrentIdentityVerdict, IdentityVerdictHolder
+from winter_fleet.runner.route_paths import is_api_path
+from winter_fleet.runner.selftest.service import SelfTestService
+from winter_fleet.runner.status.view import RunnerStatusService
+from winter_fleet.runner.stores import RunnerStores
 
 _NOW = datetime(2026, 7, 16, 12, 0, 0, tzinfo=UTC)
 

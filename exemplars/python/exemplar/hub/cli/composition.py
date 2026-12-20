@@ -6,10 +6,10 @@ from __future__ import annotations
 
 import click
 
-from blizzard.cli.operator_trace import OperatorGroup
-from blizzard.foundation.operator_sessions.internal.session_file import SessionFile
-from blizzard.hub.cli.collaborators import HubCliCollaborators
-from blizzard.hub.cli.session_service import SessionService
+from winter_fleet.cli.operator_trace import OperatorGroup
+from winter_fleet.foundation.operator_sessions.internal.session_file import SessionFile
+from winter_fleet.hub.cli.collaborators import HubCliCollaborators
+from winter_fleet.hub.cli.session_service import SessionService
 
 
 @click.group(

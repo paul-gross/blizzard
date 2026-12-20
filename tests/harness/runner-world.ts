@@ -50,7 +50,7 @@ interface RunnerWorldFixtures extends RunnerHostFixtureOptions {
   vendorUsage: VendorUsage;
   /** A place a mock worker stops until the test releases it, closed (and everything held released) when the test ends. */
   workerCheckpoint: WorkerCheckpoint;
-  /** The test's runner host: a real `blizzard-runner host` built through the CLI and the documented files. */
+  /** The test's runner host: a real `winter-fleet runner host` built through the CLI and the documented files. */
   runnerHost: RunnerHost;
   /** Further runner hosts, each its own directory, port and runners. */
   runnerHosts: RunnerHosts;

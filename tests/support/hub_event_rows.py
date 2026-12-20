@@ -8,10 +8,10 @@ from typing import Any
 import sqlalchemy as sa
 from sqlalchemy import Engine
 
-from blizzard.hub.domain.observability.hub_events import HubEventLogService
-from blizzard.hub.store import schema
-from blizzard.hub.store.internal.hub_event_log_store import HubEventLogStore
 from tests.support.scaffolding import hub_level_connections
+from winter_fleet.hub.domain.observability.hub_events import HubEventLogService
+from winter_fleet.hub.store import schema
+from winter_fleet.hub.store.internal.hub_event_log_store import HubEventLogStore
 
 
 def hub_events_of(engine: Engine) -> HubEventLogStore:

@@ -113,7 +113,7 @@ jobs:
       - name: OpenAPI spec drift
         if: ${{ !cancelled() && steps.sync.conclusion == 'success' }}
         run: |
-          uv run blizzard-export-openapi --out-dir openapi
+          uv run winter-fleet-export-openapi --out-dir openapi
           git diff --exit-code -- openapi/ \
             || { echo "::error::OpenAPI specs under openapi/ are stale — run 'mise run export-openapi' and commit."; exit 1; }
       # Regenerate the committed contract documents under contracts/ and fail on
@@ -121,17 +121,17 @@ jobs:
       - name: contract drift
         if: ${{ !cancelled() && steps.sync.conclusion == 'success' }}
         run: |
-          uv run blizzard-export-contracts --out-dir contracts
+          uv run winter-fleet-export-contracts --out-dir contracts
           git diff --exit-code -- contracts/ \
             || { echo "::error::Contract documents under contracts/ are stale — run 'mise run export-contracts' and commit."; exit 1; }
           # `git diff` ignores a document the exporter wrote that was never committed.
           [ -z "$(git ls-files --others --exclude-standard -- contracts/)" ] \
             || { echo "::error::Contract documents under contracts/ are untracked — run 'mise run export-contracts' and commit them."; git ls-files --others --exclude-standard -- contracts/; exit 1; }
-      - name: change notes (blizzard-change-notes check)
+      - name: change notes (winter-fleet-change-notes check)
         if: ${{ !cancelled() && steps.sync.conclusion == 'success' }}
-        run: uv run blizzard-change-notes check
+        run: uv run winter-fleet-change-notes check
       # Judge against the base commit recorded by the pull request event; a push has already been judged.
-      - name: change notes owed (blizzard-change-notes owed)
+      - name: change notes owed (winter-fleet-change-notes owed)
         if: ${{ !cancelled() && steps.sync.conclusion == 'success' && github.event_name == 'pull_request' }}
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
@@ -141,7 +141,7 @@ jobs:
           echo "PR base SHA: $BASE_SHA"
           merge_base=$(git merge-base "$BASE_SHA" HEAD)
           echo "Merge base: $merge_base"
-          uv run blizzard-change-notes owed --against "$BASE_SHA"
+          uv run winter-fleet-change-notes owed --against "$BASE_SHA"
       # A release cut is judged in `cut` mode, found by the same detector the upgrade rehearsal
       # uses; flips are judged against the pull request's base.
       - name: flag lifecycle (cut on a release cut, else pr)
@@ -151,7 +151,7 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           if [ "$(./scripts/release-cut-in-range.sh "$BASE_SHA" "$HEAD_SHA")" = "true" ]; then mode="cut"; else mode="pr"; fi
-          uv run blizzard-flag-lifecycle "$mode" --base "$BASE_SHA"
+          uv run winter-fleet-flag-lifecycle "$mode" --base "$BASE_SHA"
 
   # The tier is the gate's longest job, so it runs as parallel shards — each a disjoint,
   # stable slice of the suite's test modules (`BLIZZARD_TEST_SHARD_BY=file`, docs/ci.md) — and
@@ -284,7 +284,7 @@ jobs:
           fi
           ARGS=(--commits "${RANGE_BASE}..${RANGE_HEAD}")
           case "$LINE_REF" in release/*) ARGS+=(--line "$LINE_REF") ;; esac
-          uv run blizzard-compat "${ARGS[@]}"
+          uv run winter-fleet-compat "${ARGS[@]}"
 
   frontend:
     name: eslint + vitest + client drift

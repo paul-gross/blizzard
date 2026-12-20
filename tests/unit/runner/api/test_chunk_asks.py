@@ -5,9 +5,9 @@ answered, and superseded questions alike."""
 
 from __future__ import annotations
 
-from blizzard.runner.api.chunk_asks import rows
-from blizzard.wire.chunk_asks import ChunkAsksSource
 from tests.support.chunk_asks_api import DETAIL, question_row
+from winter_fleet.runner.api.chunk_asks import rows
+from winter_fleet.wire.chunk_asks import ChunkAsksSource
 
 
 def test_rows_are_oldest_first_and_list_open_and_answered_alike() -> None:

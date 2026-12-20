@@ -21,12 +21,12 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from jwt.algorithms import RSAAlgorithm
 
-from blizzard.auth_core import Role
-from blizzard.hub.auth.invitations import Invitation
-from blizzard.hub.auth.oauth.internal.github_provider import GithubProvider
-from blizzard.hub.auth.oauth.internal.oidc_provider import OidcProvider
-from blizzard.hub.auth.oauth.provider import OAuthExchangeError
-from blizzard.hub.tenancy import TenantId
+from winter_fleet.auth_core import Role
+from winter_fleet.hub.auth.invitations import Invitation
+from winter_fleet.hub.auth.oauth.internal.github_provider import GithubProvider
+from winter_fleet.hub.auth.oauth.internal.oidc_provider import OidcProvider
+from winter_fleet.hub.auth.oauth.provider import OAuthExchangeError
+from winter_fleet.hub.tenancy import TenantId
 
 _ISSUER = "https://issuer.example.com"
 _CLIENT_ID = "cid-123"

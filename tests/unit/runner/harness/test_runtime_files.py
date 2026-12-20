@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.runner.harness.declaration import IHarnessSectionKind
-from blizzard.runner.harness.wiring import HARNESS_RUNTIME_FILES, HARNESS_SECTION_KINDS, harness_families
+from winter_fleet.runner.harness.declaration import IHarnessSectionKind
+from winter_fleet.runner.harness.wiring import HARNESS_RUNTIME_FILES, HARNESS_SECTION_KINDS, harness_families
 
 
 def _written(root: Path) -> set[str]:

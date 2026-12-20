@@ -14,15 +14,15 @@ import pytest
 from click.testing import Result
 from sqlalchemy import Engine
 
-from blizzard.cli.main import blizzard
-from blizzard.foundation.platform_tracing.handle import IPlatformTracing
-from blizzard.runner.config import RunnerConfig
-from blizzard.runner.host_layout import HostLayout
-from blizzard.runner.runtime import Runtime, SetAsideStore, sqlite_store_file
-from blizzard.runner.store import wiring as store_wiring
 from tests.support.config_inputs import load_host_config
 from tests.support.hub_tokens import drop_sealed_tokens
 from tests.support.runner_init_fakes import FakeInitHub, init_runner
+from winter_fleet.cli.main import blizzard
+from winter_fleet.foundation.platform_tracing.handle import IPlatformTracing
+from winter_fleet.runner.config import RunnerConfig
+from winter_fleet.runner.host_layout import HostLayout
+from winter_fleet.runner.runtime import Runtime, SetAsideStore, sqlite_store_file
+from winter_fleet.runner.store import wiring as store_wiring
 
 _HUB = "http://hub.test:8421"
 

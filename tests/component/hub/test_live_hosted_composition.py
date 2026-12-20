@@ -4,13 +4,13 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from blizzard.foundation.clock import SystemClock
-from blizzard.foundation.platform_tracing.handle import DisabledPlatformTracing
-from blizzard.hub.auth.throttle import LiveIpThrottle
-from blizzard.hub.composition import build_hub_settings, open_hub_store
-from blizzard.hub.config_keys import HUB_REGISTRY
-from blizzard.hub.settings.footing import HubSettingsFooting
 from tests.support.config_inputs import FLAG_REGISTRY, build_hosted_hub_app, init_hub
+from winter_fleet.foundation.clock import SystemClock
+from winter_fleet.foundation.platform_tracing.handle import DisabledPlatformTracing
+from winter_fleet.hub.auth.throttle import LiveIpThrottle
+from winter_fleet.hub.composition import build_hub_settings, open_hub_store
+from winter_fleet.hub.config_keys import HUB_REGISTRY
+from winter_fleet.hub.settings.footing import HubSettingsFooting
 
 
 def test_hosted_services_follow_committed_settings(tmp_path: Path) -> None:

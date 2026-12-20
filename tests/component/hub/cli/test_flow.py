@@ -12,9 +12,9 @@ import httpx2
 import pytest
 from click.testing import Result
 
-from blizzard.hub.cli import hub as hub_group
 from tests.support.flow_route_lines import Line
 from tests.support.worker_http import Bound, bind_stubs
+from winter_fleet.hub.cli import hub as hub_group
 
 _HUB_URL = "http://hub.local:8421"
 

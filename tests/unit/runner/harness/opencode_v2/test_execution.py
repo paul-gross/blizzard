@@ -15,14 +15,14 @@ from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
-from blizzard.foundation.clock import ManualMonotonicClock
-from blizzard.runner.harness.internal.committed_corpus import CommittedCorpus
-from blizzard.runner.harness.json_value import JsonValue
-from blizzard.runner.harness.observation import ExecutionActivity, ExecutionLiveness, ExecutionObservation
-from blizzard.runner.harness.opencode_v2.execution import PROGRESS_PAGE_LIMIT, ExecutionObserver
-from blizzard.runner.harness.opencode_v2.registration import ServiceRegistration
-from blizzard.runner.harness.opencode_v2.transport import ServiceRequest, ServiceResponse
 from tests.support.opencode_v2_fakes import FakeService, FakeTransport
+from winter_fleet.foundation.clock import ManualMonotonicClock
+from winter_fleet.runner.harness.internal.committed_corpus import CommittedCorpus
+from winter_fleet.runner.harness.json_value import JsonValue
+from winter_fleet.runner.harness.observation import ExecutionActivity, ExecutionLiveness, ExecutionObservation
+from winter_fleet.runner.harness.opencode_v2.execution import PROGRESS_PAGE_LIMIT, ExecutionObserver
+from winter_fleet.runner.harness.opencode_v2.registration import ServiceRegistration
+from winter_fleet.runner.harness.opencode_v2.transport import ServiceRequest, ServiceResponse
 
 _RECORDED: dict[str, Any] = json.loads(
     (CommittedCorpus().root / "opencode" / "2.2.6" / "execution_observation.json").read_text()

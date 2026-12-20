@@ -15,46 +15,46 @@ from typing import Any, cast
 
 import click
 
-from blizzard.cli import command_root
-from blizzard.cli import wiring as cli_shared
-from blizzard.foundation.clock import IClock, IMonotonicClock
-from blizzard.foundation.platform_tracing.handle import IPlatformTracing
-from blizzard.foundation.registry.interface import Lifetime, port
-from blizzard.foundation.registry.internal.recording import Kind, RecordingRegistry
-from blizzard.foundation.registry.internal.translation import (
+from winter_fleet.cli import command_root
+from winter_fleet.cli import wiring as cli_shared
+from winter_fleet.foundation.clock import IClock, IMonotonicClock
+from winter_fleet.foundation.platform_tracing.handle import IPlatformTracing
+from winter_fleet.foundation.registry.interface import Lifetime, port
+from winter_fleet.foundation.registry.internal.recording import Kind, RecordingRegistry
+from winter_fleet.foundation.registry.internal.translation import (
     COMMAND_LIFETIMES,
     HOST_LIFETIMES,
     HUB_LIFETIMES,
     ProcessLifetimes,
 )
-from blizzard.foundation.registry.scopes import ScopeValue, ScopeValues, supply
-from blizzard.hub import process_root
-from blizzard.hub.cli import hub
-from blizzard.hub.cli import invariants as hub_invariants
-from blizzard.hub.cli import wiring as hub_client
-from blizzard.hub.cli.command import HubCommand
-from blizzard.hub.cli.local_command import LocalCommand, StoreMoveCommand
-from blizzard.hub.cli.local_root import StoreBacked, event_log_graph
-from blizzard.runner import edge_wiring
-from blizzard.runner import wiring as runner_wiring
-from blizzard.runner.cli import daemon_wiring, runner, runtime_wiring
-from blizzard.runner.cli import local_root as runner_local_root
-from blizzard.runner.cli.command_base import SelectedCommand
-from blizzard.runner.cli.host_command_root import AREAS as HOST_COMMAND_AREAS
-from blizzard.runner.cli.store_file_roots import INGEST_AREAS, RESET_AREAS
-from blizzard.runner.config import RunnerConfig, SubscriptionDeclaration
-from blizzard.runner.host_config import HostConfig
-from blizzard.runner.host_root import host_free_registered, register_host_infrastructure
-from blizzard.runner.hosting.ports import IHostRunnerHub
-from blizzard.runner.hosting.reconcile import (
+from winter_fleet.foundation.registry.scopes import ScopeValue, ScopeValues, supply
+from winter_fleet.hub import process_root
+from winter_fleet.hub.cli import hub
+from winter_fleet.hub.cli import invariants as hub_invariants
+from winter_fleet.hub.cli import wiring as hub_client
+from winter_fleet.hub.cli.command import HubCommand
+from winter_fleet.hub.cli.local_command import LocalCommand, StoreMoveCommand
+from winter_fleet.hub.cli.local_root import StoreBacked, event_log_graph
+from winter_fleet.runner import edge_wiring
+from winter_fleet.runner import wiring as runner_wiring
+from winter_fleet.runner.cli import daemon_wiring, runner, runtime_wiring
+from winter_fleet.runner.cli import local_root as runner_local_root
+from winter_fleet.runner.cli.command_base import SelectedCommand
+from winter_fleet.runner.cli.host_command_root import AREAS as HOST_COMMAND_AREAS
+from winter_fleet.runner.cli.store_file_roots import INGEST_AREAS, RESET_AREAS
+from winter_fleet.runner.config import RunnerConfig, SubscriptionDeclaration
+from winter_fleet.runner.host_config import HostConfig
+from winter_fleet.runner.host_root import host_free_registered, register_host_infrastructure
+from winter_fleet.runner.hosting.ports import IHostRunnerHub
+from winter_fleet.runner.hosting.reconcile import (
     HostRunnerRoster,
 )
-from blizzard.runner.hub.client import IHostRecordReader
-from blizzard.runner.hub.host_options import HostHubOptions
-from blizzard.runner.loop.host_tick import HostTickInForce
-from blizzard.runner.runner_ingest import IngestOptions
-from blizzard.runner.tracing.host_options import HostTracingOptions, LentPlatformTracing, LentReceivedTelemetry
-from blizzard.runner.usage.external_usage_sample import IAttemptLaneRoster
+from winter_fleet.runner.hub.client import IHostRecordReader
+from winter_fleet.runner.hub.host_options import HostHubOptions
+from winter_fleet.runner.loop.host_tick import HostTickInForce
+from winter_fleet.runner.runner_ingest import IngestOptions
+from winter_fleet.runner.tracing.host_options import HostTracingOptions, LentPlatformTracing, LentReceivedTelemetry
+from winter_fleet.runner.usage.external_usage_sample import IAttemptLaneRoster
 
 
 @dataclass(frozen=True)

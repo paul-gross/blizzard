@@ -13,24 +13,6 @@ from pathlib import Path
 import pytest
 import yaml
 
-from blizzard.foundation.clock import IClock
-from blizzard.foundation.registry.interface import Lifetime, Registry, port, unsupplied
-from blizzard.foundation.registry.internal.recording import RecordingRegistry
-from blizzard.foundation.registry.scopes import OwnedChild
-from blizzard.hub.domain.config_apply import wiring as config_apply_wiring
-from blizzard.hub.process_root import HubProcess
-from blizzard.hub.store.internal.finding_store import FindingStore
-from blizzard.runner.auth.hub_auth_mode import IHubAuthMode
-from blizzard.runner.composition import (
-    HostProcess,
-)
-from blizzard.runner.hosting.model import (
-    RunnerProcess,
-)
-from blizzard.runner.leases import wiring as leases_wiring
-from blizzard.runner.leases.liveness import IWriteLeaseLivenessRepository, LeaseLivenessService
-from blizzard.runner.stores import HostReadStores, HostStores, RunnerStores
-from blizzard.runner.throttle.pause import PauseService
 from tests.support.container_guards import (
     REGISTRATION_FREE_ROOTS,
     RETIRED_LOCATOR_NAMES,
@@ -63,8 +45,26 @@ from tests.support.recorded_graphs import (
     every_recorded_graph,
 )
 from tests.support.repo_files import repo_root
+from winter_fleet.foundation.clock import IClock
+from winter_fleet.foundation.registry.interface import Lifetime, Registry, port, unsupplied
+from winter_fleet.foundation.registry.internal.recording import RecordingRegistry
+from winter_fleet.foundation.registry.scopes import OwnedChild
+from winter_fleet.hub.domain.config_apply import wiring as config_apply_wiring
+from winter_fleet.hub.process_root import HubProcess
+from winter_fleet.hub.store.internal.finding_store import FindingStore
+from winter_fleet.runner.auth.hub_auth_mode import IHubAuthMode
+from winter_fleet.runner.composition import (
+    HostProcess,
+)
+from winter_fleet.runner.hosting.model import (
+    RunnerProcess,
+)
+from winter_fleet.runner.leases import wiring as leases_wiring
+from winter_fleet.runner.leases.liveness import IWriteLeaseLivenessRepository, LeaseLivenessService
+from winter_fleet.runner.stores import HostReadStores, HostStores, RunnerStores
+from winter_fleet.runner.throttle.pause import PauseService
 
-_SRC = repo_root() / "src" / "blizzard"
+_SRC = repo_root() / "src" / "winter_fleet"
 _GRAPHS = every_recorded_graph()
 _EACH_GRAPH = pytest.mark.parametrize("graph", _GRAPHS, ids=lambda graph: graph.name)
 
@@ -283,14 +283,14 @@ def test_the_construction_gate_fails_a_planted_hand_built_owned_class(tmp_path: 
         tmp_path,
         {
             "hub/planted.py": (
-                "from blizzard.runner.leases.liveness import LeaseLivenessService\n"
-                "from blizzard.foundation.clock import SystemMonotonicClock\n"
+                "from winter_fleet.runner.leases.liveness import LeaseLivenessService\n"
+                "from winter_fleet.foundation.clock import SystemMonotonicClock\n"
                 "def build(store, clock):\n"
                 "    SystemMonotonicClock()\n"
                 "    return LeaseLivenessService(store, clock)\n"
             ),
             "runner/leases/wiring.py": (
-                "from blizzard.runner.leases.liveness import LeaseLivenessService\n"
+                "from winter_fleet.runner.leases.liveness import LeaseLivenessService\n"
                 "def provide(store, clock):\n"
                 "    return LeaseLivenessService(store, clock)\n"
             ),
@@ -298,7 +298,7 @@ def test_the_construction_gate_fails_a_planted_hand_built_owned_class(tmp_path: 
     )
 
     assert unregistered_constructions(root, _owned) == [
-        "hub/planted.py:5: constructs blizzard.runner.leases.liveness.LeaseLivenessService"
+        "hub/planted.py:5: constructs winter_fleet.runner.leases.liveness.LeaseLivenessService"
     ]
     assert unregistered_constructions(root, _owned, classes={Path("hub/planted.py"): EndState.BORROWED_VALUE}) == []
 
@@ -310,13 +310,13 @@ def test_the_construction_gate_fails_a_class_registered_under_a_generic_key_buil
         tmp_path,
         {
             "hub/planted.py": (
-                "from blizzard.runner.hosting.reconcile import HostRunnerSet, HostRunnerReconcile\n"
+                "from winter_fleet.runner.hosting.reconcile import HostRunnerSet, HostRunnerReconcile\n"
                 "def build(roster, a, b, c):\n"
                 "    HostRunnerSet(roster)\n"
                 "    return HostRunnerSet[a, b, c](roster)\n"
             ),
             "runner/composition.py": (
-                "from blizzard.runner.hosting.reconcile import HostRunnerReconcile\n"
+                "from winter_fleet.runner.hosting.reconcile import HostRunnerReconcile\n"
                 "def runner_reconcile(roster):\n"
                 "    return HostRunnerReconcile(roster)\n"
             ),
@@ -324,8 +324,8 @@ def test_the_construction_gate_fails_a_class_registered_under_a_generic_key_buil
     )
 
     assert unregistered_constructions(root, _owned) == [
-        "hub/planted.py:3: constructs blizzard.runner.hosting.reconcile.HostRunnerSet",
-        "hub/planted.py:4: constructs blizzard.runner.hosting.reconcile.HostRunnerSet",
+        "hub/planted.py:3: constructs winter_fleet.runner.hosting.reconcile.HostRunnerSet",
+        "hub/planted.py:4: constructs winter_fleet.runner.hosting.reconcile.HostRunnerSet",
     ]
 
 
@@ -373,7 +373,7 @@ def test_the_edge_gate_fails_a_planted_single_area_service_in_the_edge_registrar
     registry.service(LeaseLivenessService, lifetime=Lifetime.RUNNER)
 
     assert edge_admission_violations(registry) == [
-        "LeaseLivenessService is defined in blizzard.runner.leases.liveness, outside the provider homes",
+        "LeaseLivenessService is defined in winter_fleet.runner.leases.liveness, outside the provider homes",
         "LeaseLivenessService reads and builds only the leases area's",
     ]
 

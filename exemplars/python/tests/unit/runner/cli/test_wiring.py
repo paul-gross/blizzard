@@ -4,13 +4,13 @@
 
 from __future__ import annotations
 
-from blizzard.cli import wiring as shared
-from blizzard.cli.collaborators import CliCollaborators
-from blizzard.cli.command_root import command_scope
-from blizzard.foundation.registry.scopes import ScopeValues, supply
-from blizzard.runner.cli import wiring as worker_wiring
-from blizzard.runner.cli.worker_call import WorkerPolicy, WorkerSession
 from exemplar.runner.cli.wiring import HistoryReader, register
+from winter_fleet.cli import wiring as shared
+from winter_fleet.cli.collaborators import CliCollaborators
+from winter_fleet.cli.command_root import command_scope
+from winter_fleet.foundation.registry.scopes import ScopeValues, supply
+from winter_fleet.runner.cli import wiring as worker_wiring
+from winter_fleet.runner.cli.worker_call import WorkerPolicy, WorkerSession
 
 
 def test_area_resolves_its_reader_over_a_borrowed_session() -> None:

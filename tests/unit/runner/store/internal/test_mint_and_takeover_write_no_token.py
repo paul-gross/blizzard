@@ -8,12 +8,6 @@ from pathlib import Path
 
 import sqlalchemy as sa
 
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.leases.model import NewLease
-from blizzard.runner.store.internal.lease_record_store import LeaseRecordStore
-from blizzard.runner.store.internal.takeover_store import TakeoverStore
-from blizzard.runner.store.scoped import RunnerStoreConnections
 from tests.support.runner_fakes import (
     FIXTURE_RUNNER_ID,
     create_all,
@@ -23,6 +17,12 @@ from tests.support.runner_fakes import (
 )
 from tests.support.runner_mint import new_mint
 from tests.support.takeover_unit import connection_for_runner
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.leases.model import NewLease
+from winter_fleet.runner.store.internal.lease_record_store import LeaseRecordStore
+from winter_fleet.runner.store.internal.takeover_store import TakeoverStore
+from winter_fleet.runner.store.scoped import RunnerStoreConnections
 
 _NOW = datetime(2026, 12, 14, 12, 0, 0, tzinfo=UTC)
 

@@ -6,11 +6,11 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.foundation.host_record_kind import RecordKind
-from blizzard.runner.config_table import ConfigError
-from blizzard.runner.host_config import record_prompt
-from blizzard.runner.host_records.model import HostRecord
-from blizzard.runner.host_records.prompt import EffectiveWorkspacePrompt
+from winter_fleet.foundation.host_record_kind import RecordKind
+from winter_fleet.runner.config_table import ConfigError
+from winter_fleet.runner.host_config import record_prompt
+from winter_fleet.runner.host_records.model import HostRecord
+from winter_fleet.runner.host_records.prompt import EffectiveWorkspacePrompt
 
 
 def _workspace(**settings: object) -> HostRecord:

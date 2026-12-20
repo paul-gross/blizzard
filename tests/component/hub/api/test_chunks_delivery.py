@@ -11,12 +11,6 @@ from typing import Any
 import pytest
 from sqlalchemy import Connection, event
 
-from blizzard.hub.domain.chunk.no_code import no_code_marker
-from blizzard.hub.domain.config.forges import ConfiguredForge, ForgeId, IReadForgeRepository
-from blizzard.hub.domain.kernel.transactions import ReadTransaction
-from blizzard.hub.domain.projects.links import IReadProjectLinks, RepositoryLink
-from blizzard.hub.domain.projects.model import ProjectId
-from blizzard.hub.store import schema as s
 from tests.support.scaffolding import (
     HubHarness,
     build_hub,
@@ -27,6 +21,12 @@ from tests.support.scaffolding import (
     ingest,
     stamp,
 )
+from winter_fleet.hub.domain.chunk.no_code import no_code_marker
+from winter_fleet.hub.domain.config.forges import ConfiguredForge, ForgeId, IReadForgeRepository
+from winter_fleet.hub.domain.kernel.transactions import ReadTransaction
+from winter_fleet.hub.domain.projects.links import IReadProjectLinks, RepositoryLink
+from winter_fleet.hub.domain.projects.model import ProjectId
+from winter_fleet.hub.store import schema as s
 
 _NOW = datetime(2026, 1, 1, tzinfo=UTC)
 

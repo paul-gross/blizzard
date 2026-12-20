@@ -18,7 +18,7 @@ export interface ChunkRequeueHandlers {
 }
 
 /**
- * `POST /runners/{runner_id}/api/chunks/{chunk_id}/requeues` — the route `blizzard runner requeue`
+ * `POST /runners/{runner_id}/api/chunks/{chunk_id}/requeues` — the route `winter runner requeue`
  * uses, called through the generated `requeueChunkRunnersRunnerIdApiChunksChunkIdRequeuesPost`
  * (`bzh:generated-client`). Whether the requeue is legal — no open takeover, no held environment —
  * is the runner's judgement, answered with a 409. Each requeue's outcome reaches `handlers` at the

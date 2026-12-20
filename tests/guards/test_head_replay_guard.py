@@ -7,14 +7,14 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.foundation.store.migrations import MigrationRunner
-from blizzard.hub.config import HubConfig
-from blizzard.runner.config import RunnerConfig
-from blizzard.runner.runtime import migration_runner as runner_migration_runner
 from tests.support.config_inputs import hub_migration_runner
 from tests.support.migrations.tail import revision_before_head
 from tests.support.repo_files import repo_root
 from tests.support.scaffolding import hub_migration_prototype, migrate_to
+from winter_fleet.foundation.store.migrations import MigrationRunner
+from winter_fleet.hub.config import HubConfig
+from winter_fleet.runner.config import RunnerConfig
+from winter_fleet.runner.runtime import migration_runner as runner_migration_runner
 
 
 @pytest.mark.parametrize("tree, helper", [("hub", "migrated_hub_at"), ("runner", "migrated_store_at")])
@@ -50,7 +50,7 @@ def test_a_runner_named_ancestor_does_not_turn_a_hub_tree_into_a_runner_tree(tmp
     url = f"sqlite:///{tmp_path / 'store.db'}"
     runner = replace(
         hub_migration_runner(HubConfig(root=tmp_path, db_url=url)),
-        script_location=Path("/home/runner/work/blizzard/src/blizzard/hub/store/migrations"),
+        script_location=Path("/home/runner/work/blizzard/src/winter_fleet/hub/store/migrations"),
     )
     with pytest.raises(AssertionError, match=r"test_head_replay_guard\.py.*migrated_hub_at"):
         runner.upgrade("head")

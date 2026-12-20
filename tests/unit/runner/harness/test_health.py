@@ -9,8 +9,8 @@ from typing import TypedDict, Unpack
 
 import pytest
 
-from blizzard.runner.harness.compatibility import CompatibilityClassification, CompatibilityProbe
-from blizzard.runner.harness.health import (
+from winter_fleet.runner.harness.compatibility import CompatibilityClassification, CompatibilityProbe
+from winter_fleet.runner.harness.health import (
     DeclaredDegradation,
     HarnessHealthCause,
     HarnessHealthEvidence,

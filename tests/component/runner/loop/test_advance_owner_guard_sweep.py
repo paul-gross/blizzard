@@ -14,19 +14,6 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.foundation.chunk_status import ChunkStatus
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.fact_kinds import ESCALATION_RECORDED, EVENT_RECORDED, RUNNER_LOCALLY_PAUSED
-from blizzard.foundation.leases import LeaseClosureReason
-from blizzard.foundation.node_steps import SessionMode
-from blizzard.runner.harness.adapter import WorkerHandle
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.harness.registry import HarnessBinding, HarnessRegistry
-from blizzard.runner.leases.model import NewLease
-from blizzard.runner.lifecycle.attempt import Attempt
-from blizzard.runner.loop.steps import Advance
-from blizzard.runner.node_steps.chunk_state import ChunkState
 from tests.support.runner_fakes import (
     FakeHarness,
     FakeHub,
@@ -39,6 +26,19 @@ from tests.support.runner_fakes import (
 )
 from tests.support.runner_mint import new_mint
 from tests.support.takeover_unit import record_local_pause_in_unit
+from winter_fleet.foundation.chunk_status import ChunkStatus
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.fact_kinds import ESCALATION_RECORDED, EVENT_RECORDED, RUNNER_LOCALLY_PAUSED
+from winter_fleet.foundation.leases import LeaseClosureReason
+from winter_fleet.foundation.node_steps import SessionMode
+from winter_fleet.runner.harness.adapter import WorkerHandle
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.harness.registry import HarnessBinding, HarnessRegistry
+from winter_fleet.runner.leases.model import NewLease
+from winter_fleet.runner.lifecycle.attempt import Attempt
+from winter_fleet.runner.loop.steps import Advance
+from winter_fleet.runner.node_steps.chunk_state import ChunkState
 
 _NOW = datetime(2026, 7, 13, 12, 0, 0, tzinfo=UTC)
 _FOREIGN_HARNESS_ID = "foreign"

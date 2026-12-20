@@ -132,9 +132,9 @@ A later release gives each forge address one canonical form, and its migration r
 carry over without one of them changing. A hub that migrates as it starts turns that refusal into a failed deploy, so
 settle the records first, on the hub you run today.
 
-`blizzard hub config check-forges` reads the store's address columns directly, changes nothing, and names every record
-the migration would refuse, by slug, with the reason. It judges every repository's `forge_api_url`, every GitHub work
-source's `api_base` (an empty one reads as `https://api.github.com`) and every explicit `web_base`, retired records
+`winter-fleet hub config check-forges` reads the store's address columns directly, changes nothing, and names every
+record the migration would refuse, by slug, with the reason. It judges every repository's `forge_api_url`, every GitHub
+work source's `api_base` (an empty one reads as `https://api.github.com`) and every explicit `web_base`, retired records
 included. It names four cases:
 
 - `not-an-origin` — an address with no `http` or `https` scheme, no host, or a malformed host or port, such as
@@ -150,7 +150,7 @@ Run it from the build you are about to install, against the runtime directory of
 while that hub runs:
 
 ```bash
-blizzard hub config check-forges --dir /path/to/hub
+winter-fleet hub config check-forges --dir /path/to/hub
 ```
 
 It exits 0 when nothing is named, or when the store is already carried over, and 1 when it names any record, so a deploy

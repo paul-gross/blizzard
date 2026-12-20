@@ -20,9 +20,9 @@ pytestmark = pytest.mark.skipif(
     reason="vale is not installed; `mise run process-ref-lint` runs this module with it",
 )
 
-_HUB = "src/blizzard/hub/cli/sample.py"
-_RUNNER = "src/blizzard/runner/cli/sample.py"
-_ELSEWHERE = "src/blizzard/cli/sample.py"
+_HUB = "src/winter_fleet/hub/cli/sample.py"
+_RUNNER = "src/winter_fleet/runner/cli/sample.py"
+_ELSEWHERE = "src/winter_fleet/cli/sample.py"
 
 
 def _hits(tmp_path: Path, fixture: str, at: str) -> list[dict[str, object]]:

@@ -12,11 +12,6 @@ import httpx2
 import pytest
 from fastapi.testclient import TestClient
 
-from blizzard.auth_core import Permission, Role
-from blizzard.hub.api.projects import RepositoryLinksLoader
-from blizzard.hub.auth.memberships import MEMBERSHIP_ROLES
-from blizzard.hub.auth.permissions import ROLE_PERMISSIONS
-from blizzard.hub.domain.projects.model import IReadProjectRepository
 from tests.support.scaffolding import (
     HubHarness,
     build_hub,
@@ -28,6 +23,11 @@ from tests.support.scaffolding import (
     seed_session,
     seed_user,
 )
+from winter_fleet.auth_core import Permission, Role
+from winter_fleet.hub.api.projects import RepositoryLinksLoader
+from winter_fleet.hub.auth.memberships import MEMBERSHIP_ROLES
+from winter_fleet.hub.auth.permissions import ROLE_PERMISSIONS
+from winter_fleet.hub.domain.projects.model import IReadProjectRepository
 
 
 @pytest.fixture

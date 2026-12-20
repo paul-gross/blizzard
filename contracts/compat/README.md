@@ -1,6 +1,6 @@
 # Compatibility allowances
 
-`allowances.toml` records the breaks `blizzard-compat` admits against one supported release line because that line's
+`allowances.toml` records the breaks `winter-fleet-compat` admits against one supported release line because that line's
 consumers survive them. Each entry is a reviewed fact about a shipped line, not an exemption for a surface: it names one
 exact finding against one line and says why that line's releases survive it. The file is written by hand, never
 generated, and is read from the working tree.
@@ -19,7 +19,7 @@ because = "0.2's only consumer of WidgetState, the runner CLI, compares it as a 
 | Field     | Holds                                                                                                                    |
 | --------- | ------------------------------------------------------------------------------------------------------------------------ |
 | `line`    | The release line the finding is against, `MAJOR.MINOR` with no leading zeros, as a tag's line reads: `0.2` for `v0.2.1`. |
-| `surface` | The finding's surface, exactly as `blizzard-compat --json` prints it.                                                    |
+| `surface` | The finding's surface, exactly as `winter-fleet-compat --json` prints it.                                                |
 | `where`   | The finding's `where`, exactly.                                                                                          |
 | `reason`  | The finding's `reason`, exactly.                                                                                         |
 | `because` | Prose citing each consumer as `v<tag>:<path>:<line>`; `blizzard-context:/workflows/judging-a-break.md` owns its content. |

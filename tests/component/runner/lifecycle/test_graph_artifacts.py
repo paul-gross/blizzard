@@ -10,14 +10,6 @@ from pathlib import Path
 import pytest
 from sqlalchemy.exc import SQLAlchemyError
 
-from blizzard.foundation.artifacts import ArtifactKind
-from blizzard.runner.harness.adapter import WorkerHandle
-from blizzard.runner.hub.client import QueueEntry
-from blizzard.runner.leases.model import NewLease, NewMint
-from blizzard.runner.lifecycle.artifacts import PinnedGraphArtifact
-from blizzard.runner.loop.steps import Fill
-from blizzard.runner.node_steps.envelope import Envelope, GraphArtifact
-from blizzard.runner.transactions import LockedRunnerTransaction
 from tests.support.runner_fakes import (
     FakeHarness,
     FakeHub,
@@ -30,6 +22,14 @@ from tests.support.runner_fakes import (
     make_store,
 )
 from tests.support.takeover_unit import connection_for_runner
+from winter_fleet.foundation.artifacts import ArtifactKind
+from winter_fleet.runner.harness.adapter import WorkerHandle
+from winter_fleet.runner.hub.client import QueueEntry
+from winter_fleet.runner.leases.model import NewLease, NewMint
+from winter_fleet.runner.lifecycle.artifacts import PinnedGraphArtifact
+from winter_fleet.runner.loop.steps import Fill
+from winter_fleet.runner.node_steps.envelope import Envelope, GraphArtifact
+from winter_fleet.runner.transactions import LockedRunnerTransaction
 
 _NOW = datetime(2026, 8, 17, 12, 0, 0, tzinfo=UTC)
 _CHOICES = [("pass", "meets criteria"), ("fail", "does not")]

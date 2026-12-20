@@ -11,12 +11,12 @@ from typing import Any
 import pytest
 from structlog.testing import capture_logs
 
-from blizzard.runner.events.broker import EventBroker, RunnerEventPublisher
-from blizzard.runner.events.publisher import IRunnerEventPublisher
-from blizzard.runner.hub.host_registration import HostRegistrationHolder
-from blizzard.runner.hub.identity import RunnerIdentity, RunnerIdentityHolder
-from blizzard.runner.usage.external_usage_sample import ExternalUsageAttemptLane
 from tests.support.fake_runner_transactions import FakeRunnerTransactions
+from winter_fleet.runner.events.broker import EventBroker, RunnerEventPublisher
+from winter_fleet.runner.events.publisher import IRunnerEventPublisher
+from winter_fleet.runner.hub.host_registration import HostRegistrationHolder
+from winter_fleet.runner.hub.identity import RunnerIdentity, RunnerIdentityHolder
+from winter_fleet.runner.usage.external_usage_sample import ExternalUsageAttemptLane
 
 _AT = datetime(2026, 8, 1, 12, 0, tzinfo=UTC)
 _KIND = "external_subscription_usage.sampled"

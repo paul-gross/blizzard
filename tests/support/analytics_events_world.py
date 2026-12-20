@@ -4,10 +4,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from blizzard.auth_core import Role
-from blizzard.hub.domain.observability.analytics.derivation import EventDerivationReconciler
 from tests.support.hub_request_auth import cookie, ingest_chunk
 from tests.support.scaffolding import HubHarness, build_hub, seed_session, seed_user
+from winter_fleet.auth_core import Role
+from winter_fleet.hub.domain.observability.analytics.derivation import EventDerivationReconciler
 
 
 def tool_turn(index: int, name: str, input: dict[str, object], *, timestamp: str | None = None) -> dict[str, object]:

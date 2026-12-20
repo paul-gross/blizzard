@@ -13,10 +13,10 @@ from typing import Any
 
 import pytest
 
-from blizzard.hub.domain.projects.links import IReadProjectLinks
-from blizzard.hub.domain.projects.order import LandingOrderConflict
-from blizzard.hub.store.internal.project_position_store import ProjectPositionStore
 from tests.support.scaffolding import HubHarness, build_hub, ensure_fixture_credential, fixture_credential
+from winter_fleet.hub.domain.projects.links import IReadProjectLinks
+from winter_fleet.hub.domain.projects.order import LandingOrderConflict
+from winter_fleet.hub.store.internal.project_position_store import ProjectPositionStore
 
 _PROJECT = "/api/projects/widgets"
 

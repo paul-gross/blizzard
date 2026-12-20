@@ -7,9 +7,9 @@ from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
-from blizzard.hub.domain.execution.fleet import FleetService
-from blizzard.hub.domain.runners.registration import IReadRunnerRegistry
 from tests.support.scaffolding import HubHarness, build_hub, emitted_events, seed_runner
+from winter_fleet.hub.domain.execution.fleet import FleetService
+from winter_fleet.hub.domain.runners.registration import IReadRunnerRegistry
 
 _RUNNER = "runner-a"
 _REPORT: dict[str, Any] = {"name": "box", "url": "http://box.local:9000", "workspaces": [], "subscriptions": []}

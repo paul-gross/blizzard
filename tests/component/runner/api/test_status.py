@@ -13,29 +13,6 @@ from typing import Unpack
 
 import pytest
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.gate_enforceability import UnenforceableGateReason
-from blizzard.foundation.runner_identity_state import IdentityState
-from blizzard.runner.config import RunnerConfig
-from blizzard.runner.harness.adapter import WorkerHandle
-from blizzard.runner.harness.claude_code.adapter import ClaudeCodeAdapter
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.harness.internal.process_launcher import ProcessLauncher
-from blizzard.runner.harness.registry import HarnessBinding, HarnessRegistry
-from blizzard.runner.hub.client import BindingDeclaration, HubVersionWindow, RegistrationReply, UnenforceableGate
-from blizzard.runner.hub.hub_version import HubVersionHolder, ICurrentHubVersion
-from blizzard.runner.hub.identity import (
-    ICurrentIdentityVerdict,
-    ICurrentRunnerIdentity,
-    IdentityVerdictHolder,
-    RunnerIdentity,
-    RunnerIdentityHolder,
-)
-from blizzard.runner.hub.served_projects import ServedProject
-from blizzard.runner.leases.model import NewLease
-from blizzard.runner.process.child_env import AllowlistedEnv
-from blizzard.runner.status.view import RunnerStatusService
 from tests.support.child_launch import CHILDREN, version_probe
 from tests.support.config_inputs import create_runner_app
 from tests.support.factory_fields import NewLeaseFields
@@ -58,6 +35,29 @@ from tests.support.runner_units import record_served_answer
 from tests.support.scaffolding import assert_all_timestamps_utc
 from tests.support.status_settings import fixed_status_settings
 from tests.support.takeover_unit import record_ask_in_unit, record_local_pause_in_unit, record_takeover_in_unit
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.gate_enforceability import UnenforceableGateReason
+from winter_fleet.foundation.runner_identity_state import IdentityState
+from winter_fleet.runner.config import RunnerConfig
+from winter_fleet.runner.harness.adapter import WorkerHandle
+from winter_fleet.runner.harness.claude_code.adapter import ClaudeCodeAdapter
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.harness.internal.process_launcher import ProcessLauncher
+from winter_fleet.runner.harness.registry import HarnessBinding, HarnessRegistry
+from winter_fleet.runner.hub.client import BindingDeclaration, HubVersionWindow, RegistrationReply, UnenforceableGate
+from winter_fleet.runner.hub.hub_version import HubVersionHolder, ICurrentHubVersion
+from winter_fleet.runner.hub.identity import (
+    ICurrentIdentityVerdict,
+    ICurrentRunnerIdentity,
+    IdentityVerdictHolder,
+    RunnerIdentity,
+    RunnerIdentityHolder,
+)
+from winter_fleet.runner.hub.served_projects import ServedProject
+from winter_fleet.runner.leases.model import NewLease
+from winter_fleet.runner.process.child_env import AllowlistedEnv
+from winter_fleet.runner.status.view import RunnerStatusService
 
 _NOW = datetime(2026, 7, 16, 12, 0, 0, tzinfo=UTC)
 
@@ -228,7 +228,7 @@ def test_summary_carries_the_tenant_beside_the_runners_id_and_name(tmp_path: Pat
 
 
 def test_summary_reports_the_identity_verdict_naming_both_runners_and_the_reset_command(tmp_path: Path) -> None:
-    verdict = IdentityVerdictHolder("blizzard runner store reset /runner")
+    verdict = IdentityVerdictHolder("winter-fleet runner store reset /runner")
     verdict.record(IdentityState.MISMATCHED, store_runner_id="rn_status", token_runner_id="rn_other", checked_at=_NOW)
     app, _store = _app_with_status(tmp_path, identity_verdict=verdict)
     with runner_client(app) as client:
@@ -239,14 +239,16 @@ def test_summary_reports_the_identity_verdict_naming_both_runners_and_the_reset_
         "store_runner_id": "rn_status",
         "token_runner_id": "rn_other",
         "checked_at": "2026-07-16T12:00:00+00:00",
-        "reset_command": "blizzard runner store reset /runner",
+        "reset_command": "winter-fleet runner store reset /runner",
         "reason": None,
     }
     assert_all_timestamps_utc(body)
 
 
 def test_an_unchecked_verdict_reports_no_ids_and_no_check_yet(tmp_path: Path) -> None:
-    app, _store = _app_with_status(tmp_path, identity_verdict=IdentityVerdictHolder("blizzard runner store reset /r"))
+    app, _store = _app_with_status(
+        tmp_path, identity_verdict=IdentityVerdictHolder("winter-fleet runner store reset /r")
+    )
     with runner_client(app) as client:
         body = client.get("/api/runner").json()
 
@@ -255,7 +257,7 @@ def test_an_unchecked_verdict_reports_no_ids_and_no_check_yet(tmp_path: Path) ->
         "store_runner_id": None,
         "token_runner_id": None,
         "checked_at": None,
-        "reset_command": "blizzard runner store reset /r",
+        "reset_command": "winter-fleet runner store reset /r",
         "reason": None,
     }
 

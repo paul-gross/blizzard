@@ -12,10 +12,10 @@ from typing import cast
 
 import pytest
 
-from blizzard.hub.cli import hub as hub_group
-from blizzard.hub.cli.events import FeedListing
-from blizzard.wire.events import EventView
 from tests.support.worker_http import Bound, bind_stubs
+from winter_fleet.hub.cli import hub as hub_group
+from winter_fleet.hub.cli.events import FeedListing
+from winter_fleet.wire.events import EventView
 
 _EVENT = {
     "id": 1,

@@ -5,10 +5,10 @@ from __future__ import annotations
 from collections.abc import Generator
 from contextlib import contextmanager
 
-from blizzard.hub.domain.garden.proposals.model import garden_proposal_lock
-from blizzard.hub.domain.kernel.transactions import LockedTransaction
-from blizzard.hub.store.scoped import ScopedConnections
-from blizzard.hub.store.transactions import HubTransactions
+from winter_fleet.hub.domain.garden.proposals.model import garden_proposal_lock
+from winter_fleet.hub.domain.kernel.transactions import LockedTransaction
+from winter_fleet.hub.store.scoped import ScopedConnections
+from winter_fleet.hub.store.transactions import HubTransactions
 
 
 @contextmanager

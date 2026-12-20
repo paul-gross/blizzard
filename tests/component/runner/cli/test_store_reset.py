@@ -1,4 +1,4 @@
-"""``blizzard runner store reset --runner`` over a host of two runners (component tier): the runner's rows leave for an
+"""``winter-fleet runner store reset --runner`` over a host of two runners (component tier): the runner's rows leave for an
 archive store beside ``host.db`` — exactly its rows, migrated to head — while its outbox counters and the other runner's
 rows stay, and the host passes the invariant checker; refused, changing nothing, while the host holds the directory or
 a pre-host daemon answers on its socket."""
@@ -12,14 +12,6 @@ from pathlib import Path
 import pytest
 from click.testing import CliRunner
 
-from blizzard.cli.collaborators import CliCollaborators
-from blizzard.cli.main import blizzard
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.foundation.store.migrations import MigrationRunner
-from blizzard.runner.host_layout import HostLayout, HostLock
-from blizzard.runner.runtime import sqlite_url
-from blizzard.runner.store import MIGRATIONS_DIR
 from tests.support.config_inputs import load_host_config
 from tests.support.file_runners import add_file_runner
 from tests.support.host_files import declare_test_workspace
@@ -36,6 +28,14 @@ from tests.support.runner_ingest import (
 )
 from tests.support.runner_init_fakes import FakeInitHub
 from tests.support.uds_listener import OK_REPLY, serve_on
+from winter_fleet.cli.collaborators import CliCollaborators
+from winter_fleet.cli.main import blizzard
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.foundation.store.migrations import MigrationRunner
+from winter_fleet.runner.host_layout import HostLayout, HostLock
+from winter_fleet.runner.runtime import sqlite_url
+from winter_fleet.runner.store import MIGRATIONS_DIR
 
 _STAYING = "rn_init1"
 _RESET = "rn_init2"

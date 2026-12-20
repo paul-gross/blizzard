@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from blizzard.runner.hub.served_projects import (
+from winter_fleet.runner.hub.served_projects import (
     ServedProject,
 )
 

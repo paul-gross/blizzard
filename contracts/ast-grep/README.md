@@ -13,32 +13,33 @@ disregards ignore files, as pyright does, and prunes pyright's generated and dep
 ## Rules
 
 - **`bzh:cli-refusal-body-confined`** (`rules/cli-refusal-body-confined.yml`) — a CLI command reads a refusal's `detail`
-  only through `blizzard.cli.refusal`, never directly from `resp.json()` or from a variable assigned that result in the
-  same function. It also fails three shapes beside `refusal_of`: a `$R.status_code` read in a function that passes `$R`
-  to `refusal_of`; a comparison of `$R.status_code` in a function that assigns `$R` from `daemon.send(…)`,
+  only through `winter_fleet.cli.refusal`, never directly from `resp.json()` or from a variable assigned that result in
+  the same function. It also fails three shapes beside `refusal_of`: a `$R.status_code` read in a function that passes
+  `$R` to `refusal_of`; a comparison of `$R.status_code` in a function that assigns `$R` from `daemon.send(…)`,
   `daemon.send_to_host(…)` or `daemon.client.$M(…)`, a conditional expression included, since the runner's local API
   refuses with a problem type too; and a `$R.json()` re-read inside an `if` whose condition calls `refusal_of($R)`.
   Scoped to the three CLI trees, with the adapter module ignored. Its prose home is
   `blizzard-context:/architecture/system-shape/fleet-wire.md`.
 - **`bzh:hub-cli-answer-decoded`** (`rules/hub-cli-answer-decoded.yml`) — a hub CLI verb reads the hub's success answer
   through the tree's decoder, validated against the route's response model, and never calls `.json()` itself. Scoped to
-  `src/blizzard/hub/cli/`; the runner and dev CLI trees read through `decode_answer` by their own wrappers. Its prose
-  home is `blizzard-context:/architecture/system-shape/fleet-wire.md`.
+  `src/winter_fleet/hub/cli/`; the runner and dev CLI trees read through `decode_answer` by their own wrappers. Its
+  prose home is `blizzard-context:/architecture/system-shape/fleet-wire.md`.
 - **`bzh:domain-takes-objects`** (`rules/domain-takes-objects.yml`) — a domain operation takes an already-loaded object,
   never a raw identifier it resolves itself. The rule's own prose home, including its `Detect`/`Scope` boundary, is
   `blizzard-context:/architecture/repository-access.md#domain-operations-take-objects-bzhdomain-takes-objects`; this
   file states none of that prose, only what the rule mechanically checks:
-  - Scoped to `src/blizzard/hub/domain/**` and the runner's domain core — every module of a runner layer node outside an
-    `internal/` package, one `files:` glob per top-level node with `**/internal/**` ignored — a domain operation's own
-    home, not the whole repo. `tests/guards/test_layering.py` holds the runner globs equal to the layer table's nodes.
+  - Scoped to `src/winter_fleet/hub/domain/**` and the runner's domain core — every module of a runner layer node
+    outside an `internal/` package, one `files:` glob per top-level node with `**/internal/**` ignored — a domain
+    operation's own home, not the whole repo. `tests/guards/test_layering.py` holds the runner globs equal to the layer
+    table's nodes.
   - A domain *operation* is a public method; a leading-underscore helper is an internal step, not an edge-facing entry
     point, and is exempt even when it shares the same id-in, load-by-id shape.
   - Matches a public method taking a `*_id: str` parameter whose body calls a `get_`/`load_`-prefixed method on `self.*`
     with that same parameter as its first argument, alone or with further arguments, by exact textual identity — a body
     that rebinds the identifier to a new name before passing it on slips past. `ast-grep` has no taint mode; this rule
     is a floor, not a proof.
-  - One exemption stands, at `ClaimService.claim` (`src/blizzard/hub/domain/execution/claim.py`), reasoned at the site
-    with `# ast-grep-ignore: bzh:domain-takes-objects` immediately above the `def`.
+  - One exemption stands, at `ClaimService.claim` (`src/winter_fleet/hub/domain/execution/claim.py`), reasoned at the
+    site with `# ast-grep-ignore: bzh:domain-takes-objects` immediately above the `def`.
 
 - **`bzh:runner-domain-core-disk-calls`** (`rules/runner-domain-core-disk-calls.yml`) — the runner's domain core makes
   none of a named set of direct pathlib disk calls. The rule's prose home is `bzh:domain-core` in
@@ -53,15 +54,15 @@ disregards ignore files, as pyright does, and prunes pyright's generated and dep
     `read_text`, `write_text`, `glob` or `unlink` with any arguments, on any receiver — the call's shape only, with no
     typing. An argument-taking `exists`/`resolve`/… passes; a zero-argument call of a named method on a non-Path
     receiver is matched.
-  - Six exemptions stand, the reads of prose shipped inside the package in `src/blizzard/runner/harness/preamble.py` and
-    `src/blizzard/runner/harness/workspace_prompts.py`, each reasoned at the site with
+  - Six exemptions stand, the reads of prose shipped inside the package in `src/winter_fleet/runner/harness/preamble.py`
+    and `src/winter_fleet/runner/harness/workspace_prompts.py`, each reasoned at the site with
     `# ast-grep-ignore: bzh:runner-domain-core-disk-calls` immediately above the call.
 
 - **`bzh:shared-kernel`** (`rules/shared-kernel.yml`) — a vocabulary a wire model carries is defined once, in
-  `src/blizzard/foundation/`, never under `wire/`. The rule's prose home is `bzh:shared-kernel` in
+  `src/winter_fleet/foundation/`, never under `wire/`. The rule's prose home is `bzh:shared-kernel` in
   `blizzard-context:/architecture/clean-architecture.md`; this file states none of that prose, only what the rule
   mechanically checks.
-  - Scoped to `src/blizzard/wire/**`.
+  - Scoped to `src/winter_fleet/wire/**`.
   - Matches a class whose bases include `Enum`, `StrEnum` or `IntEnum`, bare or as an attribute (`enum.StrEnum`), and a
     `Literal` of two or more values, whether an annotation, an `X = Literal[...]` alias or a `type X = Literal[...]`
     alias. A single-member `Literal` is a discriminator and passes. A closed vocabulary typed as plain `str` is not
@@ -69,20 +70,20 @@ disregards ignore files, as pyright does, and prunes pyright's generated and dep
   - No exemption stands.
 
 - **`bzh:sweep-acts-in-row-tenant`** (`rules/sweep-acts-in-row-tenant.yml`) — a cross-tenant read builds its statements
-  through `OPEN_TENANTS` (or the named opt-out `ALL_TENANTS`) in `src/blizzard/hub/store/internal/open_tenants.py`,
+  through `OPEN_TENANTS` (or the named opt-out `ALL_TENANTS`) in `src/winter_fleet/hub/store/internal/open_tenants.py`,
   never a raw SQLAlchemy constructor. The rule's prose home is `blizzard-context:/architecture/system-shape/tenancy.md`;
   this file states only what the rule mechanically checks.
   - Scoped to `corpus_rows.py`, the `hub_scoped_*.py` modules, `trace_store.py` and `egress_store.py` under
-    `src/blizzard/hub/store/internal/`; `open_tenants.py` is the rule's only ignore.
+    `src/winter_fleet/hub/store/internal/`; `open_tenants.py` is the rule's only ignore.
   - Matches a call of `select`, `exists`, `join`, `outerjoin`, `union` or `union_all`, bare or as an attribute of `sa`
     or `sqlalchemy`. The same names called on a builder pass.
 
 - **`bzh:cli-httpx-confined`** (`rules/cli-httpx-confined.yml`) — the CLI trees import httpx2 only in
-  `src/blizzard/cli/collaborators.py`, which builds the client factory and re-exports the httpx2 types the commands
+  `src/winter_fleet/cli/collaborators.py`, which builds the client factory and re-exports the httpx2 types the commands
   name. The rule's own prose home is `blizzard-context:/architecture/clean-architecture.md` § Dependency injection; this
   file states none of that prose, only what the rule mechanically checks.
-  - Scoped to `src/blizzard/cli/**`, `src/blizzard/hub/cli/**` and `src/blizzard/runner/cli/**`, except
-    `src/blizzard/cli/collaborators.py`.
+  - Scoped to `src/winter_fleet/cli/**`, `src/winter_fleet/hub/cli/**` and `src/winter_fleet/runner/cli/**`, except
+    `src/winter_fleet/cli/collaborators.py`.
   - Matches `import httpx2`, `import httpx2 as …`, `from httpx2 import …` and `from httpx2.<module> import …`, including
     under `TYPE_CHECKING`.
 
@@ -95,23 +96,24 @@ disregards ignore files, as pyright does, and prunes pyright's generated and dep
 - **`bzh:config-codec`** (`rules/config-codec.yml`) — PyYAML is imported only by the strict YAML binding of the config
   codec. The rule's own prose home is `blizzard-context:/architecture/system-shape/configuration.md`; this file states
   none of that prose, only what the rule mechanically checks.
-  - Scoped to `src/blizzard/**`, except `src/blizzard/hub/documents/internal/**`.
+  - Scoped to `src/winter_fleet/**`, except `src/winter_fleet/hub/documents/internal/**`.
   - Matches `import yaml`, `import yaml as …`, `from yaml import …`, and `from yaml.<module> import …`.
 
 - **`bzh:config-key-declared`** (`rules/config-key-declared.yml`) — a daemon reads a config document's keys only through
   its declared registry. The rule's own prose home is `blizzard-context:/architecture/system-shape/configuration.md`;
   this file states none of that prose, only what the rule mechanically checks.
-  - Scoped to `src/blizzard/runner/**` and `src/blizzard/hub/**`, except `src/blizzard/runner/config_table.py`,
-    `src/blizzard/hub/config.py`, `src/blizzard/hub/domain/runners/version_window.py`, and
-    `src/blizzard/hub/documents/internal/toml_codec.py`.
+  - Scoped to `src/winter_fleet/runner/**` and `src/winter_fleet/hub/**`, except
+    `src/winter_fleet/runner/config_table.py`, `src/winter_fleet/hub/config.py`,
+    `src/winter_fleet/hub/domain/runners/version_window.py`, and
+    `src/winter_fleet/hub/documents/internal/toml_codec.py`.
   - Matches `import tomllib`, `import tomllib as …` and `from tomllib import …`.
 
 - **`bzh:runner-child-launch`** (`rules/runner-child-launch.yml`) — every child the runner launches goes through the
   launch seam in `runner/process`. The rule's own prose home is
   `blizzard-context:/architecture/system-shape/worker-boundary.md`; this file states none of that prose, only what the
   rule mechanically checks.
-  - Scoped to `src/blizzard/runner/**`, `src/blizzard/foundation/**` and `src/blizzard/hub/**`, except
-    `src/blizzard/runner/process/**` (the seam and its driver) and the colocated `store/migrations/tests/**` trees,
+  - Scoped to `src/winter_fleet/runner/**`, `src/winter_fleet/foundation/**` and `src/winter_fleet/hub/**`, except
+    `src/winter_fleet/runner/process/**` (the seam and its driver) and the colocated `store/migrations/tests/**` trees,
     which are test code. The hub launches no child at all.
   - Matches `import subprocess`, `import pty` (bare or aliased), and `from subprocess import …` / `from pty import …`.
     `asyncio.create_subprocess_*`, `os.spawn*`, `os.system` and `os.fork` are not matched — a floor, not a proof.
@@ -121,7 +123,7 @@ disregards ignore files, as pyright does, and prunes pyright's generated and dep
   or legacy registration. The rule's prose home is `bzh:dependency-injection` in
   `blizzard-context:/architecture/clean-architecture.md`; this file states none of that prose, only what the rule
   mechanically checks.
-  - Scoped to `src/blizzard/**/*.py`, with no ignores.
+  - Scoped to `src/winter_fleet/**/*.py`, with no ignores.
   - Matches any identifier naming a hub services bag (`TenantServices`, `HubServices`, `TenantStores`, `HubCore`,
     `TenantCache`, `ServedTenant`, `TenantServing`, `IOpenTenantServices`, `TenantServicesOpener`, `TenantServiceParts`,
     `Services`, `Hub`, `hub_services`, `tenant_services`, `ChunkReadStores`), `RunnerWiring`, `HostedServices` or
@@ -133,16 +135,16 @@ disregards ignore files, as pyright does, and prunes pyright's generated and dep
   owner directly; the `open_child` function is the one door. The rule's prose home is `bzh:dependency-injection` in
   `blizzard-context:/architecture/clean-architecture.md`; this file states none of that prose, only what the rule
   mechanically checks.
-  - Scoped to `src/blizzard/**/*.py` and `tests/**/*.py`.
+  - Scoped to `src/winter_fleet/**/*.py` and `tests/**/*.py`.
   - Matches any method call `$X.open_child(...)`; the bare function call `open_child(parent, ...)` is unmatched.
-  - Ignores `src/blizzard/foundation/registry/**` and `tests/unit/foundation/registry/**` — the registry package and its
-    own unit tests. No other exemption stands.
+  - Ignores `src/winter_fleet/foundation/registry/**` and `tests/unit/foundation/registry/**` — the registry package and
+    its own unit tests. No other exemption stands.
 
 - **`bzh:runner-cli-retired-entrypoints`** (`rules/runner-cli-retired-entrypoints.yml`) — no runner CLI module calls or
   imports a retired CLI-edge store-factory entrypoint. The rule's prose home is `bzh:dependency-injection` in
   `blizzard-context:/architecture/clean-architecture.md`; this file states none of that prose, only what the rule
   mechanically checks.
-  - Scoped to `src/blizzard/runner/cli/**/*.py`, with no ignores.
+  - Scoped to `src/winter_fleet/runner/cli/**/*.py`, with no ignores.
   - Matches a call, bare or through an attribute, and a `from … import` (aliased or not) of `read_stores`,
     `read_host_stores`, `build_read_stores`, `build_host_read_stores`, `build_settings_stores`,
     `build_host_settings_store`, `runner_admission`, `stored_hub_token`, `build_runner_transfer`,
@@ -154,7 +156,7 @@ disregards ignore files, as pyright does, and prunes pyright's generated and dep
   parameter or holds one as a field. The rule's prose home is `bzh:dependency-injection` in
   `blizzard-context:/architecture/clean-architecture.md`; this file states none of that prose, only what the rule
   mechanically checks.
-  - Scoped to `src/blizzard/**/*.py`, ignoring the host's lifecycle roots and its runner lifecycle; the rule file's
+  - Scoped to `src/winter_fleet/**/*.py`, ignoring the host's lifecycle roots and its runner lifecycle; the rule file's
     `ignores` is the one list of them.
   - Matches a typed parameter (with or without a default) or an annotated assignment (a dataclass field, a class or
     module attribute) whose annotation names `HostProcess` or `RunnerProcess` anywhere — bare, in a union or a generic,
@@ -165,7 +167,7 @@ disregards ignore files, as pyright does, and prunes pyright's generated and dep
 - **`bzh:loop-steps-no-store-reads`** (`rules/loop-steps-no-store-reads.yml`) — a phase in the runner loop's `steps.py`
   delegates to a lifecycle step and reads no store itself; the read belongs in the step it delegates to, which takes its
   own narrow seam (`bzh:narrow-seams`).
-  - Scoped to `src/blizzard/runner/loop/steps.py`.
+  - Scoped to `src/winter_fleet/runner/loop/steps.py`.
   - Matches `$C.stores.$M` and `$C.host_stores.$M` — any attribute read off a context's store bundle, such as
     `self.ctx.stores.x` or `ctx.host_stores.x`. A delegating call such as `AdvanceSweep(self.ctx).run()` is unmatched.
   - No exemption stands.
@@ -173,7 +175,7 @@ disregards ignore files, as pyright does, and prunes pyright's generated and dep
 - **`bzh:property-delegates`** (`rules/property-delegates.yml`) — a property body only delegates. The rule's own prose
   home is `blizzard-context:/standards/python.md#a-property-body-only-delegates-bzhproperty-delegates`; this file states
   none of that prose, only what the rule mechanically checks.
-  - Scoped to `src/blizzard/**`.
+  - Scoped to `src/winter_fleet/**`.
   - Matches a function decorated with `@property`, `@cached_property`, `@functools.cached_property`, or `@<name>.setter`
     / `@<name>.deleter` — alone or stacked — whose body holds, at any depth, an `if`, conditional expression, `match`,
     comprehension `if`, `and`/`or`/`not`, or comparison. A plain method and a lone `@staticmethod`/`@classmethod` are
@@ -195,7 +197,7 @@ disregards ignore files, as pyright does, and prunes pyright's generated and dep
 - **`bzh:subscriptions-no-write`** (`rules/subscriptions-no-write.yml`) — blizzard never opens a subscription credential
   file for writing: the vendor CLI owns its own lock, atomic write, and refresh-token rotation, and a second writer
   risks corrupting the file mid-refresh or invalidating the login it just renewed.
-  - Scoped to `src/blizzard/runner/subscriptions/**` — every sampler and renewer binding's own home.
+  - Scoped to `src/winter_fleet/runner/subscriptions/**` — every sampler and renewer binding's own home.
   - Matches `.write_text(`, `.write_bytes(`, `open($PATH, $MODE, ...)` and `$PATH.open($MODE, ...)` (further arguments
     allowed) whose mode string contains `w`, `a`, `x`, or `+`, any `os.open` carrying a write flag (`O_WRONLY`,
     `O_RDWR`, `O_CREAT`, `O_APPEND`, `O_TRUNC`), and any `os.replace` or `os.rename`. A read (`open(path)`,
@@ -207,14 +209,14 @@ disregards ignore files, as pyright does, and prunes pyright's generated and dep
   exactly-one-wins decision once more than one hub process shares a store. The rule's own prose home is
   `blizzard-context:/architecture/system-shape/exclusive-writes.md`; this file states none of that prose, only what the
   rule mechanically checks.
-  - Scoped to `src/blizzard/hub/**` — the whole hub, not just its domain layer.
+  - Scoped to `src/winter_fleet/hub/**` — the whole hub, not just its domain layer.
   - Matches imports of `threading`, including aliases and `from`-imports; it does not determine what the lock protects.
   - Legitimate in-process locks carry an `ast-grep-ignore` comment at the import, with the reason at the site.
 
 - **`bzh:hub-store-adapter-imports`** (`rules/hub-store-adapter-imports.yml`) — a store adapter does not import a
   sibling adapter to perform another repository's mutation. The prose home is `bzh:sibling-adapter-independence` in
   `blizzard-context:/architecture/repository-access.md`.
-  - Scoped to `src/blizzard/hub/store/internal/**`, `*factory.py` composition roots exempt.
+  - Scoped to `src/winter_fleet/hub/store/internal/**`, `*factory.py` composition roots exempt.
   - Matches an absolute or relative import of a `*_store` module, by `from` or plain `import`, including
     `from . import x_store`. Shared plumbing modules (`chunk_rows`, `newest_fact`, `store.locking`,
     `store.transactions`) are not adapters and do not match.
@@ -224,13 +226,13 @@ disregards ignore files, as pyright does, and prunes pyright's generated and dep
 - **`bzh:store-no-for-update`** (`rules/store-no-for-update.yml`) — a guarded write never takes its lock with
   `.with_for_update()`: it renders nothing on SQLite. The prose home is the `bzh:store-exclusive-write` rule's **Do** in
   `blizzard-context:/architecture/system-shape/exclusive-writes.md` (a no-op `UPDATE` before decision guard reads).
-  - Scoped to `src/blizzard/hub/**`; matches any `$X.with_for_update($$$)` call.
+  - Scoped to `src/winter_fleet/hub/**`; matches any `$X.with_for_update($$$)` call.
 
 - **`bzh:store-refuses-stale`** (`rules/store-refuses-stale.yml`) — a store write or guard helper never refuses on a
   status-family fact (terminal, retired, closed, live, open turn); the domain unit that read the fact under the key's
   lock owns that refusal. The prose home is the `bzh:store-refuses-stale` rule's **Detect** in
   `blizzard-context:/architecture/system-shape/exclusive-writes.md`.
-  - Scoped to `src/blizzard/hub/store/internal/**`.
+  - Scoped to `src/winter_fleet/hub/store/internal/**`.
   - Matches a call to one of the listed status-family helpers (the rule file's `utils` list is the reach) inside a
     `with … .write(…)` block, or inside a guard helper named `fence`, `mint_admission` or `_check_*`.
   - Does not reach a call made inline in a domain unit, one level below a helper, a write opened through
@@ -240,10 +242,10 @@ disregards ignore files, as pyright does, and prunes pyright's generated and dep
 
 - **`bzh:publish-after-commit`** (`rules/publish-after-commit.yml`) — a store adapter does not publish or import the
   event broker. The prose home is `bzh:publish-after-commit` in `blizzard-context:/architecture/repository-access.md`.
-  - Scoped to `src/blizzard/hub/store/**` and `src/blizzard/runner/store/**`.
-  - Matches a `publish` or `publish_*` call, an import of `blizzard.hub.events`, `blizzard.hub.domain.chunk.event_log`,
-    `blizzard.hub.delivery.flow_changes` or `blizzard.runner.events`, and an import of a name ending `Publisher`,
-    `Broker` or `Brokers`.
+  - Scoped to `src/winter_fleet/hub/store/**` and `src/winter_fleet/runner/store/**`.
+  - Matches a `publish` or `publish_*` call, an import of `winter_fleet.hub.events`,
+    `winter_fleet.hub.domain.chunk.event_log`, `winter_fleet.hub.delivery.flow_changes` or `winter_fleet.runner.events`,
+    and an import of a name ending `Publisher`, `Broker` or `Brokers`.
   - The observability log (`IReadHubEventLog`) is a store-backed read port and does not match. A publish inside a domain
     unit's `with … begin()` block is outside the store scope and stays judged at review.
   - No exemption stands.
@@ -251,7 +253,7 @@ disregards ignore files, as pyright does, and prunes pyright's generated and dep
 - **`bzh:store-newest-read-limited`** (`rules/store-newest-read-limited.yml`) — a newest-per-key store read bounds its
   statement with `.limit(...)` rather than pulling a key's whole history to keep one row. The related rule is
   `bzh:newest-per-key-read`; this rule covers only the crisp sub-shape below and does not replace it.
-  - Scoped to `src/blizzard/hub/store/internal/**` and `src/blizzard/runner/store/internal/**`.
+  - Scoped to `src/winter_fleet/hub/store/internal/**` and `src/winter_fleet/runner/store/internal/**`.
   - Matches a function that contains a `.desc()` ordering and a `.first()` or `[0]` take and contains no `.limit(...)`.
     The Python-fold variant (select all rows, overwrite into a dict) and the walk-to-first-non-retired variant are not
     matched — a floor, not a proof.
@@ -261,9 +263,9 @@ disregards ignore files, as pyright does, and prunes pyright's generated and dep
   only at its selection point; every other consumer asks the seam for the binding's fact (`IWorkspaceProvider`, the
   harness catalog's declarations). The rule's own prose home is `blizzard-context:/architecture/system-shape.md`; this
   file states none of that prose, only what the rule mechanically checks:
-  - Scoped to `src/blizzard/**`, excluding the selection points, the bindings' own modules and every `migrations/` tree
-    — the rule file's `ignores` list them. The harness ids in its `ignores` and its regexes are held to the catalog's by
-    a unit test (`test_layering.py`), so the rule names no binding this file could drift from.
+  - Scoped to `src/winter_fleet/**`, excluding the selection points, the bindings' own modules and every `migrations/`
+    tree — the rule file's `ignores` list them. The harness ids in its `ignores` and its regexes are held to the
+    catalog's by a unit test (`test_layering.py`), so the rule names no binding this file could drift from.
   - Matches a comparison (`==`, `!=`, `in`, `not in`, …) with a `workspace_provider` name or attribute as an operand, or
     with a harness-id string literal as an operand, directly or inside a literal set, tuple or list. A registry lookup
     keyed by the name is unmatched. A name rebound to another variable before the comparison slips past — a floor, not a

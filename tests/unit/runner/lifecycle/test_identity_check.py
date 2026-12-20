@@ -4,26 +4,26 @@ from datetime import UTC, datetime
 
 import pytest
 
-from blizzard.foundation.host_registration_state import HostRegistrationState
-from blizzard.foundation.runner_identity_state import IdentityState
-from blizzard.runner.cli.control import echo_identity
-from blizzard.runner.hub.host_identity import HostIdentity, HostIdentityAlreadyRecorded, adopted
-from blizzard.runner.hub.host_registration import HostRegistrationStatus
-from blizzard.runner.hub.identity import (
+from winter_fleet.foundation.host_registration_state import HostRegistrationState
+from winter_fleet.foundation.runner_identity_state import IdentityState
+from winter_fleet.runner.cli.control import echo_identity
+from winter_fleet.runner.hub.host_identity import HostIdentity, HostIdentityAlreadyRecorded, adopted
+from winter_fleet.runner.hub.host_registration import HostRegistrationStatus
+from winter_fleet.runner.hub.identity import (
     STANDING_STATES,
     IdentityVerdict,
     judged,
     served_runner_state,
     unserved_runner_state,
 )
-from blizzard.runner.lifecycle.identity_check import (
+from winter_fleet.runner.lifecycle.identity_check import (
     ForeignStore,
     ForeignStoreKind,
     TickScope,
     foreign_store,
     tick_scope,
 )
-from blizzard.wire.runner_status import IdentityVerdictView
+from winter_fleet.wire.runner_status import IdentityVerdictView
 
 _AT = datetime(2026, 10, 1, 12, tzinfo=UTC)
 _RESET = "set BZ_HUB_TOKEN_R1"

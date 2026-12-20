@@ -7,15 +7,15 @@ from typing import Any
 
 import pytest
 
-from blizzard.foundation.settings_record.vocabulary import Change
-from blizzard.hub.domain.observability.transcripts import (
+from tests.support.hub_request_auth import ingest_chunk
+from tests.support.scaffolding import build_hub
+from winter_fleet.foundation.settings_record.vocabulary import Change
+from winter_fleet.hub.domain.observability.transcripts import (
     TranscriptCaps,
     TranscriptIngestResult,
     TranscriptIngestService,
     TranscriptSlice,
 )
-from tests.support.hub_request_auth import ingest_chunk
-from tests.support.scaffolding import build_hub
 
 
 def test_committed_caps_reach_next_ingest_but_not_in_flight_request(

@@ -4,14 +4,14 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from blizzard.foundation.artifacts import ArtifactKind
-from blizzard.foundation.repository_history import RepositoryHistory
-from blizzard.hub.domain.actions.visit import LandingProject, VisitRepositories, resolve_visit
-from blizzard.hub.domain.artifact.model import StoredArtifact
-from blizzard.hub.domain.config.credential_naming import CredentialId
-from blizzard.hub.domain.config.forges import ConfiguredForge, ForgeFields, ForgeId
-from blizzard.hub.domain.config.repositories import ConfiguredRepository, RepositoryFields, RepositoryId
-from blizzard.hub.domain.graph.actions import LAND
+from winter_fleet.foundation.artifacts import ArtifactKind
+from winter_fleet.foundation.repository_history import RepositoryHistory
+from winter_fleet.hub.domain.actions.visit import LandingProject, VisitRepositories, resolve_visit
+from winter_fleet.hub.domain.artifact.model import StoredArtifact
+from winter_fleet.hub.domain.config.credential_naming import CredentialId
+from winter_fleet.hub.domain.config.forges import ConfiguredForge, ForgeFields, ForgeId
+from winter_fleet.hub.domain.config.repositories import ConfiguredRepository, RepositoryFields, RepositoryId
+from winter_fleet.hub.domain.graph.actions import LAND
 
 _MINTED = datetime(2026, 3, 1, tzinfo=UTC)
 

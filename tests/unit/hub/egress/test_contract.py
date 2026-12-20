@@ -23,13 +23,16 @@ import duckdb
 import pyarrow.parquet as pq
 import pytest
 
-from blizzard.hub.domain.observability.analytics.events import (
+from tests.support import trace_fixtures as fx
+from tests.support.egress_recipes import COST_BY_NODE_BY_DAY, SLOWEST_STATION_OF_THE_WEEK, recipe
+from tests.support.repo_files import repo_root
+from winter_fleet.hub.domain.observability.analytics.events import (
     DerivationMarker,
     DropFact,
     SegmentProvenance,
     TranscriptEvent,
 )
-from blizzard.hub.domain.observability.egress.event_rows import (
+from winter_fleet.hub.domain.observability.egress.event_rows import (
     RECORD_DERIVATION,
     RECORD_DROPPED,
     RECORD_EVENT,
@@ -39,7 +42,7 @@ from blizzard.hub.domain.observability.egress.event_rows import (
     derivation_rows,
     dropped_row,
 )
-from blizzard.hub.domain.observability.egress.ports import (
+from winter_fleet.hub.domain.observability.egress.ports import (
     ColumnSpec,
     ColumnType,
     DatasetSchema,
@@ -50,9 +53,14 @@ from blizzard.hub.domain.observability.egress.ports import (
     PlacedFile,
     rfc3339_utc,
 )
-from blizzard.hub.domain.observability.egress.repository import EventsPosition
-from blizzard.hub.domain.observability.egress.rows import AttributedUsage, ExportedInvocation, ExportedStep, step_row
-from blizzard.hub.domain.observability.egress.schema import (
+from winter_fleet.hub.domain.observability.egress.repository import EventsPosition
+from winter_fleet.hub.domain.observability.egress.rows import (
+    AttributedUsage,
+    ExportedInvocation,
+    ExportedStep,
+    step_row,
+)
+from winter_fleet.hub.domain.observability.egress.schema import (
     EVENTS_SCHEMA,
     INVOCATIONS_SCHEMA,
     STEPS_SCHEMA,
@@ -60,17 +68,14 @@ from blizzard.hub.domain.observability.egress.schema import (
     invocation_egress_row,
     step_egress_row,
 )
-from blizzard.hub.domain.observability.tracing.cursor import CursorKey
-from blizzard.hub.domain.observability.tracing.steps import PrecededBy, StepKind, StepOutcome, identify_steps
-from blizzard.hub.domain.observability.tracing.summary import summarize_step
-from blizzard.hub.egress.internal.files import DirectoryEgressWriter, schema_document
-from blizzard.hub.egress.internal.ndjson import NdjsonEncoder
-from blizzard.hub.egress.internal.parquet import ParquetEncoder, arrow_schema
-from blizzard.hub.egress.writer import MONEY_SCALE, EgressWriterSettings
-from blizzard.hub.tenancy import TenantId
-from tests.support import trace_fixtures as fx
-from tests.support.egress_recipes import COST_BY_NODE_BY_DAY, SLOWEST_STATION_OF_THE_WEEK, recipe
-from tests.support.repo_files import repo_root
+from winter_fleet.hub.domain.observability.tracing.cursor import CursorKey
+from winter_fleet.hub.domain.observability.tracing.steps import PrecededBy, StepKind, StepOutcome, identify_steps
+from winter_fleet.hub.domain.observability.tracing.summary import summarize_step
+from winter_fleet.hub.egress.internal.files import DirectoryEgressWriter, schema_document
+from winter_fleet.hub.egress.internal.ndjson import NdjsonEncoder
+from winter_fleet.hub.egress.internal.parquet import ParquetEncoder, arrow_schema
+from winter_fleet.hub.egress.writer import MONEY_SCALE, EgressWriterSettings
+from winter_fleet.hub.tenancy import TenantId
 
 _ROOT = repo_root()
 _CONTRACT_DIR = _ROOT / "contracts" / "egress"

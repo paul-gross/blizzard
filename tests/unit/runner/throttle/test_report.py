@@ -9,17 +9,6 @@ import json
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.fact_kinds import RUNNER_LOCALLY_PAUSED
-from blizzard.runner.harness.adapter import WorkerHandle
-from blizzard.runner.hub.client import DecliningDeclaration
-from blizzard.runner.lifecycle.registration import Registration
-from blizzard.runner.loop.context import LoopConfig, LoopContext, ResolvedSubscription
-from blizzard.runner.subscriptions.subscription_sampler import PROVIDER_ANTHROPIC
-from blizzard.runner.throttle.floor import FloorAnswer, FloorHold, HoldKind
-from blizzard.runner.throttle.gate import ClaimsAnswer, GateVerdict, ThrottleGate
-from blizzard.runner.throttle.pause import RunnerBrakes
-from blizzard.runner.throttle.report import DecliningReason, declining_report
 from tests.support.runner_fakes import (
     FIXTURE_RUNNER_ID,
     FakeHarness,
@@ -32,6 +21,17 @@ from tests.support.runner_fakes import (
     usage_limit_mark,
 )
 from tests.support.takeover_unit import record_local_pause_in_unit
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.fact_kinds import RUNNER_LOCALLY_PAUSED
+from winter_fleet.runner.harness.adapter import WorkerHandle
+from winter_fleet.runner.hub.client import DecliningDeclaration
+from winter_fleet.runner.lifecycle.registration import Registration
+from winter_fleet.runner.loop.context import LoopConfig, LoopContext, ResolvedSubscription
+from winter_fleet.runner.subscriptions.subscription_sampler import PROVIDER_ANTHROPIC
+from winter_fleet.runner.throttle.floor import FloorAnswer, FloorHold, HoldKind
+from winter_fleet.runner.throttle.gate import ClaimsAnswer, GateVerdict, ThrottleGate
+from winter_fleet.runner.throttle.pause import RunnerBrakes
+from winter_fleet.runner.throttle.report import DecliningReason, declining_report
 
 _IDLE_HANDLE = WorkerHandle(session_id="sess-idle", pid=100, process_start_time="start-100", pgid=100)
 

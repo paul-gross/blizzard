@@ -11,9 +11,9 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from blizzard.hub.auth.facts import AuthFactsService
 from tests.support.oauth_login_double import ADA, FakeOAuthProvider, known_ada, state_from_redirect
 from tests.support.scaffolding import HubHarness, build_hub
+from winter_fleet.hub.auth.facts import AuthFactsService
 
 _PROXY_IP = "10.0.0.4"
 _DIRECT_IP = "203.0.113.9"

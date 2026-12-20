@@ -14,27 +14,6 @@ from typing import TypedDict, Unpack
 
 import pytest
 
-from blizzard.foundation.chunk_status import ChunkStatus
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.fact_kinds import ESCALATION_RECORDED, EVENT_RECORDED, LEASE_MINTED
-from blizzard.runner.environments.workspaces import IWorkspaces
-from blizzard.runner.environments.worktree import WorktreeGitError
-from blizzard.runner.events.broker import EventBroker
-from blizzard.runner.harness.adapter import HarnessSpawnError, PendingWorkerHandle, WorkerHandle, WorkerPreamble
-from blizzard.runner.harness.capability_snapshot import HarnessVersionCache
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.harness.session_settings import SessionSettings
-from blizzard.runner.hub.chunk_status_cache import IChunkViews
-from blizzard.runner.hub.client import QueueEntry
-from blizzard.runner.hub.held_token import HubTokenHolder
-from blizzard.runner.hub.identity import IdentityVerdictHolder
-from blizzard.runner.leases.model import NewLease
-from blizzard.runner.loop.context import LoopConfig, ResolvedSubscription
-from blizzard.runner.loop.steps import Advance, Fill, Reap
-from blizzard.runner.node_steps.chunk_state import ChunkState
-from blizzard.runner.node_steps.envelope import Envelope
-from blizzard.runner.process.internal.worker_scratch_dirs import WorkerScratchDirs
 from tests.support.declaration_seeds import seed_git_commit_declaration
 from tests.support.liveness_cutoffs import HUNG_AFTER
 from tests.support.runner_fakes import (
@@ -52,6 +31,27 @@ from tests.support.runner_fakes import (
 )
 from tests.support.runner_mint import new_mint
 from tests.support.takeover_unit import record_local_pause_in_unit
+from winter_fleet.foundation.chunk_status import ChunkStatus
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.fact_kinds import ESCALATION_RECORDED, EVENT_RECORDED, LEASE_MINTED
+from winter_fleet.runner.environments.workspaces import IWorkspaces
+from winter_fleet.runner.environments.worktree import WorktreeGitError
+from winter_fleet.runner.events.broker import EventBroker
+from winter_fleet.runner.harness.adapter import HarnessSpawnError, PendingWorkerHandle, WorkerHandle, WorkerPreamble
+from winter_fleet.runner.harness.capability_snapshot import HarnessVersionCache
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.harness.session_settings import SessionSettings
+from winter_fleet.runner.hub.chunk_status_cache import IChunkViews
+from winter_fleet.runner.hub.client import QueueEntry
+from winter_fleet.runner.hub.held_token import HubTokenHolder
+from winter_fleet.runner.hub.identity import IdentityVerdictHolder
+from winter_fleet.runner.leases.model import NewLease
+from winter_fleet.runner.loop.context import LoopConfig, ResolvedSubscription
+from winter_fleet.runner.loop.steps import Advance, Fill, Reap
+from winter_fleet.runner.node_steps.chunk_state import ChunkState
+from winter_fleet.runner.node_steps.envelope import Envelope
+from winter_fleet.runner.process.internal.worker_scratch_dirs import WorkerScratchDirs
 
 _NOW = datetime(2026, 7, 13, 12, 0, 0, tzinfo=UTC)
 _ALIVE = (100, "start-100")

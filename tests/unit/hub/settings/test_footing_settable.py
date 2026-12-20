@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import pytest
 
-from blizzard.foundation.config_keys import INTEGER, TABLE, ConfigKey, ConfigRegistry, Lifetime
-from blizzard.foundation.settings_record.vocabulary import Entry
-from blizzard.hub.config import ConfigError
-from blizzard.hub.settings.footing import (
+from winter_fleet.foundation.config_keys import INTEGER, TABLE, ConfigKey, ConfigRegistry, Lifetime
+from winter_fleet.foundation.settings_record.vocabulary import Entry
+from winter_fleet.hub.config import ConfigError
+from winter_fleet.hub.settings.footing import (
     SettingNotLive,
     SettingUnknown,
     export_document,

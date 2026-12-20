@@ -7,10 +7,10 @@ from pathlib import Path
 
 import sqlalchemy as sa
 
-from blizzard.foundation.store.engine import create_engine_from_url
 from tests.support.migrations.project_columns_migration import insert
 from tests.support.migrations.store_backends import Backend, Selection, postgres_database
 from tests.support.scaffolding import default_project, default_tenant, seed_graph
+from winter_fleet.foundation.store.engine import create_engine_from_url
 
 
 @contextmanager

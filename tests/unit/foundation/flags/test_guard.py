@@ -8,8 +8,8 @@ from typing import Annotated
 import pytest
 from pydantic import BaseModel
 
-from blizzard.foundation.flags import FlagGuarded, FlagOffError, without_off_fields
 from tests.support.flag_guard import flags_for as _flags
+from winter_fleet.foundation.flags import FlagGuarded, FlagOffError, without_off_fields
 
 
 def test_require_on_raises_for_an_off_flag_and_checks_the_name_as_on_does() -> None:

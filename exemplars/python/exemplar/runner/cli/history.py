@@ -6,9 +6,9 @@ from __future__ import annotations
 
 import click
 
-from blizzard.runner.cli.container_command import ContainerWorkerCommand
-from blizzard.runner.cli.worker_call import WorkerPolicy
 from exemplar.runner.cli.wiring import HistoryReader, register
+from winter_fleet.runner.cli.container_command import ContainerWorkerCommand
+from winter_fleet.runner.cli.worker_call import WorkerPolicy
 
 
 @click.command(

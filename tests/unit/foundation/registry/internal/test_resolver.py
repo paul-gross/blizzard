@@ -11,8 +11,8 @@ from dishka.integrations.fastapi import inject_sync
 from fastapi import FastAPI, Request, Response
 from fastapi.testclient import TestClient
 
-from blizzard.foundation.registry.interface import Lifetime, ScopeClosed
-from blizzard.foundation.registry.internal.resolver import ContainerOwner
+from winter_fleet.foundation.registry.interface import Lifetime, ScopeClosed
+from winter_fleet.foundation.registry.internal.resolver import ContainerOwner
 
 
 class _Scopes(BaseScope):

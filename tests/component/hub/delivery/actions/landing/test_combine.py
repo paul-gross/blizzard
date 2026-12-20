@@ -12,10 +12,13 @@ from typing import Any, cast
 
 import pytest
 
-from blizzard.foundation.escalation_causes import EscalationCause
-from blizzard.hub.delivery.actions.landing.combine import combine, in_landing_order
-from blizzard.hub.delivery.actions.landing.findings import DeliveryCause
-from blizzard.hub.delivery.actions.landing.repo import (
+from tests.support.land_action_doubles import (
+    _visit,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.land_action_doubles
+)
+from winter_fleet.foundation.escalation_causes import EscalationCause
+from winter_fleet.hub.delivery.actions.landing.combine import combine, in_landing_order
+from winter_fleet.hub.delivery.actions.landing.findings import DeliveryCause
+from winter_fleet.hub.delivery.actions.landing.repo import (
     AwaitingMerge,
     Conflict,
     Failure,
@@ -29,7 +32,7 @@ from blizzard.hub.delivery.actions.landing.repo import (
     RepoState,
     Waiting,
 )
-from blizzard.hub.domain.actions.effects import (
+from winter_fleet.hub.domain.actions.effects import (
     ActionEscalation,
     Effect,
     EffectResult,
@@ -38,13 +41,10 @@ from blizzard.hub.domain.actions.effects import (
     Marker,
     Pass,
 )
-from blizzard.hub.domain.actions.visit import Visit
-from blizzard.hub.domain.config.forges import ForgeId
-from blizzard.hub.domain.config.repositories import ResolvedRepository
-from blizzard.hub.forge.landing import RepositoryForge
-from tests.support.land_action_doubles import (
-    _visit,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.land_action_doubles
-)
+from winter_fleet.hub.domain.actions.visit import Visit
+from winter_fleet.hub.domain.config.forges import ForgeId
+from winter_fleet.hub.domain.config.repositories import ResolvedRepository
+from winter_fleet.hub.forge.landing import RepositoryForge
 
 
 class _Sink:

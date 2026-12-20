@@ -30,8 +30,8 @@ def _scratch_repo(tmp_path: Path, version: str, *, on_line: bool = True, window:
     shutil.copy(_SCRIPT, root / "scripts" / "check-version-tag.sh")
     (root / "pyproject.toml").write_text(f'[project]\nname = "scratch"\nversion = "{version}"\n')
     if window is not None:
-        (root / "src" / "blizzard" / "wire").mkdir(parents=True)
-        (root / "src" / "blizzard" / "wire" / "window.toml").write_text(window)
+        (root / "src" / "winter_fleet" / "wire").mkdir(parents=True)
+        (root / "src" / "winter_fleet" / "wire" / "window.toml").write_text(window)
     _git(root, "init", "-q")
     _git(root, "add", "-A")
     _git(root, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "cut")

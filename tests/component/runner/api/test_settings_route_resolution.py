@@ -13,14 +13,6 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from blizzard.foundation.clock import SystemClock
-from blizzard.runner.api.wiring import HostRunnerRegistry
-from blizzard.runner.app import build_hosted_app
-from blizzard.runner.config import RunnerConfig
-from blizzard.runner.hosting.model import HaltedRunner
-from blizzard.runner.hub.identity import RunnerIdentity
-from blizzard.runner.route_paths import runner_prefix
-from blizzard.runner.store.internal.identity_store import RunnerIdentityStore
 from tests.support.composed_host import config_of, host_runners, open_host
 from tests.support.config_inputs import create_runner_app, load_host_config
 from tests.support.host_files import TEST_RUNNER_ID, write_minimal_host
@@ -28,6 +20,14 @@ from tests.support.host_seed import seed_host, seed_runners
 from tests.support.hub_tokens import seal_runner_token
 from tests.support.runner_client import runner_client
 from tests.support.runner_fakes import make_store
+from winter_fleet.foundation.clock import SystemClock
+from winter_fleet.runner.api.wiring import HostRunnerRegistry
+from winter_fleet.runner.app import build_hosted_app
+from winter_fleet.runner.config import RunnerConfig
+from winter_fleet.runner.hosting.model import HaltedRunner
+from winter_fleet.runner.hub.identity import RunnerIdentity
+from winter_fleet.runner.route_paths import runner_prefix
+from winter_fleet.runner.store.internal.identity_store import RunnerIdentityStore
 
 _SIBLING = "rn_sibling"
 _HOST = "/api/host/settings"
@@ -161,5 +161,5 @@ def test_an_app_built_without_a_host_refuses_each_route_by_the_service_it_lacks(
 
     assert (response.status_code, response.json()) == (
         503,
-        {"detail": f"{label} not wired — start via `blizzard runner host`"},
+        {"detail": f"{label} not wired — start via `winter-fleet runner host`"},
     )

@@ -14,15 +14,15 @@ import pytest
 import sqlalchemy as sa
 from click.testing import Result
 
-from blizzard.auth_core import Role
-from blizzard.hub.auth.internal.membership_repository import MembershipRepository
-from blizzard.hub.cli import hub as hub_group
-from blizzard.hub.config import AUTH_MODE_OAUTH
-from blizzard.hub.domain.projects.model import IReadProjectRepository
-from blizzard.hub.store import schema
-from blizzard.hub.tenancy import TenantId
 from tests.support.scaffolding import HubHarness, build_hub, default_tenant, seed_hub_admin, seed_session, seed_user
 from tests.support.worker_http import bind_stubs
+from winter_fleet.auth_core import Role
+from winter_fleet.hub.auth.internal.membership_repository import MembershipRepository
+from winter_fleet.hub.cli import hub as hub_group
+from winter_fleet.hub.config import AUTH_MODE_OAUTH
+from winter_fleet.hub.domain.projects.model import IReadProjectRepository
+from winter_fleet.hub.store import schema
+from winter_fleet.hub.tenancy import TenantId
 
 _HUB_URL = "http://testserver"
 

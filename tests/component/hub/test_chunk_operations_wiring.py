@@ -6,32 +6,32 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from blizzard.hub.domain.chunk.dependencies import DependencyService
-from blizzard.hub.domain.chunk.event_log import EventLogService
-from blizzard.hub.domain.chunk.ingest import IngestService, IWorkItemProjectRead
-from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
-from blizzard.hub.domain.chunk.ports.flow_submissions import IReadChunkFlowSubmissions
-from blizzard.hub.domain.chunk.ports.lifecycle import IReadChunkLifecycleRepository, IWriteChunkLifecycleRepository
-from blizzard.hub.domain.chunk.ports.queue import IReadChunkQueueRepository, IWriteChunkQueueRepository
-from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository, IWriteChunkRecordRepository
-from blizzard.hub.domain.operations.complete import CompleteService
-from blizzard.hub.domain.operations.delete import DeleteService, IHubItemWithdrawals
-from blizzard.hub.domain.operations.demote import DemoteService
-from blizzard.hub.domain.operations.edit import EditService
-from blizzard.hub.domain.operations.pause import PauseService
-from blizzard.hub.domain.operations.promote import PromoteService
-from blizzard.hub.domain.operations.queue import GroupService, QueueOrder, QueueService
-from blizzard.hub.domain.operations.restart import RestartService
-from blizzard.hub.domain.operations.stop import StopService
-from blizzard.hub.domain.work_items.editing import WorkItemEditService
-from blizzard.hub.domain.work_items.ports import IReadWorkItemRepository, IWriteWorkItemRepository
-from blizzard.hub.events.broker import EventBroker
-from blizzard.hub.open_tenants import OpenTenants
-from blizzard.hub.store.internal.flow_store import FlowStore
-from blizzard.hub.store.internal.work_item_store import WorkItemStore
-from blizzard.hub.tenancy import StoreScope
 from tests.support.chunk_stores import tenant_chunk_stores
 from tests.support.scaffolding import HubHarness, add_tenant, build_hub, default_tenant
+from winter_fleet.hub.domain.chunk.dependencies import DependencyService
+from winter_fleet.hub.domain.chunk.event_log import EventLogService
+from winter_fleet.hub.domain.chunk.ingest import IngestService, IWorkItemProjectRead
+from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
+from winter_fleet.hub.domain.chunk.ports.flow_submissions import IReadChunkFlowSubmissions
+from winter_fleet.hub.domain.chunk.ports.lifecycle import IReadChunkLifecycleRepository, IWriteChunkLifecycleRepository
+from winter_fleet.hub.domain.chunk.ports.queue import IReadChunkQueueRepository, IWriteChunkQueueRepository
+from winter_fleet.hub.domain.chunk.ports.record import IReadChunkRecordRepository, IWriteChunkRecordRepository
+from winter_fleet.hub.domain.operations.complete import CompleteService
+from winter_fleet.hub.domain.operations.delete import DeleteService, IHubItemWithdrawals
+from winter_fleet.hub.domain.operations.demote import DemoteService
+from winter_fleet.hub.domain.operations.edit import EditService
+from winter_fleet.hub.domain.operations.pause import PauseService
+from winter_fleet.hub.domain.operations.promote import PromoteService
+from winter_fleet.hub.domain.operations.queue import GroupService, QueueOrder, QueueService
+from winter_fleet.hub.domain.operations.restart import RestartService
+from winter_fleet.hub.domain.operations.stop import StopService
+from winter_fleet.hub.domain.work_items.editing import WorkItemEditService
+from winter_fleet.hub.domain.work_items.ports import IReadWorkItemRepository, IWriteWorkItemRepository
+from winter_fleet.hub.events.broker import EventBroker
+from winter_fleet.hub.open_tenants import OpenTenants
+from winter_fleet.hub.store.internal.flow_store import FlowStore
+from winter_fleet.hub.store.internal.work_item_store import WorkItemStore
+from winter_fleet.hub.tenancy import StoreScope
 
 
 def _shared(hub: HubHarness, tenant: StoreScope) -> dict[str, list[object]]:

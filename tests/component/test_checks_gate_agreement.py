@@ -11,15 +11,6 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.node_steps import ApplyOutcome
-from blizzard.runner.harness.adapter import WorkerHandle
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.leases.model import NewLease
-from blizzard.runner.lifecycle.judgement.check_runner import CheckOutcome
-from blizzard.runner.loop.steps import Advance, Pull
-from blizzard.runner.node_steps.submissions import ApplyReply
 from tests.support.runner_fakes import (
     FakeCheckRunner,
     FakeHarness,
@@ -32,6 +23,15 @@ from tests.support.runner_fakes import (
 )
 from tests.support.runner_mint import new_mint
 from tests.support.scaffolding import build_hub, make_ready, pointer_token, report_lease
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.node_steps import ApplyOutcome
+from winter_fleet.runner.harness.adapter import WorkerHandle
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.leases.model import NewLease
+from winter_fleet.runner.lifecycle.judgement.check_runner import CheckOutcome
+from winter_fleet.runner.loop.steps import Advance, Pull
+from winter_fleet.runner.node_steps.submissions import ApplyReply
 
 _POINTER = {"source": "default", "ref": "9"}
 _CHOICES = [("pass", "complete and green"), ("fail", "incomplete")]

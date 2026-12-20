@@ -1,4 +1,4 @@
-"""``src/blizzard/runner/harness/opencode/transcript/transcript_source.py`` — unit tier, hermetic: a scripted
+"""``src/winter_fleet/runner/harness/opencode/transcript/transcript_source.py`` — unit tier, hermetic: a scripted
 :class:`IOpenCodeExporter`, never a real ``opencode`` binary. Covers cold/forward identity
 reads, the malformed-cursor/export-failure ``unreadable`` paths, child-session sidechain
 linking, and ``read_raw_lines``'s round trip through ``OpenCodeAdapter.sum_transcript_usage``."""
@@ -12,18 +12,6 @@ from typing import Any
 import pytest
 from structlog.testing import capture_logs
 
-from blizzard.foundation.clock import SystemMonotonicClock
-from blizzard.runner.harness.internal.committed_corpus import CommittedCorpus
-from blizzard.runner.harness.internal.process_launcher import ProcessLauncher
-from blizzard.runner.harness.offline_compatibility import admitted_corpus_versions
-from blizzard.runner.harness.opencode.adapter import OpenCodeAdapter
-from blizzard.runner.harness.opencode.compatibility.probe import ADMITTED_OPENCODE_RANGE
-from blizzard.runner.harness.opencode.shapes import parse_session_export
-from blizzard.runner.harness.opencode.transcript.export import IOpenCodeExporter, OpenCodeExportError
-from blizzard.runner.harness.opencode.transcript.normalizer import NORMALIZER_VERSION, build_turns
-from blizzard.runner.harness.opencode.transcript.transcript_source import OpenCodeTranscriptSource
-from blizzard.runner.harness.transcript import TranscriptPosition
-from blizzard.runner.process.child_env import AllowlistedEnv
 from tests.support.child_launch import CHILDREN, version_probe
 from tests.support.opencode_export_fakes import (
     FakeExporter,
@@ -35,8 +23,20 @@ from tests.support.opencode_export_fakes import (
 )
 from tests.support.repo_files import repo_root
 from tests.support.runner_fakes import FakeProbe
+from winter_fleet.foundation.clock import SystemMonotonicClock
+from winter_fleet.runner.harness.internal.committed_corpus import CommittedCorpus
+from winter_fleet.runner.harness.internal.process_launcher import ProcessLauncher
+from winter_fleet.runner.harness.offline_compatibility import admitted_corpus_versions
+from winter_fleet.runner.harness.opencode.adapter import OpenCodeAdapter
+from winter_fleet.runner.harness.opencode.compatibility.probe import ADMITTED_OPENCODE_RANGE
+from winter_fleet.runner.harness.opencode.shapes import parse_session_export
+from winter_fleet.runner.harness.opencode.transcript.export import IOpenCodeExporter, OpenCodeExportError
+from winter_fleet.runner.harness.opencode.transcript.normalizer import NORMALIZER_VERSION, build_turns
+from winter_fleet.runner.harness.opencode.transcript.transcript_source import OpenCodeTranscriptSource
+from winter_fleet.runner.harness.transcript import TranscriptPosition
+from winter_fleet.runner.process.child_env import AllowlistedEnv
 
-_PACKAGE_ROOT = repo_root() / "src" / "blizzard" / "runner" / "harness"
+_PACKAGE_ROOT = repo_root() / "src" / "winter_fleet" / "runner" / "harness"
 # The oldest committed corpus inside the admitted range — stays correct as corpora are added.
 _AN_ADMITTED_OPENCODE_VERSION = admitted_corpus_versions(CommittedCorpus(), "opencode", ADMITTED_OPENCODE_RANGE)[0]
 _CORPUS_DIR = _PACKAGE_ROOT / "contracts" / "opencode" / _AN_ADMITTED_OPENCODE_VERSION
@@ -49,7 +49,7 @@ def _load_contract(name: str) -> dict[str, Any]:
 _exporter: type[IOpenCodeExporter] = FakeExporter
 
 
-# --- export fixture builders (src/blizzard/runner/harness/contracts/opencode/1.18.25/child_session.json's own shapes) ---
+# --- export fixture builders (src/winter_fleet/runner/harness/contracts/opencode/1.18.25/child_session.json's own shapes) ---
 
 
 def _text_part(session_id: str, message_id: str, part_id: str, text: str) -> dict[str, Any]:
@@ -639,7 +639,7 @@ def test_context_tokens_unknown_without_a_readable_qualifying_turn(raw: str) -> 
 
 
 def test_pinned_compaction_export_never_turns_the_compaction_or_step_finish_parts() -> None:
-    """The real ``src/blizzard/runner/harness/contracts/opencode/1.18.25/compaction.json`` export, not a hand-built
+    """The real ``src/winter_fleet/runner/harness/contracts/opencode/1.18.25/compaction.json`` export, not a hand-built
     stand-in: a ``compaction`` part and a ``step-finish`` part never produce a turn on their
     own — only the message's own ``text`` part does."""
     export = parse_session_export(_load_contract("compaction.json"))

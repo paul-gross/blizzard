@@ -8,10 +8,6 @@ from pathlib import Path
 import pytest
 import sqlalchemy as sa
 
-from blizzard.foundation.store.unit_errors import TransactionMisuse
-from blizzard.runner.store.internal.pause_store import PauseStore
-from blizzard.runner.store.scoped import RunnerStoreConnections
-from blizzard.runner.transactions import runner_lock
 from tests.support.runner_fakes import (
     FIXTURE_RUNNER_ID,
     create_all,
@@ -20,6 +16,10 @@ from tests.support.runner_fakes import (
     runner_store_errors,
 )
 from tests.support.runner_units import locked_unit
+from winter_fleet.foundation.store.unit_errors import TransactionMisuse
+from winter_fleet.runner.store.internal.pause_store import PauseStore
+from winter_fleet.runner.store.scoped import RunnerStoreConnections
+from winter_fleet.runner.transactions import runner_lock
 
 _NOW = datetime(2026, 12, 14, 12, 0, 0, tzinfo=UTC)
 

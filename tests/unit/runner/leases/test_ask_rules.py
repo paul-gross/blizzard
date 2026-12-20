@@ -9,7 +9,8 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.runner.leases.asks import (
+from tests.support.takeover_unit import record_ask_in_unit
+from winter_fleet.runner.leases.asks import (
     ASK_TRANSITIONS,
     AskDuringRecovery,
     AskOnClosedLease,
@@ -20,10 +21,9 @@ from blizzard.runner.leases.asks import (
     newest_unforwarded,
     open_asks_of,
 )
-from blizzard.runner.leases.chunk_hold import ChunkHoldFacts
-from blizzard.runner.leases.model import Lease
-from blizzard.runner.leases.worker_lease import WorkerLease
-from tests.support.takeover_unit import record_ask_in_unit
+from winter_fleet.runner.leases.chunk_hold import ChunkHoldFacts
+from winter_fleet.runner.leases.model import Lease
+from winter_fleet.runner.leases.worker_lease import WorkerLease
 
 _AT = datetime(2026, 7, 1, 12, 0, tzinfo=UTC)
 
@@ -175,10 +175,10 @@ def test_only_an_unforwarded_ask_can_be_superseded() -> None:
 def test_unforwarded_ask_reads_a_flat_number_of_rows_whatever_the_ask_history(tmp_path: Path):
     from datetime import UTC, datetime
 
-    from blizzard.runner.leases.model import NewLease
     from tests.support.runner_fakes import make_store
     from tests.support.runner_mint import new_mint
     from tests.support.scaffolding import count_rows_read
+    from winter_fleet.runner.leases.model import NewLease
 
     at = datetime(2026, 7, 16, tzinfo=UTC)
 

@@ -10,9 +10,10 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.foundation.runner_token_names import HUB_TOKEN_VARIABLE_PREFIX, hub_token_variable
-from blizzard.runner.config_table import ConfigError
-from blizzard.runner.host_file import (
+from tests.support.config_inputs import STRICT
+from winter_fleet.foundation.runner_token_names import HUB_TOKEN_VARIABLE_PREFIX, hub_token_variable
+from winter_fleet.runner.config_table import ConfigError
+from winter_fleet.runner.host_file import (
     append_runner,
     append_subscription,
     append_workspace,
@@ -21,9 +22,8 @@ from blizzard.runner.host_file import (
     write_runner_id,
     write_scaffold,
 )
-from blizzard.runner.host_layout import HostHeld, HostLayout, HostLock, hold_host
-from blizzard.runner.hosting.graduation import Graduation
-from tests.support.config_inputs import STRICT
+from winter_fleet.runner.host_layout import HostHeld, HostLayout, HostLock, hold_host
+from winter_fleet.runner.hosting.graduation import Graduation
 
 _FILE = """# kept comment
 hub_url = "https://hub.example"
@@ -92,7 +92,7 @@ def test_a_lock_another_process_holds_is_refused_and_freed_when_it_ends(tmp_path
         [
             sys.executable,
             "-c",
-            "import sys; from pathlib import Path; from blizzard.runner.host_layout import HostLayout, HostLock;"
+            "import sys; from pathlib import Path; from winter_fleet.runner.host_layout import HostLayout, HostLock;"
             "HostLock.acquire(HostLayout(Path(sys.argv[1]))); print('ready', flush=True); sys.stdin.read()",
             str(tmp_path),
         ],

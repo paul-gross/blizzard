@@ -10,25 +10,25 @@ from typing import cast
 
 import pytest
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.config_keys import Lifetime
-from blizzard.foundation.settings_record.validator import Validate
-from blizzard.foundation.settings_record.vocabulary import Change, FieldChange
-from blizzard.runner.config_keys import HOST_REGISTRY
-from blizzard.runner.host_config import HostConfig, RunnerEntry
-from blizzard.runner.host_records.model import HostRecord
-from blizzard.runner.host_records.ports import IWriteHostSubscriptionRecords, IWriteHostWorkspaceRecords
-from blizzard.runner.host_settings_reader import HostSettingsReader
-from blizzard.runner.settings.apply import ApplyRefusal
-from blizzard.runner.settings.authoring import HostSettingsApplication, HostSettingsRecords
-from blizzard.runner.settings.ports import (
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.config_keys import Lifetime
+from winter_fleet.foundation.settings_record.validator import Validate
+from winter_fleet.foundation.settings_record.vocabulary import Change, FieldChange
+from winter_fleet.runner.config_keys import HOST_REGISTRY
+from winter_fleet.runner.host_config import HostConfig, RunnerEntry
+from winter_fleet.runner.host_records.model import HostRecord
+from winter_fleet.runner.host_records.ports import IWriteHostSubscriptionRecords, IWriteHostWorkspaceRecords
+from winter_fleet.runner.host_settings_reader import HostSettingsReader
+from winter_fleet.runner.settings.apply import ApplyRefusal
+from winter_fleet.runner.settings.authoring import HostSettingsApplication, HostSettingsRecords
+from winter_fleet.runner.settings.ports import (
     IHeldSettingsRecords,
     IReadHostSettings,
     IWriteHostSettings,
     SettingsSnapshot,
 )
-from blizzard.runner.settings_reader import HostApplyJudge, RunnerEntriesJudge
-from blizzard.runner.transactions import IHostTransactions, IRunnerReadUnits, RunnerLockKey
+from winter_fleet.runner.settings_reader import HostApplyJudge, RunnerEntriesJudge
+from winter_fleet.runner.transactions import IHostTransactions, IRunnerReadUnits, RunnerLockKey
 
 
 def test_the_judge_shows_its_entrys_identity_beside_the_immutable_keys(tmp_path: Path) -> None:

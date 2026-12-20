@@ -1,9 +1,9 @@
 import json
 from pathlib import Path
 
-from blizzard.runner.harness.json_value import JsonObject
-from blizzard.runner.harness.opencode.compaction_window import compose_window
-from blizzard.runner.harness.opencode.model_limits import FileOpenCodeModelLimitsCatalog, OpenCodeModelLimits
+from winter_fleet.runner.harness.json_value import JsonObject
+from winter_fleet.runner.harness.opencode.compaction_window import compose_window
+from winter_fleet.runner.harness.opencode.model_limits import FileOpenCodeModelLimitsCatalog, OpenCodeModelLimits
 
 
 def test_catalog_reads_limits_without_pricing(tmp_path: Path):

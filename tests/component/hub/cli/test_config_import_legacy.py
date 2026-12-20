@@ -1,4 +1,4 @@
-"""``blizzard hub config import-legacy`` against a fixture hub — what it writes, once, and what it refuses
+"""``winter-fleet hub config import-legacy`` against a fixture hub — what it writes, once, and what it refuses
 (component tier, migrated sqlite-on-disk)."""
 
 from __future__ import annotations
@@ -12,26 +12,6 @@ import pytest
 import sqlalchemy as sa
 from click.testing import CliRunner, Result
 
-from blizzard.cli.main import blizzard
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.hub.config import HubConfig
-from blizzard.hub.domain.config.credentials import ConfiguredCredential, CredentialDraft
-from blizzard.hub.domain.config.secrets import SecretName
-from blizzard.hub.secrets import ENV_SECRET_KEY, hub_key_provider, secret_keys_dir
-from blizzard.hub.store.schema import (
-    artifacts,
-    config_changes,
-    config_import_facts,
-    credentials,
-    forges,
-    project_repository_links,
-    project_source_links,
-    repositories,
-    secret_lifecycle_facts,
-    secrets,
-    work_sources,
-)
 from tests.support.config_inputs import init_hub, run_hub_verb
 from tests.support.scaffolding import (
     OP,
@@ -44,6 +24,26 @@ from tests.support.scaffolding import (
     seed_graph,
     seed_project,
     stamp,
+)
+from winter_fleet.cli.main import blizzard
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.hub.config import HubConfig
+from winter_fleet.hub.domain.config.credentials import ConfiguredCredential, CredentialDraft
+from winter_fleet.hub.domain.config.secrets import SecretName
+from winter_fleet.hub.secrets import ENV_SECRET_KEY, hub_key_provider, secret_keys_dir
+from winter_fleet.hub.store.schema import (
+    artifacts,
+    config_changes,
+    config_import_facts,
+    credentials,
+    forges,
+    project_repository_links,
+    project_source_links,
+    repositories,
+    secret_lifecycle_facts,
+    secrets,
+    work_sources,
 )
 
 _AT = datetime(2026, 10, 6, 9, 0, tzinfo=UTC)
@@ -395,7 +395,7 @@ def test_a_missing_hub_key_refuses_without_minting_one(hub: HubConfig) -> None:
         path.unlink()
     before = _rows(hub)
 
-    _refused(hub, _ENVIRON, "blizzard hub init")
+    _refused(hub, _ENVIRON, "winter-fleet hub init")
 
     assert list(keys.iterdir()) == []
     assert _rows(hub) == before

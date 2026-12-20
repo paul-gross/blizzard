@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from typing import TypedDict, Unpack
 
-from blizzard.auth_core import Role
-from blizzard.runner.auth.roles import LocalRole
-from blizzard.runner.config import RunnerConfig
+from winter_fleet.auth_core import Role
+from winter_fleet.runner.auth.roles import LocalRole
+from winter_fleet.runner.config import RunnerConfig
 
 
 class _ConfigFields(TypedDict, total=False):

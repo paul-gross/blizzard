@@ -11,13 +11,13 @@ import re
 
 import pytest
 
-from blizzard.runner.hub.client import IHostHubClient, IHubRunnerAdmin, ITokenIdentityReader
 from tests.support.ihubclient_parity import (
     _IHUBCLIENT_ENDPOINTS,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.ihubclient_parity
     _protocol_method_names,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.ihubclient_parity
     assert_ihubclient_endpoint_table_matches_protocol,
 )
 from tests.support.mock_fleet import mock_hub, mock_runner, require_mock_fleet, service_gate
+from winter_fleet.runner.hub.client import IHostHubClient, IHubRunnerAdmin, ITokenIdentityReader
 
 pytestmark = [pytest.mark.service, service_gate]
 
@@ -93,7 +93,7 @@ def test_mock_hub_openapi_serves_every_ihubclient_endpoint() -> None:
     ]
     assert not missing, (
         "the mock hub does not serve the following runner-to-hub endpoint(s) — add the "
-        "route to src/blizzard_mock/mock_hub/api/routes.py:\n" + "\n".join(missing)
+        "route to src/winter_fleet_mock/mock_hub/api/routes.py:\n" + "\n".join(missing)
     )
 
 

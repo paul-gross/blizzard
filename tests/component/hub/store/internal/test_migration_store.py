@@ -12,28 +12,6 @@ from typing import cast
 
 from sqlalchemy import select
 
-from blizzard.foundation.artifacts import ArtifactKind
-from blizzard.foundation.chunk_migration import MigrationMode
-from blizzard.foundation.chunk_status import ChunkStatus
-from blizzard.foundation.migration_source import MigrationSource
-from blizzard.foundation.node_steps import Executor
-from blizzard.hub.domain.artifact.model import StoredArtifact
-from blizzard.hub.domain.chunk.model import (
-    IntendedMigration,
-    WorkRef,
-    decide_close_enqueue,
-)
-from blizzard.hub.domain.chunk.ports.artifacts import IReadChunkArtifactsRepository
-from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
-from blizzard.hub.domain.chunk.ports.fence import EpochAdmission, FenceRefusal
-from blizzard.hub.domain.chunk.ports.movement import (
-    IReadChunkMovementRepository,
-    IWriteChunkMovementRepository,
-    MigrationWrite,
-)
-from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository, IWriteChunkRecordRepository
-from blizzard.hub.domain.chunk.ports.route import IReadChunkRouteRepository
-from blizzard.hub.store import schema as s
 from tests.support.chunk_units import chunk_unit
 from tests.support.scaffolding import (
     HubHarness,
@@ -44,6 +22,28 @@ from tests.support.scaffolding import (
     pointer_token,
     report_lease,
 )
+from winter_fleet.foundation.artifacts import ArtifactKind
+from winter_fleet.foundation.chunk_migration import MigrationMode
+from winter_fleet.foundation.chunk_status import ChunkStatus
+from winter_fleet.foundation.migration_source import MigrationSource
+from winter_fleet.foundation.node_steps import Executor
+from winter_fleet.hub.domain.artifact.model import StoredArtifact
+from winter_fleet.hub.domain.chunk.model import (
+    IntendedMigration,
+    WorkRef,
+    decide_close_enqueue,
+)
+from winter_fleet.hub.domain.chunk.ports.artifacts import IReadChunkArtifactsRepository
+from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
+from winter_fleet.hub.domain.chunk.ports.fence import EpochAdmission, FenceRefusal
+from winter_fleet.hub.domain.chunk.ports.movement import (
+    IReadChunkMovementRepository,
+    IWriteChunkMovementRepository,
+    MigrationWrite,
+)
+from winter_fleet.hub.domain.chunk.ports.record import IReadChunkRecordRepository, IWriteChunkRecordRepository
+from winter_fleet.hub.domain.chunk.ports.route import IReadChunkRouteRepository
+from winter_fleet.hub.store import schema as s
 
 _POINTER = {"source": "default", "ref": "9"}
 

@@ -2,7 +2,7 @@
 
 import httpx2
 
-from blizzard.cli.refusal import refusal_of
+from winter_fleet.cli.refusal import refusal_of
 
 
 def test_a_json_refusal_is_read() -> None:

@@ -1,4 +1,4 @@
-"""blizzard:unit-test for ``blizzard-change-notes render`` — the pure renderer over in-memory notes, the command over a real repository."""
+"""blizzard:unit-test for ``winter-fleet-change-notes render`` — the pure renderer over in-memory notes, the command over a real repository."""
 
 from __future__ import annotations
 
@@ -10,16 +10,16 @@ from typing import Any, TypedDict
 import pytest
 from click.testing import CliRunner, Result
 
-from blizzard.tools.change_notes.breaks import BreakEntry, NamedBreak
-from blizzard.tools.change_notes.cli import main
-from blizzard.tools.change_notes.contract import Note
-from blizzard.tools.change_notes.render import BodyTooLong, render
 from tests.support.change_notes_repo import (
     commit,
     git,
     repo,
 )
 from tests.support.compat_stub import entry, stub_compat
+from winter_fleet.tools.change_notes.breaks import BreakEntry, NamedBreak
+from winter_fleet.tools.change_notes.cli import main
+from winter_fleet.tools.change_notes.contract import Note
+from winter_fleet.tools.change_notes.render import BodyTooLong, render
 
 # Re-exported so pytest resolves the shared `repo` fixture here; the tests request it by name.
 _FIXTURES = (repo,)
@@ -226,7 +226,7 @@ def test_a_non_release_tag_is_a_usage_error(repo: Path, monkeypatch: pytest.Monk
 def test_turning_on_flags_reads_each_tags_registry_and_omits_empty_section(
     repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    path = "src/blizzard/foundation/flags/registry.toml"
+    path = "src/winter_fleet/foundation/flags/registry.toml"
     off = '[flag.alpha]\ndefault = "off"\nsummary = "Alpha capability"\n'
     commit(repo, "feat: staged", {path: off})
     git(repo, "tag", "v0.3.0")
@@ -247,7 +247,7 @@ def test_a_flag_added_on_after_a_tag_without_a_registry_is_listed(repo: Path, mo
         repo,
         "feat: immediate capability",
         {
-            "src/blizzard/foundation/flags/registry.toml": '[flag.immediate]\ndefault = "on"\nsummary = "Immediate use"\n'
+            "src/winter_fleet/foundation/flags/registry.toml": '[flag.immediate]\ndefault = "on"\nsummary = "Immediate use"\n'
         },
     )
     git(repo, "tag", "v0.3.0")
@@ -257,7 +257,7 @@ def test_a_flag_added_on_after_a_tag_without_a_registry_is_listed(repo: Path, mo
 
 
 def test_stable_tag_on_candidates_commit_does_not_repeat_its_flag(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    path = "src/blizzard/foundation/flags/registry.toml"
+    path = "src/winter_fleet/foundation/flags/registry.toml"
     off = '[flag.alpha]\ndefault = "off"\nsummary = "Alpha capability"\n'
     commit(repo, "feat: staged", {path: off})
     git(repo, "tag", "v0.3.0")

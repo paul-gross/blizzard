@@ -9,13 +9,13 @@ from datetime import UTC, datetime, timedelta
 import httpx2
 import pytest
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.hub.domain.chunk.model import WorkRef
-from blizzard.hub.domain.config.forges import DEFAULT_RATE_RESERVE, ForgeId
-from blizzard.hub.forge.budget import BudgetKey, ForgeBudgetLow, ForgeBudgets, ForgePriority
-from blizzard.hub.forge.rates import rate_dialect
-from blizzard.hub.work_sources.internal.github_work_source import GitHubWorkSource
-from blizzard.hub.work_sources.source import WorkItem, WorkSourceError
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.hub.domain.chunk.model import WorkRef
+from winter_fleet.hub.domain.config.forges import DEFAULT_RATE_RESERVE, ForgeId
+from winter_fleet.hub.forge.budget import BudgetKey, ForgeBudgetLow, ForgeBudgets, ForgePriority
+from winter_fleet.hub.forge.rates import rate_dialect
+from winter_fleet.hub.work_sources.internal.github_work_source import GitHubWorkSource
+from winter_fleet.hub.work_sources.source import WorkItem, WorkSourceError
 
 _NOW = datetime(2026, 10, 1, 12, tzinfo=UTC)
 _RESET = _NOW + timedelta(minutes=10)

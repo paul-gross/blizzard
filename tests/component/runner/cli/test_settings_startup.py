@@ -6,30 +6,7 @@ from pathlib import Path
 
 import pytest
 
-import blizzard.runner.loop_wiring as loop_wiring
-from blizzard.foundation.clock import ManualMonotonicClock, SystemClock
-from blizzard.foundation.secrets.sealing import SealedValue
-from blizzard.foundation.secrets.value import SecretValue
-from blizzard.foundation.settings_record.vocabulary import Change, Entry
-from blizzard.runner.harness.adapter import HarnessVersionChangedError
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID, ClaudeCodeSection
-from blizzard.runner.harness.harness_set import HarnessSets, WorkerInvocation
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.harness.opencode_v2.adapter import OpenCodeTwoAdapter
-from blizzard.runner.harness.opencode_v2.driver import ServiceIdentity
-from blizzard.runner.harness.wiring import harness_families
-from blizzard.runner.hosting.model import CLI, OPERATOR, SEED, HostedRunnerOp, HostingFact, RunnerAdmission
-from blizzard.runner.hub.identity import RunnerIdentity
-from blizzard.runner.leases.model import Lease, NewLease
-from blizzard.runner.lifecycle.registration import Registration
-from blizzard.runner.loop.context import LoopContext
-from blizzard.runner.loop_wiring import RunnerStepper
-from blizzard.runner.settings_reader import RunnerSettingsReader
-from blizzard.runner.store.internal.host_hosted_runner_store import HostHostedRunnerStore
-from blizzard.runner.store.internal.identity_store import RunnerIdentityStore
-from blizzard.runner.store.internal.lease_record_store import LeaseRecordStore
-from blizzard.runner.store.internal.settings_store import RunnerSettingsStore
-from blizzard.runner.stores import RunnerStores
+import winter_fleet.runner.loop_wiring as loop_wiring
 from tests.support.composed_host import build_host_process, host_runners, runner_child, runner_get
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import TEST_RUNNER_ID, UnresolvableSettings, write_minimal_host
@@ -41,6 +18,29 @@ from tests.support.runner_fakes import FakeHub, make_store, migrated_store_at
 from tests.support.runner_mint import new_mint
 from tests.support.runner_units import runner_settings_unit
 from tests.support.status_settings import fixed_status_settings
+from winter_fleet.foundation.clock import ManualMonotonicClock, SystemClock
+from winter_fleet.foundation.secrets.sealing import SealedValue
+from winter_fleet.foundation.secrets.value import SecretValue
+from winter_fleet.foundation.settings_record.vocabulary import Change, Entry
+from winter_fleet.runner.harness.adapter import HarnessVersionChangedError
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID, ClaudeCodeSection
+from winter_fleet.runner.harness.harness_set import HarnessSets, WorkerInvocation
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.harness.opencode_v2.adapter import OpenCodeTwoAdapter
+from winter_fleet.runner.harness.opencode_v2.driver import ServiceIdentity
+from winter_fleet.runner.harness.wiring import harness_families
+from winter_fleet.runner.hosting.model import CLI, OPERATOR, SEED, HostedRunnerOp, HostingFact, RunnerAdmission
+from winter_fleet.runner.hub.identity import RunnerIdentity
+from winter_fleet.runner.leases.model import Lease, NewLease
+from winter_fleet.runner.lifecycle.registration import Registration
+from winter_fleet.runner.loop.context import LoopContext
+from winter_fleet.runner.loop_wiring import RunnerStepper
+from winter_fleet.runner.settings_reader import RunnerSettingsReader
+from winter_fleet.runner.store.internal.host_hosted_runner_store import HostHostedRunnerStore
+from winter_fleet.runner.store.internal.identity_store import RunnerIdentityStore
+from winter_fleet.runner.store.internal.lease_record_store import LeaseRecordStore
+from winter_fleet.runner.store.internal.settings_store import RunnerSettingsStore
+from winter_fleet.runner.stores import RunnerStores
 
 
 @pytest.mark.parametrize(

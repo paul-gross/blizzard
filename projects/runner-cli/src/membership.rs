@@ -51,7 +51,7 @@ pub(crate) fn run(i: &Input, c: &Port) -> Result<String, Failure> {
     let hub = hub_peer(&file.hub_url);
     if i.command() == "add" && !file.holds_token(i.var("BZ_HOST_TOKEN"), dir) {
         return Err(Failure::local(format!(
-            "this host holds no host token (BZ_HOST_TOKEN), so it cannot add or retire runners at its hub: register it with `blizzard runner init {}`",
+            "this host holds no host token (BZ_HOST_TOKEN), so it cannot add or retire runners at its hub: register it with `winter-fleet runner init {}`",
             dir.display()
         )));
     }

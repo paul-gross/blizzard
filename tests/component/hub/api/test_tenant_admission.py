@@ -14,20 +14,6 @@ from typing import Annotated, Any
 import pytest
 from fastapi import APIRouter, Depends
 
-from blizzard.auth_core import Permission, Role
-from blizzard.hub.api.auth_session import (
-    TENANT_HEADER,
-    AdmittedTenant,
-    TenantBoundAdmitting,
-    require,
-    require_either,
-    resolve_tenant,
-    tenant_bound,
-)
-from blizzard.hub.auth.models import ResolvedIdentity
-from blizzard.hub.config import AUTH_MODE_OAUTH
-from blizzard.hub.open_tenants import OpenTenants
-from blizzard.hub.tenancy import TenantId
 from tests.support.scaffolding import (
     HubHarness,
     build_hub,
@@ -37,6 +23,20 @@ from tests.support.scaffolding import (
     seed_session,
     seed_user,
 )
+from winter_fleet.auth_core import Permission, Role
+from winter_fleet.hub.api.auth_session import (
+    TENANT_HEADER,
+    AdmittedTenant,
+    TenantBoundAdmitting,
+    require,
+    require_either,
+    resolve_tenant,
+    tenant_bound,
+)
+from winter_fleet.hub.auth.models import ResolvedIdentity
+from winter_fleet.hub.config import AUTH_MODE_OAUTH
+from winter_fleet.hub.open_tenants import OpenTenants
+from winter_fleet.hub.tenancy import TenantId
 
 _ADMITTED = Permission.MEMBERSHIP_GRANT_ANY
 

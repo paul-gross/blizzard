@@ -12,24 +12,6 @@ from pathlib import Path
 import pytest
 import sqlalchemy as sa
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.secrets.sealing import SealedValue
-from blizzard.foundation.settings_record.vocabulary import Entry
-from blizzard.runner.hosting.model import CLI, OPERATOR, SEED, HostedRunnerOp, HostingFact, RunnerAdmission
-from blizzard.runner.hosting.names import RecordedName
-from blizzard.runner.hosting.retirement import HubNoticedRetirement, RetirementNotices
-from blizzard.runner.hosting.roster import HostRoster, HostRosterReader
-from blizzard.runner.hosting.service import HostedRunnerService, NewRunner
-from blizzard.runner.hub.client import HostRefused, IssuedIdentity, RetiredHostRunner
-from blizzard.runner.hub.identity import RunnerIdentity
-from blizzard.runner.store import schema
-from blizzard.runner.store.internal.host_hosted_runner_store import HostHostedRunnerStore
-from blizzard.runner.store.internal.host_hub_token_store import HostHubTokenStore
-from blizzard.runner.store.internal.host_runner_audit import RunnerAudit
-from blizzard.runner.store.runner_bound import AdmittedRunners, RunnerBoundConnections
-from blizzard.runner.store.runner_guard import GUARD_ENVIRONMENT_VARIABLE, install_runner_guard
-from blizzard.runner.store.scoped import RunnerStoreConnections
-from blizzard.runner.store.wiring import settings_adapters
 from tests.support.hosting_units import (
     admit_runner,
     append_hosted_fact,
@@ -41,6 +23,24 @@ from tests.support.hosting_units import (
 from tests.support.runner_fakes import make_store, runner_store_errors
 from tests.support.scaffolding import capture_statements
 from tests.support.straddle import read_straddling
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.secrets.sealing import SealedValue
+from winter_fleet.foundation.settings_record.vocabulary import Entry
+from winter_fleet.runner.hosting.model import CLI, OPERATOR, SEED, HostedRunnerOp, HostingFact, RunnerAdmission
+from winter_fleet.runner.hosting.names import RecordedName
+from winter_fleet.runner.hosting.retirement import HubNoticedRetirement, RetirementNotices
+from winter_fleet.runner.hosting.roster import HostRoster, HostRosterReader
+from winter_fleet.runner.hosting.service import HostedRunnerService, NewRunner
+from winter_fleet.runner.hub.client import HostRefused, IssuedIdentity, RetiredHostRunner
+from winter_fleet.runner.hub.identity import RunnerIdentity
+from winter_fleet.runner.store import schema
+from winter_fleet.runner.store.internal.host_hosted_runner_store import HostHostedRunnerStore
+from winter_fleet.runner.store.internal.host_hub_token_store import HostHubTokenStore
+from winter_fleet.runner.store.internal.host_runner_audit import RunnerAudit
+from winter_fleet.runner.store.runner_bound import AdmittedRunners, RunnerBoundConnections
+from winter_fleet.runner.store.runner_guard import GUARD_ENVIRONMENT_VARIABLE, install_runner_guard
+from winter_fleet.runner.store.scoped import RunnerStoreConnections
+from winter_fleet.runner.store.wiring import settings_adapters
 
 _AT = datetime(2026, 11, 19, tzinfo=UTC)
 _SEEDED = HostingFact(actor=SEED, door=SEED, at=_AT)

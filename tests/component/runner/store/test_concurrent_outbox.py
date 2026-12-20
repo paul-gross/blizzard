@@ -9,17 +9,17 @@ from pathlib import Path
 
 import sqlalchemy as sa
 
-from blizzard.foundation.clock import SystemClock
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.store import schema as runner
-from blizzard.runner.store.scoped import RunnerStoreConnections
-from blizzard.runner.store.wiring import runner_store_bundle
-from blizzard.runner.stores import RunnerStores
-from blizzard.tools.invariants import runner_invariants
 from tests.support.config_inputs import init_host
 from tests.support.runner_fakes import runner_store_errors
+from winter_fleet.foundation.clock import SystemClock
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.store import schema as runner
+from winter_fleet.runner.store.scoped import RunnerStoreConnections
+from winter_fleet.runner.store.wiring import runner_store_bundle
+from winter_fleet.runner.stores import RunnerStores
+from winter_fleet.tools.invariants import runner_invariants
 
 _NOW = datetime(2026, 10, 1, 12, tzinfo=UTC)
 _RUNNERS = ("rn_a", "rn_b")

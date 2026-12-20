@@ -18,32 +18,6 @@ import httpx2
 import pytest
 from structlog.testing import capture_logs
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.flags import FlagRegistry, resolve_flags
-from blizzard.foundation.runner_identity_state import IdentityState
-from blizzard.foundation.runner_version import VersionRefusalReason
-from blizzard.runner.composition import held_hub_token
-from blizzard.runner.config import RunnerConfig
-from blizzard.runner.harness.adapter import WorkerHandle
-from blizzard.runner.hub.client import (
-    HubVersionWindow,
-    IdentityRouteMissing,
-    ITokenIdentityReader,
-    TokenIdentity,
-    TokenRefusal,
-    VersionRefusal,
-)
-from blizzard.runner.hub.flags import FlagsHolder
-from blizzard.runner.hub.held_token import HubTokenHolder, ICurrentHubToken
-from blizzard.runner.hub.hub_version import HubVersion
-from blizzard.runner.hub.identity import ICurrentIdentityVerdict, IdentityVerdictHolder, IIdentityOnContact
-from blizzard.runner.hub.internal.http_hub import HeldTokenAuth, HttpHubClient
-from blizzard.runner.hub.sealed_tokens import StoredToken
-from blizzard.runner.lifecycle.identity_check import IdentityCheck, ProxyIdentityCheck
-from blizzard.runner.lifecycle.registration import Registration
-from blizzard.runner.loop.context import LoopContext
-from blizzard.runner.loop.tick import tick
-from blizzard.wire.runner import RUNNER_IDENTITY
 from tests.support.config_inputs import create_runner_app
 from tests.support.runner_client import runner_client
 from tests.support.runner_fakes import (
@@ -56,9 +30,35 @@ from tests.support.runner_fakes import (
     no_retry_clock,
 )
 from tests.support.scaffolding import RunnerFleetClient, build_hub
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.flags import FlagRegistry, resolve_flags
+from winter_fleet.foundation.runner_identity_state import IdentityState
+from winter_fleet.foundation.runner_version import VersionRefusalReason
+from winter_fleet.runner.composition import held_hub_token
+from winter_fleet.runner.config import RunnerConfig
+from winter_fleet.runner.harness.adapter import WorkerHandle
+from winter_fleet.runner.hub.client import (
+    HubVersionWindow,
+    IdentityRouteMissing,
+    ITokenIdentityReader,
+    TokenIdentity,
+    TokenRefusal,
+    VersionRefusal,
+)
+from winter_fleet.runner.hub.flags import FlagsHolder
+from winter_fleet.runner.hub.held_token import HubTokenHolder, ICurrentHubToken
+from winter_fleet.runner.hub.hub_version import HubVersion
+from winter_fleet.runner.hub.identity import ICurrentIdentityVerdict, IdentityVerdictHolder, IIdentityOnContact
+from winter_fleet.runner.hub.internal.http_hub import HeldTokenAuth, HttpHubClient
+from winter_fleet.runner.hub.sealed_tokens import StoredToken
+from winter_fleet.runner.lifecycle.identity_check import IdentityCheck, ProxyIdentityCheck
+from winter_fleet.runner.lifecycle.registration import Registration
+from winter_fleet.runner.loop.context import LoopContext
+from winter_fleet.runner.loop.tick import tick
+from winter_fleet.wire.runner import RUNNER_IDENTITY
 
 _NOW = datetime(2026, 7, 13, 12, 0, 0, tzinfo=UTC)
-_RESET = "blizzard runner store reset /runner"
+_RESET = "winter-fleet runner store reset /runner"
 _REFUSAL = VersionRefusal(
     reason=VersionRefusalReason.TOO_OLD,
     runner_version="0.1.4",

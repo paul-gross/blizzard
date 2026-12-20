@@ -24,7 +24,7 @@ export BLIZZARD_TEST_STORE_BACKEND=both BLIZZARD_RUN_RETIRED_MIGRATION_TESTS=1
 
 census() {
   uv run --extra postgres pytest -n auto --migration-census \
-    src/blizzard/hub/store/migrations/tests src/blizzard/runner/store/migrations/tests
+    src/winter_fleet/hub/store/migrations/tests src/winter_fleet/runner/store/migrations/tests
 }
 
 backends() {

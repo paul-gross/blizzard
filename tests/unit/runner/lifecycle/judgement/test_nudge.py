@@ -6,12 +6,12 @@ per exited generation" holds."""
 
 from __future__ import annotations
 
-from blizzard.foundation.artifacts import ArtifactKind
-from blizzard.runner.lifecycle.judgement.produces import ProducesReconciler
-from blizzard.runner.node_steps.envelope import ProducesSpec
 from tests.support.runner_fakes import (
     make_envelope,
 )
+from winter_fleet.foundation.artifacts import ArtifactKind
+from winter_fleet.runner.lifecycle.judgement.produces import ProducesReconciler
+from winter_fleet.runner.node_steps.envelope import ProducesSpec
 
 
 def test_nudge_message_branches_on_kind_and_stays_harness_inert() -> None:

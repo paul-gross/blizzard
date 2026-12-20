@@ -7585,7 +7585,7 @@
       "short_help": "Mint and manage the workflow graphs chunks run on."
     },
     "host": {
-      "help": "Become the blizzard-hub daemon: HTTP API + SSE + the embedded web app.\n\nDIRECTORY (positional) and --dir are equivalent \u2014 pass one; giving both requires\nthey agree. Defaults to $BZ_HUB_DIR, then the cwd.",
+      "help": "Become the hub daemon: HTTP API + SSE + the embedded web app.\n\nDIRECTORY (positional) and --dir are equivalent \u2014 pass one; giving both requires\nthey agree. Defaults to $BZ_HUB_DIR, then the cwd.",
       "params": [
         {
           "hidden": false,
@@ -7660,7 +7660,7 @@
         }
       ],
       "path": "hub host",
-      "short_help": "Become the blizzard-hub daemon: HTTP API + SSE + the embedded web app."
+      "short_help": "Become the hub daemon: HTTP API + SSE + the embedded web app."
     },
     "init": {
       "help": "Scaffold config + data dir + a migrated store under DIRECTORY. Idempotent.\n\nDIRECTORY defaults to $BZ_HUB_DIR, then the cwd.",
@@ -12499,7 +12499,7 @@
       "commands": {
         "add": {
           "deprecated": true,
-          "help": "Add a runner under NAME; prints its hub-minted id and bearer token exactly once.\n\nThe runner stays never connected until it first registers with that token; from then on its\nown configured name replaces NAME. Names need not be unique. `blizzard runner init` adds a\nrunner and installs its token in one step.",
+          "help": "Add a runner under NAME; prints its hub-minted id and bearer token exactly once.\n\nThe runner stays never connected until it first registers with that token; from then on its\nown configured name replaces NAME. Names need not be unique. `winter-fleet runner init` adds a\nrunner and installs its token in one step.",
           "params": [
             {
               "hidden": false,
@@ -13584,7 +13584,7 @@
           "short_help": "Revoke host HOST_ID's token and issue none \u2014 it stays added, and is refused until `enroll` issues a new one. (DEPRECATED: Use `winter hub runner-host revoke-token`.)"
         }
       },
-      "help": "Register hosts, place runners under them, credential, and retire them.\n\nEvery verb but `add` and `list` takes a host's hub-minted id, which `list` shows beside each name. A name is\ndisplay-only and never resolves to a host. (`blizzard hub host` is the hub daemon's launcher.)",
+      "help": "Register hosts, place runners under them, credential, and retire them.\n\nEvery verb but `add` and `list` takes a host's hub-minted id, which `list` shows beside each name. A name is\ndisplay-only and never resolves to a host. (`winter-fleet hub host` is the hub daemon's launcher.)",
       "params": [],
       "path": "hub runner-host",
       "short_help": "Register hosts, place runners under them, credential, and retire them."
@@ -16211,8 +16211,8 @@
       "short_help": "Manage the tenant's urgencies \u2014 the ordered set every chunk takes one of."
     }
   },
-  "help": "Talk to \u2014 or become \u2014 the blizzard hub.",
+  "help": "Talk to \u2014 or become \u2014 the Winter Fleet hub.",
   "params": [],
   "path": "hub",
-  "short_help": "Talk to \u2014 or become \u2014 the blizzard hub."
+  "short_help": "Talk to \u2014 or become \u2014 the Winter Fleet hub."
 }

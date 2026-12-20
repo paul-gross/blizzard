@@ -12,9 +12,6 @@ import uvicorn
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from blizzard.hub.domain.chunk.ports.work_sources import IWorkAnnotator
-from blizzard.hub.domain.config.work_sources import IReadWorkSourceRepository
-from blizzard.hub.work_sources.source import IWorkSourceRegistry
 from tests.support.scaffolding import (
     ForgeDouble,
     ForgeIssue,
@@ -23,6 +20,9 @@ from tests.support.scaffolding import (
     github_double,
     tenant_adapter_of,
 )
+from winter_fleet.hub.domain.chunk.ports.work_sources import IWorkAnnotator
+from winter_fleet.hub.domain.config.work_sources import IReadWorkSourceRepository
+from winter_fleet.hub.work_sources.source import IWorkSourceRegistry
 
 _ISSUES: dict[str, ForgeIssue] = {
     f"acme/widget#{n}": {"title": f"t{n}", "body": f"b{n}", "comments": []} for n in (1, 2)

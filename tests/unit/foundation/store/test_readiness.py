@@ -3,8 +3,8 @@ reachable and at-head is ready, unreachable or drifted is not."""
 
 from __future__ import annotations
 
-from blizzard.foundation.store.readiness import Readiness, ReadinessService
-from blizzard.foundation.store.status import StoreStatus
+from winter_fleet.foundation.store.readiness import Readiness, ReadinessService
+from winter_fleet.foundation.store.status import StoreStatus
 
 
 class _FakeReader:

@@ -5,11 +5,6 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from blizzard.hub.domain.chunk.model import ChunkFacts
-from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
-from blizzard.hub.store import schema as s
-from blizzard.hub.store.internal.chunk_rows import record_deleted_row, record_grouped_row_conn
-from blizzard.hub.store.scoped import ScopedConnections
 from tests.support.scaffolding import (
     HubHarness,
     add_tenant,
@@ -18,6 +13,11 @@ from tests.support.scaffolding import (
     ingest,
     scoped_connections,
 )
+from winter_fleet.hub.domain.chunk.model import ChunkFacts
+from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
+from winter_fleet.hub.store import schema as s
+from winter_fleet.hub.store.internal.chunk_rows import record_deleted_row, record_grouped_row_conn
+from winter_fleet.hub.store.scoped import ScopedConnections
 
 
 def _restart(hub: HubHarness, conns: ScopedConnections, chunk_id: str, *epochs: int) -> None:

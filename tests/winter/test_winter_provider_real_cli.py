@@ -10,13 +10,13 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.runner.environments.checks import CheckTarget
-from blizzard.runner.environments.internal.git import ENV_GIT_TIMEOUT
-from blizzard.runner.environments.internal.winter_cli import WinterCliError
-from blizzard.runner.environments.internal.winter_provider import WinterWorkspaceProvider
-from blizzard.runner.environments.provider import WorktreeTarget
 from tests.support.child_launch import env_git, inspection, winter_cli
 from tests.winter.support import require_winter_source, winter_binding_gate
+from winter_fleet.runner.environments.checks import CheckTarget
+from winter_fleet.runner.environments.internal.git import ENV_GIT_TIMEOUT
+from winter_fleet.runner.environments.internal.winter_cli import WinterCliError
+from winter_fleet.runner.environments.internal.winter_provider import WinterWorkspaceProvider
+from winter_fleet.runner.environments.provider import WorktreeTarget
 
 pytestmark = [pytest.mark.winter_binding, winter_binding_gate]
 

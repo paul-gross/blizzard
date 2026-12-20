@@ -11,11 +11,11 @@ from datetime import UTC, datetime
 
 import pytest
 
-from blizzard.auth_core import Role
-from blizzard.hub.domain.runners.federation import FederationClient, UnknownFederationClient
-from blizzard.hub.domain.runners.host import Host, HostRetired
-from blizzard.hub.domain.runners.registration import RunnerRegistration, RunnerRetired
-from blizzard.hub.tenancy import TenantId
+from winter_fleet.auth_core import Role
+from winter_fleet.hub.domain.runners.federation import FederationClient, UnknownFederationClient
+from winter_fleet.hub.domain.runners.host import Host, HostRetired
+from winter_fleet.hub.domain.runners.registration import RunnerRegistration, RunnerRetired
+from winter_fleet.hub.tenancy import TenantId
 
 _T0 = datetime(2026, 1, 1, tzinfo=UTC)
 _TENANT = TenantId("ten_one")

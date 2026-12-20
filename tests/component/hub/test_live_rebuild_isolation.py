@@ -2,16 +2,16 @@
 
 from pathlib import Path
 
-from blizzard.foundation.flags import FlagRegistry
-from blizzard.foundation.settings_record.vocabulary import Change
-from blizzard.hub.auth.throttle import LiveIpThrottle
-from blizzard.hub.composition import build_hub_settings
-from blizzard.hub.config_keys import HUB_REGISTRY
-from blizzard.hub.egress.factory import ConfiguredWriter
-from blizzard.hub.egress.internal.ndjson import NdjsonEgressWriter
-from blizzard.hub.egress.writer import EgressWriterSettings
-from blizzard.hub.settings.footing import HubSettingsFooting
 from tests.support.scaffolding import build_hub, hub_level_connections
+from winter_fleet.foundation.flags import FlagRegistry
+from winter_fleet.foundation.settings_record.vocabulary import Change
+from winter_fleet.hub.auth.throttle import LiveIpThrottle
+from winter_fleet.hub.composition import build_hub_settings
+from winter_fleet.hub.config_keys import HUB_REGISTRY
+from winter_fleet.hub.egress.factory import ConfiguredWriter
+from winter_fleet.hub.egress.internal.ndjson import NdjsonEgressWriter
+from winter_fleet.hub.egress.writer import EgressWriterSettings
+from winter_fleet.hub.settings.footing import HubSettingsFooting
 
 
 def test_throttle_and_writer_rebuild_independently(tmp_path: Path) -> None:

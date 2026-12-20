@@ -12,24 +12,24 @@ from typing import IO
 
 import pytest
 
-from blizzard.foundation.clock import ManualMonotonicClock
-from blizzard.runner.harness.opencode_v2.declaration import snapshot_registration
-from blizzard.runner.harness.opencode_v2.service import (
+from tests.support.opencode_v2_session_service import REGISTRATION, SessionService, SessionTransport
+from winter_fleet.foundation.clock import ManualMonotonicClock
+from winter_fleet.runner.harness.opencode_v2.declaration import snapshot_registration
+from winter_fleet.runner.harness.opencode_v2.service import (
     UNLOCATED_DETAIL,
     ServiceDisabledError,
     ServiceKeeper,
     ServiceUnavailableError,
 )
-from blizzard.runner.harness.opencode_v2.shapes import ListedModel
-from blizzard.runner.harness.opencode_v2.transport import (
+from winter_fleet.runner.harness.opencode_v2.shapes import ListedModel
+from winter_fleet.runner.harness.opencode_v2.transport import (
     IServiceTransport,
     ServiceRequest,
     ServiceResponse,
     ServiceUnreachableError,
 )
-from blizzard.runner.process.child_env import ChildEnv
-from blizzard.runner.process.child_processes import ChildRun, ShellCommand
-from tests.support.opencode_v2_session_service import REGISTRATION, SessionService, SessionTransport
+from winter_fleet.runner.process.child_env import ChildEnv
+from winter_fleet.runner.process.child_processes import ChildRun, ShellCommand
 
 
 @dataclass

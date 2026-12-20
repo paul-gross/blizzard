@@ -8,7 +8,7 @@ import re
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
-from blizzard.hub.domain.kernel.forge_refusals import (
+from winter_fleet.hub.domain.kernel.forge_refusals import (
     REDACTED,
     SANITIZED_TEXT_MAX,
     AuthRefusal,

@@ -14,7 +14,7 @@ to ingest from.
 
 The hub reads a source's record on every call, so a created, edited, retired or re-enabled source, and a replaced
 credential or secret, takes effect on the next ingest, label sweep or closure with no restart. A `[[work_source]]` block
-left in `blizzard-hub.toml` stops the hub from starting; `blizzard hub config import-legacy` carries the blocks into
+left in `blizzard-hub.toml` stops the hub from starting; `winter-fleet hub config import-legacy` carries the blocks into
 records, and [install.md](./install.md#work-sources-and-forge-settings-are-records) owns that upgrade step.
 
 ## Work source records

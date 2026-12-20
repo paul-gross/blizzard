@@ -5,11 +5,11 @@ language: Python
 severity: error
 message: >-
   PyYAML is imported only by the strict YAML binding of the config codec. Decode and encode a document
-  through blizzard.hub.documents instead.
+  through winter_fleet.hub.documents instead.
 files:
-  - src/blizzard/**
+  - src/winter_fleet/**
 ignores:
-  - src/blizzard/hub/documents/internal/**
+  - src/winter_fleet/hub/documents/internal/**
 rule:
   any:
     - pattern: import yaml

@@ -9,12 +9,12 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.graph_targets import ChoiceTargetKind
-from blizzard.hub.domain.graph.authoring import Reification
-from blizzard.hub.domain.graph.model import ChoiceTarget, GraphDoc
-from blizzard.hub.domain.graph.validation import Validator
 from tests.support.scaffolding import TEST_CATALOGUE
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.graph_targets import ChoiceTargetKind
+from winter_fleet.hub.domain.graph.authoring import Reification
+from winter_fleet.hub.domain.graph.model import ChoiceTarget, GraphDoc
+from winter_fleet.hub.domain.graph.validation import Validator
 
 _T0 = datetime(2026, 1, 1, tzinfo=UTC)
 

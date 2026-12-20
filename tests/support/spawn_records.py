@@ -6,11 +6,11 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.leases.model import Lease
-from blizzard.runner.stores import RunnerStores
-from blizzard.runner.transactions import RunnerTransaction
 from tests.support.runner_fakes import SqlAlchemyRunnerStore, make_stores
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.leases.model import Lease
+from winter_fleet.runner.stores import RunnerStores
+from winter_fleet.runner.transactions import RunnerTransaction
 
 
 def record_spawn_in_unit(

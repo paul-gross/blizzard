@@ -1,0 +1,124 @@
+"""The Claude Code health-probe binding."""
+
+from __future__ import annotations
+
+import json
+import re
+from pathlib import Path
+
+from packaging.specifiers import SpecifierSet
+
+from winter_fleet.runner.harness import harness_shared
+from winter_fleet.runner.harness.adapter import IHarnessHealthProbe
+from winter_fleet.runner.harness.binding_selection import IVersionProbe
+from winter_fleet.runner.harness.claude_code.ambient import AmbientSources, detect_ambient_conflicts
+from winter_fleet.runner.harness.health import DeclaredDegradation
+from winter_fleet.runner.harness.json_value import decode_json
+
+# Currently >=2.1,<3.0, corpus-free: membership via `version_admitted` admits it alone.
+ADMITTED_CLAUDE_CODE_RANGE_DISPLAY = ">=2.1,<3.0"
+ADMITTED_CLAUDE_CODE_RANGE: SpecifierSet = SpecifierSet(ADMITTED_CLAUDE_CODE_RANGE_DISPLAY)
+
+# Strips Claude Code's `--version` prefix/suffix off one line, keeping any pre-release suffix.
+_CLAUDE_CODE_VERSION_PATTERN = re.compile(
+    r"^\s*(?:claude(?:\s+code)?(?:\s+version)?\s+)?(?:v)?"
+    + harness_shared.SEMVER_VERSION_GROUP
+    + r"\s*(?:\(claude\s+code\))?\s*$",
+    re.IGNORECASE,
+)
+
+
+def normalize_claude_code_version(raw: str | None) -> str | None:
+    """The bare semantic version in one raw Claude Code ``--version`` output, or ``None`` when
+    it isn't exactly one matching line. Accepts the real shape (``X.Y.Z (Claude Code)``) and a
+    bare ``X.Y.Z`` alike, keeping any semver pre-release suffix so a pre-release reaches
+    ``version_admitted`` and reads ``INCOMPATIBLE_VERSION``, never ``UNKNOWN_VERSION``."""
+    if raw is None:
+        return None
+    lines = [line for line in raw.splitlines() if line.strip()]
+    if len(lines) != 1:
+        return None
+    match = _CLAUDE_CODE_VERSION_PATTERN.fullmatch(lines[0])
+    return match.group("version") if match else None
+
+
+class ClaudeCodeHealthProbe:
+    """The Claude Code binding's :class:`~winter_fleet.runner.harness.adapter.
+    IHarnessHealthProbe`. Dumb, like the adapter it stands beside: reports evidence,
+    never decides availability."""
+
+    def __init__(
+        self,
+        binary: str = "claude",
+        *,
+        credentials_path: str,
+        ambient_sources: AmbientSources | None = None,
+        permission_mode: str | None = None,
+        versions: IVersionProbe,
+    ) -> None:
+        self._binary = binary
+        self._versions = versions
+        # Injected search locations and the resolved permission mode (`bzh:dependency-injection`):
+        # the probe never consults the daemon's own ambient state.
+        self._ambient_sources = ambient_sources
+        self._permission_mode = permission_mode
+        self._credentials_path = Path(credentials_path)
+
+    def binary_present(self) -> bool:
+        return self._versions.binary_present(self._binary)
+
+    def probe_authentication(self) -> bool:
+        """Authenticated when the binary responds and the OAuth credential file holds an access
+        token. Expiry is not checked: an expired-but-present token still reads as authenticated."""
+        if self._versions.observe_version(self._binary) is None:
+            return False
+        return self._has_access_token()
+
+    def _has_access_token(self) -> bool:
+        try:
+            raw = self._credentials_path.read_text()
+        except OSError:
+            return False
+        try:
+            data = decode_json(raw)
+        except json.JSONDecodeError:
+            return False
+        oauth = data.get("claudeAiOauth") if isinstance(data, dict) else None
+        if not isinstance(oauth, dict):
+            return False
+        access_token = oauth.get("accessToken")
+        return isinstance(access_token, str) and bool(access_token)
+
+    def config_conflicts(self) -> tuple[str, ...]:
+        if self._ambient_sources is None:
+            return ()
+        found = detect_ambient_conflicts(self._ambient_sources, self._permission_mode)
+        return tuple(str(conflict) for conflict in found)
+
+    def supported_version(self) -> SpecifierSet:
+        return ADMITTED_CLAUDE_CODE_RANGE
+
+    def supported_version_display(self) -> str:
+        return ADMITTED_CLAUDE_CODE_RANGE_DISPLAY
+
+    def normalize_version(self, raw: str | None) -> str | None:
+        return normalize_claude_code_version(raw)
+
+    def classifies_offline(self) -> bool:
+        # Claude Code declares no committed compatibility corpus — range membership
+        # alone admits it, so no observed version is ever run through `classify_offline`.
+        return False
+
+    def declared_degradations(self) -> tuple[DeclaredDegradation, ...]:
+        return ()
+
+
+_harness_health_probe_conforms: type[IHarnessHealthProbe] = ClaudeCodeHealthProbe
+
+
+__all__ = [
+    "ADMITTED_CLAUDE_CODE_RANGE",
+    "ADMITTED_CLAUDE_CODE_RANGE_DISPLAY",
+    "ClaudeCodeHealthProbe",
+    "normalize_claude_code_version",
+]

@@ -10,7 +10,7 @@ from typing import TypedDict, Unpack
 import pytest
 from pydantic import ValidationError
 
-from blizzard.wire.finding import FindingCandidate, FindingDelta, FindingDetailView, FindingFactView
+from winter_fleet.wire.finding import FindingCandidate, FindingDelta, FindingDetailView, FindingFactView
 
 
 class _DeltaFields(TypedDict, total=False):

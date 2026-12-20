@@ -22,10 +22,6 @@ from pathlib import Path
 import httpx2
 import uvicorn
 
-from blizzard.foundation.cli_spans import ENV_TRACE_SEND_CAP_MS
-from blizzard.hub.domain.observability.egress.config import EgressConfig
-from blizzard.runner.config import ENV_TRANSCRIPTS_ROOT, RunnerConfig
-from blizzard.runner.events.broker import EventBroker
 from tests.support.config_inputs import load_hub_config
 from tests.support.fleet_world import REPO_NAME, basic_workspace
 from tests.support.harness_sections import claude_code, opencode, sections
@@ -46,6 +42,10 @@ from tests.support.scaffolding import (
     write_mock_harness_credentials,
 )
 from tests.support.standalone import hosted_app, tick_standalone
+from winter_fleet.foundation.cli_spans import ENV_TRACE_SEND_CAP_MS
+from winter_fleet.hub.domain.observability.egress.config import EgressConfig
+from winter_fleet.runner.config import ENV_TRANSCRIPTS_ROOT, RunnerConfig
+from winter_fleet.runner.events.broker import EventBroker
 
 # The fixture project repo the loop drives, under the repository record's owner.
 OWNER = "blizzard"
@@ -61,7 +61,7 @@ MOCK_HARNESS_ENV_PASSTHROUGH = (MOCK_HARNESS_FENCE_VAR, ENV_TRANSCRIPTS_ROOT, EN
 # Workspace-layout discovery (the sibling blizzard-mock worktree)
 
 
-#: Both fences a hub admits the test actions behind (``src/blizzard/hub/delivery/action_registry.py``).
+#: Both fences a hub admits the test actions behind (``src/winter_fleet/hub/delivery/action_registry.py``).
 TEST_ACTION_FENCES = {"BLIZZARD_TEST_ACTIONS": "1", "BLIZZARD_CRASH_FENCE": "1"}
 
 
@@ -176,9 +176,9 @@ def run_hub(
     if not test_actions:
         for fence in TEST_ACTION_FENCES:
             env.pop(fence, None)
-    hub_bin = str(Path(sys.executable).parent / "blizzard-hub")
+    service_bin = str(Path(sys.executable).parent / "winter-fleet")
     if not rehost:
-        subprocess.run([hub_bin, "init", str(hub_dir)], check=True, capture_output=True, text=True)
+        subprocess.run([service_bin, "hub", "init", str(hub_dir)], check=True, capture_output=True, text=True)
     if annotation_interval_seconds is not None or egress is not None:
         # Flags read once, at `host` startup.
         config = load_hub_config(hub_dir)
@@ -193,7 +193,7 @@ def run_hub(
     listening = hub_dir / LISTENING_FILE
     port = published_port(listening)
     proc = spawn_daemon(
-        [hub_bin, "host", "--dir", str(hub_dir), "--host", "127.0.0.1", *listening_args(listening, port)],
+        [service_bin, "hub", "host", "--dir", str(hub_dir), "--host", "127.0.0.1", *listening_args(listening, port)],
         env=env,
         log=log,
     )

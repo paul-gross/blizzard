@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 
-from blizzard.foundation.node_steps import Executor
-from blizzard.hub.domain.chunk.model import (
+from winter_fleet.foundation.node_steps import Executor
+from winter_fleet.hub.domain.chunk.model import (
     ChunkFacts,
     MigrationFact,
     Movement,

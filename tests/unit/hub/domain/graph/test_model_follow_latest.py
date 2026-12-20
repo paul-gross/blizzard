@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from blizzard.hub.domain.graph.model import FollowLatest
+from winter_fleet.hub.domain.graph.model import FollowLatest
 
 
 @pytest.mark.parametrize(

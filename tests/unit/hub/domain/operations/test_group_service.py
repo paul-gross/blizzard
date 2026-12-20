@@ -15,10 +15,10 @@ from typing import Any, cast
 
 import pytest
 
-from blizzard.foundation.chunk_status import ChunkStatus
-from blizzard.foundation.clock import FixedClock
-from blizzard.hub.domain.chunk.errors import ChunkNotFound
-from blizzard.hub.domain.chunk.model import (
+from winter_fleet.foundation.chunk_status import ChunkStatus
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.hub.domain.chunk.errors import ChunkNotFound
+from winter_fleet.hub.domain.chunk.model import (
     Chunk,
     ChunkFacts,
     ChunkProjectMissing,
@@ -26,23 +26,23 @@ from blizzard.hub.domain.chunk.model import (
     RouteCreatedFact,
     WorkRef,
 )
-from blizzard.hub.domain.chunk.ports.dependencies import (
+from winter_fleet.hub.domain.chunk.ports.dependencies import (
     DEPENDENCIES_LOCK,
     FoldMint,
     FoldTarget,
     IWriteChunkDependenciesRepository,
 )
-from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
-from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
-from blizzard.hub.domain.chunk.ports.work_refs import IWriteChunkWorkRefsRepository
-from blizzard.hub.domain.kernel.transactions import IHubTransactions, LockedTransaction, Transaction
-from blizzard.hub.domain.operations.queue import (
+from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
+from winter_fleet.hub.domain.chunk.ports.record import IReadChunkRecordRepository
+from winter_fleet.hub.domain.chunk.ports.work_refs import IWriteChunkWorkRefsRepository
+from winter_fleet.hub.domain.kernel.transactions import IHubTransactions, LockedTransaction, Transaction
+from winter_fleet.hub.domain.operations.queue import (
     ChunkNotGroupable,
     ChunksInDifferentProjects,
     FoldWouldCloseCycle,
     GroupService,
 )
-from blizzard.hub.domain.projects.model import ProjectId
+from winter_fleet.hub.domain.projects.model import ProjectId
 
 _T0 = datetime(2026, 1, 1, tzinfo=UTC)
 _ALPHA = ProjectId("proj_alpha")

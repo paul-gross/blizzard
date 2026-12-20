@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import pytest
 
-from blizzard.foundation.artifacts import ArtifactKind
-from blizzard.hub.domain.actions.declarations import GitCommits, UnconvergedDeliveryError
-from blizzard.hub.domain.artifact.model import StoredArtifact
+from winter_fleet.foundation.artifacts import ArtifactKind
+from winter_fleet.hub.domain.actions.declarations import GitCommits, UnconvergedDeliveryError
+from winter_fleet.hub.domain.artifact.model import StoredArtifact
 
 
 def _asset(name: str = "notes") -> StoredArtifact:

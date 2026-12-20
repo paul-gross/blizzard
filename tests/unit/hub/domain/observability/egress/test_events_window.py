@@ -6,18 +6,18 @@ from __future__ import annotations
 from dataclasses import fields, replace
 from datetime import UTC, datetime, timedelta
 
-from blizzard.hub.domain.observability.analytics.events import DerivationMarker, DropFact, SegmentProvenance
-from blizzard.hub.domain.observability.egress.event_rows import EventDerivation, ExportedEventsEntry, FilePathPolicy
-from blizzard.hub.domain.observability.egress.events_window import (
+from tests.support import trace_fixtures as fx
+from winter_fleet.hub.domain.observability.analytics.events import DerivationMarker, DropFact, SegmentProvenance
+from winter_fleet.hub.domain.observability.egress.event_rows import EventDerivation, ExportedEventsEntry, FilePathPolicy
+from winter_fleet.hub.domain.observability.egress.events_window import (
     derivations_by_marker,
     events_rows,
     position_of,
     take,
 )
-from blizzard.hub.domain.observability.egress.repository import EventsPosition
-from blizzard.hub.domain.observability.egress.schema import EVENTS_SCHEMA, events_position_text
-from blizzard.hub.tenancy import TenantId
-from tests.support import trace_fixtures as fx
+from winter_fleet.hub.domain.observability.egress.repository import EventsPosition
+from winter_fleet.hub.domain.observability.egress.schema import EVENTS_SCHEMA, events_position_text
+from winter_fleet.hub.tenancy import TenantId
 
 _T0 = datetime(2026, 8, 12, tzinfo=UTC)
 

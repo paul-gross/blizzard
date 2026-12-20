@@ -12,10 +12,6 @@ import pytest
 import sqlalchemy as sa
 from sqlalchemy import Engine
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.store import batching as batching_module
-from blizzard.hub.domain.chunk.model import CloseEnqueueDecision
-from blizzard.hub.store import schema
 from tests.support.chunk_stores import ChunkStores
 from tests.support.hub_node_artifacts import record_landing
 from tests.support.scaffolding import (
@@ -28,6 +24,10 @@ from tests.support.scaffolding import (
     seed_chunk,
     seed_graph,
 )
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.store import batching as batching_module
+from winter_fleet.hub.domain.chunk.model import CloseEnqueueDecision
+from winter_fleet.hub.store import schema
 
 _NOW = datetime(2026, 7, 16, 12, 0, 0, tzinfo=UTC)
 _NO_REFS = CloseEnqueueDecision(closable=frozenset(), skipped=frozenset())

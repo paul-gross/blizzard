@@ -7,11 +7,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from blizzard.foundation.clock import IClock
-from blizzard.foundation.registry.interface import Lifetime, Registry
 from exemplar.runner.disk.probe import IDiskProbe
 from exemplar.runner.loop.context import LoopConfig, LoopContext
 from exemplar.runner.stores import RunnerStores
+from winter_fleet.foundation.clock import IClock
+from winter_fleet.foundation.registry.interface import Lifetime, Registry
 
 
 @dataclass(frozen=True)

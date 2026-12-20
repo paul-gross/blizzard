@@ -7,9 +7,9 @@ import pytest
 from fastapi import FastAPI, Request
 from starlette.types import Receive, Scope, Send
 
-from blizzard.foundation.platform_tracing.handle import DisabledPlatformTracing
-from blizzard.foundation.registry.interface import ServiceAbsent
-from blizzard.hub.api.trace_continuation import TraceGatedFastAPI, principal_check
+from winter_fleet.foundation.platform_tracing.handle import DisabledPlatformTracing
+from winter_fleet.foundation.registry.interface import ServiceAbsent
+from winter_fleet.hub.api.trace_continuation import TraceGatedFastAPI, principal_check
 
 _TRACE = [(b"traceparent", b"00-a-b-01"), (b"tracestate", b"k=v"), (b"baggage", b"a=b")]
 _OTHER = [(b"host", b"hub"), (b"authorization", b"Bearer t")]

@@ -6,14 +6,14 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from blizzard.auth_core import Role
-from blizzard.hub.app import create_app
-from blizzard.hub.auth import wiring as auth_wiring
-from blizzard.hub.auth.signing import SigningKeyService
-from blizzard.hub.config import AUTH_MODE_NONE, AUTH_MODE_OAUTH, AuthConfig, HubConfig
-from blizzard.wire.auth import IDP_DISABLED
-from blizzard.wire.problem import HUB_STORE_UNAVAILABLE
 from tests.support.scaffolding import build_hub, seed_session, seed_user
+from winter_fleet.auth_core import Role
+from winter_fleet.hub.app import create_app
+from winter_fleet.hub.auth import wiring as auth_wiring
+from winter_fleet.hub.auth.signing import SigningKeyService
+from winter_fleet.hub.config import AUTH_MODE_NONE, AUTH_MODE_OAUTH, AuthConfig, HubConfig
+from winter_fleet.wire.auth import IDP_DISABLED
+from winter_fleet.wire.problem import HUB_STORE_UNAVAILABLE
 
 
 @pytest.mark.parametrize(

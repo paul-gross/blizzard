@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import pytest
 
-from blizzard.foundation.landing_policy import LandingPolicy
-from blizzard.hub.domain.config.capabilities import Capability
-from blizzard.hub.domain.config.errors import ConfigFieldError
-from blizzard.hub.domain.config.landing_policies import (
+from winter_fleet.foundation.landing_policy import LandingPolicy
+from winter_fleet.hub.domain.config.capabilities import Capability
+from winter_fleet.hub.domain.config.errors import ConfigFieldError
+from winter_fleet.hub.domain.config.landing_policies import (
     POLICY_CAPABILITIES,
     POLICY_FACTS,
     ForgeCapabilityMissing,

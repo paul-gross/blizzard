@@ -5,8 +5,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from blizzard.runner.cli.control import throttle_lines
-from blizzard.wire.runner_status import ThrottleStatusView
+from winter_fleet.runner.cli.control import throttle_lines
+from winter_fleet.wire.runner_status import ThrottleStatusView
 
 _TAIL = "    on_decline: release; on_usage_limit: hold"
 

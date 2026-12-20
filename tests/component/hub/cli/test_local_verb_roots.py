@@ -17,21 +17,21 @@ import sqlalchemy as sa
 from click.testing import CliRunner, Result
 from sqlalchemy.exc import OperationalError
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.registry.internal import translation
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.hub import process_root
-from blizzard.hub.cli import hub as hub_group
-from blizzard.hub.cli import local_root, local_services
-from blizzard.hub.config import HubConfig
-from blizzard.hub.domain.config.authoring import ConfigAuthoring
-from blizzard.hub.domain.observability.hub_events import HubEventLogService
-from blizzard.hub.secrets import ENV_SECRET_KEY, ENV_SECRET_KEY_PREVIOUS, secret_keys_dir
-from blizzard.hub.store import schema
-from blizzard.hub.store.internal import hub_settings_store
 from tests.support.config_inputs import hub_local_inputs, hub_migration_runner, init_hub, run_hub_verb
 from tests.support.hub_event_rows import hub_event_kinds
 from tests.support.scaffolding import hub_scoped
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.registry.internal import translation
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.hub import process_root
+from winter_fleet.hub.cli import hub as hub_group
+from winter_fleet.hub.cli import local_root, local_services
+from winter_fleet.hub.config import HubConfig
+from winter_fleet.hub.domain.config.authoring import ConfigAuthoring
+from winter_fleet.hub.domain.observability.hub_events import HubEventLogService
+from winter_fleet.hub.secrets import ENV_SECRET_KEY, ENV_SECRET_KEY_PREVIOUS, secret_keys_dir
+from winter_fleet.hub.store import schema
+from winter_fleet.hub.store.internal import hub_settings_store
 
 _KEY = base64.b64encode(bytes(range(32))).decode()
 _AT = datetime(2026, 10, 6, 9, 0, tzinfo=UTC)

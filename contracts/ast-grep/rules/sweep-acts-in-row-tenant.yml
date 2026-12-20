@@ -12,13 +12,13 @@ note: >-
   Refuses select, exists, join, outerjoin, union and union_all, called bare or as an attribute of sa or sqlalchemy.
   The same names called on OPEN_TENANTS or ALL_TENANTS are the builders and pass.
 files:
-  - src/blizzard/hub/store/internal/corpus_rows.py
-  - src/blizzard/hub/store/internal/hub_scoped_*.py
-  - src/blizzard/hub/store/internal/trace_store.py
-  - src/blizzard/hub/store/internal/egress_store.py
+  - src/winter_fleet/hub/store/internal/corpus_rows.py
+  - src/winter_fleet/hub/store/internal/hub_scoped_*.py
+  - src/winter_fleet/hub/store/internal/trace_store.py
+  - src/winter_fleet/hub/store/internal/egress_store.py
 ignores:
   # The builders themselves.
-  - src/blizzard/hub/store/internal/open_tenants.py
+  - src/winter_fleet/hub/store/internal/open_tenants.py
 rule:
   kind: call
   has:

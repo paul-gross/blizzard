@@ -9,15 +9,15 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.hub.domain.config.forges import DEFAULT_ATTEMPT_TIMEOUT_SECONDS, DEFAULT_RETRY_DELAYS_SECONDS
-from blizzard.hub.forge.internal.github_landing import GitHubLanding
-from blizzard.hub.forge.landing import Check, CheckOutcome, CheckSource
-from blizzard.hub.forge.rates import rate_dialect
-from blizzard.hub.forge.registry import ForgeBinding
 from tests.support.fleet_launchers import run_forge
 from tests.support.forge_auth import token_authorization
 from tests.support.mock_fleet import require_mock_fleet, service_gate
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.hub.domain.config.forges import DEFAULT_ATTEMPT_TIMEOUT_SECONDS, DEFAULT_RETRY_DELAYS_SECONDS
+from winter_fleet.hub.forge.internal.github_landing import GitHubLanding
+from winter_fleet.hub.forge.landing import Check, CheckOutcome, CheckSource
+from winter_fleet.hub.forge.rates import rate_dialect
+from winter_fleet.hub.forge.registry import ForgeBinding
 
 pytestmark = [pytest.mark.service, service_gate]
 

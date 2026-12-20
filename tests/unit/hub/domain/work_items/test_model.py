@@ -7,9 +7,9 @@ from datetime import UTC, datetime
 
 import pytest
 
-from blizzard.foundation.work_items import WorkItemClosure, WorkItemPriority
-from blizzard.hub.domain.chunk.model import HubWorkItem, WorkItemAuthor
-from blizzard.hub.domain.work_items.model import (
+from winter_fleet.foundation.work_items import WorkItemClosure, WorkItemPriority
+from winter_fleet.hub.domain.chunk.model import HubWorkItem, WorkItemAuthor
+from winter_fleet.hub.domain.work_items.model import (
     Transition,
     WorkItemEdit,
     WorkItemFieldBlank,

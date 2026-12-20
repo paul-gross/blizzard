@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from blizzard.hub.domain.chunk.model import OWN_OCCURRENCE_RELEASE_CAUSES, RouteReleaseCause
+from winter_fleet.hub.domain.chunk.model import OWN_OCCURRENCE_RELEASE_CAUSES, RouteReleaseCause
 
 _OWN_OCCURRENCE = {
     RouteReleaseCause.DETACH: True,

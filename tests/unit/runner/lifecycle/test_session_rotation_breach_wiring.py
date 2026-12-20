@@ -13,16 +13,16 @@ from typing import TypedDict
 import pytest
 from structlog.testing import capture_logs
 
-from blizzard.foundation.node_steps import SessionMode
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.fingerprint import PreambleFingerprint
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.harness.registry import UnavailableHarnessError, UnknownHarnessError
-from blizzard.runner.harness.transcript import IHarnessTranscriptSource, TranscriptBatch, TranscriptPosition
-from blizzard.runner.leases.model import Lease, PoolHead
-from blizzard.runner.lifecycle.session import SessionResolver
-from blizzard.runner.node_steps.envelope import EnvelopeNode, RotateBounds
 from tests.support.runner_fakes import make_envelope
+from winter_fleet.foundation.node_steps import SessionMode
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.fingerprint import PreambleFingerprint
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.harness.registry import UnavailableHarnessError, UnknownHarnessError
+from winter_fleet.runner.harness.transcript import IHarnessTranscriptSource, TranscriptBatch, TranscriptPosition
+from winter_fleet.runner.leases.model import Lease, PoolHead
+from winter_fleet.runner.lifecycle.session import SessionResolver
+from winter_fleet.runner.node_steps.envelope import EnvelopeNode, RotateBounds
 
 _CWD = "/ws/e1"
 

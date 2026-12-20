@@ -10,17 +10,6 @@ from typing import Any
 import httpx2
 import pytest
 
-from blizzard.cli import command_root
-from blizzard.cli.main import blizzard
-from blizzard.foundation.registry.interface import Lifetime
-from blizzard.foundation.registry.internal.recording import RecordingRegistry
-from blizzard.foundation.registry.internal.translation import (
-    COMMAND_LIFETIMES,
-    HOST_LIFETIMES,
-    HUB_LIFETIMES,
-    ProcessLifetimes,
-)
-from blizzard.foundation.registry.scopes import ScopeValues
 from tests.support.container_guards import (
     alias_identity_violations,
     default_factory_violations,
@@ -32,6 +21,17 @@ from tests.support.container_guards import (
 )
 from tests.support.recorded_graphs import DEV_CLIENT_AREAS, DEV_GRAPHS, RecordedGraph
 from tests.support.worker_http import bind_transport
+from winter_fleet.cli import command_root
+from winter_fleet.cli.main import blizzard
+from winter_fleet.foundation.registry.interface import Lifetime
+from winter_fleet.foundation.registry.internal.recording import RecordingRegistry
+from winter_fleet.foundation.registry.internal.translation import (
+    COMMAND_LIFETIMES,
+    HOST_LIFETIMES,
+    HUB_LIFETIMES,
+    ProcessLifetimes,
+)
+from winter_fleet.foundation.registry.scopes import ScopeValues
 
 
 class _Missing:

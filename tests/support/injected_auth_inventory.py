@@ -1,4 +1,4 @@
-"""Reviewed candidates under src/blizzard/runner/auth/internal, not a whole-runner census."""
+"""Reviewed candidates under src/winter_fleet/runner/auth/internal, not a whole-runner census."""
 
 REVIEWED = {
     ("http_hub_auth_mode.py", "HttpHubAuthMode.enabled", "self._http.get"): "httpx client probes the hub JWKS endpoint",

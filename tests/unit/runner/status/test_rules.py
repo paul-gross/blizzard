@@ -7,11 +7,11 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from blizzard.runner.environments.repository import OpenLeaseHold
-from blizzard.runner.hub.client import BindingDeclaration
-from blizzard.runner.hub.served_projects import ServedProject, ServedProjectsAnswer
-from blizzard.runner.lifecycle.routing import routing_map
-from blizzard.runner.status.view import BindingCapacity, Capacities, HubConnectivity, PauseState
+from winter_fleet.runner.environments.repository import OpenLeaseHold
+from winter_fleet.runner.hub.client import BindingDeclaration
+from winter_fleet.runner.hub.served_projects import ServedProject, ServedProjectsAnswer
+from winter_fleet.runner.lifecycle.routing import routing_map
+from winter_fleet.runner.status.view import BindingCapacity, Capacities, HubConnectivity, PauseState
 
 _NOW = datetime(2026, 7, 1, 12, 0, tzinfo=UTC)
 _AT = _NOW

@@ -11,17 +11,17 @@ import httpx2
 import pytest
 from click.testing import CliRunner, Result
 
-from blizzard.cli.main import blizzard
-from blizzard.runner.harness.workspace_prompts import PACKAGED
-from blizzard.runner.host_layout import HOST_CONFIG_FILENAME
 from tests.support.runner_init_fakes import init_runner
 from tests.support.worker_http import Bound, bind_transport
+from winter_fleet.cli.main import services
+from winter_fleet.runner.harness.workspace_prompts import PACKAGED
+from winter_fleet.runner.host_layout import HOST_CONFIG_FILENAME
 
 _FAR_FUTURE_MILLIS = 4_102_444_800_000
 
 
 def test_prompt_list_names_each_packaged_sample_and_its_size() -> None:
-    result = CliRunner().invoke(blizzard, ["runner", "prompt", "list"])
+    result = CliRunner().invoke(services, ["runner", "prompt", "list"])
 
     assert result.exit_code == 0, result.output
     assert result.output.splitlines() == [f"{name}\t{len(PACKAGED.text(name))} characters" for name in PACKAGED.names]
@@ -30,14 +30,14 @@ def test_prompt_list_names_each_packaged_sample_and_its_size() -> None:
 def test_prompt_get_prints_the_named_samples_prose() -> None:
     (name, *_) = PACKAGED.names
 
-    result = CliRunner().invoke(blizzard, ["runner", "prompt", "get", name])
+    result = CliRunner().invoke(services, ["runner", "prompt", "get", name])
 
     assert result.exit_code == 0, result.output
     assert result.output == f"{PACKAGED.text(name)}\n"
 
 
 def test_prompt_get_refuses_an_unknown_sample_naming_the_corpus() -> None:
-    result = CliRunner().invoke(blizzard, ["runner", "prompt", "get", "no-such-sample"])
+    result = CliRunner().invoke(services, ["runner", "prompt", "get", "no-such-sample"])
 
     assert result.exit_code == 1
     assert f"no packaged sample named no-such-sample (packaged: {', '.join(PACKAGED.names)})" in result.output
@@ -46,7 +46,7 @@ def test_prompt_get_refuses_an_unknown_sample_naming_the_corpus() -> None:
 def _runtime(tmp_path: Path, *, provider: str = "anthropic", expires_at_millis: int = _FAR_FUTURE_MILLIS) -> Path:
     root = tmp_path / "runner"
     root.mkdir()
-    assert init_runner().invoke(blizzard, ["runner", "init", str(root)]).exit_code == 0
+    assert init_runner().invoke(services, ["runner", "init", str(root)]).exit_code == 0
     credentials = tmp_path / "credentials.json"
     credentials.write_text(json.dumps({"claudeAiOauth": {"accessToken": "tok", "expiresAt": expires_at_millis}}))
     config = root / HOST_CONFIG_FILENAME
@@ -64,7 +64,7 @@ def _usage(request: httpx2.Request) -> httpx2.Response:
 
 
 def _probe(root: Path, bound: Bound, *args: str) -> Result:
-    return bound.runner.invoke(blizzard, ["runner", "external-usage", "probe", *args, "--dir", str(root)])
+    return bound.runner.invoke(services, ["runner", "external-usage", "probe", *args, "--dir", str(root)])
 
 
 def _all_closed(bound: Bound) -> bool:

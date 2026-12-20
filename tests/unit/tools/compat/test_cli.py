@@ -12,11 +12,11 @@ from typing import TypedDict
 import pytest
 from click.testing import CliRunner, Result
 
-from blizzard.tools.compat import allowances, gate
-from blizzard.tools.compat.cli import main
-from blizzard.tools.compat.releases import Window
-from blizzard.tools.compat.surfaces.wire import Document, Operation, Schema
-from blizzard.tools.compat.violation import Violation
+from winter_fleet.tools.compat import allowances, gate
+from winter_fleet.tools.compat.cli import main
+from winter_fleet.tools.compat.releases import Window
+from winter_fleet.tools.compat.surfaces.wire import Document, Operation, Schema
+from winter_fleet.tools.compat.violation import Violation
 
 _ROUTE = "/api/fleet/widgets"
 
@@ -32,6 +32,7 @@ _EMPTY: dict[str, object] = {
     "contracts/sse/runner/manifest.json": {"kinds": []},
     "contracts/cli/hub.json": {"path": "hub", "params": [], "commands": {}},
     "contracts/cli/runner.json": {"path": "runner", "params": [], "commands": {}},
+    "contracts/cli/winter-fleet.json": {"path": "winter-fleet", "params": [], "commands": {}},
     "contracts/config/hub.json": {"daemon": "hub", "keys": [], "paths": []},
     "contracts/config/host.json": {"daemon": "host", "keys": [], "paths": []},
     "contracts/traces/dictionary.json": {},
@@ -39,7 +40,7 @@ _EMPTY: dict[str, object] = {
     "contracts/store/hub.json": {"tables": {}},
     "contracts/store/runner.json": {"tables": {}},
 }
-_WINDOW = "src/blizzard/wire/window.toml"
+_WINDOW = "src/winter_fleet/wire/window.toml"
 
 
 def _spec(*, route: bool, deprecated: bool = False) -> Document:

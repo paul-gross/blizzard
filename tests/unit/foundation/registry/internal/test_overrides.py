@@ -5,11 +5,11 @@ from typing import Protocol
 
 import pytest
 
-from blizzard.foundation.registry.interface import Lifetime, Registry, port
-from blizzard.foundation.registry.internal.overrides import OverrideSet
-from blizzard.foundation.registry.internal.recording import RecordingRegistry, RegistrationRefused
-from blizzard.foundation.registry.internal.translation import HUB_LIFETIMES, GraphRefused, build_container
-from blizzard.foundation.registry.scopes import ScopeValues
+from winter_fleet.foundation.registry.interface import Lifetime, Registry, port
+from winter_fleet.foundation.registry.internal.overrides import OverrideSet
+from winter_fleet.foundation.registry.internal.recording import RecordingRegistry, RegistrationRefused
+from winter_fleet.foundation.registry.internal.translation import HUB_LIFETIMES, GraphRefused, build_container
+from winter_fleet.foundation.registry.scopes import ScopeValues
 
 
 class Store:

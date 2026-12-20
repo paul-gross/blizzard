@@ -19,24 +19,6 @@ from typing import Any
 import pytest
 from sqlalchemy import Row, Select, create_engine, select
 
-from blizzard.foundation.chunk_status import ChunkStatus
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.fact_kinds import REQUEUE_NOTED
-from blizzard.runner.environments.recovery import BindingRecovery
-from blizzard.runner.harness.adapter import WorkerHandle
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.harness.registry import HarnessBinding, HarnessRegistry
-from blizzard.runner.leases.model import NewLease
-from blizzard.runner.loop.steps import Fill
-from blizzard.runner.node_steps.chunk_state import ChunkState
-from blizzard.runner.operator.requeue import (
-    ChunkNotRequeueable,
-    RequeueBlockedByOpenTakeover,
-    RequeueScope,
-    RequeueService,
-)
-from blizzard.runner.store.schema import leases, requeues
 from tests.support.runner_fakes import (
     FIXTURE_RUNNER_ID,
     FakeHarness,
@@ -51,6 +33,24 @@ from tests.support.runner_fakes import (
 from tests.support.runner_mint import new_mint
 from tests.support.runner_units import bound_runner_id
 from tests.support.takeover_unit import connection_for_runner, record_takeover_in_unit
+from winter_fleet.foundation.chunk_status import ChunkStatus
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.fact_kinds import REQUEUE_NOTED
+from winter_fleet.runner.environments.recovery import BindingRecovery
+from winter_fleet.runner.harness.adapter import WorkerHandle
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.harness.registry import HarnessBinding, HarnessRegistry
+from winter_fleet.runner.leases.model import NewLease
+from winter_fleet.runner.loop.steps import Fill
+from winter_fleet.runner.node_steps.chunk_state import ChunkState
+from winter_fleet.runner.operator.requeue import (
+    ChunkNotRequeueable,
+    RequeueBlockedByOpenTakeover,
+    RequeueScope,
+    RequeueService,
+)
+from winter_fleet.runner.store.schema import leases, requeues
 
 _NOW = datetime(2026, 7, 17, 12, 0, 0, tzinfo=UTC)
 _LATER = datetime(2026, 7, 17, 13, 0, 0, tzinfo=UTC)
@@ -269,7 +269,7 @@ def test_fill_spawns_a_fresh_attempt_after_requeue_and_consumes_the_mark(tmp_pat
 
 def test_fill_requeue_resume_carries_the_failed_leases_own_harness_owner(tmp_path: Path) -> None:
     """The requeue-resume path (``InterruptedClaims._resume_requeued``) mints its fresh
-    lease under the escalated lease's recorded owner (``_latest_owner`` in ``src/blizzard/runner/lifecycle/claim.py``)
+    lease under the escalated lease's recorded owner (``_latest_owner`` in ``src/winter_fleet/runner/lifecycle/claim.py``)
     — never the default harness, even though a fresh mint carries no session yet."""
     store = _store(tmp_path)
     _seed_escalated_chunk(store, harness_id="other")

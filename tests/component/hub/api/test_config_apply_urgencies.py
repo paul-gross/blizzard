@@ -11,11 +11,11 @@ from typing import Any
 import httpx2
 import pytest
 
-from blizzard.hub.domain.config.changes import ChangeContext, Door
-from blizzard.hub.domain.config_apply import service as config_apply_service
-from blizzard.hub.domain.urgency.services import UrgencyLifecycle, UrgencyReading
-from blizzard.hub.events.broker import EventBroker
 from tests.support.scaffolding import HubHarness, build_hub, default_tenant
+from winter_fleet.hub.domain.config.changes import ChangeContext, Door
+from winter_fleet.hub.domain.config_apply import service as config_apply_service
+from winter_fleet.hub.domain.urgency.services import UrgencyLifecycle, UrgencyReading
+from winter_fleet.hub.events.broker import EventBroker
 
 _PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 24
 

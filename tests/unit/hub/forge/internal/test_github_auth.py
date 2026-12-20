@@ -8,18 +8,18 @@ from datetime import UTC, datetime
 
 import pytest
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.secrets.value import SecretValue
-from blizzard.hub.domain.config.capabilities import Capability
-from blizzard.hub.domain.config.credential_naming import CredentialId
-from blizzard.hub.domain.config.credentials import CredentialUnavailable, ResolvedCredential
-from blizzard.hub.domain.config.forges import FORGE_KIND_CAPABILITIES, ForgeId
-from blizzard.hub.domain.config.secrets import RevealedSecret, SecretName, SecretNotFound, SecretRetired
-from blizzard.hub.forge.auth import ForgeScope
-from blizzard.hub.forge.internal.authorizations import ForgeAuthorizations
-from blizzard.hub.forge.internal.github_auth import InstallationTokens, effective_variant
-from blizzard.hub.forge.internal.github_grants import TokenVariant
 from tests.support.github_app import Forges
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.secrets.value import SecretValue
+from winter_fleet.hub.domain.config.capabilities import Capability
+from winter_fleet.hub.domain.config.credential_naming import CredentialId
+from winter_fleet.hub.domain.config.credentials import CredentialUnavailable, ResolvedCredential
+from winter_fleet.hub.domain.config.forges import FORGE_KIND_CAPABILITIES, ForgeId
+from winter_fleet.hub.domain.config.secrets import RevealedSecret, SecretName, SecretNotFound, SecretRetired
+from winter_fleet.hub.forge.auth import ForgeScope
+from winter_fleet.hub.forge.internal.authorizations import ForgeAuthorizations
+from winter_fleet.hub.forge.internal.github_auth import InstallationTokens, effective_variant
+from winter_fleet.hub.forge.internal.github_grants import TokenVariant
 
 _FINE = "github_pat_11AAAA"
 _CLASSIC = "ghp_abcdef"

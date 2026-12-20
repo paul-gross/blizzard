@@ -7,23 +7,23 @@ from unittest.mock import Mock, patch
 
 import pytest
 
-from blizzard.foundation.chunk_status import ChunkStatus
-from blizzard.runner.environments.recovery import BindingRecovery
-from blizzard.runner.environments.repository import EnvBinding, HostEnvBinding, IdentifiedBinding
-from blizzard.runner.hub.chunk_status_cache import MissingChunkCursor
-from blizzard.runner.hub.client import HubClientError
-from blizzard.runner.leases.chunk_hold import ChunkHoldFacts
-from blizzard.runner.leases.model import Lease
-from blizzard.runner.lifecycle.binding_recovery import (
+from tests.support.fake_runner_transactions import FakeRunnerTransactions
+from winter_fleet.foundation.chunk_status import ChunkStatus
+from winter_fleet.runner.environments.recovery import BindingRecovery
+from winter_fleet.runner.environments.repository import EnvBinding, HostEnvBinding, IdentifiedBinding
+from winter_fleet.runner.hub.chunk_status_cache import MissingChunkCursor
+from winter_fleet.runner.hub.client import HubClientError
+from winter_fleet.runner.leases.chunk_hold import ChunkHoldFacts
+from winter_fleet.runner.leases.model import Lease
+from winter_fleet.runner.lifecycle.binding_recovery import (
     BindingRecoverySweep,
     MismatchContext,
     RecoveryContext,
     mismatched_active_chunks,
 )
-from blizzard.runner.lifecycle.recovery_decisions import mismatch_held, recovery_candidate, unspawned_release_safe
-from blizzard.runner.node_steps.chunk_state import ChunkState
-from blizzard.runner.transactions import runner_lock
-from tests.support.fake_runner_transactions import FakeRunnerTransactions
+from winter_fleet.runner.lifecycle.recovery_decisions import mismatch_held, recovery_candidate, unspawned_release_safe
+from winter_fleet.runner.node_steps.chunk_state import ChunkState
+from winter_fleet.runner.transactions import runner_lock
 
 
 @pytest.mark.parametrize(
@@ -144,7 +144,7 @@ def test_sweep_records_only_identifiable_mismatched_routes(
         clock=SimpleNamespace(now=Mock(return_value=at)),
         process=SimpleNamespace(is_alive=Mock(return_value=False), group_alive=Mock(return_value=False)),
     )
-    with patch("blizzard.runner.lifecycle.binding_recovery.registered_runner_id", return_value="runner"):
+    with patch("winter_fleet.runner.lifecycle.binding_recovery.registered_runner_id", return_value="runner"):
         BindingRecoverySweep(cast(RecoveryContext, ctx)).run()
 
     if expected:
@@ -213,7 +213,7 @@ def test_live_mismatched_lease_is_held_even_without_recovery_intent() -> None:
         ),
         hub=SimpleNamespace(chunk_statuses=Mock(return_value={"c": view})),
     )
-    with patch("blizzard.runner.lifecycle.binding_recovery.registered_runner_id", return_value="runner"):
+    with patch("winter_fleet.runner.lifecycle.binding_recovery.registered_runner_id", return_value="runner"):
         assert mismatched_active_chunks(cast(MismatchContext, ctx)) == {"c"}
 
 
@@ -230,13 +230,13 @@ def test_mismatch_scan_batches_hub_read() -> None:
             environments=SimpleNamespace(held_bindings=Mock(return_value=[])),
         ),
     )
-    with patch("blizzard.runner.lifecycle.binding_recovery.registered_runner_id", return_value="runner"):
+    with patch("winter_fleet.runner.lifecycle.binding_recovery.registered_runner_id", return_value="runner"):
         assert mismatched_active_chunks(cast(MismatchContext, ctx)) == {str(i) for i in range(20)}
     hub.chunk_statuses.assert_called_once_with([str(i) for i in range(20)])
     hub.chunk_definitively_missing.assert_called_once()
     hub.chunk_definitively_missing.reset_mock()
     hub.chunk_definitively_missing.side_effect = HubClientError("indeterminate")
-    with patch("blizzard.runner.lifecycle.binding_recovery.registered_runner_id", return_value="runner"):
+    with patch("winter_fleet.runner.lifecycle.binding_recovery.registered_runner_id", return_value="runner"):
         assert mismatched_active_chunks(cast(MismatchContext, ctx)) == {str(i) for i in range(20)}
     hub.chunk_definitively_missing.assert_called_once()
     hub.chunk_definitively_missing.reset_mock()
@@ -245,7 +245,7 @@ def test_mismatch_scan_batches_hub_read() -> None:
         return chunk == "1"
 
     hub.chunk_definitively_missing.side_effect = definitively_missing
-    with patch("blizzard.runner.lifecycle.binding_recovery.registered_runner_id", return_value="runner"):
+    with patch("winter_fleet.runner.lifecycle.binding_recovery.registered_runner_id", return_value="runner"):
         for _ in range(20):
             held = mismatched_active_chunks(cast(MismatchContext, ctx))
             if "1" not in held:
@@ -328,7 +328,7 @@ def test_cleanup_holds_when_another_runner_holds_same_chunk_and_environment() ->
             chunk_statuses=Mock(return_value={"c": ChunkState(chunk_id="c", status=ChunkStatus.READY)})
         ),
     )
-    with patch("blizzard.runner.lifecycle.binding_recovery.registered_runner_id", return_value="runner"):
+    with patch("winter_fleet.runner.lifecycle.binding_recovery.registered_runner_id", return_value="runner"):
         BindingRecoverySweep(cast(RecoveryContext, ctx))._cleanup(intent)  # pyright: ignore[reportPrivateUsage]
     provider.release.assert_not_called()
 
@@ -380,8 +380,8 @@ def test_cleanup_uses_attempt_closure_to_close_invocation_boundaries(handoff: bo
         env_release=SimpleNamespace(events=None),
     )
     with (
-        patch("blizzard.runner.lifecycle.binding_recovery.registered_runner_id", return_value="runner"),
-        patch("blizzard.runner.lifecycle.binding_recovery.Attempt") as attempt,
+        patch("winter_fleet.runner.lifecycle.binding_recovery.registered_runner_id", return_value="runner"),
+        patch("winter_fleet.runner.lifecycle.binding_recovery.Attempt") as attempt,
     ):
         BindingRecoverySweep(cast(RecoveryContext, ctx))._cleanup(intent)  # pyright: ignore[reportPrivateUsage]
     attempt.return_value.close.assert_called_once_with("released", at)

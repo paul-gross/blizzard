@@ -16,326 +16,6 @@ from pathlib import Path
 
 from sqlalchemy import Engine
 
-from blizzard.auth_core import Role
-from blizzard.foundation.artifacts import ArtifactKind
-from blizzard.foundation.clock import FixedClock, SystemClock
-from blizzard.foundation.event_log import EventLogSeverity
-from blizzard.foundation.garden_proposals import GardenProposalOrigin
-from blizzard.foundation.logging import get_logger
-from blizzard.foundation.migration_source import MigrationSource
-from blizzard.foundation.run_mode import RunMode
-from blizzard.foundation.secrets.factories import secret_cipher
-from blizzard.foundation.settings_record.vocabulary import Change
-from blizzard.foundation.tokens import TokenHash
-from blizzard.hub.api.garden_formats import GardenFormats
-from blizzard.hub.auth.auth_state import IReadAuthStateRepository
-from blizzard.hub.auth.errors import RepoErrorFactory
-from blizzard.hub.auth.facts import AuthFactsService, IReadAuthFactsRepository
-from blizzard.hub.auth.hub_admins import HubAdminFact, IReadHubAdminRepository
-from blizzard.hub.auth.identities import IReadIdentityRepository
-from blizzard.hub.auth.internal.auth_facts_repository import AuthFactsRepository
-from blizzard.hub.auth.internal.auth_state_repository import AuthStateRepository
-from blizzard.hub.auth.internal.hub_admin_repository import HubAdminRepository
-from blizzard.hub.auth.internal.identity_repository import IdentityRepository
-from blizzard.hub.auth.internal.membership_repository import MembershipRepository
-from blizzard.hub.auth.internal.session_repository import SessionRepository
-from blizzard.hub.auth.internal.superuser_bootstrap_repository import SuperuserBootstrapRepository
-from blizzard.hub.auth.internal.user_repository import UserRepository
-from blizzard.hub.auth.invitations import (
-    Invitation,
-    InvitationOutcome,
-    InvitationOutcomeKind,
-    InvitationToken,
-    IReadInvitationRepository,
-)
-from blizzard.hub.auth.memberships import IReadMembershipRepository, MembershipFact
-from blizzard.hub.auth.models import AuthStateEntry, Identity, SuperuserBootstrap, User
-from blizzard.hub.auth.service import AuthService
-from blizzard.hub.auth.sessions import IReadSessionRepository
-from blizzard.hub.auth.superuser_bootstrap import IReadSuperuserBootstrapRepository
-from blizzard.hub.auth.users import IReadUserRepository
-from blizzard.hub.domain.cadence.errands import ErrandKey, errands
-from blizzard.hub.domain.cadence.mint import CadenceMint, ErrandPlanning
-from blizzard.hub.domain.cadence.model import CadenceShape, ChoreShape
-from blizzard.hub.domain.cadence.ports import IReadCadenceCorpus, IReadCadenceRepository, IReadErrandRunsRepository
-from blizzard.hub.domain.cadence.services import CadenceAttention, CadenceAuthoring, CadenceLifecycle
-from blizzard.hub.domain.chunk.model import (
-    Chunk,
-    CloseEnqueueDecision,
-    DecisionChoice,
-    WorkItemAuthor,
-    WorkRef,
-    WorkRefLabel,
-    decide_close_enqueue,
-)
-from blizzard.hub.domain.chunk.ports.artifacts import IReadChunkArtifactsRepository
-from blizzard.hub.domain.chunk.ports.decisions import IReadChunkDecisionsRepository
-from blizzard.hub.domain.chunk.ports.delivery import IReadChunkDeliveryRepository
-from blizzard.hub.domain.chunk.ports.dependencies import DEPENDENCIES_LOCK, IReadChunkDependenciesRepository
-from blizzard.hub.domain.chunk.ports.escalations import IReadChunkEscalationsRepository
-from blizzard.hub.domain.chunk.ports.events import FeedLens, IReadChunkEventsRepository
-from blizzard.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
-from blizzard.hub.domain.chunk.ports.fence import Claimant, EpochAdmission
-from blizzard.hub.domain.chunk.ports.flow_submissions import IReadChunkFlowSubmissions
-from blizzard.hub.domain.chunk.ports.lifecycle import IReadChunkLifecycleRepository
-from blizzard.hub.domain.chunk.ports.movement import IReadChunkMovementRepository
-from blizzard.hub.domain.chunk.ports.questions import IReadChunkQuestionsRepository
-from blizzard.hub.domain.chunk.ports.queue import READY_RANKING_LOCK, IReadChunkQueueRepository, QueueList
-from blizzard.hub.domain.chunk.ports.record import IReadChunkRecordRepository
-from blizzard.hub.domain.chunk.ports.route import IReadChunkRouteRepository
-from blizzard.hub.domain.chunk.ports.runner_requeues import IReadChunkRunnerRequeuesRepository
-from blizzard.hub.domain.chunk.ports.usage import IReadChunkUsageRepository
-from blizzard.hub.domain.chunk.ports.work_refs import IReadChunkWorkRefsRepository, IReadWorkRefsCorpus
-from blizzard.hub.domain.config.authoring import ConfigAuthoring
-from blizzard.hub.domain.config.carry_over import IReadConfigImports
-from blizzard.hub.domain.config.changes import ChangeContext, Door, IReadConfigChanges, RecordKind
-from blizzard.hub.domain.config.check_definitions import CheckOwner
-from blizzard.hub.domain.config.check_definitions import IReadCheckRepository as IReadNamedChecks
-from blizzard.hub.domain.config.credential_naming import CredentialId
-from blizzard.hub.domain.config.credentials import (
-    CredentialDraft,
-    CredentialEdit,
-    CredentialSlug,
-    IReadCredentialRepository,
-)
-from blizzard.hub.domain.config.forges import (
-    ForgeEdit,
-    ForgeFields,
-    ForgeId,
-    ForgeKindOffers,
-    ForgeSlug,
-    IReadForgeRepository,
-)
-from blizzard.hub.domain.config.repositories import (
-    IReadRepositoryRecordRepository,
-    RepositoryEdit,
-    RepositoryFields,
-    RepositoryId,
-    RepositorySlug,
-)
-from blizzard.hub.domain.config.revisions import IReadConfigRevisions
-from blizzard.hub.domain.config.secrets import ISecretCatalog, SecretName
-from blizzard.hub.domain.config.work_sources import (
-    IReadWorkSourceRepository,
-    WorkSourceEdit,
-    WorkSourceFields,
-    WorkSourceId,
-    WorkSourceSlug,
-)
-from blizzard.hub.domain.delivery.flows import FlowResource, QueueStanding, Submission
-from blizzard.hub.domain.delivery.ports.flows import IReadFlowLinesCorpus, IReadFlows, IReadFlowViews
-from blizzard.hub.domain.execution.fleet import FleetService
-from blizzard.hub.domain.garden.delivery.materialize import (
-    DeliveryPlan,
-    DeltaMaterialization,
-    IReadGardenDeliveryRepository,
-    NewFindingSet,
-    write_delivery_plan,
-)
-from blizzard.hub.domain.garden.findings.model import IReadFindingRepository, IReadFindingSetRepository
-from blizzard.hub.domain.garden.findings.trend import IReadGardenTrendRepository
-from blizzard.hub.domain.garden.proposals.closure import (
-    GardenProposalClosureService,
-    IReadGardenProposalClosureRepository,
-)
-from blizzard.hub.domain.garden.proposals.model import IReadGardenProposalRepository
-from blizzard.hub.domain.garden.proposals.resolution import resolve_proposal_findings
-from blizzard.hub.domain.garden.review.materialize import (
-    IReadReviewFindingsRepository,
-    NewReviewFinding,
-    NewReviewFindingFact,
-    ReviewFindingsPlan,
-    write_review_plan,
-)
-from blizzard.hub.domain.garden.routines import (
-    IReadRoutineRepository,
-    IReadRoutineScopeRepository,
-    RoutineAuthoring,
-    RoutineScopeMembership,
-)
-from blizzard.hub.domain.garden.run_context import IReadRunContextRepository, RunContext
-from blizzard.hub.domain.garden.runs.history import IReadGardenRunRepository
-from blizzard.hub.domain.garden.runs.run import RunService
-from blizzard.hub.domain.garden.runs.sweeps import IReadGardenSweepsRepository
-from blizzard.hub.domain.garden.scopes import IReadScopeRepository, ScopeLifecycle, ScopeRegistry, ScopeSlug
-from blizzard.hub.domain.graph.authoring import DefaultGraphService
-from blizzard.hub.domain.graph.lifecycle import GraphLifecycleService
-from blizzard.hub.domain.graph.model import (
-    Graph,
-    IReadGraphBodies,
-    IReadGraphRepository,
-    IReadManyGraphs,
-    IReadNodeExecutors,
-)
-from blizzard.hub.domain.observability.analytics.derivation import EventDerivationReconciler, IReadDerivationCorpus
-from blizzard.hub.domain.observability.analytics.events import IReadTranscriptEvents
-from blizzard.hub.domain.observability.analytics.extraction import EXTRACTOR_VERSION
-from blizzard.hub.domain.observability.analytics.operational import IReadOperationalAnalytics, OperationalCriteria
-from blizzard.hub.domain.observability.analytics.queries import EventQueryCriteria, IReadAnalyticsEventQueries
-from blizzard.hub.domain.observability.egress.repository import (
-    EgressCheckpoint,
-    EpochKey,
-    EventsPosition,
-    IReadEgress,
-    IReadEgressEvents,
-    IReadUsageCorpus,
-    UsagePosition,
-)
-from blizzard.hub.domain.observability.env_timeline import IReadEnvTimelineFacts
-from blizzard.hub.domain.observability.forge_status import IReadAnnotatedSources
-from blizzard.hub.domain.observability.hub_events import HubEventLogService, IReadHubEventLog
-from blizzard.hub.domain.observability.tracing.cursor import CursorKey
-from blizzard.hub.domain.observability.tracing.repository import (
-    IReadProjectLabels,
-    IReadRunnerNames,
-    IReadStepCorpus,
-    IReadTraceStatus,
-    IReadTraceSteps,
-    StepHydration,
-    TraceCheckpoint,
-)
-from blizzard.hub.domain.observability.transcripts import IReadTranscriptSegments
-from blizzard.hub.domain.operations.queue import GroupService
-from blizzard.hub.domain.projects.authoring import ProjectAuthoring
-from blizzard.hub.domain.projects.links import IReadProjectLinks
-from blizzard.hub.domain.projects.model import IReadProjectRepository, ProjectEdit, ProjectId, ProjectSlug
-from blizzard.hub.domain.projects.order import IReadProjectPositions
-from blizzard.hub.domain.projects.targets import IReadChunkTargets
-from blizzard.hub.domain.runners.enrollment import RunnerEnrollmentService
-from blizzard.hub.domain.runners.host import IReadHostRegistry
-from blizzard.hub.domain.runners.host_enrollment import HostEnrollmentService
-from blizzard.hub.domain.runners.registration import IReadRunnerRegistry
-from blizzard.hub.domain.runners.route import Route
-from blizzard.hub.domain.tenancy.administration import IReadTenantDirectory, TenantAdministration
-from blizzard.hub.domain.tenancy.teardown import IReadTenantTeardowns
-from blizzard.hub.domain.urgency.mark import IconShape
-from blizzard.hub.domain.urgency.model import Urgency, UrgencyId, UrgencyShape
-from blizzard.hub.domain.urgency.ports import (
-    IReadTenantSettings,
-    IReadUrgencyChunks,
-    IReadUrgencyOrder,
-    IReadUrgencyRepository,
-)
-from blizzard.hub.domain.urgency.services import TenantSettingsService
-from blizzard.hub.domain.work_items.closure import IReadCloseIntentCorpus
-from blizzard.hub.domain.work_items.ports import IReadWorkItemRepository
-from blizzard.hub.graphs import PACKAGED as PACKAGED_GRAPHS
-from blizzard.hub.open_tenants import IReadOpenTenants, OpenTenants
-from blizzard.hub.secrets import hub_key_provider
-from blizzard.hub.settings.model import IReadHubSettings, IReadHubSettingsAdmin
-from blizzard.hub.store import schema as s
-from blizzard.hub.store.internal.chunk_rows import MARKER_PREFIX
-from blizzard.hub.store.internal.chunk_targets_store import ChunkTargetsStore
-from blizzard.hub.store.internal.config_apply_store import ConfigApplyStore
-from blizzard.hub.store.internal.config_import_store import ConfigImportStore
-from blizzard.hub.store.internal.config_revisions_store import ConfigRevisionsStore
-from blizzard.hub.store.internal.credential_record_store import CredentialRecordStore
-from blizzard.hub.store.internal.credential_referrers import CredentialReferrersStore
-from blizzard.hub.store.internal.egress_store import EgressStore
-from blizzard.hub.store.internal.env_timeline_store import EnvTimelineStore
-from blizzard.hub.store.internal.errand_runs_store import ErrandRunsStore
-from blizzard.hub.store.internal.finding_store import FindingSetStore, FindingStore
-from blizzard.hub.store.internal.flow_store import FlowStore
-from blizzard.hub.store.internal.forge_annotation_store import ForgeAnnotationStore
-from blizzard.hub.store.internal.forge_record_store import ForgeRecordStore
-from blizzard.hub.store.internal.forge_referrers import ForgeReferrersStore
-from blizzard.hub.store.internal.garden_delivery_store import GardenDeliveryStore
-from blizzard.hub.store.internal.garden_proposal_store import GardenProposalStore
-from blizzard.hub.store.internal.garden_run_store import GardenRunStore
-from blizzard.hub.store.internal.garden_sweeps_store import GardenSweepsStore
-from blizzard.hub.store.internal.garden_trend_store import GardenTrendStore
-from blizzard.hub.store.internal.hub_event_log_store import HubEventLogStore
-from blizzard.hub.store.internal.hub_scoped_credentials import CredentialReads
-from blizzard.hub.store.internal.hub_scoped_invitations import InvitationReads
-from blizzard.hub.store.internal.hub_scoped_reads import HubScopedReads
-from blizzard.hub.store.internal.hub_settings_store import HubSettingsStore
-from blizzard.hub.store.internal.invitation_store import InvitationStore
-from blizzard.hub.store.internal.project_position_store import ProjectPositionStore
-from blizzard.hub.store.internal.repository_record_store import RepositoryRecordStore
-from blizzard.hub.store.internal.review_findings_store import ReviewFindingsStore
-from blizzard.hub.store.internal.scope_store import ScopeStore
-from blizzard.hub.store.internal.secret_referrers import SecretReferrersStore
-from blizzard.hub.store.internal.secret_store import SecretStore
-from blizzard.hub.store.internal.tenant_settings_store import TenantSettingsStore
-from blizzard.hub.store.internal.tenant_teardown_store import TenantTeardownStore
-from blizzard.hub.store.internal.trace_store import ProjectLabels, TraceStore
-from blizzard.hub.store.internal.transcript_event_store import TranscriptEventStore
-from blizzard.hub.store.internal.urgency_chunks_store import UrgencyChunksStore
-from blizzard.hub.store.internal.urgency_store import UrgencyOrderStore, UrgencyStore
-from blizzard.hub.store.internal.work_item_store import WorkItemStore
-from blizzard.hub.store.internal.work_source_record_store import WorkSourceRecordStore
-from blizzard.hub.store.scoped import ScopedConnections
-from blizzard.hub.store.transactions import HubTransactions
-from blizzard.hub.tenancy import TenantId
-from blizzard.hub.work_sources.source import IWorkSourceRegistry
-from blizzard.runner.auth.tokens import IReadTokenRepository
-from blizzard.runner.environments.provider import WorktreeTarget
-from blizzard.runner.environments.recovery import BindingRecovery, BindingRelease, IReadBindingRecoveryRepository
-from blizzard.runner.environments.repository import IReadEnvironmentRepository, IReadIdentifiedBindings
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.fingerprint import PreambleFingerprint
-from blizzard.runner.harness.health_cache import IReadHarnessHealth
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.harness.observation import ExecutionActivity, ExecutionLiveness, ExecutionObservation
-from blizzard.runner.harness.selftest_result import IReadSelfTestResultRepository
-from blizzard.runner.harness.usage import UsageSample
-from blizzard.runner.harness.workspace_prompts import IReadWorkspacePromptRepository
-from blizzard.runner.host_records.ports import IReadHostRecordRepository
-from blizzard.runner.hosting.ports import IReadHostedRunnerRepository
-from blizzard.runner.hosting.ports import IReadRunnerNames as IReadStoredRunnerNames
-from blizzard.runner.hosting.roster import HostRosterReader, IReadHostRoster
-from blizzard.runner.hub.host_identity import HostIdentity, IReadHostIdentityRepository
-from blizzard.runner.hub.identity import IReadRunnerIdentityRepository, RunnerIdentity
-from blizzard.runner.hub.outbound_buffer import IReadOutboundRepository
-from blizzard.runner.hub.sealed_tokens import IReadHubTokenRepository
-from blizzard.runner.hub.served_projects import IReadServedProjectsRepository, ServedProject
-from blizzard.runner.leases.asks import IReadAskRepository
-from blizzard.runner.leases.chunk_hold import IReadChunkHolds
-from blizzard.runner.leases.elicitation import IReadElicitationRepository
-from blizzard.runner.leases.escalations import IReadEscalationRepository
-from blizzard.runner.leases.execution_observation import IReadExecutionObservationRepository
-from blizzard.runner.leases.git_commit_declaration import IReadGitCommitDeclarationRepository
-from blizzard.runner.leases.liveness import IReadLeaseLivenessRepository
-from blizzard.runner.leases.model import NewLease
-from blizzard.runner.leases.operator_requests import IReadAttachmentRepository, IReadRequeueRepository
-from blizzard.runner.leases.overload import IReadOverloadRepository
-from blizzard.runner.leases.record import (
-    IReadChunkLeaseRepository,
-    IReadClosedLeaseRepository,
-    IReadLeaseRecordRepository,
-)
-from blizzard.runner.leases.resume_intent import IReadLeaseResumeIntentRepository
-from blizzard.runner.leases.session import IReadLeaseSessionRepository
-from blizzard.runner.lifecycle.artifacts import IReadGraphArtifactRepository, PinnedGraphArtifact
-from blizzard.runner.lifecycle.daemon_liveness import IReadDaemonLivenessRepository
-from blizzard.runner.lifecycle.judgement.checks import ExecutedCheck, IReadCheckRepository
-from blizzard.runner.lifecycle.takeover import IReadTakeoverRepository
-from blizzard.runner.settings.ports import IReadHostPassSnapshot, IReadHostSettings, IReadRunnerSettings
-from blizzard.runner.store.errors import RunnerStoreErrorFactory
-from blizzard.runner.store.scoped import RunnerStoreConnections
-from blizzard.runner.store.wiring import build_host_stores, offline_units, runner_store_bundle
-from blizzard.runner.stores import HostReadStores, HostStores, RunnerReadStores, RunnerStores
-from blizzard.runner.throttle.pause import IReadPauseRepository
-from blizzard.runner.throttle.usage_limits import (
-    FloorClear,
-    IReadRunnerUsageLimitRepository,
-    IReadSubscriptionUsageLimitRepository,
-    UsageLimitMark,
-)
-from blizzard.runner.tracing.cursor import LeaseCursorKey
-from blizzard.runner.tracing.repository import IReadLeaseTraceCursor, IReadLeaseTraceFacts, LeaseTraceCheckpoint
-from blizzard.runner.transactions import IRunnerReadUnits
-from blizzard.runner.transcripts.archived_repository import IReadArchivedTranscriptRepository
-from blizzard.runner.transcripts.invocation_boundaries import IReadInvocationBoundaryRepository
-from blizzard.runner.transcripts.ledger import IReadTranscriptLedgerRepository
-from blizzard.runner.transcripts.repository import IReadTranscriptRepository
-from blizzard.runner.transfer.rows import CarriedHostRows, IReadCarriedHostRows, IReadHostIngestRepository
-from blizzard.runner.usage.repository import (
-    IReadCredentialRenewalRepository,
-    IReadExternalUsageRepository,
-    IReadHostLaneRepository,
-    IReadUsageRepository,
-)
 from tests.support.chunk_stores import ChunkStores, resolved_chunk_stores
 from tests.support.declaration_seeds import seed_attachment, seed_git_commit_declaration
 from tests.support.finding_units import seed_fact
@@ -370,6 +50,326 @@ from tests.support.takeover_unit import (
     record_takeover_in_unit,
 )
 from tests.support.trace_hub import FnWorkRefLabels
+from winter_fleet.auth_core import Role
+from winter_fleet.foundation.artifacts import ArtifactKind
+from winter_fleet.foundation.clock import FixedClock, SystemClock
+from winter_fleet.foundation.event_log import EventLogSeverity
+from winter_fleet.foundation.garden_proposals import GardenProposalOrigin
+from winter_fleet.foundation.logging import get_logger
+from winter_fleet.foundation.migration_source import MigrationSource
+from winter_fleet.foundation.run_mode import RunMode
+from winter_fleet.foundation.secrets.factories import secret_cipher
+from winter_fleet.foundation.settings_record.vocabulary import Change
+from winter_fleet.foundation.tokens import TokenHash
+from winter_fleet.hub.api.garden_formats import GardenFormats
+from winter_fleet.hub.auth.auth_state import IReadAuthStateRepository
+from winter_fleet.hub.auth.errors import RepoErrorFactory
+from winter_fleet.hub.auth.facts import AuthFactsService, IReadAuthFactsRepository
+from winter_fleet.hub.auth.hub_admins import HubAdminFact, IReadHubAdminRepository
+from winter_fleet.hub.auth.identities import IReadIdentityRepository
+from winter_fleet.hub.auth.internal.auth_facts_repository import AuthFactsRepository
+from winter_fleet.hub.auth.internal.auth_state_repository import AuthStateRepository
+from winter_fleet.hub.auth.internal.hub_admin_repository import HubAdminRepository
+from winter_fleet.hub.auth.internal.identity_repository import IdentityRepository
+from winter_fleet.hub.auth.internal.membership_repository import MembershipRepository
+from winter_fleet.hub.auth.internal.session_repository import SessionRepository
+from winter_fleet.hub.auth.internal.superuser_bootstrap_repository import SuperuserBootstrapRepository
+from winter_fleet.hub.auth.internal.user_repository import UserRepository
+from winter_fleet.hub.auth.invitations import (
+    Invitation,
+    InvitationOutcome,
+    InvitationOutcomeKind,
+    InvitationToken,
+    IReadInvitationRepository,
+)
+from winter_fleet.hub.auth.memberships import IReadMembershipRepository, MembershipFact
+from winter_fleet.hub.auth.models import AuthStateEntry, Identity, SuperuserBootstrap, User
+from winter_fleet.hub.auth.service import AuthService
+from winter_fleet.hub.auth.sessions import IReadSessionRepository
+from winter_fleet.hub.auth.superuser_bootstrap import IReadSuperuserBootstrapRepository
+from winter_fleet.hub.auth.users import IReadUserRepository
+from winter_fleet.hub.domain.cadence.errands import ErrandKey, errands
+from winter_fleet.hub.domain.cadence.mint import CadenceMint, ErrandPlanning
+from winter_fleet.hub.domain.cadence.model import CadenceShape, ChoreShape
+from winter_fleet.hub.domain.cadence.ports import IReadCadenceCorpus, IReadCadenceRepository, IReadErrandRunsRepository
+from winter_fleet.hub.domain.cadence.services import CadenceAttention, CadenceAuthoring, CadenceLifecycle
+from winter_fleet.hub.domain.chunk.model import (
+    Chunk,
+    CloseEnqueueDecision,
+    DecisionChoice,
+    WorkItemAuthor,
+    WorkRef,
+    WorkRefLabel,
+    decide_close_enqueue,
+)
+from winter_fleet.hub.domain.chunk.ports.artifacts import IReadChunkArtifactsRepository
+from winter_fleet.hub.domain.chunk.ports.decisions import IReadChunkDecisionsRepository
+from winter_fleet.hub.domain.chunk.ports.delivery import IReadChunkDeliveryRepository
+from winter_fleet.hub.domain.chunk.ports.dependencies import DEPENDENCIES_LOCK, IReadChunkDependenciesRepository
+from winter_fleet.hub.domain.chunk.ports.escalations import IReadChunkEscalationsRepository
+from winter_fleet.hub.domain.chunk.ports.events import FeedLens, IReadChunkEventsRepository
+from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
+from winter_fleet.hub.domain.chunk.ports.fence import Claimant, EpochAdmission
+from winter_fleet.hub.domain.chunk.ports.flow_submissions import IReadChunkFlowSubmissions
+from winter_fleet.hub.domain.chunk.ports.lifecycle import IReadChunkLifecycleRepository
+from winter_fleet.hub.domain.chunk.ports.movement import IReadChunkMovementRepository
+from winter_fleet.hub.domain.chunk.ports.questions import IReadChunkQuestionsRepository
+from winter_fleet.hub.domain.chunk.ports.queue import READY_RANKING_LOCK, IReadChunkQueueRepository, QueueList
+from winter_fleet.hub.domain.chunk.ports.record import IReadChunkRecordRepository
+from winter_fleet.hub.domain.chunk.ports.route import IReadChunkRouteRepository
+from winter_fleet.hub.domain.chunk.ports.runner_requeues import IReadChunkRunnerRequeuesRepository
+from winter_fleet.hub.domain.chunk.ports.usage import IReadChunkUsageRepository
+from winter_fleet.hub.domain.chunk.ports.work_refs import IReadChunkWorkRefsRepository, IReadWorkRefsCorpus
+from winter_fleet.hub.domain.config.authoring import ConfigAuthoring
+from winter_fleet.hub.domain.config.carry_over import IReadConfigImports
+from winter_fleet.hub.domain.config.changes import ChangeContext, Door, IReadConfigChanges, RecordKind
+from winter_fleet.hub.domain.config.check_definitions import CheckOwner
+from winter_fleet.hub.domain.config.check_definitions import IReadCheckRepository as IReadNamedChecks
+from winter_fleet.hub.domain.config.credential_naming import CredentialId
+from winter_fleet.hub.domain.config.credentials import (
+    CredentialDraft,
+    CredentialEdit,
+    CredentialSlug,
+    IReadCredentialRepository,
+)
+from winter_fleet.hub.domain.config.forges import (
+    ForgeEdit,
+    ForgeFields,
+    ForgeId,
+    ForgeKindOffers,
+    ForgeSlug,
+    IReadForgeRepository,
+)
+from winter_fleet.hub.domain.config.repositories import (
+    IReadRepositoryRecordRepository,
+    RepositoryEdit,
+    RepositoryFields,
+    RepositoryId,
+    RepositorySlug,
+)
+from winter_fleet.hub.domain.config.revisions import IReadConfigRevisions
+from winter_fleet.hub.domain.config.secrets import ISecretCatalog, SecretName
+from winter_fleet.hub.domain.config.work_sources import (
+    IReadWorkSourceRepository,
+    WorkSourceEdit,
+    WorkSourceFields,
+    WorkSourceId,
+    WorkSourceSlug,
+)
+from winter_fleet.hub.domain.delivery.flows import FlowResource, QueueStanding, Submission
+from winter_fleet.hub.domain.delivery.ports.flows import IReadFlowLinesCorpus, IReadFlows, IReadFlowViews
+from winter_fleet.hub.domain.execution.fleet import FleetService
+from winter_fleet.hub.domain.garden.delivery.materialize import (
+    DeliveryPlan,
+    DeltaMaterialization,
+    IReadGardenDeliveryRepository,
+    NewFindingSet,
+    write_delivery_plan,
+)
+from winter_fleet.hub.domain.garden.findings.model import IReadFindingRepository, IReadFindingSetRepository
+from winter_fleet.hub.domain.garden.findings.trend import IReadGardenTrendRepository
+from winter_fleet.hub.domain.garden.proposals.closure import (
+    GardenProposalClosureService,
+    IReadGardenProposalClosureRepository,
+)
+from winter_fleet.hub.domain.garden.proposals.model import IReadGardenProposalRepository
+from winter_fleet.hub.domain.garden.proposals.resolution import resolve_proposal_findings
+from winter_fleet.hub.domain.garden.review.materialize import (
+    IReadReviewFindingsRepository,
+    NewReviewFinding,
+    NewReviewFindingFact,
+    ReviewFindingsPlan,
+    write_review_plan,
+)
+from winter_fleet.hub.domain.garden.routines import (
+    IReadRoutineRepository,
+    IReadRoutineScopeRepository,
+    RoutineAuthoring,
+    RoutineScopeMembership,
+)
+from winter_fleet.hub.domain.garden.run_context import IReadRunContextRepository, RunContext
+from winter_fleet.hub.domain.garden.runs.history import IReadGardenRunRepository
+from winter_fleet.hub.domain.garden.runs.run import RunService
+from winter_fleet.hub.domain.garden.runs.sweeps import IReadGardenSweepsRepository
+from winter_fleet.hub.domain.garden.scopes import IReadScopeRepository, ScopeLifecycle, ScopeRegistry, ScopeSlug
+from winter_fleet.hub.domain.graph.authoring import DefaultGraphService
+from winter_fleet.hub.domain.graph.lifecycle import GraphLifecycleService
+from winter_fleet.hub.domain.graph.model import (
+    Graph,
+    IReadGraphBodies,
+    IReadGraphRepository,
+    IReadManyGraphs,
+    IReadNodeExecutors,
+)
+from winter_fleet.hub.domain.observability.analytics.derivation import EventDerivationReconciler, IReadDerivationCorpus
+from winter_fleet.hub.domain.observability.analytics.events import IReadTranscriptEvents
+from winter_fleet.hub.domain.observability.analytics.extraction import EXTRACTOR_VERSION
+from winter_fleet.hub.domain.observability.analytics.operational import IReadOperationalAnalytics, OperationalCriteria
+from winter_fleet.hub.domain.observability.analytics.queries import EventQueryCriteria, IReadAnalyticsEventQueries
+from winter_fleet.hub.domain.observability.egress.repository import (
+    EgressCheckpoint,
+    EpochKey,
+    EventsPosition,
+    IReadEgress,
+    IReadEgressEvents,
+    IReadUsageCorpus,
+    UsagePosition,
+)
+from winter_fleet.hub.domain.observability.env_timeline import IReadEnvTimelineFacts
+from winter_fleet.hub.domain.observability.forge_status import IReadAnnotatedSources
+from winter_fleet.hub.domain.observability.hub_events import HubEventLogService, IReadHubEventLog
+from winter_fleet.hub.domain.observability.tracing.cursor import CursorKey
+from winter_fleet.hub.domain.observability.tracing.repository import (
+    IReadProjectLabels,
+    IReadRunnerNames,
+    IReadStepCorpus,
+    IReadTraceStatus,
+    IReadTraceSteps,
+    StepHydration,
+    TraceCheckpoint,
+)
+from winter_fleet.hub.domain.observability.transcripts import IReadTranscriptSegments
+from winter_fleet.hub.domain.operations.queue import GroupService
+from winter_fleet.hub.domain.projects.authoring import ProjectAuthoring
+from winter_fleet.hub.domain.projects.links import IReadProjectLinks
+from winter_fleet.hub.domain.projects.model import IReadProjectRepository, ProjectEdit, ProjectId, ProjectSlug
+from winter_fleet.hub.domain.projects.order import IReadProjectPositions
+from winter_fleet.hub.domain.projects.targets import IReadChunkTargets
+from winter_fleet.hub.domain.runners.enrollment import RunnerEnrollmentService
+from winter_fleet.hub.domain.runners.host import IReadHostRegistry
+from winter_fleet.hub.domain.runners.host_enrollment import HostEnrollmentService
+from winter_fleet.hub.domain.runners.registration import IReadRunnerRegistry
+from winter_fleet.hub.domain.runners.route import Route
+from winter_fleet.hub.domain.tenancy.administration import IReadTenantDirectory, TenantAdministration
+from winter_fleet.hub.domain.tenancy.teardown import IReadTenantTeardowns
+from winter_fleet.hub.domain.urgency.mark import IconShape
+from winter_fleet.hub.domain.urgency.model import Urgency, UrgencyId, UrgencyShape
+from winter_fleet.hub.domain.urgency.ports import (
+    IReadTenantSettings,
+    IReadUrgencyChunks,
+    IReadUrgencyOrder,
+    IReadUrgencyRepository,
+)
+from winter_fleet.hub.domain.urgency.services import TenantSettingsService
+from winter_fleet.hub.domain.work_items.closure import IReadCloseIntentCorpus
+from winter_fleet.hub.domain.work_items.ports import IReadWorkItemRepository
+from winter_fleet.hub.graphs import PACKAGED as PACKAGED_GRAPHS
+from winter_fleet.hub.open_tenants import IReadOpenTenants, OpenTenants
+from winter_fleet.hub.secrets import hub_key_provider
+from winter_fleet.hub.settings.model import IReadHubSettings, IReadHubSettingsAdmin
+from winter_fleet.hub.store import schema as s
+from winter_fleet.hub.store.internal.chunk_rows import MARKER_PREFIX
+from winter_fleet.hub.store.internal.chunk_targets_store import ChunkTargetsStore
+from winter_fleet.hub.store.internal.config_apply_store import ConfigApplyStore
+from winter_fleet.hub.store.internal.config_import_store import ConfigImportStore
+from winter_fleet.hub.store.internal.config_revisions_store import ConfigRevisionsStore
+from winter_fleet.hub.store.internal.credential_record_store import CredentialRecordStore
+from winter_fleet.hub.store.internal.credential_referrers import CredentialReferrersStore
+from winter_fleet.hub.store.internal.egress_store import EgressStore
+from winter_fleet.hub.store.internal.env_timeline_store import EnvTimelineStore
+from winter_fleet.hub.store.internal.errand_runs_store import ErrandRunsStore
+from winter_fleet.hub.store.internal.finding_store import FindingSetStore, FindingStore
+from winter_fleet.hub.store.internal.flow_store import FlowStore
+from winter_fleet.hub.store.internal.forge_annotation_store import ForgeAnnotationStore
+from winter_fleet.hub.store.internal.forge_record_store import ForgeRecordStore
+from winter_fleet.hub.store.internal.forge_referrers import ForgeReferrersStore
+from winter_fleet.hub.store.internal.garden_delivery_store import GardenDeliveryStore
+from winter_fleet.hub.store.internal.garden_proposal_store import GardenProposalStore
+from winter_fleet.hub.store.internal.garden_run_store import GardenRunStore
+from winter_fleet.hub.store.internal.garden_sweeps_store import GardenSweepsStore
+from winter_fleet.hub.store.internal.garden_trend_store import GardenTrendStore
+from winter_fleet.hub.store.internal.hub_event_log_store import HubEventLogStore
+from winter_fleet.hub.store.internal.hub_scoped_credentials import CredentialReads
+from winter_fleet.hub.store.internal.hub_scoped_invitations import InvitationReads
+from winter_fleet.hub.store.internal.hub_scoped_reads import HubScopedReads
+from winter_fleet.hub.store.internal.hub_settings_store import HubSettingsStore
+from winter_fleet.hub.store.internal.invitation_store import InvitationStore
+from winter_fleet.hub.store.internal.project_position_store import ProjectPositionStore
+from winter_fleet.hub.store.internal.repository_record_store import RepositoryRecordStore
+from winter_fleet.hub.store.internal.review_findings_store import ReviewFindingsStore
+from winter_fleet.hub.store.internal.scope_store import ScopeStore
+from winter_fleet.hub.store.internal.secret_referrers import SecretReferrersStore
+from winter_fleet.hub.store.internal.secret_store import SecretStore
+from winter_fleet.hub.store.internal.tenant_settings_store import TenantSettingsStore
+from winter_fleet.hub.store.internal.tenant_teardown_store import TenantTeardownStore
+from winter_fleet.hub.store.internal.trace_store import ProjectLabels, TraceStore
+from winter_fleet.hub.store.internal.transcript_event_store import TranscriptEventStore
+from winter_fleet.hub.store.internal.urgency_chunks_store import UrgencyChunksStore
+from winter_fleet.hub.store.internal.urgency_store import UrgencyOrderStore, UrgencyStore
+from winter_fleet.hub.store.internal.work_item_store import WorkItemStore
+from winter_fleet.hub.store.internal.work_source_record_store import WorkSourceRecordStore
+from winter_fleet.hub.store.scoped import ScopedConnections
+from winter_fleet.hub.store.transactions import HubTransactions
+from winter_fleet.hub.tenancy import TenantId
+from winter_fleet.hub.work_sources.source import IWorkSourceRegistry
+from winter_fleet.runner.auth.tokens import IReadTokenRepository
+from winter_fleet.runner.environments.provider import WorktreeTarget
+from winter_fleet.runner.environments.recovery import BindingRecovery, BindingRelease, IReadBindingRecoveryRepository
+from winter_fleet.runner.environments.repository import IReadEnvironmentRepository, IReadIdentifiedBindings
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.fingerprint import PreambleFingerprint
+from winter_fleet.runner.harness.health_cache import IReadHarnessHealth
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.harness.observation import ExecutionActivity, ExecutionLiveness, ExecutionObservation
+from winter_fleet.runner.harness.selftest_result import IReadSelfTestResultRepository
+from winter_fleet.runner.harness.usage import UsageSample
+from winter_fleet.runner.harness.workspace_prompts import IReadWorkspacePromptRepository
+from winter_fleet.runner.host_records.ports import IReadHostRecordRepository
+from winter_fleet.runner.hosting.ports import IReadHostedRunnerRepository
+from winter_fleet.runner.hosting.ports import IReadRunnerNames as IReadStoredRunnerNames
+from winter_fleet.runner.hosting.roster import HostRosterReader, IReadHostRoster
+from winter_fleet.runner.hub.host_identity import HostIdentity, IReadHostIdentityRepository
+from winter_fleet.runner.hub.identity import IReadRunnerIdentityRepository, RunnerIdentity
+from winter_fleet.runner.hub.outbound_buffer import IReadOutboundRepository
+from winter_fleet.runner.hub.sealed_tokens import IReadHubTokenRepository
+from winter_fleet.runner.hub.served_projects import IReadServedProjectsRepository, ServedProject
+from winter_fleet.runner.leases.asks import IReadAskRepository
+from winter_fleet.runner.leases.chunk_hold import IReadChunkHolds
+from winter_fleet.runner.leases.elicitation import IReadElicitationRepository
+from winter_fleet.runner.leases.escalations import IReadEscalationRepository
+from winter_fleet.runner.leases.execution_observation import IReadExecutionObservationRepository
+from winter_fleet.runner.leases.git_commit_declaration import IReadGitCommitDeclarationRepository
+from winter_fleet.runner.leases.liveness import IReadLeaseLivenessRepository
+from winter_fleet.runner.leases.model import NewLease
+from winter_fleet.runner.leases.operator_requests import IReadAttachmentRepository, IReadRequeueRepository
+from winter_fleet.runner.leases.overload import IReadOverloadRepository
+from winter_fleet.runner.leases.record import (
+    IReadChunkLeaseRepository,
+    IReadClosedLeaseRepository,
+    IReadLeaseRecordRepository,
+)
+from winter_fleet.runner.leases.resume_intent import IReadLeaseResumeIntentRepository
+from winter_fleet.runner.leases.session import IReadLeaseSessionRepository
+from winter_fleet.runner.lifecycle.artifacts import IReadGraphArtifactRepository, PinnedGraphArtifact
+from winter_fleet.runner.lifecycle.daemon_liveness import IReadDaemonLivenessRepository
+from winter_fleet.runner.lifecycle.judgement.checks import ExecutedCheck, IReadCheckRepository
+from winter_fleet.runner.lifecycle.takeover import IReadTakeoverRepository
+from winter_fleet.runner.settings.ports import IReadHostPassSnapshot, IReadHostSettings, IReadRunnerSettings
+from winter_fleet.runner.store.errors import RunnerStoreErrorFactory
+from winter_fleet.runner.store.scoped import RunnerStoreConnections
+from winter_fleet.runner.store.wiring import build_host_stores, offline_units, runner_store_bundle
+from winter_fleet.runner.stores import HostReadStores, HostStores, RunnerReadStores, RunnerStores
+from winter_fleet.runner.throttle.pause import IReadPauseRepository
+from winter_fleet.runner.throttle.usage_limits import (
+    FloorClear,
+    IReadRunnerUsageLimitRepository,
+    IReadSubscriptionUsageLimitRepository,
+    UsageLimitMark,
+)
+from winter_fleet.runner.tracing.cursor import LeaseCursorKey
+from winter_fleet.runner.tracing.repository import IReadLeaseTraceCursor, IReadLeaseTraceFacts, LeaseTraceCheckpoint
+from winter_fleet.runner.transactions import IRunnerReadUnits
+from winter_fleet.runner.transcripts.archived_repository import IReadArchivedTranscriptRepository
+from winter_fleet.runner.transcripts.invocation_boundaries import IReadInvocationBoundaryRepository
+from winter_fleet.runner.transcripts.ledger import IReadTranscriptLedgerRepository
+from winter_fleet.runner.transcripts.repository import IReadTranscriptRepository
+from winter_fleet.runner.transfer.rows import CarriedHostRows, IReadCarriedHostRows, IReadHostIngestRepository
+from winter_fleet.runner.usage.repository import (
+    IReadCredentialRenewalRepository,
+    IReadExternalUsageRepository,
+    IReadHostLaneRepository,
+    IReadUsageRepository,
+)
 
 _BASE = datetime(2026, 9, 14, 12, 0, 0, tzinfo=UTC)
 
@@ -435,7 +435,7 @@ def _usage_limit_mark(lease_id: str, generation: int, at: datetime) -> UsageLimi
 def build_runner_world(engine: Engine, runner_id: str = RUNNER_ID) -> RunnerWorld:
     """Seed a migrated-to-head runner store through its own write Protocols, so every
     read method in :data:`RUNNER_CENSUS` reaches real, non-empty behavior — the store
-    bundle comes from :func:`~blizzard.runner.store.wiring.runner_store_bundle`, the production
+    bundle comes from :func:`~winter_fleet.runner.store.wiring.runner_store_bundle`, the production
     wiring, never a hand-rolled adapter or ``tests/support/runner_fakes.py``'s flat fake."""
     connections = RunnerStoreConnections(engine, RunnerStoreErrorFactory(get_logger("test")), runner_id)
     stores = runner_store_bundle(connections, SystemClock())
@@ -1308,8 +1308,8 @@ RUNNER_CENSUS: dict[tuple[type, str], RunnerRecipe] = {
 
 #: Runner ``IRead*`` methods with no SQL behind them at all, each reasoned below.
 _HARNESS_HEALTH_EXEMPTION = (
-    "blizzard.runner.harness.health_cache.HarnessHealthCache implements this over an in-memory "
-    "per-harness result table — no SQL, and not part of blizzard.runner.store.wiring.runner_store_bundle's "
+    "winter_fleet.runner.harness.health_cache.HarnessHealthCache implements this over an in-memory "
+    "per-harness result table — no SQL, and not part of winter_fleet.runner.store.wiring.runner_store_bundle's "
     "bundle."
 )
 
@@ -1318,16 +1318,16 @@ RUNNER_EXEMPTIONS: dict[tuple[type, str], str] = {
     (IReadHarnessHealth, "displayed_version"): _HARNESS_HEALTH_EXEMPTION,
     (IReadHarnessHealth, "admitted_range"): _HARNESS_HEALTH_EXEMPTION,
     (IReadArchivedTranscriptRepository, "read_turns"): (
-        "blizzard.runner.transcripts.internal.http_archived_transcript_repository."
+        "winter_fleet.runner.transcripts.internal.http_archived_transcript_repository."
         "HttpArchivedTranscriptRepository implements this over httpx2 against the hub's "
-        "HTTP API — no SQL, and not part of blizzard.runner.store.wiring.runner_store_bundle's "
+        "HTTP API — no SQL, and not part of winter_fleet.runner.store.wiring.runner_store_bundle's "
         "bundle."
     ),
     (IReadTranscriptRepository, "read_turns"): (
-        "blizzard.runner.transcripts.internal.projected_transcript_repository."
+        "winter_fleet.runner.transcripts.internal.projected_transcript_repository."
         "ProjectedTranscriptRepository implements this over IHarnessTranscriptSource, a "
         "filesystem read of the harness's own session directory — no SQL, and not part of "
-        "blizzard.runner.store.wiring.runner_store_bundle's bundle."
+        "winter_fleet.runner.store.wiring.runner_store_bundle's bundle."
     ),
 }
 

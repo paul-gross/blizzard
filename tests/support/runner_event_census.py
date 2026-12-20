@@ -1,7 +1,7 @@
 """The write-protocol census — every write-only member
-:class:`~blizzard.runner.stores.IWriteRunnerStore` requires, whether declared on
+:class:`~winter_fleet.runner.stores.IWriteRunnerStore` requires, whether declared on
 its own class body or on a concept Protocol it inherits (e.g.
-:class:`~blizzard.runner.leases.record.IWriteLeaseRecordRepository`), mapped to
+:class:`~winter_fleet.runner.leases.record.IWriteLeaseRecordRepository`), mapped to
 either the event kind its mutation publishes (:class:`Published`) or a stated reason it
 publishes nothing (:class:`Silent`). Exhaustiveness is carried by
 ``tests/unit/runner/test_write_protocol_census.py``, this module's only reader — which is also
@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from blizzard.foundation.runner_event_types import RunnerEventType
+from winter_fleet.foundation.runner_event_types import RunnerEventType
 
 
 @dataclass(frozen=True)
@@ -200,7 +200,7 @@ WRITE_PROTOCOL_CENSUS: dict[str, Disposition] = {
     ),
     "record_local_pause": Published(
         RunnerEventType.FACT_CHANGED,
-        "PauseService.set_local_pause and PauseService.engage (src/blizzard/runner/throttle/pause.py), announced "
+        "PauseService.set_local_pause and PauseService.engage (src/winter_fleet/runner/throttle/pause.py), announced "
         "after the unit commits — kind is the write's own report_kind (runner.locally_paused/resumed), for the "
         "fact-log row the write buffers.",
     ),

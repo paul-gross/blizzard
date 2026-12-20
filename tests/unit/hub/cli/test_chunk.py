@@ -11,15 +11,15 @@ import httpx2
 import pytest
 from click.testing import CliRunner
 
-from blizzard.hub.cli import hub as hub_group
-from blizzard.wire.chunk import (
+from tests.support.worker_http import bind_stubs
+from winter_fleet.hub.cli import hub as hub_group
+from winter_fleet.wire.chunk import (
     DEPENDENCY_WOULD_CLOSE_CYCLE,
     DEPENDENT_NOT_EDITABLE,
     NO_STANDING_DEPENDENCY,
     PREREQUISITE_EPHEMERAL,
     ChunkDetail,
 )
-from tests.support.worker_http import bind_stubs
 
 
 class _FakeResponse:
@@ -1002,7 +1002,7 @@ def test_set_urgency_sends_it_alone_and_echoes_the_slug_the_hub_resolved() -> No
 
 
 def test_a_bare_chunk_detail_falls_back_to_graph_id_and_dashes() -> None:
-    from blizzard.hub.cli.chunk import ChunkDetailLines
+    from winter_fleet.hub.cli.chunk import ChunkDetailLines
 
     body = {"chunk_id": "ch_1", "status": "ready", "graph_id": "gr_1", "current_node_id": None, "latest_epoch": None}
 
@@ -1017,7 +1017,7 @@ def test_a_bare_chunk_detail_falls_back_to_graph_id_and_dashes() -> None:
 
 
 def test_a_full_chunk_detail_renders_every_line_in_order() -> None:
-    from blizzard.hub.cli.chunk import ChunkDetailLines
+    from winter_fleet.hub.cli.chunk import ChunkDetailLines
 
     body = {
         "chunk_id": "ch_1",
@@ -1061,7 +1061,7 @@ def test_a_full_chunk_detail_renders_every_line_in_order() -> None:
 
 
 def test_a_route_on_a_terminal_chunk_is_not_rendered_and_a_route_without_environments_counts_zero() -> None:
-    from blizzard.hub.cli.chunk import ChunkDetailLines
+    from winter_fleet.hub.cli.chunk import ChunkDetailLines
 
     route = {"runner_id": "rn_1", "workspace_id": "ws_1"}
     bare = {"chunk_id": "ch_1", "graph_id": "gr_1", "current_node_id": None, "latest_epoch": None, "route": route}
@@ -1073,7 +1073,7 @@ def test_a_route_on_a_terminal_chunk_is_not_rendered_and_a_route_without_environ
 
 
 def test_a_chunk_detail_names_its_flow_places() -> None:
-    from blizzard.hub.cli.chunk import ChunkDetailLines
+    from winter_fleet.hub.cli.chunk import ChunkDetailLines
 
     place = {
         "flow_id": "fl_1",

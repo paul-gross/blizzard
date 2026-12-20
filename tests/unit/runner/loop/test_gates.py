@@ -11,18 +11,6 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.foundation.chunk_status import ChunkStatus
-from blizzard.foundation.node_steps import ApplyOutcome
-from blizzard.runner.harness.adapter import WorkerHandle
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.hub.client import QueueEntry
-from blizzard.runner.leases.model import NewLease
-from blizzard.runner.lifecycle.judgement.check_runner import CheckOutcome
-from blizzard.runner.loop.context import LoopConfig
-from blizzard.runner.loop.steps import Advance, Fill, Pull
-from blizzard.runner.node_steps.chunk_state import ChunkGate, ChunkState
-from blizzard.runner.node_steps.submissions import ApplyReply
 from tests.support.declaration_seeds import seed_git_commit_declaration
 from tests.support.runner_fakes import (
     FIXTURE_RUNNER_ID,
@@ -39,6 +27,18 @@ from tests.support.runner_fakes import (
     make_store,
 )
 from tests.support.runner_mint import new_mint
+from winter_fleet.foundation.chunk_status import ChunkStatus
+from winter_fleet.foundation.node_steps import ApplyOutcome
+from winter_fleet.runner.harness.adapter import WorkerHandle
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.hub.client import QueueEntry
+from winter_fleet.runner.leases.model import NewLease
+from winter_fleet.runner.lifecycle.judgement.check_runner import CheckOutcome
+from winter_fleet.runner.loop.context import LoopConfig
+from winter_fleet.runner.loop.steps import Advance, Fill, Pull
+from winter_fleet.runner.node_steps.chunk_state import ChunkGate, ChunkState
+from winter_fleet.runner.node_steps.submissions import ApplyReply
 
 _NOW = datetime(2026, 7, 13, 12, 0, 0, tzinfo=UTC)
 _HANDLE = WorkerHandle(session_id="sess-a", pid=100, process_start_time="start-100", pgid=100)

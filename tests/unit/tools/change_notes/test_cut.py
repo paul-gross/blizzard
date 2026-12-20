@@ -1,4 +1,4 @@
-"""blizzard:unit-test for ``blizzard-change-notes cut`` — fixture trees built under ``tmp_path``."""
+"""blizzard:unit-test for ``winter-fleet-change-notes cut`` — fixture trees built under ``tmp_path``."""
 
 from __future__ import annotations
 
@@ -8,12 +8,12 @@ from pathlib import Path
 import pytest
 from click.testing import CliRunner
 
-from blizzard.tools.change_notes.cli import main
-from blizzard.tools.change_notes.contract import Note
-from blizzard.tools.change_notes.schedule import latest_released_schedule, line_order, release_line
-from blizzard.tools.change_notes.upgrade_doc import UpgradeDocError, move_boundaries
-from blizzard.tools.change_notes.validate import validate
 from tests.support.compat_stub import entry, stub_compat
+from winter_fleet.tools.change_notes.cli import main
+from winter_fleet.tools.change_notes.contract import Note
+from winter_fleet.tools.change_notes.schedule import latest_released_schedule, line_order, release_line
+from winter_fleet.tools.change_notes.upgrade_doc import UpgradeDocError, move_boundaries
+from winter_fleet.tools.change_notes.validate import validate
 
 _DOC = """# Upgrading
 
@@ -114,7 +114,7 @@ def test_a_cut_with_nothing_to_move_succeeds_and_says_so(tmp_path: Path, monkeyp
 
 def test_cut_holds_off_flag_then_moves_note_and_guide_when_on(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     root = _tree(tmp_path, {"unreleased/alpha.md": _BREAKING.replace("breaking: true", "breaking: true\nflag: staged")})
-    registry = root / "src/blizzard/foundation/flags/registry.toml"
+    registry = root / "src/winter_fleet/foundation/flags/registry.toml"
     registry.parent.mkdir(parents=True)
     registry.write_text('[flag.staged]\ndefault = "off"\nsummary = "Staged capability"\n')
     before = (root / "docs/upgrade.md").read_text()
@@ -140,7 +140,7 @@ def test_cut_refuses_to_move_a_held_nested_guide_with_its_parent(
         "breaking: true", "breaking: true\nflag: staged"
     )
     root = _tree(tmp_path, {"unreleased/outer.md": _BREAKING, "unreleased/inner.md": held}, doc)
-    registry = root / "src/blizzard/foundation/flags/registry.toml"
+    registry = root / "src/winter_fleet/foundation/flags/registry.toml"
     registry.parent.mkdir(parents=True)
     registry.write_text('[flag.staged]\ndefault = "off"\nsummary = "Staged capability"\n')
     before = _snapshot(root)
@@ -496,7 +496,7 @@ def test_held_note_cannot_satisfy_an_opening_promise(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, pending: str
 ) -> None:
     root = _tree(tmp_path, {"1.9.0/old.md": _scheduled("deprecated", "2"), "unreleased/pending.md": pending})
-    registry = root / "src/blizzard/foundation/flags/registry.toml"
+    registry = root / "src/winter_fleet/foundation/flags/registry.toml"
     registry.parent.mkdir(parents=True)
     registry.write_text('[flag.staged]\ndefault = "off"\nsummary = "Staged capability"\n')
     before = _snapshot(root)

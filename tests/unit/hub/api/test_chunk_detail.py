@@ -5,18 +5,18 @@ from __future__ import annotations
 from dataclasses import replace
 from datetime import timedelta
 
-from blizzard.foundation.chunk_status import ChunkStatus
-from blizzard.foundation.node_steps import Executor
-from blizzard.hub.api.chunk_detail import ChunkDetailInputs, render_chunk_detail
-from blizzard.hub.config import NodeDefaultsConfig
-from blizzard.hub.domain.artifact.model import GitCommitArtifact, Provenance, StoredArtifact
-from blizzard.hub.domain.chunk.delivery_read import DeliveryRead
-from blizzard.hub.domain.chunk.model import Chunk, ChunkFacts, TransitionFact, WorkRef
-from blizzard.hub.domain.chunk.ports.runner_requeues import RunnerRequeueNote
-from blizzard.hub.domain.graph.model import GraphSummary
-from blizzard.hub.domain.runners.route import Route
-from blizzard.wire.chunk import ChunkNeighborhoodView, ChunkNeighborView, RunnerRequeueView, WorkRefView
 from tests.support.repo_configs import AT, PROJECT, config, forge, link, repository
+from winter_fleet.foundation.chunk_status import ChunkStatus
+from winter_fleet.foundation.node_steps import Executor
+from winter_fleet.hub.api.chunk_detail import ChunkDetailInputs, render_chunk_detail
+from winter_fleet.hub.config import NodeDefaultsConfig
+from winter_fleet.hub.domain.artifact.model import GitCommitArtifact, Provenance, StoredArtifact
+from winter_fleet.hub.domain.chunk.delivery_read import DeliveryRead
+from winter_fleet.hub.domain.chunk.model import Chunk, ChunkFacts, TransitionFact, WorkRef
+from winter_fleet.hub.domain.chunk.ports.runner_requeues import RunnerRequeueNote
+from winter_fleet.hub.domain.graph.model import GraphSummary
+from winter_fleet.hub.domain.runners.route import Route
+from winter_fleet.wire.chunk import ChunkNeighborhoodView, ChunkNeighborView, RunnerRequeueView, WorkRefView
 
 _WIDGET = repository("widget")
 _POINTER = WorkRef("default", "7")

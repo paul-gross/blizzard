@@ -13,9 +13,12 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.runner.environments.internal.subprocess_worktree_git import WORKTREE_GIT_TIMEOUT, SubprocessWorktreeGit
-from blizzard.runner.environments.worktree import IWorktreeGit
 from tests.support.child_launch import env_git
+from winter_fleet.runner.environments.internal.subprocess_worktree_git import (
+    WORKTREE_GIT_TIMEOUT,
+    SubprocessWorktreeGit,
+)
+from winter_fleet.runner.environments.worktree import IWorktreeGit
 
 
 def _adapter() -> SubprocessWorktreeGit:

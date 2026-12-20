@@ -8,23 +8,23 @@ from pathlib import Path
 
 from sqlalchemy import Engine
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.leases.activity import (
+from tests.support.liveness_cutoffs import HUNG_AFTER
+from tests.support.runner_fakes import FakeProbe, SqlAlchemyRunnerStore, make_store, runner_store_errors
+from tests.support.runner_mint import new_mint
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.leases.activity import (
     RECENT_LEASE_LIMIT,
     ClosedLeaseActivity,
     LeaseActivity,
     LocalLeaseService,
 )
-from blizzard.runner.leases.model import NewLease
-from blizzard.runner.store.errors import RunnerStoreErrorFactory
-from blizzard.runner.store.schema import metadata as runner_metadata
-from blizzard.runner.transactions import RunnerReadTransaction
-from tests.support.liveness_cutoffs import HUNG_AFTER
-from tests.support.runner_fakes import FakeProbe, SqlAlchemyRunnerStore, make_store, runner_store_errors
-from tests.support.runner_mint import new_mint
+from winter_fleet.runner.leases.model import NewLease
+from winter_fleet.runner.store.errors import RunnerStoreErrorFactory
+from winter_fleet.runner.store.schema import metadata as runner_metadata
+from winter_fleet.runner.transactions import RunnerReadTransaction
 
 _NOW = datetime(2026, 7, 16, 12, 0, 0, tzinfo=UTC)
 

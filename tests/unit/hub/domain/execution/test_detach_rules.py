@@ -6,8 +6,8 @@ from datetime import UTC, datetime
 
 import pytest
 
-from blizzard.foundation.chunk_status import ChunkStatus
-from blizzard.hub.domain.execution.detach import (
+from winter_fleet.foundation.chunk_status import ChunkStatus
+from winter_fleet.hub.domain.execution.detach import (
     DETACHABLE,
     NotRouted,
     held_routes,
@@ -15,7 +15,7 @@ from blizzard.hub.domain.execution.detach import (
     refuse_detach,
     releasable_by,
 )
-from blizzard.hub.domain.runners.route import Route
+from winter_fleet.hub.domain.runners.route import Route
 
 _T0 = datetime(2026, 1, 1, tzinfo=UTC)
 

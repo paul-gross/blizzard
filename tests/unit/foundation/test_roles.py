@@ -6,7 +6,7 @@ from typing import Any, NamedTuple
 
 import pytest
 
-from blizzard.foundation.roles import ROLE_ATTRIBUTE, adapter_model, collaborator, domain_model, dto
+from winter_fleet.foundation.roles import ROLE_ATTRIBUTE, adapter_model, collaborator, domain_model, dto
 
 _MARKERS: list[tuple[Callable[[type[Any]], type[Any]], str]] = [
     (domain_model, "domain_model"),

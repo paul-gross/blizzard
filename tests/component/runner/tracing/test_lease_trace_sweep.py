@@ -12,22 +12,22 @@ from typing import Any
 
 import pytest
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.fact_kinds import EVENT_RECORDED
-from blizzard.foundation.lane_retry import BACKOFF_CAP
-from blizzard.foundation.trace_export.config import TracingConfig
-from blizzard.foundation.trace_export.settings import TracingSettings
-from blizzard.foundation.trace_ids import DerivedContext, RunnerSpanRole, StepKey
-from blizzard.foundation.trace_spans import FinishedSpan
-from blizzard.runner.hub.identity import RunnerIdentityHolder
-from blizzard.runner.tracing.bounded_export import BoundedTraceExporter
-from blizzard.runner.tracing.cursor import LeaseCursorKey
-from blizzard.runner.tracing.repository import LeaseTraceCheckpoint
-from blizzard.runner.tracing.sweep import LeaseTraceSweep, announce_rejected_tracing
 from tests.support import runner_trace_fixtures as fx
 from tests.support.runner_fakes import SqlAlchemyRunnerStore, make_store
 from tests.support.runner_trace_leases import closed_lease
 from tests.support.scaffolding import InMemoryTraceExporter
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.fact_kinds import EVENT_RECORDED
+from winter_fleet.foundation.lane_retry import BACKOFF_CAP
+from winter_fleet.foundation.trace_export.config import TracingConfig
+from winter_fleet.foundation.trace_export.settings import TracingSettings
+from winter_fleet.foundation.trace_ids import DerivedContext, RunnerSpanRole, StepKey
+from winter_fleet.foundation.trace_spans import FinishedSpan
+from winter_fleet.runner.hub.identity import RunnerIdentityHolder
+from winter_fleet.runner.tracing.bounded_export import BoundedTraceExporter
+from winter_fleet.runner.tracing.cursor import LeaseCursorKey
+from winter_fleet.runner.tracing.repository import LeaseTraceCheckpoint
+from winter_fleet.runner.tracing.sweep import LeaseTraceSweep, announce_rejected_tracing
 
 _SETTLED = TracingConfig(settle_seconds=0, sweep_seconds=60, max_lag_seconds=3600)
 

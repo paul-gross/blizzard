@@ -3,11 +3,11 @@
 import pytest
 from pydantic import BaseModel, TypeAdapter
 
-from blizzard.foundation.repository_history import RepositoryHistory
-from blizzard.foundation.unrecognized import Unrecognized
-from blizzard.wire.chunk import ChunkRepositoryTargetView
-from blizzard.wire.queue import RepositoryTarget
-from blizzard.wire.repository import RepositorySummary
+from winter_fleet.foundation.repository_history import RepositoryHistory
+from winter_fleet.foundation.unrecognized import Unrecognized
+from winter_fleet.wire.chunk import ChunkRepositoryTargetView
+from winter_fleet.wire.queue import RepositoryTarget
+from winter_fleet.wire.repository import RepositorySummary
 
 
 @pytest.mark.parametrize("model", [ChunkRepositoryTargetView, RepositoryTarget, RepositorySummary])

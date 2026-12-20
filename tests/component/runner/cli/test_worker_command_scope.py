@@ -15,26 +15,26 @@ import httpx2
 import pytest
 from click.testing import CliRunner
 
-from blizzard.foundation.clock import IMonotonicClock
-from blizzard.foundation.registry.interface import Lifetime, Registry, port
-from blizzard.runner.cli import runner
-from blizzard.runner.cli.children import RunnerCliCollaborators
-from blizzard.runner.cli.container_command import ContainerWorkerCommand
-from blizzard.runner.cli.opencode_drive import DriveCommand
-from blizzard.runner.cli.worker_call import WorkerCall, WorkerPolicy, WorkerSession
-from blizzard.runner.harness.autonomy import Autonomy
-from blizzard.runner.harness.opencode.compatibility.loopback import LoopbackRequest, LoopbackResponse
-from blizzard.runner.harness.opencode_v2.request import DriveKind, DriveRequest, write_request
-from blizzard.runner.harness.opencode_v2.transport import (
+from tests.support.worker_http import bind_stubs, bind_transport
+from winter_fleet.foundation.clock import IMonotonicClock
+from winter_fleet.foundation.registry.interface import Lifetime, Registry, port
+from winter_fleet.runner.cli import runner
+from winter_fleet.runner.cli.children import RunnerCliCollaborators
+from winter_fleet.runner.cli.container_command import ContainerWorkerCommand
+from winter_fleet.runner.cli.opencode_drive import DriveCommand
+from winter_fleet.runner.cli.worker_call import WorkerCall, WorkerPolicy, WorkerSession
+from winter_fleet.runner.harness.autonomy import Autonomy
+from winter_fleet.runner.harness.opencode.compatibility.loopback import LoopbackRequest, LoopbackResponse
+from winter_fleet.runner.harness.opencode_v2.request import DriveKind, DriveRequest, write_request
+from winter_fleet.runner.harness.opencode_v2.transport import (
     IServiceTransport,
     ServiceRequest,
     ServiceResponse,
     ServiceUnreachableError,
 )
-from blizzard.runner.process.child_env import ChildEnv
-from blizzard.runner.process.child_processes import ChildRun
-from blizzard.runner.process.internal.subprocess_child_processes import SubprocessChildProcesses
-from tests.support.worker_http import bind_stubs, bind_transport
+from winter_fleet.runner.process.child_env import ChildEnv
+from winter_fleet.runner.process.child_processes import ChildRun
+from winter_fleet.runner.process.internal.subprocess_child_processes import SubprocessChildProcesses
 
 _ENV = {
     "BLIZZARD_RUNNER_URL": "http://runner.test",
@@ -131,7 +131,7 @@ class _RefusingService(_Service):
 
 
 def test_default_observer_detects_service_provider_and_constructor() -> None:
-    from blizzard.runner.harness.opencode_v2.transport_wiring import service_transport
+    from winter_fleet.runner.harness.opencode_v2.transport_wiring import service_transport
 
     with _observe_production_defaults() as calls:
         service_transport()

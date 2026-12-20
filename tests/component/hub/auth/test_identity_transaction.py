@@ -16,23 +16,23 @@ import sqlalchemy as sa
 import structlog
 from sqlalchemy import event
 
-from blizzard.auth_core import Role
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.hub.auth.errors import RepoErrorFactory
-from blizzard.hub.auth.hub_admins import SET_BY_BOOTSTRAP, HubAdminFact
-from blizzard.hub.auth.identity_transaction import IdentityWrites
-from blizzard.hub.auth.internal.identity_transaction import (
+from tests.support.scaffolding import default_tenant, hub_level_connections, hub_migration_prototype, seed_invitation
+from winter_fleet.auth_core import Role
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.hub.auth.errors import RepoErrorFactory
+from winter_fleet.hub.auth.hub_admins import SET_BY_BOOTSTRAP, HubAdminFact
+from winter_fleet.hub.auth.identity_transaction import IdentityWrites
+from winter_fleet.hub.auth.internal.identity_transaction import (
     IdentityTransactions,
 )
-from blizzard.hub.auth.internal.membership_repository import MembershipRepository
-from blizzard.hub.auth.memberships import MembershipFact
-from blizzard.hub.auth.models import AuthFact, Identity, Session, SuperuserBootstrap, User
-from blizzard.hub.store import schema as s
-from blizzard.hub.store.errors import HubStoreErrorFactory
-from blizzard.hub.store.locking import HubLockMissing
-from blizzard.hub.store.scoped import statements_of
-from blizzard.hub.tenancy import StoreScope, TenantId, UnknownTenant
-from tests.support.scaffolding import default_tenant, hub_level_connections, hub_migration_prototype, seed_invitation
+from winter_fleet.hub.auth.internal.membership_repository import MembershipRepository
+from winter_fleet.hub.auth.memberships import MembershipFact
+from winter_fleet.hub.auth.models import AuthFact, Identity, Session, SuperuserBootstrap, User
+from winter_fleet.hub.store import schema as s
+from winter_fleet.hub.store.errors import HubStoreErrorFactory
+from winter_fleet.hub.store.locking import HubLockMissing
+from winter_fleet.hub.store.scoped import statements_of
+from winter_fleet.hub.tenancy import StoreScope, TenantId, UnknownTenant
 
 _T0 = datetime(2026, 1, 1, tzinfo=UTC)
 _WRITTEN = (

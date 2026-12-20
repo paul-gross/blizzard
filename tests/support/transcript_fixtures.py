@@ -3,7 +3,7 @@
 Mints individual record lines shaped like a real Claude Code session, reusable across
 the parser/normalizer and repository/source tests. These fixtures hand-author shapes
 the mock deliberately never mints; why is stated once, in
-``blizzard-mock/src/blizzard_mock/harness/README.md`` ("Conversation transcripts")."""
+``blizzard-mock/src/winter_fleet_mock/harness/README.md`` ("Conversation transcripts")."""
 
 from __future__ import annotations
 

@@ -13,10 +13,10 @@ import httpx2
 import pytest
 from pydantic import BaseModel, TypeAdapter
 
-from blizzard.cli.collaborators import Response
-from blizzard.cli.operator_trace import UNTRACED
-from blizzard.hub.cli.context import TENANT_HEADER, CliContext
 from tests.support.worker_http import Bound, bind_stubs
+from winter_fleet.cli.collaborators import Response
+from winter_fleet.cli.operator_trace import UNTRACED
+from winter_fleet.hub.cli.context import TENANT_HEADER, CliContext
 
 
 class _FakeSessionReader:
@@ -267,7 +267,7 @@ def test_a_verbs_own_409_is_left_to_the_verb() -> None:
 
 
 def test_untyped_tenant_text_is_not_dispatched_as_a_tenant_refusal() -> None:
-    from blizzard.wire.tenant import NO_SUCH_TENANT
+    from winter_fleet.wire.tenant import NO_SUCH_TENANT
 
     sent: list[dict[str, object]] = []
     refusal = _FakeResponse(404, {"detail": NO_SUCH_TENANT})

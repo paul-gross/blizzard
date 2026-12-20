@@ -10,8 +10,8 @@ import httpx2
 import pytest
 from click.testing import CliRunner
 
-from blizzard.runner.cli import runner as runner_group
 from tests.support.worker_http import bind_stubs
+from winter_fleet.runner.cli import runner as runner_group
 
 _ENV = {
     "BLIZZARD_LEASE_ID": "lease_9",
@@ -259,7 +259,7 @@ def test_commit_verb_refuses_graph_scope_without_posting(monkeypatch: pytest.Mon
 
 
 def test_commit_verb_refuses_system_scope_without_posting(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A system artifact is blizzard's own published document — ``--scope system`` refuses
+    """A system artifact is Winter Fleet's own published document — ``--scope system`` refuses
     the same way ``--scope graph`` does, naming the scope."""
     posted = False
 

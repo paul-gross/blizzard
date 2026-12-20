@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from blizzard.hub.domain.observability.transcripts import LeaseSegmentsNotOwned, refuse_foreign_lease_read
+from winter_fleet.hub.domain.observability.transcripts import LeaseSegmentsNotOwned, refuse_foreign_lease_read
 
 
 @pytest.mark.parametrize("owner", ["runner-a", None])

@@ -4,10 +4,10 @@ from datetime import UTC, datetime
 
 import pytest
 
-from blizzard.runner.leases.activity import LeaseActivity
-from blizzard.runner.leases.model import Lease, shell_phase
-from blizzard.runner.lifecycle.model import ReapMove, reap_move
 from tests.support.liveness_cutoffs import HUNG_AFTER
+from winter_fleet.runner.leases.activity import LeaseActivity
+from winter_fleet.runner.leases.model import Lease, shell_phase
+from winter_fleet.runner.lifecycle.model import ReapMove, reap_move
 
 
 @pytest.mark.parametrize("event", ["waiting", "admitted", "running", "submitted", "denied", "route_ended"])

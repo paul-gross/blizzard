@@ -9,10 +9,10 @@ from __future__ import annotations
 
 import pytest
 
-from blizzard.foundation.artifacts import ArtifactKind
-from blizzard.foundation.node_steps import Executor
-from blizzard.hub.domain.graph.model import GraphDoc, NodeDoc
-from blizzard.hub.graphs import PACKAGED
+from winter_fleet.foundation.artifacts import ArtifactKind
+from winter_fleet.foundation.node_steps import Executor
+from winter_fleet.hub.domain.graph.model import GraphDoc, NodeDoc
+from winter_fleet.hub.graphs import PACKAGED
 
 
 def _packaged_graphs() -> list[tuple[str, GraphDoc]]:

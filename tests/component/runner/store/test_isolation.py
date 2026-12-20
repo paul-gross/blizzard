@@ -5,7 +5,7 @@ runner-scoped row is copied as runner B's — the same shapes, the same chunk id
 renamed. Through A's adapters:
 
 - every read in ``RUNNER_CENSUS`` answers exactly what it answered before B's rows existed — so no B row is returned,
-  the ``src/blizzard/runner/store/internal/base.py`` predicates (held bindings, open intents, pause parks, escalations) included
+  the ``src/winter_fleet/runner/store/internal/base.py`` predicates (held bindings, open intents, pause parks, escalations) included
   — bar those :data:`HOST_WIDE_READS` names, each of which spans every runner and so must answer differently;
 - every write in :data:`WRITE_CENSUS` leaves each of B's rows as it was.
 
@@ -26,85 +26,7 @@ from typing import Any, cast
 import pytest
 import sqlalchemy as sa
 
-import blizzard.runner as runner_pkg
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.config_keys import ConfigView
-from blizzard.foundation.fact_kinds import ANSWER_DELIVERED
-from blizzard.foundation.secrets.sealing import SealedValue
-from blizzard.foundation.settings_record.vocabulary import Change, Entry
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.runner.auth.tokens import IWriteTokenRepository
-from blizzard.runner.environments.provider import AcquiredEnvironment
-from blizzard.runner.environments.recovery import BindingRecovery, BindingRelease, IWriteBindingRecoveryRepository
-from blizzard.runner.environments.repository import BindingCompletion, IWriteEnvironmentRepository
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.fingerprint import PreambleFingerprint
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.harness.observation import ExecutionObservation
-from blizzard.runner.harness.selftest_result import IWriteSelfTestResultRepository
-from blizzard.runner.harness.usage import UsageSample
-from blizzard.runner.harness.workspace_prompts import IWriteWorkspacePromptRepository
-from blizzard.runner.host_records.ports import IWriteHostRecordRepository
-from blizzard.runner.hosting.model import RunnerAdmission
-from blizzard.runner.hosting.ports import (
-    IReadRunnerNames,
-    IWriteAdmittedHubToken,
-    IWriteAdmittedIdentity,
-    IWriteAdmittedSettings,
-    IWriteHostedRunnerRepository,
-)
-from blizzard.runner.hosting.roster import IReadHostRoster
-from blizzard.runner.hub.host_identity import IWriteHostIdentityRepository
-from blizzard.runner.hub.identity import IWriteRunnerIdentityRepository, RunnerIdentity
-from blizzard.runner.hub.outbound_buffer import IWriteOutboundEnqueue, IWriteOutboundRepository
-from blizzard.runner.hub.sealed_tokens import IWriteHubTokenRepository
-from blizzard.runner.hub.served_projects import IWriteServedProjectsRepository, ServedProject
-from blizzard.runner.leases.asks import IWriteAskRepository
-from blizzard.runner.leases.elicitation import IWriteElicitationRepository
-from blizzard.runner.leases.escalations import IWriteEscalationRepository
-from blizzard.runner.leases.execution_observation import IWriteExecutionObservationRepository
-from blizzard.runner.leases.liveness import IWriteLeaseLivenessRepository
-from blizzard.runner.leases.model import NewLease, NewMint, ParkResume
-from blizzard.runner.leases.operator_requests import IWriteAttachmentRepository, IWriteRequeueRepository
-from blizzard.runner.leases.overload import IWriteOverloadRepository
-from blizzard.runner.leases.record import ClosureFact, IWriteLeaseRecordRepository
-from blizzard.runner.leases.resume_intent import IWriteLeaseResumeIntentRepository
-from blizzard.runner.leases.session import IWriteLeaseSessionRepository
-from blizzard.runner.lifecycle.artifacts import IWriteGraphArtifactRepository
-from blizzard.runner.lifecycle.daemon_liveness import IWriteDaemonLivenessRepository
-from blizzard.runner.lifecycle.judgement.checks import ExecutedCheck, IWriteCheckRepository
-from blizzard.runner.lifecycle.judgement.git_commit_declaration import IWriteGitCommitDeclarationRepository
-from blizzard.runner.lifecycle.takeover import IWriteTakeoverRepository, TakeoverOpenScope
-from blizzard.runner.settings.ports import IWriteHostSettings, IWriteRunnerSettings
-from blizzard.runner.store import schema
-from blizzard.runner.store.scoped import RUNNER_SCOPING, RUNNER_UNSCOPED_OPTION
-from blizzard.runner.throttle.pause import IWritePauseRepository
-from blizzard.runner.throttle.usage_limits import (
-    FloorClear,
-    IWriteRunnerUsageLimitRepository,
-    IWriteSubscriptionUsageLimitRepository,
-    UsageLimitMark,
-)
-from blizzard.runner.tracing.cursor import LeaseCursorKey
-from blizzard.runner.tracing.repository import IWriteLeaseTraces, LeaseTraceCheckpoint
-from blizzard.runner.transcripts.invocation_boundaries import IWriteInvocationBoundaryRepository
-from blizzard.runner.transcripts.ledger import IWriteTranscriptLedgerRepository
-from blizzard.runner.transfer.rows import (
-    IWriteCarriedHosting,
-    IWriteCarriedHubTokenRepository,
-    IWriteHostIngestRepository,
-    IWriteRemovedHostingRepository,
-    IWriteRemovedHubTokenRepository,
-)
-from blizzard.runner.usage.repository import (
-    IWriteCredentialRenewalRepository,
-    IWriteExternalUsageAttemptRepository,
-    IWriteExternalUsageRepository,
-    IWriteExternalUsageSampleRepository,
-    IWriteHostLaneAppendRepository,
-    IWriteHostLaneMarkRepository,
-    IWriteUsageRepository,
-)
+import winter_fleet.runner as runner_pkg
 from tests.support.declaration_seeds import seed_attachment, seed_git_commit_declaration
 from tests.support.hosting_units import admit_runner
 from tests.support.runner_fakes import record_usage, runner_migration_prototype
@@ -116,6 +38,84 @@ from tests.support.takeover_unit import (
     record_binding_recovery_in_unit,
     record_requeue_in_unit,
     record_takeover_in_unit,
+)
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.config_keys import ConfigView
+from winter_fleet.foundation.fact_kinds import ANSWER_DELIVERED
+from winter_fleet.foundation.secrets.sealing import SealedValue
+from winter_fleet.foundation.settings_record.vocabulary import Change, Entry
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.runner.auth.tokens import IWriteTokenRepository
+from winter_fleet.runner.environments.provider import AcquiredEnvironment
+from winter_fleet.runner.environments.recovery import BindingRecovery, BindingRelease, IWriteBindingRecoveryRepository
+from winter_fleet.runner.environments.repository import BindingCompletion, IWriteEnvironmentRepository
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.fingerprint import PreambleFingerprint
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.harness.observation import ExecutionObservation
+from winter_fleet.runner.harness.selftest_result import IWriteSelfTestResultRepository
+from winter_fleet.runner.harness.usage import UsageSample
+from winter_fleet.runner.harness.workspace_prompts import IWriteWorkspacePromptRepository
+from winter_fleet.runner.host_records.ports import IWriteHostRecordRepository
+from winter_fleet.runner.hosting.model import RunnerAdmission
+from winter_fleet.runner.hosting.ports import (
+    IReadRunnerNames,
+    IWriteAdmittedHubToken,
+    IWriteAdmittedIdentity,
+    IWriteAdmittedSettings,
+    IWriteHostedRunnerRepository,
+)
+from winter_fleet.runner.hosting.roster import IReadHostRoster
+from winter_fleet.runner.hub.host_identity import IWriteHostIdentityRepository
+from winter_fleet.runner.hub.identity import IWriteRunnerIdentityRepository, RunnerIdentity
+from winter_fleet.runner.hub.outbound_buffer import IWriteOutboundEnqueue, IWriteOutboundRepository
+from winter_fleet.runner.hub.sealed_tokens import IWriteHubTokenRepository
+from winter_fleet.runner.hub.served_projects import IWriteServedProjectsRepository, ServedProject
+from winter_fleet.runner.leases.asks import IWriteAskRepository
+from winter_fleet.runner.leases.elicitation import IWriteElicitationRepository
+from winter_fleet.runner.leases.escalations import IWriteEscalationRepository
+from winter_fleet.runner.leases.execution_observation import IWriteExecutionObservationRepository
+from winter_fleet.runner.leases.liveness import IWriteLeaseLivenessRepository
+from winter_fleet.runner.leases.model import NewLease, NewMint, ParkResume
+from winter_fleet.runner.leases.operator_requests import IWriteAttachmentRepository, IWriteRequeueRepository
+from winter_fleet.runner.leases.overload import IWriteOverloadRepository
+from winter_fleet.runner.leases.record import ClosureFact, IWriteLeaseRecordRepository
+from winter_fleet.runner.leases.resume_intent import IWriteLeaseResumeIntentRepository
+from winter_fleet.runner.leases.session import IWriteLeaseSessionRepository
+from winter_fleet.runner.lifecycle.artifacts import IWriteGraphArtifactRepository
+from winter_fleet.runner.lifecycle.daemon_liveness import IWriteDaemonLivenessRepository
+from winter_fleet.runner.lifecycle.judgement.checks import ExecutedCheck, IWriteCheckRepository
+from winter_fleet.runner.lifecycle.judgement.git_commit_declaration import IWriteGitCommitDeclarationRepository
+from winter_fleet.runner.lifecycle.takeover import IWriteTakeoverRepository, TakeoverOpenScope
+from winter_fleet.runner.settings.ports import IWriteHostSettings, IWriteRunnerSettings
+from winter_fleet.runner.store import schema
+from winter_fleet.runner.store.scoped import RUNNER_SCOPING, RUNNER_UNSCOPED_OPTION
+from winter_fleet.runner.throttle.pause import IWritePauseRepository
+from winter_fleet.runner.throttle.usage_limits import (
+    FloorClear,
+    IWriteRunnerUsageLimitRepository,
+    IWriteSubscriptionUsageLimitRepository,
+    UsageLimitMark,
+)
+from winter_fleet.runner.tracing.cursor import LeaseCursorKey
+from winter_fleet.runner.tracing.repository import IWriteLeaseTraces, LeaseTraceCheckpoint
+from winter_fleet.runner.transcripts.invocation_boundaries import IWriteInvocationBoundaryRepository
+from winter_fleet.runner.transcripts.ledger import IWriteTranscriptLedgerRepository
+from winter_fleet.runner.transfer.rows import (
+    IWriteCarriedHosting,
+    IWriteCarriedHubTokenRepository,
+    IWriteHostIngestRepository,
+    IWriteRemovedHostingRepository,
+    IWriteRemovedHubTokenRepository,
+)
+from winter_fleet.runner.usage.repository import (
+    IWriteCredentialRenewalRepository,
+    IWriteExternalUsageAttemptRepository,
+    IWriteExternalUsageRepository,
+    IWriteExternalUsageSampleRepository,
+    IWriteHostLaneAppendRepository,
+    IWriteHostLaneMarkRepository,
+    IWriteUsageRepository,
 )
 
 RUNNER_A = "rn_a"
@@ -776,7 +776,7 @@ WRITE_EXEMPTIONS: dict[tuple[type, str], str] = {
 
 
 def _reflect_write_protocol_methods() -> set[tuple[type, str]]:
-    """Every ``IWrite*`` Protocol under ``blizzard.runner``, keyed ``(Protocol, method)`` for each method its own body
+    """Every ``IWrite*`` Protocol under ``winter_fleet.runner``, keyed ``(Protocol, method)`` for each method its own body
     declares."""
     keys: set[tuple[type, str]] = set()
     for modinfo in pkgutil.walk_packages(runner_pkg.__path__, runner_pkg.__name__ + "."):

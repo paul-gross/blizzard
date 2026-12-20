@@ -13,26 +13,26 @@ from click.testing import CliRunner
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from blizzard.cli.collaborators import CliCollaborators
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.harness_telemetry_outcome import HarnessTelemetryOutcome
-from blizzard.foundation.trace_export.config import TracingConfig
-from blizzard.foundation.trace_export.settings import TracingSettings
-from blizzard.runner.cli.traces import harness_telemetry_lines, traces_group
-from blizzard.runner.config import RunnerConfig
-from blizzard.runner.harness.harness_telemetry_plan import HarnessTelemetryPlan
-from blizzard.runner.hub.identity import RunnerIdentityHolder
-from blizzard.runner.tracing.receiver_limits import ReceiverCount, ReceiverCounter
-from blizzard.runner.tracing.replay import LeaseTraceReplay, ReplayUnavailable, ReplayWindowRefused
-from blizzard.runner.tracing.status import LeaseTraceStatusReader
-from blizzard.runner.tracing.sweep import LeaseTraceSweep
-from blizzard.wire.traces import TRACE_REPLAY_FAILED, TRACE_REPLAY_UNAVAILABLE, TRACE_REPLAY_WINDOW_REFUSED
 from tests.support import runner_trace_fixtures as fx
 from tests.support.config_inputs import create_runner_app
 from tests.support.runner_client import UntimedTestClient, runner_client
 from tests.support.runner_fakes import SqlAlchemyRunnerStore, make_store
 from tests.support.runner_trace_leases import closed_lease
 from tests.support.scaffolding import InMemoryTraceExporter
+from winter_fleet.cli.collaborators import CliCollaborators
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.harness_telemetry_outcome import HarnessTelemetryOutcome
+from winter_fleet.foundation.trace_export.config import TracingConfig
+from winter_fleet.foundation.trace_export.settings import TracingSettings
+from winter_fleet.runner.cli.traces import harness_telemetry_lines, traces_group
+from winter_fleet.runner.config import RunnerConfig
+from winter_fleet.runner.harness.harness_telemetry_plan import HarnessTelemetryPlan
+from winter_fleet.runner.hub.identity import RunnerIdentityHolder
+from winter_fleet.runner.tracing.receiver_limits import ReceiverCount, ReceiverCounter
+from winter_fleet.runner.tracing.replay import LeaseTraceReplay, ReplayUnavailable, ReplayWindowRefused
+from winter_fleet.runner.tracing.status import LeaseTraceStatusReader
+from winter_fleet.runner.tracing.sweep import LeaseTraceSweep
+from winter_fleet.wire.traces import TRACE_REPLAY_FAILED, TRACE_REPLAY_UNAVAILABLE, TRACE_REPLAY_WINDOW_REFUSED
 
 _CONFIG = TracingConfig(settle_seconds=0, sweep_seconds=60, max_lag_seconds=3600, replay_max_window=3600)
 _SECRET = "https://user:hunter2@collector.example:4318/v1/traces?key=abc"
@@ -285,7 +285,7 @@ def test_the_replay_refuses_with_its_problem_types(tmp_path: Path) -> None:
 
 
 def test_the_verbs_are_listed_under_runner_help() -> None:
-    from blizzard.runner.cli import runner
+    from winter_fleet.runner.cli import runner
 
     result = CliRunner().invoke(runner, ["traces", "--help"])
     assert result.exit_code == 0
@@ -296,7 +296,7 @@ def test_the_verbs_are_listed_under_runner_help() -> None:
 def test_cli_status_and_replay_are_pure_clients(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     runner = _Runner(tmp_path)
     runner.close_lease()
-    from blizzard.runner.cli import daemon as daemon_module
+    from winter_fleet.runner.cli import daemon as daemon_module
 
     def reach(
         verb: str, directory: str, runner_url: str | None, trace: object, selector: str | None = None
@@ -320,7 +320,7 @@ def test_cli_status_and_replay_are_pure_clients(tmp_path: Path, monkeypatch: pyt
 
 
 def _reach_the_runner(runner: _Runner, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from blizzard.runner.cli import daemon as daemon_module
+    from winter_fleet.runner.cli import daemon as daemon_module
 
     def reach(
         verb: str, directory: str, runner_url: str | None, trace: object, selector: str | None = None
@@ -398,7 +398,7 @@ def test_cli_reports_a_replay_before_the_first_registration_as_unavailable_not_a
 def test_cli_names_where_to_resume_when_a_window_request_itself_fails(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, failure: str
 ) -> None:
-    from blizzard.runner.cli import daemon as daemon_module
+    from winter_fleet.runner.cli import daemon as daemon_module
 
     runner = _Runner(tmp_path)
     client = _client(runner, tmp_path)
@@ -484,7 +484,7 @@ def test_the_verb_names_each_signals_outcome(tmp_path: Path) -> None:
     runner.status = _reader_with_plan(runner, _PLAN)
     body = _routes(runner, tmp_path).get("/api/traces/status").json()
 
-    from blizzard.wire.runner_traces import HarnessTelemetryStatus
+    from winter_fleet.wire.runner_traces import HarnessTelemetryStatus
 
     assert harness_telemetry_lines(HarnessTelemetryStatus.model_validate(body["harness_telemetry"])) == [
         "harness telemetry:",

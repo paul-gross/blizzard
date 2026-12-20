@@ -10,9 +10,9 @@ import re
 
 import pytest
 
-from blizzard.hub.delivery.actions.landing.findings import DeliveryCause
-from blizzard.hub.domain.graph.model import GraphDoc
-from blizzard.hub.graphs import PACKAGED
+from winter_fleet.hub.delivery.actions.landing.findings import DeliveryCause
+from winter_fleet.hub.domain.graph.model import GraphDoc
+from winter_fleet.hub.graphs import PACKAGED
 
 _GRAPHS = ("advanced-development-workflow", "basic-development-workflow", "basic-harness-workflow")
 _EDGES = ("conflict", "failure")

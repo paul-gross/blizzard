@@ -10,13 +10,13 @@ from collections.abc import Callable
 import httpx2
 import pytest
 
-from blizzard.runner.transcripts.internal import http_archived_transcript_repository as adapter_module
-from blizzard.runner.transcripts.internal.http_archived_transcript_repository import (
+from winter_fleet.runner.transcripts.internal import http_archived_transcript_repository as adapter_module
+from winter_fleet.runner.transcripts.internal.http_archived_transcript_repository import (
     HttpArchivedTranscriptRepository,
 )
-from blizzard.wire import auth as auth_wire
-from blizzard.wire import runner as runner_wire
-from blizzard.wire import transcript_segment as transcript_segment_wire
+from winter_fleet.wire import auth as auth_wire
+from winter_fleet.wire import runner as runner_wire
+from winter_fleet.wire import transcript_segment as transcript_segment_wire
 
 
 def _repo(handler: Callable[[httpx2.Request], httpx2.Response]) -> HttpArchivedTranscriptRepository:

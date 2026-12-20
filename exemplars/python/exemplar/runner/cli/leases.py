@@ -7,9 +7,9 @@ from __future__ import annotations
 import click
 from pydantic import TypeAdapter
 
-from blizzard.runner.cli.daemon import DaemonDoor
-from blizzard.runner.cli.daemon_command import ContainerDaemonCommand
-from blizzard.wire.lease import LeaseListResponse
+from winter_fleet.runner.cli.daemon import DaemonDoor
+from winter_fleet.runner.cli.daemon_command import ContainerDaemonCommand
+from winter_fleet.wire.lease import LeaseListResponse
 
 
 @click.command(cls=ContainerDaemonCommand, collaborators={"door": DaemonDoor})

@@ -9,16 +9,16 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 
-from blizzard.foundation.chunk_status import ChunkStatus
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.node_steps import Executor
-from blizzard.hub.domain.chunk.model import (
+from winter_fleet.foundation.chunk_status import ChunkStatus
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.node_steps import Executor
+from winter_fleet.hub.domain.chunk.model import (
     ChunkFacts,
     MigrationFact,
     TransitionFact,
 )
-from blizzard.hub.domain.graph.authoring import Reification
-from blizzard.hub.domain.graph.model import GraphDoc
+from winter_fleet.hub.domain.graph.authoring import Reification
+from winter_fleet.hub.domain.graph.model import GraphDoc
 
 _T0 = datetime(2026, 1, 1, tzinfo=UTC)
 

@@ -28,7 +28,7 @@ ENDPOINT = "https://example.invalid"
 
 # Only the command references on these exact lines change executable. In
 # particular, the following line of a token instruction is opaque service data.
-TOKEN_HINT = "bearer token, shown only once — on the runner's host, pipe it on stdin to `{exe} runner token set --runner sample`:"
+TOKEN_HINT = "bearer token, shown only once — on the runner's host, pipe it on stdin to `winter runner token set --runner sample`:"
 START_HINT = "note: runner sample also paused itself — clear that with `{exe} runner start`"
 PM_WARNING = "warning: `{exe} hub chunk pm` is deprecated — use `{exe} hub chunk work-items`"
 STDOUT_HINTS = {

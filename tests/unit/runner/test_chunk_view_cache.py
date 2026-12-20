@@ -1,5 +1,5 @@
 """The per-tick chunk-status cache — ``tick()``'s own read hoist onto
-``IHubClient.chunk_statuses``, proven at the seam :mod:`blizzard.runner.hub.chunk_status_cache`
+``IHubClient.chunk_statuses``, proven at the seam :mod:`winter_fleet.runner.hub.chunk_status_cache`
 adds: one hub round-trip per distinct chunk id per tick, a write this same tick invalidates,
 and an unknown id raising ``ChunkNotFoundError`` at every reader without a repeat read.
 """
@@ -11,20 +11,6 @@ from collections.abc import Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 
-from blizzard.foundation.chunk_status import ChunkStatus
-from blizzard.foundation.fact_kinds import ESCALATION_RECORDED, EVENT_RECORDED
-from blizzard.foundation.node_steps import ApplyOutcome
-from blizzard.runner.harness.adapter import WorkerHandle
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.hub.client import FactPushAck, PushedFact
-from blizzard.runner.hub.node_steps import completion_submission
-from blizzard.runner.hub.outbound import COMPLETION_KIND
-from blizzard.runner.leases.model import NewLease
-from blizzard.runner.loop.context import LoopConfig
-from blizzard.runner.loop.tick import tick
-from blizzard.runner.node_steps.chunk_state import ChunkSpend, ChunkState
-from blizzard.runner.node_steps.submissions import ApplyReply, Completion
 from tests.support.runner_fakes import (
     FIXTURE_RUNNER_ID,
     FakeHarness,
@@ -39,6 +25,20 @@ from tests.support.runner_fakes import (
 )
 from tests.support.runner_mint import new_mint
 from tests.support.takeover_unit import record_takeover_in_unit
+from winter_fleet.foundation.chunk_status import ChunkStatus
+from winter_fleet.foundation.fact_kinds import ESCALATION_RECORDED, EVENT_RECORDED
+from winter_fleet.foundation.node_steps import ApplyOutcome
+from winter_fleet.runner.harness.adapter import WorkerHandle
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.hub.client import FactPushAck, PushedFact
+from winter_fleet.runner.hub.node_steps import completion_submission
+from winter_fleet.runner.hub.outbound import COMPLETION_KIND
+from winter_fleet.runner.leases.model import NewLease
+from winter_fleet.runner.loop.context import LoopConfig
+from winter_fleet.runner.loop.tick import tick
+from winter_fleet.runner.node_steps.chunk_state import ChunkSpend, ChunkState
+from winter_fleet.runner.node_steps.submissions import ApplyReply, Completion
 
 _NOW = datetime(2026, 9, 14, 12, 0, 0, tzinfo=UTC)
 _HANDLE = WorkerHandle(session_id="sess-a", pid=100, process_start_time="start-100", pgid=100)

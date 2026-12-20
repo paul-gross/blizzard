@@ -16,20 +16,6 @@ import pytest
 import sqlalchemy as sa
 from sqlalchemy import Engine
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.store import batching as batching_module
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.hub.domain.garden.findings.model import (
-    FactEntry,
-    Finding,
-    FindingAlreadyExited,
-    FindingExitService,
-)
-from blizzard.hub.domain.kernel.transactions import TransactionMisuse
-from blizzard.hub.store import schema as s
-from blizzard.hub.store.errors import HubStoreError
-from blizzard.hub.store.internal.finding_store import FindingStore
-from blizzard.hub.store.transactions import HubTransactions
 from tests.support.finding_units import finding_unit, seed_fact
 from tests.support.scaffolding import (
     count_queries,
@@ -39,6 +25,20 @@ from tests.support.scaffolding import (
     migrated_hub_at,
     stamp,
 )
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.store import batching as batching_module
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.hub.domain.garden.findings.model import (
+    FactEntry,
+    Finding,
+    FindingAlreadyExited,
+    FindingExitService,
+)
+from winter_fleet.hub.domain.kernel.transactions import TransactionMisuse
+from winter_fleet.hub.store import schema as s
+from winter_fleet.hub.store.errors import HubStoreError
+from winter_fleet.hub.store.internal.finding_store import FindingStore
+from winter_fleet.hub.store.transactions import HubTransactions
 
 _NOW = datetime(2026, 7, 16, 12, 0, 0, tzinfo=UTC)
 _LATER = _NOW.replace(hour=13)

@@ -34,7 +34,7 @@ fn connect(i: &Input) -> Result<Client, Failure> {
         };
         if !socket.exists() {
             return Err(Failure::local(format!(
-                "no runner daemon is serving at {} — start one with `blizzard runner host --dir {}`",
+                "no runner daemon is serving at {} — start one with `winter-fleet runner host --dir {}`",
                 socket.display(),
                 dir.display()
             )));

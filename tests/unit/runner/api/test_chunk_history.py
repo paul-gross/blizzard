@@ -7,12 +7,12 @@ from __future__ import annotations
 
 import pytest
 
-from blizzard.foundation.bounce_causes import BounceCause
-from blizzard.foundation.migration_source import MigrationSource
-from blizzard.runner.api.history import rows
-from blizzard.wire.chunk import BounceView, MigrationView, TransitionView
-from blizzard.wire.history import ChunkHistoryView
 from tests.support.chunk_history_api import DETAIL
+from winter_fleet.foundation.bounce_causes import BounceCause
+from winter_fleet.foundation.migration_source import MigrationSource
+from winter_fleet.runner.api.history import rows
+from winter_fleet.wire.chunk import BounceView, MigrationView, TransitionView
+from winter_fleet.wire.history import ChunkHistoryView
 
 
 def test_history_rows_merges_all_three_kinds_oldest_first() -> None:

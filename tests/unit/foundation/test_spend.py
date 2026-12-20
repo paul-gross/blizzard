@@ -1,11 +1,11 @@
-"""``blizzard.foundation.spend.SpendFigure`` (unit tier): billed plus estimated, ``~`` when an estimate
+"""``winter_fleet.foundation.spend.SpendFigure`` (unit tier): billed plus estimated, ``~`` when an estimate
 contributed, ``+`` when some row carried neither amount."""
 
 from __future__ import annotations
 
 import pytest
 
-from blizzard.foundation.spend import SpendFigure
+from winter_fleet.foundation.spend import SpendFigure
 
 
 def test_a_billed_only_figure_renders_bare() -> None:

@@ -9,17 +9,17 @@ from typing import Annotated, Final, Literal
 
 from pydantic import BaseModel, Field, StringConstraints
 
-from blizzard.foundation.declared_lever import DeclaredLever
-from blizzard.foundation.gate_enforceability import UnenforceableGateReason
-from blizzard.foundation.runner_connection import RunnerConnection
-from blizzard.foundation.runner_tokens import RunnerTokenRefusalReason
-from blizzard.foundation.runner_version import RunnerVersionStanding, VersionRefusalReason
-from blizzard.foundation.subscription_miss import SampleMissReason
-from blizzard.foundation.unrecognized import Unrecognized
-from blizzard.wire.base import WireModel
-from blizzard.wire.forge import DEPRECATED_FIELD
-from blizzard.wire.problem import ProblemDetails
-from blizzard.wire.vocabulary import OPEN
+from winter_fleet.foundation.declared_lever import DeclaredLever
+from winter_fleet.foundation.gate_enforceability import UnenforceableGateReason
+from winter_fleet.foundation.runner_connection import RunnerConnection
+from winter_fleet.foundation.runner_tokens import RunnerTokenRefusalReason
+from winter_fleet.foundation.runner_version import RunnerVersionStanding, VersionRefusalReason
+from winter_fleet.foundation.subscription_miss import SampleMissReason
+from winter_fleet.foundation.unrecognized import Unrecognized
+from winter_fleet.wire.base import WireModel
+from winter_fleet.wire.forge import DEPRECATED_FIELD
+from winter_fleet.wire.problem import ProblemDetails
+from winter_fleet.wire.vocabulary import OPEN
 
 
 class RunnerCapability(BaseModel):

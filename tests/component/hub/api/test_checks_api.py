@@ -6,8 +6,8 @@ from typing import Any
 import httpx2
 import pytest
 
-from blizzard.auth_core import Role
 from tests.support.scaffolding import HubHarness, build_hub, seed_runner, seed_session, seed_user
+from winter_fleet.auth_core import Role
 
 _REPO = "/api/repositories/acme-widget/checks"
 _WORKSPACE = "/api/projects/default/checks"

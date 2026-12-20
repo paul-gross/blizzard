@@ -14,12 +14,12 @@ from typing import TypedDict, Unpack
 
 import pytest
 
-from blizzard.foundation.artifacts import ArtifactKind
-from blizzard.foundation.repo_ref import repo_identity
-from blizzard.foundation.tokens import TokenHash
-from blizzard.runner.environments.worktree import WorktreeGitError
-from blizzard.runner.leases import worker_lease
-from blizzard.runner.leases.git_commit_declaration import (
+from winter_fleet.foundation.artifacts import ArtifactKind
+from winter_fleet.foundation.repo_ref import repo_identity
+from winter_fleet.foundation.tokens import TokenHash
+from winter_fleet.runner.environments.worktree import WorktreeGitError
+from winter_fleet.runner.leases import worker_lease
+from winter_fleet.runner.leases.git_commit_declaration import (
     GitCommitDeclaration,
     GitCommitDeclarationOnClosedLease,
     GitCommitDeclarationRecord,
@@ -27,18 +27,18 @@ from blizzard.runner.leases.git_commit_declaration import (
     GitCommitDeclarationUnknownRepo,
     require_listed_repo,
 )
-from blizzard.runner.leases.lease_auth import LeaseToken, LeaseTokenRejected
-from blizzard.runner.leases.model import Lease
-from blizzard.runner.leases.worker_lease import WorkerLease, WorkerLeaseStanding, WorkerVerb
-from blizzard.runner.lifecycle.judgement.git_commit_declaration import resolve_declaring_environment
-from blizzard.runner.lifecycle.judgement.git_commits import (
+from winter_fleet.runner.leases.lease_auth import LeaseToken, LeaseTokenRejected
+from winter_fleet.runner.leases.model import Lease
+from winter_fleet.runner.leases.worker_lease import WorkerLease, WorkerLeaseStanding, WorkerVerb
+from winter_fleet.runner.lifecycle.judgement.git_commit_declaration import resolve_declaring_environment
+from winter_fleet.runner.lifecycle.judgement.git_commits import (
     CommandFailure,
     PointerGroup,
     confirm_declaration,
     converge_pointers,
     resolve_origin,
 )
-from blizzard.runner.node_steps.submissions import CompletionArtifact
+from winter_fleet.runner.node_steps.submissions import CompletionArtifact
 
 _AT = datetime(2026, 7, 22, 12, 0, 0, tzinfo=UTC)
 _ORIGIN = "git@github.com:acme/toy-api.git"

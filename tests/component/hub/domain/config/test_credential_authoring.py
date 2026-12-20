@@ -11,12 +11,21 @@ import pytest
 import sqlalchemy as sa
 from sqlalchemy import Engine
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.hub.domain.config.authoring import ConfigAuthoring
-from blizzard.hub.domain.config.changes import ChangeContext, ChangeOp, Door, FieldChange, RecordKind, RecordRef
-from blizzard.hub.domain.config.credential_bindings import CredentialSettingsInvalid
-from blizzard.hub.domain.config.credentials import (
+from tests.support.scaffolding import (
+    OP,
+    build_hub,
+    config_authoring,
+    hub_scoped,
+    hub_store_connections,
+    migrated_hub_at,
+    scoped_connections,
+)
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.hub.domain.config.authoring import ConfigAuthoring
+from winter_fleet.hub.domain.config.changes import ChangeContext, ChangeOp, Door, FieldChange, RecordKind, RecordRef
+from winter_fleet.hub.domain.config.credential_bindings import CredentialSettingsInvalid
+from winter_fleet.hub.domain.config.credentials import (
     ConfiguredCredential,
     CredentialAuthorityTaken,
     CredentialBindingImmutable,
@@ -29,24 +38,15 @@ from blizzard.hub.domain.config.credentials import (
     CredentialSlug,
     CredentialSlugTaken,
 )
-from blizzard.hub.domain.config.forges import ConfiguredForge, ForgeFields, ForgeId, ForgeInUse, ForgeUnavailable
-from blizzard.hub.domain.config.repositories import RepositoryFields
-from blizzard.hub.domain.config.secrets import SecretName, SecretReferenced
-from blizzard.hub.secrets import hub_key_provider
-from blizzard.hub.store.errors import HubStoreError
-from blizzard.hub.store.internal.config_change_store import ConfigChangeStore
-from blizzard.hub.store.internal.credential_record_store import CredentialRecordStore
-from blizzard.hub.store.schema import credentials
-from blizzard.hub.tenancy import TenantId
-from tests.support.scaffolding import (
-    OP,
-    build_hub,
-    config_authoring,
-    hub_scoped,
-    hub_store_connections,
-    migrated_hub_at,
-    scoped_connections,
-)
+from winter_fleet.hub.domain.config.forges import ConfiguredForge, ForgeFields, ForgeId, ForgeInUse, ForgeUnavailable
+from winter_fleet.hub.domain.config.repositories import RepositoryFields
+from winter_fleet.hub.domain.config.secrets import SecretName, SecretReferenced
+from winter_fleet.hub.secrets import hub_key_provider
+from winter_fleet.hub.store.errors import HubStoreError
+from winter_fleet.hub.store.internal.config_change_store import ConfigChangeStore
+from winter_fleet.hub.store.internal.credential_record_store import CredentialRecordStore
+from winter_fleet.hub.store.schema import credentials
+from winter_fleet.hub.tenancy import TenantId
 
 _NOW = datetime(2026, 11, 13, 12, 0, 0, tzinfo=UTC)
 _CLI = ChangeContext(actor="alice", door=Door.CLI)

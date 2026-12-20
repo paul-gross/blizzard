@@ -12,21 +12,6 @@ from pathlib import Path
 import pytest
 import sqlalchemy as sa
 
-from blizzard.foundation.garden_proposals import GardenProposalOrigin
-from blizzard.hub.domain.cadence.errands import errands
-from blizzard.hub.domain.cadence.mint import CadenceMint, ErrandPlanning, MintedErrand
-from blizzard.hub.domain.cadence.model import CadenceShape, ChoreShape
-from blizzard.hub.domain.cadence.services import CadenceAttention, CadenceAuthoring
-from blizzard.hub.domain.config.changes import ChangeContext, Door
-from blizzard.hub.domain.garden.routines import IReadRoutineRepository, IReadRoutineScopeRepository, RoutineAuthoring
-from blizzard.hub.domain.garden.scopes import IReadScopeRepository, ScopeSlug
-from blizzard.hub.domain.graph.authoring import DefaultGraphService
-from blizzard.hub.domain.graph.model import IReadGraphRepository
-from blizzard.hub.domain.urgency.model import UrgencyId
-from blizzard.hub.domain.urgency.services import UrgencyReading
-from blizzard.hub.graphs import PACKAGED as PACKAGED_GRAPHS
-from blizzard.hub.store import schema as s
-from blizzard.hub.store.internal.garden_proposal_store import GardenProposalStore
 from tests.support.packaged_graphs import packaged_default_yaml
 from tests.support.scaffolding import (
     HubHarness,
@@ -38,6 +23,25 @@ from tests.support.scaffolding import (
     ingest,
     project_record,
 )
+from winter_fleet.foundation.garden_proposals import GardenProposalOrigin
+from winter_fleet.hub.domain.cadence.errands import errands
+from winter_fleet.hub.domain.cadence.mint import CadenceMint, ErrandPlanning, MintedErrand
+from winter_fleet.hub.domain.cadence.model import CadenceShape, ChoreShape
+from winter_fleet.hub.domain.cadence.services import CadenceAttention, CadenceAuthoring
+from winter_fleet.hub.domain.config.changes import ChangeContext, Door
+from winter_fleet.hub.domain.garden.routines import (
+    IReadRoutineRepository,
+    IReadRoutineScopeRepository,
+    RoutineAuthoring,
+)
+from winter_fleet.hub.domain.garden.scopes import IReadScopeRepository, ScopeSlug
+from winter_fleet.hub.domain.graph.authoring import DefaultGraphService
+from winter_fleet.hub.domain.graph.model import IReadGraphRepository
+from winter_fleet.hub.domain.urgency.model import UrgencyId
+from winter_fleet.hub.domain.urgency.services import UrgencyReading
+from winter_fleet.hub.graphs import PACKAGED as PACKAGED_GRAPHS
+from winter_fleet.hub.store import schema as s
+from winter_fleet.hub.store.internal.garden_proposal_store import GardenProposalStore
 
 _CTX = ChangeContext(actor="operator", door=Door.API)
 _NOW = datetime(2026, 7, 16, 12, 0, 0, tzinfo=UTC)

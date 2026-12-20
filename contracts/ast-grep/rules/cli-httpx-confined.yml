@@ -4,14 +4,14 @@ id: bzh:cli-httpx-confined
 language: Python
 severity: error
 message: >-
-  httpx2 is imported only by blizzard.cli.collaborators, the CLI tree's one client-factory module. A command builds
+  httpx2 is imported only by winter_fleet.cli.collaborators, the CLI tree's one client-factory module. A command builds
   its client through CliCollaborators.client_factory and takes httpx2's types from that module (bzh:dependency-injection).
 files:
-  - src/blizzard/cli/**
-  - src/blizzard/hub/cli/**
-  - src/blizzard/runner/cli/**
+  - src/winter_fleet/cli/**
+  - src/winter_fleet/hub/cli/**
+  - src/winter_fleet/runner/cli/**
 ignores:
-  - src/blizzard/cli/collaborators.py
+  - src/winter_fleet/cli/collaborators.py
 rule:
   any:
     - pattern: import httpx2

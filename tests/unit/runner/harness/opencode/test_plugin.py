@@ -9,7 +9,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from blizzard.runner.harness.opencode.plugin import (
+from winter_fleet.runner.harness.opencode.plugin import (
     LEASE_ENV_VARS,
     PLUGIN_DIRNAME,
     PLUGIN_FILENAME,
@@ -18,9 +18,9 @@ from blizzard.runner.harness.opencode.plugin import (
     render_plugin_source,
     write_plugin,
 )
-from blizzard.runner.harness.opencode.shapes import parse_worker_config
-from blizzard.runner.harness.opencode.worker_config import render_worker_config
-from blizzard.runner.harness.worker_hooks import HEARTBEAT_HOOK_COMMAND
+from winter_fleet.runner.harness.opencode.shapes import parse_worker_config
+from winter_fleet.runner.harness.opencode.worker_config import render_worker_config
+from winter_fleet.runner.harness.worker_hooks import HEARTBEAT_HOOK_COMMAND
 
 _BLIZZARD_ENV_NAME = re.compile(r"BLIZZARD_[A-Z_]+")
 

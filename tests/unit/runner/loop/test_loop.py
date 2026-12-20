@@ -21,61 +21,6 @@ import pytest
 from sqlalchemy import Engine, select
 from structlog.testing import capture_logs
 
-from blizzard.foundation.artifacts import ArtifactKind
-from blizzard.foundation.chunk_status import ChunkStatus
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.escalation_causes import EscalationCause
-from blizzard.foundation.fact_kinds import ESCALATION_RECORDED, EVENT_RECORDED, LEASE_MINTED, RUNNER_LOCALLY_PAUSED
-from blizzard.foundation.leases import LeaseClosureReason
-from blizzard.foundation.node_steps import ApplyOutcome, SessionMode
-from blizzard.foundation.queue_policy import QueueMatchPolicy
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.foundation.tokens import TokenHash
-from blizzard.foundation.trace_ids import step_traceparent
-from blizzard.runner.environments.provider import AcquiredEnvironment, WorktreeTarget
-from blizzard.runner.environments.repository import EnvBinding
-from blizzard.runner.environments.worktree import IWorktreeGit
-from blizzard.runner.harness.adapter import HarnessSpawnError, HarnessVersionChangedError, WorkerHandle
-from blizzard.runner.harness.capability_snapshot import HarnessCapability, HarnessVersionCache
-from blizzard.runner.harness.claude_code.adapter import ClaudeCodeAdapter
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.health_cache import HARNESS_VERSION_REFRESH_SECONDS, HarnessHealthCache
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.harness.internal.committed_corpus import CommittedCorpus
-from blizzard.runner.harness.internal.process_launcher import ProcessLauncher
-from blizzard.runner.harness.preamble import (
-    DEFAULT_BLIZZARD_PREAMBLE,
-    PreambleFingerprint,
-)
-from blizzard.runner.harness.registry import HarnessBinding, HarnessRegistry
-from blizzard.runner.harness.transcript import NullTranscriptSource
-from blizzard.runner.hub.client import (
-    ClaimRequest,
-    HubClientError,
-    QueueEntry,
-    RouteClaimOutcome,
-    SubscriptionDeclaration,
-)
-from blizzard.runner.leases.model import NewLease
-from blizzard.runner.lifecycle.attempt import Attempt
-from blizzard.runner.lifecycle.claim import InterruptedClaims
-from blizzard.runner.lifecycle.judgement.judgement import Judgement
-from blizzard.runner.lifecycle.judgement.produces import ProducesReconciler
-from blizzard.runner.lifecycle.node_defaults import RunnerNodeDefaults
-from blizzard.runner.lifecycle.resume_intents import ResumeIntents
-from blizzard.runner.lifecycle.session import HarnessSelection, HarnessSelector, SessionResolver, SkippedHarness
-from blizzard.runner.lifecycle.spawn import Spawner
-from blizzard.runner.loop.context import LoopConfig, ResolvedSubscription
-from blizzard.runner.loop.steps import Advance, Fill, Pull, Reap, Resume
-from blizzard.runner.loop.tick import tick
-from blizzard.runner.node_steps.chunk_state import ChunkSpend, ChunkState
-from blizzard.runner.node_steps.envelope import ProducesSpec
-from blizzard.runner.node_steps.submissions import ApplyReply, CompletionArtifact
-from blizzard.runner.process.child_env import AllowlistedEnv
-from blizzard.runner.process.internal.worker_scratch_dirs import WorkerScratchDirs
-from blizzard.runner.store.errors import RunnerStoreErrorFactory
-from blizzard.runner.store.schema import lease_closures, lease_spawns
-from blizzard.runner.store.schema import metadata as runner_metadata
 from tests.support.child_launch import CHILDREN, version_probe
 from tests.support.declaration_seeds import seed_git_commit_declaration
 from tests.support.liveness_cutoffs import HUNG_AFTER
@@ -98,6 +43,61 @@ from tests.support.runner_fakes import (
 )
 from tests.support.runner_mint import new_mint
 from tests.support.takeover_unit import record_local_pause_in_unit, record_requeue_in_unit, record_takeover_in_unit
+from winter_fleet.foundation.artifacts import ArtifactKind
+from winter_fleet.foundation.chunk_status import ChunkStatus
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.escalation_causes import EscalationCause
+from winter_fleet.foundation.fact_kinds import ESCALATION_RECORDED, EVENT_RECORDED, LEASE_MINTED, RUNNER_LOCALLY_PAUSED
+from winter_fleet.foundation.leases import LeaseClosureReason
+from winter_fleet.foundation.node_steps import ApplyOutcome, SessionMode
+from winter_fleet.foundation.queue_policy import QueueMatchPolicy
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.foundation.tokens import TokenHash
+from winter_fleet.foundation.trace_ids import step_traceparent
+from winter_fleet.runner.environments.provider import AcquiredEnvironment, WorktreeTarget
+from winter_fleet.runner.environments.repository import EnvBinding
+from winter_fleet.runner.environments.worktree import IWorktreeGit
+from winter_fleet.runner.harness.adapter import HarnessSpawnError, HarnessVersionChangedError, WorkerHandle
+from winter_fleet.runner.harness.capability_snapshot import HarnessCapability, HarnessVersionCache
+from winter_fleet.runner.harness.claude_code.adapter import ClaudeCodeAdapter
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.health_cache import HARNESS_VERSION_REFRESH_SECONDS, HarnessHealthCache
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.harness.internal.committed_corpus import CommittedCorpus
+from winter_fleet.runner.harness.internal.process_launcher import ProcessLauncher
+from winter_fleet.runner.harness.preamble import (
+    DEFAULT_BLIZZARD_PREAMBLE,
+    PreambleFingerprint,
+)
+from winter_fleet.runner.harness.registry import HarnessBinding, HarnessRegistry
+from winter_fleet.runner.harness.transcript import NullTranscriptSource
+from winter_fleet.runner.hub.client import (
+    ClaimRequest,
+    HubClientError,
+    QueueEntry,
+    RouteClaimOutcome,
+    SubscriptionDeclaration,
+)
+from winter_fleet.runner.leases.model import NewLease
+from winter_fleet.runner.lifecycle.attempt import Attempt
+from winter_fleet.runner.lifecycle.claim import InterruptedClaims
+from winter_fleet.runner.lifecycle.judgement.judgement import Judgement
+from winter_fleet.runner.lifecycle.judgement.produces import ProducesReconciler
+from winter_fleet.runner.lifecycle.node_defaults import RunnerNodeDefaults
+from winter_fleet.runner.lifecycle.resume_intents import ResumeIntents
+from winter_fleet.runner.lifecycle.session import HarnessSelection, HarnessSelector, SessionResolver, SkippedHarness
+from winter_fleet.runner.lifecycle.spawn import Spawner
+from winter_fleet.runner.loop.context import LoopConfig, ResolvedSubscription
+from winter_fleet.runner.loop.steps import Advance, Fill, Pull, Reap, Resume
+from winter_fleet.runner.loop.tick import tick
+from winter_fleet.runner.node_steps.chunk_state import ChunkSpend, ChunkState
+from winter_fleet.runner.node_steps.envelope import ProducesSpec
+from winter_fleet.runner.node_steps.submissions import ApplyReply, CompletionArtifact
+from winter_fleet.runner.process.child_env import AllowlistedEnv
+from winter_fleet.runner.process.internal.worker_scratch_dirs import WorkerScratchDirs
+from winter_fleet.runner.store.errors import RunnerStoreErrorFactory
+from winter_fleet.runner.store.schema import lease_closures, lease_spawns
+from winter_fleet.runner.store.schema import metadata as runner_metadata
 
 _NOW = datetime(2026, 7, 13, 12, 0, 0, tzinfo=UTC)
 _ALIVE = (100, "start-100")  # (pid, start_time) for a running worker
@@ -1292,7 +1292,7 @@ def test_same_runner_requeue_after_failure_reuses_the_same_route_token(tmp_path:
 
 
 def test_fill_conflict_releases_and_does_not_bind(tmp_path: Path):
-    from blizzard.runner.hub.client import ClaimConflict, RouteClaimOutcome
+    from winter_fleet.runner.hub.client import ClaimConflict, RouteClaimOutcome
 
     store = _store(tmp_path)
     hub = FakeHub()
@@ -1313,7 +1313,7 @@ def test_fill_paused_denial_releases_and_stops_filling(tmp_path: Path):
     """A 403 is distinct from a 409 conflict: the claim was refused outright,
     so FILL releases the binding and stops trying further slots this tick rather than
     keep racing claims that will be refused the same way."""
-    from blizzard.runner.hub.client import PausedDenial, RouteClaimOutcome
+    from winter_fleet.runner.hub.client import PausedDenial, RouteClaimOutcome
 
     store = _store(tmp_path)
     hub = FakeHub()
@@ -1336,7 +1336,7 @@ def test_fill_terminal_denial_releases_and_keeps_filling(tmp_path: Path):
     """The must-fix-1 claim guard: the chunk was stopped between this
     runner's peek and its claim POST — not a fleet-wide brake, so FILL releases the
     binding and keeps trying its remaining slots, same as a race-loss conflict."""
-    from blizzard.runner.hub.client import RouteClaimOutcome, TerminalDenial
+    from winter_fleet.runner.hub.client import RouteClaimOutcome, TerminalDenial
 
     store = _store(tmp_path)
     hub = FakeHub()
@@ -1359,7 +1359,7 @@ def test_fill_dependency_denial_releases_and_keeps_filling(tmp_path: Path):
     """A distinct refusal: the chunk stands on a prerequisite that has
     not reached ``done`` — not a race loss, so FILL releases the binding and keeps
     trying its remaining slots, same as a terminal denial or a race-loss conflict."""
-    from blizzard.runner.hub.client import DependencyDenial, RouteClaimOutcome
+    from winter_fleet.runner.hub.client import DependencyDenial, RouteClaimOutcome
 
     store = _store(tmp_path)
     hub = FakeHub()
@@ -1384,7 +1384,7 @@ def test_fill_incompatible_denial_releases_and_keeps_filling(tmp_path: Path):
     """The runner's stored capabilities no longer cover the chunk — not a race loss or a
     dependency block, so FILL releases the binding, mints no lease, and keeps filling its
     remaining slots, as the terminal/dependency denials do."""
-    from blizzard.runner.hub.client import IncompatibleDenial, RouteClaimOutcome
+    from winter_fleet.runner.hub.client import IncompatibleDenial, RouteClaimOutcome
 
     store = _store(tmp_path)
     hub = FakeHub()
@@ -1411,7 +1411,7 @@ def test_fill_strict_holds_at_a_dependency_denial_discovered_only_at_claim_time(
     statically-known one — must still hold strict mode at that head. With two open slots and
     a second, unmarked entry behind it, the whole run must stop at the first claim rather
     than falling through to attempt the second."""
-    from blizzard.runner.hub.client import DependencyDenial, RouteClaimOutcome
+    from winter_fleet.runner.hub.client import DependencyDenial, RouteClaimOutcome
 
     store = _store(tmp_path)
     hub = FakeHub()
@@ -1445,7 +1445,7 @@ def test_fill_strict_holds_at_a_dependency_denial_discovered_only_at_claim_time(
 def test_fill_reaches_past_a_marked_head_by_default(tmp_path: Path):
     """Reach-ahead, the default: a marked head is skipped for the first
     unmarked entry, at whatever depth in the peeked list."""
-    from blizzard.runner.hub.client import QueueBlock
+    from winter_fleet.runner.hub.client import QueueBlock
 
     store = _store(tmp_path)
     hub = FakeHub()
@@ -1469,7 +1469,7 @@ def test_fill_reaches_past_a_marked_head_by_default(tmp_path: Path):
 def test_fill_strict_holds_at_a_marked_head_and_idles(tmp_path: Path):
     """Strict (``[queue] strict``) yields no entry at a marked head rather
     than falling through to a later unmarked one — an idle tick, not a claim attempt."""
-    from blizzard.runner.hub.client import QueueBlock
+    from winter_fleet.runner.hub.client import QueueBlock
 
     store = _store(tmp_path)
     hub = FakeHub()
@@ -1502,7 +1502,7 @@ def test_fill_finds_no_entry_when_every_peeked_chunk_is_marked(tmp_path: Path, s
     """The whole-list scan's exhaustion boundary: every entry marked yields
     nothing under both the default reach-ahead and strict — pinned explicitly rather than
     left to converge with the strict case by accident."""
-    from blizzard.runner.hub.client import QueueBlock
+    from winter_fleet.runner.hub.client import QueueBlock
 
     store = _store(tmp_path)
     hub = FakeHub()
@@ -1574,7 +1574,7 @@ class _HeldIgnoringProvider(FakeProvider):
 def test_fill_refuses_a_held_environment_and_the_tick_still_advances(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     """An environment another chunk holds is refused at bind: no binding, no claim, only the
     environment no one else holds is given back, and the rest of the tick still runs."""
-    import blizzard.runner.loop.tick as tick_module
+    import winter_fleet.runner.loop.tick as tick_module
 
     store = _store(tmp_path)
     store.record_binding(chunk_id="ch_holder", environment_id="e1", workdir="/ws/e1", bound_at=_NOW, workspace_id="ws1")
@@ -2031,8 +2031,8 @@ def test_advance_review_harvests_findings_asset_from_assessment(
     tmp_path: Path, choice: str, assessment: str, reason: str | None
 ):
     """A node that `produces` a name no git commit covers emits the assessment as an asset."""
-    from blizzard.foundation.artifacts import ArtifactKind
     from tests.support.runner_fakes import make_envelope
+    from winter_fleet.foundation.artifacts import ArtifactKind
 
     store = _store(tmp_path)
     # Seed a review lease (produces review-findings) already spawned into e1.

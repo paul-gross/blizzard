@@ -5,8 +5,8 @@ from __future__ import annotations
 from collections.abc import Callable
 from datetime import UTC
 
-from blizzard.runner.hub.client import BindingDeclaration
-from blizzard.runner.status.settings import StatusSettings
+from winter_fleet.runner.hub.client import BindingDeclaration
+from winter_fleet.runner.status.settings import StatusSettings
 
 
 def fixed_status_settings(

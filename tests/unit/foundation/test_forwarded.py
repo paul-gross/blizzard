@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import pytest
 
-from blizzard.foundation.forwarded import TrustedProxies
+from winter_fleet.foundation.forwarded import TrustedProxies
 
 # --- parsing ----------------------------------------------------------------------
 

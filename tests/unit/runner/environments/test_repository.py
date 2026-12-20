@@ -7,7 +7,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from blizzard.runner.environments.repository import (
+from winter_fleet.runner.environments.repository import (
     EnvBinding,
     EnvironmentHeldError,
     HostEnvBinding,

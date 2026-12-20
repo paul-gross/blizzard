@@ -12,7 +12,7 @@ const requestRefusal = JSON.stringify({
 });
 const backgroundRefusal = JSON.stringify({
   event: 'sweep pass failed',
-  logger: 'blizzard.hub.sweeps',
+  logger: 'winter_fleet.hub.sweeps',
   error: 'UnscopedTenantStatement: SELECT * FROM chunks',
 });
 
@@ -25,7 +25,7 @@ test('a refusal inside a request, and non-JSON lines, pass', () => {
     'INFO:     Started server process [1]',
     requestRefusal,
     'Traceback (most recent call last):',
-    'blizzard.foundation.store.key_scoping.UnscopedTenantStatement: SELECT ...',
+    'winter_fleet.foundation.store.key_scoping.UnscopedTenantStatement: SELECT ...',
   ].join('\n');
   expect(findBackgroundRefusals(parseLines(log))).toEqual([]);
 });

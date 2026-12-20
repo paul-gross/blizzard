@@ -7,8 +7,9 @@ from datetime import UTC, datetime, timedelta, timezone
 
 import pytest
 
-from blizzard.foundation.chunk_status import ChunkStatus
-from blizzard.foundation.fact_kinds import (
+from tests.support.scaffolding import make_graph
+from winter_fleet.foundation.chunk_status import ChunkStatus
+from winter_fleet.foundation.fact_kinds import (
     ANSWER_DELIVERED,
     ESCALATION_RECORDED,
     LEASE_MINTED,
@@ -17,9 +18,9 @@ from blizzard.foundation.fact_kinds import (
     RUNNER_LOCALLY_RESUMED,
     USAGE_RECORDED,
 )
-from blizzard.foundation.fact_payloads import PauseReported, UsageSampled
-from blizzard.foundation.node_steps import Executor, JudgedBy, SessionMode
-from blizzard.hub.domain.chunk.model import (
+from winter_fleet.foundation.fact_payloads import PauseReported, UsageSampled
+from winter_fleet.foundation.node_steps import Executor, JudgedBy, SessionMode
+from winter_fleet.hub.domain.chunk.model import (
     Chunk,
     ChunkFacts,
     LeaseFact,
@@ -28,12 +29,11 @@ from blizzard.hub.domain.chunk.model import (
     QuestionDelivery,
     TransitionFact,
 )
-from blizzard.hub.domain.execution.envelope import Envelope, NoCurrentNode
-from blizzard.hub.domain.execution.facts import LocalPause, admitted_event_kind, requires_route_token
-from blizzard.hub.domain.execution.questions import parse_instant
-from blizzard.hub.domain.execution.usage_facts import subscription_identity
-from blizzard.hub.domain.graph.model import RESERVED_TERMINAL, Node
-from tests.support.scaffolding import make_graph
+from winter_fleet.hub.domain.execution.envelope import Envelope, NoCurrentNode
+from winter_fleet.hub.domain.execution.facts import LocalPause, admitted_event_kind, requires_route_token
+from winter_fleet.hub.domain.execution.questions import parse_instant
+from winter_fleet.hub.domain.execution.usage_facts import subscription_identity
+from winter_fleet.hub.domain.graph.model import RESERVED_TERMINAL, Node
 
 _T0 = datetime(2026, 1, 1, tzinfo=UTC)
 _NOW = _T0 + timedelta(hours=1)
@@ -182,7 +182,7 @@ def test_a_local_pause_is_stamped_when_the_runner_decided_and_attributed_to_the_
 
 
 def test_the_wire_view_never_calls_a_delivered_answer_superseded() -> None:
-    from blizzard.hub.api.questions import question_view
+    from winter_fleet.hub.api.questions import question_view
 
     answered = replace(_ANSWERED, project_id=None)
     for row, superseded in ((answered, True), (_DELIVERED, False)):

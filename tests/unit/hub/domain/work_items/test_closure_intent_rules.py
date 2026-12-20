@@ -7,8 +7,8 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from blizzard.hub.domain.chunk.model import WorkItemCloseOutcome, WorkRef
-from blizzard.hub.domain.work_items.closure import (
+from winter_fleet.hub.domain.chunk.model import WorkItemCloseOutcome, WorkRef
+from winter_fleet.hub.domain.work_items.closure import (
     TERMINAL_CLOSE_OUTCOMES,
     CloseEvent,
     CloseIntentState,

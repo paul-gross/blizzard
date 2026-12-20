@@ -7,18 +7,18 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from pathlib import Path
 
-from blizzard.foundation.clock import FixedClock, IClock
-from blizzard.foundation.registry.interface import Lifetime, port
-from blizzard.foundation.registry.internal.recording import RecordingRegistry
-from blizzard.foundation.registry.internal.translation import HOST_LIFETIMES
-from blizzard.foundation.registry.scopes import ScopeValues, supply
-from blizzard.runner.config import RunnerConfig
 from exemplar.runner import loop_wiring
 from exemplar.runner.disk import wiring as disk
 from exemplar.runner.disk.model import DiskBrakeFact
 from exemplar.runner.loop.context import LoopConfig
 from exemplar.runner.stores import RunnerStores
 from tests.support.container_guards import graph_builds
+from winter_fleet.foundation.clock import FixedClock, IClock
+from winter_fleet.foundation.registry.interface import Lifetime, port
+from winter_fleet.foundation.registry.internal.recording import RecordingRegistry
+from winter_fleet.foundation.registry.internal.translation import HOST_LIFETIMES
+from winter_fleet.foundation.registry.scopes import ScopeValues, supply
+from winter_fleet.runner.config import RunnerConfig
 
 _NOW = datetime(2026, 10, 15, 12, 0, 0, tzinfo=UTC)
 

@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from blizzard.hub.domain.chunk.model import (
+from winter_fleet.hub.domain.chunk.model import (
     GATE_RESOLVE_LEGALITY,
     QUESTION_DELIVERY_LEGALITY,
     DecisionChoice,

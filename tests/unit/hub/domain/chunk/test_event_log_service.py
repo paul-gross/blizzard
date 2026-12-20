@@ -8,10 +8,10 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import cast
 
-from blizzard.hub.domain.chunk.event_log import EventLogService, LoggedEvent
-from blizzard.hub.domain.chunk.ports.events import IEventLogPublisher, IWriteChunkEventsRepository
-from blizzard.hub.domain.kernel.transactions import Transaction
-from blizzard.hub.domain.projects.model import ProjectId
+from winter_fleet.hub.domain.chunk.event_log import EventLogService, LoggedEvent
+from winter_fleet.hub.domain.chunk.ports.events import IEventLogPublisher, IWriteChunkEventsRepository
+from winter_fleet.hub.domain.kernel.transactions import Transaction
+from winter_fleet.hub.domain.projects.model import ProjectId
 
 _AT = datetime(2026, 8, 1, tzinfo=UTC)
 

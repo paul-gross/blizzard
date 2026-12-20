@@ -8,12 +8,12 @@ from typing import Any
 
 import pytest
 
-from blizzard.hub.domain.config.capabilities import Capability
-from blizzard.hub.domain.config.forges import FORGE_KIND_CAPABILITIES
-from blizzard.hub.forge.internal.github_landing import GitHubLanding
-from blizzard.hub.forge.internal.github_reads import ANSWERS_MAX, COMPARISONS_MAX, KeptAnswers, KeptComparisons
-from blizzard.hub.forge.landing import Comparison, ComparisonStatus, ForgeRejected, MergeMethod
 from tests.support.github_landing_harness import REPO, Harness, pull, reply, workflow_run
+from winter_fleet.hub.domain.config.capabilities import Capability
+from winter_fleet.hub.domain.config.forges import FORGE_KIND_CAPABILITIES
+from winter_fleet.hub.forge.internal.github_landing import GitHubLanding
+from winter_fleet.hub.forge.internal.github_reads import ANSWERS_MAX, COMPARISONS_MAX, KeptAnswers, KeptComparisons
+from winter_fleet.hub.forge.landing import Comparison, ComparisonStatus, ForgeRejected, MergeMethod
 
 _TIP = {"object": {"sha": "a" * 40}}
 _REF = f"{REPO}/git/ref/heads/main"
@@ -308,6 +308,6 @@ def test_the_stores_stay_within_their_bounds_and_evict_the_least_recently_used()
 
 
 def _kept(etag: str) -> Any:
-    from blizzard.hub.forge.internal.github_reads import KeptAnswer
+    from winter_fleet.hub.forge.internal.github_reads import KeptAnswer
 
     return KeptAnswer(etag, 200, b"{}")

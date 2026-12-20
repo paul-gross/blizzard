@@ -17,36 +17,6 @@ from unittest.mock import Mock
 import pytest
 import structlog
 
-from blizzard.foundation.chunk_status import ChunkStatus
-from blizzard.foundation.clock import FixedClock
-from blizzard.runner.composition import harnesses_for_lease
-from blizzard.runner.harness.adapter import WorkerHandle
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID, ClaudeCodeSection
-from blizzard.runner.harness.claude_code.transcript import ClaudeCodeTranscriptSource
-from blizzard.runner.harness.harness_set import (
-    HarnessAssemblyInputs,
-    HarnessAssemblyKey,
-    HarnessSet,
-    HarnessSets,
-    JudgeInvocation,
-    WorkerInvocation,
-)
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.harness.registry import HarnessBinding, HarnessRegistry
-from blizzard.runner.harness.session_settings import SessionEnvironment
-from blizzard.runner.harness.transcript import TranscriptErrorFactory, TranscriptPosition
-from blizzard.runner.leases.model import NewLease
-from blizzard.runner.lifecycle.dormant import DormantSession
-from blizzard.runner.lifecycle.judgement.judgement_prompt import JudgementPrompt
-from blizzard.runner.lifecycle.resume_intents import ResumeIntents
-from blizzard.runner.lifecycle.takeover import TakeoverOpenScope, TakeoverOwnerUnresolvable, TakeoverService
-from blizzard.runner.loop.context import LoopContext
-from blizzard.runner.loop.steps import Advance, Resume
-from blizzard.runner.loop_wiring import ResumeMarking
-from blizzard.runner.node_steps.chunk_state import ChunkState
-from blizzard.runner.transcripts.internal.harness_transcript_repositories import HarnessTranscriptRepositories
-from blizzard.runner.transcripts.service import TranscriptService
-from blizzard.runner.transcripts.transcript_pump import TranscriptPump
 from tests.support import transcript_fixtures as transcript_fx
 from tests.support.liveness_cutoffs import HUNG_AFTER
 from tests.support.runner_fakes import (
@@ -70,6 +40,36 @@ from tests.support.runner_mint import new_mint
 from tests.support.runner_units import bound_runner_id
 from tests.support.spawn_records import record_spawn_in_unit
 from tests.support.takeover_unit import held_reads
+from winter_fleet.foundation.chunk_status import ChunkStatus
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.runner.composition import harnesses_for_lease
+from winter_fleet.runner.harness.adapter import WorkerHandle
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID, ClaudeCodeSection
+from winter_fleet.runner.harness.claude_code.transcript import ClaudeCodeTranscriptSource
+from winter_fleet.runner.harness.harness_set import (
+    HarnessAssemblyInputs,
+    HarnessAssemblyKey,
+    HarnessSet,
+    HarnessSets,
+    JudgeInvocation,
+    WorkerInvocation,
+)
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.harness.registry import HarnessBinding, HarnessRegistry
+from winter_fleet.runner.harness.session_settings import SessionEnvironment
+from winter_fleet.runner.harness.transcript import TranscriptErrorFactory, TranscriptPosition
+from winter_fleet.runner.leases.model import NewLease
+from winter_fleet.runner.lifecycle.dormant import DormantSession
+from winter_fleet.runner.lifecycle.judgement.judgement_prompt import JudgementPrompt
+from winter_fleet.runner.lifecycle.resume_intents import ResumeIntents
+from winter_fleet.runner.lifecycle.takeover import TakeoverOpenScope, TakeoverOwnerUnresolvable, TakeoverService
+from winter_fleet.runner.loop.context import LoopContext
+from winter_fleet.runner.loop.steps import Advance, Resume
+from winter_fleet.runner.loop_wiring import ResumeMarking
+from winter_fleet.runner.node_steps.chunk_state import ChunkState
+from winter_fleet.runner.transcripts.internal.harness_transcript_repositories import HarnessTranscriptRepositories
+from winter_fleet.runner.transcripts.service import TranscriptService
+from winter_fleet.runner.transcripts.transcript_pump import TranscriptPump
 
 _NOW = datetime(2026, 9, 20, 12, 0, 0, tzinfo=UTC)
 _SHARED_SESSION_ID = "shared-dispatch-session"
@@ -141,7 +141,7 @@ def _swap_registry(ctx: LoopContext, registry: HarnessRegistry) -> LoopContext:
 
 
 # --------------------------------------------------------------------------- #
-# RESUME (src/blizzard/runner/lifecycle/dormant.py) — the restart-resume re-attach.
+# RESUME (src/winter_fleet/runner/lifecycle/dormant.py) — the restart-resume re-attach.
 
 
 def test_restart_resume_dispatches_each_lease_to_its_own_harness_never_the_siblings(
@@ -273,7 +273,7 @@ def test_restart_resume_owner_failure_escalates_only_the_affected_lease(tmp_path
 
 
 # --------------------------------------------------------------------------- #
-# JUDGEMENT (src/blizzard/runner/lifecycle/judgement/judgement.py `_resolve_harness`) — launch (`_elicit`) then collect.
+# JUDGEMENT (src/winter_fleet/runner/lifecycle/judgement/judgement.py `_resolve_harness`) — launch (`_elicit`) then collect.
 
 
 def _judgement_ctx(store: SqlAlchemyRunnerStore, *, harness_a: FakeHarness, harness_b: FakeHarness, probe: FakeProbe):
@@ -885,7 +885,7 @@ def test_judgement_owner_failure_on_one_lease_never_blocks_the_others_collect(tm
 
 
 # --------------------------------------------------------------------------- #
-# TAKEOVER (src/blizzard/runner/lifecycle/takeover.py `_resolved_harness`).
+# TAKEOVER (src/winter_fleet/runner/lifecycle/takeover.py `_resolved_harness`).
 
 
 def _takeover_service(

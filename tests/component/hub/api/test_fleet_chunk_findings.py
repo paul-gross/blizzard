@@ -12,10 +12,6 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from pathlib import Path
 
-from blizzard.foundation.garden_proposals import GardenProposalOrigin
-from blizzard.hub.domain.chunk.model import WorkItemAuthor
-from blizzard.hub.store.internal.finding_store import FindingStore
-from blizzard.hub.store.internal.garden_proposal_store import GardenProposalStore
 from tests.support.scaffolding import (
     HubHarness,
     build_hub,
@@ -24,6 +20,10 @@ from tests.support.scaffolding import (
     seed_scope,
     seed_work_item,
 )
+from winter_fleet.foundation.garden_proposals import GardenProposalOrigin
+from winter_fleet.hub.domain.chunk.model import WorkItemAuthor
+from winter_fleet.hub.store.internal.finding_store import FindingStore
+from winter_fleet.hub.store.internal.garden_proposal_store import GardenProposalStore
 
 _NOW = datetime(2026, 9, 4, 12, 0, 0, tzinfo=UTC)
 _ROUTINE = "nightly"

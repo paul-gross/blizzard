@@ -12,19 +12,6 @@ from typing import Any
 
 import pytest
 
-from blizzard.foundation.clock import SystemClock
-from blizzard.foundation.settings_record.vocabulary import Change
-from blizzard.runner.environments.provider import AcquiredEnvironment
-from blizzard.runner.harness.adapter import WorkerHandle, WorkerPreamble
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.harness_set import WorkerInvocation
-from blizzard.runner.harness.opencode.section import OPENCODE_HARNESS_ID
-from blizzard.runner.harness.preamble import Preamble
-from blizzard.runner.harness.registry import IHarnessRegistry
-from blizzard.runner.hub.identity import RunnerIdentity
-from blizzard.runner.settings_reader import RunnerSettingsReader
-from blizzard.runner.store.internal.identity_store import RunnerIdentityStore
-from blizzard.runner.stores import RunnerStores
 from tests.support.child_launch import wait_for_exit
 from tests.support.composed_host import build_host_process, host_runners, runner_child, runner_get
 from tests.support.config_inputs import load_host_config
@@ -36,6 +23,19 @@ from tests.support.opencode_adapter import preamble as opencode_preamble
 from tests.support.opencode_binary import worker_binary
 from tests.support.runner_fakes import make_envelope, make_store
 from tests.support.runner_units import runner_settings_unit
+from winter_fleet.foundation.clock import SystemClock
+from winter_fleet.foundation.settings_record.vocabulary import Change
+from winter_fleet.runner.environments.provider import AcquiredEnvironment
+from winter_fleet.runner.harness.adapter import WorkerHandle, WorkerPreamble
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.harness_set import WorkerInvocation
+from winter_fleet.runner.harness.opencode.section import OPENCODE_HARNESS_ID
+from winter_fleet.runner.harness.preamble import Preamble
+from winter_fleet.runner.harness.registry import IHarnessRegistry
+from winter_fleet.runner.hub.identity import RunnerIdentity
+from winter_fleet.runner.settings_reader import RunnerSettingsReader
+from winter_fleet.runner.store.internal.identity_store import RunnerIdentityStore
+from winter_fleet.runner.stores import RunnerStores
 
 CAPTURE_WORKER = """#!/usr/bin/python3
 import json, os, pathlib, sys, time
@@ -310,8 +310,8 @@ def test_prompt_and_transcript_root_edits_reach_session_consumers(
 
 
 def test_live_bundle_enabled_and_auth_changes_reach_consumers(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from blizzard.runner.harness.wiring import first_bindings
     from tests.support.harness_bundle import bundle
+    from winter_fleet.runner.harness.wiring import first_bindings
 
     old_base, new_base = tmp_path / "old", tmp_path / "new"
     old_base.mkdir()

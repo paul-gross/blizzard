@@ -9,8 +9,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from blizzard.foundation.hub_event_types import HubEventType
 from tests.support.scaffolding import HubHarness, build_hub, emitted_events, ingest, report_lease
+from winter_fleet.foundation.hub_event_types import HubEventType
 
 _POINTER = {"source": "default", "ref": "364"}
 

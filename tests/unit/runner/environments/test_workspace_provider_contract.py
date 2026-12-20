@@ -13,15 +13,15 @@ from typing import TypedDict, Unpack
 
 import pytest
 
-from blizzard.runner.config import HostWorkspace
-from blizzard.runner.environments.factory import WORKSPACE_PROVIDERS, WorkspaceSettings, build_workspace_provider
-from blizzard.runner.environments.internal import git as env_git_module
-from blizzard.runner.environments.provider import (
+from tests.support.child_launch import workspace_launch
+from tests.support.runner_fakes import FakeProvider
+from winter_fleet.runner.config import HostWorkspace
+from winter_fleet.runner.environments.factory import WORKSPACE_PROVIDERS, WorkspaceSettings, build_workspace_provider
+from winter_fleet.runner.environments.internal import git as env_git_module
+from winter_fleet.runner.environments.provider import (
     IWorkspaceProvider,
     WorkspaceRepo,
 )
-from tests.support.child_launch import workspace_launch
-from tests.support.runner_fakes import FakeProvider
 
 
 @dataclass(frozen=True)

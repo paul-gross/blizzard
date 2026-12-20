@@ -9,7 +9,6 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from blizzard.wire.question import QUESTION_ALREADY_ANSWERED, QuestionAlreadyAnsweredProblem
 from tests.support.chunk_questions import (
     _GRAPH_YAML,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.chunk_questions
     _POINTER,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.chunk_questions
@@ -17,6 +16,7 @@ from tests.support.chunk_questions import (
 )
 from tests.support.refusal_observation import declared_refusal_mismatches
 from tests.support.scaffolding import build_hub, make_ready, pointer_token
+from winter_fleet.wire.question import QUESTION_ALREADY_ANSWERED, QuestionAlreadyAnsweredProblem
 
 # --- POST /api/questions/{id}/answers — primary -----------------------------
 

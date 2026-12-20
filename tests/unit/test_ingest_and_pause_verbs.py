@@ -11,15 +11,15 @@ import httpx2
 import pytest
 from click.testing import CliRunner
 
-from blizzard.cli.operator_trace import ITraceHeaders
-from blizzard.hub.cli import hub as hub_group
-from blizzard.runner.cli import runner as runner_group
-from blizzard.runner.cli.daemon import RunnerDaemon
-from blizzard.wire.chunk import POINTER_ALREADY_HELD
 from tests.support.ingest_and_pause_verbs import (
     _init_runner,  # pyright: ignore[reportPrivateUsage]
 )
 from tests.support.worker_http import bind_stubs
+from winter_fleet.cli.operator_trace import ITraceHeaders
+from winter_fleet.hub.cli import hub as hub_group
+from winter_fleet.runner.cli import runner as runner_group
+from winter_fleet.runner.cli.daemon import RunnerDaemon
+from winter_fleet.wire.chunk import POINTER_ALREADY_HELD
 
 
 class _FakeResponse:

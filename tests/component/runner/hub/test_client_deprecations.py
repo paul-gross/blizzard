@@ -20,22 +20,22 @@ from typing import Any, cast
 import httpx2
 import pytest
 
-from blizzard.foundation.queue_policy import QueueMatchPolicy
-from blizzard.runner.hub.check_plan import PlanRequest
-from blizzard.runner.hub.client import (
+from tests.support.repo_files import repo_root
+from tests.support.runner_refusal_discovery import hub_proxies_parameters
+from winter_fleet.foundation.queue_policy import QueueMatchPolicy
+from winter_fleet.runner.hub.check_plan import PlanRequest
+from winter_fleet.runner.hub.client import (
     ClaimRequest,
     HostReport,
     PushedFact,
     TranscriptPush,
 )
-from blizzard.runner.hub.internal.http_hub import HttpHostHubClient, HttpHubClient, HttpHubRunnerAdmin
-from blizzard.runner.node_steps.submissions import Completion, GateSubmission
-from tests.support.repo_files import repo_root
-from tests.support.runner_refusal_discovery import hub_proxies_parameters
+from winter_fleet.runner.hub.internal.http_hub import HttpHostHubClient, HttpHubClient, HttpHubRunnerAdmin
+from winter_fleet.runner.node_steps.submissions import Completion, GateSubmission
 
 _ROOT = repo_root()
 _SPEC: dict[str, Any] = json.loads((_ROOT / "openapi" / "hub.openapi.json").read_text())
-_API_DIR = _ROOT / "src" / "blizzard" / "runner" / "api"
+_API_DIR = _ROOT / "src" / "winter_fleet" / "runner" / "api"
 _METHODS = ("get", "post", "put", "patch", "delete")
 
 

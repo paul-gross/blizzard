@@ -9,22 +9,22 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from pathlib import Path
 
-from blizzard.runner.app import build_hosted_app
-from blizzard.runner.config import RunnerConfig
-from blizzard.runner.environments.provider import WorkspaceRepo
-from blizzard.runner.events.broker import EventBroker
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.harness.spawn_cwd import SpawnCwd
-from blizzard.runner.hub.identity import RunnerIdentity
-from blizzard.runner.leases.model import NewLease
-from blizzard.runner.transcripts.service import TranscriptService
 from tests.support.host_files import TEST_WORKSPACE_ID, one_workspace
 from tests.support.loop_roots import loop_context_of
 from tests.support.runner_client import runner_client, runner_service
 from tests.support.runner_fakes import FIXTURE_RUNNER_ID, FakeHub, make_store, migrated_store_at
 from tests.support.runner_mint import new_mint
 from tests.support.standalone import open_standalone_of
+from winter_fleet.runner.app import build_hosted_app
+from winter_fleet.runner.config import RunnerConfig
+from winter_fleet.runner.environments.provider import WorkspaceRepo
+from winter_fleet.runner.events.broker import EventBroker
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.harness.spawn_cwd import SpawnCwd
+from winter_fleet.runner.hub.identity import RunnerIdentity
+from winter_fleet.runner.leases.model import NewLease
+from winter_fleet.runner.transcripts.service import TranscriptService
 
 _NOW = datetime(2026, 7, 17, 12, 0, 0, tzinfo=UTC)
 

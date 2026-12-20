@@ -11,44 +11,6 @@ from pathlib import Path
 import pytest
 from sqlalchemy import Engine, insert
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.garden_proposals import GardenProposalOrigin
-from blizzard.foundation.ids import Id, IdPrefix
-from blizzard.foundation.logging import get_logger
-from blizzard.foundation.work_items import WorkItemClosure, WorkItemPriority
-from blizzard.hub.auth.errors import RepoErrorFactory
-from blizzard.hub.auth.internal.user_repository import UserRepository
-from blizzard.hub.auth.models import User
-from blizzard.hub.domain.chunk.live_reads import LiveHolderReads
-from blizzard.hub.domain.chunk.model import Chunk, WorkItemAuthor, WorkRef
-from blizzard.hub.domain.chunk.ports.dependencies import DEPENDENCIES_LOCK
-from blizzard.hub.domain.chunk.ports.work_sources import WorkItemGoneError
-from blizzard.hub.domain.garden.findings.model import FindingExitService
-from blizzard.hub.domain.garden.proposals.resolution import GardenProposalDeliveryResolution
-from blizzard.hub.domain.graph.model import Graph
-from blizzard.hub.domain.kernel.hub_source import RESERVED_HUB_SOURCE_NAME
-from blizzard.hub.domain.operations.delete import DeleteService
-from blizzard.hub.domain.projects.model import ProjectId
-from blizzard.hub.domain.runners.route import Route
-from blizzard.hub.domain.urgency.services import TenantDefault
-from blizzard.hub.domain.work_items.editing import (
-    WithdrawalLostToClosure,
-    WorkItemEditService,
-    WorkItemHeldByDependents,
-    WorkItemHeldByLiveChunk,
-)
-from blizzard.hub.domain.work_items.model import WorkItemEdit, WorkItemFieldBlank, WorkItemNotEditable
-from blizzard.hub.store import schema as s
-from blizzard.hub.store.internal.finding_store import FindingStore
-from blizzard.hub.store.internal.garden_proposal_closure_store import GardenProposalClosureStore
-from blizzard.hub.store.internal.garden_proposal_store import GardenProposalStore
-from blizzard.hub.store.internal.tenant_settings_store import TenantSettingsStore
-from blizzard.hub.store.internal.urgency_store import UrgencyStore
-from blizzard.hub.store.internal.work_item_store import WorkItemStore
-from blizzard.hub.store.transactions import HubTransactions
-from blizzard.hub.work_sources.editor import WorkItemRefUnknownError
-from blizzard.hub.work_sources.internal.hub_work_source import HubWorkSource
-from blizzard.hub.work_sources.source import WorkSourceError
 from tests.support.chunk_stores import ChunkStores
 from tests.support.chunk_units import chunk_unit
 from tests.support.scaffolding import (
@@ -62,6 +24,44 @@ from tests.support.scaffolding import (
     stamp,
 )
 from tests.support.work_item_units import close_item
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.garden_proposals import GardenProposalOrigin
+from winter_fleet.foundation.ids import Id, IdPrefix
+from winter_fleet.foundation.logging import get_logger
+from winter_fleet.foundation.work_items import WorkItemClosure, WorkItemPriority
+from winter_fleet.hub.auth.errors import RepoErrorFactory
+from winter_fleet.hub.auth.internal.user_repository import UserRepository
+from winter_fleet.hub.auth.models import User
+from winter_fleet.hub.domain.chunk.live_reads import LiveHolderReads
+from winter_fleet.hub.domain.chunk.model import Chunk, WorkItemAuthor, WorkRef
+from winter_fleet.hub.domain.chunk.ports.dependencies import DEPENDENCIES_LOCK
+from winter_fleet.hub.domain.chunk.ports.work_sources import WorkItemGoneError
+from winter_fleet.hub.domain.garden.findings.model import FindingExitService
+from winter_fleet.hub.domain.garden.proposals.resolution import GardenProposalDeliveryResolution
+from winter_fleet.hub.domain.graph.model import Graph
+from winter_fleet.hub.domain.kernel.hub_source import RESERVED_HUB_SOURCE_NAME
+from winter_fleet.hub.domain.operations.delete import DeleteService
+from winter_fleet.hub.domain.projects.model import ProjectId
+from winter_fleet.hub.domain.runners.route import Route
+from winter_fleet.hub.domain.urgency.services import TenantDefault
+from winter_fleet.hub.domain.work_items.editing import (
+    WithdrawalLostToClosure,
+    WorkItemEditService,
+    WorkItemHeldByDependents,
+    WorkItemHeldByLiveChunk,
+)
+from winter_fleet.hub.domain.work_items.model import WorkItemEdit, WorkItemFieldBlank, WorkItemNotEditable
+from winter_fleet.hub.store import schema as s
+from winter_fleet.hub.store.internal.finding_store import FindingStore
+from winter_fleet.hub.store.internal.garden_proposal_closure_store import GardenProposalClosureStore
+from winter_fleet.hub.store.internal.garden_proposal_store import GardenProposalStore
+from winter_fleet.hub.store.internal.tenant_settings_store import TenantSettingsStore
+from winter_fleet.hub.store.internal.urgency_store import UrgencyStore
+from winter_fleet.hub.store.internal.work_item_store import WorkItemStore
+from winter_fleet.hub.store.transactions import HubTransactions
+from winter_fleet.hub.work_sources.editor import WorkItemRefUnknownError
+from winter_fleet.hub.work_sources.internal.hub_work_source import HubWorkSource
+from winter_fleet.hub.work_sources.source import WorkSourceError
 
 _T0 = datetime(2026, 1, 1, tzinfo=UTC)
 

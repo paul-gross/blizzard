@@ -8,17 +8,17 @@ message: >-
   factory registry or the harness catalog. Ask the seam for the fact instead
   (IWorkspaceProvider, the harness catalog's declarations).
 files:
-  - src/blizzard/**
+  - src/winter_fleet/**
 ignores:
   # The selection points.
-  - src/blizzard/runner/environments/factory.py
-  - src/blizzard/runner/harness/wiring.py
+  - src/winter_fleet/runner/environments/factory.py
+  - src/winter_fleet/runner/harness/wiring.py
   # The bindings' own modules.
-  - src/blizzard/runner/harness/claude_code/**
-  - src/blizzard/runner/harness/opencode/**
-  - src/blizzard/runner/environments/internal/**
+  - src/winter_fleet/runner/harness/claude_code/**
+  - src/winter_fleet/runner/harness/opencode/**
+  - src/winter_fleet/runner/environments/internal/**
   # Migrations record historical data shapes.
-  - src/blizzard/**/migrations/**
+  - src/winter_fleet/**/migrations/**
 rule:
   kind: comparison_operator
   has:

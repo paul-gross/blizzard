@@ -2,7 +2,7 @@
 
 A route reaches the container through each ``inject_sync`` callable in its dependency tree, whose ``FromDishka``
 parameters name the types it resolves. A hub route whose tree admits a tenant
-(:func:`~blizzard.hub.api.auth_session.tenant_request`) resolves them beneath that tenant's scope, every other hub
+(:func:`~winter_fleet.hub.api.auth_session.tenant_request`) resolves them beneath that tenant's scope, every other hub
 route through the process scope. Each helper returns the problems it finds."""
 
 from __future__ import annotations
@@ -17,12 +17,12 @@ from dishka import FromDishka
 from fastapi import FastAPI, Request
 from fastapi.dependencies.models import Dependant
 
-from blizzard.foundation.registry.interface import Lifetime, ServiceAbsent, port
-from blizzard.foundation.registry.scopes import OwnedChild, ScopeValues, open_child, supply
-from blizzard.hub.api.auth_session import tenant_request
-from blizzard.hub.tenancy import StoreScope, TenantId
 from tests.support.container_guards import PARAMETER_CLASSES, EndState, bundled_keys
 from tests.support.runner_client import live_api_routes
+from winter_fleet.foundation.registry.interface import Lifetime, ServiceAbsent, port
+from winter_fleet.foundation.registry.scopes import OwnedChild, ScopeValues, open_child, supply
+from winter_fleet.hub.api.auth_session import tenant_request
+from winter_fleet.hub.tenancy import StoreScope, TenantId
 
 #: The marker ``FromDishka`` annotates a parameter with.
 _MARKER: type[object] = type(cast("object", get_args(FromDishka[object])[1]))

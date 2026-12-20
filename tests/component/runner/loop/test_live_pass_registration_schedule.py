@@ -7,18 +7,7 @@ from typing import Any, cast
 
 import pytest
 
-import blizzard.runner.loop_wiring as loop_wiring
-from blizzard.foundation.clock import SystemClock
-from blizzard.foundation.settings_record.vocabulary import Change
-from blizzard.foundation.sweep_passes import SweepPassOutcome
-from blizzard.runner.hub.client import HubClientError
-from blizzard.runner.hub.identity import RunnerIdentity
-from blizzard.runner.lifecycle.registration import Registration
-from blizzard.runner.loop.context import LoopContext
-from blizzard.runner.settings_reader import RunnerSettingsReader
-from blizzard.runner.store.internal.identity_store import RunnerIdentityStore
-from blizzard.runner.stores import RunnerStores
-from blizzard.runner.throttle.gate import ThrottleGate
+import winter_fleet.runner.loop_wiring as loop_wiring
 from tests.support.composed_host import build_host_process, host_runners, runner_child, runner_get
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import TEST_RUNNER_ID, write_minimal_host
@@ -27,6 +16,17 @@ from tests.support.hub_tokens import seal_runner_token
 from tests.support.loop_roots import stepper_of
 from tests.support.runner_fakes import make_store
 from tests.support.runner_units import runner_settings_unit
+from winter_fleet.foundation.clock import SystemClock
+from winter_fleet.foundation.settings_record.vocabulary import Change
+from winter_fleet.foundation.sweep_passes import SweepPassOutcome
+from winter_fleet.runner.hub.client import HubClientError
+from winter_fleet.runner.hub.identity import RunnerIdentity
+from winter_fleet.runner.lifecycle.registration import Registration
+from winter_fleet.runner.loop.context import LoopContext
+from winter_fleet.runner.settings_reader import RunnerSettingsReader
+from winter_fleet.runner.store.internal.identity_store import RunnerIdentityStore
+from winter_fleet.runner.stores import RunnerStores
+from winter_fleet.runner.throttle.gate import ThrottleGate
 
 
 def test_live_schedule_hours_gates_and_subscription_reach_consumers(

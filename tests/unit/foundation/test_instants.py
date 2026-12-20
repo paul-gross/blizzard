@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from blizzard.foundation.instants import epoch_millis_instant, epoch_seconds_instant, iso_instant
+from winter_fleet.foundation.instants import epoch_millis_instant, epoch_seconds_instant, iso_instant
 
 _T = datetime(2026, 8, 1, 18, 0, 0, tzinfo=UTC)
 _BAD_NUMBERS: list[object] = [

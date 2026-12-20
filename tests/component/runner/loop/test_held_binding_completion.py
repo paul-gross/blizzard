@@ -11,17 +11,6 @@ import dataclasses
 from datetime import UTC, datetime
 from pathlib import Path
 
-from blizzard.foundation.chunk_status import ChunkStatus
-from blizzard.runner.environments.workspaces import WorkspaceEntry, WorkspaceRegistry
-from blizzard.runner.harness.adapter import WorkerHandle
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.hub.chunk_status_cache import MemoizingChunkViewCache
-from blizzard.runner.hub.client import QueueEntry
-from blizzard.runner.leases.model import NewLease
-from blizzard.runner.loop.context import LoopConfig
-from blizzard.runner.loop.steps import CompleteHeldBindings, Fill
-from blizzard.runner.node_steps.chunk_state import ChunkState
 from tests.support.runner_fakes import (
     FIXTURE_PROJECT_ID,
     FIXTURE_RUNNER_ID,
@@ -37,6 +26,17 @@ from tests.support.runner_fakes import (
     serving,
 )
 from tests.support.runner_mint import new_mint
+from winter_fleet.foundation.chunk_status import ChunkStatus
+from winter_fleet.runner.environments.workspaces import WorkspaceEntry, WorkspaceRegistry
+from winter_fleet.runner.harness.adapter import WorkerHandle
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.hub.chunk_status_cache import MemoizingChunkViewCache
+from winter_fleet.runner.hub.client import QueueEntry
+from winter_fleet.runner.leases.model import NewLease
+from winter_fleet.runner.loop.context import LoopConfig
+from winter_fleet.runner.loop.steps import CompleteHeldBindings, Fill
+from winter_fleet.runner.node_steps.chunk_state import ChunkState
 
 _NOW = datetime(2026, 7, 13, 12, 0, 0, tzinfo=UTC)
 _HANDLE = WorkerHandle(session_id="sess-a", pid=100, process_start_time="start-100", pgid=100)

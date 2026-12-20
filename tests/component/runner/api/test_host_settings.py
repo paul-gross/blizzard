@@ -11,19 +11,6 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import insert
 
-from blizzard.auth_core import Role
-from blizzard.foundation.clock import SystemClock
-from blizzard.foundation.store.engine import create_engine_from_url
-from blizzard.runner.api.settings import SettingsProblem
-from blizzard.runner.app import HostedApp, build_hosted_app
-from blizzard.runner.auth.session import RunnerSession, SessionCookie
-from blizzard.runner.composition import HostProcess
-from blizzard.runner.host_settings_reader import HostSettingsInForce
-from blizzard.runner.hub.identity import RunnerIdentity
-from blizzard.runner.loop.step_passes import HostPassStepper
-from blizzard.runner.loop.wake import WakeSignals
-from blizzard.runner.store.internal.identity_store import RunnerIdentityStore
-from blizzard.runner.store.schema import host_setting_changes, runner_setting_changes
 from tests.support.composed_host import config_of, host_runners, open_host
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import TEST_RUNNER_ID, write_minimal_host
@@ -31,6 +18,19 @@ from tests.support.host_seed import seed_host, seed_runners
 from tests.support.hub_tokens import seal_runner_token
 from tests.support.runner_fakes import make_store
 from tests.support.runner_sign_in import SignIn
+from winter_fleet.auth_core import Role
+from winter_fleet.foundation.clock import SystemClock
+from winter_fleet.foundation.store.engine import create_engine_from_url
+from winter_fleet.runner.api.settings import SettingsProblem
+from winter_fleet.runner.app import HostedApp, build_hosted_app
+from winter_fleet.runner.auth.session import RunnerSession, SessionCookie
+from winter_fleet.runner.composition import HostProcess
+from winter_fleet.runner.host_settings_reader import HostSettingsInForce
+from winter_fleet.runner.hub.identity import RunnerIdentity
+from winter_fleet.runner.loop.step_passes import HostPassStepper
+from winter_fleet.runner.loop.wake import WakeSignals
+from winter_fleet.runner.store.internal.identity_store import RunnerIdentityStore
+from winter_fleet.runner.store.schema import host_setting_changes, runner_setting_changes
 
 _ROUTE = "/api/host/settings"
 

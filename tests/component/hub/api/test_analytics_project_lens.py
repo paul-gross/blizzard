@@ -12,14 +12,6 @@ from pathlib import Path
 
 import pytest
 
-from blizzard.foundation.event_log import EventLogSeverity
-from blizzard.hub.domain.chunk.ports.events import IReadChunkEventsRepository
-from blizzard.hub.domain.observability.analytics.derivation import EventDerivationReconciler
-from blizzard.hub.domain.projects.model import ProjectId
-from blizzard.hub.domain.runners.registration import IReadRunnerRegistry
-from blizzard.hub.store.internal.chunk_events_store import ChunkEventsStore
-from blizzard.hub.store.internal.chunk_usage_store import ChunkUsageStore
-from blizzard.hub.store.internal.runner_registry_store import RunnerRegistryStore
 from tests.support.analytics_events_world import record_transcript, tool_turn
 from tests.support.scaffolding import (
     HubHarness,
@@ -32,6 +24,14 @@ from tests.support.scaffolding import (
     seed_project,
     seed_runner,
 )
+from winter_fleet.foundation.event_log import EventLogSeverity
+from winter_fleet.hub.domain.chunk.ports.events import IReadChunkEventsRepository
+from winter_fleet.hub.domain.observability.analytics.derivation import EventDerivationReconciler
+from winter_fleet.hub.domain.projects.model import ProjectId
+from winter_fleet.hub.domain.runners.registration import IReadRunnerRegistry
+from winter_fleet.hub.store.internal.chunk_events_store import ChunkEventsStore
+from winter_fleet.hub.store.internal.chunk_usage_store import ChunkUsageStore
+from winter_fleet.hub.store.internal.runner_registry_store import RunnerRegistryStore
 
 _ANALYTICS_READS = (
     "/api/analytics/events",

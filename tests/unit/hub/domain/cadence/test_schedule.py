@@ -10,8 +10,8 @@ from datetime import UTC, datetime
 
 import pytest
 
-from blizzard.hub.domain.cadence.schedule import CRON_FIELD, ZONE_FIELD, Schedule
-from blizzard.hub.domain.config.errors import ConfigFieldError
+from winter_fleet.hub.domain.cadence.schedule import CRON_FIELD, ZONE_FIELD, Schedule
+from winter_fleet.hub.domain.config.errors import ConfigFieldError
 
 _AT = datetime(2026, 1, 1, tzinfo=UTC)
 _CHICAGO = "America/Chicago"

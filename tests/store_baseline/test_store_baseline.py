@@ -2,7 +2,7 @@
 
 Each tree's baseline-only store is compared with the store the floor release's own history builds, on the same
 backend: the schema ``schema_snapshot`` fingerprints, every row (minted ids and stamped instants read by
-``blizzard.tools.store_fold.seeds.normalize``), and on SQLite each table's ``AUTOINCREMENT``. The runner history
+``winter_fleet.tools.store_fold.seeds.normalize``), and on SQLite each table's ``AUTOINCREMENT``. The runner history
 cannot reach head on Postgres from an empty store (``20260920_0200_usage_cost_is_share`` sets a Boolean
 ``server_default`` of ``0``, which Postgres rejects), so that leg holds the baseline's Postgres store to the floor's
 committed ``contracts/store/runner.json`` and its rows to the runner history's SQLite rows.
@@ -19,12 +19,6 @@ from pathlib import Path
 import pytest
 from alembic.script import ScriptDirectory
 
-from blizzard.foundation.store.migrations import MigrationRunner
-from blizzard.hub.store import MIGRATIONS_DIR as HUB_MIGRATIONS_DIR
-from blizzard.runner.store import MIGRATIONS_DIR as RUNNER_MIGRATIONS_DIR
-from blizzard.tools.release_install import Installation, download_release, install
-from blizzard.tools.store_fold.history import history_store
-from blizzard.tools.store_fold.seeds import normalize
 from tests.rehearsal.comparison import reflection_drift
 from tests.rehearsal.stores import baseline_contract, reflect
 from tests.support.migrations.store_backends import postgres_database
@@ -37,6 +31,12 @@ from tests.support.store_baseline import (
     schema_differences,
     schema_of,
 )
+from winter_fleet.foundation.store.migrations import MigrationRunner
+from winter_fleet.hub.store import MIGRATIONS_DIR as HUB_MIGRATIONS_DIR
+from winter_fleet.runner.store import MIGRATIONS_DIR as RUNNER_MIGRATIONS_DIR
+from winter_fleet.tools.release_install import Installation, download_release, install
+from winter_fleet.tools.store_fold.history import history_store
+from winter_fleet.tools.store_fold.seeds import normalize
 
 _GATE = "BLIZZARD_STORE_BASELINE"
 _PG_URL = "BLIZZARD_STORE_BASELINE_PG_URL"

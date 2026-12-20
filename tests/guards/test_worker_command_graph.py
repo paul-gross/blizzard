@@ -7,12 +7,6 @@ from collections.abc import Callable
 
 import pytest
 
-from blizzard.cli import command_root
-from blizzard.foundation.registry.interface import Lifetime, port
-from blizzard.foundation.registry.internal.recording import OWNING, Kind, RecordingRegistry
-from blizzard.foundation.registry.internal.translation import COMMAND_LIFETIMES
-from blizzard.foundation.registry.scopes import Resolver, ScopeValues
-from blizzard.runner.cli.command_base import SelectedCommand
 from tests.support.container_guards import (
     alias_identity_violations,
     default_factory_violations,
@@ -23,6 +17,12 @@ from tests.support.container_guards import (
     typed_accessor_violations,
 )
 from tests.support.recorded_graphs import worker_commands
+from winter_fleet.cli import command_root
+from winter_fleet.foundation.registry.interface import Lifetime, port
+from winter_fleet.foundation.registry.internal.recording import OWNING, Kind, RecordingRegistry
+from winter_fleet.foundation.registry.internal.translation import COMMAND_LIFETIMES
+from winter_fleet.foundation.registry.scopes import Resolver, ScopeValues
+from winter_fleet.runner.cli.command_base import SelectedCommand
 
 _PATHS = [
     ("heartbeat",),

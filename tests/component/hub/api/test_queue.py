@@ -13,8 +13,6 @@ from typing import Any
 import pytest
 from sqlalchemy import func
 
-from blizzard.auth_core import Role
-from blizzard.hub.store import schema as s
 from tests.support.scaffolding import (
     HubHarness,
     build_hub,
@@ -23,6 +21,8 @@ from tests.support.scaffolding import (
     seed_session,
     seed_user,
 )
+from winter_fleet.auth_core import Role
+from winter_fleet.hub.store import schema as s
 
 
 def _ingest(hub: HubHarness, n: int) -> str:

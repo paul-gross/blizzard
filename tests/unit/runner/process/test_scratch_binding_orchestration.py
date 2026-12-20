@@ -4,7 +4,7 @@ from typing import Any
 
 import pytest
 
-from blizzard.runner.process.scratch_binding import RunnerScratchLeases, bind_scratch_root
+from winter_fleet.runner.process.scratch_binding import RunnerScratchLeases, bind_scratch_root
 
 
 class _NothingClosed:

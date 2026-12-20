@@ -8,16 +8,16 @@ from typing import TypedDict, Unpack
 
 import pytest
 
-from blizzard.hub.config_defaults import DEFAULT_RUNNER_OFFLINE_AFTER_SECONDS
-from blizzard.hub.domain.execution.fleet import FleetService, Registered
-from blizzard.hub.domain.runners.registration import (
+from tests.support.scaffolding import HubHarness, build_hub, seed_runner
+from winter_fleet.hub.config_defaults import DEFAULT_RUNNER_OFFLINE_AFTER_SECONDS
+from winter_fleet.hub.domain.execution.fleet import FleetService, Registered
+from winter_fleet.hub.domain.runners.registration import (
     DeclaredSubscription,
     IReadRunnerRegistry,
     RunnerBinding,
     RunnerCapability,
     RunnerDeclining,
 )
-from tests.support.scaffolding import HubHarness, build_hub, seed_runner
 
 _RUNNER = "runner-a"
 

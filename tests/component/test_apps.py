@@ -14,9 +14,9 @@ from pathlib import Path
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from blizzard import __version__
-from blizzard.foundation.web import Frontend
 from tests.support.daemons import Daemon
+from winter_fleet import __version__
+from winter_fleet.foundation.web import Frontend
 
 # The app boots with real internal collaborators, doubles only at the (absent) seams.
 
@@ -52,8 +52,8 @@ _PROVIDERS_AFTER_A_REQUEST = """
 import sys
 from fastapi.testclient import TestClient
 from opentelemetry import _logs, metrics, trace
-from blizzard.cli.config_inputs import packaged_flag_registry
-from blizzard.{daemon}.app import create_app_for_export
+from winter_fleet.cli.config_inputs import packaged_flag_registry
+from winter_fleet.{daemon}.app import create_app_for_export
 
 with TestClient(create_app_for_export(packaged_flag_registry())) as client:
     client.get("/api/health")

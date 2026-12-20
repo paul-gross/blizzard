@@ -8,9 +8,9 @@ from pathlib import Path
 import pytest
 from click.testing import CliRunner, Result
 
-from blizzard.tools.change_notes.cli import main
 from tests.support.change_notes_repo import commit, git, repo
 from tests.support.compat_stub import stub_compat
+from winter_fleet.tools.change_notes.cli import main
 
 # Re-exported so pytest resolves the shared `repo` fixture here; the tests request it by name.
 _FIXTURES = (repo,)

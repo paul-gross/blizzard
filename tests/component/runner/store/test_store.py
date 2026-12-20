@@ -12,11 +12,6 @@ from pathlib import Path
 
 import sqlalchemy as sa
 
-from blizzard.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
-from blizzard.runner.harness.identity import SessionReference
-from blizzard.runner.harness.observation import ExecutionObservation
-from blizzard.runner.leases.model import NewLease
-from blizzard.runner.store.schema import execution_observations, external_usage_samples, heartbeats
 from tests.support.runner_fakes import FIXTURE_RUNNER_ID, SqlAlchemyRunnerStore
 from tests.support.runner_mint import new_mint
 from tests.support.runner_store import (
@@ -26,6 +21,11 @@ from tests.support.runner_store import (
     _session_id,  # pyright: ignore[reportPrivateUsage]
     _store,  # pyright: ignore[reportPrivateUsage]
 )
+from winter_fleet.runner.harness.claude_code.section import CLAUDE_CODE_HARNESS_ID
+from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.harness.observation import ExecutionObservation
+from winter_fleet.runner.leases.model import NewLease
+from winter_fleet.runner.store.schema import execution_observations, external_usage_samples, heartbeats
 
 
 def test_lease_spans_closure_where_active_lease_does_not(tmp_path: Path):
@@ -216,7 +216,7 @@ def test_list_closed_leases_excludes_active_leases(tmp_path: Path):
 def _outbound_row_seqs(tmp_path: Path) -> set[int]:
     engine = sa.create_engine(f"sqlite:///{tmp_path / 'runner.db'}")
     with engine.connect() as conn:
-        from blizzard.runner.store.schema import outbound_buffer
+        from winter_fleet.runner.store.schema import outbound_buffer
 
         return set(
             conn.execute(sa.select(outbound_buffer.c.seq).where(outbound_buffer.c.runner_id == FIXTURE_RUNNER_ID))

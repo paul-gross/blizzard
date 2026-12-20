@@ -8,11 +8,6 @@ from typing import Any
 
 from sqlalchemy import Row, Select
 
-from blizzard.runner.leases.model import NewLease
-from blizzard.runner.store.internal.ask_store import AskStore
-from blizzard.runner.store.internal.lease_record_store import LeaseRecordStore
-from blizzard.runner.store.schema import lease_closures
-from blizzard.runner.store.scoped import RunnerStoreConnections
 from tests.support.runner_fakes import (
     FIXTURE_RUNNER_ID,
     create_all,
@@ -22,6 +17,11 @@ from tests.support.runner_fakes import (
 )
 from tests.support.runner_mint import new_mint
 from tests.support.takeover_unit import record_ask_in_unit
+from winter_fleet.runner.leases.model import NewLease
+from winter_fleet.runner.store.internal.ask_store import AskStore
+from winter_fleet.runner.store.internal.lease_record_store import LeaseRecordStore
+from winter_fleet.runner.store.schema import lease_closures
+from winter_fleet.runner.store.scoped import RunnerStoreConnections
 
 _NOW = datetime(2026, 7, 13, 12, 0, 0, tzinfo=UTC)
 _HISTORY = 25

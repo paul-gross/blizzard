@@ -10,10 +10,10 @@ from typing import Any, cast
 
 import sqlalchemy as sa
 
-from blizzard.foundation.clock import FixedClock
-from blizzard.foundation.event_log import EventLogSeverity
-from blizzard.hub.store.internal.chunk_events_store import ChunkEventsStore
 from tests.support.scaffolding import hub_store_connections, migrated_hub_at
+from winter_fleet.foundation.clock import FixedClock
+from winter_fleet.foundation.event_log import EventLogSeverity
+from winter_fleet.hub.store.internal.chunk_events_store import ChunkEventsStore
 
 _T0 = datetime(2026, 1, 1, tzinfo=UTC)
 

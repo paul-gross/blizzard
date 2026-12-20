@@ -5,13 +5,13 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from blizzard.foundation.artifacts import ArtifactKind
-from blizzard.hub.documents import YAML_CODEC
-from blizzard.hub.domain.graph.model import GraphArtifact, IReadGraphRepository, ProducesSpec
-from blizzard.hub.graphs import PACKAGED, GraphFile
-from blizzard.wire.graph import GRAPH_DEFINITION_INVALID, GraphValidationReport
 from tests.support.refusal_observation import app_spec, declared_refusal_mismatches
 from tests.support.scaffolding import build_hub
+from winter_fleet.foundation.artifacts import ArtifactKind
+from winter_fleet.hub.documents import YAML_CODEC
+from winter_fleet.hub.domain.graph.model import GraphArtifact, IReadGraphRepository, ProducesSpec
+from winter_fleet.hub.graphs import PACKAGED, GraphFile
+from winter_fleet.wire.graph import GRAPH_DEFINITION_INVALID, GraphValidationReport
 
 _VALID_GRAPH = """
 name: tiny

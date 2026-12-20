@@ -8,8 +8,8 @@ from __future__ import annotations
 
 import pytest
 
-from blizzard.foundation.artifacts import ArtifactKind, ArtifactScope
-from blizzard.runner.lifecycle.artifacts import (
+from winter_fleet.foundation.artifacts import ArtifactKind, ArtifactScope
+from winter_fleet.runner.lifecycle.artifacts import (
     ArtifactAmbiguous,
     ArtifactEpochNotHeld,
     ArtifactNotFound,
@@ -21,8 +21,8 @@ from blizzard.runner.lifecycle.artifacts import (
     refuse_epochs_outside_node,
     series_newest_first,
 )
-from blizzard.wire.chunk import ArtifactView
-from blizzard.wire.envelope import WorkerArtifact
+from winter_fleet.wire.chunk import ArtifactView
+from winter_fleet.wire.envelope import WorkerArtifact
 
 
 def _node(node_name: str, name: str = "plan", epoch: int = 1) -> WorkerArtifact:
@@ -38,7 +38,7 @@ _SYSTEM = WorkerArtifact(scope=ArtifactScope.SYSTEM, name="plan", kind=ArtifactK
 def test_graph_and_system_scopes_read_only() -> None:
     assert read_only_reason(ArtifactScope.NODE) is None
     assert read_only_reason(ArtifactScope.GRAPH) == "a graph's declarations are baked at mint"
-    assert read_only_reason(ArtifactScope.SYSTEM) == "a system artifact is published by blizzard itself"
+    assert read_only_reason(ArtifactScope.SYSTEM) == "a system artifact is published by Winter Fleet itself"
 
 
 def test_only_node_scope_has_a_producing_node() -> None:

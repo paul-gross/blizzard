@@ -7,12 +7,12 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from blizzard.foundation.store.readiness import ReadinessService
-from blizzard.foundation.store.status import StoreStatus
-from blizzard.runner.config import RunnerConfig
-from blizzard.runner.hosting.model import HaltedRunner
 from tests.support.config_inputs import create_runner_app
 from tests.support.daemons import Daemon
+from winter_fleet.foundation.store.readiness import ReadinessService
+from winter_fleet.foundation.store.status import StoreStatus
+from winter_fleet.runner.config import RunnerConfig
+from winter_fleet.runner.hosting.model import HaltedRunner
 
 
 def test_ready_probe_true_against_migrated_store(daemon: Daemon, tmp_path: Path) -> None:

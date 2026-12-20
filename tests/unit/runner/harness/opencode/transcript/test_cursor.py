@@ -1,4 +1,4 @@
-"""``src/blizzard/runner/harness/opencode/transcript/cursor.py::MessagePartCursor.admit`` — unit tier, hermetic:
+"""``src/winter_fleet/runner/harness/opencode/transcript/cursor.py::MessagePartCursor.admit`` — unit tier, hermetic:
 identity-based admission and its own pruning bound. This acceptance criterion named the
 token bound as unit-tested, but no such test existed until review; this file is that
 test, plus its own pairing proof against the pinned compaction corpus."""
@@ -7,23 +7,30 @@ from __future__ import annotations
 
 import json
 
-from blizzard.runner.harness.internal.committed_corpus import CommittedCorpus
-from blizzard.runner.harness.offline_compatibility import admitted_corpus_versions
-from blizzard.runner.harness.opencode.compatibility.probe import ADMITTED_OPENCODE_RANGE
-from blizzard.runner.harness.opencode.shapes import parse_session_export
-from blizzard.runner.harness.opencode.transcript.cursor import (
+from tests.support.repo_files import repo_root
+from winter_fleet.runner.harness.internal.committed_corpus import CommittedCorpus
+from winter_fleet.runner.harness.offline_compatibility import admitted_corpus_versions
+from winter_fleet.runner.harness.opencode.compatibility.probe import ADMITTED_OPENCODE_RANGE
+from winter_fleet.runner.harness.opencode.shapes import parse_session_export
+from winter_fleet.runner.harness.opencode.transcript.cursor import (
     CursorMark,
     MessagePartCursor,
     MessagePartIdentity,
     MessagePartRevision,
     records_for_export,
 )
-from tests.support.repo_files import repo_root
 
 # The oldest committed corpus inside the admitted range — stays correct as corpora are added.
 _AN_ADMITTED_OPENCODE_VERSION = admitted_corpus_versions(CommittedCorpus(), "opencode", ADMITTED_OPENCODE_RANGE)[0]
 _CORPUS_DIR = (
-    repo_root() / "src" / "blizzard" / "runner" / "harness" / "contracts" / "opencode" / _AN_ADMITTED_OPENCODE_VERSION
+    repo_root()
+    / "src"
+    / "winter_fleet"
+    / "runner"
+    / "harness"
+    / "contracts"
+    / "opencode"
+    / _AN_ADMITTED_OPENCODE_VERSION
 )
 
 

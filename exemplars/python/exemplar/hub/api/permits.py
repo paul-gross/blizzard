@@ -14,16 +14,6 @@ from dishka.integrations.fastapi import FromDishka, inject_sync
 from fastapi import APIRouter, Depends, Query, Request, status
 from fastapi.responses import JSONResponse
 
-from blizzard.foundation.instants import iso_utc
-from blizzard.hub.api.auth import reject_runner_principal
-from blizzard.hub.api.auth_session import require, tenant_bound
-from blizzard.hub.api.project_label_fields import ProjectLabelFields
-from blizzard.hub.api.project_labels import ProjectLabels
-from blizzard.hub.api.project_params import QueryProject, body_project, project_of_call
-from blizzard.hub.auth.models import ResolvedIdentity
-from blizzard.hub.auth.permissions import Permission
-from blizzard.hub.domain.kernel.pagination import DEFAULT_LIMIT, MAX_LIMIT, MalformedCursor
-from blizzard.hub.domain.projects.model import IReadProjectRepository
 from exemplar.hub.api.permit_params import PathPermit
 from exemplar.hub.api.refusals import already_requested, conflict, unprocessable
 from exemplar.hub.domain.permits.holders import PermitHolderReader
@@ -44,6 +34,16 @@ from exemplar.wire.permit import (
     PermitRevokeRequest,
     PermitView,
 )
+from winter_fleet.foundation.instants import iso_utc
+from winter_fleet.hub.api.auth import reject_runner_principal
+from winter_fleet.hub.api.auth_session import require, tenant_bound
+from winter_fleet.hub.api.project_label_fields import ProjectLabelFields
+from winter_fleet.hub.api.project_labels import ProjectLabels
+from winter_fleet.hub.api.project_params import QueryProject, body_project, project_of_call
+from winter_fleet.hub.auth.models import ResolvedIdentity
+from winter_fleet.hub.auth.permissions import Permission
+from winter_fleet.hub.domain.kernel.pagination import DEFAULT_LIMIT, MAX_LIMIT, MalformedCursor
+from winter_fleet.hub.domain.projects.model import IReadProjectRepository
 
 router = APIRouter(
     prefix="/api", tags=["permits"], dependencies=[Depends(reject_runner_principal), Depends(tenant_bound)]

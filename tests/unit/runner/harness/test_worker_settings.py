@@ -8,8 +8,8 @@ from __future__ import annotations
 
 from typing import cast
 
-from blizzard.runner.harness.claude_code.worker_settings import WorkerSettings
-from blizzard.runner.harness.opencode.worker_config import render_worker_config
+from winter_fleet.runner.harness.claude_code.worker_settings import WorkerSettings
+from winter_fleet.runner.harness.opencode.worker_config import render_worker_config
 
 
 def test_worker_settings_denies_exactly_the_turn_deferring_tools() -> None:

@@ -12,9 +12,9 @@ from typing import Any
 
 import pytest
 
-from blizzard.runner.environments.provider import AcquiredEnvironment, WorktreeTarget
-from blizzard.runner.store.internal.environment_store import EnvironmentStore
 from tests.support.runner_fakes import SqlAlchemyRunnerStore, make_store
+from winter_fleet.runner.environments.provider import AcquiredEnvironment, WorktreeTarget
+from winter_fleet.runner.store.internal.environment_store import EnvironmentStore
 
 _T0 = datetime(2026, 11, 11, 12, 0, 0, tzinfo=UTC)
 
