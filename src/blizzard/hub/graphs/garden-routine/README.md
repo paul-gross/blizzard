@@ -21,11 +21,10 @@ Conventions for the `prompts/` tree are owned by the
   where reconcile runs.
 - **The prompts name their verbs.** The plan's prompts pointed at "the `findings` doc" and "the CLI" abstractly, from
   before the verbs existed; the packaged prompts name the runtime reads
-  (`blizzard runner artifact get --scope system
-  garden/finding-format`, `blizzard runner garden findings`) and the
-  writes (`blizzard runner artifact create`). The `survey` asset is specified as an envelope — scope, revisions,
-  measurement, candidates — because `reconcile` enters on a cold session and the delta it delivers needs all three
-  run-level facts.
+  (`winter runner artifact get --scope system
+  garden/finding-format`, `winter runner garden findings`) and the writes
+  (`winter runner artifact create`). The `survey` asset is specified as an envelope — scope, revisions, measurement,
+  candidates — because `reconcile` enters on a cold session and the delta it delivers needs all three run-level facts.
 - **`survey.md` is condensed** to the packaged 4,000-byte node-prompt bar (`tests/guards/test_prompt_byte_bars.py`);
   every rule survives, some rationale does not.
 - **`survey` and `reconcile` fan out with no cap.** An over-large sweep is split across as many subagent batches as the

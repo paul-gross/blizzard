@@ -4,7 +4,7 @@ Review cold against the work item. Review observes; iterate repairs. Commit no f
 
 ## Open the pass
 
-Run `blizzard runner artifact list`. Confirm each worktree's branch tracks its newest `git_commit`'s branch at that sha;
+Run `winter runner artifact list`. Confirm each worktree's branch tracks its newest `git_commit`'s branch at that sha;
 restore any that does not (upstream via the environment's connect step) before reading or running anything. Never detach
 HEAD.
 
@@ -30,7 +30,7 @@ passage or exposed defect); the round decides if it blocks.
 ## A re-visit reviews the delta
 
 Earlier `review-findings` make this a re-visit; otherwise read the whole change. Read the newest with
-`blizzard runner artifact get review-findings --content` and judge the delta since its recorded tip per repo — the whole
+`winter runner artifact get review-findings --content` and judge the delta since its recorded tip per repo — the whole
 change if no tip was recorded or it cannot be fetched. Confirm every prior finding fixed or refuted and accepted,
 re-reporting any that is not.
 
@@ -54,13 +54,13 @@ re-raised and the argument answered. An accepted refutation resolves its finding
 
 ## The `review-finding-delta` asset
 
-Submit `review-finding-delta` via `blizzard runner artifact create --name review-finding-delta`. Dispositions: `fixed`,
+Submit `review-finding-delta` via `winter runner artifact create --name review-finding-delta`. Dispositions: `fixed`,
 `refuted`, `deferred`. Example: `{"entries":[{"ref":"F1","disposition":"fixed"}]}`. Empty: `{"entries": []}`. Shape:
-`blizzard runner artifact get --scope system review/finding-format --content`.
+`winter runner artifact get --scope system review/finding-format --content`.
 
 ## Submit findings
 
 Each finding is specific, actionable, anchored at file and line; on a `fail` the asset rides back to iterate. Before
-declaring done you MUST run `blizzard runner artifact create --name review-findings`, findings on stdin, recording the
-tip judged per repo (`<repo> <branch> <full-sha>`), this round's scope, what was checked per axis and the path of each
+declaring done you MUST run `winter runner artifact create --name review-findings`, findings on stdin, recording the tip
+judged per repo (`<repo> <branch> <full-sha>`), this round's scope, what was checked per axis and the path of each
 criteria document read for it, what passed, and every finding with its severity and, on a should-fix, its tag.

@@ -94,7 +94,7 @@ def test_garden_routine_propose_names_the_target_voice_then_garden_voice_then_a_
     (`bzh:graph-artifact-pointer-fallback`) — in that order, and never this graph's own."""
     prompt = " ".join(_prompt("propose").split())
     target = prompt.index("agent-facing context states for garden proposals")
-    system = prompt.index("blizzard runner artifact get --scope system garden/voice --content")
+    system = prompt.index("winter runner artifact get --scope system garden/voice --content")
     fallback = prompt.index("if both fail, write for an engineer")
     assert target < system < fallback
     assert SYSTEM_ARTIFACTS.named("garden/voice") is not None
@@ -116,14 +116,14 @@ def test_garden_routine_propose_points_at_the_ladder_artifact() -> None:
     `propose.md` only briefly restates its shape and names the fetch, with the same
     degrade-gracefully fallback every other system-scope pointer in this graph uses."""
     prompt = _prompt("propose")
-    assert "blizzard runner artifact get ladder --scope graph --content" in prompt
+    assert "winter runner artifact get ladder --scope graph --content" in prompt
     assert "fails or comes back empty" in prompt
 
 
 def test_garden_routine_propose_keeps_the_docket_publish_and_no_hub_verb() -> None:
     prompt = _prompt("propose")
-    assert "blizzard runner artifact create --name docket" in prompt
-    assert "blizzard hub" not in prompt
+    assert "winter runner artifact create --name docket" in prompt
+    assert "blizzard hub" not in prompt and "winter hub" not in prompt
 
 
 def test_garden_routine_survey_states_reusable_class_spelling_guidance() -> None:
@@ -182,7 +182,7 @@ def test_garden_routine_reconcile_names_the_open_proposals_read() -> None:
     """Reconcile grounds `nothing-to-propose` in the runner's own read of the routine's
     open proposals rather than a guess."""
     prompt = _prompt("reconcile")
-    assert "blizzard runner garden proposals" in prompt
+    assert "winter runner garden proposals" in prompt
 
 
 def test_garden_routine_reconcile_judgement_cites_findings_by_id() -> None:
@@ -194,7 +194,7 @@ def test_garden_routine_reconcile_judgement_cites_findings_by_id() -> None:
     prompt = judgement.prompt
     assert prompt is not None
     assert "`findings` list" in prompt
-    assert "blizzard runner garden proposals" in prompt
+    assert "winter runner garden proposals" in prompt
 
 
 def test_garden_routine_reconcile_judgement_degrades_to_converged_on_a_bad_proposals_read() -> None:

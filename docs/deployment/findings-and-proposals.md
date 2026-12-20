@@ -18,19 +18,19 @@ only unless `--include-gone`, which also surfaces every exited finding alongside
 `observed_count` track each finding's own fact history, changing as later runs observe or lose it, or a person exits or
 reopens it.
 
-A running pass cross-references its own bucket a different way: `blizzard runner garden findings`, flagless — the
-routine and the scope are derived server-side from the lease's own chunk, so a worker cannot point this read at another
+A running pass cross-references its own bucket a different way: `winter runner garden findings`, flagless — the routine
+and the scope are derived server-side from the lease's own chunk, so a worker cannot point this read at another
 routine's bucket, and it needs no hub credential in its child environment at all. This bucket spans the routine's
 scopes: every finding not yet exited, in any of them, each row carrying its `scope_slug` and `state` — including a
 `delivered` one, a delivery-triggered closure the routine's own run has not yet re-checked, surfaced unconditionally so
 that check can happen. It is exactly what the run's delivery may cite: a proposal may name any finding in it, while
 `observed` and `gone` ops stay within the run's own scope. It is a pure client of the runner's local API, authorized by
-the spawn-injected lease identity, the same shape the `blizzard runner artifact` verbs take (see
+the spawn-injected lease identity, the same shape the `winter runner artifact` verbs take (see
 [artifacts.md](./artifacts.md)); [openapi/runner.openapi.json](../../openapi/runner.openapi.json) owns the endpoint
 shape.
 
 A worker whose own chunk an accepted garden-proposal accept minted reads a different bucket the same way:
-`blizzard runner finding list`, flagless, and `finding get <finding_id>` for one — the findings the accepted, minted
+`winter runner finding list`, flagless, and `finding get <finding_id>` for one — the findings the accepted, minted
 proposals behind each of the chunk's work items answer, resolved server-side from the chunk itself, so neither verb can
 be pointed at another chunk's proposal. An id outside that set 404s the same as a chunk answering no such proposal at
 all. It needs no hub credential in its child environment either, and shares the same endpoint-shape home.
@@ -84,15 +84,15 @@ size independently of the finding count. This local ratio does not predict absol
 A delivery lane's review round can raise a finding too, alongside a routine's own — carrying no routine, a `severity`
 (`blocking` or `should-fix`), and the chunk that raised it. `blizzard hub finding list --scope <slug> --source review`
 (and `GET /api/findings?scope=&source=review`) reads only these; omitting `--source` reads both kinds together. A
-routine's own bucket read — `blizzard runner garden findings` above — already includes any review-sourced finding filed
+routine's own bucket read — `winter runner garden findings` above — already includes any review-sourced finding filed
 under that run's own scope, answerable with the same triage verbs as any other. The board's Findings rows render one
 exactly like a routine-sourced row, except the routine chip is replaced by the finding's severity and a link to the
 raising chunk.
 
-A worker reads the deployment's scope vocabulary with `blizzard runner scope list` — every scope's slug, description,
-and retired flag, as JSON — the read a delivery lane's `review` node uses to name an existing scope on a deferred
-finding rather than guessing at one; an unfamiliar slug is minted, not rejected. It needs no hub credential in its child
-environment, the same shape the other `blizzard runner` reads on this page take.
+A worker reads the deployment's scope vocabulary with `winter runner scope list` — every scope's slug, description, and
+retired flag, as JSON — the read a delivery lane's `review` node uses to name an existing scope on a deferred finding
+rather than guessing at one; an unfamiliar slug is minted, not rejected. It needs no hub credential in its child
+environment, the same shape the other `winter runner` reads on this page take.
 
 ## Garden proposals
 
@@ -128,7 +128,7 @@ with a reason required.
 [--body-file <path>|-] [--no-work-item]` records
 agreement. By default it mints a linked hub work item, resting behind the ordinary promote gate, from the proposal's own
 body — or `--body-file`'s override (`-` for stdin). The body carries a "Related findings" section listing every finding
-the proposal answers (id, class, locus, and state) and naming the worker's own `blizzard runner finding list`/
+the proposal answers (id, class, locus, and state) and naming the worker's own `winter runner finding list`/
 `finding get <finding_id>` reads when the proposal answers any, and is minted bare when it answers none.
 `--no-work-item` mints nothing and records the decline. Acceptance itself never promotes the minted item and never
 changes a finding's state — but delivering the item it minted does: once that item closes, every finding the proposal
@@ -140,12 +140,12 @@ second time. Either closing verb answers 409, naming the proposal's existing clo
 terminal.
 
 A running pass reads its own routine's proposals a different way:
-`blizzard runner garden proposals [--state
+`winter runner garden proposals [--state
 open|closed|all]` — the routine is derived server-side from the lease's own
 chunk, so a worker cannot point this read at another routine's docket. `--state` defaults to `open`, excluding any
 closed proposal exactly as before; `closed` and `all` each carry every returned proposal's closure and pass reason,
 letting a reconcile step compare a new idea against what the routine has already had declined. It needs no hub
-credential in its child environment either, the same shape `blizzard runner garden findings` above takes;
+credential in its child environment either, the same shape `winter runner garden findings` above takes;
 [openapi/runner.openapi.json](../../openapi/runner.openapi.json) owns the endpoint shape.
 
 **The hub board's Gardening tab renders a docket sheet on its own Proposals sub-tab, over the same reads: every

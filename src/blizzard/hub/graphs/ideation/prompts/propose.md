@@ -13,19 +13,19 @@ docket somebody cannot read is a docket somebody will not read.
 
 A `GardenProposalCandidate` is `ref`, `class`, `title`, `body`, and `findings` — always `[]` here: this graph has no
 findings to cite, and the hub enforces no minimum on the list. Read the full shape live with
-`blizzard runner artifact get --scope system garden/proposal-format --content`; if that read fails or comes back empty,
-proceed on the restatement above. Publish the docket with `blizzard runner artifact create --name docket` (content on
+`winter runner artifact get --scope system garden/proposal-format --content`; if that read fails or comes back empty,
+proceed on the restatement above. Publish the docket with `winter runner artifact create --name docket` (content on
 stdin) — even when it is empty, since an empty list is itself a statement.
 
 `class` is drawn from a closed set of three — `direction`, `tweak`, `retire` — never one invented for this run. The
 `classes` artifact carries what each means and who a proposal is for; read it live with
-`blizzard runner artifact get classes --scope graph --content`; if that read fails or comes back empty, proceed on this
+`winter runner artifact get classes --scope graph --content`; if that read fails or comes back empty, proceed on this
 restatement: `direction` is a capability the target does not yet offer at all, `tweak` is one it offers only partway or
 unevenly, `retire` is one it still offers that the intent no longer asks for. Hold `class` self-consistent within this
 run.
 
 Word `title` and `body` in the voice the target's own agent-facing context states for garden proposals, if it states
-one; otherwise read `blizzard runner artifact get --scope system garden/voice --content` and write an idea about the
+one; otherwise read `winter runner artifact get --scope system garden/voice --content` and write an idea about the
 product in it. If that read fails or comes back empty, write for whoever holds the target's intent: the person whose
 work is hard and what that costs, then the response, in connected prose.
 
@@ -38,7 +38,7 @@ and state plainly what changed since — do not draft it as if this were the fir
 
 Republish `delta` — same `scope`, `revisions: {}`, `findings: []` as the skeleton survey published — with `measurement`
 corrected for what this run actually proposed, since survey recorded it before any of this was known.
-`blizzard runner artifact create --name delta` (content on stdin).
+`winter runner artifact create --name delta` (content on stdin).
 
 ## What you are not doing
 

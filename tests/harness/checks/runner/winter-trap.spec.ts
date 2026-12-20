@@ -1,6 +1,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { runCommand } from '../../cli';
+import { WORKER_BIN } from '../../runner-host';
 import { expect, runnerTest as test } from '../../fixtures';
 import type { RunnerHost } from '../../fixtures';
 
@@ -36,10 +37,11 @@ test.describe('with runnerWinterTrap', () => {
 });
 
 test('a host without the option has the ambient PATH and no trap', async ({ runnerHost }) => {
-  // The installed `blizzard`'s directory leads the ambient PATH, so a worker's ask resolves it from anywhere.
+  // The installed `blizzard` and the workers' `winter` lead the ambient PATH, so a worker resolves both from anywhere.
   const entries = processPath(runnerHost).split(path.delimiter);
   expect(entries[0]).toBe(path.dirname(runnerHost.cliBinary));
-  expect(entries.slice(1).join(path.delimiter)).toBe(process.env.PATH);
+  expect(entries[1]).toBe(WORKER_BIN);
+  expect(entries.slice(2).join(path.delimiter)).toBe(process.env.PATH);
   expect(entries.some((entry) => fs.existsSync(path.join(entry, 'winter-invoked')))).toBe(false);
   expect(runnerHost.winterInvoked()).toBe(false);
 });

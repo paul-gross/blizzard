@@ -57,7 +57,18 @@ _COMMANDS = {
 }
 
 
-@click.group(cls=OperatorGroup, lazy=_COMMANDS, trace_root="hub", invoke_without_command=True)
+#: The commands that act on this machine's own hub runtime; `winter hub` has no counterpart.
+_LOCAL = frozenset({"init", "migrate", "host", "config check-forges", "config import-legacy", "secret rotate-key"})
+
+
+@click.group(
+    cls=OperatorGroup,
+    lazy=_COMMANDS,
+    trace_root="hub",
+    local=_LOCAL,
+    renamed={"chunk pm": "chunk work-items"},
+    invoke_without_command=True,
+)
 @click.pass_context
 def hub(ctx: click.Context) -> None:
     """Talk to — or become — the blizzard hub."""

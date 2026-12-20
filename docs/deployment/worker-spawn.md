@@ -254,9 +254,9 @@ chunk, and lease identity, plus held environments and each targeted repository's
 The requirement accompanies the target through resumed work; [required history](./delivery-policy.md#required-history)
 owns its values and enforcement bounds.
 
-The baked preamble frames the worker as operating inside the fleet, tables its worker-facing `blizzard runner` verbs,
-and states the turn-ending discipline of a headless session — nothing survives the turn that started it. Read the
-shipped preamble text
+The baked preamble frames the worker as operating inside the fleet, tables its worker-facing `winter runner` verbs, and
+states the turn-ending discipline of a headless session — nothing survives the turn that started it. Read the shipped
+preamble text
 ([src/blizzard/runner/harness/prompts/blizzard_preamble.md](../../src/blizzard/runner/harness/prompts/blizzard_preamble.md))
 before authoring workspace prose, so it adds deployment-specific policy rather than re-establishing framing the worker
 already has.
@@ -390,8 +390,8 @@ the same list for OpenCode, defaulting to `*/*`; each entry must contain a `/`, 
 defaults — see "Model and effort tiers" above for why OpenCode's own table carries the whole mapping rather than
 overrides to a built-in one. `worker_config_path` names the runner-owned permission/plugin document that
 `blizzard runner init` scaffolds beside `worker-settings.json` (never inside a project repository); it denies OpenCode's
-native, non-interactive `question` tool outright — a headless worker has no one to answer it, and `blizzard runner ask`
-is its lease-authenticated replacement — and names the heartbeat plugin ("Harness identity" above) for OpenCode to load.
+native, non-interactive `question` tool outright — a headless worker has no one to answer it, and `winter runner ask` is
+its lease-authenticated replacement — and names the heartbeat plugin ("Harness identity" above) for OpenCode to load.
 Effort reasserts on every OpenCode invocation exactly as it does for Claude Code, for the same reason: a mint-only value
 would silently drop across a resume.
 

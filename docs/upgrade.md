@@ -21,6 +21,26 @@ gh release view v0.2.0 --repo paul-gross/blizzard
 
 ## Upgrading to the next release
 
+### Workers run the native Runner client
+
+Before upgrading the hub,
+[give every runner host's workers the Runner client](./install.md#giving-workers-the-runner-client). An upgraded hub's
+instructions name `winter runner` whatever release the runner is on, so a host without it fails its workers' questions
+and submissions with `command not found`, and an upgraded runner loses their heartbeats too. Keep `blizzard` on the
+host's `PATH` for prompts minted before the upgrade.
+
+Hook files written when a host was set up keep calling `blizzard runner`, which still works. To switch them, stop the
+host and refresh each file that is in effect:
+
+| In effect                                    | To switch it                                                                                  |
+| -------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| a Claude Code bundle's composed settings     | nothing: the upgraded host composes them again when it starts                                 |
+| the default `worker-settings.json`           | re-run `blizzard runner init <dir>`, which also erases any edit made to the file              |
+| a `worker_settings_path` of your own         | replace `blizzard runner` with `winter runner` in it; `init` never writes it                  |
+| OpenCode 1's `plugins/blizzard-heartbeat.ts` | re-run `blizzard runner init <dir>`; it writes the plugin for a `[[runner]]` in the host file |
+
+For a runner the host file does not declare, make the same replacement in its file by hand.
+
 ### Named shell checks
 
 Upgrade the hub first. Let chunks finish before upgrading the runner that holds their workspace. The new runner records

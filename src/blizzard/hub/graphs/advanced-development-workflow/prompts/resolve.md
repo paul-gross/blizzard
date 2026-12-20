@@ -1,6 +1,6 @@
 Preserve validated work; do not repeat verify, review or pre-release.
 
-Read `blizzard runner artifact get delivery-findings --node deliver --content` and the `hub-log.land` log. Fetch each
+Read `winter runner artifact get delivery-findings --node deliver --content` and the `hub-log.land` log. Fetch each
 repo’s effective base and declared branch. Reconcile findings with forge state; exclude already-landed repos. Follow the
 `Cause:` mapping; inspect PRs and checks for clearance or earlier repairs.
 
@@ -48,7 +48,7 @@ Push moved branches only to their declared destinations using the verified fetch
 `git push --force-with-lease=refs/heads/<branch>:<expected-remote-sha> origin HEAD:refs/heads/<branch>`. If it fails,
 fetch and reassess without overwriting unexpected work. Except held repos, re-declare the surviving pointer per repo,
 including no-op rebases and no-code reconciliations; for a no-op use the verified prior SHA, never a foreign tip:
-`blizzard runner artifact commit --repo <repo> --branch <branch> --commit <sha>`. Add `--env <id>` for multiple
+`winter runner artifact commit --repo <repo> --branch <branch> --commit <sha>`. Add `--env <id>` for multiple
 environments.
 
-Send each repo’s findings, case and action on stdin to `blizzard runner artifact create --name resolve-report`.
+Send each repo’s findings, case and action on stdin to `winter runner artifact create --name resolve-report`.

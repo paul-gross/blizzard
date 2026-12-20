@@ -12,5 +12,5 @@ tip, and declare done again.
   `pre-release`'s.
 
 The finding format this restates is retrievable directly:
-`blizzard runner artifact get --scope system review/finding-format --content`. If that read fails or comes back empty,
+`winter runner artifact get --scope system review/finding-format --content`. If that read fails or comes back empty,
 proceed on the restatement above.

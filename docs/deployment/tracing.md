@@ -435,15 +435,14 @@ there.
   `identity` is refused `415`, as is any other content type. A malformed body is refused `400`. A `200` carries an OTLP
   `ExportTraceServiceResponse` in the request's encoding, whose `partial_success.rejected_spans` counts the spans that
   were refused.
-- **What the CLI sends.** Each `blizzard runner` command a worker runs, other than `heartbeat`, is one span named for
-  the command, such as `runner chunk history`, a child of the step's span, whose context the runner passes down in
-  `BLIZZARD_TRACEPARENT`. Its own context goes out as `traceparent` on every request the command makes. Just before the
-  command exits, the span is posted here within 100 ms in total, whatever the outcome. Tracing adds at most 5 ms at p95
-  to a command's own duration, which a service-tier test pins. A failed send is silent and never changes the command's
-  output or exit code; set `BLIZZARD_TRACE_DEBUG` to see it on stderr. A host whose runner answers slower than that cap,
-  such as a loaded test machine, can raise it with `BLIZZARD_TRACE_SEND_CAP_MS`, a whole number of milliseconds that
-  reaches workers through `[worker] env_passthrough`. The span records the command's names, never an argument or option
-  value.
+- **What the CLI sends.** Each `winter runner` or `blizzard runner` command a worker runs, other than `heartbeat`, is
+  one span named for the command, such as `runner chunk history`, a child of the step's span, whose context the runner
+  passes down in `BLIZZARD_TRACEPARENT`. Its own context goes out as `traceparent` on every request the command makes.
+  Just before the command exits, the span is posted here within 100 ms in total, whatever the outcome. Tracing adds at
+  most 5 ms at p95 to a command's own duration. A failed send is silent and never changes the command's output or exit
+  code; set `BLIZZARD_TRACE_DEBUG` to see it on stderr. A host whose runner answers slower than that cap, such as a
+  loaded test machine, can raise it with `BLIZZARD_TRACE_SEND_CAP_MS`, a whole number of milliseconds that reaches
+  workers through `[worker] env_passthrough`. The span records the command's names, never an argument or option value.
 - **What is kept.** A span is kept only if it belongs to the trace of the lease's own chunk and arrives under the scope
   `blizzard.cli`. It is dropped, and counted, if its span id is the work root's, a step root's or a step's `queue wait`
   or `claim` the hub derives for the lease's chunk at an epoch up to the lease's (its own step's included), or if its
@@ -557,9 +556,9 @@ alongside `platform = true`, a Claude Code worker exports its metrics, logs and 
   inside the lease's work trace.
 - **`TRACEPARENT`.** With traces captured Claude Code's spans join the chunk's trace under the step's root. It passes
   its own `claude_code.tool.execution` span on as `TRACEPARENT` to a tool it runs, so a
-  [worker program](#worker-programs) that reads `TRACEPARENT` nests under that tool's span. A `blizzard runner`
-  command's span still parents on the step's root, since the CLI reads only `BLIZZARD_TRACEPARENT`, which Claude Code
-  passes through unchanged.
+  [worker program](#worker-programs) that reads `TRACEPARENT` nests under that tool's span. A `winter runner` command's
+  span still parents on the step's root, since the CLI reads only `BLIZZARD_TRACEPARENT`, which Claude Code passes
+  through unchanged.
 - **What leaves.** Claude Code's identity attributes (`user.email`, `user.account_uuid`, `user.id`, `organization.id`)
   pass through unchanged; turning this on is the choice to export them. Content logging you enable with `OTEL_LOG_*` is
   exported too, a risk like the one under worker programs.
@@ -568,8 +567,8 @@ alongside `platform = true`, a Claude Code worker exports its metrics, logs and 
 
 ### Operator command spans
 
-A `blizzard hub` or `blizzard runner` command an operator runs can be traced to the OTLP endpoint the operator
-configures, with no daemon in between.
+A `winter hub`, `winter runner`, `blizzard hub` or `blizzard runner` command an operator runs can be traced to the OTLP
+endpoint the operator configures, with no daemon in between.
 
 - **When it is on.** Only when an OTLP endpoint is set, `OTEL_SDK_DISABLED` is not `true` and `OTEL_TRACES_EXPORTER` is
   not `none`. A worker's own environment never takes this path: a process that carries `BLIZZARD_TRACEPARENT` or

@@ -4,7 +4,7 @@ import type { AddressInfo } from 'node:net';
 import * as path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { type CliResult, runCommand } from './cli';
-import { binDir, BLIZZARD_ROOT, requireBinary } from './env';
+import { BLIZZARD_ROOT, requireBinary } from './env';
 
 export interface FleetTools { version: string; launcher: string }
 interface WorkerInput { url: string; leaseId: string; token: string; input?: string }
@@ -75,7 +75,7 @@ export function fleetClient(tools: FleetTools, home: string): FleetCli {
     const commandEnv = worker ? {
       ...base, BLIZZARD_RUNNER_URL: worker.url, BLIZZARD_LEASE_ID: worker.leaseId, BLIZZARD_LEASE_TOKEN: worker.token,
     } : base;
-    return runCommand(client === 'winter' ? tools.launcher : requireBinary(binDir(), 'blizzard'), [role, ...args], {
+    return runCommand(client === 'winter' ? tools.launcher : requireBinary(path.join(BLIZZARD_ROOT, 'tests/fleet-cli'), 'reference'), [role, ...args], {
       cwd: home, env: commandEnv, input: worker?.input,
     });
   };

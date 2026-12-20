@@ -95,7 +95,7 @@ def test_ideation_propose_names_the_target_voice_then_garden_voice_then_a_fallba
     (`bzh:graph-artifact-pointer-fallback`) — in that order."""
     prompt = " ".join(_prompt("propose").split())
     target = prompt.index("agent-facing context states for garden proposals")
-    system = prompt.index("blizzard runner artifact get --scope system garden/voice --content")
+    system = prompt.index("winter runner artifact get --scope system garden/voice --content")
     fallback = prompt.index("write for whoever holds the target's intent")
     assert target < system < fallback
     assert SYSTEM_ARTIFACTS.named("garden/voice") is not None
@@ -117,7 +117,7 @@ def test_ideation_propose_points_at_the_classes_artifact() -> None:
     briefly restates it and names the fetch, with the fallback every graph-scope pointer
     owes (`bzh:graph-artifact-pointer-fallback`)."""
     prompt = _prompt("propose")
-    assert "blizzard runner artifact get classes --scope graph --content" in prompt
+    assert "winter runner artifact get classes --scope graph --content" in prompt
     assert "fails or comes back empty" in prompt
 
 
@@ -131,9 +131,9 @@ def test_ideation_propose_findings_are_always_empty() -> None:
 
 def test_ideation_propose_keeps_the_docket_and_delta_publish_and_no_hub_verb() -> None:
     prompt = _prompt("propose")
-    assert "blizzard runner artifact create --name docket" in prompt
-    assert "blizzard runner artifact create --name delta" in prompt
-    assert "blizzard hub" not in prompt
+    assert "winter runner artifact create --name docket" in prompt
+    assert "winter runner artifact create --name delta" in prompt
+    assert "blizzard hub" not in prompt and "winter hub" not in prompt
 
 
 def test_ideation_survey_always_sweeps_full_scope() -> None:
@@ -146,18 +146,18 @@ def test_ideation_survey_always_sweeps_full_scope() -> None:
 
 def test_ideation_survey_undeclared_axis_uses_ask_not_a_bail_out_candidate() -> None:
     """Departs from `garden-routine`'s `no-strategy` on purpose: it asks a person via
-    `blizzard runner ask` rather than filing a bail-out finding, and — the schema having
+    `winter runner ask` rather than filing a bail-out finding, and — the schema having
     no `to: escalate` target — reaches the reserved terminal directly."""
     prompt = _prompt("survey")
-    assert "blizzard runner ask" in prompt
-    assert "blizzard runner chunk asks" in prompt
+    assert "winter runner ask" in prompt
+    assert "winter runner chunk asks" in prompt
 
 
 def test_ideation_reconcile_reads_proposals_not_findings() -> None:
     """Reconcile matches survey candidates against the routine's own proposal history,
     never a findings bucket — this graph has no findings at all."""
     prompt = _prompt("reconcile")
-    assert "blizzard runner garden proposals --state all" in prompt
+    assert "winter runner garden proposals --state all" in prompt
     assert "garden findings" not in prompt
 
 

@@ -43,16 +43,16 @@ seventeen entries — grouping is the docket's job.
 A candidate is `ref` (stable within this submission only), `class`, `locus`, `summary`, and `introduced` (best effort,
 omit rather than guess). Spell `class` as a stable, reusable kind of thing, not a one-off phrase for this instance — one
 that reads the same run after run is what propose recognizes as ready to mechanize. Read the full shape:
-`blizzard runner artifact get --scope system garden/finding-format --content`; on failure or an empty read, use the
+`winter runner artifact get --scope system garden/finding-format --content`; on failure or an empty read, use the
 restatement above.
 
 Record the measurement your axis's registry entry declares whether or not you found anything — it is this run's product
 even with no findings. Without a standard cited and a place it violates, you have an impression, not a finding; leave it
 out.
 
-Publish two assets, content on stdin: `blizzard runner artifact create --name survey`, a JSON object carrying `scope`,
+Publish two assets, content on stdin: `winter runner artifact create --name survey`, a JSON object carrying `scope`,
 `revisions` (per repository), `measurement`, and `candidates`, since reconcile enters cold; then
-`blizzard runner artifact create --name delta`, the finding-delta shape from the same format document, same `scope`,
+`winter runner artifact create --name delta`, the finding-delta shape from the same format document, same `scope`,
 `revisions`, `measurement`, empty `findings`.
 
 ## A clean sweep still delivers

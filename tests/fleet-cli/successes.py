@@ -17,6 +17,7 @@ from click.testing import CliRunner
 from compare import HOST, WIRE
 from inventory import HERE, ROOT, blizzard, unique
 from operator_commands import CONFIG
+from reference import silence
 from refusals import arguments
 
 type Reply = tuple[int, Any]
@@ -315,6 +316,7 @@ def run(home: str, server: HTTPServer) -> None:
 
 
 if __name__ == "__main__":
+    silence()
     with tempfile.TemporaryDirectory() as home, HTTPServer(("127.0.0.1", 0), Peer) as server:
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:

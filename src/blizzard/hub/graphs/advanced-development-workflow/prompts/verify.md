@@ -2,13 +2,13 @@
 
 You are working a chunk's **verify** node-step — the verify finale.
 
-Run `blizzard runner artifact list` and check the branch state in each repo first: you verify the change **as it now
+Run `winter runner artifact list` and check the branch state in each repo first: you verify the change **as it now
 stands**, not as an earlier node described it.
 
 ## Scope this visit
 
 A published `verification-report` means this change has been here before: read the newest with
-`blizzard runner artifact get verification-report --content`. It records, per repo, the tip it verified. What that visit
+`winter runner artifact get verification-report --content`. It records, per repo, the tip it verified. What that visit
 established stands for everything unchanged since; this visit re-verifies what moved:
 
 - Diff each repo from the recorded tip to its current tip. A report naming no tip scopes this visit to the whole change.
@@ -40,8 +40,8 @@ are answerable for, not the ceiling of what this node exercises.
 ## Submit
 
 Submit the node's `verification-report` asset before you declare done: run
-`blizzard runner artifact create --name verification-report` with the content on stdin — what you exercised, what
-passed, what failed and how to reproduce it, and always:
+`winter runner artifact create --name verification-report` with the content on stdin — what you exercised, what passed,
+what failed and how to reproduce it, and always:
 
 - **the tip verified**, per repo — `<repo> <branch> <sha>`, the full sha, so the next visit can diff from it;
 - **the standing result of every declared method** — passed, failed, or not run and why, and on a re-visit whether this

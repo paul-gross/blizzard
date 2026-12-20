@@ -113,7 +113,8 @@ export interface RunnerHostOptions {
   runnerModelCatalog: Record<string, Record<string, { input: number; output: number; cache_read: number; cache_write: number }>>;
   /**
    * Puts a `winter` that records its invocation and exits 99 first on the host's `PATH`, over the ambient one, so a host
-   * that reaches for winter is caught; the handle's `winterInvoked()` reports it. A `runnerEnv.PATH` beside it is refused.
+   * that reaches for the workspace tool is caught; the handle's `winterInvoked()` reports it. `winter runner`, which every
+   * worker's hooks run, passes through. A `runnerEnv.PATH` beside it is refused.
    */
   runnerWinterTrap: boolean;
   /**
@@ -543,7 +544,7 @@ export function runnerHostBuilder(given: BuilderContext): RunnerHostBuilder {
       const trapSentinel = path.join(trapDir, 'winter-invoked');
       if (options.runnerWinterTrap) {
         fs.mkdirSync(trapDir, { recursive: true });
-        fs.writeFileSync(path.join(trapDir, 'winter'), `#!/bin/sh\ntouch '${trapSentinel}'\nexit 99\n`, { mode: 0o755 });
+        fs.writeFileSync(path.join(trapDir, 'winter'), `#!/bin/sh\n[ "$1" != runner ] || exec '${WORKER_BIN}/winter' "$@"\ntouch '${trapSentinel}'\nexit 99\n`, { mode: 0o755 });
         env.PATH = [trapDir, env.PATH].filter((entry) => entry !== undefined && entry !== '').join(path.delimiter);
       }
       const cliEnv = (configHome: string): NodeJS.ProcessEnv => ({ ...env, XDG_CONFIG_HOME: configHome });
@@ -1001,6 +1002,9 @@ export function runnerHostBuilder(given: BuilderContext): RunnerHostBuilder {
   };
 }
 
+/** The directory of the `winter` a worker runs, over the client this tree builds. */
+export const WORKER_BIN = path.join(BLIZZARD_ROOT, 'tests/support/worker-bin');
+
 /** The environment of a host and of every CLI that builds it: the developer's credentials and scaffold seeds left out. */
 export function isolatedEnv(home: string, configHome: string, runnerEnv: Record<string, string>): NodeJS.ProcessEnv {
   const pinned = Object.keys(readContract().set);
@@ -1020,10 +1024,10 @@ export function isolatedEnv(home: string, configHome: string, runnerEnv: Record<
     // The mock's own knobs never reach the host; only the fence set below does.
     if (name.startsWith('BLIZZARD_MOCK_')) delete env[name];
   }
-  // The directory of the installed `blizzard` goes first on the host's `PATH`: the command a worker's ask runs by name
+  // The installed `blizzard` and the workers' `winter` go first on the host's `PATH`: a command a worker runs by name
   // must resolve wherever the suite is launched from, as under `npx playwright test`.
   const cliDir = path.dirname(requireBinary(binDir(), 'blizzard'));
-  env.PATH = [cliDir, env.PATH].filter((entry) => entry !== undefined && entry !== '').join(path.delimiter);
+  env.PATH = [cliDir, WORKER_BIN, env.PATH].filter((entry) => entry !== undefined && entry !== '').join(path.delimiter);
   Object.assign(env, runnerEnv);
   return { ...env, [FENCE_VAR]: '1' };
 }

@@ -13,9 +13,11 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Protocol
 
+import click
 import pytest
 from _pytest.fixtures import SubRequest
 
+from blizzard.cli.operator_trace import OperatorGroup
 from blizzard.foundation.operator_sessions.internal import session_file
 from blizzard.hub.store.tenant_guard import install_tenant_guard
 from blizzard.runner.host_layout import HostLayout
@@ -378,6 +380,25 @@ def _strip_daemon_env(monkeypatch: pytest.MonkeyPatch) -> None:
     developer's shell or a blizzard worker's never leaks into an in-process config load."""
     for name in _contract_names_present():
         monkeypatch.delenv(name, raising=False)
+
+
+#: The files whose subject is the Python clients' deprecation, so they see its mark and notice.
+_DEPRECATION_TESTS = {"test_client_deprecation.py", "test_cli_surface_contract.py"}
+
+
+def _unmark(group: OperatorGroup, command: click.Command, path: str) -> None:
+    command.deprecated = False
+    if isinstance(command, click.Group):
+        for name, child in command.commands.items():
+            _unmark(group, child, f"{path} {name}")
+
+
+@pytest.fixture(autouse=True)
+def _no_client_deprecation(monkeypatch: pytest.MonkeyPatch, request: SubRequest) -> None:
+    """Keep the Python clients' deprecation notice out of every other test's output. Commands are module objects, so
+    this clears a mark an earlier test left as well as adding none."""
+    if request.path.name not in _DEPRECATION_TESTS:
+        monkeypatch.setattr(OperatorGroup, "_deprecate", _unmark)
 
 
 def _without_opencode(path: str) -> str:

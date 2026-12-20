@@ -63,7 +63,7 @@ test('test_a_repo_created_naming_a_credential_acts_with_it_and_the_old_secret_op
     '--base-branch', 'main', '--credential', 'gh',
   ]);
   expect(created.code, created.stderr).toBe(0);
-  expect(created.stderr).toBe('');
+  expect(created.stderr).toBe("DeprecationWarning: The command 'create' is deprecated. Use `winter hub repo create`.\n");
   expect(created.stdout).toContain('repository named created at revision 1');
   const shown = (await api.get('/api/repositories/named')).body;
   expect(shown.credential_slug).toBe('gh');

@@ -1,0 +1,4 @@
+#!/bin/sh
+# The executable form of reference.py, for callers that run the Python client by path.
+here=${0%/*}
+exec "$here/../../.venv/bin/python" "$here/reference.py" "$@"

@@ -15,11 +15,11 @@ what to record every run (Measurement).
 ## When the axis is undeclared
 
 No route to a registry, and a route to one that just does not declare your axis, are the same gap. Before treating it as
-final: read `blizzard runner chunk asks` for a prior `ask` on this same axis that is already answered — if one exists,
+final: read `winter runner chunk asks` for a prior `ask` on this same axis that is already answered — if one exists,
 re-check the registry once; an answered ask ordinarily means someone has just updated it.
 
-Still undeclared, and no prior ask on record: ask now, `blizzard runner ask` naming the axis and asking that its entry
-be added (or that its absence be confirmed deliberate), and let the answer arrive before you continue.
+Still undeclared, and no prior ask on record: ask now, `winter runner ask` naming the axis and asking that its entry be
+added (or that its absence be confirmed deliberate), and let the answer arrive before you continue.
 
 Still undeclared after that: publish `survey` and `delta` empty — `scope`, `revisions: {}`, the measurement stated for
 nothing swept, `candidates`/`findings` empty lists — and your judgement choice is `undeclared`. Nothing else about this
@@ -44,12 +44,12 @@ Record the measurement your axis's registry entry declares whether or not you fo
 it for what this run delivers if no later node corrects it — zero proposals — since on the `empty` and `nothing-new`
 paths the delta you publish here is the one delivered; propose restates it once it knows what it proposed.
 
-Publish two assets, each with content on stdin: `blizzard runner artifact create --name survey`, a JSON object carrying
+Publish two assets, each with content on stdin: `winter runner artifact create --name survey`, a JSON object carrying
 `scope`, `revisions: {}`, `measurement`, and `candidates`, since reconcile enters cold and only this session knows them;
-then `blizzard runner artifact create --name delta`, the finding-delta shape — the same `scope`, `revisions: {}`, and
+then `winter runner artifact create --name delta`, the finding-delta shape — the same `scope`, `revisions: {}`, and
 `measurement`, with `findings` an empty list, since this graph never adds, observes, or closes a finding. Its full shape
-is `blizzard runner artifact get --scope system garden/finding-format --content`; if that read fails or comes back
-empty, proceed on the restatement above.
+is `winter runner artifact get --scope system garden/finding-format --content`; if that read fails or comes back empty,
+proceed on the restatement above.
 
 ## When nothing is missing
 

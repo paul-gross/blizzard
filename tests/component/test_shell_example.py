@@ -30,4 +30,4 @@ def test_verify_and_repair_example(tmp_path: Path) -> None:
     assert routes["review", "accepted"] == "done"
     for outcome in ("pass", "fail"):
         reader = nodes[routes["verify", outcome]]
-        assert "blizzard runner artifact get check-report --node verify --content" in reader["prompt"]
+        assert "winter runner artifact get check-report --node verify --content" in reader["prompt"]

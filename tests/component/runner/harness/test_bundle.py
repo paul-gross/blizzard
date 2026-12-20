@@ -544,7 +544,7 @@ def test_snapshot_settings_hold_the_operators_keys_and_the_runners_wiring(tmp_pa
     settings = _published_settings(runtime)
     assert settings["model"] == "opus"
     commands = [h["command"] for g in settings["hooks"]["PostToolUse"] for h in g["hooks"]]
-    assert commands == ["mine", "blizzard runner heartbeat"]
+    assert commands == ["mine", "winter runner heartbeat"]
     assert "Monitor" in settings["permissions"]["deny"]
     assert settings["disableAllHooks"] is False
 

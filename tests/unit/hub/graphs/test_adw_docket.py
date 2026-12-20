@@ -18,7 +18,7 @@ from tests.support.repo_files import repo_root
 
 _GRAPH_DIR = repo_root() / "src" / "blizzard" / "hub" / "graphs" / "advanced-development-workflow"
 _PROMPTS_DIR = _GRAPH_DIR / "prompts"
-_RETRIEVAL_COMMAND = "blizzard runner artifact get docket --scope graph"
+_RETRIEVAL_COMMAND = "winter runner artifact get docket --scope graph"
 
 # Phrases a prompt uses only when restating the docket's format mechanics — the entry
 # fields or the refutation record's rules — as opposed to merely naming a docket concept

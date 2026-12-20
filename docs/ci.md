@@ -237,13 +237,15 @@ Store-migration tests live beside their revisions, in `src/blizzard/{hub,runner}
 revision is more than 30 days old report as skips in `uv run pytest -n auto`; set
 `BLIZZARD_RUN_RETIRED_MIGRATION_TESTS=1` to run them (`bzh:colocated-migration-tests` in blizzard-context's tier rules).
 
-Locally the mock-backed tiers need the sibling `blizzard-mock` worktree provisioned (`winter provision <env>`). One task
-reproduces the unconditional pull-request tiers: `mise run gate-full` (`blizzard:gate-full`) runs the merge gate, then
-`service-test`, the full `crash-sweep`, `ui`, `journey`, `image-smoke`, `compose-smoke` and `web-shell-sweep` serially,
-since the smokes bind fixed ports. A red tier does not stop the later ones; it ends with a per-tier verdict and exits
-non-zero on any red. Run the conditional checks separately when applicable: `mise run store-baseline` for store
-revisions and `mise run rehearsal` for a release cut (both need `gh` and Postgres), and
-`mise run postgres-migration-fixtures` for a migration-relevant path (needs Postgres).
+Locally the mock-backed tiers need the sibling `blizzard-mock` worktree provisioned (`winter provision <env>`), and the
+Rust toolchain: their workers run this tree's `winter-runner`, which the `mise` tasks build first and a direct `pytest`
+or `playwright` command needs built with `mise run worker-client`. One task reproduces the unconditional pull-request
+tiers: `mise run gate-full` (`blizzard:gate-full`) runs the merge gate, then `service-test`, the full `crash-sweep`,
+`ui`, `journey`, `image-smoke`, `compose-smoke` and `web-shell-sweep` serially, since the smokes bind fixed ports. A red
+tier does not stop the later ones; it ends with a per-tier verdict and exits non-zero on any red. Run the conditional
+checks separately when applicable: `mise run store-baseline` for store revisions and `mise run rehearsal` for a release
+cut (both need `gh` and Postgres), and `mise run postgres-migration-fixtures` for a migration-relevant path (needs
+Postgres).
 
 Individual commands include `mise run service-test` (`BLIZZARD_SERVICE=1 uv run pytest -n auto tests/service/`) and
 `mise run crash-sweep-ci` for the bounded profile `push.yml` runs. The `ui`, `journey`, `image-smoke`, `compose-smoke`

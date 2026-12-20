@@ -20,7 +20,7 @@ from inventory import HERE, ROOT, ledger, reconcile, spellings
 WIRE = json.loads((HERE / "wire.json").read_text())
 LAUNCHER = ROOT / "target/fleet/launcher/debug/winter"
 VERSION = tomllib.loads((ROOT / "Cargo.toml").read_text())["workspace"]["package"]["version"]
-REFERENCE = ROOT / ".venv/bin/blizzard"
+REFERENCE = ROOT / "tests/fleet-cli/reference"
 USER = "urn:blizzard:problem:"
 HOST: dict[str, Any] = {
     "runner_id": "r1",

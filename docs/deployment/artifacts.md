@@ -67,7 +67,7 @@ narrows the read to one node's series. Each re-visit of a node adds an entry to 
 shows every one, and `--epoch N` reads the one listed under that number. Graph and system scope keep no earlier entries
 and refuse both flags.
 
-Workers declare through `blizzard runner artifact`: `create --name` with content on stdin for an asset;
+Workers declare through `winter runner artifact`: `create --name` with content on stdin for an asset;
 `commit --repo --branch --commit`, after the push, for a `git_commit` — the origin comes from the environment's repo
 manifest, not a flag. A `git_commit` entry is met only when the worker pushed its branch to the forge and then declared
 the push — the worker pushes, never the runner, an undeclared push does not count, and a name backed only by the

@@ -16,6 +16,7 @@ from click.testing import CliRunner
 from compare import HOST, ROOT
 from inventory import blizzard, ledger, spellings, unique
 from operator_commands import CONFIG
+from reference import silence
 
 EXTRA = {
     "credential check": "--repo sample",
@@ -278,6 +279,7 @@ class Peer(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
+    silence()
     with tempfile.TemporaryDirectory() as home, HTTPServer(("127.0.0.1", 0), Peer) as server:
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:

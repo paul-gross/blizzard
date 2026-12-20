@@ -1,8 +1,8 @@
-"""No packaged node prompt names a `blizzard hub` verb (unit tier).
+"""No packaged node prompt names a hub verb, or the Python runner client (unit tier).
 
-A worker holds no hub credential and no `BZ_HUB_URL` in its spawn environment — `blizzard
-hub` is the anonymous operator's own CLI, over a different transport than the
-fleet-scoped `blizzard runner` verbs a worker's prompt may name. Sibling to the
+A worker holds no hub credential and no `BZ_HUB_URL` in its spawn environment — `winter
+hub` is the operator's own CLI, over a different transport than the
+fleet-scoped `winter runner` verbs a worker's prompt may name. Sibling to the
 deprecated-`attach`-alias guard, ``tests/unit/hub/graphs/test_packaged_prompts_attach.py``."""
 
 from __future__ import annotations
@@ -49,13 +49,14 @@ def test_no_packaged_prompt_assumes_a_feat_branch_prefix() -> None:
     ("graph_name", "doc"),
     [pytest.param(g, doc, id=g) for g, doc in _packaged_graphs()],
 )
-def test_no_packaged_prompt_names_a_blizzard_hub_verb(graph_name: str, doc: GraphDoc) -> None:
-    """No node prompt in any packaged graph names `blizzard hub` — a prompt reverting to
-    the operator's own CLI still works today (the CLI itself keeps every verb it always
-    had), so nothing else would catch the regression."""
+def test_no_packaged_prompt_names_a_hub_verb_or_the_python_runner_client(graph_name: str, doc: GraphDoc) -> None:
+    """No node prompt in any packaged graph names `winter hub`, `blizzard hub` or `blizzard runner` — a prompt reverting to
+    either still works where both clients are installed, so nothing else would catch the
+    regression."""
     for node in doc.nodes:
         text = _node_prompt_text(node)
-        assert "blizzard hub" not in text, (
-            f"{graph_name}: node {node.name!r}'s prompt names a `blizzard hub` verb — a worker holds no "
-            f"hub credential and no BZ_HUB_URL; use the matching `blizzard runner` verb instead."
+        named = [cli for cli in ("winter hub", "blizzard hub", "blizzard runner") if cli in text]
+        assert not named, (
+            f"{graph_name}: node {node.name!r}'s prompt names {named} — a worker holds no hub credential and no "
+            f"BZ_HUB_URL, and may have no Python client; use the matching `winter runner` verb instead."
         )

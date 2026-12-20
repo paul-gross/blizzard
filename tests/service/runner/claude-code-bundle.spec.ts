@@ -2,7 +2,7 @@ import { expect, stepUntil, type MockChunkSpec, runnerTest as test } from '../..
 
 // Claude Code bundle delivery on a stepped runner host: a bundle carrying an operator hook drives the mock Claude Code
 // worker, which executes the composed `--settings` hooks. The operator's marker hook firing proves the composed file was
-// delivered; the stub `blizzard` on the worker's PATH recording a heartbeat proves composition kept the runner's own
+// delivered; the stub `winter` on the worker's PATH recording a heartbeat proves composition kept the runner's own
 // wiring beside it.
 
 test.setTimeout(90_000);
@@ -11,9 +11,9 @@ const RUNNER = 'runner-local';
 
 const OPERATOR_HOOK = { type: 'command', command: "sh -c 'echo fired >> ${logs}/operator-hook.log'" };
 
-// The stub `blizzard` the worker's PATH leads with records the runner's own heartbeat hook.
+// The stub `winter` the worker's PATH leads with records the runner's own heartbeat hook.
 test.use({
-  runnerStubs: { blizzard: '#!/bin/sh\necho "$@" >> ${logs}/heartbeats.log\n' },
+  runnerStubs: { winter: '#!/bin/sh\necho "$@" >> ${logs}/heartbeats.log\n' },
   runnerBundle: {
     'claude-code/settings.json': JSON.stringify({ hooks: { PostToolUse: [{ hooks: [OPERATOR_HOOK] }] } }),
     'claude-code/mcp.json': '{}',

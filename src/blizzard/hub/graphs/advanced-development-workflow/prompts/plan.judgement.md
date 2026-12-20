@@ -6,5 +6,5 @@ architecture guidance, every owed surface is planned, the documents it was plann
 plan is phased the phases are ordered and independently verifiable. Select `drafted` when it is complete and ready for
 the cold plan-review gate.
 
-Alongside your verdict, submit this node's retrospective: run `blizzard runner artifact create --name retrospective`
-with a few honest lines on stdin — what went well, what didn't, and what the next node or run should know.
+Alongside your verdict, submit this node's retrospective: run `winter runner artifact create --name retrospective` with
+a few honest lines on stdin — what went well, what didn't, and what the next node or run should know.

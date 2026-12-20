@@ -276,8 +276,8 @@ def compose_minted_body(body: str, findings: Sequence[Finding]) -> str:
         f"{body}\n\n"
         "## Related findings\n\n"
         "These are the findings this work item answers, with each one's state as of this "
-        "accept — read them for their current state with `blizzard runner finding list`, or "
-        "one in full with `blizzard runner finding get <finding-id>`.\n\n"
+        "accept — read them for their current state with `winter runner finding list`, or "
+        "one in full with `winter runner finding get <finding-id>`.\n\n"
         f"{bullets}"
     )
 

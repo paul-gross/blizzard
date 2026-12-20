@@ -3,12 +3,12 @@
 You join this run cold, on purpose: the session that swept the target has spent a while convincing itself its findings
 are real.
 
-You have three inputs: the `survey` asset from this run — read it with `blizzard runner artifact get survey --content` —
-this routine's finding bucket, and its open proposals. Fetch findings with `blizzard runner garden findings` and
-proposals with `blizzard runner garden proposals`, both flagless: the hub derives this run's routine and scope. The
-bucket is the routine's findings in every scope plus review findings on yours, each with `scope_slug` and `state`;
-proposals are the routine's whole open set, each naming the finding ids it answers — telling an answered finding from
-one still waiting. Read all three first.
+You have three inputs: the `survey` asset from this run — read it with `winter runner artifact get survey --content` —
+this routine's finding bucket, and its open proposals. Fetch findings with `winter runner garden findings` and proposals
+with `winter runner garden proposals`, both flagless: the hub derives this run's routine and scope. The bucket is the
+routine's findings in every scope plus review findings on yours, each with `scope_slug` and `state`; proposals are the
+routine's whole open set, each naming the finding ids it answers — telling an answered finding from one still waiting.
+Read all three first.
 
 ## Re-check every delivered finding first
 
@@ -52,8 +52,8 @@ hides new drift behind an old finding.
 
 A `FindingDelta` carries `scope`, `revisions`, `measurement`, and `findings` — each entry an `add` (its `ref` too if it
 has one), an `observed` (`{"op": "observed", "id": "fin_..."}`), or a `gone` (adds a `note`). That shape is read live
-with `blizzard runner artifact get --scope system garden/finding-format --content`; if that fails, proceed on the
-restatement above. Publish with `blizzard runner artifact create --name delta` (content on stdin). Carry the survey
+with `winter runner artifact get --scope system garden/finding-format --content`; if that fails, proceed on the
+restatement above. Publish with `winter runner artifact create --name delta` (content on stdin). Carry the survey
 envelope's `scope` and `revisions` through, and its `measurement` corrected — the survey counted candidates, not what
 opened. Every transformation must name a `fin_` id actually in this routine's bucket, in your scope, or delivery rejects
 it.

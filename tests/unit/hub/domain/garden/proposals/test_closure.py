@@ -238,8 +238,8 @@ def test_compose_wraps_the_given_body_with_one_findings_bullet() -> None:
 
     assert body.startswith("the case\n\n## Related findings\n\n")
     assert "- `fin_1` — stale-docstring — a.py:1 — live" in body
-    assert "blizzard runner finding list" in body
-    assert "blizzard runner finding get <finding-id>" in body
+    assert "winter runner finding list" in body
+    assert "winter runner finding get <finding-id>" in body
 
 
 def test_compose_carries_one_bullet_per_finding_in_order() -> None:

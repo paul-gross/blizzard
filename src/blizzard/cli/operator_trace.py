@@ -174,11 +174,43 @@ def _service_name(environ: Mapping[str, str]) -> str:
 class OperatorGroup(LazyGroup):
     """A lazy command registry whose commands are operator-traced: the root of ``hub`` or ``runner``.
 
-    The trace finishes — and the span is sent — as the command ends, before click reports any error."""
+    The trace finishes — and the span is sent — as the command ends, before click reports any error.
 
-    def __init__(self, *args: Any, trace_root: str, **kwargs: Any) -> None:
+    Every leaf but the ``local`` ones, named by their path under this root, is a live client the native
+    ``winter <root>`` replaces, so each is marked deprecated in its favour as it loads. ``renamed`` maps an old
+    spelling to the path that took its place, which its mark names. A ``stopped`` one also works on a daemon that is
+    not running, where the native client cannot, so its mark holds only while the daemon runs."""
+
+    def __init__(
+        self,
+        *args: Any,
+        trace_root: str,
+        local: frozenset[str],
+        renamed: Mapping[str, str] | None = None,
+        stopped: frozenset[str] = frozenset(),
+        **kwargs: Any,
+    ) -> None:
         super().__init__(*args, **kwargs)
         self._trace_root = trace_root
+        self._local = local
+        self._renamed = renamed or {}
+        self._stopped = stopped
+
+    def get_command(self, ctx: click.Context, cmd_name: str) -> click.Command | None:
+        command = super().get_command(ctx, cmd_name)
+        if command is not None:
+            self._deprecate(command, cmd_name)
+        return command
+
+    def _deprecate(self, command: click.Command, path: str) -> None:
+        if path in self._local:
+            return
+        if isinstance(command, click.Group):
+            for name, child in command.commands.items():
+                self._deprecate(child, f"{path} {name}")
+            return
+        condition = f" while the {self._trace_root} host runs" if path in self._stopped else ""
+        command.deprecated = f"Use `winter {self._trace_root} {self._renamed.get(path, path)}`{condition}."
 
     def resolve_command(
         self, ctx: click.Context, args: list[str]

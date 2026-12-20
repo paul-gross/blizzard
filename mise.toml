@@ -11,17 +11,24 @@ run = "uv sync"
 description = "Run the default unit + component suite, parallelized (pytest-xdist)"
 run = "uv run pytest -n auto"
 
+[tasks.worker-client]
+description = "Build the `winter runner` client the test tiers' workers run, from this tree"
+run = "cargo build --locked --bin winter-runner"
+
 [tasks.crash-sweep]
 description = "Run the FULL kill-9 crash sweep (blizzard:crash-sweep) — arms EVERY crash-point-registry point in turn, SIGKILLs the owning daemon there, and asserts the invariant checker + exactly-once delivery after recovery; needs the sibling blizzard-mock worktree provisioned (winter provision <env>)"
+depends = ["worker-client"]
 run = "BLIZZARD_CRASH_SWEEP=1 uv run pytest -n auto -m crash_sweep tests/crash/"
 
 [tasks.crash-sweep-ci]
 description = "Run the kill-9 crash sweep's bounded CI profile (BLIZZARD_CRASH_SWEEP_CI=1) — a representative crash-point subset (one per boundary family + the recovery-critical windows) plus the whole-process cases, so the `pr` and `push` gates both stay real at bounded GitHub-runner runtime. The FULL sweep is `mise run crash-sweep`."
+depends = ["worker-client"]
 run = "BLIZZARD_CRASH_SWEEP=1 BLIZZARD_CRASH_SWEEP_CI=1 uv run pytest -n auto -m crash_sweep tests/crash/"
 
 [tasks.journey]
 description = "Run the capstone MVP acceptance-journey rehearsal (blizzard:journey) — the Playwright package's `journey` project, the whole MVP acceptance journey end to end over a hub and a runner host of its own on the mock forge: five issues in (two grouped, the riskiest reordered to the top), an autonomous build→review→deliver night exhibiting a clean multi-repo land, a review-fail loop, an ask that parks and is answered, and a genuine failure that escalates, a mid-run SIGKILL reboot of both daemons, and the morning-after assertions (merged to bare main, full hub history+artifacts, resumed-without-takeover, no orphaned env, both stores' invariants, truthful `hub status`). Winter-free (the basic provider), so it runs in CI; needs the sibling blizzard-mock worktree provisioned (winter provision <env>) when run locally"
 dir = "tests"
+depends = ["worker-client"]
 run = "npx playwright test --project=journey"
 
 [tasks.store-baseline]
@@ -52,18 +59,20 @@ run = "uv run python -m tests.support.shard_weights refresh"
 description = "Run the Playwright package (tests/), including service, UI and harness projects; arguments after -- pass to playwright test. Installs the pinned collector for service trace tests."
 tools = { "github:open-telemetry/opentelemetry-collector-releases" = { version = "0.162.0", asset_pattern = 'otelcol-contrib_*_{{ os(macos="darwin") }}_{{ arch(x64="amd64") }}.tar.gz' } }
 dir = "tests"
+depends = ["worker-client"]
 run = "npx playwright test"
 
 [tasks.playwright-shard]
 description = "Run one shard of the weighted service-Playwright pool: `--shard=<index>/<count>` plus the `playwright test` project flags; lists the suite, plans the shard's (project, spec file) units by tests/shard-weights.json, and runs them with --test-list (never --shard)"
 tools = { "github:open-telemetry/opentelemetry-collector-releases" = { version = "0.162.0", asset_pattern = 'otelcol-contrib_*_{{ os(macos="darwin") }}_{{ arch(x64="amd64") }}.tar.gz' } }
+depends = ["worker-client"]
 run = "scripts/playwright-shard.sh"
 
 [tasks.ui]
 description = "Run the UI tier (blizzard:ui) — the Playwright package's `ui*` projects, a Chromium page against the board each test's hub serves; needs the sibling blizzard-mock worktree provisioned and Chromium (cd tests && npx playwright install chromium)"
 # The projects drive the *built* bundle the hub serves out of src/blizzard/static/, so a stale bundle silently tests the
 # previous UI; depending on web-build makes that unfireable.
-depends = ["web-build"]
+depends = ["worker-client", "web-build"]
 dir = "tests"
 run = "npx playwright test --project='ui*'"
 

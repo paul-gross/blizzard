@@ -103,7 +103,9 @@ def test_each_check_request_waits_a_minute() -> None:
 def test_the_host_request_carries_the_trace_the_command_holds() -> None:
     seen: list[httpx2.Request] = []
 
-    @click.group(cls=operator_trace.OperatorGroup, lazy={}, trace_root="dev", invoke_without_command=True)
+    @click.group(
+        cls=operator_trace.OperatorGroup, lazy={}, trace_root="dev", local=frozenset(), invoke_without_command=True
+    )
     @click.pass_context
     def group(ctx: click.Context) -> None:
         HubCliCollaborators.resolve(ctx, lambda: SessionService(SessionFile.of()))

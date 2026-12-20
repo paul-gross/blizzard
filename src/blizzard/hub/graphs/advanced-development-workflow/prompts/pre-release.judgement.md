@@ -16,5 +16,5 @@ carry the tips this node last declared and the base has not moved past them, the
 the checks alone. When torn between two severities, choose the more cautious route: significant over insignificant,
 insignificant over clean.
 
-Alongside your verdict, submit this node's retrospective: run `blizzard runner artifact create --name retrospective`
-with a few honest lines on stdin — what went well, what didn't, and what the next node or run should know.
+Alongside your verdict, submit this node's retrospective: run `winter runner artifact create --name retrospective` with
+a few honest lines on stdin — what went well, what didn't, and what the next node or run should know.

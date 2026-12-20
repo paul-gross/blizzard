@@ -75,6 +75,12 @@ Adding a runner against this hub, from any machine, is [`docs/remote-runner.md`]
 
 ## Installing a Fleet client
 
+`winter hub` and `winter runner` replace the `blizzard hub` and `blizzard runner` commands that talk to a running hub or
+runner. Those still work and name their replacement on stderr; they are deprecated, to be removed in 0.8. Commands that
+act on the machine's own installation, such as `init`, `migrate` and `host`, stay on `blizzard`. So does any use on a
+stopped runner host, which `winter runner` cannot reach: `add`, `retire`, `tick`, `token set`, `prompt install`,
+`prompt clear`, `workspace …` and `subscription …`.
+
 A release comes in one of two shapes, decided by its tagged tree. A tree without a root `fleet-cli-release.toml` ships
 the services alone; build `winter hub` and `winter runner` from that checkout as
 [`docs/ci.md`](./ci.md#rust-fleet-cli-acceptance) describes. A tree with that marker also attaches both Rust clients as
@@ -112,6 +118,36 @@ installed executable directly. Switching versions is a `.winterrc` edit and anot
 redeploy. To try a client without touching your own configuration and cache, give the install a fresh `HOME`,
 `XDG_CONFIG_HOME` and `XDG_CACHE_HOME`, as the release's own install proof does. A plain `winter install <role>` with no
 override serves the moved repository and is first proven by the first official cut after the move.
+
+### Giving workers the Runner client
+
+Every worker runs plain `winter runner`, for its heartbeats, questions and artifacts, whatever provider its workspace
+uses. A worker's environment carries no `XDG_CACHE_HOME`, so a rehearsal install is out of its reach. On each worker
+host, as the account the runner service runs as:
+
+1. Put the launcher on the service's `PATH`.
+2. Select the version, the one the hub runs or is about to run, where every workspace root finds it: the launcher takes
+   each role from the nearest `.winterrc` at or above the directory a command runs in that sets it, and every file on
+   that path must be valid. One in the account's home covers the workspaces below it.
+
+   ```toml
+   [versions]
+   runner = "0.6.0"
+   ```
+
+3. Fetch the client, then copy it into the default cache:
+
+   ```bash
+   WINTER_RUNNER_RELEASE_REPO=paul-gross/blizzard winter install runner 0.6.0
+   mkdir -p ~/.cache/winter/versions/runner
+   cp -a ~/.cache/winter/rehearsals/paul-gross/blizzard/winter/versions/runner/0.6.0 ~/.cache/winter/versions/runner/
+   ```
+
+4. Check it from each workspace root with only what a worker has, giving `PATH` the service's own value:
+
+   ```bash
+   env -i HOME="$HOME" PATH="$PATH" winter runner --version
+   ```
 
 A pull request's native package run is **staged proof** only: its archives live in that run's workflow artifacts and are
 installed from a loopback server. A client is **publicly available** only once a marked tag's release is published, its
