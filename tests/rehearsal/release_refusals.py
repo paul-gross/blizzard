@@ -34,7 +34,8 @@ def main() -> None:
         denial = getattr(outcome, arm)
         assert denial is not None, outcome
         assert denial.chunk_id == chunk
-        assert getattr(denial, field) == value, denial
+        # An empty value expects the release client to carry none.
+        assert getattr(denial, field) == (value or None), denial
 
     if expected != "terminal":
         return
