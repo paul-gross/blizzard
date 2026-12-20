@@ -269,7 +269,7 @@ describe('Setup config surfaces shell sweep (web:shell-sweep)', () => {
     document.body.appendChild(root);
     await fixture.whenStable();
     try {
-      const items = root.querySelectorAll<HTMLElement>('fleet-kit-divided-list > ol > li');
+      const items = root.querySelectorAll<HTMLElement>('fleet-kit-divided-list > ul > li');
       expect(items).toHaveLength(2);
       for (const [index, item] of [...items].entries()) {
         expect(getComputedStyle(item).borderTopWidth).toBe(index === 0 ? '0px' : '1px');
