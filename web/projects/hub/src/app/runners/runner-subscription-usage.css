@@ -2,7 +2,7 @@
   display: block;
   margin: 14px var(--panel-inset-inline) 0;
 }
-.panel {
+.usage {
   border-color: var(--line);
   --kit-panel-bg: transparent;
 }
@@ -17,7 +17,7 @@
   :host {
     margin: 10px 0 0;
   }
-  .panel {
+  .usage {
     border-left: 0;
     border-right: 0;
   }
