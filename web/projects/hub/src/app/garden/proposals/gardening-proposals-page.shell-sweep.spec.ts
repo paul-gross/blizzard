@@ -139,6 +139,40 @@ async function render() {
 }
 
 describe('gardening proposals page layout shell sweep (web:shell-sweep)', () => {
+  it.each([1280, 390, 320])('divides and bounds multiple evidence rows at %ipx', async (width) => {
+    await page.viewport(width, 900);
+    await TestBed.configureTestingModule({
+      imports: [FleetProposalPanel],
+      providers: [provideZonelessChangeDetection(), provideRouter([])],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(FleetProposalPanel);
+    fixture.componentRef.setInput('state', 'ready');
+    fixture.componentRef.setInput('evidenceState', 'ready');
+    fixture.componentRef.setInput('vm', {
+      proposalId: 'gp_1', origin: { kind: 'operator', createdBy: 'operator', routineName: null },
+      proposalClass: 'fix-the-source', title: 'Proposal', body: 'Case', createdAt: '2026-01-01T00:00:00Z',
+      hasFindings: true, closure: null,
+    });
+    fixture.componentRef.setInput('evidence', ['fin_1', 'fin_2'].map((findingId) => ({
+      findingId, locus: 'src/a/long/path/to/a-finding.ts:123', summary: 'Evidence summary',
+      state: 'live', exit: null, workItem: null, pending: false,
+    })));
+    const root = fixture.nativeElement as HTMLElement;
+    document.body.appendChild(root);
+    await fixture.whenStable();
+    try {
+      const items = root.querySelectorAll<HTMLElement>('fleet-kit-divided-list.evidence-list > ul > li');
+      expect(items).toHaveLength(2);
+      for (const [index, item] of [...items].entries()) {
+        expect(getComputedStyle(item).borderTopWidth).toBe(index === 0 ? '0px' : '1px');
+        expect(getComputedStyle(item).borderBottomWidth).toBe('0px');
+        expect(item.getBoundingClientRect().right).toBeLessThanOrEqual(root.getBoundingClientRect().right + 1);
+      }
+      expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth);
+    } finally {
+      root.remove();
+    }
+  });
   it.each([1280, 390])('renders every closure date in the metadata role at %ipx', async (width) => {
     await TestBed.configureTestingModule({
       imports: [FleetProposalPanel],

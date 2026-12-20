@@ -89,9 +89,10 @@
             {{ group.label }}
           }
         </h3>
-        <ul class="runners" data-testid="runner-list">
+        <fleet-kit-divided-list class="runners" data-testid="runner-list" [label]="group.label + ' runners'">
           @for (entry of group.rows; track entry.row.runner_id) {
-            <li
+            <ng-template fleetKitDividedItem>
+            <div
               class="runner"
               data-testid="runner"
               [class.offline]="entry.row.connection === 'offline'"
@@ -165,9 +166,10 @@
                   </fleet-kit-button>
                 </div>
               }
-            </li>
+            </div>
+            </ng-template>
           }
-        </ul>
+        </fleet-kit-divided-list>
         @if (group.envs.length > 0) {
           <div class="envs">
             @for (envs of group.envs; track $index) {

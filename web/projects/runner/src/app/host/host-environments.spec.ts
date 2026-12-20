@@ -47,6 +47,12 @@ describe('HostEnvironmentsView', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
+  it('keeps each workspace environment sequence separate', async () => {
+    const el = await render([...GROUPS, { ...GROUPS[0], workspaceId: 'other', envs: [GROUPS[0].envs[1]] }], 'ready');
+    expect(el.querySelectorAll('ul[aria-label="ws environments"] > li')).toHaveLength(2);
+    expect(el.querySelectorAll('ul[aria-label="other environments"] > li')).toHaveLength(1);
+  });
+
   it('lists each workspace with its use, a held environment naming its chunk, project and runner', async () => {
     const el = await render(GROUPS, 'ready');
 

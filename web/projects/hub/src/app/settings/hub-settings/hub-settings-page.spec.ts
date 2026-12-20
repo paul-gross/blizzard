@@ -240,7 +240,7 @@ describe('HubSettingsPage', () => {
     await settle(fixture);
     const revisions = byId('hub-settings-revisions')!;
     expect(revisions.querySelectorAll('[data-testid^="hub-settings-revision-"]:not([data-testid$="-number"]):not([data-testid$="-op"])')).toHaveLength(2);
-    expect(byId('hub-settings-revision-2')!.getAttribute('aria-label')).toBe('Revision 2');
+    expect(byId('hub-settings-revision-2')!.closest('li')!.getAttribute('aria-label')).toBe('Revision 2');
     expect(text('hub-settings-revision-2-number')).toBe('r2');
     expect(revisions.textContent).toContain('Enforce');
   });

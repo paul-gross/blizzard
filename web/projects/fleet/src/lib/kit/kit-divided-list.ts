@@ -19,7 +19,7 @@ export class KitDividedItem {
  * The inline inset is read from `--kit-divided-list-inset-inline`, defaulting to `--panel-inset-inline`: a list
  * inside an already inset body, or one whose rows pad themselves to the panel's full width, sets it to `0` on this
  * host. Block inset and divider style can likewise be set with `--kit-divided-list-inset-block` and
- * `--kit-divided-list-divider-style`. An empty list renders nothing.
+ * `--kit-divided-list-divider-style`; `--kit-divided-list-gap` adds space only between items. An empty list renders nothing.
  */
 @Component({
   selector: 'fleet-kit-divided-list',

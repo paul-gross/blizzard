@@ -35,6 +35,7 @@ describe('LocalAsksView', () => {
     ]);
 
     expect(el.querySelectorAll('[data-testid="ask-row"]')).toHaveLength(2);
+    expect(el.querySelectorAll('ul[aria-label="Questions"] > li')).toHaveLength(2);
     expect(Array.from(el.querySelectorAll('[data-testid="ask-runner"]')).map((r) => r.textContent)).toEqual(['r1', 'r2']);
   });
 

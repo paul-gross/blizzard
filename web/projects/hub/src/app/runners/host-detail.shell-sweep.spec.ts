@@ -134,20 +134,20 @@ const PACE = {
   missReason: null,
 };
 
-function detail(card: HostCard = CARD): HostDetailVm {
-  const sel = resolveSelection({ cards: [{ card, rows: [ROW] }], hostless: [] }, card.hostId);
+function detail(card: HostCard = CARD, rows: RunnerRow[] = [ROW]): HostDetailVm {
+  const sel = resolveSelection({ cards: [{ card, rows }], hostless: [] }, card.hostId);
   if (sel?.kind !== 'host') throw new Error('expected a host');
   return sel;
 }
 
-async function render(card: HostCard = CARD) {
+async function render(card: HostCard = CARD, rows: RunnerRow[] = [ROW]) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
   await TestBed.configureTestingModule({
     imports: [HostDetail],
     providers: [provideZonelessChangeDetection(), provideRouter([]), provideTanStackQuery(queryClient)],
   }).compileComponents();
   const fixture = TestBed.createComponent(HostDetail);
-  const selection = detail(card);
+  const selection = detail(card, rows);
   fixture.componentRef.setInput('detail', selection);
   fixture.componentRef.setInput('origin', selectHostOrigin(selection, window.location.hostname));
   fixture.componentRef.setInput('canPause', true);
@@ -156,6 +156,45 @@ async function render(card: HostCard = CARD) {
 }
 
 describe('host detail at phone width shell sweep (web:shell-sweep)', () => {
+  it.each([1280, 390, 320])('divides nested runners, claims and environments without end borders at %ipx', async (width) => {
+    await page.viewport(width, 900);
+    await loadDesignTokens();
+    const fixture = await render(CARD, [ROW, { ...ROW, runner_id: 'rn_second', runner_name: 'second runner' }]);
+    const root = fixture.nativeElement as HTMLElement;
+    document.body.appendChild(root);
+    await fixture.whenStable();
+    try {
+      expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth);
+      const lists = [
+        root.querySelector<HTMLElement>('fleet-kit-divided-list.runner-rows')!,
+        ...root.querySelectorAll<HTMLElement>('fleet-kit-divided-list.claims'),
+        root.querySelector<HTMLElement>('fleet-kit-divided-list.workspace-envs')!,
+      ];
+      expect(lists).toHaveLength(4);
+      for (const list of lists) {
+        const items = [...list.querySelectorAll<HTMLElement>(':scope > ul > li')];
+        expect(items.length).toBeGreaterThanOrEqual(2);
+        for (const [index, item] of items.entries()) {
+          const style = getComputedStyle(item);
+          expect(style.borderTopWidth).toBe(index === 0 ? '0px' : '1px');
+          expect(style.borderBottomWidth).toBe('0px');
+          expect(item.getBoundingClientRect().right).toBeLessThanOrEqual(root.getBoundingClientRect().right + 1);
+        }
+      }
+      const links = [...root.querySelectorAll<HTMLAnchorElement>('[data-testid="fleet-runner-claim-link"]')];
+      expect(links).toHaveLength(4);
+      for (const link of links) {
+        expect(link.getAttribute('href')).toContain('/board/chunk/');
+        const box = link.getBoundingClientRect();
+        link.scrollIntoView({ block: 'center' });
+        const visible = link.getBoundingClientRect();
+        expect(box.width).toBeGreaterThan(0);
+        expect(link.contains(document.elementFromPoint(visible.left + visible.width / 2, visible.top + visible.height / 2))).toBe(true);
+      }
+    } finally {
+      root.remove();
+    }
+  });
   it.each([390, 320])('stacks every section inside the column with no horizontal overflow at %ipx', async (width) => {
     await loadDesignTokens();
     const fixture = await render();

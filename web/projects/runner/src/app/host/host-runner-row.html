@@ -1,6 +1,5 @@
 <article
   class="runner"
-  role="listitem"
   data-testid="host-runner"
   [class.halted]="row().halted"
   [class.paused]="row().tone === 'amber'"
@@ -46,9 +45,9 @@
           [emptyText]="row().heldUnread ? 'CHUNKS UNKNOWN' : 'HOLDS NO CHUNKS'"
           [emptyTestid]="row().heldUnread ? 'host-runner-chunks-unknown' : 'host-runner-no-chunks'"
         >
-          <ul class="claims" data-testid="host-runner-chunks">
+          <fleet-kit-divided-list class="claims" label="Held chunks" data-testid="host-runner-chunks">
             @for (chunk of row().held; track chunk.chunkId) {
-              <li class="claim">
+              <ng-template fleetKitDividedItem><div class="claim">
                 <a
                   fleetKitRef
                   class="c-link"
@@ -68,9 +67,9 @@
                 <span class="node">{{ chunk.node }}</span>
                 <span class="grow"></span>
                 <fleet-kit-badge variant="soft" [tone]="chunk.status.tone">{{ chunk.status.label }}</fleet-kit-badge>
-              </li>
+              </div></ng-template>
             }
-          </ul>
+          </fleet-kit-divided-list>
         </fleet-kit-async-state>
       </div>
     }

@@ -36,8 +36,9 @@
     emptyText="NO RUNNERS UNDER THIS HOST"
     emptyTestid="fleet-runners-empty"
   >
-    <div role="list">
+    <fleet-kit-divided-list class="runner-rows" label="Runners">
       @for (row of detail().rows; track row.runner_id) {
+        <ng-template fleetKitDividedItem>
         <app-fleet-runner-row
           [row]="row"
           [hosted]="true"
@@ -45,8 +46,9 @@
           [pausePending]="isPausePending(row)"
           (togglePause)="togglePause.emit($event)"
         />
+        </ng-template>
       }
-    </div>
+    </fleet-kit-divided-list>
   </fleet-kit-async-state>
 </fleet-kit-panel>
 <fleet-kit-panel
@@ -70,7 +72,9 @@
           ws.capacity === null ? ws.inUse + ' in use' : ws.inUse + ' / ' + ws.capacity + ' in use'
         }}</span>
       </div>
+      <fleet-kit-divided-list class="workspace-envs" [label]="'Environments in ' + ws.workspaceId">
       @for (line of ws.lines; track $index) {
+        <ng-template fleetKitDividedItem>
         @if (line.kind === 'held') {
           <div class="env held" data-testid="fleet-env-held">
             <fleet-kit-beacon class="env-dot" aria-hidden="true" [active]="true" tone="amber" />
@@ -85,7 +89,9 @@
             <span class="free-lbl">FREE</span>
           </div>
         }
+        </ng-template>
       }
+      </fleet-kit-divided-list>
     }
   </fleet-kit-async-state>
 </fleet-kit-panel>

@@ -160,6 +160,18 @@ const LEASES = {
       created_at: '2026-07-16T11:00:00.000Z',
       last_heartbeat_at: '2026-07-16T11:59:26.000Z',
     }),
+    runnerLeaseView({
+      lease_id: 'lease_second',
+      chunk_id: 'ch_01KXKVVF1J3D6H6VYZ3XYN3YJ8',
+      node_name: 'review',
+      session_id: 'sess-2',
+      harness_id: 'claude_code',
+      pid: 4822,
+      environment_id: 'r2',
+      workdir: '/ws/r2',
+      created_at: '2026-07-16T11:00:00.000Z',
+      last_heartbeat_at: '2026-07-16T11:59:26.000Z',
+    }),
   ],
 };
 
@@ -248,6 +260,28 @@ describe('runner host page shell sweep (web:shell-sweep)', () => {
         }
         const chunk = serving.querySelector<HTMLElement>('[data-testid="host-runner-chunk"]')!;
         expect(chunk.getBoundingClientRect().right, `${label}: the held chunk link is past the viewport`).toBeLessThanOrEqual(vw);
+        for (const list of root.querySelectorAll<HTMLElement>('fleet-kit-divided-list')) {
+          const items = [...list.querySelectorAll<HTMLElement>(':scope > ul > li')];
+          expect(items.length).toBeGreaterThan(0);
+          items.forEach((item, i) => {
+            const style = getComputedStyle(item);
+            expect(style.borderTopWidth, `${label}: divider ${list.className} item ${i}`).toBe(i ? '1px' : '0px');
+            expect(style.borderBottomWidth, `${label}: end border ${list.className} item ${i}`).toBe('0px');
+          });
+        }
+        expect(serving.querySelectorAll('[data-testid="host-runner-chunk"]')).toHaveLength(2);
+        for (const link of serving.querySelectorAll<HTMLAnchorElement>('[data-testid="host-runner-chunk"]')) {
+          link.scrollIntoView({ block: 'center' });
+          const box = link.getBoundingClientRect();
+          expect(box.width).toBeGreaterThan(0);
+          expect(link.getAttribute('href')).toContain('/board');
+          expect(link.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2))).toBe(true);
+        }
+        for (const row of root.querySelectorAll<HTMLElement>('[data-testid="host-runner"], .claim, [data-testid="host-env-held"], [data-testid="host-env-free"]')) {
+          const style = getComputedStyle(row);
+          expect(style.borderTopWidth).toBe('0px');
+          expect(style.borderBottomWidth).toBe('0px');
+        }
         for (const binding of serving.querySelectorAll<HTMLElement>('[data-testid="host-runner-binding"]')) {
           expect(binding.getBoundingClientRect().right, `${label}: a binding line is past the viewport`).toBeLessThanOrEqual(vw);
         }

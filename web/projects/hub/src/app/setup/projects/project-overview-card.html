@@ -6,13 +6,13 @@
     errorText="Failed to load."
     [emptyText]="none()"
   >
-    <ul class="lines">
+    <fleet-kit-divided-list class="lines" [label]="heading()">
       @for (line of lines(); track line.name) {
-        <li>
+        <ng-template fleetKitDividedItem><div class="line">
           <span class="name">{{ line.name }}</span>
           <span class="detail">{{ line.detail }}</span>
-        </li>
+        </div></ng-template>
       }
-    </ul>
+    </fleet-kit-divided-list>
   </fleet-kit-async-state>
 </fleet-kit-panel>

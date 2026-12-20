@@ -17,6 +17,7 @@ import { commands, page } from 'vitest/browser';
 
 import { ProjectLens, lensLink } from '../../core/project-lens';
 import { ProjectDetail } from './project-detail';
+import { ProjectOverviewCard } from './project-overview-card';
 
 /**
  * The project overview's real-render proof (`web:shell-sweep`) of what it shows before and
@@ -44,6 +45,37 @@ function lensOnAll() {
 
 describe('ProjectDetail overview shell sweep', () => {
   let stub: RequestClientStub;
+
+  it.each([1280, 390, 320])('divides populated overview lines without end borders at %ipx', async (width) => {
+    await page.viewport(width, 800);
+    await TestBed.configureTestingModule({
+      imports: [ProjectOverviewCard],
+      providers: [provideZonelessChangeDetection()],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(ProjectOverviewCard);
+    fixture.componentRef.setInput('heading', 'Runners');
+    fixture.componentRef.setInput('none', 'None');
+    fixture.componentRef.setInput('testid', 'overview');
+    fixture.componentRef.setInput('lines', [
+      { name: 'runner one', detail: 'first workspace' },
+      { name: 'runner two', detail: 'second workspace' },
+    ]);
+    const root = fixture.nativeElement as HTMLElement;
+    document.body.appendChild(root);
+    await fixture.whenStable();
+    try {
+      const items = root.querySelectorAll<HTMLElement>('fleet-kit-divided-list > ul > li');
+      expect(items).toHaveLength(2);
+      for (const [index, item] of [...items].entries()) {
+        expect(getComputedStyle(item).borderTopWidth).toBe(index === 0 ? '0px' : '1px');
+        expect(getComputedStyle(item).borderBottomWidth).toBe('0px');
+        expect(item.getBoundingClientRect().right).toBeLessThanOrEqual(root.getBoundingClientRect().right + 1);
+      }
+      expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth);
+    } finally {
+      root.remove();
+    }
+  });
 
   /** Mounts the detail at `url`; `answered` false holds the counts and history reads in flight. */
   async function open(width: number, url: string, answered: boolean) {

@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, type TemplateRef, computed, input, output, viewChild } from '@angular/core';
 
-import { type KitFact, KitFactList, KitPanel, KitSlotBar } from 'fleet/kit';
+import { KitDividedItem, KitDividedList, type KitFact, KitFactList, KitPanel, KitSlotBar } from 'fleet/kit';
 import type { RunnerDetailVm } from './fleet-page.model';
 import { FleetRunnerRow } from './fleet-runner-row';
 import { FleetTitleBar } from './fleet-title-bar';
@@ -19,7 +19,7 @@ import { runnerSeenLabel, runnerSeenTag, type RunnerRow } from './runner-rows.mo
 @Component({
   selector: 'app-hostless-runner-detail',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FleetRunnerRow, FleetTitleBar, KitFactList, KitPanel, KitSlotBar, RunnerSubscriptionUsage],
+  imports: [KitDividedItem, KitDividedList, FleetRunnerRow, FleetTitleBar, KitFactList, KitPanel, KitSlotBar, RunnerSubscriptionUsage],
   templateUrl: './hostless-runner-detail.html',
   styleUrls: ['./fleet-detail.css', './hostless-runner-detail.css'],
 })

@@ -93,9 +93,10 @@
               emptyText="No findings on record."
               emptyTestid="gardening-proposal-evidence-empty"
             >
-              <ul>
+              <fleet-kit-divided-list class="evidence-list" label="Evidence">
                 @for (row of evidence(); track row.findingId) {
-                  <li [attr.data-testid]="'gardening-proposal-finding-' + row.findingId">
+                  <ng-template fleetKitDividedItem>
+                  <div class="evidence-row" [attr.data-testid]="'gardening-proposal-finding-' + row.findingId">
                     <p class="pp-finding-head">
                       <fleet-kit-dot-join>
                         <ng-template fleetKitJoinPart>
@@ -153,9 +154,10 @@
                         }
                       </p>
                     }
-                  </li>
+                  </div>
+                  </ng-template>
                 }
-              </ul>
+              </fleet-kit-divided-list>
             </fleet-kit-async-state>
           </section>
         }

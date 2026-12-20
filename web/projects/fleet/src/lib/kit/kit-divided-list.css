@@ -12,5 +12,6 @@ li {
   min-width: 0;
 }
 li + li {
+  margin-block-start: var(--kit-divided-list-gap, 0);
   border-top: 1px var(--kit-divided-list-divider-style, solid) var(--line);
 }

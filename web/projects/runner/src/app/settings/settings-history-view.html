@@ -11,9 +11,9 @@
       emptyText="NO CHANGES"
       [emptyTestid]="p + '-empty'"
     >
-      <ol class="changes">
+      <fleet-kit-divided-list class="changes" label="History" [ordered]="true">
         @for (change of changes(); track change.id) {
-          <li class="change" [attr.data-testid]="p + '-change'">
+          <ng-template fleetKitDividedItem><div class="change" [attr.data-testid]="p + '-change'">
             <div class="head">
               <span class="rev">revision {{ change.revision }}</span>
               <span>{{ change.op }}</span>
@@ -27,9 +27,9 @@
                 <li><span>{{ d.key }}</span> {{ d.old }} → <span class="new">{{ d.new }}</span></li>
               }
             </ul>
-          </li>
+          </div></ng-template>
         }
-      </ol>
+      </fleet-kit-divided-list>
       @if (hasNext()) {
         <div class="more">
           <fleet-kit-button [disabled]="loadingNext()" [testid]="p + '-more'" (click)="loadMore.emit()">Load more</fleet-kit-button>

@@ -1,5 +1,6 @@
 import { applicationConfig, type Meta, type StoryObj } from '@storybook/angular-vite';
 import { provideRouter } from '@angular/router';
+import { KitDividedItem, KitDividedList } from 'fleet/kit';
 
 import type { HostRunnerRow } from './host-runner-row.model';
 import { HostRunnerRowView } from './host-runner-row';
@@ -34,3 +35,24 @@ const unknownState: HostRunnerRow = {
 export const UnknownState: Story = { args: { row: unknownState } };
 export const UnknownStatePhone: Story = { args: UnknownState.args, globals: { viewport: { value: 'phone', isRotated: false } } };
 export const UnknownStatePhoneSm: Story = { args: UnknownState.args, globals: { viewport: { value: 'phone-sm', isRotated: false } } };
+
+/** The page owns the outer sequence; a row owns its held-chunk sequence. */
+export const ParentListWithHeld: Story = {
+  render: () => ({
+    props: {
+      rows: [
+        { ...row, held: [
+          { chunkId: 'ch_1', ref: 'C-1', projectName: 'Console', color: 'amber', node: 'build', status: { label: 'RUNNING', tone: 'running' } },
+          { chunkId: 'ch_2', ref: 'C-2', projectName: 'Console', color: null, node: 'review', status: { label: 'RUNNING', tone: 'running' } },
+        ] },
+        { ...row, key: 'rn_2', runnerId: 'rn_2', name: 'r-codex' },
+      ],
+    },
+    moduleMetadata: { imports: [HostRunnerRowView, KitDividedItem, KitDividedList] },
+    template: `<fleet-kit-divided-list label="Runners" style="--kit-divided-list-inset-inline: 0; --kit-divided-list-inset-block: 0">
+      @for (row of rows; track row.key) {
+        <ng-template fleetKitDividedItem><app-host-runner-row [row]="row" /></ng-template>
+      }
+    </fleet-kit-divided-list>`,
+  }),
+};

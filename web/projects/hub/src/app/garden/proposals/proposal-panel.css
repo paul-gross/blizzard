@@ -42,14 +42,10 @@
   display: block;
   margin: 4px 0;
 }
-.pp-evidence ul {
-  list-style: none;
+.evidence-list {
+  --kit-divided-list-inset-inline: 0;
+  --kit-divided-list-inset-block: 6px;
   margin: 8px 0 0;
-  padding: 0;
-}
-.pp-evidence li {
-  padding: 6px 0;
-  border-bottom: 1px solid var(--line);
 }
 .pp-finding-head {
   margin: 0;
@@ -62,7 +58,7 @@
 .pp-finding-locus {
   color: var(--c-meta);
 }
-.pp-evidence li fleet-kit-prose-block {
+.evidence-row fleet-kit-prose-block {
   display: block;
   margin-top: 4px;
 }

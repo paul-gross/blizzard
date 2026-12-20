@@ -3,9 +3,8 @@
   font-family: var(--mono);
   font-variant-numeric: tabular-nums;
 }
-.ask {
-  padding: 6px var(--panel-inset-inline);
-  border-bottom: 1px solid var(--line);
+.asks {
+  --kit-divided-list-inset-block: 6px;
 }
 .a-hdr {
   display: flex;

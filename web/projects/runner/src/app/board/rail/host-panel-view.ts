@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { SubscriptionBlocks, type SubscriptionLine } from 'fleet/host';
-import { KitAsyncState, KitBadge, KitBeacon, KitGlyph, KitSlotBar, type KitAsyncStateValue } from 'fleet/kit';
+import { KitDividedItem, KitDividedList, KitAsyncState, KitBadge, KitBeacon, KitGlyph, KitSlotBar, type KitAsyncStateValue } from 'fleet/kit';
 
 import type { HostPanelPool } from '../../core/host-pools.model';
 import type { HostPanelRunner } from './host-panel.model';
@@ -17,7 +17,7 @@ import type { HostPanelRunner } from './host-panel.model';
 @Component({
   selector: 'app-host-panel-view',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KitAsyncState, KitBadge, KitBeacon, KitGlyph, KitSlotBar, SubscriptionBlocks],
+  imports: [KitDividedItem, KitDividedList, KitAsyncState, KitBadge, KitBeacon, KitGlyph, KitSlotBar, SubscriptionBlocks],
   templateUrl: './host-panel-view.html',
   styleUrl: './host-panel-view.css',
 })

@@ -7,11 +7,11 @@
   [emptyTestid]="testidPrefix() + '-revisions-empty'"
   [errorTestid]="testidPrefix() + '-revisions-error'"
 >
-  <ul class="revs" [class.rich]="!compact()" [attr.data-testid]="testidPrefix() + '-revisions'">
+  <fleet-kit-divided-list class="revs" [class.rich]="!compact()" label="Revisions" [attr.data-testid]="testidPrefix() + '-revisions'">
     @for (row of rows(); track row.id) {
-      <li
+      <ng-template fleetKitDividedItem [label]="'Revision ' + row.revision">
+      <div
         class="rev-row"
-        [attr.aria-label]="'Revision ' + row.revision"
         [attr.data-testid]="testidPrefix() + '-revision-' + row.revision"
       >
         <span class="r" [attr.data-testid]="testidPrefix() + '-revision-' + row.revision + '-number'">r{{ row.revision }}</span>
@@ -37,7 +37,8 @@
           }
         }
         </div>
-      </li>
+      </div>
+      </ng-template>
     }
-  </ul>
+  </fleet-kit-divided-list>
 </fleet-kit-async-state>

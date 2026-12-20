@@ -23,9 +23,8 @@
   border-bottom: 1px solid var(--line);
 }
 .runners {
-  list-style: none;
-  margin: 0;
-  padding: 0;
+  --kit-divided-list-inset-inline: 0;
+  --kit-divided-list-inset-block: 0;
 }
 /* Half a rem between the three sections — subscriptions, runners, environments. */
 .subs,
@@ -37,7 +36,6 @@
   flex-direction: column;
   gap: 3px;
   padding: 6px var(--panel-inset-inline);
-  border-bottom: 1px solid var(--line);
 }
 .runner-content {
   position: relative;
@@ -133,14 +131,12 @@
 /* One column that never grows past the overview: a long runner name ellipsises rather than
    widen the track to its whole one-line length. */
 .mobile-overview .runners {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 4px;
+  --kit-divided-list-divider-style: none;
+  --kit-divided-list-gap: 4px;
   margin: 0;
 }
 .mobile-overview .runner {
   position: relative;
-  border: 0;
   background: var(--surface-resting);
 }
 .runner-hit {

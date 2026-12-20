@@ -21,15 +21,15 @@
       [emptyText]="runnersEmptyText()"
       emptyTestid="host-runners-empty"
     >
-      <div role="list">
+      <fleet-kit-divided-list label="Runners" class="runners">
         @for (row of rows(); track row.key) {
-          <app-host-runner-row [row]="row">
+          <ng-template fleetKitDividedItem><app-host-runner-row [row]="row">
             @if (row.runnerId && !row.halted) {
               <app-pause-control verbs [runnerId]="row.runnerId" [compact]="true" />
             }
-          </app-host-runner-row>
+          </app-host-runner-row></ng-template>
         }
-      </div>
+      </fleet-kit-divided-list>
     </fleet-kit-async-state>
   </fleet-kit-panel>
   <app-host-environments [groups]="environments()" [inUseLabel]="envsLabel()" [state]="environmentsState()" />

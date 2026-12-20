@@ -318,6 +318,15 @@ describe('compact runner rail layout shell sweep (web:shell-sweep)', () => {
       const row = root.querySelector<HTMLElement>(`[data-runner="${ROW.runner_id}"]`)!;
       const link = row.querySelector<HTMLElement>('[data-testid="runner-card-link"]')!;
       const name = row.querySelector<HTMLElement>('[data-testid="runner-fleet-link"]')!;
+      const runnerItems = root.querySelectorAll<HTMLElement>('[data-testid="runner-list"] > ul > li');
+      expect(runnerItems.length).toBeGreaterThanOrEqual(2);
+      for (const item of runnerItems) {
+        expect(getComputedStyle(item).borderTopWidth).toBe('0px');
+        expect(getComputedStyle(item).borderBottomWidth).toBe('0px');
+        const card = item.querySelector<HTMLElement>('[data-testid="runner"]')!;
+        expect(getComputedStyle(card).borderTopWidth).toBe('0px');
+        expect(getComputedStyle(card).borderBottomWidth).toBe('0px');
+      }
       const linkBox = link.getBoundingClientRect();
       const nameBox = name.getBoundingClientRect();
       const destination = `/fleet/${ROW.runner_id}`;
@@ -413,6 +422,7 @@ describe('compact runner rail layout shell sweep (web:shell-sweep)', () => {
 
         const items = [...groups].map((group) => group.closest('li')!);
         expect(getComputedStyle(items[0]).borderTopWidth, `${width}px: no hairline above the first host`).toBe('0px');
+        for (const item of items) expect(getComputedStyle(item).borderBottomWidth).toBe('0px');
         for (const item of items.slice(1)) {
           expect(getComputedStyle(item).borderTopWidth, `${width}px: one hairline between hosts`).toBe('1px');
           expect(getComputedStyle(item.querySelector('[data-testid="runner-host-group"]')!).borderTopWidth).toBe('0px');

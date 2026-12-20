@@ -24,12 +24,10 @@
   grid-template-columns: 12px minmax(48px, 160px) max-content minmax(0, 1fr) minmax(0, 160px);
   align-items: center;
   gap: 10px;
-  padding: 4px var(--panel-inset-inline);
-  border-bottom: 1px solid var(--line);
   font-size: var(--fs-sm);
 }
-.env:last-child {
-  border-bottom: none;
+.envs {
+  --kit-divided-list-inset-block: 4px;
 }
 /* Held by a runner the Runner filter leaves out. */
 .env.elsewhere {

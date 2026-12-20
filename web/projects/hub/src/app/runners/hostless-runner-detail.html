@@ -28,12 +28,14 @@
   <app-runner-subscription-usage [paces]="detail().row.subscriptionPaces" groupsTestid="fleet-runner-subscription-groups" />
 }
 <fleet-kit-panel class="sec" label="Runner" [bodyScroll]="false" [inset]="false" data-testid="fleet-runner-detail">
-  <div role="list">
-    <app-fleet-runner-row
+  <fleet-kit-divided-list class="runner-rows" label="Runners">
+    <ng-template fleetKitDividedItem>
+        <app-fleet-runner-row
       [row]="detail().row"
       [canPause]="canPause()"
       [pausePending]="pausePending()"
       (togglePause)="togglePause.emit($event)"
     />
-  </div>
+    </ng-template>
+  </fleet-kit-divided-list>
 </fleet-kit-panel>

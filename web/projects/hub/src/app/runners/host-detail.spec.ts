@@ -169,4 +169,15 @@ describe('HostDetail', () => {
     expect(bare.querySelector('[data-testid="fleet-subscriptions"]')).toBeNull();
     expect(text(bare, 'fleet-runners-empty')).toBe('NO RUNNERS UNDER THIS HOST');
   });
+
+  it('owns runner items and a separate environment list for each workspace', async () => {
+    const el = await render(vm(card({ workspaces: [ws('ws_a', 3, 1), ws('ws_b', 2, 1)] }), [row('rn_1', 2, 1), row('rn_2', 2, 0)]));
+    const runners = el.querySelector('[data-testid="fleet-runners"] ul[aria-label="Runners"]')!;
+    expect(runners.querySelectorAll(':scope > li')).toHaveLength(2);
+    expect(runners.querySelectorAll(':scope > li > app-fleet-runner-row article')).toHaveLength(2);
+    expect(runners.querySelector('[role="listitem"]')).toBeNull();
+    const environments = el.querySelectorAll('[data-testid="fleet-workspaces"] ul');
+    expect([...environments].map((list) => list.getAttribute('aria-label'))).toEqual(['Environments in ws_a', 'Environments in ws_b']);
+    expect([...environments].map((list) => list.querySelectorAll(':scope > li').length)).toEqual([2, 1]);
+  });
 });

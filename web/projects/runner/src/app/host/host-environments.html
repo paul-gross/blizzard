@@ -14,7 +14,9 @@
           group.capacity === null ? group.inUse + ' in use' : group.inUse + ' / ' + group.capacity + ' in use'
         }}</span>
       </div>
+      <fleet-kit-divided-list class="envs" [label]="group.workspaceId + ' environments'">
       @for (env of group.envs; track env.environmentId) {
+        <ng-template fleetKitDividedItem>
         @if (env.held) {
           <div class="env held" [class.elsewhere]="env.elsewhere" data-testid="host-env-held">
             <fleet-kit-beacon class="env-dot" aria-hidden="true" [active]="true" tone="amber" blink="hold" />
@@ -41,7 +43,9 @@
             <span class="free-lbl">FREE</span>
           </div>
         }
+        </ng-template>
       }
+      </fleet-kit-divided-list>
     }
   </fleet-kit-async-state>
 </fleet-kit-panel>

@@ -4,13 +4,9 @@
 }
 .runner {
   padding: var(--panel-inset-block) var(--panel-inset-inline);
-  border-bottom: 1px solid var(--line);
   min-width: 0;
   /* The row already pads its content, so a status line inside it adds nothing. */
   --kit-async-state-pad: 0;
-}
-:host(:last-child) .runner {
-  border-bottom: none;
 }
 /* A runner held by either brake reads as stopped at a glance: faint amber hatching. */
 .runner.paused {
@@ -135,22 +131,15 @@ a.name:hover, a.name:focus-visible { text-decoration: underline; }
   letter-spacing: 0.08em;
 }
 .claims {
-  display: flex;
-  flex-direction: column;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+  --kit-divided-list-inset-inline: 0;
+  --kit-divided-list-inset-block: 3px;
+  --kit-divided-list-divider-style: dashed;
 }
 .claim {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 3px 0;
-  border-bottom: 1px dashed var(--line);
   font-size: var(--fs-xs);
-}
-.claim:last-child {
-  border-bottom: none;
 }
 .c-link {
   display: inline-flex;

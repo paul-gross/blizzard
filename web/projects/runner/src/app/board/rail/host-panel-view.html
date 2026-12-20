@@ -1,12 +1,13 @@
 <!-- Most important first: what the host can still spend, who is spending it, then the room it has. -->
-<section class="sec subs" data-testid="host-panel-subscriptions">
+<fleet-kit-divided-list class="sections" label="Host overview">
+<ng-template fleetKitDividedItem><section class="sec subs" data-testid="host-panel-subscriptions">
   <fleet-kit-async-state [state]="subscriptionsState()" placement="inline" loadingText="LOADING…" errorText="SUBSCRIPTIONS UNAVAILABLE" emptyText="none declared">
     @for (sub of subscriptions(); track sub.slug) {
       <fleet-subscription-blocks data-testid="host-panel-subscription" [line]="sub" />
     }
   </fleet-kit-async-state>
-</section>
-<section class="sec" data-testid="host-panel-runners">
+</section></ng-template>
+<ng-template fleetKitDividedItem><section class="sec" data-testid="host-panel-runners">
   <ul class="runners">
     @for (runner of runners(); track runner.key) {
       <li
@@ -60,8 +61,8 @@
       <li><fleet-kit-async-state state="empty" placement="inline" emptyText="no runner matches the filter" /></li>
     }
   </ul>
-</section>
-<section class="sec envs" data-testid="host-panel-environments">
+</section></ng-template>
+<ng-template fleetKitDividedItem><section class="sec envs" data-testid="host-panel-environments">
   <fleet-kit-async-state [state]="poolsState()" placement="inline" loadingText="LOADING…" errorText="ENVIRONMENTS UNAVAILABLE" emptyText="none configured">
     @for (pool of pools(); track pool.workspaceId) {
       <fleet-kit-slot-bar
@@ -75,4 +76,5 @@
       />
     }
   </fleet-kit-async-state>
-</section>
+</section></ng-template>
+</fleet-kit-divided-list>

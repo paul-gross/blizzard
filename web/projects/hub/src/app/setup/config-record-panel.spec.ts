@@ -103,7 +103,7 @@ describe('ConfigRecordPanel', () => {
     expect(el.querySelector('[data-testid="sec-tab-linked-repository"]')?.textContent).toContain('Linked repositories');
 
     await choose(el, 'sec-tab-revisions');
-    expect(el.querySelectorAll('[data-testid="sec-revisions"] > li')).toHaveLength(2);
+    expect(el.querySelectorAll('[data-testid="sec-revisions"] ul > li')).toHaveLength(2);
   });
 
   it('renders each link as its card, named and routed', async () => {
