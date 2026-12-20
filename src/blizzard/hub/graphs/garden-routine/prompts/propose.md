@@ -14,7 +14,7 @@ the backlog has drained. A docket somebody cannot read is a docket somebody will
 When a sweep returns a great deal, the highest-leverage response is almost never the cleanup: ask what is producing the
 findings before you propose fixing each one. The mechanization ladder — five rungs, tiers 1-4 all `mechanize`, tier 5
 `prevent` — carries the full reasoning for climbing from the cheapest rung that would hold to a change in the project's
-own guidance; read it with `blizzard runner artifact get ladder --scope graph --content`, or proceed on the brief
+own guidance; read it with `winter runner artifact get ladder --scope graph --content`, or proceed on the brief
 restatement below if that read fails or comes back empty. A check that graduates a rung (tier 4) **moves house rather
 than being copied** — the axis's own Criteria pointer moves to the mechanized check, and it stops re-judging by hand.
 One owner per check. Tiers 1 and 2 are research obligations, not options: before authoring anything bespoke, check
@@ -25,16 +25,16 @@ if a proposal reaches for one, its body must name the tool, the rule, and whethe
 
 A `GardenProposalCandidate` is `ref`, `class`, `title`, `body`, and `findings`. `findings` may be empty on the wire, but
 this graph requires every proposal to cite at least one. Each entry names either an id already live on this routine — an
-`observed`/`gone` op in the delta carries one, or a neighbour scope's from `blizzard runner garden findings` that
-answers the same weed as this run's delta (not an invitation to draft for a neighbour's backlog) — or the `ref` an `add`
-op in this same delta carries: the hub resolves it to the minted id at delivery, so citing your own run's addition needs
-no id yet. Read the full shape live with `blizzard runner artifact get --scope system garden/proposal-format --content`;
-if that read fails or comes back empty, proceed on the restatement above. Publish the docket with
-`blizzard runner artifact create --name docket` (content on stdin) — even when empty, since an empty list is itself a
+`observed`/`gone` op in the delta carries one, or a neighbour scope's from `winter runner garden findings` that answers
+the same weed as this run's delta (not an invitation to draft for a neighbour's backlog) — or the `ref` an `add` op in
+this same delta carries: the hub resolves it to the minted id at delivery, so citing your own run's addition needs no id
+yet. Read the full shape live with `winter runner artifact get --scope system garden/proposal-format --content`; if that
+read fails or comes back empty, proceed on the restatement above. Publish the docket with
+`winter runner artifact create --name docket` (content on stdin) — even when empty, since an empty list is itself a
 statement. `class` is drawn from a closed set of four — `remediate`, `prevent`, `mechanize`, `escalate` — never one
 invented for this run; the ladder artifact above carries what each means. Word `title` and `body` in the voice the
 target's agent-facing context states for garden proposals, else in the one
-`blizzard runner artifact get --scope system garden/voice --content` returns; if both fail, write for an engineer: code
+`winter runner artifact get --scope system garden/voice --content` returns; if both fail, write for an engineer: code
 and file:line first, then the case.
 
 ## When the delta is a bail-out

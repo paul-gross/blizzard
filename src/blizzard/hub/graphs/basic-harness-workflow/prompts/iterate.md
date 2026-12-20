@@ -19,9 +19,9 @@ declaring done.
 ## Orient before changing anything
 
 In each repo you expect to touch, check which branch is checked out, whether the working tree is clean, and what it
-carries beyond the base branch, and run `blizzard runner artifact list` for what this chunk has already declared.
-Commits you cannot account for are never reset, discarded, or force-pushed over — ask `blizzard runner ask "<question>"`
-instead of proceeding past them.
+carries beyond the base branch, and run `winter runner artifact list` for what this chunk has already declared. Commits
+you cannot account for are never reset, discarded, or force-pushed over — ask `winter runner ask "<question>"` instead
+of proceeding past them.
 
 ## Push and declare the commits
 
@@ -30,16 +30,16 @@ deterministic verification steps covering what the change touched. Targeted, not
 suite.
 
 Push the branch to each repo's origin. For every repo you touched, you MUST then run
-`blizzard runner artifact commit --repo <repo> --branch <branch> --commit <sha>`; the declaration is mandatory, and an
+`winter runner artifact commit --repo <repo> --branch <branch> --commit <sha>`; the declaration is mandatory, and an
 undeclared push does not count. Re-declaring a tip that was already declared is harmless, so declare again rather than
 assuming an earlier attempt's declaration got there.
 
 ## Submit the refutation record
 
-On every pass through this node you MUST run `blizzard runner artifact create --name review-finding-refutes` with the
+On every pass through this node you MUST run `winter runner artifact create --name review-finding-refutes` with the
 refutation content on stdin; the submission is mandatory, including a first pass that has nothing to refute — say so
 explicitly rather than skipping the submission. Read the previous submission first with
-`blizzard runner artifact get review-finding-refutes --content`, absent on this node's first-ever visit in the chunk —
+`winter runner artifact get review-finding-refutes --content`, absent on this node's first-ever visit in the chunk —
 normal, not a gap to flag — and carry it forward when present. Every refutation still standing is restated in each new
 submission, including any a reviewer already accepted in an earlier round, each marked `open` or `accepted`: that asset
 is replaced rather than appended to, and the reviewer sees only the newest submission and never looks for an older one.

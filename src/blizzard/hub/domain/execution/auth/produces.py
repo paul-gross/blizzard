@@ -45,7 +45,7 @@ class Produces:
         if mode == PRODUCES_ENFORCE:
             return (
                 f"node `{self.node.name}` declares produces {missing} with no explicit "
-                f"`blizzard runner attach` and no covering git commit"
+                f"`winter runner artifact create` and no covering git commit"
             )
         _log.warning(
             "produces check failed: missing explicit attachment or covering commit",

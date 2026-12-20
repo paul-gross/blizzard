@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import NamedTuple, cast
 
 ROOT = Path(__file__).resolve().parents[2]
-REFERENCE = [ROOT / ".venv/bin/blizzard", "runner"]
+REFERENCE = [ROOT / "tests/fleet-cli/reference", "runner"]
 RUNNER = [ROOT / "target/debug/winter-runner"]
 BASE = "/api/leases/synthetic/"
 ASSET = {"name": "a/b +", "kind": "asset", "scope": "node", "content": "é\n", "extra": 1}

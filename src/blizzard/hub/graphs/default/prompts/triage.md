@@ -5,9 +5,9 @@ route against the environment's current code, never against what the work item c
 
 ## Read the chunk
 
-A chunk wraps one or more work items; read them with `blizzard runner work-items <chunk-id>`. A chunk wrapping several
-work items routes by its heaviest item. `blizzard runner artifact list` on entry surfaces any `triage-findings` asset
-left by an earlier attempt; re-verify its conclusions against the code rather than adopting them.
+A chunk wraps one or more work items; read them with `winter runner work-items <chunk-id>`. A chunk wrapping several
+work items routes by its heaviest item. `winter runner artifact list` on entry surfaces any `triage-findings` asset left
+by an earlier attempt; re-verify its conclusions against the code rather than adopting them.
 
 ## Test fulfillability first
 
@@ -19,7 +19,7 @@ Before any route, check each work item's acceptance criteria for a step no fleet
 - an open prerequisite the chunk does not depend on.
 
 When an operator decision can make the item completable — drop the criterion, split it out, or supply what is missing —
-ask with `blizzard runner ask` and end without a verdict. Otherwise select `unfulfillable`, recording the reason in
+ask with `winter runner ask` and end without a verdict. Otherwise select `unfulfillable`, recording the reason in
 `triage-findings`. An answer already given binds the routing.
 
 ## Test the routes in order
@@ -51,10 +51,10 @@ ask with `blizzard runner ask` and end without a verdict. Otherwise select `unfu
 ## Declare the branch
 
 Declare the chunk's branch name based on the project's guidance, assuming no prefix or pattern: one name, used in every
-repo the work touches. On every route, `already-done` included, run `blizzard runner artifact create --name branch` with
+repo the work touches. On every route, `already-done` included, run `winter runner artifact create --name branch` with
 the bare name on one line and no prose on stdin.
 
 ## Record the decision
 
-Before declaring done, record the decision with `blizzard runner artifact create --name triage-findings`, rationale on
+Before declaring done, record the decision with `winter runner artifact create --name triage-findings`, rationale on
 stdin: the route chosen, the signals behind it, and for `already-done` the per-criterion evidence.

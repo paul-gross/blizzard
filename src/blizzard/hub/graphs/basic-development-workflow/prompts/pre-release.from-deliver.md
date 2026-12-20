@@ -4,8 +4,8 @@ Deliver bounced this chunk back instead of landing it, so you are arriving at th
 causes. `conflict` means a repo's change, its update or its candidate merge conflicts with the base, or carries a head
 the repository's landing method or a linear-history rule cannot land (the findings name `unrebaseable` or
 `branch-rule/linear-history`, `non-linear`, or `multi-commit`). `failure` is any other cause, or a refusal explained as
-`branch-rule/linear-history`. Read `blizzard runner artifact get delivery-findings --node deliver --content`: each
-repo's section opens with `` Cause: `<slug>` `` and the forge's answer. Act per repo:
+`branch-rule/linear-history`. Read `winter runner artifact get delivery-findings --node deliver --content`: each repo's
+section opens with `` Cause: `<slug>` `` and the forge's answer. Act per repo:
 
 - `non-linear`, `multi-commit`: shape the consolidated chunk-owned delta on the fetched effective base to the captured
   history requirement below.
@@ -21,7 +21,7 @@ repo's section opens with `` Cause: `<slug>` `` and the forge's answer. Act per 
 - `forge-silent`, `land-error`, `merge-undecided`, `behind-base`: re-read the state now; deliver retries if it cleared,
   else ask. `held`: nothing to do in that repo.
 
-Ask a person with `blizzard runner ask`, naming the repo, cause, and the forge's answer.
+Ask a person with `winter runner ask`, naming the repo, cause, and the forge's answer.
 
 Redo this node's whole job, for every repo still ahead, against the base as it now stands. Assess the repos as they
 stand now rather than as the bounce described them. A `failure` from a self-clearing state — a pass that raised, a

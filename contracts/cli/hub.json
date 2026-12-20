@@ -3,6 +3,7 @@
     "admin": {
       "commands": {
         "grant": {
+          "deprecated": true,
           "help": "Make USER_ID a hub administrator; it grants nothing inside any tenant by itself.",
           "params": [
             {
@@ -42,9 +43,10 @@
             }
           ],
           "path": "hub admin grant",
-          "short_help": "Make USER_ID a hub administrator; it grants nothing inside any tenant by itself."
+          "short_help": "Make USER_ID a hub administrator; it grants nothing inside any tenant by itself. (DEPRECATED: Use `winter hub admin grant`.)"
         },
         "list": {
+          "deprecated": true,
           "help": "Every hub administrator: user id, username, email.",
           "params": [
             {
@@ -73,9 +75,10 @@
             }
           ],
           "path": "hub admin list",
-          "short_help": "Every hub administrator: user id, username, email."
+          "short_help": "Every hub administrator: user id, username, email. (DEPRECATED: Use `winter hub admin list`.)"
         },
         "revoke": {
+          "deprecated": true,
           "help": "Revoke USER_ID's hub administrator role; the hub's last one keeps theirs.",
           "params": [
             {
@@ -115,7 +118,7 @@
             }
           ],
           "path": "hub admin revoke",
-          "short_help": "Revoke USER_ID's hub administrator role; the hub's last one keeps theirs."
+          "short_help": "Revoke USER_ID's hub administrator role; the hub's last one keeps theirs. (DEPRECATED: Use `winter hub admin revoke`.)"
         },
         "settings": {
           "aliases": [
@@ -124,6 +127,7 @@
           ],
           "commands": {
             "apply": {
+              "deprecated": true,
               "help": "Apply a settings document FILE.",
               "params": [
                 {
@@ -175,9 +179,10 @@
                 }
               ],
               "path": "hub admin settings apply",
-              "short_help": "Apply a settings document FILE."
+              "short_help": "Apply a settings document FILE. (DEPRECATED: Use `winter hub admin settings apply`.)"
             },
             "changes": {
+              "deprecated": true,
               "help": "List settings changes, newest first.",
               "params": [
                 {
@@ -218,9 +223,10 @@
                 }
               ],
               "path": "hub admin settings changes",
-              "short_help": "List settings changes, newest first."
+              "short_help": "List settings changes, newest first. (DEPRECATED: Use `winter hub admin settings changes`.)"
             },
             "export": {
+              "deprecated": true,
               "help": "Export the settings document as TOML (or JSON with --json).",
               "params": [
                 {
@@ -249,9 +255,10 @@
                 }
               ],
               "path": "hub admin settings export",
-              "short_help": "Export the settings document as TOML (or JSON with --json)."
+              "short_help": "Export the settings document as TOML (or JSON with --json). (DEPRECATED: Use `winter hub admin settings export`.)"
             },
             "get": {
+              "deprecated": true,
               "help": "Show all settings, or the row for KEY.",
               "params": [
                 {
@@ -291,9 +298,10 @@
                 }
               ],
               "path": "hub admin settings get",
-              "short_help": "Show all settings, or the row for KEY."
+              "short_help": "Show all settings, or the row for KEY. (DEPRECATED: Use `winter hub admin settings get`.)"
             },
             "set": {
+              "deprecated": true,
               "help": "Set KEY to VALUE, a TOML value.",
               "params": [
                 {
@@ -344,9 +352,10 @@
                 }
               ],
               "path": "hub admin settings set",
-              "short_help": "Set KEY to VALUE, a TOML value."
+              "short_help": "Set KEY to VALUE, a TOML value. (DEPRECATED: Use `winter hub admin settings set`.)"
             },
             "unset": {
+              "deprecated": true,
               "help": "Return KEY to its default.",
               "params": [
                 {
@@ -386,7 +395,7 @@
                 }
               ],
               "path": "hub admin settings unset",
-              "short_help": "Return KEY to its default."
+              "short_help": "Return KEY to its default. (DEPRECATED: Use `winter hub admin settings unset`.)"
             }
           },
           "help": "Show or edit the hub's operational settings.",
@@ -403,6 +412,7 @@
     "analytics": {
       "commands": {
         "events": {
+          "deprecated": true,
           "help": "List the transcript events matching the given filters: one page by default, or\nevery match streamed as NDJSON to stdout under ``--ndjson``.",
           "params": [
             {
@@ -647,9 +657,10 @@
             }
           ],
           "path": "hub analytics events",
-          "short_help": "List the transcript events matching the given filters: one page by default, or every match streamed as NDJSON to stdout under ``--ndjson``."
+          "short_help": "List the transcript events matching the given filters: one page by default, or every match streamed as NDJSON to stdout under ``--ndjson``. (DEPRECATED: Use `winter hub analytics events`.)"
         },
         "re-derive": {
+          "deprecated": true,
           "help": "Re-derive transcript analytics now for one segment, one chunk, or every candidate\n(neither option given), while the hub keeps serving. Prints how many segments were\nderived and how many remain; when some remain, running it again continues. A segment\nthat is not visible derives nothing.",
           "params": [
             {
@@ -726,9 +737,10 @@
             }
           ],
           "path": "hub analytics re-derive",
-          "short_help": "Re-derive transcript analytics now for one segment, one chunk, or every candidate (neither option given), while the hub keeps serving."
+          "short_help": "Re-derive transcript analytics now for one segment, one chunk, or every candidate (neither option given), while the hub keeps serving. (DEPRECATED: Use `winter hub analytics re-derive`.)"
         },
         "summary": {
+          "deprecated": true,
           "help": "Read one of the canned counts or operational rollups.\n\nOnly spend-chunks pages or streams; counts-files alone takes --limit as a top-N.\nA filter DATASET does not take is refused.",
           "params": [
             {
@@ -996,7 +1008,7 @@
             }
           ],
           "path": "hub analytics summary",
-          "short_help": "Read one of the canned counts or operational rollups."
+          "short_help": "Read one of the canned counts or operational rollups. (DEPRECATED: Use `winter hub analytics summary`.)"
         }
       },
       "help": "Read analytics derived from worker transcripts.",
@@ -1011,6 +1023,7 @@
       ],
       "commands": {
         "get": {
+          "deprecated": true,
           "help": "Show the whole backlog, front first, at its whole-list positions.",
           "params": [
             {
@@ -1063,9 +1076,10 @@
             }
           ],
           "path": "hub backlog get",
-          "short_help": "Show the whole backlog, front first, at its whole-list positions."
+          "short_help": "Show the whole backlog, front first, at its whole-list positions. (DEPRECATED: Use `winter hub backlog get`.)"
         },
         "move": {
+          "deprecated": true,
           "help": "Move CHUNK_ID to the place one form names in the backlog, whole list counted.\n\nName exactly one: --front, --after, --before, --between or --gap.\nNo other chunk changes place. Refused when CHUNK_ID or a chunk it is placed against is\nnot in the backlog, a ready chunk included.",
           "params": [
             {
@@ -1188,9 +1202,10 @@
             }
           ],
           "path": "hub backlog move",
-          "short_help": "Move CHUNK_ID to the place one form names in the backlog, whole list counted."
+          "short_help": "Move CHUNK_ID to the place one form names in the backlog, whole list counted. (DEPRECATED: Use `winter hub backlog move`.)"
         },
         "set": {
+          "deprecated": true,
           "help": "Replace the whole backlog order with CHUNK_IDS, front to back.\n\nBacklog chunks not named keep their relative order after the named ones. Refused when an\nid is not in the backlog (a ready chunk included) or repeats.",
           "params": [
             {
@@ -1242,7 +1257,7 @@
             }
           ],
           "path": "hub backlog set",
-          "short_help": "Replace the whole backlog order with CHUNK_IDS, front to back."
+          "short_help": "Replace the whole backlog order with CHUNK_IDS, front to back. (DEPRECATED: Use `winter hub backlog set`.)"
         }
       },
       "help": "Read and reorder the backlog of not-ready chunks.\n\nBacklog order never makes a chunk runnable: none of these commands promotes or demotes work.",
@@ -1259,6 +1274,7 @@
         "chore": {
           "commands": {
             "add": {
+              "deprecated": true,
               "help": "Add chore KEY to cadence SLUG, running --routine over its default scope unless --scope or --all-scopes.",
               "params": [
                 {
@@ -1417,9 +1433,10 @@
                 }
               ],
               "path": "hub cadence chore add",
-              "short_help": "Add chore KEY to cadence SLUG, running --routine over its default scope unless --scope or --all-scopes."
+              "short_help": "Add chore KEY to cadence SLUG, running --routine over its default scope unless --scope or --all-scopes. (DEPRECATED: Use `winter hub cadence chore add`.)"
             },
             "edit": {
+              "deprecated": true,
               "help": "Change chore KEY of cadence SLUG; only the options given change, and the chore keeps its id.",
               "params": [
                 {
@@ -1604,9 +1621,10 @@
                 }
               ],
               "path": "hub cadence chore edit",
-              "short_help": "Change chore KEY of cadence SLUG; only the options given change, and the chore keeps its id."
+              "short_help": "Change chore KEY of cadence SLUG; only the options given change, and the chore keeps its id. (DEPRECATED: Use `winter hub cadence chore edit`.)"
             },
             "remove": {
+              "deprecated": true,
               "help": "Remove chore KEY from cadence SLUG; adding the key back later mints a new chore.",
               "params": [
                 {
@@ -1681,7 +1699,7 @@
                 }
               ],
               "path": "hub cadence chore remove",
-              "short_help": "Remove chore KEY from cadence SLUG; adding the key back later mints a new chore."
+              "short_help": "Remove chore KEY from cadence SLUG; adding the key back later mints a new chore. (DEPRECATED: Use `winter hub cadence chore remove`.)"
             }
           },
           "help": "Add, edit, or remove a cadence's chores \u2014 each an edit of the cadence.",
@@ -1690,6 +1708,7 @@
           "short_help": "Add, edit, or remove a cadence's chores \u2014 each an edit of the cadence."
         },
         "create": {
+          "deprecated": true,
           "help": "Create a cadence whose slug is SLUG, with no chores yet; it states a schedule, a spacing, or both.\n\nSLUG is the cadence's immutable handle within its project.",
           "params": [
             {
@@ -1813,9 +1832,10 @@
             }
           ],
           "path": "hub cadence create",
-          "short_help": "Create a cadence whose slug is SLUG, with no chores yet; it states a schedule, a spacing, or both."
+          "short_help": "Create a cadence whose slug is SLUG, with no chores yet; it states a schedule, a spacing, or both. (DEPRECATED: Use `winter hub cadence create`.)"
         },
         "edit": {
+          "deprecated": true,
           "help": "Change cadence SLUG's name, schedule, spacing, or anchor; only the options given change, and its slug never\nchanges.",
           "params": [
             {
@@ -1963,9 +1983,10 @@
             }
           ],
           "path": "hub cadence edit",
-          "short_help": "Change cadence SLUG's name, schedule, spacing, or anchor; only the options given change, and its slug never changes."
+          "short_help": "Change cadence SLUG's name, schedule, spacing, or anchor; only the options given change, and its slug never changes. (DEPRECATED: Use `winter hub cadence edit`.)"
         },
         "enable": {
+          "deprecated": true,
           "help": "Re-enable a retired cadence SLUG.",
           "params": [
             {
@@ -2029,9 +2050,10 @@
             }
           ],
           "path": "hub cadence enable",
-          "short_help": "Re-enable a retired cadence SLUG."
+          "short_help": "Re-enable a retired cadence SLUG. (DEPRECATED: Use `winter hub cadence enable`.)"
         },
         "errands": {
+          "deprecated": true,
           "help": "Cadence SLUG's errands \u2014 each chore over each scope \u2014 with its state, its last run, and when it is next due.\n\nA due errand mints on the next pass; due_at is empty while an errand is running or stopped.",
           "params": [
             {
@@ -2095,9 +2117,10 @@
             }
           ],
           "path": "hub cadence errands",
-          "short_help": "Cadence SLUG's errands \u2014 each chore over each scope \u2014 with its state, its last run, and when it is next due."
+          "short_help": "Cadence SLUG's errands \u2014 each chore over each scope \u2014 with its state, its last run, and when it is next due. (DEPRECATED: Use `winter hub cadence errands`.)"
         },
         "get": {
+          "deprecated": true,
           "help": "One cadence's whole record \u2014 its rhythm, its chores with their ids, and its attention.",
           "params": [
             {
@@ -2161,9 +2184,10 @@
             }
           ],
           "path": "hub cadence get",
-          "short_help": "One cadence's whole record \u2014 its rhythm, its chores with their ids, and its attention."
+          "short_help": "One cadence's whole record \u2014 its rhythm, its chores with their ids, and its attention. (DEPRECATED: Use `winter hub cadence get`.)"
         },
         "list": {
+          "deprecated": true,
           "help": "List every cadence \u2014 its id, slug, name, rhythm, chore count, and attention.\n\nExcludes a retired cadence unless --include-retired.",
           "params": [
             {
@@ -2228,9 +2252,10 @@
             }
           ],
           "path": "hub cadence list",
-          "short_help": "List every cadence \u2014 its id, slug, name, rhythm, chore count, and attention."
+          "short_help": "List every cadence \u2014 its id, slug, name, rhythm, chore count, and attention. (DEPRECATED: Use `winter hub cadence list`.)"
         },
         "retire": {
+          "deprecated": true,
           "help": "Retire cadence SLUG \u2014 a reversible brake: a retired cadence mints nothing.",
           "params": [
             {
@@ -2294,7 +2319,7 @@
             }
           ],
           "path": "hub cadence retire",
-          "short_help": "Retire cadence SLUG \u2014 a reversible brake: a retired cadence mints nothing."
+          "short_help": "Retire cadence SLUG \u2014 a reversible brake: a retired cadence mints nothing. (DEPRECATED: Use `winter hub cadence retire`.)"
         }
       },
       "help": "Manage cadences \u2014 a project's rhythms \u2014 and the chores each keeps.",
@@ -2309,6 +2334,7 @@
       ],
       "commands": {
         "delete": {
+          "deprecated": true,
           "help": "Delete CHUNK, withdrawing every open hub item it holds.\n\nIrreversible, so confirms first unless ``--yes``. Refused when CHUNK is claimed, done or\nstopped, or a prerequisite of another chunk, which the refusal names.",
           "params": [
             {
@@ -2372,9 +2398,10 @@
             }
           ],
           "path": "hub chunk delete",
-          "short_help": "Delete CHUNK, withdrawing every open hub item it holds."
+          "short_help": "Delete CHUNK, withdrawing every open hub item it holds. (DEPRECATED: Use `winter hub chunk delete`.)"
         },
         "demote": {
+          "deprecated": true,
           "help": "Demote a ready CHUNK back to not-ready, keeping its id, history, edges, pin, and defaults.\n\nDemoting a chunk that is not ready changes nothing. Refused when CHUNK is claimed,\ndelivering, waiting on a human, or ended, or ``--after`` names a chunk outside the\nbacklog or CHUNK itself. Detach a claimed chunk first.",
           "params": [
             {
@@ -2438,9 +2465,10 @@
             }
           ],
           "path": "hub chunk demote",
-          "short_help": "Demote a ready CHUNK back to not-ready, keeping its id, history, edges, pin, and defaults."
+          "short_help": "Demote a ready CHUNK back to not-ready, keeping its id, history, edges, pin, and defaults. (DEPRECATED: Use `winter hub chunk demote`.)"
         },
         "depend": {
+          "deprecated": true,
           "help": "Declare that CHUNK_ID depends on PREREQUISITE_CHUNK_ID.\n\nCHUNK_ID waits until PREREQUISITE_CHUNK_ID is done. Declaring an existing\ndependency changes nothing. Refused when CHUNK_ID can no longer be edited, the dependency\nwould close a cycle, or the prerequisite is ephemeral.",
           "params": [
             {
@@ -2503,9 +2531,10 @@
             }
           ],
           "path": "hub chunk depend",
-          "short_help": "Declare that CHUNK_ID depends on PREREQUISITE_CHUNK_ID."
+          "short_help": "Declare that CHUNK_ID depends on PREREQUISITE_CHUNK_ID. (DEPRECATED: Use `winter hub chunk depend`.)"
         },
         "detach": {
+          "deprecated": true,
           "help": "Forcibly release CHUNK from its runner.\n\nThe runner's claim is removed and the chunk stays at its current node; its status re-derives\nfrom its remaining facts, ready only when nothing else holds it. Refused when nothing holds the\nchunk \u2014 a stopped or done chunk is held by nothing.",
           "params": [
             {
@@ -2557,9 +2586,10 @@
             }
           ],
           "path": "hub chunk detach",
-          "short_help": "Forcibly release CHUNK from its runner."
+          "short_help": "Forcibly release CHUNK from its runner. (DEPRECATED: Use `winter hub chunk detach`.)"
         },
         "done": {
+          "deprecated": true,
           "help": "Mark CHUNK done from any status, including ``stopped``.\n\nIts runner is released, it leaves the delivery lines it waits in, and its work items\nbecome eligible for closure. Completing a done chunk changes nothing.",
           "params": [
             {
@@ -2611,9 +2641,10 @@
             }
           ],
           "path": "hub chunk done",
-          "short_help": "Mark CHUNK done from any status, including ``stopped``."
+          "short_help": "Mark CHUNK done from any status, including ``stopped``. (DEPRECATED: Use `winter hub chunk done`.)"
         },
         "get": {
+          "deprecated": true,
           "help": "Show one chunk: status, current node, holding runner, pointers, dependencies, and cost.",
           "params": [
             {
@@ -2665,9 +2696,10 @@
             }
           ],
           "path": "hub chunk get",
-          "short_help": "Show one chunk: status, current node, holding runner, pointers, dependencies, and cost."
+          "short_help": "Show one chunk: status, current node, holding runner, pointers, dependencies, and cost. (DEPRECATED: Use `winter hub chunk get`.)"
         },
         "group": {
+          "deprecated": true,
           "help": "Merge MERGE_IDS into CHUNK_ID, which keeps its own status and gains their work items\nand dependencies.\n\nRefused when any named chunk is claimed or finished, belongs to another project than\nCHUNK_ID, or the merged dependencies would close a cycle.",
           "params": [
             {
@@ -2730,9 +2762,10 @@
             }
           ],
           "path": "hub chunk group",
-          "short_help": "Merge MERGE_IDS into CHUNK_ID, which keeps its own status and gains their work items and dependencies."
+          "short_help": "Merge MERGE_IDS into CHUNK_ID, which keeps its own status and gains their work items and dependencies. (DEPRECATED: Use `winter hub chunk group`.)"
         },
         "ingest": {
+          "deprecated": true,
           "help": "Ingest work items by token, minting a chunk.\n\nEach POINTER is ``source:ref``, ``source#ref``, or a work item URL; a batch mints one chunk. Refused for an\nunclaimed token, an unlinked source, a pointer another chunk holds, or an --urgency naming no live urgency.",
           "params": [
             {
@@ -2808,9 +2841,10 @@
             }
           ],
           "path": "hub chunk ingest",
-          "short_help": "Ingest work items by token, minting a chunk."
+          "short_help": "Ingest work items by token, minting a chunk. (DEPRECATED: Use `winter hub chunk ingest`.)"
         },
         "list": {
+          "deprecated": true,
           "help": "List chunks with each one's status.",
           "params": [
             {
@@ -2863,9 +2897,10 @@
             }
           ],
           "path": "hub chunk list",
-          "short_help": "List chunks with each one's status."
+          "short_help": "List chunks with each one's status. (DEPRECATED: Use `winter hub chunk list`.)"
         },
         "migrate": {
+          "deprecated": true,
           "help": "Set, overwrite, or clear CHUNK's standing migration intent.\n\n``--node`` present selects ``forced``, absent selects ``auto``; ``--cancel`` clears\na standing intent and conflicts with ``--to-graph``/``--node``. The intent is consulted\nat the chunk's next transition.",
           "params": [
             {
@@ -2953,9 +2988,10 @@
             }
           ],
           "path": "hub chunk migrate",
-          "short_help": "Set, overwrite, or clear CHUNK's standing migration intent."
+          "short_help": "Set, overwrite, or clear CHUNK's standing migration intent. (DEPRECATED: Use `winter hub chunk migrate`.)"
         },
         "pause": {
+          "deprecated": true,
           "help": "Pause CHUNK \u2014 hold it where it stands until resumed.\n\nA runner holding the chunk parks its worker after a brief grace period, keeping the claim; an\nunclaimed chunk is held out of the queue. Refused when the chunk is done, stopped, or\ndelivering.",
           "params": [
             {
@@ -3007,9 +3043,10 @@
             }
           ],
           "path": "hub chunk pause",
-          "short_help": "Pause CHUNK \u2014 hold it where it stands until resumed."
+          "short_help": "Pause CHUNK \u2014 hold it where it stands until resumed. (DEPRECATED: Use `winter hub chunk pause`.)"
         },
         "pm": {
+          "deprecated": true,
           "help": "Deprecated alias for ``blizzard hub chunk work-items``.",
           "params": [
             {
@@ -3061,9 +3098,10 @@
             }
           ],
           "path": "hub chunk pm",
-          "short_help": "Deprecated alias for ``blizzard hub chunk work-items``."
+          "short_help": "Deprecated alias for ``blizzard hub chunk work-items``. (DEPRECATED: Use `winter hub chunk work-items`.)"
         },
         "promote": {
+          "deprecated": true,
           "help": "Promote a not-ready CHUNK to ready so a runner may claim it.\n\nPromoting an already-ready chunk changes nothing. Refused when CHUNK is done or\nstopped, or ``--after`` names a chunk outside the ready queue or CHUNK itself.",
           "params": [
             {
@@ -3127,9 +3165,10 @@
             }
           ],
           "path": "hub chunk promote",
-          "short_help": "Promote a not-ready CHUNK to ready so a runner may claim it."
+          "short_help": "Promote a not-ready CHUNK to ready so a runner may claim it. (DEPRECATED: Use `winter hub chunk promote`.)"
         },
         "release-dependency": {
+          "deprecated": true,
           "help": "Release CHUNK_ID's standing dependency on PREREQUISITE_CHUNK_ID.\n\nRefused when CHUNK_ID has no such dependency.",
           "params": [
             {
@@ -3192,9 +3231,10 @@
             }
           ],
           "path": "hub chunk release-dependency",
-          "short_help": "Release CHUNK_ID's standing dependency on PREREQUISITE_CHUNK_ID."
+          "short_help": "Release CHUNK_ID's standing dependency on PREREQUISITE_CHUNK_ID. (DEPRECATED: Use `winter hub chunk release-dependency`.)"
         },
         "requeue": {
+          "deprecated": true,
           "help": "Close CHUNK's open escalation and requeue it at its current node.\n\nCHUNK returns to the queue. At a graph-declared human gate it waits on a decision instead, opening a new one\nunless the visit has one still unused. A decision resolved to escalate is used up; one resolved to another\nchoice and not yet carried out sends CHUNK to the queue. Refused when CHUNK has no open escalation.",
           "params": [
             {
@@ -3258,9 +3298,10 @@
             }
           ],
           "path": "hub chunk requeue",
-          "short_help": "Close CHUNK's open escalation and requeue it at its current node."
+          "short_help": "Close CHUNK's open escalation and requeue it at its current node. (DEPRECATED: Use `winter hub chunk requeue`.)"
         },
         "restart": {
+          "deprecated": true,
           "help": "Force CHUNK onto a node now, on a freshly minted session.\n\nThe move has happened when the command returns: the running worker is stopped and the chunk\nre-enters at the node, where ``migrate`` only takes effect at the next transition. Refused when\nCHUNK is done or stopped, the node is not on the graph, or ``--to-graph`` names CHUNK's own\ngraph or a retired one.",
           "params": [
             {
@@ -3348,9 +3389,10 @@
             }
           ],
           "path": "hub chunk restart",
-          "short_help": "Force CHUNK onto a node now, on a freshly minted session."
+          "short_help": "Force CHUNK onto a node now, on a freshly minted session. (DEPRECATED: Use `winter hub chunk restart`.)"
         },
         "resume": {
+          "deprecated": true,
           "help": "Resume a paused CHUNK \u2014 clear the pause.\n\nA held chunk continues from its current node; an unclaimed one rejoins the queue.\nResuming an unpaused chunk changes nothing; refused only when the chunk is unknown.",
           "params": [
             {
@@ -3402,9 +3444,10 @@
             }
           ],
           "path": "hub chunk resume",
-          "short_help": "Resume a paused CHUNK \u2014 clear the pause."
+          "short_help": "Resume a paused CHUNK \u2014 clear the pause. (DEPRECATED: Use `winter hub chunk resume`.)"
         },
         "set": {
+          "deprecated": true,
           "help": "Repin CHUNK's graph, defaults, environment demand, and/or urgency in one call.\n\nThe fields apply together or not at all. Defaults and environment demand are refused once CHUNK is claimed,\n``--graph`` once it is claimed or off its first node, ``--urgency`` once it is done or stopped or naming no live\nurgency.",
           "params": [
             {
@@ -3528,9 +3571,10 @@
             }
           ],
           "path": "hub chunk set",
-          "short_help": "Repin CHUNK's graph, defaults, environment demand, and/or urgency in one call."
+          "short_help": "Repin CHUNK's graph, defaults, environment demand, and/or urgency in one call. (DEPRECATED: Use `winter hub chunk set`.)"
         },
         "stop": {
+          "deprecated": true,
           "help": "Terminally abandon CHUNK \u2014 the operator's last-resort verb.\n\nCHUNK becomes ``stopped`` and is never offered to a runner again; its runner is\nreleased and any open escalation closed. Refused when CHUNK is already done or\nstopped. There is no ``un-stop``.",
           "params": [
             {
@@ -3582,7 +3626,7 @@
             }
           ],
           "path": "hub chunk stop",
-          "short_help": "Terminally abandon CHUNK \u2014 the operator's last-resort verb."
+          "short_help": "Terminally abandon CHUNK \u2014 the operator's last-resort verb. (DEPRECATED: Use `winter hub chunk stop`.)"
         },
         "transcript": {
           "aliases": [
@@ -3591,6 +3635,7 @@
           ],
           "commands": {
             "get": {
+              "deprecated": true,
               "help": "Show SEGMENT_ID of CHUNK_ID, turn by turn: each turn's time and kind, a tool turn's name, input and output,\na subagent's turns indented under the call that spawned it.\n\nUnder --json, the segment as the hub stores it.",
               "params": [
                 {
@@ -3653,9 +3698,10 @@
                 }
               ],
               "path": "hub chunk transcript get",
-              "short_help": "Show SEGMENT_ID of CHUNK_ID, turn by turn: each turn's time and kind, a tool turn's name, input and output, a subagent's turns indented under the call that spawned it."
+              "short_help": "Show SEGMENT_ID of CHUNK_ID, turn by turn: each turn's time and kind, a tool turn's name, input and output, a subagent's turns indented under the call that spawned it. (DEPRECATED: Use `winter hub chunk transcript get`.)"
             },
             "list": {
+              "deprecated": true,
               "help": "List CHUNK_ID's transcript segments \u2014 id, node, epoch, turn range, whether it is closed or cut short, and size.\n\nA chunk no worker has run lists none. Pass a segment id to `transcript get` to read it.",
               "params": [
                 {
@@ -3707,7 +3753,7 @@
                 }
               ],
               "path": "hub chunk transcript list",
-              "short_help": "List CHUNK_ID's transcript segments \u2014 id, node, epoch, turn range, whether it is closed or cut short, and size."
+              "short_help": "List CHUNK_ID's transcript segments \u2014 id, node, epoch, turn range, whether it is closed or cut short, and size. (DEPRECATED: Use `winter hub chunk transcript list`.)"
             }
           },
           "help": "Read a chunk's recorded session transcript, as the board shows it.",
@@ -3716,6 +3762,7 @@
           "short_help": "Read a chunk's recorded session transcript, as the board shows it."
         },
         "work-items": {
+          "deprecated": true,
           "help": "Show CHUNK's work items as their sources report them, one entry per pointer.\n\nAn item its source fails to fetch shows that error in its own entry; the rest still list.",
           "params": [
             {
@@ -3767,7 +3814,7 @@
             }
           ],
           "path": "hub chunk work-items",
-          "short_help": "Show CHUNK's work items as their sources report them, one entry per pointer."
+          "short_help": "Show CHUNK's work items as their sources report them, one entry per pointer. (DEPRECATED: Use `winter hub chunk work-items`.)"
         }
       },
       "help": "Create, inspect, edit, and move chunks.",
@@ -3778,6 +3825,7 @@
     "config": {
       "commands": {
         "apply": {
+          "deprecated": true,
           "help": "Apply the declarative document FILE (.yaml, .yml, .json or .toml) in one transaction.\n\nCreates, edits or enables declared records; omitted records stay unchanged. A refusal writes nothing.\n--dry-run prints the outcome without writing.\nSee the config documents guide, https://github.com/paul-gross/blizzard/blob/master/docs/deployment/config-documents.md.",
           "params": [
             {
@@ -3841,9 +3889,10 @@
             }
           ],
           "path": "hub config apply",
-          "short_help": "Apply the declarative document FILE (.yaml, .yml, .json or .toml) in one transaction."
+          "short_help": "Apply the declarative document FILE (.yaml, .yml, .json or .toml) in one transaction. (DEPRECATED: Use `winter hub config apply`.)"
         },
         "changes": {
+          "deprecated": true,
           "help": "List configuration changes newest first \u2014 who changed which record, through which door, and what.\n\nShows the newest page unless --all. A secret's value never appears.",
           "params": [
             {
@@ -3932,7 +3981,7 @@
             }
           ],
           "path": "hub config changes",
-          "short_help": "List configuration changes newest first \u2014 who changed which record, through which door, and what."
+          "short_help": "List configuration changes newest first \u2014 who changed which record, through which door, and what. (DEPRECATED: Use `winter hub config changes`.)"
         },
         "check-forges": {
           "help": "Name every record the forge migration would refuse \u2014 offline, read-only, while the hub serves.\n\nReads the store's address columns directly, so run it from the build you are about to install against the store\nthe current hub still serves. Exits 1 when it names any record, so a deploy script can gate on it.",
@@ -3966,6 +4015,7 @@
           "short_help": "Name every record the forge migration would refuse \u2014 offline, read-only, while the hub serves."
         },
         "export": {
+          "deprecated": true,
           "help": "Print every active work source, repository and secret name as a document that applies back unchanged.\n\nRetired records are left out, since applying one would enable it. The hub exports version 3 only, which declares\ncredentials and names the one each work source and repository acts with, and refuses versions 1 and 2.",
           "params": [
             {
@@ -4030,7 +4080,7 @@
             }
           ],
           "path": "hub config export",
-          "short_help": "Print every active work source, repository and secret name as a document that applies back unchanged."
+          "short_help": "Print every active work source, repository and secret name as a document that applies back unchanged. (DEPRECATED: Use `winter hub config export`.)"
         },
         "import-legacy": {
           "help": "Carry this hub's [[work_source]] blocks and BZ_FORGE_* variables into records \u2014 offline, on the hub host.\n\nRuns once, in one transaction, against a migrated store and an existing hub key, writing into the hub's\nonly tenant or the one --tenant names. A record the tenant already holds is skipped, never overwritten;\nany refusal writes nothing. A second run writes nothing.",
@@ -4076,6 +4126,7 @@
       ],
       "commands": {
         "check": {
+          "deprecated": true,
           "help": "Check CREDENTIAL read-only against the repositories and work sources it acts for \u2014 those given by --repo and\n--source, else every enabled one naming it \u2014 reporting each operation proven, granted, unproven, refused or\nunsupported. Nothing is written to the forge or stored.\n\nExits 1 when any operation is refused or unsupported, or when the check reached none of its uses, else 0. Refused\nwhen a --repo or --source does not act with CREDENTIAL, or when its secret is missing or retired.",
           "params": [
             {
@@ -4151,9 +4202,10 @@
             }
           ],
           "path": "hub credential check",
-          "short_help": "Check CREDENTIAL read-only against the repositories and work sources it acts for \u2014 those given by --repo and --source, else every enabled one naming it \u2014 reporting each operation proven, granted, unproven, refused or unsupported."
+          "short_help": "Check CREDENTIAL read-only against the repositories and work sources it acts for \u2014 those given by --repo and --source, else every enabled one naming it \u2014 reporting each operation proven, granted, unproven, refused or unsupported. (DEPRECATED: Use `winter hub credential check`.)"
         },
         "create": {
+          "deprecated": true,
           "help": "Add credential SLUG at revision 1 on the forge --forge names.\n\nRefused when SLUG is another credential's, when another credential on the forge already acts as the same\nauthority, or when the secret is missing or retired.",
           "params": [
             {
@@ -4289,9 +4341,10 @@
             }
           ],
           "path": "hub credential create",
-          "short_help": "Add credential SLUG at revision 1 on the forge --forge names."
+          "short_help": "Add credential SLUG at revision 1 on the forge --forge names. (DEPRECATED: Use `winter hub credential create`.)"
         },
         "edit": {
+          "deprecated": true,
           "help": "Change only the fields given on CREDENTIAL; a no-op keeps its revision. Any setting given replaces all its\nsettings, so give every setting its binding requires.\n\nRefused when the new slug is another credential's, when --if-match names a stale revision, or when the change\nwould take away a capability an enabled repository acting with it needs.",
           "params": [
             {
@@ -4427,9 +4480,10 @@
             }
           ],
           "path": "hub credential edit",
-          "short_help": "Change only the fields given on CREDENTIAL; a no-op keeps its revision."
+          "short_help": "Change only the fields given on CREDENTIAL; a no-op keeps its revision. (DEPRECATED: Use `winter hub credential edit`.)"
         },
         "enable": {
+          "deprecated": true,
           "help": "Re-enable a retired CREDENTIAL. Refused while its secret is retired.",
           "params": [
             {
@@ -4493,9 +4547,10 @@
             }
           ],
           "path": "hub credential enable",
-          "short_help": "Re-enable a retired CREDENTIAL."
+          "short_help": "Re-enable a retired CREDENTIAL. (DEPRECATED: Use `winter hub credential enable`.)"
         },
         "get": {
+          "deprecated": true,
           "help": "Show CREDENTIAL \u2014 named by its id, its slug, or a slug it has left \u2014 with its fields and every repository and\nwork source naming it.",
           "params": [
             {
@@ -4547,9 +4602,10 @@
             }
           ],
           "path": "hub credential get",
-          "short_help": "Show CREDENTIAL \u2014 named by its id, its slug, or a slug it has left \u2014 with its fields and every repository and work source naming it."
+          "short_help": "Show CREDENTIAL \u2014 named by its id, its slug, or a slug it has left \u2014 with its fields and every repository and work source naming it. (DEPRECATED: Use `winter hub credential get`.)"
         },
         "list": {
+          "deprecated": true,
           "help": "List credentials by slug with their id, revision, state, forge, binding and authority.",
           "params": [
             {
@@ -4602,9 +4658,10 @@
             }
           ],
           "path": "hub credential list",
-          "short_help": "List credentials by slug with their id, revision, state, forge, binding and authority."
+          "short_help": "List credentials by slug with their id, revision, state, forge, binding and authority. (DEPRECATED: Use `winter hub credential list`.)"
         },
         "retire": {
+          "deprecated": true,
           "help": "Retire CREDENTIAL, refusing while an enabled record names it.",
           "params": [
             {
@@ -4668,7 +4725,7 @@
             }
           ],
           "path": "hub credential retire",
-          "short_help": "Retire CREDENTIAL, refusing while an enabled record names it."
+          "short_help": "Retire CREDENTIAL, refusing while an enabled record names it. (DEPRECATED: Use `winter hub credential retire`.)"
         }
       },
       "help": "Create, list, get, edit, retire and enable the credentials repositories and work sources act with.",
@@ -4679,6 +4736,7 @@
     "decision": {
       "commands": {
         "list": {
+          "deprecated": true,
           "help": "List open decisions awaiting a human (gate surfacing), or only one project's.",
           "params": [
             {
@@ -4731,9 +4789,10 @@
             }
           ],
           "path": "hub decision list",
-          "short_help": "List open decisions awaiting a human (gate surfacing), or only one project's."
+          "short_help": "List open decisions awaiting a human (gate surfacing), or only one project's. (DEPRECATED: Use `winter hub decision list`.)"
         },
         "resolve": {
+          "deprecated": true,
           "help": "Resolve an open decision by picking CHOICE; the chunk then moves on along that choice.\n\nOnly the first resolution counts: a later one is refused and told who already resolved.\nRefused too when CHOICE is not one of the decision's choices, or the decision was closed\nundecided by a restart or by its chunk ending.",
           "params": [
             {
@@ -4808,7 +4867,7 @@
             }
           ],
           "path": "hub decision resolve",
-          "short_help": "Resolve an open decision by picking CHOICE; the chunk then moves on along that choice."
+          "short_help": "Resolve an open decision by picking CHOICE; the chunk then moves on along that choice. (DEPRECATED: Use `winter hub decision resolve`.)"
         }
       },
       "help": "Read and resolve the decisions a gate waits on a human for.",
@@ -4819,6 +4878,7 @@
     "egress": {
       "commands": {
         "backfill": {
+          "deprecated": true,
           "help": "Write the rows of [since, until) again, as the live export would have, without moving a cursor. The files\ncarry backfill in their names, each row lands in its own date's partition, and a loader keeps the copy with the\nlatest exported_at. A window over backfill_max_window is refused, not split.",
           "params": [
             {
@@ -4895,9 +4955,10 @@
             }
           ],
           "path": "hub egress backfill",
-          "short_help": "Write the rows of [since, until) again, as the live export would have, without moving a cursor."
+          "short_help": "Write the rows of [since, until) again, as the live export would have, without moving a cursor. (DEPRECATED: Use `winter hub egress backfill`.)"
         },
         "reset": {
+          "deprecated": true,
           "help": "Move one dataset's cursor to --to. Forward skips the window for subsequent live export, but a pass already\nin progress may still write files for it; back repeats it into new files. The move is recorded as an\negress-cursor-reset event.",
           "params": [
             {
@@ -4950,9 +5011,10 @@
             }
           ],
           "path": "hub egress reset",
-          "short_help": "Move one dataset's cursor to --to."
+          "short_help": "Move one dataset's cursor to --to. (DEPRECATED: Use `winter hub egress reset`.)"
         },
         "status": {
+          "deprecated": true,
           "help": "Whether the export is on, its directory and format, each dataset's cursor and lag, the last pass and\nfile, the last error, and the free space.",
           "params": [
             {
@@ -4981,7 +5043,7 @@
             }
           ],
           "path": "hub egress status",
-          "short_help": "Whether the export is on, its directory and format, each dataset's cursor and lag, the last pass and file, the last error, and the free space."
+          "short_help": "Whether the export is on, its directory and format, each dataset's cursor and lag, the last pass and file, the last error, and the free space. (DEPRECATED: Use `winter hub egress status`.)"
         }
       },
       "help": "Inspect, reset, and backfill the export of the hub's facts.",
@@ -4990,6 +5052,7 @@
       "short_help": "Inspect, reset, and backfill the export of the hub's facts."
     },
     "events": {
+      "deprecated": true,
       "help": "Read the operational event feed \u2014 the event log unified with open escalations,\nnewest first. ``--json`` prints the raw response, ``detail`` included.\n\nOne call reads one page, 200 rows unless ``--limit`` says otherwise; a page that has more\nprints its next cursor for ``--cursor``. ``--all`` reads every page instead.",
       "params": [
         {
@@ -5150,7 +5213,7 @@
         }
       ],
       "path": "hub events",
-      "short_help": "Read the operational event feed \u2014 the event log unified with open escalations, newest first."
+      "short_help": "Read the operational event feed \u2014 the event log unified with open escalations, newest first. (DEPRECATED: Use `winter hub events`.)"
     },
     "finding": {
       "aliases": [
@@ -5159,6 +5222,7 @@
       ],
       "commands": {
         "confirm-gone": {
+          "deprecated": true,
           "help": "Confirm by hand that FINDING_IDS no longer reproduce.",
           "params": [
             {
@@ -5222,9 +5286,10 @@
             }
           ],
           "path": "hub finding confirm-gone",
-          "short_help": "Confirm by hand that FINDING_IDS no longer reproduce."
+          "short_help": "Confirm by hand that FINDING_IDS no longer reproduce. (DEPRECATED: Use `winter hub finding confirm-gone`.)"
         },
         "get": {
+          "deprecated": true,
           "help": "One finding's whole record.",
           "params": [
             {
@@ -5276,9 +5341,10 @@
             }
           ],
           "path": "hub finding get",
-          "short_help": "One finding's whole record."
+          "short_help": "One finding's whole record. (DEPRECATED: Use `winter hub finding get`.)"
         },
         "list": {
+          "deprecated": true,
           "help": "List findings \u2014 live only, unless --include-gone, which also surfaces every\nexited finding, not just a merely `gone` one. --scope and --routine each narrow the\nlist; with neither, it lists every finding.",
           "params": [
             {
@@ -5379,9 +5445,10 @@
             }
           ],
           "path": "hub finding list",
-          "short_help": "List findings \u2014 live only, unless --include-gone, which also surfaces every exited finding, not just a merely `gone` one."
+          "short_help": "List findings \u2014 live only, unless --include-gone, which also surfaces every exited finding, not just a merely `gone` one. (DEPRECATED: Use `winter hub finding list`.)"
         },
         "not-a-finding": {
+          "deprecated": true,
           "help": "Withdraw FINDING_IDS as not findings.",
           "params": [
             {
@@ -5445,9 +5512,10 @@
             }
           ],
           "path": "hub finding not-a-finding",
-          "short_help": "Withdraw FINDING_IDS as not findings."
+          "short_help": "Withdraw FINDING_IDS as not findings. (DEPRECATED: Use `winter hub finding not-a-finding`.)"
         },
         "reopen": {
+          "deprecated": true,
           "help": "Reopen FINDING_IDS, undoing whichever exit or gone fact was newest.",
           "params": [
             {
@@ -5511,9 +5579,10 @@
             }
           ],
           "path": "hub finding reopen",
-          "short_help": "Reopen FINDING_IDS, undoing whichever exit or gone fact was newest."
+          "short_help": "Reopen FINDING_IDS, undoing whichever exit or gone fact was newest. (DEPRECATED: Use `winter hub finding reopen`.)"
         },
         "resolve": {
+          "deprecated": true,
           "help": "Resolve FINDING_IDS: the work that answers them has landed.",
           "params": [
             {
@@ -5577,9 +5646,10 @@
             }
           ],
           "path": "hub finding resolve",
-          "short_help": "Resolve FINDING_IDS: the work that answers them has landed."
+          "short_help": "Resolve FINDING_IDS: the work that answers them has landed. (DEPRECATED: Use `winter hub finding resolve`.)"
         },
         "supersede": {
+          "deprecated": true,
           "help": "Withdraw FINDING_IDS as superseded by --by.",
           "params": [
             {
@@ -5655,9 +5725,10 @@
             }
           ],
           "path": "hub finding supersede",
-          "short_help": "Withdraw FINDING_IDS as superseded by --by."
+          "short_help": "Withdraw FINDING_IDS as superseded by --by. (DEPRECATED: Use `winter hub finding supersede`.)"
         },
         "wont-fix": {
+          "deprecated": true,
           "help": "Withdraw FINDING_IDS as won't-fix \u2014 the ground hasn't moved, they don't merit standing.",
           "params": [
             {
@@ -5721,7 +5792,7 @@
             }
           ],
           "path": "hub finding wont-fix",
-          "short_help": "Withdraw FINDING_IDS as won't-fix \u2014 the ground hasn't moved, they don't merit standing."
+          "short_help": "Withdraw FINDING_IDS as won't-fix \u2014 the ground hasn't moved, they don't merit standing. (DEPRECATED: Use `winter hub finding wont-fix`.)"
         }
       },
       "help": "Read findings, and close or reopen them.",
@@ -5736,6 +5807,7 @@
       ],
       "commands": {
         "get": {
+          "deprecated": true,
           "help": "Show one flow: its open turn, the chunks in line with their place, and its last verdict and landing.\n\nWith --record, the flow's record instead \u2014 every submission, turn, landing and withdrawal, newest first, up to\n--limit entries.",
           "params": [
             {
@@ -5811,9 +5883,10 @@
             }
           ],
           "path": "hub flow get",
-          "short_help": "Show one flow: its open turn, the chunks in line with their place, and its last verdict and landing."
+          "short_help": "Show one flow: its open turn, the chunks in line with their place, and its last verdict and landing. (DEPRECATED: Use `winter hub flow get`.)"
         },
         "list": {
+          "deprecated": true,
           "help": "List the tenant's flows: each branch's open turn, the chunks in line with their place, and its last verdict\nand landing.\n\nShows only flows with a chunk in line or a change in the last 48 hours unless --all.",
           "params": [
             {
@@ -5866,7 +5939,7 @@
             }
           ],
           "path": "hub flow list",
-          "short_help": "List the tenant's flows: each branch's open turn, the chunks in line with their place, and its last verdict and landing."
+          "short_help": "List the tenant's flows: each branch's open turn, the chunks in line with their place, and its last verdict and landing. (DEPRECATED: Use `winter hub flow list`.)"
         }
       },
       "help": "Inspect each branch's delivery line and its record.",
@@ -5881,6 +5954,7 @@
       ],
       "commands": {
         "create": {
+          "deprecated": true,
           "help": "Add forge SLUG at revision 1.",
           "params": [
             {
@@ -6028,9 +6102,10 @@
             }
           ],
           "path": "hub forge create",
-          "short_help": "Add forge SLUG at revision 1."
+          "short_help": "Add forge SLUG at revision 1. (DEPRECATED: Use `winter hub forge create`.)"
         },
         "edit": {
+          "deprecated": true,
           "help": "Change only the stated fields of FORGE; a no-op keeps its revision. Refused when a field is given both a value\nand its clear.",
           "params": [
             {
@@ -6238,9 +6313,10 @@
             }
           ],
           "path": "hub forge edit",
-          "short_help": "Change only the stated fields of FORGE; a no-op keeps its revision."
+          "short_help": "Change only the stated fields of FORGE; a no-op keeps its revision. (DEPRECATED: Use `winter hub forge edit`.)"
         },
         "enable": {
+          "deprecated": true,
           "help": "Re-enable FORGE.",
           "params": [
             {
@@ -6304,9 +6380,10 @@
             }
           ],
           "path": "hub forge enable",
-          "short_help": "Re-enable FORGE."
+          "short_help": "Re-enable FORGE. (DEPRECATED: Use `winter hub forge enable`.)"
         },
         "get": {
+          "deprecated": true,
           "help": "Show FORGE by id, current slug or former slug, with the capabilities it offers, its linked records and each rate\nbudget's last reading.",
           "params": [
             {
@@ -6358,9 +6435,10 @@
             }
           ],
           "path": "hub forge get",
-          "short_help": "Show FORGE by id, current slug or former slug, with the capabilities it offers, its linked records and each rate budget's last reading."
+          "short_help": "Show FORGE by id, current slug or former slug, with the capabilities it offers, its linked records and each rate budget's last reading. (DEPRECATED: Use `winter hub forge get`.)"
         },
         "list": {
+          "deprecated": true,
           "help": "List forges by slug with their id, revision, state and API origin.",
           "params": [
             {
@@ -6413,9 +6491,10 @@
             }
           ],
           "path": "hub forge list",
-          "short_help": "List forges by slug with their id, revision, state and API origin."
+          "short_help": "List forges by slug with their id, revision, state and API origin. (DEPRECATED: Use `winter hub forge list`.)"
         },
         "retire": {
+          "deprecated": true,
           "help": "Retire FORGE, refusing while an enabled record names it.",
           "params": [
             {
@@ -6479,7 +6558,7 @@
             }
           ],
           "path": "hub forge retire",
-          "short_help": "Retire FORGE, refusing while an enabled record names it."
+          "short_help": "Retire FORGE, refusing while an enabled record names it. (DEPRECATED: Use `winter hub forge retire`.)"
         }
       },
       "help": "Create, list, get, edit, retire and enable forges.",
@@ -6494,6 +6573,7 @@
       ],
       "commands": {
         "accept": {
+          "deprecated": true,
           "help": "Accept PROPOSAL_ID.\n\nMints a linked hub work item from the proposal's body or --body-file, wrapped in the \"Related findings\"\ntemplate when it cites findings. --no-work-item records the decline, refused beside --body-file or --urgency.",
           "params": [
             {
@@ -6593,9 +6673,10 @@
             }
           ],
           "path": "hub garden-proposal accept",
-          "short_help": "Accept PROPOSAL_ID."
+          "short_help": "Accept PROPOSAL_ID. (DEPRECATED: Use `winter hub garden-proposal accept`.)"
         },
         "attach": {
+          "deprecated": true,
           "help": "Link FINDING_IDS to PROPOSAL_ID. Works on either origin;\nrefused once the proposal is passed or accepted.",
           "params": [
             {
@@ -6658,9 +6739,10 @@
             }
           ],
           "path": "hub garden-proposal attach",
-          "short_help": "Link FINDING_IDS to PROPOSAL_ID."
+          "short_help": "Link FINDING_IDS to PROPOSAL_ID. (DEPRECATED: Use `winter hub garden-proposal attach`.)"
         },
         "create": {
+          "deprecated": true,
           "help": "Author a fresh operator garden proposal, naming zero or more findings.\n\n--body-file may be '-' to read the body from stdin. Carries no scope: a linked\nfinding keeps its own.",
           "params": [
             {
@@ -6773,9 +6855,10 @@
             }
           ],
           "path": "hub garden-proposal create",
-          "short_help": "Author a fresh operator garden proposal, naming zero or more findings."
+          "short_help": "Author a fresh operator garden proposal, naming zero or more findings. (DEPRECATED: Use `winter hub garden-proposal create`.)"
         },
         "detach": {
+          "deprecated": true,
           "help": "Unlink FINDING_IDS from PROPOSAL_ID. Works on either origin;\nrefused once the proposal is passed or accepted.",
           "params": [
             {
@@ -6838,9 +6921,10 @@
             }
           ],
           "path": "hub garden-proposal detach",
-          "short_help": "Unlink FINDING_IDS from PROPOSAL_ID."
+          "short_help": "Unlink FINDING_IDS from PROPOSAL_ID. (DEPRECATED: Use `winter hub garden-proposal detach`.)"
         },
         "edit": {
+          "deprecated": true,
           "help": "Edit PROPOSAL_ID in place \u2014 only the given fields change. Works on either origin;\nrefused once the proposal is passed or accepted.",
           "params": [
             {
@@ -6928,9 +7012,10 @@
             }
           ],
           "path": "hub garden-proposal edit",
-          "short_help": "Edit PROPOSAL_ID in place \u2014 only the given fields change."
+          "short_help": "Edit PROPOSAL_ID in place \u2014 only the given fields change. (DEPRECATED: Use `winter hub garden-proposal edit`.)"
         },
         "get": {
+          "deprecated": true,
           "help": "One garden proposal's whole record.",
           "params": [
             {
@@ -6982,9 +7067,10 @@
             }
           ],
           "path": "hub garden-proposal get",
-          "short_help": "One garden proposal's whole record."
+          "short_help": "One garden proposal's whole record. (DEPRECATED: Use `winter hub garden-proposal get`.)"
         },
         "list": {
+          "deprecated": true,
           "help": "List every garden proposal, newest first.",
           "params": [
             {
@@ -7049,9 +7135,10 @@
             }
           ],
           "path": "hub garden-proposal list",
-          "short_help": "List every garden proposal, newest first."
+          "short_help": "List every garden proposal, newest first. (DEPRECATED: Use `winter hub garden-proposal list`.)"
         },
         "pass": {
+          "deprecated": true,
           "help": "Pass PROPOSAL_ID, recording REASON.\n\nPassing is not a dismissal \u2014 it is the note that stops a later run raising the same\nresponse as though it were new.",
           "params": [
             {
@@ -7115,7 +7202,7 @@
             }
           ],
           "path": "hub garden-proposal pass",
-          "short_help": "Pass PROPOSAL_ID, recording REASON."
+          "short_help": "Pass PROPOSAL_ID, recording REASON. (DEPRECATED: Use `winter hub garden-proposal pass`.)"
         }
       },
       "help": "Author, review, and decide garden proposals.",
@@ -7130,6 +7217,7 @@
       ],
       "commands": {
         "enable": {
+          "deprecated": true,
           "help": "Re-enable a retired GRAPH_ID: its name resolves to it again when it is that name's newest mint.",
           "params": [
             {
@@ -7181,9 +7269,10 @@
             }
           ],
           "path": "hub graph enable",
-          "short_help": "Re-enable a retired GRAPH_ID: its name resolves to it again when it is that name's newest mint."
+          "short_help": "Re-enable a retired GRAPH_ID: its name resolves to it again when it is that name's newest mint. (DEPRECATED: Use `winter hub graph enable`.)"
         },
         "follow-latest": {
+          "deprecated": true,
           "help": "Set GRAPH_ID's follow-latest policy: true, false, or inherit.\n\nWith the policy on, a chunk on this mint moves to the newest enabled mint of the same\n*name* at its next transition. ``inherit``, every mint's default, follows the hub's\nown setting.",
           "params": [
             {
@@ -7246,9 +7335,10 @@
             }
           ],
           "path": "hub graph follow-latest",
-          "short_help": "Set GRAPH_ID's follow-latest policy: true, false, or inherit."
+          "short_help": "Set GRAPH_ID's follow-latest policy: true, false, or inherit. (DEPRECATED: Use `winter hub graph follow-latest`.)"
         },
         "get": {
+          "deprecated": true,
           "help": "One graph's full reified definition \u2014 session pools, nodes, and edges.",
           "params": [
             {
@@ -7300,9 +7390,10 @@
             }
           ],
           "path": "hub graph get",
-          "short_help": "One graph's full reified definition \u2014 session pools, nodes, and edges."
+          "short_help": "One graph's full reified definition \u2014 session pools, nodes, and edges. (DEPRECATED: Use `winter hub graph get`.)"
         },
         "list": {
+          "deprecated": true,
           "help": "List every minted graph, newest first \u2014 name, graph_id, effective, retired.",
           "params": [
             {
@@ -7343,9 +7434,10 @@
             }
           ],
           "path": "hub graph list",
-          "short_help": "List every minted graph, newest first \u2014 name, graph_id, effective, retired."
+          "short_help": "List every minted graph, newest first \u2014 name, graph_id, effective, retired. (DEPRECATED: Use `winter hub graph list`.)"
         },
         "mint": {
+          "deprecated": true,
           "help": "Mint a graph from PATH's definition; PATH may be '-' to read stdin.\n\nA file PATH is decoded by extension (.yaml, .yml, .json, .toml; else refused); YAML is strict \u2014 a duplicate key\nis an error, 'yes' or a date stays a string. It inlines file references relative to its own directory: a 'prompt'\nonly when it reads as a path, every 'artifacts:' value always. Stdin is sent as is. Refusal lists every error.",
           "params": [
             {
@@ -7397,9 +7489,10 @@
             }
           ],
           "path": "hub graph mint",
-          "short_help": "Mint a graph from PATH's definition; PATH may be '-' to read stdin."
+          "short_help": "Mint a graph from PATH's definition; PATH may be '-' to read stdin. (DEPRECATED: Use `winter hub graph mint`.)"
         },
         "retire": {
+          "deprecated": true,
           "help": "Retire GRAPH_ID: its name no longer resolves to it; chunks already on it run on.",
           "params": [
             {
@@ -7451,9 +7544,10 @@
             }
           ],
           "path": "hub graph retire",
-          "short_help": "Retire GRAPH_ID: its name no longer resolves to it; chunks already on it run on."
+          "short_help": "Retire GRAPH_ID: its name no longer resolves to it; chunks already on it run on. (DEPRECATED: Use `winter hub graph retire`.)"
         },
         "sync": {
+          "deprecated": true,
           "help": "Reconcile the hub's packaged graphs into every open tenant, minting only what changed, and report per tenant.\n\nIdempotent; reconciles the **hub's own** packaged set. Exits non-zero if a graph failed to load or validate in some\ntenant, or was held: its stored definition unreadable, every mint of its name retired. When to run it:\nhttps://github.com/paul-gross/blizzard/blob/master/docs/deployment/install.md#graph-sync-after-a-deploy",
           "params": [
             {
@@ -7482,7 +7576,7 @@
             }
           ],
           "path": "hub graph sync",
-          "short_help": "Reconcile the hub's packaged graphs into every open tenant, minting only what changed, and report per tenant."
+          "short_help": "Reconcile the hub's packaged graphs into every open tenant, minting only what changed, and report per tenant. (DEPRECATED: Use `winter hub graph sync`.)"
         }
       },
       "help": "Mint and manage the workflow graphs chunks run on.",
@@ -7601,6 +7695,7 @@
     "invite": {
       "commands": {
         "create": {
+          "deprecated": true,
           "help": "Invite --email into the tenant as --role and print the invitation's link. The link is shown this once \u2014 the hub\nkeeps only its hash, so it cannot be printed again \u2014 and the hub sends no mail: hand it to the person yourself.",
           "params": [
             {
@@ -7677,9 +7772,10 @@
             }
           ],
           "path": "hub invite create",
-          "short_help": "Invite --email into the tenant as --role and print the invitation's link."
+          "short_help": "Invite --email into the tenant as --role and print the invitation's link. (DEPRECATED: Use `winter hub invite create`.)"
         },
         "list": {
+          "deprecated": true,
           "help": "Every invitation of the tenant, oldest first: email, role, state (live, accepted by whom, expired, revoked),\nwho issued it \u2014 never its link.",
           "params": [
             {
@@ -7720,9 +7816,10 @@
             }
           ],
           "path": "hub invite list",
-          "short_help": "Every invitation of the tenant, oldest first: email, role, state (live, accepted by whom, expired, revoked), who issued it \u2014 never its link."
+          "short_help": "Every invitation of the tenant, oldest first: email, role, state (live, accepted by whom, expired, revoked), who issued it \u2014 never its link. (DEPRECATED: Use `winter hub invite list`.)"
         },
         "revoke": {
+          "deprecated": true,
           "help": "Revoke INVITATION_ID, live or expired, so its link admits nobody; an accepted one stays accepted.",
           "params": [
             {
@@ -7774,7 +7871,7 @@
             }
           ],
           "path": "hub invite revoke",
-          "short_help": "Revoke INVITATION_ID, live or expired, so its link admits nobody; an accepted one stays accepted."
+          "short_help": "Revoke INVITATION_ID, live or expired, so its link admits nobody; an accepted one stays accepted. (DEPRECATED: Use `winter hub invite revoke`.)"
         }
       },
       "help": "Manage a tenant's invitations, whose links bring new members in.",
@@ -7785,6 +7882,7 @@
     "item": {
       "commands": {
         "create": {
+          "deprecated": true,
           "help": "Author a fresh item at SOURCE, minting its resting chunk.\n\n--body-file may be '-' to read the body from stdin, so an agent can pipe a composed\nspec without shell-quoting a multi-line markdown document.",
           "params": [
             {
@@ -7897,9 +7995,10 @@
             }
           ],
           "path": "hub item create",
-          "short_help": "Author a fresh item at SOURCE, minting its resting chunk."
+          "short_help": "Author a fresh item at SOURCE, minting its resting chunk. (DEPRECATED: Use `winter hub item create`.)"
         },
         "delete": {
+          "deprecated": true,
           "help": "Withdraw the item at TOKEN (e.g. hub:<n>).",
           "params": [
             {
@@ -7963,9 +8062,10 @@
             }
           ],
           "path": "hub item delete",
-          "short_help": "Withdraw the item at TOKEN (e.g."
+          "short_help": "Withdraw the item at TOKEN (e.g. (DEPRECATED: Use `winter hub item delete`.)"
         },
         "edit": {
+          "deprecated": true,
           "help": "Edit the item at TOKEN (e.g. hub:<n>) in place \u2014 only the given fields change.",
           "params": [
             {
@@ -8053,7 +8153,7 @@
             }
           ],
           "path": "hub item edit",
-          "short_help": "Edit the item at TOKEN (e.g."
+          "short_help": "Edit the item at TOKEN (e.g. (DEPRECATED: Use `winter hub item edit`.)"
         }
       },
       "help": "Author, edit, and withdraw work items at their source.",
@@ -8062,6 +8162,7 @@
       "short_help": "Author, edit, and withdraw work items at their source."
     },
     "login": {
+      "deprecated": true,
       "help": "Log into the hub \u2014 opens the browser to authorize and stores the\nresulting session token locally. ``--paste`` uses the paste-code fallback for a\nshell with no reachable loopback listener; ``--no-browser`` still runs the loopback\nflow, printing the URL.",
       "params": [
         {
@@ -8102,9 +8203,10 @@
         }
       ],
       "path": "hub login",
-      "short_help": "Log into the hub \u2014 opens the browser to authorize and stores the resulting session token locally."
+      "short_help": "Log into the hub \u2014 opens the browser to authorize and stores the resulting session token locally. (DEPRECATED: Use `winter hub login`.)"
     },
     "logout": {
+      "deprecated": true,
       "help": "Log out of the hub \u2014 deletes the locally stored session token and\nrevokes it at the hub, so it stops resolving even if it leaked. A no-op (locally)\nif never logged in; the revoke call is best-effort (a hub already unreachable, or\nan already-expired session, does not block the local cleanup).",
       "params": [
         {
@@ -8121,11 +8223,12 @@
         }
       ],
       "path": "hub logout",
-      "short_help": "Log out of the hub \u2014 deletes the locally stored session token and revokes it at the hub, so it stops resolving even if it leaked."
+      "short_help": "Log out of the hub \u2014 deletes the locally stored session token and revokes it at the hub, so it stops resolving even if it leaked. (DEPRECATED: Use `winter hub logout`.)"
     },
     "member": {
       "commands": {
         "grant": {
+          "deprecated": true,
           "help": "Give the member USER_ID the role ROLE in the tenant, or change the one they hold. USER_ID is a user id, never a\nusername or an email; one who is not yet a member needs an invitation \u2014 a hub administrator may grant them\ndirectly. Nobody changes their own role, and the tenant's last admin keeps theirs.",
           "params": [
             {
@@ -8188,9 +8291,10 @@
             }
           ],
           "path": "hub member grant",
-          "short_help": "Give the member USER_ID the role ROLE in the tenant, or change the one they hold."
+          "short_help": "Give the member USER_ID the role ROLE in the tenant, or change the one they hold. (DEPRECATED: Use `winter hub member grant`.)"
         },
         "list": {
+          "deprecated": true,
           "help": "Every member of the tenant: user id, username, role, email, and whether they are also a hub administrator.",
           "params": [
             {
@@ -8231,9 +8335,10 @@
             }
           ],
           "path": "hub member list",
-          "short_help": "Every member of the tenant: user id, username, role, email, and whether they are also a hub administrator."
+          "short_help": "Every member of the tenant: user id, username, role, email, and whether they are also a hub administrator. (DEPRECATED: Use `winter hub member list`.)"
         },
         "revoke": {
+          "deprecated": true,
           "help": "Revoke USER_ID's membership in the tenant. Nobody revokes their own, and the tenant's last admin keeps theirs.",
           "params": [
             {
@@ -8285,7 +8390,7 @@
             }
           ],
           "path": "hub member revoke",
-          "short_help": "Revoke USER_ID's membership in the tenant."
+          "short_help": "Revoke USER_ID's membership in the tenant. (DEPRECATED: Use `winter hub member revoke`.)"
         }
       },
       "help": "Manage a tenant's members, named by user id. Bringing in someone new is an invitation.",
@@ -8367,6 +8472,7 @@
       ],
       "commands": {
         "base": {
+          "deprecated": true,
           "help": "Set the branch PROJECT's chunks start from and land into in REPOSITORY (--branch), or clear it so the link\ninherits the repository's base branch again (--inherit). Whether the branch exists is not checked. Setting the\nbranch the link already has writes nothing. Refused for a repository PROJECT does not link, or a name that is no\ngit branch name.",
           "params": [
             {
@@ -8465,7 +8571,7 @@
             }
           ],
           "path": "hub project base",
-          "short_help": "Set the branch PROJECT's chunks start from and land into in REPOSITORY (--branch), or clear it so the link inherits the repository's base branch again (--inherit)."
+          "short_help": "Set the branch PROJECT's chunks start from and land into in REPOSITORY (--branch), or clear it so the link inherits the repository's base branch again (--inherit). (DEPRECATED: Use `winter hub project base`.)"
         },
         "check": {
           "aliases": [
@@ -8474,6 +8580,7 @@
           ],
           "commands": {
             "add": {
+              "deprecated": true,
               "help": "Add a local check (default: always). Adding an inherited slug overrides it.",
               "params": [
                 {
@@ -8585,9 +8692,10 @@
                 }
               ],
               "path": "hub project check add",
-              "short_help": "Add a local check (default: always)."
+              "short_help": "Add a local check (default: always). (DEPRECATED: Use `winter hub project check add`.)"
             },
             "edit": {
+              "deprecated": true,
               "help": "Change a local definition, preserving any omitted command or policy.",
               "params": [
                 {
@@ -8699,9 +8807,10 @@
                 }
               ],
               "path": "hub project check edit",
-              "short_help": "Change a local definition, preserving any omitted command or policy."
+              "short_help": "Change a local definition, preserving any omitted command or policy. (DEPRECATED: Use `winter hub project check edit`.)"
             },
             "get": {
+              "deprecated": true,
               "help": "Show the effective command, policy and source for SLUG.",
               "params": [
                 {
@@ -8777,9 +8886,10 @@
                 }
               ],
               "path": "hub project check get",
-              "short_help": "Show the effective command, policy and source for SLUG."
+              "short_help": "Show the effective command, policy and source for SLUG. (DEPRECATED: Use `winter hub project check get`.)"
             },
             "list": {
+              "deprecated": true,
               "help": "List effective checks. JSON includes revision, local definitions and effective checks.",
               "params": [
                 {
@@ -8844,9 +8954,10 @@
                 }
               ],
               "path": "hub project check list",
-              "short_help": "List effective checks."
+              "short_help": "List effective checks. (DEPRECATED: Use `winter hub project check list`.)"
             },
             "remove": {
+              "deprecated": true,
               "help": "Remove a local check. Removing an override restores inheritance.",
               "params": [
                 {
@@ -8934,7 +9045,7 @@
                 }
               ],
               "path": "hub project check remove",
-              "short_help": "Remove a local check."
+              "short_help": "Remove a local check. (DEPRECATED: Use `winter hub project check remove`.)"
             }
           },
           "help": "Manage workspace checks or --repo link overrides.",
@@ -8943,6 +9054,7 @@
           "short_help": "Manage workspace checks or --repo link overrides."
         },
         "create": {
+          "deprecated": true,
           "help": "Create project SLUG at revision 1, named NAME, else its slug. It draws work only from the built-in hub\nsource until a work source or repository is linked to it. Refused when SLUG is another project's current slug.",
           "params": [
             {
@@ -9030,9 +9142,10 @@
             }
           ],
           "path": "hub project create",
-          "short_help": "Create project SLUG at revision 1, named NAME, else its slug."
+          "short_help": "Create project SLUG at revision 1, named NAME, else its slug. (DEPRECATED: Use `winter hub project create`.)"
         },
         "edit": {
+          "deprecated": true,
           "help": "Change only the fields given on PROJECT; every other field keeps its value. A slug the project leaves keeps\nnaming it until another project takes it. A change that leaves every field as it is writes nothing and keeps the\nrevision. Refused when the new slug is another project's, or --if-match names a stale revision.",
           "params": [
             {
@@ -9144,9 +9257,10 @@
             }
           ],
           "path": "hub project edit",
-          "short_help": "Change only the fields given on PROJECT; every other field keeps its value."
+          "short_help": "Change only the fields given on PROJECT; every other field keeps its value. (DEPRECATED: Use `winter hub project edit`.)"
         },
         "get": {
+          "deprecated": true,
           "help": "Show PROJECT \u2014 named by its id, its slug, or a slug it has left \u2014 with the work sources linked to it and the\nrepositories linked to it, in landing order, each with its position or \"unranked\" and its base branch, inherited\nfrom the repository or the link's own.",
           "params": [
             {
@@ -9198,9 +9312,10 @@
             }
           ],
           "path": "hub project get",
-          "short_help": "Show PROJECT \u2014 named by its id, its slug, or a slug it has left \u2014 with the work sources linked to it and the repositories linked to it, in landing order, each with its position or \"unranked\" and its base branch, inherited from the repository or the link's own."
+          "short_help": "Show PROJECT \u2014 named by its id, its slug, or a slug it has left \u2014 with the work sources linked to it and the repositories linked to it, in landing order, each with its position or \"unranked\" and its base branch, inherited from the repository or the link's own. (DEPRECATED: Use `winter hub project get`.)"
         },
         "link": {
+          "deprecated": true,
           "help": "Link PROJECT to one work source (--source) or one repository (--repository): work ingested from that source\ncan belong to PROJECT, and PROJECT's work can land in that repository. A retired record can be linked; a link\nalready standing, and the built-in hub source, change nothing; a link unlinked earlier is linked again.",
           "params": [
             {
@@ -9288,9 +9403,10 @@
             }
           ],
           "path": "hub project link",
-          "short_help": "Link PROJECT to one work source (--source) or one repository (--repository): work ingested from that source can belong to PROJECT, and PROJECT's work can land in that repository."
+          "short_help": "Link PROJECT to one work source (--source) or one repository (--repository): work ingested from that source can belong to PROJECT, and PROJECT's work can land in that repository. (DEPRECATED: Use `winter hub project link`.)"
         },
         "list": {
+          "deprecated": true,
           "help": "List the tenant's projects \u2014 slug, name, color, id, revision.",
           "params": [
             {
@@ -9331,9 +9447,10 @@
             }
           ],
           "path": "hub project list",
-          "short_help": "List the tenant's projects \u2014 slug, name, color, id, revision."
+          "short_help": "List the tenant's projects \u2014 slug, name, color, id, revision. (DEPRECATED: Use `winter hub project list`.)"
         },
         "order": {
+          "deprecated": true,
           "help": "Set PROJECT's whole landing order: REPOSITORIES, each by id or slug, land first to last, and every other\nrepository PROJECT links becomes unranked, landing after them by slug. Setting the order PROJECT already has\nwrites nothing. Refused for a repository PROJECT does not link.",
           "params": [
             {
@@ -9396,9 +9513,10 @@
             }
           ],
           "path": "hub project order",
-          "short_help": "Set PROJECT's whole landing order: REPOSITORIES, each by id or slug, land first to last, and every other repository PROJECT links becomes unranked, landing after them by slug."
+          "short_help": "Set PROJECT's whole landing order: REPOSITORIES, each by id or slug, land first to last, and every other repository PROJECT links becomes unranked, landing after them by slug. (DEPRECATED: Use `winter hub project order`.)"
         },
         "position": {
+          "deprecated": true,
           "help": "Move REPOSITORY in PROJECT's landing order: just after a ranked repository (--after), to the front (--first),\nor out of the ranking (--unranked). Refused for a repository PROJECT does not link.",
           "params": [
             {
@@ -9497,9 +9615,10 @@
             }
           ],
           "path": "hub project position",
-          "short_help": "Move REPOSITORY in PROJECT's landing order: just after a ranked repository (--after), to the front (--first), or out of the ranking (--unranked)."
+          "short_help": "Move REPOSITORY in PROJECT's landing order: just after a ranked repository (--after), to the front (--first), or out of the ranking (--unranked). (DEPRECATED: Use `winter hub project position`.)"
         },
         "unlink": {
+          "deprecated": true,
           "help": "Unlink PROJECT from one work source (--source) or one repository (--repository): new work from that source\nno longer goes to PROJECT, and PROJECT's work no longer lands in that repository. Unlinking an unlinked link\nchanges nothing; link it again to restore it. Refused for the built-in hub source, which every project draws\nfrom.",
           "params": [
             {
@@ -9587,7 +9706,7 @@
             }
           ],
           "path": "hub project unlink",
-          "short_help": "Unlink PROJECT from one work source (--source) or one repository (--repository): new work from that source no longer goes to PROJECT, and PROJECT's work no longer lands in that repository."
+          "short_help": "Unlink PROJECT from one work source (--source) or one repository (--repository): new work from that source no longer goes to PROJECT, and PROJECT's work no longer lands in that repository. (DEPRECATED: Use `winter hub project unlink`.)"
         }
       },
       "help": "Manage the tenant's projects and the work sources and repositories linked to them.",
@@ -9598,6 +9717,7 @@
     "question": {
       "commands": {
         "answer": {
+          "deprecated": true,
           "help": "Answer an open question; the waiting chunk's runner then resumes its session.\n\nOnly the first answer counts: a later one is refused and told who already answered.\nRefused too when the question's chunk has ended.",
           "params": [
             {
@@ -9660,9 +9780,10 @@
             }
           ],
           "path": "hub question answer",
-          "short_help": "Answer an open question; the waiting chunk's runner then resumes its session."
+          "short_help": "Answer an open question; the waiting chunk's runner then resumes its session. (DEPRECATED: Use `winter hub question answer`.)"
         },
         "list": {
+          "deprecated": true,
           "help": "Every open (unanswered) question across the fleet, or only one project's.",
           "params": [
             {
@@ -9715,7 +9836,7 @@
             }
           ],
           "path": "hub question list",
-          "short_help": "Every open (unanswered) question across the fleet, or only one project's."
+          "short_help": "Every open (unanswered) question across the fleet, or only one project's. (DEPRECATED: Use `winter hub question list`.)"
         }
       },
       "help": "Read and answer the questions workers raise.",
@@ -9730,6 +9851,7 @@
       ],
       "commands": {
         "get": {
+          "deprecated": true,
           "help": "Show the whole ready queue, front first.",
           "params": [
             {
@@ -9782,9 +9904,10 @@
             }
           ],
           "path": "hub queue get",
-          "short_help": "Show the whole ready queue, front first."
+          "short_help": "Show the whole ready queue, front first. (DEPRECATED: Use `winter hub queue get`.)"
         },
         "move": {
+          "deprecated": true,
           "help": "Move CHUNK_ID to the place one form names in the ready queue, whole list counted.\n\nName exactly one: --front, --after, --before, --between or --gap.\nNo other chunk changes place. Refused when CHUNK_ID or a chunk it is placed against is\nnot ready, a backlog chunk included.",
           "params": [
             {
@@ -9907,9 +10030,10 @@
             }
           ],
           "path": "hub queue move",
-          "short_help": "Move CHUNK_ID to the place one form names in the ready queue, whole list counted."
+          "short_help": "Move CHUNK_ID to the place one form names in the ready queue, whole list counted. (DEPRECATED: Use `winter hub queue move`.)"
         },
         "set": {
+          "deprecated": true,
           "help": "Replace the whole ready-queue order with CHUNK_IDS, front to back.\n\nReady chunks not named keep their relative order after the named ones. Refused when an\nid is not ready (a backlog chunk included) or repeats.",
           "params": [
             {
@@ -9961,7 +10085,7 @@
             }
           ],
           "path": "hub queue set",
-          "short_help": "Replace the whole ready-queue order with CHUNK_IDS, front to back."
+          "short_help": "Replace the whole ready-queue order with CHUNK_IDS, front to back. (DEPRECATED: Use `winter hub queue set`.)"
         }
       },
       "help": "Read and reorder the queue of ready chunks runners claim from.",
@@ -9982,6 +10106,7 @@
           ],
           "commands": {
             "add": {
+              "deprecated": true,
               "help": "Add a local check (default: always). Adding an inherited slug overrides it.",
               "params": [
                 {
@@ -10080,9 +10205,10 @@
                 }
               ],
               "path": "hub repo check add",
-              "short_help": "Add a local check (default: always)."
+              "short_help": "Add a local check (default: always). (DEPRECATED: Use `winter hub repo check add`.)"
             },
             "edit": {
+              "deprecated": true,
               "help": "Change a local definition, preserving any omitted command or policy.",
               "params": [
                 {
@@ -10181,9 +10307,10 @@
                 }
               ],
               "path": "hub repo check edit",
-              "short_help": "Change a local definition, preserving any omitted command or policy."
+              "short_help": "Change a local definition, preserving any omitted command or policy. (DEPRECATED: Use `winter hub repo check edit`.)"
             },
             "get": {
+              "deprecated": true,
               "help": "Show the effective command, policy and source for SLUG.",
               "params": [
                 {
@@ -10246,9 +10373,10 @@
                 }
               ],
               "path": "hub repo check get",
-              "short_help": "Show the effective command, policy and source for SLUG."
+              "short_help": "Show the effective command, policy and source for SLUG. (DEPRECATED: Use `winter hub repo check get`.)"
             },
             "list": {
+              "deprecated": true,
               "help": "List effective checks. JSON includes revision, local definitions and effective checks.",
               "params": [
                 {
@@ -10300,9 +10428,10 @@
                 }
               ],
               "path": "hub repo check list",
-              "short_help": "List effective checks."
+              "short_help": "List effective checks. (DEPRECATED: Use `winter hub repo check list`.)"
             },
             "remove": {
+              "deprecated": true,
               "help": "Remove a local check. Removing an override restores inheritance.",
               "params": [
                 {
@@ -10377,7 +10506,7 @@
                 }
               ],
               "path": "hub repo check remove",
-              "short_help": "Remove a local check."
+              "short_help": "Remove a local check. (DEPRECATED: Use `winter hub repo check remove`.)"
             }
           },
           "help": "Manage repository checks.",
@@ -10386,6 +10515,7 @@
           "short_help": "Manage repository checks."
         },
         "create": {
+          "deprecated": true,
           "help": "Add repository SLUG at revision 1, named NAME, else its slug, on the forge --forge names, acting with the\ncredential --credential names.\n\nRefused when no --forge names the forge or no --credential the credential, when SLUG is another repository's\ncurrent slug, when the forge, owner and repo are already taken \u2014 a retired repository keeps its claim \u2014 when the\ncredential is unknown, retired or of another forge, or when the forge cannot honour --policy. The hub resolves a\nchunk's commits against the record on its next deliver.",
           "params": [
             {
@@ -10571,9 +10701,10 @@
             }
           ],
           "path": "hub repo create",
-          "short_help": "Add repository SLUG at revision 1, named NAME, else its slug, on the forge --forge names, acting with the credential --credential names."
+          "short_help": "Add repository SLUG at revision 1, named NAME, else its slug, on the forge --forge names, acting with the credential --credential names. (DEPRECATED: Use `winter hub repo create`.)"
         },
         "edit": {
+          "deprecated": true,
           "help": "Change only the fields given on REPOSITORY; every other field keeps its value.\n\nA slug the repository leaves keeps naming it until another repository takes it. A change that leaves every field\nas it is writes nothing and keeps the revision. Refused when the new slug is another repository's, a field is\ngiven both a value and --clear, or --if-match names a stale revision.",
           "params": [
             {
@@ -10795,9 +10926,10 @@
             }
           ],
           "path": "hub repo edit",
-          "short_help": "Change only the fields given on REPOSITORY; every other field keeps its value."
+          "short_help": "Change only the fields given on REPOSITORY; every other field keeps its value. (DEPRECATED: Use `winter hub repo edit`.)"
         },
         "enable": {
+          "deprecated": true,
           "help": "Re-enable a retired REPOSITORY. Refused while its credential's secret is retired.",
           "params": [
             {
@@ -10861,9 +10993,10 @@
             }
           ],
           "path": "hub repo enable",
-          "short_help": "Re-enable a retired REPOSITORY."
+          "short_help": "Re-enable a retired REPOSITORY. (DEPRECATED: Use `winter hub repo enable`.)"
         },
         "get": {
+          "deprecated": true,
           "help": "Show REPOSITORY \u2014 named by its id, its slug, or a slug it has left \u2014 with its fields, revision, and who created\nit and when.",
           "params": [
             {
@@ -10915,9 +11048,10 @@
             }
           ],
           "path": "hub repo get",
-          "short_help": "Show REPOSITORY \u2014 named by its id, its slug, or a slug it has left \u2014 with its fields, revision, and who created it and when."
+          "short_help": "Show REPOSITORY \u2014 named by its id, its slug, or a slug it has left \u2014 with its fields, revision, and who created it and when. (DEPRECATED: Use `winter hub repo get`.)"
         },
         "list": {
+          "deprecated": true,
           "help": "List every repository \u2014 slug, name, id, revision, state, owner/repo, base branch.",
           "params": [
             {
@@ -10970,9 +11104,10 @@
             }
           ],
           "path": "hub repo list",
-          "short_help": "List every repository \u2014 slug, name, id, revision, state, owner/repo, base branch."
+          "short_help": "List every repository \u2014 slug, name, id, revision, state, owner/repo, base branch. (DEPRECATED: Use `winter hub repo list`.)"
         },
         "retire": {
+          "deprecated": true,
           "help": "Retire REPOSITORY: it leaves the default list and keeps its coordinate, so no other repository takes it.",
           "params": [
             {
@@ -11036,7 +11171,7 @@
             }
           ],
           "path": "hub repo retire",
-          "short_help": "Retire REPOSITORY: it leaves the default list and keeps its coordinate, so no other repository takes it."
+          "short_help": "Retire REPOSITORY: it leaves the default list and keeps its coordinate, so no other repository takes it. (DEPRECATED: Use `winter hub repo retire`.)"
         }
       },
       "help": "Manage the tenant's repository records.",
@@ -11045,6 +11180,7 @@
       "short_help": "Manage the tenant's repository records."
     },
     "rotate-signing-key": {
+      "deprecated": true,
       "help": "Rotate the hub's signing key: a new key signs from now on, tokens already issued\nstill verify, and the hub needs no restart. Refused under ``auth.mode = \"none\"``, which\nhas no key. Needs the ``user:manage`` permission, and under ``auth.mode = \"oauth\"`` a\nhub session (``blizzard hub login``).",
       "params": [
         {
@@ -11061,7 +11197,7 @@
         }
       ],
       "path": "hub rotate-signing-key",
-      "short_help": "Rotate the hub's signing key: a new key signs from now on, tokens already issued still verify, and the hub needs no restart."
+      "short_help": "Rotate the hub's signing key: a new key signs from now on, tokens already issued still verify, and the hub needs no restart. (DEPRECATED: Use `winter hub rotate-signing-key`.)"
     },
     "routine": {
       "aliases": [
@@ -11070,6 +11206,7 @@
       ],
       "commands": {
         "create": {
+          "deprecated": true,
           "help": "Mint a routine whose slug is NAME, running GRAPH_NAME with DEFAULT_SCOPE_SLUG's scope.\n\nNAME is the routine's slug \u2014 its immutable lineage and handle; --name sets a display name that\ndefaults to the slug. DEFAULT_SCOPE_SLUG mints a fresh scope if unseen. GRAPH_NAME must resolve to\nan enabled graph.",
           "params": [
             {
@@ -11215,9 +11352,10 @@
             }
           ],
           "path": "hub routine create",
-          "short_help": "Mint a routine whose slug is NAME, running GRAPH_NAME with DEFAULT_SCOPE_SLUG's scope."
+          "short_help": "Mint a routine whose slug is NAME, running GRAPH_NAME with DEFAULT_SCOPE_SLUG's scope. (DEPRECATED: Use `winter hub routine create`.)"
         },
         "edit": {
+          "deprecated": true,
           "help": "Change ROUTINE_ID's display name, graph, default scope, or model/effort/harnesses/urgency defaults; only the\noptions given change, and its slug never changes.\n\nA given --model or --harnesses replaces the whole ordered list.",
           "params": [
             {
@@ -11377,9 +11515,10 @@
             }
           ],
           "path": "hub routine edit",
-          "short_help": "Change ROUTINE_ID's display name, graph, default scope, or model/effort/harnesses/urgency defaults; only the options given change, and its slug never changes."
+          "short_help": "Change ROUTINE_ID's display name, graph, default scope, or model/effort/harnesses/urgency defaults; only the options given change, and its slug never changes. (DEPRECATED: Use `winter hub routine edit`.)"
         },
         "enable": {
+          "deprecated": true,
           "help": "Re-enable a retired routine NAME (its slug).",
           "params": [
             {
@@ -11443,9 +11582,10 @@
             }
           ],
           "path": "hub routine enable",
-          "short_help": "Re-enable a retired routine NAME (its slug)."
+          "short_help": "Re-enable a retired routine NAME (its slug). (DEPRECATED: Use `winter hub routine enable`.)"
         },
         "get": {
+          "deprecated": true,
           "help": "One routine's whole record \u2014 slug, name, graph, default scope, model/effort defaults,\nand its linked scopes.",
           "params": [
             {
@@ -11497,9 +11637,10 @@
             }
           ],
           "path": "hub routine get",
-          "short_help": "One routine's whole record \u2014 slug, name, graph, default scope, model/effort defaults, and its linked scopes."
+          "short_help": "One routine's whole record \u2014 slug, name, graph, default scope, model/effort defaults, and its linked scopes. (DEPRECATED: Use `winter hub routine get`.)"
         },
         "list": {
+          "deprecated": true,
           "help": "List every routine, newest first \u2014 routine_id, slug, name, graph, default scope.\n\nExcludes a retired routine unless --include-retired.",
           "params": [
             {
@@ -11564,9 +11705,10 @@
             }
           ],
           "path": "hub routine list",
-          "short_help": "List every routine, newest first \u2014 routine_id, slug, name, graph, default scope."
+          "short_help": "List every routine, newest first \u2014 routine_id, slug, name, graph, default scope. (DEPRECATED: Use `winter hub routine list`.)"
         },
         "proposal-counts": {
+          "deprecated": true,
           "help": "NAME's garden-proposal counts over --since/--until, split into open/passed/\naccepted-with-item/accepted-without-item per class, with created as their sum; omit\nNAME to see every routine's rows at once.",
           "params": [
             {
@@ -11666,9 +11808,10 @@
             }
           ],
           "path": "hub routine proposal-counts",
-          "short_help": "NAME's garden-proposal counts over --since/--until, split into open/passed/ accepted-with-item/accepted-without-item per class, with created as their sum; omit NAME to see every routine's rows at once."
+          "short_help": "NAME's garden-proposal counts over --since/--until, split into open/passed/ accepted-with-item/accepted-without-item per class, with created as their sum; omit NAME to see every routine's rows at once. (DEPRECATED: Use `winter hub routine proposal-counts`.)"
         },
         "retire": {
+          "deprecated": true,
           "help": "Retire routine NAME (its slug) \u2014 a reversible brake; in-flight runs are untouched.",
           "params": [
             {
@@ -11732,9 +11875,10 @@
             }
           ],
           "path": "hub routine retire",
-          "short_help": "Retire routine NAME (its slug) \u2014 a reversible brake; in-flight runs are untouched."
+          "short_help": "Retire routine NAME (its slug) \u2014 a reversible brake; in-flight runs are untouched. (DEPRECATED: Use `winter hub routine retire`.)"
         },
         "run": {
+          "deprecated": true,
           "help": "Create a work item from routine NAME (its slug) and a chunk carrying it.\n\nThe chunk stays not ready until `blizzard hub chunk promote`. Refused when the routine\nis retired or ``--scope`` is not linked to it.",
           "params": [
             {
@@ -11846,11 +11990,12 @@
             }
           ],
           "path": "hub routine run",
-          "short_help": "Create a work item from routine NAME (its slug) and a chunk carrying it."
+          "short_help": "Create a work item from routine NAME (its slug) and a chunk carrying it. (DEPRECATED: Use `winter hub routine run`.)"
         },
         "scope": {
           "commands": {
             "add": {
+              "deprecated": true,
               "help": "Link SCOPE_SLUG into ROUTINE_ID's scope set; linking a linked scope changes nothing.\n\nRefused when ROUTINE_ID or SCOPE_SLUG is unknown, or SCOPE_SLUG is malformed.",
               "params": [
                 {
@@ -11913,9 +12058,10 @@
                 }
               ],
               "path": "hub routine scope add",
-              "short_help": "Link SCOPE_SLUG into ROUTINE_ID's scope set; linking a linked scope changes nothing."
+              "short_help": "Link SCOPE_SLUG into ROUTINE_ID's scope set; linking a linked scope changes nothing. (DEPRECATED: Use `winter hub routine scope add`.)"
             },
             "remove": {
+              "deprecated": true,
               "help": "Unlink SCOPE_SLUG from ROUTINE_ID's scope set; unlinking an unlinked scope changes nothing.\n\nRefused when ROUTINE_ID or SCOPE_SLUG is unknown, SCOPE_SLUG is malformed, or it is\nROUTINE_ID's default scope, which always stays linked.",
               "params": [
                 {
@@ -11978,7 +12124,7 @@
                 }
               ],
               "path": "hub routine scope remove",
-              "short_help": "Unlink SCOPE_SLUG from ROUTINE_ID's scope set; unlinking an unlinked scope changes nothing."
+              "short_help": "Unlink SCOPE_SLUG from ROUTINE_ID's scope set; unlinking an unlinked scope changes nothing. (DEPRECATED: Use `winter hub routine scope remove`.)"
             }
           },
           "help": "Manage which scopes a routine may run over.",
@@ -11987,6 +12133,7 @@
           "short_help": "Manage which scopes a routine may run over."
         },
         "sweeps": {
+          "deprecated": true,
           "help": "Show when routine NAME last swept each of its scopes, and its measurements over\n--since/--until.",
           "params": [
             {
@@ -12074,9 +12221,10 @@
             }
           ],
           "path": "hub routine sweeps",
-          "short_help": "Show when routine NAME last swept each of its scopes, and its measurements over --since/--until."
+          "short_help": "Show when routine NAME last swept each of its scopes, and its measurements over --since/--until. (DEPRECATED: Use `winter hub routine sweeps`.)"
         },
         "trend": {
+          "deprecated": true,
           "help": "NAME's finding inflow-against-outflow over --since/--until: per-period created and\nper-kind exit counts, the outflow/withdrawn roll-ups, and the introduced-age cut\nagainst --introduced-boundary.",
           "params": [
             {
@@ -12188,7 +12336,7 @@
             }
           ],
           "path": "hub routine trend",
-          "short_help": "NAME's finding inflow-against-outflow over --since/--until: per-period created and per-kind exit counts, the outflow/withdrawn roll-ups, and the introduced-age cut against --introduced-boundary."
+          "short_help": "NAME's finding inflow-against-outflow over --since/--until: per-period created and per-kind exit counts, the outflow/withdrawn roll-ups, and the introduced-age cut against --introduced-boundary. (DEPRECATED: Use `winter hub routine trend`.)"
         }
       },
       "help": "Manage routines, run them, and read their gardening reports.",
@@ -12203,6 +12351,7 @@
       ],
       "commands": {
         "get": {
+          "deprecated": true,
           "help": "One run's full detail \u2014 identity, derived outcome, and, per finding set it\ndelivered, the added/observed/gone entries its own artifact published.",
           "params": [
             {
@@ -12254,9 +12403,10 @@
             }
           ],
           "path": "hub run get",
-          "short_help": "One run's full detail \u2014 identity, derived outcome, and, per finding set it delivered, the added/observed/gone entries its own artifact published."
+          "short_help": "One run's full detail \u2014 identity, derived outcome, and, per finding set it delivered, the added/observed/gone entries its own artifact published. (DEPRECATED: Use `winter hub run get`.)"
         },
         "list": {
+          "deprecated": true,
           "help": "List every run minted in --since/--until, newest first \u2014 both default to the\nlast 24 hours ending now.",
           "params": [
             {
@@ -12333,7 +12483,7 @@
             }
           ],
           "path": "hub run list",
-          "short_help": "List every run minted in --since/--until, newest first \u2014 both default to the last 24 hours ending now."
+          "short_help": "List every run minted in --since/--until, newest first \u2014 both default to the last 24 hours ending now. (DEPRECATED: Use `winter hub run list`.)"
         }
       },
       "help": "Read routine runs and what each one changed.",
@@ -12348,6 +12498,7 @@
       ],
       "commands": {
         "add": {
+          "deprecated": true,
           "help": "Add a runner under NAME; prints its hub-minted id and bearer token exactly once.\n\nThe runner stays never connected until it first registers with that token; from then on its\nown configured name replaces NAME. Names need not be unique. `blizzard runner init` adds a\nrunner and installs its token in one step.",
           "params": [
             {
@@ -12423,9 +12574,10 @@
             }
           ],
           "path": "hub runner add",
-          "short_help": "Add a runner under NAME; prints its hub-minted id and bearer token exactly once."
+          "short_help": "Add a runner under NAME; prints its hub-minted id and bearer token exactly once. (DEPRECATED: Use `winter hub runner add`.)"
         },
         "enroll": {
+          "deprecated": true,
           "help": "Rotate RUNNER_ID's bearer token; prints the new plaintext exactly once.\n\nThe previous token, the one `add` issued included, stops working immediately. Refused when\nRUNNER_ID is unknown or retired \u2014 `reinstate` it first.",
           "params": [
             {
@@ -12477,9 +12629,10 @@
             }
           ],
           "path": "hub runner enroll",
-          "short_help": "Rotate RUNNER_ID's bearer token; prints the new plaintext exactly once."
+          "short_help": "Rotate RUNNER_ID's bearer token; prints the new plaintext exactly once. (DEPRECATED: Use `winter hub runner enroll`.)"
         },
         "get": {
+          "deprecated": true,
           "help": "One runner's connection and paused state, by RUNNER_ID \u2014 symmetric with ``runner list``.",
           "params": [
             {
@@ -12531,9 +12684,10 @@
             }
           ],
           "path": "hub runner get",
-          "short_help": "One runner's connection and paused state, by RUNNER_ID \u2014 symmetric with ``runner list``."
+          "short_help": "One runner's connection and paused state, by RUNNER_ID \u2014 symmetric with ``runner list``. (DEPRECATED: Use `winter hub runner get`.)"
         },
         "list": {
+          "deprecated": true,
           "help": "The fleet registry \u2014 every added runner, oldest first: its id, name, connection and paused state.\n\nA runner added but never registered shows as never-connected. Excludes a retired runner\nunless --all.",
           "params": [
             {
@@ -12586,9 +12740,10 @@
             }
           ],
           "path": "hub runner list",
-          "short_help": "The fleet registry \u2014 every added runner, oldest first: its id, name, connection and paused state."
+          "short_help": "The fleet registry \u2014 every added runner, oldest first: its id, name, connection and paused state. (DEPRECATED: Use `winter hub runner list`.)"
         },
         "next": {
+          "deprecated": true,
           "help": "The chunk RUNNER_ID reaches for next, and each chunk it passes on the way with its urgency and why \u2014 the hub's\nbest account from what it holds of the runner, not a promise of what the runner claims.",
           "params": [
             {
@@ -12640,9 +12795,10 @@
             }
           ],
           "path": "hub runner next",
-          "short_help": "The chunk RUNNER_ID reaches for next, and each chunk it passes on the way with its urgency and why \u2014 the hub's best account from what it holds of the runner, not a promise of what the runner claims."
+          "short_help": "The chunk RUNNER_ID reaches for next, and each chunk it passes on the way with its urgency and why \u2014 the hub's best account from what it holds of the runner, not a promise of what the runner claims. (DEPRECATED: Use `winter hub runner next`.)"
         },
         "pause": {
+          "deprecated": true,
           "help": "Pause runner RUNNER_ID \u2014 it stops claiming new work; in-flight chunks run on.",
           "params": [
             {
@@ -12694,9 +12850,10 @@
             }
           ],
           "path": "hub runner pause",
-          "short_help": "Pause runner RUNNER_ID \u2014 it stops claiming new work; in-flight chunks run on."
+          "short_help": "Pause runner RUNNER_ID \u2014 it stops claiming new work; in-flight chunks run on. (DEPRECATED: Use `winter hub runner pause`.)"
         },
         "reinstate": {
+          "deprecated": true,
           "help": "Reinstate retired runner RUNNER_ID \u2014 it stays unenrolled; `enroll` it afresh.",
           "params": [
             {
@@ -12748,9 +12905,10 @@
             }
           ],
           "path": "hub runner reinstate",
-          "short_help": "Reinstate retired runner RUNNER_ID \u2014 it stays unenrolled; `enroll` it afresh."
+          "short_help": "Reinstate retired runner RUNNER_ID \u2014 it stays unenrolled; `enroll` it afresh. (DEPRECATED: Use `winter hub runner reinstate`.)"
         },
         "resume": {
+          "deprecated": true,
           "help": "Resume paused runner RUNNER_ID \u2014 it claims work again on its next pull.",
           "params": [
             {
@@ -12802,9 +12960,10 @@
             }
           ],
           "path": "hub runner resume",
-          "short_help": "Resume paused runner RUNNER_ID \u2014 it claims work again on its next pull."
+          "short_help": "Resume paused runner RUNNER_ID \u2014 it claims work again on its next pull. (DEPRECATED: Use `winter hub runner resume`.)"
         },
         "retire": {
+          "deprecated": true,
           "help": "Retire runner RUNNER_ID \u2014 revoke its token and refuse its claims and registrations.\n\nRefused while it holds chunks unless --force, which releases them. Re-running\nfinishes a partial release. Stop the runner process too: the hub refuses it from here on.",
           "params": [
             {
@@ -12868,9 +13027,10 @@
             }
           ],
           "path": "hub runner retire",
-          "short_help": "Retire runner RUNNER_ID \u2014 revoke its token and refuse its claims and registrations."
+          "short_help": "Retire runner RUNNER_ID \u2014 revoke its token and refuse its claims and registrations. (DEPRECATED: Use `winter hub runner retire`.)"
         },
         "revoke-token": {
+          "deprecated": true,
           "help": "Revoke runner RUNNER_ID's token \u2014 it stays added, and is refused until re-enrolled.",
           "params": [
             {
@@ -12922,7 +13082,7 @@
             }
           ],
           "path": "hub runner revoke-token",
-          "short_help": "Revoke runner RUNNER_ID's token \u2014 it stays added, and is refused until re-enrolled."
+          "short_help": "Revoke runner RUNNER_ID's token \u2014 it stays added, and is refused until re-enrolled. (DEPRECATED: Use `winter hub runner revoke-token`.)"
         }
       },
       "help": "Register, pause, credential, and retire runners.\n\nEvery verb but `add` and `list` takes a runner's hub-minted id, which `list` shows beside each\nname. A name is display-only and never resolves to a runner.",
@@ -12937,6 +13097,7 @@
       ],
       "commands": {
         "add": {
+          "deprecated": true,
           "help": "Add a host under NAME; prints its hub-minted id and bearer token exactly once.\n\nThe host stays never connected until it first reports with that token. A name a live host already holds is\nrefused.",
           "params": [
             {
@@ -13000,9 +13161,10 @@
             }
           ],
           "path": "hub runner-host add",
-          "short_help": "Add a host under NAME; prints its hub-minted id and bearer token exactly once."
+          "short_help": "Add a host under NAME; prints its hub-minted id and bearer token exactly once. (DEPRECATED: Use `winter hub runner-host add`.)"
         },
         "adopt": {
+          "deprecated": true,
           "help": "Place existing runners RUNNER_IDS under host HOST_ID, all or none.\n\nRefused for a runner of another tenant (as unknown), one already under a host, and a retired one.",
           "params": [
             {
@@ -13065,9 +13227,10 @@
             }
           ],
           "path": "hub runner-host adopt",
-          "short_help": "Place existing runners RUNNER_IDS under host HOST_ID, all or none."
+          "short_help": "Place existing runners RUNNER_IDS under host HOST_ID, all or none. (DEPRECATED: Use `winter hub runner-host adopt`.)"
         },
         "enroll": {
+          "deprecated": true,
           "help": "Issue host HOST_ID a new bearer token; prints the plaintext exactly once.\n\nThe previous token stops working immediately. Refused when HOST_ID is unknown or retired.",
           "params": [
             {
@@ -13119,9 +13282,10 @@
             }
           ],
           "path": "hub runner-host enroll",
-          "short_help": "Issue host HOST_ID a new bearer token; prints the plaintext exactly once."
+          "short_help": "Issue host HOST_ID a new bearer token; prints the plaintext exactly once. (DEPRECATED: Use `winter hub runner-host enroll`.)"
         },
         "get": {
+          "deprecated": true,
           "help": "One host's connection, reported facts and runners, by HOST_ID \u2014 symmetric with ``runner-host list``.",
           "params": [
             {
@@ -13173,9 +13337,10 @@
             }
           ],
           "path": "hub runner-host get",
-          "short_help": "One host's connection, reported facts and runners, by HOST_ID \u2014 symmetric with ``runner-host list``."
+          "short_help": "One host's connection, reported facts and runners, by HOST_ID \u2014 symmetric with ``runner-host list``. (DEPRECATED: Use `winter hub runner-host get`.)"
         },
         "list": {
+          "deprecated": true,
           "help": "The host registry \u2014 every added host, oldest first: its id, name, connection and runner count.\n\nA host added but never reported shows as never-connected. Excludes a retired host unless --all.",
           "params": [
             {
@@ -13228,9 +13393,10 @@
             }
           ],
           "path": "hub runner-host list",
-          "short_help": "The host registry \u2014 every added host, oldest first: its id, name, connection and runner count."
+          "short_help": "The host registry \u2014 every added host, oldest first: its id, name, connection and runner count. (DEPRECATED: Use `winter hub runner-host list`.)"
         },
         "release": {
+          "deprecated": true,
           "help": "Return runners RUNNER_IDS under host HOST_ID to standing alone, keeping their ids and tokens.\n\nA registered host then halts each one, as a runner the hub no longer holds under it.",
           "params": [
             {
@@ -13293,9 +13459,10 @@
             }
           ],
           "path": "hub runner-host release",
-          "short_help": "Return runners RUNNER_IDS under host HOST_ID to standing alone, keeping their ids and tokens."
+          "short_help": "Return runners RUNNER_IDS under host HOST_ID to standing alone, keeping their ids and tokens. (DEPRECATED: Use `winter hub runner-host release`.)"
         },
         "retire": {
+          "deprecated": true,
           "help": "Retire host HOST_ID \u2014 revoke its token and retire every runner under it.\n\nRefused while any of them holds chunks unless --force, which releases them. Re-running finishes a partial\nretirement. Stop the host process too: the hub refuses it from here on.",
           "params": [
             {
@@ -13359,9 +13526,10 @@
             }
           ],
           "path": "hub runner-host retire",
-          "short_help": "Retire host HOST_ID \u2014 revoke its token and retire every runner under it."
+          "short_help": "Retire host HOST_ID \u2014 revoke its token and retire every runner under it. (DEPRECATED: Use `winter hub runner-host retire`.)"
         },
         "revoke-token": {
+          "deprecated": true,
           "help": "Revoke host HOST_ID's token and issue none \u2014 it stays added, and is refused until `enroll` issues a new one.",
           "params": [
             {
@@ -13413,7 +13581,7 @@
             }
           ],
           "path": "hub runner-host revoke-token",
-          "short_help": "Revoke host HOST_ID's token and issue none \u2014 it stays added, and is refused until `enroll` issues a new one."
+          "short_help": "Revoke host HOST_ID's token and issue none \u2014 it stays added, and is refused until `enroll` issues a new one. (DEPRECATED: Use `winter hub runner-host revoke-token`.)"
         }
       },
       "help": "Register hosts, place runners under them, credential, and retire them.\n\nEvery verb but `add` and `list` takes a host's hub-minted id, which `list` shows beside each name. A name is\ndisplay-only and never resolves to a host. (`blizzard hub host` is the hub daemon's launcher.)",
@@ -13428,6 +13596,7 @@
       ],
       "commands": {
         "create": {
+          "deprecated": true,
           "help": "Mint SLUG, or no-op onto the existing scope of the same slug.\n\nA re-create never overwrites a stored description \u2014 ``scope edit`` is the verb that\nchanges it.",
           "params": [
             {
@@ -13503,9 +13672,10 @@
             }
           ],
           "path": "hub scope create",
-          "short_help": "Mint SLUG, or no-op onto the existing scope of the same slug."
+          "short_help": "Mint SLUG, or no-op onto the existing scope of the same slug. (DEPRECATED: Use `winter hub scope create`.)"
         },
         "edit": {
+          "deprecated": true,
           "help": "Change SLUG's stored description in place; never touches its slug.",
           "params": [
             {
@@ -13581,9 +13751,10 @@
             }
           ],
           "path": "hub scope edit",
-          "short_help": "Change SLUG's stored description in place; never touches its slug."
+          "short_help": "Change SLUG's stored description in place; never touches its slug. (DEPRECATED: Use `winter hub scope edit`.)"
         },
         "enable": {
+          "deprecated": true,
           "help": "Re-enable a retired SLUG.",
           "params": [
             {
@@ -13647,9 +13818,10 @@
             }
           ],
           "path": "hub scope enable",
-          "short_help": "Re-enable a retired SLUG."
+          "short_help": "Re-enable a retired SLUG. (DEPRECATED: Use `winter hub scope enable`.)"
         },
         "get": {
+          "deprecated": true,
           "help": "Show SLUG's record \u2014 state, description, revision, and when it was created.",
           "params": [
             {
@@ -13713,9 +13885,10 @@
             }
           ],
           "path": "hub scope get",
-          "short_help": "Show SLUG's record \u2014 state, description, revision, and when it was created."
+          "short_help": "Show SLUG's record \u2014 state, description, revision, and when it was created. (DEPRECATED: Use `winter hub scope get`.)"
         },
         "list": {
+          "deprecated": true,
           "help": "List every scope, newest first \u2014 slug, retired, description.",
           "params": [
             {
@@ -13768,9 +13941,10 @@
             }
           ],
           "path": "hub scope list",
-          "short_help": "List every scope, newest first \u2014 slug, retired, description."
+          "short_help": "List every scope, newest first \u2014 slug, retired, description. (DEPRECATED: Use `winter hub scope list`.)"
         },
         "retire": {
+          "deprecated": true,
           "help": "Retire SLUG \u2014 a reversible brake; in-flight users of it are untouched.",
           "params": [
             {
@@ -13834,7 +14008,7 @@
             }
           ],
           "path": "hub scope retire",
-          "short_help": "Retire SLUG \u2014 a reversible brake; in-flight users of it are untouched."
+          "short_help": "Retire SLUG \u2014 a reversible brake; in-flight users of it are untouched. (DEPRECATED: Use `winter hub scope retire`.)"
         }
       },
       "help": "Manage scopes, the named buckets findings are grouped into.",
@@ -13849,6 +14023,7 @@
       ],
       "commands": {
         "create": {
+          "deprecated": true,
           "help": "Store a new secret NAME, its value read from stdin \u2014 never an argument.\n\nRefused for a name that already exists \u2014 replace it with `secret set`. Trailing CR/LF is\nstripped; an empty value is refused.",
           "params": [
             {
@@ -13900,9 +14075,10 @@
             }
           ],
           "path": "hub secret create",
-          "short_help": "Store a new secret NAME, its value read from stdin \u2014 never an argument."
+          "short_help": "Store a new secret NAME, its value read from stdin \u2014 never an argument. (DEPRECATED: Use `winter hub secret create`.)"
         },
         "enable": {
+          "deprecated": true,
           "help": "Re-enable a retired NAME.",
           "params": [
             {
@@ -13954,9 +14130,10 @@
             }
           ],
           "path": "hub secret enable",
-          "short_help": "Re-enable a retired NAME."
+          "short_help": "Re-enable a retired NAME. (DEPRECATED: Use `winter hub secret enable`.)"
         },
         "get": {
+          "deprecated": true,
           "help": "Show NAME's metadata \u2014 revision, who replaced it and when. Never its value.",
           "params": [
             {
@@ -14008,9 +14185,10 @@
             }
           ],
           "path": "hub secret get",
-          "short_help": "Show NAME's metadata \u2014 revision, who replaced it and when."
+          "short_help": "Show NAME's metadata \u2014 revision, who replaced it and when. (DEPRECATED: Use `winter hub secret get`.)"
         },
         "list": {
+          "deprecated": true,
           "help": "List secrets \u2014 name, revision, retired. Never a value.",
           "params": [
             {
@@ -14063,9 +14241,10 @@
             }
           ],
           "path": "hub secret list",
-          "short_help": "List secrets \u2014 name, revision, retired."
+          "short_help": "List secrets \u2014 name, revision, retired. (DEPRECATED: Use `winter hub secret list`.)"
         },
         "retire": {
+          "deprecated": true,
           "help": "Retire NAME \u2014 a reversible brake; a retired secret cannot be replaced.\n\nRefused while an active record still uses it; the refusal names those records.",
           "params": [
             {
@@ -14117,7 +14296,7 @@
             }
           ],
           "path": "hub secret retire",
-          "short_help": "Retire NAME \u2014 a reversible brake; a retired secret cannot be replaced."
+          "short_help": "Retire NAME \u2014 a reversible brake; a retired secret cannot be replaced. (DEPRECATED: Use `winter hub secret retire`.)"
         },
         "rotate-key": {
           "help": "Re-seal every open tenant's secrets under the hub's current key \u2014 offline, on the hub host.\n\nDirectory mode mints a new generation and promotes it once every tenant is re-sealed; env mode\nre-seals under $BZ_HUB_SECRET_KEY, opening older rows through $BZ_HUB_SECRET_KEY_PREVIOUS. A race\nwith a replace leaves the old key current and exits non-zero \u2014 re-run it.",
@@ -14139,6 +14318,7 @@
           "short_help": "Re-seal every open tenant's secrets under the hub's current key \u2014 offline, on the hub host."
         },
         "set": {
+          "deprecated": true,
           "help": "Replace NAME's value, read from stdin \u2014 never an argument.\n\nRefused for a name that does not exist \u2014 create it with `secret create`. Trailing CR/LF is\nstripped; an empty value is refused.",
           "params": [
             {
@@ -14190,7 +14370,7 @@
             }
           ],
           "path": "hub secret set",
-          "short_help": "Replace NAME's value, read from stdin \u2014 never an argument."
+          "short_help": "Replace NAME's value, read from stdin \u2014 never an argument. (DEPRECATED: Use `winter hub secret set`.)"
         }
       },
       "help": "Manage the write-only secret store.",
@@ -14205,6 +14385,7 @@
       ],
       "commands": {
         "changes": {
+          "deprecated": true,
           "help": "List the tenant settings' changes newest first \u2014 the rows `config changes --kind tenant_settings` prints.",
           "params": [
             {
@@ -14257,9 +14438,10 @@
             }
           ],
           "path": "hub settings changes",
-          "short_help": "List the tenant settings' changes newest first \u2014 the rows `config changes --kind tenant_settings` prints."
+          "short_help": "List the tenant settings' changes newest first \u2014 the rows `config changes --kind tenant_settings` prints. (DEPRECATED: Use `winter hub settings changes`.)"
         },
         "get": {
+          "deprecated": true,
           "help": "Print every tenant setting, or the row of KEY. `default_urgency` is what every new chunk takes when nothing\nnames another.",
           "params": [
             {
@@ -14311,9 +14493,10 @@
             }
           ],
           "path": "hub settings get",
-          "short_help": "Print every tenant setting, or the row of KEY."
+          "short_help": "Print every tenant setting, or the row of KEY. (DEPRECATED: Use `winter hub settings get`.)"
         },
         "set": {
+          "deprecated": true,
           "help": "Set KEY to VALUE. No chunk moves; a new default decides only what is minted from then on.",
           "params": [
             {
@@ -14376,9 +14559,10 @@
             }
           ],
           "path": "hub settings set",
-          "short_help": "Set KEY to VALUE."
+          "short_help": "Set KEY to VALUE. (DEPRECATED: Use `winter hub settings set`.)"
         },
         "unset": {
+          "deprecated": true,
           "help": "Refused: no setting has a default to return to.",
           "params": [
             {
@@ -14430,7 +14614,7 @@
             }
           ],
           "path": "hub settings unset",
-          "short_help": "Refused: no setting has a default to return to."
+          "short_help": "Refused: no setting has a default to return to. (DEPRECATED: Use `winter hub settings unset`.)"
         }
       },
       "help": "Read or change the tenant's settings, a key at a time.",
@@ -14445,6 +14629,7 @@
       ],
       "commands": {
         "create": {
+          "deprecated": true,
           "help": "Add work source SLUG at revision 1, named NAME, else its slug, on the forge --forge names, acting with the\ncredential --credential names.\n\nRefused when no --forge names the forge or no --credential the credential, when SLUG is another source's current\nslug or ``hub`` (the built-in source's), when the provider and locator are already taken \u2014 a retired source keeps\nits claim \u2014 or when the credential is unknown, retired or of another forge. The hub reads the record on its next\nuse of the source.",
           "params": [
             {
@@ -14594,9 +14779,10 @@
             }
           ],
           "path": "hub source create",
-          "short_help": "Add work source SLUG at revision 1, named NAME, else its slug, on the forge --forge names, acting with the credential --credential names."
+          "short_help": "Add work source SLUG at revision 1, named NAME, else its slug, on the forge --forge names, acting with the credential --credential names. (DEPRECATED: Use `winter hub source create`.)"
         },
         "edit": {
+          "deprecated": true,
           "help": "Change only the fields given on SOURCE; every other field keeps its value.\n\nA slug the source leaves keeps naming it until another source takes it. A change that leaves every field as it is\nwrites nothing and keeps the revision. Refused when the new slug is another source's or ``hub``, when --if-match\nnames a stale revision, and for the built-in hub source.",
           "params": [
             {
@@ -14782,9 +14968,10 @@
             }
           ],
           "path": "hub source edit",
-          "short_help": "Change only the fields given on SOURCE; every other field keeps its value."
+          "short_help": "Change only the fields given on SOURCE; every other field keeps its value. (DEPRECATED: Use `winter hub source edit`.)"
         },
         "enable": {
+          "deprecated": true,
           "help": "Re-enable a retired SOURCE. Refused while its credential's secret is retired.",
           "params": [
             {
@@ -14848,9 +15035,10 @@
             }
           ],
           "path": "hub source enable",
-          "short_help": "Re-enable a retired SOURCE."
+          "short_help": "Re-enable a retired SOURCE. (DEPRECATED: Use `winter hub source enable`.)"
         },
         "get": {
+          "deprecated": true,
           "help": "Show SOURCE \u2014 named by its id, its slug, or a slug it has left \u2014 with its fields, revision, and who created it\nand when.",
           "params": [
             {
@@ -14902,9 +15090,10 @@
             }
           ],
           "path": "hub source get",
-          "short_help": "Show SOURCE \u2014 named by its id, its slug, or a slug it has left \u2014 with its fields, revision, and who created it and when."
+          "short_help": "Show SOURCE \u2014 named by its id, its slug, or a slug it has left \u2014 with its fields, revision, and who created it and when. (DEPRECATED: Use `winter hub source get`.)"
         },
         "list": {
+          "deprecated": true,
           "help": "List the built-in hub source and every work source \u2014 slug, name, id, revision, state, provider, locator.",
           "params": [
             {
@@ -14957,9 +15146,10 @@
             }
           ],
           "path": "hub source list",
-          "short_help": "List the built-in hub source and every work source \u2014 slug, name, id, revision, state, provider, locator."
+          "short_help": "List the built-in hub source and every work source \u2014 slug, name, id, revision, state, provider, locator. (DEPRECATED: Use `winter hub source list`.)"
         },
         "retire": {
+          "deprecated": true,
           "help": "Retire SOURCE: it leaves the default list and keeps its provider and locator, so no other source takes them.",
           "params": [
             {
@@ -15023,7 +15213,7 @@
             }
           ],
           "path": "hub source retire",
-          "short_help": "Retire SOURCE: it leaves the default list and keeps its provider and locator, so no other source takes them."
+          "short_help": "Retire SOURCE: it leaves the default list and keeps its provider and locator, so no other source takes them. (DEPRECATED: Use `winter hub source retire`.)"
         }
       },
       "help": "Manage the tenant's work sources, where work items come from.",
@@ -15032,6 +15222,7 @@
       "short_help": "Manage the tenant's work sources, where work items come from."
     },
     "status": {
+      "deprecated": true,
       "help": "The fleet view: every chunk with its derived status, the runners, and open questions.",
       "params": [
         {
@@ -15084,11 +15275,12 @@
         }
       ],
       "path": "hub status",
-      "short_help": "The fleet view: every chunk with its derived status, the runners, and open questions."
+      "short_help": "The fleet view: every chunk with its derived status, the runners, and open questions. (DEPRECATED: Use `winter hub status`.)"
     },
     "tenant": {
       "commands": {
         "create": {
+          "deprecated": true,
           "help": "Create a tenant named NAME \u2014 its packaged graphs minted \u2014 usable the moment this answers. A name is a label: it\nis never refused for being taken, so the printed tenant id is what later verbs name it by.",
           "params": [
             {
@@ -15140,9 +15332,10 @@
             }
           ],
           "path": "hub tenant create",
-          "short_help": "Create a tenant named NAME \u2014 its packaged graphs minted \u2014 usable the moment this answers."
+          "short_help": "Create a tenant named NAME \u2014 its packaged graphs minted \u2014 usable the moment this answers. (DEPRECATED: Use `winter hub tenant create`.)"
         },
         "delete": {
+          "deprecated": true,
           "help": "Delete TENANT_ID and every row it holds; it cannot be undone. The hub closes the tenant at once, so its people\nand runners lose it, and removes its rows: a small tenant within this call, a large one in the background \u2014 watch\nit with 'tenant list'. Asking again while a deletion is underway changes nothing. The hub's only open tenant is\nrefused.",
           "params": [
             {
@@ -15194,9 +15387,10 @@
             }
           ],
           "path": "hub tenant delete",
-          "short_help": "Delete TENANT_ID and every row it holds; it cannot be undone."
+          "short_help": "Delete TENANT_ID and every row it holds; it cannot be undone. (DEPRECATED: Use `winter hub tenant delete`.)"
         },
         "list": {
+          "deprecated": true,
           "help": "Every tenant the hub holds, oldest first: open ones, and those whose deletion is underway with when it began.",
           "params": [
             {
@@ -15225,9 +15419,10 @@
             }
           ],
           "path": "hub tenant list",
-          "short_help": "Every tenant the hub holds, oldest first: open ones, and those whose deletion is underway with when it began."
+          "short_help": "Every tenant the hub holds, oldest first: open ones, and those whose deletion is underway with when it began. (DEPRECATED: Use `winter hub tenant list`.)"
         },
         "rename": {
+          "deprecated": true,
           "help": "Rename the open tenant TENANT_ID to NAME; its id does not change.",
           "params": [
             {
@@ -15278,7 +15473,7 @@
             }
           ],
           "path": "hub tenant rename",
-          "short_help": "Rename the open tenant TENANT_ID to NAME; its id does not change."
+          "short_help": "Rename the open tenant TENANT_ID to NAME; its id does not change. (DEPRECATED: Use `winter hub tenant rename`.)"
         }
       },
       "help": "Manage the hub's tenants; a hub administrator's commands.",
@@ -15289,6 +15484,7 @@
     "traces": {
       "commands": {
         "replay": {
+          "deprecated": true,
           "help": "Export again every step that closed and chunk that finished in [since, until). Spans keep the ids they\nwere first exported with, so the trace backend can drop duplicates, and ongoing export is unaffected. A range\nover the hub's replay_max_window is sent in windows; a failure names the --since to resume from.",
           "params": [
             {
@@ -15353,9 +15549,10 @@
             }
           ],
           "path": "hub traces replay",
-          "short_help": "Export again every step that closed and chunk that finished in [since, until)."
+          "short_help": "Export again every step that closed and chunk that finished in [since, until). (DEPRECATED: Use `winter hub traces replay`.)"
         },
         "status": {
+          "deprecated": true,
           "help": "Whether tracing is on, the endpoint's origin, the cursor and its lag, the last export, and the\nlast error. A credential in the endpoint is never shown.",
           "params": [
             {
@@ -15384,7 +15581,7 @@
             }
           ],
           "path": "hub traces status",
-          "short_help": "Whether tracing is on, the endpoint's origin, the cursor and its lag, the last export, and the last error."
+          "short_help": "Whether tracing is on, the endpoint's origin, the cursor and its lag, the last export, and the last error. (DEPRECATED: Use `winter hub traces status`.)"
         }
       },
       "help": "Inspect and replay the export of the fleet's traces.",
@@ -15399,6 +15596,7 @@
       ],
       "commands": {
         "create": {
+          "deprecated": true,
           "help": "Create the urgency SLUG, at the least urgent end unless --after or --first places it.\n\nSLUG is the urgency's immutable handle; a slug a retired urgency holds is taken.",
           "params": [
             {
@@ -15522,9 +15720,10 @@
             }
           ],
           "path": "hub urgency create",
-          "short_help": "Create the urgency SLUG, at the least urgent end unless --after or --first places it."
+          "short_help": "Create the urgency SLUG, at the least urgent end unless --after or --first places it. (DEPRECATED: Use `winter hub urgency create`.)"
         },
         "edit": {
+          "deprecated": true,
           "help": "Change SLUG's stated fields in place; its slug never changes. Editing to what it already holds writes nothing.",
           "params": [
             {
@@ -15636,9 +15835,10 @@
             }
           ],
           "path": "hub urgency edit",
-          "short_help": "Change SLUG's stated fields in place; its slug never changes."
+          "short_help": "Change SLUG's stated fields in place; its slug never changes. (DEPRECATED: Use `winter hub urgency edit`.)"
         },
         "enable": {
+          "deprecated": true,
           "help": "Bring a retired SLUG back at its standing place in the order; no chunk moves back to it.",
           "params": [
             {
@@ -15690,9 +15890,10 @@
             }
           ],
           "path": "hub urgency enable",
-          "short_help": "Bring a retired SLUG back at its standing place in the order; no chunk moves back to it."
+          "short_help": "Bring a retired SLUG back at its standing place in the order; no chunk moves back to it. (DEPRECATED: Use `winter hub urgency enable`.)"
         },
         "get": {
+          "deprecated": true,
           "help": "Show SLUG's fields, its place in the order, and how many open chunks carry it.",
           "params": [
             {
@@ -15744,9 +15945,10 @@
             }
           ],
           "path": "hub urgency get",
-          "short_help": "Show SLUG's fields, its place in the order, and how many open chunks carry it."
+          "short_help": "Show SLUG's fields, its place in the order, and how many open chunks carry it. (DEPRECATED: Use `winter hub urgency get`.)"
         },
         "list": {
+          "deprecated": true,
           "help": "List the urgencies in order, most urgent first, the default marked, each with its open-chunk count.",
           "params": [
             {
@@ -15799,9 +16001,10 @@
             }
           ],
           "path": "hub urgency list",
-          "short_help": "List the urgencies in order, most urgent first, the default marked, each with its open-chunk count."
+          "short_help": "List the urgencies in order, most urgent first, the default marked, each with its open-chunk count. (DEPRECATED: Use `winter hub urgency list`.)"
         },
         "order": {
+          "deprecated": true,
           "help": "Set the whole live order, most urgent first: URGENCIES names every live urgency once. Setting the order that\nalready stands writes nothing.",
           "params": [
             {
@@ -15853,9 +16056,10 @@
             }
           ],
           "path": "hub urgency order",
-          "short_help": "Set the whole live order, most urgent first: URGENCIES names every live urgency once."
+          "short_help": "Set the whole live order, most urgent first: URGENCIES names every live urgency once. (DEPRECATED: Use `winter hub urgency order`.)"
         },
         "position": {
+          "deprecated": true,
           "help": "Move the live urgency SLUG just after another (--after) or to the front (--first).",
           "params": [
             {
@@ -15931,9 +16135,10 @@
             }
           ],
           "path": "hub urgency position",
-          "short_help": "Move the live urgency SLUG just after another (--after) or to the front (--first)."
+          "short_help": "Move the live urgency SLUG just after another (--after) or to the front (--first). (DEPRECATED: Use `winter hub urgency position`.)"
         },
         "retire": {
+          "deprecated": true,
           "help": "Retire SLUG, moving the open chunks it carries to --move-to; finished chunks keep it.\n\nRefused for the tenant's default. Without --move-to, on an urgency open chunks carry, prints how many and the\ncommand to run. Moving open chunks needs chunk:control beside config:edit.",
           "params": [
             {
@@ -15997,7 +16202,7 @@
             }
           ],
           "path": "hub urgency retire",
-          "short_help": "Retire SLUG, moving the open chunks it carries to --move-to; finished chunks keep it."
+          "short_help": "Retire SLUG, moving the open chunks it carries to --move-to; finished chunks keep it. (DEPRECATED: Use `winter hub urgency retire`.)"
         }
       },
       "help": "Manage the tenant's urgencies \u2014 the ordered set every chunk takes one of.",

@@ -6,9 +6,9 @@ it as `reviewed-plan`; bounce for must-fix alone.
 
 ## Start from what is there
 
-Run `blizzard runner artifact list`: the newest `plan` asset is your subject
-(`blizzard runner artifact get plan --content`), `plan-findings` an earlier round's record, `plan-finding-refutes` the
-plan node's declined findings. With no `plan` asset, invent none: `blizzard runner ask`.
+Run `winter runner artifact list`: the newest `plan` asset is your subject
+(`winter runner artifact get plan --content`), `plan-findings` an earlier round's record, `plan-finding-refutes` the
+plan node's declined findings. With no `plan` asset, invent none: `winter runner ask`.
 
 ## Adjudicate refutations first
 
@@ -38,7 +38,7 @@ A plan is never `acceptable` while any step or acceptance criterion is beyond ev
 - content that would reach a person only through the change request's description, or be handed to a later node;
 - an open prerequisite the chunk does not depend on.
 
-Rewording or deferring such a step is no fix. If an operator decision can make it completable, `blizzard runner ask` and
+Rewording or deferring such a step is no fix. If an operator decision can make it completable, `winter runner ask` and
 end without a verdict; otherwise select `unfulfillable`. A given answer binds routing.
 
 ## Anchor severity
@@ -50,16 +50,16 @@ improvement-tier.
 ## Publish the plan of record
 
 Publish `reviewed-plan` **before** the verdict — build implements it, not `plan` — piping the full plan to
-`blizzard runner artifact create --name reviewed-plan`:
+`winter runner artifact create --name reviewed-plan`:
 
 - **`acceptable`** — the plan with your findings folded in, edited surgically (correct, delete, tighten — never expand
   or comment).
 - **`must-fix`** — the plan verbatim:
-  `blizzard runner artifact get plan --content | blizzard runner artifact create --name reviewed-plan`.
+  `winter runner artifact get plan --content | winter runner artifact create --name reviewed-plan`.
 
 ## Submit
 
-Before declaring done, submit `plan-findings` (`blizzard runner artifact create --name plan-findings`): how you
+Before declaring done, submit `plan-findings` (`winter runner artifact create --name plan-findings`): how you
 adjudicated every refutation, the path of each criteria document read per gate, and every finding carrying:
 
 - **id** — `F1`, `F2`, …, within a submission.
@@ -68,5 +68,5 @@ adjudicated every refutation, the path of each criteria document read per gate, 
 - a **description** — at most 300 characters: the defect and its consequence; a fact needed to act on it (a repro,
   expected/actual) rides a `detail:` continuation of at most two lines.
 
-The docket has the full shape: `blizzard runner artifact get docket --scope graph --content`, or proceed on this if it
-is unreadable or empty.
+The docket has the full shape: `winter runner artifact get docket --scope graph --content`, or proceed on this if it is
+unreadable or empty.

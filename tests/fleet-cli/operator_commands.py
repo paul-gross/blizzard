@@ -151,7 +151,7 @@ def check(home: Path, port: int) -> None:
 
         result = invoke(ROOT / "target/debug/winter-runner")
         if compare and "--reference" in sys.argv:
-            reference = invoke(ROOT / ".venv/bin/blizzard", "runner")
+            reference = invoke(ROOT / "tests/fleet-cli/reference", "runner")
 
             def normalize(r: Result) -> tuple[int, object, str, list[Call]]:
                 rc, out, err, calls = r

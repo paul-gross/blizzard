@@ -1,6 +1,6 @@
 # Review — judgement
 
-Before recording the verdict, run `blizzard runner artifact create --name review-findings` with the findings on stdin,
+Before recording the verdict, run `winter runner artifact create --name review-findings` with the findings on stdin,
 unless this attempt already has. The `review-findings` asset must record the tip judged per repo, this round's scope,
 the path of each criteria document read per axis, every finding with its severity (and, on a should-fix, its `in-diff` /
 `outside-diff` tag), and how every entry in `review-finding-refutes` was adjudicated, accepted and rejected alike.
@@ -21,13 +21,13 @@ node's envelope.
 
 ## The review-finding-delta asset
 
-Before your verdict, on every round, also run `blizzard runner artifact create --name review-finding-delta`, content on
+Before your verdict, on every round, also run `winter runner artifact create --name review-finding-delta`, content on
 stdin: a JSON object `{"entries": [...]}`, one entry per finding you have adjudicated this round — `fixed` or `refuted`,
 plus, only on a `pass`, `deferred` for a still-open should-fix. On a `fail`, leave out a still-open finding that blocks
 this round — a `blocking` one, or a round-one `in-diff` should-fix: it is why the round failed, not something this delta
 records. Each entry carries `ref` and `disposition` (`deferred`, `fixed`, or `refuted`). A `deferred` entry additionally
-carries `severity`, `scope` — run `blizzard runner scope list` first and reuse a listed slug where one already fits,
+carries `severity`, `scope` — run `winter runner scope list` first and reuse a listed slug where one already fits,
 rather than inventing one — `class`, `locus`, and `summary`; `fixed`/`refuted` carry no more than `ref` and
 `disposition`. A `deferred` entry can never carry `severity: blocking` — that cannot coexist with `pass`. Read the full
-shape live and follow it exactly: `blizzard runner artifact get --scope system review/finding-format --content`; on
+shape live and follow it exactly: `winter runner artifact get --scope system review/finding-format --content`; on
 failure or an empty read, use the restatement above.

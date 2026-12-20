@@ -20,6 +20,7 @@ class RunnerGroup(OperatorGroup):
     cls=RunnerGroup,
     lazy={"history": "exemplar.runner.cli.history:history", "leases": "exemplar.runner.cli.leases:leases"},
     trace_root="runner",
+    local=frozenset(),
 )
 def runner() -> None:
     """Talk to the runner."""

@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parents[2]
 REFERENCE = "--reference" in sys.argv
 if REFERENCE:
     sys.argv.remove("--reference")
-CLI = [str(ROOT / ".venv/bin/blizzard"), "hub"] if REFERENCE else [str(ROOT / "target/debug/winter-hub")]
+CLI = [str(ROOT / "tests/fleet-cli/reference"), "hub"] if REFERENCE else [str(ROOT / "target/debug/winter-hub")]
 OTHER = {"https://other.invalid": "unrelated"}
 PROJECT = {
     "project_id": "p",

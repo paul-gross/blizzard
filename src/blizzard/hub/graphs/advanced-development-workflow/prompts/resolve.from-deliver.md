@@ -22,5 +22,5 @@ accompanying forge response and links rather than the overall outcome.
 - `visit-refused`: If repo commits failed to converge, re-declare each surviving still-deliverable pointer; otherwise
   ask.
 
-Give `blizzard runner ask` the repo, cause and forge response. Include the answer in `resolve-report`; never mark an
+Give `winter runner ask` the repo, cause and forge response. Include the answer in `resolve-report`; never mark an
 outstanding question `resolved`.

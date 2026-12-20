@@ -5,7 +5,7 @@ change.
 
 ## Confirm the change
 
-Run `blizzard runner artifact list`. Confirm each worktree's branch tracks its newest `git_commit`'s branch at that sha;
+Run `winter runner artifact list`. Confirm each worktree's branch tracks its newest `git_commit`'s branch at that sha;
 restore any that does not (upstream via the environment's connect step) before reading or running anything. Never detach
 HEAD.
 
@@ -26,7 +26,7 @@ should-fix also carries `in-diff` when its anchor is a line or passage this chan
 
 ## A re-visit reviews the delta
 
-On a re-visit, read the newest findings with `blizzard runner artifact get review-findings --content` and take one pass
+On a re-visit, read the newest findings with `winter runner artifact get review-findings --content` and take one pass
 over the delta since the tip they recorded per repo. Where no tip was recorded or its commit cannot be fetched, the
 delta is the whole change. Confirm every prior finding fixed or refuted and accepted, re-reporting any that is not, and
 judge the delta sound, a repair's blast radius included; exercise only the end-to-end flows the delta reaches.
@@ -52,13 +52,13 @@ its finding like a fix and does not block `pass`.
 
 ## The `review-finding-delta` asset
 
-Submit `review-finding-delta` via `blizzard runner artifact create --name review-finding-delta`. Dispositions: `fixed`,
+Submit `review-finding-delta` via `winter runner artifact create --name review-finding-delta`. Dispositions: `fixed`,
 `refuted`, `deferred`. Example: `{"entries":[{"ref":"F1","disposition":"fixed"}]}`. Empty: `{"entries": []}`. Shape:
-`blizzard runner artifact get --scope system review/finding-format --content`.
+`winter runner artifact get --scope system review/finding-format --content`.
 
 ## Submit findings
 
-Submit before declaring done: `blizzard runner artifact create --name review-findings`, content on stdin — the tip you
+Submit before declaring done: `winter runner artifact create --name review-findings`, content on stdin — the tip you
 judged per repo (`<repo> <branch> <full-sha>`, the next round's diff base), this round's scope (whole change, or the
 delta and what it resolved), what you checked per axis and the path of each criteria document read for it, what passed,
 every finding with its severity and, on a should-fix, its tag. On `fail` the asset rides back to build, so make each

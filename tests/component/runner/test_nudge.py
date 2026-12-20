@@ -90,7 +90,7 @@ class _FakeHarnessFields(TypedDict, total=False):
 
 class _AttachingOnResumeHarness(FakeHarness):
     """A :class:`FakeHarness` whose ``resume_with_message`` attaches on the worker's
-    behalf, standing in for a worker that runs ``blizzard runner attach`` in response to
+    behalf, standing in for a worker that runs ``winter runner attach`` in response to
     the wake it was resumed with."""
 
     def __init__(
@@ -316,7 +316,7 @@ def test_unmet_produces_exit_resumes_instead_of_being_judged(tmp_path: Path) -> 
 
     _, _, resume_message = harness.resumed[0]
     assert "review-findings" in resume_message
-    assert "blizzard runner artifact create --name review-findings" in resume_message
+    assert "winter runner artifact create --name review-findings" in resume_message
     # The resume must carry the per-lease identity — a preamble with a re-minted token —
     # or the attach it elicits cannot authenticate.
     preamble, chunk_id = harness.resumed_identity[0]
@@ -493,7 +493,7 @@ def test_unmet_produces_resume_picks_up_a_git_commit_declared_on_the_next_exit(t
     assert len(harness.judged) == 1
     _, _, resume_message = harness.resumed[0]
     assert "commit" in resume_message and "git_commit" in resume_message
-    assert "blizzard runner artifact commit" in resume_message
+    assert "winter runner artifact commit" in resume_message
 
     _, submission = hub.completions[0]
     git_artifacts = [a for a in submission.artifacts if a.kind is ArtifactKind.GIT_COMMIT]

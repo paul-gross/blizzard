@@ -1,6 +1,7 @@
 {
   "commands": {
     "add": {
+      "deprecated": true,
       "help": "Add runner NAME to this registered host at its hub and in its store, running or stopped; neither `.env` nor the\nhost file is written.\n\nRefused, with nothing added, with no host token, a NAME another runner holds, a --workspace with no active record,\nor a host key that cannot seal.",
       "params": [
         {
@@ -64,13 +65,14 @@
         }
       ],
       "path": "runner add",
-      "short_help": "Add runner NAME to this registered host at its hub and in its store, running or stopped; neither `.env` nor the host file is written."
+      "short_help": "Add runner NAME to this registered host at its hub and in its store, running or stopped; neither `.env` nor the host file is written. (DEPRECATED: Use `winter runner add` while the runner host runs.)"
     },
     "analytics": {
       "commands": {
         "counts": {
           "commands": {
             "agent-types": {
+              "deprecated": true,
               "help": "Worker: occurrence counts by agent type over the window, as JSON.",
               "params": [
                 {
@@ -99,9 +101,10 @@
                 }
               ],
               "path": "runner analytics counts agent-types",
-              "short_help": "Worker: occurrence counts by agent type over the window, as JSON."
+              "short_help": "Worker: occurrence counts by agent type over the window, as JSON. (DEPRECATED: Use `winter runner analytics counts agent-types`.)"
             },
             "files": {
+              "deprecated": true,
               "help": "Worker: file-read occurrence counts over the window, as JSON.",
               "params": [
                 {
@@ -142,9 +145,10 @@
                 }
               ],
               "path": "runner analytics counts files",
-              "short_help": "Worker: file-read occurrence counts over the window, as JSON."
+              "short_help": "Worker: file-read occurrence counts over the window, as JSON. (DEPRECATED: Use `winter runner analytics counts files`.)"
             },
             "nodes": {
+              "deprecated": true,
               "help": "Worker: occurrence counts by node over the window, as JSON.",
               "params": [
                 {
@@ -185,9 +189,10 @@
                 }
               ],
               "path": "runner analytics counts nodes",
-              "short_help": "Worker: occurrence counts by node over the window, as JSON."
+              "short_help": "Worker: occurrence counts by node over the window, as JSON. (DEPRECATED: Use `winter runner analytics counts nodes`.)"
             },
             "skills": {
+              "deprecated": true,
               "help": "Worker: skill-invocation occurrence counts over the window, as JSON.",
               "params": [
                 {
@@ -216,7 +221,7 @@
                 }
               ],
               "path": "runner analytics counts skills",
-              "short_help": "Worker: skill-invocation occurrence counts over the window, as JSON."
+              "short_help": "Worker: skill-invocation occurrence counts over the window, as JSON. (DEPRECATED: Use `winter runner analytics counts skills`.)"
             }
           },
           "help": "Worker: read one of the usage-counts summaries.",
@@ -227,6 +232,7 @@
         "spend": {
           "commands": {
             "graphs": {
+              "deprecated": true,
               "help": "Worker: usage/cost rollups by graph over the window, as JSON.",
               "params": [
                 {
@@ -267,9 +273,10 @@
                 }
               ],
               "path": "runner analytics spend graphs",
-              "short_help": "Worker: usage/cost rollups by graph over the window, as JSON."
+              "short_help": "Worker: usage/cost rollups by graph over the window, as JSON. (DEPRECATED: Use `winter runner analytics spend graphs`.)"
             },
             "nodes": {
+              "deprecated": true,
               "help": "Worker: usage/cost rollups by node over the window, as JSON.",
               "params": [
                 {
@@ -310,7 +317,7 @@
                 }
               ],
               "path": "runner analytics spend nodes",
-              "short_help": "Worker: usage/cost rollups by node over the window, as JSON."
+              "short_help": "Worker: usage/cost rollups by node over the window, as JSON. (DEPRECATED: Use `winter runner analytics spend nodes`.)"
             }
           },
           "help": "Worker: read one of the spend summaries.",
@@ -331,6 +338,7 @@
       ],
       "commands": {
         "commit": {
+          "deprecated": true,
           "help": "Worker: durably declare a git-commit artifact for REPO. Carries the ``git_commit``\nkind only \u2014 an asset is declared through ``artifact create``. Node scope only. Echoes a\nconfirmation naming REPO, BRANCH, and the sha on success.",
           "params": [
             {
@@ -395,9 +403,10 @@
             }
           ],
           "path": "runner artifact commit",
-          "short_help": "Worker: durably declare a git-commit artifact for REPO."
+          "short_help": "Worker: durably declare a git-commit artifact for REPO. (DEPRECATED: Use `winter runner artifact commit`.)"
         },
         "create": {
+          "deprecated": true,
           "help": "Worker: durably submit an asset artifact for a ``produces:`` NAME (content on stdin), node\nscope only. A submission *stages* the content, published into the envelope only on completion\n\u2014 read it back with ``artifact staged``. Empty stdin is refused locally. Content the hub's\ncheck refuses \u2014 it fails the format the chunk's graph's delivery applies to NAME \u2014 is refused\nwith the delivery-time message and nothing stored. When the hub gives no usable verdict the\ncontent is stored unchecked. A recorded submission is a durable local save, never acceptance:\ndelivery still judges it. Any refusal exits non-zero rather than silently losing the\nsubmission.",
           "params": [
             {
@@ -426,9 +435,10 @@
             }
           ],
           "path": "runner artifact create",
-          "short_help": "Worker: durably submit an asset artifact for a ``produces:`` NAME (content on stdin), node scope only."
+          "short_help": "Worker: durably submit an asset artifact for a ``produces:`` NAME (content on stdin), node scope only. (DEPRECATED: Use `winter runner artifact create`.)"
         },
         "get": {
+          "deprecated": true,
           "help": "Worker: read one published artifact by NAME, passed literally, slashes included, from node,\ngraph, or system scope. Refused when NAME is unknown or resolves in more than one scope (naming\nthem), or when this node-step has only staged it (pointing at ``artifact staged``).\n``--content`` prints raw asset text, refused for a git-commit artifact, which carries none.",
           "params": [
             {
@@ -504,9 +514,10 @@
             }
           ],
           "path": "runner artifact get",
-          "short_help": "Worker: read one published artifact by NAME, passed literally, slashes included, from node, graph, or system scope."
+          "short_help": "Worker: read one published artifact by NAME, passed literally, slashes included, from node, graph, or system scope. (DEPRECATED: Use `winter runner artifact get`.)"
         },
         "list": {
+          "deprecated": true,
           "help": "Worker: list artifacts as kind-discriminated JSON \u2014 the newest entry of each node-scope series,\nthe graph mint's declarations, and blizzard's system artifacts. ``--scope`` narrows to one scope,\n``--all-epochs`` adds earlier entries, and ``--content`` includes the otherwise elided content.\nAlso includes this node-step's own staged submissions, marked ``\"staged\": true``; published\nentries carry ``\"staged\": false``.",
           "params": [
             {
@@ -547,9 +558,10 @@
             }
           ],
           "path": "runner artifact list",
-          "short_help": "Worker: list artifacts as kind-discriminated JSON \u2014 the newest entry of each node-scope series, the graph mint's declarations, and blizzard's system artifacts."
+          "short_help": "Worker: list artifacts as kind-discriminated JSON \u2014 the newest entry of each node-scope series, the graph mint's declarations, and blizzard's system artifacts. (DEPRECATED: Use `winter runner artifact list`.)"
         },
         "staged": {
+          "deprecated": true,
           "help": "Worker: list this node-step's own staged (not-yet-published) submissions, node scope only.\nA fresh ``artifact create`` shows up here immediately; ``--content`` gives the full text.",
           "params": [
             {
@@ -578,7 +590,7 @@
             }
           ],
           "path": "runner artifact staged",
-          "short_help": "Worker: list this node-step's own staged (not-yet-published) submissions, node scope only."
+          "short_help": "Worker: list this node-step's own staged (not-yet-published) submissions, node scope only. (DEPRECATED: Use `winter runner artifact staged`.)"
         }
       },
       "help": "Worker: read node-step, graph, and system artifacts; write this node-step's own.\nEvery verb acts on this worker's own chunk \u2014 none names another. ``--scope`` picks node\nscope, the graph mint's baked-in declarations, or blizzard's published system-artifact set.\n``create`` *stages* a submission, published on completion.",
@@ -587,6 +599,7 @@
       "short_help": "Worker: read node-step, graph, and system artifacts; write this node-step's own."
     },
     "ask": {
+      "deprecated": true,
       "help": "Worker: ask a question, then exit \u2014 the question is recorded before this returns, and its id printed.",
       "params": [
         {
@@ -614,9 +627,10 @@
         }
       ],
       "path": "runner ask",
-      "short_help": "Worker: ask a question, then exit \u2014 the question is recorded before this returns, and its id printed."
+      "short_help": "Worker: ask a question, then exit \u2014 the question is recorded before this returns, and its id printed. (DEPRECATED: Use `winter runner ask`.)"
     },
     "attach": {
+      "deprecated": true,
       "help": "Deprecated alias for ``blizzard runner artifact create``.\n\nKept working, hidden from ``--help``: it warns on stderr and delegates with identical behavior.",
       "params": [
         {
@@ -633,27 +647,30 @@
         }
       ],
       "path": "runner attach",
-      "short_help": "Deprecated alias for ``blizzard runner artifact create``."
+      "short_help": "Deprecated alias for ``blizzard runner artifact create``. (DEPRECATED: Use `winter runner artifact create`.)"
     },
     "chunk": {
       "commands": {
         "asks": {
+          "deprecated": true,
           "help": "Worker: read every question asked on this chunk, with its answer, as JSON \u2014 oldest-first,\nopen and answered alike, each row naming the asking node. A person's answer binds every later\nsession on the chunk: read this before asking again, and never contradict an answer.",
           "params": [],
           "path": "runner chunk asks",
-          "short_help": "Worker: read every question asked on this chunk, with its answer, as JSON \u2014 oldest-first, open and answered alike, each row naming the asking node."
+          "short_help": "Worker: read every question asked on this chunk, with its answer, as JSON \u2014 oldest-first, open and answered alike, each row naming the asking node. (DEPRECATED: Use `winter runner chunk asks`.)"
         },
         "history": {
+          "deprecated": true,
           "help": "Worker: read this chunk's own transition history as kind-discriminated JSON \u2014 the\nmerged, oldest-first timeline, one row per accepted transition, cross-graph migration, delivery\nbounce, gate resolution, hub requeue, or restart, each carrying its own ``kind``. The in-flight\nnode-step this call is part of is not there yet: a transition is recorded only once an attempt completes.",
           "params": [],
           "path": "runner chunk history",
-          "short_help": "Worker: read this chunk's own transition history as kind-discriminated JSON \u2014 the merged, oldest-first timeline, one row per accepted transition, cross-graph migration, delivery bounce, gate resolution, hub requeue, or restart, each carrying its own ``kind``."
+          "short_help": "Worker: read this chunk's own transition history as kind-discriminated JSON \u2014 the merged, oldest-first timeline, one row per accepted transition, cross-graph migration, delivery bounce, gate resolution, hub requeue, or restart, each carrying its own ``kind``. (DEPRECATED: Use `winter runner chunk history`.)"
         },
         "notes": {
+          "deprecated": true,
           "help": "Worker: read every note a person left on this chunk resolving a gate, requeueing it, or\nrestarting it, as JSON \u2014 oldest-first, each row carrying its ``kind`` and who left it. A\nperson's note binds every later session on the chunk as an answer does: never contradict one.",
           "params": [],
           "path": "runner chunk notes",
-          "short_help": "Worker: read every note a person left on this chunk resolving a gate, requeueing it, or restarting it, as JSON \u2014 oldest-first, each row carrying its ``kind`` and who left it."
+          "short_help": "Worker: read every note a person left on this chunk resolving a gate, requeueing it, or restarting it, as JSON \u2014 oldest-first, each row carrying its ``kind`` and who left it. (DEPRECATED: Use `winter runner chunk notes`.)"
         }
       },
       "help": "Worker: read facts about the chunk this node-step belongs to.",
@@ -662,6 +679,7 @@
       "short_help": "Worker: read facts about the chunk this node-step belongs to."
     },
     "clear-floor": {
+      "deprecated": true,
       "help": "Open a usage-limit floor now, before its reset: a subscription's with ``--subscription``, for every runner\nspending it, or with ``--runner`` the floor of a runner spending none. Exactly one of the two.\n\nA runner that spends a subscription refuses ``--runner``, naming the subscription to clear instead.",
       "params": [
         {
@@ -726,7 +744,7 @@
         }
       ],
       "path": "runner clear-floor",
-      "short_help": "Open a usage-limit floor now, before its reset: a subscription's with ``--subscription``, for every runner spending it, or with ``--runner`` the floor of a runner spending none."
+      "short_help": "Open a usage-limit floor now, before its reset: a subscription's with ``--subscription``, for every runner spending it, or with ``--runner`` the floor of a runner spending none. (DEPRECATED: Use `winter runner clear-floor`.)"
     },
     "external-usage": {
       "commands": {
@@ -773,6 +791,7 @@
       ],
       "commands": {
         "get": {
+          "deprecated": true,
           "help": "Worker: read one finding within the set this chunk's work items answer by FINDING_ID, as\nJSON \u2014 a key within the worker's own brief, the way ``artifact get NAME`` is a key\nwithin its own node-step.",
           "params": [
             {
@@ -788,13 +807,14 @@
             }
           ],
           "path": "runner finding get",
-          "short_help": "Worker: read one finding within the set this chunk's work items answer by FINDING_ID, as JSON \u2014 a key within the worker's own brief, the way ``artifact get NAME`` is a key within its own node-step."
+          "short_help": "Worker: read one finding within the set this chunk's work items answer by FINDING_ID, as JSON \u2014 a key within the worker's own brief, the way ``artifact get NAME`` is a key within its own node-step. (DEPRECATED: Use `winter runner finding get`.)"
         },
         "list": {
+          "deprecated": true,
           "help": "Worker: list the findings the accepted, minted garden proposals behind\nthis chunk's work items answer, as JSON.",
           "params": [],
           "path": "runner finding list",
-          "short_help": "Worker: list the findings the accepted, minted garden proposals behind this chunk's work items answer, as JSON."
+          "short_help": "Worker: list the findings the accepted, minted garden proposals behind this chunk's work items answer, as JSON. (DEPRECATED: Use `winter runner finding list`.)"
         }
       },
       "help": "Worker: read the findings the accepted, minted garden proposals behind\nthis chunk's work items answer.",
@@ -805,12 +825,14 @@
     "garden": {
       "commands": {
         "findings": {
+          "deprecated": true,
           "help": "Worker: list this run's finding bucket as JSON \u2014 the routine's findings in every scope.",
           "params": [],
           "path": "runner garden findings",
-          "short_help": "Worker: list this run's finding bucket as JSON \u2014 the routine's findings in every scope."
+          "short_help": "Worker: list this run's finding bucket as JSON \u2014 the routine's findings in every scope. (DEPRECATED: Use `winter runner garden findings`.)"
         },
         "proposals": {
+          "deprecated": true,
           "help": "Worker: list this run's own routine's garden proposals as JSON, filtered by\nSTATE \u2014 closed ones carry their closure and pass reason.",
           "params": [
             {
@@ -827,7 +849,7 @@
             }
           ],
           "path": "runner garden proposals",
-          "short_help": "Worker: list this run's own routine's garden proposals as JSON, filtered by STATE \u2014 closed ones carry their closure and pass reason."
+          "short_help": "Worker: list this run's own routine's garden proposals as JSON, filtered by STATE \u2014 closed ones carry their closure and pass reason. (DEPRECATED: Use `winter runner garden proposals`.)"
         }
       },
       "help": "Worker: read the findings and garden proposals of the routine this run belongs to \u2014 always\nthis run's own routine and scope, so no verb names either.",
@@ -875,10 +897,11 @@
       "short_help": "Operator: the harness-config bundle this runtime loads."
     },
     "heartbeat": {
+      "deprecated": true,
       "help": "Worker hook: report that this worker is still alive (identity from the environment).\n\nFails **soft**: a missing identity or an unreachable runner is reported to stderr and this still exits 0.",
       "params": [],
       "path": "runner heartbeat",
-      "short_help": "Worker hook: report that this worker is still alive (identity from the environment)."
+      "short_help": "Worker hook: report that this worker is still alive (identity from the environment). (DEPRECATED: Use `winter runner heartbeat`.)"
     },
     "host": {
       "help": "Run the blizzard host until stopped: each runner works its chunks, and its local API answers `runner` verbs.\n\nDIRECTORY (positional) and --dir are equivalent \u2014 pass one; giving both requires\nthey agree. Defaults to $BZ_RUNNER_DIR, then the cwd. A directory that has not graduated to a host is\nrefused, naming the graduation procedure.",
@@ -1307,6 +1330,7 @@
       "short_help": "OpenCode's admitted-version compatibility diagnostics, for either major version, the OpenCode 2 turn driver, and OpenCode 2 takeover."
     },
     "pause": {
+      "deprecated": true,
       "help": "Pause this runner: it starts no new workers until ``blizzard runner start``, and works with the hub\nunreachable. Running workers are left alone \u2014 this is not a drain \u2014 but while paused a stalled worker is not\nkilled and an exhausted retry budget does not escalate. Separate from a pause set at the hub; each is cleared\nwhere it was set.",
       "params": [
         {
@@ -1359,9 +1383,10 @@
         }
       ],
       "path": "runner pause",
-      "short_help": "Pause this runner: it starts no new workers until ``blizzard runner start``, and works with the hub unreachable."
+      "short_help": "Pause this runner: it starts no new workers until ``blizzard runner start``, and works with the hub unreachable. (DEPRECATED: Use `winter runner pause`.)"
     },
     "pm-items": {
+      "deprecated": true,
       "help": "Deprecated alias for ``blizzard runner work-items``.\n\nKept working, hidden from ``--help``: it warns on stderr and delegates with identical behavior.",
       "params": [
         {
@@ -1377,7 +1402,7 @@
         }
       ],
       "path": "runner pm-items",
-      "short_help": "Deprecated alias for ``blizzard runner work-items``."
+      "short_help": "Deprecated alias for ``blizzard runner work-items``. (DEPRECATED: Use `winter runner work-items`.)"
     },
     "prompt": {
       "aliases": [
@@ -1386,6 +1411,7 @@
       ],
       "commands": {
         "clear": {
+          "deprecated": true,
           "help": "Return the workspace's prompt, prompt_file and prompt_package to their defaults, so it carries no standing\nprompt. Through a running host, which takes it up at its next tick, or into a stopped host's store, taken up at\nits next start.",
           "params": [
             {
@@ -1426,7 +1452,7 @@
             }
           ],
           "path": "runner prompt clear",
-          "short_help": "Return the workspace's prompt, prompt_file and prompt_package to their defaults, so it carries no standing prompt."
+          "short_help": "Return the workspace's prompt, prompt_file and prompt_package to their defaults, so it carries no standing prompt. (DEPRECATED: Use `winter runner prompt clear` while the runner host runs.)"
         },
         "diff": {
           "help": "Diff this runtime's effective workspace prompt against packaged sample NAME.\n\nEffective means the prompt a new worker starts with: the one the workspace's record resolves to. Exits 1 when\nthey differ, so a deploy can check a forked copy for drift.",
@@ -1489,6 +1515,7 @@
           "short_help": "Print packaged sample NAME's prose to stdout."
         },
         "install": {
+          "deprecated": true,
           "help": "Copy packaged sample NAME into the runtime root and point the workspace's record at the copy, which\n`prompt diff` then checks for drift. A running host takes it up at its next tick, a stopped one at its next\nstart; a re-install over the copy the record already names takes effect the same way.",
           "params": [
             {
@@ -1540,7 +1567,7 @@
             }
           ],
           "path": "runner prompt install",
-          "short_help": "Copy packaged sample NAME into the runtime root and point the workspace's record at the copy, which `prompt diff` then checks for drift."
+          "short_help": "Copy packaged sample NAME into the runtime root and point the workspace's record at the copy, which `prompt diff` then checks for drift. (DEPRECATED: Use `winter runner prompt install` while the runner host runs.)"
         },
         "list": {
           "help": "List the workspace-prompt samples shipped in this wheel.",
@@ -1586,6 +1613,7 @@
       "short_help": "Operator: the packaged workspace-prompt samples, and which one this runtime uses."
     },
     "requeue": {
+      "deprecated": true,
       "help": "Hand a needs_human chunk back to this runner after a human has worked it: one more try at its current\nnode, with its retry budget carried over. The runner keeps its claim, so the chunk never returns to the\nhub's queue. Refused while a takeover of the chunk is open, when the chunk is not needs_human, or when\nthis runner holds no environment for it; repeating a pending requeue changes nothing.",
       "params": [
         {
@@ -1649,9 +1677,10 @@
         }
       ],
       "path": "runner requeue",
-      "short_help": "Hand a needs_human chunk back to this runner after a human has worked it: one more try at its current node, with its retry budget carried over."
+      "short_help": "Hand a needs_human chunk back to this runner after a human has worked it: one more try at its current node, with its retry budget carried over. (DEPRECATED: Use `winter runner requeue`.)"
     },
     "retire": {
+      "deprecated": true,
       "help": "Retire one of this registered host's runners at its hub, then record it retired in the host store. Retirement is\nfinal. Its identity, settings and history are kept. A running host is asked over its socket and drains the runner\nat its next tick; a stopped host's store is written directly. Neither `.env` nor the host file is written: a\n`[[runner]]` of a retired runner is no longer read, and the host warns of it until it is removed.\n\nRefused, with nothing retired, on a host holding no host token, or while the runner holds chunks unless --force\nreleases them.",
       "params": [
         {
@@ -1692,15 +1721,16 @@
         }
       ],
       "path": "runner retire",
-      "short_help": "Retire one of this registered host's runners at its hub, then record it retired in the host store."
+      "short_help": "Retire one of this registered host's runners at its hub, then record it retired in the host store. (DEPRECATED: Use `winter runner retire` while the runner host runs.)"
     },
     "scope": {
       "commands": {
         "list": {
+          "deprecated": true,
           "help": "Worker: list every scope (slug, description, retired) as JSON.",
           "params": [],
           "path": "runner scope list",
-          "short_help": "Worker: list every scope (slug, description, retired) as JSON."
+          "short_help": "Worker: list every scope (slug, description, retired) as JSON. (DEPRECATED: Use `winter runner scope list`.)"
         }
       },
       "help": "Worker: read the deployment's scope vocabulary.",
@@ -1709,6 +1739,7 @@
       "short_help": "Worker: read the deployment's scope vocabulary."
     },
     "selftest": {
+      "deprecated": true,
       "help": "Check CODING_HARNESS still works before an unattended period: runs it against a throwaway scratch repo\n\u2014 a spawn, a trivial edit and commit, a verdict, an automated resume, and the resume command \u2014 touching\nno chunk, environment, or hub. Prints each check and exits non-zero when any fails; refused for an\nunknown coding harness.",
       "params": [
         {
@@ -1760,13 +1791,14 @@
         }
       ],
       "path": "runner selftest",
-      "short_help": "Check CODING_HARNESS still works before an unattended period: runs it against a throwaway scratch repo \u2014 a spawn, a trivial edit and commit, a verdict, an automated resume, and the resume command \u2014 touching no chunk, environment, or hub."
+      "short_help": "Check CODING_HARNESS still works before an unattended period: runs it against a throwaway scratch repo \u2014 a spawn, a trivial edit and commit, a verdict, an automated resume, and the resume command \u2014 touching no chunk, environment, or hub. (DEPRECATED: Use `winter runner selftest`.)"
     },
     "session-end": {
+      "deprecated": true,
       "help": "Worker hook: record the session's exit (identity from the environment) \u2014 the worker's\n\"declared done\" signal.\n\nFails **soft**, like the heartbeat.",
       "params": [],
       "path": "runner session-end",
-      "short_help": "Worker hook: record the session's exit (identity from the environment) \u2014 the worker's \"declared done\" signal."
+      "short_help": "Worker hook: record the session's exit (identity from the environment) \u2014 the worker's \"declared done\" signal. (DEPRECATED: Use `winter runner session-end`.)"
     },
     "settings": {
       "aliases": [
@@ -1775,6 +1807,7 @@
       ],
       "commands": {
         "apply": {
+          "deprecated": true,
           "help": "Apply a host settings document FILE, shaped like blizzard-host.toml, to the host whole.",
           "params": [
             {
@@ -1826,9 +1859,10 @@
             }
           ],
           "path": "runner settings apply",
-          "short_help": "Apply a host settings document FILE, shaped like blizzard-host.toml, to the host whole."
+          "short_help": "Apply a host settings document FILE, shaped like blizzard-host.toml, to the host whole. (DEPRECATED: Use `winter runner settings apply`.)"
         },
         "changes": {
+          "deprecated": true,
           "help": "Read the settings change history.",
           "params": [
             {
@@ -1881,9 +1915,10 @@
             }
           ],
           "path": "runner settings changes",
-          "short_help": "Read the settings change history."
+          "short_help": "Read the settings change history. (DEPRECATED: Use `winter runner settings changes`.)"
         },
         "export": {
+          "deprecated": true,
           "help": "Print the host settings document, every entry not at its default, as TOML that applies back unchanged.",
           "params": [
             {
@@ -1912,9 +1947,10 @@
             }
           ],
           "path": "runner settings export",
-          "short_help": "Print the host settings document, every entry not at its default, as TOML that applies back unchanged."
+          "short_help": "Print the host settings document, every entry not at its default, as TOML that applies back unchanged. (DEPRECATED: Use `winter runner settings export`.)"
         },
         "get": {
+          "deprecated": true,
           "help": "Read the settings view, or one KEY.",
           "params": [
             {
@@ -1978,9 +2014,10 @@
             }
           ],
           "path": "runner settings get",
-          "short_help": "Read the settings view, or one KEY."
+          "short_help": "Read the settings view, or one KEY. (DEPRECATED: Use `winter runner settings get`.)"
         },
         "set": {
+          "deprecated": true,
           "help": "Set KEY to VALUE, a TOML literal (including inline tables and lists).",
           "params": [
             {
@@ -2055,9 +2092,10 @@
             }
           ],
           "path": "runner settings set",
-          "short_help": "Set KEY to VALUE, a TOML literal (including inline tables and lists)."
+          "short_help": "Set KEY to VALUE, a TOML literal (including inline tables and lists). (DEPRECATED: Use `winter runner settings set`.)"
         },
         "unset": {
+          "deprecated": true,
           "help": "Restore KEY to its default.",
           "params": [
             {
@@ -2121,7 +2159,7 @@
             }
           ],
           "path": "runner settings unset",
-          "short_help": "Restore KEY to its default."
+          "short_help": "Restore KEY to its default. (DEPRECATED: Use `winter runner settings unset`.)"
         }
       },
       "help": "Read and edit a runner's live settings, or the host's own with --host.",
@@ -2130,6 +2168,7 @@
       "short_help": "Read and edit a runner's live settings, or the host's own with --host."
     },
     "start": {
+      "deprecated": true,
       "help": "Clear the pause ``blizzard runner pause`` set: this runner starts new workers again.\n\nWorks with the hub unreachable. A runner also paused at the hub stays paused until\n``blizzard hub runner resume <runner_id>`` clears that one too.",
       "params": [
         {
@@ -2182,9 +2221,10 @@
         }
       ],
       "path": "runner start",
-      "short_help": "Clear the pause ``blizzard runner pause`` set: this runner starts new workers again."
+      "short_help": "Clear the pause ``blizzard runner pause`` set: this runner starts new workers again. (DEPRECATED: Use `winter runner start`.)"
     },
     "status": {
+      "deprecated": true,
       "help": "The machine-local view: capacities, held environments, open asks, escalations, open takeovers.\nEvery section is this runner's own local read, so the view renders fully with the\nhub unreachable; hub reachability is itself reported, not assumed.",
       "params": [
         {
@@ -2237,7 +2277,7 @@
         }
       ],
       "path": "runner status",
-      "short_help": "The machine-local view: capacities, held environments, open asks, escalations, open takeovers."
+      "short_help": "The machine-local view: capacities, held environments, open asks, escalations, open takeovers. (DEPRECATED: Use `winter runner status`.)"
     },
     "store": {
       "commands": {
@@ -2284,6 +2324,7 @@
       ],
       "commands": {
         "create": {
+          "deprecated": true,
           "help": "Create subscription SLUG from KEY=VALUE settings, each VALUE a TOML literal, named as its [[subscription]] table names them; judged as the host file is at boot.",
           "params": [
             {
@@ -2322,9 +2363,10 @@
             }
           ],
           "path": "runner subscription create",
-          "short_help": "Create subscription SLUG from KEY=VALUE settings, each VALUE a TOML literal, named as its [[subscription]] table names them; judged as the host file is at boot."
+          "short_help": "Create subscription SLUG from KEY=VALUE settings, each VALUE a TOML literal, named as its [[subscription]] table names them; judged as the host file is at boot. (DEPRECATED: Use `winter runner subscription create` while the runner host runs.)"
         },
         "edit": {
+          "deprecated": true,
           "help": "Set each KEY=VALUE of subscription SLUG, each VALUE a TOML literal, and return each --unset KEY to its default; every other setting stands. A retired record stays retired.",
           "params": [
             {
@@ -2375,9 +2417,10 @@
             }
           ],
           "path": "runner subscription edit",
-          "short_help": "Set each KEY=VALUE of subscription SLUG, each VALUE a TOML literal, and return each --unset KEY to its default; every other setting stands."
+          "short_help": "Set each KEY=VALUE of subscription SLUG, each VALUE a TOML literal, and return each --unset KEY to its default; every other setting stands. (DEPRECATED: Use `winter runner subscription edit` while the runner host runs.)"
         },
         "enable": {
+          "deprecated": true,
           "help": "Reverse the retirement of subscription SLUG. Of an enabled one, writes nothing.",
           "params": [
             {
@@ -2405,9 +2448,10 @@
             }
           ],
           "path": "runner subscription enable",
-          "short_help": "Reverse the retirement of subscription SLUG."
+          "short_help": "Reverse the retirement of subscription SLUG. (DEPRECATED: Use `winter runner subscription enable` while the runner host runs.)"
         },
         "get": {
+          "deprecated": true,
           "help": "Print subscription SLUG, retired or not.",
           "params": [
             {
@@ -2435,9 +2479,10 @@
             }
           ],
           "path": "runner subscription get",
-          "short_help": "Print subscription SLUG, retired or not."
+          "short_help": "Print subscription SLUG, retired or not. (DEPRECATED: Use `winter runner subscription get` while the runner host runs.)"
         },
         "list": {
+          "deprecated": true,
           "help": "List this host's subscriptions; --retired lists the retired ones too.",
           "params": [
             {
@@ -2466,9 +2511,10 @@
             }
           ],
           "path": "runner subscription list",
-          "short_help": "List this host's subscriptions; --retired lists the retired ones too."
+          "short_help": "List this host's subscriptions; --retired lists the retired ones too. (DEPRECATED: Use `winter runner subscription list` while the runner host runs.)"
         },
         "retire": {
+          "deprecated": true,
           "help": "Retire subscription SLUG, keeping its record and history; the host stops serving it. Of a retired one, writes nothing.",
           "params": [
             {
@@ -2496,7 +2542,7 @@
             }
           ],
           "path": "runner subscription retire",
-          "short_help": "Retire subscription SLUG, keeping its record and history; the host stops serving it."
+          "short_help": "Retire subscription SLUG, keeping its record and history; the host stops serving it. (DEPRECATED: Use `winter runner subscription retire` while the runner host runs.)"
         }
       },
       "help": "Create, read, edit, retire and enable this host's subscriptions.",
@@ -2505,6 +2551,7 @@
       "short_help": "Create, read, edit, retire and enable this host's subscriptions."
     },
     "takeover": {
+      "deprecated": true,
       "help": "Take over a chunk this runner holds: resume its session interactively in this terminal. The runner\nleaves the chunk alone until the session exits, and an interrupted session still ends the takeover.\nRefused when this runner holds no environment for the chunk, a takeover is already open, there is no\nsession to resume, a worker is running (unless ``--force``), or its result is still waiting to reach\nthe hub.",
       "params": [
         {
@@ -2580,9 +2627,10 @@
         }
       ],
       "path": "runner takeover",
-      "short_help": "Take over a chunk this runner holds: resume its session interactively in this terminal."
+      "short_help": "Take over a chunk this runner holds: resume its session interactively in this terminal. (DEPRECATED: Use `winter runner takeover`.)"
     },
     "tick": {
+      "deprecated": true,
       "help": "Run one pass of the host's runner against the live hub and workspace, then exit.\n\nWhile a host serves the directory, the pass is stepped on that host over its socket, by the runner --runner\nnames or the host's only one; --host steps the host-wide pass instead. Exits 0 only when the pass completed.\nWith no host serving, the pass runs here: refused on a store revision mismatch, like ``host``, while another\nprocess holds the directory, or while any of the host's runners is halted.",
       "params": [
         {
@@ -2623,11 +2671,12 @@
         }
       ],
       "path": "runner tick",
-      "short_help": "Run one pass of the host's runner against the live hub and workspace, then exit."
+      "short_help": "Run one pass of the host's runner against the live hub and workspace, then exit. (DEPRECATED: Use `winter runner tick` while the runner host runs.)"
     },
     "token": {
       "commands": {
         "set": {
+          "deprecated": true,
           "help": "Seal the runner's hub token, read from stdin \u2014 never an argument \u2014 in the host store.\n\nOn a running host the runner takes it up within its next check cycle, and a runner its hub refused as retired is\nrefused; on a stopped host it takes effect at the next start. Trailing CR/LF is stripped; an empty value is\nrefused. DIRECTORY (positional) and --dir are equivalent \u2014 pass one. The token is never printed.",
           "params": [
             {
@@ -2667,7 +2716,7 @@
             }
           ],
           "path": "runner token set",
-          "short_help": "Seal the runner's hub token, read from stdin \u2014 never an argument \u2014 in the host store."
+          "short_help": "Seal the runner's hub token, read from stdin \u2014 never an argument \u2014 in the host store. (DEPRECATED: Use `winter runner token set` while the runner host runs.)"
         }
       },
       "help": "Replace a runner's hub token, sealed in the host store.",
@@ -2678,6 +2727,7 @@
     "traces": {
       "commands": {
         "replay": {
+          "deprecated": true,
           "help": "Export again the spans of every node-step run that ended in [since, until), under their original span\nids, so a span the trace backend already holds is not duplicated; ongoing export is unaffected. A range\nover replay_max_window is sent in windows; a failure names the --since to resume from.",
           "params": [
             {
@@ -2766,9 +2816,10 @@
             }
           ],
           "path": "runner traces replay",
-          "short_help": "Export again the spans of every node-step run that ended in [since, until), under their original span ids, so a span the trace backend already holds is not duplicated; ongoing export is unaffected."
+          "short_help": "Export again the spans of every node-step run that ended in [since, until), under their original span ids, so a span the trace backend already holds is not duplicated; ongoing export is unaffected. (DEPRECATED: Use `winter runner traces replay`.)"
         },
         "status": {
+          "deprecated": true,
           "help": "Whether tracing is on, the endpoint's origin, the cursor and its lag, the last export, and the\nlast error. A credential in the endpoint is never shown.",
           "params": [
             {
@@ -2821,7 +2872,7 @@
             }
           ],
           "path": "runner traces status",
-          "short_help": "Whether tracing is on, the endpoint's origin, the cursor and its lag, the last export, and the last error."
+          "short_help": "Whether tracing is on, the endpoint's origin, the cursor and its lag, the last export, and the last error. (DEPRECATED: Use `winter runner traces status`.)"
         }
       },
       "help": "Operator verbs over the runner's lease-trace export.",
@@ -2891,6 +2942,7 @@
           "short_help": "Import the transcripts of sessions this runner ran before it shipped transcripts, best-effort."
         },
         "get": {
+          "deprecated": true,
           "help": "Show SEGMENT_ID of CHUNK_ID as this runner holds it, turn by turn: each turn's time and kind, a tool turn's\nname, input and output, a subagent's turns indented under the call that spawned it.\n\nReads the running runner, so the host must be up. Refused when the harness that recorded the segment is not\ninstalled here.",
           "params": [
             {
@@ -2965,9 +3017,10 @@
             }
           ],
           "path": "runner transcript get",
-          "short_help": "Show SEGMENT_ID of CHUNK_ID as this runner holds it, turn by turn: each turn's time and kind, a tool turn's name, input and output, a subagent's turns indented under the call that spawned it."
+          "short_help": "Show SEGMENT_ID of CHUNK_ID as this runner holds it, turn by turn: each turn's time and kind, a tool turn's name, input and output, a subagent's turns indented under the call that spawned it. (DEPRECATED: Use `winter runner transcript get`.)"
         },
         "list": {
+          "deprecated": true,
           "help": "List the transcript segments this runner holds for CHUNK_ID \u2014 id, node, epoch, turn range, whether it is\nclosed or cut short, and size.\n\nReads the running runner, so the host must be up. A chunk this runner never ran lists none. Pass a segment id to\n`transcript get` to read it.",
           "params": [
             {
@@ -3031,7 +3084,7 @@
             }
           ],
           "path": "runner transcript list",
-          "short_help": "List the transcript segments this runner holds for CHUNK_ID \u2014 id, node, epoch, turn range, whether it is closed or cut short, and size."
+          "short_help": "List the transcript segments this runner holds for CHUNK_ID \u2014 id, node, epoch, turn range, whether it is closed or cut short, and size. (DEPRECATED: Use `winter runner transcript list`.)"
         },
         "reship": {
           "help": "Re-read SEGMENT_ID's session and ship it again under a new segment id.\n\nFor a segment the hub holds in a form this runner has outgrown \u2014 most often one an older,\nsmaller per-record cap shrank. The hub never overwrites an accepted record, so superseding\none means a second segment: BOTH then show on the board. Same operating rules as `backfill`.",
@@ -3082,6 +3135,7 @@
       "short_help": "Operator: read this runner's recorded transcripts, and maintain its own transcript lane."
     },
     "work-items": {
+      "deprecated": true,
       "help": "Worker: read a chunk's work items from its tracker, printed as JSON, one entry per pointer.",
       "params": [
         {
@@ -3097,7 +3151,7 @@
         }
       ],
       "path": "runner work-items",
-      "short_help": "Worker: read a chunk's work items from its tracker, printed as JSON, one entry per pointer."
+      "short_help": "Worker: read a chunk's work items from its tracker, printed as JSON, one entry per pointer. (DEPRECATED: Use `winter runner work-items`.)"
     },
     "workspace": {
       "aliases": [
@@ -3106,6 +3160,7 @@
       ],
       "commands": {
         "create": {
+          "deprecated": true,
           "help": "Create workspace ID from KEY=VALUE settings, each VALUE a TOML literal, named as its [[workspace]] table names them; judged as the host file is at boot.",
           "params": [
             {
@@ -3144,9 +3199,10 @@
             }
           ],
           "path": "runner workspace create",
-          "short_help": "Create workspace ID from KEY=VALUE settings, each VALUE a TOML literal, named as its [[workspace]] table names them; judged as the host file is at boot."
+          "short_help": "Create workspace ID from KEY=VALUE settings, each VALUE a TOML literal, named as its [[workspace]] table names them; judged as the host file is at boot. (DEPRECATED: Use `winter runner workspace create` while the runner host runs.)"
         },
         "edit": {
+          "deprecated": true,
           "help": "Set each KEY=VALUE of workspace ID, each VALUE a TOML literal, and return each --unset KEY to its default; every other setting stands. A retired record stays retired.",
           "params": [
             {
@@ -3197,9 +3253,10 @@
             }
           ],
           "path": "runner workspace edit",
-          "short_help": "Set each KEY=VALUE of workspace ID, each VALUE a TOML literal, and return each --unset KEY to its default; every other setting stands."
+          "short_help": "Set each KEY=VALUE of workspace ID, each VALUE a TOML literal, and return each --unset KEY to its default; every other setting stands. (DEPRECATED: Use `winter runner workspace edit` while the runner host runs.)"
         },
         "enable": {
+          "deprecated": true,
           "help": "Reverse the retirement of workspace ID. Of an enabled one, writes nothing.",
           "params": [
             {
@@ -3227,9 +3284,10 @@
             }
           ],
           "path": "runner workspace enable",
-          "short_help": "Reverse the retirement of workspace ID."
+          "short_help": "Reverse the retirement of workspace ID. (DEPRECATED: Use `winter runner workspace enable` while the runner host runs.)"
         },
         "get": {
+          "deprecated": true,
           "help": "Print workspace ID, retired or not.",
           "params": [
             {
@@ -3257,9 +3315,10 @@
             }
           ],
           "path": "runner workspace get",
-          "short_help": "Print workspace ID, retired or not."
+          "short_help": "Print workspace ID, retired or not. (DEPRECATED: Use `winter runner workspace get` while the runner host runs.)"
         },
         "list": {
+          "deprecated": true,
           "help": "List this host's workspaces; --retired lists the retired ones too.",
           "params": [
             {
@@ -3288,9 +3347,10 @@
             }
           ],
           "path": "runner workspace list",
-          "short_help": "List this host's workspaces; --retired lists the retired ones too."
+          "short_help": "List this host's workspaces; --retired lists the retired ones too. (DEPRECATED: Use `winter runner workspace list` while the runner host runs.)"
         },
         "retire": {
+          "deprecated": true,
           "help": "Retire workspace ID, keeping its record and history; the host stops serving it. Of a retired one, writes nothing.",
           "params": [
             {
@@ -3318,7 +3378,7 @@
             }
           ],
           "path": "runner workspace retire",
-          "short_help": "Retire workspace ID, keeping its record and history; the host stops serving it."
+          "short_help": "Retire workspace ID, keeping its record and history; the host stops serving it. (DEPRECATED: Use `winter runner workspace retire` while the runner host runs.)"
         }
       },
       "help": "Create, read, edit, retire and enable this host's workspaces.",

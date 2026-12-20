@@ -319,6 +319,8 @@ jobs:
         run: cd blizzard && uv sync
       - name: provision blizzard-mock (mock fleet + fixture + mock-claude-code)
         run: cd blizzard-mock && uv sync
+      - name: build the winter client the sweep's workers run
+        run: cd blizzard && cargo build --locked --bin winter-runner
       - name: kill-9 sweep (CI profile) — arm each subset crash point, SIGKILL, assert recovery
         # `mise run crash-sweep-ci` == the FULL sweep gated to the representative CI subset:
         # `BLIZZARD_CRASH_SWEEP=1 BLIZZARD_CRASH_SWEEP_CI=1 uv run pytest -n auto -m crash_sweep`.

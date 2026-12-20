@@ -76,7 +76,7 @@ def test_asset_producing_node_prompt_names_the_artifact_create_cli(graph_name: s
     needle = f"artifact create --name {name}"
     assert needle in text, (
         f"{graph_name}: node {node.name!r} declares produces {name!r} but its prompt text "
-        f"does not instruct `blizzard runner {needle}` (content on stdin). "
+        f"does not instruct `winter runner {needle}` (content on stdin). "
         f"An asset-producing node's prompt must tell the worker to declare the asset, "
         f"not write it as prose or a file."
     )
@@ -94,7 +94,7 @@ def test_git_commit_producing_node_prompt_names_the_artifact_commit_cli(
     text = _node_prompt_text(node)
     assert "artifact commit" in text, (
         f"{graph_name}: node {node.name!r} declares a git_commit produces entry {name!r} but its "
-        f"prompt text does not instruct `blizzard runner artifact commit` — the worker must push "
+        f"prompt text does not instruct `winter runner artifact commit` — the worker must push "
         f"its branch AND declare it; the runner only verifies, it never infers or pushes."
     )
 
@@ -104,12 +104,12 @@ def test_git_commit_producing_node_prompt_names_the_artifact_commit_cli(
     [pytest.param(g, doc, id=g) for g, doc in _packaged_graphs()],
 )
 def test_no_packaged_prompt_names_the_deprecated_attach_alias(graph_name: str, doc: GraphDoc) -> None:
-    """No packaged node prompt names the DEPRECATED ``blizzard runner attach`` alias
+    """No packaged node prompt names the DEPRECATED ``winter runner attach`` alias
      — a prompt reverting to it still works today, so nothing else would
     catch the regression."""
     for node in doc.nodes:
         text = _node_prompt_text(node)
         assert "runner attach" not in text, (
             f"{graph_name}: node {node.name!r}'s prompt names the deprecated "
-            f"`blizzard runner attach` alias — use `artifact create` or `artifact commit`."
+            f"`winter runner attach` alias — use `artifact create` or `artifact commit`."
         )

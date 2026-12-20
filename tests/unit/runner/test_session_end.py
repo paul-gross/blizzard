@@ -1,4 +1,4 @@
-"""The worker session-end path — local-API endpoint + ``blizzard runner session-end`` verb.
+"""The worker session-end path — local-API endpoint + ``winter runner session-end`` verb.
 
 Component exercises the endpoint over a real store (TestClient); unit exercises the
 verb's identity handling and soft-fail. A third block asserts the settings document
@@ -103,4 +103,4 @@ def test_worker_settings_wires_the_session_end_hook() -> None:
     """The settings file the adapter passes to ``claude -p`` fires the session-end verb on exit."""
     hooks = WorkerSettings.of().document["hooks"]
     commands = [h["command"] for entry in hooks["SessionEnd"] for h in entry["hooks"]]
-    assert commands == [SESSION_END_HOOK_COMMAND] == ["blizzard runner session-end"]
+    assert commands == [SESSION_END_HOOK_COMMAND] == ["winter runner session-end"]

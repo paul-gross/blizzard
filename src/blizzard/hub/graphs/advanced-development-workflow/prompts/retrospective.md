@@ -5,8 +5,8 @@ them, reflect, and fold the findings docket.
 
 ## Start from what is actually there
 
-Read `blizzard runner chunk history` for the chunk's transitions and bounces, then its asset trail: each node's
-`retrospective` diary (`blizzard runner artifact get retrospective --node <node> --content` — `--node` keeps the read to
+Read `winter runner chunk history` for the chunk's transitions and bounces, then its asset trail: each node's
+`retrospective` diary (`winter runner artifact get retrospective --node <node> --content` — `--node` keeps the read to
 one node: without it, the read returns whichever node's `retrospective` is newest, and some nodes produce one), the
 `reviewed-plan`, the plan-review and review findings, the verification report, and the pre-release summary.
 
@@ -24,8 +24,8 @@ out of the fold; when a chunk had one, name it in the fold table. For each id:
 
 ## Submit
 
-Submit this node's `retrospective` asset before you declare done —
-`blizzard runner artifact create --name retrospective`, content on stdin:
+Submit this node's `retrospective` asset before you declare done — `winter runner artifact create --name retrospective`,
+content on stdin:
 
 - **What Went Well**
 - **What Didn't Go Well**

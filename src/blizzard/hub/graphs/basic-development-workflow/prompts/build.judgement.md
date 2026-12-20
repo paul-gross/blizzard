@@ -7,7 +7,7 @@ Coverage is checked per attempt under a fresh lease, so a declaration does not c
 declared tip does not satisfy this one. Where this attempt has not yet declared every repo the chunk touches, declare
 them before you record a verdict.
 
-| Outcome | Record it when                                                                                                                                  |
-| ------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pass`  | The change implements the work item's intent, and every touched repo is committed, pushed, and declared with `blizzard runner artifact commit`. |
-| `fail`  | Any of those conditions does not hold.                                                                                                          |
+| Outcome | Record it when                                                                                                                                |
+| ------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pass`  | The change implements the work item's intent, and every touched repo is committed, pushed, and declared with `winter runner artifact commit`. |
+| `fail`  | Any of those conditions does not hold.                                                                                                        |

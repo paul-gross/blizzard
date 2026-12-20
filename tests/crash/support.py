@@ -59,6 +59,8 @@ REPO = f"{OWNER}/{REPO_NAME}"
 
 # A brisk tick so a scenario converges in seconds, not the daemon's 30s production cadence.
 TICK_SECONDS = 0.3
+#: The directory of the `winter` a worker runs, over the client this tree builds.
+WORKER_BIN = Path(__file__).resolve().parents[1] / "support" / "worker-bin"
 
 
 def default_work_sources(forge: str) -> tuple[RecordBody, ...]:
@@ -862,6 +864,7 @@ def start_runner(
         load_runner_config(runner_dir).hub_url,
         {ENV_HARNESS_FENCE: "1", "XDG_DATA_HOME": str(runner_dir / "xdg-data"), **(extra_env or {})},
     )
+    env["PATH"] = f"{WORKER_BIN}{os.pathsep}{env.get('PATH', os.defpath)}"
     _apply_crash_env(env, crash_point)
     listening = runner_dir / LISTENING_FILE
     return spawn_daemon(

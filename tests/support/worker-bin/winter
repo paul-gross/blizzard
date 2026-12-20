@@ -1,0 +1,8 @@
+#!/bin/sh
+# The `winter` a test's worker finds on PATH: this tree's own client, run directly. The launcher would choose a
+# version from any `.winterrc` above the worker's directory, the developer's own included.
+role=${1:?expected a role}
+shift
+client=$(cd "$(dirname "$0")/../../.." && pwd)/target/debug/winter-$role
+[ -x "$client" ] || { echo "winter: $client is not built; run cargo build --locked --bin winter-$role" >&2; exit 127; }
+WINTER_INVOKED_AS="winter $role" exec "$client" "$@"

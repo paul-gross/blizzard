@@ -217,7 +217,7 @@ def test_required_artifacts_table_renders_name_and_kind_and_is_harness_inert() -
     assert "artifact create --name review-findings" in table
     assert "(asset)" in table
     assert "artifact commit --repo <repo> --branch <branch> --commit <sha>" in table
-    assert "--forge defaults to this repo's own `origin`" in table
+    assert "--forge" not in table
     assert "(git_commit)" in table
 
 

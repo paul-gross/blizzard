@@ -75,6 +75,40 @@ def test_live_tree_matches_the_committed_surface_contract(name: str, root: click
     )
 
 
+def _leaves(node: dict[str, Any]) -> dict[str, bool]:
+    if "commands" not in node:
+        return {node["path"].split(" ", 1)[1]: bool(node.get("deprecated"))}
+    return {path: mark for child in node["commands"].values() for path, mark in _leaves(child).items()}
+
+
+@pytest.mark.parametrize("name,root", ROOTS, ids=[name for name, _ in ROOTS])
+def test_exactly_the_commands_winter_implements_are_deprecated(name: str, root: click.Group) -> None:
+    """The parity ledger says which commands the native client carries; each is deprecated here and no local one is."""
+    ledger = json.loads((repo_root() / "tests" / "fleet-cli" / f"{name}.json").read_text())
+    assert _leaves(build(name, root)) == {path: row["state"] == "implemented" for path, row in ledger.items()}
+
+
+def _replacements(group: click.Group, ctx: click.Context) -> list[str]:
+    found: list[str] = []
+    for name in group.list_commands(ctx):
+        command = group.get_command(ctx, name)
+        assert command is not None
+        if isinstance(command, click.Group):
+            found += _replacements(command, ctx)
+        elif isinstance(command.deprecated, str):
+            found.append(command.deprecated.split("`")[1])
+    return found
+
+
+@pytest.mark.parametrize("name,root", ROOTS, ids=[name for name, _ in ROOTS])
+def test_every_notice_names_a_current_winter_command(name: str, root: click.Group) -> None:
+    """An old alias names the command that took its place, never another alias."""
+    ledger = json.loads((repo_root() / "tests" / "fleet-cli" / f"{name}.json").read_text())
+    current = {f"winter {name} {p}" for p, row in ledger.items() if row["state"] == "implemented" and not row["hidden"]}
+    named = set(_replacements(root, click.Context(root)))
+    assert named and named <= current, named - current
+
+
 def test_every_root_is_scanned() -> None:
     """A renamed or dropped root would otherwise reduce this guard to a green no-op."""
     assert {name for name, _ in ROOTS} == {"hub", "runner"}

@@ -10,7 +10,7 @@ Before any reattachment, rewrite or declaration, verify each environment’s new
 remote tip and chunk ownership, including any tip just pushed by this step. If the declared branch, expected SHA or
 ownership of the work is uncertain, stop and ask; do not adopt or overwrite foreign work. Regardless of checkout state,
 use the environment connect step to reconnect each work-bearing repo at that declaration. Its upstream, not necessarily
-its local name, must match the declared origin branch from `blizzard runner artifact get branch --node triage --content`
+its local name, must match the declared origin branch from `winter runner artifact get branch --node triage --content`
 (fall back to build’s declared branch).
 
 ## Consolidate and check
@@ -54,10 +54,10 @@ git push --force-with-lease=refs/heads/<branch>:<expected-remote-sha> origin HEA
 
 If the lease fails, fetch and reassess ownership and state; never force. Re-declare only the surviving still-deliverable
 pointer per repo after multi-environment consolidation, including no-op rebases and no-code reconciliations:
-`blizzard runner artifact commit --repo <repo> --branch <branch> --commit <sha>`. Add `--env <id>` for multi-environment
+`winter runner artifact commit --repo <repo> --branch <branch> --commit <sha>`. Add `--env <id>` for multi-environment
 chunks. For a no-op use the verified prior SHA, never a live foreign tip. Use the environment manifest repo name and
 full SHA.
 
-Before done, pipe a per-repo account to `blizzard runner artifact create --name pre-release-summary`. Include the rebase
+Before done, pipe a per-repo account to `winter runner artifact create --name pre-release-summary`. Include the rebase
 outcome, each conflict and resolution, and the read-back result. Distinguish no conflicts worth naming, mechanical
 resolutions only, and resolutions that made semantic choices.

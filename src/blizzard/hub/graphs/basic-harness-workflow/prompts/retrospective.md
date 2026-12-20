@@ -3,12 +3,12 @@
 You work this prompt at a chunk's `retrospective` node-step, which closes the chunk. Your input is the chunk's own
 workflow and artifacts only: read them, then write the closing reflection.
 
-Read the chunk's own record first — `blizzard runner chunk history` for its transitions and bounces, then its asset
-trail: the work item(s) the chunk wraps, the review findings, and `pre-release`'s own diary —
-`blizzard runner artifact get retrospective --node pre-release --content` (`--node` keeps the read to `pre-release`:
+Read the chunk's own record first — `winter runner chunk history` for its transitions and bounces, then its asset trail:
+the work item(s) the chunk wraps, the review findings, and `pre-release`'s own diary —
+`winter runner artifact get retrospective --node pre-release --content` (`--node` keeps the read to `pre-release`:
 without it, the read returns whichever node's `retrospective` is newest) and
-`blizzard runner artifact get pre-release-summary --content`, the only session-local record of the integration leg,
-since that lineage never saw `build` or `iterate`.
+`winter runner artifact get pre-release-summary --content`, the only session-local record of the integration leg, since
+that lineage never saw `build` or `iterate`.
 
 ## Write the retrospective
 
@@ -26,5 +26,5 @@ delivered code.
 
 ## Close the node
 
-You MUST run `blizzard runner artifact create --name retrospective` with the retrospective on stdin; the submission is
+You MUST run `winter runner artifact create --name retrospective` with the retrospective on stdin; the submission is
 mandatory and is what closes the node.

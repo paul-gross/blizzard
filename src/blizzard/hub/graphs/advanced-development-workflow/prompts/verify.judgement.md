@@ -8,5 +8,5 @@ re-ran, under the scoping decision the new report records. A waiver does not mak
 identify the waiver and preserve the actual result. Select `fail` on any unwaived failure, including a new or unrelated
 acceptance failure — your report rides back into the build node, which repairs it.
 
-Alongside your verdict, submit this node's retrospective: run `blizzard runner artifact create --name retrospective`
-with a few honest lines on stdin — what went well, what didn't, and what the next node or run should know.
+Alongside your verdict, submit this node's retrospective: run `winter runner artifact create --name retrospective` with
+a few honest lines on stdin — what went well, what didn't, and what the next node or run should know.

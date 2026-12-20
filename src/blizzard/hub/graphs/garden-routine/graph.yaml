@@ -30,7 +30,7 @@ sessions:
 # The wire formats a run's artifacts must conform to are NOT declared here: the hub
 # validates against a shape that ships with its validator, so baking a copy into this
 # mint would make the graph a second owner of a fact it only obeys. They are read at
-# runtime from system scope instead — `blizzard runner artifact get --scope system
+# runtime from system scope instead — `winter runner artifact get --scope system
 # garden/finding-format` — the published system-artifact set beside node and graph
 # scope.
 #

@@ -36,7 +36,7 @@ def check(
 ) -> None:
     programs: list[list[Path | str]] = [[ROOT / "target/debug/winter-hub"]]
     if reference and "--reference" in sys.argv:
-        programs.append([ROOT / ".venv/bin/blizzard", "hub"])
+        programs.append([ROOT / "tests/fleet-cli/reference", "hub"])
     requests: list[tuple[str, str, object, str | None, str | None]] = []
     revisions: list[str | None] = []
     for program in programs:

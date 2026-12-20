@@ -52,6 +52,25 @@ _COMMANDS = {
 }
 
 
+#: The commands that act on this machine's own runner runtime; `winter runner` has no counterpart. A lazy
+#: subcommand (``transcript reship``, every ``opencode`` one) is local too, and is never marked.
+_LOCAL = frozenset(
+    {
+        "init",
+        "migrate",
+        "host",
+        "ingest",
+        "store reset",
+        "external-usage probe",
+        "harness status",
+        "prompt list",
+        "prompt get",
+        "prompt diff",
+        "prompt status",
+    }
+)
+
+
 class _RunnerGroup(OperatorGroup):
     """The root of a runner command: it owns the process's :class:`WorkerSession` for the command's run."""
 
@@ -59,7 +78,26 @@ class _RunnerGroup(OperatorGroup):
         return WorkerSession.begin(ctx, CliCollaborators.of(ctx)).run(lambda: super(_RunnerGroup, self).invoke(ctx))
 
 
-@click.group(cls=_RunnerGroup, lazy=_COMMANDS, trace_root="runner", invoke_without_command=True)
+#: The live commands that also write a stopped host's store, which `winter runner` cannot reach.
+_STOPPED = frozenset(
+    {"add", "retire", "tick", "token set", "prompt install", "prompt clear"}
+    | {
+        f"{record} {verb}"
+        for record in ("workspace", "subscription")
+        for verb in ("list", "get", "create", "edit", "retire", "enable")
+    }
+)
+
+
+@click.group(
+    cls=_RunnerGroup,
+    lazy=_COMMANDS,
+    trace_root="runner",
+    local=_LOCAL,
+    stopped=_STOPPED,
+    renamed={"attach": "artifact create", "pm-items": "work-items"},
+    invoke_without_command=True,
+)
 @click.pass_context
 def runner(ctx: click.Context) -> None:
     """Talk to — or become — the blizzard runner."""

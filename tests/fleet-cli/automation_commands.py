@@ -13,7 +13,7 @@ from typing import Any, NamedTuple
 
 ROOT = Path(__file__).resolve().parents[2]
 HUB = [str(ROOT / "target/debug/winter-hub")]
-REFERENCE = [str(ROOT / ".venv/bin/blizzard"), "hub"]
+REFERENCE = [str(ROOT / "tests/fleet-cli/reference"), "hub"]
 
 
 class Call(NamedTuple):

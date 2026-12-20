@@ -21,5 +21,5 @@ verification before delivering again.
 Select `broken` when the PR never went clean because CI exposed a defect — in the change itself, or a flaky test or
 harness the re-run cleared; your `resolve-report` findings ride back into the build node.
 
-Alongside your verdict, submit this node's retrospective: run `blizzard runner artifact create --name retrospective`
-with a few honest lines on stdin — what went well, what didn't, and what the next node or run should know.
+Alongside your verdict, submit this node's retrospective: run `winter runner artifact create --name retrospective` with
+a few honest lines on stdin — what went well, what didn't, and what the next node or run should know.

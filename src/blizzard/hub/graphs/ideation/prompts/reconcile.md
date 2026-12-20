@@ -3,10 +3,9 @@
 You are joining this run cold, on purpose: the session that swept the target has spent a while convincing itself its
 candidates are real, and your job needs someone who has not.
 
-You have two inputs: the `survey` asset from this run — read it with `blizzard runner artifact get survey --content` —
-and this routine's whole proposal history, every state, fetched flagless with
-`blizzard runner garden proposals --state all`; the hub derives this run's routine and scope from the chunk itself. Read
-both before you write anything.
+You have two inputs: the `survey` asset from this run — read it with `winter runner artifact get survey --content` — and
+this routine's whole proposal history, every state, fetched flagless with `winter runner garden proposals --state all`;
+the hub derives this run's routine and scope from the chunk itself. Read both before you write anything.
 
 ## What you are deciding
 
@@ -38,5 +37,5 @@ ideas already declined.
 
 A shortlist entry carries the survey candidate's own `ref`, `class`, `locus`, and `summary` unchanged, plus — only when
 it survives against a passed proposal whose reason no longer holds — `revives` (the earlier proposal's id) and `changed`
-(what makes the old reason stop holding). Publish with `blizzard runner artifact create --name shortlist` (content on
+(what makes the old reason stop holding). Publish with `winter runner artifact create --name shortlist` (content on
 stdin, a JSON list). An empty list is itself a statement: every candidate this run saw is already answered.

@@ -34,7 +34,9 @@
 4. Install the units by copying [packaging/systemd/blizzard-hub.service](../../packaging/systemd/blizzard-hub.service)
    and [blizzard-runner.service](../../packaging/systemd/blizzard-runner.service) into `/etc/systemd/system`, then
    `systemctl daemon-reload` and `systemctl enable --now blizzard-hub`; `enable` is what starts it at boot.
-5. With the hub answering, seed the runner's runtime directory as the service account:
+5. Give the service account [the native Runner client](../install.md#giving-workers-the-runner-client) and put `winter`
+   on the runner unit's `PATH`: every worker runs it.
+6. With the hub answering, seed the runner's runtime directory as the service account:
    `blizzard-runner init
    /var/lib/blizzard/runner` scaffolds it the same way, then adds the runner at the hub its
    config names and seals the runner's token in the host's store. Against a hub that requires sign-in, init adds both

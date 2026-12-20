@@ -30,12 +30,12 @@ The daemon supplies a bounded environment — the lease's `BLIZZARD_*` identity 
 layered over your terminal's; nothing more leaves the daemon, and the terminal environment underneath carries an
 operator caveat owned by [worker-spawn.md](../worker-spawn.md). That `PATH` already carries the operator's
 `[runner.worker] path_prepend`, the same worker-spawn setting owns, so a takeover resolves the same version-manager
-tools the taken-over session did. Under it, the session's `blizzard runner` verbs (`attach`, `ask`, `artifact`) reach
-the runner, and the bare `blizzard` binary resolves to the deployment's venv. The exec on Claude Code reasserts the
-`--permission-mode` that `[runner.harness] autonomy` maps to (or the legacy `harness_permission_mode` override), but
-never `--permission-prompts none`: you are present to answer prompts. On OpenCode the exec carries no `--auto` under any
-value and none of the `deny` overrides `normal` composes for unattended launches: you are present to answer asks. The
-mapping is owned by [worker-spawn.md](../worker-spawn.md#harness-autonomy).
+tools the taken-over session did. Under it, the session's `winter runner` verbs (`ask`, `artifact`) reach the runner
+when that `PATH` carries `winter`, and the bare `blizzard` binary resolves to the deployment's venv. The exec on Claude
+Code reasserts the `--permission-mode` that `[runner.harness] autonomy` maps to (or the legacy `harness_permission_mode`
+override), but never `--permission-prompts none`: you are present to answer prompts. On OpenCode the exec carries no
+`--auto` under any value and none of the `deny` overrides `normal` composes for unattended launches: you are present to
+answer asks. The mapping is owned by [worker-spawn.md](../worker-spawn.md#harness-autonomy).
 
 A taken-over session loads neither the runner's settings nor the operator's harness-config bundle, and installs no
 heartbeat or session-end hooks: quitting records no done-signal against the lease, and liveness stays a
@@ -68,7 +68,7 @@ For a runner-composed escalation the takeover verb, not the escalation record's 
 in; `blizzard runner status` prints the wrapped verb as a `takeover:` line above the raw `resume:` string, and the
 runner panel's chunk dock shows it as the primary command with a Copy button. The raw string resumes the transcript with
 neither the permission mode nor the identity env: it runs at the harness's interactive permission default, and its
-`blizzard runner` verbs cannot reach the runner — read and edit only. The board renders the wrapped verb as the primary
+`winter runner` verbs cannot reach the runner — read and edit only. The board renders the wrapped verb as the primary
 copyable command; the raw string is demoted to a collapsed unwrapped-fallback disclosure, present only when the
 escalation carries one.
 

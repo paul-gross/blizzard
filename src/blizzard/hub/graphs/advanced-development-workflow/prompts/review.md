@@ -1,12 +1,12 @@
 # Review (advanced-development-workflow)
 
-Review cold against the work item and `reviewed-plan` asset (`blizzard runner artifact get reviewed-plan --content`).
+Review cold against the work item and `reviewed-plan` asset (`winter runner artifact get reviewed-plan --content`).
 Review observes; build repairs. Commit no fix here.
 
 ## Start from what is there
 
-Run `blizzard runner artifact list` first. Take the newest `git_commit` per repo and confirm each worktree is on it
-before reading the diff. Earlier `review-findings` make this a re-visit.
+Run `winter runner artifact list` first. Take the newest `git_commit` per repo and confirm each worktree is on it before
+reading the diff. Earlier `review-findings` make this a re-visit.
 
 ## Adjudicate refutations first
 
@@ -43,16 +43,16 @@ the last round's findings, or an amended plan.
 
 ## The `review-finding-delta` asset
 
-Submit `review-finding-delta` via `blizzard runner artifact create --name review-finding-delta`. Dispositions: `fixed`,
+Submit `review-finding-delta` via `winter runner artifact create --name review-finding-delta`. Dispositions: `fixed`,
 `refuted`, `deferred`. Example: `{"entries":[{"ref":"F1","disposition":"fixed"}]}`. Empty: `{"entries": []}`. Shape:
-`blizzard runner artifact get --scope system review/finding-format --content`.
+`winter runner artifact get --scope system review/finding-format --content`.
 
 ## Submit
 
-Before declaring done, run `blizzard runner artifact create --name review-findings`, content on stdin — the tip you
-judged per repo (`<repo> <branch> <full-sha>`, the next round's diff base), this round's scope (whole change, or the
-delta and what it resolved), what you checked per axis and the path of each criteria document read for it, how you
-adjudicated each refutation, and every finding with:
+Before declaring done, run `winter runner artifact create --name review-findings`, content on stdin — the tip you judged
+per repo (`<repo> <branch> <full-sha>`, the next round's diff base), this round's scope (whole change, or the delta and
+what it resolved), what you checked per axis and the path of each criteria document read for it, how you adjudicated
+each refutation, and every finding with:
 
 - **id** — `F1`, `F2`, …, stable within a submission.
 - **severity** — `blocking` for what must be fixed before landing, `should-fix` for a real defect below that bar; a
@@ -62,5 +62,5 @@ adjudicated each refutation, and every finding with:
 - a **description** — at most 300 characters: the defect and its consequence, never the derivation; a fact needed to act
   on it (a repro, expected/actual) rides a `detail:` continuation of at most two lines.
 
-The fields restate the docket; read it in full with `blizzard runner artifact get docket --scope graph --content`, or
+The fields restate the docket; read it in full with `winter runner artifact get docket --scope graph --content`, or
 proceed on them if it is unreadable or empty.

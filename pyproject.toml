@@ -208,6 +208,8 @@ do_not_mutate = [
 # pytest_add_cli_args_test_selection.
 pytest_add_cli_args = ["-m", "unit"]
 also_copy = [
+    "tests/fleet-cli/hub.json",
+    "tests/fleet-cli/runner.json",
     "pyproject.toml",
     ".gitignore",
     # The winter-free guard scans the Playwright package's TypeScript.

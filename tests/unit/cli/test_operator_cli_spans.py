@@ -200,7 +200,9 @@ def test_a_runner_operator_verb_is_a_span_and_its_requests_carry_the_context() -
 
 
 def test_the_unix_socket_client_carries_the_context(tmp_path: Path) -> None:
-    @click.group(cls=operator_trace.OperatorGroup, lazy={}, trace_root="runner", invoke_without_command=True)
+    @click.group(
+        cls=operator_trace.OperatorGroup, lazy={}, trace_root="runner", local=frozenset(), invoke_without_command=True
+    )
     def group() -> None: ...
 
     @group.command("probe")
@@ -375,7 +377,7 @@ def test_the_exit_code_of_an_exception_is_the_one_click_would_end_the_process_wi
 
 
 def _grouped() -> click.Group:
-    @click.group(cls=operator_trace.OperatorGroup, lazy={}, trace_root="hub")
+    @click.group(cls=operator_trace.OperatorGroup, lazy={}, trace_root="hub", local=frozenset())
     def group() -> None: ...
 
     @group.command("ok")

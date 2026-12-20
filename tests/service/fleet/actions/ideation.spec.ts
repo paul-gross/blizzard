@@ -21,19 +21,19 @@ const common = String.raw`import json, os, pathlib, subprocess
 chunk_id = os.environ['BLIZZARD_CHUNK_ID']
 def sh(*args, inp=None):
     return subprocess.run(list(args), input=inp, check=True, capture_output=True, text=True).stdout
-item = json.loads(sh('blizzard', 'runner', 'work-items', chunk_id))['items'][0]
+item = json.loads(sh('winter', 'runner', 'work-items', chunk_id))['items'][0]
 lines = item['body'].splitlines()
 scope = next(l for l in lines if l.startswith('Scope:')).split()[1]
 path = next(l.split('=', 1)[1] for l in lines if l.startswith('path='))
 def publish(name, content):
-    sh('blizzard', 'runner', 'artifact', 'create', '--name', name, inp=content)
+    sh('winter', 'runner', 'artifact', 'create', '--name', name, inp=content)
 def staged(name):
-    entries = json.loads(sh('blizzard', 'runner', 'artifact', 'staged', '--content'))
+    entries = json.loads(sh('winter', 'runner', 'artifact', 'staged', '--content'))
     return next(e['content'] for e in entries if e['name'] == name)
 axis_marker = pathlib.Path(f'.ideation-axis-{chunk_id}')
 `;
 
-const survey = String.raw`fmt = sh('blizzard', 'runner', 'artifact', 'get', '--scope', 'system', 'garden/finding-format', '--content')
+const survey = String.raw`fmt = sh('winter', 'runner', 'artifact', 'get', '--scope', 'system', 'garden/finding-format', '--content')
 assert 'FindingDelta' in fmt
 if path in ('ask-undeclared', 'ask-declared'):
     ask(f'no gardening-axes registry entry declares the ideation-e2e axis for {scope} — declare it or confirm its absence?',
@@ -66,8 +66,8 @@ else:
               'reconcile-drop': 'found', 'revive': 'found', 'none': 'found', 'clean': 'empty'}[path]
 verdict(choice, 'scripted sweep')
 `;
-const reconcile = String.raw`survey_asset = json.loads(sh('blizzard', 'runner', 'artifact', 'get', 'survey', '--content'))
-proposals = json.loads(sh('blizzard', 'runner', 'garden', 'proposals', '--state', 'all'))
+const reconcile = String.raw`survey_asset = json.loads(sh('winter', 'runner', 'artifact', 'get', 'survey', '--content'))
+proposals = json.loads(sh('winter', 'runner', 'garden', 'proposals', '--state', 'all'))
 def weigh(cand):
     for p in proposals:
         if cand['locus'] not in p['title']:
@@ -93,11 +93,11 @@ for cand in survey_asset['candidates']:
     shortlist.append(entry)
 publish('shortlist', json.dumps(shortlist))
 `;
-const propose = String.raw`fmt = sh('blizzard', 'runner', 'artifact', 'get', '--scope', 'system', 'garden/proposal-format', '--content')
+const propose = String.raw`fmt = sh('winter', 'runner', 'artifact', 'get', '--scope', 'system', 'garden/proposal-format', '--content')
 assert 'GardenProposalCandidate' in fmt
-classes_text = sh('blizzard', 'runner', 'artifact', 'get', 'classes', '--scope', 'graph', '--content')
+classes_text = sh('winter', 'runner', 'artifact', 'get', 'classes', '--scope', 'graph', '--content')
 assert 'direction' in classes_text
-shortlist = json.loads(sh('blizzard', 'runner', 'artifact', 'get', 'shortlist', '--content'))
+shortlist = json.loads(sh('winter', 'runner', 'artifact', 'get', 'shortlist', '--content'))
 class_by_ref = {'C1': 'direction', 'C2': 'tweak', 'C3': 'retire'}
 if path == 'none':
     docket = []
@@ -115,9 +115,9 @@ delta_scope = ('not-' + scope) if path in ('invalid', 'escalate') else scope
 publish('docket', json.dumps(docket))
 publish('delta', json.dumps({'scope': delta_scope, 'revisions': {}, 'measurement': measurement, 'findings': []}))
 `;
-const invalidAddendum = String.raw`failure = sh('blizzard', 'runner', 'artifact', 'get', 'garden-delivery-failure', '--content')
+const invalidAddendum = String.raw`failure = sh('winter', 'runner', 'artifact', 'get', 'garden-delivery-failure', '--content')
 assert 'scope' in failure, f'failure artifact does not name the rejected scope: {failure!r}'
-history = json.loads(sh('blizzard', 'runner', 'chunk', 'history'))
+history = json.loads(sh('winter', 'runner', 'chunk', 'history'))
 invalid_count = sum(1 for r in history if r.get('kind') == 'transition' and r.get('from_node') == 'deliver' and r.get('choice') == 'invalid')
 if invalid_count >= 2:
     ask(f'ideation delivery for {scope} bounced invalid twice — resolve the delta shape by hand?', ['retry', 'abandon'])
@@ -126,7 +126,7 @@ else:
     publish('docket', json.dumps(docket))
     publish('delta', json.dumps({'scope': corrected_scope, 'revisions': {}, 'measurement': measurement, 'findings': []}))
 `;
-const failureAddendum = String.raw`history = json.loads(sh('blizzard', 'runner', 'chunk', 'history'))
+const failureAddendum = String.raw`history = json.loads(sh('winter', 'runner', 'chunk', 'history'))
 failure_count = sum(1 for r in history if r.get('kind') == 'transition' and r.get('from_node') == 'deliver' and r.get('choice') == 'failure')
 assert failure_count >= 1, f'the failure addendum ran with no failure transition on record: {history}'
 if failure_count >= 2:
@@ -142,8 +142,8 @@ chunk_id = os.environ['BLIZZARD_CHUNK_ID']
 def sh(*args, inp=None):
     return subprocess.run(list(args), input=inp, check=True, capture_output=True, text=True).stdout
 def publish(name, content):
-    sh('blizzard', 'runner', 'artifact', 'create', '--name', name, inp=content)
-item = json.loads(sh('blizzard', 'runner', 'work-items', chunk_id))['items'][0]
+    sh('winter', 'runner', 'artifact', 'create', '--name', name, inp=content)
+item = json.loads(sh('winter', 'runner', 'work-items', chunk_id))['items'][0]
 scope = next(l for l in item['body'].splitlines() if l.startswith('Scope:')).split()[1]
 measurement = f'e2e ideation sweep of {scope}: ${tail}'
 publish('survey', json.dumps({'scope': scope, 'revisions': {}, 'measurement': measurement, 'candidates': []}))
@@ -156,10 +156,10 @@ chunk_id = os.environ['BLIZZARD_CHUNK_ID']
 def sh(*args, inp=None):
     return subprocess.run(list(args), input=inp, check=True, capture_output=True, text=True).stdout
 def publish(name, content):
-    sh('blizzard', 'runner', 'artifact', 'create', '--name', name, inp=content)
-item = json.loads(sh('blizzard', 'runner', 'work-items', chunk_id))['items'][0]
+    sh('winter', 'runner', 'artifact', 'create', '--name', name, inp=content)
+item = json.loads(sh('winter', 'runner', 'work-items', chunk_id))['items'][0]
 scope = next(l for l in item['body'].splitlines() if l.startswith('Scope:')).split()[1]
-staged_entries = json.loads(sh('blizzard', 'runner', 'artifact', 'staged', '--content'))
+staged_entries = json.loads(sh('winter', 'runner', 'artifact', 'staged', '--content'))
 docket = json.loads(next(e['content'] for e in staged_entries if e['name'] == 'docket'))
 measurement = f'e2e ideation sweep of {scope}: {len(docket)} proposed'
 publish('docket', json.dumps(docket))

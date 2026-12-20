@@ -12,7 +12,9 @@ from blizzard.hub.cli.collaborators import HubCliCollaborators
 from blizzard.hub.cli.session_service import SessionService
 
 
-@click.group(cls=OperatorGroup, lazy={"permits": "exemplar.hub.cli.permits:permits"}, trace_root="hub")
+@click.group(
+    cls=OperatorGroup, lazy={"permits": "exemplar.hub.cli.permits:permits"}, trace_root="hub", local=frozenset()
+)
 @click.pass_context
 def hub(ctx: click.Context) -> None:
     """Talk to the blizzard hub."""

@@ -176,8 +176,8 @@ def test_baked_default_used_when_runner_prompt_unset() -> None:
     assert "Read `chunk asks` and `chunk notes` first" in " ".join(out.split())
     assert "| `artifact …`" in out
     assert '| `ask "<question>"`' in out
-    assert "blizzard runner heartbeat" in out
-    assert "blizzard runner session-end" in out
+    assert "winter runner heartbeat" in out
+    assert "winter runner session-end" in out
     # The preamble points at the CLI's audience labels and `--help` rather than listing commands.
     assert "labeled **Worker:**" in out
     assert "--help" in out

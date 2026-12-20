@@ -36,14 +36,14 @@ class ProducesReconciler:
             if spec.kind is ArtifactKind.GIT_COMMIT:
                 lines.append(
                     f"#   - {spec.name} (git_commit): push your branch, then run "
-                    f"`blizzard runner artifact commit --repo <repo> --branch <branch> "
+                    f"`winter runner artifact commit --repo <repo> --branch <branch> "
                     f"--commit <sha>` for each repo you touched (`<repo>` is its name in "
                     f"the environment's manifest; add `--env <id>` when the chunk holds "
                     f"more than one environment)."
                 )
             else:
                 lines.append(
-                    f"#   - {spec.name} (asset): run `blizzard runner artifact create "
+                    f"#   - {spec.name} (asset): run `winter runner artifact create "
                     f"--name {spec.name}` with the content on stdin."
                 )
         lines.append("# Do this before this attempt is judged done.")

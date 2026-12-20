@@ -14,7 +14,7 @@ from blizzard.runner.harness.json_value import JsonObject
 from blizzard.runner.harness.opencode.shapes import parse_worker_config
 from blizzard.runner.process.child_env import DEFAULT_WORKER_SHELL
 
-# A headless worker has no one to answer `question`; `blizzard runner ask` replaces it, so deny rather than hang.
+# A headless worker has no one to answer `question`; `winter runner ask` replaces it, so deny rather than hang.
 _UNATTENDED_DENIALS: dict[str, str] = {"question": "deny"}
 
 
