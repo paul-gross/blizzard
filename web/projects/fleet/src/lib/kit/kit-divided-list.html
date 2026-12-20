@@ -1,7 +1,12 @@
 @if (items().length > 0) {
-  <ul [attr.aria-label]="label()">
+  @if (ordered()) {
+    <ol [attr.aria-label]="label()"><ng-container *ngTemplateOutlet="entries" /></ol>
+  } @else {
+    <ul [attr.aria-label]="label()"><ng-container *ngTemplateOutlet="entries" /></ul>
+  }
+  <ng-template #entries>
     @for (item of items(); track item) {
-      <li><ng-container *ngTemplateOutlet="item" /></li>
+      <li [attr.aria-label]="item.label()"><ng-container *ngTemplateOutlet="item.template" /></li>
     }
-  </ul>
+  </ng-template>
 }
