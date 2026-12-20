@@ -21,7 +21,7 @@ test('hub operator edits a sweep interval', async ({ page, api, wideViewport }) 
   expect(read.body.settings.find((row: { key: string }) => row.key === 'egress.sweep_seconds').value).toBe(75);
   await page.getByTestId('hub-settings-tab-revisions').click();
   const row = page.getByTestId(`hub-settings-revision-${read.body.revision}`);
-  await expect(row).toHaveAccessibleName(`Revision ${read.body.revision}`);
+  await expect(page.getByRole('listitem', { name: `Revision ${read.body.revision}` }).filter({ has: row })).toBeVisible();
   await expect(page.getByTestId(`hub-settings-revision-${read.body.revision}-number`)).toHaveText(`r${read.body.revision}`);
   await expect(page.getByTestId(`hub-settings-revision-${read.body.revision}-op`)).toHaveText('edit');
 });
