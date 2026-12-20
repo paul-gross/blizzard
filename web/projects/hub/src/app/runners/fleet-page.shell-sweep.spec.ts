@@ -133,6 +133,75 @@ function client(): QueryClient {
 }
 
 describe('desktop Fleet tab layout shell sweep (web:shell-sweep)', () => {
+  it.each([390, 1280])('renders hostless runner dates as metadata and workspace as body at %ipx', async (width) => {
+    await page.viewport(width, 900);
+    await loadDesignTokens();
+    await TestBed.configureTestingModule({
+      imports: [FleetView],
+      providers: [provideZonelessChangeDetection(), provideRouter([]), provideTanStackQuery(client())],
+    }).compileComponents();
+    const solo = row('rn_solo', 'solo', null);
+    const groups = groupHostRows([solo], []);
+    const fixture = TestBed.createComponent(FleetView);
+    fixture.componentRef.setInput('state', 'ready');
+    fixture.componentRef.setInput('list', fleetList(groups));
+    fixture.componentRef.setInput('selectedId', solo.runner_id);
+    fixture.componentRef.setInput('selection', resolveSelection(groups, solo.runner_id));
+    const root = fixture.nativeElement as HTMLElement;
+    root.style.setProperty('--c-meta', 'rgb(20, 80, 160)');
+    root.style.setProperty('--c-body', 'rgb(160, 80, 20)');
+    document.body.appendChild(root);
+    try {
+      await fixture.whenStable();
+      const probe = document.createElement('span');
+      root.appendChild(probe);
+      probe.style.color = 'var(--c-meta)';
+      for (const id of ['fleet-fact-registered', 'fleet-fact-added']) {
+        const fact = root.querySelector<HTMLElement>(`[data-testid="${id}"]`)!;
+        expect(fact.textContent?.trim()).not.toBe('');
+        expect(getComputedStyle(fact.querySelector<HTMLElement>('.date')!).color, id).toBe(getComputedStyle(probe).color);
+      }
+      probe.style.color = 'var(--c-body)';
+      const workspace = root.querySelector<HTMLElement>('[data-testid="fleet-fact-workspace"]')!;
+      expect(workspace.textContent).toBe('ws_a');
+      expect(getComputedStyle(workspace).color).toBe(getComputedStyle(probe).color);
+    } finally {
+      root.remove();
+    }
+  });
+  it.each([390, 1280])('keeps online and offline hostless runner subjects in emphasis at %ipx', async (width) => {
+    await page.viewport(width, 900);
+    await loadDesignTokens();
+    await TestBed.configureTestingModule({
+      imports: [FleetView],
+      providers: [provideZonelessChangeDetection(), provideRouter([]), provideTanStackQuery(client())],
+    }).compileComponents();
+    const online = row('rn_online', 'online runner', null);
+    const offline = { ...row('rn_offline', 'offline runner', null), online: false, connection: 'offline' as const };
+    const groups = groupHostRows([online, offline], []);
+    const list = fleetList(groups);
+    const fixture = TestBed.createComponent(FleetView);
+    fixture.componentRef.setInput('state', 'ready');
+    fixture.componentRef.setInput('list', list);
+    fixture.componentRef.setInput('selectedId', firstFleetId(list));
+    fixture.componentRef.setInput('selection', resolveSelection(groups, firstFleetId(list)));
+    const root = fixture.nativeElement as HTMLElement;
+    root.style.setProperty('--c-emphasis', 'rgb(180, 90, 10)');
+    root.style.setProperty('--c-meta', 'rgb(20, 80, 160)');
+    document.body.appendChild(root);
+    try {
+      await fixture.whenStable();
+      const names = root.querySelectorAll<HTMLElement>('[data-testid="fleet-card-name"]');
+      expect(names).toHaveLength(2);
+      const probe = document.createElement('span');
+      probe.style.color = 'var(--c-emphasis)';
+      root.appendChild(probe);
+      for (const name of names) expect(getComputedStyle(name).color).toBe(getComputedStyle(probe).color);
+    } finally {
+      root.remove();
+    }
+  });
+
   it.each([1280, 1024])('lays the split out without horizontal overflow at %ipx', async (width) => {
     await loadDesignTokens();
     await TestBed.configureTestingModule({

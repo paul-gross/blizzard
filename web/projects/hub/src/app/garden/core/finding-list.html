@@ -20,7 +20,7 @@
           [testid]="'gardening-finding-row-' + row.findingId"
           [projectColor]="row.project?.color ?? null"
         >
-          <div class="fl-body" [class.fl-body--gone]="isGone(row)" [style.--fl-gone-tone]="isGone(row) ? stateColor(row) : null" [class.fl-body--exited]="isExited(row)">
+          <div class="fl-body" [class.fl-body--gone]="isGone(row)" [class.fl-body--exited]="isExited(row)">
             <p class="fl-summary">@if (row.project; as project) {<fleet-kit-swatch
                 class="project-swatch"
                 [color]="project.color"

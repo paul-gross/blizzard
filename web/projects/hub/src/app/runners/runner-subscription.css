@@ -6,6 +6,6 @@
   min-width: 0;
 }
 .name {
-  color: var(--text);
+  color: var(--c-body);
   overflow-wrap: anywhere;
 }

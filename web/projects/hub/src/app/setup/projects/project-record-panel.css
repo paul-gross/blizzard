@@ -36,17 +36,18 @@
 .callout {
   margin: 0;
   padding: 6px 8px;
-  border: 1px solid var(--amber-dim);
-  color: var(--amber);
+  border: 1px solid var(--c-warn-wash);
+  color: var(--c-warn);
+  background: var(--c-warn-faint);
   font-size: var(--fs-sm);
   overflow-wrap: anywhere;
 }
 .desc-sep {
-  color: var(--label-dim);
+  color: var(--c-meta-dim);
   font-size: var(--fs-sm);
 }
 .desc {
-  color: var(--label);
+  color: var(--c-meta);
   font-size: var(--fs-sm);
   overflow-wrap: anywhere;
   min-width: 0;
@@ -60,7 +61,7 @@
   margin-top: 8px;
 }
 .dim {
-  color: var(--label);
+  color: var(--c-meta);
 }
 
 /* The swatch leads the project's name in the header. */

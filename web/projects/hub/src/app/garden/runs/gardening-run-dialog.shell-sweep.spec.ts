@@ -153,6 +153,32 @@ describe('GardeningRunDialogView shell sweep (web:shell-sweep)', () => {
   });
 
   for (const width of [390, 1024]) {
+    it(`renders the baseline date as metadata while retaining body and revision roles at ${width}px`, async () => {
+      await loadDesignTokens();
+      const { root, fixture } = await mount(width);
+      try {
+        root.style.setProperty('--c-ref', 'rgb(23, 117, 211)');
+        await userEvent.click(root.querySelector('[data-testid="run-mode-delta"]')!);
+        await fixture.whenStable();
+        const baseline = root.querySelector<HTMLElement>('[data-testid="run-mode-baseline"]')!;
+        const meta = tokenColor('--c-meta');
+        const body = tokenColor('--c-body');
+        const probe = document.createElement('span');
+        probe.style.color = 'var(--c-ref)';
+        root.appendChild(probe);
+        const ref = getComputedStyle(probe).color;
+        probe.remove();
+        expect(meta).not.toBe(body);
+        expect(ref).not.toBe(meta);
+        expect(ref).not.toBe(body);
+        expect(getComputedStyle(baseline.querySelector<HTMLElement>('fleet-when')!).color).toBe(meta);
+        expect(getComputedStyle(baseline.querySelector<HTMLElement>('p')!).color).toBe(body);
+        expect(getComputedStyle(baseline.querySelector<HTMLElement>('[fleetKitRef]')!).color).toBe(ref);
+      } finally {
+        root.remove();
+      }
+    });
+
     it(`renders the previously-swept marker as a cyan kit label inside its option at ${width}px`, async () => {
       await loadDesignTokens();
       const { root } = await mount(width);

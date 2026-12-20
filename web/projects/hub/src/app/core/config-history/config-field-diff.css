@@ -8,7 +8,7 @@
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
+  grid-template-columns: fit-content(50%) minmax(0, 1fr);
   column-gap: 12px;
   row-gap: 2px;
 }
@@ -17,6 +17,8 @@
 }
 .field {
   color: var(--c-meta);
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .val {
   min-width: 0;

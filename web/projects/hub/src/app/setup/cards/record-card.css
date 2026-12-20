@@ -6,12 +6,12 @@
   gap: 6px;
   padding: 4px 6px 4px 9px;
   border: 1px solid var(--line);
-  border-left: var(--card-accent-width) solid var(--label-dim);
+  border-left: var(--card-accent-width) solid var(--c-meta-dim);
   background: var(--panel-deep);
   min-width: 0;
 }
 :host(.ranked) {
-  border-left-color: var(--cyan);
+  border-left-color: var(--c-accent);
 }
 .main {
   flex: 1;
@@ -35,7 +35,7 @@
   line-height: 24px;
 }
 span.name {
-  color: var(--text);
+  color: var(--c-body);
 }
 /* What a typed card sets beside its name, e.g. "· built-in". */
 .aside {

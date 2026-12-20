@@ -11,7 +11,7 @@
   font-family: var(--mono);
   font-size: var(--fs-base);
   font-variant-numeric: tabular-nums;
-  color: var(--text);
+  color: var(--c-body);
 }
 /* One line, always: a long name clips first, then the report, while the light, ref, state, and
    verbs keep their room. */
@@ -33,7 +33,7 @@
 }
 .hd .name {
   margin: 0;
-  color: var(--amber-hi);
+  color: var(--c-name);
   font-size: var(--fs-lg);
   font-weight: normal;
   letter-spacing: 0.12em;
@@ -50,16 +50,16 @@
   flex: none;
 }
 .hd > .sep {
-  color: var(--label-dim);
+  color: var(--c-meta-dim);
   margin: 0 -6px;
 }
 .hd .ref {
-  color: var(--label-dim);
+  color: var(--c-meta-dim);
   font-size: var(--fs-xs);
   letter-spacing: 0.06em;
 }
 .hd .report {
-  color: var(--label);
+  color: var(--c-meta);
   font-size: var(--fs-xs);
   min-width: 0;
   flex: 0 1 auto;
@@ -83,7 +83,7 @@
   margin: 0;
 }
 .mut {
-  color: var(--label-dim);
+  color: var(--c-meta);
   font-size: var(--fs-xs);
 }
 /* A phone-width column: tighter insets, and the subscription paces one to a row. */
@@ -101,4 +101,7 @@
   .subs {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+.date {
+  color: var(--c-meta);
 }

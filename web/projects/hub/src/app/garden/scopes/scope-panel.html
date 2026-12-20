@@ -96,7 +96,7 @@
       <ng-template #lastSweptFact>
         @if (panel.swept; as swept) {
           @if (swept.at; as at) {
-            <fleet-when [iso]="at" [relative]="true" />
+            <fleet-when class="sp-date" [iso]="at" [relative]="true" />
           } @else {
             <span class="sp-unswept">{{ swept.notSwept }}</span>
           }

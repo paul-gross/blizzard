@@ -46,8 +46,7 @@ const REGISTRY: HubRunner = {
 /** The design tokens are a global stylesheet loaded via each app's build `styles`,
  * never by a standalone component test (`board/hover-tint.shell-sweep.spec.ts`'s own
  * precedent) — read the sheet's real text server-side and inject it as a `<style>`
- * element, so the aging/stale `var(--amber)`/`var(--red)` colours this file's own
- * tier-colour assertions actually resolve. */
+ * element, so the role colours in this file's assertions actually resolve. */
 async function loadDesignTokens(): Promise<void> {
   const css = await commands.readFile('projects/fleet/src/lib/core/design/tokens.css');
   const styleEl = document.createElement('style');
@@ -221,7 +220,7 @@ describe('compact runner rail layout shell sweep (web:shell-sweep)', () => {
     }
   });
 
-  it.each([390, 1280])('draws the pause in the paused yellow and the stop in red, each light in a fixed-width slot, at %ipx', async (width) => {
+  it.each([390, 1280])('draws both brakes as warnings, each light in a fixed-width slot, at %ipx', async (width) => {
     await loadDesignTokens();
     const fixture = await render();
     const root = fixture.nativeElement as HTMLElement;
@@ -235,8 +234,8 @@ describe('compact runner rail layout shell sweep (web:shell-sweep)', () => {
       const row = root.querySelector<HTMLElement>(`[data-runner="${ROW.runner_id}"]`)!;
       const local = row.querySelector<SVGElement>('[data-testid="runner-locally-paused"] svg')!;
       const hub = row.querySelector<SVGElement>('[data-testid="runner-hub-paused"] svg')!;
-      expect(getComputedStyle(local).stroke).toBe(tokenColor('--amber'));
-      expect(getComputedStyle(hub).stroke).toBe(tokenColor('--red'));
+      expect(getComputedStyle(local).stroke).toBe(tokenColor('--c-warn'));
+      expect(getComputedStyle(hub).stroke).toBe(tokenColor('--c-warn'));
       const lights = [...root.querySelectorAll<HTMLElement>('[data-testid="runner-light"]')].map((l) => l.getBoundingClientRect());
       expect(new Set(lights.map((l) => l.width)).size, 'every light slot is one width').toBe(1);
       expect(new Set(lights.map((l) => l.left)).size, 'every light starts at one column').toBe(1);
@@ -323,9 +322,17 @@ describe('compact runner rail layout shell sweep (web:shell-sweep)', () => {
       const nameBox = name.getBoundingClientRect();
       const destination = `/fleet/${ROW.runner_id}`;
 
+      await page.elementLocator(link).click();
+      await fixture.whenStable();
+      expect(router.url).toBe(destination);
+      expect(emitted).toEqual([]);
+
+      await router.navigateByUrl('/');
+      await fixture.whenStable();
       await page.elementLocator(link).click({ position: { x: 2, y: 2 } });
       await fixture.whenStable();
       expect(router.url).toBe(destination);
+      expect(emitted).toEqual([]);
 
       await router.navigateByUrl('/');
       await fixture.whenStable();
@@ -334,6 +341,7 @@ describe('compact runner rail layout shell sweep (web:shell-sweep)', () => {
       });
       await fixture.whenStable();
       expect(router.url).toBe(destination);
+      expect(emitted).toEqual([]);
 
       await router.navigateByUrl('/');
       await fixture.whenStable();
@@ -413,5 +421,34 @@ describe('compact runner rail layout shell sweep (web:shell-sweep)', () => {
         root.remove();
       }
     });
+  });
+
+  it.each([
+    { width: 1280, mobileOverview: false },
+    { width: 390, mobileOverview: true },
+  ])('uses the host heading and link color roles at $width px', async ({ width, mobileOverview }) => {
+    await loadDesignTokens();
+    const fixture = await render(HOSTED_ROWS, true, mobileOverview, CARDS);
+    const root = fixture.nativeElement as HTMLElement;
+    root.style.setProperty('--c-meta', 'rgb(40, 80, 120)');
+    root.style.setProperty('--c-emphasis', 'rgb(180, 90, 10)');
+    root.style.setProperty('--c-link', 'rgb(10, 140, 160)');
+    document.body.appendChild(root);
+    await fixture.whenStable();
+
+    try {
+      await page.viewport(width, 800);
+      const heading = root.querySelector<HTMLElement>('[data-testid="runner-host-heading"]')!;
+      const link = heading.querySelector<HTMLElement>('[data-testid="runner-host-link"]');
+      expect(getComputedStyle(heading).color).toBe('rgb(40, 80, 120)');
+      if (mobileOverview) {
+        expect(link).not.toBeNull();
+        expect(getComputedStyle(link!).color).toBe('rgb(10, 140, 160)');
+      } else {
+        expect(link).toBeNull();
+      }
+    } finally {
+      root.remove();
+    }
   });
 });

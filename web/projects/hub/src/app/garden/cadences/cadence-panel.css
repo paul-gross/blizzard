@@ -3,7 +3,7 @@
   min-width: 0;
   font-family: var(--mono);
   font-size: var(--fs-base);
-  color: var(--text);
+  color: var(--c-body);
 }
 .cp {
   display: flex;
@@ -27,7 +27,7 @@
 .cp-rel,
 .cp-dim,
 .cp-why {
-  color: var(--label);
+  color: var(--c-meta);
 }
 .cp-why {
   margin-left: 6px;
@@ -65,14 +65,14 @@
   overflow-wrap: anywhere;
 }
 .cp-chore-key {
-  color: var(--snow);
+  color: var(--c-name);
 }
 .cp-chore-line {
   flex: 1 1 auto;
 }
 .cp-note {
   margin: 0;
-  color: var(--label);
+  color: var(--c-meta);
   overflow-wrap: anywhere;
 }
 /* The errands table scrolls inside its own box at a narrow width rather than widening the panel. */
@@ -88,7 +88,7 @@
 .cp-errands th {
   text-align: left;
   font-weight: normal;
-  color: var(--label);
+  color: var(--c-meta);
   padding: 2px 8px 2px 0;
 }
 .cp-errands td {

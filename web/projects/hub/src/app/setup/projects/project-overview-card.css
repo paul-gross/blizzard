@@ -21,12 +21,12 @@
   border-bottom: none;
 }
 .name {
-  color: var(--text);
+  color: var(--c-body);
   overflow-wrap: anywhere;
   min-width: 0;
 }
 .detail {
-  color: var(--label);
+  color: var(--c-meta);
   font-size: var(--fs-sm);
   overflow-wrap: anywhere;
   min-width: 0;

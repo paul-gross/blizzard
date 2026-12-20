@@ -1,11 +1,11 @@
 <ng-template #createdFact>
-  <fleet-when [iso]="project().created_at" [relative]="true" />
+  <fleet-when class="dim" [iso]="project().created_at" [relative]="true" />
 </ng-template>
 <ng-template #colorFact>
   <fleet-kit-swatch class="fact-swatch" [color]="project().color" />{{ project().color }}
 </ng-template>
 <ng-template #revisionFact>
-  r{{ project().revision }}
+  <span class="dim">r{{ project().revision }}</span>
   @if (lastChange(); as last) {
     <span class="dim" data-testid="admin-projects-last-change">
       · <fleet-when [iso]="last.at" [relative]="true" /> by {{ last.actor }} via {{ last.door }}

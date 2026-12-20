@@ -103,6 +103,7 @@
               [attr.data-hub-paused]="entry.row.hub_paused"
               [attr.data-locally-paused]="entry.row.locally_paused"
             >
+              <div class="runner-content">
               @if (mobileOverview()) {
                 <a class="runner-hit" data-testid="runner-card-link" [routerLink]="['/fleet', entry.row.runner_id] | appLink"
                   [attr.aria-label]="'Open ' + entry.row.runner_name + ' on Fleet'"></a>
@@ -147,6 +148,7 @@
                 />
                 }
               }
+              </div>
               <!-- The hub's brake, spanning the runner — big enough to hit on a phone. -->
               @if (canPause()) {
                 <div class="toggle">

@@ -2,7 +2,7 @@
   display: block;
   font-family: var(--mono);
   font-size: var(--fs-base);
-  color: var(--text);
+  color: var(--c-body);
 }
 .pp {
   display: flex;
@@ -29,11 +29,14 @@
   min-width: 0;
 }
 .pp-note {
-  color: var(--label);
+  color: var(--c-meta);
 }
 .pp-closure {
   border-left: 2px solid var(--line);
   padding-left: 8px;
+}
+.pp-closure fleet-when {
+  color: var(--c-meta);
 }
 .pp-closure fleet-kit-prose-block {
   display: block;
@@ -58,7 +61,7 @@
 }
 .pp-finding-locus {
   margin: 0;
-  color: var(--label);
+  color: var(--c-meta);
   overflow-wrap: anywhere;
   min-width: 0;
 }
@@ -68,7 +71,7 @@
 }
 /* The separator between the row's three facts. `aria-hidden` in the template: it is punctuation, not content. */
 .pp-sep {
-  color: var(--label-dim);
+  color: var(--c-meta-dim);
 }
 
 /* `variant="text"`, matching the finding panel's head badge rather than the list
@@ -92,5 +95,5 @@
 }
 
 .pp-closure-unlisted > p:first-child {
-  color: var(--label-dim);
+  color: var(--c-meta-dim);
 }

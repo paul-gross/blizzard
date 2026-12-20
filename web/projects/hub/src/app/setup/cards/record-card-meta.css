@@ -5,7 +5,7 @@
   align-items: center;
   gap: 4px 12px;
   font-size: var(--fs-sm);
-  color: var(--label);
+  color: var(--c-meta);
   min-width: 0;
 }
 .meta:empty {
@@ -19,7 +19,7 @@
   overflow-wrap: anywhere;
 }
 .value {
-  color: var(--text);
+  color: var(--c-body);
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -28,7 +28,7 @@
   overflow-wrap: anywhere;
 }
 .meta-label {
-  color: var(--label-dim);
+  color: var(--c-meta-dim);
   font-size: var(--fs-label);
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -38,5 +38,5 @@ fleet-kit-badge {
   white-space: nowrap;
 }
 .title-sep {
-  color: var(--label-dim);
+  color: var(--c-meta-dim);
 }

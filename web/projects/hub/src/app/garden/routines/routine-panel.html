@@ -135,7 +135,7 @@
                     >
                     <ng-template fleetKitJoinPart>chore {{ k.choreKey }}</ng-template>
                     @if (k.nextMoment; as next) {
-                      <ng-template fleetKitJoinPart>next <fleet-when [iso]="next" /></ng-template>
+                      <ng-template fleetKitJoinPart>next <fleet-when class="rp-next-when" [iso]="next" /></ng-template>
                     }
                   </fleet-kit-dot-join>
                 </li>
@@ -254,7 +254,7 @@
               <tr [attr.data-testid]="'gardening-routine-last-swept-' + row.scopeSlug">
                 <td>{{ row.scopeSlug }}</td>
                 @if (row.producedAt) {
-                  <td><fleet-when [iso]="row.producedAt" /></td>
+                  <td><fleet-when class="rp-swept-when" [iso]="row.producedAt" /></td>
                 } @else {
                   <td class="rp-never" data-testid="gardening-routine-last-swept-never">never</td>
                 }

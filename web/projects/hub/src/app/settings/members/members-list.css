@@ -19,7 +19,7 @@
   flex-direction: column;
   gap: 4px;
   font-size: var(--fs-base);
-  color: var(--text);
+  color: var(--c-body);
 }
 /* Stacked like the Events cards: a resting surface per card, the page background showing in the gaps. */
 .card {
@@ -45,14 +45,14 @@
   flex-wrap: wrap;
 }
 .username {
-  color: var(--snow);
+  color: var(--c-name);
   overflow-wrap: anywhere;
 }
 .hub-admin {
   white-space: nowrap;
 }
 .you {
-  color: var(--label);
+  color: var(--c-meta);
   font-size: var(--fs-sm);
 }
 .right {
@@ -62,7 +62,7 @@
   flex: none;
 }
 .role {
-  color: var(--label);
+  color: var(--c-meta);
   font-size: var(--fs-sm);
 }
 .role-select {
@@ -74,7 +74,7 @@
   align-items: center;
   gap: 4px 10px;
   margin-top: 4px;
-  color: var(--label);
+  color: var(--c-meta);
   font-size: var(--fs-sm);
   min-width: 0;
 }
@@ -87,5 +87,5 @@
   gap: 4px;
 }
 .dim {
-  color: var(--label-dim);
+  color: var(--c-meta-dim);
 }

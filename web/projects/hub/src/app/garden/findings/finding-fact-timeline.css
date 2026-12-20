@@ -26,10 +26,10 @@
   gap: 6px;
 }
 .kind {
-  color: var(--text);
+  color: var(--c-body);
 }
 .ts {
-  color: var(--label-dim);
+  color: var(--c-meta);
   font-size: var(--fs-label);
   white-space: nowrap;
 }
@@ -39,11 +39,11 @@
 .note,
 .actor {
   margin: 2px 0 0;
-  color: var(--label);
+  color: var(--c-meta);
   overflow-wrap: anywhere;
 }
 .actor {
-  color: var(--label-dim);
+  color: var(--c-meta-dim);
   font-size: var(--fs-label);
 }
 /* A `superseded` fact's absorbing-finding id, or a delivery-triggered `resolved`
@@ -52,6 +52,9 @@
 .proposal,
 .superseded-by {
   margin: 2px 0 0;
-  color: var(--label-dim);
+  color: var(--c-meta-dim);
   font-size: var(--fs-label);
+}
+.superseded-by span {
+  overflow-wrap: anywhere;
 }

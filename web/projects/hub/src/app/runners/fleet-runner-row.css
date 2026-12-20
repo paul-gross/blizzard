@@ -30,16 +30,13 @@
   height: 7px;
 }
 .name {
-  color: var(--amber);
+  color: var(--c-emphasis);
   font-size: var(--fs-md);
   overflow-wrap: anywhere;
 }
-.runner.offline .name {
-  color: var(--label);
-}
 .ref,
 .summary {
-  color: var(--label-dim);
+  color: var(--c-meta-dim);
   font-size: var(--fs-xs);
   letter-spacing: 0.06em;
 }
@@ -50,12 +47,12 @@
   display: contents;
 }
 .dsep {
-  color: var(--label-dim);
+  color: var(--c-meta-dim);
   font-size: var(--fs-xs);
   margin: 0 -4px;
 }
 .seen {
-  color: var(--label-dim);
+  color: var(--c-meta);
   font-size: var(--fs-label);
   white-space: nowrap;
 }
@@ -79,9 +76,10 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 4px;
+  color: var(--c-meta);
 }
 .none-inline {
-  color: var(--label-dim);
+  color: var(--c-meta-dim);
   font-size: var(--fs-xs);
   letter-spacing: 0.08em;
 }
@@ -132,7 +130,7 @@
   flex: none;
 }
 .node {
-  color: var(--label);
+  color: var(--c-meta);
   font-size: var(--fs-label);
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -144,7 +142,7 @@
 }
 .sep {
   flex: none;
-  color: var(--label-dim);
+  color: var(--c-meta-dim);
   font-size: var(--fs-label);
 }
 .c-status {

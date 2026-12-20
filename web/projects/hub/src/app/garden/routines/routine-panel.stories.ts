@@ -46,7 +46,7 @@ const editing = (attrs: string, args: Record<string, unknown> = {}): Story => ({
 export const EditingGraph: Story = editing('');
 export const EditingGraphPhone: Story = { ...EditingGraph, globals: { viewport: { value: 'phone', isRotated: false } } };
 export const EditingGraphFieldError: Story = editing('[draft]="draft" fieldError="no graph is named that"', { draft: { graph: 'no-such-graph' } });
-export const EditingGraphBlank: Story = editing('[draft]="draft" fieldError="a graph name is required"', { draft: { graph: '' } });
+export const EditingGraphBlank: Story = editing('[draft]="draft" [touched]="true"', { draft: { graph: '' } });
 export const EditingUrgency: Story = editing('field="urgency" [draft]="draft"', { draft: { urgency: 'urgent' } });
 export const EditingConflict: Story = editing(
   '[draft]="draft" formError="the routine changed since it was read — reload it and try again"',
