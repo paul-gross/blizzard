@@ -8,22 +8,6 @@
   gap: 8px;
   min-width: 0;
 }
-.hdr {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 12px;
-}
-.title {
-  margin: 0;
-  font-size: var(--fs-lg);
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-.who {
-  color: var(--c-meta);
-  font-size: var(--fs-sm);
-}
 .door {
   color: var(--c-meta);
 }

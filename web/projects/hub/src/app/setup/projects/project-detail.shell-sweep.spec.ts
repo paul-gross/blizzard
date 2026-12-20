@@ -144,8 +144,8 @@ describe('ProjectDetail overview shell sweep', () => {
     it(`states the color beside the name and in its fact, and wraps the picker's twelve chips and Custom inside the Edit dialog at ${width}px`, async () => {
       const { harness, root } = await open(width, '/setup/projects/proj_b', true);
       expect(find(root, 'admin-projects-color')?.textContent).toContain('teal');
-      const header = root.querySelector<HTMLElement>('.name-swatch')!.getBoundingClientRect();
-      const name = root.querySelector<HTMLElement>('.name')!.getBoundingClientRect();
+      const header = root.querySelector<HTMLElement>('fleet-kit-record-head fleet-kit-swatch')!.getBoundingClientRect();
+      const name = root.querySelector<HTMLElement>('fleet-kit-record-head .name')!.getBoundingClientRect();
       expect(header.right, 'the swatch overlaps the name').toBeLessThanOrEqual(name.left + 0.5);
 
       expect(find(root, 'admin-projects-color-open')).toBeNull();

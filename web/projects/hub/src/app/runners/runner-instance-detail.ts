@@ -1,12 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
-import { SubscriptionPaceGroup } from 'fleet/host';
-import { KitBadge, KitButton, KitPanel } from 'fleet/kit';
+import { KitButton, KitPanel } from 'fleet/kit';
 import type { RunnerInstanceVm } from './fleet-page.model';
 import { FleetRunnerRow } from './fleet-runner-row';
+import { FleetTitleBar } from './fleet-title-bar';
+import { RunnerSubscriptionUsage } from './runner-subscription-usage';
 import { runnerLight, runnerTitleState } from './connection-status.model';
 import { runnerSeenLabel, runnerSeenTag, runnerToggleHint, type RunnerRow } from './runner-rows.model';
-import { StatusLight } from './status-light';
 
 /**
  * The Fleet tab's view of one runner standing under a host: its title bar with the hub
@@ -18,9 +18,9 @@ import { StatusLight } from './status-light';
 @Component({
   selector: 'app-runner-instance-detail',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FleetRunnerRow, KitBadge, KitButton, KitPanel, StatusLight, SubscriptionPaceGroup],
+  imports: [FleetRunnerRow, FleetTitleBar, KitButton, KitPanel, RunnerSubscriptionUsage],
   templateUrl: './runner-instance-detail.html',
-  styleUrls: ['./fleet-detail.css', './runner-instance-detail.css'],
+  styleUrl: './fleet-detail.css',
 })
 export class RunnerInstanceDetail {
   readonly detail = input.required<RunnerInstanceVm>();
@@ -32,6 +32,11 @@ export class RunnerInstanceDetail {
   protected readonly seenLabel = runnerSeenLabel;
   protected readonly ageTag = runnerSeenTag;
   protected readonly toggleHint = runnerToggleHint;
+
+  protected readonly reportText = computed(() => {
+    const { row, hostName } = this.detail();
+    return row.connection === 'never_connected' ? `on ${hostName}` : `${this.ageTag(row)} · on ${hostName}`;
+  });
 
   protected readonly light = computed(() => runnerLight(this.detail().row));
 

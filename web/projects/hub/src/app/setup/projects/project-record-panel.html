@@ -13,18 +13,19 @@
   }
 </ng-template>
 <article class="record" fleetKitTabGroup data-testid="admin-projects-detail">
-  <header class="hdr">
-    <fleet-kit-swatch class="name-swatch" [color]="project().color" />
-    <h2 class="name">{{ project().name }}</h2>
+  <fleet-kit-record-head [name]="project().name" [level]="2">
+    <fleet-kit-swatch fleetKitRecordLead [color]="project().color" />
     @if (project().description) {
-      <span class="desc-sep" aria-hidden="true">·</span>
-      <span class="desc" data-testid="admin-projects-description">{{ project().description }}</span>
+      <ng-template fleetKitJoinPart
+        ><span class="desc" data-testid="admin-projects-description">{{ project().description }}</span></ng-template
+      >
     }
-    <span class="grow"></span>
-    @if (canEdit()) {
-      <fleet-kit-button testid="admin-projects-edit" (click)="edit.emit()">Edit</fleet-kit-button>
-    }
-  </header>
+    <ng-container fleetKitRecordActions>
+      @if (canEdit()) {
+        <fleet-kit-button testid="admin-projects-edit" (click)="edit.emit()">Edit</fleet-kit-button>
+      }
+    </ng-container>
+  </fleet-kit-record-head>
   <fleet-kit-tabs variant="sub" [options]="tabs()" [active]="tab()" (activeChange)="onChooseTab($event)" />
 
   <div class="body">

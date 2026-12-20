@@ -9,12 +9,12 @@
 >
   @if (vm(); as entry) {
     <article class="entry" data-testid="admin-change-detail">
-      <header class="hdr">
-        <h2 class="title">{{ entry.title }}</h2>
-        <span class="who" data-testid="admin-change-who">
-          <fleet-when [iso]="entry.at" /> · {{ entry.actor }} via <span class="door">{{ entry.door }}</span>
-        </span>
-      </header>
+      <fleet-kit-record-head [name]="entry.title" [level]="2" data-testid="admin-change-head">
+        <ng-template fleetKitJoinPart><fleet-when [iso]="entry.at" /></ng-template>
+        <ng-template fleetKitJoinPart
+          ><span data-testid="admin-change-who">{{ entry.actor }} via <span class="door">{{ entry.door }}</span></span></ng-template
+        >
+      </fleet-kit-record-head>
       <fleet-kit-section-head label="What changed" [level]="3" class="section" />
       <ul class="changes">
         @for (row of entry.rows; track row.id) {

@@ -1,0 +1,27 @@
+:host {
+  display: block;
+  margin: 14px var(--panel-inset-inline) 0;
+}
+.usage {
+  border-color: var(--line);
+  --kit-panel-bg: transparent;
+}
+.subs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 28px;
+  margin: 0;
+}
+/* A phone-width column: the section runs the full width, and the subscription paces one to a row. */
+@container fleet-detail (max-width: 560px) {
+  :host {
+    margin: 10px 0 0;
+  }
+  .usage {
+    border-left: 0;
+    border-right: 0;
+  }
+  .subs {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

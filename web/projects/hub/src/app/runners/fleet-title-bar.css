@@ -1,0 +1,67 @@
+/* One line, always: a long name clips first, then the report, while the light, ref, state, and
+   actions keep their room. */
+:host {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 14px var(--panel-inset-inline) 12px;
+  border-bottom: 1px solid var(--bezel);
+  background: linear-gradient(180deg, var(--header-hi), transparent);
+}
+.dot {
+  display: inline-block;
+  flex: none;
+  width: 10px;
+  height: 10px;
+}
+.name {
+  margin: 0;
+  color: var(--c-name);
+  font-size: var(--fs-lg);
+  font-weight: normal;
+  letter-spacing: 0.12em;
+  min-width: 0;
+  flex: 0 1000 auto;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ref,
+.state,
+.sep,
+.actions {
+  flex: none;
+}
+.sep {
+  color: var(--c-meta-dim);
+  margin: 0 -6px;
+}
+.ref {
+  color: var(--c-meta-dim);
+  font-size: var(--fs-xs);
+  letter-spacing: 0.06em;
+}
+.report {
+  color: var(--c-meta);
+  font-size: var(--fs-xs);
+  min-width: 0;
+  flex: 0 1 auto;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.actions {
+  margin-left: auto;
+  --host-verbs-inset: 0;
+}
+.actions:empty {
+  display: none;
+}
+/* A phone-width column: tighter insets. */
+@container fleet-detail (max-width: 560px) {
+  :host {
+    padding: 10px var(--panel-inset-inline);
+  }
+}

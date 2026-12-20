@@ -33,13 +33,13 @@
 >
   @if (vm(); as record) {
     <article class="record" [attr.data-testid]="testidPrefix() + '-detail'">
-      <header class="hdr">
-        <h2 class="name">{{ record.name }}</h2>
+      <fleet-kit-record-head [name]="record.name" [level]="2" [attr.data-testid]="testidPrefix() + '-actions'">
         @for (badge of record.badges; track badge.label) {
-          <fleet-kit-badge [tone]="badge.tone" variant="soft">{{ badge.label }}</fleet-kit-badge>
+          <ng-template fleetKitJoinPart
+            ><fleet-kit-badge [tone]="badge.tone" variant="soft">{{ badge.label }}</fleet-kit-badge></ng-template
+          >
         }
-        <span class="grow"></span>
-        <div class="actions" [attr.data-testid]="testidPrefix() + '-actions'">
+        <ng-container fleetKitRecordActions>
           <ng-content select="[recordHeaderActions]" />
           @if (record.locked; as locked) {
             <span [title]="locked.reason">
@@ -78,8 +78,8 @@
               </fleet-kit-button>
             }
           }
-        </div>
-      </header>
+        </ng-container>
+      </fleet-kit-record-head>
       <div class="tabbed" fleetKitTabGroup>
         <fleet-kit-tabs variant="sub" [options]="tabs()" [active]="tab()" (activeChange)="onChooseTab($event)" />
         <div class="body">

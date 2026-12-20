@@ -7,31 +7,12 @@
   flex-direction: column;
   min-width: 0;
 }
-.hdr {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 10px;
-  min-width: 0;
-  padding-bottom: 10px;
-  border-bottom: 1px solid var(--line);
-}
 .body {
   display: flex;
   flex-direction: column;
   gap: 8px;
   min-width: 0;
   padding-top: 8px;
-}
-.name {
-  margin: 0;
-  font-size: var(--fs-lg);
-  font-weight: 600;
-  overflow-wrap: anywhere;
-  min-width: 0;
-}
-.grow {
-  flex: 1;
 }
 .callout {
   margin: 0;
@@ -41,10 +22,6 @@
   background: var(--c-warn-faint);
   font-size: var(--fs-sm);
   overflow-wrap: anywhere;
-}
-.desc-sep {
-  color: var(--c-meta-dim);
-  font-size: var(--fs-sm);
 }
 .desc {
   color: var(--c-meta);
@@ -64,10 +41,6 @@
   color: var(--c-meta);
 }
 
-/* The swatch leads the project's name in the header. */
-.name-swatch {
-  align-self: center;
-}
 .fact-swatch {
   margin-right: 6px;
   vertical-align: middle;
