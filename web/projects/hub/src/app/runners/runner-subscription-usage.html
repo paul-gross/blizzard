@@ -1,0 +1,12 @@
+<fleet-kit-panel
+  class="panel"
+  label="Subscription usage"
+  [bodyScroll]="false"
+  data-testid="fleet-subscriptions"
+>
+  <fleet-subscription-pace-group
+    class="subs"
+    [attr.data-testid]="groupsTestid()"
+    [subscriptionPaces]="paces()"
+  />
+</fleet-kit-panel>

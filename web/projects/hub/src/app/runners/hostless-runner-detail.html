@@ -1,17 +1,14 @@
-<div class="hd" data-testid="fleet-detail-title">
-  <app-status-light class="dot" [light]="light()" />
-  <h2 class="name" data-testid="fleet-detail-name" [title]="detail().row.runner_name">{{ detail().row.runner_name }}</h2>
-  <span class="sep" aria-hidden="true">·</span>
-  <span class="ref" data-testid="fleet-detail-ref" [title]="detail().row.runner_id">{{ detail().ref }}</span>
-  <span class="sep" aria-hidden="true">·</span>
-  <fleet-kit-badge class="state" data-testid="fleet-detail-state" variant="text" [tone]="state().tone">{{
-    state().label
-  }}</fleet-kit-badge>
-  <span class="sep" aria-hidden="true">·</span>
-  <span class="report" data-testid="fleet-detail-report" [title]="seenLabel(detail().row)">{{
-    detail().row.connection === 'never_connected' ? 'stands alone' : ageTag(detail().row) + ' · stands alone'
-  }}</span>
-</div>
+<app-fleet-title-bar
+  data-testid="fleet-detail-title"
+  [light]="light()"
+  [name]="detail().row.runner_name"
+  [nameTitle]="detail().row.runner_name"
+  [ref]="detail().ref"
+  [refTitle]="detail().row.runner_id"
+  [state]="state()"
+  [report]="reportText()"
+  [reportTitle]="seenLabel(detail().row)"
+/>
 <fleet-kit-panel class="sec" label="Workspace" [count]="slotsLabel()" [bodyScroll]="false" data-testid="fleet-runner-workspace">
   <fleet-kit-fact-list [rows]="facts()" />
   @if (slotsLabel() !== null) {
@@ -28,13 +25,7 @@
 <!-- Only a runner reporting a subscription has usage to show; one on API credentials leaves the
      panel out entirely. -->
 @if (detail().row.subscriptionPaces.length > 0) {
-  <fleet-kit-panel class="sec" label="Subscription usage" [bodyScroll]="false" data-testid="fleet-subscriptions">
-    <fleet-subscription-pace-group
-      class="subs"
-      data-testid="fleet-runner-subscription-groups"
-      [subscriptionPaces]="detail().row.subscriptionPaces"
-    />
-  </fleet-kit-panel>
+  <app-runner-subscription-usage [paces]="detail().row.subscriptionPaces" groupsTestid="fleet-runner-subscription-groups" />
 }
 <fleet-kit-panel class="sec" label="Runner" [bodyScroll]="false" [inset]="false" data-testid="fleet-runner-detail">
   <div role="list">

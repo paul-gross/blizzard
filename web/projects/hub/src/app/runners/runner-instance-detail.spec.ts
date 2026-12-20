@@ -119,7 +119,7 @@ describe('RunnerInstanceDetail', () => {
   it('shows its own subscription usage, then its runner row — and no connection or workspaces', async () => {
     const { el } = await render(row('rn_1', { subscriptionPaces: [PACE] }));
 
-    const order = [...el.querySelectorAll(':scope > fleet-kit-panel')].map((panel) => panel.getAttribute('data-testid'));
+    const order = [...el.querySelectorAll('[data-testid="fleet-subscriptions"], [data-testid="fleet-runner-detail"]')].map((panel) => panel.getAttribute('data-testid'));
     expect(order).toEqual(['fleet-subscriptions', 'fleet-runner-detail']);
     expect(el.querySelector('[data-testid="fleet-runner-detail"] [data-runner="rn_1"]')).not.toBeNull();
     expect(el.querySelector('[data-testid="fleet-runner-detail"] [data-testid="runner-toggle"]')).toBeNull();

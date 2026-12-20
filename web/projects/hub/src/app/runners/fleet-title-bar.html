@@ -1,0 +1,26 @@
+<app-status-light class="dot" [light]="light()" />
+<h2 class="name" data-testid="fleet-detail-name" [title]="nameTitle()">
+  {{ name() }}
+</h2>
+<span class="sep" aria-hidden="true">·</span>
+<span class="ref" data-testid="fleet-detail-ref" [title]="refTitle()"
+  >{{ ref() }}</span
+>
+<span class="sep" aria-hidden="true">·</span>
+<fleet-kit-badge
+  class="state"
+  data-testid="fleet-detail-state"
+  variant="text"
+  [tone]="state().tone"
+  >{{ state().label }}</fleet-kit-badge
+>
+@if (report(); as text) {
+<span class="sep" aria-hidden="true">·</span>
+<span
+  class="report"
+  data-testid="fleet-detail-report"
+  [title]="reportTitle() ?? ''"
+  >{{ text }}</span
+>
+}
+<span class="actions"><ng-content /></span>

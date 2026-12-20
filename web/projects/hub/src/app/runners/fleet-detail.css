@@ -13,64 +13,6 @@
   font-variant-numeric: tabular-nums;
   color: var(--c-body);
 }
-/* One line, always: a long name clips first, then the report, while the light, ref, state, and
-   verbs keep their room. */
-.hd {
-  display: flex;
-  flex-wrap: nowrap;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-  padding: 14px var(--panel-inset-inline) 12px;
-  border-bottom: 1px solid var(--bezel);
-  background: linear-gradient(180deg, var(--header-hi), transparent);
-}
-.hd .dot {
-  display: inline-block;
-  flex: none;
-  width: 10px;
-  height: 10px;
-}
-.hd .name {
-  margin: 0;
-  color: var(--c-name);
-  font-size: var(--fs-lg);
-  font-weight: normal;
-  letter-spacing: 0.12em;
-  min-width: 0;
-  flex: 0 1000 auto;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.hd > .ref,
-.hd > .state,
-.hd > .sep,
-.hd > .verbs {
-  flex: none;
-}
-.hd > .sep {
-  color: var(--c-meta-dim);
-  margin: 0 -6px;
-}
-.hd .ref {
-  color: var(--c-meta-dim);
-  font-size: var(--fs-xs);
-  letter-spacing: 0.06em;
-}
-.hd .report {
-  color: var(--c-meta);
-  font-size: var(--fs-xs);
-  min-width: 0;
-  flex: 0 1 auto;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.hd .verbs {
-  margin-left: auto;
-  --host-verbs-inset: 0;
-}
 .sec {
   margin: 14px var(--panel-inset-inline) 0;
   border-color: var(--line);
@@ -88,9 +30,6 @@
 }
 /* A phone-width column: tighter insets, and the subscription paces one to a row. */
 @container fleet-detail (max-width: 560px) {
-  .hd {
-    padding: 10px var(--panel-inset-inline);
-  }
   /* Each section runs the column's full width, snug to both edges: only its top and bottom rules
      stay, so the sections read as bands under the header rather than inset cards. */
   .sec {
