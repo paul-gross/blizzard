@@ -334,7 +334,7 @@ def named_tenant_header(request: Request) -> str | None:
     current = request.headers.get(TENANT_HEADER)
     deprecated = request.headers.get(DEPRECATED_TENANT_HEADER)
     if current and deprecated and current != deprecated:
-        raise _tenant_required()
+        raise _tenant_headers_disagree()
     return current or deprecated or None
 
 
@@ -385,6 +385,10 @@ def refuse_closed_tenant(request: Request, exc: Exception) -> JSONResponse:
 
 def _tenant_required() -> HTTPException:
     return ProblemHTTPException(problems.tenant_required_problem)
+
+
+def _tenant_headers_disagree() -> HTTPException:
+    return ProblemHTTPException(problems.tenant_headers_disagree_problem)
 
 
 def _caller_of(request: Request, config: HubConfig) -> Caller:

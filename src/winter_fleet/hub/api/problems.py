@@ -9,7 +9,7 @@ from winter_fleet.auth_core import Permission
 from winter_fleet.foundation.chunk_status import ChunkStatus
 from winter_fleet.foundation.claim_denials import ClaimDenialReason
 from winter_fleet.foundation.release_refusals import ReleaseRefusalReason
-from winter_fleet.foundation.tenants import TENANT_HEADER
+from winter_fleet.foundation.tenants import DEPRECATED_TENANT_HEADER, TENANT_HEADER
 from winter_fleet.hub.domain.chunk.errors import ChunkNotFound
 from winter_fleet.hub.domain.execution.claim import (
     ClaimConflict,
@@ -332,6 +332,16 @@ def tenant_required_problem(*, instance: str) -> TenantRequiredProblem:
         instance=instance,
         status=409,
         detail=f"name the tenant to act in with {TENANT_HEADER}",
+    )
+
+
+def tenant_headers_disagree_problem(*, instance: str) -> TenantRequiredProblem:
+    return TenantRequiredProblem(
+        type=tenant_wire.TENANT_REQUIRED,
+        title="Tenant required",
+        instance=instance,
+        status=409,
+        detail=f"{TENANT_HEADER} and {DEPRECATED_TENANT_HEADER} name different tenants; send one of them",
     )
 
 

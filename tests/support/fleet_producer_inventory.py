@@ -37,6 +37,7 @@ _SHARED = _entries(
             "auth_session.tenant_for_request",
             "auth_session._no_such_tenant",
             "auth_session._tenant_required",
+            "auth_session._tenant_headers_disagree",
         }
     }
 ) | {

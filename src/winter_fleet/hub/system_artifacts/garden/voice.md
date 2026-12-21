@@ -1,8 +1,8 @@
 # garden/voice
 
-How a garden run words what it delivers: a finding's `summary`, and a proposal's `title` and `body`. This is blizzard's
-default. A deployment that wants its own voice states it in its own agent-facing context, wherever and however it likes;
-a run that finds one there writes in it and does not read this document. `garden/finding-format` and
+How a garden run words what it delivers: a finding's `summary`, and a proposal's `title` and `body`. This is Winter
+Fleet's default. A deployment that wants its own voice states it in its own agent-facing context, wherever and however
+it likes; a run that finds one there writes in it and does not read this document. `garden/finding-format` and
 `garden/proposal-format` own the shapes these fields sit in; this document owns only how they read.
 
 ## The reader

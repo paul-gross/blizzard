@@ -48,7 +48,7 @@ Then start the services again.
 
 The release's requirements files and the wheel carry the new name too, so a script that downloads
 `blizzard-<version>-requirements.txt` asks for `winter-fleet-<version>-requirements.txt` from here on. Change your units
-and scripts to the new command before 0.8; the [packaged units](../packaging/systemd/) already have it. Python code that
+and scripts to the new command before 0.9; the [packaged units](../packaging/systemd/) already have it. Python code that
 imports `blizzard` imports `winter_fleet`.
 
 Going back to a release before 0.7.0 is the same move the other way, after any store downgrade
@@ -110,9 +110,9 @@ values before any container starts. The new `compose.yaml` mounts `./winter-hub.
 `blizzard-hub.toml`, such as `trusted_proxies`, into `winter-hub.toml`, then delete `blizzard-hub.toml`. `preflight.sh`
 refuses to go on while only the old file is there.
 
-**Going back to 0.7 or earlier after renaming.** An older release reads only the `BZ_` and `BLIZZARD_` names,
+**Going back to a release before 0.7.0 after renaming.** An older release reads only the `BZ_` and `BLIZZARD_` names,
 `blizzard-hub.toml`, `blizzard-host.toml` and `blizzard/sessions.json`. Before downgrading, put back the old name of
-each setting and file you renamed, or keep the old names until you have accepted 0.8. For Compose, go back with the
+each setting and file you renamed, or keep the old names until you have accepted 0.7. For Compose, go back with the
 older release's `compose.yaml` as well as its image: the new one hands the hub `WH_DB_URL` and mounts `winter-hub.toml`,
 which an older image ignores, so it would start on a fresh SQLite store and a scaffolded config.
 

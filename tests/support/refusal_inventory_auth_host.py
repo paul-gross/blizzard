@@ -27,6 +27,9 @@ _TENANT = {
     "auth_session._tenant_required": {
         "ProblemHTTPException(problems.tenant_required_problem)",
     },
+    "auth_session._tenant_headers_disagree": {
+        "ProblemHTTPException(problems.tenant_headers_disagree_problem)",
+    },
     "auth_session.refuse_closed_tenant": {
         'JSONResponse(status_code=status.HTTP_401_UNAUTHORIZED, content={"detail": UNRESOLVED_RUNNER_TOKEN})',
         'JSONResponse(status_code=status.HTTP_404_NOT_FOUND, content={"detail": _NO_SUCH_TENANT})',

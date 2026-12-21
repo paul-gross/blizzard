@@ -1,6 +1,6 @@
 # garden/proposal-format
 
-The shape a garden routine's run submits for a proposal. This is blizzard's own format, published the same way
+The shape a garden routine's run submits for a proposal. This is Winter Fleet's own format, published the same way
 `garden/finding-format` is — a garden graph must never carry its own copy of it, since the delivery script validates a
 submission against exactly this shape.
 
@@ -11,8 +11,8 @@ mints one; `ref` names it only within its own submission, the same way a finding
 
 - `ref` — a local reference, stable only within this submission.
 - `class` — the deployment's own taxonomy for a kind of response, exactly as a finding's `class` is its taxonomy for a
-  kind of weed. blizzard stores it, indexes it, groups by it, and never interprets it — a deployment declares its own
-  vocabulary of proposal classes and settles what any of them mean.
+  kind of weed. Winter Fleet stores it, indexes it, groups by it, and never interprets it — a deployment declares its
+  own vocabulary of proposal classes and settles what any of them mean.
 - `title` — a short label for the proposal.
 - `body` — markdown: the case for it, in enough detail that a person can decide without re-reading the findings behind
   it.
