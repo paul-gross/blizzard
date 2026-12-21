@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import os
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass, replace
 from http import HTTPStatus
@@ -19,8 +18,11 @@ from winter_fleet.cli.operator_trace import ITraceHeaders
 from winter_fleet.cli.refusal import refusal_of
 from winter_fleet.foundation.operator_sessions import IReadSessionStore
 from winter_fleet.foundation.roles import dto
+from winter_fleet.foundation.setting_names import HUB_TENANT, HUB_URL
+from winter_fleet.foundation.tenants import TENANT_HEADER
 from winter_fleet.wire.auth import AUTHENTICATION_TYPES
 from winter_fleet.wire.flags import FLAG_OFF
+from winter_fleet.wire.headers import DOOR_HEADER
 from winter_fleet.wire.me import MeResponse, MeTenant
 from winter_fleet.wire.problem_reading import ProblemReading, is_kind
 from winter_fleet.wire.project import PROJECT_REQUIRED
@@ -46,11 +48,12 @@ _ANY_JSON: TypeAdapter[Any] = TypeAdapter(Any)
 _ME = TypeAdapter(MeResponse)
 
 
-# The hub the client verbs talk to: ``BZ_HUB_URL`` overrides the colocated default (band +2).
-ENV_HUB_URL = "BZ_HUB_URL"
+# The hub the client verbs talk to: ``WH_URL`` (or its deprecated ``BZ_HUB_URL``) overrides the colocated default
+# (band +2).
+ENV_HUB_URL = HUB_URL.name
 DEFAULT_HUB_URL = "http://127.0.0.1:8421"
 # The tenant the tenant-scoped verbs act in: ``--tenant`` overrides it; an empty value counts as unset.
-ENV_HUB_TENANT = "BZ_HUB_TENANT"
+ENV_HUB_TENANT = HUB_TENANT.name
 CLIENT_TIMEOUT = 15.0
 
 #: The actionable hint a verb's own unnamed 401 maps to.
@@ -58,9 +61,6 @@ _LOGIN_HINT = "not authenticated — run `blizzard hub login`"
 
 #: The fallback a verb's own unnamed 403 falls back to when the body carries no ``detail``.
 _FORBIDDEN_FALLBACK = "forbidden"
-
-#: The header a call names its tenant in; sent only when the call names one.
-TENANT_HEADER = "X-Blizzard-Tenant"
 
 #: The ``detail.code`` a hub before problem details answered, on a refusal that carried no ``type``.
 _LEGACY_TENANT_REQUIRED = "tenant_required"
@@ -109,7 +109,7 @@ class CliContext:
         tenant: str | None = None,
     ) -> CliContext:
         return cls(
-            hub_url=hub_url or os.environ.get(ENV_HUB_URL, DEFAULT_HUB_URL),
+            hub_url=hub_url or HUB_URL.read() or DEFAULT_HUB_URL,
             session_reader=session_reader,
             trace=trace,
             client_factory=client_factory,
@@ -457,13 +457,13 @@ class CliContext:
         return value.tenants
 
     def _headers(self, *, door: bool = False) -> dict[str, str]:
-        """``X-Blizzard-Door: cli`` when ``door``; the ``Authorization: Bearer`` header
+        """``X-Winter-Door: cli`` when ``door``; the ``Authorization: Bearer`` header
         for this hub — absent when the local session store holds none, so every verb keeps working
-        with no login; ``X-Blizzard-Tenant`` only when the call names its tenant; and the running
+        with no login; ``X-Winter-Tenant`` only when the call names its tenant; and the running
         operator command's ``traceparent`` when it is traced."""
         token = self.session_reader.load(self.hub_url)
         headers = {"Authorization": f"Bearer {token}"} if token else {}
-        door_header = {"X-Blizzard-Door": "cli"} if door else {}
+        door_header = {DOOR_HEADER: "cli"} if door else {}
         tenant_header = {TENANT_HEADER: self.tenant} if self.tenant else {}
         return {**door_header, **headers, **tenant_header, **self.trace.headers()}
 

@@ -2,7 +2,7 @@ import * as crypto from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { expect, type RunnerHost, runnerTest as test } from '../../../harness/fixtures';
+import { expect, hostConfigFile, type RunnerHost, runnerTest as test, writableHostConfigFile } from '../../../harness/fixtures';
 
 // The subject is what a freshly initialized runner host looks like, so `init` runs for real.
 test.use({ coldInit: true });
@@ -52,7 +52,7 @@ function heldShape(root: string): {
 } {
   return {
     files: fileNames(root),
-    hostFile: fs.readFileSync(path.join(root, 'blizzard-host.toml'), 'utf8'),
+    hostFile: fs.readFileSync(hostConfigFile(root), 'utf8'),
     env: fs.readFileSync(path.join(root, '.env'), 'utf8'),
   };
 }
@@ -213,7 +213,7 @@ test('test_a_store_a_configured_db_url_names_is_upgraded_in_place_leaving_data_r
   const legacy = path.join(host.dir, 'data', 'runner.db');
   fs.renameSync(store, named);
   fs.copyFileSync(named, legacy);
-  const hostFile = path.join(host.dir, 'blizzard-host.toml');
+  const hostFile = writableHostConfigFile(host.dir);
   fs.writeFileSync(hostFile, `db_url = "sqlite:///${named}"\n${fs.readFileSync(hostFile, 'utf8')}`);
   const before = fs.readFileSync(legacy);
 

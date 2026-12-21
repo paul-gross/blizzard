@@ -1,4 +1,4 @@
-"""Every key the hub reads from ``blizzard-hub.toml``, and every durable path under its runtime root.
+"""Every key the hub reads from ``winter-hub.toml``, and every durable path under its runtime root.
 
 Each key is declared once here, with its type. ``docs/backup.md`` owns the prose behind each durable path."""
 
@@ -56,6 +56,7 @@ from winter_fleet.hub.domain.sweeps.names import SweepMode, SweepName
 from winter_fleet.hub.layout import (
     CONFIG_FILENAME,
     DATA_DIRNAME,
+    LEGACY_CONFIG_FILENAME,
     SECRET_KEYS_PARTS,
     SIGNING_KEYS_PARTS,
     STORE_FILENAME,
@@ -161,14 +162,14 @@ HUB_REGISTRY = ConfigRegistry(
             BOOLEAN,
             default=False,
             deprecated=True,
-            replaced_by="tracing.worker_programs in blizzard-host.toml",
+            replaced_by="tracing.worker_programs in winter-host.toml",
             lifetime=Lifetime.SESSION,
         ),
         ConfigKey(
             "tracing.worker_program_services",
             OPEN_TABLE,
             deprecated=True,
-            replaced_by="tracing.worker_program_services in blizzard-host.toml",
+            replaced_by="tracing.worker_program_services in winter-host.toml",
             lifetime=Lifetime.SESSION,
         ),
         ConfigKey(
@@ -176,7 +177,7 @@ HUB_REGISTRY = ConfigRegistry(
             BOOLEAN,
             default=False,
             deprecated=True,
-            replaced_by="tracing.harness_telemetry in blizzard-host.toml",
+            replaced_by="tracing.harness_telemetry in winter-host.toml",
             lifetime=Lifetime.SESSION,
         ),
         ConfigKey("egress", TABLE),
@@ -218,6 +219,10 @@ HUB_REGISTRY = ConfigRegistry(
     ),
     (
         DurablePath(CONFIG_FILENAME, "the hub's configuration"),
+        DurablePath(
+            LEGACY_CONFIG_FILENAME,
+            f"deprecated: the hub's configuration under its earlier name, read while no {CONFIG_FILENAME} exists",
+        ),
         DurablePath(f"{DATA_DIRNAME}/{STORE_FILENAME}", "the default store, with its -wal sidecar when one exists"),
         DurablePath("/".join((DATA_DIRNAME, *SIGNING_KEYS_PARTS)), "the IdP signing keypairs and their meta.json"),
         DurablePath("/".join((DATA_DIRNAME, *SECRET_KEYS_PARTS)), "the keys that seal every stored secret"),

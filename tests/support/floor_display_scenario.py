@@ -96,7 +96,7 @@ def main() -> None:
     suffix = uuid.uuid4().hex[:8]
     root = args.scratch / f"floor-display-{suffix}"
     root.mkdir(mode=0o700)
-    with httpx2.Client(base_url=args.hub, headers={"X-Blizzard-Tenant": args.tenant}) as client:
+    with httpx2.Client(base_url=args.hub, headers={"X-Winter-Tenant": args.tenant}) as client:
         identities: list[tuple[str, str]] = []
         for kind in ("bare", "sampled"):
             identity = add_runner(client, f"display-{kind}-{suffix}")

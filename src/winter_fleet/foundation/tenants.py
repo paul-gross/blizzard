@@ -29,3 +29,9 @@ def is_tenant_name(name: str) -> bool:
     """Whether ``name`` has a tenant name's shape — 1 to :data:`TENANT_NAME_MAX_LENGTH` characters, no leading or
     trailing whitespace."""
     return bool(name) and len(name) <= TENANT_NAME_MAX_LENGTH and name == name.strip()
+
+
+#: The header a caller names the tenant it acts in with — the tenant's id, never its name.
+TENANT_HEADER = "X-Winter-Tenant"
+#: The deprecated name of :data:`TENANT_HEADER`, still accepted until 0.9; both naming different tenants is refused.
+DEPRECATED_TENANT_HEADER = "X-Blizzard-Tenant"

@@ -49,8 +49,8 @@ def test_shared_refusals_on_runner_reads(tmp_path: Path, method: str, path: str)
         (bearer("unknown-token"), 401, AuthenticationUnresolvedProblem),
         (bearer(revoked), 401, AuthenticationRevokedProblem),
         (bearer(retired), 403, RunnerRetiredProblem),
-        ({**bearer(live), "X-Blizzard-Tenant": other.tenant}, 400, TenantCredentialMismatchProblem),
-        ({**bearer(live), "X-Blizzard-Tenant": "ten_missing"}, 400, TenantCredentialMismatchProblem),
+        ({**bearer(live), "X-Winter-Tenant": other.tenant}, 400, TenantCredentialMismatchProblem),
+        ({**bearer(live), "X-Winter-Tenant": "ten_missing"}, 400, TenantCredentialMismatchProblem),
     ]
     for headers, status, model in cases:
         response = client.request(method, url, headers=headers, params={"since": "2025-01-01T00:00:00Z"})

@@ -386,7 +386,7 @@ class _FakeApp(FastAPI):
 @pytest.mark.usefixtures("no_early_second_pass")
 async def test_live_sweep_interval_shortens_a_running_wait(tmp_path: Path, name: SweepName, initial: int) -> None:
     def configured(seconds: int) -> HubConfig:
-        (tmp_path / "blizzard-hub.toml").write_text(f"[sweeps.{name}]\ninterval_seconds = {seconds}\n")
+        (tmp_path / "winter-hub.toml").write_text(f"[sweeps.{name}]\ninterval_seconds = {seconds}\n")
         return load_hub_config(tmp_path)
 
     listeners: list[Callable[[frozenset[str]], None]] = []

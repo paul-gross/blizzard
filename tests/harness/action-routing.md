@@ -1,11 +1,11 @@
 # Manual local hub-action walk
 
 Use only a **provisioned feature environment**, never the hosted hub. This walk uses the `service-fleet-actions`
-profile: its fenced local hub enables `BLIZZARD_TEST_ACTIONS` and `BLIZZARD_CRASH_FENCE`; a local mock forge and stepped
-mock runner supply the other actors. Each case uses a fresh tenant; the unroutable case uses a disposable fresh hub with
-a test-only action implementation that returns an unadvertised choice. Its graph is created through the public API and
-its store is never modified. There are no production test endpoints. The executable fixture is `action-routing.ts` and
-the actors and graphs are in `tests/service/fleet/actions/hub-actions.spec.ts`.
+profile: its fenced local hub enables `WH_TEST_ACTIONS` and `BLIZZARD_CRASH_FENCE`; a local mock forge and stepped mock
+runner supply the other actors. Each case uses a fresh tenant; the unroutable case uses a disposable fresh hub with a
+test-only action implementation that returns an unadvertised choice. Its graph is created through the public API and its
+store is never modified. There are no production test endpoints. The executable fixture is `action-routing.ts` and the
+actors and graphs are in `tests/service/fleet/actions/hub-actions.spec.ts`.
 
 ## Start
 
@@ -13,8 +13,8 @@ From the feature environment's blizzard checkout in a terminal with a controllin
 FIFO alternative below):
 
 ```sh
-export BLIZZARD_TMPDIR=/absolute/path/to/your/approved/scratch
-export TMPDIR="$BLIZZARD_TMPDIR"
+export WR_TMPDIR=/absolute/path/to/your/approved/scratch
+export TMPDIR="$WR_TMPDIR"
 export BLIZZARD_ACTION_WALK=manual
 mise run playwright -- --workers=1 --project=service-fleet-actions hub-actions.spec.ts
 ```
@@ -38,11 +38,11 @@ A single verifier with a non-interactive shell can run the same walk using a pri
 root. Run from the checkout; use a new path for each run, and never share the FIFO between walks:
 
 ```sh
-export BLIZZARD_TMPDIR=/absolute/path/to/your/approved/scratch
-export TMPDIR="$BLIZZARD_TMPDIR" BLIZZARD_ACTION_WALK=manual
-export BLIZZARD_ACTION_GATE_FIFO="$BLIZZARD_TMPDIR/action-gate.fifo"
+export WR_TMPDIR=/absolute/path/to/your/approved/scratch
+export TMPDIR="$WR_TMPDIR" BLIZZARD_ACTION_WALK=manual
+export BLIZZARD_ACTION_GATE_FIFO="$WR_TMPDIR/action-gate.fifo"
 mkfifo "$BLIZZARD_ACTION_GATE_FIFO"
-mise run playwright -- --workers=1 --project=service-fleet-actions hub-actions.spec.ts > "$BLIZZARD_TMPDIR/action-walk.log" 2>&1 &
+mise run playwright -- --workers=1 --project=service-fleet-actions hub-actions.spec.ts > "$WR_TMPDIR/action-walk.log" 2>&1 &
 WALK_PID=$!
 ```
 
@@ -94,12 +94,12 @@ another terminal independently read the live public APIs, replacing all placehol
 
 ```sh
 HUB='http://127.0.0.1:<printed-port>' TENANT='<printed-tenant>' CHUNK='<printed-chunk>'
-curl -sS -H "X-Blizzard-Tenant: $TENANT" "$HUB/api/chunks/$CHUNK"
-curl -sS -H "X-Blizzard-Tenant: $TENANT" "$HUB/api/events?chunk_id=$CHUNK"
-curl -sS -H "X-Blizzard-Tenant: $TENANT" "$HUB/api/chunks/$CHUNK/flow-submissions"
-curl -sS -H "X-Blizzard-Tenant: $TENANT" "$HUB/api/chunks/$CHUNK/flow-submissions/<submission-id>/turns?limit=200"
-curl -sS -H "X-Blizzard-Tenant: $TENANT" "$HUB/api/flows/<flow-id>/record?limit=200"
-curl -sS -H "X-Blizzard-Tenant: $TENANT" "$HUB/api/chunks/$CHUNK/landing-facts"
+curl -sS -H "X-Winter-Tenant: $TENANT" "$HUB/api/chunks/$CHUNK"
+curl -sS -H "X-Winter-Tenant: $TENANT" "$HUB/api/events?chunk_id=$CHUNK"
+curl -sS -H "X-Winter-Tenant: $TENANT" "$HUB/api/chunks/$CHUNK/flow-submissions"
+curl -sS -H "X-Winter-Tenant: $TENANT" "$HUB/api/chunks/$CHUNK/flow-submissions/<submission-id>/turns?limit=200"
+curl -sS -H "X-Winter-Tenant: $TENANT" "$HUB/api/flows/<flow-id>/record?limit=200"
+curl -sS -H "X-Winter-Tenant: $TENANT" "$HUB/api/chunks/$CHUNK/landing-facts"
 ```
 
 Read while the terminal is paused, before pressing Enter: teardown removes the fixture and its hub may stop. Pending hub

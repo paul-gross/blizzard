@@ -1733,7 +1733,7 @@ class HubHarness:
 
     def add_tenant(self, name: str) -> TenantHarness:
         """Add a tenant named ``name`` beside the default one and hand back what a test drives it with: its
-        container scope, and a client that names it in ``X-Blizzard-Tenant`` on every call and seeds runners as
+        container scope, and a client that names it in ``X-Winter-Tenant`` on every call and seeds runners as
         ``<name>-<id>``. The default tenant stays named; the hub's open-tenant set is refreshed, as tenant
         administration refreshes it."""
         assert self.app is not None

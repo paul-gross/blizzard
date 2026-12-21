@@ -13,7 +13,12 @@ from starlette.types import Receive, Scope, Send
 
 from winter_fleet.foundation.platform_tracing.handle import IPlatformTracing
 from winter_fleet.foundation.registry.interface import ServiceAbsent
-from winter_fleet.hub.api.auth_session import TENANT_HEADER_COMPONENT, TENANT_HEADER_PARAMETER
+from winter_fleet.hub.api.auth_session import (
+    DEPRECATED_TENANT_HEADER_COMPONENT,
+    DEPRECATED_TENANT_HEADER_PARAMETER,
+    TENANT_HEADER_COMPONENT,
+    TENANT_HEADER_PARAMETER,
+)
 
 _TRACE_HEADERS = frozenset({b"traceparent", b"tracestate", b"baggage"})
 
@@ -48,12 +53,12 @@ class TraceGatedFastAPI(FastAPI):
         self.platform_tracing = platform_tracing
 
     def openapi(self) -> dict[str, Any]:
-        """The spec, documenting the tenant header once, under ``components.parameters``."""
+        """The spec, documenting the tenant header and its deprecated spelling once, under ``components.parameters``."""
         if self.openapi_schema is None:
             spec = super().openapi()
-            spec.setdefault("components", {}).setdefault("parameters", {})[TENANT_HEADER_COMPONENT] = (
-                TENANT_HEADER_PARAMETER
-            )
+            parameters = spec.setdefault("components", {}).setdefault("parameters", {})
+            parameters[TENANT_HEADER_COMPONENT] = TENANT_HEADER_PARAMETER
+            parameters[DEPRECATED_TENANT_HEADER_COMPONENT] = DEPRECATED_TENANT_HEADER_PARAMETER
         return super().openapi()
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:

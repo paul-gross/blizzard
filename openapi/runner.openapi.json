@@ -4140,7 +4140,7 @@
         "type": "object"
       },
       "HeartbeatRequest": {
-        "description": "A worker's heartbeat: the lease it inherited at spawn (``BLIZZARD_LEASE_ID``).",
+        "description": "A worker's heartbeat: the lease it inherited at spawn (``WR_LEASE_ID``).",
         "properties": {
           "lease_id": {
             "title": "Lease Id",
@@ -9048,7 +9048,7 @@
         "type": "object"
       },
       "TakeoverOpenResponse": {
-        "description": "``POST /chunks/{id}/takeovers`` \u2014 ``command`` is exec'd verbatim in ``workdir``.\n``env`` is the bounded takeover env \u2014 the lease's ``BLIZZARD_*`` identity\n(including the re-minted lease token) plus ``PATH``/``HOME``, never the daemon's full\nchild env. It rides only this body; the ``command`` string stays printable-safe.",
+        "description": "``POST /chunks/{id}/takeovers`` \u2014 ``command`` is exec'd verbatim in ``workdir``.\n``env`` is the bounded takeover env \u2014 the lease's identity\n(including the re-minted lease token) plus ``PATH``/``HOME``, never the daemon's full\nchild env. It rides only this body; the ``command`` string stays printable-safe.",
         "properties": {
           "command": {
             "title": "Command",

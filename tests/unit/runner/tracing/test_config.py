@@ -1,4 +1,4 @@
-"""The runner's ``[tracing]`` keys: the three only it acts on round-trip through ``blizzard-host.toml`` and are
+"""The runner's ``[tracing]`` keys: the three only it acts on round-trip through ``winter-host.toml`` and are
 refused when malformed, and a host's scaffold renders them beside the shared knobs."""
 
 from __future__ import annotations
@@ -29,7 +29,7 @@ def clean_seeds(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def _write(root: Path, text: str) -> Path:
     root.mkdir(parents=True, exist_ok=True)
-    (root / "blizzard-host.toml").write_text(text)
+    (root / "winter-host.toml").write_text(text)
     return root
 
 

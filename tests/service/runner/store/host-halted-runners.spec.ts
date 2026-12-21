@@ -14,10 +14,12 @@ function database(dir: string): DatabaseSync {
   return new DatabaseSync(path.join(dir, 'data', 'host.db'));
 }
 
-function tokenFor(dir: string, variable: string): string {
-  const entry = fs.readFileSync(path.join(dir, '.env'), 'utf8').split('\n').find((line) => line.startsWith(`${variable}=`));
-  expect(entry, `the CLI must register the host and write ${variable}`).toBeDefined();
-  return entry!.slice(variable.length + 1);
+/** The value `.env` holds under `variable`, or under its legacy spelling `legacy`. */
+function tokenFor(dir: string, variable: string, legacy: string): string {
+  const lines = fs.readFileSync(path.join(dir, '.env'), 'utf8').split('\n');
+  const name = [variable, legacy].find((candidate) => lines.some((line) => line.startsWith(`${candidate}=`)));
+  expect(name, `the CLI must register the host and write ${variable}`).toBeDefined();
+  return lines.find((line) => line.startsWith(`${name}=`))!.slice(name!.length + 1);
 }
 
 function columns(table: string, ...names: string[]): void {
@@ -54,7 +56,7 @@ test('test_a_store_that_names_another_runner_halts_that_runner_while_the_host_se
 
 test('test_a_host_with_a_token_reports_itself_and_records_its_identity', async ({ mockHub, runnerHosts }) => {
   const host = await runnerHosts.create({ runnerStarted: false, runnerConfig: { runner: [{ name: 'runner-b', projects: [{ project: 'default', workspace: 'workspace-local' }] }] } });
-  const token = tokenFor(host.dir, 'BZ_HOST_TOKEN');
+  const token = tokenFor(host.dir, 'WR_HOST_TOKEN', 'BZ_HOST_TOKEN');
   await host.restart();
   expect((await host.stepHost()).outcome).toBe('completed');
   const registration = (await host.api.registration()).body;

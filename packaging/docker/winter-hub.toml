@@ -5,7 +5,7 @@
 # deployment shape needs pinned: a working postgres fallback and the trust set
 # for the compose network's proxy.
 #
-# `BZ_HUB_DB_URL` (compose.yaml's hub service `environment:`, derived from
+# `WH_DB_URL` (compose.yaml's hub service `environment:`, derived from
 # `.env`'s postgres credentials) overrides `db_url` below at load time
 # (issue #187) — the value here is a working fallback if that env var is ever
 # unset, not the value actually used in a normal `docker compose up`.

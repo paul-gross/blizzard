@@ -321,7 +321,7 @@ class Hub(BaseHTTPRequestHandler):
         pass
 
     def respond(self) -> None:
-        tenant = self.headers.get("X-Blizzard-Tenant")
+        tenant = self.headers.get("X-Winter-Tenant")
         Hub.seen.append((self.command, self.path, tenant, bool(self.headers.get("Authorization"))))
         ok = self.command == "GET" and tenant == FIXTURE["<tenant-id>"]
         reply: tuple[int, Any] = (404, {"detail": "not found"})

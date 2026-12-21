@@ -25,8 +25,8 @@ gh release view v0.2.0 --repo paul-gross/blizzard
 
 The Python distribution `blizzard` is now `winter-fleet`, and so is the command that runs and maintains the services:
 `blizzard hub host` is `winter-fleet hub host`, `blizzard-runner migrate` is `winter-fleet runner migrate`. `blizzard`,
-`blizzard-hub` and `blizzard-runner` still work and name their replacement on stderr; they are removed in 0.8. Settings,
-configuration files, directories, units, the image and the store are unchanged.
+`blizzard-hub` and `blizzard-runner` still work and name their replacement on stderr; they are removed in 0.9.
+Directories, units, the image and the store are unchanged; settings and files take new names beside the old ones, below.
 
 An image upgrade needs nothing here. In a virtualenv, the old distribution must go before the new one arrives, because
 both own the files of the three old commands. With the services on it stopped, either command does that:
@@ -60,6 +60,82 @@ uv pip sync --python /opt/blizzard/venv --require-hashes "blizzard-$old-requirem
 /opt/blizzard/venv/bin/pip uninstall -y winter-fleet
 /opt/blizzard/venv/bin/pip install --require-hashes -r "blizzard-$old-requirements.txt"
 ```
+
+### Settings and files take Winter names
+
+Each setting, file and header that carried the Blizzard name has a Winter one. The old names still work until 0.9, so
+nothing has to change to upgrade; rename each one in place before 0.9. Give a setting one name: both names set to
+different values, or both files present with different contents, stops the process with an error naming the two sources.
+A command that writes one of the files needs it present under a single name: remove the old file before the write. The
+keys inside the files keep their names.
+
+| Old                                                                    | New                                                                            |
+| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `BZ_HUB_DIR`, `BZ_HUB_HOST`, `BZ_HUB_PORT`, `BZ_HUB_DB_URL`            | `WH_DIR`, `WH_HOST`, `WH_PORT`, `WH_DB_URL`                                    |
+| `BZ_HUB_SECRET_KEY`, `BZ_HUB_SECRET_KEY_PREVIOUS`                      | `WH_SECRET_KEY`, `WH_SECRET_KEY_PREVIOUS`                                      |
+| `BZ_EGRESS_PATH_KEY`, `BZ_OAUTH_GITHUB_SECRET`                         | `WH_EGRESS_PATH_KEY`, `WH_OAUTH_GITHUB_SECRET`                                 |
+| `BZ_FORGE_URL`, `_OWNER`, `_BASE_BRANCH`, `_TOKEN`                     | `WH_FORGE_URL`, `_OWNER`, `_BASE_BRANCH`, `_TOKEN`                             |
+| `BZ_HUB_URL`, `BZ_HUB_TENANT`                                          | `WH_URL`, `WH_TENANT`                                                          |
+| `BZ_RUNNER_DIR`, `BZ_RUNNER_URL`                                       | `WR_DIR`, `WR_URL`                                                             |
+| `BZ_RUNNER_HOST`, `BZ_RUNNER_PORT`, `BZ_RUNNER_PUBLIC_URL`             | `WR_HOST`, `WR_PORT`, `WR_PUBLIC_URL`                                          |
+| `BZ_RUNNER_GATES`, `BZ_RUNNER_PROMPT`, `BZ_RUNNER_ENV_PASSTHROUGH`     | `WR_GATES`, `WR_PROMPT`, `WR_ENV_PASSTHROUGH`                                  |
+| `BZ_RUNNER_SESSION_SECRET`, `BZ_TRANSCRIPTS_ROOT`, `BZ_HARNESS_BINARY` | `WR_SESSION_SECRET`, `WR_TRANSCRIPTS_ROOT`, `WR_HARNESS_BINARY`                |
+| `BZ_HOST_TOKEN`, `BZ_HUB_TOKEN_<NAME>`                                 | `WR_HOST_TOKEN`, `WR_HUB_TOKEN_<NAME>`                                         |
+| `BZ_HOST_SECRET_KEY`, `BZ_HOST_SECRET_KEY_PREVIOUS`                    | `WR_HOST_SECRET_KEY`, `WR_HOST_SECRET_KEY_PREVIOUS`                            |
+| `BZ_LOG_FORMAT`, `BLIZZARD_STRICT_CONFIG`                              | `WH_LOG_FORMAT` and `WR_LOG_FORMAT`, `WH_STRICT_CONFIG` and `WR_STRICT_CONFIG` |
+| `BLIZZARD_TRACE_DEBUG`, `BLIZZARD_TRACE_SEND_CAP_MS`                   | `WH_TRACE_*` for `winter hub`, `WR_TRACE_*` for `winter runner`                |
+| `BLIZZARD_HUB_IMAGE`, `BLIZZARD_SITE_ADDRESS`                          | `WH_IMAGE`, `WH_SITE_ADDRESS`                                                  |
+| `BLIZZARD_HTTP_PORT`, `BLIZZARD_HTTPS_PORT`                            | `WH_HTTP_PORT`, `WH_HTTPS_PORT`                                                |
+| `blizzard-hub.toml`, `blizzard-host.toml`                              | `winter-hub.toml`, `winter-host.toml`                                          |
+| `<config home>/blizzard/sessions.json`                                 | `<config home>/winter/fleet/sessions.json`                                     |
+| `X-Blizzard-Door`                                                      | `X-Winter-Door`                                                                |
+
+A setting read by both roles has a name under each prefix, and each process reads only its own. A `client_secret_env` or
+`egress.path_key_env` naming either spelling of a default secret variable reads both.
+
+A root initialized earlier keeps its `blizzard-hub.toml` or `blizzard-host.toml`, and the services read and write it. To
+rename it, stop the service and move the file, keeping its owner and mode:
+
+```bash
+mv /var/lib/blizzard/hub/blizzard-hub.toml /var/lib/blizzard/hub/winter-hub.toml
+```
+
+The clients read `blizzard/sessions.json` while `winter/fleet/sessions.json` does not exist and never write it, so a
+saved sign-in carries over on its own. The first sign-in or sign-out writes the new file. A host's `.env` keeps the
+token name it holds; `init` writes `WR_HOST_TOKEN` into a new one.
+
+For Compose, rename the four `BLIZZARD_*` variables in `.env` and, from the deployment directory, run `./preflight.sh`
+before every `docker compose up` (pass it the same `--env-file` you pass Compose, if any); it refuses a pair given two
+values before any container starts. The new `compose.yaml` mounts `./winter-hub.toml`: carry your edits of
+`blizzard-hub.toml`, such as `trusted_proxies`, into `winter-hub.toml`, then delete `blizzard-hub.toml`. `preflight.sh`
+refuses to go on while only the old file is there.
+
+**Going back to 0.7 or earlier after renaming.** An older release reads only the `BZ_` and `BLIZZARD_` names,
+`blizzard-hub.toml`, `blizzard-host.toml` and `blizzard/sessions.json`. Before downgrading, put back the old name of
+each setting and file you renamed, or keep the old names until you have accepted 0.8. For Compose, go back with the
+older release's `compose.yaml` as well as its image: the new one hands the hub `WH_DB_URL` and mounts `winter-hub.toml`,
+which an older image ignores, so it would start on a fresh SQLite store and a scaffolded config.
+
+### Each old command has a new home
+
+`winter-fleet` carries only what runs and maintains a service on its own machine. A command that talks to a running hub
+or runner moved to the native `winter hub` or `winter runner` client, and `winter-fleet` refuses it, naming that
+command. Change scripts and runbooks by this map:
+
+| Before                                                                                                                                                                                                                                                         | From this release                                                                                                                                                                                                           |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `blizzard hub` alone, `blizzard hub init`, `migrate`, `host`, `config check-forges`, `config import-legacy`, `secret rotate-key`                                                                                                                               | the same words after `winter-fleet hub`; `winter-fleet hub` alone still starts the hub                                                                                                                                      |
+| no previous command                                                                                                                                                                                                                                            | `winter-fleet hub config check --dir <hub-directory>` checks the configuration file as the hub would load it, opening no store and binding no port, and exits 1 naming the problem                                          |
+| `blizzard runner` alone, `blizzard runner init`, `migrate`, `host`, `host --check`, `ingest`, `store reset`, `transcript backfill`, `transcript reship`, `harness status`, `external-usage probe`, `prompt list`, `prompt get`, `prompt diff`, `prompt status` | the same words after `winter-fleet runner`; `host --check` still asks the hub to verify each token, and fails naming the hub when it cannot reach it                                                                        |
+| `blizzard runner opencode compatibility`, `drive`, `attend`                                                                                                                                                                                                    | `winter-fleet runner opencode …`. The runner starts `drive` and prints `attend` from the `winter-fleet` installed beside its own interpreter, never one on `PATH`; a missing one fails the turn naming the path it expected |
+| `blizzard runner tick`, `add`, `retire`, `token set`, `prompt install`, `prompt clear`, and each `workspace` and `subscription` verb, on a **stopped** host                                                                                                    | the same words after `winter-fleet runner`. Each takes the host's lock, so it is refused while another process holds the directory; `add` and `retire` still need the hub                                                   |
+| the same commands while the host **runs**                                                                                                                                                                                                                      | `winter runner …`; `winter-fleet runner` refuses them while the host answers, so a failed live call never writes the stopped store instead. `tick --host` steps the host-wide pass and needs a running host                 |
+| `blizzard dev check-invariants`                                                                                                                                                                                                                                | `winter-fleet dev check-invariants`, unchanged: `--runner-dir` and `--hub-dir` (with `--allow-external-db`) read stopped stores, `--hub-url`, `--dir` and `--runner-url` ask running daemons, and the two never mix         |
+| any other `blizzard hub …` or `blizzard runner …` command                                                                                                                                                                                                      | `winter hub …` or `winter runner …`; `blizzard hub chunk pm` is `winter hub chunk work-items`, `blizzard runner attach` is `winter runner artifact create` and `blizzard runner pm-items` is `winter runner work-items`     |
+
+Neither `winter hub` nor `winter runner` starts a daemon: run alone it prints help, and a request it cannot deliver
+fails. `winter runner start` only releases a pause. Starting, stopping and restarting a service stay with Compose or
+systemd.
 
 ### Workers run the native Runner client
 
@@ -710,11 +786,23 @@ From `packaging/docker/`, pull the tag:
 docker pull ghcr.io/paul-gross/blizzard-hub:0.2.0
 ```
 
-Set `BLIZZARD_HUB_IMAGE` to that tag in `.env`, then recreate the hub alone, leaving postgres and Caddy untouched:
+Set `WH_IMAGE` to that tag in `.env`, then check the deployment's variables and recreate the hub alone, leaving postgres
+and Caddy untouched:
 
 ```bash
-docker compose up -d hub
+./preflight.sh && docker compose up -d hub
 ```
+
+`WH_IMAGE`, `WH_SITE_ADDRESS`, `WH_HTTP_PORT` and `WH_HTTPS_PORT` replace `BLIZZARD_HUB_IMAGE`, `BLIZZARD_SITE_ADDRESS`,
+`BLIZZARD_HTTP_PORT` and `BLIZZARD_HTTPS_PORT`, and the hub container's `WH_*` variables replace its `BZ_HUB_*` ones.
+The old names stay accepted until their removal, so an `.env` that still sets them keeps working; rename each in place
+rather than adding the new name beside it. `preflight.sh` refuses a pair set to two different values, naming both and
+where each is set, before any container starts.
+
+The shipped compose file mounts `winter-hub.toml`, replacing `blizzard-hub.toml`; carry your edits of the old file into
+the new one, then delete the old one, before recreating. The entrypoint removes the empty `blizzard-hub.toml`
+placeholder the old mount left in the volume. A volume holding a real `blizzard-hub.toml` that differs from the mounted
+`winter-hub.toml` makes the hub refuse to start until one of them is removed.
 
 Recreation is what migrates: the entrypoint migrates the store to the new head before serving, and the daemon refuses to
 start on a revision mismatch.

@@ -79,7 +79,7 @@ def _is_below(path: Path, parent: Path) -> bool:
 def _apply_tool_layer(cwd: Path, shell: Path, env: dict[str, str]) -> None:
     # TMPDIR is deliberately changed to a child-private directory below.  The outer disposable
     # boundary is supplied separately because ``tempfile.gettempdir()`` would resolve TMPDIR again.
-    temporary_root = Path(env.get("BLIZZARD_OPENCODE_TEMP_ROOT", "/tmp")).resolve()
+    temporary_root = Path(env.get("WR_OPENCODE_TEMP_ROOT", "/tmp")).resolve()
     cwd = cwd.resolve(strict=True)
     if not _is_below(cwd, temporary_root):
         raise RuntimeError("the model tool workdir is not disposable")
@@ -170,7 +170,7 @@ def main() -> None:
         }
     )
     for name in tuple(env):
-        if name.startswith("BLIZZARD_OPENCODE_") or name.startswith("OPENCODE_") or name.startswith("XDG_"):
+        if name == "WR_OPENCODE_TEMP_ROOT" or name.startswith(("BLIZZARD_OPENCODE_", "OPENCODE_", "XDG_")):
             del env[name]
     os.execve(str(shell), [str(shell), *sys.argv[2:]], env)
 

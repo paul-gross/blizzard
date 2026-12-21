@@ -102,7 +102,7 @@ def test_untyped_refusal_with_a_declared_variants_wording_keeps_the_default_body
         (
             problems.tenant_required_problem,
             409,
-            "name the tenant to act in with X-Blizzard-Tenant",
+            "name the tenant to act in with X-Winter-Tenant",
             tenant_wire.TENANT_REQUIRED,
         ),
         (

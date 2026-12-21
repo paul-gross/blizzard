@@ -4,7 +4,7 @@ use crate::api::ports::Projects as Port;
 use fleet_cli_core::{Answer, Failure, Input, output, segment};
 use serde_json::{Value, json};
 
-const DOOR: &str = "X-Blizzard-Door";
+use fleet_cli_core::DOOR_HEADER as DOOR;
 
 fn key(label: &str, value: &str) -> Result<(), Failure> {
     if value.is_empty()

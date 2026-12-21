@@ -46,7 +46,7 @@ def test_attach_verb_posts_inherited_identity_stdin_content_and_token_header(
         (
             "http://127.0.0.1:8431/api/leases/lease_9/attachments",
             {"name": "review-findings", "content": "looks good"},
-            {"X-Blizzard-Lease-Token": "the-lease-token"},
+            {"X-Winter-Lease-Token": "the-lease-token"},
         )
     ]
 

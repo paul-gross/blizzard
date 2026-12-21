@@ -1,7 +1,7 @@
 """The runner-local heartbeat endpoint — ``POST /api/heartbeat``.
 
 Posted with the lease id the caller inherited from its spawn environment
-(``BLIZZARD_LEASE_ID``); the daemon appends a heartbeat fact to its store and is the
+(``WR_LEASE_ID``); the daemon appends a heartbeat fact to its store and is the
 only writer of that file, read-only over its wiring (``bzh:controller-read-only``)."""
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ router = APIRouter(prefix="/api", tags=["runner"])
 
 
 class HeartbeatRequest(BaseModel):
-    """A worker's heartbeat: the lease it inherited at spawn (``BLIZZARD_LEASE_ID``)."""
+    """A worker's heartbeat: the lease it inherited at spawn (``WR_LEASE_ID``)."""
 
     lease_id: str
 

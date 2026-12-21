@@ -1,4 +1,4 @@
-"""Every key the host reads from ``blizzard-host.toml``, and every durable path under its runtime root.
+"""Every key the host reads from ``winter-host.toml``, and every durable path under its runtime root.
 
 The registry :mod:`winter_fleet.runner.host_config` reads through; ``winter-fleet-export-contracts`` commits it as
 ``contracts/config/host.json``. A harness section declares its own keys beside its parser
@@ -30,6 +30,7 @@ from winter_fleet.foundation.config_keys import (
 from winter_fleet.foundation.runner_token_names import (
     HOST_TOKEN_VARIABLE,
 )
+from winter_fleet.foundation.setting_names import RUNNER_HOST_TOKEN
 from winter_fleet.foundation.trace_export.config import TRACING_KEYS
 from winter_fleet.runner.config import (
     DEFAULT_AUTH_HUB_ROLE,
@@ -63,6 +64,7 @@ from winter_fleet.runner.host_layout import (
     HOST_SOCKET_FILENAME,
     HOST_STORE_FILENAME,
     INGESTED_DIRNAME,
+    LEGACY_HOST_CONFIG_FILENAME,
     LEGACY_WORKER_SCRATCH_DIRNAME,
     SECRET_KEYS_DIRNAME,
     WORKER_SCRATCH_DIRNAME,
@@ -400,6 +402,10 @@ HOST_REGISTRY = ConfigRegistry(
     (
         DurablePath(HOST_CONFIG_FILENAME, "the host's configuration"),
         DurablePath(
+            LEGACY_HOST_CONFIG_FILENAME,
+            f"deprecated: the host's configuration under its earlier name, read while no {HOST_CONFIG_FILENAME} exists",
+        ),
+        DurablePath(
             ENV_FILENAME,
             "the host token",
             written_by=("host", "ingest", "init"),
@@ -425,9 +431,7 @@ HOST_REGISTRY = ConfigRegistry(
         DurablePath(WORKER_STDOUT_DIRNAME, "each worker's harness stdout, one file per lease generation"),
         DurablePath(ELICITATION_OUTPUT_DIRNAME, "each elicitation's output, one file per attempt"),
         DurablePath(WORKER_SCRATCH_DIRNAME, "worker scratch root (default; overridden by worker_scratch.root)"),
-        DurablePath(
-            f"{WORKER_SCRATCH_DIRNAME}/r-<tail>/l-<tail>", "compact per-lease worker scratch (BLIZZARD_TMPDIR)"
-        ),
+        DurablePath(f"{WORKER_SCRATCH_DIRNAME}/r-<tail>/l-<tail>", "compact per-lease worker scratch (WR_TMPDIR)"),
         DurablePath(f"{WORKER_SCRATCH_DIRNAME}/.lock", "scratch root allocation and deletion lock", mode=0o600),
         DurablePath(f"{WORKER_SCRATCH_DIRNAME}/.owners", "scratch allocation ownership records", mode=0o700),
         DurablePath(
@@ -452,7 +456,15 @@ HOST_REGISTRY = ConfigRegistry(
         ENV_FILENAME,
         ENV_FILE_MODE,
         atomic=True,
-        variables=(EnvVariable(HOST_TOKEN_VARIABLE, "the host's one host token"),),
+        variables=(
+            EnvVariable(HOST_TOKEN_VARIABLE, "the host's one host token"),
+            EnvVariable(
+                RUNNER_HOST_TOKEN.legacy,
+                "the host's one host token under its earlier name",
+                deprecated=True,
+                replaced_by=HOST_TOKEN_VARIABLE,
+            ),
+        ),
     ),
 )
 

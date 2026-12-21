@@ -238,7 +238,7 @@ def test_record_writes_need_a_superuser_while_the_prompt_stays_on_the_human_lane
     names, secret = sign_in.names, sign_in.secret
     now = datetime.now(UTC)
     with TestClient(app) as client:
-        for headers in ({"X-Blizzard-Lease-Token": "worker-token"}, {"Authorization": "Bearer worker-token"}):
+        for headers in ({"X-Winter-Lease-Token": "worker-token"}, {"Authorization": "Bearer worker-token"}):
             refused = client.patch(f"{_WORKSPACES}/workspace-local", headers={**headers, "If-Match": "1"}, json={})
             assert refused.status_code == 401, refused.text
         client.cookies.set(

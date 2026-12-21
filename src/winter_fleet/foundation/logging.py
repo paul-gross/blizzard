@@ -4,17 +4,17 @@ Diagnostics go to stderr so a daemon's stdout stays a clean surface."""
 
 from __future__ import annotations
 
-import os
 import sys
 from typing import TextIO, cast
 
 import structlog
 
-_configured = False
+from winter_fleet.foundation.setting_names import SettingName
 
-#: Override the renderer regardless of TTY. ``json`` / ``console`` (case-insensitive);
-#: anything else falls through to TTY detection.
-ENV_LOG_FORMAT = "BZ_LOG_FORMAT"
+_configured: type[LogFormat] | None = None
+#: The variable that overrides the renderer regardless of TTY — ``json`` / ``console`` (case-insensitive), anything
+#: else falling through to TTY detection. Each role reads its own; ``None`` until the process selects its role.
+_format_setting: SettingName | None = None
 
 
 class LiveStderr:
@@ -32,11 +32,13 @@ class LogFormat:
     """A renderer and the exception processors its chain needs in front of it."""
 
     @classmethod
-    def of(cls, json_logs: bool | None) -> LogFormat:
-        """Pick the renderer: explicit arg > ``$BZ_LOG_FORMAT`` > TTY detection."""
+    def of(cls, json_logs: bool | None, setting: SettingName | None = None) -> LogFormat:
+        """Pick the renderer: explicit arg > the role's format variable (``setting``, else the selected one) > TTY
+        detection."""
         if json_logs is not None:
             return Json() if json_logs else Console()
-        fmt = os.environ.get(ENV_LOG_FORMAT, "").strip().lower()
+        setting = setting or _format_setting
+        fmt = ((setting.read() if setting is not None else None) or "").strip().lower()
         if fmt == "json":
             return Json()
         if fmt in {"console", "text"}:
@@ -94,10 +96,24 @@ class Console(LogFormat):
 def configure(*, json_logs: bool | None = None) -> None:
     """Configure structlog once. ``json_logs`` overrides the env and TTY defaults."""
     global _configured
-    if _configured:
+    if _configured is not None:
         return
-    LogFormat.of(json_logs).apply()
-    _configured = True
+    chosen = LogFormat.of(json_logs)
+    chosen.apply()
+    _configured = type(chosen)
+
+
+def select(setting: SettingName) -> None:
+    """Read the log format from ``setting`` — the running role's variable — re-applying it when it changes the
+    renderer already configured."""
+    global _configured, _format_setting
+    _format_setting = setting
+    if _configured is None:
+        return
+    chosen = LogFormat.of(None)
+    if type(chosen) is not _configured:
+        chosen.apply()
+        _configured = type(chosen)
 
 
 def get_logger(name: str) -> structlog.stdlib.BoundLogger:

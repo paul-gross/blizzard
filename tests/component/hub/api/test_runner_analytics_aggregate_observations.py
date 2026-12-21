@@ -51,7 +51,7 @@ def test_runner_analytics_problem_variants_are_aggregated(tmp_path: Path, suffix
         (bearer("unknown"), 401, AuthenticationUnresolvedProblem),
         (bearer(revoked), 401, AuthenticationRevokedProblem),
         (bearer(retired), 403, RunnerRetiredProblem),
-        ({**bearer(live), "X-Blizzard-Tenant": other.tenant}, 400, TenantCredentialMismatchProblem),
+        ({**bearer(live), "X-Winter-Tenant": other.tenant}, 400, TenantCredentialMismatchProblem),
         (bearer(live), 404, ChunkNotFoundProblem),
     ):
         observe(client.get(url, headers=headers, params=params), status, model)

@@ -38,11 +38,11 @@ fn login_and_diagnostics_have_distinct_authority_and_bindings() {
         .send();
     let request = rx.try_recv().unwrap();
     assert_eq!(request.header("Authorization"), None);
-    assert_eq!(request.header("X-Blizzard-Tenant"), Some("selected"));
+    assert_eq!(request.header("X-Winter-Tenant"), Some("selected"));
 
     let _ = api::me(&client.diagnostic_port());
     let request = rx.try_recv().unwrap();
     assert_eq!(request.header("Authorization"), Some("Bearer session"));
-    assert_eq!(request.header("X-Blizzard-Tenant"), None);
+    assert_eq!(request.header("X-Winter-Tenant"), None);
     assert_eq!(client.tenant(), Some("selected"));
 }

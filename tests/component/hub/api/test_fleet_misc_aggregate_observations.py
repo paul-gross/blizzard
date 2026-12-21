@@ -56,7 +56,7 @@ def test_fleet_read_problem_variants(tmp_path: Path, path: str) -> None:
         (bearer("unknown"), 401, AuthenticationUnresolvedProblem),
         (bearer(revoked), 401, AuthenticationRevokedProblem),
         (bearer(retired), 403, RunnerRetiredProblem),
-        ({**bearer(live), "X-Blizzard-Tenant": other.tenant}, 400, TenantCredentialMismatchProblem),
+        ({**bearer(live), "X-Winter-Tenant": other.tenant}, 400, TenantCredentialMismatchProblem),
     ):
         observe(client.get(url, headers=headers, params=params), status, model)
     if path.endswith("scopes"):

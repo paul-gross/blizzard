@@ -4,7 +4,7 @@ without naming its tenant.
 It is ``src/winter_fleet/foundation/store/statement_guard.py``'s ``KeyedStatementGuard`` configured for ``tenant_id``,
 watching ``schema.metadata``'s tables; its exemption option is :data:`~winter_fleet.hub.tenancy.HUB_SCOPED_OPTION`. It
 is installed process-wide, and only when the process was started
-with ``BLIZZARD_TENANT_GUARD=1`` — production leaves it off.
+with ``WH_TENANT_GUARD=1`` — production leaves it off.
 """
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ from winter_fleet.hub.store.scoped import TENANT_SCOPING
 from winter_fleet.hub.tenancy import HUB_SCOPED_OPTION
 
 #: The environment variable that switches the hub's guard on, set to ``1``. A subprocess inherits it.
-GUARD_ENVIRONMENT_VARIABLE = "BLIZZARD_TENANT_GUARD"
+GUARD_ENVIRONMENT_VARIABLE = "WH_TENANT_GUARD"
 
 
 class UnscopedTenantStatement(UnscopedKeyedStatement):

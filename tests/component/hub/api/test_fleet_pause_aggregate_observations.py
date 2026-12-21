@@ -56,7 +56,7 @@ def test_fleet_pause_and_resume_problem_variants(tmp_path: Path, operation: str)
 
     other = hub.add_tenant("other")
     observe(
-        client.post(url, headers={**bearer(live), "X-Blizzard-Tenant": other.tenant}),
+        client.post(url, headers={**bearer(live), "X-Winter-Tenant": other.tenant}),
         400,
         TenantCredentialMismatchProblem,
     )

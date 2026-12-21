@@ -1002,7 +1002,7 @@ def test_kill9_at_attach_crash_point(crash_env: CrashEnv, tmp_path: Path, refuse
             runner.post(
                 "/api/leases/lease_attach/attachments",
                 json={"name": _ATTACH_NAME, "content": _ATTACH_CONTENT},
-                headers={"X-Blizzard-Lease-Token": _ATTACH_TOKEN},
+                headers={"X-Winter-Lease-Token": _ATTACH_TOKEN},
             )
         code = wait_death(runner_proc)
         assert code == -9, f"armed runner at {point} exited {code}, not SIGKILL (-9); point never reached?"
@@ -1144,7 +1144,7 @@ def test_kill9_at_declare_commit_crash_point(crash_env: CrashEnv, tmp_path: Path
                     "branch": _DECLARE_COMMIT_BRANCH,
                     "commit": _DECLARE_COMMIT_SHA,
                 },
-                headers={"X-Blizzard-Lease-Token": _DECLARE_COMMIT_TOKEN},
+                headers={"X-Winter-Lease-Token": _DECLARE_COMMIT_TOKEN},
             )
         code = wait_death(runner_proc)
         assert code == -9, f"armed runner at {point} exited {code}, not SIGKILL (-9); point never reached?"
@@ -4174,7 +4174,7 @@ def _scaffold_traced_hub(hub_dir: Path) -> None:
     zero-settle cadence — its ``[tracing]`` knobs set before the hub ever starts."""
     service_bin = str(Path(sys.executable).parent / "winter-fleet")
     subprocess.run([service_bin, "hub", "init", str(hub_dir)], check=True, capture_output=True, text=True)
-    toml = hub_dir / "blizzard-hub.toml"
+    toml = hub_dir / "winter-hub.toml"
     text = toml.read_text()
     for commented, live in (
         ("# sweep_seconds = 60", f"sweep_seconds = {_TRACE_SWEEP_SECONDS}"),
@@ -4291,7 +4291,7 @@ def _scaffold_egress_hub(hub_dir: Path, directory: Path) -> None:
     service_bin = str(Path(sys.executable).parent / "winter-fleet")
     subprocess.run([service_bin, "hub", "init", str(hub_dir)], check=True, capture_output=True, text=True)
     directory.mkdir()
-    toml = hub_dir / "blizzard-hub.toml"
+    toml = hub_dir / "winter-hub.toml"
     head, marker, tail = toml.read_text().partition("[egress]\n")
     assert marker, "scaffolded hub config no longer renders [egress]"
     for commented, live in (
@@ -4423,7 +4423,7 @@ def test_kill9_at_egress_crash_point(crash_env: CrashEnv, tmp_path: Path, point:
 
 def _trace_runner_config(runner_dir: Path) -> None:
     """Tune the scaffolded runner's ``[tracing]`` knobs to a fast, zero-settle cadence before it starts."""
-    toml = runner_dir / "blizzard-host.toml"
+    toml = runner_dir / "winter-host.toml"
     text = toml.read_text()
     for commented, live in (
         ("# sweep_seconds = 60", f"sweep_seconds = {_TRACE_SWEEP_SECONDS}"),
@@ -4559,7 +4559,7 @@ def test_kill9_at_host_lane_crash_point(crash_env: CrashEnv, tmp_path: Path, poi
             runner_dir, workspace=crash_env.workspace, bin_dir=crash_env.bin_dir, hub_url=daemon_url(hub_dir)
         )
         # `runner init` registered the host and wrote its token, and the runner stands under it from its start.
-        host_token = assigned_token((runner_dir / ".env").read_text(), "BZ_HOST_TOKEN")
+        host_token = assigned_token((runner_dir / ".env").read_text(), HOST_TOKEN_VARIABLE)
         assert host_token, "runner init wrote no host token"
         record = hub.get("/api/fleet/host", headers={"Authorization": f"Bearer {host_token}"})
         assert record.status_code == 200, record.text

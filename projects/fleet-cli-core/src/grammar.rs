@@ -1,4 +1,4 @@
-use super::{Failure, Input, context, quote, trace};
+use super::{Failure, Input, context, quote, setting_names, trace};
 use serde::Deserialize;
 use std::collections::{BTreeMap, BTreeSet};
 use std::env;
@@ -434,6 +434,8 @@ fn dispatch(
     };
     i.area = cmd.area.clone();
     i.usage = usage(&i.prefix, cmd);
+    // Refuse a disagreeing pair before any request, write or trace.
+    setting_names::resolve(setting_names::role(role), &mut i.env)?;
     let parsed = parse(i, cmd, args.collect());
     if matches!(parsed, Ok(Action::Help)) {
         return emit(io::stdout().lock(), &help(&i.prefix, cmd));
@@ -471,6 +473,7 @@ pub unsafe fn run(
     let mut i = Input {
         prefix: prefix.to_string_lossy().into_owned(),
         env: env::vars_os().collect(),
+        role: role.to_owned(),
         ..Default::default()
     };
     let catalog = load(grammar);

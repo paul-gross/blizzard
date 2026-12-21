@@ -49,7 +49,7 @@ class SettingNotLive(Exception):
     """A declared boot setting: edited in the hub's config file, applied on restart."""
 
     def __init__(self, key: str) -> None:
-        super().__init__(f"{key} is a boot setting; edit blizzard-hub.toml and restart")
+        super().__init__(f"{key} is a boot setting; edit winter-hub.toml and restart")
         self.key = key
 
 

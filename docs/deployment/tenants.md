@@ -147,8 +147,9 @@ person sees when an invitation is refused.
 The hub settles the tenant of each call by the first rule that applies:
 
 1. A runner's bearer token names its runner's tenant. A tenant header naming another answers `400`.
-2. The `X-Blizzard-Tenant: <tenant_id>` header names it. A tenant that does not exist, one that is closed, and one the
-   caller holds no membership in all answer the same `404`.
+2. The `X-Winter-Tenant: <tenant_id>` header names it. The deprecated `X-Blizzard-Tenant` is accepted until 0.9; both
+   naming different tenants answers `409`. A tenant that does not exist, one that is closed, and one the caller holds no
+   membership in all answer the same `404`.
 3. The caller's only membership settles it.
 4. Otherwise the call answers `409 tenant_required`.
 
@@ -156,7 +157,7 @@ A signed-in person with no membership at all answers `404` on every tenant route
 names the tenant, or else the hub's only open tenant serves.
 
 The CLI keeps no saved tenant. Every verb that acts in a tenant takes `--tenant <tenant_id>`, by id, never by name, and
-sends it as the header. `BZ_HUB_TENANT` in the shell stands in for the flag, as `BZ_HUB_URL` does for `--hub-url`, and
+sends it as the header. `WH_TENANT` in the shell stands in for the flag, as `WH_URL` does for `--hub-url`, and
 `--tenant` overrides it. Without either, a person with one membership acts there; a person with several gets the verb's
 refusal and a list of their tenants, ids beside names, to pick from. The hub-level verbs — `tenant`, `admin`,
 `graph sync`, `egress`, `traces` and `rotate-signing-key` — take no `--tenant`.

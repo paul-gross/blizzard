@@ -12247,7 +12247,7 @@ export type MalformedCursorProblem = {
  * MeResponse
  *
  * The resolved identity's wire view. ``role`` and ``permissions`` are those of the tenant
- * the request resolves — the one ``X-Blizzard-Tenant`` names among ``tenants``, else the
+ * the request resolves — the one ``X-Winter-Tenant`` names among ``tenants``, else the
  * caller's only membership. When the request resolves no tenant ``role`` is null and ``permissions`` holds
  * only the hub-level permissions of a hub administrator.
  */
@@ -12291,7 +12291,7 @@ export type MeResponse = {
  * MeTenant
  *
  * One tenant the caller holds a membership in: its id (the value an
- * ``X-Blizzard-Tenant`` header names), its name, the membership's role, and every
+ * ``X-Winter-Tenant`` header names), its name, the membership's role, and every
  * permission the caller holds there.
  */
 export type MeTenant = {
@@ -22313,6 +22313,13 @@ export type SecretCreateRequestWritable = {
 };
 
 /**
+ * The deprecated spelling of X-Winter-Tenant, accepted until 0.9. Both naming different tenants is refused.
+ *
+ * @deprecated
+ */
+export type DeprecatedTenantHeader = string;
+
+/**
  * The id of the tenant the request acts in. A caller with one membership may omit it; a runner or host token acts in its own tenant, and a header naming another is refused 400.
  */
 export type TenantHeader = string;
@@ -22661,7 +22668,13 @@ export type PatchSettingsApiAdminSettingsPatchData = {
          */
         'if-match'?: number | null;
         /**
+         * X-Winter-Door
+         */
+        'x-winter-door'?: string | null;
+        /**
          * X-Blizzard-Door
+         *
+         * @deprecated
          */
         'x-blizzard-door'?: string | null;
     };
@@ -22920,7 +22933,13 @@ export type CreateTenantApiAdminTenantsPostData = {
     body: TenantCreateRequest;
     headers?: {
         /**
+         * X-Winter-Door
+         */
+        'x-winter-door'?: string | null;
+        /**
          * X-Blizzard-Door
+         *
+         * @deprecated
          */
         'x-blizzard-door'?: string | null;
     };
@@ -25073,7 +25092,13 @@ export type EditCadenceApiCadencesCadenceIdPatchData = {
          */
         'if-match'?: number | null;
         /**
+         * X-Winter-Door
+         */
+        'x-winter-door'?: string | null;
+        /**
          * X-Blizzard-Door
+         *
+         * @deprecated
          */
         'x-blizzard-door'?: string | null;
     };
@@ -25137,7 +25162,13 @@ export type EnableCadenceApiCadencesCadenceIdEnablePostData = {
          */
         'if-match'?: number | null;
         /**
+         * X-Winter-Door
+         */
+        'x-winter-door'?: string | null;
+        /**
          * X-Blizzard-Door
+         *
+         * @deprecated
          */
         'x-blizzard-door'?: string | null;
     };
@@ -25253,7 +25284,13 @@ export type RetireCadenceApiCadencesCadenceIdRetirePostData = {
          */
         'if-match'?: number | null;
         /**
+         * X-Winter-Door
+         */
+        'x-winter-door'?: string | null;
+        /**
          * X-Blizzard-Door
+         *
+         * @deprecated
          */
         'x-blizzard-door'?: string | null;
     };
@@ -27128,7 +27165,13 @@ export type CreateCredentialApiCredentialsPostData = {
     body: CredentialCreateRequest;
     headers?: {
         /**
+         * X-Winter-Door
+         */
+        'x-winter-door'?: string | null;
+        /**
          * X-Blizzard-Door
+         *
+         * @deprecated
          */
         'x-blizzard-door'?: string | null;
     };
@@ -27237,7 +27280,13 @@ export type PatchCredentialApiCredentialsCredentialPatchData = {
          */
         'if-match'?: number | null;
         /**
+         * X-Winter-Door
+         */
+        'x-winter-door'?: string | null;
+        /**
          * X-Blizzard-Door
+         *
+         * @deprecated
          */
         'x-blizzard-door'?: string | null;
     };
@@ -27355,7 +27404,13 @@ export type EnableCredentialApiCredentialsCredentialEnablePostData = {
          */
         'if-match'?: number | null;
         /**
+         * X-Winter-Door
+         */
+        'x-winter-door'?: string | null;
+        /**
          * X-Blizzard-Door
+         *
+         * @deprecated
          */
         'x-blizzard-door'?: string | null;
     };
@@ -27419,7 +27474,13 @@ export type RetireCredentialApiCredentialsCredentialRetirePostData = {
          */
         'if-match'?: number | null;
         /**
+         * X-Winter-Door
+         */
+        'x-winter-door'?: string | null;
+        /**
          * X-Blizzard-Door
+         *
+         * @deprecated
          */
         'x-blizzard-door'?: string | null;
     };
@@ -31302,7 +31363,13 @@ export type CreateForgeApiForgesPostData = {
     body: ForgeCreateRequest;
     headers?: {
         /**
+         * X-Winter-Door
+         */
+        'x-winter-door'?: string | null;
+        /**
          * X-Blizzard-Door
+         *
+         * @deprecated
          */
         'x-blizzard-door'?: string | null;
     };
@@ -31411,7 +31478,13 @@ export type PatchForgeApiForgesForgePatchData = {
          */
         'if-match'?: number | null;
         /**
+         * X-Winter-Door
+         */
+        'x-winter-door'?: string | null;
+        /**
          * X-Blizzard-Door
+         *
+         * @deprecated
          */
         'x-blizzard-door'?: string | null;
     };
@@ -31475,7 +31548,13 @@ export type EnableForgeApiForgesForgeEnablePostData = {
          */
         'if-match'?: number | null;
         /**
+         * X-Winter-Door
+         */
+        'x-winter-door'?: string | null;
+        /**
          * X-Blizzard-Door
+         *
+         * @deprecated
          */
         'x-blizzard-door'?: string | null;
     };
@@ -31539,7 +31618,13 @@ export type RetireForgeApiForgesForgeRetirePostData = {
          */
         'if-match'?: number | null;
         /**
+         * X-Winter-Door
+         */
+        'x-winter-door'?: string | null;
+        /**
          * X-Blizzard-Door
+         *
+         * @deprecated
          */
         'x-blizzard-door'?: string | null;
     };
@@ -33241,7 +33326,13 @@ export type CreateProjectApiProjectsPostData = {
     body: ProjectCreateRequest;
     headers?: {
         /**
+         * X-Winter-Door
+         */
+        'x-winter-door'?: string | null;
+        /**
          * X-Blizzard-Door
+         *
+         * @deprecated
          */
         'x-blizzard-door'?: string | null;
     };
@@ -33350,7 +33441,13 @@ export type PatchProjectApiProjectsProjectPatchData = {
          */
         'if-match'?: number | null;
         /**
+         * X-Winter-Door
+         */
+        'x-winter-door'?: string | null;
+        /**
          * X-Blizzard-Door
+         *
+         * @deprecated
          */
         'x-blizzard-door'?: string | null;
     };
@@ -33467,7 +33564,13 @@ export type CreateProjectCadenceApiProjectsProjectCadencesPostData = {
     body: CadenceCreateRequest;
     headers?: {
         /**
+         * X-Winter-Door
+         */
+        'x-winter-door'?: string | null;
+        /**
          * X-Blizzard-Door
+         *
+         * @deprecated
          */
         'x-blizzard-door'?: string | null;
     };
@@ -33585,7 +33688,13 @@ export type CreateWorkspaceCheckApiProjectsProjectChecksPostData = {
          */
         'If-Match': string;
         /**
+         * X-Winter-Door
+         */
+        'x-winter-door'?: string | null;
+        /**
          * X-Blizzard-Door
+         *
+         * @deprecated
          */
         'x-blizzard-door'?: string | null;
     };
@@ -33649,7 +33758,13 @@ export type DeleteWorkspaceCheckApiProjectsProjectChecksSlugDeleteData = {
          */
         'If-Match': string;
         /**
+         * X-Winter-Door
+         */
+        'x-winter-door'?: string | null;
+        /**
          * X-Blizzard-Door
+         *
+         * @deprecated
          */
         'x-blizzard-door'?: string | null;
     };
@@ -33717,7 +33832,13 @@ export type ReplaceWorkspaceCheckApiProjectsProjectChecksSlugPutData = {
          */
         'If-Match': string;
         /**
+         * X-Winter-Door
+         */
+        'x-winter-door'?: string | null;
+        /**
          * X-Blizzard-Door
+         *
+         * @deprecated
          */
         'x-blizzard-door'?: string | null;
     };
@@ -34046,7 +34167,13 @@ export type PutLandingOrderApiProjectsProjectLandingOrderPutData = {
     body: LandingOrderRequest;
     headers?: {
         /**
+         * X-Winter-Door
+         */
+        'x-winter-door'?: string | null;
+        /**
          * X-Blizzard-Door
+         *
+         * @deprecated
          */
         'x-blizzard-door'?: string | null;
     };
@@ -34106,7 +34233,13 @@ export type PositionRepositoryApiProjectsProjectLandingOrderPositionPostData = {
     body: LandingPositionRequest;
     headers?: {
         /**
+         * X-Winter-Door
+         */
+        'x-winter-door'?: string | null;
+        /**
          * X-Blizzard-Door
+         *
+         * @deprecated
          */
         'x-blizzard-door'?: string | null;
     };
@@ -34220,7 +34353,13 @@ export type PatchRepositoryLinkApiProjectsProjectRepositoryLinksRepositoryPatchD
          */
         'if-match'?: number | null;
         /**
+         * X-Winter-Door
+         */
+        'x-winter-door'?: string | null;
+        /**
          * X-Blizzard-Door
+         *
+         * @deprecated
          */
         'x-blizzard-door'?: string | null;
     };
@@ -34288,7 +34427,13 @@ export type LinkRepositoryApiProjectsProjectRepositoryLinksRepositoryPutData = {
          */
         'if-match'?: number | null;
         /**
+         * X-Winter-Door
+         */
+        'x-winter-door'?: string | null;
+        /**
          * X-Blizzard-Door
+         *
+         * @deprecated
          */
         'x-blizzard-door'?: string | null;
     };
@@ -34414,7 +34559,13 @@ export type CreateLinkCheckApiProjectsProjectRepositoryLinksRepositoryChecksPost
          */
         'If-Match': string;
         /**
+         * X-Winter-Door
+         */
+        'x-winter-door'?: string | null;
+        /**
          * X-Blizzard-Door
+         *
+         * @deprecated
          */
         'x-blizzard-door'?: string | null;
     };
@@ -34482,7 +34633,13 @@ export type DeleteLinkCheckApiProjectsProjectRepositoryLinksRepositoryChecksSlug
          */
         'If-Match': string;
         /**
+         * X-Winter-Door
+         */
+        'x-winter-door'?: string | null;
+        /**
          * X-Blizzard-Door
+         *
+         * @deprecated
          */
         'x-blizzard-door'?: string | null;
     };
@@ -34554,7 +34711,13 @@ export type ReplaceLinkCheckApiProjectsProjectRepositoryLinksRepositoryChecksSlu
          */
         'If-Match': string;
         /**
+         * X-Winter-Door
+         */
+        'x-winter-door'?: string | null;
+        /**
          * X-Blizzard-Door
+         *
+         * @deprecated
          */
         'x-blizzard-door'?: string | null;
     };
@@ -34626,7 +34789,13 @@ export type UnlinkRepositoryApiProjectsProjectRepositoryLinksRepositoryRetirePos
          */
         'if-match'?: number | null;
         /**
+         * X-Winter-Door
+         */
+        'x-winter-door'?: string | null;
+        /**
          * X-Blizzard-Door
+         *
+         * @deprecated
          */
         'x-blizzard-door'?: string | null;
     };
@@ -34747,7 +34916,13 @@ export type CreateProjectRoutineApiProjectsProjectRoutinesPostData = {
     body: RoutineCreateRequest;
     headers?: {
         /**
+         * X-Winter-Door
+         */
+        'x-winter-door'?: string | null;
+        /**
          * X-Blizzard-Door
+         *
+         * @deprecated
          */
         'x-blizzard-door'?: string | null;
     };
@@ -34974,7 +35149,13 @@ export type CreateProjectScopeApiProjectsProjectScopesPostData = {
     body: ScopeCreateRequest;
     headers?: {
         /**
+         * X-Winter-Door
+         */
+        'x-winter-door'?: string | null;
+        /**
          * X-Blizzard-Door
+         *
+         * @deprecated
          */
         'x-blizzard-door'?: string | null;
     };
@@ -35092,7 +35273,13 @@ export type EditProjectScopeApiProjectsProjectScopesSlugPatchData = {
          */
         'if-match'?: number | null;
         /**
+         * X-Winter-Door
+         */
+        'x-winter-door'?: string | null;
+        /**
          * X-Blizzard-Door
+         *
+         * @deprecated
          */
         'x-blizzard-door'?: string | null;
     };
@@ -35160,7 +35347,13 @@ export type EnableProjectScopeApiProjectsProjectScopesSlugEnablePostData = {
          */
         'if-match'?: number | null;
         /**
+         * X-Winter-Door
+         */
+        'x-winter-door'?: string | null;
+        /**
          * X-Blizzard-Door
+         *
+         * @deprecated
          */
         'x-blizzard-door'?: string | null;
     };
@@ -35228,7 +35421,13 @@ export type RetireProjectScopeApiProjectsProjectScopesSlugRetirePostData = {
          */
         'if-match'?: number | null;
         /**
+         * X-Winter-Door
+         */
+        'x-winter-door'?: string | null;
+        /**
          * X-Blizzard-Door
+         *
+         * @deprecated
          */
         'x-blizzard-door'?: string | null;
     };
@@ -35402,7 +35601,13 @@ export type LinkSourceApiProjectsProjectSourceLinksSourcePutData = {
          */
         'if-match'?: number | null;
         /**
+         * X-Winter-Door
+         */
+        'x-winter-door'?: string | null;
+        /**
          * X-Blizzard-Door
+         *
+         * @deprecated
          */
         'x-blizzard-door'?: string | null;
     };
@@ -35470,7 +35675,13 @@ export type UnlinkSourceApiProjectsProjectSourceLinksSourceRetirePostData = {
          */
         'if-match'?: number | null;
         /**
+         * X-Winter-Door
+         */
+        'x-winter-door'?: string | null;
+        /**
          * X-Blizzard-Door
+         *
+         * @deprecated
          */
         'x-blizzard-door'?: string | null;
     };
@@ -35964,7 +36175,13 @@ export type CreateRepositoryApiRepositoriesPostData = {
     body: RepositoryCreateRequest;
     headers?: {
         /**
+         * X-Winter-Door
+         */
+        'x-winter-door'?: string | null;
+        /**
          * X-Blizzard-Door
+         *
+         * @deprecated
          */
         'x-blizzard-door'?: string | null;
     };
@@ -36073,7 +36290,13 @@ export type PatchRepositoryApiRepositoriesRepositoryPatchData = {
          */
         'if-match'?: number | null;
         /**
+         * X-Winter-Door
+         */
+        'x-winter-door'?: string | null;
+        /**
          * X-Blizzard-Door
+         *
+         * @deprecated
          */
         'x-blizzard-door'?: string | null;
     };
@@ -36191,7 +36414,13 @@ export type CreateRepositoryCheckApiRepositoriesRepositoryChecksPostData = {
          */
         'If-Match': string;
         /**
+         * X-Winter-Door
+         */
+        'x-winter-door'?: string | null;
+        /**
          * X-Blizzard-Door
+         *
+         * @deprecated
          */
         'x-blizzard-door'?: string | null;
     };
@@ -36255,7 +36484,13 @@ export type DeleteRepositoryCheckApiRepositoriesRepositoryChecksSlugDeleteData =
          */
         'If-Match': string;
         /**
+         * X-Winter-Door
+         */
+        'x-winter-door'?: string | null;
+        /**
          * X-Blizzard-Door
+         *
+         * @deprecated
          */
         'x-blizzard-door'?: string | null;
     };
@@ -36323,7 +36558,13 @@ export type ReplaceRepositoryCheckApiRepositoriesRepositoryChecksSlugPutData = {
          */
         'If-Match': string;
         /**
+         * X-Winter-Door
+         */
+        'x-winter-door'?: string | null;
+        /**
          * X-Blizzard-Door
+         *
+         * @deprecated
          */
         'x-blizzard-door'?: string | null;
     };
@@ -36391,7 +36632,13 @@ export type EnableRepositoryApiRepositoriesRepositoryEnablePostData = {
          */
         'if-match'?: number | null;
         /**
+         * X-Winter-Door
+         */
+        'x-winter-door'?: string | null;
+        /**
          * X-Blizzard-Door
+         *
+         * @deprecated
          */
         'x-blizzard-door'?: string | null;
     };
@@ -36455,7 +36702,13 @@ export type RetireRepositoryApiRepositoriesRepositoryRetirePostData = {
          */
         'if-match'?: number | null;
         /**
+         * X-Winter-Door
+         */
+        'x-winter-door'?: string | null;
+        /**
          * X-Blizzard-Door
+         *
+         * @deprecated
          */
         'x-blizzard-door'?: string | null;
     };
@@ -36571,7 +36824,13 @@ export type CreateRoutineApiRoutinesPostData = {
     body: RoutineCreateRequest;
     headers?: {
         /**
+         * X-Winter-Door
+         */
+        'x-winter-door'?: string | null;
+        /**
          * X-Blizzard-Door
+         *
+         * @deprecated
          */
         'x-blizzard-door'?: string | null;
     };
@@ -36816,7 +37075,13 @@ export type EditRoutineApiRoutinesRoutineIdPatchData = {
          */
         'if-match'?: number | null;
         /**
+         * X-Winter-Door
+         */
+        'x-winter-door'?: string | null;
+        /**
          * X-Blizzard-Door
+         *
+         * @deprecated
          */
         'x-blizzard-door'?: string | null;
     };
@@ -36932,7 +37197,13 @@ export type EnableRoutineApiRoutinesRoutineIdEnablePostData = {
          */
         'if-match'?: number | null;
         /**
+         * X-Winter-Door
+         */
+        'x-winter-door'?: string | null;
+        /**
          * X-Blizzard-Door
+         *
+         * @deprecated
          */
         'x-blizzard-door'?: string | null;
     };
@@ -36996,7 +37267,13 @@ export type RetireRoutineApiRoutinesRoutineIdRetirePostData = {
          */
         'if-match'?: number | null;
         /**
+         * X-Winter-Door
+         */
+        'x-winter-door'?: string | null;
+        /**
          * X-Blizzard-Door
+         *
+         * @deprecated
          */
         'x-blizzard-door'?: string | null;
     };
@@ -37166,7 +37443,13 @@ export type UnlinkRoutineScopeApiRoutinesRoutineIdScopesScopeSlugDeleteData = {
          */
         'if-match'?: number | null;
         /**
+         * X-Winter-Door
+         */
+        'x-winter-door'?: string | null;
+        /**
          * X-Blizzard-Door
+         *
+         * @deprecated
          */
         'x-blizzard-door'?: string | null;
     };
@@ -37234,7 +37517,13 @@ export type LinkRoutineScopeApiRoutinesRoutineIdScopesScopeSlugPutData = {
          */
         'if-match'?: number | null;
         /**
+         * X-Winter-Door
+         */
+        'x-winter-door'?: string | null;
+        /**
          * X-Blizzard-Door
+         *
+         * @deprecated
          */
         'x-blizzard-door'?: string | null;
     };
@@ -38042,7 +38331,13 @@ export type CreateScopeApiScopesPostData = {
     body: ScopeCreateRequest;
     headers?: {
         /**
+         * X-Winter-Door
+         */
+        'x-winter-door'?: string | null;
+        /**
          * X-Blizzard-Door
+         *
+         * @deprecated
          */
         'x-blizzard-door'?: string | null;
     };
@@ -38151,7 +38446,13 @@ export type EditScopeApiScopesSlugPatchData = {
          */
         'if-match'?: number | null;
         /**
+         * X-Winter-Door
+         */
+        'x-winter-door'?: string | null;
+        /**
          * X-Blizzard-Door
+         *
+         * @deprecated
          */
         'x-blizzard-door'?: string | null;
     };
@@ -38215,7 +38516,13 @@ export type EnableScopeApiScopesSlugEnablePostData = {
          */
         'if-match'?: number | null;
         /**
+         * X-Winter-Door
+         */
+        'x-winter-door'?: string | null;
+        /**
          * X-Blizzard-Door
+         *
+         * @deprecated
          */
         'x-blizzard-door'?: string | null;
     };
@@ -38279,7 +38586,13 @@ export type RetireScopeApiScopesSlugRetirePostData = {
          */
         'if-match'?: number | null;
         /**
+         * X-Winter-Door
+         */
+        'x-winter-door'?: string | null;
+        /**
          * X-Blizzard-Door
+         *
+         * @deprecated
          */
         'x-blizzard-door'?: string | null;
     };
@@ -38443,7 +38756,13 @@ export type CreateSecretApiSecretsPostData = {
     body: SecretCreateRequestWritable;
     headers?: {
         /**
+         * X-Winter-Door
+         */
+        'x-winter-door'?: string | null;
+        /**
          * X-Blizzard-Door
+         *
+         * @deprecated
          */
         'x-blizzard-door'?: string | null;
     };
@@ -38548,7 +38867,13 @@ export type EnableSecretApiSecretsNameEnablePostData = {
     body?: never;
     headers?: {
         /**
+         * X-Winter-Door
+         */
+        'x-winter-door'?: string | null;
+        /**
          * X-Blizzard-Door
+         *
+         * @deprecated
          */
         'x-blizzard-door'?: string | null;
     };
@@ -38608,7 +38933,13 @@ export type RetireSecretApiSecretsNameRetirePostData = {
     body?: never;
     headers?: {
         /**
+         * X-Winter-Door
+         */
+        'x-winter-door'?: string | null;
+        /**
          * X-Blizzard-Door
+         *
+         * @deprecated
          */
         'x-blizzard-door'?: string | null;
     };
@@ -38672,7 +39003,13 @@ export type ReplaceSecretApiSecretsNameValuePutData = {
          */
         'if-match'?: number | null;
         /**
+         * X-Winter-Door
+         */
+        'x-winter-door'?: string | null;
+        /**
          * X-Blizzard-Door
+         *
+         * @deprecated
          */
         'x-blizzard-door'?: string | null;
     };
@@ -38777,7 +39114,13 @@ export type PatchSettingsApiSettingsPatchData = {
          */
         'if-match'?: number | null;
         /**
+         * X-Winter-Door
+         */
+        'x-winter-door'?: string | null;
+        /**
          * X-Blizzard-Door
+         *
+         * @deprecated
          */
         'x-blizzard-door'?: string | null;
     };
@@ -39113,7 +39456,13 @@ export type CreateUrgencyApiUrgenciesPostData = {
     body: UrgencyCreateRequest;
     headers?: {
         /**
+         * X-Winter-Door
+         */
+        'x-winter-door'?: string | null;
+        /**
          * X-Blizzard-Door
+         *
+         * @deprecated
          */
         'x-blizzard-door'?: string | null;
     };
@@ -39168,7 +39517,13 @@ export type PutUrgencyOrderApiUrgenciesOrderPutData = {
     body: UrgencyOrderRequest;
     headers?: {
         /**
+         * X-Winter-Door
+         */
+        'x-winter-door'?: string | null;
+        /**
          * X-Blizzard-Door
+         *
+         * @deprecated
          */
         'x-blizzard-door'?: string | null;
     };
@@ -39223,7 +39578,13 @@ export type PositionUrgencyApiUrgenciesOrderPositionPostData = {
     body: UrgencyPositionRequest;
     headers?: {
         /**
+         * X-Winter-Door
+         */
+        'x-winter-door'?: string | null;
+        /**
          * X-Blizzard-Door
+         *
+         * @deprecated
          */
         'x-blizzard-door'?: string | null;
     };
@@ -39332,7 +39693,13 @@ export type PatchUrgencyApiUrgenciesKeyPatchData = {
          */
         'if-match'?: number | null;
         /**
+         * X-Winter-Door
+         */
+        'x-winter-door'?: string | null;
+        /**
          * X-Blizzard-Door
+         *
+         * @deprecated
          */
         'x-blizzard-door'?: string | null;
     };
@@ -39396,7 +39763,13 @@ export type EnableUrgencyApiUrgenciesKeyEnablePostData = {
          */
         'if-match'?: number | null;
         /**
+         * X-Winter-Door
+         */
+        'x-winter-door'?: string | null;
+        /**
          * X-Blizzard-Door
+         *
+         * @deprecated
          */
         'x-blizzard-door'?: string | null;
     };
@@ -39511,7 +39884,13 @@ export type RetireUrgencyApiUrgenciesKeyRetirePostData = {
          */
         'if-match'?: number | null;
         /**
+         * X-Winter-Door
+         */
+        'x-winter-door'?: string | null;
+        /**
          * X-Blizzard-Door
+         *
+         * @deprecated
          */
         'x-blizzard-door'?: string | null;
     };
@@ -39776,7 +40155,13 @@ export type CreateWorkSourceApiWorkSourcesPostData = {
     body: WorkSourceCreateRequest;
     headers?: {
         /**
+         * X-Winter-Door
+         */
+        'x-winter-door'?: string | null;
+        /**
          * X-Blizzard-Door
+         *
+         * @deprecated
          */
         'x-blizzard-door'?: string | null;
     };
@@ -39885,7 +40270,13 @@ export type PatchWorkSourceApiWorkSourcesSourcePatchData = {
          */
         'if-match'?: number | null;
         /**
+         * X-Winter-Door
+         */
+        'x-winter-door'?: string | null;
+        /**
          * X-Blizzard-Door
+         *
+         * @deprecated
          */
         'x-blizzard-door'?: string | null;
     };
@@ -39949,7 +40340,13 @@ export type EnableWorkSourceApiWorkSourcesSourceEnablePostData = {
          */
         'if-match'?: number | null;
         /**
+         * X-Winter-Door
+         */
+        'x-winter-door'?: string | null;
+        /**
          * X-Blizzard-Door
+         *
+         * @deprecated
          */
         'x-blizzard-door'?: string | null;
     };
@@ -40297,7 +40694,13 @@ export type RetireWorkSourceApiWorkSourcesSourceRetirePostData = {
          */
         'if-match'?: number | null;
         /**
+         * X-Winter-Door
+         */
+        'x-winter-door'?: string | null;
+        /**
          * X-Blizzard-Door
+         *
+         * @deprecated
          */
         'x-blizzard-door'?: string | null;
     };

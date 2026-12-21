@@ -114,7 +114,7 @@ def _stub_hub(app: FastAPI, status_code: int, payload: object, seen: list[str] |
 def test_list_404_for_an_unknown_lease(tmp_path: Path) -> None:
     app, _store = _app_with_store(tmp_path)
     with runner_client(app) as client:
-        resp = client.get("/api/leases/lease_ghost/findings", headers={"X-Blizzard-Lease-Token": _TOKEN})
+        resp = client.get("/api/leases/lease_ghost/findings", headers={"X-Winter-Lease-Token": _TOKEN})
     assert resp.status_code == 404
 
 
@@ -130,7 +130,7 @@ def test_list_403_for_a_wrong_token(tmp_path: Path) -> None:
     app, store = _app_with_store(tmp_path)
     _seed_lease(store)
     with runner_client(app) as client:
-        resp = client.get("/api/leases/lease_1/findings", headers={"X-Blizzard-Lease-Token": "nope"})
+        resp = client.get("/api/leases/lease_1/findings", headers={"X-Winter-Lease-Token": "nope"})
     assert resp.status_code == 403
 
 
@@ -140,8 +140,8 @@ def test_list_503_when_hub_unwired_even_for_an_authorized_lease(tmp_path: Path) 
     app, store = _app_with_store(tmp_path, hub_url="")
     _seed_lease(store)
     with runner_client(app) as client:
-        authed = client.get("/api/leases/lease_1/findings", headers={"X-Blizzard-Lease-Token": _TOKEN})
-        unauthed = client.get("/api/leases/lease_1/findings", headers={"X-Blizzard-Lease-Token": "nope"})
+        authed = client.get("/api/leases/lease_1/findings", headers={"X-Winter-Lease-Token": _TOKEN})
+        unauthed = client.get("/api/leases/lease_1/findings", headers={"X-Winter-Lease-Token": "nope"})
     assert authed.status_code == 503
     assert unauthed.status_code == 403
 
@@ -152,7 +152,7 @@ def test_list_forwards_to_the_hub_chunks_findings_route_and_returns_the_set(tmp_
     seen: list[str] = []
     _stub_hub(app, 200, _BUCKET, seen)
     with runner_client(app) as client:
-        resp = client.get("/api/leases/lease_1/findings", headers={"X-Blizzard-Lease-Token": _TOKEN})
+        resp = client.get("/api/leases/lease_1/findings", headers={"X-Winter-Lease-Token": _TOKEN})
     assert resp.status_code == 200, resp.text
     assert seen == [f"{_HUB_URL}/api/fleet/chunks/{_CHUNK}/findings"]
     assert resp.json() == _BUCKET
@@ -167,7 +167,7 @@ def test_list_502_when_the_hub_is_unreachable(tmp_path: Path) -> None:
 
     app.state.hub_router.handler = handler
     with runner_client(app) as client:
-        resp = client.get("/api/leases/lease_1/findings", headers={"X-Blizzard-Lease-Token": _TOKEN})
+        resp = client.get("/api/leases/lease_1/findings", headers={"X-Winter-Lease-Token": _TOKEN})
     assert resp.status_code == 502
 
 
@@ -176,7 +176,7 @@ def test_list_hub_refusal_of_a_chunk_answering_no_proposal_passes_through_verbat
     _seed_lease(store)
     _stub_hub(app, 404, {"detail": f"chunk {_CHUNK} answers no accepted, minted proposal"})
     with runner_client(app) as client:
-        resp = client.get("/api/leases/lease_1/findings", headers={"X-Blizzard-Lease-Token": _TOKEN})
+        resp = client.get("/api/leases/lease_1/findings", headers={"X-Winter-Lease-Token": _TOKEN})
     assert resp.status_code == 404
     assert "no accepted, minted proposal" in resp.json()["detail"]
 
@@ -199,7 +199,7 @@ def test_get_forwards_to_the_hub_chunks_finding_route_and_returns_it(tmp_path: P
     seen: list[str] = []
     _stub_hub(app, 200, _FINDING, seen)
     with runner_client(app) as client:
-        resp = client.get("/api/leases/lease_1/findings/fin_1", headers={"X-Blizzard-Lease-Token": _TOKEN})
+        resp = client.get("/api/leases/lease_1/findings/fin_1", headers={"X-Winter-Lease-Token": _TOKEN})
     assert resp.status_code == 200, resp.text
     assert seen == [f"{_HUB_URL}/api/fleet/chunks/{_CHUNK}/findings/fin_1"]
     assert resp.json() == _FINDING
@@ -210,6 +210,6 @@ def test_get_hub_refusal_of_an_out_of_set_id_passes_through_verbatim(tmp_path: P
     _seed_lease(store)
     _stub_hub(app, 404, {"detail": "finding fin_other is not among the findings"})
     with runner_client(app) as client:
-        resp = client.get("/api/leases/lease_1/findings/fin_other", headers={"X-Blizzard-Lease-Token": _TOKEN})
+        resp = client.get("/api/leases/lease_1/findings/fin_other", headers={"X-Winter-Lease-Token": _TOKEN})
     assert resp.status_code == 404
     assert "not among the findings" in resp.json()["detail"]

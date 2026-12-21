@@ -365,7 +365,7 @@ def test_alias_uses_same_worker_identity_and_one_group_span(name: str, span_name
 
     assert result.exit_code == 0, result.output
     assert [r.url.path for r in requests] == ["/api/chunks/ch_1/work-items", "/v1/traces"]
-    assert requests[0].headers["X-Blizzard-Lease-Token"] == "token"
+    assert requests[0].headers["X-Winter-Lease-Token"] == "token"
     span = json.loads(requests[1].content)["resourceSpans"][0]["scopeSpans"][0]["spans"][0]
     assert span["name"] == span_name
     assert requests[0].headers["traceparent"].split("-")[2] == span["spanId"]
@@ -375,9 +375,9 @@ def test_alias_uses_same_worker_identity_and_one_group_span(name: str, span_name
 @pytest.mark.parametrize(
     ("args", "exit_code", "message"),
     [
-        (["ask", "question"], 1, "ask: no BLIZZARD_LEASE_ID/BLIZZARD_RUNNER_URL"),
-        (["chunk", "history"], 1, "chunk history: no BLIZZARD_LEASE_ID/BLIZZARD_RUNNER_URL"),
-        (["heartbeat"], 0, "heartbeat: no BLIZZARD_LEASE_ID/BLIZZARD_RUNNER_URL"),
+        (["ask", "question"], 1, "ask: no WR_LEASE_ID/WR_WORKER_URL"),
+        (["chunk", "history"], 1, "chunk history: no WR_LEASE_ID/WR_WORKER_URL"),
+        (["heartbeat"], 0, "heartbeat: no WR_LEASE_ID/WR_WORKER_URL"),
     ],
 )
 def test_operation_policy_keeps_hard_and_soft_missing_identity_distinct(

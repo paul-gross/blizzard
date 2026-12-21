@@ -1,9 +1,11 @@
 {
   "set": {
-    "BLIZZARD_TENANT_GUARD": "1",
-    "BLIZZARD_RUNNER_GUARD": "1",
-    "BLIZZARD_STRICT_CONFIG": "1",
-    "BZ_LOG_FORMAT": "json",
+    "WH_TENANT_GUARD": "1",
+    "WR_RUNNER_GUARD": "1",
+    "WH_STRICT_CONFIG": "1",
+    "WR_STRICT_CONFIG": "1",
+    "WH_LOG_FORMAT": "json",
+    "WR_LOG_FORMAT": "json",
     "BLIZZARD_CLOCK_FENCE": "1",
     "GIT_CONFIG_COUNT": "2",
     "GIT_CONFIG_KEY_0": "commit.gpgsign",
@@ -16,9 +18,17 @@
     "BZ_FORGE_OWNER",
     "BZ_FORGE_TOKEN",
     "BZ_FORGE_URL",
+    "WH_FORGE_BASE_BRANCH",
+    "WH_FORGE_OWNER",
+    "WH_FORGE_TOKEN",
+    "WH_FORGE_URL",
+    "BLIZZARD_STRICT_CONFIG",
+    "BZ_LOG_FORMAT",
     "BLIZZARD_TRACEPARENT",
     "BZ_HUB_URL",
     "BZ_HUB_TENANT",
+    "WH_URL",
+    "WH_TENANT",
     "BLIZZARD_ENV_IDS",
     "BLIZZARD_ENV_WORKDIRS",
     "BLIZZARD_SESSION_ID",
@@ -32,7 +42,13 @@
     "BLIZZARD_CRASH_POINT",
     "BLIZZARD_CLOCK"
   ],
-  "unsetPrefixes": ["OTEL_", "BZ_HUB_TOKEN"],
+  "legacy": {
+    "WH_STRICT_CONFIG": "BLIZZARD_STRICT_CONFIG",
+    "WR_STRICT_CONFIG": "BLIZZARD_STRICT_CONFIG",
+    "WH_LOG_FORMAT": "BZ_LOG_FORMAT",
+    "WR_LOG_FORMAT": "BZ_LOG_FORMAT"
+  },
+  "unsetPrefixes": ["OTEL_", "BZ_HUB_TOKEN", "WR_HUB_TOKEN"],
   "isolatedConfigHome": true,
   "refusals": ["UnscopedTenantStatement", "UnscopedRunnerStatement"]
 }

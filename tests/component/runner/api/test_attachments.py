@@ -81,7 +81,7 @@ def test_404_for_an_unknown_lease(tmp_path: Path) -> None:
         resp = client.post(
             "/api/leases/lease_ghost/attachments",
             json={"name": "n", "content": "c"},
-            headers={"X-Blizzard-Lease-Token": _TOKEN},
+            headers={"X-Winter-Lease-Token": _TOKEN},
         )
     assert resp.status_code == 404
 
@@ -102,7 +102,7 @@ def test_403_for_a_wrong_token(tmp_path: Path) -> None:
         resp = client.post(
             "/api/leases/lease_1/attachments",
             json={"name": "n", "content": "c"},
-            headers={"X-Blizzard-Lease-Token": "not-the-real-token"},
+            headers={"X-Winter-Lease-Token": "not-the-real-token"},
         )
     assert resp.status_code == 403
     assert store.attachments_for_lease("lease_1") == {}
@@ -115,7 +115,7 @@ def test_200_records_the_attachment_with_the_dedicated_header(tmp_path: Path) ->
         resp = client.post(
             "/api/leases/lease_1/attachments",
             json={"name": "review-findings", "content": "looks good"},
-            headers={"X-Blizzard-Lease-Token": _TOKEN},
+            headers={"X-Winter-Lease-Token": _TOKEN},
         )
     assert resp.status_code == 200, resp.text
     assert resp.json() == {"recorded": True, "lease_id": "lease_1", "name": "review-findings", "bytes": 10}
@@ -142,12 +142,12 @@ def test_re_attach_of_the_same_name_overwrites_the_prior_content(tmp_path: Path)
         first = client.post(
             "/api/leases/lease_1/attachments",
             json={"name": "n", "content": "first"},
-            headers={"X-Blizzard-Lease-Token": _TOKEN},
+            headers={"X-Winter-Lease-Token": _TOKEN},
         )
         second = client.post(
             "/api/leases/lease_1/attachments",
             json={"name": "n", "content": "second"},
-            headers={"X-Blizzard-Lease-Token": _TOKEN},
+            headers={"X-Winter-Lease-Token": _TOKEN},
         )
     assert first.status_code == 200
     assert second.status_code == 200
@@ -164,7 +164,7 @@ def test_a_closed_lease_is_404_not_403(tmp_path: Path) -> None:
         resp = client.post(
             "/api/leases/lease_1/attachments",
             json={"name": "n", "content": "c"},
-            headers={"X-Blizzard-Lease-Token": _TOKEN},
+            headers={"X-Winter-Lease-Token": _TOKEN},
         )
     assert resp.status_code == 404
 
@@ -193,12 +193,12 @@ def test_an_open_takeover_authorizes_a_closed_reference_lease_but_refuses_the_at
         forged = client.post(
             "/api/leases/lease_1/attachments",
             json={"name": "n", "content": "c"},
-            headers={"X-Blizzard-Lease-Token": "not-it"},
+            headers={"X-Winter-Lease-Token": "not-it"},
         )
         resp = client.post(
             "/api/leases/lease_1/attachments",
             json={"name": "n", "content": "c"},
-            headers={"X-Blizzard-Lease-Token": takeover_token},
+            headers={"X-Winter-Lease-Token": takeover_token},
         )
     assert forged.status_code == 403, forged.text
     assert resp.status_code == 409, resp.text
@@ -215,12 +215,12 @@ def test_422_for_empty_content(tmp_path: Path) -> None:
         forged = client.post(
             "/api/leases/lease_1/attachments",
             json={"name": "n", "content": ""},
-            headers={"X-Blizzard-Lease-Token": "not-it"},
+            headers={"X-Winter-Lease-Token": "not-it"},
         )
         resp = client.post(
             "/api/leases/lease_1/attachments",
             json={"name": "n", "content": ""},
-            headers={"X-Blizzard-Lease-Token": _TOKEN},
+            headers={"X-Winter-Lease-Token": _TOKEN},
         )
     assert forged.status_code == 403, forged.text
     assert resp.status_code == 422, resp.text
@@ -234,7 +234,7 @@ def test_422_for_empty_content(tmp_path: Path) -> None:
 def test_get_404_for_an_unknown_lease(tmp_path: Path) -> None:
     app, _store = _app_with_attachments(tmp_path)
     with runner_client(app) as client:
-        resp = client.get("/api/leases/lease_ghost/attachments", headers={"X-Blizzard-Lease-Token": _TOKEN})
+        resp = client.get("/api/leases/lease_ghost/attachments", headers={"X-Winter-Lease-Token": _TOKEN})
     assert resp.status_code == 404
 
 
@@ -250,7 +250,7 @@ def test_get_403_for_a_wrong_token(tmp_path: Path) -> None:
     app, store = _app_with_attachments(tmp_path)
     _seed_lease(store)
     with runner_client(app) as client:
-        resp = client.get("/api/leases/lease_1/attachments", headers={"X-Blizzard-Lease-Token": "nope"})
+        resp = client.get("/api/leases/lease_1/attachments", headers={"X-Winter-Lease-Token": "nope"})
     assert resp.status_code == 403
 
 
@@ -258,7 +258,7 @@ def test_get_returns_an_empty_list_when_nothing_is_staged(tmp_path: Path) -> Non
     app, store = _app_with_attachments(tmp_path)
     _seed_lease(store)
     with runner_client(app) as client:
-        resp = client.get("/api/leases/lease_1/attachments", headers={"X-Blizzard-Lease-Token": _TOKEN})
+        resp = client.get("/api/leases/lease_1/attachments", headers={"X-Winter-Lease-Token": _TOKEN})
     assert resp.status_code == 200, resp.text
     assert resp.json() == []
 
@@ -273,9 +273,9 @@ def test_get_reads_back_a_just_staged_submission_immediately(tmp_path: Path) -> 
         client.post(
             "/api/leases/lease_1/attachments",
             json={"name": "review-findings", "content": "looks good"},
-            headers={"X-Blizzard-Lease-Token": _TOKEN},
+            headers={"X-Winter-Lease-Token": _TOKEN},
         )
-        resp = client.get("/api/leases/lease_1/attachments", headers={"X-Blizzard-Lease-Token": _TOKEN})
+        resp = client.get("/api/leases/lease_1/attachments", headers={"X-Winter-Lease-Token": _TOKEN})
     assert resp.status_code == 200, resp.text
     assert resp.json() == [{"name": "review-findings", "content": "looks good"}]
 
@@ -287,19 +287,19 @@ def test_get_returns_newest_content_per_name_sorted_by_name(tmp_path: Path) -> N
         client.post(
             "/api/leases/lease_1/attachments",
             json={"name": "z-name", "content": "z"},
-            headers={"X-Blizzard-Lease-Token": _TOKEN},
+            headers={"X-Winter-Lease-Token": _TOKEN},
         )
         client.post(
             "/api/leases/lease_1/attachments",
             json={"name": "a-name", "content": "first"},
-            headers={"X-Blizzard-Lease-Token": _TOKEN},
+            headers={"X-Winter-Lease-Token": _TOKEN},
         )
         client.post(
             "/api/leases/lease_1/attachments",
             json={"name": "a-name", "content": "second"},
-            headers={"X-Blizzard-Lease-Token": _TOKEN},
+            headers={"X-Winter-Lease-Token": _TOKEN},
         )
-        resp = client.get("/api/leases/lease_1/attachments", headers={"X-Blizzard-Lease-Token": _TOKEN})
+        resp = client.get("/api/leases/lease_1/attachments", headers={"X-Winter-Lease-Token": _TOKEN})
     assert resp.status_code == 200, resp.text
     assert resp.json() == [
         {"name": "a-name", "content": "second"},
@@ -319,7 +319,7 @@ def test_409_once_the_leases_outcome_is_buffered(tmp_path: Path) -> None:
         resp = client.post(
             "/api/leases/lease_1/attachments",
             json={"name": "note", "content": "late"},
-            headers={"X-Blizzard-Lease-Token": _TOKEN},
+            headers={"X-Winter-Lease-Token": _TOKEN},
         )
     assert resp.status_code == 409, resp.text
     assert "declare assets before the node-step's verdict" in resp.json()["detail"]
@@ -356,7 +356,7 @@ def _post(client: TestClient, content: str) -> httpx2.Response:
     return client.post(
         "/api/leases/lease_1/attachments",
         json={"name": "delta", "content": content},
-        headers={"X-Blizzard-Lease-Token": _TOKEN},
+        headers={"X-Winter-Lease-Token": _TOKEN},
     )
 
 
@@ -421,7 +421,7 @@ def test_a_review_finding_delta_refusal_is_422_with_nothing_written(tmp_path: Pa
         resp = client.post(
             "/api/leases/lease_1/attachments",
             json={"name": "review-finding-delta", "content": "none"},
-            headers={"X-Blizzard-Lease-Token": _TOKEN},
+            headers={"X-Winter-Lease-Token": _TOKEN},
         )
     assert resp.status_code == 422
     assert resp.json()["detail"] == refusal
@@ -489,7 +489,7 @@ def test_review_content_staged_unchecked_is_still_judged_invalid_by_delivery(tmp
         resp = client.post(
             "/api/leases/lease_1/attachments",
             json={"name": ARTIFACT_NAME, "content": "none"},
-            headers={"X-Blizzard-Lease-Token": _TOKEN},
+            headers={"X-Winter-Lease-Token": _TOKEN},
         )
     assert resp.status_code == 200
     staged = store.attachments_for_lease("lease_1")[ARTIFACT_NAME]

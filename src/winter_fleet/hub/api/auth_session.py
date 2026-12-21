@@ -7,7 +7,7 @@ default) short-circuits a person to the implicit operator identity.
 
 :func:`resolve_tenant` is the one place a request's tenant is resolved, by the first rule that
 applies: a machine credential (a runner or host bearer token) decides; else the
-``X-Blizzard-Tenant`` header names it, checked against the caller's memberships; else the caller's
+``X-Winter-Tenant`` header names it, checked against the caller's memberships; else the caller's
 one membership settles it; else the request answers ``409 tenant_required``. Every people and fleet
 router depends on it through :func:`tenant_bound`; :func:`require` checks a permission in the
 resolved tenant and :func:`require_hub` one that is the hub's own.
@@ -32,6 +32,7 @@ from fastapi.routing import APIRoute
 from winter_fleet.auth_core import Permission, Role
 from winter_fleet.foundation.platform_tracing.attributes import Caller, annotate_caller, annotate_tenant
 from winter_fleet.foundation.roles import collaborator, dto
+from winter_fleet.foundation.tenants import DEPRECATED_TENANT_HEADER, TENANT_HEADER
 from winter_fleet.hub.api import problems
 from winter_fleet.hub.api.auth import (
     UNRESOLVED_RUNNER_TOKEN,
@@ -64,11 +65,10 @@ from winter_fleet.wire.tenant import NO_SUCH_TENANT
 
 SESSION_COOKIE_NAME = "bz_session"
 
-#: The header a person names the tenant they act in with — the tenant's id, never its name.
-TENANT_HEADER = "X-Blizzard-Tenant"
-
-#: The header, documented once as an OpenAPI parameter component rather than on every operation.
+#: The header, documented once as an OpenAPI parameter component rather than on every operation, beside its
+#: deprecated spelling.
 TENANT_HEADER_COMPONENT = "TenantHeader"
+DEPRECATED_TENANT_HEADER_COMPONENT = "DeprecatedTenantHeader"
 TENANT_HEADER_PARAMETER: dict[str, object] = {
     "name": TENANT_HEADER,
     "in": "header",
@@ -77,6 +77,16 @@ TENANT_HEADER_PARAMETER: dict[str, object] = {
     "description": (
         "The id of the tenant the request acts in. A caller with one membership may omit it; a runner "
         "or host token acts in its own tenant, and a header naming another is refused 400."
+    ),
+}
+DEPRECATED_TENANT_HEADER_PARAMETER: dict[str, object] = {
+    "name": DEPRECATED_TENANT_HEADER,
+    "in": "header",
+    "required": False,
+    "deprecated": True,
+    "schema": {"type": "string"},
+    "description": (
+        f"The deprecated spelling of {TENANT_HEADER}, accepted until 0.9. Both naming different tenants is refused."
     ),
 }
 
@@ -194,7 +204,7 @@ def resolve_tenant(
     machine: Annotated[MachineCredentials, Depends(machine_credentials)],
 ) -> AdmittedTenant:
     """The tenant ``request`` acts in, by the first rule that applies — a machine credential, the
-    ``X-Blizzard-Tenant`` header, the caller's one membership — else ``409 tenant_required``.
+    ``X-Winter-Tenant`` header, the caller's one membership — else ``409 tenant_required``.
 
     A header disagreeing with a credential answers ``400``; a tenant that does not exist and one the
     caller cannot enter both answer the same ``404``; a person with no membership at all answers
@@ -318,8 +328,18 @@ def _admitted(request: Request, identity: ResolvedIdentity, tenant: TenantId) ->
     )
 
 
+def named_tenant_header(request: Request) -> str | None:
+    """The tenant id ``request`` names under either header spelling; both naming different tenants answers
+    ``409 tenant_required``."""
+    current = request.headers.get(TENANT_HEADER)
+    deprecated = request.headers.get(DEPRECATED_TENANT_HEADER)
+    if current and deprecated and current != deprecated:
+        raise _tenant_required()
+    return current or deprecated or None
+
+
 def _named_tenant(request: Request) -> TenantId | None:
-    named = request.headers.get(TENANT_HEADER)
+    named = named_tenant_header(request)
     return TenantId(named) if named else None
 
 

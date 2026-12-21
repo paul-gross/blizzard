@@ -15,7 +15,7 @@
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -30,7 +30,7 @@
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -50,7 +50,7 @@
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -76,7 +76,7 @@
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -96,7 +96,7 @@
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -111,7 +111,7 @@
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -130,7 +130,7 @@
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ],
     "aliases": [
@@ -159,7 +159,7 @@
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -179,7 +179,7 @@
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -267,13 +267,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -302,13 +302,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -414,13 +414,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       },
       {
         "key": "by-name",
@@ -445,13 +445,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ],
     "aliases": [
@@ -508,13 +508,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -535,13 +535,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -607,13 +607,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -691,13 +691,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -727,13 +727,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -783,13 +783,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -849,13 +849,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -880,13 +880,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       },
       {
         "key": "by",
@@ -915,13 +915,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -946,13 +946,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ],
     "aliases": [
@@ -981,13 +981,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -1012,13 +1012,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       },
       {
         "key": "by",
@@ -1052,13 +1052,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -1082,13 +1082,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -1118,13 +1118,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -1144,13 +1144,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -1175,13 +1175,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -1201,13 +1201,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ],
     "aliases": [
@@ -1237,13 +1237,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -1275,13 +1275,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -1301,13 +1301,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -1340,13 +1340,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -1371,13 +1371,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -1397,13 +1397,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ],
     "hidden": true
@@ -1428,13 +1428,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -1464,13 +1464,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -1494,13 +1494,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -1537,13 +1537,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -1568,13 +1568,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -1624,13 +1624,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -1655,13 +1655,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -1686,13 +1686,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ],
     "aliases": [
@@ -1716,13 +1716,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -1742,13 +1742,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -1774,13 +1774,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -1826,13 +1826,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -1866,13 +1866,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -1902,13 +1902,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -1965,13 +1965,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -2026,13 +2026,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -2057,13 +2057,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -2083,13 +2083,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ],
     "aliases": [
@@ -2113,13 +2113,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -2144,13 +2144,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -2170,13 +2170,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -2210,13 +2210,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -2252,7 +2252,7 @@
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -2278,7 +2278,7 @@
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -2293,7 +2293,7 @@
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -2360,13 +2360,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -2392,13 +2392,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -2418,13 +2418,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ],
     "aliases": [
@@ -2469,13 +2469,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -2501,13 +2501,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -2533,13 +2533,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -2565,13 +2565,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -2602,13 +2602,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -2634,13 +2634,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -2672,13 +2672,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ],
     "aliases": [
@@ -2702,13 +2702,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -2767,13 +2767,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -2859,13 +2859,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -2890,13 +2890,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -2916,13 +2916,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ],
     "aliases": [
@@ -2946,13 +2946,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -2977,13 +2977,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -3021,13 +3021,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -3053,13 +3053,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -3103,13 +3103,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -3135,13 +3135,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -3173,13 +3173,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -3199,13 +3199,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ],
     "aliases": [
@@ -3237,13 +3237,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -3268,13 +3268,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -3294,13 +3294,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -3330,13 +3330,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -3356,13 +3356,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ],
     "aliases": [
@@ -3381,13 +3381,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -3407,13 +3407,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -3433,13 +3433,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -3454,7 +3454,7 @@
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -3493,13 +3493,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -3514,13 +3514,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -3540,13 +3540,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -3596,13 +3596,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -3628,13 +3628,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -3672,13 +3672,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -3688,7 +3688,7 @@
     "params": [
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       },
       {
         "key": "paste",
@@ -3708,7 +3708,7 @@
     "params": [
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -3738,13 +3738,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -3759,13 +3759,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -3785,13 +3785,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -3831,13 +3831,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -3890,13 +3890,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -3948,13 +3948,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -3988,13 +3988,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ],
     "aliases": [
@@ -4027,13 +4027,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -4073,13 +4073,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -4113,13 +4113,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -4161,13 +4161,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -4187,13 +4187,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ],
     "aliases": [
@@ -4232,13 +4232,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -4253,13 +4253,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -4285,13 +4285,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -4331,13 +4331,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -4372,13 +4372,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -4408,13 +4408,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -4434,13 +4434,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -4460,13 +4460,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ],
     "aliases": [
@@ -4523,13 +4523,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -4550,13 +4550,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -4601,13 +4601,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -4651,13 +4651,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -4683,13 +4683,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ],
     "aliases": [
@@ -4714,13 +4714,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -4752,13 +4752,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -4844,13 +4844,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -4951,13 +4951,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -4982,13 +4982,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -5008,13 +5008,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ],
     "aliases": [
@@ -5038,13 +5038,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -5069,13 +5069,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -5085,7 +5085,7 @@
     "params": [
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -5143,13 +5143,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -5214,13 +5214,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -5250,13 +5250,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -5276,13 +5276,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ],
     "aliases": [
@@ -5311,13 +5311,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -5361,13 +5361,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -5397,13 +5397,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -5450,13 +5450,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -5481,13 +5481,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -5512,13 +5512,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -5555,13 +5555,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -5610,13 +5610,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -5636,13 +5636,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ],
     "aliases": [
@@ -5676,13 +5676,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -5713,13 +5713,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -5739,13 +5739,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -5765,13 +5765,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ],
     "aliases": [
@@ -5795,13 +5795,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -5821,13 +5821,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -5852,13 +5852,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -5883,13 +5883,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -5914,13 +5914,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -5950,13 +5950,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -5981,13 +5981,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -6013,13 +6013,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -6050,13 +6050,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -6076,13 +6076,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -6102,13 +6102,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ],
     "aliases": [
@@ -6132,13 +6132,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -6169,13 +6169,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -6205,13 +6205,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -6236,13 +6236,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -6272,13 +6272,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -6308,13 +6308,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -6344,13 +6344,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -6375,13 +6375,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ],
     "aliases": [
@@ -6405,13 +6405,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -6441,13 +6441,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -6467,13 +6467,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -6493,13 +6493,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -6519,13 +6519,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ],
     "aliases": [
@@ -6549,13 +6549,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -6575,13 +6575,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -6601,13 +6601,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -6627,13 +6627,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -6653,13 +6653,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ],
     "aliases": [
@@ -6688,13 +6688,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -6714,13 +6714,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -6787,13 +6787,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -6876,13 +6876,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -6907,13 +6907,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -6933,13 +6933,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ],
     "aliases": [
@@ -6963,13 +6963,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -6994,13 +6994,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -7020,13 +7020,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -7051,7 +7051,7 @@
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -7076,7 +7076,7 @@
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -7091,7 +7091,7 @@
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -7116,7 +7116,7 @@
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -7148,7 +7148,7 @@
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -7163,7 +7163,7 @@
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -7210,13 +7210,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -7258,13 +7258,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -7284,13 +7284,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -7310,13 +7310,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ],
     "aliases": [
@@ -7340,13 +7340,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -7367,13 +7367,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -7403,13 +7403,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   },
@@ -7434,13 +7434,13 @@
       },
       {
         "key": "tenant",
-        "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
-        "env": "BZ_HUB_TENANT",
+        "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
+        "env": "WH_TENANT",
         "meta": "TENANT_ID"
       },
       {
         "key": "hub-url",
-        "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421)."
+        "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421)."
       }
     ]
   }

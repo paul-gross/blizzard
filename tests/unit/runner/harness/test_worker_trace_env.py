@@ -91,9 +91,9 @@ def test_identity_env_points_exporters_at_the_receiver_only_for_worker_programs(
     env = build_identity_env(_programs_preamble(worker_programs=True), "ch_1", "sess", AllowlistedEnv.of(()))
     assert env["OTEL_EXPORTER_OTLP_TRACES_ENDPOINT"] == "http://127.0.0.1:8431/v1/traces"
     assert env["OTEL_EXPORTER_OTLP_TRACES_PROTOCOL"] == "http/protobuf"
-    assert env["OTEL_EXPORTER_OTLP_TRACES_HEADERS"] == "X-Blizzard-Lease-Token=tok"
+    assert env["OTEL_EXPORTER_OTLP_TRACES_HEADERS"] == "X-Winter-Lease-Token=tok"
     assert env["WINTER_OTEL_EXPORTER_OTLP_ENDPOINT"] == "http://127.0.0.1:8431"
-    assert env["WINTER_OTEL_EXPORTER_OTLP_HEADERS"] == "x-blizzard-lease-token=tok"
+    assert env["WINTER_OTEL_EXPORTER_OTLP_HEADERS"] == "x-winter-lease-token=tok"
 
 
 @pytest.mark.parametrize(("worker_programs", "traceparent"), [(False, _TRACEPARENT), (True, "")])

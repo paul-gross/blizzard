@@ -18,11 +18,11 @@ findings/proposals and the six analytics counts/spend reads (`GET /api/fleet/chu
 `.../analytics/...`) are not: each is confined only to the chunk carrying a routine run's context, never to the calling
 runner's own identity, so any runner the hub added may read them.
 
-`route_token_mode`, scaffolded into `blizzard-hub.toml` by `hub init` and defaulting to `warn`, requires the
+`route_token_mode`, scaffolded into `winter-hub.toml` by `hub init` and defaulting to `warn`, requires the
 per-acquisition route capability token on every chunk-scoped write. Under `warn` a missing, invalid, or mismatched route
 token is logged and the write proceeds; under `enforce` the write is rejected as a semantic failure. Flip it to
 `enforce` only after outbound buffers carrying pre-upgrade token-less facts have drained — `warn` already covers that
-window, so there is no separate grace period. A `blizzard-hub.toml` that still sets the retired `runner_auth_mode` boots
+window, so there is no separate grace period. A `winter-hub.toml` that still sets the retired `runner_auth_mode` boots
 with the key ignored.
 
 Shell work has a stricter rule even under `warn`: the hub requires the current holder's valid token to return a check
@@ -35,7 +35,7 @@ authorizing another run.
 token together, and records the runner under that name as never connected. It prints both once, the token on a line of
 its own beside the `winter runner token set --runner <name>` command that seals it in the host's store, read on stdin
 ([The host's token store](#the-hosts-token-store)); there is no read-back. The runner's first registration with that
-token resolves it to the id, and from then on the `name` its `[[runner]]` in `blizzard-host.toml` declares replaces the
+token resolves it to the id, and from then on the `name` its `[[runner]]` in `winter-host.toml` declares replaces the
 one `add` was given ([remote-runner.md](../remote-runner.md#point-it-at-the-hub) owns naming).
 
 A fresh `winter-fleet runner init` scaffolds the runner as `runner-local` and, holding no token for it, adds it at the
@@ -56,14 +56,14 @@ several. `winter-fleet runner init` writes the runner's `projects` into a fresh 
 of each project its own repeated `--project` names, and adds the runner serving them
 ([projects.md](./projects.md#runners-serve-projects)).
 
-`winter-fleet runner init <dir>` registers the host at the hub its config names — `--hub <url>` or else `BZ_HUB_URL`
-sets it on a fresh config — then joins each `[[runner]]` under it, sealing each runner token the hub issues in the
-host's store as it is issued.
+`winter-fleet runner init <dir>` registers the host at the hub its config names — `--hub <url>` or else `WH_URL` sets it
+on a fresh config — then joins each `[[runner]]` under it, sealing each runner token the hub issues in the host's store
+as it is issued.
 
-It looks for the host's token first, as the host resolves it: `BZ_HOST_TOKEN` in the process environment, the host
-file's `host_token`, then `BZ_HOST_TOKEN` in the directory's `.env`. A held host token is checked with
+It looks for the host's token first, as the host resolves it: `WR_HOST_TOKEN` in the process environment, the host
+file's `host_token`, then `WR_HOST_TOKEN` in the directory's `.env`. A held host token is checked with
 `GET /api/fleet/host`, and the host it names is kept. Holding none, init adds a host named after the first `[[runner]]`
-(`POST /api/hosts`) and writes its token to `.env` as `BZ_HOST_TOKEN`; a name a live host of the tenant holds stops
+(`POST /api/hosts`) and writes its token to `.env` as `WR_HOST_TOKEN`; a name a live host of the tenant holds stops
 init, naming the conflict. On a hub with `auth.mode = "none"` that needs no sign-in; on one that requires it, the add
 runs under your `winter hub login` session for that hub, and with no session init stops and says so. It adds the host in
 the tenant `--tenant <tenant_id>` names, by id, never by name; without the flag, in the only tenant you may enter, and
@@ -139,7 +139,7 @@ open. The host reads it from there at every start and every identity check; it i
 The store is the only place a host reads a runner's token. `winter-fleet runner init` and `winter runner add` seal the
 token the hub issues to a runner they add, `winter runner token set` replaces one, and `winter-fleet runner ingest`
 carries a moved runner's token across. A runner with no stored token halts, naming `winter-fleet runner token set` and
-`winter hub runner enroll`. No variable or file supplies a runner's token: `BZ_HUB_TOKEN_<NAME>` in the environment or
+`winter hub runner enroll`. No variable or file supplies a runner's token: `WR_HUB_TOKEN_<NAME>` in the environment or
 `.env` is not read, and a host file that holds `[hub_tokens]` is refused at load, naming
 `winter-fleet runner token set`.
 
@@ -162,7 +162,7 @@ the token takes effect.
 
 The key has two sources; the first that applies wins:
 
-1. **`BZ_HOST_SECRET_KEY`**, 32 random bytes in base64, is the only generation when set. `BZ_HOST_SECRET_KEY_PREVIOUS`
+1. **`WR_HOST_SECRET_KEY`**, 32 random bytes in base64, is the only generation when set. `WR_HOST_SECRET_KEY_PREVIOUS`
    optionally names the generation it replaced, so tokens sealed under it stay readable until they are set again. A
    malformed value, or `_PREVIOUS` without the current key, fails the host's start naming the variable, never its
    content.
@@ -172,16 +172,16 @@ The key has two sources; the first that applies wins:
 
 Run `runner token set` and `runner add` on a stopped host, and `ingest`, with the environment the host's service runs
 with: they resolve the key as it does, and `token set` prints where it sealed. Each refuses to seal under a
-`BZ_HOST_SECRET_KEY` while the host's stored tokens are sealed under its `data/secret-keys/` instead.
+`WR_HOST_SECRET_KEY` while the host's stored tokens are sealed under its `data/secret-keys/` instead.
 
 Back the key up with the store ([backup.md](../backup.md#the-runner-host)): a sealed token is useless without it. A host
-whose key no longer opens a runner's token — the directory lost, or `BZ_HOST_SECRET_KEY` swapped — still starts. Each
+whose key no longer opens a runner's token — the directory lost, or `WR_HOST_SECRET_KEY` swapped — still starts. Each
 such runner warns, naming the key generation its token was sealed under, refuses at its first identity check with the
 `winter-fleet runner token set` remedy, and never registers under no token. Restore the key, or set each runner's token
 again: `winter hub runner enroll <id>` prints a fresh one.
 
-There is no rotation verb. To rotate a key, set the new key as `BZ_HOST_SECRET_KEY` and the old one as
-`BZ_HOST_SECRET_KEY_PREVIOUS`, set each runner's token again with `winter runner token set`, then drop `_PREVIOUS`.
+There is no rotation verb. To rotate a key, set the new key as `WR_HOST_SECRET_KEY` and the old one as
+`WR_HOST_SECRET_KEY_PREVIOUS`, set each runner's token again with `winter runner token set`, then drop `_PREVIOUS`.
 
 ## Rotation
 
@@ -211,8 +211,8 @@ runner is refused until `enroll` mints a new one.
 
 A host is the machine a set of runners lives on, recorded in the tenant that added it. It has its own id — `hs_`
 followed by a ULID — a name, and its own bearer token, separate from every runner's. `winter hub runner-host add <name>`
-mints the id and token together and prints both once, the token as a `BZ_HOST_TOKEN=<token>` line; there is no
-read-back. A host reads its token as `BZ_HOST_TOKEN`, from the process environment, the host file's `host_token` key, or
+mints the id and token together and prints both once, the token as a `WR_HOST_TOKEN=<token>` line; there is no
+read-back. A host reads its token as `WR_HOST_TOKEN`, from the process environment, the host file's `host_token` key, or
 the host directory's `.env`, so the printed line goes into the host directory's `.env` as it is. The group is
 `runner-host` because `winter-fleet hub host` launches the host daemon. Host names are unique among a tenant's live
 hosts, and a taken name refuses the add.
@@ -241,7 +241,7 @@ binding, under a flagged subscription, or through a workspace other than the one
 is refused with `409` and `reason: binding`.
 
 `runner-host revoke-token <host_id>` revokes the host's token and leaves the host recorded; `enroll <host_id>` mints a
-new one, printed once as a `BZ_HOST_TOKEN=<token>` line, and records the token it replaces as revoked. A revoked hash
+new one, printed once as a `WR_HOST_TOKEN=<token>` line, and records the token it replaces as revoked. A revoked hash
 stays dead, as for a runner. `runner-host retire <host_id>` revokes the token and retires the host, then retires each
 runner under the host when its retirement lands; a runner moved to another host before then is left alone, and one
 released and reinstated while the retire works through the others makes it answer `409`, leaving that runner's fresh
@@ -303,7 +303,7 @@ reports itself as it always has. A registered host:
 
 A host's runners are records in its store: each runner the host serves has a `hosted_runners` row, and an append-only
 history of facts says when it was added and when it was retired. The store, not the host file, says which runners are
-the host's, and neither verb below writes `.env` or `blizzard-host.toml`, nor creates a directory for the runner.
+the host's, and neither verb below writes `.env` or `winter-host.toml`, nor creates a directory for the runner.
 
 `winter runner add <name> --project <p>` adds a runner to a registered host under the host's own token, with no hub
 sign-in. It first judges the name, projects and settings as a settings write would, and refuses every failing key before
@@ -388,7 +388,7 @@ this build's schema, so the source's store is not written until the runner's row
 
 1. copies the runner's rows into this host's store in one transaction, which records the ingest and seals the runner's
    token under this host's key, never replacing a token this host already stores for it. The source's token is its
-   stored one, opened under the source directory's own `data/secret-keys/`, or else under `BZ_HOST_SECRET_KEY` for a
+   stored one, opened under the source directory's own `data/secret-keys/`, or else under `WR_HOST_SECRET_KEY` for a
    source sharing this host's environment — or, when the source stores none, the source `.env`'s. An archive store's
    token is never read: the runner's token must already be on this host;
 2. appends the runner's `[[workspace]]` unless this host declares one with the same root and environments, with a
@@ -453,7 +453,7 @@ The runner logs the refusal once, at warning severity, naming both runner ids an
 the same sentence:
 
 ```text
-REFUSING: token belongs to runner rn_…, not the configured rn_… — set the token of runner rn_… with `winter-fleet runner token set --runner rn_…`, or correct `[[runner]] id` in <dir>/blizzard-host.toml
+REFUSING: token belongs to runner rn_…, not the configured rn_… — set the token of runner rn_… with `winter-fleet runner token set --runner rn_…`, or correct `[[runner]] id` in <dir>/winter-host.toml
 ```
 
 A runner whose version the hub's version window refuses is shown as `REFUSING:` with what to upgrade, and one its host's

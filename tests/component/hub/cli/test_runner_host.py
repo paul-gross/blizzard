@@ -63,7 +63,7 @@ def test_a_host_is_added_adopted_released_rotated_and_retired_through_the_cli(tm
     revoked = bound.runner.invoke(hub_group, ["runner-host", "revoke-token", host_id], env=ENV)
     assert revoked.exit_code == 0, revoked.output
     enrolled = bound.runner.invoke(hub_group, ["runner-host", "enroll", host_id], env=ENV)
-    assert enrolled.exit_code == 0 and "BZ_HOST_TOKEN=" in enrolled.output
+    assert enrolled.exit_code == 0 and "WR_HOST_TOKEN=" in enrolled.output
 
     retired = bound.runner.invoke(hub_group, ["runner-host", "retire", host_id], env=ENV)
     assert retired.exit_code == 0, retired.output

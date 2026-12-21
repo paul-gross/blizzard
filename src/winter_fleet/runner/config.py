@@ -17,6 +17,21 @@ from urllib.parse import urlsplit
 from winter_fleet.foundation.config_keys import ConfigView
 from winter_fleet.foundation.flags import FlagRegistry, FlagResolution, HeldKey
 from winter_fleet.foundation.roles import domain_model
+from winter_fleet.foundation.setting_names import (
+    HUB_URL,
+    RUNNER_ENV_PASSTHROUGH,
+    RUNNER_GATES,
+    RUNNER_HOST,
+    RUNNER_PORT,
+    RUNNER_PROMPT,
+    RUNNER_PUBLIC_URL,
+    RUNNER_SESSION_SECRET,
+    RUNNER_SETTINGS,
+    RUNNER_TRANSCRIPTS_ROOT,
+    SettingConflict,
+    named_secret,
+    resolved,
+)
 from winter_fleet.foundation.trace_export.settings import TracingSettings
 from winter_fleet.foundation.untyped import as_list, as_table
 from winter_fleet.runner.auth.roles import RolePolicy
@@ -70,28 +85,28 @@ from winter_fleet.runner.tracing.config import RunnerTracingConfig
 DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = 8431
 
-ENV_HOST = "BZ_RUNNER_HOST"
-ENV_PORT = "BZ_RUNNER_PORT"
-ENV_HUB_URL = "BZ_HUB_URL"
-ENV_GATES = "BZ_RUNNER_GATES"  # comma-separated node names this runner gates
+ENV_HOST = RUNNER_HOST.name
+ENV_PORT = RUNNER_PORT.name
+ENV_HUB_URL = HUB_URL.name
+ENV_GATES = RUNNER_GATES.name  # comma-separated node names this runner gates
 #: What a freshly scaffolded runner serves: the project every tenant holds from its creation.
 SCAFFOLD_PROJECTS: tuple[str, ...] = ("default",)
 #: The agents a scaffolded runner runs at once.
 SCAFFOLD_AGENTS = 1
-ENV_RUNNER_PROMPT = "BZ_RUNNER_PROMPT"  # the built-in preamble's override, inline
+ENV_RUNNER_PROMPT = RUNNER_PROMPT.name  # the built-in preamble's override, inline
 # Where the harness writes session transcripts; empty resolves to a default at
 # the composition root, never here.
-ENV_TRANSCRIPTS_ROOT = "BZ_TRANSCRIPTS_ROOT"
-ENV_ENV_PASSTHROUGH = "BZ_RUNNER_ENV_PASSTHROUGH"  # comma-separated names seeded into [worker] env_passthrough
+ENV_TRANSCRIPTS_ROOT = RUNNER_TRANSCRIPTS_ROOT.name
+ENV_ENV_PASSTHROUGH = RUNNER_ENV_PASSTHROUGH.name  # comma-separated names seeded into [worker] env_passthrough
 # The browser-reachable base URLs this runner answers on, comma-separated.
-ENV_PUBLIC_URL = "BZ_RUNNER_PUBLIC_URL"
+ENV_PUBLIC_URL = RUNNER_PUBLIC_URL.name
 
 # Reconciliation-loop defaults.
 DEFAULT_HUB_URL = "http://127.0.0.1:8421"  # the hub's default bind (band +2)
 DEFAULT_RUNNER_NAME = "runner-local"
 DEFAULT_BASE_BRANCH = "main"
 # The env var NAMING the secret that signs this runner's session cookie, likewise name-only in the toml.
-DEFAULT_SESSION_SECRET_ENV = "BZ_RUNNER_SESSION_SECRET"
+DEFAULT_SESSION_SECRET_ENV = RUNNER_SESSION_SECRET.name
 # HMAC-SHA256's block-safe floor: a decoded secret shorter than this is refused at load.
 MIN_SESSION_SECRET_BYTES = 32
 DEFAULT_ENV_POOL: tuple[str, ...] = ("e1",)
@@ -131,11 +146,23 @@ DEFAULT_QUEUE_STRICT = False
 DEFAULT_TRANSCRIPTS_SHIP = False
 
 
+def scaffold_environ() -> dict[str, str]:
+    """The environment a scaffold seeds from, each runner setting under its Winter name whichever name supplied it;
+    :class:`ConfigError` when a setting's two names disagree."""
+    try:
+        return resolved(RUNNER_SETTINGS.pairs, os.environ)
+    except SettingConflict as exc:
+        raise ConfigError(str(exc)) from exc
+
+
 def resolve_session_secret(env_name: str) -> bytes:
     """The session-signing secret held (base64) in the env var *env_name*; ``b""`` when unset or
     empty. A value that is not base64 or decodes under :data:`MIN_SESSION_SECRET_BYTES` raises a
     :class:`ConfigError` naming the variable and never the value."""
-    raw = os.environ.get(env_name, "").strip()
+    try:
+        raw = (named_secret(env_name) or "").strip()
+    except SettingConflict as exc:
+        raise ConfigError(str(exc)) from exc
     if not raw:
         return b""
     try:
@@ -1216,7 +1243,7 @@ class RunnerConfig:
     @property
     def local_api_url(self) -> str:
         """The runner's own base on its host's TCP door, ``http://<host>:<port>/runners/<runner_id>`` — the one
-        derivation of the ``BLIZZARD_RUNNER_URL`` a worker or taken-over session is handed, shared by the loop
+        derivation of the ``WR_WORKER_URL`` a worker or taken-over session is handed, shared by the loop
         context and the takeover service so the two cannot drift."""
         return f"http://{self.host}:{self.port}{runner_prefix(self.served_id())}"
 

@@ -3,6 +3,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { promisify } from 'node:util';
 import { parse, stringify } from 'smol-toml';
+import { hubConfigFile, writableHubConfigFile } from '../config-file';
 import { binDir, daemonEnv, requireBinary } from '../env';
 import { mergeProfile, type TomlTable } from '../profiles';
 import { type LiveDaemon, startDaemon } from './process';
@@ -24,8 +25,8 @@ export async function initHub(dir: string, profile: TomlTable): Promise<string> 
   return hubDir;
 }
 
-/** What `docs/backup.md` names as the hub-data volume's durable content, relative to the hub directory. */
-const DURABLE = [['blizzard-hub.toml'], ['data', 'hub.db'], ['data', 'auth', 'secret-keys']];
+/** What `docs/backup.md` names as the hub-data volume's durable content beside the config file, relative to the hub directory. */
+const DURABLE = [['data', 'hub.db'], ['data', 'auth', 'secret-keys']];
 
 /**
  * `initHub`'s result without running `init`: copies the template's durable hub files (the ones `docs/backup.md` names,
@@ -33,7 +34,10 @@ const DURABLE = [['blizzard-hub.toml'], ['data', 'hub.db'], ['data', 'auth', 'se
  */
 export function restoreHub(dir: string, template: string, profile: TomlTable): string {
   const hubDir = path.join(dir, 'hub');
-  fs.mkdirSync(dir, { recursive: true });
+  fs.mkdirSync(hubDir, { recursive: true });
+  // The config file under whichever name the template's `init` wrote it.
+  const config = hubConfigFile(path.join(template, 'hub'));
+  fs.copyFileSync(config, path.join(hubDir, path.basename(config)));
   for (const parts of DURABLE) {
     const target = path.join(hubDir, ...parts);
     fs.mkdirSync(path.dirname(target), { recursive: true });
@@ -45,7 +49,7 @@ export function restoreHub(dir: string, template: string, profile: TomlTable): s
 
 function mergeHubProfile(hubDir: string, profile: TomlTable): void {
   if (Object.keys(profile).length === 0) return;
-  const configPath = path.join(hubDir, 'blizzard-hub.toml');
+  const configPath = writableHubConfigFile(hubDir);
   const written = parse(fs.readFileSync(configPath, 'utf8')) as TomlTable;
   fs.writeFileSync(configPath, stringify(mergeProfile(written, profile)));
 }

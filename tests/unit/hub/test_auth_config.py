@@ -14,7 +14,7 @@ from winter_fleet.hub.config import AUTH_MODE_NONE, AUTH_MODE_OAUTH, ConfigError
 
 def _write(root: Path, body: str) -> None:
     root.mkdir(exist_ok=True)
-    (root / "blizzard-hub.toml").write_text(f'db_url = "sqlite:///{root}/hub.db"\n{body}')
+    (root / "winter-hub.toml").write_text(f'db_url = "sqlite:///{root}/hub.db"\n{body}')
 
 
 def test_scaffold_defaults_to_none_mode(tmp_path: Path) -> None:
@@ -199,7 +199,7 @@ def test_to_toml_round_trips_through_load(tmp_path: Path) -> None:
             ),
         ),
     )
-    (root / "blizzard-hub.toml").write_text(edited.to_toml())
+    (root / "winter-hub.toml").write_text(edited.to_toml())
 
     loaded = load_hub_config(root)
     assert loaded.auth == edited.auth

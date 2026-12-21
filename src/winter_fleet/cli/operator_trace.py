@@ -16,15 +16,23 @@ import click
 
 from winter_fleet.cli.collaborators import CliCollaborators
 from winter_fleet.cli.lazy_group import LazyGroup
+from winter_fleet.foundation import logging
+from winter_fleet.foundation.setting_names import (
+    HUB_TRACE_DEBUG,
+    RUNNER_TRACE_DEBUG,
+    RoleSettings,
+    SettingConflict,
+    refuse_conflicts,
+)
 from winter_fleet.foundation.trace_export.settings import configured_endpoint, export_switched_off
+from winter_fleet.foundation.worker_identity import TRACEPARENT, WORKER_URL
 
 if TYPE_CHECKING:
     from winter_fleet.foundation.cli_spans import CliSpan
     from winter_fleet.foundation.otlp_destination import OtlpDestination
 
-# A worker's spawn environment: it traces through its runner, never to an operator's endpoint.
-ENV_TRACEPARENT = "BLIZZARD_TRACEPARENT"
-ENV_RUNNER_URL = "BLIZZARD_RUNNER_URL"
+# A worker's spawn environment, under either spelling: it traces through its runner, never to an operator's endpoint.
+_WORKER_MARKERS = (*TRACEPARENT.spellings, *WORKER_URL.spellings)
 SERVICE_DEFAULT = "blizzard-cli"
 TRACEPARENT_HEADER = "traceparent"
 
@@ -98,7 +106,7 @@ class OperatorTrace:
         """The endpoint to post to, only when this is an operator: not a worker's environment, and
         an endpoint configured and not switched off. The cheap checks come first so an untraced
         command never imports the resolver."""
-        if self._environ.get(ENV_TRACEPARENT) or self._environ.get(ENV_RUNNER_URL):
+        if any(self._environ.get(name) for name in _WORKER_MARKERS):
             return None
         if not configured_endpoint(self._environ) or export_switched_off(self._environ):
             return None
@@ -151,6 +159,7 @@ class OperatorTrace:
             headers=destination.headers,
             cap=cli_spans.OPERATOR_SEND_CAP_SECONDS,
             environ=self._environ,
+            debug=HUB_TRACE_DEBUG if self._root == "hub" else RUNNER_TRACE_DEBUG,
         ):
             client.close()
 
@@ -191,7 +200,8 @@ class OperatorGroup(LazyGroup):
     Every leaf but the ``local`` ones, named by their path under this root, is a live client the native
     ``winter <root>`` replaces, so each is marked deprecated in its favour as it loads. ``renamed`` maps an old
     spelling to the path that took its place, which its mark names. A ``stopped`` one also works on a daemon that is
-    not running, where the native client cannot, so its mark holds only while the daemon runs.
+    not running, where the native client cannot, so its mark holds only while the daemon runs. ``settings`` are what the
+    root's process reads under two names; a pair that disagrees refuses the command, and its log format is selected.
 
     :meth:`services` is the same root as ``winter-fleet`` carries it."""
 
@@ -202,9 +212,11 @@ class OperatorGroup(LazyGroup):
         local: frozenset[str],
         renamed: Mapping[str, str] | None = None,
         stopped: frozenset[str] = frozenset(),
+        settings: RoleSettings | None = None,
         **kwargs: Any,
     ) -> None:
         super().__init__(*args, **kwargs)
+        self._settings = settings
         self._trace_root = trace_root
         self._local = local
         self._renamed = renamed or {}
@@ -286,6 +298,16 @@ class OperatorGroup(LazyGroup):
             return
         old, new = (" ".join([start, *names]) for start in (ctx.command_path, f"winter-fleet {self._trace_root}"))
         click.echo(f"`{old}` is deprecated. Use `{new}`.", err=True)
+
+    def parse_args(self, ctx: click.Context, args: list[str]) -> list[str]:
+        # Before the command traces, opens a store or sends a request.
+        if self._settings is not None:
+            try:
+                refuse_conflicts(self._settings)
+            except SettingConflict as conflict:
+                raise click.ClickException(str(conflict)) from conflict
+            logging.select(self._settings.log_format)
+        return super().parse_args(ctx, args)
 
     def resolve_command(
         self, ctx: click.Context, args: list[str]

@@ -1,5 +1,5 @@
 use crate::api;
-use fleet_cli_core::{Authority, Client, Failure, Input};
+use fleet_cli_core::{Authority, Client, Failure, Input, setting_names};
 use std::path::Path;
 
 pub(crate) fn client(i: &Input) -> Result<Client, Failure> {
@@ -21,7 +21,8 @@ fn connect(i: &Input) -> Result<Client, Failure> {
     let dir = i.native("directory").or_else(|| i.native("dir"));
     let url = i.arg("runner-url").filter(|_| {
         i.given("runner-url")
-            || (!i.given("dir") && (dir.is_none() || i.os_var("BZ_RUNNER_DIR").is_none()))
+            || (!i.given("dir")
+                && (dir.is_none() || i.os_var(setting_names::RUNNER_DIR.name).is_none()))
     });
     let (base, socket) = if let Some(base) = url {
         (base, None)

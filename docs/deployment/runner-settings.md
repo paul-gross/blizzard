@@ -90,8 +90,8 @@ carries `record_kind` — `host` for the host's own entries — and `record_key`
 ### Apply and export a document
 
 The host's settings, its workspaces and subscriptions, and its runners' settings can also be kept as one document shaped
-like `blizzard-host.toml`: its host-level live keys, and its `[[runner]]`, `[[workspace]]` and `[[subscription]]`
-tables. Export it, preview the change, then apply it:
+like `winter-host.toml`: its host-level live keys, and its `[[runner]]`, `[[workspace]]` and `[[subscription]]` tables.
+Export it, preview the change, then apply it:
 
 ```bash
 winter runner settings export --dir /var/lib/blizzard > host-settings.toml

@@ -1,7 +1,7 @@
 # Spend
 
 An unattended fleet spends against the operator's harness billing with no ceiling by default; two optional caps live in
-a `[runner.cost]` table under the runner's `[[runner]]` in `blizzard-host.toml`, absent by default — no table, no cap.
+a `[runner.cost]` table under the runner's `[[runner]]` in `winter-host.toml`, absent by default — no table, no cap.
 Every billed cost blizzard records derives from the harness's own reported figure, by subtraction and never by pricing:
 blizzard keeps no pricing table of its own. Where a step's own reported figure is a subscription's literal zero, the
 runner may still read OpenCode's own cached rates and label the result as an estimate ([Estimated cost](#estimated-cost)
@@ -128,10 +128,10 @@ an answer, is never let go this way.
 ## Throttles
 
 A runner can also be told when it may start work. Four throttles, each optional, are set in the runner's
-`[runner.throttle]` table in `blizzard-host.toml`; a lever whose sub-table is absent does not exist, and a runner with
-no effective throttles is held back by its subscription's floor alone, as before. A throttle absent from the file can
-still exist in stored settings. File values seed the runner's settings; subsequent edits use the settings API or CLI and
-take effect on a later tick ([runner settings](./runner-settings.md)).
+`[runner.throttle]` table in `winter-host.toml`; a lever whose sub-table is absent does not exist, and a runner with no
+effective throttles is held back by its subscription's floor alone, as before. A throttle absent from the file can still
+exist in stored settings. File values seed the runner's settings; subsequent edits use the settings API or CLI and take
+effect on a later tick ([runner settings](./runner-settings.md)).
 
 ```toml
 [runner.throttle]
@@ -293,7 +293,7 @@ pause reason and escalation detail render the figure with the same markers.
 
 A harness on a metered subscription tracks its own account's rate-limit window utilization independently of anything
 blizzard spends or caps; the host samples it. `winter-fleet runner host` samples every `[[subscription]]` that
-`blizzard-host.toml` declares, once per `sample_interval_seconds` (default 300 seconds when the key is absent), however
+`winter-host.toml` declares, once per `sample_interval_seconds` (default 300 seconds when the key is absent), however
 many of its runners spend that subscription — and a subscription no runner names is still sampled. Sampling runs on the
 host's own thread, apart from every runner's tick, so a slow provider endpoint never holds a runner up;
 `winter-fleet runner

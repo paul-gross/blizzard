@@ -7,7 +7,11 @@ from __future__ import annotations
 import shutil
 from pathlib import Path
 
-CONFIG_FILENAME = "blizzard-hub.toml"
+from winter_fleet.foundation.setting_names import HUB_CONFIG_FILE
+
+CONFIG_FILENAME = HUB_CONFIG_FILE.name
+#: The config file a root initialized before the Winter name keeps reading and writing; deprecated.
+LEGACY_CONFIG_FILENAME = HUB_CONFIG_FILE.legacy
 DATA_DIRNAME = "data"
 STORE_FILENAME = "hub.db"
 #: Under the data directory: the IdP signing keypairs, populated once ``auth.mode = "oauth"`` is configured.

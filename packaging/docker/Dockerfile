@@ -44,16 +44,19 @@ WORKDIR /var/lib/blizzard/hub
 # signing keys, and the config file (packaging/docker/README.md).
 VOLUME ["/var/lib/blizzard/hub"]
 
-ENV BZ_HUB_DIR=/var/lib/blizzard/hub \
-    BZ_HUB_HOST=0.0.0.0 \
-    BZ_LOG_FORMAT=json
+# No ENV defaults for the hub's root, bind host or log format: each is read under
+# a Winter name and a deprecated Blizzard name, and a default declared here under
+# either one would override an operator supplying the other. The entrypoint
+# applies WH_DIR=/var/lib/blizzard/hub, WH_HOST=0.0.0.0 and WH_LOG_FORMAT=json
+# only when neither name is set.
 
 EXPOSE 8421
 
-# No curl in the base image — a stdlib request keeps the image lean. Reads
-# $BZ_HUB_PORT at healthcheck time so an operator override (docs/deployment.md)
-# is honored without editing the image.
+# No curl in the base image — a stdlib request keeps the image lean. Resolves the
+# port through the listener's own pair at healthcheck time — WH_PORT, then
+# BZ_HUB_PORT, then 8421 — so an operator override under either name is probed
+# where the daemon listens, without editing the image.
 HEALTHCHECK --interval=10s --timeout=3s --start-period=10s --retries=5 \
-    CMD python3 -c "import os, urllib.request as u; u.urlopen('http://127.0.0.1:' + os.environ.get('BZ_HUB_PORT', '8421') + '/api/health', timeout=2)"
+    CMD python3 -c "import os, urllib.request as u; e = os.environ; u.urlopen('http://127.0.0.1:' + e.get('WH_PORT', e.get('BZ_HUB_PORT', '8421')) + '/api/health', timeout=2)"
 
 ENTRYPOINT ["/usr/local/bin/blizzard-hub-entrypoint"]

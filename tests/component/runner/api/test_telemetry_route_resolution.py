@@ -38,7 +38,7 @@ _OTLP_PATHS = ("/v1/traces", "/v1/metrics", "/v1/logs")
 
 
 def _token(runner_id: str) -> dict[str, str]:
-    return {"X-Blizzard-Lease-Token": f"token-{runner_id}", "Content-Type": "application/json"}
+    return {"X-Winter-Lease-Token": f"token-{runner_id}", "Content-Type": "application/json"}
 
 
 def _mint(store: SqlAlchemyRunnerStore, runner_id: str) -> None:

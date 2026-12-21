@@ -180,7 +180,7 @@ class Runtime:
     """A host directory, administered while the host is down."""
 
     root: Path
-    #: The hub a fresh config names, over ``BZ_HUB_URL``; an existing config naming another is refused.
+    #: The hub a fresh config names, over ``WH_URL``; an existing config naming another is refused.
     hub_url: str | None = None
     #: The projects a fresh config's runner serves, over the scaffold's ``default``; an existing config naming
     #: others is refused.

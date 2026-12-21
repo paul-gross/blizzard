@@ -88,11 +88,11 @@ def _stub_hub(app: FastAPI, status_code: int, payload: object, seen: list[str] |
 def test_404_for_an_unknown_lease(tmp_path: Path) -> None:
     app, _store = _app_with_store(tmp_path)
     with runner_client(app) as client:
-        resp = client.get("/api/leases/lease_ghost/asks", headers={"X-Blizzard-Lease-Token": _TOKEN})
+        resp = client.get("/api/leases/lease_ghost/asks", headers={"X-Winter-Lease-Token": _TOKEN})
     assert resp.status_code == 404
 
 
-@pytest.mark.parametrize("headers", [{}, {"X-Blizzard-Lease-Token": "nope"}])
+@pytest.mark.parametrize("headers", [{}, {"X-Winter-Lease-Token": "nope"}])
 def test_403_for_a_missing_or_wrong_token_before_the_hub_is_contacted(tmp_path: Path, headers: dict[str, str]) -> None:
     app, store = _app_with_store(tmp_path)
     _seed_lease(store)
@@ -108,8 +108,8 @@ def test_503_when_hub_unwired_even_for_an_authorized_lease(tmp_path: Path) -> No
     app, store = _app_with_store(tmp_path, hub_url="")
     _seed_lease(store)
     with runner_client(app) as client:
-        authed = client.get("/api/leases/lease_1/asks", headers={"X-Blizzard-Lease-Token": _TOKEN})
-        unauthed = client.get("/api/leases/lease_1/asks", headers={"X-Blizzard-Lease-Token": "nope"})
+        authed = client.get("/api/leases/lease_1/asks", headers={"X-Winter-Lease-Token": _TOKEN})
+        unauthed = client.get("/api/leases/lease_1/asks", headers={"X-Winter-Lease-Token": "nope"})
     assert authed.status_code == 503
     assert unauthed.status_code == 403
 
@@ -120,7 +120,7 @@ def test_reads_the_leases_own_chunk_and_returns_the_rows(tmp_path: Path) -> None
     seen: list[str] = []
     _stub_hub(app, 200, DETAIL, seen)
     with runner_client(app) as client:
-        resp = client.get("/api/leases/lease_1/asks", headers={"X-Blizzard-Lease-Token": _TOKEN})
+        resp = client.get("/api/leases/lease_1/asks", headers={"X-Winter-Lease-Token": _TOKEN})
     assert resp.status_code == 200, resp.text
     assert seen == [f"{_HUB_URL}/api/fleet/chunks/{CHUNK}"]
     body = resp.json()
@@ -138,5 +138,5 @@ def test_502_when_the_hub_is_unreachable(tmp_path: Path) -> None:
 
     app.state.hub_router.handler = handler
     with runner_client(app) as client:
-        resp = client.get("/api/leases/lease_1/asks", headers={"X-Blizzard-Lease-Token": _TOKEN})
+        resp = client.get("/api/leases/lease_1/asks", headers={"X-Winter-Lease-Token": _TOKEN})
     assert resp.status_code == 502

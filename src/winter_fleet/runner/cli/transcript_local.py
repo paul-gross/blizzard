@@ -105,7 +105,7 @@ def _published_bundle(ctx: click.Context, config: RunnerConfig) -> BundleSnapsho
     "directory",
     default=DEFAULT_DIR,
     envvar=ENV_RUNNER_DIR,
-    help="Runner runtime directory (overrides $BZ_RUNNER_DIR).",
+    help="Runner runtime directory (overrides $WR_DIR).",
 )
 @runner_option
 @click.pass_context
@@ -154,7 +154,7 @@ def transcript_reship(ctx: click.Context, segment_id: str, directory: str, runne
     "directory",
     default=DEFAULT_DIR,
     envvar=ENV_RUNNER_DIR,
-    help="Runner runtime directory (overrides $BZ_RUNNER_DIR).",
+    help="Runner runtime directory (overrides $WR_DIR).",
 )
 @click.option("--dry-run", is_flag=True, help="Report what would import; open, drain and ship nothing.")
 @click.option("--limit", type=int, default=None, help="Import at most this many sessions; defer the rest.")

@@ -225,7 +225,7 @@
     {
       "default": null,
       "deprecated": false,
-      "env": "BZ_HUB_DB_URL",
+      "env": "WH_DB_URL",
       "lifetime": "boot",
       "path": "db_url",
       "replaced_by": null,
@@ -347,7 +347,7 @@
       "type": "integer"
     },
     {
-      "default": "BZ_EGRESS_PATH_KEY",
+      "default": "WH_EGRESS_PATH_KEY",
       "deprecated": false,
       "env": null,
       "lifetime": "boot",
@@ -399,7 +399,7 @@
     {
       "default": "127.0.0.1",
       "deprecated": false,
-      "env": "BZ_HUB_HOST",
+      "env": "WH_HOST",
       "lifetime": "boot",
       "path": "host",
       "replaced_by": null,
@@ -489,7 +489,7 @@
     {
       "default": 8421,
       "deprecated": false,
-      "env": "BZ_HUB_PORT",
+      "env": "WH_PORT",
       "lifetime": "boot",
       "path": "port",
       "replaced_by": null,
@@ -762,7 +762,7 @@
       "env": null,
       "lifetime": "session",
       "path": "tracing.harness_telemetry",
-      "replaced_by": "tracing.harness_telemetry in blizzard-host.toml",
+      "replaced_by": "tracing.harness_telemetry in winter-host.toml",
       "required": false,
       "type": "boolean"
     },
@@ -832,7 +832,7 @@
       "env": null,
       "lifetime": "session",
       "path": "tracing.worker_program_services",
-      "replaced_by": "tracing.worker_program_services in blizzard-host.toml",
+      "replaced_by": "tracing.worker_program_services in winter-host.toml",
       "required": false,
       "type": "open table"
     },
@@ -842,7 +842,7 @@
       "env": null,
       "lifetime": "session",
       "path": "tracing.worker_programs",
-      "replaced_by": "tracing.worker_programs in blizzard-host.toml",
+      "replaced_by": "tracing.worker_programs in winter-host.toml",
       "required": false,
       "type": "boolean"
     },
@@ -989,7 +989,7 @@
   ],
   "paths": [
     {
-      "holds": "the hub's configuration",
+      "holds": "deprecated: the hub's configuration under its earlier name, read while no winter-hub.toml exists",
       "mode": null,
       "path": "blizzard-hub.toml",
       "written_by": []
@@ -1016,6 +1016,12 @@
       "holds": "the optional fixture tooling ledger",
       "mode": null,
       "path": "fixtures/ledger.db",
+      "written_by": []
+    },
+    {
+      "holds": "the hub's configuration",
+      "mode": null,
+      "path": "winter-hub.toml",
       "written_by": []
     }
   ]

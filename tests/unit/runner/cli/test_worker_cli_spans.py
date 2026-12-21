@@ -76,7 +76,7 @@ def test_a_traced_command_injects_a_child_context_and_posts_one_span(monkeypatch
         assert f"{injected.span_id:016x}" == span["spanId"]
     assert span["parentSpanId"] == _PARENT_SPAN
     assert span["name"] == "runner artifact list"
-    assert posts[0].headers["X-Blizzard-Lease-Token"] == "tok"
+    assert posts[0].headers["X-Winter-Lease-Token"] == "tok"
     assert "traceparent" not in posts[0].headers
 
 
@@ -329,7 +329,7 @@ def test_the_send_posts_json_with_the_callers_headers_the_url_verbatim_and_the_c
         poster,
         "http://runner:1/v1/traces/",
         _open_span(),
-        headers={"X-Blizzard-Lease-Token": "tok"},
+        headers={"X-Winter-Lease-Token": "tok"},
         cap=0.7,
         environ={},
     )
@@ -337,7 +337,7 @@ def test_the_send_posts_json_with_the_callers_headers_the_url_verbatim_and_the_c
     assert finished is True
     [call] = poster.calls
     assert call["url"] == "http://runner:1/v1/traces/"
-    assert call["headers"] == {"Content-Type": "application/json", "X-Blizzard-Lease-Token": "tok"}
+    assert call["headers"] == {"Content-Type": "application/json", "X-Winter-Lease-Token": "tok"}
     assert call["timeout"] == 0.7
     assert json.loads(call["content"])["resourceSpans"][0]["scopeSpans"][0]["spans"][0]["name"] == "runner ask"
     assert b", " not in call["content"] and b": " not in call["content"]
@@ -429,7 +429,7 @@ def test_a_post_that_outlasts_the_cap_is_abandoned_and_reported(capsys: pytest.C
     ],
 )
 def test_a_worker_cap_is_a_positive_millisecond_override_or_the_shipped_cap(raw: str | None, cap: float) -> None:
-    environ = {} if raw is None else {cli_spans.ENV_TRACE_SEND_CAP_MS: raw}
+    environ = {} if raw is None else {cli_spans.ENV_TRACE_SEND_CAP_MS.name: raw}
 
     assert cli_spans.worker_send_cap(environ) == cap
 

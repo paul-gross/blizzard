@@ -31,7 +31,7 @@ from winter_fleet.runner.host_file import (
     string_literal,
     with_runner_values,
 )
-from winter_fleet.runner.host_keys import ENV_HOST_SECRET_KEY, host_key_provider, sealing_key_provider
+from winter_fleet.runner.host_keys import ENV_HOST_SECRET_KEY, host_key_provider, key_environ, sealing_key_provider
 from winter_fleet.runner.host_layout import HOST_CONFIG_FILENAME, HostLayout, hold_host
 from winter_fleet.runner.host_record_seed import HostRecordReads
 from winter_fleet.runner.host_settings_reader import HostSettingsReader
@@ -89,7 +89,7 @@ class HostKeyCiphers:
         layers = (
             host_key_provider({}, HostLayout(root), mint=False),
             host_key_provider(self.environ, HostLayout(root), mint=False)
-            if self.environ.get(ENV_HOST_SECRET_KEY)
+            if key_environ(self.environ).get(ENV_HOST_SECRET_KEY)
             else None,
         )
         return tuple(secret_cipher(keys) for keys in layers if keys is not None)

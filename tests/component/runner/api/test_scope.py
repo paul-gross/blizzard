@@ -82,7 +82,7 @@ def _stub_hub(app: FastAPI, status_code: int, payload: object, seen: list[str] |
 def test_404_for_an_unknown_lease(tmp_path: Path) -> None:
     app, _store = _app_with_store(tmp_path)
     with runner_client(app) as client:
-        resp = client.get("/api/leases/lease_ghost/scopes", headers={"X-Blizzard-Lease-Token": _TOKEN})
+        resp = client.get("/api/leases/lease_ghost/scopes", headers={"X-Winter-Lease-Token": _TOKEN})
     assert resp.status_code == 404
 
 
@@ -98,7 +98,7 @@ def test_403_for_a_wrong_token(tmp_path: Path) -> None:
     app, store = _app_with_store(tmp_path)
     _seed_lease(store)
     with runner_client(app) as client:
-        resp = client.get("/api/leases/lease_1/scopes", headers={"X-Blizzard-Lease-Token": "nope"})
+        resp = client.get("/api/leases/lease_1/scopes", headers={"X-Winter-Lease-Token": "nope"})
     assert resp.status_code == 403
 
 
@@ -106,8 +106,8 @@ def test_503_when_hub_unwired_even_for_an_authorized_lease(tmp_path: Path) -> No
     app, store = _app_with_store(tmp_path, hub_url="")
     _seed_lease(store)
     with runner_client(app) as client:
-        authed = client.get("/api/leases/lease_1/scopes", headers={"X-Blizzard-Lease-Token": _TOKEN})
-        unauthed = client.get("/api/leases/lease_1/scopes", headers={"X-Blizzard-Lease-Token": "nope"})
+        authed = client.get("/api/leases/lease_1/scopes", headers={"X-Winter-Lease-Token": _TOKEN})
+        unauthed = client.get("/api/leases/lease_1/scopes", headers={"X-Winter-Lease-Token": "nope"})
     assert authed.status_code == 503
     assert unauthed.status_code == 403
 
@@ -118,9 +118,32 @@ def test_forwards_to_the_hub_fleet_scopes_route_and_returns_the_vocabulary(tmp_p
     seen: list[str] = []
     _stub_hub(app, 200, _SCOPES, seen)
     with runner_client(app) as client:
-        resp = client.get("/api/leases/lease_1/scopes", headers={"X-Blizzard-Lease-Token": _TOKEN})
+        resp = client.get("/api/leases/lease_1/scopes", headers={"X-Winter-Lease-Token": _TOKEN})
     assert resp.status_code == 200, resp.text
     assert seen == [f"{_HUB_URL}/api/fleet/scopes?chunk_id={_CHUNK}"]
     assert resp.json() == [
         {**scope, "revision": None, "project_id": None, "project_slug": None, "project_name": None} for scope in _SCOPES
     ]
+
+
+def test_either_lease_token_header_spelling_authorizes_and_disagreeing_spellings_are_refused(tmp_path: Path) -> None:
+    app, store = _app_with_store(tmp_path)
+    _seed_lease(store)
+    _stub_hub(app, 200, _SCOPES)
+    with runner_client(app) as client:
+        winter = client.get("/api/leases/lease_1/scopes", headers={"X-Winter-Lease-Token": _TOKEN})
+        blizzard = client.get("/api/leases/lease_1/scopes", headers={"X-Blizzard-Lease-Token": _TOKEN})
+        agreeing = client.get(
+            "/api/leases/lease_1/scopes", headers={"X-Winter-Lease-Token": _TOKEN, "X-Blizzard-Lease-Token": _TOKEN}
+        )
+        disagreeing = client.get(
+            "/api/leases/lease_1/scopes",
+            headers={
+                "X-Winter-Lease-Token": _TOKEN,
+                "X-Blizzard-Lease-Token": "nope",
+                "Authorization": f"Bearer {_TOKEN}",
+            },
+        )
+    assert (winter.status_code, blizzard.status_code, agreeing.status_code) == (200, 200, 200)
+    # A refused lease ends the call: the bearer is never tried in its place.
+    assert disagreeing.status_code == 403

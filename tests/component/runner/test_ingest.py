@@ -429,7 +429,7 @@ def test_ingest_is_refused_when_the_source_holds_no_token(tmp_path: Path, fake_i
     hosts = two_hosts(tmp_path, fake_init_hub)
     _env_only_source(hosts)
     HubTokenFile.of(hosts.there, _VARIABLE).remove()
-    _refuse(fake_init_hub, hosts, f"its .env no {_VARIABLE}", "--workspace-id", _NEW_WORKSPACE)
+    _refuse(fake_init_hub, hosts, "its .env no WR_HUB_TOKEN_R2", "--workspace-id", _NEW_WORKSPACE)
 
 
 def _key_id(root: Path) -> str:

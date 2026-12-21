@@ -16,6 +16,12 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any, Protocol
 
+from winter_fleet.foundation.setting_names import (
+    RUNNER_TRACE_DEBUG,
+    RUNNER_TRACE_SEND_CAP_MS,
+    SettingConflict,
+    SettingName,
+)
 from winter_fleet.foundation.span_clock import Clock
 from winter_fleet.foundation.trace_attributes import CHUNK_ID
 from winter_fleet.foundation.trace_ids import SAMPLED, DerivedContext, format_traceparent
@@ -29,10 +35,10 @@ ATTR_LEASE_ID = "blizzard.lease.id"
 
 SERVICE_NAME = "blizzard-cli"
 
-ENV_TRACE_DEBUG = "BLIZZARD_TRACE_DEBUG"
+ENV_TRACE_DEBUG = RUNNER_TRACE_DEBUG
 # A worker's send cap in whole milliseconds, for a host whose runner answers slower than the shipped cap — a loaded
 # test machine. Unset, or anything but a positive integer, leaves the shipped cap.
-ENV_TRACE_SEND_CAP_MS = "BLIZZARD_TRACE_SEND_CAP_MS"
+ENV_TRACE_SEND_CAP_MS = RUNNER_TRACE_SEND_CAP_MS
 # The whole send — connect, write, read — takes no longer: a worker's runner is local, an operator's collector is not.
 SEND_CAP_SECONDS = 0.1
 OPERATOR_SEND_CAP_SECONDS = 0.5
@@ -158,9 +164,9 @@ def _string(key: str, value: str) -> dict[str, Any]:
 
 
 def worker_send_cap(environ: Mapping[str, str]) -> float:
-    """A worker send's cap in seconds: ``BLIZZARD_TRACE_SEND_CAP_MS`` when it names a positive integer, else the
+    """A worker send's cap in seconds: ``WR_TRACE_SEND_CAP_MS`` when it names a positive integer, else the
     shipped :data:`SEND_CAP_SECONDS`."""
-    raw = environ.get(ENV_TRACE_SEND_CAP_MS, "")
+    raw = ENV_TRACE_SEND_CAP_MS.read(environ) or ""
     return int(raw) / 1000 if raw.isdigit() and int(raw) > 0 else SEND_CAP_SECONDS
 
 
@@ -172,9 +178,10 @@ def send(
     headers: Mapping[str, str],
     cap: float = SEND_CAP_SECONDS,
     environ: Mapping[str, str] | None = None,
+    debug: SettingName = ENV_TRACE_DEBUG,
 ) -> bool:
     """Post the span to ``url``, abandoning the daemon-thread post ``cap`` seconds in — a total
-    deadline. Failures are swallowed and reach stderr only under ``BLIZZARD_TRACE_DEBUG``.
+    deadline. Failures are swallowed and reach stderr only under ``debug``, the sending role's trace debug variable.
     Returns whether the post finished, so the caller knows the client is free to close."""
     environ = os.environ if environ is None else environ
     failure: list[str] = []
@@ -200,6 +207,14 @@ def send(
     finished = not sender.is_alive()
     if not finished:
         failure.append(f"no answer within {cap * 1000:.0f} ms")
-    if failure and environ.get(ENV_TRACE_DEBUG):
+    if failure and _set(debug, environ):
         print(f"blizzard: trace send failed ({failure[0]})", file=sys.stderr)
     return finished
+
+
+def _set(debug: SettingName, environ: Mapping[str, str]) -> bool:
+    """Whether the debug variable is on; two names that disagree only on their spelling of on count as on."""
+    try:
+        return bool(debug.read(environ))
+    except SettingConflict:
+        return True

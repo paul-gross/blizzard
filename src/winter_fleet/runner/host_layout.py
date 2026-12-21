@@ -1,7 +1,7 @@
 """A host directory's layout and its lock.
 
 The layout is the directory's filenames and its graduation state; the lock is the one owner a host directory has.
-Every write to ``blizzard-host.toml`` is :mod:`winter_fleet.runner.host_file`'s."""
+Every write to ``winter-host.toml`` is :mod:`winter_fleet.runner.host_file`'s."""
 
 from __future__ import annotations
 
@@ -14,9 +14,13 @@ from pathlib import Path
 from types import TracebackType
 
 from winter_fleet.foundation.roles import collaborator, domain_model
+from winter_fleet.foundation.setting_names import HOST_CONFIG_FILE, SettingConflict
+from winter_fleet.runner.config_table import ConfigError
 from winter_fleet.runner.hosting.graduation import Graduation
 
-HOST_CONFIG_FILENAME = "blizzard-host.toml"
+HOST_CONFIG_FILENAME = HOST_CONFIG_FILE.name
+#: The config file a host initialized before the Winter name keeps reading and writing; deprecated.
+LEGACY_HOST_CONFIG_FILENAME = HOST_CONFIG_FILE.legacy
 DATA_DIRNAME = "data"
 HOST_STORE_FILENAME = "host.db"
 HOST_LOCK_FILENAME = "host.lock"
@@ -61,7 +65,21 @@ class HostLayout:
 
     @property
     def config_path(self) -> Path:
-        return self.root / HOST_CONFIG_FILENAME
+        """The host file a read takes: the Winter-named file, or the legacy one while it alone exists — absent both,
+        the one ``init`` writes. Both present and different is a :class:`ConfigError`."""
+        try:
+            return HOST_CONFIG_FILE.resolve(self.root)
+        except SettingConflict as exc:
+            raise ConfigError(str(exc)) from exc
+
+    @property
+    def writable_config_path(self) -> Path:
+        """The host file a write takes; with both names present no single file owns the writes, a
+        :class:`ConfigError`."""
+        try:
+            return HOST_CONFIG_FILE.writable(self.root)
+        except SettingConflict as exc:
+            raise ConfigError(str(exc)) from exc
 
     @property
     def data_dir(self) -> Path:
@@ -104,7 +122,7 @@ class HostLayout:
         return self.root / LEGACY_SOCKET_FILENAME
 
     def graduation(self) -> Graduation:
-        if self.config_path.exists():
+        if HOST_CONFIG_FILE.present(self.root):
             return Graduation.GRADUATED
         if self.legacy_config_path.exists():
             return Graduation.UNGRADUATED

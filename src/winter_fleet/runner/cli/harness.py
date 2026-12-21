@@ -36,7 +36,7 @@ def harness_group() -> None:
     "directory",
     default=DEFAULT_DIR,
     envvar=ENV_RUNNER_DIR,
-    help="Runner runtime directory (overrides $BZ_RUNNER_DIR).",
+    help="Runner runtime directory (overrides $WR_DIR).",
 )
 @runner_option
 def harness_status(directory: str, runner: str | None, children: IChildProcesses) -> None:

@@ -55,17 +55,16 @@ both halves in one document, with `runner_id` a path parameter on every runner o
 ## The two listeners
 
 The unix socket `host.sock`, mode 0600 in the host directory, is the CLI local verbs' door (`runner pause`, `start`,
-`clear-floor`, `takeover`), addressed via `--dir` or `$BZ_RUNNER_DIR` — no port, no config file read. The TCP port (8431
-by default) is the door for the host's web panel (same-origin on the page's own host) and for worker hooks such as
-heartbeat and ask, which address their runner via the spawn-injected `BLIZZARD_RUNNER_URL`,
+`clear-floor`, `takeover`), addressed via `--dir` or `$WR_DIR` — no port, no config file read. The TCP port (8431 by
+default) is the door for the host's web panel (same-origin on the page's own host) and for worker hooks such as
+heartbeat and ask, which address their runner via the spawn-injected `WR_WORKER_URL`,
 `http://<host>:<port>/runners/<runner_id>`. The TCP listener exists because a browser cannot open a unix socket; the
 socket exists so operator controls depend on no port, filesystem permissions being their access control.
 
-`--runner-url` (or `$BZ_RUNNER_URL`) points a local verb at the TCP door instead, for a shell that cannot see the
-runtime dir or open the socket; both flags explicitly is an error, an explicit flag beats either variable, and both from
-the environment means the socket wins as default transport. `$BZ_RUNNER_URL` and the spawn-injected
-`BLIZZARD_RUNNER_URL` are different namespaces — operator setting versus per-worker identity — and setting one does not
-affect the other.
+`--runner-url` (or `$WR_URL`) points a local verb at the TCP door instead, for a shell that cannot see the runtime dir
+or open the socket; both flags explicitly is an error, an explicit flag beats either variable, and both from the
+environment means the socket wins as default transport. `$WR_URL` and the spawn-injected `WR_WORKER_URL` are different
+namespaces — operator setting versus per-worker identity — and setting one does not affect the other.
 
 Run the local verbs as the service account: the socket is 0600 and the unit runs as `blizzard`, so any other account —
 root included — fails with EACCES; run `sudo -u blizzard winter runner …` for a running host, with `winter` on the

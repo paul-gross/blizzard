@@ -63,12 +63,16 @@ command instead, which is what runs the downgrade without booting the daemon.
 
 ## 4. Put the older tag back
 
-Set `BLIZZARD_HUB_IMAGE=ghcr.io/paul-gross/blizzard-hub:0.2.0` in `.env` — the same target tag queried in step 2 — then
-bring the hub up:
+Set the image variable `.env` already uses, `WH_IMAGE` or the deprecated `BLIZZARD_HUB_IMAGE`, to
+`ghcr.io/paul-gross/blizzard-hub:0.2.0` — the same target tag queried in step 2 — then bring the hub up:
 
 ```bash
-docker compose up -d hub
+./preflight.sh && docker compose up -d hub
 ```
+
+Going back across 0.8, where the settings and files took Winter names, also needs the older release's `compose.yaml` and
+the old names back: [`upgrade.md`](./upgrade.md#settings-and-files-take-winter-names) says what an older release cannot
+read.
 
 On the way back up the old image's own entrypoint migration is a no-op — the store already sits at exactly its head.
 

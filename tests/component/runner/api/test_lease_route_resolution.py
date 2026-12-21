@@ -81,7 +81,7 @@ def _transcripts(store: SqlAlchemyRunnerStore) -> TranscriptService:
 
 
 def _token(runner_id: str) -> dict[str, str]:
-    return {"X-Blizzard-Lease-Token": f"token-{runner_id}"}
+    return {"X-Winter-Lease-Token": f"token-{runner_id}"}
 
 
 def _mint(store: SqlAlchemyRunnerStore, runner_id: str) -> None:
@@ -246,7 +246,7 @@ def test_an_invalid_and_unauthorized_request_is_answered_422(
 ) -> None:
     send = served.post if method == "post" else served.get
 
-    assert send("rn_a", path, headers={"X-Blizzard-Lease-Token": "wrong"}, **kwargs).status_code == 422
+    assert send("rn_a", path, headers={"X-Winter-Lease-Token": "wrong"}, **kwargs).status_code == 422
     assert served.forwarded == []
 
 
@@ -254,7 +254,7 @@ def _not_wired(label: str) -> tuple[int, dict[str, str]]:
     return 503, {"detail": f"{label} not wired — start via `winter-fleet runner host`"}
 
 
-_WRONG = {"X-Blizzard-Lease-Token": "wrong"}
+_WRONG = {"X-Winter-Lease-Token": "wrong"}
 _ASK = {"question": "which?"}
 _ATTACHMENT = {"name": "n", "content": "c"}
 _COMMIT = {"repo": "acme/widget", "branch": "b", "commit": "a" * 40}

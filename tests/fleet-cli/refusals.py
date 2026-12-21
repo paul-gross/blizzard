@@ -111,7 +111,7 @@ def run(home: str, server: HTTPServer) -> None:
         UnixStreamServer("host.sock", Peer) as uds,
     ):
         threading.Thread(target=uds.serve_forever, daemon=True).start()
-        Path("blizzard-host.toml").write_text(CONFIG)
+        Path("winter-host.toml").write_text(CONFIG)
         Path("data").mkdir()
         Path("data/host.db").touch()
         Path("input.yaml").write_text("{}\n")
@@ -225,7 +225,7 @@ def check_tracing(env: dict[str, str], base: str) -> None:
     )
     assert p.returncode == 1
     request, trace = events
-    assert trace[:2] == ("POST", "/runners/r1/v1/traces") and trace[3]["x-blizzard-lease-token"] == "synthetic"
+    assert trace[:2] == ("POST", "/runners/r1/v1/traces") and trace[3]["x-winter-lease-token"] == "synthetic"
     span = trace[4]["resourceSpans"][0]["scopeSpans"][0]["spans"][0]
     assert span["traceId"] == "a" * 32 and span["parentSpanId"] == "b" * 16
     assert request[3]["traceparent"] == f"00-{span['traceId']}-{span['spanId']}-01"

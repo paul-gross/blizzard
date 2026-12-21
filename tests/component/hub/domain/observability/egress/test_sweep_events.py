@@ -190,7 +190,7 @@ def test_a_hashing_policy_without_its_key_keeps_exporting_everything_but_events(
     assert kinds(hub) == ["egress-config-rejected"]
     [row] = hub_event_rows(hub.engine)
     detail = hub_event_detail(row)
-    assert detail == {"setting": "egress.path_key_env", "value": "BZ_EGRESS_PATH_KEY"}
+    assert detail == {"setting": "egress.path_key_env", "value": "WH_EGRESS_PATH_KEY"}
     assert len(world.rows("steps")) == 1
     assert world.files("invocations")
     assert world.files("events") == []
@@ -198,11 +198,11 @@ def test_a_hashing_policy_without_its_key_keeps_exporting_everything_but_events(
     assert (status["state"], status["rejected_setting"], status["rejected_value"]) == (
         "on",
         "egress.path_key_env",
-        "BZ_EGRESS_PATH_KEY",
+        "WH_EGRESS_PATH_KEY",
     )
     assert {d["name"] for d in status["datasets"]} == {"steps", "invocations"}
     assert (
-        "events: off — egress.path_key_env='BZ_EGRESS_PATH_KEY' names no key"
+        "events: off — egress.path_key_env='WH_EGRESS_PATH_KEY' names no key"
         in StatusView(EgressStatusResponse.model_validate(status)).lines()
     )
     now = hub.clock.now()
@@ -215,7 +215,7 @@ def test_a_hashing_policy_without_its_key_keeps_exporting_everything_but_events(
     ):
         resp = hub.client.post(path, json=body)
         assert resp.status_code == 422, path
-        assert "BZ_EGRESS_PATH_KEY" in resp.json()["detail"], path
+        assert "WH_EGRESS_PATH_KEY" in resp.json()["detail"], path
 
 
 def test_a_hashing_policy_with_its_key_exports_events_and_records_no_rejection(tmp_path: Path) -> None:

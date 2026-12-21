@@ -13,7 +13,7 @@ from winter_fleet.runner.harness.opencode.plugin import (
     LEASE_ENV_VARS,
     PLUGIN_DIRNAME,
     PLUGIN_FILENAME,
-    SESSION_ENV_VAR,
+    SESSION_ENV_VARS,
     plugin_reference,
     render_plugin_source,
     write_plugin,
@@ -22,7 +22,7 @@ from winter_fleet.runner.harness.opencode.shapes import parse_worker_config
 from winter_fleet.runner.harness.opencode.worker_config import render_worker_config
 from winter_fleet.runner.harness.worker_hooks import HEARTBEAT_HOOK_COMMAND
 
-_BLIZZARD_ENV_NAME = re.compile(r"BLIZZARD_[A-Z_]+")
+_IDENTITY_ENV_NAME = re.compile(r"(?:BLIZZARD|WR)_[A-Z_]+")
 
 
 def test_render_plugin_source_invokes_the_shared_heartbeat_command() -> None:
@@ -35,8 +35,9 @@ def test_render_plugin_source_invokes_the_shared_heartbeat_command() -> None:
 def test_render_plugin_source_names_only_lease_identity_and_session_id_env_vars() -> None:
     """Only lease identity and session ID variable names appear in generated source."""
     source = render_plugin_source()
-    names = set(_BLIZZARD_ENV_NAME.findall(source))
-    assert names == set(LEASE_ENV_VARS) | {SESSION_ENV_VAR}
+    names = set(_IDENTITY_ENV_NAME.findall(source))
+    assert names == set(LEASE_ENV_VARS) | set(SESSION_ENV_VARS)
+    assert {"WR_LEASE_ID", "BLIZZARD_LEASE_ID", "WR_SESSION_ID", "BLIZZARD_SESSION_ID"} <= names
 
 
 def test_render_plugin_source_contains_two_try_and_catch_blocks() -> None:

@@ -2,6 +2,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { parse, stringify, type TomlTable } from 'smol-toml';
+import { writableHostConfigFile } from '../config-file';
 
 const root = path.resolve(import.meta.dirname, '../../..');
 const scratch = process.env.BLIZZARD_TMPDIR;
@@ -24,7 +25,7 @@ const binary = path.join(dir, 'opencode');
 fs.mkdirSync(home);
 const env: NodeJS.ProcessEnv = { ...process.env, HOME: home, XDG_CONFIG_HOME: path.join(home, '.config'), XDG_DATA_HOME: path.join(home, '.local/share'), XDG_CACHE_HOME: path.join(home, '.cache'), TMPDIR: dir, PATH: `/usr/bin:/bin:${process.env.PATH ?? ''}`, BLIZZARD_MOCK_HARNESS_FENCE: '1' };
 for (const key of Object.keys(env)) {
-  if (key.startsWith('BZ_HUB_TOKEN') || key.startsWith('OTEL_') || key.startsWith('BLIZZARD_MOCK_') && key !== 'BLIZZARD_MOCK_HARNESS_FENCE') delete env[key];
+  if (key.startsWith('WR_HUB_TOKEN') || key.startsWith('BZ_HUB_TOKEN') || key.startsWith('OTEL_') || key.startsWith('BLIZZARD_MOCK_') && key !== 'BLIZZARD_MOCK_HARNESS_FENCE') delete env[key];
 }
 const auth = path.join(home, '.local/share/opencode/auth.json');
 fs.mkdirSync(path.dirname(auth), { recursive: true });
@@ -79,7 +80,7 @@ try {
     if (!stat.isDirectory() && !stat.isFile()) throw new Error(`runtime contains a special file: ${source}`);
     return true;
   } });
-  const file = path.join(host, 'blizzard-host.toml');
+  const file = writableHostConfigFile(host);
   const config = parse(fs.readFileSync(file, 'utf8'));
   // The copied store may contain active synthetic leases. Rebind only the copy,
   // so its startup reconciliation can never sweep the original scratch root.

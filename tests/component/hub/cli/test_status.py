@@ -363,7 +363,7 @@ def test_status_requests_through_the_invokers_transport_and_session_reader() -> 
     assert result.exit_code == 0, result.output
     assert {request.url.host for request in hub.requests} == {"elsewhere"}
     assert {request.headers["authorization"] for request in hub.requests} == {"Bearer the-token"}
-    assert {request.headers["x-blizzard-tenant"] for request in hub.requests} == {"tn_1"}
+    assert {request.headers["x-winter-tenant"] for request in hub.requests} == {"tn_1"}
     projects = {request.url.path: request.url.params.get("project") for request in hub.requests}
     assert projects == {"/api/chunks": "acme", "/api/runners": None, "/api/questions": "acme", "/api/spend": "acme"}
     assert len(bound.built) == 4

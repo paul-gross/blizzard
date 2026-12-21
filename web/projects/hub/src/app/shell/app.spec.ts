@@ -581,7 +581,7 @@ describe('hub App', () => {
       expect(localStorage.getItem(LAST_TENANT_KEY)).toBe('ten_a');
       const afterSettle = authStub.requests.filter((r) => r.path === '/api/graphs');
       expect(afterSettle.length).toBeGreaterThan(0);
-      expect(afterSettle.every((r) => r.headers['x-blizzard-tenant'] === 'ten_a')).toBe(true);
+      expect(afterSettle.every((r) => r.headers['x-winter-tenant'] === 'ten_a')).toBe(true);
       expect(router.url).not.toContain('ten_a');
     });
 
@@ -619,7 +619,7 @@ describe('hub App', () => {
       expect(sessionStorage.getItem(TAB_TENANT_KEY)).toBe('ten_b');
       expect(localStorage.getItem(LAST_TENANT_KEY)).toBe('ten_b');
       const counts = authStub.requests.filter((r) => r.path === '/api/chunk-counts');
-      expect(counts.at(-1)?.headers['x-blizzard-tenant']).toBe('ten_b');
+      expect(counts.at(-1)?.headers['x-winter-tenant']).toBe('ten_b');
     });
 
     it("opens straight into the browser's last choice while it is still a membership", async () => {
@@ -635,7 +635,7 @@ describe('hub App', () => {
       expect(el.querySelector('[data-testid="tenant-picker"]')).toBeNull();
       expect(el.querySelector('[data-testid="tenant-switcher"]')?.getAttribute('aria-label')).toBe('Tenant: Acme');
       expect(el.querySelector('[data-testid="nav-setup"]')).toBeTruthy();
-      expect(authStub.requests.every((r) => r.headers['x-blizzard-tenant'] === 'ten_a')).toBe(true);
+      expect(authStub.requests.every((r) => r.headers['x-winter-tenant'] === 'ten_a')).toBe(true);
     });
 
     /** The hub-level routes — the only ones the board may call before it has entered a tenant. */
@@ -696,7 +696,7 @@ describe('hub App', () => {
 
       const headerReads = authStub.requests.filter((r) => r.path === '/api/chunk-counts' || r.path === '/api/spend');
       expect(headerReads.length).toBeGreaterThanOrEqual(3);
-      expect(headerReads.every((r) => r.headers['x-blizzard-tenant'] === 'ten_a')).toBe(true);
+      expect(headerReads.every((r) => r.headers['x-winter-tenant'] === 'ten_a')).toBe(true);
     });
 
     /** Opens the board in Acme with Beta also a membership, reloads counted, and opens the sidebar's tenant switcher. */

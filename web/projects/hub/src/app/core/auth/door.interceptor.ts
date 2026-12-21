@@ -7,11 +7,11 @@ import {
 import { hubClient } from 'fleet/shell';
 
 /** The header the hub reads to record which door a configured write came through. */
-export const DOOR_HEADER = 'X-Blizzard-Door';
+export const DOOR_HEADER = 'X-Winter-Door';
 
 /**
  * The door interceptor: stamps every hub request on the generated client's transport
- * with `X-Blizzard-Door: board`.
+ * with `X-Winter-Door: board`.
  */
 export function provideDoorInterceptor(): EnvironmentProviders {
   return makeEnvironmentProviders([

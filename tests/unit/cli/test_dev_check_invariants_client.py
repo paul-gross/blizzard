@@ -14,7 +14,7 @@ import pytest
 from tests.support.worker_http import bind_transport
 from winter_fleet.cli import operator_trace
 from winter_fleet.cli.dev import check_invariants_cmd
-from winter_fleet.cli.main import blizzard
+from winter_fleet.cli.main import services
 from winter_fleet.foundation.operator_sessions.internal.session_file import SessionFile
 from winter_fleet.foundation.trace_ids import parse_traceparent
 from winter_fleet.hub.cli.collaborators import HubCliCollaborators
@@ -62,7 +62,7 @@ def _unreachable(request: httpx2.Request) -> httpx2.Response:
 
 def test_asks_the_hub_and_the_host_in_one_invocation() -> None:
     bound = bind_transport(_daemons(hub=_holds, host=_holds))
-    result = bound.runner.invoke(blizzard, ["dev", "check-invariants", "--hub-url", HUB, "--runner-url", HOST])
+    result = bound.runner.invoke(services, ["dev", "check-invariants", "--hub-url", HUB, "--runner-url", HOST])
     assert result.exit_code == 0, result.output
     assert "invariants hold" in result.output
     assert len(bound.built) == 2
@@ -71,18 +71,18 @@ def test_asks_the_hub_and_the_host_in_one_invocation() -> None:
 def test_environment_names_the_daemons(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("BZ_HUB_URL", HUB)
     monkeypatch.setenv("BZ_RUNNER_URL", HOST)
-    result = bind_transport(_daemons(hub=_holds, host=_holds)).runner.invoke(blizzard, ["dev", "check-invariants"])
+    result = bind_transport(_daemons(hub=_holds, host=_holds)).runner.invoke(services, ["dev", "check-invariants"])
     assert result.exit_code == 0, result.output
 
 
 def test_a_hub_alone_never_asks_the_host() -> None:
-    result = bind_transport(_daemons(hub=_holds)).runner.invoke(blizzard, ["dev", "check-invariants", "--hub-url", HUB])
+    result = bind_transport(_daemons(hub=_holds)).runner.invoke(services, ["dev", "check-invariants", "--hub-url", HUB])
     assert result.exit_code == 0, result.output
 
 
 def test_each_violation_prints_as_slug_and_detail_and_exits_one() -> None:
     bound = bind_transport(_daemons(hub=_violating("a-slug", "tenant t: broke"), host=_violating("b-slug", "broke")))
-    result = bound.runner.invoke(blizzard, ["dev", "check-invariants", "--hub-url", HUB, "--runner-url", HOST])
+    result = bound.runner.invoke(services, ["dev", "check-invariants", "--hub-url", HUB, "--runner-url", HOST])
     assert result.exit_code == 1
     assert "[a-slug] tenant t: broke" in result.output
     assert "[b-slug] broke" in result.output
@@ -96,7 +96,7 @@ def test_each_check_request_waits_a_minute() -> None:
         waits[request.url.host] = request.extensions["timeout"]["read"]
         return _holds()
 
-    bind_transport(route).runner.invoke(blizzard, ["dev", "check-invariants", "--hub-url", HUB, "--runner-url", HOST])
+    bind_transport(route).runner.invoke(services, ["dev", "check-invariants", "--hub-url", HUB, "--runner-url", HOST])
     assert waits == {"hub.example": 60.0, "host.example": 60.0}
 
 
@@ -132,7 +132,7 @@ def test_the_host_request_carries_the_trace_the_command_holds() -> None:
 @pytest.mark.parametrize("client", [["--hub-url", HUB], ["--dir", "x"], ["--runner-url", HOST]])
 def test_mixing_offline_and_client_options_is_refused(offline: list[str], client: list[str]) -> None:
     bound = bind_transport(_daemons())
-    result = bound.runner.invoke(blizzard, ["dev", "check-invariants", *offline, *client])
+    result = bound.runner.invoke(services, ["dev", "check-invariants", *offline, *client])
     assert result.exit_code == 2
     assert "cannot be mixed" in result.output
     assert bound.built == []
@@ -140,12 +140,12 @@ def test_mixing_offline_and_client_options_is_refused(offline: list[str], client
 
 def test_environment_does_not_turn_an_offline_check_into_a_mix(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("BZ_HUB_URL", HUB)
-    result = bind_transport(_daemons()).runner.invoke(blizzard, ["dev", "check-invariants", "--hub-dir", "/nowhere"])
+    result = bind_transport(_daemons()).runner.invoke(services, ["dev", "check-invariants", "--hub-dir", "/nowhere"])
     assert "cannot be mixed" not in result.output
 
 
 def test_no_options_at_all_is_a_usage_error() -> None:
-    result = bind_transport(_daemons()).runner.invoke(blizzard, ["dev", "check-invariants"])
+    result = bind_transport(_daemons()).runner.invoke(services, ["dev", "check-invariants"])
     assert result.exit_code == 2
 
 
@@ -171,7 +171,7 @@ def test_no_options_at_all_is_a_usage_error() -> None:
 )
 def test_a_hub_refusal_exits_one_naming_the_hub(answer: httpx2.Response, says: str) -> None:
     result = bind_transport(_daemons(hub=lambda: answer)).runner.invoke(
-        blizzard, ["dev", "check-invariants", "--hub-url", HUB]
+        services, ["dev", "check-invariants", "--hub-url", HUB]
     )
     assert result.exit_code == 1
     assert f"hub at {HUB}" in result.output
@@ -191,7 +191,7 @@ def test_a_hub_refusal_exits_one_naming_the_hub(answer: httpx2.Response, says: s
 )
 def test_a_host_conflict_exits_one_naming_the_host(body: dict[str, str], says: str) -> None:
     result = bind_transport(_daemons(host=lambda: httpx2.Response(409, json=body))).runner.invoke(
-        blizzard, ["dev", "check-invariants", "--runner-url", HOST]
+        services, ["dev", "check-invariants", "--runner-url", HOST]
     )
     assert result.exit_code == 1
     assert f"runner host at {HOST}: {says}" in result.output
@@ -200,7 +200,7 @@ def test_a_host_conflict_exits_one_naming_the_host(body: dict[str, str], says: s
 
 @pytest.mark.parametrize(("flag", "url", "name"), [("--hub-url", HUB, "hub"), ("--runner-url", HOST, "runner host")])
 def test_an_unreachable_daemon_exits_one_naming_it(flag: str, url: str, name: str) -> None:
-    result = bind_transport(_unreachable).runner.invoke(blizzard, ["dev", "check-invariants", flag, url])
+    result = bind_transport(_unreachable).runner.invoke(services, ["dev", "check-invariants", flag, url])
     assert result.exit_code == 1
     assert f"{name} at {url}" in result.output
     assert "invariants hold" not in result.output
@@ -213,7 +213,7 @@ def test_an_unreachable_daemon_does_not_hide_the_other_verdict() -> None:
         return _violating("b-slug", "broke")()
 
     result = bind_transport(route).runner.invoke(
-        blizzard, ["dev", "check-invariants", "--hub-url", HUB, "--runner-url", HOST]
+        services, ["dev", "check-invariants", "--hub-url", HUB, "--runner-url", HOST]
     )
     assert result.exit_code == 1
     assert f"hub at {HUB}" in result.output
@@ -221,7 +221,7 @@ def test_an_unreachable_daemon_does_not_hide_the_other_verdict() -> None:
 
 
 def test_a_dir_without_a_serving_socket_exits_one_naming_it(tmp_path: Path) -> None:
-    result = bind_transport(_daemons()).runner.invoke(blizzard, ["dev", "check-invariants", "--dir", str(tmp_path)])
+    result = bind_transport(_daemons()).runner.invoke(services, ["dev", "check-invariants", "--dir", str(tmp_path)])
     assert result.exit_code == 1
     assert "runner host at" in result.output
     assert "no runner daemon" in result.output
@@ -229,7 +229,7 @@ def test_a_dir_without_a_serving_socket_exits_one_naming_it(tmp_path: Path) -> N
 
 def test_dir_and_runner_url_together_on_the_commandline_are_refused(tmp_path: Path) -> None:
     result = bind_transport(_daemons()).runner.invoke(
-        blizzard, ["dev", "check-invariants", "--dir", str(tmp_path), "--runner-url", HOST]
+        services, ["dev", "check-invariants", "--dir", str(tmp_path), "--runner-url", HOST]
     )
     assert result.exit_code == 2
     assert "mutually exclusive" in result.output
@@ -238,7 +238,7 @@ def test_dir_and_runner_url_together_on_the_commandline_are_refused(tmp_path: Pa
 def test_a_commandline_runner_url_outranks_an_environment_dir(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setenv("BZ_RUNNER_DIR", str(tmp_path))
     result = bind_transport(_daemons(host=_holds)).runner.invoke(
-        blizzard, ["dev", "check-invariants", "--runner-url", HOST]
+        services, ["dev", "check-invariants", "--runner-url", HOST]
     )
     assert result.exit_code == 0, result.output
     assert "invariants hold" in result.output
@@ -262,7 +262,7 @@ def test_an_unreadable_answer_exits_one_without_exposing_the_answer_or_credentia
         return answer
 
     url = _SECRET_URL.format(host=host)
-    result = bind_transport(route).runner.invoke(blizzard, ["dev", "check-invariants", flag, url])
+    result = bind_transport(route).runner.invoke(services, ["dev", "check-invariants", flag, url])
     assert result.exit_code == 1
     assert f"{name}" in result.output
     assert f"http://{host}.example:8431" in result.output
@@ -273,7 +273,7 @@ def test_an_unreadable_answer_exits_one_without_exposing_the_answer_or_credentia
 
 def test_the_hub_message_offers_no_restart_remedy() -> None:
     result = bind_transport(_daemons(hub=lambda: _MALFORMED[0])).runner.invoke(
-        blizzard, ["dev", "check-invariants", "--hub-url", HUB]
+        services, ["dev", "check-invariants", "--hub-url", HUB]
     )
     assert "unreadable answer from the hub" in result.output
     assert "restart" not in result.output
@@ -281,7 +281,7 @@ def test_the_hub_message_offers_no_restart_remedy() -> None:
 
 def test_the_host_message_offers_the_restart_remedy() -> None:
     result = bind_transport(_daemons(host=lambda: _MALFORMED[0])).runner.invoke(
-        blizzard, ["dev", "check-invariants", "--runner-url", HOST]
+        services, ["dev", "check-invariants", "--runner-url", HOST]
     )
     assert "unreadable answer from the runner host" in result.output
     assert "restart it on this build" in result.output

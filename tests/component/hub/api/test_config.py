@@ -440,6 +440,21 @@ def test_the_door_is_recorded_per_header_value(hub: HubHarness) -> None:
     assert [(c["op"], c["door"], c["actor"]) for c in secret_rows] == [("create", "api", "operator")]
 
 
+def test_the_door_is_read_from_either_header_spelling_the_winter_one_first(hub: HubHarness) -> None:
+    sent = [
+        {"X-Winter-Door": "cli"},
+        {"X-Blizzard-Door": "board"},
+        {"X-Winter-Door": "board", "X-Blizzard-Door": "cli"},
+    ]
+    for i, headers in enumerate(sent):
+        resp = hub.client.post(
+            "/api/work-sources", json={**_DEMO, "slug": f"w{i}", "locator": f"acme/w{i}"}, headers=headers
+        )
+        assert resp.status_code == 201
+    doors = {c["record_label"]: c["door"] for c in _changes(hub, record_kind="work_source")}
+    assert doors == {"w0": "cli", "w1": "board", "w2": "board"}
+
+
 def test_the_change_log_pages_newest_first_and_filters(hub: HubHarness) -> None:
     source_id = _create(hub).json()["work_source_id"]
     hub.client.patch("/api/work-sources/demo", json={"annotate": False})

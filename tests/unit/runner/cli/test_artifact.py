@@ -96,12 +96,12 @@ def test_list_gets_the_lease_scoped_route_with_inherited_identity_and_token() ->
     assert result.exit_code == 0, result.output
     assert (
         "http://127.0.0.1:8431/api/leases/lease_9/artifacts",
-        {"X-Blizzard-Lease-Token": "the-lease-token"},
+        {"X-Winter-Lease-Token": "the-lease-token"},
         None,
     ) in calls
     assert (
         "http://127.0.0.1:8431/api/leases/lease_9/attachments",
-        {"X-Blizzard-Lease-Token": "the-lease-token"},
+        {"X-Winter-Lease-Token": "the-lease-token"},
         None,
     ) in calls
 
@@ -295,7 +295,7 @@ def test_list_errors_without_identity(monkeypatch: pytest.MonkeyPatch) -> None:
     )
 
     assert result.exit_code != 0
-    assert "no BLIZZARD_LEASE_ID/BLIZZARD_RUNNER_URL" in result.output
+    assert "no WR_LEASE_ID/WR_WORKER_URL" in result.output
     assert attempted is False
 
 
@@ -638,7 +638,7 @@ def test_create_posts_inherited_identity_stdin_content_and_token_header(monkeypa
         (
             "http://127.0.0.1:8431/api/leases/lease_9/attachments",
             {"name": "review-findings", "content": "looks good"},
-            {"X-Blizzard-Lease-Token": "the-lease-token"},
+            {"X-Winter-Lease-Token": "the-lease-token"},
         )
     ]
 
@@ -768,7 +768,7 @@ def test_staged_gets_the_lease_scoped_attachments_route(monkeypatch: pytest.Monk
 
     assert result.exit_code == 0, result.output
     assert calls == [
-        ("http://127.0.0.1:8431/api/leases/lease_9/attachments", {"X-Blizzard-Lease-Token": "the-lease-token"})
+        ("http://127.0.0.1:8431/api/leases/lease_9/attachments", {"X-Winter-Lease-Token": "the-lease-token"})
     ]
     body = json.loads(result.stdout)
     assert body == [{"name": "review-findings", "bytes": len(b"looks good")}]
@@ -848,7 +848,7 @@ def test_attach_alias_warns_on_stderr_and_delegates_to_artifact_create(monkeypat
         (
             "http://127.0.0.1:8431/api/leases/lease_9/attachments",
             {"name": "review-findings", "content": "looks good"},
-            {"X-Blizzard-Lease-Token": "the-lease-token"},
+            {"X-Winter-Lease-Token": "the-lease-token"},
         )
     ]
     assert "deprecated" in result.stderr

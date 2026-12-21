@@ -256,7 +256,7 @@ def _app(
 def _history(client: TestClient) -> httpx2.Response:
     return client.get(
         f"/api/leases/lease_1/history?route={_ROUTE_TOKEN}&note={_BODY}",
-        headers={"X-Blizzard-Lease-Token": _LEASE_TOKEN},
+        headers={"X-Winter-Lease-Token": _LEASE_TOKEN},
     )
 
 
@@ -341,7 +341,7 @@ def test_no_planted_secret_reaches_any_span(tmp_path: Path) -> None:
     handle = _handle(exporter)
     with runner_client(_app(tmp_path, handle, [])) as client:
         _history(client)
-        client.get("/api/leases/lease_1/history", headers={"X-Blizzard-Lease-Token": "wrong"})
+        client.get("/api/leases/lease_1/history", headers={"X-Winter-Lease-Token": "wrong"})
     spans = _finished(handle, exporter)
     assert spans
     emitted = repr(
@@ -425,7 +425,7 @@ def test_a_tick_is_a_root_with_one_child_per_step_and_hub_calls_under_their_step
 
 # --- The OTLP receiver --------------------------------------------------------------------------------
 
-_TOKEN = {"X-Blizzard-Lease-Token": _LEASE_TOKEN}
+_TOKEN = {"X-Winter-Lease-Token": _LEASE_TOKEN}
 _SPAN = 0x00F067AA0BA902B7
 
 
@@ -561,7 +561,7 @@ def test_an_otlp_protobuf_post_exports_the_same_span(tmp_path: Path) -> None:
     assert (span.attributes or {})[_CALLER] == "worker"
 
 
-@pytest.mark.parametrize("headers", [{}, {"X-Blizzard-Lease-Token": "wrong"}])
+@pytest.mark.parametrize("headers", [{}, {"X-Winter-Lease-Token": "wrong"}])
 def test_a_request_without_a_valid_lease_token_is_refused_403(tmp_path: Path, headers: dict[str, str]) -> None:
     exporter = InMemorySpanExporter()
     handle = _handle(exporter)
@@ -802,7 +802,7 @@ def test_a_non_404_lease_failure_propagates_and_an_unknown_hash_is_403(
 
     handle = _handle(InMemorySpanExporter())
     with runner_client(_app(tmp_path, handle, []), raise_server_exceptions=False) as client:
-        assert _post_json(client, _export(_own_trace()), {"X-Blizzard-Lease-Token": "unknown"}).status_code == 403
+        assert _post_json(client, _export(_own_trace()), {"X-Winter-Lease-Token": "unknown"}).status_code == 403
 
         def failing(*_args: object) -> WorkerLease:
             raise HTTPException(status_code=503, detail="down")
@@ -1194,7 +1194,7 @@ def test_claude_codes_identity_attributes_reach_the_exporter_unchanged(tmp_path:
 
 
 @pytest.mark.parametrize("path", _NEW_PATHS)
-@pytest.mark.parametrize("headers", [{}, {"X-Blizzard-Lease-Token": "wrong"}])
+@pytest.mark.parametrize("headers", [{}, {"X-Winter-Lease-Token": "wrong"}])
 def test_the_new_receivers_refuse_a_missing_or_unknown_token_403(
     tmp_path: Path, path: str, headers: dict[str, str]
 ) -> None:

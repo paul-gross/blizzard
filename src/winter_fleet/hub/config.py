@@ -2,7 +2,7 @@
 
 The store URL is the single portability knob (``bzh:sql-portable``): the sqlite
 default lives under the data dir, and postgres is the same config with a different
-URL. The bind port falls back to ``BZ_HUB_PORT``. There is no stdlib TOML writer, so
+URL. The bind port falls back to ``WH_PORT``. There is no stdlib TOML writer, so
 :meth:`HubConfig.to_toml` hand-rolls the emit."""
 
 from __future__ import annotations
@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 from datetime import timedelta
 from pathlib import Path
 from types import MappingProxyType
-from typing import Literal, cast, overload
+from typing import Final, Literal, cast, overload
 from urllib.parse import urlsplit
 
 from sqlalchemy.engine import make_url
@@ -32,6 +32,18 @@ from winter_fleet.foundation.flags import (
 )
 from winter_fleet.foundation.forwarded import TrustedProxies
 from winter_fleet.foundation.roles import domain_model
+from winter_fleet.foundation.setting_names import (
+    HUB_CONFIG_FILE,
+    HUB_DB_URL,
+    HUB_FORGE_BASE_BRANCH,
+    HUB_FORGE_OWNER,
+    HUB_FORGE_TOKEN,
+    HUB_FORGE_URL,
+    HUB_HOST,
+    HUB_PORT,
+    SettingConflict,
+    SettingName,
+)
 from winter_fleet.foundation.toml_emit import default_line
 from winter_fleet.foundation.trace_export.config import TracingConfig
 from winter_fleet.foundation.untyped import as_list, as_table
@@ -57,9 +69,6 @@ from winter_fleet.hub.config_defaults import (
     DEFAULT_SESSION_IDLE_SECONDS,
     DEFAULT_SESSION_MAX_AGE_SECONDS,
     DEFAULT_SWEEP_INTERVALS,
-    ENV_DB_URL,
-    ENV_HOST,
-    ENV_PORT,
 )
 from winter_fleet.hub.config_keys import HUB_REGISTRY
 from winter_fleet.hub.domain.config.legacy_keys import (
@@ -75,7 +84,7 @@ from winter_fleet.hub.domain.kernel.hub_source import RESERVED_HUB_SOURCE_NAME
 from winter_fleet.hub.domain.observability.egress.config import EGRESS_DATASETS, EgressConfig
 from winter_fleet.hub.domain.observability.transcripts import TranscriptCaps
 from winter_fleet.hub.domain.sweeps.names import SweepMode, SweepModes, SweepName
-from winter_fleet.hub.layout import CONFIG_FILENAME, DATA_DIRNAME, STORE_FILENAME
+from winter_fleet.hub.layout import DATA_DIRNAME, STORE_FILENAME
 
 # The modes the route-capability-token brake accepts; the modes themselves live beside the check.
 _KNOWN_ROUTE_TOKEN_MODES = {ROUTE_TOKEN_WARN, ROUTE_TOKEN_ENFORCE}
@@ -94,7 +103,7 @@ _KNOWN_AUTH_MODES = {AUTH_MODE_NONE, AUTH_MODE_OAUTH}
 #: The longest span a ``timedelta`` holds, in whole seconds — the ceiling of every seconds key read as one.
 _MAX_TIMEDELTA_SECONDS = timedelta.max.days * 86400 + timedelta.max.seconds
 
-# `[tracing]` keys only the runner acts on, declared deprecated with their `blizzard-host.toml` home as `replaced_by`:
+# `[tracing]` keys only the runner acts on, declared deprecated with their `winter-host.toml` home as `replaced_by`:
 # a hub file carrying one fails the load, naming the file that owns it.
 RUNNER_ONLY_TRACING_KEYS = ("worker_programs", "worker_program_services", "harness_telemetry")
 
@@ -136,7 +145,7 @@ _AUTH_OAUTH_PROVIDER_EXAMPLE_COMMENT = """
 # type = "github"                    # "github" or "oidc"
 # display_name = "GitHub"            # the login button's label
 # client_id = "..."                  # the OAuth app's client id
-# client_secret_env = "BZ_OAUTH_GITHUB_SECRET"  # names an env var — the secret itself
+# client_secret_env = "WH_OAUTH_GITHUB_SECRET"  # names an env var — the secret itself
 #                                                 # lives in this runtime's env file
 # issuer = "https://accounts.example.com"        # oidc only: the discovery issuer
 # api_base = "https://ghe.example.internal"       # optional: override the provider's
@@ -153,6 +162,15 @@ class ConfigError(RuntimeError):
     """A runtime directory is missing its config — it was never initialized."""
 
 
+def config_path(root: Path) -> Path:
+    """The config file ``root`` reads: the Winter-named file, or the legacy one while it alone exists — absent both,
+    the one ``init`` writes. Both present and different is a :class:`ConfigError`."""
+    try:
+        return HUB_CONFIG_FILE.resolve(root)
+    except SettingConflict as exc:
+        raise ConfigError(str(exc)) from exc
+
+
 @domain_model
 @dataclass(frozen=True)
 class Env:
@@ -162,23 +180,30 @@ class Env:
     values: Mapping[str, str] = field(default_factory=lambda: os.environ)
 
     @overload
-    def text(self, name: str) -> str | None: ...
+    def text(self, setting: SettingName) -> str | None: ...
 
     @overload
-    def text(self, name: str, default: str) -> str: ...
+    def text(self, setting: SettingName, default: str) -> str: ...
 
-    def text(self, name: str, default: str | None = None) -> str | None:
-        return self.values.get(name, default)
+    def text(self, setting: SettingName, default: str | None = None) -> str | None:
+        try:
+            value = setting.read(self.values)
+        except SettingConflict as exc:
+            raise ConfigError(str(exc)) from exc
+        return default if value is None else value
 
     def port(self, fallback: int) -> int:
-        """The bind port, naming the variable on a malformed value."""
-        raw = self.values.get(ENV_PORT)
+        """The bind port, naming the variable on a malformed value; both names must give the same port."""
+        try:
+            raw = HUB_PORT.read(self.values)
+        except SettingConflict as exc:
+            raise ConfigError(str(exc)) from exc
         if raw is None:
             return fallback
         try:
             return int(raw)
         except ValueError as exc:
-            raise ConfigError(f"{ENV_PORT} must be an integer, got {raw!r}") from exc
+            raise ConfigError(f"{HUB_PORT.source(self.values)} must be an integer, got {raw!r}") from exc
 
 
 @domain_model
@@ -291,8 +316,26 @@ def legacy_keys_from_document(
     """Project legacy keys from the document and environment captured by a caller."""
     sources = _work_sources(ConfigView.root(HUB_REGISTRY, document, strict=strict))
     named = [*LEGACY_FORGE_VARIABLES, *(source.token_env for source in sources)]
-    variables = tuple(dict.fromkeys(name for name in named if name in environ))
+    variables = tuple(dict.fromkeys(name for name in named if legacy_variable_value(name, environ) is not None))
     return LegacyKeys(config_path=config_path, sources=sources, variables=variables)
+
+
+#: Each forge variable under its Winter name, by the legacy name the import records it under.
+_FORGE_SETTINGS: Final = {
+    pair.legacy: pair for pair in (HUB_FORGE_URL, HUB_FORGE_OWNER, HUB_FORGE_BASE_BRANCH, HUB_FORGE_TOKEN)
+}
+
+
+def legacy_variable_value(name: str, environ: Mapping[str, str]) -> str | None:
+    """The value of a legacy key's variable: a forge variable under either of its names, refused as a
+    :class:`ConfigError` when the two disagree."""
+    pair = _FORGE_SETTINGS.get(name)
+    if pair is None:
+        return environ.get(name)
+    try:
+        return pair.read(environ)
+    except SettingConflict as exc:
+        raise ConfigError(str(exc)) from exc
 
 
 @domain_model
@@ -784,7 +827,7 @@ class HubConfig:
 
     @property
     def config_path(self) -> Path:
-        return self.root / CONFIG_FILENAME
+        return config_path(self.root)
 
     @property
     def data_dir(self) -> Path:
@@ -806,7 +849,7 @@ class HubConfig:
     def read_document(root: Path) -> dict[str, object]:
         """Decode the runtime file once, refusing an uninitialized root."""
         root = root.resolve()
-        path = root / CONFIG_FILENAME
+        path = config_path(root)
         if not path.exists():
             raise ConfigError(f"{root} is not an initialized hub runtime (run `winter-fleet hub init {root}`)")
         return HubConfig.decode_text(path.read_text(), what=str(path))
@@ -817,8 +860,8 @@ class HubConfig:
         env = Env() if environ is None else Env(environ)
         return cls(
             root=root,
-            db_url=env.text(ENV_DB_URL, cls.default_db_url(root)),
-            host=env.text(ENV_HOST, DEFAULT_HOST),
+            db_url=env.text(HUB_DB_URL, cls.default_db_url(root)),
+            host=env.text(HUB_HOST, DEFAULT_HOST),
             port=env.port(DEFAULT_PORT),
         )
 
@@ -967,7 +1010,7 @@ class HubConfig:
         default** (no CLI flag exists for ``db_url``). The resolved ``db_url`` is guarded
         against naming a sqlite path outside ``root``; ``allow_external_db`` opts out."""
         root = root.resolve()
-        path = root / CONFIG_FILENAME
+        path = config_path(root)
         if not path.exists():
             raise ConfigError(f"{root} is not an initialized hub runtime (run `winter-fleet hub init {root}`)")
         try:
@@ -1028,7 +1071,7 @@ class HubConfig:
         env: Env,
     ) -> HubConfig:
         """Resolve a decoded document using the supplied boot-time environment and overrides."""
-        path = root / CONFIG_FILENAME
+        path = config_path(root)
         raw, resolution = resolve_for_keys(
             ConfigView.root(key_registry, document, strict=strict), "hub", flag_registry, ConfigError
         )
@@ -1062,7 +1105,7 @@ class HubConfig:
                 f"runner — the hub reads none of them; delete them here, or set {', '.join(homes)}."
             )
         toml_port = int(raw.get("port", DEFAULT_PORT))
-        db_url = env.text(ENV_DB_URL) or str(raw.get("db_url") or cls.default_db_url(root))
+        db_url = env.text(HUB_DB_URL) or str(raw.get("db_url") or cls.default_db_url(root))
         if not allow_external_db:
             StoreUrl(db_url).confine(root)
         delivery_tick = raw.get("delivery_tick_seconds", DEFAULT_DELIVERY_INTERVAL_SECONDS)
@@ -1078,7 +1121,7 @@ class HubConfig:
         return cls(
             root=root,
             db_url=db_url,
-            host=host or env.text(ENV_HOST) or str(raw.get("host", DEFAULT_HOST)),
+            host=host or env.text(HUB_HOST) or str(raw.get("host", DEFAULT_HOST)),
             port=port if port is not None else env.port(toml_port),
             route_token_mode=route_token_mode,
             produces_mode=produces_mode,

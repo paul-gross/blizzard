@@ -213,7 +213,7 @@ def test_each_runners_worker_exports_and_platform_spans_carry_that_runners_ident
             _register_with_a_lease(runner)
         with TestClient(hosted.app) as client:
             for runner_id in _RUNNERS:
-                headers = {**_PROTOBUF, "X-Blizzard-Lease-Token": runner_id}
+                headers = {**_PROTOBUF, "X-Winter-Lease-Token": runner_id}
                 for signal, body in (
                     ("traces", _traces_body(runner_id)),
                     ("metrics", claude_code_telemetry.protobuf_body("metrics")),

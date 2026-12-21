@@ -167,7 +167,7 @@ def test_the_route_refuses_unknown_retired_blank_and_never_echoes_or_logs_the_to
             client.put(
                 f"/api/host/runners/{_HALTED}/token",
                 json={"token": _NEW},
-                headers={"X-Blizzard-Lease-Token": "worker-token"},
+                headers={"X-Winter-Lease-Token": "worker-token"},
             )
         )
         assert responses[-1].status_code == 401

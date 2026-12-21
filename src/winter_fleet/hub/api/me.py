@@ -14,7 +14,8 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
 from winter_fleet.auth_core import Role
-from winter_fleet.hub.api.auth_session import TENANT_HEADER, implicit_operator, resolve_identity
+from winter_fleet.foundation.tenants import DEPRECATED_TENANT_HEADER, TENANT_HEADER
+from winter_fleet.hub.api.auth_session import implicit_operator, resolve_identity
 from winter_fleet.hub.api.problem_rendering import problem_response
 from winter_fleet.hub.api.problems import authentication_required_problem
 from winter_fleet.hub.api.resolution import present
@@ -61,8 +62,12 @@ def me(
         tenants = _open(present(open_tenants, "open tenants"), memberships, hub_admin=identity.hub_admin)
         # A headerless tenant route settles on the one membership in force, a closed tenant's counted.
         only = tenants[0] if len(memberships) == 1 and len(tenants) == 1 else None
-    named = request.headers.get(TENANT_HEADER)
+    current, deprecated = request.headers.get(TENANT_HEADER), request.headers.get(DEPRECATED_TENANT_HEADER)
+    named = current or deprecated
     resolved = next((t for t in tenants if t.tenant_id == named), None) if named else only
+    if current and deprecated and current != deprecated:
+        resolved = None  # two header spellings naming different tenants resolve none
+
     role = None if resolved is None else Role(resolved.role)
     return MeResponse(
         user_id=identity.user_id,

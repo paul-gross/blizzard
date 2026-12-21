@@ -2,12 +2,13 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { parse } from 'smol-toml';
 import { expect, runnerTest as test } from '../../fixtures';
+import { hostConfigFile } from '../../config-file';
 
 type Table = Record<string, unknown>;
 
 /** The host file a host was built into, parsed. */
 function hostFile(dir: string): Table {
-  return parse(fs.readFileSync(path.join(dir, 'blizzard-host.toml'), 'utf8')) as Table;
+  return parse(fs.readFileSync(hostConfigFile(dir), 'utf8')) as Table;
 }
 
 test('cli reaches the stepped host over its socket and a tick completes', async ({ runnerHost }) => {
@@ -96,7 +97,7 @@ test.describe('with OpenCode enabled, a bundle and a world to read', () => {
 test('the host process exports the transcripts root its runner reads', async ({ runnerHost }) => {
   const transcripts = ((hostFile(runnerHost.dir).runner as Table[])[0] as Table).transcripts_root as string;
   const environ = fs.readFileSync(`/proc/${runnerHost.pid}/environ`, 'utf8').split('\0');
-  expect(environ).toContain(`BZ_TRANSCRIPTS_ROOT=${transcripts}`);
+  expect(environ).toContain(`WR_TRANSCRIPTS_ROOT=${transcripts}`);
 });
 
 test('the host process carries a wide span send cap and passes it to its workers', async ({ runnerHost }) => {

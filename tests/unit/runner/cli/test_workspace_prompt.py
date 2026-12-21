@@ -54,7 +54,7 @@ def test_show_names_the_corpus_when_the_sample_is_unknown() -> None:
 def test_install_forks_the_sample_and_points_the_workspace_record_at_it(tmp_path: Path) -> None:
     """The fork lands as the record's file setting; the host file is not rewritten."""
     root = _runtime(tmp_path)
-    before = (root / "blizzard-host.toml").read_bytes()
+    before = (root / "winter-host.toml").read_bytes()
 
     result = _run("install", "winter", "--dir", str(root))
     assert result.exit_code == 0, result.output
@@ -63,7 +63,7 @@ def test_install_forks_the_sample_and_points_the_workspace_record_at_it(tmp_path
     record = _record(root)
     assert record.settings.get("prompt_file") == str(root / WORKSPACE_PROMPT_FILENAME)
     assert "prompt_package" not in record.settings and "prompt" not in record.settings
-    assert (root / "blizzard-host.toml").read_bytes() == before
+    assert (root / "winter-host.toml").read_bytes() == before
     status = _run("status", "--dir", str(root))
     assert f"from file {root / WORKSPACE_PROMPT_FILENAME}" in status.output
 

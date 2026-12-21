@@ -1,4 +1,4 @@
-"""The host settings document's apply, planned: what a document shaped like ``blizzard-host.toml`` writes to the
+"""The host settings document's apply, planned: what a document shaped like ``winter-host.toml`` writes to the
 host record, the workspace and subscription records, and each stated runner's record, decided against the state read
 under the apply's locks. Pure — it holds no ports, so a refusal is decided before anything is written."""
 

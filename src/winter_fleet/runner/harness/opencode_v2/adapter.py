@@ -266,7 +266,7 @@ class OpenCodeTwoAdapter:
             path = write_request(self._request_dir, request)
         except OSError as exc:
             raise HarnessSpawnError(f"cannot write the OpenCode 2 drive request: {exc}") from exc
-        argv = [*settings.driver_command, "runner", "opencode", "drive", "--request", str(path)]
+        argv = _driver_argv(settings.driver_command, "drive", "--request", str(path))
         try:
             with (
                 stdout_target(stdout_path, mode=stdout_mode) as stdout_file,
@@ -282,6 +282,10 @@ class OpenCodeTwoAdapter:
                 )
         except OSError as exc:
             path.unlink(missing_ok=True)
+            if isinstance(exc, FileNotFoundError) and exc.filename == argv[0]:
+                raise HarnessSpawnError(
+                    f"the OpenCode 2 driver {argv[0]} is not installed; reinstall winter-fleet beside the runner"
+                ) from exc
             raise HarnessSpawnError(f"failed to launch the OpenCode 2 driver in {request.directory}: {exc}") from exc
         _log.info("launched opencode driver", kind=request.kind.value, session_id=request.session_id, pid=launched.pid)
         return launched
@@ -460,7 +464,7 @@ class OpenCodeTwoAdapter:
         # Pasted or exec'd, takeover goes through `attend`: the tree is stopped, the rules swapped, and the stamped
         # model reasserted first. The TUI switches the agent to its own; the next driven resume restores the lease's.
         del attended
-        argv = [*self._driver_command, "runner", "opencode", "attend", session_id]
+        argv = _driver_argv(self._driver_command, "attend", session_id)
         reference = self._reference(model, effort)
         if reference is not None:
             argv += ["--model", model_option(reference)]
@@ -617,6 +621,11 @@ class OpenCodeTwoAdapter:
         if error is None or error.kind is not ErrorKind.OVERLOAD:
             return None
         return ProviderOverload(detail=error.message)
+
+
+def _driver_argv(driver_command: Sequence[str], verb: str, *args: str) -> list[str]:
+    """One ``winter-fleet runner opencode <verb>`` invocation, for both the driven and the attended path."""
+    return [*driver_command, "runner", "opencode", verb, *args]
 
 
 def _split_model(model: str | None) -> tuple[str, str] | None:

@@ -15,29 +15,52 @@ from typing import Any, TextIO, cast
 import pytest
 import structlog
 
-from winter_fleet.foundation.logging import ENV_LOG_FORMAT, Console, Json, LiveStderr, LogFormat
+from winter_fleet.foundation.logging import Console, Json, LiveStderr, LogFormat
+from winter_fleet.foundation.setting_names import HUB_LOG_FORMAT, RUNNER_LOG_FORMAT, SettingConflict
+
+ENV_LOG_FORMAT = HUB_LOG_FORMAT.name
 
 
 def test_explicit_arg_wins_over_env(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv(ENV_LOG_FORMAT, "json")
-    assert type(LogFormat.of(False)) is Console
-    assert type(LogFormat.of(True)) is Json
+    assert type(LogFormat.of(False, HUB_LOG_FORMAT)) is Console
+    assert type(LogFormat.of(True, HUB_LOG_FORMAT)) is Json
 
 
 def test_env_json_forces_json(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv(ENV_LOG_FORMAT, "JSON")
-    assert type(LogFormat.of(None)) is Json
+    assert type(LogFormat.of(None, HUB_LOG_FORMAT)) is Json
 
 
 def test_env_console_forces_console(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv(ENV_LOG_FORMAT, "console")
-    assert type(LogFormat.of(None)) is Console
+    assert type(LogFormat.of(None, HUB_LOG_FORMAT)) is Console
+
+
+def test_the_deprecated_name_still_selects_the_renderer(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv(HUB_LOG_FORMAT.name, raising=False)
+    monkeypatch.setenv(HUB_LOG_FORMAT.legacy, "console")
+    assert type(LogFormat.of(None, HUB_LOG_FORMAT)) is Console
+
+
+def test_each_role_reads_only_its_own_name(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(RUNNER_LOG_FORMAT.name, "console")
+    assert type(LogFormat.of(None, HUB_LOG_FORMAT)) is Json
+    assert type(LogFormat.of(None, RUNNER_LOG_FORMAT)) is Console
+
+
+def test_two_names_that_disagree_refuse(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(HUB_LOG_FORMAT.name, "console")
+    monkeypatch.setenv(HUB_LOG_FORMAT.legacy, "json")
+    with pytest.raises(SettingConflict):
+        LogFormat.of(None, HUB_LOG_FORMAT)
 
 
 def test_falls_through_to_tty_when_unset(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv(ENV_LOG_FORMAT, raising=False)
+    monkeypatch.delenv(HUB_LOG_FORMAT.legacy, raising=False)
     # Under pytest stderr is not a TTY, so the default is JSON.
-    assert type(LogFormat.of(None)) is Json
+    assert type(LogFormat.of(None, HUB_LOG_FORMAT)) is Json
 
 
 def _rendered_exception(fmt: LogFormat) -> str:

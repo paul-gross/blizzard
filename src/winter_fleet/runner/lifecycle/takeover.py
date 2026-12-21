@@ -23,6 +23,7 @@ from winter_fleet.foundation.fact_kinds import LEASE_MINTED
 from winter_fleet.foundation.fact_payloads import LeaseMinted
 from winter_fleet.foundation.ids import Id, IdPrefix
 from winter_fleet.foundation.roles import domain_model
+from winter_fleet.foundation.worker_identity import IDENTITY_VARIABLES
 from winter_fleet.runner.auth.tokens import IWriteTokenRepository
 from winter_fleet.runner.environments.provider import AcquiredEnvironment
 from winter_fleet.runner.environments.workspaces import IWorkspaceSpawnRoots
@@ -51,9 +52,9 @@ from winter_fleet.runner.transactions import (
 if TYPE_CHECKING:
     from winter_fleet.runner.environments.repository import EnvBinding
 
-# What a takeover forwards from the identity env. Nothing else leaves the
-# daemon: the operator's terminal supplies the rest, and no secret crosses the local API.
-_IDENTITY_PREFIX = "BLIZZARD_"
+# What a takeover forwards from the identity env: the enumerated identity names in both spellings, never a prefix the
+# runner's own settings share. Nothing else leaves the daemon: the operator's terminal supplies the rest, and no
+# secret crosses the local API.
 _FORWARDED_EXECUTION_VARS = ("PATH", "HOME")
 
 # The armed crash windows (``bzh:crash-point-registry``) of a forced entry over a live worker. The decision is
@@ -491,7 +492,7 @@ def bounded_takeover_env(full_env: Mapping[str, str]) -> dict[str, str]:
     return {
         name: value
         for name, value in full_env.items()
-        if name.startswith(_IDENTITY_PREFIX) or name in _FORWARDED_EXECUTION_VARS
+        if name in IDENTITY_VARIABLES or name in _FORWARDED_EXECUTION_VARS
     }
 
 

@@ -49,7 +49,7 @@ def test_host_seeds_and_restarts_from_stored_values(tmp_path: Path, monkeypatch:
     cli = CliRunner()
     result = cli.invoke(runtime.host, ["--dir", str(tmp_path)])
     assert result.exit_code == 0, repr(result.exception)
-    path = tmp_path / "blizzard-hub.toml"
+    path = tmp_path / "winter-hub.toml"
     path.write_text(
         path.read_text()
         .replace("follow_latest = false", "follow_latest = true")
@@ -75,7 +75,7 @@ def test_host_refuses_behind_head_before_seeding(tmp_path: Path, monkeypatch: py
 
 def test_invalid_late_seed_can_be_corrected_before_retry(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     init_hub(tmp_path)
-    path = tmp_path / "blizzard-hub.toml"
+    path = tmp_path / "winter-hub.toml"
     path.write_text(
         path.read_text()
         .replace("annotation_interval_seconds = 120", "annotation_interval_seconds = 45")
@@ -116,7 +116,7 @@ def test_migrate_ignores_only_values_already_stored(tmp_path: Path, monkeypatch:
     cli = CliRunner()
     result = cli.invoke(runtime.host, ["--dir", str(tmp_path)])
     assert result.exit_code == 0, repr(result.exception)
-    path = tmp_path / "blizzard-hub.toml"
+    path = tmp_path / "winter-hub.toml"
     path.write_text(path.read_text().replace("action_pass_seconds = 300", 'action_pass_seconds = "invalid"'))
     migrate = cli.invoke(runtime.migrate_cmd, ["--dir", str(tmp_path)])
     assert migrate.exit_code == 0, repr(migrate.exception)
@@ -167,7 +167,7 @@ def test_startup_legacy_guard_uses_captured_file_and_environment(
 def test_migrate_keeps_external_database_guard(tmp_path: Path) -> None:
     root = tmp_path / "hub"
     root.mkdir()
-    (root / "blizzard-hub.toml").write_text(f'db_url = "sqlite:///{tmp_path / "outside.db"}"\n')
+    (root / "winter-hub.toml").write_text(f'db_url = "sqlite:///{tmp_path / "outside.db"}"\n')
     result = CliRunner().invoke(runtime.migrate_cmd, ["--dir", str(root)])
     assert result.exit_code != 0
     assert "outside this directory" in result.output
@@ -204,7 +204,7 @@ def test_legacy_stored_boot_value_does_not_override_file_or_migrate_validation(
     cli = CliRunner()
     first = cli.invoke(runtime.host, ["--dir", str(tmp_path)])
     assert first.exit_code == 0, repr(first.exception)
-    path = tmp_path / "blizzard-hub.toml"
+    path = tmp_path / "winter-hub.toml"
     path.write_text(path.read_text().replace("follow_latest = false", "follow_latest = true"))
     second = cli.invoke(runtime.host, ["--dir", str(tmp_path)])
     assert second.exit_code == 0, repr(second.exception)
@@ -280,7 +280,7 @@ def test_host_instruments_shared_settings_before_seed(tmp_path: Path, monkeypatc
     from winter_fleet.foundation.settings_record.vocabulary import Change
 
     init_hub(tmp_path)
-    path = tmp_path / "blizzard-hub.toml"
+    path = tmp_path / "winter-hub.toml"
     path.write_text(
         path.read_text()
         .replace("# platform = false", "platform = true")

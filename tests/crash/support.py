@@ -71,7 +71,7 @@ def default_work_sources(forge: str) -> tuple[RecordBody, ...]:
 # Env var names the crash mechanism and the mock-harness fence read.
 ENV_CRASH_POINT = "BLIZZARD_CRASH_POINT"
 ENV_CRASH_FENCE = "BLIZZARD_CRASH_FENCE"
-ENV_TEST_ACTIONS = "BLIZZARD_TEST_ACTIONS"
+ENV_TEST_ACTIONS = "WH_TEST_ACTIONS"
 ENV_HARNESS_FENCE = "BLIZZARD_MOCK_HARNESS_FENCE"
 
 
@@ -747,7 +747,7 @@ def start_hub(
     ``work_sources`` (the default source when ``None``) through the hub's own API once it answers;
     a restart finds them stored."""
     service_bin = str(Path(sys.executable).parent / "winter-fleet")
-    first_start = not (hub_dir / "blizzard-hub.toml").exists()
+    first_start = not (hub_dir / "winter-hub.toml").exists()
     if first_start:
         subprocess.run([service_bin, "hub", "init", str(hub_dir)], check=True, capture_output=True, text=True)
     # Both test-action fences on every start: a fence with no armed point never kills.

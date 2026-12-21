@@ -8,7 +8,9 @@ mod contract;
 pub mod endpoint;
 mod grammar;
 mod http;
+pub mod identity;
 pub mod replay;
+pub mod setting_names;
 pub mod toml_emit;
 mod trace;
 pub mod transcript;
@@ -35,6 +37,7 @@ pub struct Input {
     prefix: String,
     usage: String,
     env: HashMap<OsString, OsString>,
+    role: String,
     pub parent: Option<String>,
 }
 impl Input {
@@ -66,6 +69,11 @@ impl Input {
     }
     pub fn var(&self, key: &str) -> Option<&str> {
         self.os_var(key)?.to_str()
+    }
+    /// This role's own spelling of a diagnostics setting: `WH_<suffix>` or `WR_<suffix>`.
+    pub(crate) fn role_var(&self, suffix: &str) -> Option<&str> {
+        let prefix = if self.role == "hub" { "WH" } else { "WR" };
+        self.var(&format!("{prefix}_{suffix}"))
     }
     pub fn os_var(&self, key: &str) -> Option<&OsStr> {
         self.env

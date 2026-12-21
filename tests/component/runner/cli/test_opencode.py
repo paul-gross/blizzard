@@ -277,7 +277,7 @@ def test_drive_heartbeats_over_the_carriers_http_client(tmp_path: Path, monkeypa
     answer = CliRunner().invoke(runner_group, ["opencode", "drive", "--request", str(path)], obj=carrier)
 
     assert answer.exit_code == 0, answer.output
-    assert [(sent.url.path, json.loads(sent.content), sent.headers["X-Blizzard-Lease-Token"]) for sent in received] == [
+    assert [(sent.url.path, json.loads(sent.content), sent.headers["X-Winter-Lease-Token"]) for sent in received] == [
         ("/api/heartbeat", {"lease_id": "lease_1"}, "token_1")
     ]
 

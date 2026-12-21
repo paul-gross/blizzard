@@ -114,7 +114,7 @@ def test_worker_invocation_constructs_its_graph_without_daemon_imports(arguments
     result = _invoke(arguments)
     assert result["builds"], result
     assert result["exception"] in ("None", "SystemExit(1)"), result
-    assert ("cannot read the drive request" if arguments[:2] == ["opencode", "drive"] else "no BLIZZARD_") in result[
+    assert ("cannot read the drive request" if arguments[:2] == ["opencode", "drive"] else "no WR_") in result[
         "output"
     ], result
     assert not _forbidden(result["modules"]), result

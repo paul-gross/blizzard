@@ -40,7 +40,7 @@ def two_runners(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Generator[Te
     monkeypatch.setenv("BZ_HOST_TOKEN", "host-token")
     url = f"sqlite:///{tmp_path / 'host.db'}"
     write_minimal_host(tmp_path, top=f'db_url = "{url}"\ntick_seconds = 5')
-    with (tmp_path / "blizzard-host.toml").open("a") as written:
+    with (tmp_path / "winter-host.toml").open("a") as written:
         written.write(f'\n[[runner]]\nid = "{_SIBLING}"\nname = "sibling"\nprojects = []\n')
     config = load_host_config(tmp_path)
     for runner_id, name in ((TEST_RUNNER_ID, config.runners[0].name), (_SIBLING, "sibling")):

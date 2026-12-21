@@ -10,6 +10,7 @@ import { runDir } from '../env';
 import { expect, test } from '../fixtures';
 import { hubsFile } from '../hubs';
 import { requireHubOptions } from '../tenancy';
+import { hubConfigFile } from '../config-file';
 
 plain.describe('the hub options are refused before any hub starts', () => {
   plain('a misspelled hubConfig key is refused, naming the key', () => {
@@ -17,11 +18,11 @@ plain.describe('the hub options are refused before any hub starts', () => {
   });
 
   plain('a hubEnv name the contract sets is refused, naming the variable', () => {
-    expect(() => requireHubOptions('fresh-hub', {}, { BLIZZARD_TENANT_GUARD: '0' })).toThrow(/BLIZZARD_TENANT_GUARD/);
+    expect(() => requireHubOptions('fresh-hub', {}, { WH_TENANT_GUARD: '0' })).toThrow(/WH_TENANT_GUARD/);
   });
 
   plain('a hubEnv name a profile owns is refused, naming the variable', () => {
-    expect(() => requireHubOptions('fresh-hub', {}, { BLIZZARD_TEST_ACTIONS: '1' })).toThrow(/hubEnv BLIZZARD_TEST_ACTIONS/);
+    expect(() => requireHubOptions('fresh-hub', {}, { WH_TEST_ACTIONS: '1' })).toThrow(/hubEnv WH_TEST_ACTIONS/);
     expect(() => requireHubOptions('fresh-hub', {}, { BLIZZARD_CRASH_FENCE: '1' })).toThrow(/hubEnv BLIZZARD_CRASH_FENCE/);
   });
 
@@ -106,7 +107,7 @@ test.describe('hubConfig at fresh-hub', () => {
   test.use({ isolation: 'fresh-hub', hubConfig: { tracing: { platform: true, platform_sample_ratio: 1.0 } } });
 
   test('reaches the hub’s config file', ({ testHub }) => {
-    const hubToml = fs.readFileSync(path.join(path.dirname(testHub.coordinates.logPath), 'hub', 'blizzard-hub.toml'), 'utf8');
+    const hubToml = fs.readFileSync(hubConfigFile(path.join(path.dirname(testHub.coordinates.logPath), 'hub')), 'utf8');
     expect(hubToml).toMatch(/\[tracing\][\s\S]*platform = true/);
   });
 });
@@ -115,7 +116,7 @@ test.describe('a placeholder in hubConfig', () => {
   test.use({ isolation: 'fresh-hub', hubConfig: { auth: { superuser: '${idp}/who' } } });
 
   test('expands to the stack’s IdP in the written hub file', ({ testHub }) => {
-    const hubToml = fs.readFileSync(path.join(path.dirname(testHub.coordinates.logPath), 'hub', 'blizzard-hub.toml'), 'utf8');
+    const hubToml = fs.readFileSync(hubConfigFile(path.join(path.dirname(testHub.coordinates.logPath), 'hub')), 'utf8');
     expect(hubToml).toContain(`superuser = "${testHub.coordinates.idpUrl}/who"`);
     expect(hubToml).not.toContain('${');
   });

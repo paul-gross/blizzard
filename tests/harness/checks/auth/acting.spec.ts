@@ -21,7 +21,7 @@ test.describe('cli as a person', () => {
     await cli(['hub', 'project', 'list', '--json'], { as: first });
     await cli(['hub', 'project', 'list', '--json'], { as: second });
     for (const person of [first, second]) {
-      const sessions = testInfo.outputPath(`cli-config-home-${person.username}`, 'blizzard', 'sessions.json');
+      const sessions = testInfo.outputPath(`cli-config-home-${person.username}`, 'winter', 'fleet', 'sessions.json');
       expect(fs.existsSync(sessions), sessions).toBe(true);
     }
   });

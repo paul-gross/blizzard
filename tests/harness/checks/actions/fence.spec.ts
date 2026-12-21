@@ -32,7 +32,7 @@ async function mintTestAnswer(request: APIRequestContext, url: string, tenantId:
 plain('only the actions profile resolves a fence environment, across every discovered profile', () => {
   const fenced = discoverProfiles().filter((folder) => Object.keys(profileEnv(folder.name)).length > 0);
   expect(fenced.map((folder) => folder.name)).toEqual(['actions']);
-  expect(profileEnv('actions')).toEqual({ BLIZZARD_TEST_ACTIONS: '1', BLIZZARD_CRASH_FENCE: '1' });
+  expect(profileEnv('actions')).toEqual({ WH_TEST_ACTIONS: '1', BLIZZARD_CRASH_FENCE: '1' });
 });
 
 plain('the actions profile is the default profile’s content', () => {

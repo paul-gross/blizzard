@@ -1,10 +1,20 @@
 {
   "components": {
     "parameters": {
+      "DeprecatedTenantHeader": {
+        "deprecated": true,
+        "description": "The deprecated spelling of X-Winter-Tenant, accepted until 0.9. Both naming different tenants is refused.",
+        "in": "header",
+        "name": "X-Blizzard-Tenant",
+        "required": false,
+        "schema": {
+          "type": "string"
+        }
+      },
       "TenantHeader": {
         "description": "The id of the tenant the request acts in. A caller with one membership may omit it; a runner or host token acts in its own tenant, and a header naming another is refused 400.",
         "in": "header",
-        "name": "X-Blizzard-Tenant",
+        "name": "X-Winter-Tenant",
         "required": false,
         "schema": {
           "type": "string"
@@ -19324,7 +19334,7 @@
         "type": "object"
       },
       "MeResponse": {
-        "description": "The resolved identity's wire view. ``role`` and ``permissions`` are those of the tenant\nthe request resolves \u2014 the one ``X-Blizzard-Tenant`` names among ``tenants``, else the\ncaller's only membership. When the request resolves no tenant ``role`` is null and ``permissions`` holds\nonly the hub-level permissions of a hub administrator.",
+        "description": "The resolved identity's wire view. ``role`` and ``permissions`` are those of the tenant\nthe request resolves \u2014 the one ``X-Winter-Tenant`` names among ``tenants``, else the\ncaller's only membership. When the request resolves no tenant ``role`` is null and ``permissions`` holds\nonly the hub-level permissions of a hub administrator.",
         "properties": {
           "assignable_roles": {
             "default": [],
@@ -19406,7 +19416,7 @@
         "type": "object"
       },
       "MeTenant": {
-        "description": "One tenant the caller holds a membership in: its id (the value an\n``X-Blizzard-Tenant`` header names), its name, the membership's role, and every\npermission the caller holds there.",
+        "description": "One tenant the caller holds a membership in: its id (the value an\n``X-Winter-Tenant`` header names), its name, the membership's role, and every\npermission the caller holds there.",
         "properties": {
           "name": {
             "title": "Name",
@@ -35499,6 +35509,23 @@
           },
           {
             "in": "header",
+            "name": "x-winter-door",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Winter-Door"
+            }
+          },
+          {
+            "deprecated": true,
+            "in": "header",
             "name": "x-blizzard-door",
             "required": false,
             "schema": {
@@ -35510,6 +35537,7 @@
                   "type": "null"
                 }
               ],
+              "deprecated": true,
               "title": "X-Blizzard-Door"
             }
           }
@@ -36038,6 +36066,23 @@
         "parameters": [
           {
             "in": "header",
+            "name": "x-winter-door",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Winter-Door"
+            }
+          },
+          {
+            "deprecated": true,
+            "in": "header",
             "name": "x-blizzard-door",
             "required": false,
             "schema": {
@@ -36049,6 +36094,7 @@
                   "type": "null"
                 }
               ],
+              "deprecated": true,
               "title": "X-Blizzard-Door"
             }
           }
@@ -41728,6 +41774,23 @@
           },
           {
             "in": "header",
+            "name": "x-winter-door",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Winter-Door"
+            }
+          },
+          {
+            "deprecated": true,
+            "in": "header",
             "name": "x-blizzard-door",
             "required": false,
             "schema": {
@@ -41739,6 +41802,7 @@
                   "type": "null"
                 }
               ],
+              "deprecated": true,
               "title": "X-Blizzard-Door"
             }
           }
@@ -41899,6 +41963,23 @@
           },
           {
             "in": "header",
+            "name": "x-winter-door",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Winter-Door"
+            }
+          },
+          {
+            "deprecated": true,
+            "in": "header",
             "name": "x-blizzard-door",
             "required": false,
             "schema": {
@@ -41910,6 +41991,7 @@
                   "type": "null"
                 }
               ],
+              "deprecated": true,
               "title": "X-Blizzard-Door"
             }
           }
@@ -42169,6 +42251,23 @@
           },
           {
             "in": "header",
+            "name": "x-winter-door",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Winter-Door"
+            }
+          },
+          {
+            "deprecated": true,
+            "in": "header",
             "name": "x-blizzard-door",
             "required": false,
             "schema": {
@@ -42180,6 +42279,7 @@
                   "type": "null"
                 }
               ],
+              "deprecated": true,
               "title": "X-Blizzard-Door"
             }
           }
@@ -46424,6 +46524,23 @@
         "parameters": [
           {
             "in": "header",
+            "name": "x-winter-door",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Winter-Door"
+            }
+          },
+          {
+            "deprecated": true,
+            "in": "header",
             "name": "x-blizzard-door",
             "required": false,
             "schema": {
@@ -46435,6 +46552,7 @@
                   "type": "null"
                 }
               ],
+              "deprecated": true,
               "title": "X-Blizzard-Door"
             }
           }
@@ -46682,6 +46800,23 @@
           },
           {
             "in": "header",
+            "name": "x-winter-door",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Winter-Door"
+            }
+          },
+          {
+            "deprecated": true,
+            "in": "header",
             "name": "x-blizzard-door",
             "required": false,
             "schema": {
@@ -46693,6 +46828,7 @@
                   "type": "null"
                 }
               ],
+              "deprecated": true,
               "title": "X-Blizzard-Door"
             }
           }
@@ -46991,6 +47127,23 @@
           },
           {
             "in": "header",
+            "name": "x-winter-door",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Winter-Door"
+            }
+          },
+          {
+            "deprecated": true,
+            "in": "header",
             "name": "x-blizzard-door",
             "required": false,
             "schema": {
@@ -47002,6 +47155,7 @@
                   "type": "null"
                 }
               ],
+              "deprecated": true,
               "title": "X-Blizzard-Door"
             }
           }
@@ -47145,6 +47299,23 @@
           },
           {
             "in": "header",
+            "name": "x-winter-door",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Winter-Door"
+            }
+          },
+          {
+            "deprecated": true,
+            "in": "header",
             "name": "x-blizzard-door",
             "required": false,
             "schema": {
@@ -47156,6 +47327,7 @@
                   "type": "null"
                 }
               ],
+              "deprecated": true,
               "title": "X-Blizzard-Door"
             }
           }
@@ -56187,6 +56359,23 @@
         "parameters": [
           {
             "in": "header",
+            "name": "x-winter-door",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Winter-Door"
+            }
+          },
+          {
+            "deprecated": true,
+            "in": "header",
             "name": "x-blizzard-door",
             "required": false,
             "schema": {
@@ -56198,6 +56387,7 @@
                   "type": "null"
                 }
               ],
+              "deprecated": true,
               "title": "X-Blizzard-Door"
             }
           }
@@ -56445,6 +56635,23 @@
           },
           {
             "in": "header",
+            "name": "x-winter-door",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Winter-Door"
+            }
+          },
+          {
+            "deprecated": true,
+            "in": "header",
             "name": "x-blizzard-door",
             "required": false,
             "schema": {
@@ -56456,6 +56663,7 @@
                   "type": "null"
                 }
               ],
+              "deprecated": true,
               "title": "X-Blizzard-Door"
             }
           }
@@ -56615,6 +56823,23 @@
           },
           {
             "in": "header",
+            "name": "x-winter-door",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Winter-Door"
+            }
+          },
+          {
+            "deprecated": true,
+            "in": "header",
             "name": "x-blizzard-door",
             "required": false,
             "schema": {
@@ -56626,6 +56851,7 @@
                   "type": "null"
                 }
               ],
+              "deprecated": true,
               "title": "X-Blizzard-Door"
             }
           }
@@ -56764,6 +56990,23 @@
           },
           {
             "in": "header",
+            "name": "x-winter-door",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Winter-Door"
+            }
+          },
+          {
+            "deprecated": true,
+            "in": "header",
             "name": "x-blizzard-door",
             "required": false,
             "schema": {
@@ -56775,6 +57018,7 @@
                   "type": "null"
                 }
               ],
+              "deprecated": true,
               "title": "X-Blizzard-Door"
             }
           }
@@ -60488,6 +60732,23 @@
         "parameters": [
           {
             "in": "header",
+            "name": "x-winter-door",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Winter-Door"
+            }
+          },
+          {
+            "deprecated": true,
+            "in": "header",
             "name": "x-blizzard-door",
             "required": false,
             "schema": {
@@ -60499,6 +60760,7 @@
                   "type": "null"
                 }
               ],
+              "deprecated": true,
               "title": "X-Blizzard-Door"
             }
           }
@@ -60743,6 +61005,23 @@
           },
           {
             "in": "header",
+            "name": "x-winter-door",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Winter-Door"
+            }
+          },
+          {
+            "deprecated": true,
+            "in": "header",
             "name": "x-blizzard-door",
             "required": false,
             "schema": {
@@ -60754,6 +61033,7 @@
                   "type": "null"
                 }
               ],
+              "deprecated": true,
               "title": "X-Blizzard-Door"
             }
           }
@@ -61006,6 +61286,23 @@
           },
           {
             "in": "header",
+            "name": "x-winter-door",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Winter-Door"
+            }
+          },
+          {
+            "deprecated": true,
+            "in": "header",
             "name": "x-blizzard-door",
             "required": false,
             "schema": {
@@ -61017,6 +61314,7 @@
                   "type": "null"
                 }
               ],
+              "deprecated": true,
               "title": "X-Blizzard-Door"
             }
           }
@@ -61281,6 +61579,23 @@
           },
           {
             "in": "header",
+            "name": "x-winter-door",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Winter-Door"
+            }
+          },
+          {
+            "deprecated": true,
+            "in": "header",
             "name": "x-blizzard-door",
             "required": false,
             "schema": {
@@ -61292,6 +61607,7 @@
                   "type": "null"
                 }
               ],
+              "deprecated": true,
               "title": "X-Blizzard-Door"
             }
           }
@@ -61461,6 +61777,23 @@
           },
           {
             "in": "header",
+            "name": "x-winter-door",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Winter-Door"
+            }
+          },
+          {
+            "deprecated": true,
+            "in": "header",
             "name": "x-blizzard-door",
             "required": false,
             "schema": {
@@ -61472,6 +61805,7 @@
                   "type": "null"
                 }
               ],
+              "deprecated": true,
               "title": "X-Blizzard-Door"
             }
           }
@@ -61626,6 +61960,23 @@
           },
           {
             "in": "header",
+            "name": "x-winter-door",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Winter-Door"
+            }
+          },
+          {
+            "deprecated": true,
+            "in": "header",
             "name": "x-blizzard-door",
             "required": false,
             "schema": {
@@ -61637,6 +61988,7 @@
                   "type": "null"
                 }
               ],
+              "deprecated": true,
               "title": "X-Blizzard-Door"
             }
           }
@@ -62427,6 +62779,23 @@
           },
           {
             "in": "header",
+            "name": "x-winter-door",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Winter-Door"
+            }
+          },
+          {
+            "deprecated": true,
+            "in": "header",
             "name": "x-blizzard-door",
             "required": false,
             "schema": {
@@ -62438,6 +62807,7 @@
                   "type": "null"
                 }
               ],
+              "deprecated": true,
               "title": "X-Blizzard-Door"
             }
           }
@@ -62575,6 +62945,23 @@
           },
           {
             "in": "header",
+            "name": "x-winter-door",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Winter-Door"
+            }
+          },
+          {
+            "deprecated": true,
+            "in": "header",
             "name": "x-blizzard-door",
             "required": false,
             "schema": {
@@ -62586,6 +62973,7 @@
                   "type": "null"
                 }
               ],
+              "deprecated": true,
               "title": "X-Blizzard-Door"
             }
           }
@@ -62848,6 +63236,23 @@
           },
           {
             "in": "header",
+            "name": "x-winter-door",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Winter-Door"
+            }
+          },
+          {
+            "deprecated": true,
+            "in": "header",
             "name": "x-blizzard-door",
             "required": false,
             "schema": {
@@ -62859,6 +63264,7 @@
                   "type": "null"
                 }
               ],
+              "deprecated": true,
               "title": "X-Blizzard-Door"
             }
           }
@@ -63025,6 +63431,23 @@
           },
           {
             "in": "header",
+            "name": "x-winter-door",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Winter-Door"
+            }
+          },
+          {
+            "deprecated": true,
+            "in": "header",
             "name": "x-blizzard-door",
             "required": false,
             "schema": {
@@ -63036,6 +63459,7 @@
                   "type": "null"
                 }
               ],
+              "deprecated": true,
               "title": "X-Blizzard-Door"
             }
           }
@@ -63302,6 +63726,23 @@
           },
           {
             "in": "header",
+            "name": "x-winter-door",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Winter-Door"
+            }
+          },
+          {
+            "deprecated": true,
+            "in": "header",
             "name": "x-blizzard-door",
             "required": false,
             "schema": {
@@ -63313,6 +63754,7 @@
                   "type": "null"
                 }
               ],
+              "deprecated": true,
               "title": "X-Blizzard-Door"
             }
           }
@@ -63494,6 +63936,23 @@
           },
           {
             "in": "header",
+            "name": "x-winter-door",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Winter-Door"
+            }
+          },
+          {
+            "deprecated": true,
+            "in": "header",
             "name": "x-blizzard-door",
             "required": false,
             "schema": {
@@ -63505,6 +63964,7 @@
                   "type": "null"
                 }
               ],
+              "deprecated": true,
               "title": "X-Blizzard-Door"
             }
           }
@@ -63671,6 +64131,23 @@
           },
           {
             "in": "header",
+            "name": "x-winter-door",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Winter-Door"
+            }
+          },
+          {
+            "deprecated": true,
+            "in": "header",
             "name": "x-blizzard-door",
             "required": false,
             "schema": {
@@ -63682,6 +64159,7 @@
                   "type": "null"
                 }
               ],
+              "deprecated": true,
               "title": "X-Blizzard-Door"
             }
           }
@@ -63857,6 +64335,23 @@
           },
           {
             "in": "header",
+            "name": "x-winter-door",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Winter-Door"
+            }
+          },
+          {
+            "deprecated": true,
+            "in": "header",
             "name": "x-blizzard-door",
             "required": false,
             "schema": {
@@ -63868,6 +64363,7 @@
                   "type": "null"
                 }
               ],
+              "deprecated": true,
               "title": "X-Blizzard-Door"
             }
           }
@@ -64108,6 +64604,23 @@
           },
           {
             "in": "header",
+            "name": "x-winter-door",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Winter-Door"
+            }
+          },
+          {
+            "deprecated": true,
+            "in": "header",
             "name": "x-blizzard-door",
             "required": false,
             "schema": {
@@ -64119,6 +64632,7 @@
                   "type": "null"
                 }
               ],
+              "deprecated": true,
               "title": "X-Blizzard-Door"
             }
           }
@@ -64614,6 +65128,23 @@
           },
           {
             "in": "header",
+            "name": "x-winter-door",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Winter-Door"
+            }
+          },
+          {
+            "deprecated": true,
+            "in": "header",
             "name": "x-blizzard-door",
             "required": false,
             "schema": {
@@ -64625,6 +65156,7 @@
                   "type": "null"
                 }
               ],
+              "deprecated": true,
               "title": "X-Blizzard-Door"
             }
           }
@@ -64890,6 +65422,23 @@
           },
           {
             "in": "header",
+            "name": "x-winter-door",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Winter-Door"
+            }
+          },
+          {
+            "deprecated": true,
+            "in": "header",
             "name": "x-blizzard-door",
             "required": false,
             "schema": {
@@ -64901,6 +65450,7 @@
                   "type": "null"
                 }
               ],
+              "deprecated": true,
               "title": "X-Blizzard-Door"
             }
           }
@@ -65073,6 +65623,23 @@
           },
           {
             "in": "header",
+            "name": "x-winter-door",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Winter-Door"
+            }
+          },
+          {
+            "deprecated": true,
+            "in": "header",
             "name": "x-blizzard-door",
             "required": false,
             "schema": {
@@ -65084,6 +65651,7 @@
                   "type": "null"
                 }
               ],
+              "deprecated": true,
               "title": "X-Blizzard-Door"
             }
           }
@@ -65244,6 +65812,23 @@
           },
           {
             "in": "header",
+            "name": "x-winter-door",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Winter-Door"
+            }
+          },
+          {
+            "deprecated": true,
+            "in": "header",
             "name": "x-blizzard-door",
             "required": false,
             "schema": {
@@ -65255,6 +65840,7 @@
                   "type": "null"
                 }
               ],
+              "deprecated": true,
               "title": "X-Blizzard-Door"
             }
           }
@@ -65631,6 +66217,23 @@
           },
           {
             "in": "header",
+            "name": "x-winter-door",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Winter-Door"
+            }
+          },
+          {
+            "deprecated": true,
+            "in": "header",
             "name": "x-blizzard-door",
             "required": false,
             "schema": {
@@ -65642,6 +66245,7 @@
                   "type": "null"
                 }
               ],
+              "deprecated": true,
               "title": "X-Blizzard-Door"
             }
           }
@@ -65792,6 +66396,23 @@
           },
           {
             "in": "header",
+            "name": "x-winter-door",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Winter-Door"
+            }
+          },
+          {
+            "deprecated": true,
+            "in": "header",
             "name": "x-blizzard-door",
             "required": false,
             "schema": {
@@ -65803,6 +66424,7 @@
                   "type": "null"
                 }
               ],
+              "deprecated": true,
               "title": "X-Blizzard-Door"
             }
           }
@@ -66868,6 +67490,23 @@
         "parameters": [
           {
             "in": "header",
+            "name": "x-winter-door",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Winter-Door"
+            }
+          },
+          {
+            "deprecated": true,
+            "in": "header",
             "name": "x-blizzard-door",
             "required": false,
             "schema": {
@@ -66879,6 +67518,7 @@
                   "type": "null"
                 }
               ],
+              "deprecated": true,
               "title": "X-Blizzard-Door"
             }
           }
@@ -67126,6 +67766,23 @@
           },
           {
             "in": "header",
+            "name": "x-winter-door",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Winter-Door"
+            }
+          },
+          {
+            "deprecated": true,
+            "in": "header",
             "name": "x-blizzard-door",
             "required": false,
             "schema": {
@@ -67137,6 +67794,7 @@
                   "type": "null"
                 }
               ],
+              "deprecated": true,
               "title": "X-Blizzard-Door"
             }
           }
@@ -67400,6 +68058,23 @@
           },
           {
             "in": "header",
+            "name": "x-winter-door",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Winter-Door"
+            }
+          },
+          {
+            "deprecated": true,
+            "in": "header",
             "name": "x-blizzard-door",
             "required": false,
             "schema": {
@@ -67411,6 +68086,7 @@
                   "type": "null"
                 }
               ],
+              "deprecated": true,
               "title": "X-Blizzard-Door"
             }
           }
@@ -67580,6 +68256,23 @@
           },
           {
             "in": "header",
+            "name": "x-winter-door",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Winter-Door"
+            }
+          },
+          {
+            "deprecated": true,
+            "in": "header",
             "name": "x-blizzard-door",
             "required": false,
             "schema": {
@@ -67591,6 +68284,7 @@
                   "type": "null"
                 }
               ],
+              "deprecated": true,
               "title": "X-Blizzard-Door"
             }
           }
@@ -67745,6 +68439,23 @@
           },
           {
             "in": "header",
+            "name": "x-winter-door",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Winter-Door"
+            }
+          },
+          {
+            "deprecated": true,
+            "in": "header",
             "name": "x-blizzard-door",
             "required": false,
             "schema": {
@@ -67756,6 +68467,7 @@
                   "type": "null"
                 }
               ],
+              "deprecated": true,
               "title": "X-Blizzard-Door"
             }
           }
@@ -67919,6 +68631,23 @@
           },
           {
             "in": "header",
+            "name": "x-winter-door",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Winter-Door"
+            }
+          },
+          {
+            "deprecated": true,
+            "in": "header",
             "name": "x-blizzard-door",
             "required": false,
             "schema": {
@@ -67930,6 +68659,7 @@
                   "type": "null"
                 }
               ],
+              "deprecated": true,
               "title": "X-Blizzard-Door"
             }
           }
@@ -68073,6 +68803,23 @@
           },
           {
             "in": "header",
+            "name": "x-winter-door",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Winter-Door"
+            }
+          },
+          {
+            "deprecated": true,
+            "in": "header",
             "name": "x-blizzard-door",
             "required": false,
             "schema": {
@@ -68084,6 +68831,7 @@
                   "type": "null"
                 }
               ],
+              "deprecated": true,
               "title": "X-Blizzard-Door"
             }
           }
@@ -68310,6 +69058,23 @@
         "parameters": [
           {
             "in": "header",
+            "name": "x-winter-door",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Winter-Door"
+            }
+          },
+          {
+            "deprecated": true,
+            "in": "header",
             "name": "x-blizzard-door",
             "required": false,
             "schema": {
@@ -68321,6 +69086,7 @@
                   "type": "null"
                 }
               ],
+              "deprecated": true,
               "title": "X-Blizzard-Door"
             }
           }
@@ -68905,6 +69671,23 @@
           },
           {
             "in": "header",
+            "name": "x-winter-door",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Winter-Door"
+            }
+          },
+          {
+            "deprecated": true,
+            "in": "header",
             "name": "x-blizzard-door",
             "required": false,
             "schema": {
@@ -68916,6 +69699,7 @@
                   "type": "null"
                 }
               ],
+              "deprecated": true,
               "title": "X-Blizzard-Door"
             }
           }
@@ -69183,6 +69967,23 @@
           },
           {
             "in": "header",
+            "name": "x-winter-door",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Winter-Door"
+            }
+          },
+          {
+            "deprecated": true,
+            "in": "header",
             "name": "x-blizzard-door",
             "required": false,
             "schema": {
@@ -69194,6 +69995,7 @@
                   "type": "null"
                 }
               ],
+              "deprecated": true,
               "title": "X-Blizzard-Door"
             }
           }
@@ -69342,6 +70144,23 @@
           },
           {
             "in": "header",
+            "name": "x-winter-door",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Winter-Door"
+            }
+          },
+          {
+            "deprecated": true,
+            "in": "header",
             "name": "x-blizzard-door",
             "required": false,
             "schema": {
@@ -69353,6 +70172,7 @@
                   "type": "null"
                 }
               ],
+              "deprecated": true,
               "title": "X-Blizzard-Door"
             }
           }
@@ -69763,6 +70583,23 @@
           },
           {
             "in": "header",
+            "name": "x-winter-door",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Winter-Door"
+            }
+          },
+          {
+            "deprecated": true,
+            "in": "header",
             "name": "x-blizzard-door",
             "required": false,
             "schema": {
@@ -69774,6 +70611,7 @@
                   "type": "null"
                 }
               ],
+              "deprecated": true,
               "title": "X-Blizzard-Door"
             }
           }
@@ -69927,6 +70765,23 @@
           },
           {
             "in": "header",
+            "name": "x-winter-door",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Winter-Door"
+            }
+          },
+          {
+            "deprecated": true,
+            "in": "header",
             "name": "x-blizzard-door",
             "required": false,
             "schema": {
@@ -69938,6 +70793,7 @@
                   "type": "null"
                 }
               ],
+              "deprecated": true,
               "title": "X-Blizzard-Door"
             }
           }
@@ -71698,6 +72554,23 @@
         "parameters": [
           {
             "in": "header",
+            "name": "x-winter-door",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Winter-Door"
+            }
+          },
+          {
+            "deprecated": true,
+            "in": "header",
             "name": "x-blizzard-door",
             "required": false,
             "schema": {
@@ -71709,6 +72582,7 @@
                   "type": "null"
                 }
               ],
+              "deprecated": true,
               "title": "X-Blizzard-Door"
             }
           }
@@ -71960,6 +72834,23 @@
           },
           {
             "in": "header",
+            "name": "x-winter-door",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Winter-Door"
+            }
+          },
+          {
+            "deprecated": true,
+            "in": "header",
             "name": "x-blizzard-door",
             "required": false,
             "schema": {
@@ -71971,6 +72862,7 @@
                   "type": "null"
                 }
               ],
+              "deprecated": true,
               "title": "X-Blizzard-Door"
             }
           }
@@ -72135,6 +73027,23 @@
           },
           {
             "in": "header",
+            "name": "x-winter-door",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Winter-Door"
+            }
+          },
+          {
+            "deprecated": true,
+            "in": "header",
             "name": "x-blizzard-door",
             "required": false,
             "schema": {
@@ -72146,6 +73055,7 @@
                   "type": "null"
                 }
               ],
+              "deprecated": true,
               "title": "X-Blizzard-Door"
             }
           }
@@ -72300,6 +73210,23 @@
           },
           {
             "in": "header",
+            "name": "x-winter-door",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Winter-Door"
+            }
+          },
+          {
+            "deprecated": true,
+            "in": "header",
             "name": "x-blizzard-door",
             "required": false,
             "schema": {
@@ -72311,6 +73238,7 @@
                   "type": "null"
                 }
               ],
+              "deprecated": true,
               "title": "X-Blizzard-Door"
             }
           }
@@ -72645,6 +73573,23 @@
         "parameters": [
           {
             "in": "header",
+            "name": "x-winter-door",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Winter-Door"
+            }
+          },
+          {
+            "deprecated": true,
+            "in": "header",
             "name": "x-blizzard-door",
             "required": false,
             "schema": {
@@ -72656,6 +73601,7 @@
                   "type": "null"
                 }
               ],
+              "deprecated": true,
               "title": "X-Blizzard-Door"
             }
           }
@@ -72898,6 +73844,23 @@
           },
           {
             "in": "header",
+            "name": "x-winter-door",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Winter-Door"
+            }
+          },
+          {
+            "deprecated": true,
+            "in": "header",
             "name": "x-blizzard-door",
             "required": false,
             "schema": {
@@ -72909,6 +73872,7 @@
                   "type": "null"
                 }
               ],
+              "deprecated": true,
               "title": "X-Blizzard-Door"
             }
           }
@@ -73029,6 +73993,23 @@
           },
           {
             "in": "header",
+            "name": "x-winter-door",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Winter-Door"
+            }
+          },
+          {
+            "deprecated": true,
+            "in": "header",
             "name": "x-blizzard-door",
             "required": false,
             "schema": {
@@ -73040,6 +74021,7 @@
                   "type": "null"
                 }
               ],
+              "deprecated": true,
               "title": "X-Blizzard-Door"
             }
           }
@@ -73183,6 +74165,23 @@
           },
           {
             "in": "header",
+            "name": "x-winter-door",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Winter-Door"
+            }
+          },
+          {
+            "deprecated": true,
+            "in": "header",
             "name": "x-blizzard-door",
             "required": false,
             "schema": {
@@ -73194,6 +74193,7 @@
                   "type": "null"
                 }
               ],
+              "deprecated": true,
               "title": "X-Blizzard-Door"
             }
           }
@@ -73418,6 +74418,23 @@
           },
           {
             "in": "header",
+            "name": "x-winter-door",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Winter-Door"
+            }
+          },
+          {
+            "deprecated": true,
+            "in": "header",
             "name": "x-blizzard-door",
             "required": false,
             "schema": {
@@ -73429,6 +74446,7 @@
                   "type": "null"
                 }
               ],
+              "deprecated": true,
               "title": "X-Blizzard-Door"
             }
           }
@@ -74103,6 +75121,23 @@
         "parameters": [
           {
             "in": "header",
+            "name": "x-winter-door",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Winter-Door"
+            }
+          },
+          {
+            "deprecated": true,
+            "in": "header",
             "name": "x-blizzard-door",
             "required": false,
             "schema": {
@@ -74114,6 +75149,7 @@
                   "type": "null"
                 }
               ],
+              "deprecated": true,
               "title": "X-Blizzard-Door"
             }
           }
@@ -74228,6 +75264,23 @@
         "parameters": [
           {
             "in": "header",
+            "name": "x-winter-door",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Winter-Door"
+            }
+          },
+          {
+            "deprecated": true,
+            "in": "header",
             "name": "x-blizzard-door",
             "required": false,
             "schema": {
@@ -74239,6 +75292,7 @@
                   "type": "null"
                 }
               ],
+              "deprecated": true,
               "title": "X-Blizzard-Door"
             }
           }
@@ -74353,6 +75407,23 @@
         "parameters": [
           {
             "in": "header",
+            "name": "x-winter-door",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Winter-Door"
+            }
+          },
+          {
+            "deprecated": true,
+            "in": "header",
             "name": "x-blizzard-door",
             "required": false,
             "schema": {
@@ -74364,6 +75435,7 @@
                   "type": "null"
                 }
               ],
+              "deprecated": true,
               "title": "X-Blizzard-Door"
             }
           }
@@ -74601,6 +75673,23 @@
           },
           {
             "in": "header",
+            "name": "x-winter-door",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Winter-Door"
+            }
+          },
+          {
+            "deprecated": true,
+            "in": "header",
             "name": "x-blizzard-door",
             "required": false,
             "schema": {
@@ -74612,6 +75701,7 @@
                   "type": "null"
                 }
               ],
+              "deprecated": true,
               "title": "X-Blizzard-Door"
             }
           }
@@ -74765,6 +75855,23 @@
           },
           {
             "in": "header",
+            "name": "x-winter-door",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Winter-Door"
+            }
+          },
+          {
+            "deprecated": true,
+            "in": "header",
             "name": "x-blizzard-door",
             "required": false,
             "schema": {
@@ -74776,6 +75883,7 @@
                   "type": "null"
                 }
               ],
+              "deprecated": true,
               "title": "X-Blizzard-Door"
             }
           }
@@ -75017,6 +76125,23 @@
           },
           {
             "in": "header",
+            "name": "x-winter-door",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Winter-Door"
+            }
+          },
+          {
+            "deprecated": true,
+            "in": "header",
             "name": "x-blizzard-door",
             "required": false,
             "schema": {
@@ -75028,6 +76153,7 @@
                   "type": "null"
                 }
               ],
+              "deprecated": true,
               "title": "X-Blizzard-Door"
             }
           }
@@ -75600,6 +76726,23 @@
         "parameters": [
           {
             "in": "header",
+            "name": "x-winter-door",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Winter-Door"
+            }
+          },
+          {
+            "deprecated": true,
+            "in": "header",
             "name": "x-blizzard-door",
             "required": false,
             "schema": {
@@ -75611,6 +76754,7 @@
                   "type": "null"
                 }
               ],
+              "deprecated": true,
               "title": "X-Blizzard-Door"
             }
           }
@@ -75858,6 +77002,23 @@
           },
           {
             "in": "header",
+            "name": "x-winter-door",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Winter-Door"
+            }
+          },
+          {
+            "deprecated": true,
+            "in": "header",
             "name": "x-blizzard-door",
             "required": false,
             "schema": {
@@ -75869,6 +77030,7 @@
                   "type": "null"
                 }
               ],
+              "deprecated": true,
               "title": "X-Blizzard-Door"
             }
           }
@@ -76028,6 +77190,23 @@
           },
           {
             "in": "header",
+            "name": "x-winter-door",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Winter-Door"
+            }
+          },
+          {
+            "deprecated": true,
+            "in": "header",
             "name": "x-blizzard-door",
             "required": false,
             "schema": {
@@ -76039,6 +77218,7 @@
                   "type": "null"
                 }
               ],
+              "deprecated": true,
               "title": "X-Blizzard-Door"
             }
           }
@@ -76867,6 +78047,23 @@
           },
           {
             "in": "header",
+            "name": "x-winter-door",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Winter-Door"
+            }
+          },
+          {
+            "deprecated": true,
+            "in": "header",
             "name": "x-blizzard-door",
             "required": false,
             "schema": {
@@ -76878,6 +78075,7 @@
                   "type": "null"
                 }
               ],
+              "deprecated": true,
               "title": "X-Blizzard-Door"
             }
           }

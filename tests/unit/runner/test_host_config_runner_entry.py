@@ -30,7 +30,7 @@ def test_a_scaffold_names_the_default_runner_and_serves_default(tmp_path: Path) 
 
 def test_a_scaffold_naming_projects_serves_those_instead(tmp_path: Path) -> None:
     scaffold = HostConfig.scaffold(tmp_path, projects=("blizzard", "blizzard-context"))
-    (tmp_path / "blizzard-host.toml").write_text(scaffold.to_toml())
+    (tmp_path / "winter-host.toml").write_text(scaffold.to_toml())
     runner = load_host_config(tmp_path).runner_config()
     assert runner.projects == ("blizzard", "blizzard-context")
     assert runner.bindings == (
@@ -53,7 +53,7 @@ def test_a_name_with_toml_metacharacters_round_trips(tmp_path: Path) -> None:
     scaffold = HostConfig.scaffold(tmp_path)
     (entry,) = scaffold.runners
     renamed = replace(scaffold, runners=(replace(entry, name='r "q" \\ n'),))
-    (tmp_path / "blizzard-host.toml").write_text(renamed.to_toml())
+    (tmp_path / "winter-host.toml").write_text(renamed.to_toml())
     assert load_host_config(tmp_path).sole_runner().name == 'r "q" \\ n'
 
 
@@ -93,7 +93,7 @@ def test_bindings_survive_a_round_trip(tmp_path: Path) -> None:
     projects = '[{ project = "a", workspace = "workspace-local" }, { project = "b", workspace = "workspace-local" }]'
     write_minimal_host(tmp_path, projects=projects, agents=4)
     loaded = load_host_config(tmp_path)
-    (tmp_path / "blizzard-host.toml").write_text(loaded.to_toml())
+    (tmp_path / "winter-host.toml").write_text(loaded.to_toml())
     reloaded = load_host_config(tmp_path)
     assert [(b.project, b.workspace) for b in reloaded.sole_runner().bindings] == [
         ("a", "workspace-local"),
@@ -106,10 +106,10 @@ def test_bindings_survive_a_round_trip(tmp_path: Path) -> None:
 
 def _agents_host(tmp_path: Path, body: str) -> HostConfig:
     write_minimal_host(tmp_path, runner_name="r-claude")
-    text = (tmp_path / "blizzard-host.toml").read_text()
+    text = (tmp_path / "winter-host.toml").read_text()
     start = text.index("[[runner]]")
     head = text[:start]
-    (tmp_path / "blizzard-host.toml").write_text(head + '[[runner]]\nid = "rn_x"\nname = "r-claude"\n' + body)
+    (tmp_path / "winter-host.toml").write_text(head + '[[runner]]\nid = "rn_x"\nname = "r-claude"\n' + body)
     return load_host_config(tmp_path)
 
 

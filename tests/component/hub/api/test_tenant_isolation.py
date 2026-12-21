@@ -942,7 +942,7 @@ def test_a_route_token_acts_in_its_chunks_tenant_and_nowhere_else(two: Two) -> N
     named_elsewhere = first.client.post(
         "/api/fleet/events",
         json={"runner_id": first.runner(), "facts": fact},
-        headers={"X-Blizzard-Tenant": second.harness.tenant},
+        headers={"X-Winter-Tenant": second.harness.tenant},
     )
     own = first.client.post("/api/fleet/events", json={"runner_id": first.runner(), "facts": fact})
 

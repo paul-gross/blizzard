@@ -132,7 +132,7 @@ where context actually grows; the warn lane samples a running lease's session co
 measurement is the conversation's size — the newest turn's prompt size, what a resume would repay — not accumulated
 tokens.
 
-The warn lane is the `[runner.context]` table of the runner's `[[runner]]` in `blizzard-host.toml` — `warn_tokens` and
+The warn lane is the `[runner.context]` table of the runner's `[[runner]]` in `winter-host.toml` — `warn_tokens` and
 `sample_interval_seconds`; absent `warn_tokens` the lane is off entirely and no transcript is read,
 `sample_interval_seconds` alone being inert.
 

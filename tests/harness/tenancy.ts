@@ -11,7 +11,8 @@ import { type CallRecorder, recorderFor } from './client/latency';
 import { hostHub, initHub } from './daemons/hub';
 import { configuredFormat, type EgressReader, egressReader } from './egress';
 import { isAlive, killLive, type LiveDaemon, stopDaemon, stopLive } from './daemons/process';
-import { readContract, runDir } from './env';
+import { writableHubConfigFile } from './config-file';
+import { pinnedNames, runDir } from './env';
 import { type HubCoordinates, readProjectHubs, startStack } from './hubs';
 import { hubLog, scanLog } from './logs';
 import { profileProject } from './projects';
@@ -48,7 +49,7 @@ const HUB_CONFIG_PLACEHOLDERS = ['idp', 'forge', 'egress'];
  * misspelled `hubConfig` key and a `hubEnv` name the environment contract or a profile sets are refused everywhere. Throws before
  * any hub starts.
  */
-export function requireHubOptions(served: Level, hubConfig: TomlTable, hubEnv: Record<string, string>, contractSet: string[] = Object.keys(readContract().set), ownedByProfile: string[] = profileEnvNames()): void {
+export function requireHubOptions(served: Level, hubConfig: TomlTable, hubEnv: Record<string, string>, contractSet: string[] = pinnedNames(), ownedByProfile: string[] = profileEnvNames()): void {
   const named = [...(Object.keys(hubConfig).length > 0 ? ['hubConfig'] : []), ...(Object.keys(hubEnv).length > 0 ? ['hubEnv'] : [])];
   if (named.length > 0 && served !== 'fresh-hub') {
     throw new Error(`${named.join(' and ')} reach a hub of the test's own, and this test is served "${served}". Declare isolation "fresh-hub".`);
@@ -172,7 +173,7 @@ export interface WorkerFixtures {
 
 export interface TestFixtures {
   isolation: Level | undefined;
-  /** TOML for the fresh hub's `blizzard-hub.toml`, in parsed-profile shape (integers as `bigint`); `fresh-hub` only. */
+  /** TOML for the fresh hub's `winter-hub.toml` (or legacy `blizzard-hub.toml`), in parsed-profile shape (integers as `bigint`); `fresh-hub` only. */
   hubConfig: TomlTable;
   /** Environment for the fresh hub's process; `fresh-hub` only. */
   hubEnv: Record<string, string>;
@@ -197,7 +198,7 @@ function applyOverlay(dir: string, coordinates: HubCoordinates, overlay: TomlTab
   const problems = checkProfile(overlay, { placeholders: [...HUB_CONFIG_PLACEHOLDERS] }).map((problem) => `overlay ${problem}`);
   if (problems.length > 0) throw new Error(`the hub overlay is unsound:\n${problems.join('\n')}`);
   const expanded = expandProfile(overlay, { idp: coordinates.idpUrl, forge: coordinates.forgeUrl, egress: coordinates.egressPath });
-  const configPath = path.join(dir, 'hub', 'blizzard-hub.toml');
+  const configPath = writableHubConfigFile(path.join(dir, 'hub'));
   const merged = mergeProfile(parse(fs.readFileSync(configPath, 'utf8')) as TomlTable, expanded);
   if (controlled) requireSteppedHub(merged, 'the hub overlay');
   const directory = (merged.egress as TomlTable | undefined)?.directory;

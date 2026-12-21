@@ -300,7 +300,7 @@ def run(home: str, server: HTTPServer) -> None:
         runner.isolated_filesystem(temp_dir=home),
         UnixStreamServer("host.sock", Peer) as uds,
     ):
-        Path("blizzard-host.toml").write_text(CONFIG.replace("http://hub.invalid", base))
+        Path("winter-host.toml").write_text(CONFIG.replace("http://hub.invalid", base))
         Path("data").mkdir()
         Path("data/host.db").touch()
         Path("input.yaml").write_text("{}\n")

@@ -12,23 +12,16 @@ import click
 from winter_fleet.cli.collaborators import CliCollaborators, Client, ClientFactory, HTTPError, HTTPStatusError, Response
 from winter_fleet.cli.operator_trace import ITraceHeaders, exit_code_of
 from winter_fleet.cli.refusal import refusal_of
+from winter_fleet.foundation import worker_identity as identity
 from winter_fleet.foundation.roles import dto
 from winter_fleet.foundation.trace_ids import DerivedContext, parse_traceparent
 
 if TYPE_CHECKING:
     from winter_fleet.foundation.cli_spans import CliSpan
 
-# A worker's identity comes from its spawn environment, never a flag; a missing token draws ``403``.
-ENV_LEASE_ID = "BLIZZARD_LEASE_ID"
-ENV_RUNNER_URL = "BLIZZARD_RUNNER_URL"
-ENV_LEASE_TOKEN = "BLIZZARD_LEASE_TOKEN"
-LEASE_TOKEN_HEADER = "X-Blizzard-Lease-Token"
-
-ENV_ELICITATION = "BLIZZARD_ELICITATION"
-
-# `TRACEPARENT`, OpenTelemetry's own carrier name, is never read.
-ENV_TRACEPARENT = "BLIZZARD_TRACEPARENT"
-ENV_CHUNK_ID = "BLIZZARD_CHUNK_ID"
+# A worker's identity comes from its spawn environment, never a flag, under either spelling of each name; a missing
+# token draws ``403``. `TRACEPARENT`, OpenTelemetry's own carrier name, is never read.
+LEASE_TOKEN_HEADER = identity.LEASE_TOKEN_HEADER.current
 TRACEPARENT_HEADER = "traceparent"
 _SAMPLED_FLAG = 0x01
 _SESSION_META_KEY = "winter_fleet.runner.worker_session"
@@ -90,9 +83,14 @@ class WorkerSession:
 
     def _traced_parent(self) -> DerivedContext | None:
         """The step's context, only when tracing is on: a parseable, sampled
-        ``BLIZZARD_TRACEPARENT`` and a runner to send to. Anything else runs untraced."""
-        raw = self._environ.get(ENV_TRACEPARENT)
-        if not raw or not self._environ.get(ENV_RUNNER_URL):
+        identity trace parent and a runner to send to. Anything else — a conflicting pair included, which the call
+        itself refuses — runs untraced."""
+        try:
+            raw = identity.read_identity(self._environ, identity.TRACEPARENT)
+            runner_url = identity.read_identity(self._environ, identity.WORKER_URL)
+        except identity.ConflictingIdentity:
+            return None
+        if not raw or not runner_url:
             return None
         parent = parse_traceparent(raw)
         if parent is None or not parent.trace_flags & _SAMPLED_FLAG:
@@ -125,11 +123,18 @@ class WorkerSession:
             self._span = cli_spans.CliSpan.open(
                 self._parent,
                 self._command(ctx.command_path if ctx else self._group_path),
-                chunk_id=self._environ.get(ENV_CHUNK_ID, ""),
-                lease_id=self._environ.get(ENV_LEASE_ID, ""),
+                chunk_id=self.identity(identity.CHUNK_ID) or "",
+                lease_id=self.identity(identity.LEASE_ID) or "",
                 clock=self._collaborators.clock,
             )
         return self._span.traceparent
+
+    def identity(self, name: identity.IdentityName) -> str | None:
+        """``name``'s value under either spelling; a pair that disagrees ends the command before any request."""
+        try:
+            return identity.read_identity(self._environ, name)
+        except identity.ConflictingIdentity as exc:
+            raise click.ClickException(str(exc)) from exc
 
     def _command(self, command_path: str) -> str:
         """The command's names below the program, always rooted at ``runner`` — never a value."""
@@ -149,10 +154,10 @@ class WorkerSession:
             from winter_fleet.foundation.otlp_destination import TRACES_PATH
 
             span.finish(exit_code)
-            token = self._environ.get(ENV_LEASE_TOKEN)
+            token = self.identity(identity.LEASE_TOKEN)
             released = cli_spans.send(
                 client,
-                f"{self._environ.get(ENV_RUNNER_URL, '').rstrip('/')}{TRACES_PATH}",
+                f"{(self.identity(identity.WORKER_URL) or '').rstrip('/')}{TRACES_PATH}",
                 span,
                 headers={LEASE_TOKEN_HEADER: token} if token else {},
                 cap=cli_spans.worker_send_cap(self._environ),
@@ -197,13 +202,17 @@ class WorkerCall:
         trace_headers: ITraceHeaders | None = None,
     ) -> WorkerCall | None:
         """Bind an operation's policy to the group-owned session."""
-        environ = session.environ
-        if policy.skip_elicitation and environ.get(ENV_ELICITATION):
+        try:
+            identity.check_identity(session.environ)
+        except identity.ConflictingIdentity as exc:
+            raise click.ClickException(f"{policy.verb}: {exc}") from exc
+        if policy.skip_elicitation and session.identity(identity.ELICITATION):
             return None
-        runner_url = environ.get(ENV_RUNNER_URL)
-        lease_id = environ.get(ENV_LEASE_ID)
+        runner_url = session.identity(identity.WORKER_URL)
+        lease_id = session.identity(identity.LEASE_ID)
         if not runner_url or (policy.lease and not lease_id):
-            wanted = f"{ENV_LEASE_ID}/{ENV_RUNNER_URL}" if policy.lease else ENV_RUNNER_URL
+            lease, url = identity.LEASE_ID.current, identity.WORKER_URL.current
+            wanted = f"{lease}/{url}" if policy.lease else url
             message = f"{policy.verb}: no {wanted} in the environment"
             if policy.soft:
                 click.echo(f"{message}; skipping", err=True)
@@ -213,7 +222,7 @@ class WorkerCall:
             policy.verb,
             runner_url,
             lease_id or "",
-            environ.get(ENV_LEASE_TOKEN),
+            session.identity(identity.LEASE_TOKEN),
             session,
             session.open_span() if policy.traced else None,
             client_factory,

@@ -1,10 +1,10 @@
 """The host's key — the generations its runners' hub tokens are sealed under.
 
-The key is a process setting (``bzh:config-read-on-use`` Scope): ``BZ_HOST_SECRET_KEY``, when set, is the only
-source, with ``BZ_HOST_SECRET_KEY_PREVIOUS`` readable beside it for a rotation; otherwise the host directory's
-``data/secret-keys/`` holds the generations. A verb that seals mints the directory's first generation; a read-only
-verb never does. A verb sealing on a stopped host resolves the key as its service would, so it refuses an environment
-the host's rows show is not the service's."""
+The key is a process setting (``bzh:config-read-on-use`` Scope): ``WR_HOST_SECRET_KEY`` (or its deprecated
+``BZ_HOST_SECRET_KEY``), when set, is the only source, with ``WR_HOST_SECRET_KEY_PREVIOUS`` readable beside it for a
+rotation; otherwise the host directory's ``data/secret-keys/`` holds the generations. A verb that seals mints the
+directory's first generation; a read-only verb never does. A verb sealing on a stopped host resolves the key as its
+service would, so it refuses an environment the host's rows show is not the service's."""
 
 from __future__ import annotations
 
@@ -14,20 +14,43 @@ from collections.abc import Callable, Mapping
 from winter_fleet.foundation.secrets.factories import key_exists, key_provider, secret_cipher
 from winter_fleet.foundation.secrets.key_variables import KeyVariables
 from winter_fleet.foundation.secrets.sealing import IRotatableKeyProvider, ISecretCipher
+from winter_fleet.foundation.setting_names import (
+    RUNNER_HOST_SECRET_KEY,
+    RUNNER_HOST_SECRET_KEY_PREVIOUS,
+    SettingConflict,
+    resolved,
+)
 from winter_fleet.runner.config_table import ConfigError
 from winter_fleet.runner.host_layout import HostLayout
 from winter_fleet.runner.hub.sealed_tokens import IHostTokenKeys, IReadHubTokenRepository
 
-ENV_HOST_SECRET_KEY = "BZ_HOST_SECRET_KEY"
-ENV_HOST_SECRET_KEY_PREVIOUS = "BZ_HOST_SECRET_KEY_PREVIOUS"
+ENV_HOST_SECRET_KEY = RUNNER_HOST_SECRET_KEY.name
+ENV_HOST_SECRET_KEY_PREVIOUS = RUNNER_HOST_SECRET_KEY_PREVIOUS.name
 HOST_KEY_VARIABLES = KeyVariables(current=ENV_HOST_SECRET_KEY, previous=ENV_HOST_SECRET_KEY_PREVIOUS)
 
 
+def key_environ(environ: Mapping[str, str]) -> dict[str, str]:
+    """``environ`` with the host key under its Winter names, whichever name supplied it."""
+    try:
+        return resolved((RUNNER_HOST_SECRET_KEY, RUNNER_HOST_SECRET_KEY_PREVIOUS), environ)
+    except SettingConflict as exc:
+        raise ConfigError(str(exc)) from exc
+
+
+def _variables(environ: Mapping[str, str]) -> KeyVariables:
+    """The key variables under the names that supply them, so a refusal names the variable actually set."""
+    return KeyVariables(
+        current=RUNNER_HOST_SECRET_KEY.source(environ) or ENV_HOST_SECRET_KEY,
+        previous=RUNNER_HOST_SECRET_KEY_PREVIOUS.source(environ) or ENV_HOST_SECRET_KEY_PREVIOUS,
+    )
+
+
 def host_key_provider(environ: Mapping[str, str], layout: HostLayout, *, mint: bool) -> IRotatableKeyProvider | None:
-    """The env source when ``BZ_HOST_SECRET_KEY`` is set, else the directory source. With ``mint``, the directory's
+    """The env source when ``WR_HOST_SECRET_KEY`` is set, else the directory source. With ``mint``, the directory's
     first generation is minted when none exists; without it, ``None`` answers a host that holds no key yet. A
     malformed variable raises :class:`ConfigError`."""
-    if not mint and not key_exists(environ, keys_dir=layout.secret_keys_dir, variables=HOST_KEY_VARIABLES):
+    key_environ(environ)
+    if not mint and not key_exists(environ, keys_dir=layout.secret_keys_dir, variables=_variables(environ)):
         return None
     return _provider(environ, layout)
 
@@ -36,9 +59,10 @@ def sealing_key_provider(
     environ: Mapping[str, str], layout: HostLayout, *, sealed_under: frozenset[str]
 ) -> IRotatableKeyProvider:
     """The key a verb seals under, resolved as :func:`host_key_provider` with ``mint`` resolves it. Raises
-    :class:`ConfigError` when ``BZ_HOST_SECRET_KEY`` is set but a generation in ``sealed_under`` — those the host's
+    :class:`ConfigError` when ``WR_HOST_SECRET_KEY`` is set but a generation in ``sealed_under`` — those the host's
     rows are sealed under — is in its ``data/secret-keys/`` instead: the variable is then not the host's key."""
     keys = _provider(environ, layout)
+    environ = key_environ(environ)
     stranded = sealed_under - keys.available_ids()
     if (
         stranded
@@ -127,10 +151,12 @@ def host_token_keys(
 
 def key_source(environ: Mapping[str, str], layout: HostLayout) -> str:
     """Where the host's key resolves from, in words."""
+    environ = key_environ(environ)
     return f"${ENV_HOST_SECRET_KEY}" if environ.get(ENV_HOST_SECRET_KEY) else str(layout.secret_keys_dir)
 
 
 def _provider(environ: Mapping[str, str], layout: HostLayout) -> IRotatableKeyProvider:
+    key_environ(environ)
     return key_provider(
-        environ, keys_dir=layout.secret_keys_dir, variables=HOST_KEY_VARIABLES, config_error=ConfigError
+        environ, keys_dir=layout.secret_keys_dir, variables=_variables(environ), config_error=ConfigError
     )

@@ -32,7 +32,7 @@ _LEASE = Lease(
 
 
 def _request(token: str | None) -> Request:
-    headers = [] if token is None else [(b"x-blizzard-lease-token", token.encode())]
+    headers = [] if token is None else [(b"x-winter-lease-token", token.encode())]
     return Request({"type": "http", "headers": headers})
 
 

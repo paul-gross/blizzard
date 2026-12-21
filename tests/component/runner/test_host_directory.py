@@ -142,7 +142,7 @@ def test_a_store_left_with_no_config_beside_it_is_refused_naming_graduation_unle
 
     allowed = init_runner().invoke(blizzard, ["runner", "init", str(root), "--allow-readd"])
     assert allowed.exit_code == 0, allowed.output
-    assert (root / "blizzard-host.toml").is_file()
+    assert (root / "winter-host.toml").is_file()
     assert [p.name for p in (root / "data").iterdir() if p.name.startswith("runner.db.")] != []
     assert (root / "data" / "host.db").is_file() and not (root / "data" / "runner.db").exists()
 

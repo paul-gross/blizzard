@@ -182,7 +182,7 @@ def test_cli_host_settings_round_trip_through_the_real_host_routes(
         }
         refused = invoke("set", "port", "9")
         assert refused.exit_code != 0
-        assert "blizzard-host.toml" in refused.output
+        assert "winter-host.toml" in refused.output
         invalid = invoke("set", "tick_seconds", "0")
         assert invalid.exit_code != 0
         assert "tick_seconds" in invalid.output

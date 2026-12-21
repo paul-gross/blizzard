@@ -209,14 +209,14 @@ def test_finishing_the_span_records_the_exit_code(monkeypatch: pytest.MonkeyPatc
 def test_a_hook_missing_either_half_of_its_identity_skips_and_says_so(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], present: dict[str, str]
 ) -> None:
-    for key in ("BLIZZARD_LEASE_ID", "BLIZZARD_RUNNER_URL"):
+    for key in ("BLIZZARD_LEASE_ID", "BLIZZARD_RUNNER_URL", "WR_LEASE_ID", "WR_WORKER_URL"):
         monkeypatch.delenv(key, raising=False)
     for key, value in present.items():
         monkeypatch.setenv(key, value)
 
     with _runner_context() as ctx:
         assert WorkerCall.select(WorkerSession.from_context(ctx), WorkerPolicy("heartbeat", soft=True)) is None
-    assert "heartbeat: no BLIZZARD_LEASE_ID/BLIZZARD_RUNNER_URL in the environment; skipping" in capsys.readouterr().err
+    assert "heartbeat: no WR_LEASE_ID/WR_WORKER_URL in the environment; skipping" in capsys.readouterr().err
 
 
 def test_a_hook_with_both_halves_is_the_bound_identity(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -272,3 +272,47 @@ def test_the_identity_comes_from_the_sessions_environ_not_the_process_environmen
     assert hooked is not None
     for call in (built, hooked):
         assert (call.runner_url, call.lease_id, call.lease_token) == ("http://runner.local:8431", "lease_9", "tok_9")
+
+
+@pytest.mark.parametrize(
+    "environ",
+    [
+        {"WR_WORKER_URL": "http://runner.local:8431", "WR_LEASE_ID": "lease_9", "WR_LEASE_TOKEN": "tok_9"},
+        {
+            "BLIZZARD_RUNNER_URL": "http://runner.local:8431",
+            "BLIZZARD_LEASE_ID": "lease_9",
+            "BLIZZARD_LEASE_TOKEN": "tok_9",
+        },
+        {
+            "WR_WORKER_URL": "http://runner.local:8431",
+            "BLIZZARD_RUNNER_URL": "http://runner.local:8431",
+            "WR_LEASE_ID": "lease_9",
+            "BLIZZARD_LEASE_TOKEN": "tok_9",
+        },
+    ],
+    ids=["winter", "blizzard", "mixed-agreeing"],
+)
+def test_the_identity_reads_under_either_spelling(environ: dict[str, str]) -> None:
+    with _runner_context(environ) as ctx:
+        call = WorkerCall.select(WorkerSession.from_context(ctx), WorkerPolicy("artifact list", traced=False))
+
+    assert call is not None
+    assert (call.runner_url, call.lease_id, call.lease_token) == ("http://runner.local:8431", "lease_9", "tok_9")
+    assert call._headers() == {LEASE_TOKEN_HEADER: "tok_9"}  # pyright: ignore[reportPrivateUsage]
+    assert LEASE_TOKEN_HEADER == "X-Winter-Lease-Token"
+
+
+def test_disagreeing_spellings_refuse_before_any_request_naming_the_variables_only() -> None:
+    environ = {
+        "WR_WORKER_URL": "http://runner.local:8431",
+        "WR_LEASE_ID": "lease_9",
+        "WR_LEASE_TOKEN": "tok-new",
+        "BLIZZARD_LEASE_TOKEN": "tok-old",
+    }
+
+    with _runner_context(environ) as ctx, pytest.raises(click.ClickException) as refused:
+        WorkerCall.select(WorkerSession.from_context(ctx), WorkerPolicy("artifact list", soft=True))
+
+    message = refused.value.message
+    assert "WR_LEASE_TOKEN" in message and "BLIZZARD_LEASE_TOKEN" in message
+    assert "tok-new" not in message and "tok-old" not in message

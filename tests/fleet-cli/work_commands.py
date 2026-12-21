@@ -54,7 +54,7 @@ def check(
                         self.command,
                         self.path,
                         json.loads(data) if data else None,
-                        self.headers.get("X-Blizzard-Tenant"),
+                        self.headers.get("X-Winter-Tenant"),
                         self.headers.get("Authorization"),
                     )
                 )

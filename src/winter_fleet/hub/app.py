@@ -39,6 +39,7 @@ from winter_fleet.foundation.platform_tracing.handle import (
 from winter_fleet.foundation.registry.interface import ServiceAbsent
 from winter_fleet.foundation.roles import collaborator
 from winter_fleet.foundation.secrets.sealing import IRotatableKeyProvider
+from winter_fleet.foundation.setting_names import SettingConflict, named_secret
 from winter_fleet.foundation.store.readiness import ReadinessService
 from winter_fleet.foundation.trace_attributes import CHUNK_ID
 from winter_fleet.foundation.trace_export import otlp_trace_exporter
@@ -903,7 +904,10 @@ def announce_rejected_egress(
 
 def _egress_path_key(egress: EgressConfig, environ: Mapping[str, str]) -> EgressPathKey:
     """The file path hash key, read once here from the variable ``egress.path_key_env`` names; empty is unset."""
-    value = environ.get(egress.path_key_env, "")
+    try:
+        value = named_secret(egress.path_key_env, environ) or ""
+    except SettingConflict as exc:
+        raise ConfigError(str(exc)) from exc
     return EgressPathKey(value.encode() if value else None)
 
 

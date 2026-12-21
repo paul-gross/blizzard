@@ -90,7 +90,8 @@ class AdminCommands(unittest.TestCase):
             "BZ_HUB_TENANT": "ambient",
         }
         config = self.home / "Library/Application Support" if sys.platform == "darwin" else self.home
-        self.sessions = config / "blizzard/sessions.json"
+        self.sessions = config / "winter/fleet/sessions.json"
+        self.legacy_sessions = config / "blizzard/sessions.json"
         self.sessions.parent.mkdir(parents=True)
         self.sessions.write_text(json.dumps({**OTHER, self.base + "/": "previous"}))
 
@@ -108,18 +109,25 @@ class AdminCommands(unittest.TestCase):
             if path == "/api/auth/cli/token":
                 self.assertIsNone(headers.get("Authorization"))
             if path.startswith("/api/admin/") or path.startswith("/api/auth/"):
-                self.assertIsNone(headers.get("X-Blizzard-Tenant"))
+                self.assertIsNone(headers.get("X-Winter-Tenant"))
         return p
 
     def write(self, method: str, path: str, body: Body, revision: str | None = None) -> None:
         call = self.calls[-1]
         self.assertEqual(call[:3], (method, path, body))
-        self.assertEqual(call[3]["X-Blizzard-Door"], "cli")
+        self.assertEqual(call[3]["X-Winter-Door"], "cli")
         self.assertEqual(call[3]["If-Match"], revision)
 
     def test_login_logout(self):
-        self.env["BZ_HUB_URL"] = self.base.replace("http:", "HTTP:") + "/"
-        key = self.env["BZ_HUB_URL"].rstrip("/")
+        for variable in ("WH_URL", "BZ_HUB_URL"):
+            with self.subTest(variable=variable):
+                self.login_logout(variable)
+
+    def login_logout(self, variable: str) -> None:
+        self.env.pop("WH_URL", None)
+        self.env.pop("BZ_HUB_URL", None)
+        self.env[variable] = self.base.replace("http:", "HTTP:") + "/"
+        key = self.env[variable].rstrip("/")
         self.sessions.write_text(json.dumps({**OTHER, key + "/": "previous"}))
         p = self.invoke("login --paste", (200, {"token": "replacement"}), stdin="opaque\n")
         self.assertNotIn("replacement", p.stdout)
@@ -143,6 +151,32 @@ class AdminCommands(unittest.TestCase):
         self.assertEqual(self.calls[0][:3], ("POST", "/api/auth/logout", None))
         self.assertEqual(self.calls[0][3]["Authorization"], "Bearer replacement")
         self.assertEqual(json.loads(self.sessions.read_text()), OTHER)
+
+    def test_blizzard_session_file_is_read_until_the_winter_one_is_written(self):
+        self.sessions.unlink()
+        self.legacy_sessions.parent.mkdir(parents=True)
+        legacy = json.dumps({**OTHER, self.base + "/": "previous"})
+        self.legacy_sessions.write_text(legacy)
+        for variable in ("WH_URL", "BZ_HUB_URL"):
+            with self.subTest(variable=variable):
+                self.env.pop("WH_URL", None)
+                self.env.pop("BZ_HUB_URL", None)
+                self.env[variable] = self.base
+                self.invoke("project list", (200, {"projects": []}))
+                self.assertEqual(self.calls[0][3]["Authorization"], "Bearer previous")
+        self.invoke("login --paste", (200, {"token": "replacement"}), stdin="opaque\n")
+        self.assertEqual(json.loads(self.sessions.read_text()), {**OTHER, self.base: "replacement"})
+        self.assertEqual(stat.S_IMODE(self.sessions.stat().st_mode), 0o600)
+        self.assertEqual(self.legacy_sessions.read_text(), legacy)
+        self.invoke("project list", (200, {"projects": []}))
+        self.assertEqual(self.calls[0][3]["Authorization"], "Bearer replacement")
+
+    def test_conflicting_hub_urls_refuse_before_any_request(self):
+        before = self.sessions.read_bytes()
+        self.env["WH_URL"] = "http://127.0.0.1:9"
+        p = self.invoke(f"login --paste --hub-url {self.base}", stdin="opaque\n", code=1)
+        self.assertEqual(p.stderr, "Error: WH_URL and BZ_HUB_URL are both set and disagree; set only WH_URL\n")
+        self.assertEqual(before, self.sessions.read_bytes())
 
     def test_callback_state_mismatch(self):
         before = self.sessions.read_bytes()
@@ -222,7 +256,7 @@ class AdminCommands(unittest.TestCase):
             [c[1] for c in self.calls], ["/api/projects/demo" + s for s in ("", "/source-links", "/repository-links")]
         )
         for _, _, _, headers in self.calls:
-            self.assertEqual(headers["X-Blizzard-Tenant"], "selected")
+            self.assertEqual(headers["X-Winter-Tenant"], "selected")
             self.assertEqual(headers["Authorization"], "Bearer previous")
         p = self.invoke("project get demo", *replies)
         self.assertIn(

@@ -1,4 +1,4 @@
-"""Every write to ``blizzard-host.toml`` after its author's: ``init``'s scaffold and runner ``id``, ``runner add`` and
+"""Every write to ``winter-host.toml`` after its author's: ``init``'s scaffold and runner ``id``, ``runner add`` and
 ``runner retire``, ``prompt install``, and ``runner ingest``'s appends. Each is a targeted line edit of the file as it
 stands, so an operator's comments and ordering survive, checked by decoding the result through the host loader's decode
 step against what the edit must yield and refused otherwise. Every key an edit finds its table by is read through the
@@ -30,12 +30,12 @@ _OWNER_ONLY = 0o600
 
 
 def write_scaffold(layout: HostLayout, text: str) -> None:
-    """Create ``blizzard-host.toml`` holding ``text``, whole or not at all; raises ``FileExistsError``
+    """Create the host file (``winter-host.toml``) holding ``text``, whole or not at all; raises ``FileExistsError``
     when the file is already there."""
     layout.root.mkdir(parents=True, exist_ok=True)
     pending = _write_pending(layout.root, text, mode=_OWNER_ONLY)
     try:
-        os.link(pending, layout.config_path)
+        os.link(pending, layout.writable_config_path)
     finally:
         Path(pending).unlink()
 
@@ -254,8 +254,9 @@ def _replace(layout: HostLayout, text: str, edited: str, expected: dict[str, Any
         raise ConfigError(f"{layout.config_path} cannot take the edit to {what} safely; edit it by hand")
     if edited == text:
         return
-    replacement = _write_pending(layout.root, edited, mode=layout.config_path.stat().st_mode & 0o777)
-    os.replace(replacement, layout.config_path)
+    target = layout.writable_config_path
+    replacement = _write_pending(layout.root, edited, mode=target.stat().st_mode & 0o777)
+    os.replace(replacement, target)
 
 
 _RUNNER_HEADER = re.compile(r"^\s*\[\[\s*runner\s*\]\]\s*(#.*)?$")
@@ -326,8 +327,9 @@ def _set_table_keys(
         )
     if edited == text:
         return
-    replacement = _write_pending(layout.root, edited, mode=layout.config_path.stat().st_mode & 0o777)
-    os.replace(replacement, layout.config_path)
+    target = layout.writable_config_path
+    replacement = _write_pending(layout.root, edited, mode=target.stat().st_mode & 0o777)
+    os.replace(replacement, target)
 
 
 def _with_values(parsed: dict[str, Any], table: str, position: int, values: dict[str, str]) -> dict[str, Any]:

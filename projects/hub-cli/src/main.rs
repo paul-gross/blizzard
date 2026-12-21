@@ -1,4 +1,4 @@
-use fleet_cli_core::{Authority, Client, Failure, Input};
+use fleet_cli_core::{Authority, Client, Failure, Input, setting_names};
 use std::process::ExitCode;
 mod api {
     include!(concat!(env!("OUT_DIR"), "/hub.rs"));
@@ -41,7 +41,7 @@ fn dispatch(i: &Input) -> Result<String, Failure> {
     let base = i
         .arg("hub-url")
         .filter(|s| !s.is_empty())
-        .or_else(|| i.var("BZ_HUB_URL"))
+        .or_else(|| i.var(setting_names::HUB_URL.name))
         .unwrap_or("http://127.0.0.1:8421")
         .trim_end_matches('/');
     let sessions = sessions::Sessions::new(i, base);

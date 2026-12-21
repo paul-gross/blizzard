@@ -8,6 +8,7 @@ import click
 
 from winter_fleet.cli.operator_trace import OperatorGroup
 from winter_fleet.foundation.operator_sessions.internal.session_file import SessionFile
+from winter_fleet.foundation.setting_names import HUB_SETTINGS
 from winter_fleet.hub.cli.collaborators import HubCliCollaborators
 from winter_fleet.hub.cli.session_service import SessionService
 
@@ -58,7 +59,9 @@ _COMMANDS = {
 
 
 #: The commands that act on this machine's own hub runtime; `winter hub` has no counterpart.
-_LOCAL = frozenset({"init", "migrate", "host", "config check-forges", "config import-legacy", "secret rotate-key"})
+_LOCAL = frozenset(
+    {"init", "migrate", "host", "config check", "config check-forges", "config import-legacy", "secret rotate-key"}
+)
 
 
 @click.group(
@@ -68,6 +71,7 @@ _LOCAL = frozenset({"init", "migrate", "host", "config check-forges", "config im
     local=_LOCAL,
     renamed={"chunk pm": "chunk work-items"},
     invoke_without_command=True,
+    settings=HUB_SETTINGS,
 )
 @click.pass_context
 def hub(ctx: click.Context) -> None:

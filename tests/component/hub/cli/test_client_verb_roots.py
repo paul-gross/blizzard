@@ -106,7 +106,7 @@ def test_a_verb_requests_through_the_invokers_collaborators_and_closes_its_clien
     assert hub.requests
     assert {request.url.host for request in hub.requests} == {"elsewhere"}
     assert {request.headers["authorization"] for request in hub.requests} == {f"Bearer {_TOKEN}"}
-    assert {request.headers.get("x-blizzard-tenant") for request in hub.requests} == {tenant}
+    assert {request.headers.get("x-winter-tenant") for request in hub.requests} == {tenant}
     assert _closed(bound, len(hub.requests))
 
 

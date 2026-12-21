@@ -137,6 +137,8 @@ def test_the_status_graph_passes_each_check_and_fails_its_planted_violation(
 
 #: The one hub verb that builds no command container: it starts the hosted hub, whose root the app owns.
 _HOSTED_START = "host"
+#: The one verb that reads only the config file: a local verb opens the store, which this check must not touch.
+_FILE_ONLY = "config check"
 
 
 def _walk(group: click.Group) -> Iterator[tuple[str, click.Command]]:
@@ -146,7 +148,11 @@ def _walk(group: click.Group) -> Iterator[tuple[str, click.Command]]:
 
 def _outside_the_root(commands: Iterable[tuple[str, click.Command]]) -> list[str]:
     classes = (HubCommand, LocalCommand, StoreMoveCommand)
-    return sorted(path for path, command in commands if not isinstance(command, classes) and path != _HOSTED_START)
+    return sorted(
+        path
+        for path, command in commands
+        if not isinstance(command, classes) and path not in (_HOSTED_START, _FILE_ONLY)
+    )
 
 
 def _client_verbs() -> list[tuple[str, HubCommand]]:
@@ -157,7 +163,7 @@ def test_every_hub_command_is_a_client_verb_a_local_verb_or_the_hosted_start() -
     commands = list(_walk(hub))
 
     assert _outside_the_root(commands) == []
-    assert _HOSTED_START in {path for path, _ in commands}
+    assert {_HOSTED_START, _FILE_ONLY} <= {path for path, _ in commands}
     assert _outside_the_root([*commands, ("chunk planted", click.Command("planted"))]) == ["chunk planted"]
 
 

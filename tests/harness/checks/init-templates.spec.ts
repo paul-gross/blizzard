@@ -14,6 +14,7 @@ import { startStack } from '../hubs';
 import { hubTemplate, RUNNER_STORE, runnerStoreTemplate } from '../init-templates';
 import { profileEnv } from '../profiles';
 import { runOnce } from '../run-once';
+import { HUB_CONFIG_FILE, hasConfigFile } from '../config-file';
 
 /** `winter-fleet runner init` with nothing to reach, in a fresh directory: it migrates the store, then exits non-zero by design. */
 async function runColdRunnerInit(dir: string): Promise<void> {
@@ -52,7 +53,7 @@ plain('a restored hub and a cold hub stand at one revision, answer health, and h
 
 plain('the hub template is the documented durable files and nothing the hub writes while running', async () => {
   const template = await hubTemplate();
-  expect(fs.existsSync(path.join(template, 'hub', 'blizzard-hub.toml'))).toBe(true);
+  expect(hasConfigFile(path.join(template, 'hub'), HUB_CONFIG_FILE)).toBe(true);
   expect(fs.existsSync(path.join(template, 'hub', 'data', 'hub.db'))).toBe(true);
   expect(fs.existsSync(path.join(template, 'hub', 'data', 'hub.db-wal'))).toBe(false);
   expect(fs.existsSync(path.join(template, 'hub.log'))).toBe(false);

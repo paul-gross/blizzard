@@ -13,6 +13,7 @@ from dataclasses import dataclass
 import httpx2
 
 from winter_fleet.foundation.roles import collaborator
+from winter_fleet.foundation.setting_names import SettingConflict, named_secret
 from winter_fleet.hub.auth.oauth.internal.github_provider import GithubProvider
 from winter_fleet.hub.auth.oauth.internal.oidc_provider import OidcProvider
 from winter_fleet.hub.auth.oauth.provider import IOAuthProvider
@@ -50,12 +51,16 @@ class ProviderEntry:
 
     @property
     def secret(self) -> str:  # ast-grep-ignore: bzh:property-delegates
-        if self.config.client_secret_env not in self.environ:
+        try:
+            secret = named_secret(self.config.client_secret_env, self.environ)
+        except SettingConflict as exc:
+            raise ConfigError(f"[[auth.oauth.provider]] {self.config.name!r}: {exc}") from exc
+        if secret is None:
             raise ConfigError(
                 f"[[auth.oauth.provider]] {self.config.name!r} names client_secret_env "
                 f"{self.config.client_secret_env!r}, which is unset"
             )
-        return self.environ[self.config.client_secret_env]
+        return secret
 
     def provider(self, client: httpx2.Client) -> IOAuthProvider:
         raise NotImplementedError

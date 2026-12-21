@@ -1,15 +1,20 @@
-//! The typed `blizzard-host.toml` the Rust clients read: the keys they use, with
+//! The typed `winter-host.toml` the Rust clients read: the keys they use, with
 //! the defaults the config contract declares, read through the codec.
 
 use crate::codec::{self, CodecError};
+use crate::setting_names::RUNNER_HOST_TOKEN;
 use fleet_cli_domain::hostfile::{Agents, Binding, Entry};
 use serde_json::Value;
-use std::{fmt, fs, path::Path};
+use std::{
+    fmt, fs,
+    path::{Path, PathBuf},
+};
 
-pub const FILE: &str = "blizzard-host.toml";
+pub const FILE: &str = "winter-host.toml";
+/// The deprecated name, read while it alone exists.
+pub const LEGACY_FILE: &str = "blizzard-host.toml";
 /// `hub_url`'s default, pinned to `contracts/config/host.json` by a test.
 pub const DEFAULT_HUB_URL: &str = "http://127.0.0.1:8421";
-const TOKEN_VARIABLE: &str = "BZ_HOST_TOKEN";
 
 #[derive(Debug, PartialEq, Eq)]
 pub struct HostFile {
@@ -20,25 +25,39 @@ pub struct HostFile {
 
 #[derive(Debug)]
 pub enum HostError {
-    Unreadable { path: String, reason: String },
-    Malformed { path: String, reason: String },
+    Unreadable {
+        path: String,
+        reason: String,
+    },
+    Malformed {
+        path: String,
+        reason: String,
+    },
+    /// Both names exist with different bytes, so no single file owns the root.
+    Conflict {
+        path: String,
+        legacy: String,
+    },
 }
 
 impl fmt::Display for HostError {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        let (Self::Unreadable { path, reason } | Self::Malformed { path, reason }) = self;
-        write!(f, "{path}: {reason}")
+        match self {
+            Self::Unreadable { path, reason } | Self::Malformed { path, reason } => {
+                write!(f, "{path}: {reason}")
+            }
+            Self::Conflict { path, legacy } => write!(
+                f,
+                "{path} and {legacy} are both present and differ; keep only {path}"
+            ),
+        }
     }
 }
 
 /// Read and parse the host file under `dir`.
 pub fn read(dir: &Path) -> Result<HostFile, HostError> {
-    let path = dir.join(FILE);
+    let (path, text) = resolve(dir)?;
     let shown = path.display().to_string();
-    let text = fs::read(&path).map_err(|e| HostError::Unreadable {
-        path: shown.clone(),
-        reason: e.to_string(),
-    })?;
     parse(&text).map_err(|e| HostError::Malformed {
         path: shown,
         reason: match e {
@@ -46,6 +65,33 @@ pub fn read(dir: &Path) -> Result<HostFile, HostError> {
             _ => "is not a TOML table".into(),
         },
     })
+}
+
+/// The host file under `dir` and its bytes: the Winter file, or the Blizzard one
+/// while it alone exists. Both present must hold the same bytes.
+fn resolve(dir: &Path) -> Result<(PathBuf, Vec<u8>), HostError> {
+    let path = dir.join(FILE);
+    let legacy = dir.join(LEGACY_FILE);
+    let load = |p: &Path| {
+        fs::read(p).map_err(|e| HostError::Unreadable {
+            path: p.display().to_string(),
+            reason: e.to_string(),
+        })
+    };
+    match (path.is_file(), legacy.is_file()) {
+        (false, true) => Ok((legacy.clone(), load(&legacy)?)),
+        (true, true) => {
+            let text = load(&path)?;
+            if text != load(&legacy)? {
+                return Err(HostError::Conflict {
+                    path: path.display().to_string(),
+                    legacy: legacy.display().to_string(),
+                });
+            }
+            Ok((path, text))
+        }
+        _ => Ok((path.clone(), load(&path)?)),
+    }
 }
 
 pub fn parse(bytes: &[u8]) -> Result<HostFile, CodecError> {
@@ -89,7 +135,7 @@ fn entry(runner: &Value) -> Entry {
 }
 
 impl HostFile {
-    /// Whether the host holds a token: `BZ_HOST_TOKEN` in the environment
+    /// Whether the host holds a token: `WR_HOST_TOKEN` in the environment
     /// (passed as `env`), the file's `host_token`, or the host directory's `.env`.
     pub fn holds_token(&self, env: Option<&str>, dir: &Path) -> bool {
         env.is_some_and(|v| !v.is_empty())
@@ -108,14 +154,16 @@ fn dotenv_token(dir: &Path) -> bool {
                 .strip_prefix("export ")
                 .unwrap_or(line)
                 .split_once('=')?;
-            (k.trim() == TOKEN_VARIABLE).then(|| {
-                !v.split(" #")
-                    .next()
-                    .unwrap_or_default()
-                    .trim()
-                    .trim_matches(['\'', '"'])
-                    .is_empty()
-            })
+            [RUNNER_HOST_TOKEN.name, RUNNER_HOST_TOKEN.legacy]
+                .contains(&k.trim())
+                .then(|| {
+                    !v.split(" #")
+                        .next()
+                        .unwrap_or_default()
+                        .trim()
+                        .trim_matches(['\'', '"'])
+                        .is_empty()
+                })
         })
         .next_back()
         .unwrap_or(false)
@@ -202,6 +250,38 @@ agents = "many"
         assert!(bare.holds_token(None, &dir));
         fs::write(dir.join(".env"), "BZ_HOST_TOKEN=\n").unwrap();
         assert!(!bare.holds_token(None, &dir));
+        fs::write(dir.join(".env"), "WR_HOST_TOKEN=tok\n").unwrap();
+        assert!(bare.holds_token(None, &dir));
+    }
+
+    #[test]
+    fn the_winter_file_is_read_else_the_blizzard_one_while_it_alone_exists() {
+        let dir = scratch();
+        fs::write(dir.join(LEGACY_FILE), "hub_url = \"http://old\"\n").unwrap();
+        assert_eq!(read(&dir).unwrap().hub_url, "http://old");
+        fs::write(dir.join(LEGACY_FILE), "hub_url = \"http://new\"\n").unwrap();
+        fs::write(dir.join(FILE), "hub_url = \"http://new\"\n").unwrap();
+        assert_eq!(read(&dir).unwrap().hub_url, "http://new");
+        fs::remove_file(dir.join(LEGACY_FILE)).unwrap();
+        assert_eq!(read(&dir).unwrap().hub_url, "http://new");
+    }
+
+    #[test]
+    fn differing_files_under_both_names_refuse_naming_only_the_paths() {
+        let dir = scratch();
+        fs::write(dir.join(FILE), "host_token = \"secret-a\"\n").unwrap();
+        fs::write(dir.join(LEGACY_FILE), "host_token = \"secret-b\"\n").unwrap();
+        let error = read(&dir).unwrap_err().to_string();
+        assert_eq!(
+            error,
+            format!(
+                "{} and {} are both present and differ; keep only {}",
+                dir.join(FILE).display(),
+                dir.join(LEGACY_FILE).display(),
+                dir.join(FILE).display()
+            )
+        );
+        assert!(!error.contains("secret"));
     }
 
     #[test]

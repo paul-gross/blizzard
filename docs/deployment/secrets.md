@@ -48,9 +48,9 @@ header answers 409, naming the current revision, when that revision has moved.
 A secret is sealed with AES-256-GCM under a 32-byte hub key, bound to its name and revision, so a ciphertext copied to
 another row or restored at an older revision fails to open. The key has two sources; the first that applies wins:
 
-1. **`BZ_HUB_SECRET_KEY`**, 32 random bytes in base64, is the only generation when set. `BZ_HUB_SECRET_KEY_PREVIOUS`
-   optionally names the generation it replaced, so rows sealed under it stay readable until rotated. A malformed value
-   fails the hub start naming the variable, never its content. Both are read once at start.
+1. **`WH_SECRET_KEY`**, 32 random bytes in base64, is the only generation when set. `WH_SECRET_KEY_PREVIOUS` optionally
+   names the generation it replaced, so rows sealed under it stay readable until rotated. A malformed value fails the
+   hub start naming the variable, never its content. Both are read once at start.
 2. **`data/auth/secret-keys/`** in the hub's runtime directory otherwise. `winter-fleet hub init` and the first hub
    start mint it. The directory is `0700`, each key file `0600`, and `meta.json` names the `current` and `previous`
    generations.
@@ -69,9 +69,9 @@ commit rolls that tenant's re-seal back and exits non-zero, leaving the old key 
   tenant succeeded — promotes it to `current` and demotes the old current to `previous`. A running hub reads the key
   files from disk on use, so it keeps decrypting throughout and needs no restart. The verb deletes a generation file
   only once no row references it.
-- **Environment source.** Set `BZ_HUB_SECRET_KEY` to the new key and `BZ_HUB_SECRET_KEY_PREVIOUS` to the old one, run
-  the verb, then restart the hub with the new key. With the previous key absent while rows need it, the verb refuses and
-  names the missing generation.
+- **Environment source.** Set `WH_SECRET_KEY` to the new key and `WH_SECRET_KEY_PREVIOUS` to the old one, run the verb,
+  then restart the hub with the new key. With the previous key absent while rows need it, the verb refuses and names the
+  missing generation.
 
 ## Key loss
 

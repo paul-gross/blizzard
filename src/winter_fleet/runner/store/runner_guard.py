@@ -11,7 +11,7 @@ deliberately unscoped and passes unwalked. Raw SQL is not walked, and a migratio
 other objects, so they pass.
 
 It is installed process-wide when the runner opens its engine, and only when the process was started with
-``BLIZZARD_RUNNER_GUARD=1`` — production leaves it off."""
+``WR_RUNNER_GUARD=1`` — production leaves it off."""
 
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ from winter_fleet.runner.store import schema
 from winter_fleet.runner.store.scoped import RUNNER_SCOPING, RUNNER_UNSCOPED_OPTION
 
 #: The environment variable that switches the runner's guard on, set to ``1``. A subprocess inherits it.
-GUARD_ENVIRONMENT_VARIABLE = "BLIZZARD_RUNNER_GUARD"
+GUARD_ENVIRONMENT_VARIABLE = "WR_RUNNER_GUARD"
 
 
 class UnscopedRunnerStatement(UnscopedKeyedStatement):

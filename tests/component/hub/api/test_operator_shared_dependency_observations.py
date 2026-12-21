@@ -132,7 +132,7 @@ def test_tenant_refusals_match_each_operation(tmp_path: Path) -> None:
         404,
         TenantNotFoundProblem,
         lambda client, method, path: client.request(
-            method, _url(path), headers={"X-Blizzard-Tenant": "tn_missing"}, json={}
+            method, _url(path), headers={"X-Winter-Tenant": "tn_missing"}, json={}
         ),
         "no such tenant",
     )
@@ -143,7 +143,7 @@ def test_tenant_refusals_match_each_operation(tmp_path: Path) -> None:
         400,
         TenantCredentialMismatchProblem,
         lambda client, method, path: client.request(
-            method, _url(path), headers={**host, "X-Blizzard-Tenant": other.tenant}, json={}
+            method, _url(path), headers={**host, "X-Winter-Tenant": other.tenant}, json={}
         ),
     )
     required = _observe_each(
@@ -152,7 +152,7 @@ def test_tenant_refusals_match_each_operation(tmp_path: Path) -> None:
         409,
         TenantRequiredProblem,
         lambda client, method, path: client.request(method, _url(path), json={}),
-        "name the tenant to act in with X-Blizzard-Tenant",
+        "name the tenant to act in with X-Winter-Tenant",
     )
     assert unknown + mismatched + required == []
 

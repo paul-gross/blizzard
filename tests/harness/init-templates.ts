@@ -44,8 +44,9 @@ async function buildRunnerStore(root: string): Promise<void> {
   const env = daemonEnv({ HOME: home, XDG_DATA_HOME: path.join(home, '.local', 'share'), XDG_CACHE_HOME: path.join(home, '.cache') }, path.join(home, '.config'));
   const pinned = Object.keys(readContract().set);
   for (const name of Object.keys(env)) {
-    // The same scrub the host builder's CLIs get: every `BZ_*` is a seed or a credential, the pinned ones aside.
-    if (name.startsWith('BZ_') && !pinned.includes(name)) delete env[name];
+    // The same scrub the host builder's CLIs get: every `WR_*`/`WH_*` and legacy `BZ_*` is a seed or a credential, the
+    // pinned ones aside.
+    if (['WR_', 'WH_', 'BZ_'].some((prefix) => name.startsWith(prefix)) && !pinned.includes(name)) delete env[name];
   }
   const dir = path.join(root, 'h');
   try {

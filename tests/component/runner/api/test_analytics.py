@@ -129,7 +129,7 @@ def test_404_for_an_unknown_lease(tmp_path: Path, suffix: str) -> None:
         resp = client.get(
             f"/api/leases/lease_ghost/analytics/{suffix}",
             params={"since": "2020-01-01T00:00:00Z"},
-            headers={"X-Blizzard-Lease-Token": _TOKEN},
+            headers={"X-Winter-Lease-Token": _TOKEN},
         )
     assert resp.status_code == 404
 
@@ -151,7 +151,7 @@ def test_403_for_a_wrong_token(tmp_path: Path, suffix: str) -> None:
         resp = client.get(
             f"/api/leases/lease_1/analytics/{suffix}",
             params={"since": "2020-01-01T00:00:00Z"},
-            headers={"X-Blizzard-Lease-Token": "nope"},
+            headers={"X-Winter-Lease-Token": "nope"},
         )
     assert resp.status_code == 403
 
@@ -166,12 +166,12 @@ def test_503_when_hub_unwired_even_for_an_authorized_lease(tmp_path: Path, suffi
         authed = client.get(
             f"/api/leases/lease_1/analytics/{suffix}",
             params={"since": "2020-01-01T00:00:00Z"},
-            headers={"X-Blizzard-Lease-Token": _TOKEN},
+            headers={"X-Winter-Lease-Token": _TOKEN},
         )
         unauthed = client.get(
             f"/api/leases/lease_1/analytics/{suffix}",
             params={"since": "2020-01-01T00:00:00Z"},
-            headers={"X-Blizzard-Lease-Token": "nope"},
+            headers={"X-Winter-Lease-Token": "nope"},
         )
     assert authed.status_code == 503
     assert unauthed.status_code == 403
@@ -188,7 +188,7 @@ def test_forwards_the_window_params_and_returns_the_hub_body(tmp_path: Path, suf
         resp = client.get(
             f"/api/leases/lease_1/analytics/{suffix}",
             params={"since": "2020-01-01T00:00:00Z", "until": "2030-01-01T00:00:00Z"},
-            headers={"X-Blizzard-Lease-Token": _TOKEN},
+            headers={"X-Winter-Lease-Token": _TOKEN},
         )
     assert resp.status_code == 200, resp.text
     assert seen == [
@@ -203,7 +203,7 @@ def test_forwards_counts_files_limit_to_the_hub_only_when_given(tmp_path: Path) 
     _seed_lease(store)
     seen: list[str] = []
     _stub_hub(app, 200, _COUNTS_BODY, seen)
-    headers = {"X-Blizzard-Lease-Token": _TOKEN}
+    headers = {"X-Winter-Lease-Token": _TOKEN}
     since = {"since": "2020-01-01T00:00:00Z"}
     path = "/api/leases/lease_1/analytics/counts/files"
     with runner_client(app) as client:
@@ -224,7 +224,7 @@ def test_forwards_by_name_to_the_hub(tmp_path: Path, suffix: str) -> None:
         resp = client.get(
             f"/api/leases/lease_1/analytics/{suffix}",
             params={"since": "2020-01-01T00:00:00Z", "by_name": "true"},
-            headers={"X-Blizzard-Lease-Token": _TOKEN},
+            headers={"X-Winter-Lease-Token": _TOKEN},
         )
     assert resp.status_code == 200, resp.text
     assert seen == [
@@ -253,7 +253,7 @@ def test_a_scan_that_runs_the_whole_attempt_is_not_retried(tmp_path: Path, suffi
         resp = client.get(
             f"/api/leases/lease_1/analytics/{suffix}",
             params={"since": "2020-01-01T00:00:00Z"},
-            headers={"X-Blizzard-Lease-Token": _TOKEN},
+            headers={"X-Winter-Lease-Token": _TOKEN},
         )
     assert resp.status_code == 502, resp.text
     assert attempts == 1
@@ -273,7 +273,7 @@ def test_502_when_the_hub_is_unreachable(tmp_path: Path, suffix: str) -> None:
         resp = client.get(
             f"/api/leases/lease_1/analytics/{suffix}",
             params={"since": "2020-01-01T00:00:00Z"},
-            headers={"X-Blizzard-Lease-Token": _TOKEN},
+            headers={"X-Winter-Lease-Token": _TOKEN},
         )
     assert resp.status_code == 502
 
@@ -289,7 +289,7 @@ def test_hub_refusal_of_a_non_routine_chunk_passes_through_verbatim(tmp_path: Pa
         resp = client.get(
             f"/api/leases/lease_1/analytics/{suffix}",
             params={"since": "2020-01-01T00:00:00Z"},
-            headers={"X-Blizzard-Lease-Token": _TOKEN},
+            headers={"X-Winter-Lease-Token": _TOKEN},
         )
     assert resp.status_code == 404
     assert "no run context" in resp.json()["detail"]

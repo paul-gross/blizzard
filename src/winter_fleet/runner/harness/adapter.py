@@ -69,7 +69,7 @@ class WorkerPreamble:
     stdout_path: str = ""  # per-lease stdout capture, outliving the process; empty discards
     stderr_path: str = ""  # per-lease stderr capture; empty discards
     lease_token: str = ""  # a per-spawn identity var, never a daemon secret
-    tmpdir: str = ""  # per-lease scratch directory (BLIZZARD_TMPDIR); empty disables it
+    tmpdir: str = ""  # per-lease scratch directory (WR_TMPDIR); empty disables it
     worker_programs: bool = False  # point the worker's traces exporter, and winter's, at the runner's receiver
     traceparent: str = ""  # the step root's W3C traceparent; empty (tracing off) sets no trace variable
 

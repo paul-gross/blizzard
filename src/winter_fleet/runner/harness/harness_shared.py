@@ -12,6 +12,7 @@ import re
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 
+from winter_fleet.foundation import worker_identity as identity_names
 from winter_fleet.foundation.logging import get_logger
 from winter_fleet.foundation.roles import domain_model
 from winter_fleet.foundation.trace_export.settings import SUPPORTED_PROTOCOL
@@ -24,9 +25,9 @@ from winter_fleet.runner.process.child_env import AllowlistedEnv, IEnvFileText, 
 
 _log = get_logger("winter_fleet.runner.harness")
 
-#: The prefix of every per-spawn identity name :func:`build_identity_env` writes.
-IDENTITY_PREFIX = "BLIZZARD_"
-#: OpenTelemetry's trace carrier, written beside ``BLIZZARD_TRACEPARENT``.
+#: Every per-spawn identity name :func:`build_identity_env` writes, in both spellings.
+IDENTITY_VARIABLES = identity_names.IDENTITY_VARIABLES
+#: OpenTelemetry's trace carrier, written beside both spellings of the identity trace parent.
 TRACEPARENT_VARIABLE = "TRACEPARENT"
 #: The prefix of winter's own exporter names, which the runner alone hands a worker.
 WINTER_OTEL_PREFIX = "WINTER_OTEL_"
@@ -100,7 +101,7 @@ def receiver_env(signal: TelemetrySignal, local_api_url: str, lease_token: str) 
     return {
         signal.endpoint_variable: f"{local_api_url}/v1/{signal.value}",
         signal.protocol_variable: SUPPORTED_PROTOCOL,
-        signal.headers_variable: f"X-Blizzard-Lease-Token={lease_token}",
+        signal.headers_variable: f"{identity_names.LEASE_TOKEN_HEADER.current}={lease_token}",
     }
 
 
@@ -127,32 +128,39 @@ def build_identity_env(
     elicitation: bool = False,
 ) -> dict[str, str]:
     """The per-lease worker-identity child env every binding's ``spawn``/``resume_with_message``/
-    ``judge`` is built from: the allowlist plus the ``BLIZZARD_*`` vars a
-    worker reads to reach the runner. A resumed invocation inherits none of the original
+    ``judge`` is built from: the allowlist plus the identity vars, in both
+    spellings, a worker reads to reach the runner. A resumed invocation inherits none of the original
     spawn env, so this rebuilds it exactly like a fresh one; a harness with its own extra
     identity vars layers them on top, never instead."""
     env = worker_env.variables
-    env["BLIZZARD_ENV_IDS"] = ",".join(e.environment_id for e in preamble.environments)
-    env["BLIZZARD_ENV_WORKDIRS"] = ",".join(e.workdir for e in preamble.environments)
-    env["BLIZZARD_SESSION_ID"] = session_id
-    env["BLIZZARD_CHUNK_ID"] = chunk_id
-    env["BLIZZARD_LEASE_ID"] = preamble.lease_id
-    env["BLIZZARD_RUNNER_URL"] = preamble.local_api_url
-    env["BLIZZARD_LEASE_TOKEN"] = preamble.lease_token
-    env.setdefault("BLIZZARD_RUNNER_ASK_CMD", "winter runner ask")
+    identity = {
+        identity_names.ENV_IDS: ",".join(e.environment_id for e in preamble.environments),
+        identity_names.ENV_WORKDIRS: ",".join(e.workdir for e in preamble.environments),
+        identity_names.SESSION_ID: session_id,
+        identity_names.CHUNK_ID: chunk_id,
+        identity_names.LEASE_ID: preamble.lease_id,
+        identity_names.WORKER_URL: preamble.local_api_url,
+        identity_names.LEASE_TOKEN: preamble.lease_token,
+    }
+    ask = identity_names.ASK_CMD
+    identity[ask] = env.get(ask.current) or env.get(ask.deprecated) or "winter runner ask"
     if preamble.tmpdir:
-        env["BLIZZARD_TMPDIR"] = preamble.tmpdir
+        identity[identity_names.TMPDIR] = preamble.tmpdir
     if preamble.traceparent:
-        # `BLIZZARD_TRACEPARENT` is the only name the CLI reads; `TRACEPARENT` is OpenTelemetry's carrier name.
-        env["BLIZZARD_TRACEPARENT"] = preamble.traceparent
+        # The CLI reads only the identity spellings; `TRACEPARENT` is OpenTelemetry's carrier name, the same parent.
+        identity[identity_names.TRACEPARENT] = preamble.traceparent
         env[TRACEPARENT_VARIABLE] = preamble.traceparent
         if preamble.worker_programs and preamble.lease_token:
             env.update(receiver_env(TelemetrySignal.TRACES, preamble.local_api_url, preamble.lease_token))
             # Winter ignores the generic names and switches on only its own; it appends `/v1/traces` itself.
             env[f"{WINTER_OTEL_PREFIX}EXPORTER_OTLP_ENDPOINT"] = preamble.local_api_url
-            env[f"{WINTER_OTEL_PREFIX}EXPORTER_OTLP_HEADERS"] = f"x-blizzard-lease-token={preamble.lease_token}"
+            env[f"{WINTER_OTEL_PREFIX}EXPORTER_OTLP_HEADERS"] = (
+                f"{identity_names.LEASE_TOKEN_HEADER.current.lower()}={preamble.lease_token}"
+            )
     if elicitation:
-        env["BLIZZARD_ELICITATION"] = "1"
+        identity[identity_names.ELICITATION] = "1"
+    for name, value in identity.items():
+        env.update(identity_names.both_spellings(name, value))
     return env
 
 

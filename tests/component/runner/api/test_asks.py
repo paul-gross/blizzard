@@ -53,7 +53,7 @@ def test_404_for_an_unknown_lease(tmp_path: Path) -> None:
     app, _store = _app_with_store(tmp_path)
     with runner_client(app) as client:
         resp = client.post(
-            "/api/leases/lease_ghost/asks", json={"question": "q?"}, headers={"X-Blizzard-Lease-Token": _TOKEN}
+            "/api/leases/lease_ghost/asks", json={"question": "q?"}, headers={"X-Winter-Lease-Token": _TOKEN}
         )
     assert resp.status_code == 404
 
@@ -72,7 +72,7 @@ def test_403_for_a_wrong_token(tmp_path: Path) -> None:
     _seed_lease(store)
     with runner_client(app) as client:
         resp = client.post(
-            "/api/leases/lease_1/asks", json={"question": "q?"}, headers={"X-Blizzard-Lease-Token": "nope"}
+            "/api/leases/lease_1/asks", json={"question": "q?"}, headers={"X-Winter-Lease-Token": "nope"}
         )
     assert resp.status_code == 403
     assert store.unforwarded_ask("lease_1") is None
@@ -85,7 +85,7 @@ def test_200_records_the_ask_with_the_dedicated_header(tmp_path: Path) -> None:
         resp = client.post(
             "/api/leases/lease_1/asks",
             json={"question": "which way?", "options": ["a", "b"]},
-            headers={"X-Blizzard-Lease-Token": _TOKEN},
+            headers={"X-Winter-Lease-Token": _TOKEN},
         )
     assert resp.status_code == 201, resp.text
     body = resp.json()
@@ -105,7 +105,7 @@ def test_a_closed_lease_is_404_not_403(tmp_path: Path) -> None:
     store.record_closure(lease_id="lease_1", chunk_id="ch_1", node_id="nd_build", reason="transitioned", closed_at=_NOW)
     with runner_client(app) as client:
         resp = client.post(
-            "/api/leases/lease_1/asks", json={"question": "q?"}, headers={"X-Blizzard-Lease-Token": _TOKEN}
+            "/api/leases/lease_1/asks", json={"question": "q?"}, headers={"X-Winter-Lease-Token": _TOKEN}
         )
     assert resp.status_code == 404
 
@@ -132,10 +132,10 @@ def test_an_open_takeover_authorizes_a_closed_reference_lease_but_refuses_the_as
 
     with runner_client(app) as client:
         forged = client.post(
-            "/api/leases/lease_1/asks", json={"question": "q?"}, headers={"X-Blizzard-Lease-Token": "not-it"}
+            "/api/leases/lease_1/asks", json={"question": "q?"}, headers={"X-Winter-Lease-Token": "not-it"}
         )
         resp = client.post(
-            "/api/leases/lease_1/asks", json={"question": "q?"}, headers={"X-Blizzard-Lease-Token": takeover_token}
+            "/api/leases/lease_1/asks", json={"question": "q?"}, headers={"X-Winter-Lease-Token": takeover_token}
         )
     assert forged.status_code == 403, forged.text
     assert resp.status_code == 409, resp.text
@@ -153,7 +153,7 @@ def test_409_names_the_recovery_while_the_chunks_binding_is_released(tmp_path: P
 
     with runner_client(app) as client:
         resp = client.post(
-            "/api/leases/lease_1/asks", json={"question": "q?"}, headers={"X-Blizzard-Lease-Token": _TOKEN}
+            "/api/leases/lease_1/asks", json={"question": "q?"}, headers={"X-Winter-Lease-Token": _TOKEN}
         )
 
     assert resp.status_code == 409, resp.text

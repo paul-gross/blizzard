@@ -18,9 +18,10 @@ Type=exec
 # refuses to start on a revision mismatch. Self-healing across a wheel upgrade.
 ExecStartPre=/opt/blizzard/venv/bin/winter-fleet runner migrate --dir /var/lib/blizzard/runner
 ExecStart=/opt/blizzard/venv/bin/winter-fleet runner host --dir /var/lib/blizzard/runner
-# Optional override: BZ_HARNESS_BINARY, the harness binary, is the one environment
+# Optional override: WR_HARNESS_BINARY (formerly BZ_HARNESS_BINARY, still accepted
+# until its removal), the harness binary, is the one environment
 # setting the host reads at start; everything else lives in the host directory's
-# blizzard-host.toml, seeded by `winter-fleet runner init`. No
+# winter-host.toml, seeded by `winter-fleet runner init`. No
 # forge or work-source credentials belong here: a runner never holds them. Nor does its
 # hub token: `winter-fleet runner init` seals that in the host store.
 EnvironmentFile=-/etc/blizzard/runner.env

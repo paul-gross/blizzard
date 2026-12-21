@@ -82,7 +82,7 @@ def test_shared_refusals_match_each_operation(tmp_path: Path, method: str, path:
             AuthenticationUnresolvedProblem,
             "bearer token does not resolve to a known runner",
         ),
-        ({**bearer(live_token), "X-Blizzard-Tenant": other.tenant}, 400, TenantCredentialMismatchProblem, None),
+        ({**bearer(live_token), "X-Winter-Tenant": other.tenant}, 400, TenantCredentialMismatchProblem, None),
     ]
     for headers, status, model, detail in cases:
         response = client.request(method, url, headers=headers, json={})

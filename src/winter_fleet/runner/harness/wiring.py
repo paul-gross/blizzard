@@ -42,7 +42,7 @@ from winter_fleet.runner.harness.declaration import (
     SharedHarnessInputs,
 )
 from winter_fleet.runner.harness.harness_set import HarnessSets
-from winter_fleet.runner.harness.harness_shared import IDENTITY_PREFIX, TRACEPARENT_VARIABLE, WINTER_OTEL_PREFIX
+from winter_fleet.runner.harness.harness_shared import IDENTITY_VARIABLES, TRACEPARENT_VARIABLE, WINTER_OTEL_PREFIX
 from winter_fleet.runner.harness.harness_telemetry_plan import HarnessTelemetryNames, HarnessTelemetryPlan
 from winter_fleet.runner.harness.health import HarnessHealthResult
 from winter_fleet.runner.harness.health_cache import IReadHarnessHealth
@@ -396,12 +396,20 @@ def published_harness_snapshot(runtime_root: Path) -> Path | None:
 # from the module that writes them, so a name the runner starts writing is refused without a second edit.
 
 #: The exact names the runner writes: ``PATH`` from ``path_prepend``, the worker shell, OpenCode's config, the trace
-#: carrier, and the names that point a worker's telemetry at the runner's receiver.
+#: carrier, the names that point a worker's telemetry at the runner's receiver, and every per-spawn identity name in
+#: both spellings — enumerated, since the runner's own settings share the ``WR_`` prefix.
 REFUSED_NAMES = frozenset(
-    {PATH_VARIABLE, CLAUDE_CODE_SHELL_VARIABLE, TRACEPARENT_VARIABLE, *OPENCODE_CONFIG_VARIABLES, *RUNNER_OWNED_NAMES}
+    {
+        PATH_VARIABLE,
+        CLAUDE_CODE_SHELL_VARIABLE,
+        TRACEPARENT_VARIABLE,
+        *OPENCODE_CONFIG_VARIABLES,
+        *RUNNER_OWNED_NAMES,
+        *IDENTITY_VARIABLES,
+    }
 )
-#: The families the runner writes: the per-spawn identity, and winter's own exporter.
-REFUSED_PREFIXES = (IDENTITY_PREFIX, WINTER_OTEL_PREFIX)
+#: The families the runner writes: the deprecated ``BLIZZARD_`` names, and winter's own exporter.
+REFUSED_PREFIXES = ("BLIZZARD_", WINTER_OTEL_PREFIX)
 #: The names that override the model a resumed session restores.
 MODEL_OVERRIDES = re.compile(r"^ANTHROPIC_(\w+_)?MODEL$")
 

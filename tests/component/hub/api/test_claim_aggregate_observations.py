@@ -137,7 +137,7 @@ def test_claim_problem_variants_are_aggregated(tmp_path: Path, monkeypatch: pyte
     observe(client.post(path, json={}, headers=bearer("invalid")), 401, AuthenticationUnresolvedProblem)
     observe(client.post(path, json={}, headers=bearer(token)), 401, AuthenticationRevokedProblem)
     observe(
-        client.post(path, json={}, headers={**bearer(live), "X-Blizzard-Tenant": other.tenant}),
+        client.post(path, json={}, headers={**bearer(live), "X-Winter-Tenant": other.tenant}),
         400,
         TenantCredentialMismatchProblem,
     )

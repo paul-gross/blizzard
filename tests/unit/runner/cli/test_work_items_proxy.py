@@ -52,5 +52,5 @@ def test_verb_errors_without_a_runner_url(monkeypatch: pytest.MonkeyPatch) -> No
     result = bound.runner.invoke(runner_group, ["work-items", CHUNK], env={"BLIZZARD_RUNNER_URL": ""})
 
     assert result.exit_code != 0
-    assert "no BLIZZARD_RUNNER_URL" in result.output
+    assert "no WR_WORKER_URL" in result.output
     assert attempted is False

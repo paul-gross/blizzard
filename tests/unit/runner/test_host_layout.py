@@ -1,4 +1,4 @@
-"""A host directory's layout, its lock, and the targeted writes to ``blizzard-host.toml``."""
+"""A host directory's layout, its lock, and the targeted writes to ``winter-host.toml``."""
 
 from __future__ import annotations
 
@@ -51,10 +51,10 @@ projects = []
 @pytest.mark.parametrize(
     ("name", "variable"),
     [
-        ("r-claude", "BZ_HUB_TOKEN_R_CLAUDE"),
-        ("r-chatgpt", "BZ_HUB_TOKEN_R_CHATGPT"),
-        ("Mixed.Case 9", "BZ_HUB_TOKEN_MIXED_CASE_9"),
-        ("a--b", "BZ_HUB_TOKEN_A__B"),
+        ("r-claude", "WR_HUB_TOKEN_R_CLAUDE"),
+        ("r-chatgpt", "WR_HUB_TOKEN_R_CHATGPT"),
+        ("Mixed.Case 9", "WR_HUB_TOKEN_MIXED_CASE_9"),
+        ("a--b", "WR_HUB_TOKEN_A__B"),
     ],
 )
 def test_a_runner_name_normalises_to_its_token_variable(name: str, variable: str) -> None:
@@ -120,7 +120,7 @@ def test_a_scaffold_is_written_whole_and_never_over_an_existing_file(tmp_path: P
     with pytest.raises(FileExistsError):
         write_scaffold(layout, "port = 2\n")
     assert layout.config_path.read_text() == "port = 1\n"
-    assert [p.name for p in layout.root.iterdir()] == ["blizzard-host.toml"]
+    assert [p.name for p in layout.root.iterdir()] == ["winter-host.toml"]
 
 
 def test_a_runner_id_lands_in_the_named_runner_and_a_rerun_changes_nothing(tmp_path: Path) -> None:

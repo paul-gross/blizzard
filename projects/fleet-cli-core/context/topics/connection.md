@@ -13,8 +13,9 @@ with nothing, or with the wrong service on this machine.
 
 ## Choose the hub, tenant and project
 
-Pass the hub with `--hub-url` (or `BZ_HUB_URL`), the tenant with `--tenant` (or `BZ_HUB_TENANT`) and, on project-scoped
-lists, the project with `--project`. Take all three from your workspace's binding.
+Pass the hub with `--hub-url` (or `WH_URL`), the tenant with `--tenant` (or `WH_TENANT`) and, on project-scoped lists,
+the project with `--project`. Take all three from your workspace's binding. The deprecated `BZ_HUB_URL` and
+`BZ_HUB_TENANT` still work; set either spelling, not both with different values.
 
 <!-- context-example: syntax-only -->
 
@@ -37,8 +38,9 @@ take the tenant but not the project, so read the chunk and check its project bef
 winter hub chunk get <chunk-id> --tenant <tenant-id> --hub-url https://factory.example.invalid
 ```
 
-`winter runner` commands address a runner host instead: `--dir` names its local socket directory and `--runner-url` a
-TCP address. Only the machine responsible for the host has either.
+`winter runner` commands address a runner host instead: `--dir` (or `WR_DIR`) names its local socket directory and
+`--runner-url` (or `WR_URL`) a TCP address, with `BZ_RUNNER_DIR` and `BZ_RUNNER_URL` as deprecated aliases. Only the
+machine responsible for the host has either.
 
 ## Sign in securely
 

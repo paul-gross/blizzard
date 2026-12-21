@@ -8,7 +8,7 @@ from click.testing import CliRunner, Result
 from tests.support.config_inputs import hub_local_inputs, init_hub
 from tests.support.invariant_engines import land_twice, watch_engines
 from tests.support.runner_invariant_specimens import corrupt, healthy
-from winter_fleet.cli.main import blizzard
+from winter_fleet.cli.main import services
 from winter_fleet.hub.store.internal.invariants import HubInvariants
 
 
@@ -17,25 +17,25 @@ def test_offline_runner_verdicts(tmp_path: Path) -> None:
     healthy(root)
     runner = CliRunner()
     args = ["dev", "check-invariants", "--runner-dir", str(root)]
-    clean = runner.invoke(blizzard, args)
+    clean = runner.invoke(services, args)
     assert clean.exit_code == 0, clean.output
     assert "invariants hold" in clean.output
 
     corrupt(root)
-    broken = runner.invoke(blizzard, args)
+    broken = runner.invoke(services, args)
     assert broken.exit_code == 1, broken.output
     assert "runner:unique-env-binding" in broken.output
 
     restored = tmp_path / "restored"
     healthy(restored)
-    clean_again = runner.invoke(blizzard, ["dev", "check-invariants", "--runner-dir", str(restored)])
+    clean_again = runner.invoke(services, ["dev", "check-invariants", "--runner-dir", str(restored)])
     assert clean_again.exit_code == 0, clean_again.output
     assert "invariants hold" in clean_again.output
 
 
 def _both(host: Path, hub: Path) -> Result:
     args = ["dev", "check-invariants", "--runner-dir", str(host), "--hub-dir", str(hub)]
-    return CliRunner().invoke(blizzard, args, obj=hub_local_inputs())
+    return CliRunner().invoke(services, args, obj=hub_local_inputs())
 
 
 def test_both_stores_report_the_runner_first_and_dispose_in_reverse_order(
@@ -93,8 +93,22 @@ def test_a_refused_config_opens_no_store(tmp_path: Path, monkeypatch: pytest.Mon
 
 
 def test_allow_external_db_alone_checks_nothing_and_is_refused() -> None:
-    result = CliRunner().invoke(blizzard, ["dev", "check-invariants", "--allow-external-db"])
+    result = CliRunner().invoke(services, ["dev", "check-invariants", "--allow-external-db"])
 
     assert result.exit_code == 2, result.output
     assert "--runner-dir" in result.output
     assert "invariants hold" not in result.output
+
+
+def test_a_stopped_store_and_a_live_endpoint_together_are_refused_before_any_store_opens(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    healthy(tmp_path / "host")
+    engines = watch_engines(monkeypatch)
+    args = ["dev", "check-invariants", "--runner-dir", str(tmp_path / "host"), "--hub-url", "http://127.0.0.1:1"]
+
+    result = CliRunner().invoke(services, args)
+
+    assert result.exit_code == 2, result.output
+    assert "--hub-url ask running daemons and cannot be mixed" in result.output
+    assert engines.events == []

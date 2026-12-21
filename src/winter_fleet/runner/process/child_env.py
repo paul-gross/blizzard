@@ -15,6 +15,7 @@ from typing import Protocol
 
 from winter_fleet.foundation.logging import get_logger
 from winter_fleet.foundation.roles import domain_model
+from winter_fleet.foundation.worker_identity import IDENTITY_VARIABLES
 
 _log = get_logger("winter_fleet.runner.process")
 
@@ -75,13 +76,15 @@ class ChildEnv:
 
     def for_check(self) -> ChildEnv:
         """Retain configured tools, excluding identity and credentials even if named in passthrough."""
-        identity = ("BLIZZARD_LEASE_", "BLIZZARD_SESSION_", "BLIZZARD_ROUTE_", "BLIZZARD_RUNNER_", "BLIZZARD_CHUNK_")
+        # Identity is the enumerated names in both spellings, never the `WR_` prefix the runner's settings share.
+        legacy = ("BLIZZARD_LEASE_", "BLIZZARD_SESSION_", "BLIZZARD_ROUTE_", "BLIZZARD_RUNNER_", "BLIZZARD_CHUNK_")
         credentials = {"TOKEN", "AUTH", "SECRET", "PASSWORD", "CREDENTIAL", "CREDENTIALS"}
         return ChildEnv(
             tuple(
                 (name, value)
                 for name, value in self.pairs
-                if not name.startswith(identity)
+                if name not in IDENTITY_VARIABLES
+                and not name.startswith(legacy)
                 and not name.endswith(("_API_KEY", "_PRIVATE_KEY", "_ACCESS_KEY"))
                 and credentials.isdisjoint(name.split("_"))
             )

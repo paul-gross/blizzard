@@ -71,7 +71,7 @@ only by being republished later with its reason, and never earlier.
 | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | HTTP API        | removes a route, adds a required field to a request, removes a response field or changes its meaning, or adds a response enum value a release's clients read closed                                              |
 | hub↔runner wire | is not wire-compatible with a runner inside the [skew window](#the-hubrunner-skew-window) — an `/api/fleet/...` route, or a field the runner's `IHubClient` (`src/winter_fleet/runner/hub/client.py`) depends on |
-| Configuration   | renames or removes a `blizzard-hub.toml` or `blizzard-host.toml` key, moves a key's lifetime later, or moves or removes a durable path under the runtime root                                                    |
+| Configuration   | renames or removes a `winter-hub.toml` or `winter-host.toml` key, moves a key's lifetime later, or moves or removes a durable path under the runtime root                                                        |
 | Store schema    | ships a revision that cannot be walked back — breaking regardless of what else the release changed                                                                                                               |
 | Trace contract  | renames or removes a span name, event name or attribute, changes an attribute's type or meaning, or changes how trace and span ids are derived                                                                   |
 | Egress contract | removes, renames or retypes a column of an exported dataset, or changes a column's meaning                                                                                                                       |
@@ -110,7 +110,7 @@ Mark a breaking commit with a `!` before the colon of its Conventional Commit su
 ## The configuration contract
 
 [`contracts/config/`](../contracts/config/README.md) lists every key each daemon reads from its toml file — `hub.json`
-for `blizzard-hub.toml`, `host.json` for `blizzard-host.toml` — and every durable path under its runtime root.
+for `winter-hub.toml`, `host.json` for `winter-host.toml` — and every durable path under its runtime root.
 `blizzard:config-contract` and the merge gate's contract drift step fail when the code and the documents disagree, so
 adding, retiring or retyping a key is always a deliberate edit to the document.
 

@@ -6,10 +6,13 @@ TOML text, so a baseline's directories never carry HEAD's shapes."""
 from __future__ import annotations
 
 import functools
+import os
 import re
+import shutil
 import socket
 import subprocess
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import httpx2
@@ -24,13 +27,28 @@ from tests.support.scaffolding import (
     spawn_daemon,
     write_mock_harness_credentials,
 )
+from winter_fleet.foundation.setting_names import (
+    HOST_CONFIG_FILE,
+    HUB_CONFIG_FILE,
+    HUB_DB_URL,
+    HUB_DIR,
+    RUNNER_DIR,
+    SettingName,
+)
 from winter_fleet.tools.release_install import Installation
 
 #: The mock harness's fence variable, which a worker reaches only through the runner's passthrough list.
 FENCE_VAR = "BLIZZARD_MOCK_HARNESS_FENCE"
 #: The interval every host ticks at, stated in its host file as ``tick_seconds``.
 TICK_SECONDS = 0.3
-_HUB_DB_VAR = "BZ_HUB_DB_URL"
+#: What the deprecated aliases of a setting start with.
+_LEGACY_PREFIXES = ("BZ_", "BLIZZARD_")
+#: The mock harness's own variables, such as :data:`FENCE_VAR`: the mock reads them, the product never does.
+_MOCK_PREFIX = "BLIZZARD_MOCK_"
+#: The executables a candidate installs under their old names.
+DEPRECATED_EXECUTABLES = ("blizzard", "blizzard-hub", "blizzard-runner")
+#: The line an old program name prints on stderr before the command it carries runs.
+DEPRECATION_NOTICE = re.compile(r"`[^`]+` is deprecated\. Use `[^`]+`\.")
 #: The mock harness binaries a shaped host file names, Claude Code's then OpenCode's.
 _MOCK_HARNESSES = ("mock-claude-code", "mock-opencode")
 
@@ -48,16 +66,93 @@ def baseline_daemon_port() -> int:
 
 
 @functools.cache
-def _publishes_listening_file(installation: Installation, daemon: str) -> bool:
-    """Whether ``installation``'s ``daemon host`` takes ``--listening-file`` — a candidate does, an older baseline not."""
-    return "--listening-file" in installation.run(daemon, "host", "--help").stdout
+def _publishes_listening_file(
+    installation: Installation, command: tuple[str, ...], env: frozenset[tuple[str, str]]
+) -> bool:
+    """Whether ``installation``'s ``command host`` takes ``--listening-file`` — a candidate does, an older baseline not."""
+    return "--listening-file" in installation.run(*command, "host", "--help", env=dict(env)).stdout
 
 
-def _port_args(installation: Installation, daemon: str, listening: Path, port: int) -> tuple[list[str], bool]:
+def _port_args(
+    installation: Installation, command: list[str], env: dict[str, str], listening: Path, port: int
+) -> tuple[list[str], bool]:
     """The ``host`` flags pinning ``port``, with ``--listening-file`` when the installation publishes one."""
-    if _publishes_listening_file(installation, daemon):
+    if _publishes_listening_file(installation, tuple(command), frozenset(env.items())):
         return listening_args(listening, port), True
     return ["--port", str(port)], False
+
+
+@dataclass(frozen=True)
+class Inputs:
+    """How a leg names what it hands an installation: each daemon and verb under ``blizzard-hub`` and
+    ``blizzard-runner`` with every setting under its deprecated name, or — ``winter`` — under ``winter-fleet hub`` and
+    ``winter-fleet runner`` with every setting under its Winter name and no deprecated alias left in the environment.
+
+    ``dir_from_env`` hands a daemon its root through the root's variable rather than ``--dir``, so the variable is the
+    one the process must read to find its store. ``path`` replaces the inherited ``PATH``, so a worker finds only the
+    clients it names."""
+
+    winter: bool = False
+    dir_from_env: bool = False
+    path: str | None = None
+
+    def command(self, role: str) -> list[str]:
+        """The executable name and leading words that run ``role``'s verbs, relative to an installation's bin dir."""
+        return ["winter-fleet", role] if self.winter else [f"blizzard-{role}"]
+
+    def variable(self, setting: SettingName) -> str:
+        return setting.name if self.winter else setting.legacy
+
+    def env(self, base: Mapping[str, str], settings: Mapping[SettingName, str]) -> dict[str, str]:
+        """``base`` with each of ``settings`` under this leg's name for it; under ``winter``, every deprecated alias
+        scrubbed first — inherited ones included — and ``PATH`` replaced."""
+        env = dict(base)
+        if self.winter:
+            env = {key: value for key, value in env.items() if not is_legacy_alias(key)}
+        if self.path is not None:
+            env["PATH"] = self.path
+        env.update({self.variable(setting): value for setting, value in settings.items()})
+        return env
+
+
+def is_legacy_alias(variable: str) -> bool:
+    """Whether ``variable`` is a deprecated product spelling: a ``BZ_`` or ``BLIZZARD_`` name the mock does not own."""
+    return variable.startswith(_LEGACY_PREFIXES) and not variable.startswith(_MOCK_PREFIX)
+
+
+#: The baselines' and the supported-old-inputs leg's naming.
+LEGACY = Inputs()
+
+
+def without_deprecated_executables(installation: Installation) -> Installation:
+    """``installation`` with its old program names removed, so only ``winter-fleet`` runs it."""
+    for name in DEPRECATED_EXECUTABLES:
+        (installation.bin_dir / name).unlink()
+    return installation
+
+
+def worker_path(installation: Installation, shims: Path) -> str:
+    """A ``PATH`` holding ``installation``'s bin dir, the native ``winter`` client alone in ``shims``, and the system
+    directories: no deprecated program name resolves on it."""
+    client = shutil.which("winter")
+    assert client is not None, "the replacement-only leg's workers need the native `winter` client on PATH"
+    shims.mkdir(parents=True, exist_ok=True)
+    link = shims / "winter"
+    if not link.exists():
+        link.symlink_to(client)
+    path = os.pathsep.join((str(installation.bin_dir), str(shims), "/usr/local/bin", "/usr/bin", "/bin"))
+    for name in DEPRECATED_EXECUTABLES:
+        found = shutil.which(name, path=path)
+        assert found is None, f"the replacement-only PATH resolves the deprecated {name} at {found}"
+    return path
+
+
+@dataclass(frozen=True)
+class Launch:
+    """The argv a daemon was spawned with and the environment it was handed."""
+
+    argv: list[str]
+    env: dict[str, str]
 
 
 class StepFailure(AssertionError):
@@ -84,6 +179,8 @@ class Hub:
     db_url: str | None
     port: int = 0
     proc: subprocess.Popen[str] | None = None
+    inputs: Inputs = LEGACY
+    launch: Launch | None = field(default=None, repr=False)
 
     @property
     def url(self) -> str:
@@ -93,37 +190,52 @@ class Hub:
     def store_url(self) -> str:
         return self.db_url or f"sqlite:///{self.dir / 'data' / 'hub.db'}"
 
-    def _db_env(self) -> dict[str, str]:
-        return {_HUB_DB_VAR: self.db_url} if self.db_url else {}
+    @property
+    def config(self) -> Path:
+        """The root's config file under whichever name it holds."""
+        return HUB_CONFIG_FILE.resolve(self.dir)
+
+    def _env(self, installation: Installation, *, root: bool) -> dict[str, str]:
+        settings = {HUB_DB_URL: self.db_url} if self.db_url else {}
+        if root and self.inputs.dir_from_env:
+            settings[HUB_DIR] = str(self.dir)
+        return self.inputs.env(installation.env(), settings)
+
+    def _dir_flags(self) -> list[str]:
+        return [] if self.inputs.dir_from_env else ["--dir", str(self.dir)]
 
     def _db_flags(self) -> list[str]:
         return ["--allow-external-db"] if self.db_url else []
 
     def init(self, installation: Installation) -> None:
         done = installation.run(
-            "blizzard-hub", "init", str(self.dir), *self._db_flags(), env=installation.env(self._db_env())
+            *self.inputs.command("hub"),
+            "init",
+            str(self.dir),
+            *self._db_flags(),
+            env=self._env(installation, root=False),
         )
         assert done.returncode == 0, f"{installation.label} hub init failed:\n{done.stdout}\n{done.stderr}"
 
     def migrate(self, installation: Installation, *, down: str | None = None) -> subprocess.CompletedProcess[str]:
         args = [
-            "blizzard-hub",
+            *self.inputs.command("hub"),
             "migrate",
-            "--dir",
-            str(self.dir),
+            *self._dir_flags(),
             *self._db_flags(),
             *(["--down", down] if down else []),
         ]
-        return installation.run(*args, env=installation.env(self._db_env()))
+        return installation.run(*args, env=self._env(installation, root=True))
 
     def start(self, installation: Installation) -> httpx2.Client:
         """Host the directory under ``installation`` and answer a client once ``/api/ready`` does."""
         log, listening = self.dir / "daemon.log", self.dir / LISTENING_FILE
-        port_args, publishes = _port_args(installation, "blizzard-hub", listening, self.port)
-        self.proc = spawn_daemon(
-            [str(installation.bin_dir / "blizzard-hub"), "host", "--dir", str(self.dir), "--host", "127.0.0.1",
-             *port_args, *self._db_flags()], env=installation.env(self._db_env()), log=log,
-        )  # fmt: skip
+        command, env = self.inputs.command("hub"), self._env(installation, root=True)
+        port_args, publishes = _port_args(installation, command, env, listening, self.port)
+        argv = [str(installation.bin_dir / command[0]), *command[1:], "host", *self._dir_flags(),
+                "--host", "127.0.0.1", *port_args, *self._db_flags()]  # fmt: skip
+        self.launch = Launch(argv, env)
+        self.proc = spawn_daemon(argv, env=env, log=log)
         if publishes:
             await_listening_url(self.proc, listening, log=log)
         client = httpx2.Client(base_url=self.url, timeout=30.0)
@@ -145,45 +257,62 @@ class Host:
     dir: Path
     port: int = 0
     proc: subprocess.Popen[str] | None = None
+    inputs: Inputs = LEGACY
+    launch: Launch | None = field(default=None, repr=False)
 
     @property
     def store_url(self) -> str:
         return f"sqlite:///{self.dir / 'data' / 'host.db'}"
 
+    @property
+    def config(self) -> Path:
+        """The root's config file under whichever name it holds."""
+        return HOST_CONFIG_FILE.resolve(self.dir)
+
+    def _env(self, base: dict[str, str]) -> dict[str, str]:
+        settings = {RUNNER_DIR: str(self.dir)} if self.inputs.dir_from_env else {}
+        return self.inputs.env(base, settings)
+
+    def _dir_flags(self) -> list[str]:
+        return [] if self.inputs.dir_from_env else ["--dir", str(self.dir)]
+
     def scaffold(self, installation: Installation) -> None:
         """``runner init`` against a hub nothing answers at: the directory is written, nothing is registered."""
         with refused_address() as dead:
             installation.run(
-                "blizzard-runner",
+                *self.inputs.command("runner"),
                 "init",
                 str(self.dir),
                 "--hub",
                 dead,
-                env=runner_spawn_env(dead, base=installation.env()),
+                env=self._env(runner_spawn_env(dead, base=installation.env())),
             )
-        assert (self.dir / "blizzard-host.toml").is_file(), f"{installation.label} runner init wrote no host file"
+        assert self.config.is_file(), f"{installation.label} runner init wrote no host file"
 
     def init(self, installation: Installation, hub_url: str) -> None:
         """``runner init``, which registers the host and its runner at ``hub_url`` (or the hub a scaffold names)."""
-        env = runner_spawn_env(hub_url, base=installation.env())
-        done = installation.run("blizzard-runner", "init", str(self.dir), "--hub", hub_url, env=env)
+        env = self._env(runner_spawn_env(hub_url, base=installation.env()))
+        done = installation.run(*self.inputs.command("runner"), "init", str(self.dir), "--hub", hub_url, env=env)
         assert done.returncode == 0, f"{installation.label} runner init failed:\n{done.stdout}\n{done.stderr}"
 
     def migrate(self, installation: Installation, *, down: str | None = None) -> subprocess.CompletedProcess[str]:
         return installation.run(
-            "blizzard-runner", "migrate", "--dir", str(self.dir), *(["--down", down] if down else [])
-        )
+            *self.inputs.command("runner"), "migrate", *self._dir_flags(), *(["--down", down] if down else []),
+            env=self._env(installation.env()),
+        )  # fmt: skip
 
     def start(self, installation: Installation, hub_url: str) -> None:
         """Host the directory under ``installation`` until its ``/api/ready`` answers."""
         log, listening = self.dir / "daemon.log", self.dir / LISTENING_FILE
-        env = runner_spawn_env(hub_url, {FENCE_VAR: "1"}, base=installation.env())
-        port_args, publishes = _port_args(installation, "blizzard-runner", listening, self.port)
-        command = [str(installation.bin_dir / "blizzard-runner"), "host", "--dir", str(self.dir), *port_args]
+        env = self._env(runner_spawn_env(hub_url, {FENCE_VAR: "1"}, base=installation.env()))
+        command = self.inputs.command("runner")
+        port_args, publishes = _port_args(installation, command, env, listening, self.port)
+        argv = [str(installation.bin_dir / command[0]), *command[1:], "host", *self._dir_flags(), *port_args]
         if len(str(self.dir.resolve() / "host.sock")) > 107:
-            command = [str(installation.bin_dir / "python"), "-I", str(Path(__file__).with_name("host_entry.py")),
-                       str(self.dir), "host", "--dir", str(self.dir), *port_args]  # fmt: skip
-        self.proc = spawn_daemon(command, env=env, log=log)  # fmt: skip
+            argv = [str(installation.bin_dir / "python"), "-I", str(Path(__file__).with_name("host_entry.py")),
+                    str(self.dir), *command, "host", *self._dir_flags(), *port_args]  # fmt: skip
+        self.launch = Launch(argv, env)
+        self.proc = spawn_daemon(argv, env=env, log=log)
         if publishes:
             await_listening_url(self.proc, listening, log=log)
         with httpx2.Client(base_url=f"http://127.0.0.1:{self.port}", timeout=30.0) as client:
@@ -199,7 +328,7 @@ def shape_host_file(host: Host, *, name: str, hub_url: str, project: str, worksp
     """Point a scaffolded host file at the hub, the fixture workspace, and the mock harness, by editing its text."""
     claude, opencode = write_mock_harness_credentials(host.dir)
     origin = workspace.parent / "origins" / "toy-api.git"
-    path = host.dir / "blizzard-host.toml"
+    path = host.config
     text = path.read_text()
     if "[[workspace]]" not in text:
         text = text.replace(
@@ -239,7 +368,7 @@ def point_mock_harness(host: Host, mock_bin: Path) -> None:
 
     A runner speaks its own day's harness CLI, which the baseline's mock may not answer — a worker of a newer
     runner asks for an output format an older mock refuses — so each runner drives the mock of its own day."""
-    path = host.dir / "blizzard-host.toml"
+    path = host.config
     text = path.read_text()
     for name in _MOCK_HARNESSES:
         pattern = rf'^binary = ".*/{re.escape(name)}"$'

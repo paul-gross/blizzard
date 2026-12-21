@@ -129,7 +129,7 @@ def test_hub_init_and_migrate(tmp_path: Path) -> None:
 
     init_result = runner.invoke(blizzard, ["hub", "init", root])
     assert init_result.exit_code == 0, init_result.output
-    assert (tmp_path / "hub" / "blizzard-hub.toml").exists()
+    assert (tmp_path / "hub" / "winter-hub.toml").exists()
 
     migrate_result = runner.invoke(blizzard, ["hub", "migrate", "--dir", root])
     assert migrate_result.exit_code == 0, migrate_result.output
@@ -143,7 +143,7 @@ def test_hub_migrate_rejects_a_leftover_pm_source_block(tmp_path: Path) -> None:
     runner = init_runner()
     assert runner.invoke(blizzard, ["hub", "init", str(root)]).exit_code == 0
 
-    config_path = root / "blizzard-hub.toml"
+    config_path = root / "winter-hub.toml"
     config_path.write_text(
         config_path.read_text()
         + '\n[[pm_source]]\nname = "blizzard"\nprovider = "github"\nrepo = "o/r"\ntoken_env = "T"\n'
@@ -166,7 +166,7 @@ def test_hub_migrate_refuses_a_db_url_copied_from_elsewhere(tmp_path: Path) -> N
 
     copy_dir = tmp_path / "copy"
     shutil.copytree(live, copy_dir)
-    config_path = copy_dir / "blizzard-hub.toml"
+    config_path = copy_dir / "winter-hub.toml"
     config_path.write_text(f'db_url = "{live_db_url}"\n' + config_path.read_text())
 
     refused = runner.invoke(blizzard, ["hub", "migrate", "--dir", str(copy_dir)])
@@ -203,7 +203,7 @@ def test_hub_init_refuses_a_db_url_copied_from_elsewhere(tmp_path: Path) -> None
 
     copy_dir = tmp_path / "copy"
     shutil.copytree(live, copy_dir)
-    config_path = copy_dir / "blizzard-hub.toml"
+    config_path = copy_dir / "winter-hub.toml"
     config_path.write_text(f'db_url = "{live_db_url}"\n' + config_path.read_text())
 
     refused = runner.invoke(blizzard, ["hub", "init", str(copy_dir)])
@@ -227,7 +227,7 @@ def test_dev_check_invariants_refuses_a_hub_db_url_copied_from_elsewhere(tmp_pat
 
     copy_dir = tmp_path / "copy"
     shutil.copytree(live, copy_dir)
-    config_path = copy_dir / "blizzard-hub.toml"
+    config_path = copy_dir / "winter-hub.toml"
     config_path.write_text(f'db_url = "{live_db_url}"\n' + config_path.read_text())
 
     refused = runner.invoke(blizzard, ["dev", "check-invariants", "--hub-dir", str(copy_dir)])
@@ -272,12 +272,39 @@ def test_runner_init(tmp_path: Path) -> None:
     root = str(tmp_path / "runner")
     result = init_runner().invoke(blizzard, ["runner", "init", root])
     assert result.exit_code == 0, result.output
-    assert (tmp_path / "runner" / "blizzard-host.toml").exists()
+    assert (tmp_path / "runner" / "winter-host.toml").exists()
 
 
 # The runtime-dir env fallback: --dir > $BZ_<daemon>_DIR > cwd. Parametrized
 # over both daemons — a fallback wired on one but not the other is the drift worth catching.
-_DAEMONS = [("hub", "BZ_HUB_DIR", "blizzard-hub.toml"), ("runner", "BZ_RUNNER_DIR", "blizzard-host.toml")]
+_DAEMONS = [("hub", "WH_DIR", "winter-hub.toml"), ("runner", "WR_DIR", "winter-host.toml")]
+
+
+_LEGACY_DIRS = {"hub": "BZ_HUB_DIR", "runner": "BZ_RUNNER_DIR"}
+
+
+@pytest.mark.parametrize(("daemon", "env_var", "config_name"), _DAEMONS)
+def test_dir_resolves_from_the_deprecated_name_alone(
+    daemon: str, env_var: str, config_name: str, tmp_path: Path
+) -> None:
+    root = tmp_path / "runtime"
+    cli = init_runner()
+    result = cli.invoke(blizzard, [daemon, "init"], env={env_var: None, _LEGACY_DIRS[daemon]: str(root)})
+    assert result.exit_code == 0, result.output
+    assert (root / config_name).is_file()
+
+
+@pytest.mark.parametrize(("daemon", "env_var", "config_name"), _DAEMONS)
+def test_two_dir_names_that_disagree_refuse_before_anything_is_written(
+    daemon: str, env_var: str, config_name: str, tmp_path: Path
+) -> None:
+    cli = init_runner()
+    new, old = tmp_path / "new", tmp_path / "old"
+    result = cli.invoke(blizzard, [daemon, "init"], env={env_var: str(new), _LEGACY_DIRS[daemon]: str(old)})
+    assert result.exit_code == 1
+    assert f"{env_var} and {_LEGACY_DIRS[daemon]} are both set and disagree" in result.output
+    assert str(new) not in result.output and str(old) not in result.output
+    assert not new.exists() and not old.exists()
 
 
 @pytest.mark.parametrize(("daemon", "env_var", "config_name"), _DAEMONS)
@@ -462,7 +489,7 @@ def test_runner_transcript_backfill_refuses_while_the_lane_is_off(tmp_path: Path
 
 
 def _enable_transcript_shipping(root: Path) -> None:
-    config_path = root / "blizzard-host.toml"
+    config_path = root / "winter-host.toml"
     config_path.write_text(config_path.read_text().replace("ship = false", "ship = true", 1))
 
 
@@ -481,7 +508,7 @@ def test_runner_transcript_backfill_drives_its_whole_production_route(tmp_path: 
 
 
 def _configure_bundle(root: Path, bundle: Path) -> None:
-    config_path = root / "blizzard-host.toml"
+    config_path = root / "winter-host.toml"
     config_path.write_text(
         config_path.read_text().replace("[runner.harness]\n", f'[runner.harness]\nconfig_dir = "{bundle}"\n', 1)
     )
@@ -539,7 +566,7 @@ def test_a_transcript_verb_refuses_a_store_that_names_another_runner_and_changes
     root = tmp_path / "runner"
     assert init_runner().invoke(blizzard, ["runner", "init", str(root)]).exit_code == 0
     _enable_transcript_shipping(root)
-    config_path = root / "blizzard-host.toml"
+    config_path = root / "winter-host.toml"
     config_path.write_text(config_path.read_text().replace('id = "rn_init1"', 'id = "rn_other"'))
 
     result = init_runner().invoke(blizzard, ["runner", "transcript", *verb, "--dir", str(root)])
@@ -555,7 +582,7 @@ def test_a_transcript_verb_refuses_a_runner_that_has_not_joined_its_hub(tmp_path
     root = tmp_path / "runner"
     assert init_runner().invoke(blizzard, ["runner", "init", str(root)]).exit_code == 0
     _enable_transcript_shipping(root)
-    config_path = root / "blizzard-host.toml"
+    config_path = root / "winter-host.toml"
     config_path.write_text(config_path.read_text().replace('id = "rn_init1"\n', "", 1))
 
     result = init_runner().invoke(blizzard, ["runner", "transcript", *verb, "--dir", str(root)])
@@ -660,7 +687,7 @@ def test_hub_host_refuses_a_db_url_copied_from_elsewhere(tmp_path: Path) -> None
 
     copy_dir = tmp_path / "copy"
     shutil.copytree(live, copy_dir)
-    config_path = copy_dir / "blizzard-hub.toml"
+    config_path = copy_dir / "winter-hub.toml"
     config_path.write_text(f'db_url = "{live_db_url}"\n' + config_path.read_text())
 
     result = runner.invoke(blizzard, ["hub", "host", "--dir", str(copy_dir)])
@@ -714,7 +741,7 @@ def test_runner_host_probes_the_bindings_once_and_publishes_and_composes_that_on
     assert runner.invoke(blizzard, ["runner", "init", str(root)]).exit_code == 0
     bundle = tmp_path / "bundle"
     bundle.mkdir()
-    config_path = root / "blizzard-host.toml"
+    config_path = root / "winter-host.toml"
     config_path.write_text(
         config_path.read_text().replace("[runner.harness]\n", f'[runner.harness]\nconfig_dir = "{bundle}"\n', 1)
     )
@@ -762,7 +789,7 @@ def test_runner_host_reports_a_missing_runner_prompt_file_as_a_clean_error(tmp_p
     runner = init_runner()
     root = tmp_path / "runner"
     assert runner.invoke(blizzard, ["runner", "init", str(root)]).exit_code == 0
-    config_path = root / "blizzard-host.toml"
+    config_path = root / "winter-host.toml"
     config_path.write_text(
         config_path.read_text().replace('runner_prompt_file = ""', 'runner_prompt_file = "does-not-exist.md"')
     )

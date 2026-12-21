@@ -142,7 +142,7 @@ def _run(argv: list[str], host: Path, *, planted: str = "") -> tuple[int, str, s
         capture_output=True,
         text=True,
         check=True,
-        env={**os.environ, ENV_RUNNER_DIR: str(host)},
+        env={**os.environ, ENV_RUNNER_DIR[0]: str(host)},
     )
     answer = json.loads(result.stdout)
     return answer["exit"], answer["output"], set(answer["modules"])

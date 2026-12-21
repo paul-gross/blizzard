@@ -242,7 +242,7 @@ def test_add_host_posts_the_name_under_the_operators_session_when_one_is_held(
         assert (request.method, request.url.path) == ("POST", "/api/hosts")
         assert json.loads(request.content) == {"name": "box"}
         assert request.headers.get("Authorization") == authorization
-        assert request.headers.get("X-Blizzard-Tenant") == "tn_1"
+        assert request.headers.get("X-Winter-Tenant") == "tn_1"
         return httpx2.Response(201, json={"host_id": "hs_1", "host_name": "box", "token": "tok", "adopted": []})
 
     issued = _admin(handler, operator_token).add_host("box", tenant_id="tn_1")

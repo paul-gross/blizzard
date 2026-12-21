@@ -58,9 +58,7 @@ def test_history_gets_the_lease_scoped_route_with_inherited_identity_and_token(
     result = bound.runner.invoke(runner_group, ["chunk", "history"], env=_ENV)
 
     assert result.exit_code == 0, result.output
-    assert calls == [
-        ("http://127.0.0.1:8431/api/leases/lease_9/history", {"X-Blizzard-Lease-Token": "the-lease-token"})
-    ]
+    assert calls == [("http://127.0.0.1:8431/api/leases/lease_9/history", {"X-Winter-Lease-Token": "the-lease-token"})]
     assert result.output.strip() == _HISTORY_TEXT
 
 
@@ -105,7 +103,7 @@ def test_history_errors_without_identity(monkeypatch: pytest.MonkeyPatch) -> Non
     )
 
     assert result.exit_code != 0
-    assert "no BLIZZARD_LEASE_ID/BLIZZARD_RUNNER_URL" in result.output
+    assert "no WR_LEASE_ID/WR_WORKER_URL" in result.output
     assert attempted is False
 
 
@@ -153,7 +151,7 @@ def test_chunk_asks_gets_the_lease_scoped_asks_route(monkeypatch: pytest.MonkeyP
     result = bound.runner.invoke(runner_group, ["chunk", "asks"], env=_ENV)
 
     assert result.exit_code == 0, result.output
-    assert calls == [("http://127.0.0.1:8431/api/leases/lease_9/asks", {"X-Blizzard-Lease-Token": "the-lease-token"})]
+    assert calls == [("http://127.0.0.1:8431/api/leases/lease_9/asks", {"X-Winter-Lease-Token": "the-lease-token"})]
     assert result.output.strip() == "[]"
 
 
@@ -168,5 +166,5 @@ def test_chunk_notes_gets_the_lease_scoped_notes_route(monkeypatch: pytest.Monke
     result = bound.runner.invoke(runner_group, ["chunk", "notes"], env=_ENV)
 
     assert result.exit_code == 0, result.output
-    assert calls == [("http://127.0.0.1:8431/api/leases/lease_9/notes", {"X-Blizzard-Lease-Token": "the-lease-token"})]
+    assert calls == [("http://127.0.0.1:8431/api/leases/lease_9/notes", {"X-Winter-Lease-Token": "the-lease-token"})]
     assert result.output.strip() == "[]"

@@ -21,7 +21,7 @@ from winter_fleet.wire.tick_passes import TICK_IN_PROGRESS, TickPassResponse
     "directory",
     default=DEFAULT_DIR,
     envvar=ENV_RUNNER_DIR,
-    help="Host directory (overrides $BZ_RUNNER_DIR).",
+    help="Host directory (overrides $WR_DIR).",
 )
 @runner_option
 @click.option(

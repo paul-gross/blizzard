@@ -29,7 +29,7 @@ def check_keys(registry: ConfigRegistry, keys: Iterable[str]) -> None:
         declaration = declarations.get(key)
         if declaration is not None and declaration.lifetime == Lifetime.BOOT:
             raise SettingRefusal(
-                "setting_not_live", key, f"{key} must be changed in blizzard-host.toml and requires a restart"
+                "setting_not_live", key, f"{key} must be changed in winter-host.toml and requires a restart"
             )
         if declaration is not None and declaration.lifetime == Lifetime.IMMUTABLE:
             raise SettingRefusal("setting_immutable", key, f"{key} is immutable")
@@ -46,7 +46,7 @@ def check_host_keys(registry: ConfigRegistry, keys: Iterable[str]) -> None:
         declaration = declarations.get(key)
         if declaration is not None and declaration.lifetime == Lifetime.BOOT:
             raise SettingRefusal(
-                "setting_not_live", key, f"{key} must be changed in blizzard-host.toml and requires a restart"
+                "setting_not_live", key, f"{key} must be changed in winter-host.toml and requires a restart"
             )
         if declaration is not None and declaration.lifetime == Lifetime.IMMUTABLE:
             raise SettingRefusal("setting_immutable", key, f"{key} is immutable")

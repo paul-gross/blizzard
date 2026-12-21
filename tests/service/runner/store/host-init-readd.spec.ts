@@ -3,7 +3,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { parse } from 'smol-toml';
-import { expect, runnerTest as test } from '../../../harness/fixtures';
+import { expect, hostConfigFile, runnerTest as test } from '../../../harness/fixtures';
 
 // The subject is what a freshly initialized runner host looks like, so `init` runs for real.
 test.use({ coldInit: true });
@@ -83,11 +83,11 @@ test('test_init_with_allow_readd_sets_a_pre_host_store_aside_adds_a_runner_and_t
   expect(asides).toHaveLength(1);
   expect(identityIds(path.join(dir, 'data', asides[0]!))).toEqual([PRE_HOST_RUNNER_ID]);
 
-  const file = parse(fs.readFileSync(path.join(dir, 'blizzard-host.toml'), 'utf8')) as { runner: { id: string; name: string }[] };
+  const file = parse(fs.readFileSync(hostConfigFile(dir), 'utf8')) as { runner: { id: string; name: string }[] };
   const added = file.runner[0]!;
   expect(added.id).toMatch(/^rn_/);
   expect(added.id).not.toBe(PRE_HOST_RUNNER_ID);
-  expect(fs.readFileSync(path.join(dir, '.env'), 'utf8')).not.toMatch(/^BZ_HUB_TOKEN_/m);
+  expect(fs.readFileSync(path.join(dir, '.env'), 'utf8')).not.toMatch(/^(WR|BZ)_HUB_TOKEN_/m);
 
   const host = await runnerHosts.create({ runnerDir: dir });
   const runner = host.runners[added.name]!;

@@ -164,7 +164,7 @@ def test_after_a_close_the_tenants_people_get_404_and_its_runners_401(hub: HubHa
     token = seed_runner_in(hub.process, tenant, "rn-acme-1", register=False)
     assert hub.app is not None
     client = TestClient(hub.app)
-    person = {"Authorization": f"Bearer {session}", "X-Blizzard-Tenant": tenant}
+    person = {"Authorization": f"Bearer {session}", "X-Winter-Tenant": tenant}
     runner = {"Authorization": f"Bearer {token}"}
     registration = {"workspace_id": "w1", "name": "r-acme"}
     assert client.get("/api/chunks", headers=person).status_code == 200
@@ -196,7 +196,7 @@ def test_a_member_write_whose_tenant_closes_mid_request_answers_404_and_writes_n
     tenant = _created(hub)
     member = seed_user(hub, username="mia", role=Role.PENDING)
     seed_membership(hub.engine, tenant, member.user_id, Role.ADMIN)
-    person = {"Authorization": f"Bearer {seed_session(hub, member)}", "X-Blizzard-Tenant": tenant}
+    person = {"Authorization": f"Bearer {seed_session(hub, member)}", "X-Winter-Tenant": tenant}
     rows: dict[str, dict[str, int]] = {}
     _closing_after_resolution(hub, tenant, rows)
     assert hub.app is not None
@@ -253,7 +253,7 @@ def _hub_administrator(hub: HubHarness, tenant: TenantId) -> dict[str, str]:
     """The headers of a hub administrator holding no membership, acting in ``tenant``."""
     admin = seed_user(hub, username="hal", role=Role.PENDING)
     seed_hub_admin(hub.engine, admin.user_id)
-    return {"Authorization": f"Bearer {seed_session(hub, admin)}", "X-Blizzard-Tenant": tenant}
+    return {"Authorization": f"Bearer {seed_session(hub, admin)}", "X-Winter-Tenant": tenant}
 
 
 def test_a_hub_administrators_grant_whose_tenant_is_deleted_mid_request_answers_404_and_records_nothing(
@@ -310,7 +310,7 @@ def test_a_tenant_admins_revoke_whose_tenant_closes_mid_request_answers_404_and_
     seed_membership(hub.engine, tenant, admin.user_id, Role.ADMIN)
     bob = seed_user(hub, username="bob", role=Role.PENDING)
     seed_membership(hub.engine, tenant, bob.user_id, Role.CONTRIBUTOR)
-    headers = {"Authorization": f"Bearer {seed_session(hub, admin)}", "X-Blizzard-Tenant": tenant}
+    headers = {"Authorization": f"Bearer {seed_session(hub, admin)}", "X-Winter-Tenant": tenant}
     rows: dict[str, dict[str, int]] = {}
     _closing_after_resolution(hub, tenant, rows)
     assert hub.app is not None

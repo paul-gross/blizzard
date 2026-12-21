@@ -77,7 +77,7 @@ def main() -> None:
     if mock_bin is None:
         raise RuntimeError("provision the sibling blizzard-mock worktree")
     with ExitStack() as stack:
-        leg = Rehearsal(Leg(tag, "sqlite"), baseline, candidate, mock_bin, mock_bin, root, None, stack)
+        leg = Rehearsal(Leg(tag, "sqlite"), baseline, candidate, candidate, mock_bin, mock_bin, root, None, stack)
         world = mint_world(mock_bin, root / "scratch")
         leg.workspace = world.workspace
         leg.forge = stack.enter_context(

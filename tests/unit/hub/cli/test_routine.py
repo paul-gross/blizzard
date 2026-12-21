@@ -304,7 +304,7 @@ def test_routine_retire_posts_to_the_retire_endpoint() -> None:
 
     def fake_post(url: str, *, json: object, timeout: float, headers: dict[str, str] | None = None) -> _FakeResponse:
         post_calls.append((url, json))
-        doors.append((headers or {}).get("X-Blizzard-Door"))
+        doors.append((headers or {}).get("X-Winter-Door"))
         return _FakeResponse(
             202, _routine({"routine_id": "rtn_1", "slug": "nightly", "name": "nightly", "retired": True})
         )

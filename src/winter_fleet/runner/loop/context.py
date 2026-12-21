@@ -116,7 +116,7 @@ class LoopConfig:
     redirect_uris: tuple[str, ...] = ()
     node_defaults: RunnerNodeDefaults = field(default_factory=RunnerNodeDefaults)
     #: The runner's own local-API base URL, handed to a spawned worker as
-    #: ``BLIZZARD_RUNNER_URL`` so its heartbeat hook posts back.
+    #: ``WR_WORKER_URL`` so its heartbeat hook posts back.
     local_api_url: str = "http://127.0.0.1:8431"
     #: The operator's override of the baked-in preamble for this context.
     #: Empty means unset; a later settings snapshot can rebuild the context.
@@ -251,7 +251,7 @@ class LoopContext:
     worker_files: IWorkerStdoutFiles
     elicitation_files: IElicitationFiles
     shell_runs: ShellRuns
-    #: The per-lease scratch directory (`BLIZZARD_TMPDIR`), removed at lease closure.
+    #: The per-lease scratch directory (`WR_TMPDIR`), removed at lease closure.
     worker_scratch: IWorkerScratchDirs
     usage: UsageRecorder
     sessions: SessionResolver

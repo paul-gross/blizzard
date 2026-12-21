@@ -54,7 +54,7 @@ def test_artifact_check_problem_variants_are_aggregated(tmp_path: Path, monkeypa
         (bearer("unknown"), 401, AuthenticationUnresolvedProblem),
         (bearer(revoked), 401, AuthenticationRevokedProblem),
         (bearer(retired), 403, RunnerRetiredProblem),
-        ({**bearer(live), "X-Blizzard-Tenant": other.tenant}, 400, TenantCredentialMismatchProblem),
+        ({**bearer(live), "X-Winter-Tenant": other.tenant}, 400, TenantCredentialMismatchProblem),
     ):
         observe(client.post(url, json=body, headers=headers), status, model)
     observe(client.post(path.format(chunk_id="ch_missing"), json=body, headers=bearer(live)), 404, ChunkNotFoundProblem)

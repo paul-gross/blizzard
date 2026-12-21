@@ -4,7 +4,7 @@ use crate::api::models::{
 use crate::api::ports::Settings as Port;
 use crate::operator::probe;
 use fleet_cli_core::codec::{self, CodecError};
-use fleet_cli_core::{Failure, Input, host, pretty, segment};
+use fleet_cli_core::{Failure, Input, host, pretty, segment, setting_names};
 use fleet_cli_domain::config::Format;
 use fleet_cli_domain::hostfile::{EntryError, bound_workspaces};
 use fleet_cli_domain::membership::home_workspace;
@@ -415,7 +415,8 @@ fn prompt(i: &Input, c: &Port, action: &str) -> Result<String, Failure> {
     let bound = bindings(&root, i.arg("runner"))?;
     let remote = action == "clear"
         && i.arg("runner-url").is_some()
-        && (i.given("runner-url") || (!i.given("dir") && i.os_var("BZ_RUNNER_DIR").is_none()));
+        && (i.given("runner-url")
+            || (!i.given("dir") && i.os_var(setting_names::RUNNER_DIR.name).is_none()));
     if !remote {
         probe(c)?
     }

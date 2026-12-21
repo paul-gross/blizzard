@@ -96,7 +96,7 @@ def _stub_hub(app: FastAPI, status_code: int, payload: object, seen: list[str] |
 def test_404_for_an_unknown_lease(tmp_path: Path) -> None:
     app, _store = _app_with_store(tmp_path)
     with runner_client(app) as client:
-        resp = client.get("/api/leases/lease_ghost/history", headers={"X-Blizzard-Lease-Token": _TOKEN})
+        resp = client.get("/api/leases/lease_ghost/history", headers={"X-Winter-Lease-Token": _TOKEN})
     assert resp.status_code == 404
 
 
@@ -112,7 +112,7 @@ def test_403_for_a_wrong_token(tmp_path: Path) -> None:
     app, store = _app_with_store(tmp_path)
     _seed_lease(store)
     with runner_client(app) as client:
-        resp = client.get("/api/leases/lease_1/history", headers={"X-Blizzard-Lease-Token": "nope"})
+        resp = client.get("/api/leases/lease_1/history", headers={"X-Winter-Lease-Token": "nope"})
     assert resp.status_code == 403
 
 
@@ -121,7 +121,7 @@ def test_a_closed_lease_is_404_not_403(tmp_path: Path) -> None:
     _seed_lease(store)
     store.record_closure(lease_id="lease_1", chunk_id=CHUNK, node_id="nd_build", reason="transitioned", closed_at=_NOW)
     with runner_client(app) as client:
-        resp = client.get("/api/leases/lease_1/history", headers={"X-Blizzard-Lease-Token": _TOKEN})
+        resp = client.get("/api/leases/lease_1/history", headers={"X-Winter-Lease-Token": _TOKEN})
     assert resp.status_code == 404
 
 
@@ -147,7 +147,7 @@ def test_an_open_takeover_authorizes_a_closed_reference_lease(tmp_path: Path) ->
     _stub_hub(app, 200, DETAIL)
 
     with runner_client(app) as client:
-        resp = client.get("/api/leases/lease_1/history", headers={"X-Blizzard-Lease-Token": takeover_token})
+        resp = client.get("/api/leases/lease_1/history", headers={"X-Winter-Lease-Token": takeover_token})
     assert resp.status_code == 200, resp.text
 
 
@@ -157,8 +157,8 @@ def test_503_when_hub_unwired_even_for_an_authorized_lease(tmp_path: Path) -> No
     app, store = _app_with_store(tmp_path, hub_url="")
     _seed_lease(store)
     with runner_client(app) as client:
-        authed = client.get("/api/leases/lease_1/history", headers={"X-Blizzard-Lease-Token": _TOKEN})
-        unauthed = client.get("/api/leases/lease_1/history", headers={"X-Blizzard-Lease-Token": "nope"})
+        authed = client.get("/api/leases/lease_1/history", headers={"X-Winter-Lease-Token": _TOKEN})
+        unauthed = client.get("/api/leases/lease_1/history", headers={"X-Winter-Lease-Token": "nope"})
     assert authed.status_code == 503
     assert unauthed.status_code == 403
 
@@ -169,7 +169,7 @@ def test_forwards_to_the_hub_chunk_detail_route_and_returns_merged_rows(tmp_path
     seen: list[str] = []
     _stub_hub(app, 200, DETAIL, seen)
     with runner_client(app) as client:
-        resp = client.get("/api/leases/lease_1/history", headers={"X-Blizzard-Lease-Token": _TOKEN})
+        resp = client.get("/api/leases/lease_1/history", headers={"X-Winter-Lease-Token": _TOKEN})
     assert resp.status_code == 200, resp.text
     assert seen == [f"{_HUB_URL}/api/fleet/chunks/{CHUNK}"]
     body = resp.json()
@@ -187,7 +187,7 @@ def test_transition_reason_reaches_history_detail(tmp_path: Path, reason: str | 
     _stub_hub(app, 200, detail)
 
     with runner_client(app) as client:
-        resp = client.get("/api/leases/lease_1/history", headers={"X-Blizzard-Lease-Token": _TOKEN})
+        resp = client.get("/api/leases/lease_1/history", headers={"X-Winter-Lease-Token": _TOKEN})
 
     assert resp.status_code == 200, resp.text
     transitions = [row for row in resp.json() if row["kind"] == "transition"]
@@ -217,7 +217,7 @@ def test_forwards_the_runner_bearer_when_a_token_is_configured(tmp_path: Path) -
             store=store,
         )
     ) as client:
-        resp = client.get("/api/leases/lease_1/history", headers={"X-Blizzard-Lease-Token": _TOKEN})
+        resp = client.get("/api/leases/lease_1/history", headers={"X-Winter-Lease-Token": _TOKEN})
     assert resp.status_code == 200, resp.text
     assert seen_headers[0]["Authorization"] == "Bearer hub-tok"
 
@@ -231,7 +231,7 @@ def test_502_when_the_hub_is_unreachable(tmp_path: Path) -> None:
 
     app.state.hub_router.handler = handler
     with runner_client(app) as client:
-        resp = client.get("/api/leases/lease_1/history", headers={"X-Blizzard-Lease-Token": _TOKEN})
+        resp = client.get("/api/leases/lease_1/history", headers={"X-Winter-Lease-Token": _TOKEN})
     assert resp.status_code == 502
 
 
@@ -240,7 +240,7 @@ def test_hub_status_passes_through_verbatim(tmp_path: Path) -> None:
     _seed_lease(store)
     _stub_hub(app, 404, {"detail": "no such chunk"})
     with runner_client(app) as client:
-        resp = client.get("/api/leases/lease_1/history", headers={"X-Blizzard-Lease-Token": _TOKEN})
+        resp = client.get("/api/leases/lease_1/history", headers={"X-Winter-Lease-Token": _TOKEN})
     assert resp.status_code == 404
     assert resp.json()["detail"] == "no such chunk"
 
@@ -356,7 +356,7 @@ def test_a_workers_history_read_matches_the_transitions_the_hub_recorded(tmp_pat
             store=runner_store,
         )
     ) as client:
-        resp = client.get("/api/leases/lease_1/history", headers={"X-Blizzard-Lease-Token": _TOKEN})
+        resp = client.get("/api/leases/lease_1/history", headers={"X-Winter-Lease-Token": _TOKEN})
     assert resp.status_code == 200, resp.text
     worker_rows = resp.json()
 

@@ -164,7 +164,7 @@ def test_bootstrap_identity_refusal_matches_openapi(tmp_path: Path) -> None:
 def test_tenant_refusals_are_observed_through_real_requests(tmp_path: Path) -> None:
     hub = build_hub(tmp_path)
     path = "/api/hosts"
-    unknown = hub.client.post(path, json={"name": "box"}, headers={"X-Blizzard-Tenant": "ten_missing"})
+    unknown = hub.client.post(path, json={"name": "box"}, headers={"X-Winter-Tenant": "ten_missing"})
     assert unknown.status_code == 404, unknown.text
     assert unknown.json()["detail"] == "no such tenant"
     _assert_declared(hub, unknown, "post", path, TenantNotFoundProblem)
@@ -173,7 +173,7 @@ def test_tenant_refusals_are_observed_through_real_requests(tmp_path: Path) -> N
     assert host.status_code == 201, host.text
     other = hub.add_tenant("other")
     fleet_path = "/api/fleet/host"
-    mismatch = hub.client.get(fleet_path, headers={**bearer(host.json()["token"]), "X-Blizzard-Tenant": other.tenant})
+    mismatch = hub.client.get(fleet_path, headers={**bearer(host.json()["token"]), "X-Winter-Tenant": other.tenant})
     assert mismatch.status_code == 400, mismatch.text
     _assert_declared(hub, mismatch, "get", fleet_path, TenantCredentialMismatchProblem)
 
@@ -277,7 +277,7 @@ def test_routine_read_404_variants_are_all_observed(tmp_path: Path) -> None:
         unknown = hub.client.get(
             f"/api/fleet/chunks/{chunk}/{suffix}",
             params={"since": "2025-01-01T00:00:00Z"},
-            headers={"X-Blizzard-Tenant": "ten_missing"},
+            headers={"X-Winter-Tenant": "ten_missing"},
         )
         assert unknown.status_code == 400, unknown.text
         _assert_declared(hub, unknown, "get", template, TenantCredentialMismatchProblem)
@@ -296,7 +296,7 @@ def test_findings_404_variants_are_all_observed(tmp_path: Path) -> None:
         assert response.status_code == 404, response.text
         _assert_declared(hub, response, "get", template, model)
         observed.add(model)
-    unknown = hub.client.get(f"/api/fleet/chunks/{chunk}/findings", headers={"X-Blizzard-Tenant": "ten_missing"})
+    unknown = hub.client.get(f"/api/fleet/chunks/{chunk}/findings", headers={"X-Winter-Tenant": "ten_missing"})
     assert unknown.status_code == 400, unknown.text
     _assert_declared(hub, unknown, "get", template, TenantCredentialMismatchProblem)
     assert hub.app is not None

@@ -829,7 +829,7 @@ def test_stored_worker_profiles_may_diverge_without_changing_host_tools(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     url = f"sqlite:///{tmp_path / 'host.db'}"
-    (tmp_path / "blizzard-host.toml").write_text(
+    (tmp_path / "winter-host.toml").write_text(
         f'db_url = "{url}"\nhost_token = "host-token"\n'
         '[[workspace]]\nid = "ws"\n'
         '[[runner]]\nid = "rn_one"\nname = "r-one"\nprojects = []\n'

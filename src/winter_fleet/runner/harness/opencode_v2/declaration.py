@@ -66,9 +66,8 @@ class OpenCodeConfiguration(Protocol):
 
 def driver_command() -> tuple[str, ...]:
     """The runner's own ``winter-fleet`` entry point, beside the interpreter running it, so a worker's ``PATH`` need
-    hold none."""
-    script = Path(sys.executable).with_name("winter-fleet")
-    return (str(script),) if script.is_file() else ("winter-fleet",)
+    hold none. It is never looked up on ``PATH``: a missing sibling fails the launch rather than run another one."""
+    return (str(Path(sys.executable).with_name("winter-fleet")),)
 
 
 def snapshot_registration(tool_env: ChildEnv) -> RegistrationSource:

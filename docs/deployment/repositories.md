@@ -236,8 +236,8 @@ repository against its own record and records each repository's landing, and the
 share one `owner/repo`, such as the same name on two forge hosts, because they would share one `merged/<repo>` marker.
 
 The hub reads records on every step, so an edit or a secret replace reaches the next step with no restart; a branch edit
-reaches only chunks that have not captured that repository's branch. A hub whose environment still sets `BZ_FORGE_URL`,
-`BZ_FORGE_TOKEN`, `BZ_FORGE_OWNER` or `BZ_FORGE_BASE_BRANCH` refuses to start;
+reaches only chunks that have not captured that repository's branch. A hub whose environment still sets `WH_FORGE_URL`,
+`WH_FORGE_TOKEN`, `WH_FORGE_OWNER` or `WH_FORGE_BASE_BRANCH` refuses to start;
 [install.md](./install.md#work-sources-and-forge-settings-are-records) owns carrying them into records.
 
 ## `park_timeout_hours`

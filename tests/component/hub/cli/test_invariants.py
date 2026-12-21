@@ -12,7 +12,7 @@ from click.testing import CliRunner, Result
 
 from tests.support.config_inputs import hub_local_inputs, init_hub
 from tests.support.invariant_engines import land_twice, watch_engines
-from winter_fleet.cli.main import blizzard
+from winter_fleet.cli.main import services
 from winter_fleet.foundation.clock import FixedClock
 from winter_fleet.hub.store.internal.invariants import HubInvariants
 
@@ -26,7 +26,7 @@ class _ClosableClock(FixedClock):
 
 def _check(root: Path, *extra: str, clock: FixedClock | None = None) -> Result:
     inputs = hub_local_inputs(clock=clock)
-    return CliRunner().invoke(blizzard, ["dev", "check-invariants", "--hub-dir", str(root), *extra], obj=inputs)
+    return CliRunner().invoke(services, ["dev", "check-invariants", "--hub-dir", str(root), *extra], obj=inputs)
 
 
 def _fail(*_args: object, **_kwargs: object) -> None:

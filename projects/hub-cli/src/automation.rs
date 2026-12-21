@@ -8,7 +8,7 @@ mod cadence;
 mod graph;
 mod routine;
 
-const DOOR: &str = "X-Blizzard-Door";
+use fleet_cli_core::DOOR_HEADER as DOOR;
 type Response = Result<String, Failure>;
 
 pub(crate) fn run(i: &Input, c: &Port) -> Result<String, Failure> {
