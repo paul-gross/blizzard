@@ -67,6 +67,8 @@ def bindings(sources: Path | None, repositories: Path | None) -> Json:
     for path, key in ((sources, "work_source_id"), (repositories, "repository_id")):
         items: list[Json] = json.loads(path.read_text()) if path else []
         for item in items:
+            if item[key] is None:  # the hub's built-in source names no repository
+                continue
             address = item["locator"] if path == sources else f"{item['owner']}/{item['repo']}"
             kept = {name: item[name] for name in ("slug", "forge_id", "retired")}
             found[item[key]] = {**kept, "address": address}
@@ -80,7 +82,7 @@ def _changes(what: str, before: Json, after: Json) -> Iterator[str]:
         elif key not in before:
             yield f"{what} {key}: not there before"
         elif before[key] != after[key]:
-            yield f"{what} {key}: {before[key]} became {after[key]}"
+            yield f"{what} {key}: expected {before[key]}, found {after[key]}"
 
 
 def compare(before: Json, after: Json, moves: dict[str, str]) -> list[str]:
@@ -90,7 +92,9 @@ def compare(before: Json, after: Json, moves: dict[str, str]) -> list[str]:
         new = moves.get(old, old)
         now = after["repositories"].get(new)
         if now is None:
-            problems.append(f"{new}: not in the later snapshot")
+            redirect = after["repositories"].get(old, {}).get("name") == new
+            read = f": it read {old}, which is a redirect" if redirect else ""
+            problems.append(f"{new}: not in the later snapshot{read}")
             continue
         unreadable = [
             f"{slug}: unreadable: {side['error']}" for slug, side in ((old, was), (new, now)) if "error" in side
