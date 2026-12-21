@@ -20,6 +20,7 @@ from pathlib import Path
 import httpx2
 from sqlalchemy import Connection, select
 
+from tests.support.fleet_launchers import WORKER_BIN
 from tests.support.fleet_world import REPO_NAME, basic_workspace, scripted_build
 from tests.support.harness_sections import claude_code, opencode, sections
 from tests.support.host_files import (
@@ -59,8 +60,6 @@ REPO = f"{OWNER}/{REPO_NAME}"
 
 # A brisk tick so a scenario converges in seconds, not the daemon's 30s production cadence.
 TICK_SECONDS = 0.3
-#: The directory of the `winter` a worker runs, over the client this tree builds.
-WORKER_BIN = Path(__file__).resolve().parents[1] / "support" / "worker-bin"
 
 
 def default_work_sources(forge: str) -> tuple[RecordBody, ...]:

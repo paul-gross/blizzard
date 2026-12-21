@@ -350,8 +350,9 @@ to rehearse and passes. Each leg checks the mock out at the release's own tag wh
 `master`, through `resolve-mock-ref`'s `baseline` input, to seed the release and drive its runner's worker. The mock
 forge runs from a second checkout, the run's own mock that every other tier uses: it stands in for GitHub, whose API the
 candidate hub reads as it is today, not as it was at the release (`BLIZZARD_REHEARSAL_FORGE_BIN`). The same checkout
-drives the candidate runner's worker, which asks the harness CLI for what the release's mock may not answer. A failed
-leg uploads its daemons' logs as `rehearsal-logs-<release>-<backend>`.
+drives the candidate runner's worker, which asks the harness CLI for what the release's mock may not answer. That worker
+runs the `winter runner` client each leg builds from the checked-out tree. A failed leg uploads its daemons' logs as
+`rehearsal-logs-<release>-<backend>`.
 
 A release cut is a pull request with a commit carrying a `Release-Cut:` trailer, which
 [`scripts/release-cut-in-range.sh`](../scripts/release-cut-in-range.sh) reads with the same

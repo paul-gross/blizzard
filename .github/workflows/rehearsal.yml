@@ -128,6 +128,8 @@ jobs:
         run: cd blizzard-mock && uv sync
       - name: provision the forge's blizzard-mock (mock forge)
         run: cd blizzard-mock-forge && uv sync
+      - name: build the winter client the candidate runner's workers run
+        run: cd blizzard && cargo build --locked --bin winter-runner
       - name: fetch the candidate wheel
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
