@@ -159,7 +159,7 @@ declare the work sources and repositories in a [configuration document](./config
 Response bodies carry no rename alias: `pm_pointers` is now `work_refs` on every chunk, queue, and envelope view; a
 client reading the old name gets an empty list, not an error, so client code must change whichever path it calls.
 `GET /chunks/{id}/pm-items` remains a deprecated alias for `/work-items` on both daemons — a courtesy for out-of-tree
-callers, not supported forever; move to `/work-items`.
+callers, removed in 0.9; move to `/work-items`.
 
 ## Graph sync after a deploy
 
