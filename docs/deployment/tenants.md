@@ -110,8 +110,8 @@ A tenant's members are managed by user id, in the tenant the call acts in:
 answers `404`, exactly as one that does not exist, so someone new comes in through an invitation. A hub administrator
 may grant anyone directly, in any tenant. Nobody changes or revokes their own role (`403`), and the tenant's last
 `admin` is neither demoted nor revoked (`409`). A role other than `guest`, `contributor` or `admin` answers `422`. On
-the board, the same lives under Settings → Members. The older `GET /api/users` and `POST /api/users/{id}/role` still
-answer, over the members of the request's tenant only.
+the board, the same lives under Settings → Members. The deprecated `GET /api/users` and `POST /api/users/{id}/role`
+answer until 0.9, over the members of the request's tenant only.
 
 ## Invitations
 
