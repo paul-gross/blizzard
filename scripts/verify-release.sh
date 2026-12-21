@@ -152,7 +152,7 @@ print(s, doc.get("publisher", "-") if s == 2 else "-")
 ' "$BLOB_JSON" 2>&1)" || fail "tagged tree" "$MARKER at $TAG cannot be read: $SCHEMA"
   case "$SCHEMA" in
     "1 -") ;;
-    "2 paul-gross/blizzard") DIST="winter-fleet" ;;
+    "2 paul-gross/blizzard" | "2 c5xlabs/winter-fleet") DIST="winter-fleet" PUBLISHER="${SCHEMA#2 }" ;;
     2\ *) fail "tagged tree" "$MARKER at $TAG names publisher ${SCHEMA#2 }, which this verifier does not know" ;;
     *) fail "tagged tree" "$MARKER at $TAG declares schema ${SCHEMA%% *}, which this verifier does not know" ;;
   esac
