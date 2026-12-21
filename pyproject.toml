@@ -303,6 +303,7 @@ also_copy = [
     "scripts/fleet-cli-package",
     "scripts/fleet_install.py",
     "scripts/release_publication.py",
+    "scripts/transfer_inventory.py",
     "fleet-cli-release.toml",
     "packaging/fleet",
     "scripts/prose_spans.py",
