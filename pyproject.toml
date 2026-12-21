@@ -1,6 +1,6 @@
 [project]
 name = "winter-fleet"
-version = "0.6.0"
+version = "0.7.0"
 description = "Winter Fleet: the hub, the runner, and the board for orchestrating autonomous fleets of coding agents — one repo, one wheel."
 license = "FSL-1.1-ALv2"
 license-files = ["LICENSE"]
