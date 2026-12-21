@@ -17,8 +17,6 @@ from tests.rehearsal.journey import Rehearsal, forge_publishes
 from tests.support.fleet_launchers import mock_bin_dir, run_forge
 from tests.support.fleet_world import mint_world
 from tests.support.scaffolding import url_of
-from winter_fleet.foundation.runner_token_names import hub_token_variable
-from winter_fleet.runner.hub.internal.token_file import HubTokenFile
 from winter_fleet.tools.compat.releases import parse_releases
 from winter_fleet.tools.release_install import Installation, install
 
@@ -109,7 +107,7 @@ def main() -> None:
         # Registration occurs against the upgraded hub, using only the release's own init and host.
         leg.work.init(baseline, leg.hub.url)
         leg.work.start(baseline, leg.hub.url)
-        token = HubTokenFile.of(leg.work.dir, hub_token_variable("rehearsal-work")).held()
+        token = leg.baseline_runner_token()
         identity = client.get("/api/fleet/identity", headers={"Authorization": f"Bearer {token}"})
         identity.raise_for_status()
         assert leg.work.proc is not None

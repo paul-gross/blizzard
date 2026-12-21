@@ -46,7 +46,7 @@ from winter_fleet.wire.tenant import TenantCredentialMismatchProblem, TenantNotF
 
 def test_claim_problem_variants_are_aggregated(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     hub = build_hub(
-        tmp_path, auto_register_claimants=False, hub_version="0.6", version_window=VersionWindow(floor="0.5")
+        tmp_path, auto_register_claimants=False, hub_version="0.7", version_window=VersionWindow(floor="0.6")
     )
     for runner in ("r1", "r2", "r3"):
         seed_runner(hub, runner, projects=() if runner == "r3" else None, register=False)
@@ -116,8 +116,8 @@ def test_claim_problem_variants_are_aggregated(tmp_path: Path, monkeypatch: pyte
     )
     observe(claim("r2", dependent), 403, ClaimRunnerRetiredProblem)
     body = {"runner_id": "versioned", "workspace_id": "w1", "capabilities": [{"harness_id": "claude", "default": True}]}
-    assert hub.client.post("/api/fleet/runners", json={**body, "version": "0.6.1"}).status_code == 201
-    assert hub.client.post("/api/fleet/runners", json={**body, "version": "0.7.0"}).status_code == 409
+    assert hub.client.post("/api/fleet/runners", json={**body, "version": "0.7.1"}).status_code == 201
+    assert hub.client.post("/api/fleet/runners", json={**body, "version": "0.8.0"}).status_code == 409
     observe(claim("versioned", dependent), 403, ClaimRunnerVersionRefusedProblem)
     graph_chunk = ingest(hub, [{"source": "default", "ref": "graph"}])
 

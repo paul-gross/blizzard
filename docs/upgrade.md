@@ -164,6 +164,17 @@ directory identities at acquisition and cannot run [named checks](./runner-check
 record. Stop the runner host, back up its store and run `winter-fleet runner migrate --dir <host-directory>` before
 restarting. A downgrade that would remove shell support is refused while shell nodes remain in stored graphs.
 
+### Runners below 0.6 are refused
+
+The hub↔runner floor rises from 0.5 to 0.6, so the hub refuses a runner older than 0.6. Before the hub takes this
+release, move every runner host still on 0.5 onto 0.6, the hub's current line; a runner newer than the hub is refused
+too, so a hub still on 0.5 moves to 0.6 before its runners do. Then upgrade in the usual order: the hub, with the
+`winter hub` clients, then the runner hosts.
+
+A runner that lags is refused at registration with `409 RunnerVersionRefusal`, and the runner halts. Upgrade that host
+and restart its runner; nothing on the hub needs to change. The hub no longer serves a 0.5 runner the claim refusals,
+binding `agents` and declining `lever` it released; every runner reads the published forms.
+
 ## Upgrading to 0.6.0
 
 ### Request actor fields removed

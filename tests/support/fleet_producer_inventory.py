@@ -199,17 +199,7 @@ _MODELS = {
             "RouteTokenRekeyResponse(chunk_id=chunk_id, route_token=token)",
         )
     },
-    ("GET", "/api/fleet/runners/{runner_id}"): {
-        (
-            "winter_fleet.hub.api.runner_old_form.runner_view_response",
-            "JSONResponse(content=body)",
-        )
-    },
     ("POST", "/api/fleet/runners"): {
-        (
-            "winter_fleet.hub.api.runner_old_form.registration_response",
-            "JSONResponse(content=body, status_code=status.HTTP_201_CREATED)",
-        ),
         (
             "winter_fleet.hub.api.fleet.register_runner",
             "RunnerRegistrationResponse(runner_id=runner_id, runner_name=registered.name, first_registration=registered.first, tenant_id=fleet.scope.tenant, tenant_name=fleet.tenant_name, projects=runners_api.served_views(registered.projects, runners_api.served_projects(projects, registered.projects)), bindings=runners_api.binding_views(registered.bindings, flags), subscription=registered.subscription, subscription_unrostered=flags.subscription_unrostered, hub_version=registered.version.hub_version, window=VersionWindowView(floor=registered.version.floor, ceiling=registered.version.ceiling), unenforceable_gates=runners_api.unenforceable_views(request.gates, executors.executors_by_node_name() if request.gates else {}))",

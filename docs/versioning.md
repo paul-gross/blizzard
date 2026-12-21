@@ -219,10 +219,8 @@ unexpected refusal, not a reason to guess a known outcome.
 
 Hub problems carry `type`, `title`, string `detail`, `instance` and numeric HTTP `status`. HTTP status is authoritative.
 Structured validation information moves to the `errors` extension, and other structured diagnostics use named
-extensions. Terminal and not-ready claims name the chunk's state `chunk_status`. For a registered 0.5 runner, the claim
-endpoint retains the legacy claim refusal shapes, including string chunk `status` or absent `status` where those runners
-expect them. This seam preserves the runner skew window; it is not the shape for other clients. Authentication and
-throttling responses preserve applicable headers, including `WWW-Authenticate` and `Retry-After`.
+extensions. Terminal and not-ready claims name the chunk's state `chunk_status`. Authentication and throttling responses
+preserve applicable headers, including `WWW-Authenticate` and `Retry-After`.
 
 A runner's local API refuses with the same registered `urn:blizzard:problem:<refusal-name>` types: opening and ending a
 takeover, requeueing a chunk, clearing a usage-limit floor, starting a selftest, replaying traces, reading a transcript
@@ -233,8 +231,7 @@ dispatch on `type`; a refusal with no type, or one a verb does not know, is show
 
 Domain `422` refusals use problem media with a string detail; FastAPI request-validation `422` responses remain
 distinct, sanitized validation bodies, not problems. The deprecated legacy claim refusal fields and the runner's
-absent-`type` old-hub fallback are retired, apart from the 0.5 runner claim seam above. The CLI retains its separate
-older-daemon refusal fallbacks.
+absent-`type` old-hub fallback are retired. The CLI retains its separate older-daemon refusal fallbacks.
 
 ## What a tag publishes
 
