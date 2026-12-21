@@ -21,6 +21,36 @@ gh release view v0.2.0 --repo paul-gross/blizzard
 
 ## Upgrading to the next release
 
+### Each old command has a new home
+
+`winter-fleet` carries only what runs and maintains a service on its own machine. A command that talks to a running hub
+or runner moved to the native `winter hub` or `winter runner` client, and `winter-fleet` refuses it, naming that
+command. Change scripts and runbooks by this map:
+
+| Before                                                                                                                                                                                                                                                         | From this release                                                                                                                                                                                                           |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `blizzard hub` alone, `blizzard hub init`, `migrate`, `host`, `config check-forges`, `config import-legacy`, `secret rotate-key`                                                                                                                               | the same words after `winter-fleet hub`; `winter-fleet hub` alone still starts the hub                                                                                                                                      |
+| no previous command                                                                                                                                                                                                                                            | `winter-fleet hub config check --dir <hub-directory>` checks the configuration file as the hub would load it, opening no store and binding no port, and exits 1 naming the problem                                          |
+| `blizzard runner` alone, `blizzard runner init`, `migrate`, `host`, `host --check`, `ingest`, `store reset`, `transcript backfill`, `transcript reship`, `harness status`, `external-usage probe`, `prompt list`, `prompt get`, `prompt diff`, `prompt status` | the same words after `winter-fleet runner`; `host --check` still asks the hub to verify each token, and fails naming the hub when it cannot reach it                                                                        |
+| `blizzard runner opencode compatibility`, `drive`, `attend`                                                                                                                                                                                                    | `winter-fleet runner opencode …`. The runner starts `drive` and prints `attend` from the `winter-fleet` installed beside its own interpreter, never one on `PATH`; a missing one fails the turn naming the path it expected |
+| `blizzard runner tick`, `add`, `retire`, `token set`, `prompt install`, `prompt clear`, and each `workspace` and `subscription` verb, on a **stopped** host                                                                                                    | the same words after `winter-fleet runner`. Each takes the host's lock, so it is refused while another process holds the directory; `add` and `retire` still need the hub                                                   |
+| the same commands while the host **runs**                                                                                                                                                                                                                      | `winter runner …`; `winter-fleet runner` refuses them while the host answers, so a failed live call never writes the stopped store instead. `tick --host` steps the host-wide pass and needs a running host                 |
+| `blizzard dev check-invariants`                                                                                                                                                                                                                                | `winter-fleet dev check-invariants`, unchanged: `--runner-dir` and `--hub-dir` (with `--allow-external-db`) read stopped stores, `--hub-url`, `--dir` and `--runner-url` ask running daemons, and the two never mix         |
+| any other `blizzard hub …` or `blizzard runner …` command                                                                                                                                                                                                      | `winter hub …` or `winter runner …`; `blizzard hub chunk pm` is `winter hub chunk work-items`, `blizzard runner attach` is `winter runner artifact create` and `blizzard runner pm-items` is `winter runner work-items`     |
+
+Neither `winter hub` nor `winter runner` starts a daemon: run alone it prints help, and a request it cannot deliver
+fails. `winter runner start` only releases a pause. Starting, stopping and restarting a service stay with Compose or
+systemd.
+
+### Named shell checks
+
+Upgrade the hub first. Let chunks finish before upgrading the runner that holds their workspace. The new runner records
+directory identities at acquisition and cannot run [named checks](./runner-checks.md) in an older workspace without that
+record. Stop the runner host, back up its store and run `winter-fleet runner migrate --dir <host-directory>` before
+restarting. A downgrade that would remove shell support is refused while shell nodes remain in stored graphs.
+
+## Upgrading to 0.7.0
+
 ### The package and its command are named `winter-fleet`
 
 The Python distribution `blizzard` is now `winter-fleet`, and so is the command that runs and maintains the services:
@@ -116,27 +146,6 @@ each setting and file you renamed, or keep the old names until you have accepted
 older release's `compose.yaml` as well as its image: the new one hands the hub `WH_DB_URL` and mounts `winter-hub.toml`,
 which an older image ignores, so it would start on a fresh SQLite store and a scaffolded config.
 
-### Each old command has a new home
-
-`winter-fleet` carries only what runs and maintains a service on its own machine. A command that talks to a running hub
-or runner moved to the native `winter hub` or `winter runner` client, and `winter-fleet` refuses it, naming that
-command. Change scripts and runbooks by this map:
-
-| Before                                                                                                                                                                                                                                                         | From this release                                                                                                                                                                                                           |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `blizzard hub` alone, `blizzard hub init`, `migrate`, `host`, `config check-forges`, `config import-legacy`, `secret rotate-key`                                                                                                                               | the same words after `winter-fleet hub`; `winter-fleet hub` alone still starts the hub                                                                                                                                      |
-| no previous command                                                                                                                                                                                                                                            | `winter-fleet hub config check --dir <hub-directory>` checks the configuration file as the hub would load it, opening no store and binding no port, and exits 1 naming the problem                                          |
-| `blizzard runner` alone, `blizzard runner init`, `migrate`, `host`, `host --check`, `ingest`, `store reset`, `transcript backfill`, `transcript reship`, `harness status`, `external-usage probe`, `prompt list`, `prompt get`, `prompt diff`, `prompt status` | the same words after `winter-fleet runner`; `host --check` still asks the hub to verify each token, and fails naming the hub when it cannot reach it                                                                        |
-| `blizzard runner opencode compatibility`, `drive`, `attend`                                                                                                                                                                                                    | `winter-fleet runner opencode …`. The runner starts `drive` and prints `attend` from the `winter-fleet` installed beside its own interpreter, never one on `PATH`; a missing one fails the turn naming the path it expected |
-| `blizzard runner tick`, `add`, `retire`, `token set`, `prompt install`, `prompt clear`, and each `workspace` and `subscription` verb, on a **stopped** host                                                                                                    | the same words after `winter-fleet runner`. Each takes the host's lock, so it is refused while another process holds the directory; `add` and `retire` still need the hub                                                   |
-| the same commands while the host **runs**                                                                                                                                                                                                                      | `winter runner …`; `winter-fleet runner` refuses them while the host answers, so a failed live call never writes the stopped store instead. `tick --host` steps the host-wide pass and needs a running host                 |
-| `blizzard dev check-invariants`                                                                                                                                                                                                                                | `winter-fleet dev check-invariants`, unchanged: `--runner-dir` and `--hub-dir` (with `--allow-external-db`) read stopped stores, `--hub-url`, `--dir` and `--runner-url` ask running daemons, and the two never mix         |
-| any other `blizzard hub …` or `blizzard runner …` command                                                                                                                                                                                                      | `winter hub …` or `winter runner …`; `blizzard hub chunk pm` is `winter hub chunk work-items`, `blizzard runner attach` is `winter runner artifact create` and `blizzard runner pm-items` is `winter runner work-items`     |
-
-Neither `winter hub` nor `winter runner` starts a daemon: run alone it prints help, and a request it cannot deliver
-fails. `winter runner start` only releases a pause. Starting, stopping and restarting a service stay with Compose or
-systemd.
-
 ### Workers run the native Runner client
 
 Before upgrading the hub,
@@ -156,13 +165,6 @@ host and refresh each file that is in effect:
 | OpenCode 1's `plugins/blizzard-heartbeat.ts` | re-run `winter-fleet runner init <dir>`; it writes the plugin for a `[[runner]]` in the host file |
 
 For a runner the host file does not declare, make the same replacement in its file by hand.
-
-### Named shell checks
-
-Upgrade the hub first. Let chunks finish before upgrading the runner that holds their workspace. The new runner records
-directory identities at acquisition and cannot run [named checks](./runner-checks.md) in an older workspace without that
-record. Stop the runner host, back up its store and run `winter-fleet runner migrate --dir <host-directory>` before
-restarting. A downgrade that would remove shell support is refused while shell nodes remain in stored graphs.
 
 ### Runners below 0.6 are refused
 
