@@ -45,12 +45,12 @@ def test_a_faithful_move_reports_nothing() -> None:
         (("name",), "elsewhere/fleet", "answers as elsewhere/fleet, so this address is a redirect"),
         (("visibility",), "private", "visibility public became private"),
         (("permissions",), ["push"], "permission admin lost"),
-        (("refs", "refs/heads/master"), "ddd", "refs refs/heads/master: aaa became ddd"),
+        (("refs", "refs/heads/master"), "ddd", "refs refs/heads/master: expected aaa, found ddd"),
         (("refs", "refs/tags/v1^{}"), None, "refs refs/tags/v1^{}: missing"),
-        (("releases", "v1"), {}, "releases v1: {'app.whl': 'sha256:1'} became {}"),
+        (("releases", "v1"), {}, "releases v1: expected {'app.whl': 'sha256:1'}, found {}"),
         (("issues", "2"), None, "issues 2: missing"),
-        (("issues", "1"), "901 open", "issues 1: 101 open became 901 open"),
-        (("pull_heads", "3"), "ddd", "pull_heads 3: ccc became ddd"),
+        (("issues", "1"), "901 open", "issues 1: expected 101 open, found 901 open"),
+        (("pull_heads", "3"), "ddd", "pull_heads 3: expected ccc, found ddd"),
     ],
 )
 def test_each_lost_or_changed_fact_is_named(path: tuple[str, ...], value: Any, problem: str) -> None:
@@ -71,6 +71,14 @@ def test_an_unreadable_or_absent_repository_is_a_problem() -> None:
     assert compare(_snapshot(_OLD), after, _MOVES) == [f"{_NEW}: unreadable: HTTP 404"]
     after["repositories"] = {}
     assert compare(_snapshot(_OLD), after, _MOVES) == [f"{_NEW}: not in the later snapshot"]
+
+
+def test_a_later_snapshot_of_the_old_address_is_called_a_redirect() -> None:
+    after = _snapshot(_NEW)
+    after["repositories"][_OLD] = after["repositories"].pop(_NEW)
+    assert compare(_snapshot(_OLD), after, _MOVES) == [
+        f"{_NEW}: not in the later snapshot: it read {_OLD}, which is a redirect"
+    ]
 
 
 def test_a_binding_left_behind_or_created_afresh_is_a_problem() -> None:
@@ -119,7 +127,8 @@ def test_a_repository_is_read_with_read_only_calls_and_a_refusal_is_recorded() -
 def test_bindings_keep_ids_and_addresses_and_drop_the_rest(tmp_path: Path) -> None:
     common = {"slug": "app", "forge_id": "f", "retired": False, "credential_slug": "secret-name"}
     sources, repositories = tmp_path / "sources.json", tmp_path / "repositories.json"
-    sources.write_text(json.dumps([common | {"work_source_id": "ws_1", "locator": _OLD}]))
+    built_in = common | {"work_source_id": None, "locator": None}
+    sources.write_text(json.dumps([built_in, common | {"work_source_id": "ws_1", "locator": _OLD}]))
     repositories.write_text(json.dumps([common | {"repository_id": "rp_1", "owner": "old-owner", "repo": "app"}]))
     kept = {"slug": "app", "forge_id": "f", "retired": False, "address": _OLD}
     assert bindings(sources, repositories) == {"ws_1": kept, "rp_1": kept}
