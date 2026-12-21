@@ -50,7 +50,10 @@ REQUIREMENTS="$(uv export --locked --no-dev --no-emit-project --format requireme
 printf '%s\n' "$REQUIREMENTS"
 
 if [ "$EMIT_PROJECT" -eq 1 ]; then
+  # The one place a tree names its publisher; the image and the download address both follow from it.
+  PUBLISHER="$(sed -n 's/^publisher = "\([^"]*\)"$/\1/p' fleet-cli-release.toml)"
+  [ -n "$PUBLISHER" ] || { echo "ERROR: fleet-cli-release.toml names no publisher" >&2; exit 1; }
   DIGEST="$(sha256sum "$WHEEL" | cut -d' ' -f1)"
-  printf 'winter-fleet @ https://github.com/paul-gross/blizzard/releases/download/v%s/%s --hash=sha256:%s\n' \
-    "$VERSION" "$(basename "$WHEEL")" "$DIGEST"
+  printf 'winter-fleet @ https://github.com/%s/releases/download/v%s/%s --hash=sha256:%s\n' \
+    "$PUBLISHER" "$VERSION" "$(basename "$WHEEL")" "$DIGEST"
 fi
