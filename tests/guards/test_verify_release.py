@@ -115,7 +115,7 @@ offline = true
 
 
 class _Release:
-    def __init__(self, root: Path, version: str = _VERSION, dist: str = "blizzard") -> None:
+    def __init__(self, root: Path, version: str = _VERSION, dist: str = "blizzard", publisher: str = _REPO) -> None:
         self.version = version
         self.dist = dist
         self.pep440 = version.replace("-rc.", "rc")
@@ -141,16 +141,14 @@ class _Release:
 
         wheel = f"{dist.replace('-', '_')}-{self.pep440}-py3-none-any.whl"
         (self.files / wheel).write_bytes(b"wheel")
-        address = f"https://github.com/{_REPO}/releases/download/v{version}/{wheel}"
+        address = f"https://github.com/{publisher}/releases/download/v{version}/{wheel}"
         project = f"{dist} @ {address} --hash=sha256:{_sha(b'wheel')}\n"
         (self.files / f"{dist}-{version}-requirements.txt").write_text("dep==1 --hash=sha256:00\n" + project)
         (self.files / f"{dist}-{version}-requirements-pg.txt").write_text("dep==1 --hash=sha256:00\n" + project)
         (self.files / f"{dist}-{version}.spdx.json").write_text("{}")
         (self.files / f"blizzard-hub-{version}-linux-amd64.spdx.json").write_text("{}")
         (self.files / f"blizzard-hub-{version}-linux-arm64.spdx.json").write_text("{}")
-        (self.files / f"blizzard-hub-{version}-image.txt").write_text(
-            f"ghcr.io/paul-gross/blizzard-hub@{self.digest}\n"
-        )
+        (self.files / f"blizzard-hub-{version}-image.txt").write_text(f"ghcr.io/{publisher}-hub@{self.digest}\n")
         (self.files / "compat-breaks.json").write_text("{}")
         (self.dir / "commit.json").write_text(json.dumps({"sha": _SOURCE, "commit": {"tree": {"sha": _ROOT_TREE}}}))
         self.tree(marker=None)
@@ -169,8 +167,8 @@ class _Release:
             "STUB_TAG_DIGEST": self.digest,
             "STUB_REPORTED_VERSION": self.pep440,
             "STUB_DIST": dist,
-            "STUB_ATTEST_REPO": _REPO,
-            "STUB_ATTEST_IDENTITY": f"https://github.com/{_REPO}/.github/workflows/release.yml@refs/tags/v{version}",
+            "STUB_ATTEST_REPO": publisher,
+            "STUB_ATTEST_IDENTITY": f"https://github.com/{publisher}/.github/workflows/release.yml@refs/tags/v{version}",
             "STUB_ATTEST_SOURCE": _SOURCE,
             "STUB_ATTEST_REF": f"refs/tags/v{version}",
         }
@@ -551,6 +549,25 @@ def test_a_release_naming_its_publisher_is_refused_the_former_names(release: _Re
     result = release.run(_TAG)
     assert result.returncode == 1
     assert f"winter_fleet-{_VERSION}-py3-none-any.whl" in result.stderr
+
+
+def test_a_release_cut_after_the_transfer_is_held_to_its_new_publisher_throughout(tmp_path: Path) -> None:
+    moved = "c5xlabs/winter-fleet"
+    release = _Release(tmp_path, "0.8.0", "winter-fleet", moved)
+    release.mark(schema=2, publisher=moved)
+    result = release.run("v0.8.0", env={"RELEASE_LOOKUP_REPO": moved})
+    assert result.returncode == 0, result.stderr
+    assert not any(_REPO in call for call in release.calls())
+    assert any(f"repository:{moved}-hub:pull" in call for call in release.calls())
+
+
+@pytest.mark.parametrize("publisher", [_REPO, "c5xlabs/winter-fleet"])
+def test_an_image_of_the_other_publisher_fails(tmp_path: Path, publisher: str) -> None:
+    release = _Release(tmp_path, "0.8.0", "winter-fleet", publisher)
+    release.mark(schema=2, publisher="c5xlabs/winter-fleet" if publisher == _REPO else _REPO)
+    result = release.run("v0.8.0")
+    assert result.returncode == 1
+    assert "FAIL [image]" in result.stderr
 
 
 @pytest.mark.parametrize("publisher", [None, "someone/else"])

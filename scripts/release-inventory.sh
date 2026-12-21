@@ -45,6 +45,10 @@ done
   || { echo "ERROR: image digest '$IMAGE_DIGEST' is not sha256:<64 hex>" >&2; exit 1; }
 [ -f "$WHEEL" ] || { echo "ERROR: wheel '$WHEEL' does not exist" >&2; exit 1; }
 
+# The one place a tree names its publisher; the image and the download address both follow from it.
+PUBLISHER="$(sed -n 's/^publisher = "\([^"]*\)"$/\1/p' fleet-cli-release.toml)"
+[ -n "$PUBLISHER" ] || { echo "ERROR: fleet-cli-release.toml names no publisher" >&2; exit 1; }
+
 mkdir -p "$OUT_DIR"
 
 cp "$WHEEL" "$OUT_DIR/$(basename "$WHEEL")"
@@ -52,7 +56,7 @@ cp "$WHEEL" "$OUT_DIR/$(basename "$WHEEL")"
   > "$OUT_DIR/winter-fleet-${VERSION}-requirements.txt"
 "$SCRIPTS/export-requirements.sh" "$VERSION" "$WHEEL" --extra postgres \
   > "$OUT_DIR/winter-fleet-${VERSION}-requirements-pg.txt"
-printf 'ghcr.io/paul-gross/blizzard-hub@%s\n' "$IMAGE_DIGEST" \
+printf 'ghcr.io/%s-hub@%s\n' "$PUBLISHER" "$IMAGE_DIGEST" \
   > "$OUT_DIR/blizzard-hub-${VERSION}-image.txt"
 
 if [ -n "$COMPAT_BREAKS" ] && [ -f "$COMPAT_BREAKS" ]; then
