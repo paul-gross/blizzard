@@ -16,7 +16,6 @@ from tests.support.scaffolding import HubHarness, build_hub, seed_runner
 from winter_fleet.foundation.claim_denials import ClaimDenialReason
 from winter_fleet.foundation.unrecognized import Unrecognized
 from winter_fleet.hub.domain.runners.registration import RunnerCapability
-from winter_fleet.hub.domain.runners.version_window import VersionWindow
 from winter_fleet.wire.vocabulary import OPEN
 
 
@@ -202,25 +201,6 @@ def test_a_denial_body_from_a_hub_that_names_no_reason_reads_as_a_capability_den
     assert RouteClaimIncompatibleDenial.model_validate(body).reason is ClaimDenialReason.CAPABILITY
 
 
-class _ReasonlessIncompatibleDenial(BaseModel):
-    """The incompatible denial's body model as a runner predating ``reason`` holds it, frozen field for field."""
-
-    chunk_id: str
-    incompatible_runner_id: str
-    detail: str = "runner capabilities no longer satisfy the chunk's reachable lineage"
-
-
-def _reasonless_runner_reads(body: dict[str, object]) -> str:
-    """Which 409 a runner predating ``reason`` takes ``body`` for: its claim reads the four shapes apart by key."""
-    if "status" in body:
-        return "terminal"
-    if "prerequisite_chunk_id" in body:
-        return "dependency"
-    if "incompatible_runner_id" in body:
-        return "incompatible"
-    return "conflict"
-
-
 def test_a_project_denial_body_carries_exactly_its_denial_keys(tmp_path: Path) -> None:
     hub = build_hub(tmp_path)
     seed_runner(hub, "r1", projects=())
@@ -237,21 +217,3 @@ def test_a_project_denial_body_carries_exactly_its_denial_keys(tmp_path: Path) -
         "reason": "project",
         "detail": "runner does not serve the chunk's project default",
     }
-
-
-def test_a_project_denial_reads_as_an_incompatible_denial_to_a_runner_predating_its_reason(tmp_path: Path) -> None:
-    hub = build_hub(tmp_path, hub_version="0.6", version_window=VersionWindow(floor="0.5"))
-    seed_runner(hub, "r1", projects=(), register=False)
-    registration = hub.client.post(
-        "/api/fleet/runners",
-        json={"runner_id": "r1", "workspace_id": "w1", "version": "0.5.0", "projects": []},
-    )
-    assert registration.status_code == 201, registration.text
-    chunk_id = _ingest(hub, "1")
-
-    body = hub.client.post("/api/fleet/routes", json=_claim_body(chunk_id)).json()
-
-    assert _reasonless_runner_reads(body) == "incompatible"
-    denial = _ReasonlessIncompatibleDenial.model_validate(body)
-    assert (denial.chunk_id, denial.incompatible_runner_id) == (chunk_id, "r1")
-    assert denial.detail == "runner does not serve the chunk's project default"

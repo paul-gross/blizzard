@@ -411,7 +411,7 @@ class Rehearsal:
         (self.root / "release-refusal-routes.json").write_text(
             json.dumps({route: "available" if route in paths else "unavailable" for route in routes}, indent=2) + "\n"
         )
-        token = self._baseline_runner_token()
+        token = self.baseline_runner_token()
         if not token:
             raise self._fail(step, "baseline runner has no token")
         identity = client.get("/api/fleet/identity", headers={"Authorization": f"Bearer {token}"})
@@ -457,7 +457,7 @@ class Rehearsal:
                 host_file.write_text(original)
         self.work.start(self.baseline, self.hub.url)
 
-    def _baseline_runner_token(self) -> str:
+    def baseline_runner_token(self) -> str:
         """The work runner's hub token, read from where the baseline's ``runner init`` put it; ``""`` for none."""
         if not _at_least(self.leg.baseline, _SEALED_TOKENS_LINE):
             return HubTokenFile.of(self.work.dir, hub_token_variable("rehearsal-work")).held()

@@ -64,9 +64,6 @@ DIRECT_PRODUCERS = {
             "problem_response(denial)",
             "problem_response(problems.claim_conflict_problem(exc, chunk_id=claim.chunk_id, instance=instance))",
         },
-        "fleet._released_claim_response": {
-            "JSONResponse(status_code=status_code, media_type=PROBLEM_MEDIA_TYPE, content={'type': f'urn:blizzard:problem:claim-{kind}', 'title': title, 'detail': detail, 'instance': instance, **fields})",
-        },
     },
     ("POST", "/api/fleet/chunks/{chunk_id}/route-token"): {
         "_incompatible_holder": _INCOMPATIBLE_HOLDER,

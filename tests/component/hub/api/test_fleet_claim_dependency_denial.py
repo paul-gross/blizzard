@@ -8,7 +8,7 @@ so a peek-then-claim window can never slip a blocked chunk through."""
 from __future__ import annotations
 
 import threading
-from datetime import datetime, timedelta
+from datetime import datetime
 from pathlib import Path
 from typing import cast
 
@@ -22,7 +22,6 @@ from winter_fleet.hub.domain.chunk.ports.dependencies import (
 from winter_fleet.hub.domain.chunk.ports.record import IReadChunkRecordRepository
 from winter_fleet.hub.domain.kernel.transactions import LockedTransaction
 from winter_fleet.hub.domain.operations.complete import CompleteService
-from winter_fleet.hub.domain.runners.version_window import VersionWindow
 from winter_fleet.wire.route import CLAIM_DEPENDENCY
 
 
@@ -156,36 +155,6 @@ def test_claim_denied_the_instant_the_edge_is_declared_mid_tick(tmp_path: Path) 
     claim_thread.join(timeout=5)
 
     assert claim_result["status"] == 409
-
-
-def test_claim_denial_names_the_earliest_declared_unmet_prerequisite(tmp_path: Path) -> None:
-    hub = build_hub(tmp_path, hub_version="0.6", version_window=VersionWindow(floor="0.5"))
-    registration = hub.client.post(
-        "/api/fleet/runners",
-        json={
-            "runner_id": "r1",
-            "workspace_id": "w1",
-            "version": "0.5.0",
-            "capabilities": [{"harness_id": "claude", "default": True}],
-        },
-    )
-    assert registration.status_code == 201, registration.text
-    dependent_id = ingest(hub, [{"source": "default", "ref": "dependent"}])
-    first_prereq_id = ingest(hub, [{"source": "default", "ref": "prereq-1"}])
-    second_prereq_id = ingest(hub, [{"source": "default", "ref": "prereq-2"}])
-    dependent = _resolve(hub, dependent_id)
-    hub.default_adapter(DependencyService).declare(
-        dependent, PrerequisiteScope(_resolve(hub, first_prereq_id).chunk_id), by="user:alice"
-    )
-    hub.clock.advance(timedelta(seconds=1))  # a distinct `declared_at` — the store's own total order
-    hub.default_adapter(DependencyService).declare(
-        dependent, PrerequisiteScope(_resolve(hub, second_prereq_id).chunk_id), by="user:alice"
-    )
-
-    resp = hub.client.post("/api/fleet/routes", json=_claim_body(dependent_id))
-
-    assert resp.status_code == 409, resp.text
-    assert resp.json()["prerequisite_chunk_id"] == first_prereq_id
 
 
 def _seed_unmet_dependent(hub: HubHarness, *, prerequisite_count: int) -> str:

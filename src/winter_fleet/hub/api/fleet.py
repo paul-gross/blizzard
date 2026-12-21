@@ -16,7 +16,6 @@ from typing import Annotated
 from dishka.integrations.fastapi import FromDishka, inject_sync
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from fastapi.responses import JSONResponse
-from packaging.version import InvalidVersion
 
 from winter_fleet.foundation.claim_denials import ClaimDenialReason
 from winter_fleet.foundation.clock import IClock
@@ -24,7 +23,7 @@ from winter_fleet.foundation.instants import as_utc
 from winter_fleet.foundation.logging import get_logger
 from winter_fleet.foundation.repository_history import RepositoryHistory
 from winter_fleet.foundation.roles import collaborator, dto
-from winter_fleet.hub.api import chunk_events, node_steps, problems, runner_old_form
+from winter_fleet.hub.api import chunk_events, node_steps, problems
 from winter_fleet.hub.api import chunk_statuses as chunk_statuses_api
 from winter_fleet.hub.api import chunks as chunks_api
 from winter_fleet.hub.api import questions as questions_api
@@ -55,7 +54,7 @@ from winter_fleet.hub.api.findings import finding_view
 from winter_fleet.hub.api.garden_proposals import garden_proposal_view
 from winter_fleet.hub.api.ingest_broadcast import IngestBroadcast, pushed_facts
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
-from winter_fleet.hub.api.problem_rendering import PROBLEM_MEDIA_TYPE, problem_response
+from winter_fleet.hub.api.problem_rendering import problem_response
 from winter_fleet.hub.api.project_labels import ProjectLabels
 from winter_fleet.hub.api.project_params import QueryProject
 from winter_fleet.hub.api.request_config import request_config
@@ -135,7 +134,6 @@ from winter_fleet.hub.domain.runners.registration import (
     RunnerRetired,
 )
 from winter_fleet.hub.domain.runners.version import RunnerVersionRefused
-from winter_fleet.hub.domain.runners.version_window import line_of
 from winter_fleet.hub.events.broker import EventBroker
 from winter_fleet.hub.settings.service import HubSettingsAuthoring
 from winter_fleet.hub.system_artifacts import PackagedSystemArtifacts
@@ -193,7 +191,7 @@ router = APIRouter(
 )
 
 #: The claim route's own router: gated by the principal *without* the retirement refusal, because a retired
-#: runner's claim is refused in-domain with the paused-denial body older runners parse.
+#: runner's claim is refused in-domain with its own claim problem.
 claim_router = APIRouter(
     prefix="/api/fleet",
     tags=["fleet"],
@@ -979,34 +977,6 @@ def _flow_namer(repository_records: IReadRepositoryRecordRepository, flows: Sequ
     return name
 
 
-def _legacy_claim_line(registry: IReadRunnerRegistry, runner_id: str) -> bool:
-    """Remove this compatibility seam when the supported runner floor reaches 0.6."""
-    registration = registry.get_runner(runner_id)
-    if registration is None or registration.reported_version is None:
-        return False
-    try:
-        major, minor = line_of(registration.reported_version).split(".")
-        return (int(major), int(minor)) < (0, 6)
-    except InvalidVersion:
-        return False
-
-
-def _released_claim_response(
-    *, kind: str, title: str, detail: str, instance: str, fields: dict[str, object], status_code: int = 409
-) -> JSONResponse:
-    return JSONResponse(
-        status_code=status_code,
-        media_type=PROBLEM_MEDIA_TYPE,
-        content={
-            "type": f"urn:blizzard:problem:claim-{kind}",
-            "title": title,
-            "detail": detail,
-            "instance": instance,
-            **fields,
-        },
-    )
-
-
 @claim_router.post("/routes", response_model=RouteClaimResponse, status_code=status.HTTP_201_CREATED)
 @inject_sync
 def claim_route(
@@ -1018,7 +988,6 @@ def claim_route(
     frames: Frames,
     projects: runners_api.Projects,
     events: runners_api.Events,
-    registry: FromDishka[IReadRunnerRegistry],
     fleet: Annotated[FleetRequest, Depends(FleetRequest.of_even_if_retired)],
 ) -> object:
     """Claim a chunk; 403 if the runner is unregistered, retired, refused on version, or paused at the hub, 409 if
@@ -1054,80 +1023,20 @@ def claim_route(
             ),
         )
     except RunnerRetired as exc:
-        if _legacy_claim_line(registry, runner_id):
-            return _released_claim_response(
-                kind="runner-retired",
-                title="Claim denied: retired runner",
-                detail=str(exc),
-                instance=instance,
-                status_code=403,
-                fields={"status": 403, "chunk_id": claim.chunk_id, "runner_id": exc.runner_id},
-            )
         return problem_response(problems.claim_runner_retired_problem(exc, chunk_id=claim.chunk_id, instance=instance))
     except ClaimDeniedPaused as exc:
-        if _legacy_claim_line(registry, runner_id):
-            return _released_claim_response(
-                kind="paused",
-                title="Claim denied: paused runner",
-                detail="runner is paused at the hub",
-                instance=instance,
-                status_code=403,
-                fields={"status": 403, "chunk_id": claim.chunk_id, "runner_id": exc.runner_id},
-            )
         return problem_response(problems.claim_paused_problem(exc, chunk_id=claim.chunk_id, instance=instance))
     except ClaimDeniedUnregistered as exc:
-        if _legacy_claim_line(registry, runner_id):
-            return _released_claim_response(
-                kind="runner-unregistered",
-                title="Claim denied: unregistered runner",
-                detail=str(exc),
-                instance=instance,
-                status_code=403,
-                fields={"status": 403, "chunk_id": claim.chunk_id, "runner_id": exc.runner_id},
-            )
         return problem_response(
             problems.claim_runner_unregistered_problem(exc, chunk_id=claim.chunk_id, instance=instance)
         )
     except ClaimDeniedVersionRefused as exc:
-        if _legacy_claim_line(registry, runner_id):
-            return _released_claim_response(
-                kind="runner-version-refused",
-                title="Claim denied: runner version refused",
-                detail=str(exc),
-                instance=instance,
-                status_code=403,
-                fields={"status": 403, "chunk_id": claim.chunk_id, "runner_id": exc.runner_id},
-            )
         return problem_response(problems.claim_runner_version_problem(exc, chunk_id=claim.chunk_id, instance=instance))
     except ClaimDeniedTerminal as exc:
-        if _legacy_claim_line(registry, runner_id):
-            return _released_claim_response(
-                kind="terminal",
-                title="Claim denied: terminal chunk",
-                detail="chunk is terminal",
-                instance=instance,
-                fields={"chunk_id": exc.chunk_id, "status": exc.status.value},
-            )
         return problem_response(problems.claim_terminal_problem(exc, instance=instance))
     except ClaimDeniedNotReady as exc:
-        if _legacy_claim_line(registry, runner_id):
-            return _released_claim_response(
-                kind="not-ready",
-                title="Claim denied: chunk not ready",
-                detail=str(exc),
-                instance=instance,
-                fields={"chunk_id": exc.chunk_id, "status": exc.status.value},
-            )
         return problem_response(problems.claim_not_ready_problem(exc, instance=instance))
     except ClaimDeniedDependency as exc:
-        if _legacy_claim_line(registry, runner_id):
-            return _released_claim_response(
-                kind="dependency",
-                title="Claim denied: unmet prerequisite",
-                detail="chunk depends on an unmet prerequisite",
-                instance=instance,
-                fields={"chunk_id": exc.chunk_id, "prerequisite_chunk_id": exc.prerequisite_chunk_id},
-            )
         return problem_response(problems.claim_dependency_problem(exc, instance=instance))
     except ClaimDeniedIncompatible as exc:
         project = (
@@ -1138,31 +1047,8 @@ def claim_route(
         denial = problems.claim_incompatible_problem(
             exc, instance=instance, project_name=project.slug if project else None
         )
-        if _legacy_claim_line(registry, runner_id):
-            reason = (
-                exc.reason
-                if exc.reason in (ClaimDenialReason.PROJECT, ClaimDenialReason.BINDING, ClaimDenialReason.TARGETS)
-                else ClaimDenialReason.CAPABILITY
-            )
-            return _released_claim_response(
-                kind="incompatible",
-                title="Claim denied: incompatible runner",
-                detail=denial.detail
-                if reason is not ClaimDenialReason.CAPABILITY
-                else "runner capabilities no longer satisfy the chunk's reachable lineage",
-                instance=instance,
-                fields={"chunk_id": exc.chunk_id, "incompatible_runner_id": exc.runner_id, "reason": reason.value},
-            )
         return problem_response(denial)
     except ClaimConflict as exc:
-        if _legacy_claim_line(registry, runner_id):
-            return _released_claim_response(
-                kind="conflict",
-                title="Claim conflict",
-                detail="chunk already claimed",
-                instance=instance,
-                fields={"chunk_id": claim.chunk_id, "held_by_runner_id": exc.held_by_runner_id},
-            )
         return problem_response(problems.claim_conflict_problem(exc, chunk_id=claim.chunk_id, instance=instance))
     change.publish(cause="claimed", status="running", key=f"route_created:{result.route_id}")
     events.publish_queue_changed()  # the claim removed the chunk from the ready queue
@@ -1652,9 +1538,7 @@ def register_runner(
             request.gates, executors.executors_by_node_name() if request.gates else {}
         ),
     )
-    return runner_old_form.registration_response(
-        response, reported_version=registered.version.reported_version, agents=request.agents
-    )
+    return response
 
 
 @router.post("/runners/{runner_id}/heartbeats", status_code=status.HTTP_204_NO_CONTENT, response_model=None)
@@ -1706,7 +1590,7 @@ def get_runner(
     projects: runners_api.Projects,
     hosts: runners_api.Hosts,
     usage_stale: runners_api.UsageStale,
-) -> object:
+) -> RunnerView:
     """The calling runner's own declarative state — its pull read; 403 when retired or when the path
     names another runner, 409 before its first registration."""
     fleet.assert_owns(runner_id)
@@ -1724,4 +1608,4 @@ def get_runner(
         projects=runners_api.served_projects(projects, registration.served),
         hosts=runners_api.hosts_of(hosts, [registration]),
     )
-    return runner_old_form.runner_view_response(view, registration)
+    return view
