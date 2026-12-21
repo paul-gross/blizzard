@@ -28,7 +28,8 @@ WEB = "https://github.com"
 CONNECT_SECONDS = 10
 TOTAL_SECONDS = 120
 SUMS = "sha256.sum"
-PUBLISHER = "paul-gross/blizzard"
+# The repository before its transfer, then after it: each signs the tags whose marker names it.
+PUBLISHERS = ("paul-gross/blizzard", "c5xlabs/winter-fleet")
 _KEYS = {"schema", "publisher", "launcher", "source_sha", "run", "offline", "sha256"}
 _NUMBER = r"(?:0|[1-9][0-9]*)"
 _VERSION = re.compile(rf"{_NUMBER}\.{_NUMBER}\.{_NUMBER}(?:-rc\.[1-9][0-9]*)?")
@@ -53,7 +54,7 @@ class Pins:
 
 
 def read_pins(path: Path) -> Pins:
-    """Parse the pin file, refusing anything but exactly the schema-2 keys, the one publisher and the four targets."""
+    """Parse the pin file, refusing anything but exactly the schema-2 keys, a known publisher and the four targets."""
 
     def refuse(reason: str) -> ArchiveError:
         return ArchiveError(path.name, reason)
@@ -66,7 +67,7 @@ def read_pins(path: Path) -> Pins:
         raise refuse(f"expected exactly the keys {sorted(_KEYS)}, found {sorted(table)}")
     if type(table["schema"]) is not int or table["schema"] != 2:
         raise refuse(f"unknown schema {table['schema']!r}")
-    if table["publisher"] != PUBLISHER:
+    if table["publisher"] not in PUBLISHERS:
         raise refuse(f"unknown publisher {table['publisher']!r}")
     for key, pattern in (("launcher", _VERSION), ("source_sha", _COMMIT), ("run", _RUN)):
         if not isinstance(table[key], str) or not pattern.fullmatch(table[key]):

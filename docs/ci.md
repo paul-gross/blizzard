@@ -677,6 +677,13 @@ exact only) lives in [`scripts/image-tags.sh`](../scripts/image-tags.sh), unit-t
 by `tests/guards/test_release_inventory.py`, and its post-publish proof in `scripts/verify-release.sh`, unit-tested by
 `tests/guards/test_verify_release.py` — never inline in workflow YAML.
 
+The tree names its publisher once, as `publisher` in `fleet-cli-release.toml`: the attached image reference and the
+requirements files' wheel address follow from it. The image `release.yml` and `push.yml` push is written out in each
+workflow, and `tests/guards/test_release_set.py` fails a tree where it is not the publisher's.
+[`scripts/release_set.py`](../scripts/release_set.py) checks a whole set by hand: `staged <version> <directory>` for
+files not yet published, `published <tag>` for a public release and its install records, and `prior <image>` for the
+image a rollback would need.
+
 The workflow-level `permissions:` is `contents: read`, so the release workflow's test jobs hold no write scope.
 Job-level blocks replace the workflow-level one: `build` declares `contents: read`, `packages: write` (the GHCR push),
 `id-token: write` (the OIDC identity), and `attestations: write`; `publish` declares only `contents: write`

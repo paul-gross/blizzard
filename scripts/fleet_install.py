@@ -14,11 +14,10 @@ from pathlib import Path
 from typing import Any
 
 from fleet_archive import ROLES, ArchiveError, Member, archive_name, check
-from fleet_launcher import GitHub, Pins, fetch_launcher, launcher_name
+from fleet_launcher import PUBLISHERS, GitHub, Pins, fetch_launcher, launcher_name
 
-FORK = "paul-gross/blizzard"
-OFFICIAL = "c5xlabs/winter-fleet"
-REPOSITORIES = (FORK, OFFICIAL)
+REPOSITORIES = PUBLISHERS
+FORK, OFFICIAL = REPOSITORIES
 _LOCALE = ("LANG", "LC_ALL", "LC_CTYPE")
 _COMMAND_SECONDS = 600
 
