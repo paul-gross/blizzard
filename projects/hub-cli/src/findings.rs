@@ -6,6 +6,7 @@ use crate::api::models::{
 use crate::api::ports::Findings as Port;
 use crate::listing::nonempty;
 use crate::listing::{Cursor, list, show};
+use crate::project_option::project_path;
 use chrono::{DateTime, Local, NaiveDate, NaiveDateTime, SecondsFormat, Utc};
 use fleet_cli_core::{Failure, Input, output, segment};
 use serde_json::{Value, json};
@@ -79,12 +80,9 @@ pub(crate) fn run(i: &Input, c: &Port) -> Result<String, Failure> {
             |r| format!("{}  {}", proposal_header(r), r.title),
         )?,
         "garden-proposal create" => {
-            let path = match i.arg("project") {
-                Some(p) => format!("/api/projects/{}/garden-proposals", segment(p)?),
-                None => "/api/garden-proposals".into(),
-            };
             let mut body = proposal_fields(i)?;
             body["findings"] = json!(i.many("finding"));
+            let path = project_path(i, c, "garden-proposals")?;
             show(
                 i,
                 c.request("POST", path)

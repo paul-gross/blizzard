@@ -12,8 +12,7 @@ pub(super) fn request(i: &Input, c: &Port, verb: &str) -> Response {
         }
         "create" => {
             let body = cadence_fields(i, None)?;
-            let project = project(i, c, true)?;
-            c.request("POST", project_path(project.as_deref(), "cadences")?)
+            c.request("POST", project_path(i, c, "cadences")?)
                 .header(DOOR, "cli")
                 .json(body)
                 .decode::<CadenceView>()?
@@ -55,9 +54,8 @@ pub(super) fn request(i: &Input, c: &Port, verb: &str) -> Response {
 
 fn resolve(i: &Input, c: &Port) -> Result<(CadenceView, Value), Failure> {
     let slug = arg(i, "slug");
-    let project = project(i, c, true)?;
-    let mut answer =
-        get_list(c, "cadences", true, project.as_deref()).decode::<Vec<CadenceView>>()?;
+    let project = project_id(i, c)?;
+    let mut answer = get_list(c, "cadences", true, Some(&project)).decode::<Vec<CadenceView>>()?;
     let index = answer
         .value
         .iter()

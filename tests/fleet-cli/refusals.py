@@ -14,7 +14,7 @@ from urllib.parse import parse_qsl, urlsplit
 
 from click.testing import CliRunner
 from compare import HOST, ROOT
-from inventory import blizzard, ledger, spellings, unique
+from inventory import PROJECT_LOOKUP, blizzard, ledger, spellings, unique
 from operator_commands import CONFIG
 from reference import silence
 
@@ -144,6 +144,11 @@ def run(home: str, server: HTTPServer) -> None:
                     # stops at its mandatory registration read on refusal.
                     ((_, _, query, headers, body),) = expected[0]
                     expected[0][:] = [("GET", "/api/runners/sample", query, headers, body)]
+                if role == "hub" and key in PROJECT_LOOKUP:
+                    # Rust stops at its read of the tenant's projects on refusal.
+                    ((_, _, query, headers, _),) = expected[0]
+                    read = {k: v for k, v in headers.items() if k not in ("content-type", "x-winter-door")}
+                    expected[0][:] = [("GET", "/api/projects", query, read, b"")]
                 for path in spellings(key, {"aliases": meta.get("aliases", [])}):
                     events.clear()
                     proc = subprocess.run(
