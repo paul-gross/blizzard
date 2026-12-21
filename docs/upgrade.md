@@ -175,6 +175,12 @@ A runner that lags is refused at registration with `409 RunnerVersionRefusal`, a
 and restart its runner; nothing on the hub needs to change. The hub no longer serves a 0.5 runner the claim refusals,
 binding `agents` and declining `lever` it released; every runner reads the published forms.
 
+### Repository and work-source warnings removed
+
+The repository and work-source responses no longer carry `warnings`, which was always empty. Stop reading it. A 0.6
+`winter hub` client's `repo` and `source` verbs fail against this hub, since they require `warnings` in the summary they
+read, so upgrade the client with the hub.
+
 ## Upgrading to 0.6.0
 
 ### Request actor fields removed

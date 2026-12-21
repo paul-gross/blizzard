@@ -6,7 +6,6 @@ from __future__ import annotations
 from typing import Annotated, Any, ClassVar, Final, Literal, Self, cast
 
 from pydantic import BaseModel, ConfigDict, ModelWrapValidatorHandler, PrivateAttr, model_validator
-from pydantic.config import JsonDict
 
 from winter_fleet.foundation.landing_policy import LandingPolicy
 from winter_fleet.foundation.unrecognized import Unrecognized
@@ -14,18 +13,6 @@ from winter_fleet.wire.base import WireModel
 from winter_fleet.wire.problem import ProblemDetails
 from winter_fleet.wire.record_referrer import RecordReferrer
 from winter_fleet.wire.vocabulary import OPEN
-
-#: The JSON Schema mark of a field kept on the wire only until a later release removes it.
-DEPRECATED_FIELD: JsonDict = {"deprecated": True}
-
-
-class OldFieldWarning(WireModel):
-    """A warning entry of a record write's ``warnings`` — never answered now; kept only for the list's item shape."""
-
-    field: str
-    forge_id: str
-    forge_slug: str
-    message: str
 
 
 class MovedFieldsRequest(BaseModel):

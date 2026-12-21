@@ -160,7 +160,6 @@ SOURCE: dict[str, Any] = {
     "credential_name": None,
     "held_for_seconds": 0,
     "timeout_seconds": 2.5,
-    "warnings": [],
 }
 
 

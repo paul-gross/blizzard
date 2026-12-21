@@ -294,9 +294,6 @@ pub(crate) fn run(i: &Input, c: &Port) -> Result<String, Failure> {
         ("source", _) => {
             let answer = req.decode::<WorkSourceSummary>()?;
             let r = &answer.value;
-            if i.given("secret") {
-                warnings(&r.warnings);
-            }
             show(
                 &answer.raw,
                 if verb == "get" {
@@ -318,9 +315,6 @@ pub(crate) fn run(i: &Input, c: &Port) -> Result<String, Failure> {
         _ => {
             let answer = req.decode::<RepositorySummary>()?;
             let r = &answer.value;
-            if i.given("secret") {
-                warnings(&r.warnings);
-            }
             show(
                 &answer.raw,
                 if verb == "get" {
@@ -336,12 +330,6 @@ pub(crate) fn run(i: &Input, c: &Port) -> Result<String, Failure> {
             )
         }
     })
-}
-
-fn warnings(warnings: &[crate::api::models::OldFieldWarning]) {
-    for warning in warnings {
-        eprintln!("warning: {}", warning.message);
-    }
 }
 
 fn fields(i: &Input, kind: &str, create: bool) -> Result<Value, Failure> {

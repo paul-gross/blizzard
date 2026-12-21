@@ -236,11 +236,7 @@ def test_an_edit_naming_a_secret_field_is_refused_as_moved_to_the_credential(
 
     assert (_code(refused), refused.json()["errors"][0]["loc"]) == ((422, "field_moved_to_credential"), ["body", field])
     after = hub.client.get(record).json()
-    assert (after["revision"], after["credential_slug"], after["warnings"]) == (
-        created.json()["revision"],
-        "deploy",
-        [],
-    )
+    assert (after["revision"], after["credential_slug"]) == (created.json()["revision"], "deploy")
     assert field not in after
 
 
