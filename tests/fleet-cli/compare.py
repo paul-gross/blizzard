@@ -279,12 +279,12 @@ def exchanges(role: str) -> Generator[Exchange]:
         "routine": "routines",
         "run": "runs",
         "runner-host": "hosts",
-        "scope": "scopes",
         "secret": "secrets",
         "source": "work-sources",
         "urgency": "urgencies",
     }.items():
         yield Exchange(f"{command} get", ["sample"], f"/api/{collection}/sample", denied, 403)
+    yield Exchange("scope get", ["sample", "--project", "demo"], "/api/projects/demo/scopes/sample", denied, 403)
     yield Exchange("chunk transcript get", ["sample", "seg"], "/api/chunks/sample/transcripts/seg", denied, 403)
     yield Exchange("chunk transcript list", ["sample"], "/api/chunks/sample/transcripts", denied, 403)
     for command in ("chunk pm", "chunk work-items"):

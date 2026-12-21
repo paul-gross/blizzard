@@ -17,6 +17,17 @@ HERE = Path(__file__).parent
 # Client-local Rust commands: in root help with no Click counterpart; tests/fleet-cli/context.py checks them.
 LOCAL = {"context"}
 ROOT = HERE.parents[1]
+# Hub commands that call a project's route. Without --project the native client reads the tenant's projects first,
+# where the Python one calls the same path without its project.
+PROJECT_LOOKUP = {
+    "garden-proposal create",
+    "routine create",
+    "scope create",
+    "scope edit",
+    "scope enable",
+    "scope get",
+    "scope retire",
+}
 
 
 def grammar(command: click.Command) -> str:

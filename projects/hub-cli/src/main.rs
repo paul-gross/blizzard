@@ -14,6 +14,7 @@ mod direct_work;
 mod findings;
 mod governance;
 mod listing;
+mod project_option;
 mod projects;
 mod queue;
 mod registry;

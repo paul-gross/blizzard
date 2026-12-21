@@ -295,6 +295,100 @@ def check(binary: list[str]) -> None:
     )
 
 
+def project_lookup() -> None:
+    """Without ``--project`` the native client reads the tenant's projects, acts in the only one, and refuses before any
+    write when the tenant holds none or several."""
+
+    def project(key: str) -> dict[str, object]:
+        return {
+            "project_id": f"p{key}",
+            "slug": f"slug{key}",
+            "name": f"Name {key}",
+            "description": "",
+            "color": "#112233",
+            "enabled": True,
+            "revision": 1,
+            "created_at": "2026-01-01",
+        }
+
+    scope: dict[str, object] = {
+        "project_id": "p1",
+        "project_slug": "slug1",
+        "project_name": "Name 1",
+        "slug": "core",
+        "description": "Core",
+        "retired": False,
+        "revision": 2,
+        "created_at": "2026-01-01",
+    }
+    one, several, none = (
+        Call("/api/projects", {"projects": rows}) for rows in ([project("1")], [project("1"), project("2")], [])
+    )
+    scopes = "/api/projects/p1/scopes"
+    described = {"description": "Core"}
+    conflict = {"type": "urn:blizzard:problem:revision-conflict", "detail": "changed"}
+    commands: list[tuple[str, Call, str]] = [
+        (
+            "scope create core --description Core",
+            Call(scopes, scope, "POST", {"slug": "core"} | described, "cli", 201),
+            "scope core ready\n",
+        ),
+        (
+            "scope edit core --description Core",
+            Call(scopes + "/core", scope, "PATCH", described, "cli"),
+            "scope core updated\n",
+        ),
+        (
+            "scope enable core",
+            Call(scopes + "/core/enable", scope, "POST", {}, "cli", 202),
+            "scope core is now enabled\n",
+        ),
+        (
+            "scope retire core",
+            Call(scopes + "/core/retire", scope | {"retired": True}, "POST", {}, "cli", 202),
+            "scope core is now retired\n",
+        ),
+        (
+            "scope get core",
+            Call(scopes + "/core", scope),
+            "core  enabled\ndescription Core\nrevision 2\ncreated 2026-01-01\n",
+        ),
+    ]
+    for args, call, stdout in commands:
+        assert run(HUB, args, [one, call]) == (0, stdout, ""), args
+        if call.door and "create" not in args:
+            refused = call._replace(response=conflict, status=409)
+            assert run(HUB, args, [one, refused]) == (1, "", "Error: changed\n"), args
+    routine: dict[str, object] = {
+        "slug": "audit",
+        "graph_name": "check",
+        "default_scope_slug": "core",
+        "default_model": [],
+        "default_harnesses": [],
+        "default_effort": None,
+    }
+    proposal: dict[str, object] = {"title": "Title", "class": "bug", "body": "", "findings": ["f1"]}
+    denied: dict[str, object] = {"detail": "denied"}
+    creates = [
+        ("routine create audit check core", Call("/api/projects/p1/routines", denied, "POST", routine, "cli", 403)),
+        (
+            "garden-proposal create --class bug --title Title --body-file /dev/null --finding f1",
+            Call("/api/projects/p1/garden-proposals", denied, "POST", proposal, None, 403),
+        ),
+    ]
+    targets = [*((args, call._replace(response=denied, status=403)) for args, call, _ in commands), *creates]
+    for args, call in targets:
+        # A refusal after the lookup is the hub's, and a named project is used as given without one.
+        assert run(HUB, args, [one, call]) == (1, "", "Error: denied\n"), args
+        named = call._replace(path=call.path.replace("/p1/", "/demo/"))
+        assert run(HUB, args + " --project demo", [named]) == (1, "", "Error: denied\n"), args
+    hint = "Error: this tenant holds several projects — name the one to act in with --project <id|slug>\n"
+    rows = "its projects:\n  p1  slug1  Name 1\n  p2  slug2  Name 2\n"
+    for args, _ in targets:
+        assert run(HUB, args, [several]) == (1, "", hint + rows), args
+        assert run(HUB, args, [none]) == (1, "", hint), args
+
+
 def interrupted_stream() -> None:
     """The consumer must see complete rows before EOF, but never a torn final row."""
     first = '{"name":"雪"}\n'.encode()
@@ -355,4 +449,5 @@ if __name__ == "__main__":
     if options.reference:
         check(REFERENCE)
     check(HUB)
+    project_lookup()
     interrupted_stream()

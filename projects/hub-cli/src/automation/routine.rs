@@ -24,7 +24,7 @@ pub(super) fn request(i: &Input, c: &Port, verb: &str) -> Response {
                 body["default_urgency"] = json!(u);
             }
             let answer = c
-                .request("POST", project_path(i.arg("project"), "routines")?)
+                .request("POST", project_path(i, c, "routines")?)
                 .header(DOOR, "cli")
                 .json(body)
                 .decode::<RoutineView>()?;
@@ -108,7 +108,7 @@ pub(super) fn request(i: &Input, c: &Port, verb: &str) -> Response {
 
 fn lookup(i: &Input, c: &Port) -> Result<String, Failure> {
     let slug = arg(i, "name");
-    let project = project(i, c, false)?;
+    let project = project_filter(i, c)?;
     let routine = get_list(c, "routines", true, project.as_deref())
         .decode::<Vec<RoutineView>>()?
         .value

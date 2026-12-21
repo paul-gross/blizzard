@@ -15,7 +15,7 @@ from urllib.parse import urlsplit
 
 from click.testing import CliRunner
 from compare import HOST, WIRE
-from inventory import HERE, ROOT, blizzard, unique
+from inventory import HERE, PROJECT_LOOKUP, ROOT, blizzard, unique
 from operator_commands import CONFIG
 from reference import silence
 from refusals import arguments
@@ -195,6 +195,25 @@ class Peer(BaseHTTPRequestHandler):
     do_GET = do_POST = do_PATCH = do_DELETE = do_PUT = handle_request
 
 
+def in_sole_project(calls: list[Event], replies: dict[str, Reply]) -> tuple[list[Event], list[tuple[str, Reply]]]:
+    """The native client's calls for one the Python client sends without a project: a read of the tenant's projects,
+    then the same call on the route of the only one."""
+    ((call, peer, target, headers, body),) = calls
+    listing = "GET /api/projects"
+    status, projects = replies[listing]
+    (project,) = projects["projects"]
+    prefix = f"/api/projects/{project['project_id']}/"
+    scoped = call.replace("/api/", prefix, 1)
+    read = [(k, v) for k, v in headers if k not in ("content-type", "x-winter-door")]
+    return (
+        [
+            (listing, peer, "/api/projects", read, b""),
+            (scoped, peer, target.replace("/api/", prefix, 1), headers, body),
+        ],
+        [(listing, (status, projects)), (scoped, replies[call])],
+    )
+
+
 def compare(role: str, runner: CliRunner, env: dict[str, str]) -> list[str]:
     problems: list[str] = []
     catalog = json.loads((ROOT / f"projects/{role}-cli/commands.json").read_text())
@@ -210,6 +229,7 @@ def compare(role: str, runner: CliRunner, env: dict[str, str]) -> list[str]:
                 required.add(f"{role} {name} --json")
     assert required == cases.keys(), required ^ cases.keys()
     replies = responses(role, {call for calls in cases.values() for call in calls})
+    looked_up = 0
     registrations: dict[str, Event] = {}
     # Run both get cases before enrollment so each preflight has its own reference request.
     for case in sorted(cases, key=lambda name: name in ENROLL_PREFLIGHT):
@@ -240,6 +260,9 @@ def compare(role: str, runner: CliRunner, env: dict[str, str]) -> list[str]:
             registration = registrations[ENROLL_PREFLIGHT[case]]
             expected_calls.insert(0, registration)
             steps.insert(0, (registration[0], replies[registration[0]]))
+        if role == "hub" and key in PROJECT_LOOKUP:
+            expected_calls, steps = in_sole_project(expected_calls, replies)
+            looked_up += 1
         expected = (
             expected_calls,
             0,
@@ -275,6 +298,7 @@ def compare(role: str, runner: CliRunner, env: dict[str, str]) -> list[str]:
                     else:
                         print(case, label, "expected", repr(want), "got", repr(got), flush=True)
                     break
+    assert looked_up == (2 * len(PROJECT_LOOKUP) if role == "hub" else 0), looked_up
     return problems
 
 

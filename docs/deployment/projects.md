@@ -198,7 +198,7 @@ The CLI keeps no saved project, as it keeps no saved tenant. Every verb that act
 `--project <id|slug>`, sent to the hub as written:
 
 - A verb that creates a project's record, or looks one up by name, takes `--project` when the tenant holds several
-  projects. Without it, such a tenant answers with the refusal above, and the CLI prints the tenant's projects, ids
+  projects. Without it there, the verb is refused before it changes anything: the CLI prints the tenant's projects, ids
   beside slugs and names, and asks for `--project`.
 - A listing verb takes `--project` to narrow what it shows to that project. Without it, it shows every project's
   records.
