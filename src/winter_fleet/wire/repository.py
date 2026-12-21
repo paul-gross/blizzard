@@ -4,13 +4,11 @@ from __future__ import annotations
 
 from typing import Annotated, Final, Literal
 
-from pydantic import Field
-
 from winter_fleet.foundation.landing_policy import LandingPolicy
 from winter_fleet.foundation.repository_history import RepositoryHistory
 from winter_fleet.foundation.unrecognized import Unrecognized
 from winter_fleet.wire.base import WireModel
-from winter_fleet.wire.forge import DEPRECATED_FIELD, MovedFieldsRequest, OldFieldWarning
+from winter_fleet.wire.forge import MovedFieldsRequest
 from winter_fleet.wire.problem import ProblemDetails
 from winter_fleet.wire.vocabulary import OPEN
 
@@ -45,8 +43,6 @@ class RepositorySummary(WireModel):
     credential_id: str
     credential_slug: str
     credential_name: str
-    #: Always empty.
-    warnings: list[OldFieldWarning] = Field(default=[], json_schema_extra=DEPRECATED_FIELD)
 
 
 #: The address field a repository's forge now carries.

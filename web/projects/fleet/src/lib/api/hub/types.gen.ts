@@ -13120,30 +13120,6 @@ export type ObservedFindingView = {
     summary: string | null;
 };
 
-/**
- * OldFieldWarning
- *
- * A warning entry of a record write's ``warnings`` — never answered now; kept only for the list's item shape.
- */
-export type OldFieldWarning = {
-    /**
-     * Field
-     */
-    field: string;
-    /**
-     * Forge Id
-     */
-    forge_id: string;
-    /**
-     * Forge Slug
-     */
-    forge_slug: string;
-    /**
-     * Message
-     */
-    message: string;
-};
-
 export const Op = {
     SEED: 'seed',
     EDIT: 'edit',
@@ -15306,12 +15282,6 @@ export type RepositorySummary = {
      * Slug
      */
     slug: string;
-    /**
-     * Warnings
-     *
-     * @deprecated
-     */
-    warnings: Array<OldFieldWarning>;
 };
 
 /**
@@ -22175,12 +22145,6 @@ export type WorkSourceSummary = {
      * Timeout Seconds
      */
     timeout_seconds: number | null;
-    /**
-     * Warnings
-     *
-     * @deprecated
-     */
-    warnings: Array<OldFieldWarning>;
     /**
      * Work Source Id
      */

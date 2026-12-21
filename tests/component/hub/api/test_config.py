@@ -170,7 +170,7 @@ def test_create_show_list_and_the_built_in_hub(hub: HubHarness) -> None:
         True,
     )
     assert body["created_by"] == "operator"
-    assert "secret" not in body and body["warnings"] == []
+    assert "secret" not in body and "warnings" not in body
     assert hub.client.get("/api/work-sources/demo").json() == body
     assert hub.client.get(f"/api/work-sources/{body['work_source_id']}").json() == body
 
@@ -589,7 +589,7 @@ def test_a_repository_creates_shows_and_lists(hub: HubHarness) -> None:
     assert (body["revision"], body["retired"], body["created_by"]) == (1, False, "operator")
     assert body["repository_id"].startswith("repo_")
     assert body["name"] == "blizzard"
-    assert "secret_name" not in body and body["warnings"] == []
+    assert "secret_name" not in body and "warnings" not in body
     assert hub.client.get("/api/repositories/blizzard").json() == body
     assert hub.client.get(f"/api/repositories/{body['repository_id']}").json() == body
     assert hub.client.get("/api/repositories").json()["repositories"] == [body]

@@ -5,12 +5,12 @@ from __future__ import annotations
 
 from typing import Annotated, Final, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict
 
 from winter_fleet.foundation.unrecognized import Unrecognized
 from winter_fleet.foundation.work_items import WorkItemClosure, WorkItemPriority
 from winter_fleet.wire.base import WireModel
-from winter_fleet.wire.forge import DEPRECATED_FIELD, MovedFieldsRequest, OldFieldWarning
+from winter_fleet.wire.forge import MovedFieldsRequest
 from winter_fleet.wire.problem import ProblemDetails
 from winter_fleet.wire.vocabulary import OPEN
 
@@ -45,8 +45,6 @@ class WorkSourceSummary(WireModel):
     held_for_seconds: int | None = None
     #: How long one request to the source may take, in seconds; ``null`` reads 30.
     timeout_seconds: float | None = None
-    #: Always empty.
-    warnings: list[OldFieldWarning] = Field(default=[], json_schema_extra=DEPRECATED_FIELD)
 
 
 #: The address fields a work source's forge now carries.

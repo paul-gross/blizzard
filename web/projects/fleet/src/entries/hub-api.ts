@@ -240,7 +240,6 @@ export {
   type MemberView,
   type MeResponse,
   type MeTenant,
-  type OldFieldWarning,
   type OperationResultView,
   type PauseView,
   type PlacementRequest,

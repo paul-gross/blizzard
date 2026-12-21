@@ -20802,35 +20802,6 @@
         "title": "ObservedFindingView",
         "type": "object"
       },
-      "OldFieldWarning": {
-        "description": "A warning entry of a record write's ``warnings`` \u2014 never answered now; kept only for the list's item shape.",
-        "properties": {
-          "field": {
-            "title": "Field",
-            "type": "string"
-          },
-          "forge_id": {
-            "title": "Forge Id",
-            "type": "string"
-          },
-          "forge_slug": {
-            "title": "Forge Slug",
-            "type": "string"
-          },
-          "message": {
-            "title": "Message",
-            "type": "string"
-          }
-        },
-        "required": [
-          "field",
-          "forge_id",
-          "forge_slug",
-          "message"
-        ],
-        "title": "OldFieldWarning",
-        "type": "object"
-      },
       "Op": {
         "enum": [
           "seed",
@@ -24117,15 +24088,6 @@
           "slug": {
             "title": "Slug",
             "type": "string"
-          },
-          "warnings": {
-            "default": [],
-            "deprecated": true,
-            "items": {
-              "$ref": "#/components/schemas/OldFieldWarning"
-            },
-            "title": "Warnings",
-            "type": "array"
           }
         },
         "required": [
@@ -24150,8 +24112,7 @@
           "retired",
           "credential_id",
           "credential_slug",
-          "credential_name",
-          "warnings"
+          "credential_name"
         ],
         "title": "RepositorySummary",
         "type": "object"
@@ -34811,15 +34772,6 @@
             ],
             "title": "Timeout Seconds"
           },
-          "warnings": {
-            "default": [],
-            "deprecated": true,
-            "items": {
-              "$ref": "#/components/schemas/OldFieldWarning"
-            },
-            "title": "Warnings",
-            "type": "array"
-          },
           "work_source_id": {
             "anyOf": [
               {
@@ -34853,8 +34805,7 @@
           "credential_slug",
           "credential_name",
           "held_for_seconds",
-          "timeout_seconds",
-          "warnings"
+          "timeout_seconds"
         ],
         "title": "WorkSourceSummary",
         "type": "object"

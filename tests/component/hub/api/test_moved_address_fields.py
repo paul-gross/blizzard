@@ -107,12 +107,12 @@ def test_a_create_naming_no_forge_is_refused_forge_required(hub: HubHarness, pat
 
 
 @pytest.mark.parametrize(("path", "body"), [("/api/repositories", _REPO), ("/api/work-sources", _SOURCE)])
-def test_a_write_naming_its_forge_answers_no_warnings_and_any_other_field_is_still_forbidden(
+def test_a_write_naming_its_forge_answers_no_warnings_field_and_any_other_field_is_still_forbidden(
     hub: HubHarness, path: str, body: dict[str, Any]
 ) -> None:
     created = hub.client.post(path, json={**body, "forge": "ghe"})
     assert created.status_code == 201, created.text
-    assert created.json()["warnings"] == []
+    assert "warnings" not in created.json()
     assert "Deprecation" not in created.headers
     unknown = hub.client.patch(f"{path}/demo", json={"nonsense": 1})
     assert unknown.status_code == 422
