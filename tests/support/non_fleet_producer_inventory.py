@@ -65,6 +65,10 @@ REVIEWED = {
             "ProblemHTTPException(problems.tenant_required_problem)",
         ),
         (
+            "winter_fleet.hub.api.auth_session._tenant_headers_disagree",
+            "ProblemHTTPException(problems.tenant_headers_disagree_problem)",
+        ),
+        (
             "winter_fleet.hub.api.auth_session.granted",
             "ProblemHTTPException(problems.machine_credential_forbidden_problem)",
         ),

@@ -70,9 +70,9 @@ Set the image variable `.env` already uses, `WH_IMAGE` or the deprecated `BLIZZA
 ./preflight.sh && docker compose up -d hub
 ```
 
-Going back across 0.8, where the settings and files took Winter names, also needs the older release's `compose.yaml` and
-the old names back: [`upgrade.md`](./upgrade.md#settings-and-files-take-winter-names) says what an older release cannot
-read.
+Going back across 0.7.0, where the settings and files took Winter names, also needs the older release's `compose.yaml`
+and the old names back: [`upgrade.md`](./upgrade.md#settings-and-files-take-winter-names) says what an older release
+cannot read.
 
 On the way back up the old image's own entrypoint migration is a no-op — the store already sits at exactly its head.
 

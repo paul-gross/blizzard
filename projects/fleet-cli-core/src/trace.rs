@@ -216,7 +216,7 @@ fn send_worker(i: &Input, endpoint: String, data: Value) {
     });
     if sender.is_err() {
         if i.role_var("TRACE_DEBUG").is_some() {
-            eprintln!("blizzard: trace send failed (could not start sender)");
+            eprintln!("winter: trace send failed (could not start sender)");
         }
         return;
     }
@@ -224,8 +224,8 @@ fn send_worker(i: &Input, endpoint: String, data: Value) {
     if i.role_var("TRACE_DEBUG").is_some() {
         match result {
             Ok(Ok(())) => {}
-            Ok(Err(err)) => eprintln!("blizzard: trace send failed ({})", err.without_url()),
-            Err(_) => eprintln!("blizzard: trace send failed (no answer within {ms} ms)"),
+            Ok(Err(err)) => eprintln!("winter: trace send failed ({})", err.without_url()),
+            Err(_) => eprintln!("winter: trace send failed (no answer within {ms} ms)"),
         }
     }
 }

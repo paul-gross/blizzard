@@ -259,7 +259,7 @@
   },
   "artifact list": {
     "area": "artifacts",
-    "help": "Worker: list artifacts as kind-discriminated JSON — the newest entry of each node-scope series,\nthe graph mint's declarations, and blizzard's system artifacts. ``--scope`` narrows to one scope,\n``--all-epochs`` adds earlier entries, and ``--content`` includes the otherwise elided content.\nAlso includes this node-step's own staged submissions, marked ``\"staged\": true``; published\nentries carry ``\"staged\": false``.",
+    "help": "Worker: list artifacts as kind-discriminated JSON — the newest entry of each node-scope series,\nthe graph mint's declarations, and Winter Fleet's system artifacts. ``--scope`` narrows to one scope,\n``--all-epochs`` adds earlier entries, and ``--content`` includes the otherwise elided content.\nAlso includes this node-step's own staged submissions, marked ``\"staged\": true``; published\nentries carry ``\"staged\": false``.",
     "params": [
       {
         "key": "content",
@@ -273,7 +273,7 @@
           "graph",
           "system"
         ],
-        "help": "Filter to one scope — `node` (this node-step's own artifacts), `graph` (the graph mint's baked-in declarations), or `system` (blizzard's own published documents). Omitted reads all three."
+        "help": "Filter to one scope — `node` (this node-step's own artifacts), `graph` (the graph mint's baked-in declarations), or `system` (Winter Fleet's own published documents). Omitted reads all three."
       },
       {
         "key": "all-epochs",
@@ -595,7 +595,7 @@
   },
   "settings apply": {
     "area": "settings",
-    "help": "Apply a host settings document FILE, shaped like blizzard-host.toml, to the host whole.",
+    "help": "Apply a host settings document FILE, shaped like winter-host.toml, to the host whole.",
     "params": [
       {
         "key": "file",

@@ -102,6 +102,9 @@ def test_the_deprecated_tenant_header_picks_too_and_disagreeing_spellings_answer
     assert (deprecated.status_code, agreeing.status_code) == (200, 200)
     assert disagreeing.status_code == 409
     assert disagreeing.json()["type"] == "urn:blizzard:problem:tenant-required"
+    assert disagreeing.json()["detail"] == (
+        f"{TENANT_HEADER} and {DEPRECATED_TENANT_HEADER} name different tenants; send one of them"
+    )
 
 
 def test_a_tenant_the_caller_cannot_enter_and_one_that_does_not_exist_answer_the_same_404(tmp_path: Path) -> None:

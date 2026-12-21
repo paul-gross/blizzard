@@ -384,6 +384,7 @@ _RAISED_FACTORIES = {
             "secret_already_exists_problem",
             "secret_not_found_problem",
             "tenant_credential_mismatch_problem",
+            "tenant_headers_disagree_problem",
             "tenant_not_found_problem",
             "tenant_required_problem",
             "trace_replay_failed_problem",

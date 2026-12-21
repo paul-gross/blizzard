@@ -1,9 +1,10 @@
 # garden/finding-format
 
-The shape a garden routine's run publishes for findings. This is blizzard's own format, not a graph's — a garden graph's
-`artifacts:` map must never carry its own copy of it. The delivery script validates a submission against exactly this
-shape, so read it live rather than trusting a graph's baked-in memory of it: a format that changed under a run changed
-the validator with it, and the worker that read the newer copy of this document is the one whose delivery passes.
+The shape a garden routine's run publishes for findings. This is Winter Fleet's own format, not a graph's — a garden
+graph's `artifacts:` map must never carry its own copy of it. The delivery script validates a submission against exactly
+this shape, so read it live rather than trusting a graph's baked-in memory of it: a format that changed under a run
+changed the validator with it, and the worker that read the newer copy of this document is the one whose delivery
+passes.
 
 A survey step's own artifact is a list of candidates. A delivery step's own artifact is a delta against the routine's
 live findings — related to a candidate but not the same shape, because a delta acts on findings that may already exist.
@@ -14,10 +15,10 @@ live findings — related to a candidate but not the same shape, because a delta
 ever mints a real id.
 
 - `ref` — a local reference, stable only within this submission.
-- `class` — the deployment's own vocabulary for a kind of weed. blizzard indexes it and never interprets it. Keep the
-  spelling stable across runs — two spellings of one class split it in two and hide the case for automating a fix.
+- `class` — the deployment's own vocabulary for a kind of weed. Winter Fleet indexes it and never interprets it. Keep
+  the spelling stable across runs — two spellings of one class split it in two and hide the case for automating a fix.
 - `locus` — where it lives: normally a repo-relative path, optionally `:line` or `::symbol`. A finding about a whole
-  body of ground rather than one point inside it may name that ground instead. blizzard stores the string and never
+  body of ground rather than one point inside it may name that ground instead. Winter Fleet stores the string and never
   resolves it.
 - `summary` — what was observed, in enough words for a person or a later pass to judge without re-deriving it. How it
   reads is `garden/voice`'s to say, unless the deployment's own agent-facing context states a voice for garden findings,
