@@ -5,17 +5,14 @@ A process root calls these once; nothing beneath it reads them again."""
 
 from __future__ import annotations
 
-import os
 from importlib.resources import files
 from typing import Final
 
 from winter_fleet.foundation.flags import FlagRegistry, FlagRegistryError
+from winter_fleet.foundation.setting_names import SettingName
 
 _REGISTRY_PACKAGE: Final = "winter_fleet.foundation.flags"
 _REGISTRY_FILE: Final = "registry.toml"
-
-#: Set to ``1`` and an undeclared config read raises.
-STRICT_CONFIG_ENVIRONMENT_VARIABLE: Final = "BLIZZARD_STRICT_CONFIG"
 
 
 def packaged_flag_registry() -> FlagRegistry:
@@ -28,6 +25,7 @@ def packaged_flag_registry() -> FlagRegistry:
     return FlagRegistry.parse(text, str(source))
 
 
-def strict_config() -> bool:
-    """Whether this process reads its config strictly, raising on an undeclared key."""
-    return os.environ.get(STRICT_CONFIG_ENVIRONMENT_VARIABLE) == "1"
+def strict_config(setting: SettingName) -> bool:
+    """Whether this process reads its config strictly, raising on an undeclared key: its role's ``setting`` is
+    ``1``."""
+    return setting.read() == "1"

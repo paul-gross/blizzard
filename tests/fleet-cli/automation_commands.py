@@ -41,7 +41,7 @@ def run(binary: list[str], args: str, script: list[Call]) -> tuple[int, str, str
                     self.path,
                     self.command,
                     json.loads(body) if body else None,
-                    self.headers.get("X-Blizzard-Door"),
+                    self.headers.get("X-Winter-Door"),
                     self.headers.get("If-Match"),
                 )
             )

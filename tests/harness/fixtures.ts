@@ -185,7 +185,7 @@ export const test = mergeTests(tenancy, runnerWorld, uiWorld).extend<Fixtures>({
       disposePeople = made.disposeAll;
       const person = await made.people.create({ role: 'admin' });
       const home = testInfo.outputPath('operator-config-home');
-      const env = daemonEnv({ BZ_HUB_URL: hub.url, BZ_HUB_TENANT: tenant.id, PYTHONUNBUFFERED: '1' }, home);
+      const env = daemonEnv({ WH_URL: hub.url, WH_TENANT: tenant.id, PYTHONUNBUFFERED: '1' }, home);
       const run = (args: string[], runEnv: NodeJS.ProcessEnv, prompt?: Prompt): Promise<CliResult> =>
         runCommand(requireBinary(binDir(), 'blizzard'), args, { env: runEnv, prompt });
       const holder: SessionHolder = {
@@ -347,7 +347,7 @@ export const test = mergeTests(tenancy, runnerWorld, uiWorld).extend<Fixtures>({
     const envFor = (home: string): NodeJS.ProcessEnv => {
       fs.mkdirSync(home, { recursive: true });
       // Unbuffered, so the login URL reaches the harness before the command waits on the code.
-      return daemonEnv({ BZ_HUB_URL: testHub.coordinates.url, BZ_HUB_TENANT: tenant.id, PYTHONUNBUFFERED: '1' }, home);
+      return daemonEnv({ WH_URL: testHub.coordinates.url, WH_TENANT: tenant.id, PYTHONUNBUFFERED: '1' }, home);
     };
     // One login per person per test, in the config home that person's later commands read.
     const logins = new Map<string, { done: Promise<void>; refresh: () => Promise<void> }>();
@@ -465,6 +465,7 @@ export type { WorkerCheckpoint } from './worker-checkpoint';
 export type { Viewport } from './ui';
 export { expect };
 export { RUNNER_VERSION } from './env';
+export { HOST_CONFIG_FILE, HUB_CONFIG_FILE, hasConfigFile, hostConfigFile, hubConfigFile, writableHostConfigFile, writableHubConfigFile } from './config-file';
 export { packagedSystemArtifact } from './system-artifacts';
 export { chunkTraceId, chunkSpanId, lifetimeTraceId, lifetimeSpanId, spanId, stepKeyText } from './trace-ids';
 export type { StepKey } from './trace-ids';

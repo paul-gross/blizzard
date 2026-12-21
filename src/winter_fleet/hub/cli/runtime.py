@@ -26,6 +26,7 @@ from winter_fleet.cli.runtime import (
 )
 from winter_fleet.foundation.clock import IClock
 from winter_fleet.foundation.platform_tracing.handle import IPlatformTracing, build_platform_tracing
+from winter_fleet.foundation.setting_names import HUB_DIR
 from winter_fleet.foundation.settings_record.refusals import SettingsInvalid
 from winter_fleet.foundation.store.migrations import RevisionMismatchError, StoreBelowFloorError
 from winter_fleet.hub.app import PLATFORM_TRACING_SHUTDOWN_SECONDS, build_hosted_app
@@ -54,8 +55,8 @@ from winter_fleet.hub.store import MIGRATIONS_DIR
 from winter_fleet.hub.store.errors import HubStoreConnections
 
 # The runtime root the dir-taking verbs resolve, highest to lowest: explicit ``--dir``,
-# then ``BZ_HUB_DIR``, then the cwd. Selectable, not shareable: the store is single-writer.
-ENV_HUB_DIR = "BZ_HUB_DIR"
+# then ``WH_DIR``, then the cwd. Selectable, not shareable: the store is single-writer.
+ENV_HUB_DIR = HUB_DIR.envvars
 DEFAULT_DIR = "."
 
 _ALLOW_EXTERNAL_DB_HELP = "Proceed even if the config's db_url names a database outside this directory."
@@ -86,7 +87,7 @@ def init(
 ) -> None:
     """Scaffold config + data dir + a migrated store under DIRECTORY. Idempotent.
 
-    DIRECTORY defaults to $BZ_HUB_DIR, then the cwd."""
+    DIRECTORY defaults to $WH_DIR, then the cwd."""
     run_init(
         Path(directory),
         "hub",
@@ -107,7 +108,7 @@ def init(
 
 @click.command("migrate", cls=StoreMoveCommand)
 @click.option(
-    "--dir", "directory", default=DEFAULT_DIR, envvar=ENV_HUB_DIR, help="Hub runtime directory (overrides $BZ_HUB_DIR)."
+    "--dir", "directory", default=DEFAULT_DIR, envvar=ENV_HUB_DIR, help="Hub runtime directory (overrides $WH_DIR)."
 )
 @click.option("--down", default=None, help="Reverse migrations down to this revision (e.g. base).")
 @click.option("--head", is_flag=True, help="Print this build's hub migration head without opening a store.")
@@ -151,7 +152,7 @@ def migrate_cmd(
     "dir_option",
     default=DEFAULT_DIR,
     envvar=ENV_HUB_DIR,
-    help="Hub runtime directory (overrides $BZ_HUB_DIR).",
+    help="Hub runtime directory (overrides $WH_DIR).",
 )
 @click.option("--host", "host_", default=None, help="Bind host (overrides config).")
 @click.option("--port", type=int, default=None, help="Bind port (overrides config).")
@@ -170,7 +171,7 @@ def host(
     """Become the hub daemon: HTTP API + SSE + the embedded web app.
 
     DIRECTORY (positional) and --dir are equivalent — pass one; giving both requires
-    they agree. Defaults to $BZ_HUB_DIR, then the cwd."""
+    they agree. Defaults to $WH_DIR, then the cwd."""
     directory = HostDirectory(directory, dir_option).path
     with click_exception_on(VersionWindowError):
         window = packaged_version_window()

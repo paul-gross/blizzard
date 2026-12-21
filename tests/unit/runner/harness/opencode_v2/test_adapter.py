@@ -667,3 +667,29 @@ def test_a_resume_rehomes_the_shared_keys_and_opencodes_own_but_no_claude_code_k
         **dict.fromkeys(keys, "session"),
         "CLAUDE_CONFIG_DIR": "launch",
     }
+
+
+class _MissingDriver(_Launcher):
+    def launch(self, argv: list[str], **_: Any) -> LaunchedProcess:
+        raise FileNotFoundError(2, "No such file or directory", argv[0])
+
+
+def test_a_missing_driver_fails_the_launch_by_naming_it_and_leaves_no_request(tmp_path: Path) -> None:
+    adapter = OpenCodeTwoAdapter(
+        runner_id="run_1",
+        worker_env=AllowlistedEnv.of(()),
+        launcher=_MissingDriver(),
+        keeper=_Keeper(),
+        versions=VersionProbe(CHILDREN, tool_env()),
+        hold=VersionHold(),
+        request_dir=tmp_path / "requests",
+        clock=_Clock(),
+        transcript_source=FakeTranscriptSource(),
+        orphaner=_Orphaner(),
+        observer=_Observer(),
+        model="openai/gpt-6-luna",
+        driver_command=("/gone/winter-fleet",),
+    )
+    with pytest.raises(HarnessSpawnError, match="driver /gone/winter-fleet is not installed"):
+        adapter.spawn(_envelope(), _preamble(tmp_path), None, session_settings=adapter.launch_settings())
+    assert not any((tmp_path / "requests").glob("*"))

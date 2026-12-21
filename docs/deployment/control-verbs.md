@@ -236,7 +236,7 @@ subscription, or the sole runner when it names no subscription.
 ### A timed host's interval
 
 A timed host — the default, `loop = "timed"` — runs each runner's tick and its own pass every `tick_seconds` seconds,
-set at the top level of `blizzard-host.toml` and 30 when the file states none. Each wait is counted from the end of one
+set at the top level of `winter-host.toml` and 30 when the file states none. Each wait is counted from the end of one
 pass to the start of the next, so a pass that runs long is followed by the whole interval. The file seeds the key into
 the host's settings record, and from then on it is live: change it with
 `winter runner settings set tick_seconds
@@ -245,9 +245,9 @@ finishing its current wait ([the host's settings](./runner-settings.md#the-hosts
 
 ### Stepping a host
 
-A host started with `loop = "stepped"` in `blizzard-host.toml`, or with `winter-fleet runner host --loop stepped` for
-one run, starts no timer: no runner ticks, the host's own pass does not run, and no trace sweep runs. Everything else is
-as on a timed host. The local API is served, startup marks the sessions a crash left behind and reports the host once,
+A host started with `loop = "stepped"` in `winter-host.toml`, or with `winter-fleet runner host --loop stepped` for one
+run, starts no timer: no runner ticks, the host's own pass does not run, and no trace sweep runs. Everything else is as
+on a timed host. The local API is served, startup marks the sessions a crash left behind and reports the host once,
 workers a pass spawned keep running between passes, and shutdown marks the in-flight leases as before. A pass runs only
 when you ask for one:
 
@@ -305,11 +305,11 @@ next start reports the runner retired as before.
 
 ## Runner gates
 
-A runner can hold named nodes for a human decision. Set `gates` in its toml, or `BZ_RUNNER_GATES` as a comma-separated
-list of node names, and restart the runner. When the runner finishes an agent step at a named node it submits a decision
-instead of a transition, and the chunk waits for a person. Only the runner enforces its gates; the hub never reads them
-to route or claim. A chunk detached or released at a gate keeps its decision; the next runner to claim it carries the
-decision on, whatever its own `gates` are, without rerunning the step.
+A runner can hold named nodes for a human decision. Set `gates` in its toml, or `WR_GATES` as a comma-separated list of
+node names, and restart the runner. When the runner finishes an agent step at a named node it submits a decision instead
+of a transition, and the chunk waits for a person. Only the runner enforces its gates; the hub never reads them to route
+or claim. A chunk detached or released at a gate keeps its decision; the next runner to claim it carries the decision
+on, whatever its own `gates` are, without rerunning the step.
 
 The runner reports its gates on every registration, so they show in two places:
 

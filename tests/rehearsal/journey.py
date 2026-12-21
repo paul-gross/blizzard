@@ -27,14 +27,21 @@ from tests.rehearsal.comparison import (
     view_mismatches,
 )
 from tests.rehearsal.installation import (
+    DEPRECATED_EXECUTABLES,
+    DEPRECATION_NOTICE,
     FENCE_VAR,
+    LEGACY,
     TICK_SECONDS,
     Host,
     Hub,
+    Inputs,
+    Launch,
     Leg,
     baseline_daemon_port,
+    is_legacy_alias,
     point_mock_harness,
     shape_host_file,
+    worker_path,
 )
 from tests.rehearsal.stores import (
     baseline_contract,
@@ -55,6 +62,16 @@ from tests.support.scaffolding import (
     url_of,
 )
 from winter_fleet.foundation.runner_token_names import hub_token_variable
+from winter_fleet.foundation.setting_names import (
+    HOST_CONFIG_FILE,
+    HUB_CONFIG_FILE,
+    HUB_DIR,
+    HUB_SETTINGS,
+    RUNNER_DIR,
+    RUNNER_SETTINGS,
+    ConfigFileName,
+    RoleSettings,
+)
 from winter_fleet.runner.hub.internal.token_file import HubTokenFile
 from winter_fleet.tools.compat.releases import parse_release
 from winter_fleet.tools.release_install import Installation
@@ -80,12 +97,16 @@ HUB_SEED_TABLES = (
 )
 RUNNER_SEED_TABLES = ("leases", "usage_facts", "local_pause_facts", "transcript_segments")
 
-# Each chunk works its own branch, so a held PR is never pushed over by the next chunk's build.
+# Each chunk works its own branch, so a held PR is never pushed over by the next chunk's build. A worker reads its
+# identity under the Winter name a candidate runner gives it, else the old one a baseline runner gives, and declares
+# its commit through the old client where its PATH has one, else the native Runner client.
 _BUILD = (
-    "import os, pathlib, subprocess\n"
-    "chunk = os.environ['BLIZZARD_CHUNK_ID']\n"
+    "import os, pathlib, shutil, subprocess\n"
+    "def identity(name):\n"
+    "    return os.environ.get('WR_' + name) or os.environ['BLIZZARD_' + name]\n"
+    "chunk = identity('CHUNK_ID')\n"
     f"repo = {REPO_NAME!r}\n"
-    "path = str(pathlib.Path(os.environ['BLIZZARD_ENV_WORKDIRS'].split(',')[0]) / repo)\n"
+    "path = str(pathlib.Path(identity('ENV_WORKDIRS').split(',')[0]) / repo)\n"
     "branch = 'rehearsal/' + chunk\n"
     "subprocess.run(['git', '-C', path, 'switch', '-C', branch], check=True)\n"
     "pathlib.Path(path, 'LANDED-' + chunk + '.md').write_text('landed\\n')\n"
@@ -94,7 +115,8 @@ _BUILD = (
     "                'commit', '-m', 'feat: land ' + chunk], check=True)\n"
     "subprocess.run(['git', '-C', path, 'push', 'origin', branch], check=True)\n"
     "sha = subprocess.run(['git', '-C', path, 'rev-parse', 'HEAD'], check=True, capture_output=True, text=True)\n"
-    "subprocess.run(['blizzard', 'runner', 'artifact', 'commit', '--repo', repo, '--branch', branch,\n"
+    "client = 'blizzard' if shutil.which('blizzard') else 'winter'\n"
+    "subprocess.run([client, 'runner', 'artifact', 'commit', '--repo', repo, '--branch', branch,\n"
     "                '--commit', sha.stdout.strip()], check=True)\n"
 )
 
@@ -190,6 +212,7 @@ class Rehearsal:
         leg: Leg,
         baseline: Installation,
         candidate: Installation,
+        replacement: Installation,
         mock_bin: Path,
         forge_bin: Path,
         root: Path,
@@ -198,6 +221,7 @@ class Rehearsal:
     ) -> None:
         self.leg, self.baseline, self.candidate, self.mock_bin, self.root = leg, baseline, candidate, mock_bin, root
         self.forge_bin = forge_bin
+        self.replacement = replacement
         self.stack = stack
         # The hub and the work host first start under the baseline, which cannot bind ``--port 0``.
         self.hub = Hub(root / "hub", db_url, baseline_daemon_port())
@@ -226,6 +250,7 @@ class Rehearsal:
         self.keep_the_old_runner()
         self.upgrade_the_runner()
         self.walk_the_stores()
+        self.compare_the_candidate_legs()
 
     # ------------------------------------------------------------------ the journey
 
@@ -261,7 +286,7 @@ class Rehearsal:
             self.work, name="rehearsal-work", hub_url=self.hub.url, project=_PROJECT,
             workspace=self.workspace, mock_bin=self.mock_bin,
         )  # fmt: skip
-        self.workspace_id = tomllib.loads((self.work.dir / "blizzard-host.toml").read_text())["workspace"][0]["id"]
+        self.workspace_id = tomllib.loads(self.work.config.read_text())["workspace"][0]["id"]
         self.work.init(self.baseline, self.hub.url)
         self.work.start(self.baseline, self.hub.url)
         assert self.forge.post("/_levers/checks_pending", json={"repo": REPO}).status_code == 200
@@ -284,7 +309,7 @@ class Rehearsal:
                 raise self._fail(step, f"create {verb} ({store}) failed:\n{result.stdout}\n{result.stderr}")
             return result.stdout.strip()
 
-        runner = tomllib.loads((self.seed.dir / "blizzard-host.toml").read_text())["runner"][0]["id"]
+        runner = tomllib.loads(self.seed.config.read_text())["runner"][0]["id"]
         create("hub", "runner", "--runner-id", _MOCK_RUNNER)
         create("hub", "graph")
         chunk = create("hub", "chunk", "--status", "ready", "--runner-id", runner)
@@ -396,7 +421,7 @@ class Rehearsal:
         self._other_claim_refusals(client, token, runner_id, step)
 
         self.work.stop()
-        host_file = self.work.dir / "blizzard-host.toml"
+        host_file = self.work.config
         original = host_file.read_text()
         with pause_on_claim(self.hub.url, runner_id) as (proxy, observed, answers):
             host_file.write_text(original.replace(f'hub_url = "{self.hub.url}"', f'hub_url = "{proxy}"'))
@@ -436,7 +461,7 @@ class Rehearsal:
         """The work runner's hub token, read from where the baseline's ``runner init`` put it; ``""`` for none."""
         if not _at_least(self.leg.baseline, _SEALED_TOKENS_LINE):
             return HubTokenFile.of(self.work.dir, hub_token_variable("rehearsal-work")).held()
-        runner = tomllib.loads((self.work.dir / "blizzard-host.toml").read_text())["runner"][0]["id"]
+        runner = tomllib.loads(self.work.config.read_text())["runner"][0]["id"]
         return opened_hub_token(self.work.dir, self.work.store_url, runner, environ={}).value
 
     def _other_claim_refusals(self, client: httpx2.Client, token: str, runner_id: str, step: str) -> None:
@@ -527,7 +552,7 @@ class Rehearsal:
 
     def _rehearse_seeded_settings(self, step: str) -> None:
         """The first candidate boot seeds the authored file once; an unset remains authoritative."""
-        host_file = self.work.dir / "blizzard-host.toml"
+        host_file = self.work.config
         original = host_file.read_text()
         with httpx2.Client(base_url=f"http://127.0.0.1:{self.work.port}", timeout=30.0) as api:
             runners = api.get("/api/host/runners")
@@ -611,6 +636,125 @@ class Rehearsal:
         self.hub.start(self.candidate).close()
         point_mock_harness(self.work, self.forge_bin)
         self.work.start(self.candidate, self.hub.url)
+
+    # ------------------------------------------------------------------ the candidate legs
+
+    def compare_the_candidate_legs(self) -> None:
+        """The candidate keeps the same work going on the supported old inputs, then on the Winter names alone.
+
+        Each leg restarts both daemons from stopped, runs the stores' migrate verbs, holds the seeded views and every
+        landed chunk, and lands a new chunk through a worker. The legacy leg runs the shared candidate under its old
+        program names and settings; the replacement leg runs a copy of it with the old program names removed, the
+        roots' config files renamed, every setting under its Winter name and every deprecated alias scrubbed."""
+        self.rehearse_a_candidate_leg("5 the candidate on old inputs", self.candidate, Inputs(dir_from_env=True))
+        step = "6 the candidate on Winter names alone"
+        present = [name for name in DEPRECATED_EXECUTABLES if (self.replacement.bin_dir / name).exists()]
+        if present:
+            raise self._fail(step, f"the replacement installation still holds {present}")
+        self.hub.stop()
+        self.work.stop()
+        for root, file in ((self.hub.dir, HUB_CONFIG_FILE), (self.work.dir, HOST_CONFIG_FILE),
+                           (self.seed.dir, HOST_CONFIG_FILE)):  # fmt: skip
+            self._rename_config(step, root, file)
+        path = worker_path(self.replacement, self.root / "replacement-path")
+        self.rehearse_a_candidate_leg(step, self.replacement, Inputs(winter=True, dir_from_env=True, path=path))
+        for root, file in ((self.hub.dir, HUB_CONFIG_FILE), (self.work.dir, HOST_CONFIG_FILE),
+                           (self.seed.dir, HOST_CONFIG_FILE)):  # fmt: skip
+            if (root / file.legacy).exists():
+                raise self._fail(step, f"{root / file.legacy} came back after the rename")
+
+    def _rename_config(self, step: str, root: Path, file: ConfigFileName) -> None:
+        """Move a stopped root's baseline-made config file to its Winter name, keeping its owner and mode."""
+        old, new = root / file.legacy, root / file.name
+        if not old.is_file() or new.exists():
+            raise self._fail(step, f"{root} does not hold {file.legacy} alone")
+        before = old.stat()
+        old.rename(new)
+        after = new.stat()
+        if (after.st_uid, after.st_gid, after.st_mode) != (before.st_uid, before.st_gid, before.st_mode):
+            raise self._fail(step, f"renaming {old} changed its owner or mode")
+
+    def rehearse_a_candidate_leg(self, step: str, installation: Installation, inputs: Inputs) -> None:
+        self.hub.stop()
+        self.work.stop()
+        for daemon in (self.hub, self.work, self.seed):
+            daemon.inputs = inputs
+        try:
+            for name, done in (
+                ("hub migrate", self.hub.migrate(installation)),
+                *((f"runner migrate {host.dir.name}", host.migrate(installation)) for host in (self.work, self.seed)),
+            ):
+                self.migrate(step, done, name)
+                self._hold_streams(step, name, done, inputs)
+            logs = {path: path.stat().st_size if path.exists() else 0
+                    for path in (self.hub.dir / "daemon.log", self.work.dir / "daemon.log")}  # fmt: skip
+            client = self._client(self.hub.start(installation))
+            self.work.start(installation, self.hub.url)
+            for role, daemon, settings in (("hub", self.hub, HUB_SETTINGS), ("runner", self.work, RUNNER_SETTINGS)):
+                assert daemon.proc is not None and daemon.launch is not None
+                self._hold_executable(step, role, daemon.proc.pid, daemon.launch, installation, inputs)
+                self._hold_sources(step, role, daemon.launch, settings, inputs)
+            self._hold_views(client, step)
+            for chunk_id in self.landed:
+                detail = client.get(f"/api/chunks/{chunk_id}").json()
+                if detail.get("status") != "done" or detail.get("landed") is not True:
+                    raise self._fail(step, f"chunk {chunk_id} reads back as {detail.get('status')!r}")
+            self._await_landed(client, self.ingest(client, step), step)
+            for log, offset in logs.items():
+                with log.open() as stream:
+                    stream.seek(offset)
+                    noticed = DEPRECATION_NOTICE.search(stream.read())
+                if inputs.winter and noticed:
+                    raise self._fail(step, f"{log} carries a deprecation notice: {noticed.group()}")
+                if not inputs.winter and not noticed:
+                    raise self._fail(step, f"{log} carries no deprecation notice for the old program name")
+        finally:
+            for daemon in (self.hub, self.work, self.seed):
+                daemon.inputs = LEGACY
+
+    def _hold_streams(self, step: str, what: str, done: subprocess.CompletedProcess[str], inputs: Inputs) -> None:
+        """No migration text on stdout; the old program name's notice on stderr exactly when it was run."""
+        if "deprecated" in done.stdout.lower():
+            raise self._fail(step, f"{what} printed migration text on stdout:\n{done.stdout}")
+        noticed = DEPRECATION_NOTICE.search(done.stderr)
+        if inputs.winter and noticed:
+            raise self._fail(step, f"{what} printed a deprecation notice:\n{done.stderr}")
+        if not inputs.winter and not noticed:
+            raise self._fail(step, f"{what} under its old name printed no deprecation notice:\n{done.stderr}")
+
+    def _hold_executable(
+        self, step: str, role: str, pid: int, launch: Launch, installation: Installation, inputs: Inputs
+    ) -> None:
+        """The running daemon is the installation's executable for ``inputs``, and never an old program name when the
+        leg runs on Winter names."""
+        command = inputs.command(role)
+        executable = str(installation.bin_dir / command[0])
+        argv = Path(f"/proc/{pid}/cmdline").read_bytes().decode().split("\0")
+        for seen in (argv, launch.argv):
+            if not _runs(seen, executable, command):
+                raise self._fail(step, f"the {role} runs {seen}, not {' '.join([executable, *command[1:]])}")
+        if inputs.winter:
+            old = [part for part in argv if Path(part).name in DEPRECATED_EXECUTABLES]
+            if old:
+                raise self._fail(step, f"the {role} runs under a deprecated name: {old}")
+
+    def _hold_sources(self, step: str, role: str, launch: Launch, settings: RoleSettings, inputs: Inputs) -> None:
+        """Each setting the daemon was handed resolves from the leg's name for it; the Winter leg's environment
+        holds no deprecated alias, inherited or not."""
+        root = HUB_DIR if role == "hub" else RUNNER_DIR
+        sources = {pair.name: pair.source(launch.env) for pair in settings.pairs}
+        if sources[root.name] != inputs.variable(root):
+            raise self._fail(step, f"the {role}'s root resolves from {sources[root.name]}, not {inputs.variable(root)}")
+        if inputs.winter:
+            legacy = sorted(name for name in launch.env if is_legacy_alias(name))
+            stray = {name: source for name, source in sources.items() if source not in (None, name)}
+            if legacy or stray:
+                raise self._fail(step, f"the {role} was handed deprecated names: {legacy or stray}")
+            if launch.env.get("PATH") != inputs.path:
+                raise self._fail(step, f"the {role} searched {launch.env.get('PATH')}, not the leg's own PATH")
+        (self.root / f"sources-{role}-{'winter' if inputs.winter else 'legacy'}.json").write_text(
+            json.dumps({name: source for name, source in sources.items() if source}, indent=2, sort_keys=True) + "\n"
+        )
 
     # ------------------------------------------------------------------ helpers
 
@@ -712,6 +856,15 @@ class Rehearsal:
     def _fail(self, step: str, detail: str) -> AssertionError:
         logs = "\n".join(f"{log}:\n{_tail(log)}" for log in (self.hub.dir / "daemon.log", self.work.dir / "daemon.log"))
         return self.leg.fail(step, f"{detail}\n{logs}")
+
+
+def _runs(argv: list[str], executable: str, command: list[str]) -> bool:
+    """Whether ``argv`` runs ``executable`` (or, through the host entry, its console script) with ``command``'s
+    leading words."""
+    return any(
+        part in (executable, command[0]) and argv[index + 1 : index + len(command)] == command[1:]
+        for index, part in enumerate(argv)
+    )
 
 
 def _tail(path: Path, lines: int = 20) -> str:

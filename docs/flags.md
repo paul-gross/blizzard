@@ -17,7 +17,7 @@ the flag, a CLI verb exits 1 saying so, and a configuration key is read as absen
 
 ## Overrides
 
-An override is a `[flags]` table in `blizzard-hub.toml` or `blizzard-host.toml`, with flag names as keys and `true` or
+An override is a `[flags]` table in `winter-hub.toml` or `winter-host.toml`, with flag names as keys and `true` or
 `false` as values:
 
 ```toml
@@ -29,7 +29,7 @@ An override is for trying unfinished work early, on an instance you can afford t
 promise: the behavior may change or vanish before it turns on, and a bug in it is not a regression. It is never per
 tenant — one process, one answer — and is read once at start, so changing one is a restart. A key naming a flag of
 another scope, a retired flag, or no flag is ignored with a warning in the log. A `fleet` flag is the hub's alone to
-answer; set it in `blizzard-hub.toml`.
+answer; set it in `winter-hub.toml`.
 
 The `[flags]` table is not a configuration key under [versioning](./versioning.md): adding or removing a flag never
 changes the configuration surface.

@@ -30,7 +30,7 @@
               "type": "boolean"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -62,7 +62,7 @@
               "type": "boolean"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -105,7 +105,7 @@
               "type": "boolean"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -166,7 +166,7 @@
                   "type": "boolean"
                 },
                 {
-                  "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+                  "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
                   "hidden": false,
                   "kind": "option",
                   "name": "hub_url",
@@ -210,7 +210,7 @@
                   "type": "boolean"
                 },
                 {
-                  "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+                  "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
                   "hidden": false,
                   "kind": "option",
                   "name": "hub_url",
@@ -242,7 +242,7 @@
                   "type": "boolean"
                 },
                 {
-                  "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+                  "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
                   "hidden": false,
                   "kind": "option",
                   "name": "hub_url",
@@ -285,7 +285,7 @@
                   "type": "boolean"
                 },
                 {
-                  "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+                  "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
                   "hidden": false,
                   "kind": "option",
                   "name": "hub_url",
@@ -339,7 +339,7 @@
                   "type": "boolean"
                 },
                 {
-                  "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+                  "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
                   "hidden": false,
                   "kind": "option",
                   "name": "hub_url",
@@ -382,7 +382,7 @@
                   "type": "boolean"
                 },
                 {
-                  "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+                  "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
                   "hidden": false,
                   "kind": "option",
                   "name": "hub_url",
@@ -632,7 +632,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -644,7 +644,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -712,7 +712,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -724,7 +724,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -983,7 +983,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -995,7 +995,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -1051,7 +1051,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -1063,7 +1063,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -1177,7 +1177,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -1189,7 +1189,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -1232,7 +1232,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -1244,7 +1244,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -1408,7 +1408,7 @@
                   "type": "boolean"
                 },
                 {
-                  "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+                  "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
                   "hidden": false,
                   "kind": "option",
                   "name": "tenant",
@@ -1420,7 +1420,7 @@
                   "type": "text"
                 },
                 {
-                  "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+                  "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
                   "hidden": false,
                   "kind": "option",
                   "name": "hub_url",
@@ -1596,7 +1596,7 @@
                   "type": "boolean"
                 },
                 {
-                  "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+                  "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
                   "hidden": false,
                   "kind": "option",
                   "name": "tenant",
@@ -1608,7 +1608,7 @@
                   "type": "text"
                 },
                 {
-                  "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+                  "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
                   "hidden": false,
                   "kind": "option",
                   "name": "hub_url",
@@ -1674,7 +1674,7 @@
                   "type": "boolean"
                 },
                 {
-                  "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+                  "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
                   "hidden": false,
                   "kind": "option",
                   "name": "tenant",
@@ -1686,7 +1686,7 @@
                   "type": "text"
                 },
                 {
-                  "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+                  "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
                   "hidden": false,
                   "kind": "option",
                   "name": "hub_url",
@@ -1807,7 +1807,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -1819,7 +1819,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -1958,7 +1958,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -1970,7 +1970,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -2025,7 +2025,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -2037,7 +2037,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -2092,7 +2092,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -2104,7 +2104,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -2159,7 +2159,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -2171,7 +2171,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -2227,7 +2227,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -2239,7 +2239,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -2294,7 +2294,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -2306,7 +2306,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -2373,7 +2373,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -2385,7 +2385,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -2440,7 +2440,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -2452,7 +2452,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -2506,7 +2506,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -2518,7 +2518,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -2561,7 +2561,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -2573,7 +2573,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -2616,7 +2616,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -2628,7 +2628,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -2671,7 +2671,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -2683,7 +2683,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -2737,7 +2737,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -2749,7 +2749,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -2816,7 +2816,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -2828,7 +2828,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -2872,7 +2872,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -2884,7 +2884,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -2963,7 +2963,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -2975,7 +2975,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -3018,7 +3018,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -3030,7 +3030,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -3073,7 +3073,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -3085,7 +3085,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -3140,7 +3140,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -3152,7 +3152,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -3206,7 +3206,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -3218,7 +3218,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -3273,7 +3273,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -3285,7 +3285,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -3364,7 +3364,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -3376,7 +3376,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -3419,7 +3419,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -3431,7 +3431,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -3546,7 +3546,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -3558,7 +3558,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -3601,7 +3601,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -3613,7 +3613,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -3673,7 +3673,7 @@
                   "type": "boolean"
                 },
                 {
-                  "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+                  "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
                   "hidden": false,
                   "kind": "option",
                   "name": "tenant",
@@ -3685,7 +3685,7 @@
                   "type": "text"
                 },
                 {
-                  "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+                  "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
                   "hidden": false,
                   "kind": "option",
                   "name": "hub_url",
@@ -3728,7 +3728,7 @@
                   "type": "boolean"
                 },
                 {
-                  "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+                  "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
                   "hidden": false,
                   "kind": "option",
                   "name": "tenant",
@@ -3740,7 +3740,7 @@
                   "type": "text"
                 },
                 {
-                  "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+                  "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
                   "hidden": false,
                   "kind": "option",
                   "name": "hub_url",
@@ -3789,7 +3789,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -3801,7 +3801,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -3864,7 +3864,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -3876,7 +3876,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -3956,7 +3956,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -3968,7 +3968,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -3983,11 +3983,42 @@
           "path": "hub config changes",
           "short_help": "List configuration changes newest first \u2014 who changed which record, through which door, and what. (DEPRECATED: Use `winter hub config changes`.)"
         },
+        "check": {
+          "help": "Check every key the hub's configuration file holds, as the hub validates them when it loads \u2014 offline and\nread-only.\n\nOpens no store, binds no listener and writes nothing, so it is safe beside a running hub or before starting a\nstopped one. A key the store owns once seeded is checked as the file holds it, though a running hub takes the\nstore's value in its place. Exits 1 naming the problem when any key is refused.",
+          "params": [
+            {
+              "help": "Hub runtime directory (overrides $WH_DIR).",
+              "hidden": false,
+              "kind": "option",
+              "name": "directory",
+              "opts": [
+                "--dir"
+              ],
+              "required": false,
+              "secondary_opts": [],
+              "type": "text"
+            },
+            {
+              "help": "Accept a config whose db_url names a database outside this directory.",
+              "hidden": false,
+              "kind": "option",
+              "name": "allow_external_db",
+              "opts": [
+                "--allow-external-db"
+              ],
+              "required": false,
+              "secondary_opts": [],
+              "type": "boolean"
+            }
+          ],
+          "path": "hub config check",
+          "short_help": "Check every key the hub's configuration file holds, as the hub validates them when it loads \u2014 offline and read-only."
+        },
         "check-forges": {
           "help": "Name every record the forge migration would refuse \u2014 offline, read-only, while the hub serves.\n\nReads the store's address columns directly, so run it from the build you are about to install against the store\nthe current hub still serves. Exits 1 when it names any record, so a deploy script can gate on it.",
           "params": [
             {
-              "help": "Hub runtime directory (overrides $BZ_HUB_DIR).",
+              "help": "Hub runtime directory (overrides $WH_DIR).",
               "hidden": false,
               "kind": "option",
               "name": "directory",
@@ -4055,7 +4086,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -4067,7 +4098,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -4083,10 +4114,10 @@
           "short_help": "Print every active work source, repository and secret name as a document that applies back unchanged. (DEPRECATED: Use `winter hub config export`.)"
         },
         "import-legacy": {
-          "help": "Carry this hub's [[work_source]] blocks and BZ_FORGE_* variables into records \u2014 offline, on the hub host.\n\nRuns once, in one transaction, against a migrated store and an existing hub key, writing into the hub's\nonly tenant or the one --tenant names. A record the tenant already holds is skipped, never overwritten;\nany refusal writes nothing. A second run writes nothing.",
+          "help": "Carry this hub's [[work_source]] blocks and WH_FORGE_* variables into records \u2014 offline, on the hub host.\n\nRuns once, in one transaction, against a migrated store and an existing hub key, writing into the hub's\nonly tenant or the one --tenant names. A record the tenant already holds is skipped, never overwritten;\nany refusal writes nothing. A second run writes nothing.",
           "params": [
             {
-              "help": "Hub runtime directory (overrides $BZ_HUB_DIR).",
+              "help": "Hub runtime directory (overrides $WH_DIR).",
               "hidden": false,
               "kind": "option",
               "name": "directory",
@@ -4111,7 +4142,7 @@
             }
           ],
           "path": "hub config import-legacy",
-          "short_help": "Carry this hub's [[work_source]] blocks and BZ_FORGE_* variables into records \u2014 offline, on the hub host."
+          "short_help": "Carry this hub's [[work_source]] blocks and WH_FORGE_* variables into records \u2014 offline, on the hub host."
         }
       },
       "help": "Read, export, and apply the tenant's configuration.",
@@ -4177,7 +4208,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -4189,7 +4220,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -4316,7 +4347,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -4328,7 +4359,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -4455,7 +4486,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -4467,7 +4498,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -4522,7 +4553,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -4534,7 +4565,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -4577,7 +4608,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -4589,7 +4620,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -4633,7 +4664,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -4645,7 +4676,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -4700,7 +4731,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -4712,7 +4743,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -4764,7 +4795,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -4776,7 +4807,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -4842,7 +4873,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -4854,7 +4885,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -4942,7 +4973,7 @@
               "type": "boolean"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -4998,7 +5029,7 @@
               "type": "boolean"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -5030,7 +5061,7 @@
               "type": "boolean"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -5188,7 +5219,7 @@
           "type": "boolean"
         },
         {
-          "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+          "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
           "hidden": false,
           "kind": "option",
           "name": "tenant",
@@ -5200,7 +5231,7 @@
           "type": "text"
         },
         {
-          "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+          "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
           "hidden": false,
           "kind": "option",
           "name": "hub_url",
@@ -5261,7 +5292,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -5273,7 +5304,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -5316,7 +5347,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -5328,7 +5359,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -5420,7 +5451,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -5432,7 +5463,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -5487,7 +5518,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -5499,7 +5530,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -5554,7 +5585,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -5566,7 +5597,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -5621,7 +5652,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -5633,7 +5664,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -5700,7 +5731,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -5712,7 +5743,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -5767,7 +5798,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -5779,7 +5810,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -5858,7 +5889,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -5870,7 +5901,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -5914,7 +5945,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -5926,7 +5957,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -6077,7 +6108,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -6089,7 +6120,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -6288,7 +6319,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -6300,7 +6331,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -6355,7 +6386,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -6367,7 +6398,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -6410,7 +6441,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -6422,7 +6453,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -6466,7 +6497,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -6478,7 +6509,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -6533,7 +6564,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -6545,7 +6576,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -6648,7 +6679,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -6660,7 +6691,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -6714,7 +6745,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -6726,7 +6757,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -6830,7 +6861,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -6842,7 +6873,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -6896,7 +6927,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -6908,7 +6939,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -6987,7 +7018,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -6999,7 +7030,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -7042,7 +7073,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -7054,7 +7085,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -7110,7 +7141,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -7122,7 +7153,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -7177,7 +7208,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -7189,7 +7220,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -7244,7 +7275,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -7256,7 +7287,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -7310,7 +7341,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -7322,7 +7353,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -7365,7 +7396,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -7377,7 +7408,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -7409,7 +7440,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -7421,7 +7452,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -7464,7 +7495,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -7476,7 +7507,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -7519,7 +7550,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -7531,7 +7562,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -7563,7 +7594,7 @@
               "type": "boolean"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -7585,7 +7616,7 @@
       "short_help": "Mint and manage the workflow graphs chunks run on."
     },
     "host": {
-      "help": "Become the hub daemon: HTTP API + SSE + the embedded web app.\n\nDIRECTORY (positional) and --dir are equivalent \u2014 pass one; giving both requires\nthey agree. Defaults to $BZ_HUB_DIR, then the cwd.",
+      "help": "Become the hub daemon: HTTP API + SSE + the embedded web app.\n\nDIRECTORY (positional) and --dir are equivalent \u2014 pass one; giving both requires\nthey agree. Defaults to $WH_DIR, then the cwd.",
       "params": [
         {
           "hidden": false,
@@ -7599,7 +7630,7 @@
           "type": "text"
         },
         {
-          "help": "Hub runtime directory (overrides $BZ_HUB_DIR).",
+          "help": "Hub runtime directory (overrides $WH_DIR).",
           "hidden": false,
           "kind": "option",
           "name": "dir_option",
@@ -7663,7 +7694,7 @@
       "short_help": "Become the hub daemon: HTTP API + SSE + the embedded web app."
     },
     "init": {
-      "help": "Scaffold config + data dir + a migrated store under DIRECTORY. Idempotent.\n\nDIRECTORY defaults to $BZ_HUB_DIR, then the cwd.",
+      "help": "Scaffold config + data dir + a migrated store under DIRECTORY. Idempotent.\n\nDIRECTORY defaults to $WH_DIR, then the cwd.",
       "params": [
         {
           "hidden": false,
@@ -7747,7 +7778,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -7759,7 +7790,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -7791,7 +7822,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -7803,7 +7834,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -7846,7 +7877,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -7858,7 +7889,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -7970,7 +8001,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -7982,7 +8013,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -8037,7 +8068,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -8049,7 +8080,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -8128,7 +8159,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -8140,7 +8171,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -8166,7 +8197,7 @@
       "help": "Log into the hub \u2014 opens the browser to authorize and stores the\nresulting session token locally. ``--paste`` uses the paste-code fallback for a\nshell with no reachable loopback listener; ``--no-browser`` still runs the loopback\nflow, printing the URL.",
       "params": [
         {
-          "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+          "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
           "hidden": false,
           "kind": "option",
           "name": "hub_url",
@@ -8210,7 +8241,7 @@
       "help": "Log out of the hub \u2014 deletes the locally stored session token and\nrevokes it at the hub, so it stops resolving even if it leaked. A no-op (locally)\nif never logged in; the revoke call is best-effort (a hub already unreachable, or\nan already-expired session, does not block the local cleanup).",
       "params": [
         {
-          "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+          "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
           "hidden": false,
           "kind": "option",
           "name": "hub_url",
@@ -8266,7 +8297,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -8278,7 +8309,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -8310,7 +8341,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -8322,7 +8353,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -8365,7 +8396,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -8377,7 +8408,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -8402,7 +8433,7 @@
       "help": "Apply or reverse migrations, or inspect this build's migration tree.",
       "params": [
         {
-          "help": "Hub runtime directory (overrides $BZ_HUB_DIR).",
+          "help": "Hub runtime directory (overrides $WH_DIR).",
           "hidden": false,
           "kind": "option",
           "name": "directory",
@@ -8546,7 +8577,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -8558,7 +8589,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -8667,7 +8698,7 @@
                   "type": "boolean"
                 },
                 {
-                  "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+                  "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
                   "hidden": false,
                   "kind": "option",
                   "name": "tenant",
@@ -8679,7 +8710,7 @@
                   "type": "text"
                 },
                 {
-                  "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+                  "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
                   "hidden": false,
                   "kind": "option",
                   "name": "hub_url",
@@ -8782,7 +8813,7 @@
                   "type": "boolean"
                 },
                 {
-                  "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+                  "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
                   "hidden": false,
                   "kind": "option",
                   "name": "tenant",
@@ -8794,7 +8825,7 @@
                   "type": "text"
                 },
                 {
-                  "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+                  "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
                   "hidden": false,
                   "kind": "option",
                   "name": "hub_url",
@@ -8861,7 +8892,7 @@
                   "type": "boolean"
                 },
                 {
-                  "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+                  "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
                   "hidden": false,
                   "kind": "option",
                   "name": "tenant",
@@ -8873,7 +8904,7 @@
                   "type": "text"
                 },
                 {
-                  "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+                  "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
                   "hidden": false,
                   "kind": "option",
                   "name": "hub_url",
@@ -8929,7 +8960,7 @@
                   "type": "boolean"
                 },
                 {
-                  "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+                  "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
                   "hidden": false,
                   "kind": "option",
                   "name": "tenant",
@@ -8941,7 +8972,7 @@
                   "type": "text"
                 },
                 {
-                  "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+                  "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
                   "hidden": false,
                   "kind": "option",
                   "name": "hub_url",
@@ -9020,7 +9051,7 @@
                   "type": "boolean"
                 },
                 {
-                  "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+                  "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
                   "hidden": false,
                   "kind": "option",
                   "name": "tenant",
@@ -9032,7 +9063,7 @@
                   "type": "text"
                 },
                 {
-                  "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+                  "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
                   "hidden": false,
                   "kind": "option",
                   "name": "hub_url",
@@ -9117,7 +9148,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -9129,7 +9160,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -9232,7 +9263,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -9244,7 +9275,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -9287,7 +9318,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -9299,7 +9330,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -9378,7 +9409,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -9390,7 +9421,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -9422,7 +9453,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -9434,7 +9465,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -9488,7 +9519,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -9500,7 +9531,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -9590,7 +9621,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -9602,7 +9633,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -9681,7 +9712,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -9693,7 +9724,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -9755,7 +9786,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -9767,7 +9798,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -9811,7 +9842,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -9823,7 +9854,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -9879,7 +9910,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -9891,7 +9922,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -10005,7 +10036,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -10017,7 +10048,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -10060,7 +10091,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -10072,7 +10103,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -10180,7 +10211,7 @@
                   "type": "boolean"
                 },
                 {
-                  "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+                  "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
                   "hidden": false,
                   "kind": "option",
                   "name": "tenant",
@@ -10192,7 +10223,7 @@
                   "type": "text"
                 },
                 {
-                  "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+                  "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
                   "hidden": false,
                   "kind": "option",
                   "name": "hub_url",
@@ -10282,7 +10313,7 @@
                   "type": "boolean"
                 },
                 {
-                  "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+                  "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
                   "hidden": false,
                   "kind": "option",
                   "name": "tenant",
@@ -10294,7 +10325,7 @@
                   "type": "text"
                 },
                 {
-                  "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+                  "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
                   "hidden": false,
                   "kind": "option",
                   "name": "hub_url",
@@ -10348,7 +10379,7 @@
                   "type": "boolean"
                 },
                 {
-                  "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+                  "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
                   "hidden": false,
                   "kind": "option",
                   "name": "tenant",
@@ -10360,7 +10391,7 @@
                   "type": "text"
                 },
                 {
-                  "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+                  "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
                   "hidden": false,
                   "kind": "option",
                   "name": "hub_url",
@@ -10403,7 +10434,7 @@
                   "type": "boolean"
                 },
                 {
-                  "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+                  "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
                   "hidden": false,
                   "kind": "option",
                   "name": "tenant",
@@ -10415,7 +10446,7 @@
                   "type": "text"
                 },
                 {
-                  "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+                  "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
                   "hidden": false,
                   "kind": "option",
                   "name": "hub_url",
@@ -10481,7 +10512,7 @@
                   "type": "boolean"
                 },
                 {
-                  "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+                  "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
                   "hidden": false,
                   "kind": "option",
                   "name": "tenant",
@@ -10493,7 +10524,7 @@
                   "type": "text"
                 },
                 {
-                  "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+                  "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
                   "hidden": false,
                   "kind": "option",
                   "name": "hub_url",
@@ -10676,7 +10707,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -10688,7 +10719,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -10901,7 +10932,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -10913,7 +10944,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -10968,7 +10999,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -10980,7 +11011,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -11023,7 +11054,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -11035,7 +11066,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -11079,7 +11110,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -11091,7 +11122,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -11146,7 +11177,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -11158,7 +11189,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -11184,7 +11215,7 @@
       "help": "Rotate the hub's signing key: a new key signs from now on, tokens already issued\nstill verify, and the hub needs no restart. Refused under ``auth.mode = \"none\"``, which\nhas no key. Needs the ``user:manage`` permission, and under ``auth.mode = \"oauth\"`` a\nhub session (``blizzard hub login``).",
       "params": [
         {
-          "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+          "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
           "hidden": false,
           "kind": "option",
           "name": "hub_url",
@@ -11327,7 +11358,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -11339,7 +11370,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -11490,7 +11521,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -11502,7 +11533,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -11557,7 +11588,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -11569,7 +11600,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -11612,7 +11643,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -11624,7 +11655,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -11680,7 +11711,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -11692,7 +11723,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -11783,7 +11814,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -11795,7 +11826,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -11850,7 +11881,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -11862,7 +11893,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -11965,7 +11996,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -11977,7 +12008,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -12033,7 +12064,7 @@
                   "type": "boolean"
                 },
                 {
-                  "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+                  "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
                   "hidden": false,
                   "kind": "option",
                   "name": "tenant",
@@ -12045,7 +12076,7 @@
                   "type": "text"
                 },
                 {
-                  "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+                  "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
                   "hidden": false,
                   "kind": "option",
                   "name": "hub_url",
@@ -12099,7 +12130,7 @@
                   "type": "boolean"
                 },
                 {
-                  "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+                  "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
                   "hidden": false,
                   "kind": "option",
                   "name": "tenant",
@@ -12111,7 +12142,7 @@
                   "type": "text"
                 },
                 {
-                  "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+                  "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
                   "hidden": false,
                   "kind": "option",
                   "name": "hub_url",
@@ -12196,7 +12227,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -12208,7 +12239,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -12311,7 +12342,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -12323,7 +12354,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -12378,7 +12409,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -12390,7 +12421,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -12458,7 +12489,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -12470,7 +12501,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -12549,7 +12580,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -12561,7 +12592,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -12604,7 +12635,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -12616,7 +12647,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -12659,7 +12690,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -12671,7 +12702,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -12715,7 +12746,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -12727,7 +12758,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -12770,7 +12801,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -12782,7 +12813,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -12825,7 +12856,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -12837,7 +12868,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -12880,7 +12911,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -12892,7 +12923,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -12935,7 +12966,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -12947,7 +12978,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -13002,7 +13033,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -13014,7 +13045,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -13057,7 +13088,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -13069,7 +13100,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -13136,7 +13167,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -13148,7 +13179,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -13202,7 +13233,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -13214,7 +13245,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -13257,7 +13288,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -13269,7 +13300,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -13312,7 +13343,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -13324,7 +13355,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -13368,7 +13399,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -13380,7 +13411,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -13434,7 +13465,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -13446,7 +13477,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -13501,7 +13532,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -13513,7 +13544,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -13556,7 +13587,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -13568,7 +13599,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -13647,7 +13678,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -13659,7 +13690,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -13726,7 +13757,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -13738,7 +13769,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -13793,7 +13824,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -13805,7 +13836,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -13860,7 +13891,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -13872,7 +13903,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -13916,7 +13947,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -13928,7 +13959,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -13983,7 +14014,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -13995,7 +14026,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -14050,7 +14081,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -14062,7 +14093,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -14105,7 +14136,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -14117,7 +14148,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -14160,7 +14191,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -14172,7 +14203,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -14216,7 +14247,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -14228,7 +14259,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -14271,7 +14302,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -14283,7 +14314,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -14299,10 +14330,10 @@
           "short_help": "Retire NAME \u2014 a reversible brake; a retired secret cannot be replaced. (DEPRECATED: Use `winter hub secret retire`.)"
         },
         "rotate-key": {
-          "help": "Re-seal every open tenant's secrets under the hub's current key \u2014 offline, on the hub host.\n\nDirectory mode mints a new generation and promotes it once every tenant is re-sealed; env mode\nre-seals under $BZ_HUB_SECRET_KEY, opening older rows through $BZ_HUB_SECRET_KEY_PREVIOUS. A race\nwith a replace leaves the old key current and exits non-zero \u2014 re-run it.",
+          "help": "Re-seal every open tenant's secrets under the hub's current key \u2014 offline, on the hub host.\n\nDirectory mode mints a new generation and promotes it once every tenant is re-sealed; env mode\nre-seals under $WH_SECRET_KEY, opening older rows through $WH_SECRET_KEY_PREVIOUS. A race\nwith a replace leaves the old key current and exits non-zero \u2014 re-run it.",
           "params": [
             {
-              "help": "Hub runtime directory (overrides $BZ_HUB_DIR).",
+              "help": "Hub runtime directory (overrides $WH_DIR).",
               "hidden": false,
               "kind": "option",
               "name": "directory",
@@ -14345,7 +14376,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -14357,7 +14388,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -14413,7 +14444,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -14425,7 +14456,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -14468,7 +14499,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -14480,7 +14511,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -14534,7 +14565,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -14546,7 +14577,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -14589,7 +14620,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -14601,7 +14632,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -14754,7 +14785,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -14766,7 +14797,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -14943,7 +14974,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -14955,7 +14986,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -15010,7 +15041,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -15022,7 +15053,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -15065,7 +15096,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -15077,7 +15108,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -15121,7 +15152,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -15133,7 +15164,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -15188,7 +15219,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -15200,7 +15231,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -15250,7 +15281,7 @@
           "type": "boolean"
         },
         {
-          "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+          "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
           "hidden": false,
           "kind": "option",
           "name": "tenant",
@@ -15262,7 +15293,7 @@
           "type": "text"
         },
         {
-          "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+          "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
           "hidden": false,
           "kind": "option",
           "name": "hub_url",
@@ -15319,7 +15350,7 @@
               "type": "boolean"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -15374,7 +15405,7 @@
               "type": "boolean"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -15406,7 +15437,7 @@
               "type": "boolean"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -15460,7 +15491,7 @@
               "type": "boolean"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -15536,7 +15567,7 @@
               "type": "boolean"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -15568,7 +15599,7 @@
               "type": "boolean"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -15695,7 +15726,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -15707,7 +15738,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -15810,7 +15841,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -15822,7 +15853,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -15865,7 +15896,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -15877,7 +15908,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -15920,7 +15951,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -15932,7 +15963,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -15976,7 +16007,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -15988,7 +16019,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -16031,7 +16062,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -16043,7 +16074,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -16110,7 +16141,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -16122,7 +16153,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -16177,7 +16208,7 @@
               "type": "boolean"
             },
             {
-              "help": "The tenant to act in, by id (default $BZ_HUB_TENANT); needed only when you belong to several.",
+              "help": "The tenant to act in, by id (default $WH_TENANT); needed only when you belong to several.",
               "hidden": false,
               "kind": "option",
               "name": "tenant",
@@ -16189,7 +16220,7 @@
               "type": "text"
             },
             {
-              "help": "Hub API base URL (default $BZ_HUB_URL or http://127.0.0.1:8421).",
+              "help": "Hub API base URL (default $WH_URL or http://127.0.0.1:8421).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",

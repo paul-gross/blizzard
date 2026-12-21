@@ -10,6 +10,7 @@ import click
 from pydantic import TypeAdapter
 
 from winter_fleet.cli.refusal import missing_route, refusal_of
+from winter_fleet.foundation.setting_names import HUB_DIR
 from winter_fleet.hub.cli.command import FleetCommand
 from winter_fleet.hub.cli.context import CliContext, RawBody
 from winter_fleet.hub.cli.local_collaborators import HubLocalCollaborators
@@ -257,8 +258,8 @@ def _import_legacy_refusals() -> tuple[type[Exception], ...]:
     "--dir",
     "directory",
     default=".",
-    envvar="BZ_HUB_DIR",
-    help="Hub runtime directory (overrides $BZ_HUB_DIR).",
+    envvar=HUB_DIR.envvars,
+    help="Hub runtime directory (overrides $WH_DIR).",
 )
 @click.option(
     "--tenant",
@@ -268,7 +269,7 @@ def _import_legacy_refusals() -> tuple[type[Exception], ...]:
     help="The tenant to import into, by id; required when the hub holds several.",
 )
 def config_import_legacy(importer: LegacyImport, tenant: str | None) -> None:
-    """Carry this hub's [[work_source]] blocks and BZ_FORGE_* variables into records — offline, on the hub host.
+    """Carry this hub's [[work_source]] blocks and WH_FORGE_* variables into records — offline, on the hub host.
 
     Runs once, in one transaction, against a migrated store and an existing hub key, writing into the hub's
     only tenant or the one --tenant names. A record the tenant already holds is skipped, never overwritten;
@@ -321,6 +322,49 @@ def _check_forges_refusals() -> tuple[type[Exception], ...]:
     return (ConfigError,)
 
 
+@config_group.command("check")
+@click.option(
+    "--dir",
+    "directory",
+    default=".",
+    envvar=HUB_DIR.envvars,
+    help="Hub runtime directory (overrides $WH_DIR).",
+)
+@click.option(
+    "--allow-external-db",
+    "allow_external_db",
+    is_flag=True,
+    default=False,
+    help="Accept a config whose db_url names a database outside this directory.",
+)
+@click.pass_context
+def config_check(ctx: click.Context, directory: str, allow_external_db: bool) -> None:
+    """Check every key the hub's configuration file holds, as the hub validates them when it loads — offline and
+    read-only.
+
+    Opens no store, binds no listener and writes nothing, so it is safe beside a running hub or before starting a
+    stopped one. A key the store owns once seeded is checked as the file holds it, though a running hub takes the
+    store's value in its place. Exits 1 naming the problem when any key is refused."""
+    from winter_fleet.hub.config import ConfigError, HubConfig
+
+    carrier = HubLocalCollaborators.offline(ctx)
+    root = Path(directory)
+    try:
+        document = HubConfig.read_document(root)
+        config = HubConfig.load(
+            root,
+            allow_external_db=allow_external_db,
+            flag_registry=carrier.flag_registry,
+            strict=carrier.strict,
+            document=document,
+            environ=dict(carrier.environ),
+        )
+    except (ConfigError, ValueError) as exc:
+        # A value the hub cannot even parse (``port = "x"``) surfaces as a bare ValueError.
+        raise click.ClickException(str(exc)) from exc
+    click.echo(f"{config.root}: the hub configuration is valid")
+
+
 @config_group.command(
     "check-forges",
     cls=LocalCommand,
@@ -334,8 +378,8 @@ def _check_forges_refusals() -> tuple[type[Exception], ...]:
     "--dir",
     "directory",
     default=".",
-    envvar="BZ_HUB_DIR",
-    help="Hub runtime directory (overrides $BZ_HUB_DIR).",
+    envvar=HUB_DIR.envvars,
+    help="Hub runtime directory (overrides $WH_DIR).",
 )
 @click.option(
     "--allow-external-db",

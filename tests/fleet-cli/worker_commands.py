@@ -138,7 +138,87 @@ def scenarios() -> Iterator[tuple[str, list[Call]]]:
     yield "artifact create --name draft", []
 
 
+SPELLINGS = {
+    "WR": {"url": "WR_WORKER_URL", "token": "WR_LEASE_TOKEN", "lease": "WR_LEASE_ID", "elicitation": "WR_ELICITATION"},
+    "BLIZZARD": {
+        "url": "BLIZZARD_RUNNER_URL",
+        "token": "BLIZZARD_LEASE_TOKEN",
+        "lease": "BLIZZARD_LEASE_ID",
+        "elicitation": "BLIZZARD_ELICITATION",
+    },
+}
+#: Operator credentials a worker shell might also carry; a worker call never presents them.
+OPERATOR = {"WR_HOST_TOKEN": "operator-secret", "BZ_HOST_TOKEN": "operator-secret", "WR_URL": "http://127.0.0.1:9"}
+
+
 class WorkerCommands(unittest.TestCase):
+    def test_either_identity_spelling_scopes_the_same_worker_call(self) -> None:
+        for spellings in (("WR",), ("BLIZZARD",), ("WR", "BLIZZARD")):
+            for command, calls in (
+                ("scope list", [Call("scopes", [])]),
+                ("heartbeat", [Call("/api/heartbeat", ACK, 200, "POST", {"lease_id": "synthetic"})]),
+                ("work-items chunk", [Call("/api/chunks/chunk/work-items", {"items": [], "extra": "raw"})]),
+            ):
+                with self.subTest(spellings=spellings, command=command):
+                    self.compare(command, calls, spellings=spellings)
+            with self.subTest(spellings=spellings, elicitation=True):
+                self.compare("session-end", [], elicitation=True, spellings=spellings)
+
+    def test_an_empty_winter_identity_reads_as_unset_beside_its_deprecated_spelling(self) -> None:
+        empty = {SPELLINGS["WR"][key]: "" for key in ("url", "token", "lease")}
+        self.compare("scope list", [Call("scopes", [])], spellings=("BLIZZARD",), extra=empty)
+
+    def test_a_denied_lease_ends_the_call_without_operator_credentials(self) -> None:
+        for spellings in (("WR",), ("BLIZZARD",)):
+            with self.subTest(spellings=spellings):
+                self.compare("scope list", [Call("scopes", DENIED, 403)], spellings=spellings, extra=OPERATOR)
+
+    def test_disagreeing_identity_spellings_refuse_before_any_request(self) -> None:
+        events: list[str] = []
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_GET(self) -> None:
+                events.append(self.path)
+                self.send_response(500)
+                self.end_headers()
+
+            do_POST = do_GET
+
+            def log_message(self, format: str, *args: object) -> None:
+                pass
+
+        with HTTPServer(("127.0.0.1", 0), Handler) as server:
+            thread = threading.Thread(target=server.serve_forever, args=(0.01,), daemon=True)
+            thread.start()
+            try:
+                url = f"http://127.0.0.1:{server.server_port}"
+                for executable in (REFERENCE, RUNNER):
+                    with self.subTest(executable=executable[0]), tempfile.TemporaryDirectory() as home:
+                        result = subprocess.run(
+                            [*executable, "scope", "list"],
+                            cwd=home,
+                            env={
+                                "HOME": home,
+                                "PATH": "/usr/bin:/bin",
+                                "PYTHONDONTWRITEBYTECODE": "1",
+                                "WR_WORKER_URL": url,
+                                "BLIZZARD_RUNNER_URL": url,
+                                "WR_LEASE_ID": "synthetic",
+                                "WR_LEASE_TOKEN": "token-one",
+                                "BLIZZARD_LEASE_TOKEN": "token-two",
+                            },
+                            timeout=15,
+                            capture_output=True,
+                        )
+                        self.assertNotEqual(result.returncode, 0)
+                        self.assertIn(b"WR_LEASE_TOKEN and BLIZZARD_LEASE_TOKEN are both set and differ", result.stderr)
+                        self.assertNotIn(b"token-one", result.stderr + result.stdout)
+                        self.assertNotIn(b"token-two", result.stderr + result.stdout)
+                self.assertEqual(events, [])
+            finally:
+                server.shutdown()
+                thread.join()
+
     def test_hidden_aliases(self) -> None:
         for executable in (REFERENCE, RUNNER):
             with tempfile.TemporaryDirectory() as home:
@@ -206,6 +286,8 @@ class WorkerCommands(unittest.TestCase):
         elicitation: bool = False,
         malformed: bool = False,
         reflected: bool = False,
+        spellings: tuple[str, ...] = ("BLIZZARD",),
+        extra: dict[str, str] | None = None,
     ) -> None:
         events: list[tuple[str, str, str | None, str | None, object]] = []
 
@@ -217,7 +299,7 @@ class WorkerCommands(unittest.TestCase):
                     (
                         self.command,
                         self.path,
-                        self.headers.get("X-Blizzard-Lease-Token"),
+                        self.headers.get("X-Winter-Lease-Token"),
                         self.headers.get("Authorization"),
                         json.loads(data) if data else None,
                     )
@@ -253,15 +335,16 @@ class WorkerCommands(unittest.TestCase):
                             "TZ": "America/New_York",
                             "PYTHONDONTWRITEBYTECODE": "1",
                         }
-                        if identity:
-                            env.update(
-                                BLIZZARD_RUNNER_URL=f"http://127.0.0.1:{server.server_port}",
-                                BLIZZARD_LEASE_TOKEN="fake",
-                            )
-                            if not command.startswith(("work-items", "pm-items")):
-                                env.update(BLIZZARD_LEASE_ID="synthetic")
-                        if elicitation:
-                            env.update(BLIZZARD_ELICITATION="1")
+                        for spelling in spellings:
+                            names = SPELLINGS[spelling]
+                            if identity:
+                                env[names["url"]] = f"http://127.0.0.1:{server.server_port}"
+                                env[names["token"]] = "fake"
+                                if not command.startswith(("work-items", "pm-items")):
+                                    env[names["lease"]] = "synthetic"
+                            if elicitation:
+                                env[names["elicitation"]] = "1"
+                        env.update(extra or {})
                         result = subprocess.run(
                             [*executable, *shlex.split(command)],
                             cwd=home,

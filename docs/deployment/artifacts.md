@@ -90,7 +90,7 @@ separator, and no slash, since it is percent-encoded into a URL path segment.
 
 ## The `produces_mode` rollout flag
 
-`produces_mode` is a second warn-default rollout flag scaffolded into `blizzard-hub.toml` by `hub init`, beside
+`produces_mode` is a second warn-default rollout flag scaffolded into `winter-hub.toml` by `hub init`, beside
 `route_token_mode` ([runner-auth.md](./runner-auth.md)), guarding whether every `produces:` entry on a node has an
 explicit declaration matching its kind. `warn` logs the missing names and lets a completion proceed on the
 judgement-assessment fallback; `enforce` rejects the completion as a semantic failure. It is independent of

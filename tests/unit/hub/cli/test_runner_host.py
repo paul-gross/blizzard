@@ -67,7 +67,7 @@ def test_add_posts_the_name_and_adoptions_and_prints_the_id_and_the_token_once()
     assert calls[0]["json"] == {"name": "box", "adopt": ["rn_a", "rn_b"]}
     assert f"added host {_ADDED['host_id']} (box) — never connected" in result.output
     assert "adopted: rn_a, rn_b" in result.output
-    assert "BZ_HOST_TOKEN=sekrit-token" in result.output.splitlines()
+    assert "WR_HOST_TOKEN=sekrit-token" in result.output.splitlines()
     assert result.output.count("sekrit-token") == 1
 
 
@@ -151,7 +151,7 @@ def test_enroll_prints_the_new_token_once() -> None:
     result = bound.runner.invoke(hub_group, ["runner-host", "enroll", "hs_a"], env=ENV)
 
     assert calls[0]["url"] == f"{HUB_URL}/api/hosts/hs_a/enrollments"
-    assert "BZ_HOST_TOKEN=fresh" in result.output.splitlines()
+    assert "WR_HOST_TOKEN=fresh" in result.output.splitlines()
     assert result.output.count("fresh") == 1
 
 

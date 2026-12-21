@@ -329,7 +329,7 @@ _EVERY_SIGNAL_CAPTURED = {
             (signal.exporter_variable, "otlp"),
             (signal.endpoint_variable, f"http://127.0.0.1:8431/v1/{signal.value}"),
             (signal.protocol_variable, "http/protobuf"),
-            (signal.headers_variable, "X-Blizzard-Lease-Token=tok"),
+            (signal.headers_variable, "X-Winter-Lease-Token=tok"),
         )
     },
 }
@@ -371,7 +371,7 @@ def test_no_kind_captures_without_a_lease_token(tmp_path: Path) -> None:
 def test_worker_programs_and_capture_agree_on_the_traces_variables() -> None:
     env = _adapter(_all(CAPTURED)).identity_env(_preamble(worker_programs=True), "ch_1", "sess")
     assert env["OTEL_EXPORTER_OTLP_TRACES_ENDPOINT"] == "http://127.0.0.1:8431/v1/traces"
-    assert env["OTEL_EXPORTER_OTLP_TRACES_HEADERS"] == "X-Blizzard-Lease-Token=tok"
+    assert env["OTEL_EXPORTER_OTLP_TRACES_HEADERS"] == "X-Winter-Lease-Token=tok"
 
 
 def test_the_combined_plan_takes_the_most_engaged_outcome_per_signal() -> None:

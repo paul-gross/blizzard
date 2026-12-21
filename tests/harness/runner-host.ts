@@ -13,7 +13,8 @@ import { type HostSocketClient, hostSocketApi, type RunnerClient, type RunnerHos
 import type { Ledger } from './client/ledger';
 import { type LiveDaemon, isAlive, killLive, logTail, stopDaemon, stopLive } from './daemons/process';
 import { startRunnerHost } from './daemons/runner-host';
-import { BLIZZARD_ROOT, binDir, daemonEnv, mockBinDir, readContract, requireBinary } from './env';
+import { BLIZZARD_ROOT, binDir, daemonEnv, mockBinDir, pinnedNames, readContract, requireBinary } from './env';
+import { HOST_CONFIG_FILE, hasConfigFile, hostConfigFile, writableHostConfigFile } from './config-file';
 import { runnerStoreTemplate, RUNNER_STORE } from './init-templates';
 import { scanLog } from './logs';
 import { checkOwnedKeys, checkProfile, expandProfile, mergeHostProfile, parseProfile, type TomlTable } from './profiles';
@@ -32,7 +33,7 @@ const TRACE_SEND_CAP_VAR = 'BLIZZARD_TRACE_SEND_CAP_MS';
  */
 const TRACE_SEND_CAP_MS = '5000';
 /** What a mock worker is passed beyond the runner's own allowlist. */
-export const WORKER_ENV_PASSTHROUGH = [FENCE_VAR, 'BZ_TRANSCRIPTS_ROOT', TRACE_SEND_CAP_VAR];
+export const WORKER_ENV_PASSTHROUGH = [FENCE_VAR, 'WR_TRANSCRIPTS_ROOT', TRACE_SEND_CAP_VAR];
 const FENCE_FILE = '.blizzard-mock-harness-fence';
 const PLACEHOLDERS = ['workspace', 'origins', 'forgeOrigins', 'mockBin', 'mockOpencode2', 'opencode', 'usageBase', 'bundle', 'stubs'];
 const SERVICE_BINARY = 'winter-fleet';
@@ -187,7 +188,7 @@ export interface RunnerHost extends OriginReads {
   readonly otlp: OtlpSink | undefined;
   /**
    * Where the host reads its workers' transcripts: the default runner's `transcripts_root`, which the host process
-   * carries as `BZ_TRANSCRIPTS_ROOT` for the workers it spawns. Read from the host file at each boot.
+   * carries as `WR_TRANSCRIPTS_ROOT` for the workers it spawns. Read from the host file at each boot.
    */
   readonly transcriptsRoot: string;
   logTail(): string;
@@ -324,6 +325,7 @@ export interface HostHubTokens {
 interface EnvVariable {
   name: string;
   name_rule: { prefix: string; replace_pattern: string; replacement: string; upper_case: boolean } | null;
+  deprecated: boolean;
 }
 
 /** The `env` section of `contracts/config/host.json`: the file and the variables enrollment writes there. */
@@ -348,12 +350,12 @@ export function parseDotenv(text: string): Record<string, string> {
   return assigned;
 }
 
-/** The host token `.env` holds, under the contract's one fixed variable. */
+/** The host token `.env` holds, under the contract's one fixed variable that is not deprecated. */
 export function readHostToken(dir: string): string | undefined {
   const contract = hostEnvContract();
   const file = path.join(dir, contract.file);
   const assigned = fs.existsSync(file) ? parseDotenv(fs.readFileSync(file, 'utf8')) : {};
-  const fixed = contract.variables.find((variable) => variable.name_rule === null);
+  const fixed = contract.variables.find((variable) => variable.name_rule === null && !variable.deprecated);
   if (fixed === undefined) throw new Error(`contracts/config/host.json declares no host token variable: ${JSON.stringify(contract)}`);
   return assigned[fixed.name];
 }
@@ -386,7 +388,7 @@ export function recordedLeaseToken(stateDir: string, leaseId: string): string {
 }
 
 /** `runnerEnv` names the contract pins, or the fence, are refused: they hold the host in its fenced world. */
-export function checkRunnerEnv(runnerEnv: Record<string, string>, pinned: string[] = Object.keys(readContract().set)): string[] {
+export function checkRunnerEnv(runnerEnv: Record<string, string>, pinned: string[] = pinnedNames()): string[] {
   return Object.keys(runnerEnv).flatMap((name) => {
     if (pinned.includes(name)) return [`runnerEnv ${name}: the environment contract (daemon-env.json) sets it, so a test cannot change it`];
     if (name === FENCE_VAR) return [`runnerEnv ${name}: the fixture sets it, so a test cannot change it`];
@@ -418,7 +420,7 @@ export function socketPathProblem(socket: string): string | undefined {
 }
 
 function readHostFile(dir: string): TomlTable {
-  return parse(fs.readFileSync(path.join(dir, 'blizzard-host.toml'), 'utf8')) as TomlTable;
+  return parse(fs.readFileSync(hostConfigFile(dir), 'utf8')) as TomlTable;
 }
 
 function runnerEntries(file: TomlTable): { name: string; id: string }[] {
@@ -587,23 +589,23 @@ export function runnerHostBuilder(given: BuilderContext): RunnerHostBuilder {
           // `init` scaffolds the file before it reaches the hub, so a first pass against nothing leaves the scaffold to
           // rename; the second pass registers the host under that name.
           await runCommand(service, ['runner', 'init', dir, '--hub', 'http://127.0.0.1:9'], { env: cliEnv(operatorHome), cwd: root });
-          if (!fs.existsSync(path.join(dir, 'blizzard-host.toml'))) {
+          if (!hasConfigFile(dir, HOST_CONFIG_FILE)) {
             throw new Error('`winter-fleet runner init` left no host file when the hub was unreachable, so the second host cannot name its runner; the scaffold-then-rename step needs revisiting');
           }
           const scaffold = readHostFile(dir);
           scaffold.hub_url = ctx.hub.url;
           (scaffold.runner as TomlTable[])[0]!.name = defaultRunner;
-          fs.writeFileSync(path.join(dir, 'blizzard-host.toml'), stringify(scaffold));
+          fs.writeFileSync(writableHostConfigFile(dir), stringify(scaffold));
         }
         // An adopted runner's host is never registered: the scaffold above is the whole of `init`.
         if (adopted === undefined) {
           const init = await run(service, ['runner', 'init', dir, '--hub', ctx.hub.url, ...(ctx.hub.tenantId === undefined ? [] : ['--tenant', ctx.hub.tenantId])], operatorHome);
           const hostId = /\((hs_[0-9A-Z]+)\)/.exec(init.stdout + init.stderr)?.[1];
-          initHostFile = fs.readFileSync(path.join(dir, 'blizzard-host.toml'), 'utf8');
+          initHostFile = fs.readFileSync(hostConfigFile(dir), 'utf8');
           if (hostId !== undefined) ctx.ledger.add('host', hostId);
           for (const entry of runnerEntries(readHostFile(dir))) ctx.ledger.add('runner', entry.id);
         } else {
-          initHostFile = fs.readFileSync(path.join(dir, 'blizzard-host.toml'), 'utf8');
+          initHostFile = fs.readFileSync(hostConfigFile(dir), 'utf8');
         }
         timings.initMs = Date.now() - started;
 
@@ -627,7 +629,7 @@ export function runnerHostBuilder(given: BuilderContext): RunnerHostBuilder {
             ...(subscription === undefined ? {} : { subscription }),
           });
           file.runner = entries;
-          fs.writeFileSync(path.join(dir, 'blizzard-host.toml'), stringify(file));
+          fs.writeFileSync(writableHostConfigFile(dir), stringify(file));
           await run(service, ['runner', 'init', dir, '--hub', ctx.hub.url, ...(ctx.hub.tenantId === undefined ? [] : ['--tenant', ctx.hub.tenantId])], operatorHome);
           for (const joined of runnerEntries(readHostFile(dir))) ctx.ledger.add('runner', joined.id);
         }
@@ -636,7 +638,7 @@ export function runnerHostBuilder(given: BuilderContext): RunnerHostBuilder {
         const first = runnerEntries(readHostFile(dir))[0];
         if (first === undefined) throw new Error(`runnerDir ${ownDir} holds no runner in its host file; initialize it before booting a host over it`);
         defaultRunner = first.name;
-        initHostFile = fs.readFileSync(path.join(dir, 'blizzard-host.toml'), 'utf8');
+        initHostFile = fs.readFileSync(hostConfigFile(dir), 'utf8');
         for (const entry of runnerEntries(readHostFile(dir))) ctx.ledger.add('runner', entry.id);
       }
 
@@ -705,7 +707,7 @@ export function runnerHostBuilder(given: BuilderContext): RunnerHostBuilder {
       if (installs) await installOpencode(options.runnerOpencode);
       const expanded = expandProfile(profile, { workspace, origins, forgeOrigins: ctx.hub.forgeOrigins ?? '', mockBin: mockBinDir(), mockOpencode2, opencode, usageBase: ctx.vendor.url, bundle, stubs });
       const merged = mergeHostProfile(mergeHostProfile(written, baseline), expanded);
-      fs.writeFileSync(path.join(dir, 'blizzard-host.toml'), stringify(merged));
+      fs.writeFileSync(writableHostConfigFile(dir), stringify(merged));
       // A profile can select a different harness after init; reconcile locally, without another enrollment or
       // init's refresh of operator-selected runtime files.
       if (((profile.runner ?? []) as TomlTable[]).some((entry) => 'opencode' in entry || 'claude_code' in entry || 'codex' in entry)) {
@@ -716,15 +718,15 @@ export function runnerHostBuilder(given: BuilderContext): RunnerHostBuilder {
       /** Each runner's sealed token as last read; `undefined` once anything that may change one has run. */
       let sealedTokens: Record<string, string | undefined> | undefined;
 
-      // The default runner's root, which the mock worker reads as `BZ_TRANSCRIPTS_ROOT`; a `runnerEnv` naming it wins.
+      // The default runner's root, which the mock worker reads as `WR_TRANSCRIPTS_ROOT`; a `runnerEnv` naming it wins.
       const transcriptsRoot = (): string => {
         const file = readHostFile(dir);
         const entry = ((file.runner ?? []) as TomlTable[]).find((candidate) => candidate.name === defaultRunner);
-        return options.runnerEnv.BZ_TRANSCRIPTS_ROOT ?? (entry?.transcripts_root as string | undefined) ?? path.join(root, 'transcripts');
+        return options.runnerEnv.WR_TRANSCRIPTS_ROOT ?? (entry?.transcripts_root as string | undefined) ?? path.join(root, 'transcripts');
       };
       // The host and the CLI that reaches it export to the sink; the commands that build the host do not.
       const hostEnv = (): NodeJS.ProcessEnv => ({
-        BZ_TRANSCRIPTS_ROOT: transcriptsRoot(),
+        WR_TRANSCRIPTS_ROOT: transcriptsRoot(),
         [TRACE_SEND_CAP_VAR]: TRACE_SEND_CAP_MS,
         ...env,
         ...(otlp === undefined && options.runnerTraceEndpoint === undefined ? {} : { OTEL_EXPORTER_OTLP_ENDPOINT: otlp?.endpoint ?? options.runnerTraceEndpoint }),
@@ -763,7 +765,7 @@ export function runnerHostBuilder(given: BuilderContext): RunnerHostBuilder {
         socket,
         home,
         initHostFile,
-        hostFile: () => fs.readFileSync(path.join(dir, 'blizzard-host.toml'), 'utf8'),
+        hostFile: () => fs.readFileSync(hostConfigFile(dir), 'utf8'),
         runners,
         api,
         socketApi: sock,
@@ -802,7 +804,7 @@ export function runnerHostBuilder(given: BuilderContext): RunnerHostBuilder {
           if (renamed === undefined) throw new Error(`the host file names no runner ${from}`);
           if (entries.some((entry) => entry.name === to)) throw new Error(`the host already has a runner named ${to}`);
           renamed.name = to;
-          fs.writeFileSync(path.join(dir, 'blizzard-host.toml'), stringify(file));
+          fs.writeFileSync(writableHostConfigFile(dir), stringify(file));
           const entry = entries.find((candidate) => candidate.name === from);
           if (entry !== undefined) entry.name = to;
           const known = runners[from];
@@ -885,16 +887,16 @@ export function runnerHostBuilder(given: BuilderContext): RunnerHostBuilder {
               if (Object.entries(item).some(([key, value]) => key !== 'name' && containsLive(value, key, live))) throw new Error('live runner settings require a running host; use reconfigure() before stop()');
             }
           }
-          fs.writeFileSync(path.join(dir, 'blizzard-host.toml'), stringify(mergeHostProfile(readHostFile(dir), placed)));
+          fs.writeFileSync(writableHostConfigFile(dir), stringify(mergeHostProfile(readHostFile(dir), placed)));
         },
         rotateTranscripts: () => fs.rmSync(transcriptsRoot(), { recursive: true, force: true }),
         cli: (args) => {
           sealedTokens = undefined;
-          return runCommand(runner, args, { env: { ...hostEnv(), BZ_RUNNER_DIR: dir }, cwd: root });
+          return runCommand(runner, args, { env: { ...hostEnv(), WR_DIR: dir }, cwd: root });
         },
         shell: (command, input) => {
           sealedTokens = undefined;
-          return runCommand('sh', ['-c', command], { env: { ...hostEnv(), BZ_RUNNER_DIR: dir }, cwd: root, input });
+          return runCommand('sh', ['-c', command], { env: { ...hostEnv(), WR_DIR: dir }, cwd: root, input });
         },
         prepareStopped(layout) {
           sealedTokens = undefined;
@@ -910,7 +912,7 @@ export function runnerHostBuilder(given: BuilderContext): RunnerHostBuilder {
             if (!names.has(name)) throw new Error(`the host has no runner ${name}`);
           }
           const tokens: Record<string, string> = {};
-          if (layout.hostToken !== undefined) tokens.BZ_HOST_TOKEN = layout.hostToken;
+          if (layout.hostToken !== undefined) tokens.WR_HOST_TOKEN = layout.hostToken;
           for (const [key, token] of [...Object.entries(tokens), ...Object.entries(layout.runnerTokens ?? {})]) {
             if (/\r|\n/.test(token)) throw new Error(`token for ${key} contains a newline`);
           }
@@ -928,7 +930,7 @@ export function runnerHostBuilder(given: BuilderContext): RunnerHostBuilder {
               envText = envText.split('\n').filter((line) => !line.startsWith(`${key}=`)).join('\n').trimEnd() + `\n${key}=${token}\n`;
             }
           }
-          if (layout.runnerSubscriptions !== undefined || layout.runnerIds !== undefined) fs.writeFileSync(path.join(dir, 'blizzard-host.toml'), stringify(file));
+          if (layout.runnerSubscriptions !== undefined || layout.runnerIds !== undefined) fs.writeFileSync(writableHostConfigFile(dir), stringify(file));
           if (envText !== undefined) fs.writeFileSync(path.join(dir, '.env'), envText, { mode: 0o600 });
           for (const [name, token] of Object.entries(layout.runnerTokens ?? {})) {
             const set = spawnSync(service, ['runner', 'token', 'set', '--runner', name, dir], { env: hostEnv(), cwd: root, input: token, encoding: 'utf8' });
@@ -1022,8 +1024,9 @@ export function isolatedEnv(home: string, configHome: string, runnerEnv: Record<
     configHome,
   );
   for (const name of Object.keys(env)) {
-    // Every `BZ_*` the host reads is a seed or a credential; the pinned ones stay, and `runnerEnv` names the rest.
-    if (name.startsWith('BZ_') && !pinned.includes(name)) delete env[name];
+    // Every `WR_*`/`WH_*` the host reads, and its legacy `BZ_*` spelling, is a seed or a credential; the pinned ones
+    // stay, and `runnerEnv` names the rest.
+    if (['WR_', 'WH_', 'BZ_'].some((prefix) => name.startsWith(prefix)) && !pinned.includes(name)) delete env[name];
     // The mock's own knobs never reach the host; only the fence set below does.
     if (name.startsWith('BLIZZARD_MOCK_')) delete env[name];
   }

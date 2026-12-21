@@ -45,7 +45,7 @@ pub(crate) fn run(i: &Input, c: &Port) -> Result<String, Failure> {
         "tenant create" => {
             let answer = c
                 .request("POST", TENANTS)
-                .header("X-Blizzard-Door", "cli")
+                .header(fleet_cli_core::DOOR_HEADER, "cli")
                 .json(json!({"name":arg("name")?,"admin_user_id":i.arg("admin")}))
                 .decode::<TenantView>()?;
             show(i, answer, |r| {

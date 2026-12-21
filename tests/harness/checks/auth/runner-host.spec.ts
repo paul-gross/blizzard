@@ -11,7 +11,7 @@ test.describe('on the auth profile', () => {
     expect((listed.body.runners as { runner_id: string }[]).map((entry) => entry.runner_id)).toContain(runner?.id);
 
     // The host's own config home holds no session; the operator's was the config home init ran under.
-    expect(fs.existsSync(path.join(runnerHost.home, '.config', 'blizzard', 'sessions.json'))).toBe(false);
+    expect(fs.existsSync(path.join(runnerHost.home, '.config', 'winter', 'fleet', 'sessions.json'))).toBe(false);
 
     // Over the socket a pass completes; over TCP the step route is gated for want of a session.
     expect((await runnerHost.step()).outcome).toBe('completed');

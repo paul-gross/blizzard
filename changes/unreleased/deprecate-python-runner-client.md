@@ -1,7 +1,7 @@
 ---
 kind: deprecated
 surfaces: [cli]
-removes-in: "0.8"
+removes-in: "0.9"
 ---
 
 The `blizzard runner` commands that talk to a running runner are deprecated; run the same command as `winter runner`.

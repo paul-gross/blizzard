@@ -83,6 +83,28 @@ def probe(role: str, path: str, arg: str, code: int = 0) -> str:
     return result.stderr if code else result.stdout
 
 
+def check_no_daemon(role: str) -> None:
+    """A bare client prints help, and a request it cannot deliver fails there: neither starts any Fleet executable,
+    which a recording shim for each name on ``PATH`` would notice."""
+    binary = ROOT / "target/debug" / f"winter-{role}"
+    live = "status" if role == "hub" else "start"
+    with tempfile.TemporaryDirectory() as home:
+        shims = Path(home) / "bin"
+        shims.mkdir()
+        record = Path(home) / "launched"
+        for name in ("winter-fleet", "blizzard", "blizzard-hub", "blizzard-runner", "winter-hubd", "winter-runnerd"):
+            shim = shims / name
+            shim.write_text(f'#!/bin/sh\necho {name} "$@" >> {record}\n')
+            shim.chmod(0o755)
+        env = {"HOME": home, "PATH": f"{shims}:/usr/bin:/bin"}
+        env |= {"BZ_HUB_URL": "http://127.0.0.1:1", "BZ_RUNNER_URL": "http://127.0.0.1:1"}
+        bare = subprocess.run([binary], env=env, cwd=home, input="", text=True, capture_output=True, timeout=5)
+        failed = subprocess.run([binary, live], env=env, cwd=home, input="", text=True, capture_output=True, timeout=5)
+        assert bare.returncode == 0 and bare.stdout.startswith(f"Usage: winter-{role} "), bare
+        assert failed.returncode == 1 and "could not reach" in failed.stderr, failed
+        assert not record.exists(), record.read_text()
+
+
 def check_leaf(role: str, path: str, cmd: click.Command, meta: dict[str, Any], row: dict[str, Any]) -> None:
     prefix = f"winter-{role} {path}"
     ctx = click.Context(cmd, info_name=prefix, terminal_width=500, max_content_width=500)
@@ -133,6 +155,7 @@ def check_leaf(role: str, path: str, cmd: click.Command, meta: dict[str, Any], r
 
 
 def reconcile(role: str, cases: list[str]) -> None:
+    check_no_daemon(role)
     saved = ledger(role)
     registrations = live(role)
     assert set(registrations) == set(saved), set(registrations) ^ set(saved)
@@ -143,7 +166,7 @@ def reconcile(role: str, cases: list[str]) -> None:
     excluded = {k for k, v in saved.items() if v["state"] == "excluded"}
     assert excluded == set(
         (
-            "host|init|migrate|config check-forges|config import-legacy|secret rotate-key"
+            "host|init|migrate|config check|config check-forges|config import-legacy|secret rotate-key"
             if role == "hub"
             else "host|init|migrate|ingest|store reset|transcript backfill|transcript reship|prompt list|prompt get|prompt diff|prompt status|harness status|external-usage probe|opencode attend|opencode compatibility|opencode drive"
         ).split("|")

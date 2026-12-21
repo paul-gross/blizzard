@@ -1,7 +1,7 @@
 """The hub's actions: the catalogue graph validation reads and the implementation the executor takes a
 pass with, keyed by one name.
 
-The test actions join only when ``BLIZZARD_TEST_ACTIONS=1`` is set beside the crash fence
+The test actions join only when ``WH_TEST_ACTIONS=1`` is set beside the crash fence
 ``BLIZZARD_CRASH_FENCE=1``, read from the environ the hub's root hands to :func:`build_hub_actions`, so an
 installation can never mint them. The read lives here, outside ``hub/delivery/actions/``, whose modules
 may not import ``os`` (``bzh:hub-action-purity``)."""
@@ -23,7 +23,7 @@ from winter_fleet.hub.delivery.actions.test_actions import AnswerAction, BlockAc
 from winter_fleet.hub.domain.graph.actions import HubActionCatalogue
 
 #: Admits the test actions, beside the crash fence.
-ENV_TEST_ACTIONS = "BLIZZARD_TEST_ACTIONS"
+ENV_TEST_ACTIONS = "WH_TEST_ACTIONS"
 
 
 @collaborator

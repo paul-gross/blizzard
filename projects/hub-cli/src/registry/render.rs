@@ -176,7 +176,7 @@ pub(super) fn host_token(mut line: String, adopted: &[String], token: &str) -> S
         line += &format!("\nadopted: {}", join(adopted));
     }
     format!(
-        "{line}\nbearer token, shown only once — put this line in the host's .env:\nBZ_HOST_TOKEN={token}"
+        "{line}\nbearer token, shown only once — put this line in the host's .env:\nWR_HOST_TOKEN={token}"
     )
 }
 

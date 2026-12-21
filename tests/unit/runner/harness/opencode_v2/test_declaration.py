@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -79,7 +80,14 @@ def test_the_binding_is_the_opencode_2_adapter_over_the_shared_section(tmp_path:
 
 def test_the_driver_command_is_the_runners_own_entry_point() -> None:
     (entry,) = driver_command()
-    assert Path(entry).name == "winter-fleet"
+    assert Path(entry) == Path(sys.executable).with_name("winter-fleet")
+
+
+def test_a_missing_sibling_is_still_named_by_its_path_never_looked_up(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(sys, "executable", str(tmp_path / "python"))
+    assert driver_command() == (str(tmp_path / "winter-fleet"),)
 
 
 def test_scaffold_writes_nothing_and_publish_admits_no_opencode_entry(tmp_path: Path) -> None:

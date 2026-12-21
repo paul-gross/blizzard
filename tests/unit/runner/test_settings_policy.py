@@ -27,7 +27,7 @@ def test_boot_and_immutable_have_distinct_refusals() -> None:
     with pytest.raises(SettingRefusal) as boot:
         check_keys(registry, ["boot"])
     assert boot.value.code == "setting_not_live"
-    assert "blizzard-host.toml" in str(boot.value) and "restart" in str(boot.value)
+    assert "winter-host.toml" in str(boot.value) and "restart" in str(boot.value)
     with pytest.raises(SettingRefusal) as immutable:
         check_keys(registry, ["identity"])
     assert immutable.value.code == "setting_immutable"

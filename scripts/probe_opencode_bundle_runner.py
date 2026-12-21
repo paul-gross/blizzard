@@ -30,9 +30,11 @@ from pathlib import Path
 from typing import TypedDict, TypeVar
 from unittest.mock import patch
 
+from winter_fleet.foundation.setting_names import HUB_URL, RUNNER_DIR, RUNNER_HARNESS_BINARY, RUNNER_HOST_TOKEN
 from winter_fleet.runner.harness.internal.bundle_publisher import published_snapshot
 from winter_fleet.runner.harness.wiring import first_bindings, publish_harness_bundle
 from winter_fleet.runner.host_config import HostConfig
+from winter_fleet.runner.host_layout import HostLayout
 
 
 class Chunk(TypedDict):
@@ -218,19 +220,22 @@ def _runtime(root: Path, scratch: Path, env: dict[str, str], proxy_url: str) -> 
     # mise keeps its installed tools under XDG_DATA_HOME too; pin it where it already is so `winter` still finds them.
     env.setdefault("MISE_DATA_DIR", os.environ.get("MISE_DATA_DIR") or str(_data_home() / "mise"))
     env["XDG_DATA_HOME"] = str(data_home)
-    env.update(BZ_RUNNER_DIR=str(root), BLIZZARD_MOCK_HARNESS_FENCE="1")
-    env["BZ_HARNESS_BINARY"] = str(Path.cwd().parent / "blizzard-mock/.venv/bin/mock-claude-code")
+    hub_url = HUB_URL.read(env) or ""
+    for pair in (HUB_URL, RUNNER_DIR, RUNNER_HARNESS_BINARY, RUNNER_HOST_TOKEN):
+        env.pop(pair.legacy, None)
+    env.update(WR_DIR=str(root), WH_URL=hub_url, BLIZZARD_MOCK_HARNESS_FENCE="1")
+    env["WR_HARNESS_BINARY"] = str(Path.cwd().parent / "blizzard-mock/.venv/bin/mock-claude-code")
     # The disposable host joins the hub as a host of its own: init adds it under its own token, never the standing
     # host's from the shell exports, and seals its runner's token in the probe's own host store.
-    env.pop("BZ_HOST_TOKEN", None)
+    env.pop(RUNNER_HOST_TOKEN.name, None)
     with patch.dict(os.environ, env, clear=True):
-        scaffold = HostConfig.scaffold(root, hub_url=env["BZ_HUB_URL"])
+        scaffold = HostConfig.scaffold(root, hub_url=hub_url)
     (runner,) = scaffold.runners
     scaffold = replace(scaffold, tick_seconds=0.75, runners=(replace(runner, name=f"bundle-probe-{uuid.uuid4().hex}"),))
-    config = root / "blizzard-host.toml"
+    config = HostLayout(root).writable_config_path
     config.write_text(scaffold.to_toml())
     subprocess.run(
-        ["uv", "run", "winter-fleet", "runner", "init", str(root), "--hub", env["BZ_HUB_URL"]],
+        ["uv", "run", "winter-fleet", "runner", "init", str(root), "--hub", hub_url],
         env=env,
         check=True,
         capture_output=True,
@@ -258,11 +263,11 @@ def _runtime(root: Path, scratch: Path, env: dict[str, str], proxy_url: str) -> 
         f'\n[[workspace]]\nid = {json.dumps(binding.workspace)}\nprovider = "winter"\n'
         f"root = {json.dumps(env['BZ_WORKSPACE_ROOT'])}\nenvs = {json.dumps(envs)}\n"
     )
-    direct_hub = f'hub_url = "{env["BZ_HUB_URL"]}"'
+    direct_hub = f'hub_url = "{hub_url}"'
     assert text.count(direct_hub) == 1
     text = text.replace(direct_hub, f'hub_url = "{proxy_url}"')
     config.write_text(text)
-    env["BZ_HUB_URL"] = proxy_url
+    env[HUB_URL.name] = proxy_url
     return bundle.parent
 
 

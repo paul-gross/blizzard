@@ -4,11 +4,42 @@
       "commands": {
         "config": {
           "commands": {
+            "check": {
+              "help": "Check every key the hub's configuration file holds, as the hub validates them when it loads \u2014 offline and\nread-only.\n\nOpens no store, binds no listener and writes nothing, so it is safe beside a running hub or before starting a\nstopped one. A key the store owns once seeded is checked as the file holds it, though a running hub takes the\nstore's value in its place. Exits 1 naming the problem when any key is refused.",
+              "params": [
+                {
+                  "help": "Hub runtime directory (overrides $WH_DIR).",
+                  "hidden": false,
+                  "kind": "option",
+                  "name": "directory",
+                  "opts": [
+                    "--dir"
+                  ],
+                  "required": false,
+                  "secondary_opts": [],
+                  "type": "text"
+                },
+                {
+                  "help": "Accept a config whose db_url names a database outside this directory.",
+                  "hidden": false,
+                  "kind": "option",
+                  "name": "allow_external_db",
+                  "opts": [
+                    "--allow-external-db"
+                  ],
+                  "required": false,
+                  "secondary_opts": [],
+                  "type": "boolean"
+                }
+              ],
+              "path": "winter-fleet hub config check",
+              "short_help": "Check every key the hub's configuration file holds, as the hub validates them when it loads \u2014 offline and read-only."
+            },
             "check-forges": {
               "help": "Name every record the forge migration would refuse \u2014 offline, read-only, while the hub serves.\n\nReads the store's address columns directly, so run it from the build you are about to install against the store\nthe current hub still serves. Exits 1 when it names any record, so a deploy script can gate on it.",
               "params": [
                 {
-                  "help": "Hub runtime directory (overrides $BZ_HUB_DIR).",
+                  "help": "Hub runtime directory (overrides $WH_DIR).",
                   "hidden": false,
                   "kind": "option",
                   "name": "directory",
@@ -36,10 +67,10 @@
               "short_help": "Name every record the forge migration would refuse \u2014 offline, read-only, while the hub serves."
             },
             "import-legacy": {
-              "help": "Carry this hub's [[work_source]] blocks and BZ_FORGE_* variables into records \u2014 offline, on the hub host.\n\nRuns once, in one transaction, against a migrated store and an existing hub key, writing into the hub's\nonly tenant or the one --tenant names. A record the tenant already holds is skipped, never overwritten;\nany refusal writes nothing. A second run writes nothing.",
+              "help": "Carry this hub's [[work_source]] blocks and WH_FORGE_* variables into records \u2014 offline, on the hub host.\n\nRuns once, in one transaction, against a migrated store and an existing hub key, writing into the hub's\nonly tenant or the one --tenant names. A record the tenant already holds is skipped, never overwritten;\nany refusal writes nothing. A second run writes nothing.",
               "params": [
                 {
-                  "help": "Hub runtime directory (overrides $BZ_HUB_DIR).",
+                  "help": "Hub runtime directory (overrides $WH_DIR).",
                   "hidden": false,
                   "kind": "option",
                   "name": "directory",
@@ -64,7 +95,7 @@
                 }
               ],
               "path": "winter-fleet hub config import-legacy",
-              "short_help": "Carry this hub's [[work_source]] blocks and BZ_FORGE_* variables into records \u2014 offline, on the hub host."
+              "short_help": "Carry this hub's [[work_source]] blocks and WH_FORGE_* variables into records \u2014 offline, on the hub host."
             }
           },
           "help": "Read, export, and apply the tenant's configuration.",
@@ -73,7 +104,7 @@
           "short_help": "Read, export, and apply the tenant's configuration."
         },
         "host": {
-          "help": "Become the hub daemon: HTTP API + SSE + the embedded web app.\n\nDIRECTORY (positional) and --dir are equivalent \u2014 pass one; giving both requires\nthey agree. Defaults to $BZ_HUB_DIR, then the cwd.",
+          "help": "Become the hub daemon: HTTP API + SSE + the embedded web app.\n\nDIRECTORY (positional) and --dir are equivalent \u2014 pass one; giving both requires\nthey agree. Defaults to $WH_DIR, then the cwd.",
           "params": [
             {
               "hidden": false,
@@ -87,7 +118,7 @@
               "type": "text"
             },
             {
-              "help": "Hub runtime directory (overrides $BZ_HUB_DIR).",
+              "help": "Hub runtime directory (overrides $WH_DIR).",
               "hidden": false,
               "kind": "option",
               "name": "dir_option",
@@ -151,7 +182,7 @@
           "short_help": "Become the hub daemon: HTTP API + SSE + the embedded web app."
         },
         "init": {
-          "help": "Scaffold config + data dir + a migrated store under DIRECTORY. Idempotent.\n\nDIRECTORY defaults to $BZ_HUB_DIR, then the cwd.",
+          "help": "Scaffold config + data dir + a migrated store under DIRECTORY. Idempotent.\n\nDIRECTORY defaults to $WH_DIR, then the cwd.",
           "params": [
             {
               "hidden": false,
@@ -184,7 +215,7 @@
           "help": "Apply or reverse migrations, or inspect this build's migration tree.",
           "params": [
             {
-              "help": "Hub runtime directory (overrides $BZ_HUB_DIR).",
+              "help": "Hub runtime directory (overrides $WH_DIR).",
               "hidden": false,
               "kind": "option",
               "name": "directory",
@@ -250,10 +281,10 @@
         "secret": {
           "commands": {
             "rotate-key": {
-              "help": "Re-seal every open tenant's secrets under the hub's current key \u2014 offline, on the hub host.\n\nDirectory mode mints a new generation and promotes it once every tenant is re-sealed; env mode\nre-seals under $BZ_HUB_SECRET_KEY, opening older rows through $BZ_HUB_SECRET_KEY_PREVIOUS. A race\nwith a replace leaves the old key current and exits non-zero \u2014 re-run it.",
+              "help": "Re-seal every open tenant's secrets under the hub's current key \u2014 offline, on the hub host.\n\nDirectory mode mints a new generation and promotes it once every tenant is re-sealed; env mode\nre-seals under $WH_SECRET_KEY, opening older rows through $WH_SECRET_KEY_PREVIOUS. A race\nwith a replace leaves the old key current and exits non-zero \u2014 re-run it.",
               "params": [
                 {
-                  "help": "Hub runtime directory (overrides $BZ_HUB_DIR).",
+                  "help": "Hub runtime directory (overrides $WH_DIR).",
                   "hidden": false,
                   "kind": "option",
                   "name": "directory",
@@ -297,7 +328,7 @@
               "type": "text"
             },
             {
-              "help": "Host directory (overrides $BZ_RUNNER_DIR).",
+              "help": "Host directory (overrides $WR_DIR).",
               "hidden": false,
               "kind": "option",
               "name": "directory",
@@ -365,7 +396,7 @@
                   "type": "text"
                 },
                 {
-                  "help": "Runner runtime directory (overrides $BZ_RUNNER_DIR).",
+                  "help": "Runner runtime directory (overrides $WR_DIR).",
                   "hidden": false,
                   "kind": "option",
                   "name": "directory",
@@ -392,7 +423,7 @@
               "help": "Report the bundle sources, the published snapshot, and the autonomy setting.\n\nPrints names and paths only, never file contents. Exits 1 when a bundle is configured\nbut no snapshot is published.",
               "params": [
                 {
-                  "help": "Runner runtime directory (overrides $BZ_RUNNER_DIR).",
+                  "help": "Runner runtime directory (overrides $WR_DIR).",
                   "hidden": false,
                   "kind": "option",
                   "name": "directory",
@@ -426,7 +457,7 @@
           "short_help": "Operator: the harness-config bundle this runtime loads."
         },
         "host": {
-          "help": "Run the runner host until stopped: each runner works its chunks, and its local API answers `runner` verbs.\n\nDIRECTORY (positional) and --dir are equivalent \u2014 pass one; giving both requires\nthey agree. Defaults to $BZ_RUNNER_DIR, then the cwd. A directory that has not graduated to a host is\nrefused, naming the graduation procedure.",
+          "help": "Run the runner host until stopped: each runner works its chunks, and its local API answers `runner` verbs.\n\nDIRECTORY (positional) and --dir are equivalent \u2014 pass one; giving both requires\nthey agree. Defaults to $WR_DIR, then the cwd. A directory that has not graduated to a host is\nrefused, naming the graduation procedure.",
           "params": [
             {
               "hidden": false,
@@ -440,7 +471,7 @@
               "type": "text"
             },
             {
-              "help": "Host directory (overrides $BZ_RUNNER_DIR).",
+              "help": "Host directory (overrides $WR_DIR).",
               "hidden": false,
               "kind": "option",
               "name": "dir_option",
@@ -530,7 +561,7 @@
               "type": "path"
             },
             {
-              "help": "Host directory (overrides $BZ_RUNNER_DIR).",
+              "help": "Host directory (overrides $WR_DIR).",
               "hidden": false,
               "kind": "option",
               "name": "directory",
@@ -570,7 +601,7 @@
           "short_help": "Move one runner from SOURCE \u2014 another host's directory, a `store reset --runner` archive, or a runner directory that has not graduated \u2014 into this host: its rows, its workspace, subscription and `[[runner]]` where this host lacks them, and its token; then delete its rows from SOURCE, moving a source left with no runner aside."
         },
         "init": {
-          "help": "Scaffold the host file + data dir + a migrated store under DIRECTORY, then register the host at its hub and\njoin each of its runners under it. Idempotent.\n\nA host token the hub knows \u2014 $BZ_HOST_TOKEN, the host file's `host_token`, then DIRECTORY/.env \u2014 keeps its host.\nHolding none, the host is added at the hub under your `winter hub login` session when you hold one, in the\ntenant --tenant names or else the only one you may enter, named after its first `[[runner]]`; its token is\nwritten to DIRECTORY/.env as BZ_HOST_TOKEN. A runner holding no token is added under the host, its token\nsealed in the host store and its id written to its `[[runner]]`; a runner whose sealed token the hub knows is\nkept when it stands under the host, and --allow-readd replaces a sealed token the hub does not know. A held\ntoken in another tenant than --tenant names stops: neither a host nor a runner moves between tenants. A fresh\nhost serves the projects --project names, else `default`. A directory a pre-host runner left behind is refused,\nnaming graduation, unless --allow-readd sets its store aside. DIRECTORY defaults to $BZ_RUNNER_DIR, then the\ncwd.",
+          "help": "Scaffold the host file + data dir + a migrated store under DIRECTORY, then register the host at its hub and\njoin each of its runners under it. Idempotent.\n\nA host token the hub knows \u2014 $WR_HOST_TOKEN, the host file's `host_token`, then DIRECTORY/.env \u2014 keeps its host.\nHolding none, the host is added at the hub under your `winter hub login` session when you hold one, in the\ntenant --tenant names or else the only one you may enter, named after its first `[[runner]]`; its token is\nwritten to DIRECTORY/.env as WR_HOST_TOKEN. A runner holding no token is added under the host, its token\nsealed in the host store and its id written to its `[[runner]]`; a runner whose sealed token the hub knows is\nkept when it stands under the host, and --allow-readd replaces a sealed token the hub does not know. A held\ntoken in another tenant than --tenant names stops: neither a host nor a runner moves between tenants. A fresh\nhost serves the projects --project names, else `default`. A directory a pre-host runner left behind is refused,\nnaming graduation, unless --allow-readd sets its store aside. DIRECTORY defaults to $WR_DIR, then the\ncwd.",
           "params": [
             {
               "hidden": false,
@@ -584,7 +615,7 @@
               "type": "text"
             },
             {
-              "help": "The hub a fresh config names (overrides $BZ_HUB_URL).",
+              "help": "The hub a fresh config names (overrides $WH_URL).",
               "hidden": false,
               "kind": "option",
               "name": "hub_url",
@@ -639,7 +670,7 @@
           "help": "Apply or reverse migrations, or inspect this build's migration tree.\n\nA directory that has not graduated to a host is refused and left as it is. A graduated one holding a pre-host\n`data/runner.db` and no `data/host.db` adopts that store first. Adoption and --down hold the directory and are\nrefused while a host is running; a plain upgrade is refused only while a pre-host daemon answers.",
           "params": [
             {
-              "help": "Host directory (overrides $BZ_RUNNER_DIR).",
+              "help": "Host directory (overrides $WR_DIR).",
               "hidden": false,
               "kind": "option",
               "name": "directory",
@@ -861,7 +892,7 @@
               "help": "Return the workspace's prompt, prompt_file and prompt_package to their defaults, so it carries no standing\nprompt. Through a running host, which takes it up at its next tick, or into a stopped host's store, taken up at\nits next start.",
               "params": [
                 {
-                  "help": "Runner runtime directory (overrides $BZ_RUNNER_DIR).",
+                  "help": "Runner runtime directory (overrides $WR_DIR).",
                   "hidden": false,
                   "kind": "option",
                   "name": "directory",
@@ -873,7 +904,7 @@
                   "type": "text"
                 },
                 {
-                  "help": "Runner local API over TCP (overrides $BZ_RUNNER_URL).",
+                  "help": "Runner local API over TCP (overrides $WR_URL).",
                   "hidden": false,
                   "kind": "option",
                   "name": "runner_url",
@@ -915,7 +946,7 @@
                   "type": "text"
                 },
                 {
-                  "help": "Runner runtime directory (overrides $BZ_RUNNER_DIR).",
+                  "help": "Runner runtime directory (overrides $WR_DIR).",
                   "hidden": false,
                   "kind": "option",
                   "name": "directory",
@@ -975,7 +1006,7 @@
                   "type": "text"
                 },
                 {
-                  "help": "Runner runtime directory (overrides $BZ_RUNNER_DIR).",
+                  "help": "Runner runtime directory (overrides $WR_DIR).",
                   "hidden": false,
                   "kind": "option",
                   "name": "directory",
@@ -1024,7 +1055,7 @@
               "help": "Report which setting of the workspace's record the effective workspace prompt comes from, and how large it is.\n\nExits 1 when a setting is stated but resolves to nothing \u2014 the shape a rollback to a wheel that does not read\nthe stated setting produces.",
               "params": [
                 {
-                  "help": "Runner runtime directory (overrides $BZ_RUNNER_DIR).",
+                  "help": "Runner runtime directory (overrides $WR_DIR).",
                   "hidden": false,
                   "kind": "option",
                   "name": "directory",
@@ -1061,7 +1092,7 @@
           "help": "Retire one of this registered host's runners at its hub, then record it retired in the host store. Retirement is\nfinal. Its identity, settings and history are kept. A running host is asked over its socket and drains the runner\nat its next tick; a stopped host's store is written directly. Neither `.env` nor the host file is written: a\n`[[runner]]` of a retired runner is no longer read, and the host warns of it until it is removed.\n\nRefused, with nothing retired, on a host holding no host token, or while the runner holds chunks unless --force\nreleases them.",
           "params": [
             {
-              "help": "Host directory (overrides $BZ_RUNNER_DIR).",
+              "help": "Host directory (overrides $WR_DIR).",
               "hidden": false,
               "kind": "option",
               "name": "directory",
@@ -1103,7 +1134,7 @@
         "store": {
           "commands": {
             "reset": {
-              "help": "Move the store under DIRECTORY aside under a timestamped name, then migrate a fresh one; nothing is deleted.\n\nWith --runner, that runner's rows move to an archive store beside the host's, which `runner ingest` takes back,\nand its outbox counters stay. Refused while the host holds the directory or a pre-host daemon answers on its\nsocket, and for a store that is not a SQLite file. DIRECTORY defaults to $BZ_RUNNER_DIR, then the cwd.",
+              "help": "Move the store under DIRECTORY aside under a timestamped name, then migrate a fresh one; nothing is deleted.\n\nWith --runner, that runner's rows move to an archive store beside the host's, which `runner ingest` takes back,\nand its outbox counters stay. Refused while the host holds the directory or a pre-host daemon answers on its\nsocket, and for a store that is not a SQLite file. DIRECTORY defaults to $WR_DIR, then the cwd.",
               "params": [
                 {
                   "hidden": false,
@@ -1170,7 +1201,7 @@
                   "type": "text"
                 },
                 {
-                  "help": "Host directory (overrides $BZ_RUNNER_DIR).",
+                  "help": "Host directory (overrides $WR_DIR).",
                   "hidden": false,
                   "kind": "option",
                   "name": "directory",
@@ -1223,7 +1254,7 @@
                   "type": "text"
                 },
                 {
-                  "help": "Host directory (overrides $BZ_RUNNER_DIR).",
+                  "help": "Host directory (overrides $WR_DIR).",
                   "hidden": false,
                   "kind": "option",
                   "name": "directory",
@@ -1253,7 +1284,7 @@
                   "type": "text"
                 },
                 {
-                  "help": "Host directory (overrides $BZ_RUNNER_DIR).",
+                  "help": "Host directory (overrides $WR_DIR).",
                   "hidden": false,
                   "kind": "option",
                   "name": "directory",
@@ -1283,7 +1314,7 @@
                   "type": "text"
                 },
                 {
-                  "help": "Host directory (overrides $BZ_RUNNER_DIR).",
+                  "help": "Host directory (overrides $WR_DIR).",
                   "hidden": false,
                   "kind": "option",
                   "name": "directory",
@@ -1314,7 +1345,7 @@
                   "type": "boolean"
                 },
                 {
-                  "help": "Host directory (overrides $BZ_RUNNER_DIR).",
+                  "help": "Host directory (overrides $WR_DIR).",
                   "hidden": false,
                   "kind": "option",
                   "name": "directory",
@@ -1344,7 +1375,7 @@
                   "type": "text"
                 },
                 {
-                  "help": "Host directory (overrides $BZ_RUNNER_DIR).",
+                  "help": "Host directory (overrides $WR_DIR).",
                   "hidden": false,
                   "kind": "option",
                   "name": "directory",
@@ -1369,7 +1400,7 @@
           "help": "Run one pass of the host's runner against the live hub and workspace, then exit.\n\nWhile a host serves the directory, the pass is stepped on that host over its socket, by the runner --runner\nnames or the host's only one; --host steps the host-wide pass instead. Exits 0 only when the pass completed.\nWith no host serving, the pass runs here: refused on a store revision mismatch, like ``host``, while another\nprocess holds the directory, or while any of the host's runners is halted.",
           "params": [
             {
-              "help": "Host directory (overrides $BZ_RUNNER_DIR).",
+              "help": "Host directory (overrides $WR_DIR).",
               "hidden": false,
               "kind": "option",
               "name": "directory",
@@ -1425,7 +1456,7 @@
                   "type": "text"
                 },
                 {
-                  "help": "Host directory (overrides $BZ_RUNNER_DIR).",
+                  "help": "Host directory (overrides $WR_DIR).",
                   "hidden": false,
                   "kind": "option",
                   "name": "dir_option",
@@ -1464,7 +1495,7 @@
               "help": "Import the transcripts of sessions this runner ran before it shipped transcripts, best-effort.\n\nRerunnable: an already-imported session is skipped, and one left unfinished resumes. Run it as the\nrunner's own user with its environment; refused while the host is running.",
               "params": [
                 {
-                  "help": "Runner runtime directory (overrides $BZ_RUNNER_DIR).",
+                  "help": "Runner runtime directory (overrides $WR_DIR).",
                   "hidden": false,
                   "kind": "option",
                   "name": "directory",
@@ -1530,7 +1561,7 @@
                   "type": "text"
                 },
                 {
-                  "help": "Runner runtime directory (overrides $BZ_RUNNER_DIR).",
+                  "help": "Runner runtime directory (overrides $WR_DIR).",
                   "hidden": false,
                   "kind": "option",
                   "name": "directory",
@@ -1595,7 +1626,7 @@
                   "type": "text"
                 },
                 {
-                  "help": "Host directory (overrides $BZ_RUNNER_DIR).",
+                  "help": "Host directory (overrides $WR_DIR).",
                   "hidden": false,
                   "kind": "option",
                   "name": "directory",
@@ -1648,7 +1679,7 @@
                   "type": "text"
                 },
                 {
-                  "help": "Host directory (overrides $BZ_RUNNER_DIR).",
+                  "help": "Host directory (overrides $WR_DIR).",
                   "hidden": false,
                   "kind": "option",
                   "name": "directory",
@@ -1678,7 +1709,7 @@
                   "type": "text"
                 },
                 {
-                  "help": "Host directory (overrides $BZ_RUNNER_DIR).",
+                  "help": "Host directory (overrides $WR_DIR).",
                   "hidden": false,
                   "kind": "option",
                   "name": "directory",
@@ -1708,7 +1739,7 @@
                   "type": "text"
                 },
                 {
-                  "help": "Host directory (overrides $BZ_RUNNER_DIR).",
+                  "help": "Host directory (overrides $WR_DIR).",
                   "hidden": false,
                   "kind": "option",
                   "name": "directory",
@@ -1739,7 +1770,7 @@
                   "type": "boolean"
                 },
                 {
-                  "help": "Host directory (overrides $BZ_RUNNER_DIR).",
+                  "help": "Host directory (overrides $WR_DIR).",
                   "hidden": false,
                   "kind": "option",
                   "name": "directory",
@@ -1769,7 +1800,7 @@
                   "type": "text"
                 },
                 {
-                  "help": "Host directory (overrides $BZ_RUNNER_DIR).",
+                  "help": "Host directory (overrides $WR_DIR).",
                   "hidden": false,
                   "kind": "option",
                   "name": "directory",

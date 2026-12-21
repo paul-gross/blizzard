@@ -1,4 +1,4 @@
-"""How a hub verb names its tenant: ``--tenant`` sends ``X-Blizzard-Tenant`` and nothing else does; a person
+"""How a hub verb names its tenant: ``--tenant`` sends ``X-Winter-Tenant`` and nothing else does; a person
 who belongs to several tenants and names none, or names one they cannot enter, is told their tenants, ids beside
 names, whatever the verb; hub-level verbs carry no ``--tenant``; and a CLI sign-in belongs to the person, never
 to one tenant — against a real hub holding two."""

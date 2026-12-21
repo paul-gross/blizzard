@@ -69,7 +69,7 @@ test.describe('at fresh-hub', () => {
   test.use({
     isolation: 'fresh-hub',
     hubConfig: { egress: { directory: '${egress}', settle_seconds: 0n, min_free_bytes: 0n } },
-    hubEnv: { BZ_EGRESS_PATH_KEY: PATH_KEY },
+    hubEnv: { WH_EGRESS_PATH_KEY: PATH_KEY },
     runnerConfig: {
       transcripts: { ship: true },
       runner: [{ name: 'runner-local', opencode: { enabled: true, binary: '${mockBin}/mock-opencode' } }],

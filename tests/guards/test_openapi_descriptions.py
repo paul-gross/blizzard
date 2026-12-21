@@ -24,7 +24,7 @@ _SPECS = sorted((repo_root() / "openapi").glob("*.openapi.json"))
 _SCHEMAS = {name for spec in _SPECS for name in json.loads(spec.read_text())["components"]["schemas"]}
 
 # Public names a description may carry though they look internal.
-_ADMITTED = {"BLIZZARD_LEASE_ID"}
+_ADMITTED = {"WR_LEASE_ID"}
 
 _INTERNAL_PATH = re.compile(
     r":(?:class|mod|func|meth|attr|data):|(?:src|tests)/|\.py\b|::test_|``[A-Z]\w+\.\w+``|``\w+\.\w+\(\)``|\bbzh:\S+"

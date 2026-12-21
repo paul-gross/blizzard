@@ -872,7 +872,7 @@ class ClaudeCodeAdapter:
         settings: SessionSettings | None = None,
     ) -> dict[str, str]:
         """The child env carrying this lease's worker identity: the allowlist plus the
-        ``BLIZZARD_*`` vars a worker's CLI and its hooks read to reach the runner for
+        identity vars a worker's CLI and its hooks read to reach the runner for
         this lease. ``spawn``, ``resume_with_message``, and a takeover (via the seam)
         all build from this, so a daemon resume is as fully identified as a
         fresh one — ``--resume`` does not inherit the original spawn env."""

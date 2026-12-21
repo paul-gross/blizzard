@@ -15,6 +15,7 @@ from winter_fleet.cli.config_inputs import packaged_flag_registry, strict_config
 from winter_fleet.foundation.clock import IClock, SystemClock, resolve_clock
 from winter_fleet.foundation.flags import FlagRegistry
 from winter_fleet.foundation.roles import collaborator
+from winter_fleet.foundation.setting_names import HUB_STRICT_CONFIG
 
 
 @collaborator
@@ -48,6 +49,6 @@ class HubLocalCollaborators:
         return cls(
             environ=environ,
             flag_registry=packaged_flag_registry(),
-            strict=strict_config(),
+            strict=strict_config(HUB_STRICT_CONFIG),
             clock_of=lambda: clock_of(environ),
         )

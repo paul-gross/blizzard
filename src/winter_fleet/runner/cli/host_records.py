@@ -42,7 +42,7 @@ _DIR_OPTION = click.option(
     "directory",
     default=DEFAULT_DIR,
     envvar=ENV_RUNNER_DIR,
-    help="Host directory (overrides $BZ_RUNNER_DIR).",
+    help="Host directory (overrides $WR_DIR).",
 )
 
 

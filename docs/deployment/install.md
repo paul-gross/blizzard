@@ -43,14 +43,14 @@
    `winter-fleet runner init /var/lib/blizzard/runner` scaffolds it the same way, then adds the runner at the hub its
    config names and seals the runner's token in the host's store. Against a hub that requires sign-in, init adds both
    under the `winter hub login` session of the account that runs it, so give the service account the Hub client and sign
-   in as it, or put a `BZ_HOST_TOKEN` in the runtime directory's `.env` first
+   in as it, or put a `WR_HOST_TOKEN` in the runtime directory's `.env` first
    ([remote-runner.md](../remote-runner.md#add)); to keep a runner an operator added with
    `winter hub
    runner add runner-local` instead, seal its token with `winter-fleet runner token set` before init
    ([remote-runner.md](../remote-runner.md#add)), and init keeps it
    ([runner-auth.md](./runner-auth.md#adding-a-runner)). Re-running init keeps the runner while the hub still knows the
    token. `init` binds the runner to a workspace named `workspace-local` but declares none: add its `[[workspace]]` to
-   `/var/lib/blizzard/runner/blizzard-host.toml` (`id = "workspace-local"`, its `provider`, and its `[[workspace.repo]]`
+   `/var/lib/blizzard/runner/winter-host.toml` (`id = "workspace-local"`, its `provider`, and its `[[workspace.repo]]`
    entries) before the first start, or create it once the host runs with
    `winter runner workspace create workspace-local provider='"basic"'`; until then the runner runs and claims nothing. A
    `winter` workspace that vendors `tools/winter-cli` is run as `uv run`, so `uv` must be on the `PATH` of the host's
@@ -67,15 +67,17 @@ The hub's forge credentials are stored secrets, not environment variables: its w
 [work-sources.md](./work-sources.md), the repositories it delivers to are records owned by
 [repositories.md](./repositories.md), and each names a secret owned by [secrets.md](./secrets.md) — create them with
 `winter hub secret`, `source` and `repo` once the hub answers. `/etc/blizzard/hub.env` carries deployment values only.
-The runner's workspace and harness bindings live in its host directory's `blizzard-host.toml` and carry no credentials.
+The runner's workspace and harness bindings live in its host directory's `winter-host.toml` and carry no credentials.
 The host's optional `[worker_scratch] root` and the drain procedure for changing it are described in
 [Worker scratch directory](./observability.md#worker-scratch-directory).
 
 The hub's deployment-varying values — db_url, host, port — also resolve from the environment at load, precedence CLI
-flag over env var over toml over default: `BZ_HUB_DB_URL` (no flag exists), `BZ_HUB_HOST`, `BZ_HUB_PORT`, with
-`--host`/`--port` on `hub host` only; `hub host` and `hub migrate` resolve identically through `HubConfig.load`. All
-override variables unset leaves the resolved config byte-identical to a toml-only load; a malformed `BZ_HUB_PORT` fails
-with a `ConfigError` naming the variable, from `hub init` and from every later load alike.
+flag over env var over toml over default: `WH_DB_URL` (no flag exists), `WH_HOST`, `WH_PORT`, with `--host`/`--port` on
+`hub host` only; `hub host` and `hub migrate` resolve identically through `HubConfig.load`. All override variables unset
+leaves the resolved config byte-identical to a toml-only load; a malformed `WH_PORT` fails with a `ConfigError` naming
+the variable, from `hub init` and from every later load alike. Each variable's deprecated name — `BZ_HUB_DB_URL`,
+`BZ_HUB_HOST`, `BZ_HUB_PORT` — stays accepted until its removal; with both names set to different values the load
+refuses, naming the two.
 
 `hub host` and `runner host` each take `--listening-file PATH` beside `--port`. Once the daemon is serving it writes its
 URL — `http://<host>:<port>` and a newline, the port the daemon actually bound — to `PATH`, replacing the file
@@ -84,7 +86,7 @@ or test harness can wait for it as the daemon's readiness signal. With `--port 0
 file is where to read it; the serving line on stdout names the same port. The daemon does not remove the file when it
 stops.
 
-`action_pass_seconds` (default 300) in `blizzard-hub.toml` bounds one pass of a hub node's action, and the environment
+`action_pass_seconds` (default 300) in `winter-hub.toml` bounds one pass of a hub node's action, and the environment
 does not override it. A node's own [`action_timeout_seconds`](./graph-node-keys.md#action_timeout_seconds) wins over it.
 A pass that overruns its bound is cancelled at its next wait, answers `pending` where its action can wait and its
 failure choice where it cannot, and records `hub-action-overran` ([observability.md](./observability.md)); the hub lets
@@ -93,11 +95,13 @@ go of a pass still stuck thirty seconds later, ending its turn so the branch it 
 ## Runtime directories
 
 Every verb that takes a runtime directory resolves it from three rungs, highest first: the explicit flag or argument,
-then the daemon's environment variable, then the current working directory. `BZ_HUB_DIR` names the hub runtime dir
-(`blizzard-hub.toml` plus `data/hub.db`); `BZ_RUNNER_DIR` names the runner's host directory (`blizzard-host.toml` plus
-`data/host.db` and `host.sock`). The packaged units pass `--dir` explicitly; the variables exist for callers that cannot
-write a flag per invocation. Which runtime-dir flags and positionals each verb takes is that verb's own `--help`
-contract.
+then the daemon's environment variable, then the current working directory. `WH_DIR` names the hub runtime dir
+(`winter-hub.toml` plus `data/hub.db`); `WR_DIR` names the runner's host directory (`winter-host.toml` plus
+`data/host.db` and `host.sock`). The deprecated `BZ_HUB_DIR` and `BZ_RUNNER_DIR` stay accepted until their removal. A
+directory set up by an earlier release keeps its `winter-hub.toml` or `winter-host.toml`, which is still read; with both
+names present the two files must be identical. The packaged units pass `--dir` explicitly; the variables exist for
+callers that cannot write a flag per invocation. Which runtime-dir flags and positionals each verb takes is that verb's
+own `--help` contract.
 
 Selectable is not shareable: the store is single-writer and each daemon migrates on boot, so aiming a second live daemon
 at a runtime dir a running instance holds risks lock contention and corruption — the variable chooses a root, it does
@@ -114,10 +118,10 @@ daemon refuses to start on a revision mismatch, so a forgotten migration fails l
 graceful `systemctl restart` preserves in-flight work across an upgrade; [recovery.md](./recovery.md) owns that
 contract.
 
-`migrate` reads `blizzard-hub.toml` before touching the store, so a config the new wheel rejects fails `ExecStartPre`
-and the unit never starts; make any required config edit in the same maintenance window as the wheel, before the
-restart. The migrate-on-start safety story covers additive or backfill schema revisions only — not a destructive
-revision whose `upgrade()` deletes rows, and not a config change the new wheel requires.
+`migrate` reads `winter-hub.toml` before touching the store, so a config the new wheel rejects fails `ExecStartPre` and
+the unit never starts; make any required config edit in the same maintenance window as the wheel, before the restart.
+The migrate-on-start safety story covers additive or backfill schema revisions only — not a destructive revision whose
+`upgrade()` deletes rows, and not a config change the new wheel requires.
 
 ### The table-dropping migration
 
@@ -134,8 +138,8 @@ over the restored file.
 ### Work sources and forge settings are records
 
 Work sources, repositories and their credentials live in the hub's store. A hub refuses to start while its
-`blizzard-hub.toml` still declares `[[work_source]]` blocks or its environment still sets `BZ_FORGE_URL`,
-`BZ_FORGE_TOKEN`, `BZ_FORGE_OWNER`, `BZ_FORGE_BASE_BRANCH`, or a variable a block's `token_env` names. The refusal names
+`winter-hub.toml` still declares `[[work_source]]` blocks or its environment still sets `WH_FORGE_URL`,
+`WH_FORGE_TOKEN`, `WH_FORGE_OWNER`, `WH_FORGE_BASE_BRANCH`, or a variable a block's `token_env` names. The refusal names
 the remedy: before the import has run, the import command; after it, each key that remains and where it was found.
 
 Carry a file-configured hub across with the hub stopped, on the hub host, with its old environment still set:

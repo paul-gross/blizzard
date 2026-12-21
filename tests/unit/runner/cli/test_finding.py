@@ -68,9 +68,7 @@ def test_list_gets_the_lease_scoped_route_with_inherited_identity_and_token(monk
     result = bound.runner.invoke(runner_group, ["finding", "list"], env=_ENV)
 
     assert result.exit_code == 0, result.output
-    assert calls == [
-        ("http://127.0.0.1:8431/api/leases/lease_9/findings", {"X-Blizzard-Lease-Token": "the-lease-token"})
-    ]
+    assert calls == [("http://127.0.0.1:8431/api/leases/lease_9/findings", {"X-Winter-Lease-Token": "the-lease-token"})]
     assert result.output.strip() == _LIST_TEXT
 
 
@@ -103,7 +101,7 @@ def test_list_errors_without_identity(monkeypatch: pytest.MonkeyPatch) -> None:
     )
 
     assert result.exit_code != 0
-    assert "no BLIZZARD_LEASE_ID/BLIZZARD_RUNNER_URL" in result.output
+    assert "no WR_LEASE_ID/WR_WORKER_URL" in result.output
     assert attempted is False
 
 

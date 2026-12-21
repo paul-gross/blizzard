@@ -9,6 +9,7 @@ from winter_fleet.auth_core import Permission
 from winter_fleet.foundation.chunk_status import ChunkStatus
 from winter_fleet.foundation.claim_denials import ClaimDenialReason
 from winter_fleet.foundation.release_refusals import ReleaseRefusalReason
+from winter_fleet.foundation.tenants import TENANT_HEADER
 from winter_fleet.hub.domain.chunk.errors import ChunkNotFound
 from winter_fleet.hub.domain.execution.claim import (
     ClaimConflict,
@@ -330,7 +331,7 @@ def tenant_required_problem(*, instance: str) -> TenantRequiredProblem:
         title="Tenant required",
         instance=instance,
         status=409,
-        detail="name the tenant to act in with X-Blizzard-Tenant",
+        detail=f"name the tenant to act in with {TENANT_HEADER}",
     )
 
 
@@ -348,7 +349,7 @@ def tenant_credential_mismatch_problem(*, instance: str) -> TenantCredentialMism
     return TenantCredentialMismatchProblem(
         type=tenant_wire.TENANT_CREDENTIAL_MISMATCH,
         title="Tenant credential mismatch",
-        detail="X-Blizzard-Tenant names a tenant other than the presented credential's",
+        detail=f"{TENANT_HEADER} names a tenant other than the presented credential's",
         instance=instance,
         status=400,
     )

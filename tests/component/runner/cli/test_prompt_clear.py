@@ -16,7 +16,7 @@ from tests.support.runner_cli_home import init_runner_home, serve_local_api
 from tests.support.runner_init_fakes import init_runner
 from tests.support.worker_http import bind_local_only
 from winter_fleet.cli.collaborators import Response
-from winter_fleet.cli.main import blizzard
+from winter_fleet.cli.main import blizzard, services
 from winter_fleet.runner.cli import prompt
 from winter_fleet.runner.cli import runner as runner_group
 from winter_fleet.runner.cli.daemon import RunnerDaemon
@@ -176,3 +176,75 @@ def test_a_refused_clear_over_the_runner_url_prints_the_hosts_refusal(
     assert len(said) == 1, refused.output
     assert "did not clear the prompt of workspace ws-elsewhere" in said[0]
     assert "urn:blizzard:problem:workspace-unknown" in said[0]
+
+
+def _serve(*args: str) -> Result:
+    return bind_local_only().runner.invoke(services, ["runner", *args])
+
+
+def test_winter_fleet_installs_into_a_stopped_hosts_store(tmp_path: Path) -> None:
+    root = init_runner_home(tmp_path)
+    _set_prompt(root)
+    workspace_id = load_runner_config(root).home_workspace.id
+    sample = PACKAGED.names[0]
+
+    installed = _serve("prompt", "install", sample, "--dir", str(root))
+
+    assert installed.exit_code == 0, installed.output
+    assert "stopped host's store" in installed.output
+    shown = _run("workspace", "get", workspace_id, "--dir", str(root))
+    assert json.loads(shown.stdout)["settings"]["prompt_file"] == str(root / WORKSPACE_PROMPT_FILENAME)
+
+
+def test_winter_fleet_refuses_an_install_on_a_running_host_and_writes_nothing(tmp_path: Path) -> None:
+    root = init_runner_home(tmp_path)
+    _set_prompt(root)
+    workspace_id = load_runner_config(root).home_workspace.id
+    before = json.loads(_run("workspace", "get", workspace_id, "--dir", str(root)).stdout)
+
+    with serve_local_api(root):
+        installed = _serve("prompt", "install", PACKAGED.names[0], "--dir", str(root))
+        after = json.loads(_run("workspace", "get", workspace_id, "--dir", str(root)).stdout)
+
+    assert installed.exit_code == 1, installed.output
+    assert "use `winter runner prompt install` while it runs" in installed.output
+    assert not (root / WORKSPACE_PROMPT_FILENAME).exists()
+    assert after == before
+
+
+def test_a_failed_live_install_never_falls_through_to_the_stopped_store(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = init_runner_home(tmp_path)
+    _set_prompt(root)
+    workspace_id = load_runner_config(root).home_workspace.id
+    before = json.loads(_run("workspace", "get", workspace_id, "--dir", str(root)).stdout)
+
+    # It answered its probe, then went away before the listing.
+    def answered(*_args: object) -> bool:
+        return True
+
+    monkeypatch.setattr(prompt, "host_answers", answered)
+
+    installed = _run("prompt", "install", PACKAGED.names[0], "--dir", str(root))
+
+    assert installed.exit_code == 1, installed.output
+    assert "stopped host's store" not in installed.output
+    assert not (root / WORKSPACE_PROMPT_FILENAME).exists()
+    assert json.loads(_run("workspace", "get", workspace_id, "--dir", str(root)).stdout) == before
+
+
+def test_winter_fleet_refuses_a_stopped_host_write_while_its_lock_is_held(tmp_path: Path) -> None:
+    from winter_fleet.runner.host_layout import HostLayout, HostLock
+
+    root = init_runner_home(tmp_path)
+    _set_prompt(root)
+    workspace_id = load_runner_config(root).home_workspace.id
+    before = json.loads(_run("workspace", "get", workspace_id, "--dir", str(root)).stdout)
+
+    with HostLock.acquire(HostLayout(root)):
+        cleared = _serve("prompt", "clear", "--dir", str(root))
+
+    assert cleared.exit_code != 0, cleared.output
+    assert "stop it first" in cleared.output
+    assert json.loads(_run("workspace", "get", workspace_id, "--dir", str(root)).stdout) == before

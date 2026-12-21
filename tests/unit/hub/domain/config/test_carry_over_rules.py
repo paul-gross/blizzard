@@ -55,7 +55,7 @@ def _source(name: str, repo: str, token_env: str = "BZ_SHARED_TOKEN") -> WorkSou
 
 
 def _legacy(*sources: WorkSourceConfig, variables: tuple[str, ...] = ()) -> LegacyKeys:
-    return LegacyKeys(config_path=Path("/hub/blizzard-hub.toml"), sources=sources, variables=variables)
+    return LegacyKeys(config_path=Path("/hub/winter-hub.toml"), sources=sources, variables=variables)
 
 
 def _plan(
@@ -317,7 +317,7 @@ def test_legacy_start_refuses_after_an_import_naming_each_key_and_where() -> Non
         LegacyStart(recorded=True, keys=keys).check()
     assert str(refused.value) == (
         "the legacy configuration was imported, but these keys remain — remove each, then restart: "
-        'blizzard-hub.toml [[work_source]] "a"; environment BZ_FORGE_URL'
+        'winter-hub.toml [[work_source]] "a"; environment BZ_FORGE_URL'
     )
 
 

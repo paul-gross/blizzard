@@ -212,7 +212,7 @@ stream.
 ## Runners serve projects
 
 A runner is offered only the chunks of the projects it serves, and the hub rechecks the project when the runner claims
-one. The runner's `[[runner]]` in `blizzard-host.toml` names them as bindings, each a project by id or by slug, the
+one. The runner's `[[runner]]` in `winter-host.toml` names them as bindings, each a project by id or by slug, the
 `[[workspace]]` it works in. The runner's own `agents` count is shared by every binding:
 
 ```toml

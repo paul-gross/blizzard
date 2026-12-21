@@ -1,4 +1,4 @@
-"""The host's configuration — ``blizzard-host.toml`` read, validated, and projected onto the
+"""The host's configuration — ``winter-host.toml`` read, validated, and projected onto the
 :class:`~winter_fleet.runner.config.RunnerConfig` every downstream reader takes.
 
 ``HostConfig.load`` sorts every error into the host's or one runner's. A host error refuses the file and
@@ -30,6 +30,7 @@ from winter_fleet.foundation.flags import (
 from winter_fleet.foundation.forwarded import TrustedProxies
 from winter_fleet.foundation.roles import collaborator, domain_model
 from winter_fleet.foundation.runner_token_names import HOST_TOKEN_VARIABLE
+from winter_fleet.foundation.setting_names import SettingConflict, token_setting
 from winter_fleet.foundation.untyped import as_list, as_table
 from winter_fleet.runner.config import (
     DEFAULT_AUTH_HUB_ROLE,
@@ -76,6 +77,7 @@ from winter_fleet.runner.config import (
     parsed_worker_shell,
     refuse_heartbeat_retention_within_hung_cutoff,
     resolve_session_secret,
+    scaffold_environ,
     workspace_repos,
 )
 from winter_fleet.runner.config_keys import HOST_REGISTRY, RUNNER_HOME_KEYS
@@ -248,13 +250,20 @@ def resolve_token(
     variable: str, *, environ: Mapping[str, str], from_file: str = "", dotenv_text: str = ""
 ) -> ResolvedToken:
     """The first of the process environment's ``variable``, the host file's value, and the ``.env``'s
-    assignment of ``variable``."""
-    if value := environ.get(variable, ""):
+    assignment of ``variable`` — each environment or ``.env`` read under the variable's deprecated name too.
+    :class:`ConfigError` when its two names disagree."""
+    setting = token_setting(variable)
+    try:
+        value = (setting.read(environ) if setting is not None else environ.get(variable)) or ""
+        assigned = assigned_token(dotenv_text, variable)
+    except SettingConflict as exc:
+        raise ConfigError(str(exc)) from exc
+    if value:
         return ResolvedToken(value, TokenSource.ENVIRONMENT)
     if from_file:
         return ResolvedToken(from_file, TokenSource.HOST_FILE)
-    if value := assigned_token(dotenv_text, variable):
-        return ResolvedToken(value, TokenSource.DOTENV)
+    if assigned:
+        return ResolvedToken(assigned, TokenSource.DOTENV)
     return ResolvedToken()
 
 
@@ -648,7 +657,7 @@ class HostConfig:
         key_registry: ConfigRegistry | None = None,
         defer_tool_agreement: bool = False,
     ) -> HostConfig:
-        """Read a host directory's ``blizzard-host.toml``; overlay CLI host/port when given. A directory
+        """Read a host directory's ``winter-host.toml``; overlay CLI host/port when given. A directory
         holding only the pre-host file, an uninitialised one, and every host error are refused.
         ``defer_tool_agreement`` holds the runners' disagreeing tool profiles on the config instead of refusing it."""
         root = root.resolve()
@@ -784,7 +793,7 @@ class HostConfig:
         which the host serves once the operator declares or creates it. The scaffold declares no ``[[workspace]]``.
         The runner has no ``id`` until it joins."""
         layout = HostLayout(root)
-        environ = os.environ
+        environ = scaffold_environ()
         entry = scaffold_runner(
             root,
             DEFAULT_RUNNER_NAME,
@@ -885,9 +894,9 @@ def scaffold_runner(
     runner_id: str | None = None,
     agents: int | None = None,
 ) -> RunnerEntry:
-    """A ``[[runner]]`` carrying the scaffold's runner defaults, seeded from the injected ``BZ_*`` environment:
+    """A ``[[runner]]`` carrying the scaffold's runner defaults, seeded from the injected ``WR_*`` environment:
     ``init``'s first runner, and each one ``runner add`` appends."""
-    environ = os.environ
+    environ = scaffold_environ()
     gates = environ.get(ENV_GATES)
     passthrough = environ.get(ENV_ENV_PASSTHROUGH, "")
     own = RunnerConfig(

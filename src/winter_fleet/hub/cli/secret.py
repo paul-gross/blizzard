@@ -12,6 +12,7 @@ from pydantic import TypeAdapter
 
 from winter_fleet.cli.get_group import GetGroup
 from winter_fleet.cli.refusal import refusal_of
+from winter_fleet.foundation.setting_names import HUB_DIR
 from winter_fleet.hub.cli.command import FleetCommand
 from winter_fleet.hub.cli.context import CliContext
 from winter_fleet.hub.cli.local_collaborators import HubLocalCollaborators
@@ -126,14 +127,14 @@ def _rotate_key_refusals() -> tuple[type[Exception], ...]:
     "--dir",
     "directory",
     default=".",
-    envvar="BZ_HUB_DIR",
-    help="Hub runtime directory (overrides $BZ_HUB_DIR).",
+    envvar=HUB_DIR.envvars,
+    help="Hub runtime directory (overrides $WH_DIR).",
 )
 def secret_rotate_key(rotation: KeyRotation) -> None:
     """Re-seal every open tenant's secrets under the hub's current key — offline, on the hub host.
 
     Directory mode mints a new generation and promotes it once every tenant is re-sealed; env mode
-    re-seals under $BZ_HUB_SECRET_KEY, opening older rows through $BZ_HUB_SECRET_KEY_PREVIOUS. A race
+    re-seals under $WH_SECRET_KEY, opening older rows through $WH_SECRET_KEY_PREVIOUS. A race
     with a replace leaves the old key current and exits non-zero — re-run it."""
     result = rotation.run()
     click.echo(f"re-sealed {result.resealed} secret(s) under key generation {result.key_id}")

@@ -171,7 +171,7 @@ def _stub_hub(
 def test_404_for_an_unknown_lease(tmp_path: Path) -> None:
     app, _store = _app_with_store(tmp_path)
     with runner_client(app) as client:
-        resp = client.get("/api/leases/lease_ghost/artifacts", headers={"X-Blizzard-Lease-Token": _TOKEN})
+        resp = client.get("/api/leases/lease_ghost/artifacts", headers={"X-Winter-Lease-Token": _TOKEN})
     assert resp.status_code == 404
 
 
@@ -187,7 +187,7 @@ def test_403_for_a_wrong_token(tmp_path: Path) -> None:
     app, store = _app_with_store(tmp_path)
     _seed_lease(store)
     with runner_client(app) as client:
-        resp = client.get("/api/leases/lease_1/artifacts", headers={"X-Blizzard-Lease-Token": "nope"})
+        resp = client.get("/api/leases/lease_1/artifacts", headers={"X-Winter-Lease-Token": "nope"})
     assert resp.status_code == 403
 
 
@@ -198,7 +198,7 @@ def test_a_closed_lease_is_404_not_403(tmp_path: Path) -> None:
     _seed_lease(store)
     store.record_closure(lease_id="lease_1", chunk_id=_CHUNK, node_id="nd_build", reason="transitioned", closed_at=_NOW)
     with runner_client(app) as client:
-        resp = client.get("/api/leases/lease_1/artifacts", headers={"X-Blizzard-Lease-Token": _TOKEN})
+        resp = client.get("/api/leases/lease_1/artifacts", headers={"X-Winter-Lease-Token": _TOKEN})
     assert resp.status_code == 404
 
 
@@ -224,7 +224,7 @@ def test_an_open_takeover_authorizes_a_closed_reference_lease(tmp_path: Path) ->
     _stub_hub(app, _FakeHubResponse(200, _ENVELOPE["artifacts"]))
 
     with runner_client(app) as client:
-        resp = client.get("/api/leases/lease_1/artifacts", headers={"X-Blizzard-Lease-Token": takeover_token})
+        resp = client.get("/api/leases/lease_1/artifacts", headers={"X-Winter-Lease-Token": takeover_token})
     assert resp.status_code == 200, resp.text
 
 
@@ -234,8 +234,8 @@ def test_503_when_hub_unwired_even_for_an_authorized_lease(tmp_path: Path) -> No
     app, store = _app_with_store(tmp_path, hub_url="")
     _seed_lease(store)
     with runner_client(app) as client:
-        authed = client.get("/api/leases/lease_1/artifacts", headers={"X-Blizzard-Lease-Token": _TOKEN})
-        unauthed = client.get("/api/leases/lease_1/artifacts", headers={"X-Blizzard-Lease-Token": "nope"})
+        authed = client.get("/api/leases/lease_1/artifacts", headers={"X-Winter-Lease-Token": _TOKEN})
+        unauthed = client.get("/api/leases/lease_1/artifacts", headers={"X-Winter-Lease-Token": "nope"})
     assert authed.status_code == 503
     assert unauthed.status_code == 403
 
@@ -249,7 +249,7 @@ def test_list_forwards_to_hub_artifacts_and_returns_both_kinds(tmp_path: Path) -
     seen: list[str] = []
     _stub_hub(app, _FakeHubResponse(200, _ENVELOPE["artifacts"]), seen)
     with runner_client(app) as client:
-        resp = client.get("/api/leases/lease_1/artifacts", headers={"X-Blizzard-Lease-Token": _TOKEN})
+        resp = client.get("/api/leases/lease_1/artifacts", headers={"X-Winter-Lease-Token": _TOKEN})
     assert resp.status_code == 200, resp.text
     # It forwarded to the hub's runner-authenticated artifacts route for the resolved chunk,
     # then to the system-artifact set (empty here, since none is stubbed).
@@ -286,7 +286,7 @@ def test_list_forwards_the_runner_bearer_when_a_token_is_configured(tmp_path: Pa
             store=store,
         )
     ) as client:
-        resp = client.get("/api/leases/lease_1/artifacts", headers={"X-Blizzard-Lease-Token": _TOKEN})
+        resp = client.get("/api/leases/lease_1/artifacts", headers={"X-Winter-Lease-Token": _TOKEN})
     assert resp.status_code == 200, resp.text
     # Two forwards — node artifacts, then the system-artifact set — both riding the same bearer.
     assert seen_headers == ["Bearer hub-tok", "Bearer hub-tok"]
@@ -297,7 +297,7 @@ def test_get_returns_one_artifact_by_name(tmp_path: Path) -> None:
     _seed_lease(store)
     _stub_hub(app, _FakeHubResponse(200, _ENVELOPE["artifacts"]))
     with runner_client(app) as client:
-        resp = client.get("/api/leases/lease_1/artifacts/plan", headers={"X-Blizzard-Lease-Token": _TOKEN})
+        resp = client.get("/api/leases/lease_1/artifacts/plan", headers={"X-Winter-Lease-Token": _TOKEN})
     assert resp.status_code == 200, resp.text
     assert resp.json() == {
         "scope": "node",
@@ -327,7 +327,7 @@ def test_get_resolves_a_slash_containing_name(tmp_path: Path) -> None:
     with runner_client(app) as client:
         resp = client.get(
             f"/api/leases/lease_1/artifacts/{quote('merged/blizzard', safe='/')}",
-            headers={"X-Blizzard-Lease-Token": _TOKEN},
+            headers={"X-Winter-Lease-Token": _TOKEN},
         )
     assert resp.status_code == 200, resp.text
     assert resp.json()["name"] == "merged/blizzard"
@@ -338,7 +338,7 @@ def test_get_404_for_an_unknown_artifact_name(tmp_path: Path) -> None:
     _seed_lease(store)
     _stub_hub(app, _FakeHubResponse(200, _ENVELOPE["artifacts"]))
     with runner_client(app) as client:
-        resp = client.get("/api/leases/lease_1/artifacts/ghost", headers={"X-Blizzard-Lease-Token": _TOKEN})
+        resp = client.get("/api/leases/lease_1/artifacts/ghost", headers={"X-Winter-Lease-Token": _TOKEN})
     assert resp.status_code == 404
     assert "ghost" in resp.json()["detail"]
 
@@ -359,7 +359,7 @@ def test_get_bare_name_resolves_to_the_newest_entry_across_nodes(tmp_path: Path)
     _seed_lease(store)
     _stub_hub(app, _FakeHubResponse(200, _ENVELOPE_WITH_DUPLICATE_NAME["artifacts"]))
     with runner_client(app) as client:
-        resp = client.get("/api/leases/lease_1/artifacts/retrospective", headers={"X-Blizzard-Lease-Token": _TOKEN})
+        resp = client.get("/api/leases/lease_1/artifacts/retrospective", headers={"X-Winter-Lease-Token": _TOKEN})
     assert resp.status_code == 200, resp.text
     assert resp.json()["node_name"] == "build"
     assert resp.json()["content"] == "build's take"
@@ -373,7 +373,7 @@ def test_get_node_query_param_narrows_to_one_nodes_series(tmp_path: Path) -> Non
         resp = client.get(
             "/api/leases/lease_1/artifacts/retrospective",
             params={"node": "build"},
-            headers={"X-Blizzard-Lease-Token": _TOKEN},
+            headers={"X-Winter-Lease-Token": _TOKEN},
         )
     assert resp.status_code == 200, resp.text
     assert resp.json()["node_name"] == "build"
@@ -388,7 +388,7 @@ def test_get_node_query_param_404_when_that_node_never_produced_the_name(tmp_pat
         resp = client.get(
             "/api/leases/lease_1/artifacts/retrospective",
             params={"node": "review"},
-            headers={"X-Blizzard-Lease-Token": _TOKEN},
+            headers={"X-Winter-Lease-Token": _TOKEN},
         )
     assert resp.status_code == 404
     assert "review" in resp.json()["detail"]
@@ -400,7 +400,7 @@ def test_passes_through_the_hub_status(tmp_path: Path) -> None:
     _seed_lease(store)
     _stub_hub(app, _FakeHubResponse(404, {"detail": "unknown chunk ch_1"}))
     with runner_client(app) as client:
-        resp = client.get("/api/leases/lease_1/artifacts", headers={"X-Blizzard-Lease-Token": _TOKEN})
+        resp = client.get("/api/leases/lease_1/artifacts", headers={"X-Winter-Lease-Token": _TOKEN})
     assert resp.status_code == 404
     assert resp.json()["detail"] == "unknown chunk ch_1"
 
@@ -414,7 +414,7 @@ def test_502_when_the_hub_is_unreachable(tmp_path: Path) -> None:
 
     app.state.hub_router.handler = handler
     with runner_client(app) as client:
-        resp = client.get("/api/leases/lease_1/artifacts", headers={"X-Blizzard-Lease-Token": _TOKEN})
+        resp = client.get("/api/leases/lease_1/artifacts", headers={"X-Winter-Lease-Token": _TOKEN})
     assert resp.status_code == 502
     assert "unreachable" in resp.json()["detail"]
 
@@ -436,7 +436,7 @@ def test_list_with_no_scope_combines_node_and_graph_rows_each_carrying_its_scope
     _seed_graph_artifacts(store)
     _stub_hub(app, _FakeHubResponse(200, _ENVELOPE["artifacts"]))
     with runner_client(app) as client:
-        resp = client.get("/api/leases/lease_1/artifacts", headers={"X-Blizzard-Lease-Token": _TOKEN})
+        resp = client.get("/api/leases/lease_1/artifacts", headers={"X-Winter-Lease-Token": _TOKEN})
     assert resp.status_code == 200, resp.text
     body = resp.json()
     scopes = {a["name"]: a["scope"] for a in body}
@@ -456,7 +456,7 @@ def test_list_scope_node_excludes_graph_rows(tmp_path: Path) -> None:
     _stub_hub(app, _FakeHubResponse(200, _ENVELOPE["artifacts"]))
     with runner_client(app) as client:
         resp = client.get(
-            "/api/leases/lease_1/artifacts", params={"scope": "node"}, headers={"X-Blizzard-Lease-Token": _TOKEN}
+            "/api/leases/lease_1/artifacts", params={"scope": "node"}, headers={"X-Winter-Lease-Token": _TOKEN}
         )
     assert resp.status_code == 200, resp.text
     assert {a["name"] for a in resp.json()} == {"plan", "build-branch"}
@@ -473,7 +473,7 @@ def test_list_scope_graph_returns_only_graph_rows_and_never_calls_the_hub(tmp_pa
     _stub_hub(app, _FakeHubResponse(200, _ENVELOPE["artifacts"]), seen)
     with runner_client(app) as client:
         resp = client.get(
-            "/api/leases/lease_1/artifacts", params={"scope": "graph"}, headers={"X-Blizzard-Lease-Token": _TOKEN}
+            "/api/leases/lease_1/artifacts", params={"scope": "graph"}, headers={"X-Winter-Lease-Token": _TOKEN}
         )
     assert resp.status_code == 200, resp.text
     assert [a["name"] for a in resp.json()] == ["docket"]
@@ -490,7 +490,7 @@ def test_get_scope_graph_resolves_from_the_store_and_never_calls_the_hub(tmp_pat
         resp = client.get(
             "/api/leases/lease_1/artifacts/docket",
             params={"scope": "graph"},
-            headers={"X-Blizzard-Lease-Token": _TOKEN},
+            headers={"X-Winter-Lease-Token": _TOKEN},
         )
     assert resp.status_code == 200, resp.text
     assert resp.json() == {
@@ -517,7 +517,7 @@ def test_get_scope_graph_404s_naming_the_pinned_mint_without_falling_back_to_nod
         resp = client.get(
             "/api/leases/lease_1/artifacts/plan",
             params={"scope": "graph"},
-            headers={"X-Blizzard-Lease-Token": _TOKEN},
+            headers={"X-Winter-Lease-Token": _TOKEN},
         )
     assert resp.status_code == 404
     assert "gr_1" in resp.json()["detail"]
@@ -536,7 +536,7 @@ def test_get_node_under_scope_graph_is_refused_not_silently_dropped(tmp_path: Pa
         resp = client.get(
             "/api/leases/lease_1/artifacts/docket",
             params={"node": "plan", "scope": "graph"},
-            headers={"X-Blizzard-Lease-Token": _TOKEN},
+            headers={"X-Winter-Lease-Token": _TOKEN},
         )
     assert resp.status_code == 400, resp.text
     detail = resp.json()["detail"]
@@ -560,7 +560,7 @@ def test_get_bare_name_ambiguous_across_both_scopes_names_them(tmp_path: Path) -
     _seed_graph_artifacts(store)
     _stub_hub(app, _FakeHubResponse(200, _ENVELOPE_WITH_A_GRAPH_COLLIDING_NAME["artifacts"]))
     with runner_client(app) as client:
-        resp = client.get("/api/leases/lease_1/artifacts/docket", headers={"X-Blizzard-Lease-Token": _TOKEN})
+        resp = client.get("/api/leases/lease_1/artifacts/docket", headers={"X-Winter-Lease-Token": _TOKEN})
     assert resp.status_code == 409, resp.text
     detail = resp.json()["detail"]
     assert "graph" in detail and "plan" in detail
@@ -579,7 +579,7 @@ def test_get_node_alone_settles_a_cross_scope_collision(tmp_path: Path) -> None:
         resp = client.get(
             "/api/leases/lease_1/artifacts/docket",
             params={"node": "plan"},
-            headers={"X-Blizzard-Lease-Token": _TOKEN},
+            headers={"X-Winter-Lease-Token": _TOKEN},
         )
     assert resp.status_code == 200, resp.text
     assert resp.json()["scope"] == "node"
@@ -599,7 +599,7 @@ def test_get_409_across_graph_and_system_never_advises_node(tmp_path: Path) -> N
         system_get=_FakeHubResponse(200, {"name": "docket", "content": "blizzard's own docket"}),
     )
     with runner_client(app) as client:
-        resp = client.get("/api/leases/lease_1/artifacts/docket", headers={"X-Blizzard-Lease-Token": _TOKEN})
+        resp = client.get("/api/leases/lease_1/artifacts/docket", headers={"X-Winter-Lease-Token": _TOKEN})
     assert resp.status_code == 409, resp.text
     detail = resp.json()["detail"]
     assert "graph" in detail and "system" in detail
@@ -616,7 +616,7 @@ def test_get_scope_node_across_nodes_reads_the_newest_entry(tmp_path: Path) -> N
         resp = client.get(
             "/api/leases/lease_1/artifacts/retrospective",
             params={"scope": "node"},
-            headers={"X-Blizzard-Lease-Token": _TOKEN},
+            headers={"X-Winter-Lease-Token": _TOKEN},
         )
     assert resp.status_code == 200, resp.text
     assert resp.json()["node_name"] == "build"
@@ -630,11 +630,11 @@ def test_get_404_after_searching_both_scopes_says_so(tmp_path: Path) -> None:
     _seed_graph_artifacts(store)
     _stub_hub(app, _FakeHubResponse(200, _ENVELOPE["artifacts"]))
     with runner_client(app) as client:
-        bare = client.get("/api/leases/lease_1/artifacts/ghost", headers={"X-Blizzard-Lease-Token": _TOKEN})
+        bare = client.get("/api/leases/lease_1/artifacts/ghost", headers={"X-Winter-Lease-Token": _TOKEN})
         narrowed = client.get(
             "/api/leases/lease_1/artifacts/ghost",
             params={"node": "plan"},
-            headers={"X-Blizzard-Lease-Token": _TOKEN},
+            headers={"X-Winter-Lease-Token": _TOKEN},
         )
     assert bare.status_code == 404 and narrowed.status_code == 404
     assert "gr_1" in bare.json()["detail"]
@@ -657,7 +657,7 @@ def test_list_scope_system_forwards_to_the_hub_and_returns_the_set(tmp_path: Pat
     )
     with runner_client(app) as client:
         resp = client.get(
-            "/api/leases/lease_1/artifacts", params={"scope": "system"}, headers={"X-Blizzard-Lease-Token": _TOKEN}
+            "/api/leases/lease_1/artifacts", params={"scope": "system"}, headers={"X-Winter-Lease-Token": _TOKEN}
         )
     assert resp.status_code == 200, resp.text
     assert seen == [_SYSTEM_ARTIFACTS_PATH]
@@ -691,7 +691,7 @@ def test_get_scope_system_returns_the_named_artifact(tmp_path: Path) -> None:
         resp = client.get(
             f"/api/leases/lease_1/artifacts/{quote('garden/finding-format', safe='/')}",
             params={"scope": "system"},
-            headers={"X-Blizzard-Lease-Token": _TOKEN},
+            headers={"X-Winter-Lease-Token": _TOKEN},
         )
     assert resp.status_code == 200, resp.text
     assert seen == [f"{_SYSTEM_ARTIFACTS_PATH}/garden/finding-format"]
@@ -707,7 +707,7 @@ def test_get_scope_system_404_for_an_unpublished_name(tmp_path: Path) -> None:
         resp = client.get(
             "/api/leases/lease_1/artifacts/ghost",
             params={"scope": "system"},
-            headers={"X-Blizzard-Lease-Token": _TOKEN},
+            headers={"X-Winter-Lease-Token": _TOKEN},
         )
     assert resp.status_code == 404
     assert "ghost" in resp.json()["detail"]
@@ -722,7 +722,7 @@ def test_get_node_under_scope_system_is_refused_not_silently_dropped(tmp_path: P
         resp = client.get(
             "/api/leases/lease_1/artifacts/docket",
             params={"node": "plan", "scope": "system"},
-            headers={"X-Blizzard-Lease-Token": _TOKEN},
+            headers={"X-Winter-Lease-Token": _TOKEN},
         )
     assert resp.status_code == 400, resp.text
     detail = resp.json()["detail"]
@@ -750,7 +750,7 @@ def test_get_bare_name_ambiguous_across_node_and_system_names_both(tmp_path: Pat
         system_get=_FakeHubResponse(200, {"name": "docket", "content": "blizzard's own docket"}),
     )
     with runner_client(app) as client:
-        resp = client.get("/api/leases/lease_1/artifacts/docket", headers={"X-Blizzard-Lease-Token": _TOKEN})
+        resp = client.get("/api/leases/lease_1/artifacts/docket", headers={"X-Winter-Lease-Token": _TOKEN})
     assert resp.status_code == 409, resp.text
     detail = resp.json()["detail"]
     assert "system" in detail and "plan" in detail
@@ -771,7 +771,7 @@ def test_get_node_alone_settles_a_system_collision(tmp_path: Path) -> None:
         resp = client.get(
             "/api/leases/lease_1/artifacts/docket",
             params={"node": "plan"},
-            headers={"X-Blizzard-Lease-Token": _TOKEN},
+            headers={"X-Winter-Lease-Token": _TOKEN},
         )
     assert resp.status_code == 200, resp.text
     assert resp.json()["scope"] == "node"
@@ -820,7 +820,7 @@ def _read(tmp_path: Path, path: str, response: _FakeHubResponse) -> tuple[httpx2
     seen: list[str] = []
     _stub_hub(app, response, seen)
     with runner_client(app) as client:
-        resp = client.get(f"/api/leases/lease_1/{path}", headers={"X-Blizzard-Lease-Token": _TOKEN})
+        resp = client.get(f"/api/leases/lease_1/{path}", headers={"X-Winter-Lease-Token": _TOKEN})
     return resp, seen
 
 
@@ -914,7 +914,7 @@ def test_an_epoch_read_is_502_when_the_hub_is_unreachable(tmp_path: Path, path: 
 
     app.state.hub_router.handler = handler
     with runner_client(app) as client:
-        resp = client.get(f"/api/leases/lease_1/{path}", headers={"X-Blizzard-Lease-Token": _TOKEN})
+        resp = client.get(f"/api/leases/lease_1/{path}", headers={"X-Winter-Lease-Token": _TOKEN})
 
     assert resp.status_code == 502
 
@@ -924,6 +924,6 @@ def test_an_epoch_read_needs_the_lease_token(tmp_path: Path, path: str) -> None:
     app, store = _app_with_store(tmp_path)
     _seed_lease(store)
     with runner_client(app) as client:
-        resp = client.get(f"/api/leases/lease_1/{path}", headers={"X-Blizzard-Lease-Token": "nope"})
+        resp = client.get(f"/api/leases/lease_1/{path}", headers={"X-Winter-Lease-Token": "nope"})
 
     assert resp.status_code == 403

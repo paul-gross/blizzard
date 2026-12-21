@@ -7,6 +7,7 @@ from pathlib import Path
 import click
 
 from winter_fleet.cli.config_inputs import packaged_flag_registry, strict_config
+from winter_fleet.foundation.setting_names import RUNNER_STRICT_CONFIG
 from winter_fleet.runner.config import RunnerConfig
 from winter_fleet.runner.config_table import ConfigError
 from winter_fleet.runner.host_config import HostConfig
@@ -30,7 +31,7 @@ def load_host(
             port=port,
             loop=loop,
             flag_registry=packaged_flag_registry(),
-            strict=strict_config(),
+            strict=strict_config(RUNNER_STRICT_CONFIG),
             defer_tool_agreement=defer_tool_agreement,
         )
     except ConfigError as exc:

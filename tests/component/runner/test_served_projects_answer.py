@@ -176,7 +176,7 @@ def test_init_naming_projects_its_config_does_not_hold_stops_and_adds_nothing(
 ) -> None:
     root = tmp_path / "runner"
     root.mkdir()
-    (root / "blizzard-host.toml").write_text(HostConfig.scaffold(root, hub_url=_HUB, projects=("blizzard",)).to_toml())
+    (root / "winter-host.toml").write_text(HostConfig.scaffold(root, hub_url=_HUB, projects=("blizzard",)).to_toml())
     result = _init(fake_init_hub, root, "--project", "other")
     assert result.exit_code != 0
     assert "edit its `projects`" in result.output

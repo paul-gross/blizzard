@@ -86,7 +86,7 @@ def test_advance_prefers_a_real_attachment_and_falls_back_for_the_rest(tmp_path:
         resp = client.post(
             "/api/leases/lease_r/attachments",
             json={"name": "review-findings", "content": "the real findings"},
-            headers={"X-Blizzard-Lease-Token": _TOKEN},
+            headers={"X-Winter-Lease-Token": _TOKEN},
         )
     assert resp.status_code == 200, resp.text
 

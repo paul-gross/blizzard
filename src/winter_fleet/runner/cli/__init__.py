@@ -7,6 +7,7 @@ import click
 
 from winter_fleet.cli.collaborators import CliCollaborators
 from winter_fleet.cli.operator_trace import OperatorGroup
+from winter_fleet.foundation.setting_names import RUNNER_SETTINGS
 from winter_fleet.runner.cli.worker_call import WorkerSession
 
 _CLI = "winter_fleet.runner.cli"
@@ -97,6 +98,7 @@ STOPPED_HOST_COMMANDS = frozenset(
     stopped=STOPPED_HOST_COMMANDS,
     renamed={"attach": "artifact create", "pm-items": "work-items"},
     invoke_without_command=True,
+    settings=RUNNER_SETTINGS,
 )
 @click.pass_context
 def runner(ctx: click.Context) -> None:

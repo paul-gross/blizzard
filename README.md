@@ -152,13 +152,13 @@ runner:
 
 ```bash
 blizzard hub graph sync                       # safe to re-run; run it again after every upgrade
-mkdir runner && blizzard runner init runner   # scaffolds blizzard-host.toml and registers the runner at the hub
+mkdir runner && blizzard runner init runner   # scaffolds winter-host.toml and registers the runner at the hub
 ```
 
 The runner starts agents with Claude Code by default, so it needs `claude` on your `PATH` and signed in. From release
 0.7, agents also need [the native Runner client](docs/install.md#giving-workers-the-runner-client). `init` binds the
 runner to a workspace named `workspace-local` but declares none, so declare it, with a repository to work in, by adding
-this to the end of `runner/blizzard-host.toml`:
+this to the end of `runner/winter-host.toml`:
 
 ```toml
 [[workspace]]

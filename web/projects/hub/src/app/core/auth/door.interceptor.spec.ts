@@ -5,7 +5,7 @@ import { hubClient, meApiMeGet } from 'fleet/hub-api';
 import { DOOR_HEADER, provideDoorInterceptor } from './door.interceptor';
 
 describe('provideDoorInterceptor', () => {
-  it('sends X-Blizzard-Door: board on a hub request', async () => {
+  it('sends X-Winter-Door: board on a hub request', async () => {
     const seen: string[] = [];
     const fakeFetch = async (input: Request): Promise<Response> => {
       seen.push(input.headers.get(DOOR_HEADER) ?? '');

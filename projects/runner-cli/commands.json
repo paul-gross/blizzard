@@ -10,8 +10,8 @@
       },
       {
         "key": "dir",
-        "help": "Host directory (overrides $BZ_RUNNER_DIR).",
-        "env": "BZ_RUNNER_DIR",
+        "help": "Host directory (overrides $WR_DIR).",
+        "env": "WR_DIR",
         "default": "."
       },
       {
@@ -359,14 +359,14 @@
       },
       {
         "key": "dir",
-        "help": "Runner runtime directory (overrides $BZ_RUNNER_DIR).",
-        "env": "BZ_RUNNER_DIR",
+        "help": "Runner runtime directory (overrides $WR_DIR).",
+        "env": "WR_DIR",
         "default": "."
       },
       {
         "key": "runner-url",
-        "help": "Runner local API over TCP (overrides $BZ_RUNNER_URL).",
-        "env": "BZ_RUNNER_URL"
+        "help": "Runner local API over TCP (overrides $WR_URL).",
+        "env": "WR_URL"
       },
       {
         "key": "runner",
@@ -431,14 +431,14 @@
       },
       {
         "key": "dir",
-        "help": "Runner runtime directory (overrides $BZ_RUNNER_DIR).",
-        "env": "BZ_RUNNER_DIR",
+        "help": "Runner runtime directory (overrides $WR_DIR).",
+        "env": "WR_DIR",
         "default": "."
       },
       {
         "key": "runner-url",
-        "help": "Runner local API over TCP (overrides $BZ_RUNNER_URL).",
-        "env": "BZ_RUNNER_URL"
+        "help": "Runner local API over TCP (overrides $WR_URL).",
+        "env": "WR_URL"
       },
       {
         "key": "runner",
@@ -464,14 +464,14 @@
     "params": [
       {
         "key": "dir",
-        "help": "Runner runtime directory (overrides $BZ_RUNNER_DIR).",
-        "env": "BZ_RUNNER_DIR",
+        "help": "Runner runtime directory (overrides $WR_DIR).",
+        "env": "WR_DIR",
         "default": "."
       },
       {
         "key": "runner-url",
-        "help": "Runner local API over TCP (overrides $BZ_RUNNER_URL).",
-        "env": "BZ_RUNNER_URL"
+        "help": "Runner local API over TCP (overrides $WR_URL).",
+        "env": "WR_URL"
       },
       {
         "key": "runner",
@@ -490,8 +490,8 @@
       },
       {
         "key": "dir",
-        "help": "Runner runtime directory (overrides $BZ_RUNNER_DIR).",
-        "env": "BZ_RUNNER_DIR",
+        "help": "Runner runtime directory (overrides $WR_DIR).",
+        "env": "WR_DIR",
         "default": "."
       },
       {
@@ -520,14 +520,14 @@
       },
       {
         "key": "dir",
-        "help": "Runner runtime directory (overrides $BZ_RUNNER_DIR).",
-        "env": "BZ_RUNNER_DIR",
+        "help": "Runner runtime directory (overrides $WR_DIR).",
+        "env": "WR_DIR",
         "default": "."
       },
       {
         "key": "runner-url",
-        "help": "Runner local API over TCP (overrides $BZ_RUNNER_URL).",
-        "env": "BZ_RUNNER_URL"
+        "help": "Runner local API over TCP (overrides $WR_URL).",
+        "env": "WR_URL"
       },
       {
         "key": "runner",
@@ -541,8 +541,8 @@
     "params": [
       {
         "key": "dir",
-        "help": "Host directory (overrides $BZ_RUNNER_DIR).",
-        "env": "BZ_RUNNER_DIR",
+        "help": "Host directory (overrides $WR_DIR).",
+        "env": "WR_DIR",
         "default": "."
       },
       {
@@ -573,14 +573,14 @@
       },
       {
         "key": "dir",
-        "help": "Runner runtime directory (overrides $BZ_RUNNER_DIR).",
-        "env": "BZ_RUNNER_DIR",
+        "help": "Runner runtime directory (overrides $WR_DIR).",
+        "env": "WR_DIR",
         "default": "."
       },
       {
         "key": "runner-url",
-        "help": "Runner local API over TCP (overrides $BZ_RUNNER_URL).",
-        "env": "BZ_RUNNER_URL"
+        "help": "Runner local API over TCP (overrides $WR_URL).",
+        "env": "WR_URL"
       },
       {
         "key": "runner",
@@ -610,14 +610,14 @@
       },
       {
         "key": "dir",
-        "help": "Runner runtime directory (overrides $BZ_RUNNER_DIR).",
-        "env": "BZ_RUNNER_DIR",
+        "help": "Runner runtime directory (overrides $WR_DIR).",
+        "env": "WR_DIR",
         "default": "."
       },
       {
         "key": "runner-url",
-        "help": "Runner local API over TCP (overrides $BZ_RUNNER_URL).",
-        "env": "BZ_RUNNER_URL"
+        "help": "Runner local API over TCP (overrides $WR_URL).",
+        "env": "WR_URL"
       }
     ]
   },
@@ -632,14 +632,14 @@
       },
       {
         "key": "dir",
-        "help": "Runner runtime directory (overrides $BZ_RUNNER_DIR).",
-        "env": "BZ_RUNNER_DIR",
+        "help": "Runner runtime directory (overrides $WR_DIR).",
+        "env": "WR_DIR",
         "default": "."
       },
       {
         "key": "runner-url",
-        "help": "Runner local API over TCP (overrides $BZ_RUNNER_URL).",
-        "env": "BZ_RUNNER_URL"
+        "help": "Runner local API over TCP (overrides $WR_URL).",
+        "env": "WR_URL"
       },
       {
         "key": "runner",
@@ -653,14 +653,14 @@
     "params": [
       {
         "key": "dir",
-        "help": "Runner runtime directory (overrides $BZ_RUNNER_DIR).",
-        "env": "BZ_RUNNER_DIR",
+        "help": "Runner runtime directory (overrides $WR_DIR).",
+        "env": "WR_DIR",
         "default": "."
       },
       {
         "key": "runner-url",
-        "help": "Runner local API over TCP (overrides $BZ_RUNNER_URL).",
-        "env": "BZ_RUNNER_URL"
+        "help": "Runner local API over TCP (overrides $WR_URL).",
+        "env": "WR_URL"
       }
     ]
   },
@@ -679,14 +679,14 @@
       },
       {
         "key": "dir",
-        "help": "Runner runtime directory (overrides $BZ_RUNNER_DIR).",
-        "env": "BZ_RUNNER_DIR",
+        "help": "Runner runtime directory (overrides $WR_DIR).",
+        "env": "WR_DIR",
         "default": "."
       },
       {
         "key": "runner-url",
-        "help": "Runner local API over TCP (overrides $BZ_RUNNER_URL).",
-        "env": "BZ_RUNNER_URL"
+        "help": "Runner local API over TCP (overrides $WR_URL).",
+        "env": "WR_URL"
       },
       {
         "key": "runner",
@@ -719,14 +719,14 @@
       },
       {
         "key": "dir",
-        "help": "Runner runtime directory (overrides $BZ_RUNNER_DIR).",
-        "env": "BZ_RUNNER_DIR",
+        "help": "Runner runtime directory (overrides $WR_DIR).",
+        "env": "WR_DIR",
         "default": "."
       },
       {
         "key": "runner-url",
-        "help": "Runner local API over TCP (overrides $BZ_RUNNER_URL).",
-        "env": "BZ_RUNNER_URL"
+        "help": "Runner local API over TCP (overrides $WR_URL).",
+        "env": "WR_URL"
       },
       {
         "key": "runner",
@@ -750,14 +750,14 @@
       },
       {
         "key": "dir",
-        "help": "Runner runtime directory (overrides $BZ_RUNNER_DIR).",
-        "env": "BZ_RUNNER_DIR",
+        "help": "Runner runtime directory (overrides $WR_DIR).",
+        "env": "WR_DIR",
         "default": "."
       },
       {
         "key": "runner-url",
-        "help": "Runner local API over TCP (overrides $BZ_RUNNER_URL).",
-        "env": "BZ_RUNNER_URL"
+        "help": "Runner local API over TCP (overrides $WR_URL).",
+        "env": "WR_URL"
       },
       {
         "key": "runner",
@@ -776,14 +776,14 @@
       },
       {
         "key": "dir",
-        "help": "Runner runtime directory (overrides $BZ_RUNNER_DIR).",
-        "env": "BZ_RUNNER_DIR",
+        "help": "Runner runtime directory (overrides $WR_DIR).",
+        "env": "WR_DIR",
         "default": "."
       },
       {
         "key": "runner-url",
-        "help": "Runner local API over TCP (overrides $BZ_RUNNER_URL).",
-        "env": "BZ_RUNNER_URL"
+        "help": "Runner local API over TCP (overrides $WR_URL).",
+        "env": "WR_URL"
       },
       {
         "key": "runner",
@@ -802,14 +802,14 @@
       },
       {
         "key": "dir",
-        "help": "Runner runtime directory (overrides $BZ_RUNNER_DIR).",
-        "env": "BZ_RUNNER_DIR",
+        "help": "Runner runtime directory (overrides $WR_DIR).",
+        "env": "WR_DIR",
         "default": "."
       },
       {
         "key": "runner-url",
-        "help": "Runner local API over TCP (overrides $BZ_RUNNER_URL).",
-        "env": "BZ_RUNNER_URL"
+        "help": "Runner local API over TCP (overrides $WR_URL).",
+        "env": "WR_URL"
       },
       {
         "key": "runner",
@@ -835,8 +835,8 @@
       },
       {
         "key": "dir",
-        "help": "Host directory (overrides $BZ_RUNNER_DIR).",
-        "env": "BZ_RUNNER_DIR",
+        "help": "Host directory (overrides $WR_DIR).",
+        "env": "WR_DIR",
         "default": "."
       }
     ]
@@ -865,8 +865,8 @@
       },
       {
         "key": "dir",
-        "help": "Host directory (overrides $BZ_RUNNER_DIR).",
-        "env": "BZ_RUNNER_DIR",
+        "help": "Host directory (overrides $WR_DIR).",
+        "env": "WR_DIR",
         "default": "."
       }
     ]
@@ -883,8 +883,8 @@
       },
       {
         "key": "dir",
-        "help": "Host directory (overrides $BZ_RUNNER_DIR).",
-        "env": "BZ_RUNNER_DIR",
+        "help": "Host directory (overrides $WR_DIR).",
+        "env": "WR_DIR",
         "default": "."
       }
     ]
@@ -901,8 +901,8 @@
       },
       {
         "key": "dir",
-        "help": "Host directory (overrides $BZ_RUNNER_DIR).",
-        "env": "BZ_RUNNER_DIR",
+        "help": "Host directory (overrides $WR_DIR).",
+        "env": "WR_DIR",
         "default": "."
       }
     ],
@@ -922,8 +922,8 @@
       },
       {
         "key": "dir",
-        "help": "Host directory (overrides $BZ_RUNNER_DIR).",
-        "env": "BZ_RUNNER_DIR",
+        "help": "Host directory (overrides $WR_DIR).",
+        "env": "WR_DIR",
         "default": "."
       }
     ]
@@ -940,8 +940,8 @@
       },
       {
         "key": "dir",
-        "help": "Host directory (overrides $BZ_RUNNER_DIR).",
-        "env": "BZ_RUNNER_DIR",
+        "help": "Host directory (overrides $WR_DIR).",
+        "env": "WR_DIR",
         "default": "."
       }
     ]
@@ -967,14 +967,14 @@
       },
       {
         "key": "dir",
-        "help": "Runner runtime directory (overrides $BZ_RUNNER_DIR).",
-        "env": "BZ_RUNNER_DIR",
+        "help": "Runner runtime directory (overrides $WR_DIR).",
+        "env": "WR_DIR",
         "default": "."
       },
       {
         "key": "runner-url",
-        "help": "Runner local API over TCP (overrides $BZ_RUNNER_URL).",
-        "env": "BZ_RUNNER_URL"
+        "help": "Runner local API over TCP (overrides $WR_URL).",
+        "env": "WR_URL"
       },
       {
         "key": "runner",
@@ -988,8 +988,8 @@
     "params": [
       {
         "key": "dir",
-        "help": "Host directory (overrides $BZ_RUNNER_DIR).",
-        "env": "BZ_RUNNER_DIR",
+        "help": "Host directory (overrides $WR_DIR).",
+        "env": "WR_DIR",
         "default": "."
       },
       {
@@ -1013,8 +1013,8 @@
       },
       {
         "key": "dir",
-        "help": "Host directory (overrides $BZ_RUNNER_DIR).",
-        "env": "BZ_RUNNER_DIR",
+        "help": "Host directory (overrides $WR_DIR).",
+        "env": "WR_DIR",
         "default": "."
       },
       {
@@ -1051,14 +1051,14 @@
       },
       {
         "key": "dir",
-        "help": "Runner runtime directory (overrides $BZ_RUNNER_DIR).",
-        "env": "BZ_RUNNER_DIR",
+        "help": "Runner runtime directory (overrides $WR_DIR).",
+        "env": "WR_DIR",
         "default": "."
       },
       {
         "key": "runner-url",
-        "help": "Runner local API over TCP (overrides $BZ_RUNNER_URL).",
-        "env": "BZ_RUNNER_URL"
+        "help": "Runner local API over TCP (overrides $WR_URL).",
+        "env": "WR_URL"
       },
       {
         "key": "runner",
@@ -1077,14 +1077,14 @@
       },
       {
         "key": "dir",
-        "help": "Runner runtime directory (overrides $BZ_RUNNER_DIR).",
-        "env": "BZ_RUNNER_DIR",
+        "help": "Runner runtime directory (overrides $WR_DIR).",
+        "env": "WR_DIR",
         "default": "."
       },
       {
         "key": "runner-url",
-        "help": "Runner local API over TCP (overrides $BZ_RUNNER_URL).",
-        "env": "BZ_RUNNER_URL"
+        "help": "Runner local API over TCP (overrides $WR_URL).",
+        "env": "WR_URL"
       },
       {
         "key": "runner",
@@ -1113,14 +1113,14 @@
       },
       {
         "key": "dir",
-        "help": "Runner runtime directory (overrides $BZ_RUNNER_DIR).",
-        "env": "BZ_RUNNER_DIR",
+        "help": "Runner runtime directory (overrides $WR_DIR).",
+        "env": "WR_DIR",
         "default": "."
       },
       {
         "key": "runner-url",
-        "help": "Runner local API over TCP (overrides $BZ_RUNNER_URL).",
-        "env": "BZ_RUNNER_URL"
+        "help": "Runner local API over TCP (overrides $WR_URL).",
+        "env": "WR_URL"
       },
       {
         "key": "runner",
@@ -1148,14 +1148,14 @@
       },
       {
         "key": "dir",
-        "help": "Runner runtime directory (overrides $BZ_RUNNER_DIR).",
-        "env": "BZ_RUNNER_DIR",
+        "help": "Runner runtime directory (overrides $WR_DIR).",
+        "env": "WR_DIR",
         "default": "."
       },
       {
         "key": "runner-url",
-        "help": "Runner local API over TCP (overrides $BZ_RUNNER_URL).",
-        "env": "BZ_RUNNER_URL"
+        "help": "Runner local API over TCP (overrides $WR_URL).",
+        "env": "WR_URL"
       },
       {
         "key": "runner",
@@ -1192,8 +1192,8 @@
       },
       {
         "key": "dir",
-        "help": "Host directory (overrides $BZ_RUNNER_DIR).",
-        "env": "BZ_RUNNER_DIR",
+        "help": "Host directory (overrides $WR_DIR).",
+        "env": "WR_DIR",
         "default": "."
       }
     ]
@@ -1222,8 +1222,8 @@
       },
       {
         "key": "dir",
-        "help": "Host directory (overrides $BZ_RUNNER_DIR).",
-        "env": "BZ_RUNNER_DIR",
+        "help": "Host directory (overrides $WR_DIR).",
+        "env": "WR_DIR",
         "default": "."
       }
     ]
@@ -1240,8 +1240,8 @@
       },
       {
         "key": "dir",
-        "help": "Host directory (overrides $BZ_RUNNER_DIR).",
-        "env": "BZ_RUNNER_DIR",
+        "help": "Host directory (overrides $WR_DIR).",
+        "env": "WR_DIR",
         "default": "."
       }
     ]
@@ -1258,8 +1258,8 @@
       },
       {
         "key": "dir",
-        "help": "Host directory (overrides $BZ_RUNNER_DIR).",
-        "env": "BZ_RUNNER_DIR",
+        "help": "Host directory (overrides $WR_DIR).",
+        "env": "WR_DIR",
         "default": "."
       }
     ],
@@ -1279,8 +1279,8 @@
       },
       {
         "key": "dir",
-        "help": "Host directory (overrides $BZ_RUNNER_DIR).",
-        "env": "BZ_RUNNER_DIR",
+        "help": "Host directory (overrides $WR_DIR).",
+        "env": "WR_DIR",
         "default": "."
       }
     ]
@@ -1297,8 +1297,8 @@
       },
       {
         "key": "dir",
-        "help": "Host directory (overrides $BZ_RUNNER_DIR).",
-        "env": "BZ_RUNNER_DIR",
+        "help": "Host directory (overrides $WR_DIR).",
+        "env": "WR_DIR",
         "default": "."
       }
     ]

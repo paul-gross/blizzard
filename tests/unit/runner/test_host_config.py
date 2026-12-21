@@ -1,4 +1,4 @@
-"""``HostConfig``: a valid ``blizzard-host.toml`` projects onto one ``RunnerConfig`` per ``[[runner]]``,
+"""``HostConfig``: a valid ``winter-host.toml`` projects onto one ``RunnerConfig`` per ``[[runner]]``,
 every host error is refused naming its entry, and a runner error halts that runner alone."""
 
 from __future__ import annotations
@@ -131,7 +131,7 @@ env_passthrough = ["FOO"]
 
 def _write(root: Path, text: str) -> Path:
     root.mkdir(parents=True, exist_ok=True)
-    (root / "blizzard-host.toml").write_text(text)
+    (root / "winter-host.toml").write_text(text)
     return root
 
 
@@ -559,16 +559,16 @@ def test_a_runner_projects_over_its_stored_token_alone(
 def test_a_credential_file_others_can_read_earns_a_warning_and_a_private_one_does_not(tmp_path: Path) -> None:
     text = 'host_token = "t"\n' + _runner('id = "x"')
     root = _write(tmp_path / "open", text)
-    root.joinpath("blizzard-host.toml").chmod(0o644)
+    root.joinpath("winter-host.toml").chmod(0o644)
     assert len(load_host_config(root).warnings) == 1
     private = _write(tmp_path / "private", text)
-    private.joinpath("blizzard-host.toml").chmod(0o600)
+    private.joinpath("winter-host.toml").chmod(0o600)
     assert load_host_config(private).warnings == ()
     plain = _write(tmp_path / "plain", _runner('id = "x"'))
-    plain.joinpath("blizzard-host.toml").chmod(0o644)
+    plain.joinpath("winter-host.toml").chmod(0o644)
     assert load_host_config(plain).warnings == ()
     unreadable = _write(tmp_path / "unreadable", text)
-    unreadable.joinpath("blizzard-host.toml").chmod(0o620)
+    unreadable.joinpath("winter-host.toml").chmod(0o620)
     assert load_host_config(unreadable).warnings == ()
 
 

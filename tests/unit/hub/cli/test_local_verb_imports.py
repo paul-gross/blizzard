@@ -28,7 +28,7 @@ _VERBS = {
 def _runtime_root(tmp_path: Path) -> Path:
     root = tmp_path / "hub"
     (root / "data").mkdir(parents=True)
-    (root / "blizzard-hub.toml").write_text(f'db_url = "sqlite:///{root / "hub.db"}"\n')
+    (root / "winter-hub.toml").write_text(f'db_url = "sqlite:///{root / "hub.db"}"\n')
     (root / "hub.db").touch()
     return root
 

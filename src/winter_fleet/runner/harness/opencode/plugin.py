@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from winter_fleet.foundation.worker_identity import LEASE_ID, LEASE_TOKEN, SESSION_ID
 from winter_fleet.runner.harness.worker_hooks import HEARTBEAT_HOOK_COMMAND
 
 # Matches the pinned compatibility corpus's `src/winter_fleet/runner/harness/contracts/opencode/1.18.25/success.json`
@@ -17,15 +18,17 @@ PLUGIN_DIRNAME = "plugins"
 PLUGIN_FILENAME = "blizzard-heartbeat.ts"
 
 # The exact identity forwarded to a tool subprocess through `shell.env` — never the daemon's full environment.
-LEASE_ENV_VARS: tuple[str, ...] = ("BLIZZARD_LEASE_ID", "BLIZZARD_LEASE_TOKEN")
-SESSION_ENV_VAR = "BLIZZARD_SESSION_ID"
+# Each name in both spellings, so a tool subprocess reads whichever its CLI expects.
+LEASE_ENV_VARS: tuple[str, ...] = (*LEASE_ID.spellings, *LEASE_TOKEN.spellings)
+SESSION_ENV_VARS: tuple[str, ...] = SESSION_ID.spellings
 
 _LEASE_ENV_VARS_JS = ", ".join(f'"{name}"' for name in LEASE_ENV_VARS)
+_SESSION_ENV_VARS_JS = ", ".join(f'"{name}"' for name in SESSION_ENV_VARS)
 
 
 def render_plugin_source() -> str:
     """The plugin module's JS/TS text — generated, not hand-maintained, like
-    ``src/winter_fleet/runner/host_config.py``'s ``blizzard-host.toml`` scaffold. Every callback wraps its body in
+    ``src/winter_fleet/runner/host_config.py``'s ``winter-host.toml`` scaffold. Every callback wraps its body in
     ``try``/``catch``: OpenCode's plugin channel is classified ``degraded`` on the pinned version
     (``src/winter_fleet/runner/harness/contracts/opencode/1.18.25/manifest.json``), so nothing may assume host
     isolation."""
@@ -38,7 +41,7 @@ def render_plugin_source() -> str:
 import type {{ Plugin }} from "@opencode-ai/plugin";
 
 const LEASE_ENV_VARS = [{_LEASE_ENV_VARS_JS}];
-const SESSION_ENV_VAR = "{SESSION_ENV_VAR}";
+const SESSION_ENV_VARS = [{_SESSION_ENV_VARS_JS}];
 
 const plugin: Plugin = async ({{ $ }}) => ({{
   // After every completed tool call, including a child session's, softly nudge the lease's
@@ -60,8 +63,9 @@ const plugin: Plugin = async ({{ $ }}) => ({{
         const value = process.env[name];
         if (value) output.env[name] = value;
       }}
-      const sessionId = input.sessionID ?? process.env[SESSION_ENV_VAR];
-      if (sessionId) output.env[SESSION_ENV_VAR] = sessionId;
+      const sessionId =
+        input.sessionID ?? SESSION_ENV_VARS.map((name) => process.env[name]).find((value) => value);
+      if (sessionId) for (const name of SESSION_ENV_VARS) output.env[name] = sessionId;
     }} catch {{
       // Same discipline as the heartbeat hook above: identity passthrough never fails the
       // tool subprocess it was meant to help.
@@ -90,7 +94,7 @@ __all__ = [
     "LEASE_ENV_VARS",
     "PLUGIN_DIRNAME",
     "PLUGIN_FILENAME",
-    "SESSION_ENV_VAR",
+    "SESSION_ENV_VARS",
     "plugin_reference",
     "render_plugin_source",
     "write_plugin",

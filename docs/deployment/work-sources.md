@@ -14,7 +14,7 @@ to ingest from.
 
 The hub reads a source's record on every call, so a created, edited, retired or re-enabled source, and a replaced
 credential or secret, takes effect on the next ingest, label sweep or closure with no restart. A `[[work_source]]` block
-left in `blizzard-hub.toml` stops the hub from starting; `winter-fleet hub config import-legacy` carries the blocks into
+left in `winter-hub.toml` stops the hub from starting; `winter-fleet hub config import-legacy` carries the blocks into
 records, and [install.md](./install.md#work-sources-and-forge-settings-are-records) owns that upgrade step.
 
 ## Work source records
@@ -174,7 +174,7 @@ every live chunk's status onto its forge issue as `blizzard:ingested` (minted bu
 `blizzard:in-progress` (running, paused, waiting_on_human, needs_human, delivering); a chunk with no live holder or one
 that reached stopped/done carries neither.
 
-The label sweep runs every `annotation_interval_seconds` (a top-level `blizzard-hub.toml` key, default 120). It is the
+The label sweep runs every `annotation_interval_seconds` (a top-level `winter-hub.toml` key, default 120). It is the
 hub's `forge_status` sweep, which can be stopped and run a pass at a time
 ([The hub's sweeps](./observability.md#the-hubs-sweeps)). It keeps no label state: a full pass discovers the forge's
 actual labels afresh and writes only the difference from desired state. Each tick first checks, cheaply, whether
@@ -210,12 +210,12 @@ copied sources' labels once (the canonical hub's next pass sets them again) unle
 ## Delivered PRs
 
 The PR a delivery opens carries a generated body: one line per work item of the chunk, the chunk id, and — when
-`blizzard-hub.toml` declares `public_url`, the absolute `http(s)` origin the board is publicly reached at — a link to
-the chunk's board page. When delivery uses a merge commit, its message is the PR title followed by the same work-item
-lines. A forge-sourced item appears as the forge's own cross-link (`Refs owner/repo#12`), so the issue links back to the
-PR; an item on no forge, the built-in `hub` source's included, appears as its label. With `public_url` unset the board
-link is omitted and delivery is otherwise unchanged, and the commands the board and a `forge-auth` escalation show name
-`<hub>` in place of the address; never set it to the bind address, which a proxied hub is not reached at from outside.
+`winter-hub.toml` declares `public_url`, the absolute `http(s)` origin the board is publicly reached at — a link to the
+chunk's board page. When delivery uses a merge commit, its message is the PR title followed by the same work-item lines.
+A forge-sourced item appears as the forge's own cross-link (`Refs owner/repo#12`), so the issue links back to the PR; an
+item on no forge, the built-in `hub` source's included, appears as its label. With `public_url` unset the board link is
+omitted and delivery is otherwise unchanged, and the commands the board and a `forge-auth` escalation show name `<hub>`
+in place of the address; never set it to the bind address, which a proxied hub is not reached at from outside.
 
 No generated line ever puts a closing keyword (`closes`, `fixes`, `resolves`, or their variants) before a reference, and
 no item title is copied in: the forge must never close an item on merge, because the close drain below is the only

@@ -17,7 +17,7 @@ import pytest
 from tests.rehearsal.comparison import (
     reflection_drift,
 )
-from tests.rehearsal.installation import Hub, Leg
+from tests.rehearsal.installation import Hub, Leg, without_deprecated_executables
 from tests.rehearsal.journey import Rehearsal
 from tests.rehearsal.stores import (
     reflect,
@@ -79,12 +79,20 @@ def candidate(work_root: Path) -> Installation:
     return install("candidate", Path(source), work_root / "venvs" / "candidate")
 
 
+@pytest.fixture(scope="module")
+def replacement(candidate: Installation, work_root: Path) -> Installation:
+    """A second copy of the candidate with its old program names removed; the shared one keeps them."""
+    source = os.environ[_CANDIDATE]
+    return without_deprecated_executables(install("replacement", Path(source), work_root / "venvs" / "replacement"))
+
+
 @pytest.mark.parametrize("backend", ["sqlite", "postgres"])
 @pytest.mark.parametrize("baseline_tag", _baselines())
 def test_a_supported_release_upgrades_to_the_candidate_and_walks_back(
-    baseline_tag: str | None, backend: str, candidate: Installation, work_root: Path
+    baseline_tag: str | None, backend: str, candidate: Installation, replacement: Installation, work_root: Path
 ) -> None:
-    """Seed the baseline, upgrade the hub, keep the old runner, upgrade the runner, then walk both stores."""
+    """Seed the baseline, upgrade the hub, keep the old runner, upgrade the runner, walk both stores, then run the
+    candidate on the old inputs and on the Winter names alone."""
     if baseline_tag is None:
         pytest.skip("no release is supported, so there is no upgrade to rehearse")
     server_url = os.environ.get(_PG_URL)
@@ -109,7 +117,9 @@ def test_a_supported_release_upgrades_to_the_candidate_and_walks_back(
             if server_url and backend == "postgres"
             else None
         )
-        Rehearsal(Leg(baseline_tag, backend), baseline, candidate, mock_bin, forge_bin, root, db_url, stack).run()
+        Rehearsal(
+            Leg(baseline_tag, backend), baseline, candidate, replacement, mock_bin, forge_bin, root, db_url, stack
+        ).run()
         if server_url and backend == "postgres":
             _reflect_an_empty_postgres_store(Leg(baseline_tag, backend), candidate, root, server_url, stack)
 

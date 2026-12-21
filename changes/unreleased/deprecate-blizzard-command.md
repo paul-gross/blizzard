@@ -1,7 +1,7 @@
 ---
 kind: deprecated
 surfaces: [cli]
-removes-in: "0.8"
+removes-in: "0.9"
 upgrade-guide: the-package-and-its-command-are-named-winter-fleet
 ---
 

@@ -600,9 +600,7 @@ def check(role: str, case: str, install: str | None) -> tuple[str, str, Any]:
                 if case != "no-session":
                     headers["authorization"] = "Bearer synthetic"
                 if path != "/api/me" and case != "tenant-unselected":
-                    headers["x-blizzard-tenant"] = (
-                        "selected" if case in ("json", "text", "trace", "late") else "ambient"
-                    )
+                    headers["x-winter-tenant"] = "selected" if case in ("json", "text", "trace", "late") else "ambient"
             if patch:
                 headers["content-type"] = "application/json"
             expected = (
@@ -659,9 +657,9 @@ def check_exchange(role: str, path: str, exchange: Exchange, install: str | None
         else:
             headers["authorization"] = "Bearer synthetic"
             if not path.startswith("admin "):
-                headers["x-blizzard-tenant"] = "ambient"
+                headers["x-winter-tenant"] = "ambient"
         if exchange.door:
-            headers["x-blizzard-door"] = "cli"
+            headers["x-winter-door"] = "cli"
         if exchange.body is not None:
             headers["content-type"] = "application/json"
         expected.append((exchange.method, script[-1][0], headers, exchange.body))

@@ -11,6 +11,7 @@ from typing import cast
 
 from winter_fleet.cli.config_inputs import packaged_flag_registry, strict_config
 from winter_fleet.foundation.clock import SystemClock
+from winter_fleet.foundation.setting_names import RUNNER_STRICT_CONFIG
 from winter_fleet.runner.cli.host_command_root import host_command_root
 from winter_fleet.runner.host_config import HostConfig
 from winter_fleet.runner.hub.sealed_tokens import HubTokens, StoredTokenState
@@ -18,7 +19,7 @@ from winter_fleet.runner.hub.sealed_tokens import HubTokens, StoredTokenState
 
 def main() -> None:
     root = Path(argv[1]).resolve()
-    config = HostConfig.load(root, flag_registry=packaged_flag_registry(), strict=strict_config())
+    config = HostConfig.load(root, flag_registry=packaged_flag_registry(), strict=strict_config(RUNNER_STRICT_CONFIG))
     held: dict[str, str | None] = {}
     with host_command_root(
         config, clock=SystemClock(), environ=os.environ, collaborators={"tokens": HubTokens}

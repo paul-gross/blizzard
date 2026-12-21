@@ -3,6 +3,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { expect, runnerTest as test } from '../../fixtures';
 import { defaultLevels } from '../../vendor-usage';
+import { hostConfigFile } from '../../config-file';
 
 
 test.describe('with sampling on', () => {
@@ -100,7 +101,7 @@ test('the counterpart keys by bearer: an unknown token and a wrong route are ref
 });
 
 test('a profile that does not ask for sampling keeps the product’s sample interval', async ({ runnerHost }) => {
-  const file = fs.readFileSync(path.join(runnerHost.dir, 'blizzard-host.toml'), 'utf8');
+  const file = fs.readFileSync(hostConfigFile(runnerHost.dir), 'utf8');
   const anthropic = /\[\[subscription\]\][\s\S]*?(?=\n\[\[|\n\[)/.exec(file)?.[0] ?? '';
   expect(anthropic).toContain('slug = "anthropic"');
   expect(anthropic).toMatch(/sample_interval_seconds = 300/);

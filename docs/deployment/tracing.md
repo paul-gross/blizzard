@@ -307,8 +307,8 @@ them beside the hub's.
 - **Turning them on.** The runner reads the same OpenTelemetry variables as the hub, and only those:
   `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` or `OTEL_EXPORTER_OTLP_ENDPOINT` turns its sweep on, and a protocol other than
   `http/protobuf` is rejected. `service.name` is `blizzard-runner` unless `OTEL_SERVICE_NAME` or
-  `OTEL_RESOURCE_ATTRIBUTES` names one. The sweep's knobs are the `[tracing]` block of `blizzard-host.toml`, with the
-  same names and defaults as the hub's; `batch_limit` counts closed leases.
+  `OTEL_RESOURCE_ATTRIBUTES` names one. The sweep's knobs are the `[tracing]` block of `winter-host.toml`, with the same
+  names and defaults as the hub's; `batch_limit` counts closed leases.
 - **Where it runs.** Only `winter-fleet runner host` sweeps, on a thread of its own, so a slow or hung backend never
   delays a tick. `winter-fleet runner tick` never tells anything. At shutdown the runner waits a few seconds for an
   export in flight, then exits without it; the lease is told again on the next start.
@@ -338,10 +338,10 @@ passes, and the runner's requests, store queries, hub calls and ticks. These spa
 its time. Most of them form their own traces; the ones made on a step's behalf join the chunk's work trace under the
 step's root, as described under **Nesting under a step** below. The [Spans](#spans) table does not list them.
 
-- **Turning them on.** Both switches are needed: `platform = true` in the `[tracing]` block of `blizzard-hub.toml` or
-  `blizzard-host.toml`, and an OTLP endpoint in OpenTelemetry's own variables, the same ones the chunk traces read.
-  Either alone leaves them off, and a protocol other than `http/protobuf` turns them off too. With them off, a daemon
-  installs no tracer provider.
+- **Turning them on.** Both switches are needed: `platform = true` in the `[tracing]` block of `winter-hub.toml` or
+  `winter-host.toml`, and an OTLP endpoint in OpenTelemetry's own variables, the same ones the chunk traces read. Either
+  alone leaves them off, and a protocol other than `http/protobuf` turns them off too. With them off, a daemon installs
+  no tracer provider.
 - **Sampling.** A trace's root, which is a request that arrives with no `traceparent`, a runner tick or a hub sweep
   pass, is kept with probability `platform_sample_ratio`, default `0.01`, which must lie in 0 to 1. A request that
   arrives sampled is always kept. `OTEL_TRACES_SAMPLER` replaces the ratio when it is set.
@@ -428,21 +428,22 @@ path answers `404`, and a sender is expected to carry on. [Harness telemetry](#h
 `/v1/logs` under the same prefix, which follow the same authentication, encodings and caps, with the exceptions listed
 there.
 
-- **Authentication.** The worker's lease token, in `X-Blizzard-Lease-Token` or as an `Authorization: Bearer` header. The
-  request names no lease: the runner finds the lease the token was minted for, which must still be active or under an
-  open takeover. A missing, unknown or closed-lease token is refused `403`.
+- **Authentication.** The worker's lease token, in `X-Winter-Lease-Token` (or the deprecated `X-Blizzard-Lease-Token`,
+  until 0.9; both disagreeing is refused) or as an `Authorization: Bearer` header. The request names no lease: the
+  runner finds the lease the token was minted for, which must still be active or under an open takeover. A missing,
+  unknown or closed-lease token is refused `403`.
 - **Encodings.** `application/json` and `application/x-protobuf`, both identity-encoded; any `Content-Encoding` but
   `identity` is refused `415`, as is any other content type. A malformed body is refused `400`. A `200` carries an OTLP
   `ExportTraceServiceResponse` in the request's encoding, whose `partial_success.rejected_spans` counts the spans that
   were refused.
 - **What the CLI sends.** Each `winter runner` or `blizzard runner` command a worker runs, other than `heartbeat`, is
   one span named for the command, such as `runner chunk history`, a child of the step's span, whose context the runner
-  passes down in `BLIZZARD_TRACEPARENT`. Its own context goes out as `traceparent` on every request the command makes.
-  Just before the command exits, the span is posted here within 100 ms in total, whatever the outcome. Tracing adds at
-  most 5 ms at p95 to a command's own duration. A failed send is silent and never changes the command's output or exit
-  code; set `BLIZZARD_TRACE_DEBUG` to see it on stderr. A host whose runner answers slower than that cap, such as a
-  loaded test machine, can raise it with `BLIZZARD_TRACE_SEND_CAP_MS`, a whole number of milliseconds that reaches
-  workers through `[worker] env_passthrough`. The span records the command's names, never an argument or option value.
+  passes down in `WR_TRACEPARENT`. Its own context goes out as `traceparent` on every request the command makes. Just
+  before the command exits, the span is posted here within 100 ms in total, whatever the outcome. Tracing adds at most 5
+  ms at p95 to a command's own duration. A failed send is silent and never changes the command's output or exit code;
+  set `WR_TRACE_DEBUG` to see it on stderr. A host whose runner answers slower than that cap, such as a loaded test
+  machine, can raise it with `WR_TRACE_SEND_CAP_MS`, a whole number of milliseconds that reaches workers through
+  `[worker] env_passthrough`. The span records the command's names, never an argument or option value.
 - **What is kept.** A span is kept only if it belongs to the trace of the lease's own chunk and arrives under the scope
   `blizzard.cli`. It is dropped, and counted, if its span id is the work root's, a step root's or a step's `queue wait`
   or `claim` the hub derives for the lease's chunk at an epoch up to the lease's (its own step's included), or if its
@@ -462,13 +463,13 @@ there.
 
 #### Worker programs
 
-With `worker_programs = true` in the `[tracing]` block of `blizzard-host.toml`, default `false` and effective only
+With `worker_programs = true` in the `[tracing]` block of `winter-host.toml`, default `false` and effective only
 alongside `platform = true`, the runner also lets the programs a worker runs send their own spans. Each invocation's
-environment then carries `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` (`$BLIZZARD_RUNNER_URL/v1/traces`),
+environment then carries `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` (`$WR_WORKER_URL/v1/traces`),
 `OTEL_EXPORTER_OTLP_TRACES_PROTOCOL=http/protobuf` and `OTEL_EXPORTER_OTLP_TRACES_HEADERS` (the lease token). It also
-sets winter's own switch, which ignores the generic names: `WINTER_OTEL_EXPORTER_OTLP_ENDPOINT` (`$BLIZZARD_RUNNER_URL`,
-the runner's base under its prefix; winter appends `/v1/traces`) and `WINTER_OTEL_EXPORTER_OTLP_HEADERS` (the lease
-token), so `winter` command spans nest under the step. With it off, no `WINTER_OTEL_*` variable and none of these
+sets winter's own switch, which ignores the generic names: `WINTER_OTEL_EXPORTER_OTLP_ENDPOINT` (`$WR_WORKER_URL`, the
+runner's base under its prefix; winter appends `/v1/traces`) and `WINTER_OTEL_EXPORTER_OTLP_HEADERS` (the lease token),
+so `winter` command spans nest under the step. With it off, no `WINTER_OTEL_*` variable and none of these
 `OTEL_EXPORTER_*` variables reaches a worker (a Claude Code worker may still get its own under
 [harness telemetry](#harness-telemetry)), and `WINTER_OTEL_*` names in `env_passthrough` are always withheld.
 
@@ -483,7 +484,7 @@ token), so `winter` command spans nest under the step. With it off, no `WINTER_O
   scope `blizzard.cli` stays `blizzard-cli`. The sender's own resource is never read. The runner refuses to start on an
   empty scope or name, a `blizzard.cli` key, a non-string name, or a name that is `blizzard-hub`, `blizzard-runner`,
   `blizzard-chunk` or `blizzard-cli`. The table has no effect unless `worker_programs = true` or
-  `harness_telemetry = true`. The hub refuses these keys: they belong in `blizzard-host.toml`. A bad entry is a
+  `harness_telemetry = true`. The hub refuses these keys: they belong in `winter-host.toml`. A bad entry is a
   config-load failure and the runner does not start, unlike the OpenTelemetry environment settings, which are reported
   and leave the runner running with tracing off.
 - **Risk.** Blizzard cannot control what a third-party program puts in its spans; one may record request bodies or query
@@ -496,14 +497,14 @@ token), so `winter` command spans nest under the step. With it off, no `WINTER_O
 
 #### Harness telemetry
 
-With `harness_telemetry = true` in the `[tracing]` block of `blizzard-host.toml`, default `false` and effective only
+With `harness_telemetry = true` in the `[tracing]` block of `winter-host.toml`, default `false` and effective only
 alongside `platform = true`, a Claude Code worker exports its metrics, logs and traces to the runner. Measured on
 `claude` 2.1.288 to 2.1.289; the managed-settings behavior below is read from `claude`'s code, not run.
 
 - **What a worker gets.** For each signal you have not configured, each invocation's environment carries that signal's
-  exporter (`otlp`), endpoint (`$BLIZZARD_RUNNER_URL/v1/traces`, `/v1/metrics` or `/v1/logs`), protocol `http/protobuf`
-  and header (the lease token), plus `CLAUDE_CODE_ENABLE_TELEMETRY=1` and `CLAUDE_CODE_ENHANCED_TELEMETRY_BETA=1`. Only
-  a worker holding a lease token is pointed at the runner, and a takeover's attended session never is.
+  exporter (`otlp`), endpoint (`$WR_WORKER_URL/v1/traces`, `/v1/metrics` or `/v1/logs`), protocol `http/protobuf` and
+  header (the lease token), plus `CLAUDE_CODE_ENABLE_TELEMETRY=1` and `CLAUDE_CODE_ENHANCED_TELEMETRY_BETA=1`. Only a
+  worker holding a lease token is pointed at the runner, and a takeover's attended session never is.
 - **What the runner keeps.** Claude Code's scopes only: `com.anthropic.claude_code` for metrics, `.events` for logs,
   `.tracing` for traces. Each span, data point and log record is stamped with `blizzard.caller=worker`,
   `blizzard.chunk.id`, `blizzard.lease.id`, `blizzard.runner.id` and `blizzard.runner.name`, and with `blizzard.tenant`
@@ -538,7 +539,7 @@ alongside `platform = true`, a Claude Code worker exports its metrics, logs and 
   [`blizzard:manual-claude-code-harness-telemetry`](https://github.com/paul-gross/blizzard-context/blob/master/verification/blizzard/manual.md).
 - **Accepted overrides.** A generic endpoint, or an exporter with no endpoint, set only in the user's own Claude
   settings is invisible to the runner, which captures that signal anyway. Where your endpoint wins but you set no
-  headers, the lease token goes to it as `X-Blizzard-Lease-Token`. A per-signal `OTEL_EXPORTER_OTLP_<SIGNAL>_HEADERS` or
+  headers, the lease token goes to it as `X-Winter-Lease-Token`. A per-signal `OTEL_EXPORTER_OTLP_<SIGNAL>_HEADERS` or
   `_PROTOCOL` in the user's own Claude settings beats the runner's process variables and replaces its lease-token
   header: the runner refuses that signal `403`, nothing captures it, and status still says `captured`. Your header
   value, an API key say, is then sent to the runner's receiver. Put that signal's exporter in the `--settings` document,
@@ -557,8 +558,8 @@ alongside `platform = true`, a Claude Code worker exports its metrics, logs and 
 - **`TRACEPARENT`.** With traces captured Claude Code's spans join the chunk's trace under the step's root. It passes
   its own `claude_code.tool.execution` span on as `TRACEPARENT` to a tool it runs, so a
   [worker program](#worker-programs) that reads `TRACEPARENT` nests under that tool's span. A `winter runner` command's
-  span still parents on the step's root, since the CLI reads only `BLIZZARD_TRACEPARENT`, which Claude Code passes
-  through unchanged.
+  span still parents on the step's root, since the CLI reads only `WR_TRACEPARENT` or its deprecated
+  `BLIZZARD_TRACEPARENT`, which Claude Code passes through unchanged.
 - **What leaves.** Claude Code's identity attributes (`user.email`, `user.account_uuid`, `user.id`, `organization.id`)
   pass through unchanged; turning this on is the choice to export them. Content logging you enable with `OTEL_LOG_*` is
   exported too, a risk like the one under worker programs.
@@ -571,9 +572,9 @@ A `winter hub`, `winter runner`, `winter-fleet` or `blizzard` command an operato
 endpoint the operator configures, with no daemon in between.
 
 - **When it is on.** Only when an OTLP endpoint is set, `OTEL_SDK_DISABLED` is not `true` and `OTEL_TRACES_EXPORTER` is
-  not `none`. A worker's own environment never takes this path: a process that carries `BLIZZARD_TRACEPARENT` or
-  `BLIZZARD_RUNNER_URL` records only the [worker span](#worker-spans), if any. `host` in either group, and a bare
-  `winter-fleet hub` or `winter-fleet runner`, are never traced.
+  not `none`. A worker's own environment never takes this path: a process that carries either spelling of
+  `WR_TRACEPARENT` or `WR_WORKER_URL` records only the [worker span](#worker-spans), if any. `host` in either group, and
+  a bare `winter-fleet hub` or `winter-fleet runner`, are never traced.
 - **What it records.** Each command is one root span with a trace of its own, always sampled, named for the command,
   such as `hub chunk list` or `runner status`, whichever alias ran it. It carries `blizzard.cli.command` and
   `process.exit.code`, and an error status for a non-zero exit. It never records an argument or option value, and no
@@ -586,7 +587,8 @@ endpoint the operator configures, with no daemon in between.
   [`packaging/otel-collector/collector.yaml`](../../packaging/otel-collector/collector.yaml) is one, and a local
   collector is the recommended receiver.
 - **The send.** It happens once, as the command ends, and takes at most 500 ms in total, whatever the outcome. A failed
-  send is silent and never changes the command's output or exit code; set `BLIZZARD_TRACE_DEBUG` to see it on stderr.
+  send is silent and never changes the command's output or exit code; set `WH_TRACE_DEBUG` / `WR_TRACE_DEBUG` to see it
+  on stderr.
 - **Linking to the hub.** The span's `traceparent` goes on the command's requests to the hub and to a local runner,
   never on a call to a third-party provider. The hub continues it only for an authenticated operator, under
   [Continuing an incoming trace](#platform-spans); under `auth.mode = none` the hub's span starts a new root.

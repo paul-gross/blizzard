@@ -238,7 +238,7 @@ pub(crate) fn run(i: &Input, c: &Port) -> Result<String, Failure> {
     let mut req = if verb == "get" {
         req
     } else {
-        req.header("X-Blizzard-Door", "cli")
+        req.header(fleet_cli_core::DOOR_HEADER, "cli")
     };
     if let Some(rev) = i.arg("if-match") {
         req = req.header("If-Match", rev);

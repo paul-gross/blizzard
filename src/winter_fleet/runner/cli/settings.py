@@ -147,7 +147,7 @@ def changes_settings(directory: str, runner_url: str | None, runner: str | None,
 @click.argument("file", type=click.Path(exists=True, dir_okay=False, path_type=Path))
 @click.option("--dry-run", is_flag=True, help="Show what would change and write nothing.")
 def apply_settings(file: Path, dry_run: bool, directory: str, runner_url: str | None, door: DaemonDoor) -> None:
-    """Apply a host settings document FILE, shaped like blizzard-host.toml, to the host whole."""
+    """Apply a host settings document FILE, shaped like winter-host.toml, to the host whole."""
     try:
         document = decode_host_text(file.read_text(), what=str(file))
         json.dumps(document, allow_nan=False)

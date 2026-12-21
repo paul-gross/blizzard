@@ -60,7 +60,7 @@ def test_commit_verb_posts_inherited_identity_and_declaration_body(monkeypatch: 
         (
             "http://127.0.0.1:8431/api/leases/lease_9/git-commits",
             {"repo": "blizzard", "branch": "feat/x", "commit": "abc123"},
-            {"X-Blizzard-Lease-Token": "the-lease-token"},
+            {"X-Winter-Lease-Token": "the-lease-token"},
         )
     ]
 

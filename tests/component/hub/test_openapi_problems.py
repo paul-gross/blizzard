@@ -397,7 +397,7 @@ def test_resource_and_host_runtime_refusals_match_registered_responses(tmp_path:
 
     host_path = "/api/hosts"
     observe(
-        hub.client.post(host_path, json={"name": "box"}, headers={"X-Blizzard-Tenant": "ten_missing"}),
+        hub.client.post(host_path, json={"name": "box"}, headers={"X-Winter-Tenant": "ten_missing"}),
         "post",
         host_path,
         404,
@@ -725,7 +725,7 @@ def test_tenant_dependency_refusals_match_openapi(tmp_path: Path) -> None:
     assert host.status_code == 201, host.text
     other = hub.add_tenant("other")
     fleet_path = "/api/fleet/host"
-    mismatch = hub.client.get(fleet_path, headers={**bearer(host.json()["token"]), "X-Blizzard-Tenant": other.tenant})
+    mismatch = hub.client.get(fleet_path, headers={**bearer(host.json()["token"]), "X-Winter-Tenant": other.tenant})
     required = hub.client.post(host_path, json={"name": "unnamed"})
     for response, method, path, status, model in (
         (mismatch, "get", fleet_path, 400, TenantCredentialMismatchProblem),
@@ -750,7 +750,7 @@ def test_claim_tenant_credential_mismatch_matches_openapi(tmp_path: Path) -> Non
     response = hub.client.post(
         path,
         json={"chunk_id": "ch_missing", "runner_id": "r1", "workspace_id": "w1", "environment_ids": []},
-        headers={"X-Blizzard-Tenant": "ten_missing"},
+        headers={"X-Winter-Tenant": "ten_missing"},
     )
     assert response.status_code == 400, response.text
     observation = RefusalObservation(

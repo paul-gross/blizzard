@@ -46,7 +46,7 @@ def test_postgres_url_round_trips_through_config(tmp_path: Path) -> None:
     pg = "postgresql+psycopg://blizzard:secret@localhost:5432/hub"
     root = tmp_path / "hub"
     root.mkdir()
-    (root / "blizzard-hub.toml").write_text(f'db_url = "{pg}"\nhost = "0.0.0.0"\nport = 9001\n')
+    (root / "winter-hub.toml").write_text(f'db_url = "{pg}"\nhost = "0.0.0.0"\nport = 9001\n')
     config = load_hub_config(root)
     assert config.db_url == pg
     assert config.host == "0.0.0.0"
@@ -67,7 +67,7 @@ _BLOCK = '\n[[work_source]]\nname = "blizzard"\nprovider = "github"\nrepo = "o/r
 
 
 def _legacy(tmp_path: Path, body: str, environ: dict[str, str] | None = None) -> LegacyKeys:
-    path = tmp_path / "blizzard-hub.toml"
+    path = tmp_path / "winter-hub.toml"
     path.write_text('db_url = "sqlite:///x"\n' + body)
     return read_legacy_keys(path, environ or {}, strict=STRICT)
 
@@ -84,7 +84,7 @@ def test_hub_config_load_ignores_work_source_blocks(tmp_path: Path) -> None:
     """The raw parse is the import's alone — even an invalid block never fails the load."""
     root = tmp_path / "hub"
     root.mkdir()
-    (root / "blizzard-hub.toml").write_text('db_url = "sqlite:///x"\n\n[[work_source]]\nname = "hub"\n')
+    (root / "winter-hub.toml").write_text('db_url = "sqlite:///x"\n\n[[work_source]]\nname = "hub"\n')
     assert not hasattr(load_hub_config(root, allow_external_db=True), "work_sources")
 
 
@@ -114,8 +114,8 @@ def test_legacy_keys_read_blocks_and_the_variables_present(tmp_path: Path) -> No
     assert legacy.variables == ("BZ_FORGE_URL", "BZ_WORK_SOURCE_TOKEN")
     assert legacy.present()
     assert legacy.locations() == (
-        'blizzard-hub.toml [[work_source]] "blizzard"',
-        'blizzard-hub.toml [[work_source]] "internal"',
+        'winter-hub.toml [[work_source]] "blizzard"',
+        'winter-hub.toml [[work_source]] "internal"',
         "environment BZ_FORGE_URL",
         "environment BZ_WORK_SOURCE_TOKEN",
     )
@@ -208,7 +208,7 @@ def test_sweep_intervals_are_immutable_snapshots(tmp_path: Path) -> None:
 
 
 def test_invalid_interval_identifies_the_sweep(tmp_path: Path) -> None:
-    (tmp_path / "blizzard-hub.toml").write_text("[sweeps.cadence]\ninterval_seconds = 0\n")
+    (tmp_path / "winter-hub.toml").write_text("[sweeps.cadence]\ninterval_seconds = 0\n")
     with pytest.raises(HubConfigError, match=r"sweeps\.cadence\.interval_seconds must be a positive integer"):
         load_hub_config(tmp_path)
 
@@ -275,20 +275,20 @@ def test_node_defaults_default_and_round_trip_through_to_toml_and_load(tmp_path:
 )
 @pytest.mark.parametrize("value", ["0", "-1", '"4"', "true"])
 def test_node_defaults_must_be_positive_integers(tmp_path: Path, key: str, value: str) -> None:
-    (tmp_path / "blizzard-hub.toml").write_text(f"[node_defaults]\n{key} = {value}\n")
+    (tmp_path / "winter-hub.toml").write_text(f"[node_defaults]\n{key} = {value}\n")
     with pytest.raises(HubConfigError, match=re.escape(f"node_defaults.{key}")):
         load_hub_config(tmp_path)
 
 
 @pytest.mark.parametrize("value", ["-1", '"1"', "true"])
 def test_node_defaults_ci_reruns_must_be_a_non_negative_integer(tmp_path: Path, value: str) -> None:
-    (tmp_path / "blizzard-hub.toml").write_text(f"[node_defaults]\nci_reruns = {value}\n")
+    (tmp_path / "winter-hub.toml").write_text(f"[node_defaults]\nci_reruns = {value}\n")
     with pytest.raises(HubConfigError, match=re.escape("node_defaults.ci_reruns")):
         load_hub_config(tmp_path)
 
 
 def test_node_default_durations_must_fit_timedelta(tmp_path: Path) -> None:
-    (tmp_path / "blizzard-hub.toml").write_text("[node_defaults]\npoll_timeout_seconds = 86400000000000\n")
+    (tmp_path / "winter-hub.toml").write_text("[node_defaults]\npoll_timeout_seconds = 86400000000000\n")
     with pytest.raises(HubConfigError, match=re.escape("node_defaults.poll_timeout_seconds")):
         load_hub_config(tmp_path)
 
@@ -307,7 +307,7 @@ def test_runner_usage_stale_after_seconds_defaults_to_900_and_round_trips_throug
 def test_annotation_interval_seconds_absent_from_toml_defaults_to_120(tmp_path: Path) -> None:
     root = tmp_path / "hub"
     root.mkdir()
-    (root / "blizzard-hub.toml").write_text('db_url = "sqlite:///x"\n')
+    (root / "winter-hub.toml").write_text('db_url = "sqlite:///x"\n')
     assert load_hub_config(root).annotation_interval_seconds == 120
 
 
@@ -322,7 +322,7 @@ def test_public_url_defaults_to_none_and_is_shown_commented_out(tmp_path: Path) 
 def test_public_url_round_trips_through_to_toml_and_load_without_a_trailing_slash(tmp_path: Path) -> None:
     root = tmp_path / "hub"
     root.mkdir()
-    (root / "blizzard-hub.toml").write_text('db_url = "sqlite:///x"\npublic_url = "https://blizzard.example.com/"\n')
+    (root / "winter-hub.toml").write_text('db_url = "sqlite:///x"\npublic_url = "https://blizzard.example.com/"\n')
     loaded = load_hub_config(root, allow_external_db=True)
     assert loaded.public_url == "https://blizzard.example.com"
 
@@ -334,7 +334,7 @@ def test_public_url_round_trips_through_to_toml_and_load_without_a_trailing_slas
 def test_a_public_url_that_is_not_an_absolute_http_url_fails_the_load(tmp_path: Path, value: str) -> None:
     root = tmp_path / "hub"
     root.mkdir()
-    (root / "blizzard-hub.toml").write_text(f'db_url = "sqlite:///x"\npublic_url = {value}\n')
+    (root / "winter-hub.toml").write_text(f'db_url = "sqlite:///x"\npublic_url = {value}\n')
     with pytest.raises(HubConfigError, match="public_url"):
         load_hub_config(root, allow_external_db=True)
 
@@ -345,7 +345,7 @@ def test_a_leftover_pm_source_block_fails_the_load_naming_the_new_key(tmp_path: 
     zero sources."""
     root = tmp_path / "hub"
     root.mkdir()
-    (root / "blizzard-hub.toml").write_text(
+    (root / "winter-hub.toml").write_text(
         'db_url = "sqlite:///x"\n\n[[pm_source]]\nname = "blizzard"\nprovider = "github"\nrepo = "o/r"\ntoken_env = "T"\n'
     )
     with pytest.raises(HubConfigError, match=r"\[\[work_source\]\]"):
@@ -357,7 +357,7 @@ def test_a_leftover_pm_source_block_fails_even_beside_a_valid_work_source(tmp_pa
     sources"."""
     root = tmp_path / "hub"
     root.mkdir()
-    (root / "blizzard-hub.toml").write_text(
+    (root / "winter-hub.toml").write_text(
         'db_url = "sqlite:///x"\n'
         '\n[[work_source]]\nname = "a"\nprovider = "github"\nrepo = "o/r"\ntoken_env = "T1"\n'
         '\n[[pm_source]]\nname = "b"\nprovider = "github"\nrepo = "o/r2"\ntoken_env = "T2"\n'
@@ -374,7 +374,7 @@ def test_a_leftover_pm_source_block_fails_even_beside_a_valid_work_source(tmp_pa
 def test_a_toml_still_setting_runner_auth_mode_loads_with_the_key_ignored(tmp_path: Path, value: str) -> None:
     root = tmp_path / "hub"
     root.mkdir()
-    (root / "blizzard-hub.toml").write_text(f'db_url = "sqlite:///x"\nrunner_auth_mode = "{value}"\n')
+    (root / "winter-hub.toml").write_text(f'db_url = "sqlite:///x"\nrunner_auth_mode = "{value}"\n')
 
     loaded = load_hub_config(root)
 
@@ -406,14 +406,14 @@ def test_route_token_mode_round_trips_through_to_toml_and_load(tmp_path: Path) -
 def test_route_token_mode_absent_from_toml_defaults_to_warn(tmp_path: Path) -> None:
     root = tmp_path / "hub"
     root.mkdir()
-    (root / "blizzard-hub.toml").write_text('db_url = "sqlite:///x"\n')
+    (root / "winter-hub.toml").write_text('db_url = "sqlite:///x"\n')
     assert load_hub_config(root).route_token_mode == "warn"
 
 
 def test_route_token_mode_unknown_value_raises(tmp_path: Path) -> None:
     root = tmp_path / "hub"
     root.mkdir()
-    (root / "blizzard-hub.toml").write_text('db_url = "sqlite:///x"\nroute_token_mode = "block"\n')
+    (root / "winter-hub.toml").write_text('db_url = "sqlite:///x"\nroute_token_mode = "block"\n')
     with pytest.raises(HubConfigError, match="route_token_mode"):
         load_hub_config(root)
 
@@ -442,14 +442,14 @@ def test_produces_mode_round_trips_through_to_toml_and_load(tmp_path: Path) -> N
 def test_produces_mode_absent_from_toml_defaults_to_warn(tmp_path: Path) -> None:
     root = tmp_path / "hub"
     root.mkdir()
-    (root / "blizzard-hub.toml").write_text('db_url = "sqlite:///x"\n')
+    (root / "winter-hub.toml").write_text('db_url = "sqlite:///x"\n')
     assert load_hub_config(root).produces_mode == "warn"
 
 
 def test_produces_mode_unknown_value_raises(tmp_path: Path) -> None:
     root = tmp_path / "hub"
     root.mkdir()
-    (root / "blizzard-hub.toml").write_text('db_url = "sqlite:///x"\nproduces_mode = "block"\n')
+    (root / "winter-hub.toml").write_text('db_url = "sqlite:///x"\nproduces_mode = "block"\n')
     with pytest.raises(HubConfigError, match="produces_mode"):
         load_hub_config(root)
 
@@ -480,14 +480,14 @@ def test_hub_trusted_proxies_round_trip_through_to_toml_and_load(tmp_path: Path)
     root = tmp_path / "hub"
     root.mkdir()
     edited = dataclasses.replace(HubConfig.scaffold(root), trusted_proxies=("10.0.0.4", "192.168.0.0/16"))
-    (root / "blizzard-hub.toml").write_text(edited.to_toml())
+    (root / "winter-hub.toml").write_text(edited.to_toml())
     assert load_hub_config(root).trusted_proxies == ("10.0.0.4", "192.168.0.0/16")
 
 
 def test_hub_trusted_proxies_rejects_a_malformed_entry(tmp_path: Path) -> None:
     root = tmp_path / "hub"
     root.mkdir()
-    (root / "blizzard-hub.toml").write_text('db_url = "sqlite:///x"\ntrusted_proxies = ["not-an-ip"]\n')
+    (root / "winter-hub.toml").write_text('db_url = "sqlite:///x"\ntrusted_proxies = ["not-an-ip"]\n')
     with pytest.raises(HubConfigError):
         load_hub_config(root)
 
@@ -526,7 +526,7 @@ def test_follow_latest_stays_a_top_level_key_in_the_emitted_toml(tmp_path: Path)
 def test_follow_latest_absent_from_toml_defaults_to_false(tmp_path: Path) -> None:
     root = tmp_path / "hub"
     root.mkdir()
-    (root / "blizzard-hub.toml").write_text('db_url = "sqlite:///x"\n')
+    (root / "winter-hub.toml").write_text('db_url = "sqlite:///x"\n')
     assert load_hub_config(root).follow_latest is False
 
 
@@ -536,7 +536,7 @@ def test_follow_latest_non_boolean_raises(tmp_path: Path, value: str) -> None:
     coercing it would silently arm a fleet-wide migration policy nobody chose."""
     root = tmp_path / "hub"
     root.mkdir()
-    (root / "blizzard-hub.toml").write_text(f'db_url = "sqlite:///x"\nfollow_latest = {value}\n')
+    (root / "winter-hub.toml").write_text(f'db_url = "sqlite:///x"\nfollow_latest = {value}\n')
     with pytest.raises(HubConfigError, match="follow_latest"):
         load_hub_config(root)
 
@@ -564,7 +564,7 @@ def test_close_forge_writes_enabled_round_trips_through_to_toml_and_load(tmp_pat
 def test_close_forge_writes_enabled_absent_from_toml_defaults_to_true(tmp_path: Path) -> None:
     root = tmp_path / "hub"
     root.mkdir()
-    (root / "blizzard-hub.toml").write_text('db_url = "sqlite:///x"\n')
+    (root / "winter-hub.toml").write_text('db_url = "sqlite:///x"\n')
     assert load_hub_config(root).close_forge_writes_enabled is True
 
 
@@ -572,7 +572,7 @@ def test_close_forge_writes_enabled_absent_from_toml_defaults_to_true(tmp_path: 
 def test_close_forge_writes_enabled_non_boolean_raises(tmp_path: Path, value: str) -> None:
     root = tmp_path / "hub"
     root.mkdir()
-    (root / "blizzard-hub.toml").write_text(f'db_url = "sqlite:///x"\nclose_forge_writes_enabled = {value}\n')
+    (root / "winter-hub.toml").write_text(f'db_url = "sqlite:///x"\nclose_forge_writes_enabled = {value}\n')
     with pytest.raises(HubConfigError, match="close_forge_writes_enabled"):
         load_hub_config(root)
 
@@ -584,7 +584,7 @@ def test_close_forge_writes_enabled_non_boolean_raises(tmp_path: Path, value: st
 def test_hub_db_url_env_overrides_toml_at_load(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     root = tmp_path / "hub"
     root.mkdir()
-    (root / "blizzard-hub.toml").write_text('db_url = "sqlite:///toml-value.db"\n')
+    (root / "winter-hub.toml").write_text('db_url = "sqlite:///toml-value.db"\n')
     override = "postgresql+psycopg://blizzard:secret@localhost:5432/hub"
     monkeypatch.setenv(HUB_ENV_DB_URL, override)
     assert load_hub_config(root).db_url == override
@@ -601,7 +601,7 @@ def test_hub_host_env_honored_at_load_time(tmp_path: Path, monkeypatch: pytest.M
     # time, not just `scaffold`.
     root = tmp_path / "hub"
     root.mkdir()
-    (root / "blizzard-hub.toml").write_text('db_url = "sqlite:///x"\nhost = "127.0.0.1"\n')
+    (root / "winter-hub.toml").write_text('db_url = "sqlite:///x"\nhost = "127.0.0.1"\n')
     monkeypatch.setenv(HUB_ENV_HOST, "0.0.0.0")
     assert load_hub_config(root).host == "0.0.0.0"
 
@@ -609,7 +609,7 @@ def test_hub_host_env_honored_at_load_time(tmp_path: Path, monkeypatch: pytest.M
 def test_hub_host_cli_flag_wins_over_env_at_load(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     root = tmp_path / "hub"
     root.mkdir()
-    (root / "blizzard-hub.toml").write_text('db_url = "sqlite:///x"\nhost = "127.0.0.1"\n')
+    (root / "winter-hub.toml").write_text('db_url = "sqlite:///x"\nhost = "127.0.0.1"\n')
     monkeypatch.setenv(HUB_ENV_HOST, "0.0.0.0")
     assert load_hub_config(root, host="10.0.0.5").host == "10.0.0.5"
 
@@ -617,7 +617,7 @@ def test_hub_host_cli_flag_wins_over_env_at_load(tmp_path: Path, monkeypatch: py
 def test_hub_port_env_honored_at_load_time(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     root = tmp_path / "hub"
     root.mkdir()
-    (root / "blizzard-hub.toml").write_text('db_url = "sqlite:///x"\nport = 8421\n')
+    (root / "winter-hub.toml").write_text('db_url = "sqlite:///x"\nport = 8421\n')
     monkeypatch.setenv(HUB_ENV_PORT, "9999")
     assert load_hub_config(root).port == 9999
 
@@ -625,7 +625,7 @@ def test_hub_port_env_honored_at_load_time(tmp_path: Path, monkeypatch: pytest.M
 def test_hub_port_cli_flag_wins_over_env_at_load(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     root = tmp_path / "hub"
     root.mkdir()
-    (root / "blizzard-hub.toml").write_text('db_url = "sqlite:///x"\nport = 8421\n')
+    (root / "winter-hub.toml").write_text('db_url = "sqlite:///x"\nport = 8421\n')
     monkeypatch.setenv(HUB_ENV_PORT, "9999")
     assert load_hub_config(root, port=1234).port == 1234
 
@@ -637,7 +637,7 @@ def test_hub_config_byte_identical_when_env_unset(tmp_path: Path, monkeypatch: p
     root = tmp_path / "hub"
     root.mkdir()
     pg = "postgresql+psycopg://blizzard:secret@localhost:5432/hub"
-    (root / "blizzard-hub.toml").write_text(f'db_url = "{pg}"\nhost = "0.0.0.0"\nport = 9001\n')
+    (root / "winter-hub.toml").write_text(f'db_url = "{pg}"\nhost = "0.0.0.0"\nport = 9001\n')
     config = load_hub_config(root)
     assert config.db_url == pg
     assert config.host == "0.0.0.0"
@@ -655,7 +655,7 @@ def test_hub_malformed_port_env_raises_from_scaffold(tmp_path: Path, monkeypatch
 def test_hub_malformed_port_env_raises_from_load(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     root = tmp_path / "hub"
     root.mkdir()
-    (root / "blizzard-hub.toml").write_text('db_url = "sqlite:///x"\n')
+    (root / "winter-hub.toml").write_text('db_url = "sqlite:///x"\n')
     monkeypatch.setenv(HUB_ENV_PORT, "not-a-port")
     with pytest.raises(HubConfigError, match=HUB_ENV_PORT):
         load_hub_config(root)
@@ -687,7 +687,7 @@ def test_db_url_outside_root_is_refused(tmp_path: Path) -> None:
     live_db = tmp_path / "live" / "hub.db"
     root = tmp_path / "copy"
     root.mkdir()
-    (root / "blizzard-hub.toml").write_text(f'db_url = "sqlite:///{live_db}"\n')
+    (root / "winter-hub.toml").write_text(f'db_url = "sqlite:///{live_db}"\n')
 
     with pytest.raises(HubConfigError, match=str(live_db)):
         load_hub_config(root)
@@ -697,7 +697,7 @@ def test_db_url_outside_root_proceeds_with_allow_external_db(tmp_path: Path) -> 
     live_db = tmp_path / "live" / "hub.db"
     root = tmp_path / "copy"
     root.mkdir()
-    (root / "blizzard-hub.toml").write_text(f'db_url = "sqlite:///{live_db}"\n')
+    (root / "winter-hub.toml").write_text(f'db_url = "sqlite:///{live_db}"\n')
 
     config = load_hub_config(root, allow_external_db=True)
     assert config.db_url == f"sqlite:///{live_db}"
@@ -709,7 +709,7 @@ def test_db_url_absolute_but_inside_root_needs_no_flag(tmp_path: Path) -> None:
     root = tmp_path / "hub"
     root.mkdir()
     in_dir_db = root / "hub.db"
-    (root / "blizzard-hub.toml").write_text(f'db_url = "sqlite:///{in_dir_db}"\n')
+    (root / "winter-hub.toml").write_text(f'db_url = "sqlite:///{in_dir_db}"\n')
 
     config = load_hub_config(root)
     assert config.db_url == f"sqlite:///{in_dir_db}"
@@ -719,7 +719,7 @@ def test_db_url_env_override_outside_root_is_also_guarded(tmp_path: Path, monkey
     # Acceptance: BZ_HUB_DB_URL overrides remain honored, but pass through the same guard.
     root = tmp_path / "hub"
     root.mkdir()
-    (root / "blizzard-hub.toml").write_text(f'db_url = "sqlite:///{root / "hub.db"}"\n')
+    (root / "winter-hub.toml").write_text(f'db_url = "sqlite:///{root / "hub.db"}"\n')
     outside_db = tmp_path / "elsewhere" / "hub.db"
     monkeypatch.setenv(HUB_ENV_DB_URL, f"sqlite:///{outside_db}")
 
@@ -735,7 +735,7 @@ def test_db_url_relative_sqlite_path_bypasses_the_guard(tmp_path: Path) -> None:
     # there is nothing for the --dir guard to compare it to.
     root = tmp_path / "hub"
     root.mkdir()
-    (root / "blizzard-hub.toml").write_text('db_url = "sqlite:///relative.db"\n')
+    (root / "winter-hub.toml").write_text('db_url = "sqlite:///relative.db"\n')
     assert load_hub_config(root).db_url == "sqlite:///relative.db"
 
 
@@ -744,7 +744,7 @@ def test_postgres_db_url_bypasses_the_guard(tmp_path: Path) -> None:
     root = tmp_path / "hub"
     root.mkdir()
     pg = "postgresql+psycopg://blizzard:secret@elsewhere:5432/hub"
-    (root / "blizzard-hub.toml").write_text(f'db_url = "{pg}"\n')
+    (root / "winter-hub.toml").write_text(f'db_url = "{pg}"\n')
     assert load_hub_config(root).db_url == pg
 
 
@@ -761,7 +761,7 @@ def test_fresh_scaffold_omits_db_url_from_to_toml(tmp_path: Path) -> None:
 def test_load_falls_back_to_default_db_url_when_key_is_absent(tmp_path: Path) -> None:
     root = tmp_path / "hub"
     root.mkdir()
-    (root / "blizzard-hub.toml").write_text('host = "0.0.0.0"\n')
+    (root / "winter-hub.toml").write_text('host = "0.0.0.0"\n')
     assert load_hub_config(root).db_url == HubConfig.default_db_url(root)
 
 
@@ -808,7 +808,7 @@ def test_hub_transcript_caps_parse_and_round_trip_through_to_toml(tmp_path: Path
         db_url=HubConfig.default_db_url(root),
         transcripts=TranscriptCapsConfig(runner_daily_rate_max_bytes=214748364800),
     )
-    (root / "blizzard-hub.toml").write_text(edited.to_toml())
+    (root / "winter-hub.toml").write_text(edited.to_toml())
 
     reloaded = load_hub_config(root)
 
@@ -838,7 +838,7 @@ def test_a_hub_ingest_cap_refuses_a_non_positive_or_non_integer_value(tmp_path: 
 
     root = tmp_path / "hub"
     root.mkdir()
-    (root / "blizzard-hub.toml").write_text(f"[transcripts]\n{key} = {value}\n")
+    (root / "winter-hub.toml").write_text(f"[transcripts]\n{key} = {value}\n")
 
     with pytest.raises(ConfigError, match=key):
         load_hub_config(root)
@@ -867,7 +867,7 @@ def test_the_configured_hub_caps_reach_the_wired_ingest_service(tmp_path: Path) 
 def test_tracing_defaults_apply_when_the_table_is_absent(tmp_path: Path) -> None:
     root = tmp_path / "hub"
     root.mkdir()
-    (root / "blizzard-hub.toml").write_text(f'db_url = "{HubConfig.default_db_url(root)}"\n')
+    (root / "winter-hub.toml").write_text(f'db_url = "{HubConfig.default_db_url(root)}"\n')
     assert load_hub_config(root).tracing == TracingConfig(
         sweep_seconds=60, settle_seconds=300, batch_limit=200, max_lag_seconds=86400, replay_max_window=604800
     )
@@ -880,7 +880,7 @@ def test_tracing_scaffold_renders_every_knob_commented_at_its_default(tmp_path: 
     assert "[tracing]\n" in text
     for key, value in dataclasses.asdict(TracingConfig()).items():
         assert f"# {key} = {toml_literal(value)}\n" in text
-    (root / "blizzard-hub.toml").write_text(text)
+    (root / "winter-hub.toml").write_text(text)
     assert load_hub_config(root).tracing == TracingConfig()
 
 
@@ -897,7 +897,7 @@ def test_tracing_overrides_round_trip_through_to_toml_and_load(tmp_path: Path) -
         platform_sample_ratio=0.25,
     )
     config = dataclasses.replace(HubConfig.scaffold(root), tracing=tracing)
-    (root / "blizzard-hub.toml").write_text(config.to_toml())
+    (root / "winter-hub.toml").write_text(config.to_toml())
     assert load_hub_config(root).tracing == tracing
 
 
@@ -914,8 +914,8 @@ def test_a_runner_only_tracing_key_fails_the_hub_load_naming_the_host_file(tmp_p
     root = tmp_path / "hub"
     root.mkdir()
     header = "" if block.startswith("[") else "[tracing]\n"
-    (root / "blizzard-hub.toml").write_text(f'db_url = "{HubConfig.default_db_url(root)}"\n\n{header}{block}')
-    with pytest.raises(HubConfigError, match=re.escape("blizzard-host.toml")):
+    (root / "winter-hub.toml").write_text(f'db_url = "{HubConfig.default_db_url(root)}"\n\n{header}{block}')
+    with pytest.raises(HubConfigError, match=re.escape("winter-host.toml")):
         load_hub_config(root)
 
 
@@ -924,14 +924,14 @@ def test_a_runner_only_tracing_key_refusal_names_its_registry_home(tmp_path: Pat
     root = tmp_path / "hub"
     root.mkdir()
     value = "{}" if key == "worker_program_services" else "true"
-    (root / "blizzard-hub.toml").write_text(
+    (root / "winter-hub.toml").write_text(
         f'db_url = "{HubConfig.default_db_url(root)}"\n\n[tracing]\n{key} = {value}\n'
     )
     declared = HUB_REGISTRY.key(f"tracing.{key}")
     assert declared is not None
     assert declared.deprecated
-    assert declared.replaced_by == f"tracing.{key} in blizzard-host.toml"
-    with pytest.raises(HubConfigError, match=re.escape(f"tracing.{key} in blizzard-host.toml")):
+    assert declared.replaced_by == f"tracing.{key} in winter-host.toml"
+    with pytest.raises(HubConfigError, match=re.escape(f"tracing.{key} in winter-host.toml")):
         load_hub_config(root)
 
 
@@ -946,7 +946,7 @@ def test_the_hub_scaffold_renders_no_runner_only_tracing_key(tmp_path: Path) -> 
 def test_tracing_parses_from_a_hand_written_table(tmp_path: Path) -> None:
     root = tmp_path / "hub"
     root.mkdir()
-    (root / "blizzard-hub.toml").write_text(
+    (root / "winter-hub.toml").write_text(
         f'db_url = "{HubConfig.default_db_url(root)}"\n\n[tracing]\nsettle_seconds = 0\nbatch_limit = 50\n'
     )
     tracing = load_hub_config(root).tracing
@@ -959,7 +959,7 @@ def test_tracing_parses_from_a_hand_written_table(tmp_path: Path) -> None:
 def test_platform_tracing_parses_from_a_hand_written_table(tmp_path: Path) -> None:
     root = tmp_path / "hub"
     root.mkdir()
-    (root / "blizzard-hub.toml").write_text(
+    (root / "winter-hub.toml").write_text(
         f'db_url = "{HubConfig.default_db_url(root)}"\n\n[tracing]\nplatform = true\nplatform_sample_ratio = 0\n'
     )
     tracing = load_hub_config(root).tracing
@@ -987,7 +987,7 @@ def test_platform_tracing_parses_from_a_hand_written_table(tmp_path: Path) -> No
 def test_tracing_rejects_an_invalid_knob(tmp_path: Path, key: str, value: str) -> None:
     root = tmp_path / "hub"
     root.mkdir()
-    (root / "blizzard-hub.toml").write_text(
+    (root / "winter-hub.toml").write_text(
         f'db_url = "{HubConfig.default_db_url(root)}"\n\n[tracing]\n{key} = {value}\n'
     )
     with pytest.raises(HubConfigError, match=f"tracing.{key}"):
@@ -1014,7 +1014,7 @@ def test_tracing_integer_knobs_enforce_their_individual_minima(key: str, minimum
 def _hub_egress_root(tmp_path: Path, table: str = "") -> Path:
     root = tmp_path / "hub"
     root.mkdir()
-    (root / "blizzard-hub.toml").write_text(f'db_url = "{HubConfig.default_db_url(root)}"\n{table}')
+    (root / "winter-hub.toml").write_text(f'db_url = "{HubConfig.default_db_url(root)}"\n{table}')
     return root
 
 
@@ -1049,8 +1049,8 @@ def test_egress_scaffold_leaves_the_switch_off_and_every_other_knob_commented_at
     assert '# datasets = ["steps", "invocations", "events"]\n' in text
     assert '# extractor_versions = "current"\n' in text
     assert '# file_paths = "relative"\n' in text
-    assert '# path_key_env = "BZ_EGRESS_PATH_KEY"\n' in text
-    (root / "blizzard-hub.toml").write_text(text)
+    assert '# path_key_env = "WH_EGRESS_PATH_KEY"\n' in text
+    (root / "winter-hub.toml").write_text(text)
     assert load_hub_config(root).egress == EgressConfig()
 
 
@@ -1070,7 +1070,7 @@ def test_egress_overrides_round_trip_through_to_toml_and_load(tmp_path: Path) ->
         extractor_versions="all",
     )
     config = dataclasses.replace(HubConfig.scaffold(root), egress=egress)
-    (root / "blizzard-hub.toml").write_text(config.to_toml())
+    (root / "winter-hub.toml").write_text(config.to_toml())
     assert load_hub_config(root).egress == egress
 
 
@@ -1093,13 +1093,13 @@ def test_egress_file_paths_and_key_variable_parse_and_round_trip(tmp_path: Path,
     root = _hub_egress_root(tmp_path, f'\n[egress]\nfile_paths = "{mode}"\npath_key_env = "MY_KEY"\n')
     egress = load_hub_config(root).egress
     assert (egress.file_paths, egress.path_key_env) == (mode, "MY_KEY")
-    (root / "blizzard-hub.toml").write_text(dataclasses.replace(HubConfig.scaffold(root), egress=egress).to_toml())
+    (root / "winter-hub.toml").write_text(dataclasses.replace(HubConfig.scaffold(root), egress=egress).to_toml())
     assert load_hub_config(root).egress == egress
 
 
 def test_egress_file_paths_default_to_relative_with_the_conventional_key_variable() -> None:
     egress = EgressConfig()
-    assert (egress.file_paths, egress.path_key_env) == ("relative", "BZ_EGRESS_PATH_KEY")
+    assert (egress.file_paths, egress.path_key_env) == ("relative", "WH_EGRESS_PATH_KEY")
 
 
 @pytest.mark.parametrize(
@@ -1201,7 +1201,7 @@ auth_path = "/a/auth.json"
 def test_hub_pass_durations_must_be_positive_integers(tmp_path: Path, key: str, value: str) -> None:
     from winter_fleet.hub.config import ConfigError
 
-    (tmp_path / "blizzard-hub.toml").write_text(f"{key} = {value}\n")
+    (tmp_path / "winter-hub.toml").write_text(f"{key} = {value}\n")
     with pytest.raises(ConfigError, match=key):
         load_hub_config(tmp_path)
 
@@ -1210,7 +1210,7 @@ def test_hub_pass_durations_must_be_positive_integers(tmp_path: Path, key: str, 
 def test_runner_thresholds_must_fit_timedelta(tmp_path: Path, key: str) -> None:
     from winter_fleet.hub.config import ConfigError
 
-    config = tmp_path / "blizzard-hub.toml"
+    config = tmp_path / "winter-hub.toml"
     config.write_text(f"{key} = 86399999999999\n")
     assert getattr(load_hub_config(tmp_path), key) == 86399999999999
     config.write_text(f"{key} = 86400000000000\n")

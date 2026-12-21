@@ -160,7 +160,7 @@ def test_a_stepped_sweep_runs_no_pass_at_boot_or_after_its_interval(tmp_path: Pa
 def test_a_mode_outside_timed_and_stepped_refuses_the_hubs_boot(tmp_path: Path) -> None:
     root = tmp_path / "runtime"
     (root / "data").mkdir(parents=True)
-    (root / "blizzard-hub.toml").write_text('[sweeps.close_drain]\nmode = "bogus"\n')
+    (root / "winter-hub.toml").write_text('[sweeps.close_drain]\nmode = "bogus"\n')
 
     with pytest.raises(ConfigError, match=r"sweeps\.close_drain\.mode"):
         load_hub_config(root)

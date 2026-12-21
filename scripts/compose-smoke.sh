@@ -44,10 +44,10 @@ cleanup() {
 trap cleanup EXIT
 
 cat > "$ENV_FILE" <<EOF
-BLIZZARD_SITE_ADDRESS=:80
-BLIZZARD_HTTP_PORT=$HTTP_PORT
-BLIZZARD_HTTPS_PORT=18443
-BLIZZARD_HUB_IMAGE=$IMAGE_TAG
+WH_SITE_ADDRESS=:80
+WH_HTTP_PORT=$HTTP_PORT
+WH_HTTPS_PORT=18443
+WH_IMAGE=$IMAGE_TAG
 POSTGRES_USER=$POSTGRES_USER
 POSTGRES_PASSWORD=$POSTGRES_PASSWORD
 POSTGRES_DB=$POSTGRES_DB
@@ -72,7 +72,15 @@ assert_ready_through_the_proxy() {
   fail "GET /api/ready through the proxy never reported ready=true"
 }
 
-log "Bringing the stack up (localhost http-only evaluation profile)"
+log "Asserting preflight refuses a conflicting pair before any container starts"
+if BLIZZARD_HUB_IMAGE="$IMAGE_TAG-other" "$COMPOSE_DIR/preflight.sh" --env-file "$ENV_FILE" 2>/dev/null; then
+  fail "preflight accepted WH_IMAGE and BLIZZARD_HUB_IMAGE set to different values"
+fi
+[ -z "$(compose ps -aq)" ] || fail "a container exists before the stack was ever brought up"
+echo "OK: preflight refuses the conflict and nothing started"
+
+log "Preflight, then bringing the stack up (localhost http-only evaluation profile)"
+"$COMPOSE_DIR/preflight.sh" --env-file "$ENV_FILE"
 compose up -d --wait
 
 log "Asserting the board is served through the proxy and ready"
@@ -80,10 +88,10 @@ READY="$(assert_ready_through_the_proxy)"
 echo "OK: $READY"
 
 log "Asserting the hub's resolved store is the postgres one"
-DB_URL="$(compose exec -T hub printenv BZ_HUB_DB_URL)"
+DB_URL="$(compose exec -T hub printenv WH_DB_URL)"
 case "$DB_URL" in
-  postgresql*postgres:5432/"$POSTGRES_DB") echo "OK: BZ_HUB_DB_URL=$DB_URL" ;;
-  *) fail "hub is not resolving the postgres BZ_HUB_DB_URL, got: $DB_URL" ;;
+  postgresql*postgres:5432/"$POSTGRES_DB") echo "OK: WH_DB_URL=$DB_URL" ;;
+  *) fail "hub is not resolving the postgres WH_DB_URL, got: $DB_URL" ;;
 esac
 
 log "Writing a durable artifact directly into the postgres volume"
@@ -93,6 +101,7 @@ compose exec -T postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
 
 log "docker compose down (no -v) then up — the durability promise"
 compose down
+"$COMPOSE_DIR/preflight.sh" --env-file "$ENV_FILE"
 compose up -d --wait
 
 READY_AFTER="$(assert_ready_through_the_proxy)"

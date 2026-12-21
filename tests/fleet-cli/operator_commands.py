@@ -163,7 +163,7 @@ def check(home: Path, port: int) -> None:
         assert result[0] == code and result[3] == expected, (args, result, expected)
         return result[1], result[2]
 
-    (home / "blizzard-host.toml").write_text(CONFIG)
+    (home / "winter-host.toml").write_text(CONFIG)
     (home / "data").mkdir()
     (home / "data/host.db").touch()
     take = API + "/chunks/c1/takeovers"
@@ -290,9 +290,9 @@ def check(home: Path, port: int) -> None:
         ["prompt", "clear", "--runner", "r1"],
         [SPACES, ("DELETE", HOST + "/workspaces/w2/prompt", {"prompt": "", "source": "none"})],
     )
-    (home / "blizzard-host.toml").write_text(CONFIG.replace('project = "p1"', 'project = " "'))
+    (home / "winter-host.toml").write_text(CONFIG.replace('project = "p1"', 'project = " "'))
     run(["prompt", "clear"], [], code=1, compare=False)
-    (home / "blizzard-host.toml").write_text(CONFIG)
+    (home / "winter-host.toml").write_text(CONFIG)
     run(
         ["prompt", "clear"],
         [
@@ -568,7 +568,7 @@ def check(home: Path, port: int) -> None:
         ("https://secret\\@hub.invalid", "[redacted]"),
         ("not a URL/secret", "[redacted]"),
     ):
-        (home / "blizzard-host.toml").write_text(CONFIG.replace('"http://hub.invalid"', json.dumps(configured)))
+        (home / "winter-host.toml").write_text(CONFIG.replace('"http://hub.invalid"', json.dumps(configured)))
         for command, steps, needs_token in ((add, addition, True), (retire, retirement, False)):
             out, err = run(command, steps, local=True, token=needs_token, compare=False)
             assert "secret" not in out + err

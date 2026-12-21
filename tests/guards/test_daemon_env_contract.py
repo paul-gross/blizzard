@@ -4,14 +4,11 @@ refusals a daemon raises."""
 from __future__ import annotations
 
 from tests.support.suite_plugin import DAEMON_ENV
-from winter_fleet.cli.config_inputs import STRICT_CONFIG_ENVIRONMENT_VARIABLE
 from winter_fleet.foundation import crash
 from winter_fleet.foundation.clock import ENV_CLOCK, ENV_CLOCK_FENCE
-from winter_fleet.foundation.runner_token_names import HUB_TOKEN_VARIABLE_PREFIX
-from winter_fleet.hub.cli.context import ENV_HUB_TENANT
+from winter_fleet.foundation.setting_names import HUB_SETTINGS, HUB_TENANT, HUB_TOKEN_PREFIX, HUB_URL, RUNNER_SETTINGS
 from winter_fleet.hub.domain.config.legacy_keys import LEGACY_FORGE_VARIABLES
 from winter_fleet.hub.store import tenant_guard
-from winter_fleet.runner.config import ENV_HUB_URL
 from winter_fleet.runner.store import runner_guard
 
 
@@ -20,8 +17,15 @@ def test_guard_variables_equal_each_guard_modules_variable() -> None:
     assert DAEMON_ENV["set"][runner_guard.GUARD_ENVIRONMENT_VARIABLE] == "1"
 
 
-def test_strict_reads_equal_the_strict_config_variable() -> None:
-    assert DAEMON_ENV["set"][STRICT_CONFIG_ENVIRONMENT_VARIABLE] == "1"
+def test_strict_reads_equal_each_roles_strict_config_variable() -> None:
+    for role in (HUB_SETTINGS, RUNNER_SETTINGS):
+        assert DAEMON_ENV["set"][role.strict_config.name] == "1"
+        assert role.strict_config.legacy in DAEMON_ENV["unset"]
+
+
+def test_legacy_maps_each_set_setting_to_its_deprecated_name() -> None:
+    pairs = {pair.name: pair.legacy for role in (HUB_SETTINGS, RUNNER_SETTINGS) for pair in role.pairs}
+    assert DAEMON_ENV["legacy"] == {name: pairs[name] for name in DAEMON_ENV["set"] if name in pairs}
 
 
 def test_unset_holds_every_legacy_forge_variable() -> None:
@@ -36,8 +40,9 @@ def test_refusals_name_the_two_statement_guard_exceptions() -> None:
 
 
 def test_hub_coordinates_are_unset_and_the_token_prefix_is_stripped() -> None:
-    assert {ENV_HUB_URL, ENV_HUB_TENANT} <= set(DAEMON_ENV["unset"])
-    assert HUB_TOKEN_VARIABLE_PREFIX.rstrip("_") in DAEMON_ENV["unsetPrefixes"]
+    names = {pair.name for pair in (HUB_URL, HUB_TENANT)} | {pair.legacy for pair in (HUB_URL, HUB_TENANT)}
+    assert names <= set(DAEMON_ENV["unset"])
+    assert {HUB_TOKEN_PREFIX.name.rstrip("_"), HUB_TOKEN_PREFIX.legacy.rstrip("_")} <= set(DAEMON_ENV["unsetPrefixes"])
 
 
 def test_the_crash_point_is_unset_so_no_ambient_arming_reaches_a_daemon() -> None:

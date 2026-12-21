@@ -123,7 +123,7 @@ def test_a_worker_read_chains_runner_and_hub_spans_under_the_step_root(tmp_path:
             read = worker.get(
                 "/api/leases/lease_1/history",
                 headers={
-                    "X-Blizzard-Lease-Token": _LEASE_TOKEN,
+                    "X-Winter-Lease-Token": _LEASE_TOKEN,
                     "traceparent": f"00-{root.trace_id:032x}-{root.span_id:016x}-01",
                 },
             )

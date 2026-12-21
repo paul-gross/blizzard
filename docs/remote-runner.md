@@ -22,7 +22,7 @@ in the colocated install; distance changes none of that. The machine also needs
 
 ## Point it at the hub
 
-Only the config differs from the colocated case — in the runtime dir's `blizzard-host.toml`, a host key and a runner key
+Only the config differs from the colocated case — in the runtime dir's `winter-host.toml`, a host key and a runner key
 do the pointing:
 
 - `hub_url = "https://hub.example.net"` — the hub's front door, not localhost. Give the runner the hub's TLS front door,
@@ -37,11 +37,11 @@ A third key, the `[[runner]]`'s `projects`, names the projects the runner serves
 `agents = 1`, the one count every binding shares. The key is required, and a runner without it is halted;
 `projects = []` serves none ([deployment/projects.md](./deployment/projects.md#runners-serve-projects)).
 
-The file's `hub_url` is authoritative: `BZ_HUB_URL` seeds it only at `winter-fleet runner init` time, as `--hub <url>`
-does over it, and a running daemon reads the file alone — re-pointing a runner means editing the file and restarting,
-not exporting a variable. The same `BZ_HUB_URL` variable does live-target the operator's `winter hub …` client — two
-consumers, two behaviors; the client obeying the variable does not mean the daemon does. Init refuses a `--hub` that
-differs from the hub an existing host file names.
+The file's `hub_url` is authoritative: `WH_URL` seeds it only at `winter-fleet runner init` time, as `--hub <url>` does
+over it, and a running daemon reads the file alone — re-pointing a runner means editing the file and restarting, not
+exporting a variable. The same `WH_URL` variable does live-target the operator's `winter hub …` client — two consumers,
+two behaviors; the client obeying the variable does not mean the daemon does. Init refuses a `--hub` that differs from
+the hub an existing host file names.
 
 Change `name` through [runner settings](./deployment/runner-settings.md); the next registration shows the new label. Its
 id, token, pause state, and history stay as they were. The host stores the runner's token under its id, so no token
@@ -60,13 +60,13 @@ winter-fleet runner init /var/lib/blizzard/runner --hub https://hub.example.net
 ```
 
 `init` binds the runner to a workspace named `workspace-local` and declares none. Declare it as a `[[workspace]]` with
-`id = "workspace-local"` in `/var/lib/blizzard/runner/blizzard-host.toml` before the host's first start, or create it on
+`id = "workspace-local"` in `/var/lib/blizzard/runner/winter-host.toml` before the host's first start, or create it on
 the running host with `winter runner workspace create workspace-local …`; a runner whose workspace the host does not
 serve runs and claims nothing.
 
-init uses the host token it finds — `BZ_HOST_TOKEN` in the environment, the host file's `host_token`, then the runtime
+init uses the host token it finds — `WR_HOST_TOKEN` in the environment, the host file's `host_token`, then the runtime
 dir's `.env` — and adds a host otherwise, named after the first `[[runner]]`, writing its token to `.env` as
-`BZ_HOST_TOKEN`. Every runner it adds is added under the host. When the hub's data was reset and it no longer knows the
+`WR_HOST_TOKEN`. Every runner it adds is added under the host. When the hub's data was reset and it no longer knows the
 host's token, `--allow-readd` adds the host and every runner again;
 [runner-auth.md](./deployment/runner-auth.md#adding-a-runner) owns the full order.
 
@@ -77,7 +77,7 @@ name the host's with `--tenant <tenant_id>`, by id; init stops and lists them ot
 On a hub with `auth.mode = "oauth"`, the host add runs under your `winter hub login --hub-url …` session on the runner
 machine, signed in as the account that runs `init`, which needs
 [the Hub client](./install.md#running-the-hub-client-from-anywhere) there. Where you would rather not sign in there, add
-the host from any operator machine instead and put the `BZ_HOST_TOKEN=…` line it prints in the runtime dir's `.env`
+the host from any operator machine instead and put the `WR_HOST_TOKEN=…` line it prints in the runtime dir's `.env`
 before running init:
 
 ```bash
@@ -95,9 +95,8 @@ Add it as `runner-local`, the name a fresh `init` scaffolds, and rename it after
 
 `--tenant` is needed only when you belong to several tenants.
 
-Operator verbs take the hub by URL — `--hub-url` on each call, or `BZ_HUB_URL` in the shell. A tenant-scoped verb takes
-its tenant by `--tenant` or `BZ_HUB_TENANT`. On a hub with `auth.mode = "oauth"`, `winter hub login --hub-url …` comes
-first.
+Operator verbs take the hub by URL — `--hub-url` on each call, or `WH_URL` in the shell. A tenant-scoped verb takes its
+tenant by `--tenant` or `WH_TENANT`. On a hub with `auth.mode = "oauth"`, `winter hub login --hub-url …` comes first.
 
 `add` prints the runner's id and, once, its token on a line of its own — the runner's whole credential, which the host
 keeps sealed in its store and never in a file. A fresh directory has no runner with an id for
@@ -108,7 +107,7 @@ then pipe the token on stdin to `token set`:
 
 ```bash
 sudo -u blizzard winter-fleet runner init /var/lib/blizzard/runner --hub http://127.0.0.1:9
-# in /var/lib/blizzard/runner/blizzard-host.toml: hub_url = "https://hub.example.net", and id = "rn_…" on the [[runner]]
+# in /var/lib/blizzard/runner/winter-host.toml: hub_url = "https://hub.example.net", and id = "rn_…" on the [[runner]]
 sudo -u blizzard winter-fleet runner token set --runner runner-local /var/lib/blizzard/runner   # the token, then Ctrl-D
 ```
 
@@ -118,15 +117,14 @@ with `winter runner token set` ([runner-auth.md](./deployment/runner-auth.md#the
 
 Give the runner its own session-signing secret too, so board sessions survive a restart: generate one with
 `openssl rand -base64 48` and put it in the environment variable the `session_secret_env` key names (default
-`BZ_RUNNER_SESSION_SECRET`) — the unit's `EnvironmentFile` is the natural place, since the daemon reads the runtime
-dir's `.env` only for the host's token. It must be base64 decoding to at least 32 bytes — a shorter one fails config
-load with an error naming the variable. Unset, the runner signs with a fresh random secret each start and logs that
-sessions will not survive a restart. Never share one secret between runners: a cookie minted by one would verify on the
-other.
+`WR_SESSION_SECRET`) — the unit's `EnvironmentFile` is the natural place, since the daemon reads the runtime dir's
+`.env` only for the host's token. It must be base64 decoding to at least 32 bytes — a shorter one fails config load with
+an error naming the variable. Unset, the runner signs with a fresh random secret each start and logs that sessions will
+not survive a restart. Never share one secret between runners: a cookie minted by one would verify on the other.
 
 Then start the runner with `systemctl enable --now blizzard-runner`, or `systemctl restart blizzard-runner` if the unit
 already runs: the daemon reads its session secret only at start. Back up `data/secret-keys/` in the runtime dir with the
-store, or supply the host's key as `BZ_HOST_SECRET_KEY` from your own secret management: the stored tokens are sealed
+store, or supply the host's key as `WR_HOST_SECRET_KEY` from your own secret management: the stored tokens are sealed
 under it ([runner-auth.md](./deployment/runner-auth.md#the-hosts-key)).
 
 A registered host takes more runners with no sign-in: `winter-fleet runner add <name> --project <p> --dir <runtime dir>`

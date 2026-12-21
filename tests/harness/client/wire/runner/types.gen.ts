@@ -2306,7 +2306,7 @@ export type HealthResponse = {
 /**
  * HeartbeatRequest
  *
- * A worker's heartbeat: the lease it inherited at spawn (``BLIZZARD_LEASE_ID``).
+ * A worker's heartbeat: the lease it inherited at spawn (``WR_LEASE_ID``).
  */
 export type HeartbeatRequest = {
     /**
@@ -4932,7 +4932,7 @@ export type TakeoverEndResponse = {
  * TakeoverOpenResponse
  *
  * ``POST /chunks/{id}/takeovers`` — ``command`` is exec'd verbatim in ``workdir``.
- * ``env`` is the bounded takeover env — the lease's ``BLIZZARD_*`` identity
+ * ``env`` is the bounded takeover env — the lease's identity
  * (including the re-minted lease token) plus ``PATH``/``HOME``, never the daemon's full
  * child env. It rides only this body; the ``command`` string stays printable-safe.
  */

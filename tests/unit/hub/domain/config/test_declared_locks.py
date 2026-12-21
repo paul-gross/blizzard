@@ -202,7 +202,7 @@ def _import() -> LegacyImport:
         forges=((forge, change),),
         work_sources=((source, change),),
         repositories=((repository, change),),
-        fact=ConfigImportFact(_AT, "op", ImportRead("/hub/blizzard-hub.toml", ("demo",), ())),
+        fact=ConfigImportFact(_AT, "op", ImportRead("/hub/winter-hub.toml", ("demo",), ())),
         links=((source_link, change), (repository_link, change)),
     )
 
@@ -341,7 +341,7 @@ def test_an_apply_declares_its_plan_s_keys_once_and_a_dry_run_rolls_its_unit_bac
 def test_an_import_declares_its_keys_once_and_one_recorded_first_rolls_its_unit_back(recorded: bool) -> None:
     units, writer = _Units(), _Writer(recorded=recorded)
     legacy = LegacyKeys(
-        config_path=Path("/hub/blizzard-hub.toml"),
+        config_path=Path("/hub/winter-hub.toml"),
         sources=(WorkSourceConfig(name="demo", provider="github", repo="acme/demo", token_env="BZ_TOKEN"),),
         variables=(),
     )

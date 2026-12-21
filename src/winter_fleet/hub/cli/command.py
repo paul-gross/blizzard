@@ -14,6 +14,7 @@ from winter_fleet.cli import command_root
 from winter_fleet.cli.json_output import json_option
 from winter_fleet.cli.operator_trace import OperatorTrace
 from winter_fleet.foundation.registry.scopes import ScopeValues, supply
+from winter_fleet.foundation.setting_names import HUB_TENANT
 from winter_fleet.hub.cli.collaborators import HubCliCollaborators
 from winter_fleet.hub.cli.context import DEFAULT_HUB_URL, ENV_HUB_TENANT, ENV_HUB_URL, CliContext
 
@@ -62,7 +63,7 @@ class HubCommand(click.Command):
         return click.Option(
             ["--tenant", "tenant"],
             default=None,
-            envvar=ENV_HUB_TENANT,
+            envvar=HUB_TENANT.envvars,
             metavar="TENANT_ID",
             help=f"The tenant to act in, by id (default ${ENV_HUB_TENANT}); needed only when you belong to several.",
         )

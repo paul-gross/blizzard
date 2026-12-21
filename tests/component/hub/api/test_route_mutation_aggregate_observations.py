@@ -127,7 +127,7 @@ nodes:
         observe(incompatible_holder(tmp_path, suffix), 409, RouteClaimIncompatibleProblem)
     tenant = hub.add_tenant("other-tenant")
     observe(
-        client.post(url, json=body, headers={**bearer(holder), "X-Blizzard-Tenant": tenant.tenant}),
+        client.post(url, json=body, headers={**bearer(holder), "X-Winter-Tenant": tenant.tenant}),
         400,
         TenantCredentialMismatchProblem,
     )
@@ -192,7 +192,7 @@ def test_fenced_release_problem_variants_are_aggregated(tmp_path: Path, suffix: 
         (bearer("invalid"), 401, AuthenticationUnresolvedProblem),
         (bearer(revoked), 401, AuthenticationRevokedProblem),
         (bearer(retired), 403, RunnerRetiredProblem),
-        ({**bearer(holder), "X-Blizzard-Tenant": tenant.tenant}, 400, TenantCredentialMismatchProblem),
+        ({**bearer(holder), "X-Winter-Tenant": tenant.tenant}, 400, TenantCredentialMismatchProblem),
     ):
         observe_refusal(observations, client.post(url, json=body, headers=headers), "post", path, status, model)
     with store_free(hub.app):

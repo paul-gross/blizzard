@@ -148,7 +148,7 @@ def test_config_dir_expands_tilde(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
 
 def test_relative_config_dir_names_key_and_toml(tmp_path: Path) -> None:
     runtime = _runtime(tmp_path, "rel/dir")
-    with pytest.raises(ConfigError, match=r"\[harness\] config_dir.*rel/dir.*blizzard-host\.toml"):
+    with pytest.raises(ConfigError, match=r"\[harness\] config_dir.*rel/dir.*winter-host\.toml"):
         load_runner_config(runtime)
 
 

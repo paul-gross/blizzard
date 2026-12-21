@@ -498,7 +498,7 @@ def test_rekey_and_release_not_holder_mappings_preserve_detail() -> None:
 
 def test_tenant_and_authentication_problem_bodies() -> None:
     tenant = problems.tenant_required_problem(instance="/api/me").model_dump(mode="json")
-    assert tenant["detail"] == "name the tenant to act in with X-Blizzard-Tenant"
+    assert tenant["detail"] == "name the tenant to act in with X-Winter-Tenant"
     assert tenant["status"] == 409
     assert problems.tenant_not_found_problem(instance="/api/hosts").detail == "no such tenant"
     assert problems.tenant_credential_mismatch_problem(instance="/api/fleet/routes").status == 400

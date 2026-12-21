@@ -22,8 +22,8 @@ re-fetches on an unknown `kid`, but the key itself never comes back.
 
 **Secret keys.** `data/auth/secret-keys/` on the `hub-data` volume holds the key that seals every stored secret, plus
 `meta.json` ([`docs/deployment/secrets.md`](./deployment/secrets.md)). Back it up together with the store: the stored
-ciphertext is useless without it, and a lost key means every secret must be set again. It is absent when
-`BZ_HUB_SECRET_KEY` supplies the key, which then belongs in your own secret management.
+ciphertext is useless without it, and a lost key means every secret must be set again. It is absent when `WH_SECRET_KEY`
+supplies the key, which then belongs in your own secret management.
 
 **Fixture ledger.** Optional fixture tooling owns `fixtures/ledger.db` under `$BZ_HUB_RUNTIME`; the hub daemon does not
 create or open it. Back it up with the hub state when fixture tooling is in use. Stop fixture operations before copying
@@ -37,7 +37,7 @@ Signing keys and secret keys live on the `blizzard_hub-data` volume regardless o
 **Caddy state.** The `caddy-data` and `caddy-config` volumes hold the minted TLS certificate and Caddy's own state;
 backing them up is optional — losing them costs one re-issuance from Let's Encrypt on next boot, not data.
 
-**Configuration.** The compose deployment bind-mounts `blizzard-hub.toml` from `packaging/docker/blizzard-hub.toml` —
+**Configuration.** The compose deployment bind-mounts `winter-hub.toml` from `packaging/docker/winter-hub.toml` —
 git-tracked source, already versioned. The colocated wheel/systemd deployment instead writes it into the runtime dir,
 where it does need backing up.
 
@@ -65,7 +65,7 @@ docker compose up -d hub
 
 Stop the hub and any fixture operations before tarring the `hub-data` volume — a live write mid-tar is not a safe copy.
 With the store on sqlite (`data/hub.db` on this same volume), the whole-volume tar already carries the store too — stop
-the hub first as always. The reference compose file sets `BZ_HUB_DB_URL` to postgres explicitly; using sqlite requires
+the hub first as always. The reference compose file sets `WH_DB_URL` to postgres explicitly; using sqlite requires
 changing that hub environment configuration, not merely unsetting the variable in your shell.
 
 Snapshot:
@@ -96,10 +96,10 @@ docker compose up -d hub
 
 ## The runner host
 
-A runner host's durable state is its directory: the host file `blizzard-host.toml`, `.env`, and `data/`, which holds the
+A runner host's durable state is its directory: the host file `winter-host.toml`, `.env`, and `data/`, which holds the
 store `host.db` and `data/secret-keys/`, the host's key. Back the key up together with the store: each runner's hub
 token is sealed under it, and a lost key leaves every runner refusing until its token is set again
-([`docs/deployment/runner-auth.md`](./deployment/runner-auth.md#the-hosts-key)). It is absent when `BZ_HOST_SECRET_KEY`
+([`docs/deployment/runner-auth.md`](./deployment/runner-auth.md#the-hosts-key)). It is absent when `WR_HOST_SECRET_KEY`
 supplies the key, which then belongs in your own secret management. Stop the host before copying the store.
 
 The store also holds which runners are the host's — each runner added, through the API, the CLI or the host file, and

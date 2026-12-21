@@ -291,7 +291,7 @@ heartbeats = Table(
     "heartbeats",
     metadata,
     Column("id", Integer, primary_key=True, autoincrement=True),
-    Column("lease_id", String, nullable=False),  # the attempt the beat belongs to (BLIZZARD_LEASE_ID)
+    Column("lease_id", String, nullable=False),  # the attempt the beat belongs to (WR_LEASE_ID)
     Column("beat_at", UtcDateTime, nullable=False),  # injected-clock stamp of the tool call
     Column("runner_id", String, nullable=False),
     info={"scope": "runner", "owner": "leases"},
@@ -453,7 +453,7 @@ asks = Table(
     "asks",
     metadata,
     Column("id", Integer, primary_key=True, autoincrement=True),
-    Column("lease_id", String, nullable=False),  # BLIZZARD_LEASE_ID the worker inherited
+    Column("lease_id", String, nullable=False),  # WR_LEASE_ID the worker inherited
     Column("chunk_id", String, nullable=False),
     Column("question_id", String, nullable=False),  # qn_<ulid>, runner-minted
     Column("question", Text, nullable=False),
@@ -553,7 +553,7 @@ session_ends = Table(
     "session_ends",
     metadata,
     Column("id", Integer, primary_key=True, autoincrement=True),
-    Column("lease_id", String, nullable=False),  # BLIZZARD_LEASE_ID the SessionEnd hook inherited
+    Column("lease_id", String, nullable=False),  # WR_LEASE_ID the SessionEnd hook inherited
     Column("ended_at", UtcDateTime, nullable=False),  # injected-clock stamp of the session's exit
     Column("runner_id", String, nullable=False),
     info={"scope": "runner", "owner": "leases"},

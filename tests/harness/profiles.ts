@@ -43,7 +43,7 @@ export function discoverProfiles(root: string = SERVICE_HUB_DIR): ProfileFolder[
  * the harness starts, shared or fresh, and refused to a test's `hubEnv`.
  */
 export const PROFILE_ENV: Record<string, Record<string, string>> = {
-  actions: { BLIZZARD_TEST_ACTIONS: '1', BLIZZARD_CRASH_FENCE: '1' },
+  actions: { WH_TEST_ACTIONS: '1', BLIZZARD_CRASH_FENCE: '1' },
 };
 
 /** The environment the profile `name` starts its hubs with; empty for a profile that names none. */

@@ -270,7 +270,7 @@ def test_v05_claim_refusals_keep_the_released_bodies(tmp_path: Path) -> None:
     )
     mismatch = hub.client.post(
         path,
-        headers={**bearer(tokens["modern"]), "X-Blizzard-Tenant": other.tenant},
+        headers={**bearer(tokens["modern"]), "X-Winter-Tenant": other.tenant},
         json={"chunk_id": dependent, "workspace_id": "w1", "environment_ids": ["env-1"]},
     )
     assert mismatch.status_code == 400

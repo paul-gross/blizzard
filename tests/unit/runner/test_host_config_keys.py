@@ -71,7 +71,7 @@ def _round_tripped(root: Path) -> RunnerConfig:
     """The runner the host file projects after being written out again from what it loaded. The written file always
     names the autonomy posture, so where it came from is the one thing a round trip is allowed to change."""
     loaded = load_host_config(root)
-    (root / "blizzard-host.toml").write_text(loaded.to_toml())
+    (root / "winter-host.toml").write_text(loaded.to_toml())
     return replace(load_host_config(root).runner_config(), autonomy_source="")
 
 

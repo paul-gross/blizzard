@@ -136,17 +136,17 @@ lookup elsewhere.
 These files outlive the lease: releasing an environment does not delete them, so an invocation's envelope stays readable
 well after the chunk that spawned it has moved on — the one place to see exactly what a harness returned after something
 has gone wrong (a usage-limit hit, an interrupted worker, a premature exit). They are not durable forever, though — a
-periodic sweep prunes both streams once they age past `[worker_stdout] retention_days` in `blizzard-host.toml` (default
-14 days); a file inside the window is left alone regardless of its lease's own state.
+periodic sweep prunes both streams once they age past `[worker_stdout] retention_days` in `winter-host.toml` (default 14
+days); a file inside the window is left alone regardless of its lease's own state.
 
 ## Worker scratch directory
 
-Every worker run gets a private staging directory exported as `BLIZZARD_TMPDIR`. New allocations live under
+Every worker run gets a private staging directory exported as `WR_TMPDIR`. New allocations live under
 `<scratch root>/r-<tail>/l-<tail>/`, normally using the lowercase final four characters of the runner and run IDs.
 Collisions extend the newcomer's tail; the full IDs, not the directory names, identify the owners. An allocation stays
 at the same path across spawn, resume, judge, and restart while the run remains open.
 
-The scratch root defaults to `<host directory>/tmp`. To choose another root, set it in `blizzard-host.toml`:
+The scratch root defaults to `<host directory>/tmp`. To choose another root, set it in `winter-host.toml`:
 
 ```toml
 [worker_scratch]
@@ -255,7 +255,7 @@ logger name names each pass's `sweep <name>` span.
 
 ### Modes
 
-A `[sweeps.<name>]` table in `blizzard-hub.toml` sets a sweep's `mode`:
+A `[sweeps.<name>]` table in `winter-hub.toml` sets a sweep's `mode`:
 
 ```toml
 [sweeps.close_drain]
@@ -297,7 +297,7 @@ passes for two tenants run side by side. A timed pass that finds its lock held s
 
 ### Stopping a misbehaving sweep
 
-1. Set the sweep `stepped` in `blizzard-hub.toml` and restart the hub. Its timer no longer starts, and the log shows no
+1. Set the sweep `stepped` in `winter-hub.toml` and restart the hub. Its timer no longer starts, and the log shows no
    `sweep pass completed` under its logger.
 2. Walk it a pass at a time with `POST /api/admin/sweeps/{name}/passes`, reading the log lines each pass writes between
    calls.

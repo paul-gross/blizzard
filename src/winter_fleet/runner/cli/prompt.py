@@ -45,7 +45,7 @@ _PROMPT_DIR_OPTION = click.option(
     "directory",
     default=DEFAULT_DIR,
     envvar=ENV_RUNNER_DIR,
-    help="Runner runtime directory (overrides $BZ_RUNNER_DIR).",
+    help="Runner runtime directory (overrides $WR_DIR).",
 )
 
 
@@ -157,7 +157,7 @@ def prompt_status(ctx: click.Context, directory: str, runner: str | None) -> Non
     "runner_url",
     default=None,
     envvar=ENV_LOCAL_API_URL,
-    help="Runner local API over TCP (overrides $BZ_RUNNER_URL).",
+    help="Runner local API over TCP (overrides $WR_URL).",
 )
 @runner_option
 @click.pass_context

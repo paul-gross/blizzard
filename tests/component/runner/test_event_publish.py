@@ -298,7 +298,7 @@ def test_asks_api_route_publishes_ask_asked(tmp_path: Path) -> None:
         resp = client.post(
             "/api/leases/lease_1/asks",
             json={"question": "Which API?", "options": ["rest", "graphql"]},
-            headers={"X-Blizzard-Lease-Token": token},
+            headers={"X-Winter-Lease-Token": token},
         )
 
     assert resp.status_code == 201, resp.text

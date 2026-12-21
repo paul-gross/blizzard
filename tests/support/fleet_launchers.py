@@ -54,7 +54,7 @@ REPO = f"{OWNER}/{REPO_NAME}"
 MOCK_HARNESS_FENCE_VAR = "BLIZZARD_MOCK_HARNESS_FENCE"
 # The vars every scenario's worker child needs, via the allowlist's operator-extension knob: the mock's own, and the
 # worker send cap a loaded test machine raises.
-MOCK_HARNESS_ENV_PASSTHROUGH = (MOCK_HARNESS_FENCE_VAR, ENV_TRANSCRIPTS_ROOT, ENV_TRACE_SEND_CAP_MS)
+MOCK_HARNESS_ENV_PASSTHROUGH = (MOCK_HARNESS_FENCE_VAR, ENV_TRANSCRIPTS_ROOT, *ENV_TRACE_SEND_CAP_MS.envvars)
 
 
 # --------------------------------------------------------------------------- #
@@ -62,7 +62,7 @@ MOCK_HARNESS_ENV_PASSTHROUGH = (MOCK_HARNESS_FENCE_VAR, ENV_TRANSCRIPTS_ROOT, EN
 
 
 #: Both fences a hub admits the test actions behind (``src/winter_fleet/hub/delivery/action_registry.py``).
-TEST_ACTION_FENCES = {"BLIZZARD_TEST_ACTIONS": "1", "BLIZZARD_CRASH_FENCE": "1"}
+TEST_ACTION_FENCES = {"WH_TEST_ACTIONS": "1", "BLIZZARD_CRASH_FENCE": "1"}
 
 
 def blizzard_root() -> Path:

@@ -30612,15 +30612,15 @@
           "seconds": 0.051,
           "weight": 1
         },
-        "tests/component/runner/cli/test_worker_command_scope.py::test_operation_policy_keeps_hard_and_soft_missing_identity_distinct[args0-1-ask: no BLIZZARD_LEASE_ID/BLIZZARD_RUNNER_URL]": {
+        "tests/component/runner/cli/test_worker_command_scope.py::test_operation_policy_keeps_hard_and_soft_missing_identity_distinct[args0-1-ask: no WR_LEASE_ID/WR_WORKER_URL]": {
           "seconds": 0.012,
           "weight": 1
         },
-        "tests/component/runner/cli/test_worker_command_scope.py::test_operation_policy_keeps_hard_and_soft_missing_identity_distinct[args1-1-chunk history: no BLIZZARD_LEASE_ID/BLIZZARD_RUNNER_URL]": {
+        "tests/component/runner/cli/test_worker_command_scope.py::test_operation_policy_keeps_hard_and_soft_missing_identity_distinct[args1-1-chunk history: no WR_LEASE_ID/WR_WORKER_URL]": {
           "seconds": 0.016,
           "weight": 1
         },
-        "tests/component/runner/cli/test_worker_command_scope.py::test_operation_policy_keeps_hard_and_soft_missing_identity_distinct[args2-0-heartbeat: no BLIZZARD_LEASE_ID/BLIZZARD_RUNNER_URL]": {
+        "tests/component/runner/cli/test_worker_command_scope.py::test_operation_policy_keeps_hard_and_soft_missing_identity_distinct[args2-0-heartbeat: no WR_LEASE_ID/WR_WORKER_URL]": {
           "seconds": 0.011,
           "weight": 1
         },

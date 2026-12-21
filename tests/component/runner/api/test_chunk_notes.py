@@ -26,7 +26,7 @@ from winter_fleet.wire.chunk_asks import ChunkNotesSource
 _NOW = datetime(2026, 7, 21, 12, 0, 0, tzinfo=UTC)
 _TOKEN = "the-lease-token"
 _HUB_URL = "http://hub.local:8421"
-_HEADERS = {"X-Blizzard-Lease-Token": _TOKEN}
+_HEADERS = {"X-Winter-Lease-Token": _TOKEN}
 
 _GATE_YAML = """
 name: default-delivery
@@ -234,7 +234,7 @@ def test_without_notes_chunk_notes_is_empty_and_chunk_asks_is_unchanged(tmp_path
     [
         ("lease_ghost", _HEADERS, 404),
         ("lease_1", {}, 403),
-        ("lease_1", {"X-Blizzard-Lease-Token": "nope"}, 403),
+        ("lease_1", {"X-Winter-Lease-Token": "nope"}, 403),
     ],
     ids=["unknown-lease", "no-token", "wrong-token"],
 )
@@ -253,7 +253,7 @@ def test_chunk_notes_refuses_before_the_hub_is_contacted(
 def test_chunk_notes_on_an_unwired_hub_answers_503_only_after_authorization(tmp_path: Path) -> None:
     with runner_client(_runner_serving(tmp_path, "ch_1", {}, hub_url="")) as client:
         authed = client.get("/api/leases/lease_1/notes", headers=_HEADERS)
-        unauthed = client.get("/api/leases/lease_1/notes", headers={"X-Blizzard-Lease-Token": "nope"})
+        unauthed = client.get("/api/leases/lease_1/notes", headers={"X-Winter-Lease-Token": "nope"})
 
     assert (authed.status_code, authed.json()["detail"].split(" — ")[0]) == (503, "runner not wired to a hub")
     assert unauthed.status_code == 403

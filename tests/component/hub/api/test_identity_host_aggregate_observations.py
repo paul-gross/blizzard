@@ -61,7 +61,7 @@ def test_identity_and_host_problem_variants_are_aggregated(tmp_path: Path, monke
         PermissionRequiredProblem,
     )
     observe(
-        oauth.client.post(hosts, json={"name": "x"}, headers={**guest_cookie, "X-Blizzard-Tenant": "missing"}),
+        oauth.client.post(hosts, json={"name": "x"}, headers={**guest_cookie, "X-Winter-Tenant": "missing"}),
         "post",
         hosts,
         404,
@@ -123,7 +123,7 @@ def test_identity_and_host_problem_variants_are_aggregated(tmp_path: Path, monke
     )
     other = hub.add_tenant("other")
     observe(
-        client.post(hosts, json={"name": "x"}, headers={**bearer(machine), "X-Blizzard-Tenant": other.tenant}),
+        client.post(hosts, json={"name": "x"}, headers={**bearer(machine), "X-Winter-Tenant": other.tenant}),
         "post",
         hosts,
         400,

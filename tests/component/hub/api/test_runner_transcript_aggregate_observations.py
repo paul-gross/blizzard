@@ -57,7 +57,7 @@ def test_runner_transcript_problem_variants(tmp_path: Path, method: str, path: s
         ({}, 401, AuthenticationRequiredProblem),
         (bearer("unknown"), 401, AuthenticationUnresolvedProblem),
         (bearer(revoked), 401, AuthenticationRevokedProblem),
-        ({**bearer(live), "X-Blizzard-Tenant": other.tenant}, 400, TenantCredentialMismatchProblem),
+        ({**bearer(live), "X-Winter-Tenant": other.tenant}, 400, TenantCredentialMismatchProblem),
         (bearer(retired), 403, RunnerRetiredProblem),
     ):
         observe(request(headers), status, model)

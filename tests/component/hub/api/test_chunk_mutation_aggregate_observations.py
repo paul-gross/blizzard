@@ -58,7 +58,7 @@ def test_chunk_mutation_problem_variants_are_aggregated(
         (bearer("invalid"), 401, AuthenticationUnresolvedProblem),
         (bearer(revoked), 401, AuthenticationRevokedProblem),
         (bearer(retired), 403, RunnerRetiredProblem),
-        ({**bearer(live), "X-Blizzard-Tenant": other.tenant}, 400, TenantCredentialMismatchProblem),
+        ({**bearer(live), "X-Winter-Tenant": other.tenant}, 400, TenantCredentialMismatchProblem),
         (bearer(live), 404, ChunkNotFoundProblem),
     ):
         observe(client.post(url, json=body, headers=headers), status, model)

@@ -673,7 +673,7 @@ def test_a_host_token_resolves_in_its_own_tenant_and_a_header_naming_another_is_
     other = hub.add_tenant("other")
     added = _add_host(mine)
 
-    resp = mine.client.get("/api/fleet/host", headers={**_bearer(added["token"]), "X-Blizzard-Tenant": other.tenant})
+    resp = mine.client.get("/api/fleet/host", headers={**_bearer(added["token"]), "X-Winter-Tenant": other.tenant})
 
     assert resp.status_code == 400
 

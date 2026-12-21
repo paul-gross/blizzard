@@ -16,10 +16,12 @@ from sqlalchemy.exc import OperationalError
 from winter_fleet.foundation.clock import IClock
 from winter_fleet.foundation.flags import FlagRegistry
 from winter_fleet.foundation.logging import get_logger
+from winter_fleet.foundation.setting_names import HUB_CONFIG_FILE
 from winter_fleet.foundation.store.migrations import MigrationConnectionError, MigrationRunner
-from winter_fleet.hub.config import CONFIG_FILENAME, ConfigError, HubConfig, bootstrap_document
+from winter_fleet.hub.config import ConfigError, HubConfig, bootstrap_document, config_path
 from winter_fleet.hub.config_keys import HUB_REGISTRY
 from winter_fleet.hub.domain.observability.hub_events import HubEventLogService
+from winter_fleet.hub.layout import CONFIG_FILENAME
 from winter_fleet.hub.secrets import hub_key_provider
 from winter_fleet.hub.settings.footing import setting_keys, without_keys
 from winter_fleet.hub.store import MIGRATIONS_DIR, STORE_NAME
@@ -85,7 +87,7 @@ class Runtime:
     strict: bool = field(kw_only=True)
 
     def loaded(self, root: Path) -> HubConfig:
-        path = root.resolve() / CONFIG_FILENAME
+        path = config_path(root.resolve())
         if not path.exists():
             return HubConfig.load(
                 root,
@@ -122,7 +124,7 @@ class Runtime:
 
             config = HubConfig.scaffold(root, environ=self.environ)
             config.data_dir.mkdir(parents=True, exist_ok=True)
-            if not config.config_path.exists():
+            if not HUB_CONFIG_FILE.present(root):
                 config.config_path.write_text(config.to_toml())
                 _log.info("hub config scaffolded", path=str(config.config_path))
             else:

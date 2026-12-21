@@ -26,6 +26,7 @@ from winter_fleet.foundation.logging import get_logger
 from winter_fleet.foundation.queue_policy import QueueMatchPolicy
 from winter_fleet.foundation.repository_history import RepositoryHistory
 from winter_fleet.foundation.roles import adapter_model
+from winter_fleet.foundation.tenants import TENANT_HEADER
 from winter_fleet.foundation.unrecognized import Unrecognized
 from winter_fleet.foundation.untyped import as_table
 from winter_fleet.runner.environments.provider import WorktreeTarget
@@ -179,9 +180,6 @@ _HOSTS_API = "/api/hosts"
 
 #: The prefix every call under a host's own token goes under.
 _HOST_API = f"{_FLEET_API}/host"
-
-#: The header an operator call names its tenant in, by id.
-TENANT_HEADER = "X-Blizzard-Tenant"
 
 type _Refusal = Callable[[str, httpx2.Response], HubClientError | None]
 

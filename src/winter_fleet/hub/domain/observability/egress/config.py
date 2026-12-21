@@ -32,6 +32,6 @@ class EgressConfig:
     #: How a ``file_read`` event's path leaves: relative to the working directory, keyed-hashed, as stored, or omitted.
     file_paths: Literal["relative", "hashed", "absolute", "omit"] = "relative"
     #: The environment variable holding the HMAC key for hashed paths; the config never holds the secret itself.
-    path_key_env: str = "BZ_EGRESS_PATH_KEY"
+    path_key_env: str = "WH_EGRESS_PATH_KEY"
     #: Whether the ``events`` dataset writes only the hub's current extractor version's derivations, or every one.
     extractor_versions: Literal["current", "all"] = "current"

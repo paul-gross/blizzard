@@ -251,7 +251,7 @@ def test_an_unknown_or_foreign_tenants_project_answers_422(
 ) -> None:
     hub = build_hub(tmp_path)
     _ingest(hub, "1", default_project(hub.engine), promote=ready)
-    headers = {"X-Blizzard-Tenant": default_tenant(hub.engine)}
+    headers = {"X-Winter-Tenant": default_tenant(hub.engine)}
     if runner:
         headers |= _bearer(seed_runner(hub, "reader"))
     other = hub.add_tenant("other")

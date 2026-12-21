@@ -25,13 +25,13 @@ class ContainerDaemonCommand(SelectedCommand):
                 ["--dir", "directory"],
                 default=DEFAULT_DIR,
                 envvar=ENV_RUNNER_DIR,
-                help="Runner runtime directory (overrides $BZ_RUNNER_DIR).",
+                help="Runner runtime directory (overrides $WR_DIR).",
             ),
             click.Option(
                 ["--runner-url", "runner_url"],
                 default=None,
                 envvar=ENV_LOCAL_API_URL,
-                help="Runner local API over TCP (overrides $BZ_RUNNER_URL).",
+                help="Runner local API over TCP (overrides $WR_URL).",
             ),
         ]
         if runner:

@@ -356,7 +356,7 @@ def test_a_created_tenant_is_usable_and_known_in_memory_the_moment_its_creation_
     assert open_tenants.only() is None
     assert open_tenants.name(created.tenant_id) == "acme"
     assert hub.client.get("/api/graphs").status_code == 409
-    named = hub.client.get("/api/graphs", headers={"X-Blizzard-Tenant": created.tenant_id})
+    named = hub.client.get("/api/graphs", headers={"X-Winter-Tenant": created.tenant_id})
     assert named.status_code == 200
     assert sorted({g["name"] for g in named.json()}) == _PACKAGED_NAMES
     me_after = hub.client.get("/api/me").json()

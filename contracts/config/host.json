@@ -6,9 +6,16 @@
     "mode": "0600",
     "variables": [
       {
+        "deprecated": true,
+        "holds": "the host's one host token under its earlier name",
+        "name": "BZ_HOST_TOKEN",
+        "name_rule": null,
+        "replaced_by": "WR_HOST_TOKEN"
+      },
+      {
         "deprecated": false,
         "holds": "the host's one host token",
-        "name": "BZ_HOST_TOKEN",
+        "name": "WR_HOST_TOKEN",
         "name_rule": null,
         "replaced_by": null
       }
@@ -218,7 +225,7 @@
     {
       "default": null,
       "deprecated": false,
-      "env": "BZ_HOST_TOKEN",
+      "env": "WR_HOST_TOKEN",
       "lifetime": "boot",
       "path": "host_token",
       "replaced_by": null,
@@ -1516,7 +1523,7 @@
       "type": "string"
     },
     {
-      "default": "BZ_RUNNER_SESSION_SECRET",
+      "default": "WR_SESSION_SECRET",
       "deprecated": false,
       "env": null,
       "lifetime": "boot",
@@ -2180,7 +2187,7 @@
       ]
     },
     {
-      "holds": "the host's configuration",
+      "holds": "deprecated: the host's configuration under its earlier name, read while no winter-host.toml exists",
       "mode": null,
       "path": "blizzard-host.toml",
       "written_by": []
@@ -2302,9 +2309,15 @@
       "written_by": []
     },
     {
-      "holds": "compact per-lease worker scratch (BLIZZARD_TMPDIR)",
+      "holds": "compact per-lease worker scratch (WR_TMPDIR)",
       "mode": null,
       "path": "tmp/r-<tail>/l-<tail>",
+      "written_by": []
+    },
+    {
+      "holds": "the host's configuration",
+      "mode": null,
+      "path": "winter-host.toml",
       "written_by": []
     },
     {

@@ -1,3 +1,6 @@
+use super::identity::{
+    CHUNK_ID, ELICITATION, LEASE_ID, LEASE_TOKEN, LEASE_TOKEN_HEADER, TRACEPARENT, WORKER_URL,
+};
 use super::{Input, http::builder};
 use serde_json::{Value, json};
 use std::time::{Duration, Instant, SystemTime};
@@ -20,13 +23,13 @@ impl WorkerParent {
     fn sampled(i: &Input) -> Option<Self> {
         match i.command() {
             "heartbeat" | "opencode drive" => return None,
-            "session-end" if i.var("BLIZZARD_ELICITATION").is_some() => return None,
+            "session-end" if i.identity_var(ELICITATION).is_some() => return None,
             "work-items" | "pm-items" => {}
             _ => {
-                i.var("BLIZZARD_LEASE_ID")?;
+                i.identity_var(LEASE_ID)?;
             }
         }
-        let mut parts = i.var("BLIZZARD_TRACEPARENT")?.trim().split('-');
+        let mut parts = i.identity_var(TRACEPARENT)?.trim().split('-');
         let version = hex_field(parts.next()?, 2)?;
         let trace = hex_field(parts.next()?, 32)?;
         let span = hex_field(parts.next()?, 16)?;
@@ -66,7 +69,7 @@ impl Trace {
     pub fn begin(i: &Input, command: String) -> Option<Self> {
         let (endpoint, trace, parent_span, flags) =
             if matches!(i.area(), "leases" | "artifacts" | "worker_evidence") {
-                let runner = i.var("BLIZZARD_RUNNER_URL")?.trim_end_matches('/');
+                let runner = i.identity_var(WORKER_URL)?.trim_end_matches('/');
                 let parent = WorkerParent::sampled(i)?;
                 (
                     format!("{runner}/v1/traces"),
@@ -100,8 +103,10 @@ impl Trace {
     }
 
     fn operator_endpoint(i: &Input) -> Option<String> {
-        if i.var("BLIZZARD_RUNNER_URL").is_some()
-            || i.var("BLIZZARD_TRACEPARENT").is_some()
+        // A worker, under either spelling, traces through its runner — never to an operator endpoint.
+        if [WORKER_URL, TRACEPARENT]
+            .iter()
+            .any(|n| i.var(n.current).is_some() || i.var(n.deprecated).is_some())
             || i.var("OTEL_TRACES_EXPORTER")
                 .is_some_and(|s| s.trim().eq_ignore_ascii_case("none"))
             || i.var("OTEL_SDK_DISABLED")
@@ -125,11 +130,11 @@ impl Trace {
         let end = self.start + self.elapsed.elapsed().as_nanos();
         let mut attributes = vec![attribute("blizzard.cli.command", &self.command)];
         let service = if self.parent_span.is_some() {
-            for (key, env) in [
-                ("blizzard.chunk.id", "BLIZZARD_CHUNK_ID"),
-                ("blizzard.lease.id", "BLIZZARD_LEASE_ID"),
+            for (key, name) in [
+                ("blizzard.chunk.id", CHUNK_ID),
+                ("blizzard.lease.id", LEASE_ID),
             ] {
-                if let Some(value) = i.var(env) {
+                if let Some(value) = i.identity_var(name) {
                     attributes.push(attribute(key, value));
                 }
             }
@@ -180,7 +185,7 @@ impl Trace {
             }
             r.send()?.error_for_status()
         };
-        if send().is_err() && i.var("BLIZZARD_TRACE_DEBUG").is_some() {
+        if send().is_err() && i.role_var("TRACE_DEBUG").is_some() {
             eprintln!("trace send failed")
         }
     }
@@ -188,13 +193,13 @@ impl Trace {
 
 fn send_worker(i: &Input, endpoint: String, data: Value) {
     let ms = i
-        .var("BLIZZARD_TRACE_SEND_CAP_MS")
+        .role_var("TRACE_SEND_CAP_MS")
         .filter(|s| s.bytes().all(|b| b.is_ascii_digit()))
         .and_then(|s| s.parse::<u64>().ok())
         .filter(|ms| *ms > 0)
         .unwrap_or(100);
     let cap = Duration::from_millis(ms);
-    let token = i.var("BLIZZARD_LEASE_TOKEN").map(str::to_owned);
+    let token = i.identity_var(LEASE_TOKEN).map(str::to_owned);
     // Bound client setup and the entire post together, even if the transport stalls.
     let (tx, rx) = std::sync::mpsc::channel();
     let started = Instant::now();
@@ -202,7 +207,7 @@ fn send_worker(i: &Input, endpoint: String, data: Value) {
         let post = || -> reqwest::Result<()> {
             let mut request = builder(cap).build()?.post(endpoint).json(&data);
             if let Some(token) = token {
-                request = request.header("X-Blizzard-Lease-Token", token);
+                request = request.header(LEASE_TOKEN_HEADER, token);
             }
             request.send()?.error_for_status()?;
             Ok(())
@@ -210,13 +215,13 @@ fn send_worker(i: &Input, endpoint: String, data: Value) {
         let _ = tx.send(post());
     });
     if sender.is_err() {
-        if i.var("BLIZZARD_TRACE_DEBUG").is_some() {
+        if i.role_var("TRACE_DEBUG").is_some() {
             eprintln!("blizzard: trace send failed (could not start sender)");
         }
         return;
     }
     let result = rx.recv_timeout(cap.saturating_sub(started.elapsed()));
-    if i.var("BLIZZARD_TRACE_DEBUG").is_some() {
+    if i.role_var("TRACE_DEBUG").is_some() {
         match result {
             Ok(Ok(())) => {}
             Ok(Err(err)) => eprintln!("blizzard: trace send failed ({})", err.without_url()),

@@ -77,7 +77,7 @@ def test_shared_refusals_match_each_host_operation(
     assert revoked.status_code == 201
     runner_token = seed_runner(hub, "runner-a")
     other = hub.add_tenant("other")
-    hub.client.headers["X-Blizzard-Tenant"] = default_tenant(hub.engine)
+    hub.client.headers["X-Winter-Tenant"] = default_tenant(hub.engine)
     url = path.format(runner_id="rn_missing")
     cases = [
         (dict[str, str](), 401, AuthenticationRequiredProblem, "missing or malformed Authorization header"),
@@ -90,7 +90,7 @@ def test_shared_refusals_match_each_host_operation(
         (bearer(runner_token), 401, AuthenticationUnresolvedProblem, "bearer token does not resolve to a known host"),
         (bearer(revoked_host.json()["token"]), 401, AuthenticationRevokedProblem, "bearer token has been revoked"),
         (
-            {**bearer(live_host.json()["token"]), "X-Blizzard-Tenant": other.tenant},
+            {**bearer(live_host.json()["token"]), "X-Winter-Tenant": other.tenant},
             400,
             TenantCredentialMismatchProblem,
             None,

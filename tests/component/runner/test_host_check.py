@@ -16,7 +16,7 @@ from tests.support.host_seed import seed_runners
 from tests.support.runner_fakes import make_store
 from tests.support.runner_init_fakes import FakeInitHub, FakeTokenIdentityReader, InitRunner, init_runner
 from tests.support.runner_units import host_settings_unit, runner_settings_unit
-from winter_fleet.cli.main import blizzard
+from winter_fleet.cli.main import services
 from winter_fleet.foundation.clock import SystemClock
 from winter_fleet.foundation.runner_tokens import RunnerTokenRefusalReason
 from winter_fleet.foundation.settings_record.vocabulary import Change
@@ -31,14 +31,14 @@ _HUB = "http://hub.test:8421"
 
 def _joined(tmp_path: Path, hub: FakeInitHub) -> Path:
     root = tmp_path / "host"
-    result = init_runner(hub).invoke(blizzard, ["runner", "init", str(root), "--hub", _HUB])
+    result = init_runner(hub).invoke(services, ["runner", "init", str(root), "--hub", _HUB])
     assert result.exit_code == 0, result.output
     return root
 
 
 def _check(hub: FakeInitHub, root: Path, *args: str) -> Result:
     cli: InitRunner = init_runner(hub)
-    return cli.invoke(blizzard, ["runner", "host", "--dir", str(root), "--check", *args])
+    return cli.invoke(services, ["runner", "host", "--dir", str(root), "--check", *args])
 
 
 def _nothing_started(root: Path) -> None:
@@ -199,9 +199,9 @@ def test_a_host_that_is_held_checks_clean_because_checking_takes_nothing(
 def test_host_check_is_the_one_cli_runner_probe_free_of_a_real_hub(tmp_path: Path) -> None:
     """With the refused local address the suite pins, a check that reached a real hub would fail on connection."""
     root = tmp_path / "host"
-    assert init_runner().invoke(blizzard, ["runner", "init", str(root)]).exit_code == 0
+    assert init_runner().invoke(services, ["runner", "init", str(root)]).exit_code == 0
 
-    result = CliRunner().invoke(blizzard, ["runner", "host", "--dir", str(root), "--check"])
+    result = CliRunner().invoke(services, ["runner", "host", "--dir", str(root), "--check"])
 
     assert result.exit_code != 0
     assert "cannot resolve its token" in result.output
@@ -235,7 +235,7 @@ def test_a_tick_over_a_store_that_names_another_runner_refuses_before_any_work(
     root = _joined(tmp_path, fake_init_hub)
     _reconfigure(root, "rn_other")
 
-    result = init_runner(fake_init_hub).invoke(blizzard, ["runner", "tick", "--dir", str(root)])
+    result = init_runner(fake_init_hub).invoke(services, ["runner", "tick", "--dir", str(root)])
 
     assert result.exit_code != 0
     assert "the store belongs to runner rn_init1, not the configured rn_other" in result.output
@@ -261,7 +261,7 @@ def test_a_store_naming_the_configured_runner_and_another_is_refused_by_check_an
         )
 
     checked = _check(fake_init_hub, root)
-    ticked = init_runner(fake_init_hub).invoke(blizzard, ["runner", "tick", "--dir", str(root)])
+    ticked = init_runner(fake_init_hub).invoke(services, ["runner", "tick", "--dir", str(root)])
 
     for result in (checked, ticked):
         assert result.exit_code != 0

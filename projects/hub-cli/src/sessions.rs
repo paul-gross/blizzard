@@ -9,8 +9,14 @@ use std::{
     path::{Path, PathBuf},
 };
 
+const FILE: &str = "winter/fleet/sessions.json";
+const LEGACY_FILE: &str = "blizzard/sessions.json";
+
 pub(crate) struct Sessions<'a> {
+    // Every write goes to the Winter file.
     path: Option<PathBuf>,
+    // The Blizzard file, read only while the Winter one is absent and never written.
+    legacy: Option<PathBuf>,
     // Keep the configured spelling, before the HTTP client normalizes the URL.
     key: &'a str,
     // Logout must only remove the session used for its remote request.
@@ -30,12 +36,22 @@ impl<'a> Sessions<'a> {
         } else {
             absolute("XDG_CONFIG_HOME").or_else(|| home().map(|p| p.join(".config")))
         };
-        Self::load(config.map(|p| p.join("blizzard/sessions.json")), base)
+        Self::load(
+            config.as_ref().map(|p| p.join(FILE)),
+            config.map(|p| p.join(LEGACY_FILE)),
+            base,
+        )
     }
 
-    fn load(path: Option<PathBuf>, base: &'a str) -> Self {
+    fn load(path: Option<PathBuf>, legacy: Option<PathBuf>, base: &'a str) -> Self {
         let key = base.trim_end_matches('/');
-        let original = path.as_deref().and_then(|p| {
+        let mut sessions = Self {
+            path,
+            legacy,
+            key,
+            original: None,
+        };
+        sessions.original = sessions.source().and_then(|p| {
             if !p.parent()?.symlink_metadata().ok()?.is_dir()
                 || !p.symlink_metadata().ok()?.is_file()
             {
@@ -47,10 +63,15 @@ impl<'a> Sessions<'a> {
                 .find_map(|(url, token)| (url == key).then_some(token))
                 .and_then(|token| SessionToken::new(token).ok())
         });
-        Self {
-            path,
-            key,
-            original,
+        sessions
+    }
+
+    /// The file sessions are read from: the Winter file, or the Blizzard one while the Winter one is absent.
+    fn source(&self) -> Option<&Path> {
+        let path = self.path.as_deref()?;
+        match (path.symlink_metadata(), &self.legacy) {
+            (Err(e), Some(legacy)) if e.kind() == io::ErrorKind::NotFound => Some(legacy),
+            _ => Some(path),
         }
     }
 
@@ -58,6 +79,17 @@ impl<'a> Sessions<'a> {
         self.original
             .as_ref()
             .map(|token| token.expose().to_owned())
+    }
+}
+
+impl Sessions<'_> {
+    fn legacy_entries(&self) -> BTreeMap<String, String> {
+        self.legacy
+            .as_deref()
+            .filter(|p| p.symlink_metadata().is_ok_and(|m| m.is_file()))
+            .and_then(|p| entries(p).ok())
+            .map(Iterator::collect)
+            .unwrap_or_default()
     }
 }
 
@@ -84,7 +116,7 @@ impl SessionWriter for Sessions<'_> {
         };
         let dir = path.parent().expect("session file has a config directory");
         let error = |e: io::Error| Failure::local(format!("{}: {e}", path.display()));
-        if token.is_none() && !path.try_exists().map_err(error)? {
+        if token.is_none() && self.original.is_none() && !path.try_exists().map_err(error)? {
             return Ok(());
         }
         DirBuilder::new()
@@ -113,7 +145,8 @@ impl SessionWriter for Sessions<'_> {
                     path.display()
                 )));
             }
-            Err(e) if e.kind() == io::ErrorKind::NotFound => BTreeMap::new(),
+            // The first write carries the Blizzard file's sessions over.
+            Err(e) if e.kind() == io::ErrorKind::NotFound => self.legacy_entries(),
             Err(e) => return Err(error(e)),
         };
         if let Some(t) = token {
@@ -126,8 +159,13 @@ impl SessionWriter for Sessions<'_> {
                 return Ok(());
             }
             sessions.remove(self.key);
-            if sessions.is_empty() {
-                return fs::remove_file(path).map_err(error);
+            // An empty Winter file stays while a Blizzard one would otherwise resurface.
+            let shadows = self.legacy.as_deref().is_some_and(Path::exists);
+            if sessions.is_empty() && !shadows {
+                return match fs::remove_file(path) {
+                    Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(()),
+                    other => other.map_err(error),
+                };
             }
         }
         // Replace the map only after the entire new session has been written.
@@ -161,7 +199,7 @@ mod tests {
         let root = std::env::temp_dir().join(format!("hub-test-{:032x}", rand::random::<u128>()));
         let dir = root.join("blizzard");
         let path = dir.join("sessions.json");
-        let hub = |key| Sessions::load(Some(path.clone()), key);
+        let hub = |key| Sessions::load(Some(path.clone()), None, key);
         let a = hub("https://a.test");
         let b = hub("https://b.test");
         std::thread::scope(|s| {
@@ -203,6 +241,61 @@ mod tests {
             a.update(Some(SessionToken::new("secret".into()).unwrap()))
                 .is_err()
         );
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn the_blizzard_file_is_read_while_the_winter_one_is_absent_and_never_written() {
+        let root = std::env::temp_dir().join(format!("hub-test-{:032x}", rand::random::<u128>()));
+        let path = root.join(FILE);
+        let legacy = root.join(LEGACY_FILE);
+        fs::create_dir_all(legacy.parent().unwrap()).unwrap();
+        let old = r#"{"https://a.test/":"old-a","https://b.test":"old-b"}"#;
+        fs::write(&legacy, old).unwrap();
+        let hub = |key| Sessions::load(Some(path.clone()), Some(legacy.clone()), key);
+        assert_eq!(hub("https://a.test").bearer().as_deref(), Some("old-a"));
+
+        // The first write lands in the Winter file, carrying the other hubs over.
+        hub("https://a.test")
+            .update(Some(SessionToken::new("new-a".into()).unwrap()))
+            .unwrap();
+        assert_eq!(fs::read_to_string(&legacy).unwrap(), old);
+        assert_eq!(
+            fs::metadata(&path).unwrap().permissions().mode() & 0o777,
+            0o600
+        );
+        assert_eq!(
+            fs::metadata(path.parent().unwrap())
+                .unwrap()
+                .permissions()
+                .mode()
+                & 0o777,
+            0o700
+        );
+        assert_eq!(hub("https://a.test").bearer().as_deref(), Some("new-a"));
+        assert_eq!(hub("https://b.test").bearer().as_deref(), Some("old-b"));
+
+        // Once present, the Winter file is preferred even without the hub.
+        hub("https://a.test").update(None).unwrap();
+        hub("https://b.test").update(None).unwrap();
+        assert!(path.exists());
+        assert!(hub("https://a.test").bearer().is_none());
+        assert_eq!(fs::read_to_string(&legacy).unwrap(), old);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn logging_out_of_a_blizzard_session_writes_the_winter_file() {
+        let root = std::env::temp_dir().join(format!("hub-test-{:032x}", rand::random::<u128>()));
+        let path = root.join(FILE);
+        let legacy = root.join(LEGACY_FILE);
+        fs::create_dir_all(legacy.parent().unwrap()).unwrap();
+        fs::write(&legacy, r#"{"https://a.test":"old-a"}"#).unwrap();
+        let hub = |key| Sessions::load(Some(path.clone()), Some(legacy.clone()), key);
+        hub("https://a.test").update(None).unwrap();
+        assert_eq!(fs::read_to_string(&path).unwrap(), "{}");
+        assert!(hub("https://a.test").bearer().is_none());
+        assert!(legacy.exists());
         fs::remove_dir_all(root).unwrap();
     }
 }

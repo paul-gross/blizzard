@@ -1,5 +1,5 @@
 """How a request resolves the tenant it acts in — a machine credential first, then the
-``X-Blizzard-Tenant`` header checked against the caller's memberships, then the caller's one
+``X-Winter-Tenant`` header checked against the caller's memberships, then the caller's one
 membership, else ``409 tenant_required`` — against a real hub holding two tenants."""
 
 from __future__ import annotations
@@ -20,6 +20,7 @@ from tests.support.scaffolding import (
 )
 from tests.support.scaffolding import seed_user as _seed_user
 from winter_fleet.auth_core import Role
+from winter_fleet.foundation.tenants import DEPRECATED_TENANT_HEADER
 from winter_fleet.hub.api.auth_session import TENANT_HEADER
 from winter_fleet.hub.auth.models import User
 from winter_fleet.hub.open_tenants import OpenTenants
@@ -83,6 +84,24 @@ def test_the_header_picks_among_memberships_and_serves_only_that_tenant(tmp_path
 
     assert _runner_in(hub, second, cookie) == 200
     assert _runner_in(hub, default_tenant(hub.engine), cookie) == 404
+
+
+def test_the_deprecated_tenant_header_picks_too_and_disagreeing_spellings_answer_409(tmp_path: Path) -> None:
+    hub = build_hub(tmp_path, auth_mode="oauth")
+    second = _second_tenant(hub)
+    user, cookie = _person(hub)
+    _join(hub, user, second, Role.GUEST)
+    url = f"/api/runners/{_RUNNER}"
+
+    deprecated = hub.client.get(url, headers={**cookie, DEPRECATED_TENANT_HEADER: second})
+    agreeing = hub.client.get(url, headers={**cookie, TENANT_HEADER: second, DEPRECATED_TENANT_HEADER: second})
+    disagreeing = hub.client.get(
+        url, headers={**cookie, TENANT_HEADER: second, DEPRECATED_TENANT_HEADER: default_tenant(hub.engine)}
+    )
+
+    assert (deprecated.status_code, agreeing.status_code) == (200, 200)
+    assert disagreeing.status_code == 409
+    assert disagreeing.json()["type"] == "urn:blizzard:problem:tenant-required"
 
 
 def test_a_tenant_the_caller_cannot_enter_and_one_that_does_not_exist_answer_the_same_404(tmp_path: Path) -> None:

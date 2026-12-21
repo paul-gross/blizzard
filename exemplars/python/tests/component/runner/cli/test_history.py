@@ -30,7 +30,7 @@ def test_history_uses_the_carrier_and_closes_its_client() -> None:
     assert result.exit_code == 0, result.output
     assert result.output == '[{"kind":"transition"}]\n'
     assert str(requests[0].url) == "http://runner/api/leases/ls_1/history"
-    assert requests[0].headers["X-Blizzard-Lease-Token"] == "secret"
+    assert requests[0].headers["X-Winter-Lease-Token"] == "secret"
     assert [client.is_closed for client in bound.built] == [True]
 
 
@@ -38,5 +38,5 @@ def test_history_refuses_missing_identity_without_opening_a_client() -> None:
     bound = bind_transport(lambda request: httpx2.Response(200))
     result = bound.runner.invoke(runner, ["history"], env={"BLIZZARD_RUNNER_URL": None, "BLIZZARD_LEASE_ID": None})
     assert result.exit_code == 1
-    assert "no BLIZZARD_LEASE_ID/BLIZZARD_RUNNER_URL" in result.output
+    assert "no WR_LEASE_ID/WR_WORKER_URL" in result.output
     assert not bound.built

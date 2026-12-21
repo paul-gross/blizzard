@@ -12,7 +12,7 @@ import { hubMeKey } from '../query-keys';
 import { removedOnTenantSwitch } from '../cache-lifetime';
 
 /** The request header that names the tenant a hub call acts in. */
-export const TENANT_HEADER = 'X-Blizzard-Tenant';
+export const TENANT_HEADER = 'X-Winter-Tenant';
 
 /** This tab's tenant — sessionStorage, so two tabs can sit in two tenants. */
 export const TAB_TENANT_KEY = 'blizzard.tenant';

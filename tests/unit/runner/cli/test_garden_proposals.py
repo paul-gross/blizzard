@@ -69,7 +69,7 @@ def test_proposals_gets_the_lease_scoped_route_with_inherited_identity_and_token
 
     assert result.exit_code == 0, result.output
     assert calls == [
-        ("http://127.0.0.1:8431/api/leases/lease_9/garden/proposals", {"X-Blizzard-Lease-Token": "the-lease-token"})
+        ("http://127.0.0.1:8431/api/leases/lease_9/garden/proposals", {"X-Winter-Lease-Token": "the-lease-token"})
     ]
     assert result.output.strip() == _PROPOSALS_TEXT
 
@@ -142,7 +142,7 @@ def test_proposals_errors_without_identity(monkeypatch: pytest.MonkeyPatch) -> N
     )
 
     assert result.exit_code != 0
-    assert "no BLIZZARD_LEASE_ID/BLIZZARD_RUNNER_URL" in result.output
+    assert "no WR_LEASE_ID/WR_WORKER_URL" in result.output
     assert attempted is False
 
 

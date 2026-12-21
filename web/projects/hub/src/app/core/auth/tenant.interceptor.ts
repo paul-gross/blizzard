@@ -24,7 +24,7 @@ function tenantHeaders(context: TenantContext): Record<string, string> {
 
 /**
  * The tenant interceptor: every hub call the board makes names {@link TenantContext}'s tenant in
- * `X-Blizzard-Tenant`. The board reaches the hub two ways, and both read the one context — the generated client,
+ * `X-Winter-Tenant`. The board reaches the hub two ways, and both read the one context — the generated client,
  * through a request interceptor on its transport, and the live event stream, a fetch of its own outside that client,
  * through the {@link EVENT_SOURCE_FACTORY} it is opened with. Registered once, app-wide, in `app.config.ts`.
  *

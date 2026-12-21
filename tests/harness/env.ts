@@ -10,6 +10,8 @@ export const BLIZZARD_ROOT = path.resolve(TESTS_ROOT, '..');
 export interface DaemonEnvContract {
   set: Record<string, string>;
   unset: string[];
+  /** Each `set` name's deprecated spelling, which a daemon still reads and so is pinned alongside it. */
+  legacy: Record<string, string>;
   unsetPrefixes: string[];
   isolatedConfigHome: boolean;
   refusals: string[];
@@ -17,6 +19,11 @@ export interface DaemonEnvContract {
 
 export function readContract(): DaemonEnvContract {
   return JSON.parse(fs.readFileSync(path.join(TESTS_ROOT, 'daemon-env.json'), 'utf8')) as DaemonEnvContract;
+}
+
+/** The names a test cannot hand a daemon: each one the contract sets, under its Winter and its deprecated spelling. */
+export function pinnedNames(contract: DaemonEnvContract = readContract()): string[] {
+  return [...new Set([...Object.keys(contract.set), ...Object.values(contract.legacy)])];
 }
 
 /** The directory holding the installed `blizzard-hub`. */

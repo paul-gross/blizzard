@@ -110,7 +110,7 @@ def test_runner_registration_and_reads_problem_variants(
         (bearer("invalid"), 401, AuthenticationUnresolvedProblem),
         (bearer(revoked), 401, AuthenticationRevokedProblem),
         (bearer(retired), 403, RunnerRetiredProblem),
-        ({**bearer(live), "X-Blizzard-Tenant": other.tenant}, 400, TenantCredentialMismatchProblem),
+        ({**bearer(live), "X-Winter-Tenant": other.tenant}, 400, TenantCredentialMismatchProblem),
     ):
         observe(request(headers), status, model)
     if kind != "registration":

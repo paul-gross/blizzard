@@ -11,7 +11,7 @@ from winter_fleet.tools.release_install import Installation
 from winter_fleet.tools.store_fold.tree import FoldError
 
 _RENDERER = Path(__file__).with_name("render_floor.py")
-_HUB_DB_VAR = "BZ_HUB_DB_URL"
+_HUB_DB_VAR = "BZ_HUB_DB_URL"  # the floor installation predates the Winter names
 
 
 def _unanswered_hub_url() -> str:

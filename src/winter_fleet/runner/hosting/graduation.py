@@ -6,7 +6,7 @@ from enum import StrEnum
 
 
 class Graduation(StrEnum):
-    """Whether a directory is a host: it holds ``blizzard-host.toml`` (``GRADUATED``), holds only the
+    """Whether a directory is a host: it holds ``winter-host.toml`` (``GRADUATED``), holds only the
     pre-host ``blizzard-runner.toml`` (``UNGRADUATED``), or holds neither (``UNINITIALISED``)."""
 
     GRADUATED = "graduated"

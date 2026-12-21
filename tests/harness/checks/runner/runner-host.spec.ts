@@ -5,6 +5,7 @@ import { mockBinDir, requireBinary } from '../../env';
 import { isAlive } from '../../daemons/process';
 import { expect, runnerTest as test } from '../../fixtures';
 import { runnerHostBuilder } from '../../runner-host';
+import { HOST_CONFIG_FILE, hasConfigFile, hostConfigFile, writableHostConfigFile } from '../../config-file';
 
 function groupAlive(pid: number): boolean {
   try {
@@ -45,7 +46,7 @@ test('a host over a test-initialized directory serves that directory’s runner,
   expect((await runner.status()).body.runner_id).toBe(runner.id);
 
   await host.stop();
-  expect(fs.existsSync(path.join(dir, 'blizzard-host.toml'))).toBe(true);
+  expect(hasConfigFile(dir, HOST_CONFIG_FILE)).toBe(true);
 });
 
 test('a test-owned directory receives the enabled OpenCode scaffold without another enrollment', async ({ runnerHosts, scratchDirs, mockHub }) => {
@@ -164,7 +165,7 @@ test('a symlinked plugin is left alone while the missing config is created', asy
 });
 
 test('init host file is captured before the fixture overlay', async ({ runnerHost }) => {
-  const current = fs.readFileSync(path.join(runnerHost.dir, 'blizzard-host.toml'), 'utf8');
+  const current = fs.readFileSync(hostConfigFile(runnerHost.dir), 'utf8');
   expect(runnerHost.hostFile()).toBe(current);
   expect(runnerHost.initHostFile).not.toBe(current);
   expect(runnerHost.initHostFile).toContain('runner-local');
@@ -306,7 +307,8 @@ test.describe('an unstarted host', () => {
 
   test('has its files and no process; restart() is its first boot', async ({ runnerHost }) => {
     expect(runnerHost.pid).toBeUndefined();
-    for (const name of ['blizzard-host.toml', '.env', 'data']) expect(fs.existsSync(path.join(runnerHost.dir, name))).toBe(true);
+    expect(hasConfigFile(runnerHost.dir, HOST_CONFIG_FILE)).toBe(true);
+    for (const name of ['.env', 'data']) expect(fs.existsSync(path.join(runnerHost.dir, name))).toBe(true);
     await runnerHost.restart();
     expect(runnerHost.pid).toBeDefined();
     expect((await runnerHost.step()).outcome).toBe('completed');
@@ -329,7 +331,7 @@ test.describe('an unstarted host', () => {
 
   test('rejects unknown runner names and carries enrolled tokens and an explicit id into first boot', async ({ runnerHost, mockHub }) => {
     const name = 'runner-local';
-    const configFile = path.join(runnerHost.dir, 'blizzard-host.toml');
+    const configFile = writableHostConfigFile(runnerHost.dir);
     const envFile = path.join(runnerHost.dir, '.env');
     const before = { config: fs.readFileSync(configFile, 'utf8'), env: fs.readFileSync(envFile, 'utf8'), id: runnerHost.runners[name]?.id };
     expect(() => runnerHost.prepareStopped({ runnerSubscriptions: { [name]: 'missing' }, runnerIds: { absent: 'rn_wrong' } })).toThrow(/no runner absent/);
@@ -344,7 +346,7 @@ test.describe('an unstarted host', () => {
     runnerHost.prepareStopped({ runnerIds: { [name]: enrolled.runner_id }, runnerTokens: { [name]: enrolled.token } });
     expect(runnerHost.runners[name]?.id).toBe(enrolled.runner_id);
     expect(runnerHost.hubTokens().runners[name]).toBe(enrolled.token);
-    expect(fs.readFileSync(path.join(runnerHost.dir, '.env'), 'utf8')).not.toContain('BZ_HUB_TOKEN_');
+    expect(fs.readFileSync(path.join(runnerHost.dir, '.env'), 'utf8')).not.toMatch(/(WR|BZ)_HUB_TOKEN_/);
     await runnerHost.restart();
     expect((await runnerHost.api.health()).status).toBe(200);
     // The hub resolves the carried token to the enrolled runner, which it holds under no host, so the runner is not held.
@@ -371,7 +373,7 @@ test('a step during a pass in progress is rejected with the host log attached', 
 });
 
 test.describe('no ambient credentials', () => {
-  const ambient = { BZ_HOST_TOKEN: 'ambient-host', BZ_HUB_TOKEN_OTHER: 'ambient-hub', CLAUDE_CONFIG_DIR: '/ambient/claude', CODEX_HOME: '/ambient/codex', BZ_WORKSPACE_ROOT: '/ambient/ws' };
+  const ambient = { WR_HOST_TOKEN: 'ambient-host', WR_HUB_TOKEN_OTHER: 'ambient-hub', CLAUDE_CONFIG_DIR: '/ambient/claude', CODEX_HOME: '/ambient/codex', BZ_WORKSPACE_ROOT: '/ambient/ws' };
 
   test('the host process carries none of the developer’s, and a default stepHost sends no vendor request', async ({ runnerHosts, vendorUsage }) => {
     // The developer's environment, as the worker has it, for the span of the host's build.
@@ -398,7 +400,7 @@ test.describe('no ambient credentials', () => {
     expect(environ.CODEX_HOME?.startsWith(host.home)).toBe(true);
     expect(environ.XDG_CONFIG_HOME?.startsWith(host.home)).toBe(true);
     expect(environ.BLIZZARD_MOCK_HARNESS_FENCE).toBe('1');
-    expect(Object.keys(environ).filter((name) => /^BZ_(HOST_TOKEN|HUB_TOKEN)/.test(name))).toEqual([]);
+    expect(Object.keys(environ).filter((name) => /^(WR|BZ)_(HOST_TOKEN|HUB_TOKEN)/.test(name))).toEqual([]);
     // `init` reads no `BZ_WORKSPACE_*`: the ambient root reaches neither the scaffold nor the host file.
     expect(host.initHostFile).not.toContain(ambient.BZ_WORKSPACE_ROOT);
     expect(host.hostFile()).not.toContain(ambient.BZ_WORKSPACE_ROOT);
@@ -407,6 +409,7 @@ test.describe('no ambient credentials', () => {
   });
 
   test('runnerEnv naming a pinned variable or the fence is refused', async ({ runnerHosts }) => {
+    await expect(runnerHosts.create({ runnerEnv: { WR_LOG_FORMAT: 'text' } })).rejects.toThrow(/runnerEnv WR_LOG_FORMAT: .*sets it/);
     await expect(runnerHosts.create({ runnerEnv: { BZ_LOG_FORMAT: 'text' } })).rejects.toThrow(/runnerEnv BZ_LOG_FORMAT: .*sets it/);
     await expect(runnerHosts.create({ runnerEnv: { BLIZZARD_MOCK_HARNESS_FENCE: '0' } })).rejects.toThrow(/runnerEnv BLIZZARD_MOCK_HARNESS_FENCE/);
   });

@@ -7,6 +7,7 @@ from sys import argv
 
 from winter_fleet.cli.config_inputs import packaged_flag_registry, strict_config
 from winter_fleet.foundation.clock import SystemMonotonicClock
+from winter_fleet.foundation.setting_names import RUNNER_STRICT_CONFIG
 from winter_fleet.runner.cli.runtime import select_runner_bindings
 from winter_fleet.runner.harness.opencode.declaration import OpenCodeDeclaration
 from winter_fleet.runner.harness.opencode.plugin import (
@@ -32,7 +33,7 @@ def write_missing(root: Path, path: Path, content: str) -> None:
 
 def main() -> None:
     root = Path(argv[1]).resolve()
-    config = HostConfig.load(root, flag_registry=packaged_flag_registry(), strict=strict_config())
+    config = HostConfig.load(root, flag_registry=packaged_flag_registry(), strict=strict_config(RUNNER_STRICT_CONFIG))
     for entry in config.runners:
         if entry.own is not None:
             for declaration, section in declared(

@@ -17,7 +17,7 @@ use gateway::{Gateway, validation};
 const TENANT: &str = "/api/settings";
 const ADMIN: &str = "/api/admin/settings";
 const URGENCIES: &str = "/api/urgencies";
-const DOOR: &str = "X-Blizzard-Door";
+use fleet_cli_core::DOOR_HEADER as DOOR;
 
 pub(crate) fn run(i: &Input, c: &Port) -> Result<String, Failure> {
     match i.command() {

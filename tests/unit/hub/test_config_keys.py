@@ -20,6 +20,7 @@ from winter_fleet.hub import config as hub_config
 from winter_fleet.hub.config import HubConfig
 from winter_fleet.hub.config_keys import HUB_REGISTRY
 from winter_fleet.hub.domain.sweeps.names import SweepName
+from winter_fleet.hub.layout import CONFIG_FILENAME
 
 _SAMPLES: dict[str, object] = {
     "route_token_mode": "warn",
@@ -46,7 +47,7 @@ def test_fixture_ledger_is_a_durable_path_not_a_config_key() -> None:
 
 def _initialised(root: Path) -> Path:
     (root / "data").mkdir(parents=True)
-    (root / hub_config.CONFIG_FILENAME).write_text(HubConfig.scaffold(root).to_toml())
+    (root / CONFIG_FILENAME).write_text(HubConfig.scaffold(root).to_toml())
     return root
 
 
@@ -70,9 +71,7 @@ def test_every_declared_hub_key_is_read_by_a_load_that_carries_it(
 
     monkeypatch.setattr(hub_config, "tomllib", SimpleNamespace(loads=loads))
     load_hub_config(root, allow_external_db=True)
-    hub_config.read_legacy_keys(
-        root / hub_config.CONFIG_FILENAME, {}, strict=True
-    )  # [[work_source]] is read apart from the load
+    hub_config.read_legacy_keys(root / CONFIG_FILENAME, {}, strict=True)  # [[work_source]] is read apart from the load
 
     unread = [key.path for key in HUB_REGISTRY.keys if key.type != OPEN_TABLE and key.path not in read]
     assert unread == []
@@ -90,6 +89,6 @@ def test_an_undeclared_hub_key_read_names_the_key_and_the_hub_registry(
 
 def test_a_hub_file_carrying_an_undeclared_key_loads_when_read_leniently(tmp_path: Path) -> None:
     root = _initialised(tmp_path)
-    path = root / hub_config.CONFIG_FILENAME
+    path = root / CONFIG_FILENAME
     path.write_text("undeclared_probe = 1\n" + path.read_text() + "\n[flags]\nprobe = true\n")
     assert load_hub_config(root, strict=False).root == root.resolve()

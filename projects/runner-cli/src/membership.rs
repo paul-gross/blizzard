@@ -3,7 +3,7 @@ use crate::api::models::{
 };
 use crate::api::ports::Membership as Port;
 use crate::selection::target;
-use fleet_cli_core::{Failure, Input, host, segment};
+use fleet_cli_core::{Failure, Input, host, segment, setting_names};
 use fleet_cli_domain::membership::{AddError, plan_add};
 use fleet_cli_domain::selection::{Policy, Target};
 use serde_json::json;
@@ -49,9 +49,10 @@ pub(crate) fn run(i: &Input, c: &Port) -> Result<String, Failure> {
     let dir = root.as_path();
     let file = host::read(dir).map_err(|e| Failure::local(e.to_string()))?;
     let hub = hub_peer(&file.hub_url);
-    if i.command() == "add" && !file.holds_token(i.var("BZ_HOST_TOKEN"), dir) {
+    if i.command() == "add" && !file.holds_token(i.var(setting_names::RUNNER_HOST_TOKEN.name), dir)
+    {
         return Err(Failure::local(format!(
-            "this host holds no host token (BZ_HOST_TOKEN), so it cannot add or retire runners at its hub: register it with `winter-fleet runner init {}`",
+            "this host holds no host token (WR_HOST_TOKEN), so it cannot add or retire runners at its hub: register it with `winter-fleet runner init {}`",
             dir.display()
         )));
     }

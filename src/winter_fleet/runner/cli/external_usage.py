@@ -23,7 +23,7 @@ def external_usage_group() -> None:
     "directory",
     default=DEFAULT_DIR,
     envvar=ENV_RUNNER_DIR,
-    help="Runner runtime directory (overrides $BZ_RUNNER_DIR).",
+    help="Runner runtime directory (overrides $WR_DIR).",
 )
 def external_usage_probe(slug: str | None, directory: str, samplers: ISamplerSelector) -> None:
     """Sample one declared subscription's rate-limit usage, by SLUG, and print it.

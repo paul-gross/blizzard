@@ -102,9 +102,7 @@ def test_503_when_declaration_service_unwired(tmp_path: Path) -> None:
 def test_404_for_an_unknown_lease(tmp_path: Path) -> None:
     app, _store = _app_with_declarations(tmp_path)
     with runner_client(app) as client:
-        resp = client.post(
-            "/api/leases/lease_ghost/git-commits", json=_BODY, headers={"X-Blizzard-Lease-Token": _TOKEN}
-        )
+        resp = client.post("/api/leases/lease_ghost/git-commits", json=_BODY, headers={"X-Winter-Lease-Token": _TOKEN})
     assert resp.status_code == 404
 
 
@@ -122,7 +120,7 @@ def test_403_for_a_wrong_token(tmp_path: Path) -> None:
     _seed_lease(store)
     with runner_client(app) as client:
         resp = client.post(
-            "/api/leases/lease_1/git-commits", json=_BODY, headers={"X-Blizzard-Lease-Token": "not-the-real-token"}
+            "/api/leases/lease_1/git-commits", json=_BODY, headers={"X-Winter-Lease-Token": "not-the-real-token"}
         )
     assert resp.status_code == 403
     assert store.git_commit_declarations_for_lease("lease_1") == {}
@@ -137,9 +135,7 @@ def test_wrong_token_does_not_read_bindings(tmp_path: Path, monkeypatch: pytest.
 
     monkeypatch.setattr(store, "bindings_for_chunk", unexpected_read)
     with runner_client(app) as client:
-        response = client.post(
-            "/api/leases/lease_1/git-commits", json=_BODY, headers={"X-Blizzard-Lease-Token": "wrong"}
-        )
+        response = client.post("/api/leases/lease_1/git-commits", json=_BODY, headers={"X-Winter-Lease-Token": "wrong"})
     assert response.status_code == 403
 
 
@@ -147,7 +143,7 @@ def test_200_records_the_declaration_with_the_dedicated_header(tmp_path: Path) -
     app, store = _app_with_declarations(tmp_path)
     _seed_lease(store)
     with runner_client(app) as client:
-        resp = client.post("/api/leases/lease_1/git-commits", json=_BODY, headers={"X-Blizzard-Lease-Token": _TOKEN})
+        resp = client.post("/api/leases/lease_1/git-commits", json=_BODY, headers={"X-Winter-Lease-Token": _TOKEN})
     assert resp.status_code == 200, resp.text
     assert resp.json() == {"recorded": True, "lease_id": "lease_1", "repo": "toy-api", "environment_id": "e1"}
     declared = store.git_commit_declarations_for_lease("lease_1")[("e1", "toy-api")]
@@ -172,10 +168,10 @@ def test_re_declare_of_the_same_repo_overwrites_the_prior_declaration(tmp_path: 
     app, store = _app_with_declarations(tmp_path)
     _seed_lease(store)
     with runner_client(app) as client:
-        first = client.post("/api/leases/lease_1/git-commits", json=_BODY, headers={"X-Blizzard-Lease-Token": _TOKEN})
+        first = client.post("/api/leases/lease_1/git-commits", json=_BODY, headers={"X-Winter-Lease-Token": _TOKEN})
         second_body = {**_BODY, "commit": "def456"}
         second = client.post(
-            "/api/leases/lease_1/git-commits", json=second_body, headers={"X-Blizzard-Lease-Token": _TOKEN}
+            "/api/leases/lease_1/git-commits", json=second_body, headers={"X-Winter-Lease-Token": _TOKEN}
         )
     assert first.status_code == 200
     assert second.status_code == 200
@@ -190,7 +186,7 @@ def test_a_closed_lease_is_404_not_403(tmp_path: Path) -> None:
     _seed_lease(store)
     store.record_closure(lease_id="lease_1", chunk_id="ch_1", node_id="nd_build", reason="transitioned", closed_at=_NOW)
     with runner_client(app) as client:
-        resp = client.post("/api/leases/lease_1/git-commits", json=_BODY, headers={"X-Blizzard-Lease-Token": _TOKEN})
+        resp = client.post("/api/leases/lease_1/git-commits", json=_BODY, headers={"X-Winter-Lease-Token": _TOKEN})
     assert resp.status_code == 404
 
 
@@ -216,7 +212,7 @@ def test_an_open_takeover_authorizes_a_closed_reference_lease(tmp_path: Path) ->
 
     with runner_client(app) as client:
         resp = client.post(
-            "/api/leases/lease_1/git-commits", json=_BODY, headers={"X-Blizzard-Lease-Token": takeover_token}
+            "/api/leases/lease_1/git-commits", json=_BODY, headers={"X-Winter-Lease-Token": takeover_token}
         )
     assert resp.status_code == 200, resp.text
     assert ("e1", "toy-api") in store.git_commit_declarations_for_lease("lease_1")
@@ -231,7 +227,7 @@ def test_400_for_a_repo_the_environment_does_not_hold(tmp_path: Path) -> None:
         resp = client.post(
             "/api/leases/lease_1/git-commits",
             json={**_BODY, "repo": "not-a-repo"},
-            headers={"X-Blizzard-Lease-Token": _TOKEN},
+            headers={"X-Winter-Lease-Token": _TOKEN},
         )
     assert resp.status_code == 400
     assert "toy-api" in resp.json()["detail"]
@@ -245,7 +241,7 @@ def test_400_for_an_environment_the_chunk_does_not_hold(tmp_path: Path) -> None:
         resp = client.post(
             "/api/leases/lease_1/git-commits",
             json={**_BODY, "environment_id": "e9"},
-            headers={"X-Blizzard-Lease-Token": _TOKEN},
+            headers={"X-Winter-Lease-Token": _TOKEN},
         )
     assert resp.status_code == 400
     assert "e1" in resp.json()["detail"]
@@ -277,13 +273,11 @@ def test_400_when_several_environments_are_held_and_none_is_named(tmp_path: Path
     )
 
     with runner_client(app) as client:
-        ambiguous = client.post(
-            "/api/leases/lease_1/git-commits", json=_BODY, headers={"X-Blizzard-Lease-Token": _TOKEN}
-        )
+        ambiguous = client.post("/api/leases/lease_1/git-commits", json=_BODY, headers={"X-Winter-Lease-Token": _TOKEN})
         named = client.post(
             "/api/leases/lease_1/git-commits",
             json={**_BODY, "environment_id": "e2"},
-            headers={"X-Blizzard-Lease-Token": _TOKEN},
+            headers={"X-Winter-Lease-Token": _TOKEN},
         )
     assert ambiguous.status_code == 400
     assert "--env" in ambiguous.json()["detail"]
@@ -319,7 +313,7 @@ def test_the_same_repo_in_two_environments_is_two_declarations(tmp_path: Path) -
             resp = client.post(
                 "/api/leases/lease_1/git-commits",
                 json={**_BODY, "environment_id": env, "commit": commit},
-                headers={"X-Blizzard-Lease-Token": _TOKEN},
+                headers={"X-Winter-Lease-Token": _TOKEN},
             )
             assert resp.status_code == 200, resp.text
 
@@ -359,7 +353,7 @@ def test_hosted_winter_reacquire_updates_worker_declarations_on_the_shared_provi
         assert loop.workspaces.provider(TEST_WORKSPACE_ID) is provider
         provider.acquire("ch_1", 1, held_ids=[])
         _seed_lease(store)
-        headers = {"X-Blizzard-Lease-Token": _TOKEN}
+        headers = {"X-Winter-Lease-Token": _TOKEN}
         with runner_client(hosted.app) as client:
             assert client.get("/api/runner").status_code == 200
             old = client.post("/api/leases/lease_1/git-commits", json={**_BODY, "repo": "old"}, headers=headers)
@@ -391,7 +385,7 @@ def test_409_once_the_leases_outcome_is_buffered(tmp_path: Path) -> None:
         kind="completion.submitted", chunk_id="ch_1", lease_id="lease_1", payload="{}", created_at=_NOW
     )
     with runner_client(app) as client:
-        resp = client.post("/api/leases/lease_1/git-commits", json=_BODY, headers={"X-Blizzard-Lease-Token": _TOKEN})
+        resp = client.post("/api/leases/lease_1/git-commits", json=_BODY, headers={"X-Winter-Lease-Token": _TOKEN})
     assert resp.status_code == 409, resp.text
     assert "lease lease_1's outcome is already buffered" in resp.json()["detail"]
     assert store.git_commit_declarations_for_lease("lease_1") == {}
@@ -416,7 +410,7 @@ def test_a_declaration_against_a_closed_takeover_lease_says_it_rides_no_completi
 
     with runner_client(app) as client:
         resp = client.post(
-            "/api/leases/lease_1/git-commits", json=_BODY, headers={"X-Blizzard-Lease-Token": takeover_token}
+            "/api/leases/lease_1/git-commits", json=_BODY, headers={"X-Winter-Lease-Token": takeover_token}
         )
     assert resp.status_code == 200, resp.text
     assert resp.json()["note"] == RIDES_NO_COMPLETION_NOTE
@@ -444,7 +438,7 @@ def test_a_declaration_is_checked_against_the_repos_of_the_workspace_its_environ
     )
     _seed_lease(store)
     _seed_lease(store, lease_id="lease_2", chunk_id="ch_2", workspace_id="ws_b")
-    headers = {"X-Blizzard-Lease-Token": _TOKEN}
+    headers = {"X-Winter-Lease-Token": _TOKEN}
     with runner_client(app) as client:
         own_a = client.post("/api/leases/lease_1/git-commits", json={**_BODY, "repo": "repo-a"}, headers=headers)
         other_a = client.post("/api/leases/lease_1/git-commits", json={**_BODY, "repo": "repo-b"}, headers=headers)

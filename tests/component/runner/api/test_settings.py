@@ -47,7 +47,7 @@ def test_first_registration_seeds_settings_for_http_without_another_tick(
     monkeypatch.setenv("BZ_HOST_TOKEN", "host-token")
     url = f"sqlite:///{tmp_path / 'host.db'}"
     write_minimal_host(tmp_path, top=f'db_url = "{url}"', runner="agents = 3\n")
-    with (tmp_path / "blizzard-host.toml").open("a") as config:
+    with (tmp_path / "winter-host.toml").open("a") as config:
         config.write('\n[[runner]]\nid = "rn_sibling"\nname = "sibling"\nprojects = []\n')
     host = load_host_config(tmp_path)
     base = make_store(url, TEST_RUNNER_ID)
@@ -401,7 +401,7 @@ def test_settings_human_roles_and_worker_credential(
     )
     names, secret = sign_in.names, sign_in.secret
     with runner_client(app) as client:
-        for headers in ({"X-Blizzard-Lease-Token": "worker-token"}, {"Authorization": "Bearer worker-token"}):
+        for headers in ({"X-Winter-Lease-Token": "worker-token"}, {"Authorization": "Bearer worker-token"}):
             heartbeat = client.post("/api/heartbeat", headers=headers, json={"lease_id": "lease_1"})
             assert heartbeat.status_code == 200, heartbeat.text
             for method, path in [

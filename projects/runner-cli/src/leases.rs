@@ -3,6 +3,7 @@ use crate::api::models::{
     SessionEndResponse, WorkItemsView,
 };
 use crate::api::ports::Leases as Port;
+use fleet_cli_core::identity::WORKER_URL;
 use fleet_cli_core::{Failure, Input, segment};
 use serde_json::json;
 
@@ -14,10 +15,11 @@ pub(crate) fn run(i: &Input, c: &Port) -> Result<String, Failure> {
         );
     }
     if matches!(verb, "work-items" | "pm-items") {
-        if i.var("BLIZZARD_RUNNER_URL").is_none_or(str::is_empty) {
-            return Err(Failure::local(
-                "work-items: no BLIZZARD_RUNNER_URL in the environment",
-            ));
+        if i.identity(WORKER_URL)?.is_none() {
+            return Err(Failure::local(format!(
+                "work-items: no {} in the environment",
+                WORKER_URL.current
+            )));
         }
         let chunk = segment(i.arg("chunk_id").unwrap_or_default())?;
         return c

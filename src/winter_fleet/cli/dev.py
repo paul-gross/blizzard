@@ -25,6 +25,7 @@ from winter_fleet.cli.refusal import refusal_of
 from winter_fleet.foundation.invariants import Violation
 from winter_fleet.foundation.operator_sessions.internal.session_file import SessionFile
 from winter_fleet.foundation.registry.scopes import ScopeValue, ScopeValues, supply
+from winter_fleet.foundation.setting_names import HUB_URL, RUNNER_DIR, RUNNER_URL
 from winter_fleet.hub.cli.collaborators import HubCliCollaborators
 from winter_fleet.hub.cli.context import ENV_HUB_URL, CliContext
 from winter_fleet.hub.cli.session_service import SessionService
@@ -61,7 +62,7 @@ def dev(ctx: click.Context) -> None:
     "--hub-url",
     "hub_url",
     default=None,
-    envvar=ENV_HUB_URL,
+    envvar=HUB_URL.envvars,
     help=f"Client: ask the running hub at this URL, as the `winter hub login` session (overrides ${ENV_HUB_URL}).",
 )
 @click.option(
@@ -69,14 +70,14 @@ def dev(ctx: click.Context) -> None:
     "directory",
     default=None,
     envvar=ENV_RUNNER_DIR,
-    help=f"Client: ask the running host whose socket this directory holds (overrides ${ENV_RUNNER_DIR}).",
+    help=f"Client: ask the running host whose socket this directory holds (overrides ${RUNNER_DIR.name}).",
 )
 @click.option(
     "--runner-url",
     "runner_url",
     default=None,
     envvar=ENV_LOCAL_API_URL,
-    help=f"Client: ask the running host's local API over TCP (overrides ${ENV_LOCAL_API_URL}).",
+    help=f"Client: ask the running host's local API over TCP (overrides ${RUNNER_URL.name}).",
 )
 @click.pass_context
 def check_invariants_cmd(
@@ -91,8 +92,8 @@ def check_invariants_cmd(
     """Check a runner's store, a hub's store, or both for broken invariants.
 
     Offline, against stopped stores: ``--runner-dir`` and/or ``--hub-dir``. Client, against running daemons:
-    ``--hub-url`` (or ``$BZ_HUB_URL``) for the hub, ``--dir`` (or ``$BZ_RUNNER_DIR``) or ``--runner-url`` (or
-    ``$BZ_RUNNER_URL``) for the host; the two kinds of option never mix. Exit 0 when every invariant holds;
+    ``--hub-url`` (or ``$WH_URL``) for the hub, ``--dir`` (or ``$WR_DIR``) or ``--runner-url`` (or
+    ``$WR_URL``) for the host; the two kinds of option never mix. Exit 0 when every invariant holds;
     exit 1 listing each violation's slug and detail, or naming a daemon that could not be asked.
     """
     offline = runner_dir is not None or hub_dir is not None or allow_external_db

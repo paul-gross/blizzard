@@ -152,7 +152,7 @@ def test_takeover_hands_the_resumed_session_a_worker_verb_that_reaches_the_runne
         with httpx2.Client(transport=transport, base_url="http://runner", timeout=5.0) as client:
             reached["attachments"] = client.get(
                 f"{urlsplit(env['BLIZZARD_RUNNER_URL']).path}/api/leases/{env['BLIZZARD_LEASE_ID']}/attachments",
-                headers={"X-Blizzard-Lease-Token": env["BLIZZARD_LEASE_TOKEN"]},
+                headers={"X-Winter-Lease-Token": env["BLIZZARD_LEASE_TOKEN"]},
             )
         return 0
 

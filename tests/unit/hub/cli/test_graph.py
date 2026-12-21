@@ -469,7 +469,7 @@ def test_graph_sync_reconciles_every_tenant_and_prints_each_outcome_under_its_te
 
     assert result.exit_code == 0, result.output
     assert [url for url, _ in calls] == ["http://hub.local:8421/api/admin/graphs/sync"]
-    assert all("X-Blizzard-Tenant" not in headers for _, headers in calls)
+    assert all("X-Winter-Tenant" not in headers for _, headers in calls)
     assert result.output.splitlines() == [
         "ten_a  acme",
         "  default: up-to-date",

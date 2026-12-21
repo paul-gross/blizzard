@@ -102,7 +102,7 @@ def test_each_verb_hits_its_lease_scoped_path_with_since_converted_to_utc(
     assert len(calls) == 1
     url, headers, params = calls[0]
     assert url == f"http://127.0.0.1:8431/api/leases/lease_9/{path}"
-    assert headers == {"X-Blizzard-Lease-Token": "the-lease-token"}
+    assert headers == {"X-Winter-Lease-Token": "the-lease-token"}
     assert params == {"since": "2026-01-01T15:00:00+00:00"}
     assert result.output.strip() == _COUNTS_TEXT
 
@@ -213,7 +213,7 @@ def test_errors_without_identity(monkeypatch: pytest.MonkeyPatch, argv: list[str
     )
 
     assert result.exit_code != 0
-    assert "no BLIZZARD_LEASE_ID/BLIZZARD_RUNNER_URL" in result.output
+    assert "no WR_LEASE_ID/WR_WORKER_URL" in result.output
     assert attempted is False
 
 

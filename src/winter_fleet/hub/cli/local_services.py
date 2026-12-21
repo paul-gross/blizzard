@@ -13,7 +13,7 @@ from winter_fleet.foundation.roles import dto
 from winter_fleet.foundation.secrets.factories import secret_cipher
 from winter_fleet.foundation.secrets.rotation import RotationResult
 from winter_fleet.foundation.secrets.sealing import IResealSecretRepository, IRotatableKeyProvider
-from winter_fleet.hub.config import ConfigError, HubConfig, StoreUrl
+from winter_fleet.hub.config import ConfigError, HubConfig, StoreUrl, legacy_variable_value
 from winter_fleet.hub.domain.config.authoring import ConfigAuthoring
 from winter_fleet.hub.domain.config.carry_over import ExistingConfig, ImportResult, IReadConfigImports
 from winter_fleet.hub.domain.config.credentials import IReadCredentialRepository
@@ -96,7 +96,7 @@ class LegacyImport:
         )
         return authoring.import_legacy(
             self._legacy,
-            {name: self._environ.values[name] for name in self._legacy.variables},
+            {name: legacy_variable_value(name, self._environ.values) or "" for name in self._legacy.variables},
             imports.commit_coordinates(),
             existing,
             recorded=imports.recorded(),

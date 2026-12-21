@@ -10,6 +10,9 @@ use std::{
 };
 use url::Url;
 
+/// The header naming the door a request came through; the hub records `cli`.
+pub const DOOR_HEADER: &str = "X-Winter-Door";
+
 pub struct Answer<T> {
     pub value: T,
     pub raw: Value,
@@ -245,7 +248,7 @@ impl Client {
         let binding = self.contract.bind(&self.command, method, &path, worker);
         let mut headers = Vec::new();
         if let Some(t) = self.tenant() {
-            headers.push(("X-Blizzard-Tenant".into(), t.to_owned()));
+            headers.push(("X-Winter-Tenant".into(), t.to_owned()));
         }
         if let Some(t) = &self.parent {
             headers.push(("traceparent".into(), t.clone()));
@@ -406,7 +409,7 @@ impl Request<'_> {
                 } => self
                     .outgoing
                     .headers
-                    .push(("X-Blizzard-Lease-Token".into(), token.clone())),
+                    .push((crate::identity::LEASE_TOKEN_HEADER.into(), token.clone())),
                 _ => {}
             }
         }

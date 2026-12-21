@@ -1,4 +1,5 @@
 use crate::api;
+use fleet_cli_core::identity::{ELICITATION, LEASE_ID, LEASE_TOKEN, WORKER_URL};
 use fleet_cli_core::{Authority, Client, Concept, Failure, Input, Port, segment};
 use fleet_cli_domain::LeaseId;
 
@@ -6,16 +7,16 @@ pub(crate) fn run<C: Concept>(
     i: &Input,
     invoke: fn(&Input, &Port<C>) -> Result<String, Failure>,
 ) -> Result<String, Failure> {
-    if i.command() == "session-end" && i.var("BLIZZARD_ELICITATION").is_some() {
+    // A disagreeing pair of identity spellings ends the call before any request.
+    i.check_identity()?;
+    if i.command() == "session-end" && i.identity(ELICITATION)?.is_some() {
         return Ok(String::new());
     }
     let best_effort = matches!(i.command(), "heartbeat" | "session-end");
     // Command-specific validation precedes missing-environment diagnostics.
-    let base = i
-        .var("BLIZZARD_RUNNER_URL")
-        .unwrap_or("http://missing.invalid");
+    let base = i.identity(WORKER_URL)?.unwrap_or("http://missing.invalid");
     let authority = Authority::Worker {
-        lease_token: i.var("BLIZZARD_LEASE_TOKEN").map(str::to_owned),
+        lease_token: i.identity(LEASE_TOKEN)?.map(str::to_owned),
     };
     let client = match Client::new(
         api::contract(),
@@ -45,7 +46,7 @@ pub(crate) fn run<C: Concept>(
 
 // A peer may echo the presented header in its refusal detail.
 pub(crate) fn diagnostic(i: &Input, message: String) -> String {
-    match i.var("BLIZZARD_LEASE_TOKEN").filter(|s| !s.is_empty()) {
+    match i.identity_var(LEASE_TOKEN) {
         Some(token) => message.replace(token, "[redacted]"),
         None => message,
     }
@@ -56,10 +57,11 @@ pub(crate) fn lease_base(id: &LeaseId) -> Result<String, Failure> {
 }
 
 pub(crate) fn lease(i: &Input, verb: &str) -> Result<LeaseId, Failure> {
-    let id = i.var("BLIZZARD_LEASE_ID").unwrap_or_default();
-    if id.is_empty() || i.var("BLIZZARD_RUNNER_URL").is_none_or(str::is_empty) {
+    let id = i.identity(LEASE_ID)?.unwrap_or_default();
+    if id.is_empty() || i.identity(WORKER_URL)?.is_none() {
         return Err(Failure::local(format!(
-            "{verb}: no BLIZZARD_LEASE_ID/BLIZZARD_RUNNER_URL in the environment"
+            "{verb}: no {}/{} in the environment",
+            LEASE_ID.current, WORKER_URL.current
         )));
     }
     LeaseId::new(id).ok_or_else(|| Failure::local("invalid runner id"))

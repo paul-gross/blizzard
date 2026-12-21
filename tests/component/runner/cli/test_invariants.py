@@ -13,7 +13,7 @@ from tests.support.config_inputs import load_host_config_for_store
 from tests.support.invariant_engines import watch_engines
 from tests.support.migrations.invariant_checker import insert
 from tests.support.runner_invariant_specimens import corrupt, healthy
-from winter_fleet.cli.main import blizzard
+from winter_fleet.cli.main import services
 from winter_fleet.foundation.store.engine import create_engine_from_url
 from winter_fleet.runner.cli import invariants as runner_half
 from winter_fleet.runner.cli.directory import load_host
@@ -24,7 +24,7 @@ from winter_fleet.runner.store.internal.invariants import RunnerInvariants
 
 
 def _check(root: Path) -> Result:
-    return CliRunner().invoke(blizzard, ["dev", "check-invariants", "--runner-dir", str(root)])
+    return CliRunner().invoke(services, ["dev", "check-invariants", "--runner-dir", str(root)])
 
 
 def _fail(*_args: object, **_kwargs: object) -> None:

@@ -37,6 +37,7 @@ from winter_fleet.foundation.registry.scopes import ScopeValues, supply
 from winter_fleet.foundation.roles import dto
 from winter_fleet.foundation.runner_identity_state import IdentityState
 from winter_fleet.foundation.runner_token_names import HOST_TOKEN_VARIABLE
+from winter_fleet.foundation.setting_names import RUNNER_STRICT_CONFIG
 from winter_fleet.foundation.settings_record.refusals import SettingsInvalid
 from winter_fleet.foundation.store.migrations import (
     MigrationConnectionError,
@@ -300,7 +301,7 @@ class InitCollaborators:
 
 @click.command()
 @click.argument("directory", default=DEFAULT_DIR, envvar=ENV_RUNNER_DIR)
-@click.option("--hub", "hub_url", default=None, help="The hub a fresh config names (overrides $BZ_HUB_URL).")
+@click.option("--hub", "hub_url", default=None, help="The hub a fresh config names (overrides $WH_URL).")
 @click.option(
     "--allow-readd",
     is_flag=True,
@@ -334,15 +335,15 @@ def init(
     """Scaffold the host file + data dir + a migrated store under DIRECTORY, then register the host at its hub and
     join each of its runners under it. Idempotent.
 
-    A host token the hub knows — $BZ_HOST_TOKEN, the host file's `host_token`, then DIRECTORY/.env — keeps its host.
+    A host token the hub knows — $WR_HOST_TOKEN, the host file's `host_token`, then DIRECTORY/.env — keeps its host.
     Holding none, the host is added at the hub under your `winter hub login` session when you hold one, in the
     tenant --tenant names or else the only one you may enter, named after its first `[[runner]]`; its token is
-    written to DIRECTORY/.env as BZ_HOST_TOKEN. A runner holding no token is added under the host, its token
+    written to DIRECTORY/.env as WR_HOST_TOKEN. A runner holding no token is added under the host, its token
     sealed in the host store and its id written to its `[[runner]]`; a runner whose sealed token the hub knows is
     kept when it stands under the host, and --allow-readd replaces a sealed token the hub does not know. A held
     token in another tenant than --tenant names stops: neither a host nor a runner moves between tenants. A fresh
     host serves the projects --project names, else `default`. A directory a pre-host runner left behind is refused,
-    naming graduation, unless --allow-readd sets its store aside. DIRECTORY defaults to $BZ_RUNNER_DIR, then the
+    naming graduation, unless --allow-readd sets its store aside. DIRECTORY defaults to $WR_DIR, then the
     cwd."""
     named = projects or None
     door = Door.of(ctx)
@@ -358,7 +359,7 @@ def host_directories(
 ) -> Generator[HostDirectories]:
     """The registered host-directory administration, resolved over ``door``, the packaged flag registry, the strict
     mode in force and ``migrations``; its scope closes when the block ends."""
-    carrier = HostDirectoryCarrier(door, packaged_flag_registry(), strict_config(), migrations)
+    carrier = HostDirectoryCarrier(door, packaged_flag_registry(), strict_config(RUNNER_STRICT_CONFIG), migrations)
     with command_root.command_scope(
         (runtime_wiring.register,),
         owner=ctx.command_path,
@@ -966,7 +967,7 @@ def _add_refused(exc: RunnerAddRefused, hub: str, rerun: _Rerun) -> str:
     "directory",
     default=DEFAULT_DIR,
     envvar=ENV_RUNNER_DIR,
-    help="Host directory (overrides $BZ_RUNNER_DIR).",
+    help="Host directory (overrides $WR_DIR).",
 )
 @click.option("--down", default=None, help="Reverse migrations down to this revision (e.g. base).")
 @click.option("--head", is_flag=True, help="Print this build's runner migration head without opening a store.")
@@ -1002,7 +1003,7 @@ def migrate_cmd(ctx: click.Context, directory: str, down: str | None, head: bool
     "dir_option",
     default=DEFAULT_DIR,
     envvar=ENV_RUNNER_DIR,
-    help="Host directory (overrides $BZ_RUNNER_DIR).",
+    help="Host directory (overrides $WR_DIR).",
 )
 @click.option("--host", "host_", default=None, help="Bind host (overrides config).")
 @click.option("--port", type=int, default=None, help="Bind port (overrides config).")
@@ -1034,7 +1035,7 @@ def host(
     """Run the runner host until stopped: each runner works its chunks, and its local API answers `runner` verbs.
 
     DIRECTORY (positional) and --dir are equivalent — pass one; giving both requires
-    they agree. Defaults to $BZ_RUNNER_DIR, then the cwd. A directory that has not graduated to a host is
+    they agree. Defaults to $WR_DIR, then the cwd. A directory that has not graduated to a host is
     refused, naming the graduation procedure."""
     directory = HostDirectory(directory, dir_option).path
     loop_mode = LoopMode(loop) if loop is not None else None
@@ -1281,7 +1282,7 @@ def _check(ctx: click.Context, root: Path, *, host: str | None, port: int | None
             port=port,
             loop=loop,
             flag_registry=packaged_flag_registry(),
-            strict=strict_config(),
+            strict=strict_config(RUNNER_STRICT_CONFIG),
             defer_tool_agreement=True,
         )
     except HostConfigError as exc:

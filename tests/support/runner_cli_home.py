@@ -57,7 +57,7 @@ def registered_store(root: Path) -> SqlAlchemyRunnerStore:
 
 def _edit_host_file(root: Path, old: str, new: str) -> None:  # pyright: ignore[reportUnusedFunction]
     """Replace ``old`` with ``new`` in the host directory's host file, which must hold it."""
-    path = root / "blizzard-host.toml"
+    path = root / "winter-host.toml"
     text = path.read_text()
     assert old in text, f"{old!r} is not in the scaffolded host file:\n{text}"
     path.write_text(text.replace(old, new))

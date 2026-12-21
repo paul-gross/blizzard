@@ -14,7 +14,7 @@ from winter_fleet.wire.vocabulary import OPEN
 
 class MeTenant(BaseModel):
     """One tenant the caller holds a membership in: its id (the value an
-    ``X-Blizzard-Tenant`` header names), its name, the membership's role, and every
+    ``X-Winter-Tenant`` header names), its name, the membership's role, and every
     permission the caller holds there."""
 
     tenant_id: str
@@ -25,7 +25,7 @@ class MeTenant(BaseModel):
 
 class MeResponse(WireModel):
     """The resolved identity's wire view. ``role`` and ``permissions`` are those of the tenant
-    the request resolves — the one ``X-Blizzard-Tenant`` names among ``tenants``, else the
+    the request resolves — the one ``X-Winter-Tenant`` names among ``tenants``, else the
     caller's only membership. When the request resolves no tenant ``role`` is null and ``permissions`` holds
     only the hub-level permissions of a hub administrator."""
 

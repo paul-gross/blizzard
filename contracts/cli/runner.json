@@ -16,7 +16,7 @@
           "type": "text"
         },
         {
-          "help": "Host directory (overrides $BZ_RUNNER_DIR).",
+          "help": "Host directory (overrides $WR_DIR).",
           "hidden": false,
           "kind": "option",
           "name": "directory",
@@ -707,7 +707,7 @@
           "type": "text"
         },
         {
-          "help": "Runner runtime directory (overrides $BZ_RUNNER_DIR).",
+          "help": "Runner runtime directory (overrides $WR_DIR).",
           "hidden": false,
           "kind": "option",
           "name": "directory",
@@ -719,7 +719,7 @@
           "type": "text"
         },
         {
-          "help": "Runner local API over TCP (overrides $BZ_RUNNER_URL).",
+          "help": "Runner local API over TCP (overrides $WR_URL).",
           "hidden": false,
           "kind": "option",
           "name": "runner_url",
@@ -763,7 +763,7 @@
               "type": "text"
             },
             {
-              "help": "Runner runtime directory (overrides $BZ_RUNNER_DIR).",
+              "help": "Runner runtime directory (overrides $WR_DIR).",
               "hidden": false,
               "kind": "option",
               "name": "directory",
@@ -863,7 +863,7 @@
           "help": "Report the bundle sources, the published snapshot, and the autonomy setting.\n\nPrints names and paths only, never file contents. Exits 1 when a bundle is configured\nbut no snapshot is published.",
           "params": [
             {
-              "help": "Runner runtime directory (overrides $BZ_RUNNER_DIR).",
+              "help": "Runner runtime directory (overrides $WR_DIR).",
               "hidden": false,
               "kind": "option",
               "name": "directory",
@@ -904,7 +904,7 @@
       "short_help": "Worker hook: report that this worker is still alive (identity from the environment). (DEPRECATED: Use `winter runner heartbeat`.)"
     },
     "host": {
-      "help": "Run the runner host until stopped: each runner works its chunks, and its local API answers `runner` verbs.\n\nDIRECTORY (positional) and --dir are equivalent \u2014 pass one; giving both requires\nthey agree. Defaults to $BZ_RUNNER_DIR, then the cwd. A directory that has not graduated to a host is\nrefused, naming the graduation procedure.",
+      "help": "Run the runner host until stopped: each runner works its chunks, and its local API answers `runner` verbs.\n\nDIRECTORY (positional) and --dir are equivalent \u2014 pass one; giving both requires\nthey agree. Defaults to $WR_DIR, then the cwd. A directory that has not graduated to a host is\nrefused, naming the graduation procedure.",
       "params": [
         {
           "hidden": false,
@@ -918,7 +918,7 @@
           "type": "text"
         },
         {
-          "help": "Host directory (overrides $BZ_RUNNER_DIR).",
+          "help": "Host directory (overrides $WR_DIR).",
           "hidden": false,
           "kind": "option",
           "name": "dir_option",
@@ -1008,7 +1008,7 @@
           "type": "path"
         },
         {
-          "help": "Host directory (overrides $BZ_RUNNER_DIR).",
+          "help": "Host directory (overrides $WR_DIR).",
           "hidden": false,
           "kind": "option",
           "name": "directory",
@@ -1048,7 +1048,7 @@
       "short_help": "Move one runner from SOURCE \u2014 another host's directory, a `store reset --runner` archive, or a runner directory that has not graduated \u2014 into this host: its rows, its workspace, subscription and `[[runner]]` where this host lacks them, and its token; then delete its rows from SOURCE, moving a source left with no runner aside."
     },
     "init": {
-      "help": "Scaffold the host file + data dir + a migrated store under DIRECTORY, then register the host at its hub and\njoin each of its runners under it. Idempotent.\n\nA host token the hub knows \u2014 $BZ_HOST_TOKEN, the host file's `host_token`, then DIRECTORY/.env \u2014 keeps its host.\nHolding none, the host is added at the hub under your `winter hub login` session when you hold one, in the\ntenant --tenant names or else the only one you may enter, named after its first `[[runner]]`; its token is\nwritten to DIRECTORY/.env as BZ_HOST_TOKEN. A runner holding no token is added under the host, its token\nsealed in the host store and its id written to its `[[runner]]`; a runner whose sealed token the hub knows is\nkept when it stands under the host, and --allow-readd replaces a sealed token the hub does not know. A held\ntoken in another tenant than --tenant names stops: neither a host nor a runner moves between tenants. A fresh\nhost serves the projects --project names, else `default`. A directory a pre-host runner left behind is refused,\nnaming graduation, unless --allow-readd sets its store aside. DIRECTORY defaults to $BZ_RUNNER_DIR, then the\ncwd.",
+      "help": "Scaffold the host file + data dir + a migrated store under DIRECTORY, then register the host at its hub and\njoin each of its runners under it. Idempotent.\n\nA host token the hub knows \u2014 $WR_HOST_TOKEN, the host file's `host_token`, then DIRECTORY/.env \u2014 keeps its host.\nHolding none, the host is added at the hub under your `winter hub login` session when you hold one, in the\ntenant --tenant names or else the only one you may enter, named after its first `[[runner]]`; its token is\nwritten to DIRECTORY/.env as WR_HOST_TOKEN. A runner holding no token is added under the host, its token\nsealed in the host store and its id written to its `[[runner]]`; a runner whose sealed token the hub knows is\nkept when it stands under the host, and --allow-readd replaces a sealed token the hub does not know. A held\ntoken in another tenant than --tenant names stops: neither a host nor a runner moves between tenants. A fresh\nhost serves the projects --project names, else `default`. A directory a pre-host runner left behind is refused,\nnaming graduation, unless --allow-readd sets its store aside. DIRECTORY defaults to $WR_DIR, then the\ncwd.",
       "params": [
         {
           "hidden": false,
@@ -1062,7 +1062,7 @@
           "type": "text"
         },
         {
-          "help": "The hub a fresh config names (overrides $BZ_HUB_URL).",
+          "help": "The hub a fresh config names (overrides $WH_URL).",
           "hidden": false,
           "kind": "option",
           "name": "hub_url",
@@ -1117,7 +1117,7 @@
       "help": "Apply or reverse migrations, or inspect this build's migration tree.\n\nA directory that has not graduated to a host is refused and left as it is. A graduated one holding a pre-host\n`data/runner.db` and no `data/host.db` adopts that store first. Adoption and --down hold the directory and are\nrefused while a host is running; a plain upgrade is refused only while a pre-host daemon answers.",
       "params": [
         {
-          "help": "Host directory (overrides $BZ_RUNNER_DIR).",
+          "help": "Host directory (overrides $WR_DIR).",
           "hidden": false,
           "kind": "option",
           "name": "directory",
@@ -1346,7 +1346,7 @@
           "type": "text"
         },
         {
-          "help": "Runner runtime directory (overrides $BZ_RUNNER_DIR).",
+          "help": "Runner runtime directory (overrides $WR_DIR).",
           "hidden": false,
           "kind": "option",
           "name": "directory",
@@ -1358,7 +1358,7 @@
           "type": "text"
         },
         {
-          "help": "Runner local API over TCP (overrides $BZ_RUNNER_URL).",
+          "help": "Runner local API over TCP (overrides $WR_URL).",
           "hidden": false,
           "kind": "option",
           "name": "runner_url",
@@ -1415,7 +1415,7 @@
           "help": "Return the workspace's prompt, prompt_file and prompt_package to their defaults, so it carries no standing\nprompt. Through a running host, which takes it up at its next tick, or into a stopped host's store, taken up at\nits next start.",
           "params": [
             {
-              "help": "Runner runtime directory (overrides $BZ_RUNNER_DIR).",
+              "help": "Runner runtime directory (overrides $WR_DIR).",
               "hidden": false,
               "kind": "option",
               "name": "directory",
@@ -1427,7 +1427,7 @@
               "type": "text"
             },
             {
-              "help": "Runner local API over TCP (overrides $BZ_RUNNER_URL).",
+              "help": "Runner local API over TCP (overrides $WR_URL).",
               "hidden": false,
               "kind": "option",
               "name": "runner_url",
@@ -1469,7 +1469,7 @@
               "type": "text"
             },
             {
-              "help": "Runner runtime directory (overrides $BZ_RUNNER_DIR).",
+              "help": "Runner runtime directory (overrides $WR_DIR).",
               "hidden": false,
               "kind": "option",
               "name": "directory",
@@ -1530,7 +1530,7 @@
               "type": "text"
             },
             {
-              "help": "Runner runtime directory (overrides $BZ_RUNNER_DIR).",
+              "help": "Runner runtime directory (overrides $WR_DIR).",
               "hidden": false,
               "kind": "option",
               "name": "directory",
@@ -1579,7 +1579,7 @@
           "help": "Report which setting of the workspace's record the effective workspace prompt comes from, and how large it is.\n\nExits 1 when a setting is stated but resolves to nothing \u2014 the shape a rollback to a wheel that does not read\nthe stated setting produces.",
           "params": [
             {
-              "help": "Runner runtime directory (overrides $BZ_RUNNER_DIR).",
+              "help": "Runner runtime directory (overrides $WR_DIR).",
               "hidden": false,
               "kind": "option",
               "name": "directory",
@@ -1640,7 +1640,7 @@
           "type": "text"
         },
         {
-          "help": "Runner runtime directory (overrides $BZ_RUNNER_DIR).",
+          "help": "Runner runtime directory (overrides $WR_DIR).",
           "hidden": false,
           "kind": "option",
           "name": "directory",
@@ -1652,7 +1652,7 @@
           "type": "text"
         },
         {
-          "help": "Runner local API over TCP (overrides $BZ_RUNNER_URL).",
+          "help": "Runner local API over TCP (overrides $WR_URL).",
           "hidden": false,
           "kind": "option",
           "name": "runner_url",
@@ -1684,7 +1684,7 @@
       "help": "Retire one of this registered host's runners at its hub, then record it retired in the host store. Retirement is\nfinal. Its identity, settings and history are kept. A running host is asked over its socket and drains the runner\nat its next tick; a stopped host's store is written directly. Neither `.env` nor the host file is written: a\n`[[runner]]` of a retired runner is no longer read, and the host warns of it until it is removed.\n\nRefused, with nothing retired, on a host holding no host token, or while the runner holds chunks unless --force\nreleases them.",
       "params": [
         {
-          "help": "Host directory (overrides $BZ_RUNNER_DIR).",
+          "help": "Host directory (overrides $WR_DIR).",
           "hidden": false,
           "kind": "option",
           "name": "directory",
@@ -1754,7 +1754,7 @@
           "type": "text"
         },
         {
-          "help": "Runner runtime directory (overrides $BZ_RUNNER_DIR).",
+          "help": "Runner runtime directory (overrides $WR_DIR).",
           "hidden": false,
           "kind": "option",
           "name": "directory",
@@ -1766,7 +1766,7 @@
           "type": "text"
         },
         {
-          "help": "Runner local API over TCP (overrides $BZ_RUNNER_URL).",
+          "help": "Runner local API over TCP (overrides $WR_URL).",
           "hidden": false,
           "kind": "option",
           "name": "runner_url",
@@ -1808,7 +1808,7 @@
       "commands": {
         "apply": {
           "deprecated": true,
-          "help": "Apply a host settings document FILE, shaped like blizzard-host.toml, to the host whole.",
+          "help": "Apply a host settings document FILE, shaped like winter-host.toml, to the host whole.",
           "params": [
             {
               "hidden": false,
@@ -1834,7 +1834,7 @@
               "type": "boolean"
             },
             {
-              "help": "Runner runtime directory (overrides $BZ_RUNNER_DIR).",
+              "help": "Runner runtime directory (overrides $WR_DIR).",
               "hidden": false,
               "kind": "option",
               "name": "directory",
@@ -1846,7 +1846,7 @@
               "type": "text"
             },
             {
-              "help": "Runner local API over TCP (overrides $BZ_RUNNER_URL).",
+              "help": "Runner local API over TCP (overrides $WR_URL).",
               "hidden": false,
               "kind": "option",
               "name": "runner_url",
@@ -1859,7 +1859,7 @@
             }
           ],
           "path": "runner settings apply",
-          "short_help": "Apply a host settings document FILE, shaped like blizzard-host.toml, to the host whole. (DEPRECATED: Use `winter runner settings apply`.)"
+          "short_help": "Apply a host settings document FILE, shaped like winter-host.toml, to the host whole. (DEPRECATED: Use `winter runner settings apply`.)"
         },
         "changes": {
           "deprecated": true,
@@ -1878,7 +1878,7 @@
               "type": "boolean"
             },
             {
-              "help": "Runner runtime directory (overrides $BZ_RUNNER_DIR).",
+              "help": "Runner runtime directory (overrides $WR_DIR).",
               "hidden": false,
               "kind": "option",
               "name": "directory",
@@ -1890,7 +1890,7 @@
               "type": "text"
             },
             {
-              "help": "Runner local API over TCP (overrides $BZ_RUNNER_URL).",
+              "help": "Runner local API over TCP (overrides $WR_URL).",
               "hidden": false,
               "kind": "option",
               "name": "runner_url",
@@ -1922,7 +1922,7 @@
           "help": "Print the host settings document, every entry not at its default, as TOML that applies back unchanged.",
           "params": [
             {
-              "help": "Runner runtime directory (overrides $BZ_RUNNER_DIR).",
+              "help": "Runner runtime directory (overrides $WR_DIR).",
               "hidden": false,
               "kind": "option",
               "name": "directory",
@@ -1934,7 +1934,7 @@
               "type": "text"
             },
             {
-              "help": "Runner local API over TCP (overrides $BZ_RUNNER_URL).",
+              "help": "Runner local API over TCP (overrides $WR_URL).",
               "hidden": false,
               "kind": "option",
               "name": "runner_url",
@@ -1977,7 +1977,7 @@
               "type": "boolean"
             },
             {
-              "help": "Runner runtime directory (overrides $BZ_RUNNER_DIR).",
+              "help": "Runner runtime directory (overrides $WR_DIR).",
               "hidden": false,
               "kind": "option",
               "name": "directory",
@@ -1989,7 +1989,7 @@
               "type": "text"
             },
             {
-              "help": "Runner local API over TCP (overrides $BZ_RUNNER_URL).",
+              "help": "Runner local API over TCP (overrides $WR_URL).",
               "hidden": false,
               "kind": "option",
               "name": "runner_url",
@@ -2055,7 +2055,7 @@
               "type": "boolean"
             },
             {
-              "help": "Runner runtime directory (overrides $BZ_RUNNER_DIR).",
+              "help": "Runner runtime directory (overrides $WR_DIR).",
               "hidden": false,
               "kind": "option",
               "name": "directory",
@@ -2067,7 +2067,7 @@
               "type": "text"
             },
             {
-              "help": "Runner local API over TCP (overrides $BZ_RUNNER_URL).",
+              "help": "Runner local API over TCP (overrides $WR_URL).",
               "hidden": false,
               "kind": "option",
               "name": "runner_url",
@@ -2122,7 +2122,7 @@
               "type": "boolean"
             },
             {
-              "help": "Runner runtime directory (overrides $BZ_RUNNER_DIR).",
+              "help": "Runner runtime directory (overrides $WR_DIR).",
               "hidden": false,
               "kind": "option",
               "name": "directory",
@@ -2134,7 +2134,7 @@
               "type": "text"
             },
             {
-              "help": "Runner local API over TCP (overrides $BZ_RUNNER_URL).",
+              "help": "Runner local API over TCP (overrides $WR_URL).",
               "hidden": false,
               "kind": "option",
               "name": "runner_url",
@@ -2184,7 +2184,7 @@
           "type": "text"
         },
         {
-          "help": "Runner runtime directory (overrides $BZ_RUNNER_DIR).",
+          "help": "Runner runtime directory (overrides $WR_DIR).",
           "hidden": false,
           "kind": "option",
           "name": "directory",
@@ -2196,7 +2196,7 @@
           "type": "text"
         },
         {
-          "help": "Runner local API over TCP (overrides $BZ_RUNNER_URL).",
+          "help": "Runner local API over TCP (overrides $WR_URL).",
           "hidden": false,
           "kind": "option",
           "name": "runner_url",
@@ -2240,7 +2240,7 @@
           "type": "boolean"
         },
         {
-          "help": "Runner runtime directory (overrides $BZ_RUNNER_DIR).",
+          "help": "Runner runtime directory (overrides $WR_DIR).",
           "hidden": false,
           "kind": "option",
           "name": "directory",
@@ -2252,7 +2252,7 @@
           "type": "text"
         },
         {
-          "help": "Runner local API over TCP (overrides $BZ_RUNNER_URL).",
+          "help": "Runner local API over TCP (overrides $WR_URL).",
           "hidden": false,
           "kind": "option",
           "name": "runner_url",
@@ -2282,7 +2282,7 @@
     "store": {
       "commands": {
         "reset": {
-          "help": "Move the store under DIRECTORY aside under a timestamped name, then migrate a fresh one; nothing is deleted.\n\nWith --runner, that runner's rows move to an archive store beside the host's, which `runner ingest` takes back,\nand its outbox counters stay. Refused while the host holds the directory or a pre-host daemon answers on its\nsocket, and for a store that is not a SQLite file. DIRECTORY defaults to $BZ_RUNNER_DIR, then the cwd.",
+          "help": "Move the store under DIRECTORY aside under a timestamped name, then migrate a fresh one; nothing is deleted.\n\nWith --runner, that runner's rows move to an archive store beside the host's, which `runner ingest` takes back,\nand its outbox counters stay. Refused while the host holds the directory or a pre-host daemon answers on its\nsocket, and for a store that is not a SQLite file. DIRECTORY defaults to $WR_DIR, then the cwd.",
           "params": [
             {
               "hidden": false,
@@ -2350,7 +2350,7 @@
               "type": "text"
             },
             {
-              "help": "Host directory (overrides $BZ_RUNNER_DIR).",
+              "help": "Host directory (overrides $WR_DIR).",
               "hidden": false,
               "kind": "option",
               "name": "directory",
@@ -2404,7 +2404,7 @@
               "type": "text"
             },
             {
-              "help": "Host directory (overrides $BZ_RUNNER_DIR).",
+              "help": "Host directory (overrides $WR_DIR).",
               "hidden": false,
               "kind": "option",
               "name": "directory",
@@ -2435,7 +2435,7 @@
               "type": "text"
             },
             {
-              "help": "Host directory (overrides $BZ_RUNNER_DIR).",
+              "help": "Host directory (overrides $WR_DIR).",
               "hidden": false,
               "kind": "option",
               "name": "directory",
@@ -2466,7 +2466,7 @@
               "type": "text"
             },
             {
-              "help": "Host directory (overrides $BZ_RUNNER_DIR).",
+              "help": "Host directory (overrides $WR_DIR).",
               "hidden": false,
               "kind": "option",
               "name": "directory",
@@ -2498,7 +2498,7 @@
               "type": "boolean"
             },
             {
-              "help": "Host directory (overrides $BZ_RUNNER_DIR).",
+              "help": "Host directory (overrides $WR_DIR).",
               "hidden": false,
               "kind": "option",
               "name": "directory",
@@ -2529,7 +2529,7 @@
               "type": "text"
             },
             {
-              "help": "Host directory (overrides $BZ_RUNNER_DIR).",
+              "help": "Host directory (overrides $WR_DIR).",
               "hidden": false,
               "kind": "option",
               "name": "directory",
@@ -2590,7 +2590,7 @@
           "type": "boolean"
         },
         {
-          "help": "Runner runtime directory (overrides $BZ_RUNNER_DIR).",
+          "help": "Runner runtime directory (overrides $WR_DIR).",
           "hidden": false,
           "kind": "option",
           "name": "directory",
@@ -2602,7 +2602,7 @@
           "type": "text"
         },
         {
-          "help": "Runner local API over TCP (overrides $BZ_RUNNER_URL).",
+          "help": "Runner local API over TCP (overrides $WR_URL).",
           "hidden": false,
           "kind": "option",
           "name": "runner_url",
@@ -2634,7 +2634,7 @@
       "help": "Run one pass of the host's runner against the live hub and workspace, then exit.\n\nWhile a host serves the directory, the pass is stepped on that host over its socket, by the runner --runner\nnames or the host's only one; --host steps the host-wide pass instead. Exits 0 only when the pass completed.\nWith no host serving, the pass runs here: refused on a store revision mismatch, like ``host``, while another\nprocess holds the directory, or while any of the host's runners is halted.",
       "params": [
         {
-          "help": "Host directory (overrides $BZ_RUNNER_DIR).",
+          "help": "Host directory (overrides $WR_DIR).",
           "hidden": false,
           "kind": "option",
           "name": "directory",
@@ -2691,7 +2691,7 @@
               "type": "text"
             },
             {
-              "help": "Host directory (overrides $BZ_RUNNER_DIR).",
+              "help": "Host directory (overrides $WR_DIR).",
               "hidden": false,
               "kind": "option",
               "name": "dir_option",
@@ -2779,7 +2779,7 @@
               "type": "boolean"
             },
             {
-              "help": "Runner runtime directory (overrides $BZ_RUNNER_DIR).",
+              "help": "Runner runtime directory (overrides $WR_DIR).",
               "hidden": false,
               "kind": "option",
               "name": "directory",
@@ -2791,7 +2791,7 @@
               "type": "text"
             },
             {
-              "help": "Runner local API over TCP (overrides $BZ_RUNNER_URL).",
+              "help": "Runner local API over TCP (overrides $WR_URL).",
               "hidden": false,
               "kind": "option",
               "name": "runner_url",
@@ -2835,7 +2835,7 @@
               "type": "boolean"
             },
             {
-              "help": "Runner runtime directory (overrides $BZ_RUNNER_DIR).",
+              "help": "Runner runtime directory (overrides $WR_DIR).",
               "hidden": false,
               "kind": "option",
               "name": "directory",
@@ -2847,7 +2847,7 @@
               "type": "text"
             },
             {
-              "help": "Runner local API over TCP (overrides $BZ_RUNNER_URL).",
+              "help": "Runner local API over TCP (overrides $WR_URL).",
               "hidden": false,
               "kind": "option",
               "name": "runner_url",
@@ -2890,7 +2890,7 @@
           "help": "Import the transcripts of sessions this runner ran before it shipped transcripts, best-effort.\n\nRerunnable: an already-imported session is skipped, and one left unfinished resumes. Run it as the\nrunner's own user with its environment; refused while the host is running.",
           "params": [
             {
-              "help": "Runner runtime directory (overrides $BZ_RUNNER_DIR).",
+              "help": "Runner runtime directory (overrides $WR_DIR).",
               "hidden": false,
               "kind": "option",
               "name": "directory",
@@ -2980,7 +2980,7 @@
               "type": "boolean"
             },
             {
-              "help": "Runner runtime directory (overrides $BZ_RUNNER_DIR).",
+              "help": "Runner runtime directory (overrides $WR_DIR).",
               "hidden": false,
               "kind": "option",
               "name": "directory",
@@ -2992,7 +2992,7 @@
               "type": "text"
             },
             {
-              "help": "Runner local API over TCP (overrides $BZ_RUNNER_URL).",
+              "help": "Runner local API over TCP (overrides $WR_URL).",
               "hidden": false,
               "kind": "option",
               "name": "runner_url",
@@ -3047,7 +3047,7 @@
               "type": "boolean"
             },
             {
-              "help": "Runner runtime directory (overrides $BZ_RUNNER_DIR).",
+              "help": "Runner runtime directory (overrides $WR_DIR).",
               "hidden": false,
               "kind": "option",
               "name": "directory",
@@ -3059,7 +3059,7 @@
               "type": "text"
             },
             {
-              "help": "Runner local API over TCP (overrides $BZ_RUNNER_URL).",
+              "help": "Runner local API over TCP (overrides $WR_URL).",
               "hidden": false,
               "kind": "option",
               "name": "runner_url",
@@ -3101,7 +3101,7 @@
               "type": "text"
             },
             {
-              "help": "Runner runtime directory (overrides $BZ_RUNNER_DIR).",
+              "help": "Runner runtime directory (overrides $WR_DIR).",
               "hidden": false,
               "kind": "option",
               "name": "directory",
@@ -3186,7 +3186,7 @@
               "type": "text"
             },
             {
-              "help": "Host directory (overrides $BZ_RUNNER_DIR).",
+              "help": "Host directory (overrides $WR_DIR).",
               "hidden": false,
               "kind": "option",
               "name": "directory",
@@ -3240,7 +3240,7 @@
               "type": "text"
             },
             {
-              "help": "Host directory (overrides $BZ_RUNNER_DIR).",
+              "help": "Host directory (overrides $WR_DIR).",
               "hidden": false,
               "kind": "option",
               "name": "directory",
@@ -3271,7 +3271,7 @@
               "type": "text"
             },
             {
-              "help": "Host directory (overrides $BZ_RUNNER_DIR).",
+              "help": "Host directory (overrides $WR_DIR).",
               "hidden": false,
               "kind": "option",
               "name": "directory",
@@ -3302,7 +3302,7 @@
               "type": "text"
             },
             {
-              "help": "Host directory (overrides $BZ_RUNNER_DIR).",
+              "help": "Host directory (overrides $WR_DIR).",
               "hidden": false,
               "kind": "option",
               "name": "directory",
@@ -3334,7 +3334,7 @@
               "type": "boolean"
             },
             {
-              "help": "Host directory (overrides $BZ_RUNNER_DIR).",
+              "help": "Host directory (overrides $WR_DIR).",
               "hidden": false,
               "kind": "option",
               "name": "directory",
@@ -3365,7 +3365,7 @@
               "type": "text"
             },
             {
-              "help": "Host directory (overrides $BZ_RUNNER_DIR).",
+              "help": "Host directory (overrides $WR_DIR).",
               "hidden": false,
               "kind": "option",
               "name": "directory",

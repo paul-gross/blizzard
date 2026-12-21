@@ -66,14 +66,14 @@ def test_host_add_lifecycle_refusals_match_openapi(tmp_path: Path, monkeypatch: 
     second = hub.add_tenant("second")
     response = hub.client.post("/api/hosts", json={"name": "ambiguous"})
     _observe(hub, response, TenantRequiredProblem)
-    assert response.json()["detail"] == "name the tenant to act in with X-Blizzard-Tenant"
+    assert response.json()["detail"] == "name the tenant to act in with X-Winter-Tenant"
     observed.add(TenantRequiredProblem)
     assert (
         unobserved_variants(hub.app.openapi(), "post", "/api/hosts", 409, "application/problem+json", observed) == set()
     )
-    headers = {"X-Blizzard-Tenant": second.tenant}
+    headers = {"X-Winter-Tenant": second.tenant}
     assert hub.client.get("/api/hosts", headers=headers).json()["hosts"] == []
-    first_headers = {"X-Blizzard-Tenant": default_tenant(hub.engine)}
+    first_headers = {"X-Winter-Tenant": default_tenant(hub.engine)}
     assert [item["host_name"] for item in hub.client.get("/api/hosts", headers=first_headers).json()["hosts"]] == [
         "box"
     ]
@@ -98,14 +98,14 @@ def test_host_bootstrap_rejects_machine_credentials_before_writing(tmp_path: Pat
             "foreign",
             400,
             "tenant-credential-mismatch",
-            "X-Blizzard-Tenant names a tenant other than the presented credential's",
+            "X-Winter-Tenant names a tenant other than the presented credential's",
         ),
         (host["token"], None, 403, "machine-credential-forbidden", "a machine credential is not valid here"),
     )
     for token, tenant, status, kind, detail in cases:
         headers = {"Authorization": f"Bearer {token}"}
         if tenant:
-            headers["X-Blizzard-Tenant"] = tenant
+            headers["X-Winter-Tenant"] = tenant
         response = hub.client.post("/api/hosts", headers=headers, json={"name": "new"})
         assert response.status_code == status
         assert response.headers["content-type"] == "application/problem+json"

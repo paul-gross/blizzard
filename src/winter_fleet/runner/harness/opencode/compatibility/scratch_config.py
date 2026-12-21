@@ -369,7 +369,7 @@ def child_env(config_path: Path | None, roots: IsolationRoots) -> dict[str, str]
             "XDG_STATE_HOME": str(roots.state),
             "XDG_CACHE_HOME": str(roots.cache),
             "TMPDIR": str(roots.tmp),
-            "BLIZZARD_OPENCODE_TEMP_ROOT": str(Path(tempfile.gettempdir()).resolve()),
+            "WR_OPENCODE_TEMP_ROOT": str(Path(tempfile.gettempdir()).resolve()),
             "PATH": f"{roots.tool_bin}:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
         }
     )

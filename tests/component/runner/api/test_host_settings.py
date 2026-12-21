@@ -145,7 +145,7 @@ def test_host_writes_are_revision_conditioned_refused_whole_and_wake_the_drivers
         ]:
             refused = client.patch(_ROUTE, headers={"If-Match": str(revision)}, json={"set": {key: 1}})
             assert _problem(refused, 422, code).key == key
-        assert "blizzard-host.toml" in str(
+        assert "winter-host.toml" in str(
             client.patch(_ROUTE, headers={"If-Match": str(revision)}, json={"set": {"port": 1}}).json()["detail"]
         )
         both = client.patch(
@@ -268,7 +268,7 @@ def test_host_settings_human_roles_and_worker_credential(
     now = datetime.now(UTC)
     with TestClient(app) as client:
         revision = client.get(_ROUTE).json()["revision"] if not gated else None
-        for headers in ({"X-Blizzard-Lease-Token": "worker-token"}, {"Authorization": "Bearer worker-token"}):
+        for headers in ({"X-Winter-Lease-Token": "worker-token"}, {"Authorization": "Bearer worker-token"}):
             for method, path in [("get", _ROUTE), ("get", f"{_ROUTE}/changes"), ("patch", _ROUTE)]:
                 response = client.request(
                     method, path, headers={**headers, "If-Match": "1"}, json={"set": {"tick_seconds": 2}}

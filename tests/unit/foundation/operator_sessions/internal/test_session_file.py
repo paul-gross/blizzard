@@ -84,3 +84,37 @@ def test_an_entry_written_with_a_trailing_slash_still_resolves() -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps({"http://127.0.0.1:8421/": "the-token"}))
     assert SessionFile.of().load("http://127.0.0.1:8421") == "the-token"
+
+
+def _write_legacy(sessions: dict[str, str]) -> SessionFile:
+    store = SessionFile.of()
+    assert store.legacy is not None
+    store.legacy.parent.mkdir(parents=True, exist_ok=True)
+    store.legacy.write_text(json.dumps(sessions))
+    return store
+
+
+def test_the_legacy_file_is_read_while_the_winter_one_is_absent_and_never_written() -> None:
+    store = _write_legacy({"http://127.0.0.1:8421": "old-token"})
+
+    assert store.load("http://127.0.0.1:8421") == "old-token"
+    assert not store.path.exists()
+
+
+def test_logging_out_of_a_legacy_only_session_writes_the_winter_file() -> None:
+    store = _write_legacy({"http://127.0.0.1:8421": "old-token"})
+
+    store.delete("http://127.0.0.1:8421")
+
+    assert json.loads(store.path.read_text()) == {}
+    assert store.load("http://127.0.0.1:8421") is None
+
+
+def test_logout_after_save_does_not_resurrect_the_legacy_token() -> None:
+    store = _write_legacy({"http://127.0.0.1:8421": "old-token"})
+    store.save("http://127.0.0.1:8421", "new-token")
+
+    store.delete("http://127.0.0.1:8421")
+
+    assert store.path.is_file()
+    assert store.load("http://127.0.0.1:8421") is None

@@ -113,7 +113,7 @@ which come from the plugin channel above.
 ## Harness autonomy
 
 An unattended worker has no one to approve tool use, so the runner picks how freely it acts. One runner-wide setting,
-`[runner.harness] autonomy` in `blizzard-host.toml`, takes `normal`, `auto`, or `dangerous`; each harness binding
+`[runner.harness] autonomy` in `winter-host.toml`, takes `normal`, `auto`, or `dangerous`; each harness binding
 translates it into its own terms on every unattended invocation — spawn, resume, nudge, and judge. No hub, graph, or
 chunk field carries it, so nothing remote overrides it.
 
@@ -147,9 +147,9 @@ permission, and pattern; an `ask` from a layer later than `OPENCODE_CONFIG_CONTE
 
 ## Harness configuration bundle
 
-`[runner.harness] config_dir` in `blizzard-host.toml` names an operator-owned directory of harness configuration. The
-path must be absolute (`~` expands) and may not be, or sit inside, the runner's own `harness-config/` directory. Absent,
-the runner reads no bundle and never creates `harness-config/`.
+`[runner.harness] config_dir` in `winter-host.toml` names an operator-owned directory of harness configuration. The path
+must be absolute (`~` expands) and may not be, or sit inside, the runner's own `harness-config/` directory. Absent, the
+runner reads no bundle and never creates `harness-config/`.
 
 The bundle holds one optional directory per harness, each limited to that binding's entry points:
 
@@ -262,8 +262,8 @@ before authoring workspace prose, so it adds deployment-specific policy rather t
 already has.
 
 Layer 1 is overridable but never unset — some layer-1 prose is always in effect: `runner_prompt` (inline text) or
-`runner_prompt_file` (a path, winning when both are set), or `BZ_RUNNER_PROMPT` seeding a fresh scaffold, replaces the
-baked default wholesale; unset, the baked default renders. Change the runner setting through
+`runner_prompt_file` (a path, winning when both are set), or `WR_PROMPT` seeding a fresh scaffold, replaces the baked
+default wholesale; unset, the baked default renders. Change the runner setting through
 [runner settings](./runner-settings.md); new invocations use the rebuilt prompt, while running turns retain theirs. A
 missing `runner_prompt_file` fails startup or a live rebuild, which retains the last good context.
 
@@ -308,7 +308,7 @@ source is configured but resolves to nothing.
 
 A graph's `sessions:` map names each session lineage's capability tier — `blizzard:frontier`, `blizzard:advanced`,
 `blizzard:basic` — and a chunk's `default_model` uses the same vocabulary; the hub never interprets either, because the
-tier-to-model mapping lives in each `[[runner]]` of `blizzard-host.toml`, keeping graphs harness-agnostic.
+tier-to-model mapping lives in each `[[runner]]` of `winter-host.toml`, keeping graphs harness-agnostic.
 
 `[runner.models.aliases]` and `[runner.effort.aliases]` are optional for Claude Code: its adapter defaults `frontier` to
 fable, `advanced` to opus, and `basic` to sonnet, so a zero-config runner resolves the tiers on that harness; an entry
@@ -370,7 +370,7 @@ it walks the set from its first member and escalates the same way, whatever owne
 ## OpenCode configuration
 
 OpenCode's own knobs sit in `[runner.opencode]`, parallel to `[runner.claude_code]`'s Claude Code table rather than
-folded into it — the two harnesses' bindings are independent, and no deployed `blizzard-host.toml` needs an edit to keep
+folded into it — the two harnesses' bindings are independent, and no deployed `winter-host.toml` needs an edit to keep
 working when this table is absent (its scaffolded default binds `opencode` on `PATH`). `binary` names the OpenCode
 executable, exactly as `harness_binary` does for Claude Code — and, exactly as for Claude Code, naming one that does not
 exist or is not executable is caught by the runner's own health evaluation rather than surfacing only at spawn: health
@@ -485,28 +485,36 @@ otherwise the single binding's workdir. A node's relative `checks_cwd` is applie
 absolute paths and paths that escape it. For commands that run directly in a worktree or environment root, see
 [named runner checks](../runner-checks.md).
 
-`[runner.worker]` `env_passthrough` in `blizzard-host.toml` widens the fixed base allowlist (`PATH`, `HOME`, `USER`,
+`[runner.worker]` `env_passthrough` in `winter-host.toml` widens the fixed base allowlist (`PATH`, `HOME`, `USER`,
 `LANG`, `LC_*`, `TERM`, `TMPDIR`) every child the runner launches is built from: worker, judge, and resume sessions, and
 also the runner's own `git` and `winter` calls, harness version probes, and agent-mode inline checks. Empty (the
-scaffold default) means base allowlist only, and a daemon credential such as the host's `BZ_HOST_TOKEN` is absent from
-every child by construction unless deliberately named there. `runner init` seeds the list from
-`BZ_RUNNER_ENV_PASSTHROUGH` (comma-separated names), the way it seeds `BZ_RUNNER_GATES`.
+scaffold default) means base allowlist only, and a daemon credential such as the host's `WR_HOST_TOKEN` is absent from
+every child by construction unless deliberately named there. `runner init` seeds the list from `WR_ENV_PASSTHROUGH`
+(comma-separated names), the way it seeds `WR_GATES`.
 
 The runner's own tool children carry the same allowlist, passthrough, and `path_prepend` as a worker, but none of a
 worker's per-spawn variables — no lease identity, lease token, scratch directory, or tracing exporter. A tool that needs
 a variable from the daemon's environment, such as `SSH_AUTH_SOCK` for a `git` remote over SSH, must be named in
 `env_passthrough`; nothing else is inherited.
 
-Named shell checks apply an additional filter even to explicit `env_passthrough` entries. They exclude Blizzard lease,
-session, route, runner and chunk identity variables, names ending in `_API_KEY`, `_PRIVATE_KEY` or `_ACCESS_KEY`, and
-names with an underscore-separated part equal to `TOKEN`, `AUTH`, `SECRET`, `PASSWORD`, `CREDENTIAL` or `CREDENTIALS`.
-For example, `SSH_AUTH_SOCK` can reach the runner's own Git calls but not a shell check.
+Named shell checks apply an additional filter even to explicit `env_passthrough` entries. They exclude every worker
+identity variable below in both spellings, and the deprecated `BLIZZARD_LEASE_*`, `BLIZZARD_SESSION_*`,
+`BLIZZARD_ROUTE_*`, `BLIZZARD_RUNNER_*` and `BLIZZARD_CHUNK_*` families, names ending in `_API_KEY`, `_PRIVATE_KEY` or
+`_ACCESS_KEY`, and names with an underscore-separated part equal to `TOKEN`, `AUTH`, `SECRET`, `PASSWORD`, `CREDENTIAL`
+or `CREDENTIALS`. For example, `SSH_AUTH_SOCK` can reach the runner's own Git calls but not a shell check.
 
-Every worker, judge, resume, and takeover environment carries `BLIZZARD_RUNNER_URL`, its runner's base on the host's TCP
-door: `http://<host>:<port>/runners/<runner_id>`. A worker reaches its own runner's hooks and OTLP receiver under it —
-`$BLIZZARD_RUNNER_URL/api/heartbeat`, `$BLIZZARD_RUNNER_URL/v1/traces` — never the host's root, so a worker alive across
-a host restart is resumed with the address of the runner whose lease token it carries; an open takeover keeps the
-address it was opened with.
+Every worker, judge, resume, and takeover environment carries the worker identity variables, each under its Winter name
+and its deprecated Blizzard name with the same value: `WR_WORKER_URL` (`BLIZZARD_RUNNER_URL`), `WR_LEASE_ID`,
+`WR_LEASE_TOKEN`, `WR_SESSION_ID`, `WR_CHUNK_ID`, `WR_ENV_IDS`, `WR_ENV_WORKDIRS`, `WR_TMPDIR`, `WR_ELICITATION`,
+`WR_ASK_CMD` (`BLIZZARD_RUNNER_ASK_CMD`) and `WR_TRACEPARENT`; each other Blizzard name is the Winter one with
+`BLIZZARD_` for `WR_`. The Blizzard names are deprecated and removed in 0.9. A client reads either spelling and refuses,
+before any request, when the two disagree. These names are enumerated: filters never match the `WR_` prefix, which the
+runner's own settings share, and no runner setting or secret, such as `WR_HOST_TOKEN`, reaches a worker.
+
+Among them, `WR_WORKER_URL` is its runner's base on the host's TCP door: `http://<host>:<port>/runners/<runner_id>`. A
+worker reaches its own runner's hooks and OTLP receiver under it — `$WR_WORKER_URL/api/heartbeat`,
+`$WR_WORKER_URL/v1/traces` — never the host's root, so a worker alive across a host restart is resumed with the address
+of the runner whose lease token it carries; an open takeover keeps the address it was opened with.
 
 With `[tracing] harness_telemetry` on, a Claude Code worker's environment also carries the variables that point its
 metrics, logs and traces at the runner; [tracing.md](./tracing.md#harness-telemetry) owns them.

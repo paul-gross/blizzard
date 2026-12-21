@@ -1,6 +1,6 @@
 """A host directory's configuration, as a test reads and rewrites it.
 
-The runner tiers join a runner with ``winter-fleet runner init`` — which scaffolds ``blizzard-host.toml`` — then
+The runner tiers join a runner with ``winter-fleet runner init`` — which scaffolds ``winter-host.toml`` — then
 load that runner's :class:`~winter_fleet.runner.config.RunnerConfig`, replace the fields a scenario sets (its ports, its
 hub, its gates), and write the host file back so the daemon it spawns reads them."""
 
@@ -47,7 +47,7 @@ def write_minimal_host(
     runner_name: str = "runner-local",
     agents: int = 1,
 ) -> Path:
-    """Write a small valid ``blizzard-host.toml`` into ``root``: one workspace and one runner, each with the extra
+    """Write a small valid ``winter-host.toml`` into ``root``: one workspace and one runner, each with the extra
     keys the test names (``top`` before any table, ``workspace`` and ``runner`` inside their tables). A runner that
     binds projects gets the shared ``agents`` count."""
     root.mkdir(parents=True, exist_ok=True)
@@ -158,7 +158,7 @@ def host_config_of(config: RunnerConfig) -> HostConfig:
 
 
 def write_host_file(config: RunnerConfig) -> None:
-    """Write ``config`` as its directory's ``blizzard-host.toml``, replacing the one there."""
+    """Write ``config`` as its directory's ``winter-host.toml``, replacing the one there."""
     HostLayout(config.root).config_path.write_text(host_config_of(config).to_toml())
 
 
