@@ -17,7 +17,7 @@ from pathlib import Path
 
 import httpx2
 
-from tests.support.fleet_launchers import await_http, terminate
+from tests.support.fleet_launchers import WORKER_BIN, await_http, blizzard_root, terminate
 from tests.support.runner_join import runner_spawn_env
 from tests.support.scaffolding import (
     LISTENING_FILE,
@@ -131,16 +131,12 @@ def without_deprecated_executables(installation: Installation) -> Installation:
     return installation
 
 
-def worker_path(installation: Installation, shims: Path) -> str:
-    """A ``PATH`` holding ``installation``'s bin dir, the native ``winter`` client alone in ``shims``, and the system
+def worker_path(installation: Installation) -> str:
+    """A ``PATH`` holding ``installation``'s bin dir, the ``winter`` client this tree builds, and the system
     directories: no deprecated program name resolves on it."""
-    client = shutil.which("winter")
-    assert client is not None, "the replacement-only leg's workers need the native `winter` client on PATH"
-    shims.mkdir(parents=True, exist_ok=True)
-    link = shims / "winter"
-    if not link.exists():
-        link.symlink_to(client)
-    path = os.pathsep.join((str(installation.bin_dir), str(shims), "/usr/local/bin", "/usr/bin", "/bin"))
+    client = blizzard_root() / "target" / "debug" / "winter-runner"
+    assert client.is_file(), f"the replacement-only leg's workers need {client}; run `mise run worker-client`"
+    path = os.pathsep.join((str(installation.bin_dir), str(WORKER_BIN), "/usr/local/bin", "/usr/bin", "/bin"))
     for name in DEPRECATED_EXECUTABLES:
         found = shutil.which(name, path=path)
         assert found is None, f"the replacement-only PATH resolves the deprecated {name} at {found}"

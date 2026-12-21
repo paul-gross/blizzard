@@ -65,6 +65,10 @@ MOCK_HARNESS_ENV_PASSTHROUGH = (MOCK_HARNESS_FENCE_VAR, ENV_TRANSCRIPTS_ROOT, *E
 TEST_ACTION_FENCES = {"WH_TEST_ACTIONS": "1", "BLIZZARD_CRASH_FENCE": "1"}
 
 
+#: The directory of the `winter` a worker runs, over the client this tree builds.
+WORKER_BIN = Path(__file__).resolve().parent / "worker-bin"
+
+
 def blizzard_root() -> Path:
     return Path(__file__).resolve().parents[2]
 

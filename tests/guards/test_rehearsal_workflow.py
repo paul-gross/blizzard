@@ -96,6 +96,12 @@ def test_the_forge_runs_from_the_runs_own_mock_not_the_baselines() -> None:
     assert any(s.get("run") == "cd blizzard-mock-forge && uv sync" for s in _workflow()["jobs"]["leg"]["steps"])
 
 
+def test_a_leg_builds_the_workers_client_before_it_rehearses() -> None:
+    runs = [str(s.get("run", "")) for s in _workflow()["jobs"]["leg"]["steps"]]
+    built = runs.index("cd blizzard && cargo build --locked --bin winter-runner")
+    assert built < next(i for i, run in enumerate(runs) if "pytest -m rehearsal" in run)
+
+
 def test_a_leg_with_no_baseline_says_so_and_passes() -> None:
     run = _step("leg", lambda s: "pytest -m rehearsal" in str(s.get("run", "")))["run"]
     assert "no release is supported" in run.split("pytest")[0]

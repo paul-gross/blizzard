@@ -656,7 +656,7 @@ class Rehearsal:
         for root, file in ((self.hub.dir, HUB_CONFIG_FILE), (self.work.dir, HOST_CONFIG_FILE),
                            (self.seed.dir, HOST_CONFIG_FILE)):  # fmt: skip
             self._rename_config(step, root, file)
-        path = worker_path(self.replacement, self.root / "replacement-path")
+        path = worker_path(self.replacement)
         self.rehearse_a_candidate_leg(step, self.replacement, Inputs(winter=True, dir_from_env=True, path=path))
         for root, file in ((self.hub.dir, HUB_CONFIG_FILE), (self.work.dir, HOST_CONFIG_FILE),
                            (self.seed.dir, HOST_CONFIG_FILE)):  # fmt: skip
