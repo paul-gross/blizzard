@@ -1,4 +1,4 @@
-"""The winter workspace provider against the real ``winter`` CLI and git, over a minimal ``file://`` workspace.
+"""Each winter workspace provider against its real ``winter`` CLI and git, over a minimal ``file://`` workspace.
 
 The winter binding's own cases: the platform tiers run on the basic provider, so the only place the real CLI
 drives an allocation is here. Local-only — see ``tests/winter/support.py`` for the gate."""
@@ -10,13 +10,10 @@ from pathlib import Path
 
 import pytest
 
-from tests.support.child_launch import env_git, inspection, winter_cli
-from tests.winter.support import require_winter_source, winter_binding_gate
+from tests.support.child_launch import inspection
+from tests.winter.support import BINDINGS, WinterBinding, each_binding, winter_binding_gate
 from winter_fleet.runner.environments.checks import CheckTarget
-from winter_fleet.runner.environments.internal.git import ENV_GIT_TIMEOUT
-from winter_fleet.runner.environments.internal.winter_cli import WinterCliError
-from winter_fleet.runner.environments.internal.winter_provider import WinterWorkspaceProvider
-from winter_fleet.runner.environments.provider import WorktreeTarget
+from winter_fleet.runner.environments.provider import EnvironmentPreparationError, WorktreeTarget
 
 pytestmark = [pytest.mark.winter_binding, winter_binding_gate]
 
@@ -29,8 +26,8 @@ def _git_out(cwd: Path, *args: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(["git", "-C", str(cwd), *args], capture_output=True, text=True)
 
 
-def _make_workspace(tmp_path: Path, repos: tuple[str, ...] = ("toy",)) -> Path:
-    """A real winter workspace (cloned framework) over bare file:// origins with a main commit each."""
+def _config(tmp_path: Path, repos: tuple[str, ...] = ("toy",)) -> str:
+    """The ``.winter/config.toml`` over bare file:// origins with a main commit each."""
     entries: list[str] = ['main_branch = "main"']
     for name in repos:
         origin = tmp_path / "origins" / f"{name}.git"
@@ -48,36 +45,13 @@ def _make_workspace(tmp_path: Path, repos: tuple[str, ...] = ("toy",)) -> Path:
         _git(seed, "push", "origin", "main")
         entries.append(f'[[project_repository]]\nname = "{name}"\nurl = "file://{origin}"')
 
-    source = require_winter_source()
-    workspace = tmp_path / "workspace"
-    subprocess.run(["git", "clone", "--quiet", str(source), str(workspace)], check=True, capture_output=True, text=True)
-    (workspace / ".winter" / "config.toml").write_text("\n\n".join(entries) + "\n")
-    lock = workspace / ".winter" / "config.lock"
-    if lock.exists():
-        lock.unlink()
-    return workspace
+    return "\n\n".join(entries) + "\n"
 
 
-def _init_workspace_or_skip(workspace: Path) -> None:
-    """Workspace-level init (source checkouts off the file:// origins) via the vendored CLI."""
-    cli = winter_cli()
-    try:
-        cli.run(workspace, ["ws", "init"])
-    except WinterCliError as exc:  # environment-specific winter failure
-        pytest.skip(f"winter ws init failed in this environment: {exc}")
-
-
-def test_check_binding_uses_real_winter_worktree_and_full_origin(tmp_path: Path) -> None:
-    workspace = _make_workspace(tmp_path)
-    _init_workspace_or_skip(workspace)
-    provider = WinterWorkspaceProvider(
-        str(workspace),
-        env_pool=["e1"],
-        spawn_root=str(workspace),
-        winter=winter_cli(),
-        git=env_git(ENV_GIT_TIMEOUT),
-        inspection=inspection(),
-    )
+@each_binding
+def test_check_binding_uses_real_winter_worktree_and_full_origin(binding: WinterBinding, tmp_path: Path) -> None:
+    workspace = binding.workspace(tmp_path, _config(tmp_path))
+    provider = binding.over(workspace, ["e1"], spawn_root=str(workspace), inspection=inspection())
     acquired = provider.acquire("ch_check", 1, held_ids=[])[0]
     root = Path(acquired.workdir)
     repo = root / "toy"
@@ -94,17 +68,11 @@ def test_check_binding_uses_real_winter_worktree_and_full_origin(tmp_path: Path)
         provider.check_root("e1", None)
 
 
-def test_real_winter_acquire_returns_clean_worktree_and_resets(tmp_path: Path) -> None:
-    workspace = _make_workspace(tmp_path)
-    _init_workspace_or_skip(workspace)
+@each_binding
+def test_real_winter_acquire_returns_clean_worktree_and_resets(binding: WinterBinding, tmp_path: Path) -> None:
+    workspace = binding.workspace(tmp_path, _config(tmp_path))
 
-    provider = WinterWorkspaceProvider(
-        str(workspace),
-        env_pool=["e1"],
-        base_branch="main",
-        winter=winter_cli(),
-        git=env_git(ENV_GIT_TIMEOUT),
-    )
+    provider = binding.over(workspace, ["e1"])
     acquired = provider.acquire("ch_1", 1, held_ids=[])
     assert len(acquired) == 1
     repo = Path(acquired[0].workdir) / "toy"
@@ -118,18 +86,12 @@ def test_real_winter_acquire_returns_clean_worktree_and_resets(tmp_path: Path) -
     assert (repo / "README.md").read_text() == "# toy\n"
 
 
+@each_binding
 @pytest.mark.parametrize("demand", [2, 4])
-def test_real_winter_acquires_every_requested_environment(tmp_path: Path, demand: int) -> None:
-    workspace = _make_workspace(tmp_path)
-    _init_workspace_or_skip(workspace)
+def test_real_winter_acquires_every_requested_environment(binding: WinterBinding, tmp_path: Path, demand: int) -> None:
+    workspace = binding.workspace(tmp_path, _config(tmp_path))
     pool = [f"e{i}" for i in range(1, demand + 1)]
-    provider = WinterWorkspaceProvider(
-        str(workspace),
-        env_pool=pool,
-        base_branch="main",
-        winter=winter_cli(),
-        git=env_git(ENV_GIT_TIMEOUT),
-    )
+    provider = binding.over(workspace, pool)
 
     acquired = provider.acquire("ch_multi", demand, held_ids=[])
 
@@ -141,20 +103,14 @@ def test_real_winter_acquires_every_requested_environment(tmp_path: Path, demand
         assert _git_out(repo, "status", "--porcelain").stdout.strip() == ""
 
 
-def test_real_winter_acquire_recovers_stale_feature_branch_tracking(tmp_path: Path) -> None:
+@each_binding
+def test_real_winter_acquire_recovers_stale_feature_branch_tracking(binding: WinterBinding, tmp_path: Path) -> None:
     """A previous tenant leaves one repo connected to a feature branch that exists only
     for it while its sibling sits unconnected — re-acquire must still
     succeed."""
-    workspace = _make_workspace(tmp_path, repos=("toy-a", "toy-b"))
-    _init_workspace_or_skip(workspace)
+    workspace = binding.workspace(tmp_path, _config(tmp_path, repos=("toy-a", "toy-b")))
 
-    provider = WinterWorkspaceProvider(
-        str(workspace),
-        env_pool=["e1"],
-        base_branch="main",
-        winter=winter_cli(),
-        git=env_git(ENV_GIT_TIMEOUT),
-    )
+    provider = binding.over(workspace, ["e1"])
     workdir = Path(provider.acquire("ch_1", 1, held_ids=[])[0].workdir)
     repo_a, repo_b = workdir / "toy-a", workdir / "toy-b"
 
@@ -182,3 +138,40 @@ def test_real_winter_acquire_recovers_stale_feature_branch_tracking(tmp_path: Pa
         assert (repo / "README.md").read_text() == readme
     assert not (repo_a / "work.txt").exists()
     assert not (repo_b / "junk.txt").exists()
+
+
+@each_binding
+def test_real_winter_acquire_discards_what_a_previous_tenant_never_pushed(
+    binding: WinterBinding, tmp_path: Path
+) -> None:
+    """The tenant left the environment's branch for another, with an unpublished commit and a staged change."""
+    provider = binding.over(binding.workspace(tmp_path, _config(tmp_path)), ["e1"])
+    repo = Path(provider.acquire("ch_1", 1, held_ids=[])[0].workdir) / "toy"
+    _git(repo, "config", "user.email", "t@t")
+    _git(repo, "config", "user.name", "t")
+    _git(repo, "switch", "-c", "stray")
+    _git(repo, "commit", "--allow-empty", "-m", "never pushed")
+    (repo / "staged.txt").write_text("staged")
+    _git(repo, "add", "-A")
+
+    provider.acquire("ch_2", 1, held_ids=[])
+
+    assert _git_out(repo, "branch", "--show-current").stdout.strip() == "e1"
+    assert _git_out(repo, "log", "--format=%s", "origin/main..HEAD").stdout == ""
+    assert _git_out(repo, "status", "--porcelain").stdout == ""
+
+
+def test_a_service_configuration_the_rust_cli_refuses_fails_the_acquire(tmp_path: Path) -> None:
+    [binding] = (each for each in BINDINGS if each.provider == "winter-workspace")
+    workspace = binding.workspace(tmp_path, _config(tmp_path))
+    binding.over(workspace, ["e1"]).acquire("ch_1", 1, held_ids=[])
+    removed_layout = workspace / ".winter" / "config" / "winter-service-process-compose"
+    removed_layout.mkdir(parents=True)
+    (removed_layout / "config.toml").write_text("services = []\n")
+
+    with pytest.raises(EnvironmentPreparationError) as refused:
+        # A second provider, since each reads the workspace's service configuration once.
+        binding.over(workspace, ["e1"]).acquire("ch_2", 1, held_ids=[])
+
+    assert refused.value.step == "service-down"
+    assert "a layout that is no longer read; move the directory" in str(refused.value)

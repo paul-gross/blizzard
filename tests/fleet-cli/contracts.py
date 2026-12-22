@@ -125,10 +125,9 @@ def independent(role: str) -> None:
         for package in ["fleet-cli-domain", "fleet-cli-core", f"{role}-cli"]:
             shutil.copytree(ROOT / "projects" / package, root / "projects" / package)
         if role == "runner":
-            # The prompt is shared data, embedded into the executable at build time.
-            sample = Path("src/winter_fleet/runner/harness/prompts/samples/winter/workspace-prompt.md")
-            (root / sample).parent.mkdir(parents=True)
-            shutil.copy(ROOT / sample, root / sample)
+            # The prompts are shared data, embedded into the executable at build time.
+            samples = Path("src/winter_fleet/runner/harness/prompts/samples")
+            shutil.copytree(ROOT / samples, root / samples)
         other = "hub" if role == "runner" else "runner"
         # Preserve the workspace lock verbatim. Cargo reads sibling manifests but never builds the sibling.
         sibling = root / f"projects/{other}-cli"

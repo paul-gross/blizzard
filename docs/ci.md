@@ -262,8 +262,10 @@ Measured locally, the journey, a Playwright project, takes about 70s and each sm
 none adds to the critical path. A release cut adds the upgrade rehearsal after its wheel build.
 
 The winter binding's own tests are the `winter-binding` tier (`mise run winter-binding`, gated on
-`BLIZZARD_WINTER_BINDING=1`): local-only, run against a winter source found via `BLIZZARD_MOCK_WINTER_SOURCE` or the
-enclosing winter workspace, and never in CI.
+`BLIZZARD_WINTER_BINDING=1`): local-only and never in CI. The `winter` provider runs against a winter source found via
+`BLIZZARD_MOCK_WINTER_SOURCE` or the enclosing winter workspace, and `winter-workspace` against the installed Rust CLI
+version `BLIZZARD_MOCK_WORKSPACE_VERSION` names, or the one `winter current` selects. A provider whose CLI is missing
+skips.
 
 ### Fleet-port timing
 
@@ -750,7 +752,7 @@ schema drift, packaging, handoff, the packaged usage guide of each role alone an
 destination cache; select the printed version under `[versions]` in `.winterrc`. To build a single executable, use
 `cargo build --locked -p winter-hub` or `cargo build --locked -p winter-runner`. The executable in `target/debug/`
 embeds its command catalog, API schemas and the usage guide compiled from the Markdown in
-`projects/fleet-cli-core/context/topics/`. Runner also embeds the packaged Winter workspace prompt.
+`projects/fleet-cli-core/context/topics/`. Runner also embeds every packaged workspace prompt.
 
 The inventory checks 195 Hub commands, 60 Runner commands, 58 hidden aliases and 22 exclusions against Click. Help and
 grammar checks establish command availability. Scripted peers compare 447 successful command and output-mode cases and

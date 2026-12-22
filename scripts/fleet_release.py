@@ -26,7 +26,7 @@ import fleet_notices
 import fleet_smoke
 import fleet_workspace
 
-PROMPT = Path("src/winter_fleet/runner/harness/prompts/samples/winter/workspace-prompt.md")
+PROMPTS = Path("src/winter_fleet/runner/harness/prompts/samples")
 ROLES = ("winter-hub", "winter-runner")
 NUMBER = r"(?:0|[1-9][0-9]*)"
 VERSION = re.compile(rf"{NUMBER}\.{NUMBER}\.{NUMBER}(?:-rc\.[1-9][0-9]*)?")
@@ -44,10 +44,10 @@ def native_target() -> str:
 
 
 def copy_inputs(root: Path, tree: Path) -> None:
-    (tree / PROMPT).parent.mkdir(parents=True)
-    for path in (Path("Cargo.toml"), Path("Cargo.lock"), Path("rust-toolchain.toml"), PROMPT):
+    tree.mkdir()
+    for path in (Path("Cargo.toml"), Path("Cargo.lock"), Path("rust-toolchain.toml")):
         shutil.copyfile(root / path, tree / path)
-    for directory in ("projects", "openapi"):
+    for directory in ("projects", "openapi", PROMPTS):
         shutil.copytree(root / directory, tree / directory, symlinks=True)
 
 

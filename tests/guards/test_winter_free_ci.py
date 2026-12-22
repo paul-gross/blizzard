@@ -21,7 +21,9 @@ _PLAYWRIGHT_TIERS = ("harness", "service", "journey")
 _WORKFLOWS = sorted((_ROOT / ".github" / "workflows").glob("*.yml"))
 
 #: Configures the winter provider or hands a fixture a winter source — what a platform-tier module must never do.
-_WINTER_BOUND = re.compile(r"""provider\s*=\s*["']winter["']|--winter-source|winter_source|WINTER_SOURCE""")
+_WINTER_BOUND = re.compile(
+    r"""provider\s*=\s*["']winter(?:-workspace)?["']|--winter-source|winter_source|WINTER_SOURCE|--workspace-version|WORKSPACE_VERSION"""
+)
 #: A step command that runs tests.
 _RUNS_TESTS = re.compile(r"pytest|mise run journey|mise run playwright|mise run web-shell-sweep|playwright test")
 
@@ -48,7 +50,7 @@ def test_a_platform_tier_module_is_not_winter_bound(module: Path) -> None:
 @pytest.mark.parametrize("workflow", _WORKFLOWS, ids=lambda path: path.name)
 def test_a_workflow_names_no_winter_source(workflow: Path) -> None:
     text = workflow.read_text()
-    for forbidden in ("blizzard-workspace", "BLIZZARD_MOCK_WINTER_SOURCE"):
+    for forbidden in ("blizzard-workspace", "BLIZZARD_MOCK_WINTER_SOURCE", "BLIZZARD_MOCK_WORKSPACE_VERSION"):
         assert forbidden not in text, (
             f"{workflow.name} names {forbidden!r}; CI checks out only blizzard and its public siblings"
         )

@@ -226,6 +226,7 @@ def test_an_unknown_ref_is_a_usage_error_not_a_pass(repo: _Repo, monkeypatch: py
 
 
 _PROMPT = "src/winter_fleet/runner/harness/prompts/samples/winter/workspace-prompt.md"
+_WORKSPACE_PROMPT = "src/winter_fleet/runner/harness/prompts/samples/winter-workspace/workspace-prompt.md"
 _CLIENT_INPUTS = (
     "projects/hub-cli/src/main.rs",
     "projects/runner-cli/src/artifacts/render.rs",
@@ -238,6 +239,7 @@ _CLIENT_INPUTS = (
     "Cargo.toml",
     "Cargo.lock",
     _PROMPT,
+    _WORKSPACE_PROMPT,
 )
 _OUTSIDE_CLIENTS = (
     "projects/hub-cli/src/authority_tests.rs",

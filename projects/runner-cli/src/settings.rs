@@ -397,15 +397,50 @@ fn forced_install_does_not_write_through_links() {
     fs::remove_dir_all(root).unwrap();
 }
 
+/// The workspace prompts this client installs, by sample name.
+const SAMPLES: [(&str, &str); 2] = [
+    (
+        "winter",
+        include_str!(
+            "../../../src/winter_fleet/runner/harness/prompts/samples/winter/workspace-prompt.md"
+        ),
+    ),
+    (
+        "winter-workspace",
+        include_str!(
+            "../../../src/winter_fleet/runner/harness/prompts/samples/winter-workspace/workspace-prompt.md"
+        ),
+    ),
+];
+
+fn packaged_sample(name: &str) -> Result<&'static str, Failure> {
+    SAMPLES
+        .iter()
+        .find(|(sample, _)| *sample == name)
+        .map(|(_, text)| *text)
+        .ok_or_else(|| {
+            let names = SAMPLES.map(|(sample, _)| sample).join(", ");
+            Failure::local(format!(
+                "no packaged sample named {name} (packaged: {names})"
+            ))
+        })
+}
+
+#[cfg(test)]
+#[test]
+fn a_sample_is_found_by_its_whole_name() {
+    assert!(packaged_sample("winter").unwrap().contains("`winter ws "));
+    let workspace = packaged_sample("winter-workspace").unwrap();
+    assert!(workspace.contains("`winter workspace connect "));
+    let refused = packaged_sample("other").unwrap_err();
+    assert!(format!("{refused:?}").contains("(packaged: winter, winter-workspace)"));
+}
+
 fn prompt(i: &Input, c: &Port, action: &str) -> Result<String, Failure> {
-    const SAMPLE: &str = include_str!(
-        "../../../src/winter_fleet/runner/harness/prompts/samples/winter/workspace-prompt.md"
-    );
-    if let Some(name) = i.arg("name").filter(|n| *n != "winter") {
-        return Err(Failure::local(format!(
-            "no packaged sample named {name} (packaged: winter)"
-        )));
-    }
+    let sample = i
+        .arg("name")
+        .map(|name| packaged_sample(name).map(|text| (name, text)))
+        .transpose()?;
     let root = i
         .native("dir")
         .map(Path::new)
@@ -460,22 +495,22 @@ fn prompt(i: &Input, c: &Port, action: &str) -> Result<String, Failure> {
             false,
         )
     };
-    if action == "clear" {
+    let Some((name, text)) = sample.filter(|_| action != "clear") else {
         return edit(None, None);
-    }
+    };
     let dest = root.join("workspace-prompt.md");
-    install_sample(&dest, SAMPLE, i.has("force"))?;
+    install_sample(&dest, text, i.has("force"))?;
     if selected
         .settings
         .get("prompt_file")
         .and_then(Value::as_str)
         .is_some_and(|p| root.join(p) == dest)
     {
-        println!("{}", edit(Some(SAMPLE), None)?)
+        println!("{}", edit(Some(text), None)?)
     }
     let report = edit(None, Some(&dest))?;
     Ok(format!(
-        "{report}\ninstalled sample winter to {} and set the workspace's prompt_file",
+        "{report}\ninstalled sample {name} to {} and set the workspace's prompt_file",
         dest.display()
     ))
 }

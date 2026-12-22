@@ -31,6 +31,7 @@ on:
       - projects/**
       - openapi/**
       - src/winter_fleet/runner/harness/prompts/samples/winter/workspace-prompt.md
+      - src/winter_fleet/runner/harness/prompts/samples/winter-workspace/workspace-prompt.md
 
 permissions:
   contents: read

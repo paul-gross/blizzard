@@ -12,6 +12,7 @@ import pytest
 from tests.support.repo_files import repo_root
 
 _PROMPT = "src/winter_fleet/runner/harness/prompts/samples/winter/workspace-prompt.md"
+_WORKSPACE_PROMPT = "src/winter_fleet/runner/harness/prompts/samples/winter-workspace/workspace-prompt.md"
 _CARGO = """\
 import json, os, sys, tomllib
 from pathlib import Path
@@ -34,6 +35,7 @@ elif command == "build":
     assert Path("projects/runner-cli/build.rs").read_text() == "tagged generator"
     assert Path("openapi/api.json").read_text() == "tagged schema"
     assert Path("PROMPT_FILE").read_text() == "tagged prompt"
+    assert Path("PROMPT_WORKSPACE_FILE").read_text() == "tagged workspace prompt"
     target = args[args.index("--target") + 1]
     if target.endswith("-musl"):
         key = target.replace("-", "_")
@@ -50,7 +52,7 @@ elif command == "build":
     (out / "unrelated").touch()
 else:
     sys.exit(2)
-""".replace("PROMPT_FILE", _PROMPT)
+""".replace("PROMPT_FILE", _PROMPT).replace("PROMPT_WORKSPACE_FILE", _WORKSPACE_PROMPT)
 
 _ABOUT = """\
 import os, sys
@@ -85,6 +87,7 @@ def checkout(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         "projects/runner-cli/build.rs": "tagged generator",
         "openapi/api.json": "tagged schema",
         _PROMPT: "tagged prompt",
+        _WORKSPACE_PROMPT: "tagged workspace prompt",
     }.items():
         path = root / name
         path.parent.mkdir(exist_ok=True, parents=True)

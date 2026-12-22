@@ -31,7 +31,7 @@ FIXTURE_ENV = "e2e"
 BUILD_BRANCH = "feature/scripted-build"
 
 _FENCE_FILE = ".blizzard-mock-harness-fence"
-_WINTER_SOURCE_VAR = "BLIZZARD_MOCK_WINTER_SOURCE"
+_WINTER_VARS = ("BLIZZARD_MOCK_WINTER_SOURCE", "BLIZZARD_MOCK_WORKSPACE_VERSION")
 
 
 def bare_origin(tmp_path: Path) -> Path:
@@ -93,7 +93,7 @@ class FleetWorld(NamedTuple):
 
 def winter_free_env() -> dict[str, str]:
     """The ambient environment with no winter source, so no child can bind the fixture to winter."""
-    return {key: value for key, value in os.environ.items() if key != _WINTER_SOURCE_VAR}
+    return {key: value for key, value in os.environ.items() if key not in _WINTER_VARS}
 
 
 def mint_world(
