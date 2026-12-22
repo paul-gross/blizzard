@@ -30,7 +30,7 @@ case "$1 $2" in
     # The attestations the stub holds: one signer, one source commit, one tag.
     while [ "$#" -gt 0 ]; do
       case "$1" in
-        --repo) [ "$2" = "$STUB_ATTEST_REPO" ] || exit 1 ;;
+        --owner) [ "$2" = "$STUB_ATTEST_OWNER" ] || exit 1 ;;
         --cert-identity) [ "$2" = "$STUB_ATTEST_IDENTITY" ] || exit 1 ;;
         --source-digest) [ "$2" = "$STUB_ATTEST_SOURCE" ] || exit 1 ;;
         --source-ref) [ "$2" = "$STUB_ATTEST_REF" ] || exit 1 ;;
@@ -167,7 +167,7 @@ class _Release:
             "STUB_TAG_DIGEST": self.digest,
             "STUB_REPORTED_VERSION": self.pep440,
             "STUB_DIST": dist,
-            "STUB_ATTEST_REPO": publisher,
+            "STUB_ATTEST_OWNER": publisher.split("/")[0],
             "STUB_ATTEST_IDENTITY": f"https://github.com/{publisher}/.github/workflows/release.yml@refs/tags/v{version}",
             "STUB_ATTEST_SOURCE": _SOURCE,
             "STUB_ATTEST_REF": f"refs/tags/v{version}",
@@ -662,7 +662,7 @@ def test_a_transferred_lookup_keeps_the_original_publisher(release: _Release, ma
     reads = [c for c in calls if c.startswith(("gh api", "gh release"))]
     assert reads and all(f"repos/{moved}/" in c or f"--repo {moved}" in c for c in reads)
     for call in _attest_calls(release):
-        assert f"--repo {_REPO}" in call and moved not in call
+        assert f"--owner {_REPO.split('/')[0]} " in call and moved not in call
     assert all(moved not in c for c in calls if c.startswith("cosign"))
     assert any("repository:paul-gross/blizzard-hub:pull" in c for c in calls)
 
@@ -681,9 +681,7 @@ def test_a_transferred_lookup_still_requires_the_original_embedded_wheel_url(rel
 def test_a_publisher_attestation_under_the_lookup_repository_fails(release: _Release, marked: bool) -> None:
     if marked:
         release.mark()
-    result = release.run(
-        _TAG, env={"RELEASE_LOOKUP_REPO": "c5xlabs/winter-fleet", "STUB_ATTEST_REPO": "c5xlabs/winter-fleet"}
-    )
+    result = release.run(_TAG, env={"RELEASE_LOOKUP_REPO": "c5xlabs/winter-fleet", "STUB_ATTEST_OWNER": "c5xlabs"})
     assert result.returncode == 1
     assert "FAIL [image attestations]" in result.stderr
 

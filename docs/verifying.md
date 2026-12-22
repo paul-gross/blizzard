@@ -67,28 +67,31 @@ cosign verify ghcr.io/paul-gross/blizzard-hub@sha256:<digest> \
   --certificate-identity-regexp '^https://github\.com/paul-gross/blizzard/\.github/workflows/release\.yml@refs/tags/v'
 ```
 
+The `gh` commands below look attestations up by `--owner`, because GitHub keeps them with the account that published
+them even after the repository moves. The signer named beside it is what ties a file to this repository.
+
 **The image's provenance and bills of materials.** Provenance attaches to the manifest list; each platform's bill of
 materials attaches to that platform's own digest, found in the manifest list:
 
 ```bash
-gh attestation verify oci://ghcr.io/paul-gross/blizzard-hub@sha256:<digest> --repo paul-gross/blizzard \
+gh attestation verify oci://ghcr.io/paul-gross/blizzard-hub@sha256:<digest> --owner paul-gross \
   --cert-oidc-issuer https://token.actions.githubusercontent.com \
   --cert-identity-regex '^https://github\.com/paul-gross/blizzard/\.github/workflows/release\.yml@refs/tags/v'
-gh attestation verify oci://ghcr.io/paul-gross/blizzard-hub@sha256:<platform-digest> --repo paul-gross/blizzard \
+gh attestation verify oci://ghcr.io/paul-gross/blizzard-hub@sha256:<platform-digest> --owner paul-gross --signer-repo paul-gross/blizzard \
   --predicate-type https://spdx.dev/Document/v2.3
 ```
 
 **Any attached file's provenance.** Every file on the release page carries build provenance:
 
 ```bash
-gh attestation verify winter-fleet-<v>-requirements.txt --repo paul-gross/blizzard
+gh attestation verify winter-fleet-<v>-requirements.txt --owner paul-gross --signer-repo paul-gross/blizzard
 ```
 
 **A Fleet client's provenance.** A client archive or sidecar is held to its exact tag and commit, not the tag regexp, so
 a valid signature from another tag cannot vouch for it. `<sha>` is the commit the tag peels to:
 
 ```bash
-gh attestation verify winter-hub-<target>.tar.xz --repo paul-gross/blizzard \
+gh attestation verify winter-hub-<target>.tar.xz --owner paul-gross \
   --cert-oidc-issuer https://token.actions.githubusercontent.com \
   --cert-identity https://github.com/paul-gross/blizzard/.github/workflows/release.yml@refs/tags/v<version> \
   --source-digest <sha> --source-ref refs/tags/v<version>
