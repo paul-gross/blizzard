@@ -45,9 +45,11 @@ def env_git(timeout: float = CLONE_TIMEOUT) -> SubprocessEnvGit:
     return SubprocessEnvGit(children=CHILDREN, env=tool_env(), timeout=timeout)
 
 
-def winter_cli() -> SubprocessWinterCli:
+def winter_cli(*, vendored: bool = True) -> SubprocessWinterCli:
     """The winter binding's CLI over the real driver and :func:`tool_env`, at an unset key's bound."""
-    return SubprocessWinterCli(children=CHILDREN, env=tool_env(), timeout=DEFAULT_WINTER_TIMEOUT_SECONDS)
+    return SubprocessWinterCli(
+        children=CHILDREN, env=tool_env(), timeout=DEFAULT_WINTER_TIMEOUT_SECONDS, vendored=vendored
+    )
 
 
 def wait_for_exit(pid: int) -> None:

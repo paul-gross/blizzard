@@ -78,12 +78,13 @@ waiver it honours, then each failure with its rule and remedy.
 - **A native Fleet client input changed.** The same rule, waiver and cut exemption cover a range that changes what the
   `winter hub` or `winter runner` client builds from, either role or both:
 
-  | Watched                                                                                       | Why                                       |
-  | --------------------------------------------------------------------------------------------- | ----------------------------------------- |
-  | `src/`, `codegen/` and `context/topics/` under `projects/<crate>/`                            | The client's code and its help catalog.   |
-  | `Cargo.toml`, `build.rs`, `commands.json` and `bindings.json` in `projects/<crate>/`          | Its manifest, build and command tables.   |
-  | The root `Cargo.toml` and `Cargo.lock`                                                        | Shared dependencies and versions.         |
-  | `src/winter_fleet/runner/harness/prompts/samples/winter/workspace-prompt.md`, even on its own | The Runner prompt `winter runner` embeds. |
+  | Watched                                                                                                 | Why                                       |
+  | ------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+  | `src/`, `codegen/` and `context/topics/` under `projects/<crate>/`                                      | The client's code and its help catalog.   |
+  | `Cargo.toml`, `build.rs`, `commands.json` and `bindings.json` in `projects/<crate>/`                    | Its manifest, build and command tables.   |
+  | The root `Cargo.toml` and `Cargo.lock`                                                                  | Shared dependencies and versions.         |
+  | `src/winter_fleet/runner/harness/prompts/samples/winter/workspace-prompt.md`, even on its own           | The Runner prompt `winter runner` embeds. |
+  | `src/winter_fleet/runner/harness/prompts/samples/winter-workspace/workspace-prompt.md`, even on its own | The Runner prompt `winter runner` embeds. |
 
   `<crate>` is `hub-cli`, `runner-cli`, `fleet-cli-core` or `fleet-cli-domain`. Rust test modules (`tests.rs`,
   `*_tests.rs`), `examples/`, `rust-toolchain.toml` and any other file stay outside the rule. One note may describe both

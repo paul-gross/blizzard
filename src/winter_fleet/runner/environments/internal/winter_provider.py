@@ -1,9 +1,9 @@
 """The winter workspace-provider binding (``bzh:pluggable-seams``).
 
-Drives the **real** winter CLI against a workspace root; the pool is static config and held-ness is passed in, so it
-keeps no allocation state. ``acquire`` resets to base and moves each targeted worktree onto its target's branch, raising
-:class:`EnvironmentPreparationError` rather than leaving a half-reset env; ``release`` defers cleaning to the next
-acquire."""
+Drives the **real** winter CLI against a workspace root, in the commands of the CLI generation it is given. The pool is
+static config and held-ness is passed in, so it keeps no allocation state. ``acquire`` resets to base and moves each
+targeted worktree onto its target's branch, raising :class:`EnvironmentPreparationError` rather than leaving a
+half-reset env; ``release`` defers cleaning to the next acquire."""
 
 from __future__ import annotations
 
@@ -17,6 +17,7 @@ from typing import Protocol
 from winter_fleet.foundation.logging import get_logger
 from winter_fleet.runner.environments.checks import CheckOperations, ICheckInspection
 from winter_fleet.runner.environments.internal import check_manifest
+from winter_fleet.runner.environments.internal.winter_commands import WINTER, WinterCommands
 from winter_fleet.runner.environments.provider import (
     AcquiredEnvironment,
     EnvironmentPreparationError,
@@ -61,6 +62,7 @@ class WinterWorkspaceProvider(CheckOperations):
         base_branch: str = "main",
         spawn_root: str = "",
         winter: _WinterCli,
+        commands: WinterCommands = WINTER,
         git: _EnvGit,
         held_ids: Callable[[], list[str]] | None = None,
         inspection: ICheckInspection | None = None,
@@ -75,6 +77,7 @@ class WinterWorkspaceProvider(CheckOperations):
         self._spawn_root = spawn_root
         self._base_branch = base_branch
         self._winter = winter
+        self._commands = commands
         self._git = git
         self._service_bound: bool | None = None
         # Manifest reads cannot overlap a reset: the served API and the loop use
@@ -130,7 +133,7 @@ class WinterWorkspaceProvider(CheckOperations):
         self._step(
             _WORKSPACE_SCOPE,
             "refresh-standalones",
-            lambda: self._winter.run(self._workspace_root, ["ws", "pull", "--standalone"]),
+            lambda: self._winter.run(self._workspace_root, self._commands.refresh_standalones),
         )
         acquired: list[AcquiredEnvironment] = []
         for env in free[:count]:
@@ -145,7 +148,7 @@ class WinterWorkspaceProvider(CheckOperations):
         _log.info("released environment (no-op mark)", environment_id=environment_id)
 
     def repos(self, environment_id: str) -> list[RepoBinding]:
-        """``winter ws worktrees --json``, narrowed to ``environment_id``'s worktrees.
+        """Winter's worktree listing, narrowed to ``environment_id``'s worktrees.
 
         The layout is *read*, never derived. Narrowing to ``kind == "worktree"`` drops the
         standalone clones: only the env's own worktree is the worker's to touch, and each
@@ -172,7 +175,7 @@ class WinterWorkspaceProvider(CheckOperations):
         return list(bindings)
 
     def _worktrees(self, environment_id: str) -> Iterator[tuple[str, Path]]:
-        raw = self._winter.capture(self._workspace_root, ["ws", "worktrees", "--json"])
+        raw = self._winter.capture(self._workspace_root, self._commands.worktrees)
         for entry in json.loads(raw):
             if entry.get("kind") == "worktree" and entry.get("env") == environment_id:
                 yield str(entry["repo"]), Path(entry["path"])
@@ -203,20 +206,21 @@ class WinterWorkspaceProvider(CheckOperations):
         workdir = self._workspace_root / env
         run = self._winter.run
         root = self._workspace_root
+        commands = self._commands
         fresh = not workdir.is_dir()
         if fresh:
             # First acquire of a pool env: init materializes it fresh off the base —
             # already clean and disconnected, so the reset steps have nothing to undo.
-            self._step(env, "init", lambda: run(root, ["ws", "init", env]))
+            self._step(env, "init", lambda: run(root, [*commands.create, env]))
         else:
-            self._step(env, "fetch", lambda: run(root, ["ws", "fetch", env]))
+            self._step(env, "fetch", lambda: run(root, [*commands.fetch, env]))
             # Forced base checkout, then disconnect — the all-or-nothing reset that
             # discards whatever branch/commit/tracking state the last tenant left.
-            self._step(env, "checkout-base", lambda: run(root, ["ws", "checkout", env, self._base_branch, "--force"]))
-            self._step(env, "disconnect", lambda: run(root, ["ws", "disconnect", env]))
+            self._step(env, "checkout-base", lambda: run(root, [*commands.checkout, env, self._base_branch, "--force"]))
+            self._step(env, "disconnect", lambda: run(root, [*commands.disconnect, env]))
             # Membership reconcile runs *after* the disconnect, so init's upstream
             # inference has no connected sibling to re-infer a stale branch from.
-            self._step(env, "init", lambda: run(root, ["ws", "init", env]))
+            self._step(env, "init", lambda: run(root, [*commands.create, env]))
         self._move_to_targets(env, targets, fetched=not fresh)
         # Winter's forced checkout hard-resets tracked state but leaves untracked
         # files; the clean is the one remaining raw-git step.
@@ -224,8 +228,8 @@ class WinterWorkspaceProvider(CheckOperations):
         if self._service_orchestrator_bound():
             # The previous tenant's services must die before reprovision brings the
             # env back to a working state against the fresh tree.
-            self._step(env, "service-down", lambda: run(root, ["service", "down", env]))
-        self._step(env, "provision", lambda: run(root, ["provision", env]))
+            self._step(env, "service-down", lambda: run(root, [*commands.service_down, env]))
+        self._step(env, "provision", lambda: run(root, [*commands.provision, env]))
         return workdir
 
     def _move_to_targets(self, env: str, targets: Sequence[WorktreeTarget], *, fetched: bool) -> None:
@@ -248,7 +252,7 @@ class WinterWorkspaceProvider(CheckOperations):
         run = self._winter.run
         root = self._workspace_root
         if not fetched:
-            self._step(env, "fetch", lambda: run(root, ["ws", "fetch", env]))
+            self._step(env, "fetch", lambda: run(root, [*self._commands.fetch, env]))
         for binding, target in matched:
             if not self._git.has_remote_branch(workdir / binding.relpath, target.base_branch):
                 _log.error(
@@ -260,21 +264,21 @@ class WinterWorkspaceProvider(CheckOperations):
                 raise TargetBranchMissingError(
                     environment_id=env, repository=target.qualified, branch=target.base_branch
                 )
-            args = ["ws", "reset", f"{env}/{binding.name}", f"origin/{target.base_branch}", "--hard", "--force"]
+            worktree, ref = f"{env}/{binding.name}", f"origin/{target.base_branch}"
+            args = [*self._commands.reset, worktree, ref, "--hard", "--force"]
             self._step(env, "target", partial(run, root, args))
 
     def _service_orchestrator_bound(self) -> bool:
         """Whether the workspace binds a service orchestrator, read once per provider.
 
-        ``winter service down`` exits non-zero in a workspace with no orchestrator, so the
+        Winter's service teardown exits non-zero in a workspace with no orchestrator, so the
         slot is probed once as a config fact rather than caught at teardown time.
         """
         if self._service_bound is None:
 
             def probe() -> None:
-                raw = self._winter.capture(self._workspace_root, ["capabilities", "--json"])
-                slots = json.loads(raw)
-                self._service_bound = any(slot.get("slot") == "service" and slot.get("bound") for slot in slots)
+                raw = self._winter.capture(self._workspace_root, self._commands.service_probe)
+                self._service_bound = self._commands.binds_services(raw)
 
             self._step(_WORKSPACE_SCOPE, "service-probe", probe)
         return bool(self._service_bound)

@@ -16,6 +16,7 @@ from winter_fleet.runner.process.child_processes import IChildProcesses
 
 if TYPE_CHECKING:
     from winter_fleet.runner.environments.checks import ICheckInspection
+    from winter_fleet.runner.environments.internal.winter_commands import WinterCommands
 
 
 @domain_model
@@ -78,6 +79,28 @@ def _build_basic(settings: WorkspaceSettings, held_ids: HeldIds, launch: Workspa
 
 
 def _build_winter(settings: WorkspaceSettings, held_ids: HeldIds, launch: WorkspaceLaunch) -> IWorkspaceProvider:
+    from winter_fleet.runner.environments.internal.winter_commands import WINTER
+
+    return _winter_binding(settings, held_ids, launch, commands=WINTER, vendored=True)
+
+
+def _build_winter_workspace(
+    settings: WorkspaceSettings, held_ids: HeldIds, launch: WorkspaceLaunch
+) -> IWorkspaceProvider:
+    from winter_fleet.runner.environments.internal.winter_commands import WINTER_WORKSPACE
+
+    # A workspace can vendor the Python CLI and use the Rust one, so what it vendors never runs here.
+    return _winter_binding(settings, held_ids, launch, commands=WINTER_WORKSPACE, vendored=False)
+
+
+def _winter_binding(
+    settings: WorkspaceSettings,
+    held_ids: HeldIds,
+    launch: WorkspaceLaunch,
+    *,
+    commands: WinterCommands,
+    vendored: bool,
+) -> IWorkspaceProvider:
     from winter_fleet.runner.environments.internal.git import ENV_GIT_TIMEOUT, SubprocessEnvGit
     from winter_fleet.runner.environments.internal.winter_cli import SubprocessWinterCli
     from winter_fleet.runner.environments.internal.winter_provider import WinterWorkspaceProvider
@@ -90,14 +113,21 @@ def _build_winter(settings: WorkspaceSettings, held_ids: HeldIds, launch: Worksp
         spawn_root=settings.workspace_root,
         held_ids=held_ids,
         inspection=check_inspection(launch, git_timeout=timeout),
-        winter=SubprocessWinterCli(children=launch.children, env=launch.env, timeout=settings.winter_timeout_seconds),
+        winter=SubprocessWinterCli(
+            children=launch.children, env=launch.env, timeout=settings.winter_timeout_seconds, vendored=vendored
+        ),
+        commands=commands,
         git=SubprocessEnvGit(
             children=launch.children, env=launch.env, timeout=ENV_GIT_TIMEOUT if timeout is None else timeout
         ),
     )
 
 
-WORKSPACE_PROVIDERS: Mapping[str, WorkspaceProviderBuilder] = {"basic": _build_basic, "winter": _build_winter}
+WORKSPACE_PROVIDERS: Mapping[str, WorkspaceProviderBuilder] = {
+    "basic": _build_basic,
+    "winter": _build_winter,
+    "winter-workspace": _build_winter_workspace,
+}
 
 
 def build_workspace_provider(

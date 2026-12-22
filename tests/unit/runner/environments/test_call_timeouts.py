@@ -58,6 +58,8 @@ def _provider(tmp_path: Path, children: _Children, kind: str, **settings: float)
         ("basic", "git", {}, 300),
         ("winter", "git", {}, 60),
         ("winter", "winter", {}, 120),
+        ("winter-workspace", "git", {}, 60),
+        ("winter-workspace", "winter", {"winter_timeout_seconds": 9.0}, 9.0),
     ],
 )
 def test_a_call_outliving_its_timeout_fails_the_acquire(

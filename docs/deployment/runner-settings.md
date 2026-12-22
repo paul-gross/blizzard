@@ -675,8 +675,29 @@ Default: `""`. Selects a bundled workspace prompt by name. An unknown name or co
 
 ### `workspace[].provider`
 
-Default: `"winter"`. Selects how the runner prepares environments. `winter` uses a named pool managed by Winter; `basic`
-creates Git worktrees from the declared repositories.
+Default: `"winter"`. Selects how the runner prepares environments:
+
+- `winter` uses a named pool managed by the Python Winter CLI: the workspace's own `tools/winter-cli`, else the `winter`
+  on the host's tool `PATH`.
+- `winter-workspace` uses a named pool managed by the Rust Winter CLI. It runs `winter workspace` from that `PATH` in
+  the workspace root, and never a vendored `tools/winter-cli`.
+- `basic` creates Git worktrees from the declared repositories.
+
+Before a workspace uses `winter-workspace`:
+
+- Pin its `workspace` version in a `.winterrc` at or above the workspace root. Without a pin the launcher takes the
+  account's own default, else the latest stable release.
+- Install that version as the account the runner service runs as: `winter install workspace <version>`. The launcher
+  downloads one it does not hold, which would count against `winter_timeout_seconds`.
+  [Giving workers the Runner client](../install.md#giving-workers-the-runner-client) covers the account, `PATH` and
+  `.winterrc` lookup.
+- Run `winter workspace setup` in the root, which clones the source checkouts environments are created from.
+- Move any service configuration out of the Python CLI's `.winter/config/winter-service-<backend>/` directories. The
+  Rust CLI refuses them, and preparing an environment then fails at its `service-down` step with the path to use.
+- Set `prompt_package = "winter-workspace"` along with `provider`, so workers are told the matching commands. The host
+  file only seeds a workspace: change one the host already holds with
+  `winter runner workspace edit <id> provider='"winter-workspace"' prompt_package='"winter-workspace"'`
+  ([runner-auth.md](./runner-auth.md#the-hosts-workspaces-and-subscriptions)).
 
 ### `workspace[].repo[].name`
 

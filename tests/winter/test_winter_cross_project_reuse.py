@@ -12,11 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.support.child_launch import env_git, winter_cli
-from tests.winter.support import require_winter_source, winter_binding_gate
-from winter_fleet.runner.environments.internal.git import ENV_GIT_TIMEOUT
-from winter_fleet.runner.environments.internal.winter_cli import WinterCliError
-from winter_fleet.runner.environments.internal.winter_provider import WinterWorkspaceProvider
+from tests.winter.support import WinterBinding, each_binding, winter_binding_gate
 from winter_fleet.runner.environments.provider import WorktreeTarget
 
 pytestmark = [pytest.mark.winter_binding, winter_binding_gate]
@@ -51,22 +47,10 @@ def _origin_with_two_branches(tmp_path: Path) -> tuple[Path, dict[str, str]]:
     return origin, heads
 
 
-def _workspace(tmp_path: Path, origin: Path) -> Path:
-    """A real winter workspace over ``origin``, addressed by a ``file://localhost`` URL so the worktree's origin names
-    the repository's owner, as a forge origin does."""
-    source = require_winter_source()
-    workspace = tmp_path / "workspace"
-    subprocess.run(["git", "clone", "--quiet", str(source), str(workspace)], check=True, capture_output=True, text=True)
-    (workspace / ".winter" / "config.toml").write_text(
-        f'main_branch = "main"\n\n[[project_repository]]\nname = "{_REPO}"\nurl = "file://localhost{origin}"\n'
-    )
-    (workspace / ".winter" / "config.lock").unlink(missing_ok=True)
-    cli = winter_cli()
-    try:
-        cli.run(workspace, ["ws", "init"])
-    except WinterCliError as exc:  # environment-specific winter failure
-        pytest.skip(f"winter ws init failed in this environment: {exc}")
-    return workspace
+def _config(origin: Path) -> str:
+    """The ``.winter/config.toml`` over ``origin``, addressed by a ``file://localhost`` URL so the worktree's origin
+    names the repository's owner, as a forge origin does."""
+    return f'main_branch = "main"\n\n[[project_repository]]\nname = "{_REPO}"\nurl = "file://localhost{origin}"\n'
 
 
 def _target(branch: str, *, inherited: bool) -> WorktreeTarget:
@@ -80,16 +64,12 @@ def _target(branch: str, *, inherited: bool) -> WorktreeTarget:
     )
 
 
-def test_a_released_env_reacquired_by_the_other_projects_chunk_starts_on_that_chunks_target(tmp_path: Path) -> None:
+@each_binding
+def test_a_released_env_reacquired_by_the_other_projects_chunk_starts_on_that_chunks_target(
+    binding: WinterBinding, tmp_path: Path
+) -> None:
     origin, heads = _origin_with_two_branches(tmp_path)
-    workspace = _workspace(tmp_path, origin)
-    provider = WinterWorkspaceProvider(
-        str(workspace),
-        env_pool=["e1"],
-        base_branch="main",
-        winter=winter_cli(),
-        git=env_git(ENV_GIT_TIMEOUT),
-    )
+    provider = binding.over(binding.workspace(tmp_path, _config(origin)), ["e1"])
     overriding, inheriting = _target("rust-rewrite", inherited=False), _target("main", inherited=True)
 
     landed: list[tuple[str, str]] = []

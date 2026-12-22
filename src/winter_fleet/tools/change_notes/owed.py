@@ -23,8 +23,11 @@ UNRELEASED_PREFIX = f"{CHANGES_DIR}/{UNRELEASED}/"
 CLIENT_CRATES = ("hub-cli", "runner-cli", "fleet-cli-core", "fleet-cli-domain")
 """The Rust crates under ``projects/`` that build the native Fleet clients, either role or both."""
 CLIENT_ROOT_FILES = frozenset({"Cargo.toml", "Cargo.lock"})
-RUNNER_PROMPT = "src/winter_fleet/runner/harness/prompts/samples/winter/workspace-prompt.md"
-"""The Runner prompt sample ``winter runner`` embeds; a change to it alone changes what the client ships."""
+RUNNER_PROMPTS = frozenset(
+    f"src/winter_fleet/runner/harness/prompts/samples/{name}/workspace-prompt.md"
+    for name in ("winter", "winter-workspace")
+)
+"""The Runner prompt samples ``winter runner`` embeds; a change to one alone changes what the client ships."""
 _CRATE_FILES = frozenset({"Cargo.toml", "build.rs", "commands.json", "bindings.json"})
 _CRATE_TREES = ("src/", "codegen/", "context/topics/")
 _RUST_TEST = re.compile(r"(?:^|/)(?:tests|[^/]+_tests)\.rs$")
@@ -32,8 +35,8 @@ _RUST_TEST = re.compile(r"(?:^|/)(?:tests|[^/]+_tests)\.rs$")
 
 def is_client_input(path: str) -> bool:
     """Whether ``path`` is a production input of a native Fleet client: a crate's sources, manifest, build script and
-    catalogs, the root Cargo files, or the embedded Runner prompt. Rust test modules and examples are not."""
-    if path in CLIENT_ROOT_FILES or path == RUNNER_PROMPT:
+    catalogs, the root Cargo files, or an embedded Runner prompt. Rust test modules and examples are not."""
+    if path in CLIENT_ROOT_FILES or path in RUNNER_PROMPTS:
         return True
     parts = path.split("/", 2)
     if len(parts) != 3 or parts[0] != "projects" or parts[1] not in CLIENT_CRATES:

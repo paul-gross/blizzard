@@ -72,6 +72,16 @@ _CASES = {
         pool=("a", "b", "c"),
         claim_limit=3,
     ),
+    "winter-workspace": _Case(
+        build=lambda tmp: build_workspace_provider(
+            _settings(tmp, provider="winter-workspace", root=str(tmp / "ws"), envs=("a", "b")),
+            launch=workspace_launch(),
+        ),
+        spawn_root=lambda tmp: str(tmp / "ws"),
+        capacity=2,
+        pool=("a", "b"),
+        claim_limit=2,
+    ),
     "winter-empty": _Case(
         build=lambda tmp: build_workspace_provider(
             _settings(tmp, provider="winter", root="", envs=()), launch=workspace_launch()

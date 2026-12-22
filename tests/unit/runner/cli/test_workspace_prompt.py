@@ -37,7 +37,7 @@ def _run(*args: str) -> Result:
 def test_list_and_show_read_the_packaged_corpus() -> None:
     listed = _run("list")
     assert listed.exit_code == 0, listed.output
-    assert "winter" in listed.output
+    assert [line.split("\t")[0] for line in listed.stdout.splitlines()] == ["winter", "winter-workspace"]
 
     shown = _run("get", "winter")
     assert shown.exit_code == 0, shown.output

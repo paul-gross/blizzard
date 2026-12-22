@@ -12,6 +12,7 @@ from tests.support.repo_files import repo_root
 
 _WORKFLOWS = repo_root() / ".github" / "workflows"
 _PROMPT = "src/winter_fleet/runner/harness/prompts/samples/winter/workspace-prompt.md"
+_WORKSPACE_PROMPT = "src/winter_fleet/runner/harness/prompts/samples/winter-workspace/workspace-prompt.md"
 _MATRIX = [
     {"target": "x86_64-unknown-linux-musl", "runner": "ubuntu-24.04"},
     {"target": "aarch64-unknown-linux-musl", "runner": "ubuntu-24.04-arm"},
@@ -69,6 +70,7 @@ def test_a_caller_passes_the_version_and_a_pull_request_rehearses_a_synthetic_ca
     "path",
     [
         _PROMPT,
+        _WORKSPACE_PROMPT,
         ".github/workflows/client-packages.yml",
         ".github/workflows/release.yml",
         "packaging/fleet/about.toml",

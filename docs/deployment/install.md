@@ -56,7 +56,8 @@
    `winter` workspace that vendors `tools/winter-cli` is run as `uv run`, so `uv` must be on the `PATH` of the host's
    tool children — the unit's own, or `[tools]` `path_prepend`
    ([worker-spawn.md](./worker-spawn.md#the-worker-environment)) — and so must every other tool the workspace's `winter`
-   hooks run. A workspace without that directory runs `winter` from that `PATH`. Then
+   hooks run. A workspace without that directory runs `winter` from that `PATH`, as every `winter-workspace` workspace
+   does; [that provider's own steps](./runner-settings.md#workspaceprovider) come before the first start. Then
    `systemctl enable --now blizzard-runner`: its first start seals the token in the host's store under the key in
    `/var/lib/blizzard/runner/data/secret-keys/`, which you back up with the store, and later token changes go through
    `winter runner token set` ([runner-auth.md](./runner-auth.md#the-hosts-token-store)).

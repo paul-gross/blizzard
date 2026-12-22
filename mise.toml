@@ -45,7 +45,7 @@ depends = ["worker-client"]
 run = "scripts/rehearsal.sh"
 
 [tasks.winter-binding]
-description = "Run the winter-binding tier (blizzard:winter-binding) — the winter workspace provider against the real winter CLI, plus one chunk landed end to end over provider=\"winter\". Local-only, never run in CI: it needs BLIZZARD_WINTER_BINDING=1 (set by this task), a winter source (BLIZZARD_MOCK_WINTER_SOURCE, else the enclosing winter workspace), and the sibling blizzard-mock worktree provisioned (winter provision <env>)"
+description = "Run the winter-binding tier (blizzard:winter-binding) — the `winter` and `winter-workspace` providers against their real CLIs, each landing a chunk end to end. Local-only, never run in CI: it needs BLIZZARD_WINTER_BINDING=1 (set by this task), a winter source for `winter` (BLIZZARD_MOCK_WINTER_SOURCE, else the enclosing winter workspace), an installed workspace version for `winter-workspace` (BLIZZARD_MOCK_WORKSPACE_VERSION, else the one `winter current` selects), and the sibling blizzard-mock worktree provisioned (winter provision <env>)"
 run = "BLIZZARD_WINTER_BINDING=1 uv run pytest -m winter_binding tests/winter/"
 
 [tasks.service-test]

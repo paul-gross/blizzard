@@ -1,8 +1,8 @@
 """Drive the real winter CLI against a workspace root (package-private).
 
-Two invocation shapes, tried in order: the workspace's **own** ``tools/winter-cli`` via
-``uv run`` with cwd pinned to it, so winter's cwd-walk-up root resolution
-lands on this workspace; then a global ``winter`` binary. Each launch goes through the injected seam under the tool
+Two invocation shapes: the workspace's **own** ``tools/winter-cli`` via ``uv run`` with cwd pinned to it, so winter's
+cwd-walk-up root resolution lands on this workspace, when the binding takes a vendored CLI and there is one; else the
+``winter`` on ``PATH``, from the workspace root. Each launch goes through the injected seam under the tool
 profile (``bzh:dependency-inversion``); a failure is wrapped once and logged."""
 
 from __future__ import annotations
@@ -23,12 +23,13 @@ class WinterCliError(RuntimeError):
 
 class SubprocessWinterCli:
     """Run ``winter <args>`` with ``workspace_root`` as the resolved workspace root, each call bounded by ``timeout``
-    seconds."""
+    seconds. ``vendored`` when the workspace's own ``tools/winter-cli`` runs ahead of the ``winter`` on ``PATH``."""
 
-    def __init__(self, *, children: IChildProcesses, env: IToolProfile, timeout: float) -> None:
+    def __init__(self, *, children: IChildProcesses, env: IToolProfile, timeout: float, vendored: bool = True) -> None:
         self._children = children
         self._env = env
         self._timeout = timeout
+        self._vendored = vendored
 
     def run(self, workspace_root: Path, args: Sequence[str]) -> None:
         self._invoke(workspace_root, args)
@@ -40,7 +41,7 @@ class SubprocessWinterCli:
 
     def _invoke(self, workspace_root: Path, args: Sequence[str]) -> str:
         cli = workspace_root / "tools" / "winter-cli"
-        if cli.is_dir():
+        if self._vendored and cli.is_dir():
             cmd = ["uv", "run", "--project", str(cli), "winter", *args]
             return self._run(cmd, cwd=cli, what=f"winter {' '.join(args)}")
         return self._run(["winter", *args], cwd=workspace_root, what=f"winter {' '.join(args)}")

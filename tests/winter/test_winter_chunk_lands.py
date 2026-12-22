@@ -1,8 +1,8 @@
-"""A whole chunk delivered through the winter provider — the winter twin of the basic-provider landing.
+"""A whole chunk delivered through each winter provider — the winter twin of the basic-provider landing.
 
 The platform tiers land chunks over the built-in ``basic`` provider; this is the one end-to-end landing whose
 subject is the winter binding: a real winter workspace minted around the fixture origins, a runner bound to it with
-``provider="winter"``, and the scripted build committing into the worktree winter allocated."""
+the ``provider`` under test, and the scripted build committing into the worktree winter allocated."""
 
 from __future__ import annotations
 
@@ -30,7 +30,7 @@ from tests.support.fleet_world import FIXTURE_ENV, REPO_NAME, graph_yaml
 from tests.support.host_files import TEST_WORKSPACE_ID, with_workspace, write_host_file
 from tests.support.runner_join import held_token
 from tests.support.scaffolding import bound_socket, url_of
-from tests.winter.support import require_winter_source, winter_binding_gate
+from tests.winter.support import WinterBinding, each_binding, winter_binding_gate
 from winter_fleet import __version__
 from winter_fleet.foundation.runner_token_names import HOST_TOKEN_VARIABLE
 from winter_fleet.runner.config import ProjectBinding
@@ -41,11 +41,11 @@ pytestmark = [pytest.mark.winter_binding, winter_binding_gate]
 _ENV = "e1"
 
 
-def test_winter_workspace_chunk_lands_through_the_winter_provider(tmp_path: Path) -> None:
+@each_binding
+def test_winter_workspace_chunk_lands_through_the_winter_provider(binding: WinterBinding, tmp_path: Path) -> None:
     bin_dir = mock_bin_dir()
     if bin_dir is None:
         pytest.skip("no provisioned sibling blizzard-mock worktree (run `winter provision <env>`)")
-    source = require_winter_source()
 
     scratch = tmp_path / "scratch"
     minted = subprocess.run(
@@ -56,8 +56,7 @@ def test_winter_workspace_chunk_lands_through_the_winter_provider(tmp_path: Path
             FIXTURE_ENV,
             "--scratch-root",
             str(scratch),
-            "--winter-source",
-            str(source),
+            *binding.fixture_args(),
         ],
         capture_output=True,
         text=True,
@@ -85,7 +84,7 @@ def test_winter_workspace_chunk_lands_through_the_winter_provider(tmp_path: Path
 
         config = with_workspace(
             runner_config(tmp_path / "runner", workspace, bin_dir, url_of(hub), api_socket),
-            provider="winter",
+            provider=binding.provider,
             envs=(_ENV,),
             repos=(),
         )
@@ -97,12 +96,14 @@ def test_winter_workspace_chunk_lands_through_the_winter_provider(tmp_path: Path
     assert "LANDED.md" in git_bare(bare, "ls-tree", "-r", "--name-only", "main").split()
 
 
+@each_binding
 @pytest.mark.parametrize("demand", [2, 4])
-def test_multi_environment_chunk_lands_with_all_winter_workdirs(tmp_path: Path, demand: int) -> None:
+def test_multi_environment_chunk_lands_with_all_winter_workdirs(
+    binding: WinterBinding, tmp_path: Path, demand: int
+) -> None:
     bin_dir = mock_bin_dir()
     if bin_dir is None:
         pytest.skip("no provisioned sibling blizzard-mock worktree (run `winter provision <env>`)")
-    source = require_winter_source()
     scratch = tmp_path / "scratch"
     minted = subprocess.run(
         [
@@ -112,8 +113,7 @@ def test_multi_environment_chunk_lands_with_all_winter_workdirs(tmp_path: Path, 
             FIXTURE_ENV,
             "--scratch-root",
             str(scratch),
-            "--winter-source",
-            str(source),
+            *binding.fixture_args(),
         ],
         capture_output=True,
         text=True,
@@ -157,7 +157,7 @@ def test_multi_environment_chunk_lands_with_all_winter_workdirs(tmp_path: Path, 
 
         config = with_workspace(
             runner_config(tmp_path / "runner", workspace, bin_dir, url_of(hub), api_socket),
-            provider="winter",
+            provider=binding.provider,
             envs=envs,
             max_environments=demand,
             repos=(),
