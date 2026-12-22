@@ -84,7 +84,7 @@ status` prints, beneath a
 
 Which commands an escalation carries, and whether its session is reachable through takeover at all, is owned by
 blizzard-context's
-[`domain/humans/escalation.md`](https://github.com/paul-gross/blizzard-context/blob/master/domain/humans/escalation.md).
+[`domain/humans/escalation.md`](https://github.com/c5xlabs/winter-fleet-context/blob/master/domain/humans/escalation.md).
 
 ## When no runner can enter
 

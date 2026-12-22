@@ -159,7 +159,7 @@ def test_derived_tags_include_edge_and_a_sha_tag_referencing_github_sha() -> Non
     steps = _dev_image_job()["steps"]
     derive = steps[_step_index(steps, lambda s: s.get("id") == "image_meta")]
     run = str(derive.get("run", ""))
-    assert "ghcr.io/paul-gross/blizzard-hub:edge" in run
+    assert "ghcr.io/c5xlabs/winter-fleet-hub:edge" in run
     assert "sha-${GITHUB_SHA}" in run or "sha-$GITHUB_SHA" in run
 
 

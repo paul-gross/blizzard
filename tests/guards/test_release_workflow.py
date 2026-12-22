@@ -313,7 +313,7 @@ def test_the_bills_of_materials_are_made_and_attested_after_the_push_before_the_
     for arch in ("amd64", "arm64"):
         digest = f"${{{{ steps.platform_digests.outputs.{arch} }}}}"
         scan = next(steps[i] for i in scans if str(steps[i]["with"].get("image", "")).endswith(f"@{digest}"))
-        assert str(scan["with"]["image"]).startswith("ghcr.io/paul-gross/blizzard-hub@"), (
+        assert str(scan["with"]["image"]).startswith("ghcr.io/c5xlabs/winter-fleet-hub@"), (
             "a bare reference: given registry credentials, the action prefixes `registry:` itself"
         )
         attest = next(steps[i]["with"] for i in attests if steps[i]["with"].get("subject-digest") == digest)
@@ -466,7 +466,7 @@ def test_a_tier_job_resolves_the_mock_through_the_action_after_checking_blizzard
 def test_no_step_checks_the_mock_out_directly(workflow: str) -> None:
     for job in load_workflow(_WORKFLOWS_DIR / workflow)["jobs"].values():
         for step in job.get("steps") or []:
-            assert (step.get("with") or {}).get("repository") != "paul-gross/blizzard-mock", step
+            assert (step.get("with") or {}).get("repository") != "c5xlabs/winter-fleet-mock", step
 
 
 @pytest.mark.parametrize("job", _TIER_JOBS["upper-tiers.yml"])

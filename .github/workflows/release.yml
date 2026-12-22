@@ -315,7 +315,7 @@ jobs:
           if grep -qx latest <<< "$TAGS_RAW"; then echo "latest=true" >> "$GITHUB_OUTPUT"; else echo "latest=false" >> "$GITHUB_OUTPUT"; fi
           {
             echo "tags<<IMAGE_TAGS_EOF"
-            while IFS= read -r t; do echo "ghcr.io/paul-gross/blizzard-hub:$t"; done <<< "$TAGS_RAW"
+            while IFS= read -r t; do echo "ghcr.io/c5xlabs/winter-fleet-hub:$t"; done <<< "$TAGS_RAW"
             echo "IMAGE_TAGS_EOF"
           } >> "$GITHUB_OUTPUT"
           {
@@ -360,11 +360,11 @@ jobs:
       - name: sign the pushed manifest list and each platform manifest (keyless)
         env:
           IMAGE_DIGEST: ${{ steps.build_push.outputs.digest }}
-        run: cosign sign --yes --recursive "ghcr.io/paul-gross/blizzard-hub@${IMAGE_DIGEST}"
+        run: cosign sign --yes --recursive "ghcr.io/c5xlabs/winter-fleet-hub@${IMAGE_DIGEST}"
       - name: attest build provenance of the pushed image
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-name: ghcr.io/paul-gross/blizzard-hub
+          subject-name: ghcr.io/c5xlabs/winter-fleet-hub
           subject-digest: ${{ steps.build_push.outputs.digest }}
           push-to-registry: true
       - name: resolve each platform's image digest from the pushed manifest list
@@ -373,7 +373,7 @@ jobs:
           IMAGE_DIGEST: ${{ steps.build_push.outputs.digest }}
         run: |
           mkdir -p inventory
-          MANIFEST="$(docker buildx imagetools inspect --raw "ghcr.io/paul-gross/blizzard-hub@${IMAGE_DIGEST}")"
+          MANIFEST="$(docker buildx imagetools inspect --raw "ghcr.io/c5xlabs/winter-fleet-hub@${IMAGE_DIGEST}")"
           for ARCH in amd64 arm64; do
             DIGEST="$(jq -r --arg arch "$ARCH" \
               '.manifests[] | select(.platform.os == "linux" and .platform.architecture == $arch) | .digest' \
@@ -384,7 +384,7 @@ jobs:
       - name: bill of materials for the linux/amd64 image (Syft, SPDX 2.3 JSON)
         uses: anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c # v0.24.3
         with:
-          image: ghcr.io/paul-gross/blizzard-hub@${{ steps.platform_digests.outputs.amd64 }}
+          image: ghcr.io/c5xlabs/winter-fleet-hub@${{ steps.platform_digests.outputs.amd64 }}
           registry-username: ${{ github.actor }}
           registry-password: ${{ secrets.GITHUB_TOKEN }}
           format: spdx-json
@@ -394,14 +394,14 @@ jobs:
       - name: attest the linux/amd64 image bill of materials against its platform digest
         uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
         with:
-          subject-name: ghcr.io/paul-gross/blizzard-hub
+          subject-name: ghcr.io/c5xlabs/winter-fleet-hub
           subject-digest: ${{ steps.platform_digests.outputs.amd64 }}
           sbom-path: inventory/blizzard-hub-${{ needs.wheel.outputs.version }}-linux-amd64.spdx.json
           push-to-registry: true
       - name: bill of materials for the linux/arm64 image (Syft, SPDX 2.3 JSON)
         uses: anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c # v0.24.3
         with:
-          image: ghcr.io/paul-gross/blizzard-hub@${{ steps.platform_digests.outputs.arm64 }}
+          image: ghcr.io/c5xlabs/winter-fleet-hub@${{ steps.platform_digests.outputs.arm64 }}
           registry-username: ${{ github.actor }}
           registry-password: ${{ secrets.GITHUB_TOKEN }}
           format: spdx-json
@@ -411,7 +411,7 @@ jobs:
       - name: attest the linux/arm64 image bill of materials against its platform digest
         uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
         with:
-          subject-name: ghcr.io/paul-gross/blizzard-hub
+          subject-name: ghcr.io/c5xlabs/winter-fleet-hub
           subject-digest: ${{ steps.platform_digests.outputs.arm64 }}
           sbom-path: inventory/blizzard-hub-${{ needs.wheel.outputs.version }}-linux-arm64.spdx.json
           push-to-registry: true

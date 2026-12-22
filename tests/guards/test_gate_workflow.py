@@ -84,7 +84,7 @@ def test_the_restatement_sweep_checks_out_its_siblings_beside_blizzard() -> None
     [checkout] = [s for s in steps if str(s.get("uses", "")).startswith("actions/checkout")]
     assert checkout["with"] == {"path": "blizzard", "persist-credentials": False}
     resolved = [s.get("with") for s in steps if s.get("uses") == "./blizzard/.github/actions/resolve-mock-ref"]
-    assert resolved == [None, {"repository": "paul-gross/blizzard-context", "path": "blizzard-context"}]
+    assert resolved == [None, {"repository": "c5xlabs/winter-fleet-context", "path": "blizzard-context"}]
 
 
 def test_the_restatement_sweep_runs_the_task_from_blizzard_and_so_does_the_local_gate() -> None:

@@ -3,10 +3,10 @@
 #
 # Usage: scripts/verify-release.sh <tag>
 #
-#   <tag>  `vX.Y.Z` or `vX.Y.Z-rc.N`, a release already published on paul-gross/blizzard.
+#   <tag>  `vX.Y.Z` or `vX.Y.Z-rc.N`, a release already published on c5xlabs/winter-fleet.
 #
-#   RELEASE_LOOKUP_REPO  where the tag and release page are read today; defaults to
-#                        paul-gross/blizzard and changes when the repository moves.
+#   RELEASE_LOOKUP_REPO  where the tag and release page are read; defaults to
+#                        c5xlabs/winter-fleet, which also holds the tags cut at paul-gross/blizzard.
 #   RELEASE_NOTES_SHA256 when set, the SHA-256 the release body's UTF-8 bytes must have: a marked
 #                        promotion publishes its candidate's verified notes unchanged.
 #
@@ -31,7 +31,7 @@
 # from any other workflow, the `edge` channel's included, cannot satisfy a check.
 set -euo pipefail
 
-LOOKUP="${RELEASE_LOOKUP_REPO:-paul-gross/blizzard}"
+LOOKUP="${RELEASE_LOOKUP_REPO:-c5xlabs/winter-fleet}"
 NOTES_SHA256="${RELEASE_NOTES_SHA256:-}"
 MARKER="fleet-cli-release.toml"
 OIDC_ISSUER="https://token.actions.githubusercontent.com"

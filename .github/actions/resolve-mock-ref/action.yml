@@ -10,7 +10,7 @@ description: >-
 inputs:
   repository:
     description: The sibling repository to resolve and check out, as owner/name on github.com.
-    default: paul-gross/blizzard-mock
+    default: c5xlabs/winter-fleet-mock
   path:
     description: Where to check the sibling out, relative to the workspace.
     default: blizzard-mock

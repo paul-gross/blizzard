@@ -193,7 +193,7 @@ def main() -> int:
         elif args.command == "published":
             # The verifier refuses a tag before the floor without a lookup, so it goes first.
             subprocess.run([str(Path(__file__).with_name("verify-release.sh")), args.tag], check=True)
-            count = installs(os.environ.get("RELEASE_LOOKUP_REPO", PUBLISHERS[0]), args.tag)
+            count = installs(os.environ.get("RELEASE_LOOKUP_REPO", PUBLISHERS[-1]), args.tag)
             print(f"OK: {args.tag} has {count} published install records" if count else "OK: no clients to install")
         else:
             print(f"OK: pulled, and signed by {prior(args.image)}")

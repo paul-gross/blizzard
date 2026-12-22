@@ -437,8 +437,8 @@ def test_an_unmarked_tree_passes_with_the_original_set_and_reads_no_marker(relea
     result = release.run(tag)
     assert result.returncode == 0, result.stderr
     calls = "\n".join(release.calls())
-    assert f"gh api repos/{_REPO}/commits/{tag}" in calls
-    assert f"gh api repos/{_REPO}/git/trees/{_ROOT_TREE}" in calls
+    assert f"gh api repos/c5xlabs/winter-fleet/commits/{tag}" in calls
+    assert f"gh api repos/c5xlabs/winter-fleet/git/trees/{_ROOT_TREE}" in calls
     assert "git/blobs" not in calls
     assert not any(".tar.xz" in c for c in _attest_calls(release))
 
