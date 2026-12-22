@@ -42,7 +42,7 @@ A standing, unsatisfied dependency derives a **blocked marking** — a nullable 
 `GET /api/chunks`, `GET /api/chunks/{chunk_id}`, `GET /api/queue`, and `GET /api/backlog`, naming the earliest-declared
 prerequisite that has not reached `done`. What the marking means, its one-hop scope, and the `not_ready`/`ready` window
 it is confined to are
-[`blizzard-context/domain/work/statuses.md`](https://github.com/paul-gross/blizzard-context/blob/master/domain/work/statuses.md#the-blocked-marking)'s
+[`blizzard-context/domain/work/statuses.md`](https://github.com/c5xlabs/winter-fleet-context/blob/master/domain/work/statuses.md#the-blocked-marking)'s
 to say. Satisfaction is not stored: an edge is met when its prerequisite reads `done`, read fresh at the point something
 consults it rather than cached on the edge itself, so declaring onto an already-`done` prerequisite is an ordinary
 accepted edge that names no marking. A prerequisite absent from the fleet's statuses still blocks, the conservative read
@@ -65,7 +65,7 @@ close a cycle in the resulting standing graph.
 `GET /api/chunks/{chunk_id}` also carries a `neighborhood` field: `prerequisites` and `dependents`, each a list of
 `{chunk_id, status, satisfied}`, empty rather than null when a chunk names neither. What the two directions mean,
 `status`'s one residual-race null case, and how `satisfied` is derived are
-[`blizzard-context/domain/work/statuses.md`](https://github.com/paul-gross/blizzard-context/blob/master/domain/work/statuses.md#the-neighborhood)'s
+[`blizzard-context/domain/work/statuses.md`](https://github.com/c5xlabs/winter-fleet-context/blob/master/domain/work/statuses.md#the-neighborhood)'s
 to say.
 
 ## What a standing edge does to claiming
@@ -102,7 +102,7 @@ The blocked marking renders beside a chunk's unchanged status on the desktop boa
 layout, as plain text that selects nothing. A chunk's dependencies show in its Work item box — in the board's chunk dock
 and on the routed chunk page the hub's mobile board and the runner app share — as two lists, Depends on and Blocks, each
 chunk in them led by its lane's icon and linking to that chunk's own page.
-[`blizzard-context/domain/work/statuses.md`](https://github.com/paul-gross/blizzard-context/blob/master/domain/work/statuses.md#the-blocked-marking)
+[`blizzard-context/domain/work/statuses.md`](https://github.com/c5xlabs/winter-fleet-context/blob/master/domain/work/statuses.md#the-blocked-marking)
 owns what the marking means and which chunks can carry one.
 
 The board carries no declare or release control — an operator reaches those two verbs only through

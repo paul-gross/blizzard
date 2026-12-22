@@ -2,7 +2,7 @@
 
 The policy behind CI — the branch and release model, one repo one wheel, the five test tiers — is owned by
 blizzard-context's
-[`verification/blizzard.md`](https://github.com/paul-gross/blizzard-context/blob/master/verification/blizzard.md); this
+[`verification/blizzard.md`](https://github.com/c5xlabs/winter-fleet-context/blob/master/verification/blizzard.md); this
 file is the in-repo operator reference for running it.
 
 ## The merge gate
@@ -582,7 +582,7 @@ the landed commit either way.
 
 [`.github/workflows/push.yml`](../.github/workflows/push.yml) (push to `master`) runs the gate, the service tier and the
 bounded crash sweep, and alongside them uploads a dev-build wheel versioned `X.(Y+1).0.dev<run>+g<9-char-sha>` from the
-most recently cut `X.Y.Z` as a workflow artifact and publishes `ghcr.io/paul-gross/blizzard-hub` under two dev tags,
+most recently cut `X.Y.Z` as a workflow artifact and publishes `ghcr.io/c5xlabs/winter-fleet-hub` under two dev tags,
 multi-arch like the release image: `edge`, mutable — the newest proven `master` image — and `sha-<full-git-sha>`,
 immutable. `edge` is the dogfooding pointer; `latest` never follows `master` and moves only on a stable release cut —
 [`docs/versioning.md`](./versioning.md) owns the channel semantics.
@@ -592,13 +592,13 @@ names the `blizzard` commit and the `blizzard-mock` commit the upper tiers ran a
 candidate was proven with from the candidate's own run:
 
 ```bash
-gh run download <run-id> --repo paul-gross/blizzard --name proven-against
+gh run download <run-id> --repo c5xlabs/winter-fleet --name proven-against
 ```
 
 The dev-build wheel is downloaded from its run with:
 
 ```bash
-gh run download --repo paul-gross/blizzard <run-id>
+gh run download --repo c5xlabs/winter-fleet <run-id>
 ```
 
 `dev-build` waits on nothing and the upgrade rehearsal only on it: the wheel needs no gate result to build, and the
@@ -629,7 +629,7 @@ matching candidate exists; an existing candidate that fails proof is a refusal. 
 closed. Read-only checks cannot certify that no draft exists.
 
 For an offline pre-build replay, use
-[`blizzard:manual-candidate-proof`](https://github.com/paul-gross/blizzard-context/blob/master/verification/blizzard/manual.md#blizzardmanual-candidate-proof).
+[`blizzard:manual-candidate-proof`](https://github.com/c5xlabs/winter-fleet-context/blob/master/verification/blizzard/manual.md#blizzardmanual-candidate-proof).
 
 `proof` is the only job holding `actions: read`, with `contents: read` and nothing else. `wheel` checks out full history
 so `check-version-tag.sh` can hold the commit to `origin/release/X.Y`. Unless the proof is borrowed, the run executes
@@ -667,7 +667,7 @@ refuses a release cut before `v0.2.0-rc.2`, the first one it can verify.
 
 Who tags what, and when, is the operator's: the procedures for cutting and promoting a candidate, patching a line, and
 opening a major live in the workspace's
-[`context/project/workflows/`](https://github.com/paul-gross/blizzard-workspace/blob/master/context/project/workflows/index.md),
+[`context/project/workflows/`](https://github.com/c5xlabs/winter-fleet-workspace/blob/master/context/project/workflows/index.md),
 and [Versioning](./versioning.md#the-train) states what they promise.
 
 The release tag fan-out (`vX.Y.Z` → exact + minor, plus `latest` only when no higher stable tag exists; `vX.Y.Z-rc.*` →
@@ -692,7 +692,7 @@ failed image build cannot leave a Release advertising a missing image; `tests/gu
 job's scopes and the read-only workflow level.
 
 Every signature and attestation carries the identity
-`https://github.com/paul-gross/blizzard/.github/workflows/release.yml@refs/tags/v<version>`, issued by
+`https://github.com/c5xlabs/winter-fleet/.github/workflows/release.yml@refs/tags/v<version>`, issued by
 `https://token.actions.githubusercontent.com`; no key exists to rotate.
 
 Two repository settings back that identity. Like package visibility, no workflow can assert them; a real cut is their
@@ -701,12 +701,12 @@ only proof:
 - A **tag ruleset on `v*`** that lets only the maintainers create a release tag and lets nobody update or delete one.
 - **Immutable releases**, so a published release's tag and attached files cannot be replaced after the fact.
 
-The `ghcr.io/paul-gross/blizzard-hub` package must be **public** — package visibility is a GHCR repository setting no
+The `ghcr.io/c5xlabs/winter-fleet-hub` package must be **public** — package visibility is a GHCR repository setting no
 workflow can assert, and every unauthenticated `docker pull` the operator docs prescribe depends on it. It is verified
 with an anonymous pull:
 
 ```bash
-docker pull ghcr.io/paul-gross/blizzard-hub:latest
+docker pull ghcr.io/c5xlabs/winter-fleet-hub:latest
 ```
 
 `mise run image-smoke` builds and boots the image, in CI on every pull request and locally, but cannot prove the

@@ -363,7 +363,7 @@
         "type": "object"
       },
       "AddFindingOp": {
-        "description": "The candidate minus its identity \u2014 a delta, not a state (see\n[blizzard-context/domain/findings-and-proposals.md](https://github.com/paul-gross/blizzard-context/blob/master/domain/findings-and-proposals.md))\n\u2014 the hub mints the `fin_` id, never the run. Optional `ref` names this addition\nwithin its own submission, for a proposal in the same delivery to cite.",
+        "description": "The candidate minus its identity \u2014 a delta, not a state (see\n[blizzard-context/domain/findings-and-proposals.md](https://github.com/c5xlabs/winter-fleet-context/blob/master/domain/findings-and-proposals.md))\n\u2014 the hub mints the `fin_` id, never the run. Optional `ref` names this addition\nwithin its own submission, for a proposal in the same delivery to cite.",
         "properties": {
           "class": {
             "title": "Class",
@@ -11736,7 +11736,7 @@
         "type": "object"
       },
       "FindingCandidate": {
-        "description": "A run's survey artifact entry \u2014 no id, since identity is minted at delivery (see\n[blizzard-context/domain/findings-and-proposals.md](https://github.com/paul-gross/blizzard-context/blob/master/domain/findings-and-proposals.md)).\n`ref` is stable only within its own submission, so a later node in the same run can\nname it.",
+        "description": "A run's survey artifact entry \u2014 no id, since identity is minted at delivery (see\n[blizzard-context/domain/findings-and-proposals.md](https://github.com/c5xlabs/winter-fleet-context/blob/master/domain/findings-and-proposals.md)).\n`ref` is stable only within its own submission, so a later node in the same run can\nname it.",
         "properties": {
           "class": {
             "title": "Class",
@@ -11786,7 +11786,7 @@
         "type": "object"
       },
       "FindingDelta": {
-        "description": "A delivered finding list \u2014 the scope, the revision read per repository, and the\nroutine's measurement, properties of the artifact rather than of any one finding (see\n[blizzard-context/domain/findings-and-proposals.md](https://github.com/paul-gross/blizzard-context/blob/master/domain/findings-and-proposals.md)).",
+        "description": "A delivered finding list \u2014 the scope, the revision read per repository, and the\nroutine's measurement, properties of the artifact rather than of any one finding (see\n[blizzard-context/domain/findings-and-proposals.md](https://github.com/c5xlabs/winter-fleet-context/blob/master/domain/findings-and-proposals.md)).",
         "properties": {
           "findings": {
             "default": [],
@@ -45656,7 +45656,7 @@
     },
     "/api/config/apply": {
       "post": {
-        "description": "Reconcile a version-3 YAML, JSON or TOML document in one transaction; 422 `config_version_retired` for any\nother version, a missing one included.\n\nA dry run rolls the transaction back; a refusal leaves the store unchanged.\nSee the [config documents guide](https://github.com/paul-gross/blizzard/blob/master/docs/deployment/config-documents.md).",
+        "description": "Reconcile a version-3 YAML, JSON or TOML document in one transaction; 422 `config_version_retired` for any\nother version, a missing one included.\n\nA dry run rolls the transaction back; a refusal leaves the store unchanged.\nSee the [config documents guide](https://github.com/c5xlabs/winter-fleet/blob/master/docs/deployment/config-documents.md).",
         "operationId": "apply_config_api_config_apply_post",
         "parameters": [
           {

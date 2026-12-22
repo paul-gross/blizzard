@@ -5,7 +5,7 @@
 # this unit implements: docs/deployment.md.
 [Unit]
 Description=Blizzard hub — fleet API, SSE, and mission-control board (blizzard-hub)
-Documentation=https://github.com/paul-gross/blizzard/blob/master/docs/deployment.md
+Documentation=https://github.com/c5xlabs/winter-fleet/blob/master/docs/deployment.md
 After=network-online.target
 Wants=network-online.target
 

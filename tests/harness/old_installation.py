@@ -41,7 +41,7 @@ def release(root: Path) -> tuple[str, Path]:
     with httpx2.Client(follow_redirects=True, timeout=120) as client:
         for tag in tags:
             response = client.get(
-                f"https://api.github.com/repos/paul-gross/blizzard/releases/tags/{tag}", headers=api_headers
+                f"https://api.github.com/repos/c5xlabs/winter-fleet/releases/tags/{tag}", headers=api_headers
             )
             if response.status_code == 404:
                 continue

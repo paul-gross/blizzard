@@ -162,7 +162,7 @@ def graph_sync(cli: CliContext) -> None:
 
     Idempotent; reconciles the **hub's own** packaged set. Exits non-zero if a graph failed to load or validate in some
     tenant, or was held: its stored definition unreadable, every mint of its name retired. When to run it:
-    https://github.com/paul-gross/blizzard/blob/master/docs/deployment/install.md#graph-sync-after-a-deploy"""
+    https://github.com/c5xlabs/winter-fleet/blob/master/docs/deployment/install.md#graph-sync-after-a-deploy"""
     resp = cli.post("/api/admin/graphs/sync", "POST /admin/graphs/sync", json_body={})
     raw, body = cli.decode(resp, _ADMIN_GRAPH_SYNC, "POST /admin/graphs/sync")
     cli.show(raw, TenantGraphSyncReport(body.tenants))

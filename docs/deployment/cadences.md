@@ -3,7 +3,7 @@
 A **cadence** is a project's rhythm: when, and how often, the routines it keeps should run. A **chore** is one routine a
 cadence keeps, with the scopes it runs over, its run mode, and whether the chunks it mints are promoted. An **errand**
 is one chore over one scope; it is derived from the chore, never configured. blizzard-context's
-[`domain/cadences.md`](https://github.com/paul-gross/blizzard-context/blob/master/domain/cadences.md) owns what each of
+[`domain/cadences.md`](https://github.com/c5xlabs/winter-fleet-context/blob/master/domain/cadences.md) owns what each of
 these is and how they relate.
 
 A cadence belongs to a project, like a [routine or a scope](./routines-and-scopes.md), and its slug is unique within it.

@@ -2,7 +2,7 @@
 
 A **finding** is one observation a routine's run recorded; a **garden proposal** is a proposed response to the findings
 behind it — it may name none at all. Both are hub-stored records, and both now carry closing verbs of their own.
-[`domain/findings-and-proposals.md`](https://github.com/paul-gross/blizzard-context/blob/master/domain/findings-and-proposals.md)
+[`domain/findings-and-proposals.md`](https://github.com/c5xlabs/winter-fleet-context/blob/master/domain/findings-and-proposals.md)
 owns the concept; this covers the verbs only.
 
 Both belong to a project. The listing verbs take `--project <id|slug>` to show one project's records;
@@ -99,7 +99,7 @@ environment, the same shape the other `winter runner` reads on this page take.
 `winter hub garden-proposal list [--origin routine-run|operator]` and `get <proposal_id>` read every proposal, or one by
 id, each naming its `origin` — a **routine's run** or an **operator** — the findings it answers (whether it must name
 any is
-[`blizzard-context/domain/findings-and-proposals.md`](https://github.com/paul-gross/blizzard-context/blob/master/domain/findings-and-proposals.md#a-proposals-findings-are-optional)'s
+[`blizzard-context/domain/findings-and-proposals.md`](https://github.com/c5xlabs/winter-fleet-context/blob/master/domain/findings-and-proposals.md#a-proposals-findings-are-optional)'s
 to say), and the closure it carries once one exists. Every row renders `origin=`; `routine=` appears only when the
 proposal names a routine, and `created_by=` only on an operator-authored row. `list --origin` narrows to one origin.
 

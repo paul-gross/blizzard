@@ -25,7 +25,7 @@ class GardenProposalCandidate(BaseModel):
     """A run's proposed response — no id, minted at delivery. `ref` is stable only
     within its own submission. Whether a submission must name any `findings` at all
     is the submitting graph's own decision, never this wire shape's (see
-    [blizzard-context/domain/findings-and-proposals.md](https://github.com/paul-gross/blizzard-context/blob/master/domain/findings-and-proposals.md#a-proposals-findings-are-optional))."""
+    [blizzard-context/domain/findings-and-proposals.md](https://github.com/c5xlabs/winter-fleet-context/blob/master/domain/findings-and-proposals.md#a-proposals-findings-are-optional))."""
 
     model_config = ConfigDict(populate_by_name=True)
 

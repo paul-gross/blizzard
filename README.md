@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/paul-gross/blizzard/releases"><img alt="Release" src="https://img.shields.io/github/v/release/paul-gross/blizzard?include_prereleases&sort=semver&color=f2b25c"></a>
+  <a href="https://github.com/c5xlabs/winter-fleet/releases"><img alt="Release" src="https://img.shields.io/github/v/release/c5xlabs/winter-fleet?include_prereleases&sort=semver&color=f2b25c"></a>
   <img alt="Python" src="https://img.shields.io/badge/python-%E2%89%A5%203.12-5cd1e5">
   <img alt="Store" src="https://img.shields.io/badge/store-sqlite%20%7C%20postgres-5cd1e5">
 </p>
@@ -140,7 +140,7 @@ from nothing to a hub with a runner pulling work, on one machine:
 
 ```bash
 v=0.3.0
-curl -fsSLO "https://github.com/paul-gross/blizzard/releases/download/v$v/blizzard-$v-requirements.txt"
+curl -fsSLO "https://github.com/c5xlabs/winter-fleet/releases/download/v$v/blizzard-$v-requirements.txt"
 uv venv --python 3.12 && uv pip sync --require-hashes "blizzard-$v-requirements.txt" && . .venv/bin/activate
 
 mkdir hub && blizzard hub init hub    # config, data directory and a migrated SQLite store

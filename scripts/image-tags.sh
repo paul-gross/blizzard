@@ -14,7 +14,7 @@
 # Pulled out of workflow YAML so the logic deciding whether `latest` moves is
 # unit-testable (tests/guards/test_image_tags.py) instead of buried in
 # .github/workflows/release.yml. This script decides *what* to tag; the workflow
-# still owns the registry/repository prefix (ghcr.io/paul-gross/blizzard-hub).
+# still owns the registry/repository prefix (ghcr.io/c5xlabs/winter-fleet-hub).
 set -euo pipefail
 
 tag="${1:?usage: image-tags.sh <v-prefixed-tag> [<repo-tag>...]}"

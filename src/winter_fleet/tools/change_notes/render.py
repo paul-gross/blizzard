@@ -8,9 +8,9 @@ from collections.abc import Mapping, Sequence
 from winter_fleet.tools.change_notes.breaks import NamedBreak
 from winter_fleet.tools.change_notes.contract import UPGRADE_HEADING, Kind, Note, headings
 
-UPGRADE_DOC_URL = "https://github.com/paul-gross/blizzard/blob/{tag}/docs/upgrade.md#{anchor}"
-NOTES_DIR_URL = "https://github.com/paul-gross/blizzard/tree/{tag}/changes/{version}"
-COMMITS_URL = "https://github.com/paul-gross/blizzard/commits/{tag}"
+UPGRADE_DOC_URL = "https://github.com/c5xlabs/winter-fleet/blob/{tag}/docs/upgrade.md#{anchor}"
+NOTES_DIR_URL = "https://github.com/c5xlabs/winter-fleet/tree/{tag}/changes/{version}"
+COMMITS_URL = "https://github.com/c5xlabs/winter-fleet/commits/{tag}"
 # GitHub refuses a release body over 125,000 characters; the budget keeps room under that.
 BODY_BUDGET = 120_000
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s")

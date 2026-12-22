@@ -96,7 +96,7 @@ def _test_running_checkouts() -> list[tuple[str, str, dict[str, Any]]]:
 
 def test_the_scan_follows_the_mock_checkout_into_the_composite_action() -> None:
     mock_checkouts = [
-        step for _, _, step in _test_running_checkouts() if _with(step).get("repository") == "paul-gross/blizzard-mock"
+        step for _, _, step in _test_running_checkouts() if _with(step).get("repository") == "c5xlabs/winter-fleet-mock"
     ]
     assert len(mock_checkouts) >= 5
 
