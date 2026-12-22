@@ -847,7 +847,7 @@ export const getWorkItemsApiChunksChunkIdWorkItemsGet = <ThrowOnError extends bo
  * other version, a missing one included.
  *
  * A dry run rolls the transaction back; a refusal leaves the store unchanged.
- * See the [config documents guide](https://github.com/paul-gross/blizzard/blob/master/docs/deployment/config-documents.md).
+ * See the [config documents guide](https://github.com/c5xlabs/winter-fleet/blob/master/docs/deployment/config-documents.md).
  */
 export const applyConfigApiConfigApplyPost = <ThrowOnError extends boolean = false>(options: Options<ApplyConfigApiConfigApplyPostData, ThrowOnError>): RequestResult<ApplyConfigApiConfigApplyPostResponses, ApplyConfigApiConfigApplyPostErrors, ThrowOnError> => (options.client ?? client).post<ApplyConfigApiConfigApplyPostResponses, ApplyConfigApiConfigApplyPostErrors, ThrowOnError>({
     url: '/api/config/apply',

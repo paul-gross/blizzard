@@ -6,7 +6,7 @@ release publishes, the identity that signs it, and the check for each artifact. 
 
 ## What a release publishes
 
-A release `vX.Y.Z` (or `vX.Y.Z-rc.N`) is a GitHub release on `paul-gross/blizzard` plus an image on GHCR. Its page
+A release `vX.Y.Z` (or `vX.Y.Z-rc.N`) is a GitHub release on `c5xlabs/winter-fleet` plus an image on GHCR. Its page
 carries exactly these files; `<v>` is the version without its `v`, and the wheel alone spells it the PEP 440 way
 (`0.2.0rc2`):
 
@@ -47,6 +47,11 @@ Everything is signed or attested keylessly by the release workflow, so one ident
 - **Identity:** `https://github.com/paul-gross/blizzard/.github/workflows/release.yml@refs/tags/v<version>`, matched as
   the regexp `^https://github\.com/paul-gross/blizzard/\.github/workflows/release\.yml@refs/tags/v`
 
+`paul-gross/blizzard` is where the repository lived through 0.7.0, and every release cut there keeps that identity and
+its `ghcr.io/paul-gross/blizzard-hub` image. A release whose tagged `fleet-cli-release.toml` names
+`c5xlabs/winter-fleet` is checked the same way with that name in place of `paul-gross/blizzard`, and its image is
+`ghcr.io/c5xlabs/winter-fleet-hub`.
+
 An artifact from any other workflow, the `edge` channel's included, cannot satisfy a check against it.
 
 ## Checking each artifact
@@ -62,28 +67,31 @@ cosign verify ghcr.io/paul-gross/blizzard-hub@sha256:<digest> \
   --certificate-identity-regexp '^https://github\.com/paul-gross/blizzard/\.github/workflows/release\.yml@refs/tags/v'
 ```
 
+The `gh` commands below look attestations up by `--owner`, because GitHub keeps them with the account that published
+them even after the repository moves. The signer named beside it is what ties a file to this repository.
+
 **The image's provenance and bills of materials.** Provenance attaches to the manifest list; each platform's bill of
 materials attaches to that platform's own digest, found in the manifest list:
 
 ```bash
-gh attestation verify oci://ghcr.io/paul-gross/blizzard-hub@sha256:<digest> --repo paul-gross/blizzard \
+gh attestation verify oci://ghcr.io/paul-gross/blizzard-hub@sha256:<digest> --owner paul-gross \
   --cert-oidc-issuer https://token.actions.githubusercontent.com \
   --cert-identity-regex '^https://github\.com/paul-gross/blizzard/\.github/workflows/release\.yml@refs/tags/v'
-gh attestation verify oci://ghcr.io/paul-gross/blizzard-hub@sha256:<platform-digest> --repo paul-gross/blizzard \
+gh attestation verify oci://ghcr.io/paul-gross/blizzard-hub@sha256:<platform-digest> --owner paul-gross --signer-repo paul-gross/blizzard \
   --predicate-type https://spdx.dev/Document/v2.3
 ```
 
 **Any attached file's provenance.** Every file on the release page carries build provenance:
 
 ```bash
-gh attestation verify winter-fleet-<v>-requirements.txt --repo paul-gross/blizzard
+gh attestation verify winter-fleet-<v>-requirements.txt --owner paul-gross --signer-repo paul-gross/blizzard
 ```
 
 **A Fleet client's provenance.** A client archive or sidecar is held to its exact tag and commit, not the tag regexp, so
 a valid signature from another tag cannot vouch for it. `<sha>` is the commit the tag peels to:
 
 ```bash
-gh attestation verify winter-hub-<target>.tar.xz --repo paul-gross/blizzard \
+gh attestation verify winter-hub-<target>.tar.xz --owner paul-gross \
   --cert-oidc-issuer https://token.actions.githubusercontent.com \
   --cert-identity https://github.com/paul-gross/blizzard/.github/workflows/release.yml@refs/tags/v<version> \
   --source-digest <sha> --source-ref refs/tags/v<version>
@@ -106,7 +114,7 @@ the release's requirements file, against a published release with no checkout; i
 `curl`, and refuses a tag before `v0.2.0-rc.2`. It reads the tag's commit and complete root tree first: a tracked
 `fleet-cli-release.toml` of a known schema means the release also carries all eight Fleet client archives, each with a
 `.sha256` sidecar, attested by `release.yml` at that exact tag and commit; a tree without it is held to the original
-file set. It reads the tag and release page from `RELEASE_LOOKUP_REPO` (default `paul-gross/blizzard`) but checks every
+file set. It reads the tag and release page from `RELEASE_LOOKUP_REPO` (default `c5xlabs/winter-fleet`) but checks every
 signature, image name and requirements URL against the publisher the tagged tree names. With `RELEASE_NOTES_SHA256` set,
 it also requires the release body's UTF-8 bytes to hash to that digest, which is how a marked promotion's run holds its
 published notes to its candidate's. The release workflow runs it as its `verify` job, before the client installs

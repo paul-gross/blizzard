@@ -133,7 +133,7 @@ sessions:
 # travels with it.
 #
 # On the `artifacts:` key itself, see
-# https://github.com/paul-gross/blizzard/blob/master/docs/deployment/artifacts.md#graph-scoped-artifacts
+# https://github.com/c5xlabs/winter-fleet/blob/master/docs/deployment/artifacts.md#graph-scoped-artifacts
 artifacts:
   docket: ./docket.md
 

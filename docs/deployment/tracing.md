@@ -536,7 +536,7 @@ alongside `platform = true`, a Claude Code worker exports its metrics, logs and 
   signal-specific endpoint beats a settings generic one, and managed settings win per signal family (read from
   `claude`'s code, not run). The record of what was measured and what inferred, and when to measure again, is in
   blizzard-context's
-  [`blizzard:manual-claude-code-harness-telemetry`](https://github.com/paul-gross/blizzard-context/blob/master/verification/blizzard/manual.md).
+  [`blizzard:manual-claude-code-harness-telemetry`](https://github.com/c5xlabs/winter-fleet-context/blob/master/verification/blizzard/manual.md).
 - **Accepted overrides.** A generic endpoint, or an exporter with no endpoint, set only in the user's own Claude
   settings is invisible to the runner, which captures that signal anyway. Where your endpoint wins but you set no
   headers, the lease token goes to it as `X-Winter-Lease-Token`. A per-signal `OTEL_EXPORTER_OTLP_<SIGNAL>_HEADERS` or

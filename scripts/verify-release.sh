@@ -3,10 +3,10 @@
 #
 # Usage: scripts/verify-release.sh <tag>
 #
-#   <tag>  `vX.Y.Z` or `vX.Y.Z-rc.N`, a release already published on paul-gross/blizzard.
+#   <tag>  `vX.Y.Z` or `vX.Y.Z-rc.N`, a release already published on c5xlabs/winter-fleet.
 #
-#   RELEASE_LOOKUP_REPO  where the tag and release page are read today; defaults to
-#                        paul-gross/blizzard and changes when the repository moves.
+#   RELEASE_LOOKUP_REPO  where the tag and release page are read; defaults to
+#                        c5xlabs/winter-fleet, which also holds the tags cut at paul-gross/blizzard.
 #   RELEASE_NOTES_SHA256 when set, the SHA-256 the release body's UTF-8 bytes must have: a marked
 #                        promotion publishes its candidate's verified notes unchanged.
 #
@@ -31,7 +31,7 @@
 # from any other workflow, the `edge` channel's included, cannot satisfy a check.
 set -euo pipefail
 
-LOOKUP="${RELEASE_LOOKUP_REPO:-paul-gross/blizzard}"
+LOOKUP="${RELEASE_LOOKUP_REPO:-c5xlabs/winter-fleet}"
 NOTES_SHA256="${RELEASE_NOTES_SHA256:-}"
 MARKER="fleet-cli-release.toml"
 OIDC_ISSUER="https://token.actions.githubusercontent.com"
@@ -173,6 +173,9 @@ REQ="$DIST-$VERSION-requirements.txt"
 REQ_PG="$DIST-$VERSION-requirements-pg.txt"
 
 IMAGE_REPO="$PUBLISHER-hub"
+# Attestations stay with the account that made them when a repository moves, so they are looked up by owner; the
+# certificate identity below still names the one repository and workflow.
+OWNER="${PUBLISHER%%/*}"
 IDENTITY_REGEX="^https://github\\.com/${PUBLISHER//./\\.}/\\.github/workflows/release\\.yml@refs/tags/v"
 EXACT_IDENTITY="https://github.com/$PUBLISHER/.github/workflows/release.yml@refs/tags/$TAG"
 RELEASE_URL="https://github.com/$PUBLISHER/releases/download/$TAG"
@@ -182,7 +185,7 @@ cosign_verify() {
 }
 
 attest_verify() {
-  gh attestation verify "$1" --repo "$PUBLISHER" --cert-oidc-issuer "$OIDC_ISSUER" \
+  gh attestation verify "$1" --owner "$OWNER" --cert-oidc-issuer "$OIDC_ISSUER" \
     --cert-identity-regex "$IDENTITY_REGEX" "${@:2}"
 }
 
@@ -193,7 +196,7 @@ registry_token() {
 
 # The client files alone are held to this exact tag, workflow and commit.
 attest_exact() {
-  gh attestation verify "$1" --repo "$PUBLISHER" --cert-oidc-issuer "$OIDC_ISSUER" \
+  gh attestation verify "$1" --owner "$OWNER" --cert-oidc-issuer "$OIDC_ISSUER" \
     --cert-identity "$EXACT_IDENTITY" --source-digest "$SOURCE" --source-ref "refs/tags/$TAG"
 }
 

@@ -55,7 +55,7 @@ def test_render_orders_sections_omits_empty_ones_and_ends_in_the_commit_block() 
     expected = """\
 ## Upgrade notes
 
-### [Drops it.](https://github.com/paul-gross/blizzard/blob/v0.3.0/docs/upgrade.md#drop)
+### [Drops it.](https://github.com/c5xlabs/winter-fleet/blob/v0.3.0/docs/upgrade.md#drop)
 
 Switch over.
 
@@ -110,7 +110,7 @@ def test_render_lists_each_recorded_break_beside_its_note_at_the_end_of_upgrade_
     text = render("v0.3.0", notes, {}, _COMMITS, breaks=named)
     assert text.startswith(
         "## Upgrade notes\n\n### Drops it.\n\nSwitch.\n\n"
-        "### [Drops the route.](https://github.com/paul-gross/blizzard/blob/v0.3.0/docs/upgrade.md#route)\n\n"
+        "### [Drops the route.](https://github.com/c5xlabs/winter-fleet/blob/v0.3.0/docs/upgrade.md#route)\n\n"
         "Recorded breaks:\n- GET /old (http-api) in v0.2.0\n\n## Breaking changes"
     )
 
@@ -379,7 +379,7 @@ def test_a_body_over_budget_gives_up_its_commits_before_any_note() -> None:
     text = render("v0.3.0-rc.1", notes, {}, _MANY_COMMITS, budget=len(full) - 1)
     assert text.endswith(
         "## Commits\n\n3 commits, too many for this page: see "
-        "[the history at `v0.3.0-rc.1`](https://github.com/paul-gross/blizzard/commits/v0.3.0-rc.1).\n"
+        "[the history at `v0.3.0-rc.1`](https://github.com/c5xlabs/winter-fleet/commits/v0.3.0-rc.1).\n"
     )
     assert text.split("## Commits")[0] == full.split("## Commits")[0]
 
@@ -401,7 +401,7 @@ def test_a_body_over_budget_gives_up_fixed_first_among_its_notes_for_a_link_to_t
     assert len(text) < len(full)
     assert (
         "## Fixed\n\n3 entries, too many for this page: each is a note in "
-        "[`changes/0.3.0/`](https://github.com/paul-gross/blizzard/tree/v0.3.0-rc.1/changes/0.3.0).\n"
+        "[`changes/0.3.0/`](https://github.com/c5xlabs/winter-fleet/tree/v0.3.0-rc.1/changes/0.3.0).\n"
     ) in text
     assert f"- Changes thing 2{_LENGTH}." in text
     assert f"- Adds thing 2{_LENGTH}." in text

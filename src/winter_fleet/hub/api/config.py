@@ -752,7 +752,7 @@ async def apply_config(
     other version, a missing one included.
 
     A dry run rolls the transaction back; a refusal leaves the store unchanged.
-    See the [config documents guide](https://github.com/paul-gross/blizzard/blob/master/docs/deployment/config-documents.md)."""
+    See the [config documents guide](https://github.com/c5xlabs/winter-fleet/blob/master/docs/deployment/config-documents.md)."""
     document = _document(await request.body(), request.headers.get("content-type"))
     return await run_in_threadpool(_apply, document, identity, applying, dry_run=dry_run)
 

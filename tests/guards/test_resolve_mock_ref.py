@@ -134,7 +134,7 @@ def test_a_context_matching_no_row_fails_rather_than_defaulting_to_master(
 
 def test_the_action_resolves_and_checks_out_the_one_repository_its_input_names() -> None:
     action = yaml.safe_load(_SCRIPT.with_name("action.yml").read_text())
-    assert action["inputs"]["repository"]["default"] == "paul-gross/blizzard-mock"
+    assert action["inputs"]["repository"]["default"] == "c5xlabs/winter-fleet-mock"
     resolve, checkout = action["runs"]["steps"]
     assert resolve["env"]["MOCK_URL"] == "https://github.com/${{ inputs.repository }}"
     assert checkout["with"]["repository"] == "${{ inputs.repository }}"

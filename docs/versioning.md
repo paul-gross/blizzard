@@ -25,7 +25,7 @@ baked.
 A minor's candidate runs on blizzard's own fleet for at least the seven days before it is promoted; a patch candidate
 does not bake. A fix the bake finds is a further candidate on the same branch, `vX.Y.0-rc.(K+1)`, and does not restart
 the seven days. A minor's candidate is promoted once its minor's first candidate is seven days old, it was not itself
-tagged that day, its `release` run is green, and no open `release-blocker` issue on `paul-gross/blizzard` names its
+tagged that day, its `release` run is green, and no open `release-blocker` issue on `c5xlabs/winter-fleet` names its
 line. The stable release is the same commit as the candidate, rebuilt with its stable version stamped; nothing in it is
 new code. A minor's candidate with an open blocker is set aside instead: its minor never has a stable release, its
 GitHub Release says so and names the minor that supersedes it, and version numbers skip it. A branch is never deleted,

@@ -34,7 +34,7 @@ work_sources:
   - slug: blizzard
     name: Blizzard
     provider: github
-    locator: paul-gross/blizzard
+    locator: c5xlabs/winter-fleet
     forge: github
     credential: deploy
     annotate: true
