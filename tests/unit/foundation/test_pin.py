@@ -17,7 +17,7 @@ import winter_fleet
         (None, "9.9.9rc1"),
         ('{"url":"file:///wheel.whl","archive_info":{}}', "9.9.9rc1"),
         ('{"url":"file:///src","dir_info":{"editable":false}}', "9.9.9rc1"),
-        ('{"url":"file:///src","dir_info":{"editable":true}}', "0.7.0.dev0"),
+        ('{"url":"file:///src","dir_info":{"editable":true}}', "0.8.0.dev0"),
     ],
 )
 def test_version_tracks_installation_kind(

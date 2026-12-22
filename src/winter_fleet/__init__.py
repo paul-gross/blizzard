@@ -11,7 +11,7 @@ import json
 from importlib.metadata import PackageNotFoundError, distribution
 
 # The train targeted by an editable source installation, independently of the last release cut.
-_EDITABLE_VERSION = "0.7.0.dev0"
+_EDITABLE_VERSION = "0.8.0.dev0"
 
 try:
     _dist = distribution("winter-fleet")
