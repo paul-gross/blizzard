@@ -134,6 +134,9 @@ _SEALED_TOKENS_LINE = (0, 6)
 #: The first line whose runner reads a claim refusal's type alone; an older one's also keeps the id the refusal names.
 _REFUSAL_TYPES_LINE = (0, 6)
 
+#: The first line whose ``init`` writes the config files under their Winter names; an older one's writes the old names.
+_WINTER_FILES_LINE = (0, 7)
+
 #: The refusals whose denial carries the chunk's status, which every line reads, rather than an id.
 _STATUS_REFUSALS = ("terminal", "not_ready")
 
@@ -645,7 +648,7 @@ class Rehearsal:
         Each leg restarts both daemons from stopped, runs the stores' migrate verbs, holds the seeded views and every
         landed chunk, and lands a new chunk through a worker. The legacy leg runs the shared candidate under its old
         program names and settings; the replacement leg runs a copy of it with the old program names removed, the
-        roots' config files renamed, every setting under its Winter name and every deprecated alias scrubbed."""
+        roots' config files under their Winter names, every setting under its Winter name and every deprecated alias scrubbed."""
         self.rehearse_a_candidate_leg("5 the candidate on old inputs", self.candidate, Inputs(dir_from_env=True))
         step = "6 the candidate on Winter names alone"
         present = [name for name in DEPRECATED_EXECUTABLES if (self.replacement.bin_dir / name).exists()]
@@ -655,17 +658,22 @@ class Rehearsal:
         self.work.stop()
         for root, file in ((self.hub.dir, HUB_CONFIG_FILE), (self.work.dir, HOST_CONFIG_FILE),
                            (self.seed.dir, HOST_CONFIG_FILE)):  # fmt: skip
-            self._rename_config(step, root, file)
+            self._hold_winter_config(step, root, file)
         path = worker_path(self.replacement)
         self.rehearse_a_candidate_leg(step, self.replacement, Inputs(winter=True, dir_from_env=True, path=path))
         for root, file in ((self.hub.dir, HUB_CONFIG_FILE), (self.work.dir, HOST_CONFIG_FILE),
                            (self.seed.dir, HOST_CONFIG_FILE)):  # fmt: skip
             if (root / file.legacy).exists():
-                raise self._fail(step, f"{root / file.legacy} came back after the rename")
+                raise self._fail(step, f"{root / file.legacy} came back beside {file.name}")
 
-    def _rename_config(self, step: str, root: Path, file: ConfigFileName) -> None:
-        """Move a stopped root's baseline-made config file to its Winter name, keeping its owner and mode."""
+    def _hold_winter_config(self, step: str, root: Path, file: ConfigFileName) -> None:
+        """Leave a stopped root's config file under its Winter name alone: as a baseline that writes that name made it,
+        else moved from the old name, keeping its owner and mode."""
         old, new = root / file.legacy, root / file.name
+        if _at_least(self.leg.baseline, _WINTER_FILES_LINE):
+            if not new.is_file() or old.exists():
+                raise self._fail(step, f"{root} does not hold {file.name} alone")
+            return
         if not old.is_file() or new.exists():
             raise self._fail(step, f"{root} does not hold {file.legacy} alone")
         before = old.stat()
