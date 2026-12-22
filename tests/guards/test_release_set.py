@@ -138,8 +138,8 @@ def test_a_half_switched_tree_is_refused(release_set: Any, tmp_path: Path) -> No
     for name in (release_set.MARKER, *release_set.WORKFLOWS):
         (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
         text = (repo_root() / name).read_text()
-        (tmp_path / name).write_text(text.replace(f'publisher = "{_OLD}"', f'publisher = "{_NEW}"'))
-    with pytest.raises(ValueError, match="names publisher c5xlabs/winter-fleet"):
+        (tmp_path / name).write_text(text.replace(f'publisher = "{_NEW}"', f'publisher = "{_OLD}"'))
+    with pytest.raises(ValueError, match="names publisher paul-gross/blizzard"):
         release_set.tree_publisher(tmp_path)
 
 

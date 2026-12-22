@@ -22,7 +22,7 @@ under them both daemons survive a crash or reboot with nothing lost and nothing 
 
 Exactly one hub process serves a store at a time — never two `winter-fleet hub host` instances, load-balanced or
 otherwise, against the same database. blizzard-context's
-[`architecture/system-shape/exclusive-writes.md`](https://github.com/paul-gross/blizzard-context/blob/master/architecture/system-shape/exclusive-writes.md)
+[`architecture/system-shape/exclusive-writes.md`](https://github.com/c5xlabs/winter-fleet-context/blob/master/architecture/system-shape/exclusive-writes.md)
 owns what that assumption still costs.
 
 ## Operator concerns

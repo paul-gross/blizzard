@@ -3826,7 +3826,7 @@
       "commands": {
         "apply": {
           "deprecated": true,
-          "help": "Apply the declarative document FILE (.yaml, .yml, .json or .toml) in one transaction.\n\nCreates, edits or enables declared records; omitted records stay unchanged. A refusal writes nothing.\n--dry-run prints the outcome without writing.\nSee the config documents guide, https://github.com/paul-gross/blizzard/blob/master/docs/deployment/config-documents.md.",
+          "help": "Apply the declarative document FILE (.yaml, .yml, .json or .toml) in one transaction.\n\nCreates, edits or enables declared records; omitted records stay unchanged. A refusal writes nothing.\n--dry-run prints the outcome without writing.\nSee the config documents guide, https://github.com/c5xlabs/winter-fleet/blob/master/docs/deployment/config-documents.md.",
           "params": [
             {
               "hidden": false,
@@ -7579,7 +7579,7 @@
         },
         "sync": {
           "deprecated": true,
-          "help": "Reconcile the hub's packaged graphs into every open tenant, minting only what changed, and report per tenant.\n\nIdempotent; reconciles the **hub's own** packaged set. Exits non-zero if a graph failed to load or validate in some\ntenant, or was held: its stored definition unreadable, every mint of its name retired. When to run it:\nhttps://github.com/paul-gross/blizzard/blob/master/docs/deployment/install.md#graph-sync-after-a-deploy",
+          "help": "Reconcile the hub's packaged graphs into every open tenant, minting only what changed, and report per tenant.\n\nIdempotent; reconciles the **hub's own** packaged set. Exits non-zero if a graph failed to load or validate in some\ntenant, or was held: its stored definition unreadable, every mint of its name retired. When to run it:\nhttps://github.com/c5xlabs/winter-fleet/blob/master/docs/deployment/install.md#graph-sync-after-a-deploy",
           "params": [
             {
               "help": "Print the raw response body as JSON.",

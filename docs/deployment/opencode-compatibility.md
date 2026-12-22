@@ -69,7 +69,7 @@ from `PATH` implicitly; the command receives the path supplied by `--binary`.
 
 The compatibility diagnostic checks configuration acceptance, not whether a numeric compaction window causes a session
 to compact at its intended threshold. That separate behavioral proof is
-[`blizzard:manual-autocompact-window`](https://github.com/paul-gross/blizzard-context/blob/master/verification/blizzard/manual.md#blizzardmanual-autocompact-window);
+[`blizzard:manual-autocompact-window`](https://github.com/c5xlabs/winter-fleet-context/blob/master/verification/blizzard/manual.md#blizzardmanual-autocompact-window);
 retain its evidence independently of this diagnostic's report.
 
 Exercise this diagnostic's own process, allowlist, disposable-git, parser, report, and evidence machinery with no
@@ -203,7 +203,7 @@ closest below it. Landing something new is owed only when either of the followin
 
 Either way, the same four-tier proof plus this page's own live diagnostic is owed before landing. Method ids below
 (`blizzard:unit-test` and so on) are defined in blizzard-context's
-[`verification/blizzard.md`](https://github.com/paul-gross/blizzard-context/blob/master/verification/blizzard.md).
+[`verification/blizzard.md`](https://github.com/c5xlabs/winter-fleet-context/blob/master/verification/blizzard.md).
 
 1. On that exact candidate version, pass every earlier tier first:
    - `blizzard:unit-test` — the fixture suite: the committed

@@ -403,7 +403,7 @@ jobs:
       - name: resolve and checkout blizzard-context (by the mock's ref rules)
         uses: ./blizzard/.github/actions/resolve-mock-ref
         with:
-          repository: paul-gross/blizzard-context
+          repository: c5xlabs/winter-fleet-context
           path: blizzard-context
       - uses: astral-sh/setup-uv@v7
         with:

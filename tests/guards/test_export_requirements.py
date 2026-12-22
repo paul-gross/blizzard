@@ -37,7 +37,7 @@ def test_the_last_line_pins_the_wheel_by_release_address_and_digest(wheel: Path)
     assert result.returncode == 0, result.stderr
     digest = hashlib.sha256(wheel.read_bytes()).hexdigest()
     assert result.stdout.splitlines()[-1] == (
-        f"winter-fleet @ https://github.com/paul-gross/blizzard/releases/download/v{_VERSION}/{_WHEEL_NAME}"
+        f"winter-fleet @ https://github.com/c5xlabs/winter-fleet/releases/download/v{_VERSION}/{_WHEEL_NAME}"
         f" --hash=sha256:{digest}"
     )
 

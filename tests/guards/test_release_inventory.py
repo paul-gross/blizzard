@@ -56,7 +56,7 @@ def test_the_wheel_is_copied_byte_for_byte(tmp_path: Path) -> None:
 def test_the_image_file_is_the_single_digest_line(tmp_path: Path) -> None:
     out = tmp_path / "inventory"
     assert _run("0.7.0", _wheel(tmp_path, "0.7.0"), _DIGEST, out).returncode == 0
-    assert (out / "blizzard-hub-0.7.0-image.txt").read_text() == f"ghcr.io/paul-gross/blizzard-hub@{_DIGEST}\n"
+    assert (out / "blizzard-hub-0.7.0-image.txt").read_text() == f"ghcr.io/c5xlabs/winter-fleet-hub@{_DIGEST}\n"
 
 
 def test_both_requirements_files_end_with_the_wheel_project_line(tmp_path: Path) -> None:

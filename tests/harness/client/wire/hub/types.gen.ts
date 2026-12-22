@@ -163,7 +163,7 @@ export type ActivityView = {
  * AddFindingOp
  *
  * The candidate minus its identity — a delta, not a state (see
- * [blizzard-context/domain/findings-and-proposals.md](https://github.com/paul-gross/blizzard-context/blob/master/domain/findings-and-proposals.md))
+ * [blizzard-context/domain/findings-and-proposals.md](https://github.com/c5xlabs/winter-fleet-context/blob/master/domain/findings-and-proposals.md))
  * — the hub mints the `fin_` id, never the run. Optional `ref` names this addition
  * within its own submission, for a proposal in the same delivery to cite.
  */
@@ -7033,7 +7033,7 @@ export type FieldChangeView = {
  * FindingCandidate
  *
  * A run's survey artifact entry — no id, since identity is minted at delivery (see
- * [blizzard-context/domain/findings-and-proposals.md](https://github.com/paul-gross/blizzard-context/blob/master/domain/findings-and-proposals.md)).
+ * [blizzard-context/domain/findings-and-proposals.md](https://github.com/c5xlabs/winter-fleet-context/blob/master/domain/findings-and-proposals.md)).
  * `ref` is stable only within its own submission, so a later node in the same run can
  * name it.
  */
@@ -7065,7 +7065,7 @@ export type FindingCandidate = {
  *
  * A delivered finding list — the scope, the revision read per repository, and the
  * routine's measurement, properties of the artifact rather than of any one finding (see
- * [blizzard-context/domain/findings-and-proposals.md](https://github.com/paul-gross/blizzard-context/blob/master/domain/findings-and-proposals.md)).
+ * [blizzard-context/domain/findings-and-proposals.md](https://github.com/c5xlabs/winter-fleet-context/blob/master/domain/findings-and-proposals.md)).
  */
 export type FindingDelta = {
     /**

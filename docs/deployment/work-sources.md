@@ -22,7 +22,7 @@ records, and [install.md](./install.md#work-sources-and-forge-settings-are-recor
 ```bash
 printf '%s' "$TOKEN" | winter hub secret create gh-token
 winter hub credential create gh-token --forge github --binding github.token --secret gh-token --variant classic
-winter hub source create blizzard --provider github --locator paul-gross/blizzard --forge github \
+winter hub source create blizzard --provider github --locator c5xlabs/winter-fleet --forge github \
   --credential gh-token --annotate
 winter hub source list
 winter hub source get blizzard
