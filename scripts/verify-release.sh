@@ -173,6 +173,9 @@ REQ="$DIST-$VERSION-requirements.txt"
 REQ_PG="$DIST-$VERSION-requirements-pg.txt"
 
 IMAGE_REPO="$PUBLISHER-hub"
+# Attestations stay with the account that made them when a repository moves, so they are looked up by owner; the
+# certificate identity below still names the one repository and workflow.
+OWNER="${PUBLISHER%%/*}"
 IDENTITY_REGEX="^https://github\\.com/${PUBLISHER//./\\.}/\\.github/workflows/release\\.yml@refs/tags/v"
 EXACT_IDENTITY="https://github.com/$PUBLISHER/.github/workflows/release.yml@refs/tags/$TAG"
 RELEASE_URL="https://github.com/$PUBLISHER/releases/download/$TAG"
@@ -182,7 +185,7 @@ cosign_verify() {
 }
 
 attest_verify() {
-  gh attestation verify "$1" --repo "$PUBLISHER" --cert-oidc-issuer "$OIDC_ISSUER" \
+  gh attestation verify "$1" --owner "$OWNER" --cert-oidc-issuer "$OIDC_ISSUER" \
     --cert-identity-regex "$IDENTITY_REGEX" "${@:2}"
 }
 
@@ -193,7 +196,7 @@ registry_token() {
 
 # The client files alone are held to this exact tag, workflow and commit.
 attest_exact() {
-  gh attestation verify "$1" --repo "$PUBLISHER" --cert-oidc-issuer "$OIDC_ISSUER" \
+  gh attestation verify "$1" --owner "$OWNER" --cert-oidc-issuer "$OIDC_ISSUER" \
     --cert-identity "$EXACT_IDENTITY" --source-digest "$SOURCE" --source-ref "refs/tags/$TAG"
 }
 
