@@ -279,7 +279,7 @@ def test_the_image_is_signed_then_attested_by_the_push_digest_before_the_invento
     push_idx = _step_index(steps, lambda s: "build-push-action" in str(s.get("uses", "")))
     push_id = steps[push_idx]["id"]
     digest = f"${{{{ steps.{push_id}.outputs.digest }}}}"
-    sign_idx = _step_index(steps, lambda s: "cosign sign --yes --recursive" in str(s.get("run", "")))
+    sign_idx = _step_index(steps, lambda s: "sign-image.sh" in str(s.get("run", "")))
     assert digest in str(steps[sign_idx]["env"].values())
     image_attest_idx = _step_index(
         steps, lambda s: _uses(s, "actions/attest-build-provenance") and "subject-digest" in s.get("with", {})

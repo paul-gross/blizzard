@@ -210,7 +210,7 @@ def test_only_dev_image_holds_the_signing_permissions() -> None:
 def test_dev_image_signs_and_attests_the_pushed_digest_after_the_push() -> None:
     steps = _dev_image_job()["steps"]
     push_idx = _step_index(steps, lambda s: s.get("id") == "build_push")
-    sign_idx = _step_index(steps, lambda s: "cosign sign --yes --recursive" in str(s.get("run", "")))
+    sign_idx = _step_index(steps, lambda s: "sign-image.sh" in str(s.get("run", "")))
     attest_idx = _step_index(steps, lambda s: "attest-build-provenance" in str(s.get("uses", "")))
     assert push_idx < sign_idx
     assert push_idx < attest_idx
