@@ -284,6 +284,7 @@ also_copy = [
     "scripts/release-image-spent.sh",
     "scripts/release-notes.sh",
     "scripts/restated-invariants.json",
+    "scripts/sign-image.sh",
     "scripts/verify-release.sh",
     "src/winter_fleet/foundation/flags/registry.toml",
     "src/winter_fleet/wire/window.toml",
