@@ -12,7 +12,7 @@
    ```bash
    v=0.7.0
    curl -fsSLO "https://github.com/paul-gross/blizzard/releases/download/v$v/winter-fleet-$v-requirements.txt"
-   gh attestation verify "winter-fleet-$v-requirements.txt" --repo paul-gross/blizzard
+   gh attestation verify "winter-fleet-$v-requirements.txt" --owner paul-gross --signer-repo paul-gross/blizzard
    uv venv /opt/blizzard/venv --python 3.12
    uv pip sync --python /opt/blizzard/venv --require-hashes "winter-fleet-$v-requirements.txt"
    ```
