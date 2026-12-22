@@ -360,7 +360,7 @@ jobs:
       - name: sign the pushed manifest list and each platform manifest (keyless)
         env:
           IMAGE_DIGEST: ${{ steps.build_push.outputs.digest }}
-        run: cosign sign --yes --recursive "ghcr.io/c5xlabs/winter-fleet-hub@${IMAGE_DIGEST}"
+        run: ./scripts/sign-image.sh "ghcr.io/c5xlabs/winter-fleet-hub@${IMAGE_DIGEST}"
       - name: attest build provenance of the pushed image
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:

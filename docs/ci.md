@@ -646,10 +646,10 @@ break the version does not admit, and uploads `compat-breaks.json`, which `build
 `wheel` checks the version against the tag and builds the wheel with the embedded frontend and its hashed requirements;
 `rehearsal` upgrades each supported release to that wheel and is skipped on a stable tag. `build`, which waits on both
 and runs only when nothing it needs failed, takes that same wheel, pushes a multi-arch (`linux/amd64` + `linux/arm64`)
-hub image to GHCR, signs it keylessly by its manifest-list digest (`cosign sign --yes --recursive`), attests its build
-provenance, writes three SPDX 2.3 JSON bills of materials with Syft — one for each of the hub image's `linux/amd64` and
-`linux/arm64` platform images, one for the wheel's runtime — and attests each with `attest-sbom` against the digest or
-wheel it describes, assembles the release's attached files with
+hub image to GHCR, signs it keylessly by its manifest-list digest (`scripts/sign-image.sh`, up to four attempts),
+attests its build provenance, writes three SPDX 2.3 JSON bills of materials with Syft — one for each of the hub image's
+`linux/amd64` and `linux/arm64` platform images, one for the wheel's runtime — and attests each with `attest-sbom`
+against the digest or wheel it describes, assembles the release's attached files with
 [`scripts/release-inventory.sh`](../scripts/release-inventory.sh) — the wheel, both hashed requirements files with their
 project lines, the image file naming the digest, `compat-breaks.json` (attached by every release built from a commit at
 or after the one that added it, so not `v0.2.0` or a patch on `release/0.2`), and `SHA256SUMS` over all of them —
