@@ -3,6 +3,13 @@
 The ideas behind Winter Fleet, each with a picture. To try it first, follow the quick start in the
 [README](../README.md).
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="media/hero-tabs-dark.png">
+    <img src="media/hero-tabs.png" alt="Two halves. By hand: you sit at the centre of eight agent tabs; two are working and six wait on you, done and waiting, asked a question, stuck or idle. With Winter Fleet: your queue, where one item waits its turn, feeds eight agents working at once; their work lands in api, web and infra in order, one question comes to you, and it keeps going while you sleep." width="840">
+  </picture>
+</p>
+
 ## Winter Fleet's focus
 
 Winter Fleet mechanizes handing work to agents, deterministically. Anything outside that is deliberately yours to
@@ -83,8 +90,8 @@ A **routine** sweeps your project along an axis you define, and records each pro
 location. A finding stays live until a later run sees it gone or a person closes it.
 
 The fleet then writes **proposals** that cite the findings behind them. A person accepts or declines each one, and an
-accepted proposal becomes a work item for the fleet. When that work lands, the findings it answered close, and the
-routine's next run checks that they stay closed.
+accepted proposal becomes a work item for the fleet. When that work lands, the findings it answered are marked
+delivered, and the routine's next run checks that each one is gone.
 
 Each finding records the commit that introduced it. From there you can trace it back to the chunk that landed that
 commit, the graph that let it through, and the runner that did the work. That gives frontier agents what they need to

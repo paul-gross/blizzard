@@ -8,16 +8,14 @@
 
 <p align="center">Orchestration for autonomous fleets of coding agents</p>
 
+<p align="center">
+  <a href="https://github.com/user-attachments/assets/cd7eca5c-e007-42bb-b410-e27a5e692537"><img src="https://github.com/user-attachments/assets/4486b16c-05f6-490e-a51e-14bcfd2e6758" alt="The Winter Fleet board during one bug fix. A shopper was charged twice, and a runner with a free agent claims the bug. The agent asks a person one question and builds on the answer. The fix is tested, then review catches a gap and sends it back. The second round passes, and the pull requests in two repositories land once their checks are green. Opens the video." width="840"></a>
+  <br><a href="https://github.com/user-attachments/assets/cd7eca5c-e007-42bb-b410-e27a5e692537">▶ Click to play the full video</a>
+</p>
+
 You queue work from your backlog, and runners on your own machines carry it through a workflow graph you control. The
 code lands, or the fleet stops and tells you exactly where it needs you and why. Winter Fleet is designed to move you
 from **human in the loop** to **human on the loop**, one gate at a time.
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/media/hero-tabs-dark.png">
-    <img src="docs/media/hero-tabs.png" alt="Two halves. By hand: you sit at the centre of eight agent tabs; two are working and six wait on you, done and waiting, asked a question, stuck or idle. With Winter Fleet: your queue, where one item waits its turn, feeds eight agents working at once; their work lands in api, web and infra in order, one question comes to you, and it keeps going while you sleep." width="840">
-  </picture>
-</p>
 
 Winter Fleet is pre-1.0. It is built on its own fleet every day, and a minor release may still carry a breaking change,
 as [versioning](./docs/versioning.md) explains.
