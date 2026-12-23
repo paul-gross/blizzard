@@ -308,11 +308,16 @@ test('test_a_garden_delivery_lands_while_a_chunk_is_held_on_a_branch', async ({ 
     `rev = subprocess.run(['git', '-C', ${JSON.stringify(repo.name)}, 'rev-parse', 'HEAD'], check=True, capture_output=True, text=True).stdout.strip()`,
     `revision = {${JSON.stringify(repo.name)}: rev}`,
     "survey = {'scope': 'flow-garden-clean', 'revisions': revision, 'measurement': 'clean', 'candidates': []}",
-    "delta = {'scope': 'flow-garden-clean', 'revisions': revision, 'measurement': 'clean', 'findings': []}",
-    "for name, data in [('survey', survey), ('delta', delta)]:",
-    "    subprocess.run(['blizzard', 'runner', 'artifact', 'create', '--name', name], input=json.dumps(data), text=True, check=True)",
+    "subprocess.run(['blizzard', 'runner', 'artifact', 'create', '--name', 'survey'], input=json.dumps(survey), text=True, check=True)",
   ].join('\n');
   gardenGraph.nodes.survey!.judgement.prompt = "verdict('clean', 'clean sweep')\n";
+  gardenGraph.nodes.reconcile!.prompt = [
+    'import json, subprocess',
+    "survey = json.loads(subprocess.run(['blizzard', 'runner', 'artifact', 'get', 'survey', '--content'], check=True, capture_output=True, text=True).stdout)",
+    "delta = {'scope': survey['scope'], 'revisions': survey['revisions'], 'measurement': survey['measurement'], 'findings': []}",
+    "subprocess.run(['blizzard', 'runner', 'artifact', 'create', '--name', 'delta'], input=json.dumps(delta), text=True, check=True)",
+  ].join('\n');
+  gardenGraph.nodes.reconcile!.judgement.prompt = "verdict('nothing-to-propose', 'nothing to re-check')\n";
   expect((await api.post('/api/graphs', { data: { definition_yaml: JSON.stringify(gardenGraph) } })).status).toBe(201);
   const routine = await api.post<{ routine_id: string }>('/api/routines', { data: {
     slug: 'flow-garden', name: 'flow-garden', graph_name: 'garden-routine', default_scope_slug: 'flow-garden-clean', default_model: [], default_effort: null,
@@ -325,7 +330,7 @@ test('test_a_garden_delivery_lands_while_a_chunk_is_held_on_a_branch', async ({ 
   const detail = await stepUntil(host, async () => (await api.get<Wire.ChunkDetail>(`/api/chunks/${garden}`)).body,
     (row) => ['done', 'needs_human', 'stopped'].includes(row.status), { stallPasses: 100, progress: chunkProgress });
   expect(detail.status).toBe('done');
-  expect(detail.history.map((row) => [row.from_node_name, row.choice_name])).toEqual([['survey', 'clean'], ['deliver', 'recorded']]);
+  expect(detail.history.map((row) => [row.from_node_name, row.choice_name])).toEqual([['survey', 'clean'], ['reconcile', 'nothing-to-propose'], ['deliver', 'recorded']]);
   const gardenSubmissions = await submissions(api, garden);
   expect(gardenSubmissions).toHaveLength(1);
   expect(gardenSubmissions[0]!.flow_ids).toEqual([]);
