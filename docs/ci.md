@@ -669,7 +669,7 @@ refuses a release cut before `v0.2.0-rc.2`, the first one it can verify.
 
 Who tags what, and when, is the operator's: the procedures for cutting and promoting a candidate, patching a line, and
 opening a major live in the workspace's
-[`context/project/workflows/`](https://github.com/c5xlabs/winter-fleet-workspace/blob/master/context/project/workflows/index.md),
+[`context/project/workflows/`](https://github.com/c5xlabs/winter-fleet-dev/blob/master/context/project/workflows/index.md),
 and [Versioning](./versioning.md#the-train) states what they promise.
 
 The release tag fan-out (`vX.Y.Z` → exact + minor, plus `latest` only when no higher stable tag exists; `vX.Y.Z-rc.*` →
