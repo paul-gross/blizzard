@@ -111,7 +111,17 @@ ageing out, not to all the items it shows.
 A delivering card, and its row in the list, says where the chunk stands on each flow it is submitted to:
 `landing on blizzard/master` while its turn is open, `2nd on blizzard/master` while it waits, and
 `passed over on blizzard/master` while it is paused or needs a person. A chunk that has landed, or holds no flow, shows
-no place line. The Delivery tab lists chunks with delivery activity and their delivery history.
+no place line. A repository the chunk already landed shows no place line either, so `awaiting merge on …` names only the
+repositories still to land. The Delivery tab lists chunks with delivery activity and their delivery history.
+
+## Partly landed
+
+A chunk can deliver to several repositories, and each lands on its own. While some have landed and at least one is still
+to land, the chunk is **partly landed**: still `delivering`, never done, and its card, its list row and its detail's
+Delivery panel count the landings, as in `landed 2 of 3`. The count is the hub's, derived from each repository's landing
+and served on every chunk view, so the board and the CLI read one number. It counts against the repositories the chunk's
+current declaration delivers to; a repository resolved as needing no code finishes without landing and leaves the count,
+so it never holds a chunk at partly landed. The chunk reads landed only once no repository is left to land.
 
 ## The chunk dock
 
@@ -154,15 +164,18 @@ that view opens it on a desktop too.
 
 ## The Delivery tab
 
-On a desktop, `/delivery` groups chunks with no repository landing above a divider and those with a repository landing
-below it, full width. A row leads with the chunk's lane icon and when it last moved, names the chunk's work items and
-its current step, draws the pipeline `PR open → in line → landing → landed` lit up to the furthest stage it reached —
-`in line` carries its best position — and links each repository's PR or landed commit. A turn that landed with no code
-still reaches the pipeline's `landed` stage without recording a repository landing. A chunk standing out of line after a
-bounce shows a compact repository and PR identity when available, followed by its reason. Hovering that bounce shows the
-original diagnostic text, a `withdrawn` marker if its submission was withdrawn right after the bounced turn, and the
-absolute time; a bounced chunk with no other delivery footprint drops off the list after 24 hours. A tenant with no
-delivery activity reads "No delivery activity."
+On a desktop, `/delivery` groups chunks with a repository still to land above a divider and those landed with none left
+below it, full width — a [partly landed](#partly-landed) chunk stays above. A row leads with the chunk's lane icon and
+when it last moved, names the chunk's work items and its current step, draws the pipeline
+`PR open → in line → landing → landed` lit up to the furthest stage it reached — `in line` carries its best position —
+and links each repository's PR or landed commit. A turn that landed with no code still reaches the pipeline's `landed`
+stage without recording a repository landing. A partly landed chunk's pipeline shows the furthest stage its remaining
+repositories reached, under `partly landed 2 of 3` in the waiting tone rather than the landed one; its row links the
+open PR beside the landed commits, and keeps the remaining repository's place in line or bounce. A chunk standing out of
+line after a bounce shows a compact repository and PR identity when available, followed by its reason. Hovering that
+bounce shows the original diagnostic text, a `withdrawn` marker if its submission was withdrawn right after the bounced
+turn, and the absolute time; a bounced chunk with no other delivery footprint drops off the list after 24 hours. A
+tenant with no delivery activity reads "No delivery activity."
 
 Failure captions use structured evidence: `merge conflict`, `existing check failures`, or `timed out`. A reason the
 board has no wording for reads as itself, and a failure with no reason reads `delivery failed`; a repository failure
@@ -261,5 +274,6 @@ a picker listing All projects and each project — and today's spend. Its menu o
 for a user [allowed into it](#who-sees-setup-and-settings), Setup, and, for a member of more than one tenant, Switch
 tenant. The mobile board counts and lists the server-selected done chunks, including the newest floor as well as those
 inside the window ([observability.md](./observability.md#list-pagination)), each with when it finished and how long ago.
-The mobile Delivery tab shows the same chunks as cards, with filters for no repository landing and repository landed;
-tapping one opens that chunk's delivery on a screen of its own.
+The mobile Delivery tab shows the same chunks as cards, with filters for still to land and landed; a partly landed card
+reads `partly landed 2 of 3`, followed by its remaining repository's place in line or bounce. Tapping one opens that
+chunk's delivery on a screen of its own.

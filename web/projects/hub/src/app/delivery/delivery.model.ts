@@ -1,4 +1,4 @@
-import { type WorkLine, workLines, workLinesFailure } from 'fleet/chunk-card';
+import { type ChunkLanding, landingCountLabel, partlyLanded, type WorkLine, workLines, workLinesFailure } from 'fleet/chunk-card';
 import { compactBounce } from 'fleet/chunk-detail';
 import { ageMs, HUMAN_COLUMN, asyncStateOf, type AsyncStateQuery, compactRef, domainChunkLane, domainStatusTone, formatAbsolute, formatWhenParts, type LaneStatus, openWord, runnerBoardLabel, runnerBoardParts, shortCommitHash } from 'fleet/core';
 import { type KitAsyncStateValue, projectTint, toneColor, type Tone } from 'fleet/kit';
@@ -117,6 +117,16 @@ export interface DeliveryLine {
   readonly perRepo: string | null;
 }
 
+/** Whether the chunk has landed with no repo left to land — a turn that landed with nothing to merge counts. */
+function fullyLanded(chunk: DeliveryChunk): boolean {
+  return chunk.landed && chunk.landed_count >= chunk.landing_total;
+}
+
+/** `partly landed 2 of 3`. */
+export function partlyLandedLabel(landing: ChunkLanding): string {
+  return `partly ${landingCountLabel(landing)}`;
+}
+
 /** One chunk's row in the Delivery list. */
 export interface DeliveryRow {
   readonly chunk: DeliveryChunkRef;
@@ -131,7 +141,9 @@ export interface DeliveryRow {
   readonly line: DeliveryLine | null;
   /** `graph/node · host/runner` — the runner part only while one holds the chunk. */
   readonly step: string | null;
-  /** In flight: its open PRs. Landed: its commits, then its merged PRs. */
+  /** Some but not all of its repos landed, else `null`. */
+  readonly landing: ChunkLanding | null;
+  /** In flight: its open PRs, then the commits of any repo already landed. Landed: its commits, then its merged PRs. */
   readonly links: readonly DeliveryLink[];
   /** The lane and status the row's status icon draws. */
   readonly icon: DeliveryIcon;
@@ -182,7 +194,7 @@ function chunkRef(chunk: DeliveryChunk, inputs: DeliveryInputs): DeliveryChunkRe
  */
 function chunkBounce(chunk: DeliveryChunk, inputs: DeliveryInputs): DeliveryBounce | null {
   const latest = chunk.latest_bounce;
-  if (latest === null || chunk.landed || chunk.flow_places.length > 0) return null;
+  if (latest === null || fullyLanded(chunk) || chunk.flow_places.length > 0) return null;
   const footprint = chunk.open_prs.length > 0 || chunk.awaiting_external_merge;
   const age = ageMs(latest.recorded_at, inputs.now);
   if (!footprint && (age === null || age >= BOUNCE_WINDOW_MS)) return null;
@@ -206,12 +218,12 @@ function latestVerdict(chunk: DeliveryChunk, inputs: DeliveryInputs): DeliveryFl
   return chunkFacts(chunk.chunk_id, inputs.facts).find((fact) => fact.verdict !== null);
 }
 
-/** The furthest pipeline stage a chunk has reached across its repositories — a turn that landed with nothing to merge
- * counts as landed, though it leaves no landed repository behind. */
+/** The furthest pipeline stage a chunk has reached across its repositories — landed only once no repo is left to land,
+ * where a turn that landed with nothing to merge counts as landed, though it leaves no landed repository behind. While
+ * a repo is left, the stage is the furthest the repos still to land have reached. */
 function chunkStage(chunk: DeliveryChunk, inputs: DeliveryInputs): number {
   const places = chunk.flow_places;
-  if (chunk.landed_repos.length > 0) return 3;
-  if (latestVerdict(chunk, inputs)?.verdict === 'landed') return 3;
+  if (chunk.landed_count >= chunk.landing_total && (chunk.landed_repos.length > 0 || latestVerdict(chunk, inputs)?.verdict === 'landed')) return 3;
   if (places.some((place) => place.state === 'landing')) return 2;
   if (places.length > 0) return 1;
   if (chunk.open_prs.length > 0 || chunk.awaiting_external_merge) return 0;
@@ -263,18 +275,31 @@ function stepLine(chunk: DeliveryChunk, inputs: DeliveryInputs): string | null {
   return [step, runner].filter((part) => part !== null).join(STEP_RUNNER_SEP) || null;
 }
 
+/** The commit each landed repository carries, as a row links it. */
+function commitLinks(chunk: DeliveryChunk): DeliveryLink[] {
+  return chunk.landed_repos.map((landed) => ({
+    kind: 'commit' as const,
+    repo: repoName(landed.repo),
+    text: shortCommitHash(landed.commit_hash),
+    url: landed.url,
+    title: `${landed.repo} ${landed.commit_hash}`,
+  }));
+}
+
 function inFlightRow(chunk: DeliveryChunk, inputs: DeliveryInputs): DeliveryRow | null {
   const bounce = chunkBounce(chunk, inputs);
   const stage = chunkStage(chunk, inputs);
-  if (stage < 0 && !bounce) return null;
+  const landing = partlyLanded(chunk.landed_count, chunk.landing_total);
+  if (stage < 0 && !bounce && !landing) return null;
   return {
     chunk: chunkRef(chunk, inputs),
     at: chunkFacts(chunk.chunk_id, inputs.facts)[0]?.at ?? null,
     stage,
     bounce,
+    landing,
     line: chunkLine(chunk, inputs),
     step: stepLine(chunk, inputs),
-    links: chunk.open_prs.map(prLink),
+    links: [...chunk.open_prs.map(prLink), ...commitLinks(chunk)],
     icon: inFlightIcon(chunk),
     statusColor: toneColor(bounce ? 'stale' : domainStatusTone(openWord(chunk.laneStatus))),
   };
@@ -283,27 +308,21 @@ function inFlightRow(chunk: DeliveryChunk, inputs: DeliveryInputs): DeliveryRow 
 function landedRow(chunk: DeliveryChunk, inputs: DeliveryInputs): DeliveryRow {
   const facts = chunkFacts(chunk.chunk_id, inputs.facts);
   const landedAt = (facts.find((fact) => fact.kind === 'landed') ?? facts.find((fact) => fact.verdict === 'landed'))?.at;
-  const commits = chunk.landed_repos.map((landed) => ({
-    kind: 'commit' as const,
-    repo: repoName(landed.repo),
-    text: shortCommitHash(landed.commit_hash),
-    url: landed.url,
-    title: `${landed.repo} ${landed.commit_hash}`,
-  }));
   return {
     chunk: chunkRef(chunk, inputs),
     at: landedAt ?? chunk.completed_at ?? null,
     stage: STAGES.length - 1,
     bounce: null,
+    landing: null,
     line: null,
     step: stepLine(chunk, inputs),
-    links: [...commits, ...chunk.closed_prs.map(prLink)],
+    links: [...commitLinks(chunk), ...chunk.closed_prs.map(prLink)],
     icon: { lane: 'done', status: 'done' },
     statusColor: toneColor(domainStatusTone('done')),
   };
 }
 
-/** The page's list in two runs, by the hub's repository-landing judgment, not the latest turn's verdict. */
+/** The page's list in two runs, by the hub's repository-landing count, not the latest turn's verdict. */
 export interface DeliveryList {
   readonly delivering: readonly DeliveryRow[];
   readonly delivered: readonly DeliveryRow[];
@@ -315,13 +334,14 @@ function byDate(a: DeliveryRow, b: DeliveryRow): number {
 }
 
 /**
- * The page's list, a row per chunk with any delivery footprint: chunks without a repository landing first, then chunks
- * with one. A no-change landed turn can reach the landed stage without recording a repository landing.
+ * The page's list, a row per chunk with any delivery footprint: chunks with a repo still to land first — a partly
+ * landed chunk among them — then chunks landed with none left. A no-change landed turn can reach the landed stage
+ * without recording a repository landing.
  */
 export function deliveryList(inputs: DeliveryInputs): DeliveryList {
   return {
-    delivering: inputs.chunks.flatMap((chunk) => (chunk.landed ? [] : (inFlightRow(chunk, inputs) ?? []))).sort(byDate),
-    delivered: inputs.chunks.filter((chunk) => chunk.landed).map((chunk) => landedRow(chunk, inputs)).sort(byDate),
+    delivering: inputs.chunks.flatMap((chunk) => (fullyLanded(chunk) ? [] : (inFlightRow(chunk, inputs) ?? []))).sort(byDate),
+    delivered: inputs.chunks.filter(fullyLanded).map((chunk) => landedRow(chunk, inputs)).sort(byDate),
   };
 }
 
@@ -350,17 +370,25 @@ export function toggledSelection(current: string | null, picked: string): string
   return current === picked ? null : picked;
 }
 
-/** The stage a phone's card names: a bounce, its place in line, or the furthest stage reached. */
+/** The stage a phone's card names: a bounce, its place in line, or the furthest stage reached — a partly landed chunk's
+ * count before either of the first two. */
 export function cardStageLabel(row: DeliveryRow): string {
-  if (row.bounce) return `${row.bounce.label}${row.bounce.withdrawn ? ' · withdrawn' : ''}`;
-  if (row.stage === 1 && row.line) return `in line ${row.line.best}`;
+  const landing = row.landing ? partlyLandedLabel(row.landing) : null;
+  const rest = row.bounce
+    ? `${row.bounce.label}${row.bounce.withdrawn ? ' · withdrawn' : ''}`
+    : row.stage === 1 && row.line
+      ? `in line ${row.line.best}`
+      : null;
+  if (landing) return rest ? `${landing} · ${rest}` : landing;
+  if (rest) return rest;
   return row.stage >= 0 ? STAGES[row.stage] : 'no stage';
 }
 
-/** The tone a row's stage is drawn in, on the phone card and the desktop list alike: a bounce stale, a landing done, any
- * other stage reached in progress (`spawning`), no stage idle. */
+/** The tone a row's stage is drawn in, on the phone card and the desktop list alike: a bounce stale, a partly landed
+ * chunk waiting, a landing done, any other stage reached in progress (`spawning`), no stage idle. */
 export function stageTone(row: DeliveryRow): Tone {
   if (row.bounce) return 'stale';
+  if (row.landing) return 'waiting';
   if (row.stage === STAGES.length - 1) return 'done';
   return row.stage >= 0 ? 'spawning' : 'idle';
 }

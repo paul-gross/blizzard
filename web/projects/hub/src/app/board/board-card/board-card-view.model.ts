@@ -3,6 +3,7 @@ import {
   cardStatusWord,
   type ChunkCardBlocked,
   type ChunkCardView,
+  type ChunkLanding,
   finishedWord,
   stepLabel,
   type WorkLine,
@@ -53,6 +54,8 @@ export interface BoardCard {
   readonly blocked: ChunkCardBlocked | null;
   readonly openPrs?: readonly ChunkDetailAggregate['open_prs'][number][];
   readonly landedRepos?: readonly ChunkDetailAggregate['landed_repos'][number][];
+  /** Some but not all of the chunk's repos landed, from `ChunkSummary.landed_count` of `landing_total`, else `null`. */
+  readonly landing?: ChunkLanding | null;
   readonly awaitingExternalMerge?: boolean;
   /** The chunk's place on each flow its open submission holds, from `ChunkSummary.flow_places` — one line per flow,
    * `landing on blizzard/master` or `3rd on blizzard/master`. */
@@ -99,7 +102,7 @@ function showsDelivery(card: BoardCard): boolean {
   return (
     !card.terminal &&
     (lane === 'running' || lane === 'waiting' || lane === 'needs') &&
-    !!(card.openPrs?.length || card.awaitingExternalMerge || card.flowPlaces?.length)
+    !!(card.openPrs?.length || card.awaitingExternalMerge || card.flowPlaces?.length || card.landing)
   );
 }
 
@@ -145,6 +148,7 @@ export function boardCardView(card: BoardCard, surface: BoardCardSurface = 'card
     awaitingExternalMerge: card.awaitingExternalMerge,
     openPrs: card.openPrs,
     landedRepos: card.landedRepos,
+    landing: card.landing ?? null,
     cost: hasCostFigure(card.costUsd, card.estimatedCostUsd, card.costPartial)
       ? formatCost(card.costUsd, card.estimatedCostUsd, card.costPartial)
       : null,

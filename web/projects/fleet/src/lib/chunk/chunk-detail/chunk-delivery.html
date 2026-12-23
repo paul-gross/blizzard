@@ -10,6 +10,9 @@
   } @else if (detail().awaiting_external_merge) {
     <p class="wait" data-testid="delivery-merge-wait">Awaiting your merge</p>
   }
+  @if (landingCount(); as count) {
+    <p class="count" data-testid="delivery-landing-count">{{ count }}</p>
+  }
   @for (row of rows(); track row.repo) {
     <div class="row" data-testid="delivery-row">
       <span>{{ row.repo }}</span>

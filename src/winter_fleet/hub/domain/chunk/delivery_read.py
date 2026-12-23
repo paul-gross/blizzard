@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from urllib.parse import quote, urlsplit
 
+from winter_fleet.foundation.repo_ref import repo_identity
 from winter_fleet.foundation.roles import domain_model
+from winter_fleet.hub.domain.actions.declarations import GitCommits, UnconvergedDeliveryError
 from winter_fleet.hub.domain.artifact.model import StoredArtifact
 from winter_fleet.hub.domain.chunk.model import ChunkFacts, LandedRepos, is_landed_revision
 from winter_fleet.hub.domain.chunk.no_code import no_code_repos
@@ -77,6 +79,40 @@ def _commit_url(repo: str, sha: str, pr_url: str) -> str | None:
     return f"{parsed.scheme}://{parsed.netloc}/{'/'.join(parts[:2])}/commit/{quote(sha, safe='')}"
 
 
+def _declared_repos(sources: DeliverySources, declarations: Sequence[Mapping[str, str | None]]) -> list[str]:
+    """The repos the chunk's current commit declaration delivers to: the resolved declarations when given, else each
+    current ``git_commit`` row's own identity; none while the declaration has not converged on one branch per repo."""
+    if declarations:
+        return [repo for declaration in declarations if (repo := declaration.get("repo")) is not None]
+    try:
+        rows = GitCommits.of(sources.commits).rows
+    except UnconvergedDeliveryError:
+        return []
+    return [repo_identity(row.forge, row.repo or row.name) for row in rows]
+
+
+@domain_model
+@dataclass(frozen=True)
+class LandingCount:
+    """How many of the repos a chunk delivers to have landed: ``total`` is the repos its current declaration delivers
+    to and those that landed, less the ones resolved as needing no code — those finish without landing."""
+
+    landed: int
+    total: int
+
+    @property
+    def remaining(self) -> int:
+        return self.total - self.landed
+
+    @classmethod
+    def of(cls, declared: Collection[str], landed: Collection[str], no_code: Collection[str]) -> LandingCount:
+        """Repos compare as forges resolve them, case-insensitively."""
+        skipped = {repo.lower() for repo in no_code}
+        landed_keys = {repo.lower() for repo in landed} - skipped
+        total = ({repo.lower() for repo in declared} - skipped) | landed_keys
+        return cls(landed=len(landed_keys), total=len(total))
+
+
 @domain_model
 @dataclass(frozen=True)
 class DeliveryRead:
@@ -84,7 +120,9 @@ class DeliveryRead:
     closed_prs: list[DeliveryPr]
     awaiting_external_merge: bool
     landed_repos: list[LandedRepo]
+    #: Whether any repo landed — informational; :attr:`landing` says whether any is left.
     landed: bool
+    landing: LandingCount = LandingCount(landed=0, total=0)
 
     @classmethod
     def of(
@@ -148,6 +186,9 @@ class DeliveryRead:
             awaiting_external_merge=external and bool(open_prs),
             landed_repos=rows,
             landed=facts.landed_with(landed.keys()),
+            landing=LandingCount.of(
+                _declared_repos(sources, declarations), {*landed, *facts.landed_repos}, resolved_no_code
+            ),
         )
 
 

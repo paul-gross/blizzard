@@ -13,6 +13,8 @@ export function deliveryChunk(overrides: Partial<DeliveryChunk> = {}): DeliveryC
     laneStatus: 'running',
     terminal: false,
     landed: false,
+    landed_count: 0,
+    landing_total: 0,
     landed_repos: [],
     open_prs: [],
     closed_prs: [],

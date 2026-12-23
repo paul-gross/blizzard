@@ -59,6 +59,8 @@ export function chunkSummary(
     graph_name: null,
     graph_progress: [],
     landed: false,
+    landed_count: 0,
+    landing_total: 0,
     landed_repos: [],
     latest_bounce: null,
     open_prs: [],

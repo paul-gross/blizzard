@@ -39,4 +39,13 @@ describe('ChunkListRow', () => {
     expect(title?.getAttribute('title')).toBe('rate limited');
     expect(row.getAttribute('title')).toBe('rate limited');
   });
+
+  it('counts a partly landed chunk among its delivery links', async () => {
+    const row = await render({ ...CARD, landing: { landed: 2, total: 3 }, awaitingExternalMerge: true });
+    expect(row.querySelector('[data-testid="list-row-landing"]')?.textContent?.trim()).toBe('landed 2 of 3');
+  });
+
+  it('draws no count without a partial landing', async () => {
+    expect((await render({ ...CARD, awaitingExternalMerge: true })).querySelector('[data-testid="list-row-landing"]')).toBeNull();
+  });
 });

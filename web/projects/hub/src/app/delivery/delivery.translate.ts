@@ -19,6 +19,8 @@ export function fromChunkSummary(wire: ChunkSummary): DeliveryChunk {
     laneStatus: laneStatus(wire.status),
     terminal: wire.terminal,
     landed: wire.landed,
+    landed_count: wire.landed_count,
+    landing_total: wire.landing_total,
     landed_repos: wire.landed_repos.map((r) => ({ commit_hash: r.commit_hash, repo: r.repo, url: r.url })),
     open_prs: wire.open_prs.map((p) => ({ number: p.number, repo: p.repo, url: p.url })),
     closed_prs: wire.closed_prs.map((p) => ({ number: p.number, repo: p.repo, url: p.url })),

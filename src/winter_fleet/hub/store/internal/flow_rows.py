@@ -64,6 +64,23 @@ def flows_held(conn: Connection, submission_ids: Sequence[str]) -> dict[str, tup
     return {submission_id: tuple(flows) for submission_id, flows in held.items()}
 
 
+def flows_landed(conn: Connection, submission_ids: Sequence[str]) -> dict[str, frozenset[str]]:
+    """The flows each submission has a ``landed`` fact on, by submission id; a submission that landed on none has no
+    entry."""
+    stmts = statements_of(conn)
+    facts = s.flow_facts
+    landed: dict[str, set[str]] = {}
+    for batch in id_batches(list(submission_ids)):
+        rows = conn.execute(
+            stmts.select(facts, facts.c.submission_id, facts.c.flow_id).where(
+                facts.c.submission_id.in_(batch), facts.c.kind == "landed"
+            )
+        ).all()
+        for row in rows:
+            landed.setdefault(row.submission_id, set()).add(row.flow_id)
+    return {submission_id: frozenset(flows) for submission_id, flows in landed.items()}
+
+
 def held_by(conn: Connection, submission_id: str) -> tuple[str, tuple[Flow, ...]]:
     """The submission's chunk and the flows it holds."""
     chunk_id = conn.execute(

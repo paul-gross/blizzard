@@ -1,7 +1,7 @@
 import { workItemEntry, workRefView } from 'fleet/testing';
 import { describe, expect, it } from 'vitest';
 
-import { cardShowsStatus, finishedWord, foldTitles, stepLabel, workLines, workLinesFailure } from './chunk-card.model';
+import { cardShowsStatus, finishedWord, foldTitles, landingCountLabel, partlyLanded, stepLabel, workLines, workLinesFailure } from './chunk-card.model';
 
 const item = (fields: { title?: string; label?: string; body?: string; web_url?: string }) =>
   workItemEntry({ source: 'hub', ref: '1', fetched_at: 't', label: null, title: null, body: null, web_url: null, ...fields });
@@ -116,5 +116,13 @@ describe('finishedWord', () => {
   it('names a stopped chunk Stopped and every other finish Completed', () => {
     expect(finishedWord('stopped')).toBe('Stopped');
     expect(finishedWord('done')).toBe('Completed');
+  });
+});
+
+describe('partlyLanded', () => {
+  it('counts a chunk with some but not all of its repos landed, and nothing for none or all', () => {
+    expect(partlyLanded(2, 3)).toEqual({ landed: 2, total: 3 });
+    expect([partlyLanded(0, 3), partlyLanded(3, 3), partlyLanded(0, 0)]).toEqual([null, null, null]);
+    expect(landingCountLabel({ landed: 2, total: 3 })).toBe('landed 2 of 3');
   });
 });

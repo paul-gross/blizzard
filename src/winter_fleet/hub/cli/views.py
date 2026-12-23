@@ -61,6 +61,13 @@ class Cost:
         return SpendFigure(self.cost_usd, self.estimated_cost_usd, self.partial).rendered()
 
 
+def partly_landed(row: ChunkSummary | ChunkDetail) -> str | None:
+    """``landed <n> of <total>`` while some but not all of the chunk's repos have landed, else ``None``."""
+    if 0 < row.landed_count < row.landing_total:
+        return f"landed {row.landed_count} of {row.landing_total}"
+    return None
+
+
 @dto
 @dataclass(frozen=True)
 class ChunkLine:
@@ -69,6 +76,8 @@ class ChunkLine:
     prefer_node_name: bool = True
     #: True renders the chunk's urgency column after its status.
     show_urgency: bool = False
+    #: True marks a chunk some but not all of whose repos have landed.
+    show_landing: bool = False
 
     @property
     def node(self) -> str:  # ast-grep-ignore: bzh:property-delegates
@@ -79,6 +88,8 @@ class ChunkLine:
         rendered = Cost.of(self.row.cost).rendered
         blocked = self.row.blocked
         marking = f"  [blocked on {blocked.prerequisite_chunk_id}]" if blocked else ""
+        landing = partly_landed(self.row) if self.show_landing else None
+        marking += f"  [{landing}]" if landing else ""
         urgency = f"{urgency_label(self.row.urgency):<12} " if self.show_urgency else ""
         return f"{self.row.chunk_id}  {self.row.status!s:<16} {urgency}@ {self.node}  {rendered:>10}{marking}"
 

@@ -155,6 +155,8 @@ class DeliveryWireFields(TypedDict):
     awaiting_external_merge: bool
     landed_repos: list[LandedRepoView]
     landed: bool
+    landed_count: int
+    landing_total: int
 
 
 class ChunkViewAssembler:
@@ -359,6 +361,8 @@ def delivery_fields(delivery: DeliveryRead) -> DeliveryWireFields:
             LandedRepoView(repo=r.repo, commit_hash=r.commit_hash, url=r.url) for r in delivery.landed_repos
         ],
         "landed": delivery.landed,
+        "landed_count": delivery.landing.landed,
+        "landing_total": delivery.landing.total,
     }
 
 

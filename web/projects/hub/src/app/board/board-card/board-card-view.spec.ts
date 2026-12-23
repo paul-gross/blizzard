@@ -508,3 +508,19 @@ describe('ChunkCard failed work line', () => {
     expect(title?.getAttribute('title')).toBe('rate limited');
   });
 });
+
+describe('ChunkCard partly landed', () => {
+  const DELIVERING: BoardCard = { ...BASE, status: 'delivering', laneStatus: 'delivering', terminal: false, node: 'land', completedAt: null };
+  const awaiting = { flowId: 'fl_c', text: 'awaiting merge on blizzard-mock/master', tone: 'idle' as const };
+
+  it('counts the landed repos and names an awaited merge only on the repo still to land', async () => {
+    const el = await render({ ...DELIVERING, landing: { landed: 2, total: 3 }, flowPlaces: [awaiting] });
+    expect(el.querySelector('[data-testid="card-landing"]')?.textContent?.trim()).toBe('landed 2 of 3');
+    expect([...el.querySelectorAll('[data-testid="card-flow-place"]')].map((place) => place.textContent?.trim())).toEqual(['awaiting merge on blizzard-mock/master']);
+  });
+
+  it('draws no count for a chunk with no partial landing', async () => {
+    const el = await render({ ...DELIVERING, landing: null, flowPlaces: [awaiting] });
+    expect(el.querySelector('[data-testid="card-landing"]')).toBeNull();
+  });
+});

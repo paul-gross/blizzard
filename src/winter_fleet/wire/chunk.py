@@ -264,6 +264,11 @@ class ChunkSummary(WireModel):
     awaiting_external_merge: bool = False
     landed_repos: list[LandedRepoView] = []
     landed: bool = False
+    #: How many of the repos the chunk delivers to have landed, of ``landing_total`` — derived on read, never a status.
+    #: The total is the repos its current declaration delivers to and those that landed, less the repos resolved as
+    #: needing no code. Some but not all landed reads "partly landed"; ``landed`` keeps meaning any landed.
+    landed_count: int = 0
+    landing_total: int = 0
     #: The chunk's place on each flow its open submission holds; empty while it holds none.
     flow_places: list[ChunkFlowPlaceView] = []
     #: The id of the project this belongs to; ``None`` where the hub reports none.
@@ -735,6 +740,11 @@ class ChunkDetail(WireModel):
     # Informational, never a status (#63): true iff any repo has landed, whether or not delivery has
     # reached its terminal transition — "merged but stuck" reads honestly rather than hiding.
     landed: bool = False
+    #: How many of the repos the chunk delivers to have landed, of ``landing_total`` — derived on read, never a status.
+    #: The total is the repos its current declaration delivers to and those that landed, less the repos resolved as
+    #: needing no code. Some but not all landed reads "partly landed"; ``landed`` keeps meaning any landed.
+    landed_count: int = 0
+    landing_total: int = 0
     # The chunk's recorded delivery kick-backs, oldest first — informational, never a status:
     # a bounce is contention, not failure.
     bounces: list[BounceView] = []

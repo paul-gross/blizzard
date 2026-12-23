@@ -58,7 +58,7 @@ class ChunkListing(Listing):
     empty = "no chunks"
 
     def line(self, row: ChunkSummary) -> str:
-        return ChunkLine(row, show_urgency=True).line()
+        return ChunkLine(row, show_urgency=True, show_landing=True).line()
 
 
 @dto
@@ -71,6 +71,9 @@ class ChunkDetailLines:
         graph = body.graph_name or body.graph_id
         urgency = urgency_label(body.urgency)
         yield f"{body.chunk_id}  status={body.status}  urgency={urgency}  graph={graph}"
+        if body.landed_count:
+            repos = ", ".join(r.repo for r in body.landed_repos)
+            yield f"  landed {body.landed_count} of {body.landing_total}" + (f": {repos}" if repos else "")
         for place in body.flow_places:
             yield f"  on {flow_label(place)} ({place.flow_id}): {place_label(place)}"
         yield f"  node: {ChunkLine(body).node}"

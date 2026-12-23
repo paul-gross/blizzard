@@ -150,10 +150,31 @@ describe('a row\'s stage', () => {
     expect(only(inputs([chunk('ch_1', { flow_places: [place('fl_a', 2), place('fl_b', 0, 'landing')] })])).stage).toBe(2);
   });
 
-  it('reads a chunk landed on any repository as landed, still delivering while unlanded overall', () => {
-    const partial = only(inputs([chunk('ch_1', { landed_repos: [domainLandedRepo()], flow_places: [place('fl_b', 1)] })]));
-    expect(partial.stage).toBe(3);
-    expect(deliveryList(inputs([chunk('ch_1', { landed_repos: [domainLandedRepo()] })])).delivering).toHaveLength(1);
+  it('reads a chunk landed on every repository it delivers to as landed', () => {
+    const all = deliveryList(inputs([chunk('ch_1', { landed: true, status: 'done', landed_count: 2, landing_total: 2, landed_repos: [domainLandedRepo()] })]));
+    expect(all.delivered.map((row) => [row.chunk.chunkId, row.stage, row.landing])).toEqual([['ch_1', 3, null]]);
+  });
+
+  it('reads a chunk with a repository still to land by the stage that repository reached, kept with the delivering', () => {
+    const partial = deliveryList(inputs([chunk('ch_1', { landed: true, status: 'delivering', landed_count: 2, landing_total: 3, landed_repos: [domainLandedRepo()], flow_places: [place('fl_b', 1)] })]));
+    expect(partial.delivered).toEqual([]);
+    expect(partial.delivering.map((row) => [row.stage, row.landing])).toEqual([[1, { landed: 2, total: 3 }]]);
+  });
+
+  it('keeps a partly landed chunk listed while its remaining repository holds no place and opened no PR', () => {
+    const row = only(inputs([chunk('ch_1', { landed: true, status: 'delivering', landed_count: 1, landing_total: 2, landed_repos: [domainLandedRepo()] })]));
+    expect([row.stage, row.landing]).toEqual([-1, { landed: 1, total: 2 }]);
+  });
+
+  it('reads a repository resolved as needing no code as no repository left, so the chunk reads landed', () => {
+    // The hub leaves a no-code repository out of its total: one landed of one, though two were declared.
+    const list = deliveryList(inputs([chunk('ch_1', { landed: true, status: 'done', landed_count: 1, landing_total: 1, landed_repos: [domainLandedRepo()] })]));
+    expect(list.delivered.map((row) => row.chunk.chunkId)).toEqual(['ch_1']);
+  });
+
+  it('reads a turn that landed with nothing to merge as landed once nothing is left to land', () => {
+    const list = deliveryList(inputs([chunk('ch_1', { landed: true, landed_count: 0, landing_total: 0 })], { facts: [fact('fl_a', 'ch_1', 'turn-ended', MIN, 'landed')] }));
+    expect(list.delivered.map((row) => [row.chunk.chunkId, row.stage])).toEqual([['ch_1', 3]]);
   });
 
   it('reads a turn the hub judged landed as landed, though it left no landed repository', () => {
@@ -273,6 +294,16 @@ describe('the phone\'s cards', () => {
     expect([bounce, inLine, landed].map(stageTone)).toEqual(['stale', 'spawning', 'done']);
   });
 
+  it('names a partly landed chunk\'s count apart from landed, with its remaining repository\'s place or bounce', () => {
+    const fields = { landed: true, status: 'delivering' as const, landed_count: 2, landing_total: 3, landed_repos: [domainLandedRepo()] };
+    const inLine = only(inputs([chunk('ch_1', { ...fields, flow_places: [place('fl_a', 2)] })]));
+    const awaiting = only(inputs([chunk('ch_1', { ...fields, flow_places: [place('fl_a', 1, 'awaiting-merge')], open_prs: [domainPr()], awaiting_external_merge: true })]));
+    const bounced = only(inputs([chunk('ch_1', { ...fields, open_prs: [domainPr()], latest_bounce: domainBounce({ cause: 'conflict', recorded_at: fixtureInstant(-MIN) }), bounce_count: 1 })]));
+    expect([inLine, awaiting, bounced].map(cardStageLabel)).toEqual(['partly landed 2 of 3 · in line #2', 'partly landed 2 of 3', 'partly landed 2 of 3 · merge conflict']);
+    expect([inLine, awaiting, bounced].map(stageTone)).toEqual(['waiting', 'waiting', 'stale']);
+    expect(stageTone(inLine)).not.toBe(stageTone(only(inputs([chunk('ch_1', { landed: true, status: 'done' })]))));
+  });
+
   it('draws a row with no stage in the idle tone', () => {
     expect(stageTone({ ...only(inputs([chunk('ch_1', { flow_places: [place('fl_a', 2)] })])), stage: -1 })).toBe('idle');
   });
@@ -335,6 +366,11 @@ describe('a row\'s line, links, step and icon', () => {
     expect(open.links).toEqual([{ kind: 'pr', repo: 'blizzard', text: '#7', url: domainPr().url, title: 'paul-gross/blizzard#7' }]);
     const landed = only(inputs([chunk('ch_1', { landed: true, status: 'done', landed_repos: [domainLandedRepo()], closed_prs: [domainPr({ number: 8 })] })]));
     expect(landed.links.map((link) => [link.kind, link.text])).toEqual([['commit', '9f2c4e1'], ['pr', '#8']]);
+  });
+
+  it('links a partly landed row\'s open PR as well as its landed commits', () => {
+    const row = only(inputs([chunk('ch_1', { landed: true, status: 'delivering', landed_count: 1, landing_total: 2, landed_repos: [domainLandedRepo()], open_prs: [domainPr({ number: 7 })] })]));
+    expect(row.links.map((link) => [link.kind, link.text])).toEqual([['pr', '#7'], ['commit', '9f2c4e1']]);
   });
 
   it('writes the step as graph/node · host/runner, the runner only while one holds it', () => {

@@ -10,9 +10,11 @@ The hub board card shows each open pull request by repository, with outbound lin
 button; the list layout shows them as [board.md](./board.md#board-list-and-tracks-layouts) describes. Select a card to
 see the same delivery information in the desktop detail dock; on a narrow screen, open the chunk's routed page and use
 its General tab. A landed repository shows its merged commit, not the earlier working-branch tip. Repositories land
-independently, so a partially landed chunk can show both a landed commit and an open PR. Automatic delivery admits the
-submitted work, its proven base updates and narrowly proven automatic rewrites; a foreign commit pushed onto a
-delivering PR's branch sends the chunk back for repair instead of landing. See
+independently, so a [partly landed](./board.md#partly-landed) chunk can show both a landed commit and an open PR, and
+counts its landings, as in `landed 2 of 3`. `winter hub chunk list` marks such a chunk `[landed 2 of 3]`, and
+`winter hub chunk get` prints the count with the repositories that landed under the chunk's status. Automatic delivery
+admits the submitted work, its proven base updates and narrowly proven automatic rewrites; a foreign commit pushed onto
+a delivering PR's branch sends the chunk back for repair instead of landing. See
 [delivery policy](./delivery-policy.md#automatic-pull-request-landing) for method choice, checks and recovery
 diagnostics.
 

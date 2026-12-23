@@ -3837,6 +3837,11 @@
             "title": "Landed",
             "type": "boolean"
           },
+          "landed_count": {
+            "default": 0,
+            "title": "Landed Count",
+            "type": "integer"
+          },
           "landed_repos": {
             "default": [],
             "items": {
@@ -3844,6 +3849,11 @@
             },
             "title": "Landed Repos",
             "type": "array"
+          },
+          "landing_total": {
+            "default": 0,
+            "title": "Landing Total",
+            "type": "integer"
           },
           "latest_epoch": {
             "anyOf": [
@@ -4090,6 +4100,8 @@
           "usage",
           "pending",
           "landed",
+          "landed_count",
+          "landing_total",
           "bounces",
           "escalation",
           "flow_places",
@@ -5613,6 +5625,11 @@
             "title": "Landed",
             "type": "boolean"
           },
+          "landed_count": {
+            "default": 0,
+            "title": "Landed Count",
+            "type": "integer"
+          },
           "landed_repos": {
             "default": [],
             "items": {
@@ -5620,6 +5637,11 @@
             },
             "title": "Landed Repos",
             "type": "array"
+          },
+          "landing_total": {
+            "default": 0,
+            "title": "Landing Total",
+            "type": "integer"
           },
           "latest_bounce": {
             "anyOf": [
@@ -5763,6 +5785,8 @@
           "awaiting_external_merge",
           "landed_repos",
           "landed",
+          "landed_count",
+          "landing_total",
           "flow_places",
           "project_id",
           "project_slug",

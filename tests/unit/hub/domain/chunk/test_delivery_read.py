@@ -307,3 +307,112 @@ def test_obsolete_no_code_does_not_hide_pr(key: str) -> None:
     assert [p.number for p in view.open_prs] == [1]
     assert view.awaiting_external_merge
     assert not view.landed_repos
+
+
+def commit(repo: str, *, epoch: int = 1) -> StoredArtifact:
+    """A current ``git_commit`` declaration for ``repo``, named by the forge origin it was committed against."""
+    return StoredArtifact(
+        ArtifactKind.GIT_COMMIT,
+        repo.rpartition("/")[2],
+        "feat/x:abc123",
+        repo,
+        f"https://forge.example/{repo}.git",
+        f"art_{epoch}_{repo}",
+        "ch",
+        "nd",
+        "build",
+        epoch,
+    )
+
+
+def _declared(*repos: str, markers: Sequence[StoredArtifact | PrMarker] = ()) -> DeliverySources:
+    sources = delivery_sources(markers)
+    return DeliverySources(
+        markers=sources.markers, pr_markers=sources.pr_markers, commits=[commit(repo) for repo in repos]
+    )
+
+
+def _count(view: DeliveryRead) -> tuple[int, int]:
+    return view.landing.landed, view.landing.total
+
+
+def test_a_chunk_with_no_repo_landed_counts_none_of_its_declared_repos() -> None:
+    view = DeliveryRead.of(ChunkFacts(minted=True), _declared("acme/one", "acme/two", "acme/three"))
+    assert _count(view) == (0, 3)
+    assert not view.landed
+
+
+def test_a_chunk_with_some_repos_landed_counts_them_of_every_declared_repo_and_still_reads_landed() -> None:
+    view = DeliveryRead.of(
+        ChunkFacts(minted=True),
+        _declared(
+            "acme/one",
+            "acme/two",
+            "acme/three",
+            markers=[
+                marker("merged/acme/one", "sha-1"),
+                marker("merged/acme/two", "sha-2"),
+                pr(
+                    "delivery-pr/acme/three", '{"repo":"acme/three","number":3,"url":"https://forge/acme/three/pull/3"}'
+                ),
+            ],
+        ),
+    )
+    assert _count(view) == (2, 3)
+    assert view.landing.remaining == 1
+    assert view.landed, "the wire's landed keeps meaning any repo landed"
+    assert [p.repo for p in view.open_prs] == ["acme/three"]
+
+
+def test_a_chunk_with_every_repo_landed_has_none_remaining() -> None:
+    view = DeliveryRead.of(
+        ChunkFacts(minted=True),
+        _declared("acme/one", "acme/two", markers=[marker("merged/acme/one", "a"), marker("merged/acme/two", "b")]),
+    )
+    assert _count(view) == (2, 2)
+    assert view.landing.remaining == 0
+
+
+def test_a_repo_resolved_as_needing_no_code_leaves_the_total_and_is_no_landing() -> None:
+    declaration = {
+        "repo": "acme/three",
+        "record": "re_three",
+        "base_branch": "main",
+        "branch": "feat/x",
+        "commit": "abc123",
+    }
+    name, data = no_code_marker(declaration)
+    declarations = [
+        {"repo": "acme/one", "record": "re_one", "base_branch": "main", "branch": "feat/x", "commit": "abc123"},
+        {"repo": "acme/two", "record": "re_two", "base_branch": "main", "branch": "feat/x", "commit": "abc123"},
+        declaration,
+    ]
+    landed_both = _declared(
+        "acme/one",
+        "acme/two",
+        "acme/three",
+        markers=[marker("merged/acme/one", "a"), marker("merged/acme/two", "b"), marker(name, data)],
+    )
+    view = DeliveryRead.of(ChunkFacts(minted=True), landed_both, declarations)
+    assert _count(view) == (2, 2)
+    assert view.landing.remaining == 0
+
+    landed_one = _declared(
+        "acme/one", "acme/two", "acme/three", markers=[marker("merged/acme/one", "a"), marker(name, data)]
+    )
+    assert _count(DeliveryRead.of(ChunkFacts(minted=True), landed_one, declarations)) == (1, 2)
+
+
+def test_repos_compare_case_insensitively_and_a_landing_off_the_declaration_still_counts() -> None:
+    view = DeliveryRead.of(
+        ChunkFacts(minted=True),
+        _declared("Acme/one", "acme/two", markers=[marker("merged/acme/one", "a"), marker("merged/acme/old", "c")]),
+    )
+    assert _count(view) == (2, 3)
+
+
+def test_a_landing_recorded_only_as_a_fact_counts() -> None:
+    view = DeliveryRead.of(
+        ChunkFacts(minted=True, landed_repos=frozenset({"acme/one"})), _declared("acme/one", "acme/two")
+    )
+    assert _count(view) == (1, 2)

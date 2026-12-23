@@ -2230,9 +2230,17 @@ export type ChunkDetail = {
      */
     landed: boolean;
     /**
+     * Landed Count
+     */
+    landed_count: number;
+    /**
      * Landed Repos
      */
     landed_repos: Array<LandedRepoView>;
+    /**
+     * Landing Total
+     */
+    landing_total: number;
     /**
      * Latest Epoch
      */
@@ -3247,9 +3255,17 @@ export type ChunkSummary = {
      */
     landed: boolean;
     /**
+     * Landed Count
+     */
+    landed_count: number;
+    /**
      * Landed Repos
      */
     landed_repos: Array<LandedRepoView>;
+    /**
+     * Landing Total
+     */
+    landing_total: number;
     latest_bounce: BounceView | null;
     /**
      * Open Prs

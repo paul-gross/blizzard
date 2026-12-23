@@ -51,6 +51,7 @@ from winter_fleet.hub.store.internal.flow_rows import (
     fact_of,
     flow_of,
     flows_held,
+    flows_landed,
     has_open_turn,
     held_by,
     write_event,
@@ -762,6 +763,7 @@ class FlowStore:
         self, conn: Connection, rows: Sequence[Row[Any]], *, closed: dict[str, str | None]
     ) -> list[Submission]:
         held = flows_held(conn, [r.submission_id for r in rows])
+        landed = flows_landed(conn, [r.submission_id for r in rows])
         return [
             Submission(
                 submission_id=r.submission_id,
@@ -773,6 +775,7 @@ class FlowStore:
                 submitted_at=r.submitted_at,
                 flows=held.get(r.submission_id, ()),
                 closed=closed.get(r.submission_id),
+                landed=landed.get(r.submission_id, frozenset()),
             )
             for r in rows
         ]

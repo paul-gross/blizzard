@@ -362,6 +362,32 @@ def test_the_floor_walk_returns_only_open_submissions_at_or_above_the_floor(worl
     assert all(sub.closed is None and len(sub.flows) == 1 for sub in walked)
 
 
+def test_an_open_submission_reads_the_flows_it_already_landed_on(world: _World, flows: FlowStore) -> None:
+    submitted = world.submit("ch_1", resources=(_MAIN, _OTHER))
+    assert submitted is not None
+    main = next(flow for flow in submitted.flows if flow.resource == _MAIN.resource)
+    with world.engine.begin() as conn:
+        conn.execute(
+            s.flow_facts.insert().values(
+                stamp(
+                    s.flow_facts,
+                    flow_id=main.flow_id,
+                    submission_id=submitted.submission_id,
+                    chunk_id="ch_1",
+                    kind="landed",
+                    revision="sha-1",
+                    at=_AT,
+                )
+            )
+        )
+
+    [read] = flows.open_submissions_of(["ch_1"])
+
+    assert read.landed == frozenset({main.flow_id})
+    assert len(read.flows) == 2
+    assert [sub.landed for sub in flows.open_submissions_from(0)] == [frozenset({main.flow_id})]
+
+
 def test_the_per_visit_lookup_answers_the_newest_generation(world: _World, flows: FlowStore) -> None:
     assert flows.submission_for_visit("ch_1", node_id="nd_deliver", epoch=1) is None
     world.submit("ch_1")

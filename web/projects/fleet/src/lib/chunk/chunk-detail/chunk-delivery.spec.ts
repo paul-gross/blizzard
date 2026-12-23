@@ -36,4 +36,15 @@ describe('ChunkDelivery', () => {
     await fixture.whenStable();
     expect(el.querySelector('[data-testid="delivery-park-wait"]')?.textContent?.trim()).toBe('Awaiting merge');
   });
+
+  it('counts the landed repos of those the chunk delivers to, once any has landed', async () => {
+    const fixture = TestBed.createComponent(ChunkDelivery);
+    fixture.componentRef.setInput('detail', chunkDetail({ landed_count: 2, landing_total: 3 }));
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('[data-testid="delivery-landing-count"]')?.textContent?.trim()).toBe('Landed 2 of 3');
+    fixture.componentRef.setInput('detail', chunkDetail({ landed_count: 0, landing_total: 3 }));
+    await fixture.whenStable();
+    expect(el.querySelector('[data-testid="delivery-landing-count"]')).toBeNull();
+  });
 });

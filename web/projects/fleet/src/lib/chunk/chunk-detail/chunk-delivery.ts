@@ -23,10 +23,16 @@ interface DeliveryRow {
   styleUrl: './chunk-delivery.css',
 })
 export class ChunkDelivery {
-  readonly detail = input.required<Pick<ChunkDetail, 'open_prs' | 'closed_prs' | 'landed_repos' | 'pending' | 'awaiting_external_merge'>>();
+  readonly detail = input.required<Pick<ChunkDetail, 'open_prs' | 'closed_prs' | 'landed_count' | 'landed_repos' | 'landing_total' | 'pending' | 'awaiting_external_merge'>>();
 
   /** Whether the chunk is parked on its change's merge; a pending kind this build does not know is not. */
   protected readonly parkWait = computed(() => this.detail().pending?.kind === 'awaiting-merge');
+
+  /** `Landed 2 of 3` once any repo the hub counts has landed, else `null`. */
+  protected readonly landingCount = computed(() => {
+    const { landed_count: landed, landing_total: total } = this.detail();
+    return landed > 0 && total > 0 ? `Landed ${landed} of ${total}` : null;
+  });
 
   /** One row per repo, in order of first appearance across open PRs, closed PRs, then landed repos. */
   protected readonly rows = computed<readonly DeliveryRow[]>(() => {
