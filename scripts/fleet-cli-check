@@ -15,6 +15,15 @@ case $mode in
   *) usage ;;
 esac
 unset PYTHONOPTIMIZE PYTHONPATH
+# A fleet worker's session names its live runner; no client this script starts may inherit it.
+session=$(python3 -c '
+import json, os
+contract = json.load(open("tests/daemon-env.json"))
+prefixes = tuple(contract["unsetPrefixes"])
+kept = {"WR_TMPDIR", "BLIZZARD_TMPDIR"}
+print(*(n for n in os.environ if n not in kept and (n in contract["unset"] or n.startswith(prefixes))))')
+# shellcheck disable=SC2086 # one word per name
+unset $session
 export CARGO_TARGET_DIR="$PWD/target"
 ./scripts/fleet-cli-setup
 cargo clippy --locked --workspace --all-targets -- -D warnings

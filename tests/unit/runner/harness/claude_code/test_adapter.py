@@ -26,7 +26,7 @@ from tests.support.child_launch import CHILDREN, tool_env, version_probe
 from tests.support.claude_code_adapter import SENTINEL_UNLISTED_VAR as _SENTINEL_UNLISTED_VAR
 from tests.support.claude_code_adapter import adapter as _adapter
 from tests.support.runner_fakes import FakeProbe, make_envelope
-from tests.support.suite_plugin import DAEMON_ENV
+from tests.support.suite_plugin import contract_unsets
 from winter_fleet.foundation.artifacts import ArtifactKind
 from winter_fleet.runner.environments.provider import AcquiredEnvironment
 from winter_fleet.runner.harness.adapter import ResumeHandle, WorkerPreamble
@@ -578,7 +578,7 @@ def test_spawn_env_excludes_the_scratch_directory_when_the_preamble_names_none(s
 def test_the_suites_worker_identity_strip_list_covers_every_var_the_adapter_can_inject(
     spawn_executor: Executor,
 ) -> None:
-    """The conftest strip-list agrees with every ``BLIZZARD_*`` var any adapter injection path
+    """The conftest strip-list agrees with every ``WR_*`` and ``BLIZZARD_*`` var any adapter injection path
     can add, judge's elicitation marker included — add one to a path without adding it here
     and fail, rather than only in a fleet worker where nobody is watching a red suite."""
     adapter = _adapter(spawn_executor, binary="claude")
@@ -591,12 +591,14 @@ def test_the_suites_worker_identity_strip_list_covers_every_var_the_adapter_can_
         tmpdir="/runner/worker-tmp/lease_1",
     )
 
-    spawn_injected = {k for k in adapter.spawn_env(envelope, preamble, "sess-1") if k.startswith("BLIZZARD_")}
-    judge_injected = {
-        k for k in adapter.identity_env(preamble, "ch_1", "sess-1", elicitation=True) if k.startswith("BLIZZARD_")
+    names = {
+        *adapter.spawn_env(envelope, preamble, "sess-1"),
+        *adapter.identity_env(preamble, "ch_1", "sess-1", elicitation=True),
     }
+    injected = {name for name in names if name.startswith(("WR_", "BLIZZARD_"))}
 
-    assert (spawn_injected | judge_injected) - set(DAEMON_ENV["unset"]) == set()
+    assert {"WR_LEASE_ID", "BLIZZARD_LEASE_ID"} <= injected
+    assert {name for name in injected if not contract_unsets(name)} == set()
 
 
 @pytest.mark.parametrize("effort", ["high", None, ""])

@@ -21,6 +21,24 @@ export function readContract(): DaemonEnvContract {
   return JSON.parse(fs.readFileSync(path.join(TESTS_ROOT, 'daemon-env.json'), 'utf8')) as DaemonEnvContract;
 }
 
+function unsets(contract: DaemonEnvContract, name: string): boolean {
+  return contract.unset.includes(name) || contract.unsetPrefixes.some((prefix) => name.startsWith(prefix));
+}
+
+/** The variables this package itself reads its scratch root from, under both spellings; `daemonEnv` still drops them. */
+const HARNESS_READS = ['WR_TMPDIR', 'BLIZZARD_TMPDIR'];
+
+/**
+ * Remove every variable the contract unsets from this process, so no command a test starts, with `daemonEnv` or
+ * without, can act on the live runner of a fleet worker's session the suite runs in.
+ */
+export function dropAmbientSession(): void {
+  const contract = readContract();
+  for (const name of Object.keys(process.env)) {
+    if (unsets(contract, name) && !HARNESS_READS.includes(name)) delete process.env[name];
+  }
+}
+
 /** The names a test cannot hand a daemon: each one the contract sets, under its Winter and its deprecated spelling. */
 export function pinnedNames(contract: DaemonEnvContract = readContract()): string[] {
   return [...new Set([...Object.keys(contract.set), ...Object.values(contract.legacy)])];
@@ -73,8 +91,7 @@ export function daemonEnv(extra: Record<string, string> = {}, configHome?: strin
   const contract = readContract();
   const env: NodeJS.ProcessEnv = {};
   for (const [name, value] of Object.entries(process.env)) {
-    if (contract.unset.includes(name)) continue;
-    if (contract.unsetPrefixes.some((prefix) => name.startsWith(prefix))) continue;
+    if (unsets(contract, name)) continue;
     env[name] = value;
   }
   Object.assign(env, extra);
