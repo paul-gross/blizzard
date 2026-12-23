@@ -120,9 +120,9 @@ describe('query key identity', () => {
     expect(hubFindingClassesKey('r', 's')).toEqual(['hub', 'findings-bucket', 'classes', 'r', 's']);
     expect(hubWorkItemKey('src', 'ref')).toEqual(['hub', 'work-item', 'src', 'ref']);
     expect(hubWorkItemsKey([['a', '1'], ['b', '2']])).toEqual(['hub', 'work-items', 'a', '1', 'b', '2']);
-    expect(hubRoutineTrendKey('r', 's', 'u', 'b', 7)).toEqual(['hub', 'routine-trend', 'r', 's', 'u', 'b', 7]);
-    expect(hubRoutineSweepsKey('r1', 's', 'u')).toEqual(['hub', 'routine-sweeps', 'r1', 's', 'u']);
-    expect(hubRoutineProposalCountsKey('r', 's', 'u')).toEqual(['hub', 'routine-proposal-counts', 'r', 's', 'u']);
+    expect(hubRoutineTrendKey('r', 's', 'b', 7)).toEqual(['hub', 'routine-trend', 'r', 's', 'b', 7]);
+    expect(hubRoutineSweepsKey('r1', 's')).toEqual(['hub', 'routine-sweeps', 'r1', 's']);
+    expect(hubRoutineProposalCountsKey('r', 's')).toEqual(['hub', 'routine-proposal-counts', 'r', 's']);
     expect(hubRoutineBaselinesKey('r1')).toEqual(['hub', 'routines', 'r1', 'baselines']);
     expect(hubRoutineScopesKey('r1')).toEqual(['hub', 'routine', 'r1', 'scopes']);
     expect(hubScopeRoutinesKey('sc')).toEqual(['hub', 'scope', 'sc', 'routines']);

@@ -88,9 +88,14 @@ export class GardeningRoutineDetail {
   private readonly pendingRoutineLifecycle =
     injectPendingMutationVariables<RoutineLifecycleVars>(routineLifecycleMutationKey);
 
-  /** The panel's fixed reporting window (AC 3, AC 4) — read once from `FLEET_CLOCK` at
-   * construction, not re-derived per render; a page reload is what refreshes it. */
-  private readonly window = defaultRoutineWindow(inject(FLEET_CLOCK)());
+  private readonly clock = inject(FLEET_CLOCK);
+
+  /** The panel's reporting window — its start read once from `FLEET_CLOCK` at construction; its end is {@link now},
+   * read at each fetch, so a re-read a live frame triggers counts what landed since the page opened. */
+  private readonly window = defaultRoutineWindow(this.clock());
+
+  /** The window's end: the moment a read is fetched. */
+  private readonly now = (): string => new Date(this.clock()).toISOString();
 
   private readonly routines = computed<readonly Routine[]>(() => this.routinesQuery.data() ?? []);
 
@@ -147,20 +152,20 @@ export class GardeningRoutineDetail {
   private readonly trendQuery = injectHubRoutineTrendQuery(
     () => this.selectedRef(),
     () => this.window.since,
-    () => this.window.until,
+    this.now,
     () => this.window.introducedBoundary,
     () => this.window.periodDays,
   );
   private readonly sweepsQuery = injectHubRoutineSweepsQuery(
     () => this.selectedRoutine()?.id ?? null,
     () => this.window.since,
-    () => this.window.until,
+    this.now,
   );
   private readonly scopesQuery = injectHubRoutineScopesQuery(() => this.selectedRoutine()?.id ?? null);
   private readonly proposalCountsQuery = injectHubRoutineProposalCountsQuery(
     () => this.selectedRef(),
     () => this.window.since,
-    () => this.window.until,
+    this.now,
   );
 
   private readonly strategy = computed<readonly StrategyStepVm[]>(() => strategySteps(this.graphQuery.data()));

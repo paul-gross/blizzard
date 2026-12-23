@@ -18,11 +18,20 @@ import {
   hubGardenProposalKey,
   hubGardenProposalsKey,
   hubRoutineProposalCountsKey,
+  hubRoutineBaselinesKey,
   hubRoutineProposalCountsPrefixKey,
+  hubRoutineScopesKey,
+  hubRoutineScopesPrefixKey,
+  hubRoutineSweepsKey,
+  hubRoutineSweepsPrefixKey,
+  hubRoutineTrendKey,
+  hubRoutineTrendPrefixKey,
   hubRoutinesKey,
   hubRunDeltaKey,
   hubRunsKey,
   hubRunsPrefixKey,
+  hubScopeRoutinesKey,
+  hubScopeRoutinesPrefixKey,
   hubScopesKey,
   lensedKey,
 } from '../query-keys';
@@ -105,6 +114,9 @@ describe('HubLiveUpdates on gardening frames', () => {
       hubFindingPrefixKey,
       hubFindingsPrefixKey,
       hubScopesKey,
+      hubRoutineTrendPrefixKey,
+      hubRoutineSweepsPrefixKey,
+      hubRoutinesKey,
     ]));
   });
 
@@ -115,12 +127,15 @@ describe('HubLiveUpdates on gardening frames', () => {
       lensedKey(hubCadencesKey, null),
       hubCadenceErrandsKey('cad_a'),
       lensedKey(hubGardenProposalsKey, 'prj_a'),
-      hubRoutineProposalCountsKey('sweep', 'a', 'b'),
+      hubRoutineProposalCountsKey('sweep', 'a'),
       lensedKey(hubFindingsBucketKey('sweep', null, null, 'live'), 'prj_a'),
       lensedKey(hubFindingClassesKey(null, null), null),
       hubFindingKey('fnd_a'),
       hubFindingsKey(['fnd_a', 'fnd_b']),
       lensedKey(hubScopesKey, 'prj_a'),
+      lensedKey(hubRoutineTrendKey('sweep', 'a', 'a', 7), 'prj_a'),
+      hubRoutineSweepsKey('rtn_a', 'a'),
+      hubRoutineBaselinesKey('rtn_a'),
     ];
     for (const key of cached) queryClient.setQueryData(key, []);
     TestBed.runInInjectionContext(() => TestBed.inject(HubLiveUpdates).start());
@@ -147,10 +162,25 @@ describe('HubLiveUpdates on gardening frames', () => {
 
       expect(live.log()).toHaveLength(0);
       const keys = invalidate.mock.calls.map((call) => call[0]?.queryKey);
-      expect(keys).toEqual(expect.arrayContaining([hubCadencesKey, hubCadenceErrandsPrefixKey, hubScopesKey, hubRoutinesKey]));
-      expect(keys).toHaveLength(4);
+      expect(keys).toEqual(expect.arrayContaining([
+        hubCadencesKey, hubCadenceErrandsPrefixKey, hubScopesKey, hubRoutinesKey, hubRoutineScopesPrefixKey, hubScopeRoutinesPrefixKey,
+      ]));
+      expect(keys).toHaveLength(6);
     },
   );
+
+  it('reaches a routine\'s and a scope\'s linked sets, lensed or not, on a routine-edited frame', () => {
+    const cached = [hubRoutineScopesKey('rtn_a'), lensedKey(hubScopeRoutinesKey('docs'), 'prj_a')];
+    for (const key of cached) queryClient.setQueryData(key, []);
+    TestBed.runInInjectionContext(() => TestBed.inject(HubLiveUpdates).start());
+
+    const source = FakeEventSource.instances[0];
+    source.open();
+    source.emitNamed('garden-changed', JSON.stringify({ kind: 'routine-edited', subject_id: 'rtn_a', project_id: 'prj_a' }));
+    vi.advanceTimersByTime(INVALIDATION_COALESCE_WINDOW_MS);
+
+    for (const key of cached) expect(queryClient.getQueryState(key)?.isInvalidated).toBe(true);
+  });
 
   it.each(['proposal-filed', 'proposal-passed', 'proposal-accepted', 'proposal-edited'])(
     're-reads the docket, the named proposal and the routine proposal counts on a %s garden-changed frame',

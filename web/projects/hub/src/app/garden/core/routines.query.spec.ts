@@ -150,6 +150,53 @@ class TestTwoProjectsRoutineReadsHost {
   readonly tenantRoutines = injectHubRoutinesQuery(() => 'tenant');
 }
 
+/** The three windowed reads over one clock-backed `until`, as the routine detail pane wires them. */
+@Component({
+  selector: 'app-test-open-window-reads-host',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: '',
+})
+class TestOpenWindowReadsHost {
+  static nowMs = Date.UTC(2026, 0, 15);
+  private readonly since = () => '2026-01-01T00:00:00Z';
+  private readonly now = () => new Date(TestOpenWindowReadsHost.nowMs).toISOString();
+  readonly trend = injectHubRoutineTrendQuery(() => ({ project: 'blizzard', slug: 'nightly' }), this.since, this.now, this.since, () => 7);
+  readonly sweeps = injectHubRoutineSweepsQuery(() => 'rtn_1', this.since, this.now);
+  readonly counts = injectHubRoutineProposalCountsQuery(() => ({ project: 'blizzard', slug: 'nightly' }), this.since, this.now);
+}
+
+describe('the windowed routine reads', () => {
+  let stub: RequestClientStub;
+  afterEach(() => stub?.restore());
+
+  it('read `until` at each fetch, so a re-read after time moves on reaches later work under the same key', async () => {
+    stub = stubHubClient({
+      'GET /api/routines/trend': () => gardenTrendView({}),
+      'GET /api/routines/{routine_id}/sweeps': () => gardenSweepsView({}),
+      'GET /api/routines/proposal-counts': () => gardenProposalCountsView({ routine: 'nightly', rows: [] }),
+    });
+    const queryClient = new QueryClient();
+    TestBed.configureTestingModule({
+      imports: [TestOpenWindowReadsHost],
+      providers: [provideZonelessChangeDetection(), provideTanStackQuery(queryClient)],
+    });
+    const opened = TestOpenWindowReadsHost.nowMs;
+    const fixture = TestBed.createComponent(TestOpenWindowReadsHost);
+    await settle(fixture);
+    const cached = queryClient.getQueryCache().getAll().length;
+
+    TestOpenWindowReadsHost.nowMs = opened + 60 * 60 * 1000;
+    await queryClient.invalidateQueries({ queryKey: ['hub'] });
+    await settle(fixture);
+
+    for (const route of ['/api/routines/trend', '/api/routines/rtn_1/sweeps', '/api/routines/proposal-counts']) {
+      const untils = stub.forRoute(route, 'GET').map((r) => new URLSearchParams(r.search).get('until'));
+      expect(untils).toEqual([new Date(opened).toISOString(), new Date(TestOpenWindowReadsHost.nowMs).toISOString()]);
+    }
+    expect(queryClient.getQueryCache().getAll()).toHaveLength(cached);
+  });
+});
+
 describe('the routine list read', () => {
   let stub: RequestClientStub;
   afterEach(() => stub?.restore());

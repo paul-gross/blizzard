@@ -41,10 +41,14 @@ import {
   hubUrgenciesKey,
   hubHostsKey,
   hubRoutineProposalCountsPrefixKey,
+  hubRoutineScopesPrefixKey,
+  hubRoutineSweepsPrefixKey,
+  hubRoutineTrendPrefixKey,
   hubRoutinesKey,
   hubRunDeltaKey,
   hubRunnersKey,
   hubRunsPrefixKey,
+  hubScopeRoutinesPrefixKey,
   hubScopesKey,
 } from '../query-keys';
 import { HUB_PROJECT_FILTER } from '../project-filter';
@@ -88,8 +92,9 @@ function chunkChangedKeys(data: HubEventData): readonly (readonly unknown[])[] {
 
 /** What a garden run's move stales: a run is a chunk, so its start and end ride `chunk-changed`. They move the run
  * lists and the run's own delta, every cadence's errand states, last runs and counts, and — since a run files its
- * findings and proposals, and a review run mints the scopes it names, as its chunk moves on — every findings read,
- * the scope list, the proposal docket and every routine's proposal counts. The frame does not say
+ * findings, proposals, sweeps and baselines, and a review run mints the scopes it names, as its chunk moves on —
+ * every findings read, the scope list, the proposal docket, and every routine's proposal counts, trend, sweeps and
+ * the routine list its baselines sit under. The frame does not say
  * whether its chunk is a garden run, so every chunk frame stales them; only a mounted gardening read re-fetches. */
 function gardenRunKeys(data: HubEventData): readonly (readonly unknown[])[] {
   return [
@@ -103,13 +108,16 @@ function gardenRunKeys(data: HubEventData): readonly (readonly unknown[])[] {
     hubFindingPrefixKey,
     hubFindingsPrefixKey,
     hubScopesKey,
+    hubRoutineTrendPrefixKey,
+    hubRoutineSweepsPrefixKey,
+    hubRoutinesKey,
   ];
 }
 
 /** What a gardening write stales, by the record its `kind` names. A proposal's stales the docket, that proposal's
  * record and every routine's proposal counts. A cadence, scope or routine's stales all three lists and every cadence's
- * errands: a cadence's attention and errands read its routines and scopes, and a routine shows the cadences keeping
- * it. */
+ * errands, and every routine's and scope's linked set: a cadence's attention and errands read its routines and scopes,
+ * a routine shows the cadences keeping it, and a link moves both sides' sets. */
 function gardenChangedKeys(data: HubEventData): readonly (readonly unknown[])[] {
   if (data.kind?.startsWith('proposal-')) {
     return [
@@ -118,7 +126,14 @@ function gardenChangedKeys(data: HubEventData): readonly (readonly unknown[])[] 
       hubRoutineProposalCountsPrefixKey,
     ];
   }
-  return [hubCadencesKey, hubCadenceErrandsPrefixKey, hubScopesKey, hubRoutinesKey];
+  return [
+    hubCadencesKey,
+    hubCadenceErrandsPrefixKey,
+    hubScopesKey,
+    hubRoutinesKey,
+    hubRoutineScopesPrefixKey,
+    hubScopeRoutinesPrefixKey,
+  ];
 }
 
 /** Whether a chunk-changed frame reports the chunk ended — the hub's own `terminal` flag. */
