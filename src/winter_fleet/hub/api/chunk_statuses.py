@@ -9,6 +9,8 @@ from dataclasses import dataclass
 
 from winter_fleet.hub.api.chunk_views import pause_view, usage_total_view
 from winter_fleet.hub.api.project_label_fields import project_label_fields
+from winter_fleet.hub.api.usernames import usernames
+from winter_fleet.hub.auth.users import IReadUserRepository
 from winter_fleet.hub.domain.chunk.ports.decisions import IReadChunkDecisionsRepository
 from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
 from winter_fleet.hub.domain.chunk.ports.record import IReadChunkRecordRepository
@@ -19,13 +21,15 @@ from winter_fleet.wire.chunk import ChunkDecisionStatusView, ChunkStatusView
 
 @dataclass(frozen=True)
 class ChunkStatusReads:
-    """The tenant reads one batch status read takes: the chunks' facts, routes, decisions, records and projects."""
+    """The reads one batch status read takes: the chunks' facts, routes, decisions, records and projects, and the
+    users who paused them."""
 
     facts: IReadChunkFactsRepository
     route: IReadChunkRouteRepository
     decisions: IReadChunkDecisionsRepository
     record: IReadChunkRecordRepository
     projects: IReadProjectRepository
+    users: IReadUserRepository
 
 
 def chunk_statuses(chunk_ids: list[str], reads: ChunkStatusReads) -> list[ChunkStatusView]:
@@ -46,6 +50,7 @@ def chunk_statuses(chunk_ids: list[str], reads: ChunkStatusReads) -> list[ChunkS
     records = reads.record.get_many(ids)
     project_by_id = {chunk_id: chunk.project_id for chunk_id, chunk in records.items()}
     projects = reads.projects.get_many(sorted({p for p in project_by_id.values() if p is not None}))
+    pausers = usernames(reads.users, (p.set_by for facts in facts_by_id.values() if (p := facts.open_pause())))
 
     views: list[ChunkStatusView] = []
     for chunk_id in ids:
@@ -66,7 +71,7 @@ def chunk_statuses(chunk_ids: list[str], reads: ChunkStatusReads) -> list[ChunkS
                 route_environment_ids=list(route.environment_ids) if route is not None else None,
                 route_workspace_id=route.workspace_id if route is not None else None,
                 environments_wanted=record.environments_wanted if record is not None else None,
-                pause=pause_view(facts.open_pause()),
+                pause=pause_view(facts.open_pause(), pausers),
                 latest_epoch=facts.latest_epoch(),
                 # Oldest first, as `ChunkHistoryView.restarts` — the documented contract on the wire field.
                 restart_epochs=[r.epoch for r in facts.restart_history()],

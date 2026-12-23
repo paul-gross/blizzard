@@ -1,0 +1,35 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/ast-grep/ast-grep/main/schemas/rule.json
+
+id: bzh:actors-by-user-id
+language: Python
+severity: error
+message: >-
+  A human route records who acted by the caller's user id, never their username: pass `identity.user_id`. A username
+  is read only to name the caller on a live update, and by the sign-in log
+  (blizzard-context:/architecture/system-shape/store-facts.md, bzh:actors-by-user-id).
+note: >-
+  Matches a read of `username` off an `identity` (or `self.identity`) anywhere in the human-plane routes but inside a
+  `publish…` call's arguments. The sign-in and session modules keep the username their own log records.
+files:
+  - src/winter_fleet/hub/api/**
+ignores:
+  # The sign-in log and the caller's own account read, which name the person by username.
+  - src/winter_fleet/hub/api/auth_session.py
+  - src/winter_fleet/hub/api/idp.py
+  - src/winter_fleet/hub/api/me.py
+rule:
+  kind: attribute
+  all:
+    - has:
+        field: object
+        regex: (^|\.)identity$
+    - has:
+        field: attribute
+        regex: ^username$
+  not:
+    inside:
+      kind: call
+      stopBy: end
+      has:
+        field: function
+        regex: (^|\.)_?publish(_\w+)?$

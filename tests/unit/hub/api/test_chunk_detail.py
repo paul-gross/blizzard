@@ -69,6 +69,7 @@ def _inputs() -> ChunkDetailInputs:
         submissions=(),
         flow_places=(),
         flow_record=(),
+        people={},
     )
 
 

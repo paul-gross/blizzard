@@ -32,6 +32,8 @@ from winter_fleet.hub.api.graph_names import GraphNames, ResolvedGraphNames
 from winter_fleet.hub.api.project_label_fields import project_label_fields
 from winter_fleet.hub.api.questions import question_view
 from winter_fleet.hub.api.urgency_refs import urgency_ref
+from winter_fleet.hub.api.usernames import Usernames, username_of, usernames
+from winter_fleet.hub.auth.users import IReadUserRepository
 from winter_fleet.hub.domain.artifact.model import GitCommitArtifact, StoredArtifact
 from winter_fleet.hub.domain.chunk.delivery_read import DeliveryRead, DeliverySources
 from winter_fleet.hub.domain.chunk.dependencies import (
@@ -135,6 +137,8 @@ class ChunkDetailInputs:
     submissions: Sequence[SubmissionRecord]
     flow_places: Sequence[ChunkFlowPlaceView]
     flow_record: Sequence[FlowFact]
+    #: The current username of each person the detail names — pauser, restarters, requeuers, resolvers, answerers.
+    people: Usernames
 
 
 @dto
@@ -203,6 +207,7 @@ class ChunkDetailLoader:
         flow_views: IReadFlowViews,
         lines: FlowLineReads,
         node_defaults: LiveNodeDefaults,
+        users: IReadUserRepository,
     ) -> None:
         self._units = units
         self._records = records
@@ -226,6 +231,7 @@ class ChunkDetailLoader:
         self._flow_views = flow_views
         self._lines = lines
         self._node_defaults = node_defaults
+        self._users = users
 
     def load(self, chunk_id: str) -> ChunkDetailInputs | None:
         """The chunk's inputs, or ``None`` when no live chunk has ``chunk_id``."""
@@ -261,6 +267,7 @@ class ChunkDetailLoader:
             submissions=read.submissions,
             flow_places=read.flow_places,
             flow_record=read.flow_record,
+            people=usernames(self._users, _people_of(read)),
         )
 
     def _read(self, chunk_id: str, transaction: ReadTransaction) -> _DetailRead | None:
@@ -356,6 +363,20 @@ class ChunkDetailLoader:
         )
 
 
+def _people_of(read: _DetailRead) -> list[str | None]:
+    """Every actor the detail renders: the open pause's, each restart's and requeue's, the gate's and each
+    resolution's resolver, and each answerer."""
+    pause = read.facts.open_pause()
+    return [
+        pause.set_by if pause is not None else None,
+        *(r.restarted_by for r in read.facts.restart_history()),
+        *(r.requeued_by for r in read.facts.requeues),
+        read.decision.resolved_by if read.decision is not None else None,
+        *(r.resolved_by for r in read.resolutions),
+        *(q.answered_by for q in read.questions),
+    ]
+
+
 def _neighbor_of(chunk_id: str, edge: DependencyEdge) -> str:
     return edge.prerequisite_chunk_id if edge.dependent_chunk_id == chunk_id else edge.dependent_chunk_id
 
@@ -425,7 +446,8 @@ def render_chunk_detail(inputs: ChunkDetailInputs) -> ChunkDetail:
     names = ResolvedGraphNames(inputs.graph_summaries, inputs.node_names)
     node_id, node_name = current_node(chunk, facts, names)
     graph_created_at = names.created_at(chunk.graph_id)
-    history = ChunkHistoryView(facts, names)
+    people = inputs.people
+    history = ChunkHistoryView(facts, names, people)
     status = facts.status()
     runner_names = inputs.runner_names
     project = project_label_fields(chunk.project_id, inputs.project)
@@ -457,14 +479,14 @@ def render_chunk_detail(inputs: ChunkDetailInputs) -> ChunkDetail:
         urgency=urgency_ref(chunk.urgency_id, inputs.urgencies),
         route=_route_view(inputs.route, runner_names),
         escalation=_escalation_view(facts),
-        pause=pause_view(facts.open_pause()),
+        pause=pause_view(facts.open_pause(), people),
         blocked=inputs.blocked,
         neighborhood=inputs.neighborhood,
-        decision=to_decision_view(decision, runner_names, project) if decision is not None else None,
+        decision=to_decision_view(decision, runner_names, people, project) if decision is not None else None,
         history=history.transitions(),
         migrations=history.migrations(),
         restarts=history.restarts(),
-        resolutions=[_resolution_view(resolution) for resolution in inputs.resolutions],
+        resolutions=[_resolution_view(resolution, people) for resolution in inputs.resolutions],
         requeues=history.requeues(),
         runner_requeues=[
             RunnerRequeueView(
@@ -476,7 +498,9 @@ def render_chunk_detail(inputs: ChunkDetailInputs) -> ChunkDetail:
         ],
         artifacts=_artifact_views(inputs),
         questions=[
-            question_view(question, runner_names, project, superseded_by_restart=facts.restarted_past(question.epoch))
+            question_view(
+                question, runner_names, people, project, superseded_by_restart=facts.restarted_past(question.epoch)
+            )
             for question in inputs.questions
         ],
         **delivery_fields(inputs.delivery),
@@ -503,14 +527,14 @@ def _route_view(route: Route | None, runner_names: Mapping[str, str]) -> RouteVi
     )
 
 
-def _resolution_view(resolution: GateResolution) -> ResolutionView:
+def _resolution_view(resolution: GateResolution, people: Usernames) -> ResolutionView:
     return ResolutionView(
         decision_id=resolution.decision_id,
         node_id=resolution.node_id,
         node_name=resolution.node_name,
         epoch=resolution.epoch,
         choice=resolution.choice,
-        resolved_by=resolution.resolved_by,
+        resolved_by=username_of(people, resolution.resolved_by),
         resolved_at=iso_utc(resolution.resolved_at),
         overrode_red_checks=resolution.overrode_red_checks,
         note=resolution.note,

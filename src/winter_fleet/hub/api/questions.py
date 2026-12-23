@@ -24,7 +24,9 @@ from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
 from winter_fleet.hub.api.project_label_fields import ProjectLabelFields
 from winter_fleet.hub.api.project_labels import ProjectLabels
 from winter_fleet.hub.api.project_params import QueryProject
+from winter_fleet.hub.api.usernames import Usernames, username_of, username_or_none, usernames
 from winter_fleet.hub.auth.models import ResolvedIdentity
+from winter_fleet.hub.auth.users import IReadUserRepository
 from winter_fleet.hub.domain.chunk.model import NodeQuestion, QuestionClosed, QuestionState
 from winter_fleet.hub.domain.chunk.ports.questions import IReadChunkQuestionsRepository
 from winter_fleet.hub.domain.chunk.ports.record import IReadChunkRecordRepository
@@ -40,12 +42,17 @@ router = APIRouter(
 
 
 def question_view(
-    row: NodeQuestion, runner_names: Mapping[str, str], project: ProjectLabelFields, *, superseded_by_restart: bool
+    row: NodeQuestion,
+    runner_names: Mapping[str, str],
+    names: Usernames,
+    project: ProjectLabelFields,
+    *,
+    superseded_by_restart: bool,
 ) -> QuestionView:
     """Render a stored question row as its wire view — derived answer + delivery state, the
-    asking runner's registered name out of ``runner_names``, the caller's one batched read, and
-    the chunk's project labels. A restart is a chunk fact the row does not carry, so the caller
-    says whether one answered this question for the system."""
+    asking runner's registered name out of ``runner_names`` and the answerer's current username out of ``names``,
+    the caller's batched reads, and the chunk's project labels. A restart is a chunk fact the row does not carry, so
+    the caller says whether one answered this question for the system."""
     return QuestionView(
         question_id=row.question_id,
         chunk_id=row.chunk_id,
@@ -60,7 +67,7 @@ def question_view(
         asked_at=iso_utc(row.asked_at),
         answered=row.answered,
         answer=row.answer,
-        answered_by=row.answered_by,
+        answered_by=username_or_none(names, row.answered_by),
         answered_at=iso_utc(row.answered_at) if row.answered_at is not None else None,
         delivered=row.delivered,
         delivered_at=iso_utc(row.delivered_at) if row.delivered_at is not None else None,
@@ -121,19 +128,22 @@ def answer_question(
     question_reads: FromDishka[IReadChunkQuestionsRepository],
     frames: FromDishka[ChunkFrameLoader],
     events: FromDishka[EventBroker],
+    users: FromDishka[IReadUserRepository],
     identity: Annotated[ResolvedIdentity, Depends(require(Permission.QUESTION_ANSWER))],
 ) -> object:
     """Answer a question first-write-wins; 409 carries the winning answer.
 
-    ``answered_by`` is the authenticated session's username."""
+    The answer records the caller's user id; ``answered_by`` answers with whoever answered first, by their current
+    username."""
     pre_answer = question_reads.get_question(question_id)
     if pre_answer is None:
         raise ProblemHTTPException(partial(problems.question_not_found_problem, question_id))
     change = chunk_events.ChunkChanged.before(frames, pre_answer.chunk_id)
     try:
-        outcome = questions.answer(pre_answer, answer=request.answer, answered_by=identity.username)
+        outcome = questions.answer(pre_answer, answer=request.answer, answered_by=identity.user_id)
     except QuestionClosed as exc:
         raise ProblemHTTPException(partial(problems_chunks.question_closed_problem, str(exc))) from exc
+    answerer = username_of(usernames(users, [outcome.answered_by]), outcome.answered_by)
     if not outcome.won:
         # A racing second answer — the loser is told who already answered (the same
         # first-write-wins pattern as a gate decision).
@@ -142,7 +152,7 @@ def answer_question(
                 problems.question_already_answered_problem,
                 outcome.question_id,
                 outcome.answer,
-                outcome.answered_by,
+                answerer,
                 iso_utc(outcome.answered_at),
             )
         )
@@ -150,7 +160,7 @@ def answer_question(
         won=outcome.won,
         question_id=outcome.question_id,
         answer=outcome.answer,
-        answered_by=outcome.answered_by,
+        answered_by=answerer,
         answered_at=iso_utc(outcome.answered_at),
     )
     # The winning answer row alone flips the chunk out of waiting_on_human; the question's
@@ -176,6 +186,7 @@ def list_open_questions(
     question_reads: FromDishka[IReadChunkQuestionsRepository],
     runners: FromDishka[IReadRunnerRegistry],
     projects: FromDishka[IReadProjectRepository],
+    users: FromDishka[IReadUserRepository],
 ) -> list[QuestionView]:
     """Every open (unanswered) question across the fleet — the ``hub status`` surface — or only
     ``?project=``'s. Return the whole pending attention set so operators see every
@@ -183,7 +194,9 @@ def list_open_questions(
     rows = question_reads.list_open_questions(project=project)
     runner_names = runners.names_for(row.runner_id for row in rows)
     labels = ProjectLabels.read(projects, (row.project_id for row in rows))
+    names = usernames(users, (row.answered_by for row in rows))
     # A restart answers every open question in its one write, so an unanswered row is never superseded.
     return [
-        question_view(row, runner_names, labels.fields(row.project_id), superseded_by_restart=False) for row in rows
+        question_view(row, runner_names, names, labels.fields(row.project_id), superseded_by_restart=False)
+        for row in rows
     ]

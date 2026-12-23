@@ -1008,7 +1008,8 @@ export const listDecisionsApiDecisionsGet = <ThrowOnError extends boolean = fals
  *
  * Resolve an open decision, first-write-wins CAS.
  *
- * ``resolved_by`` is the authenticated session's username.
+ * The resolution records the caller's user id; ``resolved_by`` answers with whoever resolved it first, by their
+ * current username.
  */
 export const resolveDecisionApiDecisionsDecisionIdResolutionsPost = <ThrowOnError extends boolean = false>(options: Options<ResolveDecisionApiDecisionsDecisionIdResolutionsPostData, ThrowOnError>): RequestResult<ResolveDecisionApiDecisionsDecisionIdResolutionsPostResponses, ResolveDecisionApiDecisionsDecisionIdResolutionsPostErrors, ThrowOnError> => (options.client ?? client).post<ResolveDecisionApiDecisionsDecisionIdResolutionsPostResponses, ResolveDecisionApiDecisionsDecisionIdResolutionsPostErrors, ThrowOnError>({
     url: '/api/decisions/{decision_id}/resolutions',
@@ -2689,7 +2690,8 @@ export const askQuestionApiQuestionsPost = <ThrowOnError extends boolean = false
  *
  * Answer a question first-write-wins; 409 carries the winning answer.
  *
- * ``answered_by`` is the authenticated session's username.
+ * The answer records the caller's user id; ``answered_by`` answers with whoever answered first, by their current
+ * username.
  */
 export const answerQuestionApiQuestionsQuestionIdAnswersPost = <ThrowOnError extends boolean = false>(options: Options<AnswerQuestionApiQuestionsQuestionIdAnswersPostData, ThrowOnError>): RequestResult<AnswerQuestionApiQuestionsQuestionIdAnswersPostResponses, AnswerQuestionApiQuestionsQuestionIdAnswersPostErrors, ThrowOnError> => (options.client ?? client).post<AnswerQuestionApiQuestionsQuestionIdAnswersPostResponses, AnswerQuestionApiQuestionsQuestionIdAnswersPostErrors, ThrowOnError>({
     url: '/api/questions/{question_id}/answers',

@@ -1,0 +1,67 @@
+id: bzh:actors-by-user-id
+snapshots:
+  ? |
+    def answer(questions, question, identity):
+        by = identity.username
+        return questions.answer(question, answered_by=by)
+  : labels:
+    - source: identity.username
+      style: primary
+      start: 52
+      end: 69
+    - source: identity
+      style: secondary
+      start: 52
+      end: 60
+    - source: username
+      style: secondary
+      start: 61
+      end: 69
+  ? |
+    def pause_chunk(chunk_id, identity):
+        return paused(chunk_id, identity.username)
+  : labels:
+    - source: identity.username
+      style: primary
+      start: 65
+      end: 82
+    - source: identity
+      style: secondary
+      start: 65
+      end: 73
+    - source: username
+      style: secondary
+      start: 74
+      end: 82
+  ? |
+    def set(self):
+        return self.fleet.set_paused(self.registration, paused=True, by=self.identity.username)
+  : labels:
+    - source: self.identity.username
+      style: primary
+      start: 83
+      end: 105
+    - source: self.identity
+      style: secondary
+      start: 83
+      end: 96
+    - source: username
+      style: secondary
+      start: 97
+      end: 105
+  ? |
+    def stop_chunk(chunk, stops, identity):
+        return stops.stop(chunk, by=identity.username)
+  : labels:
+    - source: identity.username
+      style: primary
+      start: 72
+      end: 89
+    - source: identity
+      style: secondary
+      start: 72
+      end: 80
+    - source: username
+      style: secondary
+      start: 81
+      end: 89

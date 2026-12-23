@@ -1,0 +1,40 @@
+id: bzh:actors-by-user-id
+valid:
+  # A route records the caller's user id.
+  - |
+    def stop_chunk(chunk, stops, identity):
+        return stops.stop(chunk, by=identity.user_id)
+  # A live update names the caller by username.
+  - |
+    def add_host(events, added, identity):
+        events.publish_host_changed(added.host_id, kind="added", host_name=added.name, by=identity.username)
+  # A brake's frame names its writer by username.
+  - |
+    def set(self):
+        self.events.publish_runner_changed(self.runner_id, by=self.identity.username)
+  # A route's own publishing helper.
+  - |
+    def retire(events, frames, registration, outcome, identity):
+        publish_retirement(events, frames, registration, outcome, by=identity.username)
+  # A username read off something that is not the caller.
+  - |
+    def view(user):
+        return HubAdminView(user_id=user.user_id, username=user.username)
+invalid:
+  # A username passed as the actor of a write.
+  - |
+    def stop_chunk(chunk, stops, identity):
+        return stops.stop(chunk, by=identity.username)
+  # Passed positionally.
+  - |
+    def pause_chunk(chunk_id, identity):
+        return paused(chunk_id, identity.username)
+  # Laundered through a local first.
+  - |
+    def answer(questions, question, identity):
+        by = identity.username
+        return questions.answer(question, answered_by=by)
+  # A brake recording its writer by username.
+  - |
+    def set(self):
+        return self.fleet.set_paused(self.registration, paused=True, by=self.identity.username)

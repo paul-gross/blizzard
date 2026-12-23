@@ -162,7 +162,7 @@ _MODELS = {
     ("GET", "/api/fleet/runners/{runner_id}/decisions"): {
         (
             "winter_fleet.hub.api.fleet.list_runner_decisions",
-            "OpenDecisionsResponse(decisions=[to_decision_view(d, runner_names, labels.fields(d.project_id)) for d in rows])",
+            "OpenDecisionsResponse(decisions=[to_decision_view(d, runner_names, names, labels.fields(d.project_id)) for d in rows])",
         )
     },
     ("POST", "/api/fleet/chunks/{chunk_id}/hub-advance"): {

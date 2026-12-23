@@ -28,7 +28,9 @@ from winter_fleet.hub.api.auth import reject_runner_principal
 from winter_fleet.hub.api.auth_session import require, tenant_bound
 from winter_fleet.hub.api.chunk_frames import ChunkFrameLoader
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
+from winter_fleet.hub.api.usernames import Usernames, username_or_none, usernames
 from winter_fleet.hub.auth.models import ResolvedIdentity
+from winter_fleet.hub.auth.users import IReadUserRepository
 from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
 from winter_fleet.hub.domain.chunk.ports.route import IReadChunkRouteRepository
 from winter_fleet.hub.domain.execution.fleet import (
@@ -113,6 +115,7 @@ Clock = FromDishka[IClock]
 Enrollment = FromDishka[RunnerEnrollmentService]
 HostEnrollment = FromDishka[HostEnrollmentService]
 UsageStale = FromDishka[LiveUsageStaleAfter]
+Users = FromDishka[IReadUserRepository]
 
 
 @dataclass(frozen=True)
@@ -127,6 +130,7 @@ class RunnerReads:
     hosts: IReadHostRegistry
     executors: IReadNodeExecutors
     usage_stale: LiveUsageStaleAfter
+    users: IReadUserRepository
 
     def registration(self, runner_id: str) -> RunnerRegistration:
         """The runner's loaded registration, 404 on an unknown one."""
@@ -144,6 +148,7 @@ class RunnerReads:
             projects=served_projects(self.projects, registration.served),
             hosts=hosts_of(self.hosts, [registration]),
             executors=executors_for(self.executors, [registration]),
+            people=usernames(self.users, people_of([registration])),
         )
 
     def reread(self, runner_id: str) -> RunnerRegistryView:
@@ -160,7 +165,8 @@ class RunnerBrake:
     fleet: FleetService
     events: EventBroker
     runner_id: str
-    by: str
+    #: The person writing: the fact records their user id, the frame their username.
+    identity: ResolvedIdentity
 
     paused: ClassVar[bool]
     kind: ClassVar[RunnerChangeKind]
@@ -168,12 +174,12 @@ class RunnerBrake:
     def set(self) -> RunnerRegistryView:
         """Write the fact, publish the frame, and read the runner back; 404 on an unknown one."""
         registration = self.reads.registration(self.runner_id)
-        fact_id = self.fleet.set_paused(registration, paused=self.paused, by=self.by)
+        fact_id = self.fleet.set_paused(registration, paused=self.paused, by=self.identity.user_id)
         self.events.publish_runner_changed(
             self.runner_id,
             kind=self.kind,
             runner_name=registration.name,
-            by=self.by,
+            by=self.identity.username,
             key=f"runner_pause_facts:{fact_id}",
         )
         # Re-resolved after the write (not the pre-write `registration`) so the response
@@ -198,10 +204,11 @@ def runner_view(
     stale_after: timedelta,
     projects: Mapping[ProjectId, Project],
     hosts: Mapping[str, Host],
+    people: Usernames,
 ) -> RunnerView:
     """The runner's own view of its registration — the fleet read, which only a runner that
     has registered reaches. ``hosts`` holds the host it stands under (:func:`hosts_of`), which its bindings are
-    flagged against."""
+    flagged against; ``people`` names whoever paused or retired it by current username (:func:`people_of`)."""
     r = liveness.registration
     flags = flags_of(r, hosts)
     # A never-connected runner has no workspace, registration, or contact to render; the fleet
@@ -216,7 +223,7 @@ def runner_view(
         online=liveness.online,
         hub_paused=r.hub_paused,
         locally_paused=r.locally_paused,
-        locally_paused_by=r.locally_paused_by,
+        locally_paused_by=username_or_none(people, r.locally_paused_by),
         locally_paused_reason=r.locally_paused_reason,
         env_capacity=r.env_capacity,
         agents=r.agents,
@@ -224,7 +231,7 @@ def runner_view(
         capabilities=_capability_views(r),
         retired=r.retired,
         retired_at=_iso_or_none(r.retired_at),
-        retired_by=r.retired_by,
+        retired_by=username_or_none(people, r.retired_by),
         gates=list(r.gates),
         projects=served_views(r.served, projects),
         bindings=binding_views(r.bindings, flags),
@@ -232,6 +239,11 @@ def runner_view(
         subscription_unrostered=flags.subscription_unrostered,
         declining=declining_views(r),
     )
+
+
+def people_of(registrations: Iterable[RunnerRegistration]) -> list[str | None]:
+    """Every actor a runner's view names: who added it, braked it locally, and retired it."""
+    return [actor for r in registrations for actor in (r.added_by, r.locally_paused_by, r.retired_by)]
 
 
 def executors_for(
@@ -259,12 +271,14 @@ def registry_view(
     projects: Mapping[ProjectId, Project],
     hosts: Mapping[str, Host],
     executors: Mapping[str, Collection[NodeExecution]],
+    people: Usernames,
 ) -> RunnerRegistryView:
     """One runner as the operator registry shows it — a never-connected runner included, with
     no workspace, registration, contact or capabilities until it first registers. ``projects``
     holds the projects its served declaration resolved to (:func:`served_projects`), and ``hosts`` the hosts the
     runners stand under (:func:`hosts_of`), which their bindings are flagged against. ``executors`` is where each node
-    name runs across the tenant's graphs, which the runner's gates are flagged against."""
+    name runs across the tenant's graphs, which the runner's gates are flagged against. ``people`` names whoever added,
+    paused or retired it by current username (:func:`people_of`)."""
     r = liveness.registration
     flags = flags_of(r, hosts)
     return RunnerRegistryView(
@@ -273,13 +287,13 @@ def registry_view(
         connection=liveness.connection(),
         online=liveness.online,
         added_at=iso_utc(r.added_at),
-        added_by=r.added_by,
+        added_by=username_or_none(people, r.added_by),
         workspace_id=r.workspace_id,
         registered_at=_iso_or_none(r.registered_at),
         last_seen_at=_iso_or_none(r.last_seen_at),
         hub_paused=r.hub_paused,
         locally_paused=r.locally_paused,
-        locally_paused_by=r.locally_paused_by,
+        locally_paused_by=username_or_none(people, r.locally_paused_by),
         locally_paused_reason=r.locally_paused_reason,
         env_capacity=r.env_capacity,
         agents=r.agents,
@@ -288,7 +302,7 @@ def registry_view(
         capabilities=_capability_views(r),
         retired=r.retired,
         retired_at=_iso_or_none(r.retired_at),
-        retired_by=r.retired_by,
+        retired_by=username_or_none(people, r.retired_by),
         gates=list(r.gates),
         unenforceable_gates=unenforceable_views(r.gates, executors),
         projects=served_views(r.served, projects, claimable_projects(r, host_of(r, hosts))),
@@ -468,12 +482,12 @@ def add_runner(
     project of the tenant is refused 422, and nothing is added."""
     try:
         if request.host_id is None:
-            added = enrollment.add(request.name, by=identity.username, projects=request.projects)
+            added = enrollment.add(request.name, by=identity.user_id, projects=request.projects)
         else:
             host = hosts.get_host(request.host_id)
             if host is None:
                 raise ProblemHTTPException(partial(problems_runners.host_not_found_problem, request.host_id))
-            added = host_enrollment.add_runner(host, request.name, by=identity.username, projects=request.projects)
+            added = host_enrollment.add_runner(host, request.name, by=identity.user_id, projects=request.projects)
     except UnknownServedProject as exc:
         raise ProblemHTTPException(partial(problems.unknown_served_project_problem, exc)) from exc
     except HostRetired as exc:
@@ -517,6 +531,7 @@ def list_runners(
     hosts: Hosts,
     executors: Executors,
     usage_stale: UsageStale,
+    users: Users,
     include_retired: Annotated[bool, Query()] = False,
 ) -> RunnerRegistryListResponse:
     """The fleet registry — every added runner, oldest first, with its connection condition and
@@ -528,9 +543,18 @@ def list_runners(
     served = served_projects(projects, (e for item in listed for e in item.registration.served))
     standing = hosts_of(hosts, [item.registration for item in listed])
     running = executors_for(executors, [item.registration for item in listed])
+    people = usernames(users, people_of(item.registration for item in listed))
     return RunnerRegistryListResponse(
         runners=[
-            registry_view(item, now=now, stale_after=stale_after, projects=served, hosts=standing, executors=running)
+            registry_view(
+                item,
+                now=now,
+                stale_after=stale_after,
+                projects=served,
+                hosts=standing,
+                executors=running,
+                people=people,
+            )
             for item in listed
         ]
     )
@@ -589,7 +613,7 @@ def pause_runner(
     identity: Annotated[ResolvedIdentity, Depends(require(Permission.RUNNER_PAUSE))],
 ) -> RunnerRegistryView:
     """Set a runner's pause brake — no new claims; in-flight chunks run on."""
-    return Paused(reads, fleet, events, runner_id, identity.username).set()
+    return Paused(reads, fleet, events, runner_id, identity).set()
 
 
 @router.post(
@@ -606,7 +630,7 @@ def resume_runner(
     identity: Annotated[ResolvedIdentity, Depends(require(Permission.RUNNER_PAUSE))],
 ) -> RunnerRegistryView:
     """Clear a runner's pause brake — it resumes claiming on its next pull."""
-    return Resumed(reads, fleet, events, runner_id, identity.username).set()
+    return Resumed(reads, fleet, events, runner_id, identity).set()
 
 
 @router.post(
@@ -634,7 +658,7 @@ def retire_runner(
     held = routes.live_routes_of_runner(runner_id)
     changes = chunk_events.ChunkChanged.before_many(frames, [r.chunk_id for r in held])
     try:
-        outcome = fleet.retire(registration, by=identity.username, force=request.force)
+        outcome = fleet.retire(registration, by=identity.user_id, force=request.force)
     except RetireInterrupted as exc:
         publish_retirement(events, frames, registration, exc.committed, by=identity.username, changes=changes)
         raise ProblemHTTPException(partial(problems.runner_retire_interrupted_problem, exc)) from exc
@@ -709,7 +733,7 @@ def reinstate_runner(
     held = routes.live_routes_of_runner(runner_id)
     changes = chunk_events.ChunkChanged.before_many(frames, [r.chunk_id for r in held])
     try:
-        outcome = fleet.reinstate(registration, by=identity.username)
+        outcome = fleet.reinstate(registration, by=identity.user_id)
     except ReinstateInterrupted as exc:
         _publish_releases(events, frames, exc.released, changes)
         raise ProblemHTTPException(partial(problems_runners.runner_reinstate_interrupted_problem, exc)) from exc
@@ -751,7 +775,7 @@ def revoke_runner_token(
     or reinstated while the revocation was decided."""
     registration = reads.registration(runner_id)
     try:
-        revocation_id = fleet.revoke_token(registration, by=identity.username)
+        revocation_id = fleet.revoke_token(registration, by=identity.user_id)
     except RunnerNotEnrolled as exc:
         raise ProblemHTTPException(partial(problems_runners.runner_not_enrolled_problem, exc)) from exc
     except RunnerLifecycleConflict as exc:

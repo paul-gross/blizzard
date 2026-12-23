@@ -433,7 +433,7 @@ def retire_cadence(
     nothing. 404 on an unknown id, 409 on a stale `If-Match`."""
     cadence = _cadence_or_404(cadence_id, cadences)
     try:
-        retired = lifecycle.retire(cadence, change_context(identity, door), by=identity.username, if_match=if_match)
+        retired = lifecycle.retire(cadence, change_context(identity, door), by=identity.user_id, if_match=if_match)
     except ConfigRevisionConflict as exc:
         raise _revision_conflict(exc) from exc
     publish_written(events, cadence_id, cadence, retired, kind="cadence-retired", by=identity.username)
@@ -462,7 +462,7 @@ def enable_cadence(
         enabled = lifecycle.enable(
             cadence,
             change_context(identity, door),
-            by=identity.username,
+            by=identity.user_id,
             may_admit=may_admit(identity.permissions),
             if_match=if_match,
         )
