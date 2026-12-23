@@ -26,7 +26,7 @@
     />
   </div>
 
-  <div class="scroll" (scroll)="onListScroll()">
+  <div class="scroll" (scroll)="placeFlyouts()">
     @for (entry of entries; track entry.key) {
       <ng-container *ngTemplateOutlet="entryTpl; context: { $implicit: entry }" />
     }

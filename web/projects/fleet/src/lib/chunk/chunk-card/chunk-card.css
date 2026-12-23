@@ -212,10 +212,12 @@
   letter-spacing: normal;
 }
 /* The node beside the status clips first; past that the status word shortens too, its whole word in its hover
-   text, so neither it nor any status pushes the id out of a narrow card. */
+   text, so neither it nor any status pushes the id out of a narrow card. It takes at most half the row, so a clipped
+   node keeps width enough to hover for its own. */
 .step-row .st {
   flex: 0 1 auto;
   min-width: 0;
+  max-width: 50%;
 }
 /* The chunk's one derived cost figure, rendered by `formatCost`; no separate badge on a
    card this small. */

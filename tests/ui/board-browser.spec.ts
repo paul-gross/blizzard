@@ -160,7 +160,7 @@ test('test_board_browser_live_group_reorder_answer_and_pause', async ({ api, iss
   await expect(colCards('needs')).toHaveCount(1);
   const attentionCardB = col('needs').locator(`[data-testid="chunk-card"][data-chunk="${chunkB}"]`);
   await expect(attentionCardB).toHaveAttribute('data-status', 'waiting_on_human');
-  await expect(attentionCardB.getByTestId('chunk-status')).toHaveText('waiting_on_human');
+  await expect(attentionCardB.getByTestId('chunk-status')).toHaveText('waiting on human');
   await expect(readyCard(chunkA)).toHaveCount(1);
 
   // With nothing selected the dock is closed; selecting B opens it on B's question, answered from the dock.
