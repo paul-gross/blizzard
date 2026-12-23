@@ -211,13 +211,16 @@
   text-transform: none;
   letter-spacing: normal;
 }
-/* The node beside the status clips first; past that the status word shortens too, its whole word in its hover
-   text, so neither it nor any status pushes the id out of a narrow card. It takes at most half the row, so a clipped
-   node keeps width enough to hover for its own. */
+/* The node beside the status clips first, down to the sliver `.step-row .nd` keeps; past that the status word
+   shortens too, its whole word in its hover text, so neither it nor any status pushes the id out of a narrow card. */
 .step-row .st {
   flex: 0 1 auto;
   min-width: 0;
-  max-width: 50%;
+}
+/* However full the row — a status, the gate badge, the id — a clipped node keeps width enough to hover for its
+   whole name. */
+.step-row .nd {
+  min-width: 3ch;
 }
 /* The chunk's one derived cost figure, rendered by `formatCost`; no separate badge on a
    card this small. */
