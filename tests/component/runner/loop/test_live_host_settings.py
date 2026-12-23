@@ -67,6 +67,8 @@ from winter_fleet.runner.stores import HostStores
 from winter_fleet.runner.tracing.receiving import TelemetryReceiver
 from winter_fleet.runner.tracing.replay import LeaseTraceReplay
 
+pytestmark = pytest.mark.usefixtures("hub_without_sign_in")
+
 
 def _host(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, top: str = "") -> HostProcess:
     return build_host_process(*_seeded(tmp_path, monkeypatch, top))

@@ -135,6 +135,8 @@ from winter_fleet.runner.tracing.runner_export import RunnerTraceExport
 from winter_fleet.runner.tracing.sweep import LeaseTraceSweep
 from winter_fleet.runner.transcripts.transcript_pump import TranscriptPump
 
+pytestmark = pytest.mark.usefixtures("hub_without_sign_in")
+
 _NO_HARNESSES = HarnessRegistry({})
 _NOW = datetime(2026, 7, 13, 12, 0, 0, tzinfo=UTC)
 

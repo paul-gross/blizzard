@@ -54,9 +54,10 @@ fn run(hub: &Hub, args: &[&str]) -> Output {
     let home = std::env::temp_dir().join(format!("winter-hub-it-{:x}", std::process::id()));
     Command::new(env!("CARGO_BIN_EXE_winter-hub"))
         .args(args)
+        // Nothing ambient: a fleet worker's own session would name its live runner and hub here.
+        .env_clear()
         .env("BZ_HUB_URL", &hub.url)
         .env("HOME", &home)
-        .env_remove("XDG_CONFIG_HOME")
         .output()
         .unwrap()
 }

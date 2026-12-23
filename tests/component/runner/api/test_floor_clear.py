@@ -30,6 +30,8 @@ from winter_fleet.runner.throttle.usage_limits import FloorClear
 from winter_fleet.wire.floor import RUNNER_SPENDS_SUBSCRIPTION
 from winter_fleet.wire.runner_settings import SUBSCRIPTION_UNKNOWN
 
+pytestmark = pytest.mark.usefixtures("hub_without_sign_in")
+
 _NOW = datetime(2026, 10, 22, 12, 0, 0, tzinfo=UTC)
 _PLAN = SubscriptionDeclaration(slug="team-plan", name="Team plan", provider=PROVIDER_ANTHROPIC)
 
