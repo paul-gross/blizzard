@@ -7,9 +7,9 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from urllib.parse import quote, urlsplit
 
+from winter_fleet.foundation.artifacts import ArtifactKind
 from winter_fleet.foundation.repo_ref import repo_identity
 from winter_fleet.foundation.roles import domain_model
-from winter_fleet.hub.domain.actions.declarations import GitCommits, UnconvergedDeliveryError
 from winter_fleet.hub.domain.artifact.model import StoredArtifact
 from winter_fleet.hub.domain.chunk.model import ChunkFacts, LandedRepos, is_landed_revision
 from winter_fleet.hub.domain.chunk.no_code import no_code_repos
@@ -80,15 +80,17 @@ def _commit_url(repo: str, sha: str, pr_url: str) -> str | None:
 
 
 def _declared_repos(sources: DeliverySources, declarations: Sequence[Mapping[str, str | None]]) -> list[str]:
-    """The repos the chunk's current commit declaration delivers to: the resolved declarations when given, else each
-    current ``git_commit`` row's own identity; none while the declaration has not converged on one branch per repo."""
+    """The repos the chunk's commit declaration delivers to: the resolved declarations when given, else each
+    ``git_commit`` row's own identity — whether or not the declaration has converged on one branch per repo."""
     if declarations:
         return [repo for declaration in declarations if (repo := declaration.get("repo")) is not None]
-    try:
-        rows = GitCommits.of(sources.commits).rows
-    except UnconvergedDeliveryError:
-        return []
-    return [repo_identity(row.forge, row.repo or row.name) for row in rows]
+    return list(
+        dict.fromkeys(
+            repo_identity(row.forge, row.repo or row.name)
+            for row in sources.commits
+            if row.kind is ArtifactKind.GIT_COMMIT
+        )
+    )
 
 
 @domain_model

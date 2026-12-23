@@ -309,15 +309,15 @@ def test_obsolete_no_code_does_not_hide_pr(key: str) -> None:
     assert not view.landed_repos
 
 
-def commit(repo: str, *, epoch: int = 1) -> StoredArtifact:
+def commit(repo: str, *, epoch: int = 1, branch: str = "feat/x") -> StoredArtifact:
     """A current ``git_commit`` declaration for ``repo``, named by the forge origin it was committed against."""
     return StoredArtifact(
         ArtifactKind.GIT_COMMIT,
         repo.rpartition("/")[2],
-        "feat/x:abc123",
+        f"{branch}:abc123",
         repo,
         f"https://forge.example/{repo}.git",
-        f"art_{epoch}_{repo}",
+        f"art_{epoch}_{repo}_{branch}",
         "ch",
         "nd",
         "build",
@@ -414,5 +414,17 @@ def test_repos_compare_case_insensitively_and_a_landing_off_the_declaration_stil
 def test_a_landing_recorded_only_as_a_fact_counts() -> None:
     view = DeliveryRead.of(
         ChunkFacts(minted=True, landed_repos=frozenset({"acme/one"})), _declared("acme/one", "acme/two")
+    )
+    assert _count(view) == (1, 2)
+
+
+def test_a_repo_declared_on_two_branches_at_one_epoch_still_counts_as_left_to_land() -> None:
+    sources = delivery_sources([marker("merged/acme/one", "sha-1")])
+    view = DeliveryRead.of(
+        ChunkFacts(minted=True),
+        DeliverySources(
+            markers=sources.markers,
+            commits=[commit("acme/one"), commit("acme/two", branch="feat/a"), commit("acme/two", branch="feat/b")],
+        ),
     )
     assert _count(view) == (1, 2)
