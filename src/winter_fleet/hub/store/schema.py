@@ -28,6 +28,7 @@ from sqlalchemy import (
 )
 
 from winter_fleet.foundation.store.utc import UtcDateTime
+from winter_fleet.hub.store.table_reach import Parent
 
 metadata = MetaData()
 
@@ -133,6 +134,7 @@ graphs = Table(
     Column("definition_yaml", Text, nullable=False),  # the inlined source, for audit/re-export
     Column("created_at", UtcDateTime, nullable=False),
     Column("tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_graphs_tenant_id"), nullable=False),
+    info={"reach": "shared"},
 )
 Index("ix_graphs_tenant_name", graphs.c.tenant_id, graphs.c.name)
 
@@ -180,6 +182,7 @@ graph_nodes = Table(
     Column("ci_reruns", Integer, nullable=True),
     # Nudges per attempt for unmet ``produces:``; null accepts the runner's ``node_defaults.nudges``.
     Column("nudges", Integer, nullable=True),
+    info={"reach": "shared"},
 )
 Index("ix_graph_nodes_tenant_graph_id", graph_nodes.c.tenant_id, graph_nodes.c.graph_id)
 
@@ -193,6 +196,7 @@ graph_choices = Table(
     # Null/false is ungated (#114).
     Column("requires_checks", Boolean, nullable=True),
     Column("tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_graph_choices_tenant_id"), nullable=False),
+    info={"reach": "shared"},
 )
 Index("ix_graph_choices_tenant_node_id", graph_choices.c.tenant_id, graph_choices.c.node_id)
 
@@ -207,6 +211,7 @@ graph_edges = Table(
     # Cross-graph model override (#90); null keeps the current model.
     Column("to_graph_model", String, nullable=True),
     Column("tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_graph_edges_tenant_id"), nullable=False),
+    info={"reach": "shared"},
 )
 Index("ix_graph_edges_tenant_from_node_id", graph_edges.c.tenant_id, graph_edges.c.from_node_id)
 
@@ -229,6 +234,7 @@ graph_sessions = Table(
     # Ordered JSON harness preferences; null is unconstrained.
     Column("harnesses", Text, nullable=True),
     Column("tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_graph_sessions_tenant_id"), nullable=False),
+    info={"reach": "shared"},
 )
 Index("ix_graph_sessions_tenant_graph_id", graph_sessions.c.tenant_id, graph_sessions.c.graph_id)
 
@@ -241,6 +247,7 @@ graph_artifacts = Table(
     Column("ordinal", Integer, nullable=False),  # authored `artifacts:` position — every read orders by it
     Column("content", Text, nullable=False),
     Column("tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_graph_artifacts_tenant_id"), nullable=False),
+    info={"reach": "shared"},
 )
 Index("ix_graph_artifacts_tenant_graph_id", graph_artifacts.c.tenant_id, graph_artifacts.c.graph_id)
 
@@ -257,6 +264,7 @@ graph_lifecycle_facts = Table(
     Column(
         "tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_graph_lifecycle_facts_tenant_id"), nullable=False
     ),
+    info={"reach": "shared"},
 )
 Index("ix_graph_lifecycle_facts_tenant_graph_id", graph_lifecycle_facts.c.tenant_id, graph_lifecycle_facts.c.graph_id)
 
@@ -272,6 +280,7 @@ graph_policy_facts = Table(
     Column(
         "tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_graph_policy_facts_tenant_id"), nullable=False
     ),
+    info={"reach": "shared"},
 )
 Index("ix_graph_policy_facts_tenant_id", graph_policy_facts.c.tenant_id)
 
@@ -296,6 +305,7 @@ projects = Table(
     ),  # a ProjectColor name or a lowercase #rrggbb; the hub alone holds the grammar
     PrimaryKeyConstraint("project_id", name="pk_projects"),
     UniqueConstraint("tenant_id", "slug", name="uq_projects_tenant_slug"),
+    info={"reach": "project"},
 )
 
 # A slug a project moved away from; at most one project holds a given former slug.
@@ -311,6 +321,7 @@ project_former_slugs = Table(
         "tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_project_former_slugs_tenant_id"), nullable=False
     ),
     PrimaryKeyConstraint("tenant_id", "slug", name="pk_project_former_slugs"),
+    info={"reach": "project"},
 )
 
 # --- Scopes (operator-authored buckets: a surrogate id, a slug named per project) ---
@@ -327,6 +338,7 @@ scopes = Table(
     Column("project_id", String, ForeignKey("projects.project_id", name="fk_scopes_projects"), nullable=False),
     PrimaryKeyConstraint("scope_id", name="pk_scopes"),
     UniqueConstraint("project_id", "slug", name="uq_scopes_project_slug"),
+    info={"reach": "project"},
 )
 
 # A scope by slug across the tenant's projects, for the reads that name no project.
@@ -344,6 +356,7 @@ scope_lifecycle_facts = Table(
     Column(
         "tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_scope_lifecycle_facts_tenant_id"), nullable=False
     ),
+    info={"reach": Parent("scope_id", scopes)},
 )
 Index("ix_scope_lifecycle_facts_tenant_id", scope_lifecycle_facts.c.tenant_id)
 
@@ -362,6 +375,7 @@ secrets = Table(
     Column("created_at", UtcDateTime, nullable=False),
     Column("tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_secrets_tenant_id"), nullable=False),
     PrimaryKeyConstraint("tenant_id", "name", name="pk_secrets"),
+    info={"reach": "tenant"},
 )
 
 # Secret retire/enable facts: append-only, newest wins.
@@ -379,6 +393,7 @@ secret_lifecycle_facts = Table(
     ForeignKeyConstraint(
         ["tenant_id", "name"], ["secrets.tenant_id", "secrets.name"], name="fk_secret_lifecycle_facts_secrets"
     ),
+    info={"reach": "tenant"},
 )
 Index("ix_secret_lifecycle_facts_tenant_id", secret_lifecycle_facts.c.tenant_id)
 
@@ -408,6 +423,7 @@ forges = Table(
     PrimaryKeyConstraint("forge_id", name="pk_forges"),
     UniqueConstraint("tenant_id", "slug", name="uq_forges_tenant_slug"),
     UniqueConstraint("tenant_id", "api_base", name="uq_forges_tenant_api_base"),
+    info={"reach": "tenant"},
 )
 
 # A slug a forge moved away from; at most one forge holds a given former slug.
@@ -424,6 +440,7 @@ forge_former_slugs = Table(
         nullable=False,
     ),
     PrimaryKeyConstraint("tenant_id", "slug", name="pk_forge_former_slugs"),
+    info={"reach": "tenant"},
 )
 
 # Forge retire/enable facts: append-only, newest wins.
@@ -442,6 +459,7 @@ forge_lifecycle_facts = Table(
         nullable=False,
     ),
     ForeignKeyConstraint(["forge_id"], ["forges.forge_id"], name="fk_forge_lifecycle_facts_forges"),
+    info={"reach": "tenant"},
 )
 Index("ix_forge_lifecycle_facts_tenant_id", forge_lifecycle_facts.c.tenant_id)
 
@@ -472,6 +490,7 @@ credentials = Table(
     ForeignKeyConstraint(
         ["tenant_id", "secret_name"], ["secrets.tenant_id", "secrets.name"], name="fk_credentials_secrets"
     ),
+    info={"reach": "tenant"},
 )
 
 # A slug a credential moved away from; at most one credential holds a given former slug.
@@ -493,6 +512,7 @@ credential_former_slugs = Table(
         ["credentials.tenant_id", "credentials.credential_id"],
         name="fk_credential_former_slugs_credentials",
     ),
+    info={"reach": "tenant"},
 )
 
 # Credential retire/enable facts: append-only, newest wins.
@@ -515,6 +535,7 @@ credential_lifecycle_facts = Table(
         ["credentials.tenant_id", "credentials.credential_id"],
         name="fk_credential_lifecycle_facts_credentials",
     ),
+    info={"reach": "tenant"},
 )
 Index("ix_credential_lifecycle_facts_tenant_id", credential_lifecycle_facts.c.tenant_id)
 
@@ -550,6 +571,7 @@ work_sources = Table(
         ["credentials.tenant_id", "credentials.credential_id"],
         name="fk_work_sources_credentials",
     ),
+    info={"reach": "linked"},
 )
 
 # A slug a work source moved away from; at most one work source holds a given former slug.
@@ -571,6 +593,7 @@ work_source_former_slugs = Table(
         nullable=False,
     ),
     PrimaryKeyConstraint("tenant_id", "slug", name="pk_work_source_former_slugs"),
+    info={"reach": "linked"},
 )
 
 # Work source retire/enable facts: append-only, newest wins.
@@ -593,6 +616,7 @@ work_source_lifecycle_facts = Table(
         ["work_sources.work_source_id"],
         name="fk_work_source_lifecycle_facts_work_sources",
     ),
+    info={"reach": "linked"},
 )
 Index("ix_work_source_lifecycle_facts_tenant_id", work_source_lifecycle_facts.c.tenant_id)
 
@@ -635,6 +659,7 @@ repositories = Table(
         ["credentials.tenant_id", "credentials.credential_id"],
         name="fk_repositories_credentials",
     ),
+    info={"reach": "linked"},
 )
 
 # A slug a repository moved away from; at most one repository holds a given former slug.
@@ -656,6 +681,7 @@ repository_former_slugs = Table(
         nullable=False,
     ),
     PrimaryKeyConstraint("tenant_id", "slug", name="pk_repository_former_slugs"),
+    info={"reach": "linked"},
 )
 
 # Repository retire/enable facts: append-only, newest wins.
@@ -678,6 +704,7 @@ repository_lifecycle_facts = Table(
         ["repositories.repository_id"],
         name="fk_repository_lifecycle_facts_repositories",
     ),
+    info={"reach": "linked"},
 )
 Index("ix_repository_lifecycle_facts_tenant_id", repository_lifecycle_facts.c.tenant_id)
 
@@ -702,6 +729,7 @@ project_source_links = Table(
         ["work_sources.work_source_id"],
         name="fk_project_source_links_work_sources",
     ),
+    info={"reach": "project"},
 )
 # Which projects link source X.
 Index("ix_project_source_links_tenant_source", project_source_links.c.tenant_id, project_source_links.c.work_source_id)
@@ -726,6 +754,7 @@ project_source_link_facts = Table(
         ["project_source_links.project_id", "project_source_links.work_source_id"],
         name="fk_project_source_link_facts_links",
     ),
+    info={"reach": "project"},
 )
 # A link's newest fact.
 Index(
@@ -763,6 +792,7 @@ project_repository_links = Table(
     ForeignKeyConstraint(
         ["repository_id"], ["repositories.repository_id"], name="fk_project_repository_links_repositories"
     ),
+    info={"reach": "project"},
 )
 # Which projects link repository X.
 Index(
@@ -796,6 +826,7 @@ project_repository_link_facts = Table(
         ["project_repository_links.project_id", "project_repository_links.repository_id"],
         name="fk_project_repository_link_facts_links",
     ),
+    info={"reach": "project"},
 )
 # A link's newest fact.
 Index(
@@ -828,6 +859,7 @@ project_repository_positions = Table(
         ["project_repository_links.project_id", "project_repository_links.repository_id"],
         name="fk_project_repository_positions_links",
     ),
+    info={"reach": "project"},
 )
 # A link's newest position.
 Index(
@@ -857,6 +889,7 @@ config_changes = Table(
     # The project the changed record belongs to — a project, its links, a scope, a routine; null for a
     # tenant-wide record (a work source, a repository, a secret).
     Column("project_id", String, ForeignKey("projects.project_id", name="fk_config_changes_projects"), nullable=True),
+    info={"reach": "project"},
 )
 Index(
     "ix_config_changes_tenant_record",
@@ -901,6 +934,7 @@ routines = Table(
     # The urgency a run of the routine takes when nothing above it names one; null takes the tenant's default.
     Column("default_urgency_id", String, nullable=True),
     UniqueConstraint("project_id", "slug", name="uq_routines_project_slug"),
+    info={"reach": "project"},
 )
 
 # A routine by slug across the tenant's projects, for the reads that name no project.
@@ -917,6 +951,7 @@ routine_scopes = Table(
     # When the scope was linked; null for a link written before the stamp existed, read as linked before any chore.
     Column("linked_at", UtcDateTime, nullable=True),
     PrimaryKeyConstraint("routine_id", "scope_id", name="pk_routine_scopes"),
+    info={"reach": Parent("routine_id", routines)},
 )
 
 Index("ix_routine_scopes_tenant_scope_id", routine_scopes.c.tenant_id, routine_scopes.c.scope_id)
@@ -936,6 +971,7 @@ routine_lifecycle_facts = Table(
         ForeignKey("tenants.tenant_id", name="fk_routine_lifecycle_facts_tenant_id"),
         nullable=False,
     ),
+    info={"reach": Parent("routine_id", routines)},
 )
 Index("ix_routine_lifecycle_facts_tenant_id", routine_lifecycle_facts.c.tenant_id)
 
@@ -956,6 +992,7 @@ cadences = Table(
     Column("tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_cadences_tenant_id"), nullable=False),
     Column("project_id", String, ForeignKey("projects.project_id", name="fk_cadences_projects"), nullable=False),
     UniqueConstraint("project_id", "slug", name="uq_cadences_project_slug"),
+    info={"reach": "project"},
 )
 
 Index("ix_cadences_tenant_project_slug", cadences.c.tenant_id, cadences.c.project_id, cadences.c.slug)
@@ -979,6 +1016,7 @@ cadence_chores = Table(
     # The urgency the chore's runs take over its routine's default; null takes the routine's.
     Column("urgency_id", String, nullable=True),
     UniqueConstraint("cadence_id", "key", name="uq_cadence_chores_cadence_key"),
+    info={"reach": Parent("cadence_id", cadences)},
 )
 
 Index("ix_cadence_chores_tenant_cadence_id", cadence_chores.c.tenant_id, cadence_chores.c.cadence_id)
@@ -998,6 +1036,7 @@ cadence_chore_scopes = Table(
         "tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_cadence_chore_scopes_tenant_id"), nullable=False
     ),
     PrimaryKeyConstraint("chore_id", "scope_slug", name="pk_cadence_chore_scopes"),
+    info={"reach": Parent("chore_id", cadence_chores)},
 )
 
 Index("ix_cadence_chore_scopes_tenant_chore_id", cadence_chore_scopes.c.tenant_id, cadence_chore_scopes.c.chore_id)
@@ -1022,6 +1061,7 @@ cadence_lifecycle_facts = Table(
         ForeignKey("tenants.tenant_id", name="fk_cadence_lifecycle_facts_tenant_id"),
         nullable=False,
     ),
+    info={"reach": Parent("cadence_id", cadences)},
 )
 Index(
     "ix_cadence_lifecycle_facts_tenant_cadence_id",
@@ -1048,6 +1088,7 @@ urgencies = Table(
     Column("revision", Integer, nullable=False, server_default="1"),
     Column("tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_urgencies_tenant_id"), nullable=False),
     UniqueConstraint("tenant_id", "slug", name="uq_urgencies_tenant_slug"),
+    info={"reach": "shared"},
 )
 
 # The urgency's reversible retire/enable brake — newest fact wins.
@@ -1070,6 +1111,7 @@ urgency_lifecycle_facts = Table(
         ForeignKey("tenants.tenant_id", name="fk_urgency_lifecycle_facts_tenant_id"),
         nullable=False,
     ),
+    info={"reach": "shared"},
 )
 Index(
     "ix_urgency_lifecycle_facts_tenant_urgency_id",
@@ -1092,6 +1134,7 @@ urgency_positions = Table(
     Column("set_at", UtcDateTime, nullable=False),
     Column("set_by", String, nullable=False),
     Column("tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_urgency_positions_tenant_id"), nullable=False),
+    info={"reach": "shared"},
 )
 Index("ix_urgency_positions_tenant_urgency_id", urgency_positions.c.tenant_id, urgency_positions.c.urgency_id)
 
@@ -1114,6 +1157,7 @@ tenant_settings = Table(
     Column("revision", Integer, nullable=False, server_default="1"),
     Column("updated_at", UtcDateTime, nullable=False),
     Column("updated_by", String, nullable=False),
+    info={"reach": "shared"},
 )
 
 # --- Chunks and their work refs (chunk.minted) ------------------------------
@@ -1139,6 +1183,7 @@ chunks = Table(
     # The chunk's urgency, overwritten in place; nullable in the schema, filled on every row.
     Column("urgency_id", String, nullable=True),
     Column("environments_wanted", Integer, nullable=False, server_default="1"),
+    info={"reach": "project"},
 )
 # The open chunks carrying an urgency, counted and moved within the tenant.
 Index("ix_chunks_tenant_urgency_id", chunks.c.tenant_id, chunks.c.urgency_id)
@@ -1161,6 +1206,7 @@ chunk_work_refs = Table(
     Column("source", String, nullable=False),  # ``hub``, or the work source's id
     Column("ref", String, nullable=False),
     Column("tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_chunk_work_refs_tenant_id"), nullable=False),
+    info={"reach": "chunk"},
 )
 Index("ix_chunk_work_refs_tenant_chunk_id", chunk_work_refs.c.tenant_id, chunk_work_refs.c.chunk_id)
 # Its (tenant_id, source) prefix also serves a source-only filter within the tenant.
@@ -1183,6 +1229,7 @@ keyed_locks = Table(
     Column("key", String, nullable=False),
     Column("tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_keyed_locks_tenant_id"), nullable=False),
     PrimaryKeyConstraint("tenant_id", "namespace", "key", name="pk_keyed_locks"),
+    info={"reach": "tenant"},
 )
 
 # Lock-only rows for concepts no tenant owns (``bzh:store-exclusive-write``): one seeded row per ``HubLock``, taken by a
@@ -1211,6 +1258,7 @@ transitions = Table(
     Column("runner_id", String, nullable=False),  # reporting author, or the hub coordinator
     Column("recorded_at", UtcDateTime, nullable=False),
     Column("tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_transitions_tenant_id"), nullable=False),
+    info={"reach": "chunk"},
 )
 # Leading chunk_id also serves chunk-only filters.
 Index("ix_transitions_tenant_chunk_id_epoch", transitions.c.tenant_id, transitions.c.chunk_id, transitions.c.epoch)
@@ -1270,6 +1318,7 @@ chunk_migrations = Table(
     # Migration cause; null for legacy rows.
     Column("source", String, nullable=True),
     Column("tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_chunk_migrations_tenant_id"), nullable=False),
+    info={"reach": "chunk"},
 )
 Index("ix_chunk_migrations_tenant_chunk_id", chunk_migrations.c.tenant_id, chunk_migrations.c.chunk_id)
 Index(
@@ -1307,6 +1356,7 @@ artifacts = Table(
     # Durable write order, assigned under the chunk-row lock; not unique.
     Column("seq", Integer, nullable=False),
     Column("tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_artifacts_tenant_id"), nullable=False),
+    info={"reach": "chunk"},
 )
 # Leading chunk_id also serves chunk-only artifact reads.
 Index(
@@ -1349,6 +1399,7 @@ findings = Table(
     Column("tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_findings_tenant_id"), nullable=False),
     Column("project_id", String, ForeignKey("projects.project_id", name="fk_findings_projects"), nullable=False),
     CheckConstraint("source IN ('routine', 'review')", name="ck_findings_source"),
+    info={"reach": "project"},
 )
 
 # A project's bucket by (routine_name, scope_slug), and a routine's classes by (routine_name, class).
@@ -1416,6 +1467,7 @@ finding_facts = Table(
         " 'not-a-finding', 'superseded', 'reopened')",
         name="ck_finding_facts_kind",
     ),
+    info={"reach": Parent("finding_id", findings)},
 )
 
 Index(
@@ -1443,6 +1495,7 @@ finding_sets = Table(
     Column("measurement", Text, nullable=True),  # opaque, routine-strategy-defined; null when none was recorded
     Column("tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_finding_sets_tenant_id"), nullable=False),
     Column("project_id", String, ForeignKey("projects.project_id", name="fk_finding_sets_projects"), nullable=False),
+    info={"reach": "project"},
 )
 
 Index("ix_finding_sets_tenant_chunk_id", finding_sets.c.tenant_id, finding_sets.c.chunk_id)
@@ -1484,6 +1537,7 @@ garden_proposals = Table(
     CheckConstraint(
         "origin != 'operator' OR created_by IS NOT NULL", name="ck_garden_proposals_operator_has_created_by"
     ),
+    info={"reach": "project"},
 )
 
 Index(
@@ -1513,6 +1567,7 @@ garden_proposal_findings = Table(
         ForeignKey("tenants.tenant_id", name="fk_garden_proposal_findings_tenant_id"),
         nullable=False,
     ),
+    info={"reach": Parent("proposal_id", garden_proposals)},
 )
 
 Index(
@@ -1549,6 +1604,7 @@ garden_proposal_closures = Table(
         nullable=False,
     ),
     UniqueConstraint("proposal_id", name="uq_garden_proposal_closures_proposal_id"),
+    info={"reach": Parent("proposal_id", garden_proposals)},
 )
 
 # Unique (tenant_id, source, ref): at most one closure per work item.
@@ -1572,6 +1628,7 @@ lease_facts = Table(
     Column("minted_at", UtcDateTime, nullable=False),
     Column("lease_id", String, nullable=True),  # the lease the mint named; null when it named none
     Column("tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_lease_facts_tenant_id"), nullable=False),
+    info={"reach": "chunk"},
 )
 # Leading chunk_id also serves chunk-only filters.
 Index("ix_lease_facts_tenant_chunk_id_epoch", lease_facts.c.tenant_id, lease_facts.c.chunk_id, lease_facts.c.epoch)
@@ -1591,6 +1648,7 @@ epoch_owners = Table(
     Column("recorded_at", UtcDateTime, nullable=False),
     Column("tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_epoch_owners_tenant_id"), nullable=False),
     UniqueConstraint("chunk_id", "epoch", name="uq_epoch_owners_chunk_id_epoch"),
+    info={"reach": "chunk"},
 )
 # (tenant_id, recorded_at, id) for one tenant's ordered reads.
 Index("ix_epoch_owners_tenant_recorded_at_id", epoch_owners.c.tenant_id, epoch_owners.c.recorded_at, epoch_owners.c.id)
@@ -1613,6 +1671,7 @@ route_created = Table(
     # per-chunk counter shared with route_released.seq, assigned in real write order.
     Column("seq", Integer, nullable=False),
     Column("tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_route_created_tenant_id"), nullable=False),
+    info={"reach": "chunk"},
 )
 # One chunk's routes, already in creation order.
 Index(
@@ -1644,6 +1703,7 @@ route_environments = Table(
     Column(
         "tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_route_environments_tenant_id"), nullable=False
     ),
+    info={"reach": Parent("route_id", route_created)},
 )
 Index("ix_route_environments_tenant_route_id", route_environments.c.tenant_id, route_environments.c.route_id)
 
@@ -1661,6 +1721,7 @@ route_released = Table(
     Column("cause", String, nullable=True),
     # The releasing runner's own reason, recorded uninterpreted; null on every cause but `release`.
     Column("reason", String, nullable=True),
+    info={"reach": "chunk"},
 )
 # One chunk's releases, already in release order.
 Index(
@@ -1693,6 +1754,7 @@ route_token_minted = Table(
     Column(
         "tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_route_token_minted_tenant_id"), nullable=False
     ),
+    info={"reach": "chunk"},
 )
 Index("ix_route_token_minted_tenant_chunk_id", route_token_minted.c.tenant_id, route_token_minted.c.chunk_id)
 
@@ -1711,6 +1773,7 @@ delivery_repo_landed = Table(
     Column(
         "tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_delivery_repo_landed_tenant_id"), nullable=False
     ),
+    info={"reach": "chunk"},
 )
 Index("ix_delivery_repo_landed_tenant_chunk_id", delivery_repo_landed.c.tenant_id, delivery_repo_landed.c.chunk_id)
 
@@ -1733,6 +1796,7 @@ chunk_repository_targets = Table(
         nullable=False,
     ),
     UniqueConstraint("tenant_id", "chunk_id", "repository_id", name="uq_chunk_repository_targets_chunk_repository"),
+    info={"reach": "chunk"},
 )
 
 delivery_landed = Table(
@@ -1742,6 +1806,7 @@ delivery_landed = Table(
     Column("chunk_id", String, ForeignKey("chunks.chunk_id"), nullable=False),
     Column("landed_at", UtcDateTime, nullable=False),  # terminal: all repos landed
     Column("tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_delivery_landed_tenant_id"), nullable=False),
+    info={"reach": "chunk"},
 )
 Index("ix_delivery_landed_tenant_chunk_id", delivery_landed.c.tenant_id, delivery_landed.c.chunk_id)
 
@@ -1762,6 +1827,7 @@ work_item_closures = Table(
         "tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_work_item_closures_tenant_id"), nullable=False
     ),
     UniqueConstraint("chunk_id", "source", "ref", "outcome", name="uq_work_item_closures_chunk_source_ref_outcome"),
+    info={"reach": "chunk"},
 )
 Index("ix_work_item_closures_tenant_id", work_item_closures.c.tenant_id)
 
@@ -1779,6 +1845,7 @@ close_intents = Table(
     Column("retired_at", UtcDateTime, nullable=True),  # null = pending; set when the drainer retires it
     Column("tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_close_intents_tenant_id"), nullable=False),
     UniqueConstraint("chunk_id", "source", "ref", name="uq_close_intents_chunk_source_ref"),
+    info={"reach": "chunk"},
 )
 Index("ix_close_intents_tenant_id", close_intents.c.tenant_id)
 # A pending-intents filter on `retired_at IS NULL` — sqlite indexes NULLs too, so a
@@ -1800,6 +1867,7 @@ close_intent_attempts = Table(
     Column(
         "tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_close_intent_attempts_tenant_id"), nullable=False
     ),
+    info={"reach": Parent("intent_id", close_intents)},
 )
 Index("ix_close_intent_attempts_tenant_intent_id", close_intent_attempts.c.tenant_id, close_intent_attempts.c.intent_id)
 
@@ -1816,6 +1884,7 @@ chunk_bounces = Table(
     Column("envelope", Text, nullable=False),  # JSON kick-back payload
     Column("recorded_at", UtcDateTime, nullable=False),
     Column("tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_chunk_bounces_tenant_id"), nullable=False),
+    info={"reach": "chunk"},
 )
 # (chunk_id, epoch) serves both a plain chunk_id filter and a per-attempt (chunk_id,
 # epoch) anti-join, at no extra write cost over a single-column index.
@@ -1841,6 +1910,7 @@ hub_node_poll = Table(
     Column("kind", String, nullable=False, server_default="pending"),
     # The newest poll a coalesced wait row stands for; null on a row that stands for one poll.
     Column("last_polled_at", UtcDateTime, nullable=True),
+    info={"reach": "chunk"},
 )
 Index("ix_hub_node_poll_tenant_chunk_id", hub_node_poll.c.tenant_id, hub_node_poll.c.chunk_id)
 
@@ -1858,6 +1928,7 @@ flows = Table(
     Column("tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_flows_tenant_id"), nullable=False),
     PrimaryKeyConstraint("flow_id", name="pk_flows"),
     UniqueConstraint("tenant_id", "resource", name="uq_flows_tenant_resource"),
+    info={"reach": "linked"},
 )
 
 # One per hub-node visit that reaches the hub; a second generation only when a turn found its resources changed.
@@ -1877,6 +1948,7 @@ flow_submissions = Table(
         "tenant_id", "chunk_id", "node_id", "epoch", "generation", name="uq_flow_submissions_tenant_visit_generation"
     ),
     UniqueConstraint("tenant_id", "arrival", name="uq_flow_submissions_tenant_arrival"),
+    info={"reach": "chunk"},
 )
 
 # The flows a submission holds; none for a visit that holds nothing.
@@ -1894,6 +1966,7 @@ flow_submission_flows = Table(
         "tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_flow_submission_flows_tenant_id"), nullable=False
     ),
     PrimaryKeyConstraint("submission_id", "flow_id", name="pk_flow_submission_flows"),
+    info={"reach": Parent("submission_id", flow_submissions)},
 )
 # By flow: who holds a branch. By submission: the flows a visit holds, tenant-led so the read is never a tenant scan.
 Index("ix_flow_submission_flows_tenant_flow_id", flow_submission_flows.c.tenant_id, flow_submission_flows.c.flow_id)
@@ -1922,6 +1995,7 @@ flow_submission_closures = Table(
         nullable=False,
     ),
     PrimaryKeyConstraint("submission_id", name="pk_flow_submission_closures"),
+    info={"reach": Parent("submission_id", flow_submissions)},
 )
 Index(
     "ix_flow_submission_closures_tenant_submission_id",
@@ -1950,6 +2024,7 @@ flow_submission_terms = Table(
     Column("park_timeout_hours", Integer, nullable=True),
     Column("landing_position", Float(), nullable=True),  # null is unranked
     PrimaryKeyConstraint("submission_id", "repository_id", name="pk_flow_submission_terms"),
+    info={"reach": Parent("submission_id", flow_submissions)},
 )
 Index(
     "ix_flow_submission_terms_tenant_submission_id",
@@ -1973,6 +2048,7 @@ hub_turns = Table(
     Column("outcome", String, nullable=True),
     Column("tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_hub_turns_tenant_id"), nullable=False),
     PrimaryKeyConstraint("turn_id", name="pk_hub_turns"),
+    info={"reach": Parent("submission_id", flow_submissions)},
 )
 Index("ix_hub_turns_tenant_submission_id", hub_turns.c.tenant_id, hub_turns.c.submission_id)
 Index(
@@ -2001,6 +2077,7 @@ flow_facts = Table(
     Column("revision", String, nullable=True),  # landed: the revision the branch now carries
     Column("at", UtcDateTime, nullable=False),
     Column("tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_flow_facts_tenant_id"), nullable=False),
+    info={"reach": "chunk"},
 )
 Index("ix_flow_facts_tenant_flow_id_id", flow_facts.c.tenant_id, flow_facts.c.flow_id, flow_facts.c.id)
 Index("ix_flow_facts_tenant_submission_id", flow_facts.c.tenant_id, flow_facts.c.submission_id)
@@ -2016,6 +2093,7 @@ chunk_promoted = Table(
     Column("chunk_id", String, ForeignKey("chunks.chunk_id"), nullable=False),
     Column("promoted_at", UtcDateTime, nullable=False),  # not_ready -> ready
     Column("tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_chunk_promoted_tenant_id"), nullable=False),
+    info={"reach": "chunk"},
 )
 Index("ix_chunk_promoted_tenant_chunk_id", chunk_promoted.c.tenant_id, chunk_promoted.c.chunk_id)
 # Explicit id tie-break for portable newest-first reads.
@@ -2033,6 +2111,7 @@ chunk_demoted = Table(
     Column("chunk_id", String, ForeignKey("chunks.chunk_id"), nullable=False),
     Column("demoted_at", UtcDateTime, nullable=False),  # ready -> not_ready
     Column("tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_chunk_demoted_tenant_id"), nullable=False),
+    info={"reach": "chunk"},
 )
 Index("ix_chunk_demoted_tenant_chunk_id", chunk_demoted.c.tenant_id, chunk_demoted.c.chunk_id)
 Index(
@@ -2053,6 +2132,7 @@ chunk_stopped = Table(
     # Who stopped it — nullable: a row predating the column reads back `None`.
     Column("stopped_by", String, nullable=True),
     Column("tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_chunk_stopped_tenant_id"), nullable=False),
+    info={"reach": "chunk"},
 )
 Index("ix_chunk_stopped_tenant_chunk_id", chunk_stopped.c.tenant_id, chunk_stopped.c.chunk_id)
 # (tenant_id, stopped_at, id) for one tenant's ordered reads.
@@ -2075,6 +2155,7 @@ chunk_completed = Table(
     Column("completed_at", UtcDateTime, nullable=False),
     Column("completed_by", String, nullable=False),
     Column("tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_chunk_completed_tenant_id"), nullable=False),
+    info={"reach": "chunk"},
 )
 Index("ix_chunk_completed_tenant_chunk_id", chunk_completed.c.tenant_id, chunk_completed.c.chunk_id)
 # (tenant_id, completed_at, id) for one tenant's ordered reads.
@@ -2097,6 +2178,7 @@ chunk_deleted = Table(
     Column("deleted_at", UtcDateTime, nullable=False),
     Column("deleted_by", String, nullable=False),
     Column("tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_chunk_deleted_tenant_id"), nullable=False),
+    info={"reach": "chunk"},
 )
 # Explicit id tie-break for portable newest-first reads.
 Index(
@@ -2122,6 +2204,7 @@ chunk_dependencies = Table(
     Column(
         "tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_chunk_dependencies_tenant_id"), nullable=False
     ),
+    info={"reach": (Parent("dependent_chunk_id", chunks), Parent("prerequisite_chunk_id", chunks))},
 )
 Index(
     "ix_chunk_dependencies_tenant_dependent_chunk_id",
@@ -2153,6 +2236,7 @@ escalations = Table(
     Column("detail", Text, nullable=True),
     Column("recorded_at", UtcDateTime, nullable=False),
     Column("tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_escalations_tenant_id"), nullable=False),
+    info={"reach": "chunk"},
 )
 Index("ix_escalations_tenant_chunk_id", escalations.c.tenant_id, escalations.c.chunk_id)
 # (tenant_id, recorded_at, id) for one tenant's ordered reads.
@@ -2190,6 +2274,7 @@ usage_facts = Table(
     # The effort the invocation was launched at, in its harness's own name — nullable and
     # un-backfilled; NULL declares unknown, never a value.
     Column("effort", String, nullable=True),
+    info={"reach": "chunk"},
 )
 Index("ix_usage_facts_tenant_chunk_id", usage_facts.c.tenant_id, usage_facts.c.chunk_id)
 # (tenant_id, node_id) for one tenant's per-node grouping.
@@ -2219,6 +2304,7 @@ questions = Table(
     Column("project_id", String, ForeignKey("projects.project_id", name="fk_questions_projects"), nullable=False),
     Column("tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_questions_tenant_id"), nullable=False),
     PrimaryKeyConstraint("tenant_id", "question_id", name="pk_questions"),
+    info={"reach": "project"},
 )
 Index("ix_questions_tenant_chunk_id", questions.c.tenant_id, questions.c.chunk_id)
 # (tenant_id, asked_at, question_id) for newest-first bounded reads since a timestamp.
@@ -2253,6 +2339,7 @@ question_answers = Table(
         ["questions.tenant_id", "questions.question_id"],
         name="fk_question_answers_questions",
     ),
+    info={"reach": Parent("question_id", questions)},
 )
 # (tenant_id, answered_at, question_id) for newest-first bounded reads since a timestamp;
 # the question id is the row's own tie-break column within the tenant.
@@ -2277,6 +2364,7 @@ answer_deliveries = Table(
         ["questions.tenant_id", "questions.question_id"],
         name="fk_answer_deliveries_questions",
     ),
+    info={"reach": "chunk"},
 )
 Index("ix_answer_deliveries_tenant_question_id", answer_deliveries.c.tenant_id, answer_deliveries.c.question_id)
 
@@ -2301,6 +2389,7 @@ decisions = Table(
     # The deciding chunk's project, taken from its row in the write's own transaction.
     Column("project_id", String, ForeignKey("projects.project_id", name="fk_decisions_projects"), nullable=False),
     Column("tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_decisions_tenant_id"), nullable=False),
+    info={"reach": "project"},
 )
 # (tenant_id, chunk_id, submitted_at, decision_id): one chunk's decisions, already in submission order.
 Index(
@@ -2343,6 +2432,7 @@ decision_resolutions = Table(
     Column(
         "tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_decision_resolutions_tenant_id"), nullable=False
     ),
+    info={"reach": Parent("decision_id", decisions)},
 )
 # (tenant_id, resolved_at, decision_id) for newest-first bounded reads since a timestamp; the
 # PK IS the decision id, so it also serves as the row's own tie-break column.
@@ -2365,6 +2455,7 @@ requeues = Table(
     Column("requeued_by", String, nullable=True),  # null on rows predating the column
     Column("note", Text, nullable=True),
     Column("tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_requeues_tenant_id"), nullable=False),
+    info={"reach": "chunk"},
 )
 Index("ix_requeues_tenant_chunk_id", requeues.c.tenant_id, requeues.c.chunk_id)
 # (tenant_id, requeued_at, id) for newest-first bounded reads since a timestamp, portable
@@ -2387,6 +2478,7 @@ runner_requeue_notes = Table(
     Column(
         "tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_runner_requeue_notes_tenant_id"), nullable=False
     ),
+    info={"reach": "chunk"},
 )
 Index("ix_runner_requeue_notes_tenant_chunk_id", runner_requeue_notes.c.tenant_id, runner_requeue_notes.c.chunk_id)
 
@@ -2412,6 +2504,7 @@ chunk_restarts = Table(
     Column("recorded_at", UtcDateTime, nullable=False),
     Column("note", Text, nullable=True),
     Column("tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_chunk_restarts_tenant_id"), nullable=False),
+    info={"reach": "chunk"},
 )
 Index("ix_chunk_restarts_tenant_chunk_id", chunk_restarts.c.tenant_id, chunk_restarts.c.chunk_id)
 Index(
@@ -2442,6 +2535,7 @@ chunk_pause_facts = Table(
     Column("set_at", UtcDateTime, nullable=False),
     Column("set_by", String, nullable=False),  # who flipped it — recorded on the fact
     Column("tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_chunk_pause_facts_tenant_id"), nullable=False),
+    info={"reach": "chunk"},
 )
 Index("ix_chunk_pause_facts_tenant_chunk_id", chunk_pause_facts.c.tenant_id, chunk_pause_facts.c.chunk_id)
 # (tenant_id, set_at, id) for newest-first bounded reads since a timestamp, portable across
@@ -2464,6 +2558,7 @@ runner_high_water = Table(
     Column("seq", Integer, nullable=False),  # greatest applied per-runner seq
     Column("updated_at", UtcDateTime, nullable=False),
     Column("tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_runner_high_water_tenant_id"), nullable=False),
+    info={"reach": "tenant"},
 )
 Index("ix_runner_high_water_tenant_id", runner_high_water.c.tenant_id)
 
@@ -2478,6 +2573,7 @@ queue_positions = Table(
     Column("position", Float(), nullable=False),  # lower sorts earlier; newest fact per chunk wins
     Column("set_at", UtcDateTime, nullable=False),
     Column("tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_queue_positions_tenant_id"), nullable=False),
+    info={"reach": "chunk"},
 )
 # Live-set reads look positions up by candidate chunk id (`bzh:live-set-read`).
 Index("ix_queue_positions_tenant_chunk_id", queue_positions.c.tenant_id, queue_positions.c.chunk_id)
@@ -2493,6 +2589,7 @@ chunk_grouped = Table(
     Column("grouped_into", String, ForeignKey("chunks.chunk_id"), nullable=False),  # the survivor
     Column("grouped_at", UtcDateTime, nullable=False),
     Column("tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_chunk_grouped_tenant_id"), nullable=False),
+    info={"reach": "chunk"},
 )
 # (tenant_id, grouped_at, id) for newest-first bounded reads since a timestamp, portable
 # across sqlite and postgres (`bzh:sql-portable`; only sqlite implicitly appends the
@@ -2534,6 +2631,7 @@ hosts = Table(
     Column("token_hash", Text, nullable=True, index=True),
     Column("tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_hosts_tenant_id"), nullable=False),
     PrimaryKeyConstraint("host_id", name="pk_hosts"),
+    info={"reach": "tenant"},
 )
 Index("ix_hosts_tenant_id", hosts.c.tenant_id)
 
@@ -2549,6 +2647,7 @@ host_lifecycle_facts = Table(
     Column(
         "tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_host_lifecycle_facts_tenant_id"), nullable=False
     ),
+    info={"reach": "tenant"},
 )
 Index("ix_host_lifecycle_facts_tenant_id", host_lifecycle_facts.c.tenant_id)
 
@@ -2567,6 +2666,7 @@ host_token_revocations = Table(
         ForeignKey("tenants.tenant_id", name="fk_host_token_revocations_tenant_id"),
         nullable=False,
     ),
+    info={"reach": "tenant"},
 )
 Index("ix_host_token_revocations_tenant_id", host_token_revocations.c.tenant_id)
 
@@ -2629,6 +2729,7 @@ runner_registrations = Table(
     Column(
         "tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_runner_registrations_tenant_id"), nullable=False
     ),
+    info={"reach": "tenant"},
 )
 Index("ix_runner_registrations_tenant_id", runner_registrations.c.tenant_id)
 Index("ix_runner_registrations_tenant_host_id", runner_registrations.c.tenant_id, runner_registrations.c.host_id)
@@ -2644,6 +2745,7 @@ runner_pause_facts = Table(
     Column(
         "tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_runner_pause_facts_tenant_id"), nullable=False
     ),
+    info={"reach": "tenant"},
 )
 Index("ix_runner_pause_facts_tenant_id", runner_pause_facts.c.tenant_id)
 
@@ -2659,6 +2761,7 @@ runner_lifecycle_facts = Table(
     Column(
         "tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_runner_lifecycle_facts_tenant_id"), nullable=False
     ),
+    info={"reach": "tenant"},
 )
 Index("ix_runner_lifecycle_facts_tenant_id", runner_lifecycle_facts.c.tenant_id)
 
@@ -2677,6 +2780,7 @@ runner_token_revocations = Table(
         ForeignKey("tenants.tenant_id", name="fk_runner_token_revocations_tenant_id"),
         nullable=False,
     ),
+    info={"reach": "tenant"},
 )
 Index("ix_runner_token_revocations_tenant_id", runner_token_revocations.c.tenant_id)
 
@@ -2700,6 +2804,7 @@ runner_local_pause_facts = Table(
         ForeignKey("tenants.tenant_id", name="fk_runner_local_pause_facts_tenant_id"),
         nullable=False,
     ),
+    info={"reach": "tenant"},
 )
 Index("ix_runner_local_pause_facts_tenant_id", runner_local_pause_facts.c.tenant_id)
 
@@ -2725,6 +2830,7 @@ runner_external_usage = Table(
         "tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_runner_external_usage_tenant_id"), nullable=False
     ),
     PrimaryKeyConstraint("runner_id", "slug", name="pk_runner_external_usage"),
+    info={"reach": "tenant"},
 )
 Index("ix_runner_external_usage_tenant_id", runner_external_usage.c.tenant_id)
 
@@ -2747,6 +2853,7 @@ runner_external_usage_misses = Table(
         ForeignKey("tenants.tenant_id", name="fk_runner_external_usage_misses_tenant_id"),
         nullable=False,
     ),
+    info={"reach": "tenant"},
 )
 Index("ix_runner_external_usage_misses_tenant_id", runner_external_usage_misses.c.tenant_id)
 
@@ -2763,6 +2870,7 @@ host_high_water = Table(
     Column("updated_at", UtcDateTime, nullable=False),
     Column("tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_host_high_water_tenant_id"), nullable=False),
     PrimaryKeyConstraint("host_id", name="pk_host_high_water"),
+    info={"reach": "tenant"},
 )
 Index("ix_host_high_water_tenant_id", host_high_water.c.tenant_id)
 
@@ -2784,6 +2892,7 @@ host_external_usage = Table(
         "tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_host_external_usage_tenant_id"), nullable=False
     ),
     PrimaryKeyConstraint("host_id", "slug", name="pk_host_external_usage"),
+    info={"reach": "tenant"},
 )
 Index("ix_host_external_usage_tenant_id", host_external_usage.c.tenant_id)
 
@@ -2805,6 +2914,7 @@ host_external_usage_misses = Table(
         nullable=False,
     ),
     PrimaryKeyConstraint("host_id", "slug", name="pk_host_external_usage_misses"),
+    info={"reach": "tenant"},
 )
 Index("ix_host_external_usage_misses_tenant_id", host_external_usage_misses.c.tenant_id)
 
@@ -2951,6 +3061,7 @@ invitations = Table(
     Column("created_by", String, nullable=False),
     Column("created_at", UtcDateTime, nullable=False),
     Column("expires_at", UtcDateTime, nullable=False),
+    info={"reach": "tenant"},
 )
 
 Index("ix_invitations_tenant_id", invitations.c.tenant_id)
@@ -2974,6 +3085,7 @@ invitation_facts = Table(
     Column("recorded_at", UtcDateTime, nullable=False),
     UniqueConstraint("invitation_id", name="uq_invitation_facts_invitation_id"),
     CheckConstraint("kind IN ('accepted', 'revoked')", name="ck_invitation_facts_kind"),
+    info={"reach": "tenant"},
 )
 
 Index("ix_invitation_facts_tenant_id", invitation_facts.c.tenant_id)
@@ -2995,6 +3107,7 @@ event_log = Table(
     Column("message", Text, nullable=False),
     Column("detail", Text, nullable=True),
     Column("tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_event_log_tenant_id"), nullable=False),
+    info={"reach": "chunk"},
 )
 
 # The read's own sort key (newest-first, ``id`` the tiebreak) — indexed so a keyset page seeks its position, and
@@ -3133,6 +3246,7 @@ transcript_segments = Table(
     UniqueConstraint(
         "tenant_id", "segment_id", "turn_range_start", name="uq_transcript_segments_tenant_segment_turn_start"
     ),
+    info={"reach": "chunk"},
 )
 
 # (tenant_id, chunk_id, segment_id, turn_range_start): one chunk's segments, already in reading order.
@@ -3168,6 +3282,7 @@ transcript_high_water = Table(
     Column(
         "tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_transcript_high_water_tenant_id"), nullable=False
     ),
+    info={"reach": "tenant"},
 )
 Index("ix_transcript_high_water_tenant_id", transcript_high_water.c.tenant_id)
 
@@ -3221,6 +3336,7 @@ transcript_events = Table(
         "occurrence",
         name="uq_transcript_events_tenant_natural_key",
     ),
+    info={"reach": "chunk"},
 )
 
 Index("ix_transcript_events_tenant_chunk_id", transcript_events.c.tenant_id, transcript_events.c.chunk_id)
@@ -3254,6 +3370,7 @@ transcript_event_derivations = Table(
         nullable=False,
     ),
     PrimaryKeyConstraint("tenant_id", "segment_id", "extractor_version", name="pk_transcript_event_derivations"),
+    info={"reach": Parent("segment_id", transcript_segments)},
 )
 # (tenant_id, derived_at, segment_id, extractor_version) for one tenant's ordered reads past a position.
 Index(
@@ -3290,6 +3407,7 @@ transcript_event_drops = Table(
     Column(
         "tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_transcript_event_drops_tenant_id"), nullable=False
     ),
+    info={"reach": "chunk"},
 )
 # (tenant_id, dropped_at, segment_id) for one tenant's ordered reads.
 Index(
@@ -3346,6 +3464,7 @@ work_items = Table(
     Column("tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_work_items_tenant_id"), nullable=False),
     Column("project_id", String, ForeignKey("projects.project_id", name="fk_work_items_projects"), nullable=False),
     UniqueConstraint("tenant_id", "source", "ref", name="uq_work_items_tenant_source_ref"),
+    info={"reach": "project"},
 )
 
 Index("ix_work_items_tenant_source", work_items.c.tenant_id, work_items.c.source)
@@ -3367,6 +3486,7 @@ work_item_runs = Table(
     # The cadence errand that minted the run — both set or both null; null for a hand-started run.
     Column("cadence_id", String, nullable=True),
     Column("chore_id", String, nullable=True),
+    info={"reach": "project"},
 )
 Index("ix_work_item_runs_tenant_id", work_item_runs.c.tenant_id)
 Index(
@@ -3389,6 +3509,7 @@ work_item_sequence = Table(
         "tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_work_item_sequence_tenant_id"), nullable=False
     ),
     PrimaryKeyConstraint("tenant_id", "source", name="pk_work_item_sequence"),
+    info={"reach": "tenant"},
 )
 
 # --- Forge annotation memory (forge_annotation_facts) --------------------------
@@ -3404,6 +3525,7 @@ forge_annotation_facts = Table(
     Column(
         "tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_forge_annotation_facts_tenant_id"), nullable=False
     ),
+    info={"reach": "tenant"},
 )
 
 Index(
