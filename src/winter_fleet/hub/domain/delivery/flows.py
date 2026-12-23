@@ -627,11 +627,11 @@ class FlowLine:
         return tuple(place for submission in self.submissions for place in self.places_of(submission, now=now))
 
     def places_of(self, submission: Submission, *, now: datetime) -> tuple[FlowPlace, ...]:
-        """The submission's place on each flow it holds and has not yet landed on — a flow it landed on is no place
-        it waits in, though it keeps holding it until its verdict. Its state is one across those flows: ``landing``
-        while it has an open turn, ``passed-over`` while it may not pass, ``polling`` until its next poll is due,
-        ``next`` when :meth:`is_next`, else ``waiting``. Its position on a flow is one when landing or next, else one
-        plus the eligible submissions that arrived before it there."""
+        """The submission's place on each flow it holds — one it already landed on included, as it keeps holding that
+        until its verdict. Its state is one across its flows: ``landing`` while it has an open turn, ``passed-over``
+        while it may not pass, ``polling`` until its next poll is due, ``next`` when :meth:`is_next`, else
+        ``waiting``. Its position on a flow is one when landing or next, else one plus the eligible submissions that
+        arrived before it there."""
         state, due = self._state(submission, now=now)
         return tuple(
             FlowPlace(
@@ -644,7 +644,12 @@ class FlowLine:
                 due_at=due,
             )
             for flow in submission.flows
-            if flow.flow_id not in submission.landed
+        )
+
+    def unlanded_places_of(self, submission: Submission, *, now: datetime) -> tuple[FlowPlace, ...]:
+        """:meth:`places_of` less the flows the submission already landed on: what is left for its chunk to land."""
+        return tuple(
+            place for place in self.places_of(submission, now=now) if place.flow.flow_id not in submission.landed
         )
 
     def _state(self, submission: Submission, *, now: datetime) -> tuple[FlowPlaceState, datetime | None]:

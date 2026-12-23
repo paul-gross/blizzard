@@ -117,11 +117,13 @@ repositories still to land. The Delivery tab lists chunks with delivery activity
 ## Partly landed
 
 A chunk can deliver to several repositories, and each lands on its own. While some have landed and at least one is still
-to land, the chunk is **partly landed**: still `delivering`, never done, and its card, its list row and its detail's
-Delivery panel count the landings, as in `landed 2 of 3`. The count is the hub's, derived from each repository's landing
-and served on every chunk view, so the board and the CLI read one number. It counts against the repositories the chunk's
-current declaration delivers to; a repository resolved as needing no code finishes without landing and leaves the count,
-so it never holds a chunk at partly landed. The chunk reads landed only once no repository is left to land.
+to land, the chunk is **partly landed**: still delivering, and its card, its list row and its detail's Delivery panel
+count the landings, as in `landed 2 of 3`. A chunk that ends partly landed — done or stopped — leaves nothing to land:
+it keeps its count but sorts with the landed chunks, not under still to land. The count is the hub's, derived from each
+repository's landing and served on every chunk view, so the board and the CLI read one number. It counts against the
+repositories the chunk's current declaration delivers to; a repository resolved as needing no code finishes without
+landing and leaves the count, so it never holds a chunk at partly landed. The chunk reads landed only once no repository
+is left to land.
 
 ## The chunk dock
 

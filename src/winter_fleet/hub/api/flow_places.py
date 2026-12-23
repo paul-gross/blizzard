@@ -62,10 +62,11 @@ class FlowLineRead:
         return self.repositories.get(RepositoryId(flow.repository_id))
 
     def chunk_places(self, submissions: Sequence[Submission]) -> dict[str, list[ChunkFlowPlaceView]]:
-        """Each of ``submissions``' places, by chunk id, in arrival order then each submission's ``flows`` order."""
+        """Each of ``submissions``' places on the flows it has yet to land on, by chunk id, in arrival order then each
+        submission's ``flows`` order."""
         places: dict[str, list[ChunkFlowPlaceView]] = {}
         for sub in submissions:
-            for place in self.line.places_of(sub, now=self.now):
+            for place in self.line.unlanded_places_of(sub, now=self.now):
                 places.setdefault(sub.chunk_id, []).append(self._chunk_place(place))
         return places
 

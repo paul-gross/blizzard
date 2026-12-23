@@ -411,11 +411,67 @@ def test_repos_compare_case_insensitively_and_a_landing_off_the_declaration_stil
     assert _count(view) == (2, 3)
 
 
+def _with_legacy(sources: DeliverySources, legacy: dict[str, str]) -> DeliverySources:
+    return DeliverySources(
+        markers=sources.markers, pr_markers=sources.pr_markers, legacy_landed=legacy, commits=sources.commits
+    )
+
+
 def test_a_landing_recorded_only_as_a_fact_counts() -> None:
     view = DeliveryRead.of(
-        ChunkFacts(minted=True, landed_repos=frozenset({"acme/one"})), _declared("acme/one", "acme/two")
+        ChunkFacts(minted=True, landed_repos=frozenset({"acme/one"})),
+        _with_legacy(_declared("acme/one", "acme/two"), {"acme/one": "sha-1"}),
     )
     assert _count(view) == (1, 2)
+
+
+def test_a_landing_fact_with_a_blank_revision_counts_as_no_landing() -> None:
+    view = DeliveryRead.of(
+        ChunkFacts(minted=True, landed_repos=frozenset({"acme/one"})),
+        _with_legacy(_declared("acme/one", "acme/two"), {"acme/one": ""}),
+    )
+    assert _count(view) == (0, 2)
+
+
+def _ownerless_commit(name: str, origin: str | None) -> StoredArtifact:
+    return StoredArtifact(
+        ArtifactKind.GIT_COMMIT, name, "feat/x:abc123", name, origin, f"art_1_{name}", "ch", "nd", "build", 1
+    )
+
+
+@pytest.mark.parametrize("origin", ["file:///srv/backend.git", None])
+def test_a_repo_whose_origin_names_no_owner_is_the_landing_its_record_names(origin: str | None) -> None:
+    sources = DeliverySources(
+        markers=[marker("merged/acme/backend", "sha-1")], commits=[_ownerless_commit("backend", origin)]
+    )
+    view = DeliveryRead.of(ChunkFacts(minted=True), sources)
+    assert _count(view) == (1, 1)
+    assert view.landing.remaining == 0
+
+
+@pytest.mark.parametrize("origin", ["file:///srv/backend.git", None])
+def test_an_ownerless_repo_not_yet_landed_still_counts_as_left(origin: str | None) -> None:
+    sources = DeliverySources(
+        markers=[marker("merged/acme/one", "sha-1")],
+        commits=[commit("acme/one"), _ownerless_commit("backend", origin)],
+    )
+    assert _count(DeliveryRead.of(ChunkFacts(minted=True), sources)) == (1, 2)
+
+
+def test_a_no_code_marker_leaves_the_total_when_no_declaration_resolves() -> None:
+    name, data = no_code_marker(
+        {"repo": "acme/two", "record": "re_two", "base_branch": "main", "branch": "feat/x", "commit": "abc123"}
+    )
+    sources = _declared("acme/one", "acme/two", markers=[marker("merged/acme/one", "a"), marker(name, data)])
+    assert _count(DeliveryRead.of(ChunkFacts(minted=True), sources, [])) == (1, 1)
+
+
+def test_a_no_code_marker_for_an_older_commit_does_not_leave_the_total() -> None:
+    name, data = no_code_marker(
+        {"repo": "acme/two", "record": "re_two", "base_branch": "main", "branch": "feat/x", "commit": "old"}
+    )
+    sources = _declared("acme/one", "acme/two", markers=[marker("merged/acme/one", "a"), marker(name, data)])
+    assert _count(DeliveryRead.of(ChunkFacts(minted=True), sources, [])) == (1, 2)
 
 
 def test_a_repo_declared_on_two_branches_at_one_epoch_still_counts_as_left_to_land() -> None:

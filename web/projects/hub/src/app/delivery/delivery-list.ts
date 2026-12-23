@@ -5,7 +5,7 @@ import { LaneIcon } from 'fleet/chunk-card';
 import { formatSeenTag } from 'fleet/core';
 import { KitAsyncState, type KitAsyncStateValue, KitCardOpen, KitLink, KitRef, KitSkeleton } from 'fleet/kit';
 import { DeliveryChunk } from './delivery-chunk';
-import { cardStageColor, deliveryHoverTitle, deliveryWhen, type DeliveryList as DeliveryListValue, partlyLandedLabel, type DeliveryRow, type DeliveryWhen, STAGES } from './delivery.model';
+import { cardStageColor, deliveryHoverTitle, deliveryWhen, type DeliveryList as DeliveryListValue, type DeliveryRow, type DeliveryWhen, rowLandingLabel, STAGES } from './delivery.model';
 import { skeletonRows } from './delivery-skeleton.model';
 
 /**
@@ -29,7 +29,7 @@ export class DeliveryList {
   readonly picked = output<string>();
 
   protected readonly stages = STAGES;
-  protected readonly landingLabel = partlyLandedLabel;
+  protected readonly landingLabel = rowLandingLabel;
   protected readonly hoverTitle = deliveryHoverTitle;
   protected readonly stageColor = cardStageColor;
   /** The loading placeholders, drawn once. */

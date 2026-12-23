@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
+from typing import cast
 from urllib.parse import quote, urlsplit
 
 from winter_fleet.foundation.artifacts import ArtifactKind
-from winter_fleet.foundation.repo_ref import repo_identity
+from winter_fleet.foundation.repo_ref import RepoRef, repo_identity
 from winter_fleet.foundation.roles import domain_model
 from winter_fleet.hub.domain.artifact.model import StoredArtifact
 from winter_fleet.hub.domain.chunk.model import ChunkFacts, LandedRepos, is_landed_revision
@@ -79,18 +81,53 @@ def _commit_url(repo: str, sha: str, pr_url: str) -> str | None:
     return f"{parsed.scheme}://{parsed.netloc}/{'/'.join(parts[:2])}/commit/{quote(sha, safe='')}"
 
 
+def _commit_repo(row: StoredArtifact) -> str:
+    """A ``git_commit`` row's repo: the ``owner/name`` its origin encodes, else its bare name — an origin naming no
+    owner (a ``file://`` path, or none at all) leaves only the name its repository record is matched by."""
+    if RepoRef.parse(row.forge or "") is not None:
+        return repo_identity(row.forge, row.repo or row.name)
+    return (row.repo or row.name).rstrip("/").rpartition("/")[2]
+
+
 def _declared_repos(sources: DeliverySources, declarations: Sequence[Mapping[str, str | None]]) -> list[str]:
     """The repos the chunk's commit declaration delivers to: the resolved declarations when given, else each
-    ``git_commit`` row's own identity — whether or not the declaration has converged on one branch per repo."""
+    ``git_commit`` row's own repo (:func:`_commit_repo`) — whether or not the declaration has converged on one branch
+    per repo."""
     if declarations:
         return [repo for declaration in declarations if (repo := declaration.get("repo")) is not None]
-    return list(
-        dict.fromkeys(
-            repo_identity(row.forge, row.repo or row.name)
-            for row in sources.commits
-            if row.kind is ArtifactKind.GIT_COMMIT
-        )
-    )
+    return list(dict.fromkeys(_commit_repo(row) for row in sources.commits if row.kind is ArtifactKind.GIT_COMMIT))
+
+
+def _marked_no_code(sources: DeliverySources) -> set[str]:
+    """Repos a ``no-code/`` marker resolved, read from its own payload when no declaration resolves: a marker counts
+    when a current ``git_commit`` row carries its repo, branch and commit. Only the landing count reads this."""
+    commits = {
+        (row.data, key)
+        for row in sources.commits
+        if row.kind is ArtifactKind.GIT_COMMIT
+        for key in {_commit_repo(row).lower(), _bare(_commit_repo(row))}
+    }
+    marked: set[str] = set()
+    for row in sources.markers:
+        if not row.name.startswith("no-code/"):
+            continue
+        try:
+            payload: object = json.loads(row.data)
+        except ValueError:
+            continue
+        if not isinstance(payload, dict):
+            continue
+        fields = cast(dict[str, object], payload)
+        repo, branch, sha = fields.get("repo"), fields.get("branch"), fields.get("commit")
+        if not (isinstance(repo, str) and isinstance(branch, str) and isinstance(sha, str) and repo):
+            continue
+        if (f"{branch}:{sha}", repo.lower()) in commits or (f"{branch}:{sha}", _bare(repo)) in commits:
+            marked.add(repo)
+    return marked
+
+
+def _bare(repo: str) -> str:
+    return repo.rpartition("/")[2].lower()
 
 
 @domain_model
@@ -108,11 +145,20 @@ class LandingCount:
 
     @classmethod
     def of(cls, declared: Collection[str], landed: Collection[str], no_code: Collection[str]) -> LandingCount:
-        """Repos compare as forges resolve them, case-insensitively."""
+        """Repos compare as forges resolve them, case-insensitively. A declared repo known only by its bare name (its
+        origin names no owner) is the one landed or no-code ``owner/name`` sharing that name, when exactly one does."""
         skipped = {repo.lower() for repo in no_code}
         landed_keys = {repo.lower() for repo in landed} - skipped
-        total = ({repo.lower() for repo in declared} - skipped) | landed_keys
+        named = skipped | landed_keys
+        total = ({_qualify(repo.lower(), named) for repo in declared} - skipped) | landed_keys
         return cls(landed=len(landed_keys), total=len(total))
+
+
+def _qualify(repo: str, named: Collection[str]) -> str:
+    if "/" in repo:
+        return repo
+    matches = [key for key in named if key.rpartition("/")[2] == repo]
+    return matches[0] if len(matches) == 1 else repo
 
 
 @domain_model
@@ -138,6 +184,7 @@ class DeliveryRead:
         prs: dict[tuple[str, int], DeliveryPr] = {}
         legacy = {repo: sha for repo, sha in sources.legacy_landed.items() if is_landed_revision(sha)}
         landed = {**legacy, **LandedRepos.of(sources.markers).shas}
+        # Blank legacy revisions record no landing, so the count reads ``landed`` alone.
         resolved_no_code: dict[str, int] = {}
         for row in sources.markers:
             for repo in no_code_repos([row], declarations):
@@ -189,7 +236,9 @@ class DeliveryRead:
             landed_repos=rows,
             landed=facts.landed_with(landed.keys()),
             landing=LandingCount.of(
-                _declared_repos(sources, declarations), {*landed, *facts.landed_repos}, resolved_no_code
+                _declared_repos(sources, declarations),
+                landed,
+                resolved_no_code if declarations else _marked_no_code(sources),
             ),
         )
 

@@ -17,6 +17,7 @@ import {
   deliveryState,
   deliveryWhen,
   findRow,
+  rowLandingLabel,
   toggledSelection,
 } from './delivery.model';
 
@@ -170,6 +171,15 @@ describe('a row\'s stage', () => {
     // The hub leaves a no-code repository out of its total: one landed of one, though two were declared.
     const list = deliveryList(inputs([chunk('ch_1', { landed: true, status: 'done', landed_count: 1, landing_total: 1, landed_repos: [domainLandedRepo()] })]));
     expect(list.delivered.map((row) => row.chunk.chunkId)).toEqual(['ch_1']);
+  });
+
+  it('lists a chunk that ended partly landed with the delivered, still counting its landings', () => {
+    for (const status of ['done', 'stopped'] as const) {
+      const list = deliveryList(inputs([chunk('ch_1', { landed: true, terminal: true, status, landed_count: 1, landing_total: 2, landed_repos: [domainLandedRepo()] })]));
+      expect(list.delivering).toEqual([]);
+      const [row] = list.delivered;
+      expect([row.stage, row.landing, rowLandingLabel(row), cardStageLabel(row), stageTone(row)]).toEqual([3, { landed: 1, total: 2 }, 'landed 1 of 2', 'landed 1 of 2', 'done']);
+    }
   });
 
   it('reads a turn that landed with nothing to merge as landed once nothing is left to land', () => {

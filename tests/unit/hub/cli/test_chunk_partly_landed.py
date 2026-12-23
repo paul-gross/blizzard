@@ -46,3 +46,9 @@ def test_list_marks_a_partly_landed_chunk_with_its_count() -> None:
 def test_list_leaves_a_chunk_with_none_or_all_landed_unmarked() -> None:
     assert "landed" not in _row(landed_count=0, landing_total=3)
     assert "landed" not in _row(landed=True, landed_count=3, landing_total=3)
+
+
+def test_list_marks_a_chunk_that_ended_partly_landed_as_ended() -> None:
+    row = _row(status="stopped", terminal=True, landed=True, landed_count=1, landing_total=2)
+
+    assert row.endswith("  [landed 1 of 2, ended]")

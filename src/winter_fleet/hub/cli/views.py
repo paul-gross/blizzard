@@ -62,9 +62,10 @@ class Cost:
 
 
 def partly_landed(row: ChunkSummary | ChunkDetail) -> str | None:
-    """``landed <n> of <total>`` while some but not all of the chunk's repos have landed, else ``None``."""
+    """``landed <n> of <total>`` while some but not all of the chunk's repos have landed, else ``None``; a chunk that
+    ended — done or stopped — reads ``ended`` after it, as no repo is left to land."""
     if 0 < row.landed_count < row.landing_total:
-        return f"landed {row.landed_count} of {row.landing_total}"
+        return f"landed {row.landed_count} of {row.landing_total}" + (", ended" if row.terminal else "")
     return None
 
 

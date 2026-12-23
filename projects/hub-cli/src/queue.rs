@@ -304,9 +304,11 @@ fn entry(v: &Entry) -> String {
 fn cost(v: &ChunkUsageTotalView) -> String {
     view::cost(Cost::new(v.cost_usd, v.estimated_cost_usd, v.cost_partial))
 }
-/// `landed <n> of <total>` while some but not all of the chunk's repos have landed.
-fn partly_landed(landed: i64, total: i64) -> Option<String> {
-    (0 < landed && landed < total).then(|| format!("landed {landed} of {total}"))
+/// `landed <n> of <total>` while some but not all of the chunk's repos have landed; a chunk that ended — done or
+/// stopped — reads `, ended` after it, as no repo is left to land.
+fn partly_landed(landed: i64, total: i64, terminal: bool) -> Option<String> {
+    let ended = if terminal { ", ended" } else { "" };
+    (0 < landed && landed < total).then(|| format!("landed {landed} of {total}{ended}"))
 }
 fn chunk(v: &ChunkSummary) -> String {
     format!(
@@ -317,7 +319,7 @@ fn chunk(v: &ChunkSummary) -> String {
         prefer(&v.current_node_name, &v.current_node_id),
         cost(&v.cost),
         blocking(&v.blocked),
-        partly_landed(v.landed_count, v.landing_total)
+        partly_landed(v.landed_count, v.landing_total, v.terminal)
             .map(|s| format!("  [{s}]"))
             .unwrap_or_default()
     )
@@ -705,6 +707,20 @@ mod landing_tests {
         );
         assert!(
             chunk(&row).ends_with("  [landed 2 of 3]"),
+            "{}",
+            chunk(&row)
+        );
+    }
+
+    #[test]
+    fn chunk_list_marks_a_chunk_that_ended_partly_landed_as_ended() {
+        let row: ChunkSummary = sample(
+            "ChunkSummary",
+            json!({"chunk_id": "ch_1", "status": "stopped", "terminal": true, "landed": true,
+                "landed_count": 1, "landing_total": 2}),
+        );
+        assert!(
+            chunk(&row).ends_with("  [landed 1 of 2, ended]"),
             "{}",
             chunk(&row)
         );

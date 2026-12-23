@@ -89,8 +89,8 @@
           <span class="stage" [class.lit]="i <= row.stage" [class.at]="i === row.stage" [style.color]="i === row.stage ? stageColor(row) : null">{{ stage }}@if (i === 1 && row.line) { {{ row.line.best }}}</span>
         }
       </span>
-      @if (row.landing; as landing) {
-        <span class="landing" data-testid="delivery-landing" [style.color]="stageColor(row)">{{ landingLabel(landing) }}</span>
+      @if (landingLabel(row); as landing) {
+        <span class="landing" data-testid="delivery-landing" [style.color]="stageColor(row)">{{ landing }}</span>
       }
       @if (row.bounce; as bounce) {
         <span class="bounce" data-testid="delivery-bounce" [title]="bounce.title"
