@@ -58,6 +58,7 @@ from tests.crash.support import (
     opencode_graph_yaml,
     pre_declare_build_script,
     runner_api,
+    runner_socket_api,
     sigint_trap_hang_script,
     start_hub,
     start_runner,
@@ -3972,7 +3973,8 @@ def test_kill9_at_takeover_crash_point(crash_env: CrashEnv, tmp_path: Path, refu
         engine.dispose()
 
         runner_proc = start_runner(runner_dir, crash_point=point)
-        runner = runner_api(runner_dir, await_host(runner_dir, runner_proc))
+        await_host(runner_dir, runner_proc)
+        runner = runner_socket_api(runner_dir)
 
         # The runner records the entry's decision, then self-SIGKILLs inside the entry: the client sees the
         # killed connection, never a 201.

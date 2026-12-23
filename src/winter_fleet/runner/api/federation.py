@@ -148,7 +148,8 @@ class HumanLane:
 
     @property
     def gated(self) -> bool:
-        """Whether the hub offers an IdP surface to bounce to (:class:`IHubAuthMode`)."""
+        """Whether a network request needs a session: always, unless the hub has said it offers no IdP surface
+        (:class:`IHubAuthMode`)."""
         return self.auth_mode.enabled()
 
     @property
