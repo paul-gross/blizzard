@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, HostListener, computed, inject, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, HostListener, computed, inject, input, output } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NgTemplateOutlet } from '@angular/common';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
@@ -43,6 +43,7 @@ export class SideNav {
   private readonly router = inject(Router);
   private readonly appLink = inject(AppLink);
   private readonly state = inject(SideNavState);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly url = toSignal(
     this.router.events.pipe(filter((event) => event instanceof NavigationEnd), map(() => this.router.url)),
     { initialValue: this.router.url },
@@ -106,5 +107,26 @@ export class SideNav {
     if (target?.closest?.('input, textarea, select, [contenteditable]:not([contenteditable="false"])')) return;
     event.preventDefault();
     this.toggle();
+  }
+
+  /** Places an item's rail flyout beside it as the pointer enters or focus lands on it. The flyout is fixed-positioned
+   * so the scrolling list does not clip it, so it is placed from the item's on-screen box, and again as the list
+   * scrolls. */
+  @HostListener('pointerover', ['$event.target'])
+  @HostListener('focusin', ['$event.target'])
+  protected placeFlyout(target: EventTarget | null): void {
+    const item = (target as HTMLElement | null)?.closest?.<HTMLElement>('.item');
+    if (item && this.collapsed()) this.place(item);
+  }
+
+  protected onListScroll(): void {
+    if (!this.collapsed()) return;
+    for (const item of this.host.nativeElement.querySelectorAll<HTMLElement>('.scroll .item')) this.place(item);
+  }
+
+  private place(item: HTMLElement): void {
+    const box = item.getBoundingClientRect();
+    item.style.setProperty('--flyout-top', `${box.top + box.height / 2}px`);
+    item.style.setProperty('--flyout-left', `${this.host.nativeElement.getBoundingClientRect().right + 6}px`);
   }
 }

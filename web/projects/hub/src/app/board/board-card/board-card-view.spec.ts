@@ -147,6 +147,13 @@ describe('ChunkCard work item titles', () => {
     });
     expect(el.querySelector('[data-testid="chunk-status"]')?.textContent?.trim()).toBe('paused');
   });
+
+  it('says a status in words, its whole word in the hover text', async () => {
+    const el = await render({ ...RUNNING, status: 'waiting_on_human', laneStatus: 'waiting_on_human', workLines: items(1) });
+    const status = el.querySelector('[data-testid="chunk-status"]');
+    expect(status?.textContent?.trim()).toBe('waiting on human');
+    expect(status?.getAttribute('title')).toBe('waiting on human');
+  });
 });
 
 
@@ -361,7 +368,7 @@ describe('ChunkCard gate marker', () => {
     const el = await render(WAITING, true);
 
     expect(el.querySelector('[data-testid="chunk-gate"]')?.textContent?.trim()).toBe('gate');
-    expect(el.querySelector('[data-testid="chunk-status"]')?.textContent?.trim()).toBe('waiting_on_human');
+    expect(el.querySelector('[data-testid="chunk-status"]')?.textContent?.trim()).toBe('waiting on human');
   });
 
   it('carries no marker when the chunk is not flagged', async () => {

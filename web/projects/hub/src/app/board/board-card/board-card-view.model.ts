@@ -1,5 +1,6 @@
 import {
   cardShowsStatus,
+  cardStatusWord,
   type ChunkCardBlocked,
   type ChunkCardView,
   finishedWord,
@@ -132,7 +133,7 @@ export function boardCardView(card: BoardCard, surface: BoardCardSurface = 'card
     shortId: card.shortId,
     status: card.status,
     tone: domainStatusTone(openWord(card.laneStatus)),
-    statusWord: !card.terminal && cardShowsStatus(card.status) ? card.status : null,
+    statusWord: !card.terminal && cardShowsStatus(card.status) ? cardStatusWord(card.status) : null,
     step,
     stepTitle: stepTitle(step, card.nodeId),
     workLines: card.workLines,

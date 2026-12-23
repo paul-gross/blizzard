@@ -211,9 +211,11 @@
   text-transform: none;
   letter-spacing: normal;
 }
-/* The status word keeps its room; the node beside it is what clips. */
+/* The node beside the status clips first; past that the status word shortens too, its whole word in its hover
+   text, so neither it nor any status pushes the id out of a narrow card. */
 .step-row .st {
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
 }
 /* The chunk's one derived cost figure, rendered by `formatCost`; no separate badge on a
    card this small. */

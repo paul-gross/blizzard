@@ -2,6 +2,7 @@
 
 export {
   cardShowsStatus,
+  cardStatusWord,
   type ChunkCardBlocked,
   type ChunkCardView,
   finishedWord,
