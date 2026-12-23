@@ -29,6 +29,9 @@ import {
   hubEnvTimelineLiveKey,
   hubEventsKey,
   hubFleetSpendKey,
+  hubFindingPrefixKey,
+  hubFindingsBucketPrefixKey,
+  hubFindingsPrefixKey,
   hubFlowsKey,
   hubGardenProposalKey,
   hubGardenProposalsKey,
@@ -85,7 +88,8 @@ function chunkChangedKeys(data: HubEventData): readonly (readonly unknown[])[] {
 
 /** What a garden run's move stales: a run is a chunk, so its start and end ride `chunk-changed`. They move the run
  * lists and the run's own delta, every cadence's errand states, last runs and counts, and — since a run files its
- * proposals as its chunk moves on — the proposal docket and every routine's proposal counts. The frame does not say
+ * findings and proposals, and a review run mints the scopes it names, as its chunk moves on — every findings read,
+ * the scope list, the proposal docket and every routine's proposal counts. The frame does not say
  * whether its chunk is a garden run, so every chunk frame stales them; only a mounted gardening read re-fetches. */
 function gardenRunKeys(data: HubEventData): readonly (readonly unknown[])[] {
   return [
@@ -95,6 +99,10 @@ function gardenRunKeys(data: HubEventData): readonly (readonly unknown[])[] {
     hubCadenceErrandsPrefixKey,
     hubGardenProposalsKey,
     hubRoutineProposalCountsPrefixKey,
+    hubFindingsBucketPrefixKey,
+    hubFindingPrefixKey,
+    hubFindingsPrefixKey,
+    hubScopesKey,
   ];
 }
 

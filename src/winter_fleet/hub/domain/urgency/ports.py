@@ -7,10 +7,12 @@ transaction it opened (``bzh:transaction-participation``)."""
 from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
 from datetime import datetime
 from typing import Protocol
 
-from winter_fleet.hub.domain.config.changes import ChangeContext, ConfigChange
+from winter_fleet.foundation.roles import domain_model
+from winter_fleet.hub.domain.config.changes import ChangeContext, ConfigChange, RecordKind
 from winter_fleet.hub.domain.kernel.locks import LockKey, LockNamespace
 from winter_fleet.hub.domain.kernel.transactions import ReadTransaction, Transaction
 from winter_fleet.hub.domain.urgency.mark import Icon
@@ -202,14 +204,27 @@ class IWriteUrgencyChunks(IReadUrgencyChunks, Protocol):
         ...
 
 
+@domain_model
+@dataclass(frozen=True)
+class ClearedReference:
+    """One record a retire's clearing edited: its kind, its id, and its project."""
+
+    kind: RecordKind
+    record_id: str
+    project_id: str
+
+
 class IUrgencyReferenceClearing(Protocol):
     """Clears the references a record kind above this package holds to an urgency being retired — a routine's
     default, a chore's override. Each kind implements it over its own model and is wired in at composition, so a
     retire reaches them without this package importing theirs (``bzh:dependency-inversion``)."""
 
-    def clear(self, urgency: Urgency, ctx: ChangeContext, *, at: datetime, transaction: Transaction) -> None:
+    def clear(
+        self, urgency: Urgency, ctx: ChangeContext, *, at: datetime, transaction: Transaction
+    ) -> list[ClearedReference]:
         """Clear every reference to ``urgency`` in the retire's locked ``transaction``, each record with its own
-        ``revision`` and change row. A record a concurrent write has already moved off ``urgency`` is skipped."""
+        ``revision`` and change row, answering each record it edited. A record a concurrent write has already moved
+        off ``urgency`` is skipped."""
         ...
 
 

@@ -143,12 +143,15 @@ export function hubGardenProposalKey(proposalId: string | null): readonly unknow
   return ['hub', 'garden-proposal', proposalId];
 }
 
+/** Every {@link hubFindingsKey} fan-out's prefix — a run filing findings stales every one at once. */
+export const hubFindingsPrefixKey = ['hub', 'findings'] as const;
+
 /** The docket detail's live evidence read — every finding named in `findingIds`,
  * fanned out and joined through `GET /api/findings/{finding_id}`. The
  * whole id list rides the key, so a different selected proposal is its own cache
  * entry. */
 export function hubFindingsKey(findingIds: readonly string[]): readonly unknown[] {
-  return ['hub', 'findings', ...findingIds];
+  return [...hubFindingsPrefixKey, ...findingIds];
 }
 
 /** One finding read on its own through `GET /api/findings/{finding_id}` — the

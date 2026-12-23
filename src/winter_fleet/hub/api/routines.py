@@ -554,6 +554,7 @@ def link_routine_scope(
     routines: Routines,
     scopes: Scopes,
     membership: Membership,
+    events: Events,
     if_match: Annotated[int | None, Header()] = None,
 ) -> Response:
     """Link `scope_slug` into `routine_id`'s own set — a routine edit of its `scopes`;
@@ -562,11 +563,13 @@ def link_routine_scope(
     routine = _routine_or_404(routine_id, routines)
     scope = _resolve_scope_for_membership(routine, scope_slug, scopes)
     try:
-        membership.link(routine, scope, change_context(identity, door), if_match=if_match)
+        moved = membership.link(routine, scope, change_context(identity, door), if_match=if_match)
     except RoutineScopeOtherProject as exc:
         raise _definition_refusal(exc) from exc
     except ConfigRevisionConflict as exc:
         raise _revision_conflict(exc) from exc
+    # A routine's scope set is what its cadences' `all` chores fan out over, so the link moves their errands too.
+    publish_written(events, routine_id, routine, moved, kind="routine-edited", by=identity.username)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -582,6 +585,7 @@ def unlink_routine_scope(
     routines: Routines,
     scopes: Scopes,
     membership: Membership,
+    events: Events,
     if_match: Annotated[int | None, Header()] = None,
 ) -> Response:
     """Unlink `scope_slug` from `routine_id`'s own set — a routine edit of its `scopes`;
@@ -591,11 +595,13 @@ def unlink_routine_scope(
     routine = _routine_or_404(routine_id, routines)
     scope = _resolve_scope_for_membership(routine, scope_slug, scopes)
     try:
-        membership.unlink(routine, scope, change_context(identity, door), if_match=if_match)
+        moved = membership.unlink(routine, scope, change_context(identity, door), if_match=if_match)
     except (RoutineDefaultScopeUnlinkError, RoutineScopeOtherProject) as exc:
         raise _definition_refusal(exc) from exc
     except ConfigRevisionConflict as exc:
         raise _revision_conflict(exc) from exc
+    # A routine's scope set is what its cadences' `all` chores fan out over, so the link moves their errands too.
+    publish_written(events, routine_id, routine, moved, kind="routine-edited", by=identity.username)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 

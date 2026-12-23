@@ -8,6 +8,13 @@ import {
   hubCadenceErrandsKey,
   hubCadenceErrandsPrefixKey,
   hubCadencesKey,
+  hubFindingClassesKey,
+  hubFindingKey,
+  hubFindingPrefixKey,
+  hubFindingsBucketKey,
+  hubFindingsBucketPrefixKey,
+  hubFindingsKey,
+  hubFindingsPrefixKey,
   hubGardenProposalKey,
   hubGardenProposalsKey,
   hubRoutineProposalCountsKey,
@@ -94,10 +101,14 @@ describe('HubLiveUpdates on gardening frames', () => {
       hubCadenceErrandsPrefixKey,
       hubGardenProposalsKey,
       hubRoutineProposalCountsPrefixKey,
+      hubFindingsBucketPrefixKey,
+      hubFindingPrefixKey,
+      hubFindingsPrefixKey,
+      hubScopesKey,
     ]));
   });
 
-  it('prefix-matches every lensed gardening read a run moves, the tab counts\' reads included', () => {
+  it('prefix-matches every lensed gardening read a run moves, the tab counts\' and the Findings page\'s reads included', () => {
     const cached = [
       lensedKey(hubRunsKey('2026-12-01T00:00:00Z'), 'prj_a'),
       hubRunDeltaKey('ch_run'),
@@ -105,6 +116,11 @@ describe('HubLiveUpdates on gardening frames', () => {
       hubCadenceErrandsKey('cad_a'),
       lensedKey(hubGardenProposalsKey, 'prj_a'),
       hubRoutineProposalCountsKey('sweep', 'a', 'b'),
+      lensedKey(hubFindingsBucketKey('sweep', null, null, 'live'), 'prj_a'),
+      lensedKey(hubFindingClassesKey(null, null), null),
+      hubFindingKey('fnd_a'),
+      hubFindingsKey(['fnd_a', 'fnd_b']),
+      lensedKey(hubScopesKey, 'prj_a'),
     ];
     for (const key of cached) queryClient.setQueryData(key, []);
     TestBed.runInInjectionContext(() => TestBed.inject(HubLiveUpdates).start());

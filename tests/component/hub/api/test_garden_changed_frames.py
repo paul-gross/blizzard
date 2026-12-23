@@ -11,10 +11,19 @@ from typing import Any
 
 import pytest
 
-from tests.support.scaffolding import HubHarness, build_hub, claim_route, default_project, emitted_events
+from tests.support.scaffolding import (
+    HubHarness,
+    build_hub,
+    claim_route,
+    default_project,
+    emitted_events,
+    hub_store_connections,
+    project_record,
+)
 from winter_fleet.foundation.events.broker import Event
 from winter_fleet.foundation.hub_event_types import HubEventType
 from winter_fleet.hub.events.project_lens import ProjectLens
+from winter_fleet.hub.store.internal.finding_store import FindingStore
 
 _GRAPH = """
 name: alpha
@@ -172,3 +181,138 @@ async def test_a_lensed_stream_sends_a_garden_frame_only_to_its_project() -> Non
 
     assert await lens.admits(frame("prj_a")) is True
     assert await lens.admits(frame("prj_b")) is False
+
+
+def _project_slug(hub: HubHarness) -> str:
+    return project_record(hub, default_project(hub.engine)).slug
+
+
+def _apply(hub: HubHarness, **sections: Any) -> dict[str, Any]:
+    return _ok(hub.client.post("/api/config/apply", json={"version": 3, **sections}), 200)
+
+
+def test_a_config_apply_publishes_a_frame_per_gardening_record_it_writes_and_none_for_one_it_leaves(
+    hub: HubHarness,
+) -> None:
+    project, slug = default_project(hub.engine), _project_slug(hub)
+    _ok(hub.client.post("/api/graphs", json={"definition_yaml": _GRAPH}), 201)
+    scopes = [{"slug": "core", "description": "the core", "project": slug}]
+    routines = [{"slug": "sweep", "graph_name": "alpha", "default_scope_slug": "core", "project": slug}]
+    cadences = [{"slug": "evening", "project": slug, "spacing": "10d", "chores": [{"key": "n", "routine": "sweep"}]}]
+    since = _latest(hub)
+
+    _apply(hub, scopes=scopes, routines=routines, cadences=cadences)
+    created = _frames(hub, since)
+    since = _latest(hub)
+    _apply(hub, scopes=scopes, routines=routines, cadences=cadences)
+    unchanged = _frames(hub, since)
+    since = _latest(hub)
+    _apply(hub, cadences=[{**cadences[0], "spacing": "5d"}], scopes=[{**scopes[0], "description": "the kernel"}])
+    edited = _frames(hub, since)
+
+    assert [f["kind"] for f in created] == ["scope-created", "routine-created", "cadence-created"]
+    assert {f["project_id"] for f in created} == {project}
+    cadence_id = next(f["subject_id"] for f in created if f["kind"] == "cadence-created")
+    assert next(f["subject_id"] for f in created if f["kind"] == "scope-created") == "core"
+    assert unchanged == []
+    assert sorted((f["kind"], f["subject_id"]) for f in edited) == [
+        ("cadence-edited", cadence_id),
+        ("scope-edited", "core"),
+    ]
+
+
+def test_a_config_apply_re_enabling_a_retired_cadence_publishes_its_enable(hub: HubHarness) -> None:
+    slug = _project_slug(hub)
+    cadence = {"slug": "evening", "project": slug, "spacing": "10d"}
+    _apply(hub, cadences=[cadence])
+    cadence_id = _frames(hub, 0)[-1]["subject_id"]
+    _ok(hub.client.post(f"/api/cadences/{cadence_id}/retire", json={}), 202)
+    since = _latest(hub)
+
+    _apply(hub, cadences=[cadence])
+
+    assert [(f["kind"], f["subject_id"]) for f in _frames(hub, since)] == [("cadence-enabled", cadence_id)]
+
+
+def test_a_dry_run_apply_publishes_nothing(hub: HubHarness) -> None:
+    since = _latest(hub)
+
+    resp = hub.client.post(
+        "/api/config/apply",
+        params={"dry_run": True},
+        json={"version": 3, "cadences": [{"slug": "evening", "project": _project_slug(hub), "spacing": "10d"}]},
+    )
+
+    assert resp.status_code == 200, resp.text
+    assert _frames(hub, since) == []
+
+
+def test_linking_and_unlinking_a_routine_scope_each_publish_a_routine_edit(hub: HubHarness) -> None:
+    project = default_project(hub.engine)
+    routine_id = _routine(hub)["routine_id"]
+    _ok(hub.client.post(f"/api/projects/{project}/scopes", json={"slug": "docs"}), 201)
+    since = _latest(hub)
+
+    assert hub.client.put(f"/api/routines/{routine_id}/scopes/docs").status_code == 204
+    assert hub.client.put(f"/api/routines/{routine_id}/scopes/docs").status_code == 204
+    assert hub.client.delete(f"/api/routines/{routine_id}/scopes/docs").status_code == 204
+    assert hub.client.delete(f"/api/routines/{routine_id}/scopes/docs").status_code == 204
+
+    frames = _frames(hub, since)
+
+    assert [(f["kind"], f["subject_id"], f["project_id"]) for f in frames] == [
+        ("routine-edited", routine_id, project),
+        ("routine-edited", routine_id, project),
+    ]
+
+
+def test_attaching_and_detaching_a_proposals_findings_each_publish_a_proposal_edit(hub: HubHarness) -> None:
+    project = default_project(hub.engine)
+    _routine(hub)  # its default scope is the finding's
+    FindingStore(hub_store_connections(hub.engine)).add(
+        "fin_1",
+        project_id=project,
+        routine_name="gardening",
+        scope_slug="blizzard",
+        class_="stale-docstring",
+        locus="a.py:1",
+        summary="s",
+        introduced=None,
+        at=hub.clock.now(),
+    )
+    proposal = _ok(
+        hub.client.post(f"/api/projects/{project}/garden-proposals", json={"title": "t", "class": "c", "body": "b"}),
+        201,
+    )
+    proposal_id = proposal["proposal_id"]
+    since = _latest(hub)
+
+    _ok(hub.client.post(f"/api/garden-proposals/{proposal_id}/attach", json={"findings": ["fin_1"]}), 200)
+    _ok(hub.client.post(f"/api/garden-proposals/{proposal_id}/detach", json={"findings": ["fin_1"]}), 200)
+
+    assert [(f["kind"], f["subject_id"]) for f in _frames(hub, since)] == [
+        ("proposal-edited", proposal_id),
+        ("proposal-edited", proposal_id),
+    ]
+
+
+def test_retiring_an_urgency_publishes_an_edit_for_each_cadence_and_routine_it_clears(hub: HubHarness) -> None:
+    project = default_project(hub.engine)
+    _ok(hub.client.post("/api/urgencies", json={"slug": "soon", "name": "Soon", "color": "blue"}), 201)
+    routine_id = _routine(hub)["routine_id"]
+    _ok(hub.client.patch(f"/api/routines/{routine_id}", json={"default_urgency": "soon"}), 200)
+    chores = [{"key": "n", "routine": "gardening", "urgency": "soon"}]
+    cadence = _ok(
+        hub.client.post(
+            f"/api/projects/{project}/cadences", json={"slug": "evening", "spacing": "10d", "chores": chores}
+        ),
+        201,
+    )
+    since = _latest(hub)
+
+    _ok(hub.client.post("/api/urgencies/soon/retire", json={}), 200)
+
+    assert sorted((f["kind"], f["subject_id"], f["project_id"]) for f in _frames(hub, since)) == [
+        ("cadence-edited", cadence["cadence_id"], project),
+        ("routine-edited", routine_id, project),
+    ]

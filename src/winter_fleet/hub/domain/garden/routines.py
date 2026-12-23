@@ -42,6 +42,7 @@ from winter_fleet.hub.domain.kernel.transactions import IHubTransactions, Transa
 from winter_fleet.hub.domain.kernel.unset import UNSET, UnsetType
 from winter_fleet.hub.domain.projects.model import Project
 from winter_fleet.hub.domain.urgency.model import Urgency, UrgencyId
+from winter_fleet.hub.domain.urgency.ports import ClearedReference
 from winter_fleet.hub.domain.urgency.services import UrgencyReferences
 
 #: The mutable fields, in the order a diff lists them.
@@ -604,8 +605,11 @@ class RoutineUrgencyClearing:
     def __init__(self, *, routines: IWriteRoutineRepository) -> None:
         self._routines = routines
 
-    def clear(self, urgency: Urgency, ctx: ChangeContext, *, at: datetime, transaction: Transaction) -> None:
+    def clear(
+        self, urgency: Urgency, ctx: ChangeContext, *, at: datetime, transaction: Transaction
+    ) -> list[ClearedReference]:
         # A routine a concurrent edit moved since the read is read again; one moved off the urgency drops out.
+        cleared_ids: list[ClearedReference] = []
         while naming := self._routines.naming_urgency(urgency.urgency_id, transaction=transaction):
             for routine in naming:
                 decided = routine.edit(RoutineEdit(default_urgency_id=None), ctx, if_match=None, at=at)
@@ -618,6 +622,8 @@ class RoutineUrgencyClearing:
                     change=change,
                     transaction=transaction,
                 )
+                cleared_ids.append(ClearedReference(RecordKind.ROUTINE, routine.routine_id, routine.project_id))
+        return cleared_ids
 
 
 class RoutineScopeMembership:

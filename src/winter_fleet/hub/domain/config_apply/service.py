@@ -31,6 +31,7 @@ from winter_fleet.hub.domain.config.apply import (
     DeclaredReferences,
     EntryOutcome,
     ForgeDeclaration,
+    PlannedWrite,
     RepositoryDeclaration,
     StoredConfig,
     UrgencyReferenceGuard,
@@ -120,10 +121,11 @@ from winter_fleet.hub.domain.urgency.services import TenantSettingsMissing
 @dataclass(frozen=True)
 class ApplyResult:
     """What an apply decided: the id its changes share — ``None`` on a dry run, which commits nothing — and an outcome
-    row per named record."""
+    row per named record, and the writes it committed — none on a dry run."""
 
     apply_id: str | None
     outcomes: tuple[EntryOutcome, ...]
+    committed: tuple[PlannedWrite, ...] = ()
 
 
 @domain_model
@@ -314,7 +316,7 @@ class ConfigApplication:
             reference_locks=tuple(sorted({urgency_lock(UrgencyId(guard.urgency_id)) for guard in guards})),
         )
         applied = self._authoring.apply(declaration, stored, ctx, dry_run=dry_run)
-        return ApplyResult(apply_id, applied.outcomes)
+        return ApplyResult(apply_id, applied.outcomes, applied.committed)
 
     def _held_forges(
         self, entries: DocumentEntries, held: dict[str, ConfiguredForge], ctx: ChangeContext
