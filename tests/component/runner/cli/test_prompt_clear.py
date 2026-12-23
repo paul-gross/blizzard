@@ -23,7 +23,7 @@ from winter_fleet.runner.cli.daemon import RunnerDaemon
 from winter_fleet.runner.harness.workspace_prompts import PACKAGED, WORKSPACE_PROMPT_FILENAME
 from winter_fleet.wire.runner_host import HostWorkspaceListResponse, HostWorkspaceView
 
-pytestmark = pytest.mark.usefixtures("short_host_sockets")
+pytestmark = [pytest.mark.usefixtures("short_host_sockets"), pytest.mark.usefixtures("hub_without_sign_in")]
 
 
 def _run(*args: str) -> Result:

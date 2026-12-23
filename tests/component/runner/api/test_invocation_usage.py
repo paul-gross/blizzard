@@ -35,6 +35,8 @@ from winter_fleet.runner.hosting.model import HaltedRunner
 from winter_fleet.runner.store.runner_bound import RunnerBoundConnections
 from winter_fleet.runner.usage.repository import InvocationCost
 
+pytestmark = pytest.mark.usefixtures("hub_without_sign_in")
+
 _RUNNER = "rn_one"
 _USAGE = "/api/chunks/ch_1/usage"
 

@@ -22,6 +22,8 @@ from winter_fleet.runner.host_config import BuiltRunner
 from winter_fleet.runner.host_layout import HostLayout
 from winter_fleet.runner.host_root import OpenedHost
 
+pytestmark = pytest.mark.usefixtures("hub_without_sign_in")
+
 _RUNNERS = ("rn_a", "rn_b")
 _FENCED = {"BLIZZARD_CLOCK": "controlled", "BLIZZARD_CLOCK_FENCE": "1"}
 

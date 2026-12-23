@@ -31,6 +31,8 @@ from winter_fleet.runner.settings_reader import RunnerSettingsReader
 from winter_fleet.runner.store.internal.identity_store import RunnerIdentityStore
 from winter_fleet.runner.store.internal.settings_store import RunnerSettingsStore
 
+pytestmark = pytest.mark.usefixtures("hub_without_sign_in")
+
 
 def test_cli_and_real_settings_routes_round_trip(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     url = f"sqlite:///{tmp_path / 'host.db'}"
