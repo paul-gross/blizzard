@@ -73,14 +73,12 @@
   padding: 0;
 }
 /* The rail keeps every label in the DOM as the item's name, shown as a flyout beside the item on hover or keyboard
-   focus. The rail's list stops clipping so the flyout can leave it; its few entries fit without scrolling. */
-:host(.collapsed) .scroll {
-  overflow: visible;
-}
+   focus. The rail's list scrolls like the open menu's, so a short window still reaches every entry; the flyout is
+   fixed-positioned so that list does not clip it, placed beside its item by the component. */
 :host(.collapsed) .label {
-  position: absolute;
-  top: 50%;
-  left: calc(100% + 6px);
+  position: fixed;
+  top: var(--flyout-top, 0);
+  left: var(--flyout-left, 0);
   z-index: 10;
   opacity: 0; /* not display: none, which would drop the item's accessible name */
   pointer-events: none;

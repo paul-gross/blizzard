@@ -11,7 +11,7 @@ const HUB_CARD: ChunkCardView = {
   shortId: 'C-BVSV',
   status: 'waiting_on_human',
   tone: 'waiting',
-  statusWord: 'waiting_on_human',
+  statusWord: 'waiting on human',
   step: 'review',
   stepTitle: 'review (nd_review)',
   workLines: [

@@ -85,7 +85,7 @@
       }{{ card().step }}</span
     >
     @if (card().statusWord; as word) {
-      <span class="st" data-testid="chunk-status" [title]="card().status">{{ word }}</span>
+      <span class="st" data-testid="chunk-status" [title]="word">{{ word }}</span>
     }
     @if (gated()) {
       <fleet-kit-badge class="gate" data-testid="chunk-gate" tone="waiting" variant="pill">gate</fleet-kit-badge>

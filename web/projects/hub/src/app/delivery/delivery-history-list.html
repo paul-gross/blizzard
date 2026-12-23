@@ -41,7 +41,7 @@
                 ></span
               >
             } @else {
-              <span class="text" [title]="entry.rawOutcome">{{ entry.text }}@if (entry.commit; as commit) { <span fleetKitRef>{{ commit }}</span>}</span>
+              <span class="text" [title]="entry.rawOutcome">{{ entry.text }}@if (entry.commit; as commit) {&ngsp;<span fleetKitRef>{{ commit }}</span>}</span>
             }
             @if (entry.logKey; as key) {
               <a fleetKitLink class="log" [routerLink]="'/board/chunk/' + chunkId() + '/artifact/' + key | appLink">log</a>

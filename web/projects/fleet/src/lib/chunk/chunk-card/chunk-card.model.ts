@@ -98,6 +98,11 @@ export function cardShowsStatus(status: string): boolean {
   return !UNSAID_STATUSES.has(status);
 }
 
+/** A status as a card says it: its words, not the raw value — `waiting on human`, never `waiting_on_human`. */
+export function cardStatusWord(status: string): string {
+  return status.replaceAll('_', ' ');
+}
+
 /** The word a finished chunk is named by — `Stopped` for a stopped chunk, `Completed` for any
  * other the DONE lane holds. */
 export function finishedWord(status: string): string {

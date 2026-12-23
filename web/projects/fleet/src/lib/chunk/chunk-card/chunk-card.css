@@ -94,7 +94,9 @@
    column is narrow, and a wrapped card is worse than a clipped one twice over: it
    breaks a value mid-token (a chunk name split across two lines is unreadable and
    unsearchable) and it makes cards in the same column different heights, so the
-   column stops scanning as a list. The full value stays reachable in the detail. */
+   column stops scanning as a list. The full value stays reachable in the detail.
+   The one exception is a card too narrow for its step row's slivers, whose row wraps
+   rather than push the id out of the card (see `.step-row`). */
 .row {
   display: flex;
   align-items: baseline;
@@ -211,9 +213,21 @@
   text-transform: none;
   letter-spacing: normal;
 }
-/* The status word keeps its room; the node beside it is what clips. */
+/* The step row's one deliberate wrap. The step and the status each grow from nothing up to their whole text, the
+   status first, and clip with their whole text in their hover text; each keeps a hoverable sliver. Where even those
+   slivers, the gate badge and the id do not fit on one line, the row wraps rather than push the id out of the card,
+   which keeps its place at the row's right. */
+.step-row {
+  flex-wrap: wrap;
+  row-gap: 2px;
+}
 .step-row .st {
-  flex: none;
+  flex: 3 1 0;
+  min-width: 4ch;
+  max-width: max-content;
+}
+.step-row .nd {
+  min-width: 3ch;
 }
 /* The chunk's one derived cost figure, rendered by `formatCost`; no separate badge on a
    card this small. */

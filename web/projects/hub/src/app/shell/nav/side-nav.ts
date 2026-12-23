@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, HostListener, computed, inject, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, HostListener, afterNextRender, computed, inject, input, output } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NgTemplateOutlet } from '@angular/common';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
@@ -43,6 +43,8 @@ export class SideNav {
   private readonly router = inject(Router);
   private readonly appLink = inject(AppLink);
   private readonly state = inject(SideNavState);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly url = toSignal(
     this.router.events.pipe(filter((event) => event instanceof NavigationEnd), map(() => this.router.url)),
     { initialValue: this.router.url },
@@ -106,5 +108,37 @@ export class SideNav {
     if (target?.closest?.('input, textarea, select, [contenteditable]:not([contenteditable="false"])')) return;
     event.preventDefault();
     this.toggle();
+  }
+
+  /** Keeps each rail flyout beside its item. The flyout is fixed-positioned so the scrolling list does not clip it, so
+   * it is placed from its item's on-screen box: every item whenever the rail's box changes (collapsing, the width
+   * transition, a window resize) or its list scrolls, and the item under the pointer or holding focus once more as
+   * it is reached. */
+  constructor() {
+    afterNextRender(() => {
+      if (typeof ResizeObserver === 'undefined') return;
+      const observer = new ResizeObserver(() => this.placeFlyouts());
+      observer.observe(this.host.nativeElement);
+      this.destroyRef.onDestroy(() => observer.disconnect());
+    });
+  }
+
+  @HostListener('pointerover', ['$event.target'])
+  @HostListener('focusin', ['$event.target'])
+  protected placeFlyout(target: EventTarget | null): void {
+    const item = (target as HTMLElement | null)?.closest?.<HTMLElement>('.item');
+    if (item && this.collapsed()) this.place(item);
+  }
+
+  @HostListener('transitionend')
+  protected placeFlyouts(): void {
+    if (!this.collapsed()) return;
+    for (const item of this.host.nativeElement.querySelectorAll<HTMLElement>('.item')) this.place(item);
+  }
+
+  private place(item: HTMLElement): void {
+    const box = item.getBoundingClientRect();
+    item.style.setProperty('--flyout-top', `${box.top + box.height / 2}px`);
+    item.style.setProperty('--flyout-left', `${this.host.nativeElement.getBoundingClientRect().right + 6}px`);
   }
 }
