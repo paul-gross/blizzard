@@ -615,14 +615,14 @@ class RoutineUrgencyClearing:
                 decided = routine.edit(RoutineEdit(default_urgency_id=None), ctx, if_match=None, at=at)
                 assert decided is not None, "a routine naming the urgency always clears"
                 cleared, change = decided
-                self._routines.clear_default_urgency(
+                if self._routines.clear_default_urgency(
                     cleared,
                     from_revision=routine.revision,
                     urgency_id=urgency.urgency_id,
                     change=change,
                     transaction=transaction,
-                )
-                cleared_ids.append(ClearedReference(RecordKind.ROUTINE, routine.routine_id, routine.project_id))
+                ):
+                    cleared_ids.append(ClearedReference(RecordKind.ROUTINE, routine.routine_id, routine.project_id))
         return cleared_ids
 
 

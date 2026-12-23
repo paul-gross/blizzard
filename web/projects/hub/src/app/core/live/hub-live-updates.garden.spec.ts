@@ -127,14 +127,14 @@ describe('HubLiveUpdates on gardening frames', () => {
       lensedKey(hubCadencesKey, null),
       hubCadenceErrandsKey('cad_a'),
       lensedKey(hubGardenProposalsKey, 'prj_a'),
-      hubRoutineProposalCountsKey('sweep', 'a'),
+      hubRoutineProposalCountsKey('sweep', 28),
       lensedKey(hubFindingsBucketKey('sweep', null, null, 'live'), 'prj_a'),
       lensedKey(hubFindingClassesKey(null, null), null),
       hubFindingKey('fnd_a'),
       hubFindingsKey(['fnd_a', 'fnd_b']),
       lensedKey(hubScopesKey, 'prj_a'),
-      lensedKey(hubRoutineTrendKey('sweep', 'a', 'a', 7), 'prj_a'),
-      hubRoutineSweepsKey('rtn_a', 'a'),
+      lensedKey(hubRoutineTrendKey('sweep', 28, 7), 'prj_a'),
+      hubRoutineSweepsKey('rtn_a', 28),
       hubRoutineBaselinesKey('rtn_a'),
     ];
     for (const key of cached) queryClient.setQueryData(key, []);

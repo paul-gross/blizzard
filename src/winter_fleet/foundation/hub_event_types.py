@@ -88,7 +88,8 @@ HostChangeKind = Literal[
 ]
 
 #: What a ``garden-changed`` frame reports: which gardening record a write changed, and how. A garden run is a chunk,
-#: so its start and end ride ``chunk-changed``; a proposal a run files is ``proposal-filed``.
+#: so its start and end, and the findings and proposals it delivers, ride ``chunk-changed``; ``proposal-filed`` is an
+#: operator's filing.
 GardenChangeKind = Literal[
     "cadence-created",
     "cadence-edited",

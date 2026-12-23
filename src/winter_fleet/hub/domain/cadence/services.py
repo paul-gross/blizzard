@@ -309,14 +309,14 @@ class CadenceUrgencyClearing:
                 decided = cadence.without_urgency(urgency.urgency_id, ctx, at=at)
                 assert decided is not None, "a cadence naming the urgency always clears"
                 cleared, change = decided
-                self._cadences.clear_urgency(
+                if self._cadences.clear_urgency(
                     cleared,
                     from_revision=cadence.revision,
                     urgency_id=urgency.urgency_id,
                     change=change,
                     transaction=transaction,
-                )
-                cleared_ids.append(ClearedReference(RecordKind.CADENCE, cadence.cadence_id, cadence.project_id))
+                ):
+                    cleared_ids.append(ClearedReference(RecordKind.CADENCE, cadence.cadence_id, cadence.project_id))
         return cleared_ids
 
 

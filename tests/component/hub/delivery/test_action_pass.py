@@ -27,6 +27,7 @@ from tests.support.scaffolding import (
     build_hub,
     create_repositories,
     default_project,
+    emitted_events,
     ensure_fixture_forge,
     fixture_repository,
     hub_scoped,
@@ -575,3 +576,21 @@ def _record_commit(hub: HubHarness, chunk_id: str, repo: str) -> None:
                 )
             )
         )
+
+
+def test_a_garden_delivery_filing_a_proposal_publishes_its_chunks_frame_once_the_proposal_is_committed(
+    tmp_path: Path,
+) -> None:
+    hub = _hub(tmp_path)
+    _seed_scope(hub)
+    chunk_id = _at_deliver(hub, _garden_graph(), run_context=True)
+    _record_asset(hub, chunk_id, "delta", _garden_delta([]))
+    _record_asset(hub, chunk_id, "docket", json.dumps([{"ref": "p1", "class": "remediate", "title": "t", "body": "b"}]))
+    since = int(emitted_events(hub)[-1]["id"]) if emitted_events(hub) else 0
+
+    assert _visit(hub, chunk_id) == "recorded"
+
+    frames = [json.loads(e["data"]) for e in emitted_events(hub, since=since) if e["event"] == "chunk-changed"]
+    assert [f for f in frames if f["chunk_id"] == chunk_id]
+    # A frame is published only after its write commits, so a board re-reading the docket on it finds the proposal.
+    assert [p["title"] for p in hub.client.get("/api/garden-proposals").json()["proposals"]] == ["t"]

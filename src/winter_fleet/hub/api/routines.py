@@ -21,6 +21,7 @@ from dishka.integrations.fastapi import FromDishka, inject_sync
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Response, status
 
 from winter_fleet.auth_core import Permission
+from winter_fleet.foundation.clock import IClock
 from winter_fleet.foundation.garden_proposals import GardenProposalOrigin
 from winter_fleet.foundation.instants import as_utc, iso_utc
 from winter_fleet.hub.api import chunk_events, problems, problems_garden
@@ -379,11 +380,12 @@ def routine_trend(
     project: QueryProject,
     routine: Annotated[str, Query()],
     since: Annotated[str, Query()],
-    until: Annotated[str, Query()],
     introduced_boundary: Annotated[str, Query()],
+    clock: FromDishka[IClock],
+    until: Annotated[str | None, Query()] = None,
     period_days: Annotated[int, Query()] = 7,
 ) -> TrendView:
-    """`routine`'s finding inflow-against-outflow over `[since, until)`: per
+    """`routine`'s finding inflow-against-outflow over `[since, until)`, `until` defaulting to now: per
     `period_days`-wide period, findings created and per-kind exit counts, the outflow/
     withdrawn roll-ups, and the age cut against `introduced_boundary`. `routine` is read in the project
     `?project=` names, else in the call's project (the tenant's only one, else `422 project_required`). 404 on an
@@ -396,7 +398,7 @@ def routine_trend(
             partial(problems_garden.routine_not_found_problem, f"unknown routine {routine!r}", 404)
         )
     parsed_since = _parse_instant(since, field="since")
-    parsed_until = _parse_instant(until, field="until")
+    parsed_until = clock.now() if until is None else _parse_instant(until, field="until")
     parsed_boundary = _parse_instant(introduced_boundary, field="introduced_boundary")
     try:
         window = TrendWindow.of(
@@ -435,19 +437,20 @@ def routine_proposal_counts(
     projects: ProjectReads,
     project: QueryProject,
     since: Annotated[str, Query()],
-    until: Annotated[str, Query()],
+    clock: FromDishka[IClock],
+    until: Annotated[str | None, Query()] = None,
     routine: Annotated[str | None, Query()] = None,
     origin: Annotated[GardenProposalOrigin | None, Query()] = None,
 ) -> GardenProposalCountsView:
     """Garden-proposal counts per origin, routine, and class over
-    `[since, until)`, split into open/passed/accepted-with-item/accepted-without-item —
+    `[since, until)` (`until` defaulting to now), split into open/passed/accepted-with-item/accepted-without-item —
     `created` is their sum. `routine` narrows to one routine's rows of
     both origins when given, looked up in the project `?project=` names, else in the call's project (the tenant's
     only one, else `422 project_required`); 404 on an unknown one. `?project=` alone narrows to that project's
     rows; with neither, every project's rows are counted, one row per project. `origin` narrows to one origin.
     422 on a malformed instant or `until <= since`."""
     parsed_since = _parse_instant(since, field="since")
-    parsed_until = _parse_instant(until, field="until")
+    parsed_until = clock.now() if until is None else _parse_instant(until, field="until")
     try:
         require_until_after_since(parsed_since, parsed_until)
     except InvalidWindowError as exc:
@@ -746,19 +749,21 @@ def routine_sweeps(
     sweeps_service: FromDishka[GardenSweepsService],
     routines: Routines,
     since: Annotated[str, Query()],
-    until: Annotated[str, Query()],
+    clock: FromDishka[IClock],
+    until: Annotated[str | None, Query()] = None,
 ) -> GardenSweepsView:
     """``routine_id``'s per-scope last-swept table — the routine's declared
     set, retired scopes filtered out unless already swept while linked — and its
-    measurement series over ``[since, until)``; the last-swept table is not windowed. 404 on an unknown id; 422 on a
-    malformed instant or a non-positive span. Positive spans are uncapped for historical comparison."""
+    measurement series over ``[since, until)``, ``until`` defaulting to now; the last-swept table is not windowed.
+    404 on an unknown id; 422 on a malformed instant or a non-positive span. Positive spans are uncapped for
+    historical comparison."""
     routine = routines.get(routine_id)
     if routine is None:
         raise ProblemHTTPException(
             partial(problems_garden.routine_not_found_problem, f"unknown routine {routine_id}", 404)
         )
     parsed_since = _parse_instant(since, field="since")
-    parsed_until = _parse_instant(until, field="until")
+    parsed_until = clock.now() if until is None else _parse_instant(until, field="until")
     try:
         window = SweepWindow.of(parsed_since, parsed_until)
     except InvalidWindowError as exc:

@@ -100,9 +100,11 @@ def _create(
         slug = ScopeSlug.parse(request.slug)
     except ScopeSlugError as exc:
         raise ProblemHTTPException(partial(problems_garden.scope_slug_invalid_problem, str(exc))) from exc
-    scope = registry.ensure(project, slug, change_context(identity, door), description=request.description)
-    # A create onto the project's existing scope writes nothing, yet re-reading on it is harmless.
-    events.publish_garden_changed(scope.slug, kind="scope-created", project_id=scope.project_id, by=identity.username)
+    scope, minted = registry.mint(project, slug, change_context(identity, door), description=request.description)
+    if minted:
+        events.publish_garden_changed(
+            scope.slug, kind="scope-created", project_id=scope.project_id, by=identity.username
+        )
     return _labelled(scope, project)
 
 

@@ -36007,7 +36007,7 @@ export type RoutineProposalCountsApiRoutinesProposalCountsGetData = {
         /**
          * Until
          */
-        until: string;
+        until?: string | null;
         /**
          * Routine
          */
@@ -36075,13 +36075,13 @@ export type RoutineTrendApiRoutinesTrendGetData = {
          */
         since: string;
         /**
-         * Until
-         */
-        until: string;
-        /**
          * Introduced Boundary
          */
         introduced_boundary: string;
+        /**
+         * Until
+         */
+        until?: string | null;
         /**
          * Period Days
          */
@@ -36714,7 +36714,7 @@ export type RoutineSweepsApiRoutinesRoutineIdSweepsGetData = {
         /**
          * Until
          */
-        until: string;
+        until?: string | null;
     };
     url: '/api/routines/{routine_id}/sweeps';
 };

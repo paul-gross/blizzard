@@ -22,6 +22,7 @@ from tests.support.scaffolding import (
 )
 from winter_fleet.foundation.events.broker import Event
 from winter_fleet.foundation.hub_event_types import HubEventType
+from winter_fleet.foundation.instants import iso_utc
 from winter_fleet.hub.events.project_lens import ProjectLens
 from winter_fleet.hub.store.internal.finding_store import FindingStore
 
@@ -88,6 +89,7 @@ def test_each_scope_write_publishes_one_frame(hub: HubHarness) -> None:
     project = default_project(hub.engine)
     since = _latest(hub)
     _ok(hub.client.post(f"/api/projects/{project}/scopes", json={"slug": "docs"}), 201)
+    _ok(hub.client.post(f"/api/projects/{project}/scopes", json={"slug": "docs"}), 201)  # onto the held scope
     _ok(hub.client.patch(f"/api/projects/{project}/scopes/docs", json={"description": "the docs"}), 200)
     _ok(hub.client.patch(f"/api/projects/{project}/scopes/docs", json={"description": "the docs"}), 200)
     _ok(hub.client.post(f"/api/projects/{project}/scopes/docs/retire", json={}), 202)
@@ -140,6 +142,7 @@ def test_filing_editing_and_closing_a_proposal_each_publish_a_frame(hub: HubHarn
         ("proposal-accepted", other["proposal_id"]),
     ]
     assert {f["project_id"] for f in frames} == {project}
+    assert all(f["by"] for f in frames)
 
 
 def test_a_refused_write_publishes_nothing(hub: HubHarness) -> None:
@@ -290,10 +293,13 @@ def test_attaching_and_detaching_a_proposals_findings_each_publish_a_proposal_ed
     _ok(hub.client.post(f"/api/garden-proposals/{proposal_id}/attach", json={"findings": ["fin_1"]}), 200)
     _ok(hub.client.post(f"/api/garden-proposals/{proposal_id}/detach", json={"findings": ["fin_1"]}), 200)
 
-    assert [(f["kind"], f["subject_id"]) for f in _frames(hub, since)] == [
+    frames = _frames(hub, since)
+
+    assert [(f["kind"], f["subject_id"]) for f in frames] == [
         ("proposal-edited", proposal_id),
         ("proposal-edited", proposal_id),
     ]
+    assert all(f["by"] for f in frames)
 
 
 def test_retiring_an_urgency_publishes_an_edit_for_each_cadence_and_routine_it_clears(hub: HubHarness) -> None:
@@ -316,3 +322,22 @@ def test_retiring_an_urgency_publishes_an_edit_for_each_cadence_and_routine_it_c
         ("cadence-edited", cadence["cadence_id"], project),
         ("routine-edited", routine_id, project),
     ]
+
+
+def test_the_routine_window_reads_run_to_the_hubs_now_when_until_is_omitted(hub: HubHarness) -> None:
+    routine = _routine(hub)
+    since = "2026-01-01T00:00:00Z"
+    project = default_project(hub.engine)
+
+    trend = _ok(
+        hub.client.get(
+            "/api/routines/trend",
+            params={"routine": "gardening", "since": since, "introduced_boundary": since, "project": project},
+        ),
+        200,
+    )
+    counts = _ok(hub.client.get("/api/routines/proposal-counts", params={"routine": "gardening", "since": since}), 200)
+    sweeps = _ok(hub.client.get(f"/api/routines/{routine['routine_id']}/sweeps", params={"since": since}), 200)
+
+    now = iso_utc(hub.clock.now())
+    assert (trend["until"], counts["until"], sweeps["until"]) == (now, now, now)
