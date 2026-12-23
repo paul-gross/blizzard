@@ -50,6 +50,7 @@ from winter_fleet.wire.sse import (
     DecisionResolvedPayload,
     EventLoggedPayload,
     FlowChangedPayload,
+    GardenChangedPayload,
     HostChangedPayload,
     QuestionAnsweredPayload,
     QuestionAskedPayload,
@@ -99,6 +100,7 @@ HUB_SCHEMA_COMPONENTS = SchemaComponents(
         RunnerChangedPayload,
         HostChangedPayload,
         FlowChangedPayload,
+        GardenChangedPayload,
         EventLoggedPayload,
     ),
     enums={

@@ -22,18 +22,27 @@ import {
 import {
   hubActivityKey,
   hubBacklogKey,
+  hubCadenceErrandsPrefixKey,
+  hubCadencesKey,
   hubChunkKey,
   hubChunksKey,
   hubEnvTimelineLiveKey,
   hubEventsKey,
   hubFleetSpendKey,
   hubFlowsKey,
+  hubGardenProposalKey,
+  hubGardenProposalsKey,
   hubQuestionsKey,
   hubDecisionsKey,
   hubQueueKey,
   hubUrgenciesKey,
   hubHostsKey,
+  hubRoutineProposalCountsPrefixKey,
+  hubRoutinesKey,
+  hubRunDeltaKey,
   hubRunnersKey,
+  hubRunsPrefixKey,
+  hubScopesKey,
 } from '../query-keys';
 import { HUB_PROJECT_FILTER } from '../project-filter';
 import { invalidatesOnReopen } from '../cache-lifetime';
@@ -70,7 +79,38 @@ function chunkChangedKeys(data: HubEventData): readonly (readonly unknown[])[] {
     hubEnvTimelineLiveKey,
     ...(chunkEnded(data) ? [hubQuestionsKey, hubDecisionsKey] : []),
     ...(chunkDeleted(data) ? [hubActivityKey] : []),
+    ...gardenRunKeys(data),
   ];
+}
+
+/** What a garden run's move stales: a run is a chunk, so its start and end ride `chunk-changed`. They move the run
+ * lists and the run's own delta, every cadence's errand states, last runs and counts, and — since a run files its
+ * proposals as its chunk moves on — the proposal docket and every routine's proposal counts. The frame does not say
+ * whether its chunk is a garden run, so every chunk frame stales them; only a mounted gardening read re-fetches. */
+function gardenRunKeys(data: HubEventData): readonly (readonly unknown[])[] {
+  return [
+    hubRunsPrefixKey,
+    ...('chunk_id' in data && data.chunk_id ? [hubRunDeltaKey(data.chunk_id)] : []),
+    hubCadencesKey,
+    hubCadenceErrandsPrefixKey,
+    hubGardenProposalsKey,
+    hubRoutineProposalCountsPrefixKey,
+  ];
+}
+
+/** What a gardening write stales, by the record its `kind` names. A proposal's stales the docket, that proposal's
+ * record and every routine's proposal counts. A cadence, scope or routine's stales all three lists and every cadence's
+ * errands: a cadence's attention and errands read its routines and scopes, and a routine shows the cadences keeping
+ * it. */
+function gardenChangedKeys(data: HubEventData): readonly (readonly unknown[])[] {
+  if (data.kind?.startsWith('proposal-')) {
+    return [
+      hubGardenProposalsKey,
+      ...(data.subject_id ? [hubGardenProposalKey(data.subject_id)] : []),
+      hubRoutineProposalCountsPrefixKey,
+    ];
+  }
+  return [hubCadencesKey, hubCadenceErrandsPrefixKey, hubScopesKey, hubRoutinesKey];
 }
 
 /** Whether a chunk-changed frame reports the chunk ended — the hub's own `terminal` flag. */
@@ -126,6 +166,7 @@ const EVENT_INVALIDATION_REGISTRY = openLookup<HubEventKind, (data: HubEventData
     [HubEventKind.HOST_CHANGED]: () => [hubHostsKey, hubRunnersKey],
     // A flow fact moves the line every flow read and every card's place shows, and the named chunk's record.
     [HubEventKind.FLOW_CHANGED]: (data) => [hubFlowsKey, hubChunksKey, ...chunkDetailKeys(data)],
+    [HubEventKind.GARDEN_CHANGED]: gardenChangedKeys,
     [HubEventKind.EVENT_LOGGED]: (data) => [hubEventsKey, ...chunkDetailKeys(data)],
   },
   () => () => [],

@@ -229,20 +229,25 @@ def test_accept_publishes_the_mints_chunk_changed_and_queue_changed(tmp_path: Pa
 
     assert resp.status_code == 200, resp.text
     chunk_id = resp.json()["chunk_id"]
-    assert [e["event"] for e in emitted_events(hub)] == [HubEventType.CHUNK_CHANGED, HubEventType.QUEUE_CHANGED]
+    assert [e["event"] for e in emitted_events(hub)] == [
+        HubEventType.GARDEN_CHANGED,
+        HubEventType.CHUNK_CHANGED,
+        HubEventType.QUEUE_CHANGED,
+    ]
     frames = [json.loads(e["data"]) for e in emitted_events(hub) if e["event"] == HubEventType.CHUNK_CHANGED]
     assert frames[0]["chunk_id"] == chunk_id
     assert frames[0]["cause"] == "minted"
 
 
-def test_accept_declining_to_mint_publishes_no_events(tmp_path: Path) -> None:
+def test_accept_declining_to_mint_publishes_only_the_proposals_garden_frame(tmp_path: Path) -> None:
     hub = build_hub(tmp_path)
     _seed(hub)
 
     resp = hub.client.post("/api/garden-proposals/gprop_1/accept", json={"mint_work_item": False})
 
     assert resp.status_code == 200, resp.text
-    assert emitted_events(hub) == []
+    frames = [(e["event"], json.loads(e["data"])["kind"]) for e in emitted_events(hub)]
+    assert frames == [(HubEventType.GARDEN_CHANGED, "proposal-accepted")]
 
 
 def test_accept_an_unknown_proposal_is_404(tmp_path: Path) -> None:

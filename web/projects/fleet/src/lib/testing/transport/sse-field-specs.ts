@@ -1,4 +1,4 @@
-import { type ChunkChanged, type DecisionEvent, type EventLoggedEvent, type FlowEvent, type HostEvent, type KeyedEvent, type QuestionEvent, type RunnerEvent } from './hub-events-wire';
+import { type ChunkChanged, type DecisionEvent, type EventLoggedEvent, type FlowEvent, type GardenEvent, type HostEvent, type KeyedEvent, type QuestionEvent, type RunnerEvent } from './hub-events-wire';
 import { ASK_CHANGE_CAUSES, ENVIRONMENT_CHANGE_CAUSES, ESCALATION_CHANGE_CAUSES, LEASE_CHANGE_CAUSES, TAKEOVER_CHANGE_CAUSES, type AskChanged, type EnvironmentChanged, type EscalationChanged, type FactChanged, type LeaseChanged, type TakeoverChanged, type RunnerEventType } from './runner-events-wire';
 
 type RequiredKeys<T> = { [K in keyof T]-?: undefined extends T[K] ? never : K }[keyof T];
@@ -49,6 +49,8 @@ type RunnerFrame = RunnerEvent & KeyedEvent;
 type HostFrame = HostEvent & KeyedEvent;
 /** A flow fact's frame names no fact identity: the record is read through the flow. */
 type FlowFrame = FlowEvent;
+/** A gardening write's frame names no fact identity: the record is read through its own route. */
+type GardenFrame = GardenEvent;
 type EventLoggedFrame = EventLoggedEvent & KeyedEvent;
 
 interface HubFrameFieldSpecs {
@@ -61,6 +63,7 @@ interface HubFrameFieldSpecs {
   'runner-changed': FrameFieldSpec<RunnerFrame>;
   'host-changed': FrameFieldSpec<HostFrame>;
   'flow-changed': FrameFieldSpec<FlowFrame>;
+  'garden-changed': FrameFieldSpec<GardenFrame>;
   'event-logged': FrameFieldSpec<EventLoggedFrame>;
 }
 
@@ -114,6 +117,10 @@ export const HUB_FRAME_FIELD_SPECS: HubFrameFieldSpecs = {
   'flow-changed': {
     required: exactRequired<FlowFrame>()({ flow_id: true, kind: true, submission_id: true, chunk_id: true }),
     optional: exactOptional<FlowFrame>()({ outcome: true }),
+  },
+  'garden-changed': {
+    required: exactRequired<GardenFrame>()({ kind: true, subject_id: true, project_id: true }),
+    optional: exactOptional<GardenFrame>()({ by: true }),
   },
   'event-logged': {
     required: exactRequired<EventLoggedFrame>()({

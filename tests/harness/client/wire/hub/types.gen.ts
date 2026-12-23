@@ -8652,6 +8652,30 @@ export type GapPlacement = {
 };
 
 /**
+ * GardenChangedPayload
+ *
+ * One write to a gardening record — a cadence, scope, routine, or garden proposal.
+ */
+export type GardenChangedPayload = {
+    /**
+     * By
+     */
+    by?: string | null;
+    /**
+     * Kind
+     */
+    kind: 'cadence-created' | 'cadence-edited' | 'cadence-retired' | 'cadence-enabled' | 'scope-created' | 'scope-edited' | 'scope-retired' | 'scope-enabled' | 'routine-created' | 'routine-edited' | 'routine-retired' | 'routine-enabled' | 'proposal-filed' | 'proposal-edited' | 'proposal-passed' | 'proposal-accepted';
+    /**
+     * Project Id
+     */
+    project_id: string;
+    /**
+     * Subject Id
+     */
+    subject_id: string;
+};
+
+/**
  * GardenProposalAcceptRequest
  *
  * `POST /api/garden-proposals/{proposal_id}/accept`. `mint_work_item`
@@ -10485,7 +10509,7 @@ export type HubAdvanceResponse = {
  *
  * Every hub SSE frame kind — the ``event:`` name a frame carries.
  */
-export type HubEventType = 'chunk-changed' | 'question-asked' | 'question-answered' | 'decision-opened' | 'decision-resolved' | 'queue-changed' | 'runner-changed' | 'host-changed' | 'flow-changed' | 'event-logged';
+export type HubEventType = 'chunk-changed' | 'question-asked' | 'question-answered' | 'decision-opened' | 'decision-resolved' | 'queue-changed' | 'runner-changed' | 'host-changed' | 'flow-changed' | 'garden-changed' | 'event-logged';
 
 /**
  * HubEventView

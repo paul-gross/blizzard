@@ -14565,6 +14565,61 @@
         "title": "GapPlacement",
         "type": "object"
       },
+      "GardenChangedPayload": {
+        "additionalProperties": false,
+        "description": "One write to a gardening record \u2014 a cadence, scope, routine, or garden proposal.",
+        "properties": {
+          "by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "By"
+          },
+          "kind": {
+            "enum": [
+              "cadence-created",
+              "cadence-edited",
+              "cadence-retired",
+              "cadence-enabled",
+              "scope-created",
+              "scope-edited",
+              "scope-retired",
+              "scope-enabled",
+              "routine-created",
+              "routine-edited",
+              "routine-retired",
+              "routine-enabled",
+              "proposal-filed",
+              "proposal-edited",
+              "proposal-passed",
+              "proposal-accepted"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "project_id": {
+            "title": "Project Id",
+            "type": "string"
+          },
+          "subject_id": {
+            "title": "Subject Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "subject_id",
+          "project_id"
+        ],
+        "title": "GardenChangedPayload",
+        "type": "object"
+      },
       "GardenProposalAcceptRequest": {
         "additionalProperties": false,
         "description": "`POST /api/garden-proposals/{proposal_id}/accept`. `mint_work_item`\ndefaults to `True`: minting a linked hub work item is the default, and declining it\nis the deliberate act. `body` replaces the proposal's own body as the minted item's\nbody, wrapped in the \"Related findings\" template when the proposal cites findings and\nminted bare otherwise; refused (422) when `mint_work_item` is `False`. A blank\n`reason` is stored as none.",
@@ -17578,6 +17633,7 @@
           "runner-changed",
           "host-changed",
           "flow-changed",
+          "garden-changed",
           "event-logged"
         ],
         "title": "HubEventType",

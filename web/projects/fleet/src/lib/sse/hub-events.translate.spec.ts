@@ -36,6 +36,14 @@ describe('translateHubEvent', () => {
     expect(translateHubEvent('chunk-changed', {})?.data).toEqual({});
   });
 
+  it('carries a garden change\'s record, project and kind', () => {
+    const raw = { kind: 'cadence-edited', subject_id: 'cad_1', project_id: 'prj_1', by: 'alice' };
+    expect(translateHubEvent('garden-changed', raw)).toEqual({
+      type: HubEventKind.GARDEN_CHANGED,
+      data: { kind: 'cadence-edited', subject_id: 'cad_1', project_id: 'prj_1', by: 'alice' },
+    });
+  });
+
   it('subscribes to every known event kind', () => {
     expect(HUB_EVENT_TYPES).toEqual(Object.values(HubEventKind));
   });

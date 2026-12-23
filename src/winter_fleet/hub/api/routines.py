@@ -29,6 +29,7 @@ from winter_fleet.hub.api.auth_session import require, tenant_bound
 from winter_fleet.hub.api.chunk_frames import ChunkFrameLoader
 from winter_fleet.hub.api.chunk_views import ingest_conflict_refusal
 from winter_fleet.hub.api.door import RequestDoor, change_context
+from winter_fleet.hub.api.garden_frames import publish_written
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
 from winter_fleet.hub.api.project_label_fields import ProjectLabelFields
 from winter_fleet.hub.api.project_labels import ProjectLabels
@@ -101,6 +102,7 @@ Scopes = FromDishka[IReadScopeRepository]
 RoutineScopes = FromDishka[IReadRoutineScopeRepository]
 Proposals = FromDishka[IReadGardenProposalRepository]
 ProjectReads = FromDishka[IReadProjectRepository]
+Events = FromDishka[EventBroker]
 Urgencies = FromDishka[UrgencyReading]
 Cadences = FromDishka[CadenceReading]
 Authoring = FromDishka[RoutineAuthoring]
@@ -222,6 +224,7 @@ def _create(
     urgencies: UrgencyReading,
     cadences: CadenceReading,
     project: Project,
+    events: EventBroker,
 ) -> RoutineView:
     try:
         slug = ScopeSlug.parse(request.default_scope_slug)
@@ -251,6 +254,9 @@ def _create(
         raise _definition_refusal(exc) from exc
     except ConfigFieldError as exc:
         raise _unprocessable(exc) from exc
+    events.publish_garden_changed(
+        routine.routine_id, kind="routine-created", project_id=routine.project_id, by=identity.username
+    )
     return _routine_view(
         routine,
         ProjectLabels.of_project(project).fields(routine.project_id),
@@ -270,11 +276,12 @@ def create_routine(
     urgencies: Urgencies,
     cadences: Cadences,
     project: CallProject,
+    events: Events,
 ) -> RoutineView:
     """Mint a routine in the call's project, its default scope resolved or minted there; 422 on a duplicate slug
     in the project, a malformed default scope slug, or a graph name with no enabled mint. Deprecated: `POST
     /api/projects/{project}/routines`."""
-    return _create(request, identity, door, authoring, urgencies, cadences, project)
+    return _create(request, identity, door, authoring, urgencies, cadences, project, events)
 
 
 @project_router.post("/routines", response_model=RoutineView, status_code=status.HTTP_201_CREATED)
@@ -287,11 +294,12 @@ def create_project_routine(
     urgencies: Urgencies,
     cadences: Cadences,
     project: PathProject,
+    events: Events,
 ) -> RoutineView:
     """Mint a routine in the project, its default scope resolved or minted there; 422 on a duplicate slug in the
     project, a malformed default scope slug, or a graph name with no enabled mint, and 422 `urgency_unknown` or
     `urgency_retired` on a `default_urgency` naming no urgency or a retired one; 404 on an unknown project."""
-    return _create(request, identity, door, authoring, urgencies, cadences, project)
+    return _create(request, identity, door, authoring, urgencies, cadences, project, events)
 
 
 @router.get("/routines", response_model=list[RoutineView], dependencies=[Depends(require(Permission.FLEET_VIEW))])
@@ -618,6 +626,7 @@ def edit_routine(
     projects: ProjectReads,
     urgencies: Urgencies,
     cadences: Cadences,
+    events: Events,
     if_match: Annotated[int | None, Header()] = None,
 ) -> RoutineView:
     """Apply only the fields present; an explicit `null` clears `default_effort` or `default_urgency`, and a present
@@ -641,6 +650,7 @@ def edit_routine(
         InvalidHarnesses,
     ) as exc:
         raise _definition_refusal(exc) from exc
+    publish_written(events, routine_id, routine, edited, kind="routine-edited", by=identity.username)
     return _labelled(edited, projects, urgencies, cadences)
 
 
@@ -656,6 +666,7 @@ def retire_routine(
     projects: ProjectReads,
     urgencies: Urgencies,
     cadences: Cadences,
+    events: Events,
     if_match: Annotated[int | None, Header()] = None,
 ) -> RoutineView:
     """Retire a routine — a reversible brake; retiring a retired routine writes nothing.
@@ -665,6 +676,7 @@ def retire_routine(
         retired = lifecycle.retire(routine, change_context(identity, door), by=identity.username, if_match=if_match)
     except ConfigRevisionConflict as exc:
         raise _revision_conflict(exc) from exc
+    publish_written(events, routine_id, routine, retired, kind="routine-retired", by=identity.username)
     return _labelled(retired, projects, urgencies, cadences)
 
 
@@ -680,6 +692,7 @@ def enable_routine(
     projects: ProjectReads,
     urgencies: Urgencies,
     cadences: Cadences,
+    events: Events,
     if_match: Annotated[int | None, Header()] = None,
 ) -> RoutineView:
     """Re-enable a retired routine; enabling an enabled one writes nothing. 404 on an
@@ -689,6 +702,7 @@ def enable_routine(
         enabled = lifecycle.enable(routine, change_context(identity, door), by=identity.username, if_match=if_match)
     except ConfigRevisionConflict as exc:
         raise _revision_conflict(exc) from exc
+    publish_written(events, routine_id, routine, enabled, kind="routine-enabled", by=identity.username)
     return _labelled(enabled, projects, urgencies, cadences)
 
 

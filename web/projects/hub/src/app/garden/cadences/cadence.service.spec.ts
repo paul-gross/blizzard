@@ -5,10 +5,9 @@ import { vi } from 'vitest';
 
 import { gardenCadenceView, type RequestClientStub, stubError, stubHubClient } from 'fleet/testing';
 import { HUB_PROJECT_FILTER } from '../../core/project-filter';
-import { lensedKey } from '../../core/query-keys';
+import { hubCadencesKey, lensedKey } from '../../core/query-keys';
 import { gardenCadence } from '../core/cadence.builders';
 import { fromCadenceView, toEditBaseline } from '../core/cadence.translate';
-import { hubCadencesKey } from '../core/cadences.query';
 import { injectCadenceService } from './cadence.service';
 
 describe('injectCadenceService', () => {
