@@ -118,43 +118,37 @@ Select the client version in the workspace's `.winterrc`, using the release vers
 
 ```toml
 [versions]
-hub = "0.6.0"
+hub = "0.7.0"
+runner = "0.7.0"
 ```
 
-Until the repository moves to `c5xlabs/winter-fleet`, the launcher has no default source for Blizzard's clients, so the
-install names the release repository on that one process:
+Then install that version. Keep only the lines for the roles this machine needs, here and above:
 
 ```bash
-WINTER_HUB_RELEASE_REPO=paul-gross/blizzard winter install hub 0.6.0
-WINTER_RUNNER_RELEASE_REPO=paul-gross/blizzard winter install runner 0.6.0
+winter install hub 0.7.0
+winter install runner 0.7.0
 ```
 
-Each prints `<role> <version> fetched`. An override install is a **rehearsal**: it reports the overriding repository and
-stores the client under `$XDG_CACHE_HOME/winter/rehearsals/paul-gross/blizzard/winter/versions/<role>/<version>/` —
-never in the default `$XDG_CACHE_HOME/winter/versions/`. Run that role through the launcher with `XDG_CACHE_HOME` set to
-the rehearsal home, `XDG_CACHE_HOME=$XDG_CACHE_HOME/winter/rehearsals/paul-gross/blizzard winter hub --help`, or run the
-installed executable directly. Switching versions is a `.winterrc` edit and another install; the services need no
-redeploy. To try a client without touching your own configuration and cache, give the install a fresh `HOME`,
-`XDG_CONFIG_HOME` and `XDG_CACHE_HOME`, as the release's own install proof does. A plain `winter install <role>` with no
-override serves the moved repository and is first proven by the first official cut after the move.
+Each prints `<role> <version> fetched` and stores the client under `$XDG_CACHE_HOME/winter/versions/<role>/<version>/`,
+or `~/.cache/winter/versions/` when that variable is unset. Switching versions is a `.winterrc` edit and another
+install; the services need no redeploy. To try a client without touching your own configuration and cache, give the
+install a fresh `HOME`, `XDG_CONFIG_HOME` and `XDG_CACHE_HOME`, as the release's own install proof does.
 
 ### Running the Hub client from anywhere
 
-A rehearsal install answers plain `winter hub` only once it is copied into the default cache. As the account that runs
-it, put `hub = "0.6.0"` under `[versions]` in a `.winterrc` in its home, which covers every directory below it, then:
+As the account that runs it, put `hub = "0.7.0"` under `[versions]` in a `.winterrc` in its home, which covers every
+directory below it, then:
 
 ```bash
-WINTER_HUB_RELEASE_REPO=paul-gross/blizzard winter install hub 0.6.0
-mkdir -p ~/.cache/winter/versions/hub
-cp -a ~/.cache/winter/rehearsals/paul-gross/blizzard/winter/versions/hub/0.6.0 ~/.cache/winter/versions/hub/
+winter install hub 0.7.0
 winter hub --version
 ```
 
 ### Giving workers the Runner client
 
 Every worker runs plain `winter runner`, for its heartbeats, questions and artifacts, whatever provider its workspace
-uses. A worker's environment carries no `XDG_CACHE_HOME`, so a rehearsal install is out of its reach. On each worker
-host, as the account the runner service runs as:
+uses. A worker's environment carries no `XDG_CACHE_HOME`, so install the client with that variable unset, which puts it
+in the account's default cache. On each worker host, as the account the runner service runs as:
 
 1. Put the launcher on the service's `PATH`.
 2. Select the version, the one the hub runs or is about to run, where every workspace root finds it: the launcher takes
@@ -163,15 +157,13 @@ host, as the account the runner service runs as:
 
    ```toml
    [versions]
-   runner = "0.6.0"
+   runner = "0.7.0"
    ```
 
-3. Fetch the client, then copy it into the default cache:
+3. Fetch the client:
 
    ```bash
-   WINTER_RUNNER_RELEASE_REPO=paul-gross/blizzard winter install runner 0.6.0
-   mkdir -p ~/.cache/winter/versions/runner
-   cp -a ~/.cache/winter/rehearsals/paul-gross/blizzard/winter/versions/runner/0.6.0 ~/.cache/winter/versions/runner/
+   winter install runner 0.7.0
    ```
 
 4. Check it from each workspace root with only what a worker has, giving `PATH` the service's own value:
