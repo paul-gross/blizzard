@@ -1,7 +1,7 @@
 """The actors-by-id revision: in every column naming who acted, a username becomes its user's id, while NULL, an id, an
 unknown name, a hub word, and — in a runner column — a host of the row's tenant stay; a re-run changes nothing; the
-downgrade restores usernames except where the upgrade would have kept the name, touching no other column; and a run
-stopped after any batch reruns to the unbroken end."""
+downgrade restores usernames except where the upgrade would have kept the name, touching no other column; and a run in
+either direction stopped after any batch reruns to the unbroken end."""
 
 from __future__ import annotations
 
@@ -200,9 +200,28 @@ def _others(engine: sa.Engine) -> dict[str, list[tuple[object, ...]]]:
         }
 
 
-def _restamp(engine: sa.Engine) -> None:
+def _restamp(engine: sa.Engine, revision: str = _PARENT) -> None:
     with engine.begin() as conn:
-        conn.execute(sa.text(f"UPDATE alembic_version SET version_num = '{_PARENT}'"))
+        conn.execute(sa.text(f"UPDATE alembic_version SET version_num = '{revision}'"))
+
+
+def _reset(engine: sa.Engine, values: dict[Key, str | None]) -> None:
+    """Write each listed actor cell back to ``values``."""
+    with engine.begin() as conn:
+        t = _tables(conn)
+        for (table, column, pk), value in values.items():
+            where = [t[table].c[name] == key for name, key in zip(_pk_columns(table), pk, strict=True)]
+            conn.execute(t[table].update().where(*where).values({column: value}))
+
+
+def _stop_after(engine: sa.Engine, batches: int, *, to_ids: bool) -> None:
+    """Run ``batches`` one-row batches of the conversion, committing each, then stop."""
+    with engine.connect() as conn:
+        steps = _MODULE._steps(conn, to_ids=to_ids)
+        for changed in islice(steps, batches):
+            assert changed == 1
+            conn.commit()
+        steps.close()
 
 
 def test_the_upgrade_turns_each_actor_username_into_its_user_id_and_leaves_every_other_value(
@@ -272,21 +291,36 @@ def test_a_run_stopped_after_any_batch_reruns_to_the_unbroken_end(
     monkeypatch.setattr(_MODULE, "_BATCH", 1)
 
     for stopped_after in range(converted + 1):
-        with engine.begin() as conn:
-            t = _tables(conn)
-            for (table, column, pk), value in seeded.items():
-                where = [t[table].c[name] == key for name, key in zip(_pk_columns(table), pk, strict=True)]
-                conn.execute(t[table].update().where(*where).values({column: value}))
+        _reset(engine, seeded)
         _restamp(engine)
-        with engine.connect() as conn:
-            steps = _MODULE._steps(conn, to_ids=True)
-            for changed in islice(steps, stopped_after):
-                assert changed == 1
-                conn.commit()
-            steps.close()
+        _stop_after(engine, stopped_after, to_ids=True)
 
         runner.upgrade(_REVISION)
 
         assert _state(engine, seeded) == unbroken, stopped_after
     with engine.connect() as conn:
         assert sum(_MODULE._steps(conn, to_ids=True)) == 0
+
+
+def test_a_downgrade_stopped_after_any_batch_reruns_to_the_unbroken_end(
+    migrated_hub: MigratedHub, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    runner, engine = migrated_hub(_PARENT)
+    seeded = _seed(engine)
+    runner.upgrade(_REVISION)
+    upgraded = _state(engine, seeded)
+    unbroken = {(t, c, pk): _downgraded(t, v) for (t, c, pk), v in upgraded.items()}
+    restored = sum(unbroken[key] != value for key, value in upgraded.items())
+    assert restored > 0
+    monkeypatch.setattr(_MODULE, "_BATCH", 1)
+
+    for stopped_after in range(restored + 1):
+        _reset(engine, upgraded)
+        _restamp(engine, _REVISION)
+        _stop_after(engine, stopped_after, to_ids=False)
+
+        runner.downgrade(_PARENT)
+
+        assert _state(engine, seeded) == unbroken, stopped_after
+    with engine.connect() as conn:
+        assert sum(_MODULE._steps(conn, to_ids=False)) == 0

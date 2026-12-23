@@ -208,7 +208,8 @@ def runner_view(
 ) -> RunnerView:
     """The runner's own view of its registration — the fleet read, which only a runner that
     has registered reaches. ``hosts`` holds the host it stands under (:func:`hosts_of`), which its bindings are
-    flagged against; ``people`` names whoever paused or retired it by current username (:func:`people_of`)."""
+    flagged against; ``people`` names whoever paused or retired it by current username — the two actors this view
+    carries."""
     r = liveness.registration
     flags = flags_of(r, hosts)
     # A never-connected runner has no workspace, registration, or contact to render; the fleet

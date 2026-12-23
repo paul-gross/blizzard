@@ -1616,6 +1616,6 @@ def get_runner(
         stale_after=usage_stale.threshold(),
         projects=runners_api.served_projects(projects, registration.served),
         hosts=runners_api.hosts_of(hosts, [registration]),
-        people=usernames(users, runners_api.people_of([registration])),
+        people=usernames(users, [registration.locally_paused_by, registration.retired_by]),
     )
     return view

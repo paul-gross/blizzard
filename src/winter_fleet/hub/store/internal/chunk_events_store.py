@@ -343,6 +343,7 @@ def chunk_pause_facts_activity_stmt(stmts: ScopedStatements, deleted: Select[Any
         s.chunk_pause_facts.c.chunk_id,
         s.chunk_pause_facts.c.paused,
         s.chunk_pause_facts.c.set_at,
+        s.chunk_pause_facts.c.set_by,
         s.chunks.c.graph_id,
     ).where(s.chunk_pause_facts.c.chunk_id.not_in(deleted))
 
@@ -441,7 +442,7 @@ EVENT_SOURCES: dict[Table, _EventSource] = {
     s.escalations: _EventSource(escalations_activity_stmt, "escalated"),
     s.requeues: _EventSource(requeues_activity_stmt, "requeued"),
     s.route_released: _EventSource(route_released_activity_stmt, "released", entry=_route_released_entry),
-    s.chunk_pause_facts: _EventSource(chunk_pause_facts_activity_stmt, _pause_cause),
+    s.chunk_pause_facts: _EventSource(chunk_pause_facts_activity_stmt, _pause_cause, by_column="set_by"),
     s.chunk_stopped: _EventSource(chunk_stopped_activity_stmt, "stopped"),
     s.chunk_completed: _EventSource(chunk_completed_activity_stmt, "completed"),
     s.chunk_deleted: _EventSource(

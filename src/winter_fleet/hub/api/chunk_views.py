@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from enum import Enum
 from functools import partial
 from typing import Final, TypedDict
@@ -630,7 +630,7 @@ class ChunkHistoryView:
     facts: ChunkFacts
     names: GraphNaming
     #: The current username of each person the history names, by user id.
-    people: Usernames = field(default_factory=dict[str, str])
+    people: Usernames
 
     def transitions(self) -> list[TransitionView]:
         """The chunk's transitions oldest-first.
