@@ -50,13 +50,10 @@ Record the measurement your axis's registry entry declares whether or not you fo
 even with no findings. Without a standard cited and a place it violates, you have an impression, not a finding; leave it
 out.
 
-Publish two assets, content on stdin: `winter runner artifact create --name survey`, a JSON object carrying `scope`,
-`revisions` (per repository), `measurement`, and `candidates`, since reconcile enters cold; then
-`winter runner artifact create --name delta`, the finding-delta shape from the same format document, same `scope`,
-`revisions`, `measurement`, empty `findings`.
+Publish one asset, content on stdin: `winter runner artifact create --name survey`, a JSON object carrying `scope`,
+`revisions` (per repository), `measurement`, and `candidates`, since reconcile enters cold.
 
 ## A clean sweep still delivers
 
-If you observed nothing worth recording, your choice is `clean` and the run goes straight to delivery: your empty
-`delta` is delivered, its datapoint the run's product. On every other path reconcile assembles the real delta over
-yours.
+If you observed nothing worth recording, your choice is `clean`, with empty `candidates`. Reconcile still runs: it
+re-checks the routine's delivered findings in your scope, then assembles the delta that delivers your measurement.
