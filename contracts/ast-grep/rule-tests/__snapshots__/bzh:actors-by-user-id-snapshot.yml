@@ -62,6 +62,18 @@ snapshots:
       start: 74
       end: 82
   ? |
+    def retire(events, fleet, identity):
+        events.publish_runner_changed(fleet.retire(by=identity.username))
+  : labels:
+    - source: identity.username
+      style: primary
+      start: 87
+      end: 104
+    - source: username
+      style: secondary
+      start: 96
+      end: 104
+  ? |
     def revoke(invitations, invitation_id, identity):
         caller = identity
         return invitations.revoke(invitation_id, by=caller.username)
@@ -98,6 +110,30 @@ snapshots:
       style: secondary
       start: 81
       end: 89
+  ? |
+    def stop_chunk(chunk, stops, identity):
+        return stops.stop(chunk, username=identity.username)
+  : labels:
+    - source: identity.username
+      style: primary
+      start: 78
+      end: 95
+    - source: username
+      style: secondary
+      start: 87
+      end: 95
+  ? |
+    def view(stops, chunk, identity):
+        return ChunkView(stopped=stops.stop(chunk, username=identity.username))
+  : labels:
+    - source: identity.username
+      style: primary
+      start: 90
+      end: 107
+    - source: username
+      style: secondary
+      start: 99
+      end: 107
   ? |
     def withdraw(editor, pointer, identity):
         return editor.withdraw(pointer, by=identity.username)

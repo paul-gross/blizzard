@@ -63,3 +63,15 @@ invalid:
   - |
     def withdraw(editor, pointer, identity):
         return editor.withdraw(pointer, by=identity.username)
+  # A write nested inside a publish call's arguments.
+  - |
+    def retire(events, fleet, identity):
+        events.publish_runner_changed(fleet.retire(by=identity.username))
+  # A username passed to a write under the `username=` keyword.
+  - |
+    def stop_chunk(chunk, stops, identity):
+        return stops.stop(chunk, username=identity.username)
+  # A `username=` keyword nested in a view's arguments but passed to a write.
+  - |
+    def view(stops, chunk, identity):
+        return ChunkView(stopped=stops.stop(chunk, username=identity.username))

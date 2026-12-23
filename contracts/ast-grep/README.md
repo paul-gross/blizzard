@@ -292,6 +292,8 @@ disregards ignore files, as pyright does, and prunes pyright's generated and dep
   - Scoped to `src/winter_fleet/hub/api/**`, with the sign-in and session modules (`auth_session.py`, `idp.py`, `me.py`)
     ignored, since the sign-in log keeps usernames, and the id-to-name resolvers (`usernames.py`, `user_names.py`).
   - Matches any `.username` read, whatever the caller is bound to (`identity`, `actor`, a principal, a local alias),
-    outside a `publish…` call's arguments or a `shown_as=` argument, which name the caller on a live update, and a
-    `username=` argument, which renders a person's own username field.
-  - No exemption stands.
+    unless the nearest call enclosing it is a `publish…` call or it is a `shown_as=` argument, which name the caller on
+    a live update, or it is a `username=` argument of a `…View(...)` constructor, which renders a person's own username
+    field. A write nested inside a publish call's arguments, or given a `username=` keyword, is matched.
+  - A `shown_as=` argument passes whatever call takes it, so a write whose parameter is named `shown_as` slips past — a
+    floor, not a proof.

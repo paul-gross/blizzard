@@ -10,8 +10,9 @@ message: >-
 note: >-
   Matches any read of `.username` in the human-plane routes, whatever the identity, principal, or alias it is read off
   is bound to — `identity`, `actor`, `self.identity`, a local — so no name for the caller slips a username into an
-  actor. Exempt are a `publish…` call's arguments and a `shown_as=` argument (a live update names who acted by
-  username), a `username=` argument (a view rendering the person's own username field), the sign-in and session modules
+  actor. Exempt are an argument whose nearest enclosing call is a `publish…` call and a `shown_as=` argument (a live
+  update names who acted by username), a `username=` argument of a `…View(...)` constructor (a view rendering the
+  person's own username field), the sign-in and session modules
   (their log records the username), and the two modules that resolve stored user ids to the names a read shows.
 files:
   - src/winter_fleet/hub/api/**
@@ -30,14 +31,39 @@ rule:
     regex: ^username$
   not:
     any:
+      # The nearest enclosing call is a `publish…` call: the read is its argument, positional or keyword.
       - inside:
-          kind: call
-          stopBy: end
-          has:
-            field: function
-            regex: (^|\.)_?publish(_\w+)?$
+          kind: argument_list
+          inside:
+            kind: call
+            has:
+              field: function
+              regex: (^|\.)_?publish(_\w+)?$
+      - inside:
+          kind: keyword_argument
+          inside:
+            kind: argument_list
+            inside:
+              kind: call
+              has:
+                field: function
+                regex: (^|\.)_?publish(_\w+)?$
+      # A `username=` argument of a view's constructor: the person's own username field.
       - inside:
           kind: keyword_argument
           has:
             field: name
-            regex: ^(username|shown_as)$
+            regex: ^username$
+          inside:
+            kind: argument_list
+            inside:
+              kind: call
+              has:
+                field: function
+                regex: View$
+      # A `shown_as=` argument: the name a live update shows for the caller.
+      - inside:
+          kind: keyword_argument
+          has:
+            field: name
+            regex: ^shown_as$
