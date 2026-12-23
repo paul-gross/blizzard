@@ -8,7 +8,10 @@ from winter_fleet.auth_core import Permission, Role
 from winter_fleet.hub.auth.memberships import MEMBERSHIP_ROLES
 from winter_fleet.hub.auth.permissions import (
     HUB_PERMISSIONS,
+    PROJECT_VERBS,
     ROLE_PERMISSIONS,
+    TENANT_ONLY,
+    VERB_HELP,
     expand,
     may_edit_chunks,
     permissions_for,
@@ -184,3 +187,51 @@ def test_a_hub_admin_without_a_membership_holds_no_tenant_permission() -> None:
 @pytest.mark.parametrize(("role", "may"), [(Role.GUEST, False), (Role.CONTRIBUTOR, True), (Role.ADMIN, True)])
 def test_a_write_may_move_open_chunks_only_for_a_principal_holding_chunk_control(role: Role, may: bool) -> None:
     assert may_edit_chunks(expand(role)) is may
+
+
+# --- The tenant verb vocabulary --------------------------------------------------
+
+#: ``product:roles``' table: each tenant verb, where it can be held, and the built-in roles that start with it.
+_ROLES_TABLE: dict[Permission, tuple[str, frozenset[Role]]] = {
+    Permission.FLEET_VIEW: ("project", frozenset({Role.GUEST, Role.CONTRIBUTOR, Role.ADMIN})),
+    Permission.TRANSCRIPT_READ: ("project", frozenset({Role.CONTRIBUTOR, Role.ADMIN})),
+    Permission.CHUNK_INGEST: ("project", frozenset({Role.CONTRIBUTOR, Role.ADMIN})),
+    Permission.CHUNK_CONTROL: ("project", frozenset({Role.CONTRIBUTOR, Role.ADMIN})),
+    Permission.QUESTION_ANSWER: ("project", frozenset({Role.CONTRIBUTOR, Role.ADMIN})),
+    Permission.GATE_RESOLVE: ("project", frozenset({Role.CONTRIBUTOR, Role.ADMIN})),
+    Permission.QUEUE_REORDER: ("project", frozenset({Role.CONTRIBUTOR, Role.ADMIN})),
+    Permission.GARDEN_TRIAGE: ("project", frozenset({Role.CONTRIBUTOR, Role.ADMIN})),
+    Permission.ROUTINE_EDIT: ("project", frozenset({Role.ADMIN})),
+    Permission.CADENCE_EDIT: ("project", frozenset({Role.ADMIN})),
+    Permission.LINK_EDIT: ("project", frozenset({Role.ADMIN})),
+    Permission.PROJECT_EDIT: ("project", frozenset({Role.ADMIN})),
+    Permission.USER_MANAGE: ("project", frozenset({Role.ADMIN})),
+    Permission.GRAPH_EDIT: ("tenant", frozenset({Role.ADMIN})),
+    Permission.CONFIG_EDIT: ("tenant", frozenset({Role.ADMIN})),
+    Permission.RUNNER_ADD: ("tenant", frozenset({Role.ADMIN})),
+    Permission.RUNNER_PAUSE: ("tenant", frozenset({Role.ADMIN})),
+    Permission.RUNNER_RETIRE: ("tenant", frozenset({Role.ADMIN})),
+    Permission.ANALYTICS_ADMIN: ("tenant", frozenset({Role.ADMIN})),
+}
+
+
+def test_the_tenant_verbs_are_every_permission_but_the_hub_level_ones() -> None:
+    assert set(_ROLES_TABLE) == set(Permission) - HUB_PERMISSIONS
+    assert len(_ROLES_TABLE) == 19
+
+
+def test_every_tenant_verb_is_held_in_exactly_one_place() -> None:
+    assert TENANT_ONLY.isdisjoint(PROJECT_VERBS)
+    assert TENANT_ONLY | PROJECT_VERBS == set(_ROLES_TABLE)
+    assert {verb for verb, (held_in, _) in _ROLES_TABLE.items() if held_in == "tenant"} == TENANT_ONLY
+    assert (len(TENANT_ONLY), len(PROJECT_VERBS)) == (6, 13)
+
+
+def test_every_tenant_verb_has_help_and_no_hub_level_one_does() -> None:
+    assert set(VERB_HELP) == set(_ROLES_TABLE)
+    assert all(text.strip() for text in VERB_HELP.values())
+
+
+@pytest.mark.parametrize("role", [Role.GUEST, Role.CONTRIBUTOR, Role.ADMIN])
+def test_each_built_in_role_starts_with_its_column_of_the_roles_table(role: Role) -> None:
+    assert expand(role) == {verb for verb, (_, roles) in _ROLES_TABLE.items() if role in roles}
