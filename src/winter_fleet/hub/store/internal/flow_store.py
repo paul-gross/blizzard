@@ -54,6 +54,7 @@ from winter_fleet.hub.store.internal.flow_rows import (
     flows_landed,
     has_open_turn,
     held_by,
+    no_code_records,
     write_event,
     write_facts,
     write_landing,
@@ -764,6 +765,7 @@ class FlowStore:
     ) -> list[Submission]:
         held = flows_held(conn, [r.submission_id for r in rows])
         landed = flows_landed(conn, [r.submission_id for r in rows])
+        no_code = no_code_records(conn, [r.chunk_id for r in rows])
         return [
             Submission(
                 submission_id=r.submission_id,
@@ -776,6 +778,11 @@ class FlowStore:
                 flows=held.get(r.submission_id, ()),
                 closed=closed.get(r.submission_id),
                 landed=landed.get(r.submission_id, frozenset()),
+                no_code=frozenset(
+                    flow.flow_id
+                    for flow in held.get(r.submission_id, ())
+                    if flow.repository_id in no_code.get(r.chunk_id, frozenset())
+                ),
             )
             for r in rows
         ]

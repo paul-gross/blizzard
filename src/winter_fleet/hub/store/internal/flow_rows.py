@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 from collections.abc import Sequence
 from datetime import datetime
-from typing import Any
+from typing import Any, cast
 
 from sqlalchemy import Connection, Row
 
@@ -79,6 +79,29 @@ def flows_landed(conn: Connection, submission_ids: Sequence[str]) -> dict[str, f
         for row in rows:
             landed.setdefault(row.submission_id, set()).add(row.flow_id)
     return {submission_id: frozenset(flows) for submission_id, flows in landed.items()}
+
+
+def no_code_records(conn: Connection, chunk_ids: Sequence[str]) -> dict[str, frozenset[str]]:
+    """The repository records each chunk's ``no-code/`` markers resolved as needing no code, by chunk id — read from
+    each marker's own payload; a chunk with none has no entry."""
+    stmts = statements_of(conn)
+    artifacts = s.artifacts
+    records: dict[str, set[str]] = {}
+    for batch in id_batches(sorted(set(chunk_ids))):
+        rows = conn.execute(
+            stmts.select(artifacts, artifacts.c.chunk_id, artifacts.c.data).where(
+                artifacts.c.chunk_id.in_(batch), artifacts.c.name.like("no-code/%")
+            )
+        ).all()
+        for row in rows:
+            try:
+                payload: object = json.loads(row.data)
+            except ValueError:
+                continue
+            record = cast(dict[str, object], payload).get("record") if isinstance(payload, dict) else None
+            if isinstance(record, str) and record:
+                records.setdefault(row.chunk_id, set()).add(record)
+    return {chunk_id: frozenset(found) for chunk_id, found in records.items()}
 
 
 def held_by(conn: Connection, submission_id: str) -> tuple[str, tuple[Flow, ...]]:

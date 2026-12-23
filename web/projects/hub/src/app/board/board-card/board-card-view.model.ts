@@ -94,15 +94,17 @@ export function chunkBlocked(
   };
 }
 
-/** Whether the card draws its delivery block: only in the lanes where a chunk's delivery is in flight (RUNNING,
- * WAIT/HUMAN, NEEDS HUMAN), and only when there is an open PR to link, a merge to await, or a place on a flow. Landed
- * commits never show here — the chunk detail owns the full history. */
+/** Whether the card draws its delivery block: whenever some but not all of its repos landed, ended or not, so the
+ * count shows in every lane; otherwise only in the lanes where a chunk's delivery is in flight (RUNNING, WAIT/HUMAN,
+ * NEEDS HUMAN), and only when there is an open PR to link, a merge to await, or a place on a flow. Landed commits never
+ * show here — the chunk detail owns the full history. */
 function showsDelivery(card: BoardCard): boolean {
+  if (card.landing) return true;
   const lane = domainStatusLane(openWord(card.laneStatus));
   return (
     !card.terminal &&
     (lane === 'running' || lane === 'waiting' || lane === 'needs') &&
-    !!(card.openPrs?.length || card.awaitingExternalMerge || card.flowPlaces?.length || card.landing)
+    !!(card.openPrs?.length || card.awaitingExternalMerge || card.flowPlaces?.length)
   );
 }
 

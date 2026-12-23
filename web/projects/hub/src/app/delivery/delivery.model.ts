@@ -1,4 +1,4 @@
-import { type ChunkLanding, landingCountLabel, partlyLanded, type WorkLine, workLines, workLinesFailure } from 'fleet/chunk-card';
+import { type ChunkLanding, partlyLanded, type WorkLine, workLines, workLinesFailure } from 'fleet/chunk-card';
 import { compactBounce } from 'fleet/chunk-detail';
 import { ageMs, HUMAN_COLUMN, asyncStateOf, type AsyncStateQuery, compactRef, domainChunkLane, domainStatusTone, formatAbsolute, formatWhenParts, type LaneStatus, openWord, runnerBoardLabel, runnerBoardParts, shortCommitHash } from 'fleet/core';
 import { type KitAsyncStateValue, projectTint, toneColor, type Tone } from 'fleet/kit';
@@ -6,6 +6,7 @@ import { type KitAsyncStateValue, projectTint, toneColor, type Tone } from 'flee
 import { ordinal, placeInLine } from '../core/flow-place.model';
 import { graphStepLabel, STEP_RUNNER_SEP } from '../core/step-label';
 import { deliveryDiagnostic, deliveryFailureLabel } from './delivery-failure-label.model';
+import { delivered, fullyLanded, rowLandingLabel } from './delivery-landing.model';
 import type { DeliveryChunk, DeliveryFlow, DeliveryFlowFact, DeliveryPr, DeliveryRepository, DeliveryWorkItems } from './delivery.domain';
 
 /** How long a bounce keeps a chunk with no other delivery footprint in the list. */
@@ -117,21 +118,6 @@ export interface DeliveryLine {
   readonly perRepo: string | null;
 }
 
-/** Whether the chunk has landed with no repo left to land — a turn that landed with nothing to merge counts. */
-function fullyLanded(chunk: DeliveryChunk): boolean {
-  return chunk.landed && chunk.landed_count >= chunk.landing_total;
-}
-
-/** Listed with the delivered: nothing left to land, or ended (done or stopped) after a landing, leaving none to land. */
-function delivered(chunk: DeliveryChunk): boolean {
-  return fullyLanded(chunk) || (chunk.landed && chunk.terminal);
-}
-
-/** The row's landing count: `partly landed 2 of 3` while delivering, `landed 2 of 3` once delivered. */
-export function rowLandingLabel({ landing, stage }: DeliveryRow): string | null {
-  return landing ? `${stage === STAGES.length - 1 ? '' : 'partly '}${landingCountLabel(landing)}` : null;
-}
-
 /** One chunk's row in the Delivery list. */
 export interface DeliveryRow {
   readonly chunk: DeliveryChunkRef;
@@ -146,8 +132,10 @@ export interface DeliveryRow {
   readonly line: DeliveryLine | null;
   /** `graph/node · host/runner` — the runner part only while one holds the chunk. */
   readonly step: string | null;
-  /** Some but not all of its repos landed, else `null` — still to land while delivering, never to land once delivered. */
+  /** Some but not all of its repos landed, else `null` — still to land while delivering, never to land once ended. */
   readonly landing: ChunkLanding | null;
+  /** It ended (done or stopped) partly landed: listed with the delivered, though not at the landed stage. */
+  readonly ended: boolean;
   /** In flight: its open PRs, then the commits of any repo already landed. Landed: its commits, then its merged PRs. */
   readonly links: readonly DeliveryLink[];
   /** The lane and status the row's status icon draws. */
@@ -200,7 +188,7 @@ function chunkRef(chunk: DeliveryChunk, inputs: DeliveryInputs): DeliveryChunkRe
 function chunkBounce(chunk: DeliveryChunk, inputs: DeliveryInputs): DeliveryBounce | null {
   const latest = chunk.latest_bounce;
   if (latest === null || fullyLanded(chunk) || chunk.flow_places.length > 0) return null;
-  const footprint = chunk.open_prs.length > 0 || chunk.awaiting_external_merge;
+  const footprint = chunk.open_prs.length > 0 || chunk.awaiting_external_merge || partlyLanded(chunk.landed_count, chunk.landing_total) !== null;
   const age = ageMs(latest.recorded_at, inputs.now);
   if (!footprint && (age === null || age >= BOUNCE_WINDOW_MS)) return null;
   const cause = openWord(latest.cause);
@@ -302,6 +290,7 @@ function inFlightRow(chunk: DeliveryChunk, inputs: DeliveryInputs): DeliveryRow 
     stage,
     bounce,
     landing,
+    ended: false,
     line: chunkLine(chunk, inputs),
     step: stepLine(chunk, inputs),
     links: [...chunk.open_prs.map(prLink), ...commitLinks(chunk)],
@@ -313,17 +302,19 @@ function inFlightRow(chunk: DeliveryChunk, inputs: DeliveryInputs): DeliveryRow 
 function landedRow(chunk: DeliveryChunk, inputs: DeliveryInputs): DeliveryRow {
   const facts = chunkFacts(chunk.chunk_id, inputs.facts);
   const landedAt = (facts.find((fact) => fact.kind === 'landed') ?? facts.find((fact) => fact.verdict === 'landed'))?.at;
+  const landing = partlyLanded(chunk.landed_count, chunk.landing_total);
   return {
     chunk: chunkRef(chunk, inputs),
     at: landedAt ?? chunk.completed_at ?? null,
-    stage: STAGES.length - 1,
+    stage: landing ? chunkStage(chunk, inputs) : STAGES.length - 1,
     bounce: null,
-    landing: partlyLanded(chunk.landed_count, chunk.landing_total),
+    landing,
+    ended: landing !== null,
     line: null,
     step: stepLine(chunk, inputs),
-    links: [...commitLinks(chunk), ...chunk.closed_prs.map(prLink)],
+    links: [...(landing ? chunk.open_prs.map(prLink) : []), ...commitLinks(chunk), ...chunk.closed_prs.map(prLink)],
     icon: { lane: 'done', status: 'done' },
-    statusColor: toneColor(domainStatusTone('done')),
+    statusColor: toneColor(landing ? 'idle' : domainStatusTone('done')),
   };
 }
 
@@ -385,10 +376,11 @@ export function cardStageLabel(row: DeliveryRow): string {
   return rest ?? (row.stage >= 0 ? STAGES[row.stage] : 'no stage');
 }
 
-/** The tone a row's stage is drawn in, on the phone card and the desktop list alike: a bounce stale, a partly landed
- * chunk still delivering waiting, a landing done, any other stage reached in progress (`spawning`), no stage idle. */
+/** The tone a row's stage is drawn in, on the phone card and the desktop list alike: a bounce stale, a chunk that ended
+ * partly landed idle, one still delivering waiting, a landing done, any other stage reached in progress (`spawning`), no stage idle. */
 export function stageTone(row: DeliveryRow): Tone {
   if (row.bounce) return 'stale';
+  if (row.ended) return 'idle';
   if (row.stage === STAGES.length - 1) return 'done';
   if (row.landing) return 'waiting';
   return row.stage >= 0 ? 'spawning' : 'idle';

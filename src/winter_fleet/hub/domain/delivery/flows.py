@@ -80,7 +80,8 @@ class Flow:
 class Submission:
     """One hub-node visit's place in the flows it holds — none for a visit that holds nothing.
     ``closed`` is the closure's outcome, ``None`` while the submission is open; ``landed`` names the flows it already
-    landed on, which it keeps holding until its verdict."""
+    landed on, which it keeps holding until its verdict, and ``no_code`` those whose repository was resolved as needing
+    no code."""
 
     submission_id: str
     chunk_id: str
@@ -92,6 +93,7 @@ class Submission:
     flows: tuple[Flow, ...]
     closed: str | None = None
     landed: frozenset[str] = frozenset()
+    no_code: frozenset[str] = frozenset()
 
 
 @domain_model
@@ -647,10 +649,10 @@ class FlowLine:
         )
 
     def unlanded_places_of(self, submission: Submission, *, now: datetime) -> tuple[FlowPlace, ...]:
-        """:meth:`places_of` less the flows the submission already landed on: what is left for its chunk to land."""
-        return tuple(
-            place for place in self.places_of(submission, now=now) if place.flow.flow_id not in submission.landed
-        )
+        """:meth:`places_of` less the flows the submission already landed on or resolved as needing no code: what is
+        left for its chunk to land."""
+        finished = submission.landed | submission.no_code
+        return tuple(place for place in self.places_of(submission, now=now) if place.flow.flow_id not in finished)
 
     def _state(self, submission: Submission, *, now: datetime) -> tuple[FlowPlaceState, datetime | None]:
         if submission.submission_id in self.turning:

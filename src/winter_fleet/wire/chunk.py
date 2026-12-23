@@ -269,7 +269,8 @@ class ChunkSummary(WireModel):
     #: needing no code. Some but not all landed reads "partly landed"; ``landed`` keeps meaning any landed.
     landed_count: int = 0
     landing_total: int = 0
-    #: The chunk's place on each flow its open submission holds; empty while it holds none.
+    #: The chunk's place on each flow its open submission holds and has yet to land on — flows it landed on or whose
+    #: repository was resolved as needing no code are left out; empty while none is left.
     flow_places: list[ChunkFlowPlaceView] = []
     #: The id of the project this belongs to; ``None`` where the hub reports none.
     project_id: str | None = None
@@ -749,7 +750,8 @@ class ChunkDetail(WireModel):
     # a bounce is contention, not failure.
     bounces: list[BounceView] = []
     escalation: ChunkEscalationView | None = None
-    #: The chunk's place on each flow its open submission holds; empty while it holds none.
+    #: The chunk's place on each flow its open submission holds and has yet to land on — flows it landed on or whose
+    #: repository was resolved as needing no code are left out; empty while none is left.
     flow_places: list[ChunkFlowPlaceView] = []
     #: Every fact the chunk's submissions wrote, on every flow, oldest first.
     flow_record: list[FlowFactView] = []

@@ -8,6 +8,7 @@ what the visit's first turn took."""
 
 from __future__ import annotations
 
+import json
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -386,6 +387,39 @@ def test_an_open_submission_reads_the_flows_it_already_landed_on(world: _World, 
     assert read.landed == frozenset({main.flow_id})
     assert len(read.flows) == 2
     assert [sub.landed for sub in flows.open_submissions_from(0)] == [frozenset({main.flow_id})]
+
+
+def test_an_open_submission_reads_the_flows_its_chunk_resolved_as_needing_no_code(
+    world: _World, flows: FlowStore
+) -> None:
+    submitted = world.submit("ch_1", resources=(_MAIN, _OTHER))
+    assert submitted is not None
+    other = next(flow for flow in submitted.flows if flow.resource == _OTHER.resource)
+    with world.engine.begin() as conn:
+        conn.execute(
+            s.artifacts.insert().values(
+                stamp(
+                    s.artifacts,
+                    artifact_id="art_no_code",
+                    chunk_id="ch_1",
+                    node_id="nd_deliver",
+                    node_name="deliver",
+                    epoch=1,
+                    name="no-code/digest",
+                    kind="asset",
+                    data=json.dumps({"repo": "acme/b", "record": _OTHER.repository_id, "branch": "x", "commit": "c"}),
+                    repo=None,
+                    forge=None,
+                    produced_at=_AT,
+                    seq=1,
+                )
+            )
+        )
+
+    [read] = flows.open_submissions_of(["ch_1"])
+
+    assert read.no_code == frozenset({other.flow_id})
+    assert read.landed == frozenset()
 
 
 def test_the_per_visit_lookup_answers_the_newest_generation(world: _World, flows: FlowStore) -> None:

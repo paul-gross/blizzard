@@ -16,6 +16,7 @@ const row = (chunkId: string, fields: Partial<DeliveryRow> = {}): DeliveryRow =>
   stage: 0,
   bounce: null,
   landing: null,
+  ended: false,
   line: null,
   step: null,
   links: [],

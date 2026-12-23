@@ -17,9 +17,9 @@ import {
   deliveryState,
   deliveryWhen,
   findRow,
-  rowLandingLabel,
   toggledSelection,
 } from './delivery.model';
+import { rowLandingLabel } from './delivery-landing.model';
 
 type KnownLaneStatus = Extract<LaneStatus, string>;
 
@@ -173,12 +173,15 @@ describe('a row\'s stage', () => {
     expect(list.delivered.map((row) => row.chunk.chunkId)).toEqual(['ch_1']);
   });
 
-  it('lists a chunk that ended partly landed with the delivered, still counting its landings', () => {
+  it('lists a chunk that ended partly landed with the delivered, as ended rather than landed, with its open PR', () => {
     for (const status of ['done', 'stopped'] as const) {
-      const list = deliveryList(inputs([chunk('ch_1', { landed: true, terminal: true, status, landed_count: 1, landing_total: 2, landed_repos: [domainLandedRepo()] })]));
+      const list = deliveryList(inputs([chunk('ch_1', { landed: true, terminal: true, status, landed_count: 1, landing_total: 2, landed_repos: [domainLandedRepo()], open_prs: [domainPr({ number: 7 })] })]));
       expect(list.delivering).toEqual([]);
       const [row] = list.delivered;
-      expect([row.stage, row.landing, rowLandingLabel(row), cardStageLabel(row), stageTone(row)]).toEqual([3, { landed: 1, total: 2 }, 'landed 1 of 2', 'landed 1 of 2', 'done']);
+      expect([row.ended, row.landing, rowLandingLabel(row), cardStageLabel(row), stageTone(row)]).toEqual([true, { landed: 1, total: 2 }, 'ended, landed 1 of 2', 'ended, landed 1 of 2', 'idle']);
+      expect(row.stage).toBeLessThan(3);
+      expect(row.statusColor).not.toBe(toneColor(domainStatusTone('done')));
+      expect(row.links.map((link) => [link.kind, link.text])).toEqual([['pr', '#7'], ['commit', '9f2c4e1']]);
     }
   });
 
@@ -232,6 +235,11 @@ describe('a row\'s bounce', () => {
     expect(only(inputs([bounced(23 * 60)])).stage).toBe(-1);
     expect(delivering(inputs([bounced(25 * 60)]))).toEqual([]);
     expect(only(inputs([bounced(25 * 60, { open_prs: [domainPr()] })])).bounce?.cause).toBe('failure');
+  });
+
+  it('keeps a partly landed chunk\'s bounce however old, its remaining repo having opened no PR', () => {
+    const row = only(inputs([bounced(25 * 60, { landed: true, landed_count: 1, landing_total: 2, landed_repos: [domainLandedRepo()] })]));
+    expect([row.bounce?.cause, row.landing]).toEqual(['failure', { landed: 1, total: 2 }]);
   });
 
   it('names the bounce withdrawn as the hub records it, whatever the flow record holds', () => {

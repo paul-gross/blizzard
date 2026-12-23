@@ -1458,7 +1458,7 @@
         "type": "object"
       },
       "ChunkFlowPlaceView": {
-        "description": "A chunk's place on one flow its open submission holds.",
+        "description": "A chunk's place on one flow its open submission holds and has yet to land on: the chunk's places leave out the\nflows it landed on or whose repository was resolved as needing no code.",
         "properties": {
           "branch": {
             "title": "Branch",

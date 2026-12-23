@@ -519,6 +519,11 @@ describe('ChunkCard partly landed', () => {
     expect([...el.querySelectorAll('[data-testid="card-flow-place"]')].map((place) => place.textContent?.trim())).toEqual(['awaiting merge on blizzard-mock/master']);
   });
 
+  it.each(['done', 'stopped'] as const)('counts the landed repos of a chunk that ended %s partly landed', async (status) => {
+    const el = await render({ ...BASE, status, laneStatus: status, terminal: true, landing: { landed: 1, total: 2 } });
+    expect(el.querySelector('[data-testid="card-landing"]')?.textContent?.trim()).toBe('landed 1 of 2');
+  });
+
   it('draws no count for a chunk with no partial landing', async () => {
     const el = await render({ ...DELIVERING, landing: null, flowPlaces: [awaiting] });
     expect(el.querySelector('[data-testid="card-landing"]')).toBeNull();

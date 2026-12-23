@@ -100,11 +100,16 @@ def _declared_repos(sources: DeliverySources, declarations: Sequence[Mapping[str
 
 def _marked_no_code(sources: DeliverySources) -> set[str]:
     """Repos a ``no-code/`` marker resolved, read from its own payload when no declaration resolves: a marker counts
-    when a current ``git_commit`` row carries its repo, branch and commit. Only the landing count reads this."""
+    when a ``git_commit`` row of its repo's newest epoch carries its repo, branch and commit. Only the landing count
+    reads this."""
+    rows = [row for row in sources.commits if row.kind is ArtifactKind.GIT_COMMIT]
+    newest: dict[str, int] = {}
+    for row in rows:
+        newest[_commit_repo(row).lower()] = max(newest.get(_commit_repo(row).lower(), row.epoch), row.epoch)
     commits = {
         (row.data, key)
-        for row in sources.commits
-        if row.kind is ArtifactKind.GIT_COMMIT
+        for row in rows
+        if row.epoch == newest[_commit_repo(row).lower()]
         for key in {_commit_repo(row).lower(), _bare(_commit_repo(row))}
     }
     marked: set[str] = set()
@@ -145,19 +150,26 @@ class LandingCount:
 
     @classmethod
     def of(cls, declared: Collection[str], landed: Collection[str], no_code: Collection[str]) -> LandingCount:
-        """Repos compare as forges resolve them, case-insensitively. A declared repo known only by its bare name (its
-        origin names no owner) is the one landed or no-code ``owner/name`` sharing that name, when exactly one does."""
+        """Repos compare as forges resolve them, case-insensitively. A repo known only by its bare name (an origin
+        naming no owner, or a landing named bare) is the one ``owner/name`` on the other side sharing that name, when
+        exactly one does — whichever side names it bare."""
+        declared_keys = {repo.lower() for repo in declared}
         skipped = {repo.lower() for repo in no_code}
-        landed_keys = {repo.lower() for repo in landed} - skipped
+        landed_keys = {repo.lower() for repo in landed}
         named = skipped | landed_keys
-        total = ({_qualify(repo.lower(), named) for repo in declared} - skipped) | landed_keys
+        declared_keys = {_qualify(repo, named) for repo in declared_keys}
+        skipped = {_qualify(repo, declared_keys) for repo in skipped}
+        landed_keys = {_qualify(repo, declared_keys) for repo in landed_keys} - skipped
+        total = (declared_keys - skipped) | landed_keys
         return cls(landed=len(landed_keys), total=len(total))
 
 
 def _qualify(repo: str, named: Collection[str]) -> str:
-    if "/" in repo:
+    """``repo`` as the one key in ``named`` it names: itself when qualified or in ``named``, else the one qualified key
+    sharing its bare name, else itself."""
+    if "/" in repo or repo in named:
         return repo
-    matches = [key for key in named if key.rpartition("/")[2] == repo]
+    matches = [key for key in named if "/" in key and key.rpartition("/")[2] == repo]
     return matches[0] if len(matches) == 1 else repo
 
 

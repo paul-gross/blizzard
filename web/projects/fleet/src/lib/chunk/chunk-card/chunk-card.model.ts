@@ -143,12 +143,6 @@ export interface ChunkCardBlocked {
   readonly state: string | null;
 }
 
-/**
- * One chunk as the fleet card and list row draw it — presentation data each app derives from its own reads,
- * never a mirror of one of them (`bzh:frontend-domain-boundary`). Status arrives as a word and a {@link Tone}, never
- * as a status vocabulary of its own; the card's edge is drawn in that tone. A region only one app fills is
- * optional, and renders nothing without its data.
- */
 /** How many of a chunk's repos have landed, of how many it delivers to — the hub's own count. */
 export interface ChunkLanding {
   readonly landed: number;
@@ -165,6 +159,12 @@ export function landingCountLabel(landing: ChunkLanding): string {
   return `landed ${landing.landed} of ${landing.total}`;
 }
 
+/**
+ * One chunk as the fleet card and list row draw it — presentation data each app derives from its own reads,
+ * never a mirror of one of them (`bzh:frontend-domain-boundary`). Status arrives as a word and a {@link Tone}, never
+ * as a status vocabulary of its own; the card's edge is drawn in that tone. A region only one app fills is
+ * optional, and renders nothing without its data.
+ */
 export interface ChunkCardView {
   readonly chunkId: string;
   /** The chunk's compact id, which ends the card's step row and heads the row's work. */

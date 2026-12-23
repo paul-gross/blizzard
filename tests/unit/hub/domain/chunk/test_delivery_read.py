@@ -484,3 +484,50 @@ def test_a_repo_declared_on_two_branches_at_one_epoch_still_counts_as_left_to_la
         ),
     )
     assert _count(view) == (1, 2)
+
+
+def test_a_no_code_marker_for_a_branch_a_later_epoch_redeclared_does_not_leave_the_total() -> None:
+    name, data = no_code_marker(
+        {"repo": "acme/b", "record": "re_b", "base_branch": "main", "branch": "br", "commit": "1"}
+    )
+    first = StoredArtifact(
+        ArtifactKind.GIT_COMMIT,
+        "b",
+        "br:1",
+        "acme/b",
+        "https://forge.example/acme/b.git",
+        "art_b1",
+        "ch",
+        "nd",
+        "build",
+        1,
+    )
+    redeclared = StoredArtifact(
+        ArtifactKind.GIT_COMMIT,
+        "b",
+        "br:2",
+        "acme/b",
+        "https://forge.example/acme/b.git",
+        "art_b2",
+        "ch",
+        "nd",
+        "build",
+        2,
+    )
+    sources = DeliverySources(
+        markers=[marker("merged/acme/a", "sha-a"), marker(name, data)],
+        commits=[commit("acme/a"), first, redeclared],
+    )
+    assert _count(DeliveryRead.of(ChunkFacts(minted=True), sources, [])) == (1, 2)
+
+
+def test_a_landing_named_bare_is_the_one_declared_repo_sharing_its_name() -> None:
+    sources = _declared("acme/one", "acme/two", markers=[marker("merged/one", "sha-1")])
+    assert _count(DeliveryRead.of(ChunkFacts(minted=True), sources)) == (1, 2)
+    both = _declared("acme/one", markers=[marker("merged/one", "sha-1")])
+    assert _count(DeliveryRead.of(ChunkFacts(minted=True), both)) == (1, 1)
+
+
+def test_a_bare_name_two_owners_share_stays_its_own_repo() -> None:
+    sources = _declared("acme/one", "other/one", markers=[marker("merged/one", "sha-1")])
+    assert _count(DeliveryRead.of(ChunkFacts(minted=True), sources)) == (1, 3)

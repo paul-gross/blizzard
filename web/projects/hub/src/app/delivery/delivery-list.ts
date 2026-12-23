@@ -5,7 +5,8 @@ import { LaneIcon } from 'fleet/chunk-card';
 import { formatSeenTag } from 'fleet/core';
 import { KitAsyncState, type KitAsyncStateValue, KitCardOpen, KitLink, KitRef, KitSkeleton } from 'fleet/kit';
 import { DeliveryChunk } from './delivery-chunk';
-import { cardStageColor, deliveryHoverTitle, deliveryWhen, type DeliveryList as DeliveryListValue, type DeliveryRow, type DeliveryWhen, rowLandingLabel, STAGES } from './delivery.model';
+import { cardStageColor, deliveryHoverTitle, deliveryWhen, type DeliveryList as DeliveryListValue, type DeliveryRow, type DeliveryWhen, STAGES } from './delivery.model';
+import { rowLandingLabel } from './delivery-landing.model';
 import { skeletonRows } from './delivery-skeleton.model';
 
 /**

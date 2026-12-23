@@ -27,6 +27,11 @@ Every place also carries `in_line`, the hub's judgement of whether it holds a po
 `waiting`, and `polling`; false for `landing`, `awaiting-merge`, and `passed-over`. A reader takes it from there rather
 than sorting the states itself, and treats a state it does not know as not in line.
 
+A submission that has landed on some of its flows keeps holding them until its verdict, so a flow's line still shows it
+there, ahead of the submissions behind it. A chunk's own places — on its card, its list row, its detail and in
+`winter hub chunk get` — leave out the flows it already landed on or whose repository was resolved as needing no code,
+naming only what is left to land.
+
 ## The record
 
 A flow's **record** is every entry written about it, newest first: each submission, each turn's start and end, each
