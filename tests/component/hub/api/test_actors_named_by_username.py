@@ -231,6 +231,12 @@ def test_the_operators_act_stays_the_operators_beside_a_user_named_operator(tmp_
     assert held == "operator"
 
 
+def _chunk_frames(hub: HubHarness, since: int) -> list[tuple[str, str | None]]:
+    """Each ``chunk-changed`` frame published after ``since``, as its cause and who it names as acting."""
+    frames = [json.loads(e["data"]) for e in emitted_events(hub, since=since) if e["event"] == "chunk-changed"]
+    return [(f["cause"], f.get("by")) for f in frames]
+
+
 def _rename(hub: HubHarness, user_id: str, username: str) -> None:
     with hub.engine.begin() as conn:
         conn.execute(sa.text("UPDATE users SET username = :name WHERE id = :id"), {"name": username, "id": user_id})
@@ -239,19 +245,26 @@ def _rename(hub: HubHarness, user_id: str, username: str) -> None:
 def test_a_renamed_person_s_pause_shows_their_new_username_on_the_views_and_the_live_update(tmp_path: Path) -> None:
     hub = build_hub(tmp_path, auth_mode="oauth")
     user = seed_user(hub, username=_ADA, display_name="Ada Lovelace", role=Role.ADMIN)
+    assert user.user_id != user.username
     hub.client.cookies.set("bz_session", seed_session(hub, user))
     chunk_id = ingest(hub, [{"source": "default", "ref": "1"}])
+    since = hub.events.latest_id()
     _ok(hub.client.post(f"/api/chunks/{chunk_id}/pause", json={}))
+    assert _chunk_frames(hub, since) == [("paused", _ADA)]
     assert _ok(hub.client.get(f"/api/chunks/{chunk_id}"))["pause"]["by"] == _ADA
 
     _rename(hub, user.user_id, "countess")
 
     assert _ok(hub.client.get(f"/api/chunks/{chunk_id}"))["pause"]["by"] == "countess"
+    since = hub.events.latest_id()
+    _ok(hub.client.post(f"/api/chunks/{chunk_id}/resume", json={}))
+    _ok(hub.client.post(f"/api/chunks/{chunk_id}/pause", json={}))
+    assert _chunk_frames(hub, since) == [("resumed", "countess"), ("paused", "countess")]
+    assert _ok(hub.client.get(f"/api/chunks/{chunk_id}"))["pause"]["by"] == "countess"
     _ok(hub.client.post(f"/api/chunks/{chunk_id}/resume", json={}))
     since = hub.events.latest_id()
     _ok(hub.client.request("DELETE", f"/api/chunks/{chunk_id}", json={}))
-    [frame] = [json.loads(e["data"]) for e in emitted_events(hub, since=since) if e["event"] == "chunk-changed"]
-    assert frame["by"] == "countess"
+    assert _chunk_frames(hub, since) == [("deleted", "countess")]
     [deleted] = [
         row
         for row in _ok(hub.client.get("/api/activity"))["activity"]

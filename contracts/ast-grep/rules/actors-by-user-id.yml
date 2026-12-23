@@ -4,12 +4,15 @@ id: bzh:actors-by-user-id
 language: Python
 severity: error
 message: >-
-  A human route records who acted by the caller's user id, never their username: pass `identity.user_id`. A username
-  is read only to name the caller on a live update, and by the sign-in log
-  (blizzard-context:/architecture/system-shape/store-facts.md, bzh:actors-by-user-id).
+  A human route records who acted by the caller's user id, never their username: pass the identity's `user_id`. A
+  username is read only to name the caller on a live update, to render a person's own `username` field, and by the
+  sign-in log (blizzard-context:/architecture/system-shape/store-facts.md, bzh:actors-by-user-id).
 note: >-
-  Matches a read of `username` off an `identity` (or `self.identity`) anywhere in the human-plane routes but inside a
-  `publish…` call's arguments. The sign-in and session modules keep the username their own log records.
+  Matches any read of `.username` in the human-plane routes, whatever the identity, principal, or alias it is read off
+  is bound to — `identity`, `actor`, `self.identity`, a local — so no name for the caller slips a username into an
+  actor. Exempt are a `publish…` call's arguments and a `shown_as=` argument (a live update names who acted by
+  username), a `username=` argument (a view rendering the person's own username field), the sign-in and session modules
+  (their log records the username), and the two modules that resolve stored user ids to the names a read shows.
 files:
   - src/winter_fleet/hub/api/**
 ignores:
@@ -17,19 +20,24 @@ ignores:
   - src/winter_fleet/hub/api/auth_session.py
   - src/winter_fleet/hub/api/idp.py
   - src/winter_fleet/hub/api/me.py
+  # The resolvers that turn a stored user id into the username or display name a read shows.
+  - src/winter_fleet/hub/api/usernames.py
+  - src/winter_fleet/hub/api/user_names.py
 rule:
   kind: attribute
-  all:
-    - has:
-        field: object
-        regex: (^|\.)identity$
-    - has:
-        field: attribute
-        regex: ^username$
+  has:
+    field: attribute
+    regex: ^username$
   not:
-    inside:
-      kind: call
-      stopBy: end
-      has:
-        field: function
-        regex: (^|\.)_?publish(_\w+)?$
+    any:
+      - inside:
+          kind: call
+          stopBy: end
+          has:
+            field: function
+            regex: (^|\.)_?publish(_\w+)?$
+      - inside:
+          kind: keyword_argument
+          has:
+            field: name
+            regex: ^(username|shown_as)$

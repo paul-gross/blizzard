@@ -609,7 +609,7 @@ def pause_chunk(
     identity: Annotated[ResolvedIdentity, Depends(require(Permission.CHUNK_CONTROL))],
 ) -> ChunkSummary:
     """Set a chunk's operator pause brake — the claim is kept, unlike detach."""
-    return paused(chunk_id, identity.user_id, records, pauses, frames, events, views)
+    return paused(chunk_id, identity.user_id, records, pauses, frames, events, views, shown_as=identity.username)
 
 
 def paused(
@@ -620,8 +620,11 @@ def paused(
     frames: ChunkFrameLoader,
     events: EventBroker,
     views: ChunkViewAssembler,
+    *,
+    shown_as: str | None = None,
 ) -> ChunkSummary:
-    """Pause ``chunk_id`` as ``by``, as the operator and the fleet pause it; 404 unknown, 409 unpausable."""
+    """Pause ``chunk_id`` as ``by``, as the operator and the fleet pause it; 404 unknown, 409 unpausable.
+    ``shown_as`` names the acting person on the live update — their username, never ``by``'s user id."""
     chunk = records.get(chunk_id)
     if chunk is None:
         raise ProblemHTTPException(partial(problems.chunk_not_found_problem, chunk_id))
@@ -632,7 +635,7 @@ def paused(
         raise ProblemHTTPException(partial(problems.chunk_disappeared_problem, exc)) from exc
     except ChunkNotPausable as exc:
         raise ProblemHTTPException(partial(problems.chunk_not_pausable_problem, exc)) from exc
-    facts = change.publish(cause="paused", key=f"chunk_pause_facts:{pause_fact_id}")
+    facts = change.publish(cause="paused", key=f"chunk_pause_facts:{pause_fact_id}", by=shown_as)
     events.publish_queue_changed()  # a pause moves the chunk out of the ready queue
     return views.view(chunk, facts=facts).summary()
 
@@ -654,7 +657,7 @@ def resume_chunk(
     identity: Annotated[ResolvedIdentity, Depends(require(Permission.CHUNK_CONTROL))],
 ) -> ChunkSummary:
     """Clear a chunk's operator pause brake — idempotent, never refused."""
-    return resumed(chunk_id, identity.user_id, records, pauses, frames, events, views)
+    return resumed(chunk_id, identity.user_id, records, pauses, frames, events, views, shown_as=identity.username)
 
 
 def resumed(
@@ -665,14 +668,17 @@ def resumed(
     frames: ChunkFrameLoader,
     events: EventBroker,
     views: ChunkViewAssembler,
+    *,
+    shown_as: str | None = None,
 ) -> ChunkSummary:
-    """Resume ``chunk_id`` as ``by``, as the operator and the fleet resume it; 404 unknown."""
+    """Resume ``chunk_id`` as ``by``, as the operator and the fleet resume it; 404 unknown.
+    ``shown_as`` names the acting person on the live update — their username, never ``by``'s user id."""
     chunk = records.get(chunk_id)
     if chunk is None:
         raise ProblemHTTPException(partial(problems.chunk_not_found_problem, chunk_id))
     change = chunk_events.ChunkChanged.before(frames, chunk_id)
     pause_fact_id = pauses.resume(chunk, by=by)
-    facts = change.publish(cause="resumed", key=f"chunk_pause_facts:{pause_fact_id}")
+    facts = change.publish(cause="resumed", key=f"chunk_pause_facts:{pause_fact_id}", by=shown_as)
     events.publish_queue_changed()  # a resume can re-admit the chunk to the queue
     return views.view(chunk, facts=facts).summary()
 

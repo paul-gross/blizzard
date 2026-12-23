@@ -286,11 +286,12 @@ disregards ignore files, as pyright does, and prunes pyright's generated and dep
     residual lookalike.
   - No exemption stands.
 
-- **`bzh:actors-by-user-id`** (`rules/actors-by-user-id.yml`) — a human route records who acted by the caller's user
-  id, never their username. The prose home is `bzh:actors-by-user-id` in
+- **`bzh:actors-by-user-id`** (`rules/actors-by-user-id.yml`) — a human route records who acted by the caller's user id,
+  never their username. The prose home is `bzh:actors-by-user-id` in
   `blizzard-context:/architecture/system-shape/store-facts.md`.
-  - Scoped to `src/winter_fleet/hub/api/**`, with the sign-in and session modules (`auth_session.py`, `idp.py`,
-    `me.py`) ignored: the sign-in log keeps usernames.
-  - Matches a `username` read off `identity` or `self.identity` anywhere outside the arguments of a `publish…` call,
-    which names the caller on a live update. A username copied off any other name slips past; this rule is a floor.
+  - Scoped to `src/winter_fleet/hub/api/**`, with the sign-in and session modules (`auth_session.py`, `idp.py`, `me.py`)
+    ignored, since the sign-in log keeps usernames, and the id-to-name resolvers (`usernames.py`, `user_names.py`).
+  - Matches any `.username` read, whatever the caller is bound to (`identity`, `actor`, a principal, a local alias),
+    outside a `publish…` call's arguments or a `shown_as=` argument, which name the caller on a live update, and a
+    `username=` argument, which renders a person's own username field.
   - No exemption stands.
