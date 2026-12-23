@@ -53,7 +53,7 @@ from winter_fleet.runner.leases.model import NewLease
 from winter_fleet.runner.listeners import Listeners, Uds
 from winter_fleet.runner.subscriptions.credential_renewer import RenewalOutcome
 
-pytestmark = pytest.mark.usefixtures("short_host_sockets")
+pytestmark = [pytest.mark.usefixtures("short_host_sockets"), pytest.mark.usefixtures("hub_without_sign_in")]
 
 
 def _configure_runner_id(root: Path, runner_id: str) -> None:

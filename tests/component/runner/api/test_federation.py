@@ -46,6 +46,7 @@ from winter_fleet.runner.hub.host_registration import (
 from winter_fleet.runner.hub.identity import ICurrentRunnerIdentity, RunnerIdentityHolder
 from winter_fleet.runner.status.view import RunnerStatusService
 from winter_fleet.runner.store.schema import metadata
+from winter_fleet.wire.auth import IDP_DISABLED
 
 _KID = "hub-kid-1"
 _RUNNER_ID = "runner-a"
@@ -102,7 +103,7 @@ def _hub_client(*, oauth_enabled: bool, jwk: dict[str, str] | None = None) -> ht
     def handler(request: httpx2.Request) -> httpx2.Response:
         assert request.url.path == "/api/auth/jwks.json"
         if not oauth_enabled:
-            return httpx2.Response(404)
+            return httpx2.Response(404, json={"type": IDP_DISABLED})
         return httpx2.Response(200, json={"keys": [jwk]})
 
     return httpx2.Client(transport=httpx2.MockTransport(handler), base_url="http://hub.example")

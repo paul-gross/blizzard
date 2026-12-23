@@ -57,6 +57,8 @@ from winter_fleet.runner.stores import HostStores, RunnerStores
 from winter_fleet.runner.throttle.gate import ThrottleGate
 from winter_fleet.runner.usage.repository import IWriteExternalUsageAttemptRepository
 
+pytestmark = pytest.mark.usefixtures("hub_without_sign_in")
+
 _HOME = TEST_WORKSPACE_ID
 _SUBSCRIPTION = '[[subscription]]\nslug = "team"\nname = "Team"\nprovider = "anthropic"\n'
 

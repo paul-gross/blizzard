@@ -29,6 +29,8 @@ from winter_fleet.runner.hub.identity import RunnerIdentity
 from winter_fleet.runner.route_paths import runner_prefix
 from winter_fleet.runner.store.internal.identity_store import RunnerIdentityStore
 
+pytestmark = pytest.mark.usefixtures("hub_without_sign_in")
+
 _SIBLING = "rn_sibling"
 _HOST = "/api/host/settings"
 _PROMPT = "/api/host/workspaces/workspace-local/prompt"

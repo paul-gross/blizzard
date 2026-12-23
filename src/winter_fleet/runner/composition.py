@@ -255,6 +255,7 @@ from winter_fleet.runner.usage.repository import (
     IWriteExternalUsageRepository,
     IWriteHostLaneRepository,
 )
+from winter_fleet.wire.auth import IDP_DISABLED
 
 #: A test root's replacements over a recorded graph, applied before it is validated.
 type RegistryOverrides = Callable[[RecordingRegistry], Rewrites]
@@ -1242,8 +1243,8 @@ def federation_settings(config: RunnerConfig, sign_in: ISignInClient | None) -> 
     )
 
 
-def app_hub_auth_mode(client: AppHubClient) -> IHubAuthMode:
-    return HttpHubAuthMode(client.client)
+def app_hub_auth_mode(client: AppHubClient, clock: HubRetryClock) -> IHubAuthMode:
+    return HttpHubAuthMode(client.client, clock.clock, disabled_type=IDP_DISABLED)
 
 
 def app_jwks_cache(client: AppHubClient) -> IJwksCache:
