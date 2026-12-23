@@ -211,14 +211,19 @@
   text-transform: none;
   letter-spacing: normal;
 }
-/* The node beside the status clips first, down to the sliver `.step-row .nd` keeps; past that the status word
-   shortens too, its whole word in its hover text, so neither it nor any status pushes the id out of a narrow card. */
-.step-row .st {
-  flex: 0 1 auto;
-  min-width: 0;
+/* The step row's one deliberate wrap. The step and the status each grow from nothing up to their whole text, the
+   status first, and clip with their whole text in their hover text; each keeps a hoverable sliver. Where even those
+   slivers, the gate badge and the id do not fit on one line, the row wraps rather than push the id out of the card,
+   which keeps its place at the row's right. */
+.step-row {
+  flex-wrap: wrap;
+  row-gap: 2px;
 }
-/* However full the row — a status, the gate badge, the id — a clipped node keeps width enough to hover for its
-   whole name. */
+.step-row .st {
+  flex: 3 1 0;
+  min-width: 4ch;
+  max-width: max-content;
+}
 .step-row .nd {
   min-width: 3ch;
 }
