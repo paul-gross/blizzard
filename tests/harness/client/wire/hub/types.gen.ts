@@ -12661,7 +12661,7 @@ export type PendingView = {
  *
  * One grantable capability; a role expands to a fixed set of them.
  */
-export type Permission = 'fleet:view' | 'chunk:ingest' | 'chunk:control' | 'question:answer' | 'gate:resolve' | 'queue:reorder' | 'runner:pause' | 'runner:retire' | 'runner:add' | 'graph:edit' | 'user:manage' | 'transcript:read' | 'analytics:admin' | 'config:edit' | 'tenant:admin' | 'membership:grant-any' | 'hub-admin:grant' | 'export:admin' | 'settings:admin';
+export type Permission = 'fleet:view' | 'chunk:ingest' | 'chunk:control' | 'question:answer' | 'gate:resolve' | 'queue:reorder' | 'garden:triage' | 'routine:edit' | 'cadence:edit' | 'link:edit' | 'project:edit' | 'runner:pause' | 'runner:retire' | 'runner:add' | 'graph:edit' | 'user:manage' | 'transcript:read' | 'analytics:admin' | 'config:edit' | 'tenant:admin' | 'membership:grant-any' | 'hub-admin:grant' | 'export:admin' | 'settings:admin';
 
 /**
  * PermissionRequiredProblem
@@ -20447,6 +20447,24 @@ export type ValidationError = {
      * Error Type
      */
     type: string;
+};
+
+/**
+ * VerbView
+ *
+ * One tenant verb: ``held_in`` is ``project`` when it can be held in a project as well as across the tenant, and
+ * ``tenant`` when it counts only held tenant-wide.
+ */
+export type VerbView = {
+    /**
+     * Held In
+     */
+    held_in: 'project' | 'tenant';
+    /**
+     * Help
+     */
+    help: string;
+    verb: Permission;
 };
 
 /**
@@ -39161,6 +39179,49 @@ export type AssignRoleApiUsersUserIdRolePostResponses = {
 };
 
 export type AssignRoleApiUsersUserIdRolePostResponse = AssignRoleApiUsersUserIdRolePostResponses[keyof AssignRoleApiUsersUserIdRolePostResponses];
+
+export type VerbsApiVerbsGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/verbs';
+};
+
+export type VerbsApiVerbsGetErrors = {
+    /**
+     * Problem
+     */
+    400: TenantCredentialMismatchProblem;
+    /**
+     * Problem
+     */
+    401: AuthenticationRequiredProblem;
+    /**
+     * Problem
+     */
+    404: TenantNotFoundProblem;
+    /**
+     * Problem
+     */
+    409: TenantRequiredProblem;
+    /**
+     * Problem
+     */
+    503: HubStoreUnavailableProblem;
+};
+
+export type VerbsApiVerbsGetError = VerbsApiVerbsGetErrors[keyof VerbsApiVerbsGetErrors];
+
+export type VerbsApiVerbsGetResponses = {
+    /**
+     * Response Verbs Api Verbs Get
+     *
+     * Successful Response
+     */
+    200: Array<VerbView>;
+};
+
+export type VerbsApiVerbsGetResponse = VerbsApiVerbsGetResponses[keyof VerbsApiVerbsGetResponses];
 
 export type GetBulkWorkItemsApiWorkItemsGetData = {
     body?: never;

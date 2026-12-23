@@ -13255,6 +13255,11 @@ export const Permission = {
     QUESTION_ANSWER: 'question:answer',
     GATE_RESOLVE: 'gate:resolve',
     QUEUE_REORDER: 'queue:reorder',
+    GARDEN_TRIAGE: 'garden:triage',
+    ROUTINE_EDIT: 'routine:edit',
+    CADENCE_EDIT: 'cadence:edit',
+    LINK_EDIT: 'link:edit',
+    PROJECT_EDIT: 'project:edit',
     RUNNER_PAUSE: 'runner:pause',
     RUNNER_RETIRE: 'runner:retire',
     RUNNER_ADD: 'runner:add',
@@ -21291,6 +21296,24 @@ export type ValidationError = {
      * Error Type
      */
     type: string;
+};
+
+/**
+ * VerbView
+ *
+ * One tenant verb: ``held_in`` is ``project`` when it can be held in a project as well as across the tenant, and
+ * ``tenant`` when it counts only held tenant-wide.
+ */
+export type VerbView = {
+    /**
+     * Held In
+     */
+    held_in: 'project' | 'tenant';
+    /**
+     * Help
+     */
+    help: string;
+    verb: Permission;
 };
 
 /**
@@ -40035,6 +40058,49 @@ export type AssignRoleApiUsersUserIdRolePostResponses = {
 };
 
 export type AssignRoleApiUsersUserIdRolePostResponse = AssignRoleApiUsersUserIdRolePostResponses[keyof AssignRoleApiUsersUserIdRolePostResponses];
+
+export type VerbsApiVerbsGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/verbs';
+};
+
+export type VerbsApiVerbsGetErrors = {
+    /**
+     * Problem
+     */
+    400: TenantCredentialMismatchProblem;
+    /**
+     * Problem
+     */
+    401: AuthenticationRequiredProblem;
+    /**
+     * Problem
+     */
+    404: TenantNotFoundProblem;
+    /**
+     * Problem
+     */
+    409: TenantRequiredProblem;
+    /**
+     * Problem
+     */
+    503: HubStoreUnavailableProblem;
+};
+
+export type VerbsApiVerbsGetError = VerbsApiVerbsGetErrors[keyof VerbsApiVerbsGetErrors];
+
+export type VerbsApiVerbsGetResponses = {
+    /**
+     * Response Verbs Api Verbs Get
+     *
+     * Successful Response
+     */
+    200: Array<VerbView>;
+};
+
+export type VerbsApiVerbsGetResponse = VerbsApiVerbsGetResponses[keyof VerbsApiVerbsGetResponses];
 
 export type GetBulkWorkItemsApiWorkItemsGetData = {
     body?: never;

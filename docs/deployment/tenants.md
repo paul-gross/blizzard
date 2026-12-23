@@ -92,11 +92,14 @@ Deletion removes the tenant's rows from the hub's store, never from an export al
 A person belongs to a tenant through a membership, which carries one role. One person may hold memberships in several
 tenants, with a different role in each.
 
-| Role          | Holds                                                                                                                |
-| ------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `guest`       | `fleet:view`: reads the tenant's fleet and changes nothing                                                           |
-| `contributor` | Adds `chunk:ingest`, `chunk:control`, `question:answer`, `gate:resolve`, `queue:reorder` and `transcript:read`       |
-| `admin`       | Adds `runner:pause`, `runner:retire`, `runner:add`, `graph:edit`, `user:manage`, `analytics:admin` and `config:edit` |
+| Role          | Holds                                                                                                                                                                             |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `guest`       | `fleet:view`: reads the tenant's fleet and changes nothing                                                                                                                        |
+| `contributor` | Adds `chunk:ingest`, `chunk:control`, `question:answer`, `gate:resolve`, `queue:reorder`, `garden:triage` and `transcript:read`                                                   |
+| `admin`       | Adds `runner:pause`, `runner:retire`, `runner:add`, `graph:edit`, `user:manage`, `analytics:admin`, `config:edit`, `routine:edit`, `cadence:edit`, `link:edit` and `project:edit` |
+
+`GET /api/verbs`, with `fleet:view`, lists every tenant verb, what it allows, and whether it can be held in a project or
+only across the tenant.
 
 A tenant's members are managed by user id, in the tenant the call acts in:
 
