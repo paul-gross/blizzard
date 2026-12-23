@@ -27,6 +27,8 @@ from winter_fleet.runner.settings_reader import RunnerSettingsReader
 from winter_fleet.runner.store.internal.identity_store import RunnerIdentityStore
 from winter_fleet.runner.stores import RunnerStores
 
+pytestmark = pytest.mark.usefixtures("hub_without_sign_in")
+
 
 def test_binding_change_rebuilds_health_probes_at_new_workspace_root(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch

@@ -47,6 +47,8 @@ from winter_fleet.runner.lifecycle.judgement.git_commit_declaration import (
     GitCommitDeclarationService,
 )
 
+pytestmark = pytest.mark.usefixtures("hub_without_sign_in")
+
 _NOW = datetime(2026, 7, 22, 12, 0, 0, tzinfo=UTC)
 _TOKEN = "the-lease-token"
 _BODY = {"repo": "toy-api", "branch": "feat/x", "commit": "abc123"}

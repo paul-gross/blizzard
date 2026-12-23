@@ -30,6 +30,8 @@ from winter_fleet.runner.settings_reader import RunnerSettingsReader
 from winter_fleet.runner.store.internal.identity_store import RunnerIdentityStore
 from winter_fleet.runner.stores import RunnerStores
 
+pytestmark = pytest.mark.usefixtures("hub_without_sign_in")
+
 
 def _binding(project: str) -> str:
     return f'[{{project = "{project}", workspace = "{TEST_WORKSPACE_ID}"}}]'

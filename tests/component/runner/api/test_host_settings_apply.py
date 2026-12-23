@@ -31,6 +31,8 @@ from winter_fleet.runner.store.internal.settings_store import RunnerSettingsStor
 from winter_fleet.runner.stores import HostStores, RunnerStores
 from winter_fleet.runner.transactions import IHostTransactions
 
+pytestmark = pytest.mark.usefixtures("hub_without_sign_in")
+
 _APPLY = "/api/host/settings/apply"
 _EXPORT = "/api/host/settings/export"
 _CHANGES = "/api/host/settings/changes"

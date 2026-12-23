@@ -41,6 +41,8 @@ from winter_fleet.runner.throttle.pause import USAGE_LIMIT_PARK_CAUSE, PausePark
 from winter_fleet.runner.throttle.release import releases_between_steps, releases_usage_limited
 from winter_fleet.runner.throttle.spend_ceiling import SpendCeilingCheck
 
+pytestmark = pytest.mark.usefixtures("hub_without_sign_in")
+
 
 def test_live_budget_agrees_with_host_and_runner_status(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     url = f"sqlite:///{tmp_path / 'runner.db'}"

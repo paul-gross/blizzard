@@ -9,6 +9,8 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from pathlib import Path
 
+import pytest
+
 from tests.support.host_files import TEST_WORKSPACE_ID, one_workspace
 from tests.support.loop_roots import loop_context_of
 from tests.support.runner_client import runner_client, runner_service
@@ -25,6 +27,8 @@ from winter_fleet.runner.harness.spawn_cwd import SpawnCwd
 from winter_fleet.runner.hub.identity import RunnerIdentity
 from winter_fleet.runner.leases.model import NewLease
 from winter_fleet.runner.transcripts.service import TranscriptService
+
+pytestmark = pytest.mark.usefixtures("hub_without_sign_in")
 
 _NOW = datetime(2026, 7, 17, 12, 0, 0, tzinfo=UTC)
 
