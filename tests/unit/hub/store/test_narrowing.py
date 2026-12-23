@@ -140,6 +140,41 @@ def test_the_guard_fails_a_narrowed_statement_without_its_reach_predicate(statem
         TenantStatementGuard(schema.metadata).check_narrowed(statement)
 
 
+def _second_uses() -> list[Any]:
+    builders = ScopedStatements(_NARROWED)
+    chunks = schema.chunks
+    raw_ids = sa.select(chunks.c.chunk_id).where(chunks.c.tenant_id == _T)
+    return [
+        sa.union(builders.select(chunks, chunks.c.chunk_id), raw_ids),
+        builders.select(chunks).where(chunks.c.chunk_id.in_(raw_ids)),
+        builders.select(chunks).where(
+            KeyedStatements(TENANT_SCOPING, _T).exists(
+                schema.artifacts, schema.artifacts.c.chunk_id == chunks.c.chunk_id
+            )
+        ),
+    ]
+
+
+@pytest.mark.parametrize("index", range(3), ids=["a union arm", "a subquery", "a correlated subquery of another table"])
+def test_the_guard_judges_each_select_by_its_own_predicates(index: int) -> None:
+    with pytest.raises(UnscopedTenantStatement, match="without its reach predicate"):
+        TenantStatementGuard(schema.metadata).check_narrowed(_second_uses()[index])
+
+
+def test_the_guard_passes_a_union_and_a_subquery_each_built_narrowed() -> None:
+    guard = TenantStatementGuard(schema.metadata)
+    builders = ScopedStatements(_NARROWED)
+    chunks = schema.chunks
+    ids = builders.select(chunks, chunks.c.chunk_id)
+    guard.check_narrowed(sa.union(ids, builders.select(chunks, chunks.c.chunk_id)))
+    guard.check_narrowed(builders.select(chunks).where(chunks.c.chunk_id.in_(ids)))
+    guard.check_narrowed(
+        builders.select(chunks).where(
+            builders.exists(schema.artifacts, schema.artifacts.c.chunk_id == chunks.c.chunk_id)
+        )
+    )
+
+
 def test_the_guard_passes_a_shared_table_read_without_a_predicate() -> None:
     TenantStatementGuard(schema.metadata).check_narrowed(ScopedStatements(_WHOLE).select(schema.graphs))
 

@@ -350,3 +350,17 @@ def test_two_requests_racing_to_open_one_tenant_each_read_their_own_scope(
 
     assert results["narrowed"] == {_PROJECTS[0]}
     assert set(_PROJECTS) <= results["tenant-wide"]
+
+
+def test_the_guard_fails_a_second_unpredicated_use_of_a_table_the_statement_narrows_once(
+    store: _Store, guarded: None
+) -> None:
+    narrowed = store.connections(frozenset({_PROJECTS[0]}))
+    chunks = s.chunks
+    raw_ids = sa.select(chunks.c.chunk_id).where(chunks.c.tenant_id == store.tenant)
+    for statement in (
+        sa.union(narrowed.select(chunks, chunks.c.chunk_id), raw_ids),
+        narrowed.select(chunks).where(chunks.c.chunk_id.in_(raw_ids)),
+    ):
+        with narrowed.read("raw") as conn, pytest.raises(UnscopedTenantStatement, match="without its reach predicate"):
+            conn.execute(statement)

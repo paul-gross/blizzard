@@ -12,19 +12,21 @@ tenant-owned table a ``select``, ``exists``, or ``scope_join`` names, and nothin
 - ``tenant``, and a table that declares no reach: ``FALSE``.
 
 Each predicate is marked with the table it narrows, so :func:`unpredicated_tables` can tell a narrowed statement that
-names a table without its predicate. A narrowed scope reads only: :class:`NarrowedWrite` refuses a write on one."""
+names a table without its predicate in the ``SELECT`` that renders it. A narrowed scope reads only:
+:class:`NarrowedWrite` refuses a write on one."""
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from typing import Any
 
 import sqlalchemy as sa
 from sqlalchemy import ColumnElement, Table
-from sqlalchemy.sql import Alias, ClauseElement, FromClause, TableClause
-from sqlalchemy.sql.elements import ColumnClause
+from sqlalchemy.sql import ClauseElement, FromClause, Insert, Join, operators
+from sqlalchemy.sql.elements import AsBoolean, BooleanClauseList, Grouping
 
 from winter_fleet.foundation.store.key_scoping import base_table
+from winter_fleet.foundation.store.statement_guard import KeyedStatementGuard, Walk
 from winter_fleet.hub.store import schema as s
 from winter_fleet.hub.store.table_reach import Parent, Reach, reach_of
 from winter_fleet.hub.tenancy import AllProjects, StoreScope
@@ -116,47 +118,81 @@ def _exists_in(row: FromClause, key: str, value: ColumnElement[Any], scope: Stor
     return sa.exists(sa.select(one).select_from(row).where(*criteria))
 
 
-def _narrowed_leaf(element: ClauseElement) -> FromClause | None:
-    """The tenant-owned table of ``schema.metadata`` (or the alias of one) ``element`` is or names a column of, when a
-    narrowed read must predicate it."""
-    candidate = element.table if isinstance(element, ColumnClause) else element
-    if not isinstance(candidate, FromClause):
-        return None
-    table = base_table(candidate)
+def _narrowed_leaf(leaf: FromClause) -> bool:
+    """Whether ``leaf`` is a tenant-owned table of ``schema.metadata`` (or an alias of one) a narrowed read must
+    predicate."""
+    table = base_table(leaf)
     if not isinstance(table, Table) or table.metadata is not s.metadata or table.name in s.GLOBAL_TABLES:
-        return None
-    if "tenant_id" not in table.c or reach_of(table) == "shared":
-        return None
-    return candidate
+        return False
+    return "tenant_id" in table.c and reach_of(table) != "shared"
 
 
-def _elements(statement: ClauseElement) -> Iterator[ClauseElement]:
-    """Every element of ``statement``, not descending from an alias of a table into the table it names, which the
-    statement renders only as the alias."""
-    stack = [statement]
-    while stack:
-        element = stack.pop()
-        yield element
-        if not (isinstance(element, Alias) and isinstance(element.element, TableClause)):
-            stack.extend(element.get_children())
+def _marks(condition: ClauseElement | None) -> Iterator[object]:
+    """The leaves the reach predicates among ``condition``'s conjuncts narrow — a ``FALSE`` one wrapped as a boolean
+    included."""
+    if condition is None:
+        return
+    narrows = condition._annotations.get(_NARROWS)  # pyright: ignore[reportPrivateUsage]  # The guard's mark.
+    if narrows is not None:
+        yield narrows
+    if isinstance(condition, Grouping | AsBoolean):
+        yield from _marks(condition.element)  # pyright: ignore[reportUnknownMemberType, reportUnknownArgumentType]  # SQLAlchemy types Grouping.element unparameterized.
+    elif isinstance(condition, BooleanClauseList) and condition.operator is operators.and_:
+        for clause in condition.clauses:
+            yield from _marks(clause)
 
 
-def unpredicated_tables(statement: ClauseElement) -> list[str]:
-    """Each table a statement issued on a narrowed scope names without the predicate its reach declares."""
-    marked: set[int] = set()
-    named: dict[int, FromClause] = {}
-    for element in _elements(statement):
-        narrows = element._annotations.get(_NARROWS)  # pyright: ignore[reportPrivateUsage]  # The guard's mark.
-        if narrows is not None:
-            marked.add(id(narrows))
-        leaf = _narrowed_leaf(element)
-        if leaf is not None:
-            named[id(leaf)] = leaf
-    return sorted(
-        f"narrowed read names {_name(leaf)} without its reach predicate"
-        for key, leaf in named.items()
-        if key not in marked
-    )
+def _filtered(from_: FromClause, conditions: list[tuple[ClauseElement | None, list[FromClause]]]) -> list[FromClause]:
+    """The leaves of ``from_``, adding each join's ``ON`` to ``conditions`` with the leaves it filters: both sides of an
+    inner join, the right side of a left outer join, neither of a full join."""
+    if not isinstance(from_, Join):
+        return [from_]
+    left = _filtered(from_.left, conditions)
+    right = _filtered(from_.right, conditions)
+    filters = [] if from_.full else right if from_.isouter else [*left, *right]
+    conditions.append((from_.onclause, filters))
+    return [*left, *right]
+
+
+class _NarrowedWalk(Walk):
+    """The tenant guard's walk, judging reach instead of ``tenant_id``: each ``SELECT`` — nested ones included, as the
+    compiler renders and correlates them — must carry, in a condition filtering it, the reach predicate of every
+    tenant-owned table it renders in its own ``FROM``. A predicate in another ``SELECT`` — a union arm, a subquery —
+    narrows only that ``SELECT``'s use of the table."""
+
+    def _check_insert(self, insert: Insert) -> None:
+        """A narrowed scope refuses every write before this walk sees it."""
+
+    def _require_pins(
+        self,
+        froms: Sequence[FromClause],
+        extra: Sequence[FromClause],
+        where: ClauseElement | None,
+        enclosing: Any,
+        verb: str,
+    ) -> None:
+        conditions: list[tuple[ClauseElement | None, list[FromClause]]] = []
+        leaves = [leaf for from_ in [*froms, *extra] for leaf in _filtered(from_, conditions)]
+        conditions.append((where, leaves))
+        marked = {
+            id(narrows)
+            for clause, filters in conditions
+            for narrows in _marks(clause)
+            if any(narrows is leaf for leaf in filters)
+        }
+        self.violations.extend(
+            f"narrowed read names {_name(leaf)} without its reach predicate"
+            for leaf in leaves
+            if _narrowed_leaf(leaf) and id(leaf) not in marked
+        )
+
+
+def unpredicated_tables(statement: ClauseElement, guard: KeyedStatementGuard) -> list[str]:
+    """Each use of a table a statement issued on a narrowed scope names without the predicate its reach declares, judged
+    over ``guard``'s walk of the statement."""
+    walk = _NarrowedWalk(guard, frozenset())
+    walk.walk(statement)
+    return sorted(set(walk.violations))
 
 
 def _name(leaf: FromClause) -> str:

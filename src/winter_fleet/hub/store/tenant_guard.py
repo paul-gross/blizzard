@@ -61,7 +61,7 @@ class TenantStatementGuard(KeyedStatementGuard):
         without its reach predicate."""
         if not isinstance(statement, ClauseElement):
             return
-        violations = unpredicated_tables(statement)
+        violations = unpredicated_tables(statement, self)
         if violations:
             raise UnscopedTenantStatement(violations, statement)
 
