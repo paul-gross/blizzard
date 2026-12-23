@@ -364,20 +364,22 @@ DAEMON_ENV_PATH = Path(__file__).resolve().parent.parent / "daemon-env.json"
 DAEMON_ENV = json.loads(DAEMON_ENV_PATH.read_text())
 
 
+def contract_unsets(name: str) -> bool:
+    """Whether the contract unsets ``name``, by exact name or prefix; a name it sets is never one it unsets."""
+    if name in DAEMON_ENV["set"]:
+        return False
+    return name in DAEMON_ENV["unset"] or name.startswith(tuple(DAEMON_ENV["unsetPrefixes"]))
+
+
 def _contract_names_present() -> list[str]:
-    """Every environ name the contract unsets, by exact name or prefix, as the environ stands now."""
-    prefixes = tuple(DAEMON_ENV["unsetPrefixes"])
-    exact = set(DAEMON_ENV["unset"])
-    # A prefix ending in ``_`` also names the bare, unsuffixed variable (``BZ_HUB_TOKEN_`` -> ``BZ_HUB_TOKEN``).
-    bare = {prefix.rstrip("_") for prefix in prefixes}
-    return [name for name in os.environ if name in exact or name in bare or name.startswith(prefixes)]
+    """Every environ name the contract unsets, as the environ stands now."""
+    return [name for name in os.environ if contract_unsets(name)]
 
 
 @pytest.fixture(autouse=True)
 def _strip_daemon_env(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Unset what the contract unsets — worker identity (kept in sync with ``ClaudeCodeAdapter.spawn_env`` by
-    ``tests/unit/runner/harness/claude_code/test_adapter.py``), hub coordinates, runner tokens, tracing — so a
-    developer's shell or a blizzard worker's never leaks into an in-process config load."""
+    """Unset again, before each test, what :func:`pytest_configure` unset for the run, so a name one test leaves
+    behind never reaches the next."""
     for name in _contract_names_present():
         monkeypatch.delenv(name, raising=False)
 
@@ -411,11 +413,15 @@ def _without_opencode(path: str) -> str:
 def pytest_configure(config: pytest.Config) -> None:
     """Apply the daemon environment contract to the suite's environ: every hub and runner subprocess inherits it.
 
-    That unsigns every git commit the suite spawns (parallel workers overload a host's gpg-agent), drops the legacy
+    What it unsets goes first, before any test module is imported or subprocess starts: a suite run inside a fleet
+    worker's session would otherwise drive that session's live runner. ``tests/guards/test_daemon_env_contract.py``
+    holds the unset names to the code's own lists.
+
+    The rest unsigns every git commit the suite spawns (parallel workers overload a host's gpg-agent), drops the legacy
     forge variables a hub refuses to start with, and switches the statement guards and strict config reads on; the
     guards also install in process here, as each daemon installs its own as it opens its engine."""
-    for name in DAEMON_ENV["unset"]:
-        os.environ.pop(name, None)
+    for name in _contract_names_present():
+        del os.environ[name]
     os.environ.update(DAEMON_ENV["set"])
     os.environ["PATH"] = _without_opencode(os.environ.get("PATH", ""))
     engine_lifecycle.install(config)
