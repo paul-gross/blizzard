@@ -3,220 +3,184 @@
     <source media="(prefers-color-scheme: dark)" srcset="docs/identity/logo-hubflake.svg">
     <img src="docs/identity/logo-hubflake-light.svg" alt="" width="96" height="96">
   </picture><br>
-  Blizzard
+  Winter Fleet
 </h1>
 
-<p align="center">
-  <strong>An orchestration platform for autonomous fleets of coding agents.</strong>
-</p>
-
-<p align="center">
-  <a href="https://github.com/c5xlabs/winter-fleet/releases"><img alt="Release" src="https://img.shields.io/github/v/release/c5xlabs/winter-fleet?include_prereleases&sort=semver&color=f2b25c"></a>
-  <img alt="Python" src="https://img.shields.io/badge/python-%E2%89%A5%203.12-5cd1e5">
-  <img alt="Store" src="https://img.shields.io/badge/store-sqlite%20%7C%20postgres-5cd1e5">
-</p>
-
-<p align="center"><sub><strong>Status: pre-1.0.</strong> Blizzard is built on its own fleet every day, and a minor release may
-still carry a breaking change (<a href="./docs/versioning.md">versioning</a>).</sub></p>
-
-<p align="center"><sub>Project Blizzard is the prototype name for the fleet orchestration module that will become part of
-the Winter platform.</sub></p>
+<p align="center">Orchestration for autonomous fleets of coding agents</p>
 
 You queue work from your backlog, and runners on your own machines carry it through a workflow graph you control. The
-code lands, or the fleet stops and tells you exactly where it needs you and why. Blizzard is designed to help developers
-and organizations move from **human in the loop** to **human on the loop**, one gate at a time.
+code lands, or the fleet stops and tells you exactly where it needs you and why. Winter Fleet is designed to move you
+from **human in the loop** to **human on the loop**, one gate at a time.
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/media/hero-tabs-dark.png">
-    <img src="docs/media/hero-tabs.png" alt="Two halves. By hand: you sit at the centre of eight agent tabs; two are working and six wait on you, done and waiting, asked a question, stuck or idle. With Blizzard: your queue, where one item waits its turn, feeds eight agents working at once; their work lands in api, web and infra in order, one question comes to you, and it keeps going while you sleep." width="840">
+    <img src="docs/media/hero-tabs.png" alt="Two halves. By hand: you sit at the centre of eight agent tabs; two are working and six wait on you, done and waiting, asked a question, stuck or idle. With Winter Fleet: your queue, where one item waits its turn, feeds eight agents working at once; their work lands in api, web and infra in order, one question comes to you, and it keeps going while you sleep." width="840">
   </picture>
 </p>
 
-<p align="center">
-  <a href="./docs/index.md">Operator docs</a>&emsp;
-  <a href="./docs/install.md">Install guide</a>&emsp;
-  <a href="./docs/verifying.md">Verifying a release</a>&emsp;
-  <a href="./SECURITY.md">Security policy</a>
-</p>
+Winter Fleet is pre-1.0. It is built on its own fleet every day, and a minor release may still carry a breaking change,
+as [versioning](./docs/versioning.md) explains.
 
-## Blizzard's focus
+📚 **Documentation:** <https://paul-gross.github.io/winter-docs/fleet/>
 
-We provide the tool that mechanizes handing work to agents, deterministically. Anything outside that mission is
-deliberately yours to control.
+## ✨ Features
 
-Blizzard assumes a capable agent, dropped into your workspace, can follow the conventions your repos already have: how
-they build, how they test, what "done" means. So that knowledge stays in your repos, not in Blizzard. What Blizzard owns
-is the part an agent can't be trusted with just by being good at its job: delivering exactly once, recovering from a
-crash, keeping spend in check, and keeping a truthful record of what happened.
+- **Workflow graphs you write**: YAML decides the steps an agent takes, such as plan, build, verify, review and deliver,
+  and where the work goes when one fails. Ready-made graphs come with it.
+- **One change across several repositories**: a piece of work holds every repository it touches. Each one lands in the
+  order you set, under its own policy, and a retry never lands a repository twice.
+- **Your CI decides**: by default the hub merges a pull request only when its checks pass. A repository can instead wait
+  for a person to merge.
+- **People where you want them**: agents ask when they are blocked, a graph can hold work at a gate for your decision,
+  and `winter runner takeover` opens a stuck agent's session in your terminal.
+- **Gardening**: routines sweep your project on a schedule and record what they find. The fleet proposes fixes, and the
+  ones you accept become work in the queue.
+- **One laptop to a whole org**: start with a hub and a runner on your own machine. Later, share the hub and give each
+  engineer a runner, with projects, tenants, sign-in and roles when you need them.
+- **Crash recovery**: a `kill -9` at any moment loses at most the tokens in flight, and a stale worker can never
+  overwrite the delivery of the one that replaced it.
+- **Spend in view**: every step's tokens and cost are recorded, and you can cap what a runner spends.
+- **The tools you already have**: work comes from GitHub issues or the hub's own queue, agents run in Claude Code or
+  OpenCode, and they work in a [Winter workspace](https://github.com/c5xlabs/winter-workspace) or plain Git worktrees.
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/media/pillar-scope-dark.png">
-    <img src="docs/media/pillar-scope.png" alt="Two halves. Left, inside Blizzard, what it owns: agent orchestration (a shared queue, distributed runners, driving agents one step at a time); workflow design (graphs you write: steps, loops, gates); gardening, or organic engineering (evaluating the code on a cadence, managing findings and proposals); governance (spend caps on every runner, your human gates where you want them); and telemetry and data (fine-grained token usage and cost, OTEL traces for each chunk of work, NDJSON fact exports). Right, what it plugs into: work sources such as GitHub issues, so your backlog stays where it is; forges such as GitHub, with your CI/CD pipeline's checks, merge policies and pipelines, which Blizzard relies on but never runs; workspaces, winter or worktrees, bring your own or use ours; and the coding harness, Claude Code or OpenCode. No second backlog, no build system, no per-app config." width="840">
-  </picture>
-</p>
+## 🚀 Installation
 
-## Engineer the loop around the agents
+You need:
 
-You decide how work moves through your agents by writing a workflow graph: plan, build, verify, review, deliver, or
-whatever steps your team actually uses. Blizzard comes with a few ready-made graphs you can start from and tweak.
+- Linux, with Git; the clients also run on macOS
+- [uv](https://docs.astral.sh/uv/getting-started/installation/), which installs the services
+- [winter](https://github.com/c5xlabs/winter#-installation) 0.2.0 or newer, which installs and runs the clients
+- [Claude Code](https://code.claude.com/docs/en/setup), signed in, with `claude` on your `PATH`; it is the coding agent
+  a new runner starts
 
-When a step finishes, the agent picks an outcome, like pass or fail, and the graph decides what happens next. If verify
-or review fails, the work goes back to build to get fixed. Reviews start a fresh session so they look at the code with
-fresh eyes, while build picks up where it left off so it remembers what it already tried.
+Winter Fleet has two parts: `winter-fleet` runs the services, and the `winter hub` and `winter runner` clients talk to
+them. Install both in a new directory, which the quick start then works from:
 
-Nothing merges until your CI passes, so "the tests pass" means CI said so, not the agent. And when an agent gets stuck
-and needs you, `blizzard runner takeover <chunk>` opens that agent's session right in your terminal so you can jump in.
+```sh
+mkdir my-fleet && cd my-fleet
+v=0.7.0
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/media/pillar-loop-dark.png">
-    <img src="docs/media/pillar-loop.png" alt="Two workflow graphs. Top: the packaged advanced graph, plan, plan-review, build, verify, review, pre-release and deliver. A failed plan-review loops back to plan, and a failed verify or review loops back into build. A conflict or failed check at deliver goes to resolve, which delivers again. Each verdict is an edge, and Blizzard carries the work along it. Bottom: your own graph, a four-step bug triage of triage, reproduce, fix and deliver, where cannot-reproduce loops back to triage, beside the YAML that defines it: a prompt for each node, each verdict an edge, a prompt for each edge." width="840">
-  </picture>
-</p>
+curl -fsSLO "https://github.com/c5xlabs/winter-fleet/releases/download/v$v/winter-fleet-$v-requirements.txt"
+uv venv --python 3.12
+. .venv/bin/activate
+uv pip sync --require-hashes "winter-fleet-$v-requirements.txt"
 
-## Grow from one laptop to a whole org
-
-You can start alone, on a side project or on the repo you work on. The **hub** is the control plane that holds the queue
-and the workflow graphs, and a **runner** is the daemon that runs coding agents on its own machine. A hub and a runner
-on one laptop, on the default SQLite store, is a complete deployment.
-
-When your team wants in, you move the hub to a shared host or a cloud machine. Each engineer runs their own runner and
-owns their agents' work, and those agents run on the subscriptions the engineer already pays for. An org splits its work
-into projects, and each runner serves one or more of them.
-
-Runners always call the hub, and the hub never reaches into a machine. Tenants, SSO and roles are there when an operator
-needs them, as the [deployment docs](./docs/deployment.md) describe.
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/media/pillar-scale-dark.png">
-    <img src="docs/media/pillar-scale.png" alt="Three stages of one system, left to right. Solo: a hub and a runner on one laptop. Team: one shared hub with four runners calling in to it, one of them on a shared cloud host. Org: one hub, three projects named storefront, platform and analytics, and four runners that each call the hub and serve one or more of those projects." width="840">
-  </picture>
-</p>
-
-## Land changes in multiple repos
-
-A **chunk** is the unit of work. One chunk holds every repository a change touches, and the runner gives it an
-environment with its own worktree of each. At delivery, each repository lands under its own landing policy, in the order
-its project sets, and the hub records each landing so a retry never lands a repository twice.
-
-A runner holds a chunk under a lease, and each lease carries an epoch. A stale worker can never overwrite its
-successor's delivery, and a `kill -9` at any moment loses at most the tokens in flight. Missing CI checks, a
-branch-protection refusal, or a pull request closed without merging escalates to a person instead of being bypassed.
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/media/pillar-landing-dark.png">
-    <img src="docs/media/pillar-landing.png" alt="Three bands. Top: one chunk touching api, web and infra goes to the hub, which lands them on GitHub one at a time in the project's order. api merges once CI passes, web fast-forwards once CI is proven, and infra is parked for a person to merge. The hub keeps a record of each landing so a retry never lands twice. Middle: chunks land on a branch in arrival order, while another chunk lands alongside on a release branch. Bottom: when delivery doesn't land, the work goes back into the graph. A conflict or failure goes to resolve, an inherited failure goes back to build, and the hub stops for a person only when it can't act safely." width="840">
-  </picture>
-</p>
-
-## Gardening
-
-A **routine** sweeps your project along an axis you define, and records each problem it finds as a **finding** with its
-location. A finding stays live until a later run sees it gone or a person closes it.
-
-The fleet then writes **proposals** that cite the findings behind them. A person accepts or declines each one, and an
-accepted proposal becomes a work item for the fleet. When that work lands, the findings it answered close, and the
-routine's next run checks that they stay closed.
-
-Each finding records the commit that introduced it. From there you can trace it back to the chunk that landed that
-commit, the graph that let it through, and the runner that did the work. That gives frontier agents what they need to
-find the root cause of the weeds that grow in through everyday engineering.
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/media/pillar-garden-dark.png">
-    <img src="docs/media/pillar-garden.png" alt="One clockwise cycle. A cadence triggers a routine, which sweeps your project and records findings, each with its location, such as auth.rs:41, tax.go:ApplyRate and cart.ts:72. A proposal cites those findings. A person accepts it or declines it, and an accepted proposal goes to the hub as new work in the queue for the fleet." width="840">
-  </picture>
-</p>
-
-## Quickstart
-
-Blizzard installs from each release's hashed requirements file, because there is no package index. These steps take you
-from nothing to a hub with a runner pulling work, on one machine:
-
-```bash
-v=0.3.0
-curl -fsSLO "https://github.com/c5xlabs/winter-fleet/releases/download/v$v/blizzard-$v-requirements.txt"
-uv venv --python 3.12 && uv pip sync --require-hashes "blizzard-$v-requirements.txt" && . .venv/bin/activate
-
-mkdir hub && blizzard hub init hub    # config, data directory and a migrated SQLite store
-blizzard hub host hub                 # serves the API and the board at http://127.0.0.1:8421/
+winter install hub "$v"
+winter install runner "$v"
+printf '[versions]\nhub = "%s"\nrunner = "%s"\n' "$v" "$v" > .winterrc
 ```
 
-From a second shell in the same directory, with the same virtualenv active, load the packaged graphs and set up a
-runner:
+`.winterrc` selects the client versions for this directory and everything below it, the agents' own worktrees included.
+[Verifying a release](./docs/verifying.md) shows how to check what you downloaded.
 
-```bash
-blizzard hub graph sync                       # safe to re-run; run it again after every upgrade
-mkdir runner && blizzard runner init runner   # scaffolds winter-host.toml and registers the runner at the hub
+For a shared hub, [run the container image with Docker Compose](./docs/install.md) or
+[install the services under systemd](./docs/deployment/install.md).
+
+## 🏔️ Quick start
+
+These steps take you from nothing to a hub with a runner pulling work, all on one machine. The **hub** holds the queue
+and the graphs, and a **runner** runs the agents.
+
+Start the hub:
+
+```sh
+winter-fleet hub init hub       # writes its configuration and a SQLite store
+winter-fleet hub host hub       # serves the board at http://127.0.0.1:8421/ until you stop it
 ```
 
-The runner starts agents with Claude Code by default, so it needs `claude` on your `PATH` and signed in. From release
-0.7, agents also need [the native Runner client](docs/install.md#giving-workers-the-runner-client). `init` binds the
-runner to a workspace named `workspace-local` but declares none, so declare it, with a repository to work in, by adding
-this to the end of `runner/winter-host.toml`:
+In a second shell, in the same directory, load the packaged graphs and set up a runner:
+
+```sh
+. .venv/bin/activate
+winter hub graph sync           # safe to run again; do so after every upgrade
+winter-fleet runner init runner # writes its configuration and registers it with the hub
+```
+
+Tell the runner which repository to work in, one you can push to, by adding this to the end of
+`runner/winter-host.toml`:
 
 ```toml
 [[workspace]]
 id = "workspace-local"
 provider = "basic"
+base_branch = "main"               # the branch the work starts from
 
 [[workspace.repo]]
 name = "todo-mvc"
 url = "https://github.com/you/todo-mvc.git"
 ```
 
-In a third shell, from the same directory and virtualenv, start the runner:
+Then start it. Its agents run commands without asking for approval, with everything your account can reach, so read the
+[security policy](./SECURITY.md) first:
 
-```bash
-blizzard runner host runner           # pulls work from the hub until you stop it
+```sh
+winter-fleet runner host runner # pulls work from the hub until you stop it
 ```
 
-Back in the second shell, give it something to do. The built-in `hub` work source needs no forge and no credential, and
-creating an item there also creates its chunk. A new chunk waits until you promote it:
+The agents push their branches to the repository themselves. For the hub to open the pull request and land it, open a
+third shell in the same directory and give the hub
+[a credential and a record of the repository](./docs/deployment/repositories.md), then link that record to the hub's
+`default` project:
 
-```bash
+```sh
+winter hub project link default --repository <slug>
+```
+
+The hub waits for the repository's CI before it merges. If the repository has none, also run
+`winter hub repo edit <slug> --allow-no-ci`.
+
+Do all three before you start any work: without them, delivery fails and the work goes back to the agent, which spends
+tokens on it again.
+
+In that third shell, give the runner something to do. The hub has a queue of its own, so this needs no issue tracker:
+
+```sh
 echo "Add a CONTRIBUTING.md that says how to run the tests." |
-  blizzard hub item create --title "Add a CONTRIBUTING.md" --body-file -
+  winter hub item create --title "Add a CONTRIBUTING.md" --body-file -
 # created hub:1 → chunk ch_01…
-blizzard hub chunk promote ch_01…
+winter hub chunk promote ch_01…
 ```
 
-For the work to land on GitHub, the hub needs a record of the repository and a credential for it, which
-[`docs/deployment/repositories.md`](./docs/deployment/repositories.md) covers. [`docs/install.md`](./docs/install.md)
-covers everything else, starting with the Docker Compose deployment of a shared hub.
+A **chunk** is one piece of work on its way through a graph. It waits until you promote it, and then the runner picks it
+up. Follow it on the board, or with `winter hub chunk get ch_01…`.
 
-## Principles
+## ⚙️ Configuration
 
-**Harness engineering is the new core.** Every tool here exists to understand and control agent drift at each level.
+`init` writes a commented file for each service: `hub/winter-hub.toml` and `runner/winter-host.toml`. The
+[deployment docs](./docs/deployment.md) explain every setting, and `winter hub context` and `winter runner context`
+explain the clients offline. The [operator docs](./docs/index.md) cover the rest, from upgrades to backups.
 
-**Built in the open.** Software factories should dogfood themselves, and anyone should be able to take the tour.
-Blizzard builds Blizzard, and the quality of its own code is the guarantee of what it delivers.
+## 🧩 How it works
 
-**One tool at every level.** A solo developer on a side project and an architect at a large org use the same Blizzard.
-What you learn on your own laptop carries straight over to your team and your company, so you can pick it up wherever
-you are and grow into it.
+A runner asks the hub for work, gives each chunk an environment with a worktree of every repository, and runs an agent
+one step at a time. When a step finishes, the agent picks an outcome, such as pass or fail, and the graph decides where
+the chunk goes next. The hub takes the last step itself: it lands the work.
 
-**A deterministic shell.** The queue, the lease protocol, the reconciliation loop, the fencing and the crash recovery
-are ordinary deterministic code.
+Runners always call the hub, and the hub never reaches into a machine. How your code is built, tested and judged done
+stays in your own repositories, where the agents read it.
 
-**A human on the loop by default, and in the loop when you ask.** The packaged graphs run without stopping for anyone.
-You step in on purpose.
+The [overview](./docs/overview.md) explains each idea with a picture: what Winter Fleet owns and what it plugs into, the
+loop, growing from a laptop to an org, landing in several repositories, and gardening.
 
-**Isolated value over ecosystem lock-in.** The industry is moving too fast for one methodology to be worth adopting
-whole.
+## 🧭 Principles
+
+- **Harness engineering is the core.** Every tool here exists to understand and control agent drift at each level.
+- **Built in the open.** Winter Fleet builds Winter Fleet, and the quality of its own code is the guarantee of what it
+  delivers.
+- **One tool at every level.** What you learn on your own laptop carries over to your team and your company.
+- **A deterministic shell.** The queue, the leases, the fencing and the crash recovery are ordinary deterministic code.
+- **A human on the loop by default, and in the loop when you ask.** The packaged graphs run without stopping for anyone,
+  and you step in on purpose.
+- **Isolated value over ecosystem lock-in.** The industry is moving too fast for one methodology to be worth adopting
+  whole.
 
 ## Contributing
 
-Blizzard is built by Blizzard. Its own agents write the code, working through the same queue and graphs described above,
-so there's no pull request queue to join. What moves it forward is ideas, plans and thoughts, and those are very
-welcome. Reach out to share yours.
+Winter Fleet is built by its own fleet, whose agents write and land its changes. Ideas and suggestions are very welcome.
+[CONTRIBUTING.md](./CONTRIBUTING.md) says how a change lands here.
 
 ## License
 
-Source-available under the Functional Source License 1.1 (FSL-1.1-ALv2). Each release converts to Apache License 2.0 two
-years after it ships. See [LICENSE](./LICENSE).
+Source-available under the Functional Source License 1.1 (FSL-1.1-ALv2). Each version converts to Apache License 2.0 two
+years after it is made available. See [LICENSE](./LICENSE).
