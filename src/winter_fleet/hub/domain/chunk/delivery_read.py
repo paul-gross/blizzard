@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import cast
@@ -98,22 +98,22 @@ def _declared_repos(sources: DeliverySources, declarations: Sequence[Mapping[str
     return list(dict.fromkeys(_commit_repo(row) for row in sources.commits if row.kind is ArtifactKind.GIT_COMMIT))
 
 
-def _marked_no_code(sources: DeliverySources) -> set[str]:
-    """Repos a ``no-code/`` marker resolved, read from its own payload when no declaration resolves: a marker counts
-    when a ``git_commit`` row of its repo's newest epoch carries its repo, branch and commit. Only the landing count
-    reads this."""
-    rows = [row for row in sources.commits if row.kind is ArtifactKind.GIT_COMMIT]
+def current_no_code(markers: Iterable[StoredArtifact], commits: Iterable[StoredArtifact]) -> list[dict[str, object]]:
+    """The payloads of the ``no-code/`` markers that still hold, read from each marker's own payload: a marker holds
+    when a ``git_commit`` row of its repo's newest epoch carries its repo, branch and commit — a marker for a commit
+    since redeclared holds no longer."""
+    rows = [row for row in commits if row.kind is ArtifactKind.GIT_COMMIT]
     newest: dict[str, int] = {}
     for row in rows:
         newest[_commit_repo(row).lower()] = max(newest.get(_commit_repo(row).lower(), row.epoch), row.epoch)
-    commits = {
+    current = {
         (row.data, key)
         for row in rows
         if row.epoch == newest[_commit_repo(row).lower()]
         for key in {_commit_repo(row).lower(), _bare(_commit_repo(row))}
     }
-    marked: set[str] = set()
-    for row in sources.markers:
+    held: list[dict[str, object]] = []
+    for row in markers:
         if not row.name.startswith("no-code/"):
             continue
         try:
@@ -126,9 +126,15 @@ def _marked_no_code(sources: DeliverySources) -> set[str]:
         repo, branch, sha = fields.get("repo"), fields.get("branch"), fields.get("commit")
         if not (isinstance(repo, str) and isinstance(branch, str) and isinstance(sha, str) and repo):
             continue
-        if (f"{branch}:{sha}", repo.lower()) in commits or (f"{branch}:{sha}", _bare(repo)) in commits:
-            marked.add(repo)
-    return marked
+        if (f"{branch}:{sha}", repo.lower()) in current or (f"{branch}:{sha}", _bare(repo)) in current:
+            held.append(fields)
+    return held
+
+
+def _marked_no_code(sources: DeliverySources) -> set[str]:
+    """Repos a current ``no-code/`` marker resolved, for when no declaration resolves. Only the landing count reads
+    this."""
+    return {cast(str, fields["repo"]) for fields in current_no_code(sources.markers, sources.commits)}
 
 
 def _bare(repo: str) -> str:

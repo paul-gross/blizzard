@@ -10,13 +10,16 @@ from __future__ import annotations
 import json
 from collections.abc import Sequence
 from datetime import datetime
-from typing import Any, cast
+from typing import Any
 
-from sqlalchemy import Connection, Row
+from sqlalchemy import Connection, Row, or_
 
+from winter_fleet.foundation.artifacts import ArtifactKind
 from winter_fleet.foundation.event_log import EVENT_LOG_SEVERITY
 from winter_fleet.foundation.hub_event_types import FlowChangeKind
 from winter_fleet.foundation.store.batching import id_batches
+from winter_fleet.hub.domain.artifact.model import StoredArtifact
+from winter_fleet.hub.domain.chunk.delivery_read import current_no_code
 from winter_fleet.hub.domain.chunk.flow_writes import FlowFactWritten
 from winter_fleet.hub.domain.delivery.flows import Flow, FlowFact, FlowLanding, TurnEvent, Withdrawal
 from winter_fleet.hub.store import schema as s
@@ -82,26 +85,45 @@ def flows_landed(conn: Connection, submission_ids: Sequence[str]) -> dict[str, f
 
 
 def no_code_records(conn: Connection, chunk_ids: Sequence[str]) -> dict[str, frozenset[str]]:
-    """The repository records each chunk's ``no-code/`` markers resolved as needing no code, by chunk id — read from
-    each marker's own payload; a chunk with none has no entry."""
+    """The repository records each chunk's current ``no-code/`` markers resolved as needing no code, by chunk id — a
+    marker for a commit the chunk has since redeclared resolves nothing; a chunk with none has no entry."""
     stmts = statements_of(conn)
     artifacts = s.artifacts
-    records: dict[str, set[str]] = {}
+    markers: dict[str, list[StoredArtifact]] = {}
+    commits: dict[str, list[StoredArtifact]] = {}
     for batch in id_batches(sorted(set(chunk_ids))):
         rows = conn.execute(
-            stmts.select(artifacts, artifacts.c.chunk_id, artifacts.c.data).where(
-                artifacts.c.chunk_id.in_(batch), artifacts.c.name.like("no-code/%")
+            stmts.select(artifacts).where(
+                artifacts.c.chunk_id.in_(batch),
+                or_(artifacts.c.name.like("no-code/%"), artifacts.c.kind == ArtifactKind.GIT_COMMIT.value),
             )
         ).all()
         for row in rows:
-            try:
-                payload: object = json.loads(row.data)
-            except ValueError:
-                continue
-            record = cast(dict[str, object], payload).get("record") if isinstance(payload, dict) else None
-            if isinstance(record, str) and record:
-                records.setdefault(row.chunk_id, set()).add(record)
-    return {chunk_id: frozenset(found) for chunk_id, found in records.items()}
+            artifact = StoredArtifact(
+                kind=ArtifactKind(row.kind),
+                name=row.name,
+                data=row.data,
+                repo=row.repo,
+                forge=row.forge,
+                artifact_id=row.artifact_id,
+                chunk_id=row.chunk_id,
+                node_id=row.node_id,
+                node_name=row.node_name,
+                epoch=row.epoch,
+                produced_at=row.produced_at,
+            )
+            target = commits if artifact.kind is ArtifactKind.GIT_COMMIT else markers
+            target.setdefault(row.chunk_id, []).append(artifact)
+    found: dict[str, frozenset[str]] = {}
+    for chunk_id, chunk_markers in markers.items():
+        records = frozenset(
+            record
+            for fields in current_no_code(chunk_markers, commits.get(chunk_id, []))
+            if isinstance(record := fields.get("record"), str) and record
+        )
+        if records:
+            found[chunk_id] = records
+    return found
 
 
 def held_by(conn: Connection, submission_id: str) -> tuple[str, tuple[Flow, ...]]:
