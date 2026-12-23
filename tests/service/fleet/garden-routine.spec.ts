@@ -49,8 +49,6 @@ else:
 measurement = f'e2e sweep of {scope}: {len(cands)} flagged'
 publish('survey', json.dumps({'scope': scope, 'revisions': {'${repo}': rev},
                               'measurement': measurement, 'candidates': cands}))
-publish('delta', json.dumps({'scope': scope, 'revisions': {'${repo}': rev},
-                             'measurement': measurement, 'findings': []}))
 `;
   const reconcile = String.raw`envelope = json.loads(sh('blizzard', 'runner', 'artifact', 'get', 'survey', '--content'))
 live = bucket()
@@ -97,7 +95,7 @@ publish('docket', json.dumps(docket))
 verdict(choice, 'scripted sweep')
 `;
   graph.nodes.reconcile!.prompt = common + reconcile;
-  graph.nodes.reconcile!.judgement.prompt = common + "verdict('nothing-to-propose' if path == 'invalid' and addendum_marker.exists() else 'converged', 'scripted match')\n";
+  graph.nodes.reconcile!.judgement.prompt = common + "verdict('nothing-to-propose' if path == 'clean' or (path == 'invalid' and addendum_marker.exists()) else 'converged', 'scripted match')\n";
   graph.nodes.propose!.prompt = common + propose;
   graph.nodes.propose!.judgement.prompt = common + String.raw`verdict('proposed' if (path == 'virgin' or (path not in ('invalid', 'both') and bucket())) else 'none',
         'scripted propose')
@@ -213,7 +211,7 @@ test('test_garden_routine_runs_end_to_end_on_all_six_paths', async ({ api, clock
   ]);
   expect([foundSet.observed, foundSet.gone]).toEqual([[], []]);
 
-  const clean = await run('clean', CLEAN, [['survey', 'clean'], ['deliver', 'recorded']]);
+  const clean = await run('clean', CLEAN, [['survey', 'clean'], ['reconcile', 'nothing-to-propose'], ['deliver', 'recorded']]);
   expect(await findings(CLEAN)).toEqual([]);
   const cleanSet = await delivered(clean);
   expect(cleanSet.measurement).toBe(`e2e sweep of ${CLEAN}: 0 flagged`);

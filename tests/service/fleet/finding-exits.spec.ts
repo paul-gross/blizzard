@@ -36,7 +36,7 @@ interface Delivered {
  * (and propose, when `proposals` are given) to the graph's `deliver` node, whose `garden-deliver` action records the
  * delta and docket. Resolves once the run has left `deliver`.
  */
-async function deliver(g: Garden, ops: object[], options: { scope?: string; proposals?: object[]; routineId?: string } = {}): Promise<Delivered> {
+async function deliver(g: Garden, ops: object[], options: { scope?: string; proposals?: object[]; routineId?: string; choice?: 'found' | 'clean' } = {}): Promise<Delivered> {
   const targetScope = options.scope ?? scope;
   const proposals = options.proposals ?? [];
   const run = await g.api.post(`/api/routines/${options.routineId ?? g.routineId}/run`, {
@@ -51,7 +51,7 @@ async function deliver(g: Garden, ops: object[], options: { scope?: string; prop
     scope: targetScope, revisions: { [g.repository.name]: g.head }, measurement: 'service sweep', findings: ops,
   }), attached: true };
   const surveyed = await g.runner.drive('complete', {
-    chunk_id: chunkId, choice: 'found', artifacts: [{ name: 'survey', kind: 'asset', content: '{}', attached: true }, delta],
+    chunk_id: chunkId, choice: options.choice ?? 'found', artifacts: [{ name: 'survey', kind: 'asset', content: '{}', attached: true }],
   });
   expect(surveyed.body.response?.outcome).toBe('next');
   let handed;
@@ -169,6 +169,17 @@ test.describe('delivering a proposal', () => {
     await land(g, await runnerHosts.create({ runnerRepositories: { [repo.name]: repo.origin! } }), accepted.body.chunk_id);
     await api.sweep('close_drain');
     for (const id of [first, second]) expect(await read_back(g, id)).toMatchObject({ state: 'delivered', note: `delivered by ${pointer}` });
+
+    // A clean sweep still runs reconcile, which re-checks both: one gone settles, one still there revives. Its proposal
+    // has landed, so the revived one is unanswered and reconcile converges for propose to answer it.
+    const swept = await deliver(g, [{ op: 'gone', id: first, note: 'no longer reproduces' }, { op: 'observed', id: second }], {
+      choice: 'clean', proposals: [
+        { ref: 'P1', class: 'handoff', title: 'answer the weed again', body: 'the delivered fix did not hold', findings: [second] },
+      ],
+    });
+    expect(swept.outcome).toBe('recorded');
+    expect((await read_back(g, first)).state).toBe('resolved');
+    expect((await read_back(g, second)).state).toBe('live');
   });
 
   test('test_an_operator_proposal_over_two_routines_and_scopes_delivers_its_findings', async ({ api, forge, repository, mockRunner, runnerHosts, project }) => {

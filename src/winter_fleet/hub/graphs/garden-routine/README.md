@@ -14,11 +14,10 @@ Conventions for the `prompts/` tree are owned by the
   policy is unchanged: `survey` on `fresh:sweep`, `reconcile` on `fresh:match`, `propose` on `resume:match`.
 - **`deliver` names its artifacts.** The plan named the `garden-deliver` action bare; the shipped action takes the
   delivering artifact names, so the packaged node passes them `with: {delta: delta, proposals: docket}`.
-- **`survey` also produces `delta`.** The `clean` choice routes `survey → deliver` with no `reconcile` in between, and
-  delivery validates an artifact named `delta` — but a completion publishes only the names its node declares, so
-  `survey` declares `delta` and every sweep publishes the empty skeleton carrying the run's scope, revisions, and
-  measurement. Delivery reads the newest `delta`, so reconcile's assembled one supersedes the skeleton on every path
-  where reconcile runs.
+- **`clean` routes through `reconcile`.** The plan sent a clean sweep `survey → deliver`, but `reconcile` is the only
+  node that re-checks the routine's `delivered` findings, and a clean sweep is the run most likely to find them gone —
+  skipping it left them `delivered` forever. Every path now reaches `deliver` through `reconcile`, so `reconcile` alone
+  produces `delta`; a clean run with nothing to re-check still delivers an empty one.
 - **The prompts name their verbs.** The plan's prompts pointed at "the `findings` doc" and "the CLI" abstractly, from
   before the verbs existed; the packaged prompts name the runtime reads
   (`winter runner artifact get --scope system
