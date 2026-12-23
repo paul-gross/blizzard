@@ -116,7 +116,9 @@ VERB_HELP: dict[Permission, str] = {
     Permission.GARDEN_TRIAGE: "Accept, pass on, and edit garden proposals, and settle findings.",
     Permission.ROUTINE_EDIT: "Change routines and the scopes they sweep.",
     Permission.CADENCE_EDIT: "Change cadences.",
-    Permission.LINK_EDIT: "Change or remove a project's links to work sources and repositories; held tenant-wide, add one.",
+    Permission.LINK_EDIT: (
+        "Change or remove a project's links to work sources and repositories; held tenant-wide, add one."
+    ),
     Permission.PROJECT_EDIT: "Change a project's own settings; held tenant-wide, create a project.",
     Permission.USER_MANAGE: "Grant and revoke roles; held tenant-wide, invite members and define roles.",
     Permission.GRAPH_EDIT: "Change graphs.",

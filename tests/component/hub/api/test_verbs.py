@@ -26,10 +26,10 @@ def test_a_guest_reads_every_tenant_verb_and_no_hub_level_one(tmp_path: Path) ->
     assert {row["verb"] for row in rows}.isdisjoint(p.value for p in HUB_PERMISSIONS)
 
 
-def test_a_pending_person_is_refused(tmp_path: Path) -> None:
+def test_a_person_without_a_membership_answers_as_no_tenant(tmp_path: Path) -> None:
     hub = build_hub(tmp_path, auth_mode="oauth")
     pending = seed_user(hub, username="pat", role=Role.PENDING)
 
     resp = hub.client.get("/api/verbs", headers={"Cookie": f"bz_session={seed_session(hub, pending)}"})
 
-    assert resp.status_code in (403, 404), resp.text
+    assert resp.status_code == 404, resp.text

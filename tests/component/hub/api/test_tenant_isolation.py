@@ -331,6 +331,7 @@ _PROBES: dict[tuple[str, str], _Probe] = {
     ("POST", "/api/urgencies/{key}/retire"): _f(),
     ("POST", "/api/urgencies/{key}/enable"): _f(),
     ("GET", "/api/urgencies/{key}/icon"): _f(),
+    ("GET", "/api/verbs"): _Probe("global", reason="the fixed tenant verb vocabulary, from the code"),
     ("GET", "/api/settings"): _LIST,
     ("PATCH", "/api/settings"): _own({}),
     ("GET", "/api/repositories"): _LIST,

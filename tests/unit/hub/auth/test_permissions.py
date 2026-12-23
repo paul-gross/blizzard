@@ -222,7 +222,7 @@ def test_the_tenant_verbs_are_every_permission_but_the_hub_level_ones() -> None:
 
 def test_every_tenant_verb_is_held_in_exactly_one_place() -> None:
     assert TENANT_ONLY.isdisjoint(PROJECT_VERBS)
-    assert TENANT_ONLY | PROJECT_VERBS == set(_ROLES_TABLE)
+    assert set(_ROLES_TABLE) == TENANT_ONLY | PROJECT_VERBS
     assert {verb for verb, (held_in, _) in _ROLES_TABLE.items() if held_in == "tenant"} == TENANT_ONLY
     assert (len(TENANT_ONLY), len(PROJECT_VERBS)) == (6, 13)
 
