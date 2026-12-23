@@ -227,12 +227,12 @@ def test_garden_routine_survey_routes_the_three_ways_out() -> None:
     survey = _node(doc, "survey")
     assert survey is not None and survey.judgement is not None
     routes = {c.name: c.to for c in survey.judgement.choices}
-    # The bail-out runs through reconcile, so a repeating routine converges it
-    # against the one already live instead of minting a fresh one every run.
+    # Every way out runs through reconcile: the bail-out converges against the one
+    # already live, and a clean sweep still re-checks the routine's delivered findings.
     assert routes == {
         "found": "reconcile",
         "no-strategy": "reconcile",
-        "clean": "deliver",
+        "clean": "reconcile",
     }
 
 
@@ -278,9 +278,8 @@ def test_garden_routine_deliver_takes_the_garden_deliver_action_naming_its_artif
 
 
 def test_garden_routine_produces_lists_and_never_a_commit() -> None:
-    """A delivery lane ends in commits; this graph ends in lists. `survey` declares
-    `delta` too — a completion publishes only declared names, and the clean path's
-    empty delta is the survey's to publish since no later node runs on it."""
+    """A delivery lane ends in commits; this graph ends in lists. Every path reaches
+    `deliver` through `reconcile`, so it alone produces the delta."""
     doc = _doc()
     produces = {(p.name, p.kind) for n in doc.nodes for p in n.produces}
     assert produces == {
@@ -288,7 +287,7 @@ def test_garden_routine_produces_lists_and_never_a_commit() -> None:
         ("delta", ArtifactKind.ASSET),
         ("docket", ArtifactKind.ASSET),
     }
-    assert [p.name for p in _node(doc, "survey").produces] == ["survey", "delta"]
+    assert [p.name for p in _node(doc, "survey").produces] == ["survey"]
     assert [p.name for p in _node(doc, "reconcile").produces] == ["delta"]
     assert [p.name for p in _node(doc, "propose").produces] == ["docket"]
 
