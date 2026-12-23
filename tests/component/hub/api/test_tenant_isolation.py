@@ -287,6 +287,8 @@ _PROBES: dict[tuple[str, str], _Probe] = {
     ("GET", "/api/graphs"): _LIST,
     ("POST", "/api/graphs/sync"): _own(),
     ("GET", "/api/graphs/{graph_id}"): _f(),
+    ("GET", "/api/marks/graphs"): _LIST,
+    ("GET", "/api/marks/icons/{digest}"): _f(),
     ("PATCH", "/api/graphs/{graph_id}"): _f({}),
     ("POST", "/api/graphs/{graph_id}/enable"): _f(),
     ("POST", "/api/graphs/{graph_id}/follow-latest"): _f({"follow_latest": True}),

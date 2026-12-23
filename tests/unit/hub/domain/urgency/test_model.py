@@ -9,11 +9,12 @@ from datetime import UTC, datetime
 
 import pytest
 
+from winter_fleet.foundation.marks import ICON_MAX_BYTES, IconMediaType, IconShape
 from winter_fleet.foundation.project_colors import ProjectColor
 from winter_fleet.foundation.urgency_retire_refusal import UrgencyRetireRefusal
 from winter_fleet.hub.domain.config.changes import ChangeContext, ChangeOp, Door, RecordKind
 from winter_fleet.hub.domain.config.errors import ConfigFieldError, ConfigRevisionConflict
-from winter_fleet.hub.domain.urgency.mark import ICON_MAX_BYTES, IconMediaType, IconShape, UrgencyMarkConflict
+from winter_fleet.hub.domain.urgency.mark import UrgencyMarkConflict
 from winter_fleet.hub.domain.urgency.model import (
     Urgency,
     UrgencyEdit,

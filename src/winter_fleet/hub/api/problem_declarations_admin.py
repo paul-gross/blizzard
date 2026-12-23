@@ -10,6 +10,7 @@ from winter_fleet.wire import credential as credential_wire
 from winter_fleet.wire import forge as forge_wire
 from winter_fleet.wire import graph as graph_wire
 from winter_fleet.wire import invitation as invitation_wire
+from winter_fleet.wire import mark as mark_wire
 from winter_fleet.wire import project as project_wire
 from winter_fleet.wire import repository as repository_wire
 from winter_fleet.wire import secret as secret_wire
@@ -281,6 +282,7 @@ ADMIN_FAMILY_DECLARATIONS: tuple[ProblemDeclaration, ...] = (
         ProblemDeclaration(method, path, 404, urgency_wire.UrgencyNotFoundProblem)
         for method, path in _URGENCY_KEY_OPERATIONS
     ),
+    ProblemDeclaration("GET", "/api/marks/icons/{digest}", 404, mark_wire.MarkIconNotFoundProblem),
     ProblemDeclaration("GET", "/api/urgencies/{key}/icon", 404, urgency_wire.UrgencyIconNotFoundProblem),
     ProblemDeclaration("POST", "/api/urgencies/{key}/retire", 409, urgency_wire.UrgencyIsDefaultProblem),
     ProblemDeclaration("POST", "/api/urgencies/{key}/retire", 409, urgency_wire.UrgencyInUseProblem),

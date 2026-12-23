@@ -19,6 +19,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 
+from winter_fleet.foundation.marks import IconShape
 from winter_fleet.foundation.project_colors import HexColor, ProjectColor
 from winter_fleet.foundation.roles import domain_model
 from winter_fleet.hub.domain.config import lifecycle
@@ -36,7 +37,6 @@ from winter_fleet.hub.domain.config.errors import ConfigFieldError
 from winter_fleet.hub.domain.kernel.locks import LockKey
 from winter_fleet.hub.domain.kernel.unset import UNSET, UnsetType
 from winter_fleet.hub.domain.projects.color import ColorPick
-from winter_fleet.hub.domain.urgency.mark import IconShape
 from winter_fleet.hub.domain.urgency.model import (
     MarkWrite,
     Urgency,

@@ -270,6 +270,7 @@ def test_kernel_imports_no_non_kernel_blizzard_package() -> None:
 #: Kernel modules that stay shared despite one side reaching them, each with the reason — an entry the check no longer
 #: needs fails it (``bzh:shared-kernel``).
 _SINGLE_SIDE_KERNEL_ALLOWLIST: dict[str, str] = {
+    "winter_fleet.foundation.marks": "only the hub reaches it until a runner reads its own and its host's mark",
     "winter_fleet.foundation.secrets.rotation": (
         "only the hub reaches it until the host rotates the key its runners' tokens are sealed under"
     ),

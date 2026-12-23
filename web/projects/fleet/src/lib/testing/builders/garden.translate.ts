@@ -149,6 +149,7 @@ export function gardenGraphSummaryView(overrides: Partial<GraphSummaryView> = {}
     created_at: '2026-01-01T00:00:00Z',
     effective: true,
     lifecycle: 'effective',
+    mark: null,
     retired: false,
     ...overrides,
   };

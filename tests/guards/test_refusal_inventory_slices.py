@@ -407,6 +407,7 @@ _RAISED_FACTORIES = {
             "last_admin_kept_problem",
             "last_hub_admin_problem",
             "last_tenant_problem",
+            "mark_icon_not_found_problem",
             "member_not_found_problem",
             "membership_change_refused_problem",
             "project_link_not_found_problem",

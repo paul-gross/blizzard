@@ -9798,6 +9798,35 @@ export const GraphLifecycle = {
 export type GraphLifecycle = typeof GraphLifecycle[keyof typeof GraphLifecycle];
 
 /**
+ * GraphMarkView
+ *
+ * One marked graph.
+ */
+export type GraphMarkView = {
+    /**
+     * Graph Id
+     */
+    graph_id: string;
+    mark: MarkView;
+};
+
+/**
+ * GraphMarksView
+ *
+ * Every marked graph and node of the tenant, superseded and retired graphs included; an unmarked one is absent.
+ */
+export type GraphMarksView = {
+    /**
+     * Graphs
+     */
+    graphs: Array<GraphMarkView>;
+    /**
+     * Nodes
+     */
+    nodes: Array<NodeMarkView>;
+};
+
+/**
  * GraphMintRequest
  *
  * A graph definition to mint — the raw YAML body.
@@ -9863,6 +9892,7 @@ export type GraphNodeView = {
      * Judgement Prompt
      */
     judgement_prompt: string | null;
+    mark: MarkView | null;
     /**
      * Mode
      */
@@ -10061,6 +10091,7 @@ export type GraphSummaryView = {
      */
     graph_id: string;
     lifecycle: GraphLifecycle;
+    mark: MarkView | null;
     /**
      * Name
      */
@@ -10195,6 +10226,7 @@ export type GraphView = {
      * Graph Id
      */
     graph_id: string;
+    mark: MarkView | null;
     /**
      * Name
      */
@@ -12295,6 +12327,52 @@ export type MalformedCursorProblem = {
 };
 
 /**
+ * MarkIconNotFoundProblem
+ *
+ * No icon the tenant holds has the digest.
+ */
+export type MarkIconNotFoundProblem = {
+    /**
+     * Detail
+     */
+    detail: string;
+    /**
+     * Instance
+     */
+    instance: string;
+    /**
+     * Status
+     */
+    status: number;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Type
+     */
+    type: 'urn:blizzard:problem:mark-icon-not-found';
+    [key: string]: unknown;
+};
+
+/**
+ * MarkView
+ *
+ * The mark shown for a named thing: its emoji, or the digest its icon is served under at
+ * ``GET /api/marks/icons/{digest}``. Exactly one is set.
+ */
+export type MarkView = {
+    /**
+     * Emoji
+     */
+    emoji: string | null;
+    /**
+     * Icon Digest
+     */
+    icon_digest: string | null;
+};
+
+/**
  * MeResponse
  *
  * The resolved identity's wire view. ``role`` and ``permissions`` are those of the tenant
@@ -13014,6 +13092,19 @@ export type NodeEnvelope = {
     work_refs: Array<{
         [key: string]: string;
     }>;
+};
+
+/**
+ * NodeMarkView
+ *
+ * One marked graph node; its id is unique to its graph's mint.
+ */
+export type NodeMarkView = {
+    mark: MarkView;
+    /**
+     * Node Id
+     */
+    node_id: string;
 };
 
 /**
@@ -33134,6 +33225,95 @@ export type RevokeInvitationApiInvitationsInvitationIdRevocationsPostResponses =
 };
 
 export type RevokeInvitationApiInvitationsInvitationIdRevocationsPostResponse = RevokeInvitationApiInvitationsInvitationIdRevocationsPostResponses[keyof RevokeInvitationApiInvitationsInvitationIdRevocationsPostResponses];
+
+export type ListGraphMarksApiMarksGraphsGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/marks/graphs';
+};
+
+export type ListGraphMarksApiMarksGraphsGetErrors = {
+    /**
+     * Problem
+     */
+    400: TenantCredentialMismatchProblem;
+    /**
+     * Problem
+     */
+    401: AuthenticationRequiredProblem;
+    /**
+     * Problem
+     */
+    404: TenantNotFoundProblem;
+    /**
+     * Problem
+     */
+    409: TenantRequiredProblem;
+    /**
+     * Problem
+     */
+    503: HubStoreUnavailableProblem;
+};
+
+export type ListGraphMarksApiMarksGraphsGetError = ListGraphMarksApiMarksGraphsGetErrors[keyof ListGraphMarksApiMarksGraphsGetErrors];
+
+export type ListGraphMarksApiMarksGraphsGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: GraphMarksView;
+};
+
+export type ListGraphMarksApiMarksGraphsGetResponse = ListGraphMarksApiMarksGraphsGetResponses[keyof ListGraphMarksApiMarksGraphsGetResponses];
+
+export type GetMarkIconApiMarksIconsDigestGetData = {
+    body?: never;
+    path: {
+        /**
+         * Digest
+         */
+        digest: string;
+    };
+    query?: never;
+    url: '/api/marks/icons/{digest}';
+};
+
+export type GetMarkIconApiMarksIconsDigestGetErrors = {
+    /**
+     * Problem
+     */
+    400: TenantCredentialMismatchProblem;
+    /**
+     * Problem
+     */
+    401: AuthenticationRequiredProblem;
+    /**
+     * Problem
+     */
+    404: TenantNotFoundProblem | MarkIconNotFoundProblem;
+    /**
+     * Problem
+     */
+    409: TenantRequiredProblem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+    /**
+     * Problem
+     */
+    503: HubStoreUnavailableProblem;
+};
+
+export type GetMarkIconApiMarksIconsDigestGetError = GetMarkIconApiMarksIconsDigestGetErrors[keyof GetMarkIconApiMarksIconsDigestGetErrors];
+
+export type GetMarkIconApiMarksIconsDigestGetResponses = {
+    /**
+     * The icon
+     */
+    200: unknown;
+};
 
 export type MeApiMeGetData = {
     body?: never;

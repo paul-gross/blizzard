@@ -15,6 +15,7 @@ import pytest
 from sqlalchemy import Engine
 
 from tests.support.scaffolding import count_queries, hub_store_connections, migrate_to
+from winter_fleet.foundation.marks import Mark
 from winter_fleet.foundation.node_steps import Executor, JudgedBy, SessionMode
 from winter_fleet.foundation.store import batching as batching_module
 from winter_fleet.hub.domain.graph.model import Graph, Node, NodeExecution, graph_name_lock
@@ -101,6 +102,21 @@ def test_load_graph_summaries_matches_across_a_batch_boundary(tmp_path: Path, mo
     result = store.load_graph_summaries([g.graph_id for g in graphs])
 
     assert {gid: s.name for gid, s in result.items()} == {g.graph_id: g.name for g in graphs}
+
+
+def test_every_graph_read_carries_the_marks_the_mint_stored(tmp_path: Path) -> None:
+    store, _ = _store(tmp_path)
+    minted = _mint(store, "gr_1", "alpha", node_names=["build", "ship"], created_at=_T0)
+    nodes = [replace(minted.nodes[0], graph_id="gr_2", node_id="gr_2_nd_0", mark=Mark(icon_digest="d1"))]
+    marked = replace(minted, graph_id="gr_2", name="beta", nodes=nodes, mark=Mark(emoji="🚀"))
+    store.mint(marked, definition_yaml="", at=_T0)
+
+    loaded = store.get("gr_2")
+    assert loaded is not None
+    assert (loaded.mark, loaded.nodes[0].mark) == (marked.mark, nodes[0].mark)
+    assert store.get_many(["gr_1", "gr_2"]) == {"gr_1": store.get("gr_1"), "gr_2": loaded}
+    assert store.load_graph_summaries(["gr_1", "gr_2"])["gr_2"].mark == marked.mark
+    assert {s.graph_id: s.mark for s in store.list_summaries()} == {"gr_1": None, "gr_2": marked.mark}
 
 
 # --- load_node_names ----------------------------------------------------------- #

@@ -22,6 +22,7 @@ from winter_fleet.hub.auth.memberships import MembershipFact
 from winter_fleet.hub.domain.graph.model import IWriteGraphRepository
 from winter_fleet.hub.domain.kernel.hub_source import RESERVED_HUB_SOURCE_NAME
 from winter_fleet.hub.domain.kernel.locks import HubLock
+from winter_fleet.hub.domain.kernel.mark_icons import IWriteMarkIcons
 from winter_fleet.hub.domain.kernel.transactions import Transaction
 from winter_fleet.hub.domain.projects.model import IWriteProjectRepository
 from winter_fleet.hub.domain.tenancy.administration import (
@@ -37,6 +38,10 @@ from winter_fleet.hub.store.errors import HubStoreConnections
 # A declared exception of bzh:sibling-adapter-independence: tenant admin writes every tenant fact in one transaction.
 # ast-grep-ignore: bzh:hub-store-adapter-imports
 from winter_fleet.hub.store.internal.graph_store import GraphStore
+
+# A declared exception of bzh:sibling-adapter-independence: tenant admin writes every tenant fact in one transaction.
+# ast-grep-ignore: bzh:hub-store-adapter-imports
+from winter_fleet.hub.store.internal.mark_icon_store import MarkIconStore
 
 # A declared exception of bzh:sibling-adapter-independence: tenant admin writes every tenant fact in one transaction.
 # ast-grep-ignore: bzh:hub-store-adapter-imports
@@ -82,6 +87,7 @@ class _TenantCreation:
         self._connections = connections
         self._writes = writes
         self._graphs = GraphStore(connections)
+        self._mark_icons = MarkIconStore(connections)
         self._projects = ProjectStore(connections)
         self._urgencies = UrgencyStore(connections)
         self._tenant_settings = TenantSettingsStore(connections)
@@ -89,6 +95,10 @@ class _TenantCreation:
     @property
     def graphs(self) -> IWriteGraphRepository:
         return self._graphs
+
+    @property
+    def mark_icons(self) -> IWriteMarkIcons:
+        return self._mark_icons
 
     @property
     def projects(self) -> IWriteProjectRepository:

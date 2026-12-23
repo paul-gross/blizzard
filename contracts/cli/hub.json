@@ -7469,7 +7469,7 @@
         },
         "mint": {
           "deprecated": true,
-          "help": "Mint a graph from PATH's definition; PATH may be '-' to read stdin.\n\nA file PATH is decoded by extension (.yaml, .yml, .json, .toml; else refused); YAML is strict \u2014 a duplicate key\nis an error, 'yes' or a date stays a string. It inlines file references relative to its own directory: a 'prompt'\nonly when it reads as a path, every 'artifacts:' value always. Stdin is sent as is. Refusal lists every error.",
+          "help": "Mint a graph from PATH's definition; PATH may be '-' to read stdin.\n\nA file PATH is decoded by extension (.yaml, .yml, .json, .toml; else refused); YAML is strict \u2014 a duplicate key\nis an error, 'yes' or a date stays a string. It inlines file references relative to its own directory: a 'prompt'\nonly when it reads as a path, every 'artifacts:' and 'icon:' value always. Stdin is sent as is. Refusal lists every\nerror.",
           "params": [
             {
               "hidden": false,

@@ -111,6 +111,8 @@ export interface HubOperations {
   'GET /api/hosts': { path: T.ListHostsApiHostsGetData['path']; responses: T.ListHostsApiHostsGetResponses; errors: T.ListHostsApiHostsGetErrors };
   'GET /api/hosts/{host_id}': { path: T.GetHostApiHostsHostIdGetData['path']; responses: T.GetHostApiHostsHostIdGetResponses; errors: T.GetHostApiHostsHostIdGetErrors };
   'GET /api/invitations': { path: T.ListInvitationsApiInvitationsGetData['path']; responses: T.ListInvitationsApiInvitationsGetResponses; errors: T.ListInvitationsApiInvitationsGetErrors };
+  'GET /api/marks/graphs': { path: T.ListGraphMarksApiMarksGraphsGetData['path']; responses: T.ListGraphMarksApiMarksGraphsGetResponses; errors: T.ListGraphMarksApiMarksGraphsGetErrors };
+  'GET /api/marks/icons/{digest}': { path: T.GetMarkIconApiMarksIconsDigestGetData['path']; responses: T.GetMarkIconApiMarksIconsDigestGetResponses; errors: T.GetMarkIconApiMarksIconsDigestGetErrors };
   'GET /api/me': { path: T.MeApiMeGetData['path']; responses: T.MeApiMeGetResponses; errors: T.MeApiMeGetErrors };
   'GET /api/members': { path: T.ListMembersApiMembersGetData['path']; responses: T.ListMembersApiMembersGetResponses; errors: T.ListMembersApiMembersGetErrors };
   'GET /api/projects': { path: T.ListProjectsApiProjectsGetData['path']; responses: T.ListProjectsApiProjectsGetResponses; errors: T.ListProjectsApiProjectsGetErrors };

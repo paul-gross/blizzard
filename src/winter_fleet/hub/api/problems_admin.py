@@ -8,6 +8,7 @@ from winter_fleet.wire import forge as forge_wire
 from winter_fleet.wire import graph as graph_wire
 from winter_fleet.wire import hub_settings as hub_settings_wire
 from winter_fleet.wire import invitation as invitation_wire
+from winter_fleet.wire import mark as mark_wire
 from winter_fleet.wire import project as project_wire
 from winter_fleet.wire import record_referrer as record_referrer_wire
 from winter_fleet.wire import repository as repository_wire
@@ -45,6 +46,16 @@ def forge_not_found_problem(detail: str, *, instance: str) -> forge_wire.ForgeNo
 def urgency_not_found_problem(detail: str, *, instance: str) -> urgency_wire.UrgencyNotFoundProblem:
     return urgency_wire.UrgencyNotFoundProblem(
         type=urgency_wire.URGENCY_NOT_FOUND, title="Urgency not found", detail=detail, instance=instance, status=404
+    )
+
+
+def mark_icon_not_found_problem(detail: str, *, instance: str) -> mark_wire.MarkIconNotFoundProblem:
+    return mark_wire.MarkIconNotFoundProblem(
+        type=mark_wire.MARK_ICON_NOT_FOUND,
+        title="Mark icon not found",
+        detail=detail,
+        instance=instance,
+        status=404,
     )
 
 

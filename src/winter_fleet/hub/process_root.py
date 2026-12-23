@@ -44,6 +44,7 @@ from winter_fleet.hub.domain.execution import wiring as execution
 from winter_fleet.hub.domain.garden import wiring as garden_area
 from winter_fleet.hub.domain.garden.findings import wiring as findings
 from winter_fleet.hub.domain.graph import wiring as graph_area
+from winter_fleet.hub.domain.kernel import wiring as kernel_area
 from winter_fleet.hub.domain.observability import wiring as observability_area
 from winter_fleet.hub.domain.observability.analytics.derivation import TenantEventDerivation, TenantEventDerivations
 from winter_fleet.hub.domain.observability.egress.boot import EgressBoot
@@ -146,6 +147,7 @@ def register_hub(
         auth.register(registry, invitations=invitations)
         secrets.register(registry)
         findings.register(registry, store.register_findings(registry))
+        kernel_area.register(registry, store.register_mark_icons(registry))
         graph_area.register(registry, store.register_graphs(registry))
         _register_urgency(registry)
         _register_garden(registry, formats=api.register(registry))
@@ -185,6 +187,8 @@ def register_hub(
         secrets.register_absent(registry)
         store.register_findings_absent(registry)
         findings.register_absent(registry)
+        store.register_mark_icons_absent(registry)
+        kernel_area.register_absent(registry)
         store.register_graphs_absent(registry)
         graph_area.register_absent(registry)
         store.register_urgency_absent(registry)

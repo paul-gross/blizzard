@@ -13,6 +13,7 @@ from winter_fleet.foundation.graph_targets import ChoiceTargetKind
 from winter_fleet.foundation.node_steps import Executor, JudgedBy, RunnerMode, SessionMode
 from winter_fleet.foundation.unrecognized import Unrecognized
 from winter_fleet.wire.base import WireModel
+from winter_fleet.wire.mark import MarkView
 from winter_fleet.wire.problem import ProblemDetails
 from winter_fleet.wire.vocabulary import OPEN, DeclaredClosed
 
@@ -153,6 +154,8 @@ class GraphNodeView(WireModel):
     ci_reruns: int | None = None
     # Nudges per attempt for unmet ``produces:``; ``None`` where the graph authored none.
     nudges: int | None = None
+    #: The mark shown for the node; ``None`` where the graph authored none.
+    mark: MarkView | None = None
 
 
 class GraphView(WireModel):
@@ -176,6 +179,8 @@ class GraphView(WireModel):
     warnings: list[str] = []
     #: The graph's source YAML exactly as minted, resubmittable as :attr:`GraphMintRequest.definition_yaml`.
     definition_yaml: str
+    #: The mark shown for the graph; ``None`` where the graph authored none.
+    mark: MarkView | None = None
 
 
 class GraphSyncEntry(WireModel):
@@ -214,6 +219,8 @@ class GraphSummaryView(WireModel):
     effective: bool
     retired: bool = False
     lifecycle: Annotated[GraphLifecycle | Unrecognized, OPEN] = GraphLifecycle.EFFECTIVE
+    #: The mark shown for the graph; ``None`` where the graph authored none.
+    mark: MarkView | None = None
 
 
 GRAPH_DEFINITION_INVALID: Final = "urn:blizzard:problem:graph-definition-invalid"

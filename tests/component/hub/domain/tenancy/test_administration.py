@@ -37,6 +37,7 @@ from winter_fleet.hub.documents import YAML_CODEC
 from winter_fleet.hub.domain.config.changes import ChangeContext, Door
 from winter_fleet.hub.domain.graph.model import IReadGraphRepository, IWriteGraphRepository
 from winter_fleet.hub.domain.kernel.hub_source import RESERVED_HUB_SOURCE_NAME
+from winter_fleet.hub.domain.kernel.mark_icons import IWriteMarkIcons
 from winter_fleet.hub.domain.projects.authoring import ProjectAuthoring
 from winter_fleet.hub.domain.projects.links import IReadProjectLinks
 from winter_fleet.hub.domain.projects.model import IReadProjectRepository, Project, ProjectEdit, ProjectSlug
@@ -262,8 +263,8 @@ def test_a_creation_interrupted_after_its_mints_leaves_no_partial_tenant(hub: Hu
     mint = packaged_minter(hub.clock, YAML_CODEC, TEST_HUB_ACTIONS.catalogue, PACKAGED)
     minted: list[int] = []
 
-    def mint_then_fail(graphs: IWriteGraphRepository) -> None:
-        minted.append(len(mint(graphs)))
+    def mint_then_fail(graphs: IWriteGraphRepository, icons: IWriteMarkIcons) -> None:
+        minted.append(len(mint(graphs, icons)))
         raise _Interrupted
 
     store = hub.resolve_hub(TenantAdministration)

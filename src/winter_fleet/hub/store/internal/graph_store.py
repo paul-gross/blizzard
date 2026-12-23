@@ -17,6 +17,7 @@ from typing import Any
 from sqlalchemy import Column, Connection, Row, Select
 
 from winter_fleet.foundation.artifacts import ArtifactKind
+from winter_fleet.foundation.marks import Mark
 from winter_fleet.foundation.node_steps import Executor, JudgedBy, SessionMode
 from winter_fleet.foundation.roles import adapter_model
 from winter_fleet.foundation.store.batching import id_batches
@@ -30,7 +31,9 @@ from winter_fleet.hub.domain.graph.model import (
     GraphArtifact,
     GraphSummary,
     IReadGraphBodies,
+    IReadGraphMarks,
     IWriteGraphRepository,
+    MarkedGraphs,
     Node,
     NodeExecution,
     ProducesSpec,
@@ -199,6 +202,13 @@ class EdgeRow:
         )
 
 
+def _mark_values(mark: Mark | None) -> dict[str, str | None]:
+    return {
+        "emoji": None if mark is None else mark.emoji,
+        "icon_digest": None if mark is None else mark.icon_digest,
+    }
+
+
 @adapter_model
 @dataclass(frozen=True)
 class NodeRow:
@@ -239,6 +249,7 @@ class NodeRow:
             "nudges": node.nudges,
             "action": node.action,
             "action_args": json.dumps({k: list(v) for k, v in node.action_args.items()}) if node.action_args else None,
+            **_mark_values(node.mark),
         }
 
     def of(self, row: Row[Any], *, choices: list[Choice]) -> Node:
@@ -277,6 +288,7 @@ class NodeRow:
             action_args={k: tuple(v) for k, v in json.loads(row.action_args).items()} if row.action_args else {},
             legacy_run=row.legacy_run,
             choices=choices,
+            mark=Mark.of(row.emoji, row.icon_digest),
         )
 
 
@@ -305,6 +317,7 @@ class GraphStore:
                 entry_node_id=graph.entry_node_id,
                 definition_yaml=definition_yaml,
                 created_at=at,
+                **_mark_values(graph.mark),
             )
         )
         for ordinal, decl in enumerate(graph.sessions):
@@ -493,6 +506,7 @@ class GraphStore:
                 created_at=row.created_at,
                 sessions=sessions_by_graph.get(row.graph_id, []),
                 artifacts=artifacts_by_graph.get(row.graph_id, []),
+                mark=Mark.of(row.emoji, row.icon_digest),
             )
             for row in graph_rows
         }
@@ -510,7 +524,13 @@ class GraphStore:
             for batch in id_batches(graph_ids):
                 rows = conn.execute(
                     self._store.select(
-                        graphs, graphs.c.graph_id, graphs.c.name, graphs.c.entry_node_id, graphs.c.created_at
+                        graphs,
+                        graphs.c.graph_id,
+                        graphs.c.name,
+                        graphs.c.entry_node_id,
+                        graphs.c.created_at,
+                        graphs.c.emoji,
+                        graphs.c.icon_digest,
                     ).where(graphs.c.graph_id.in_(batch))
                 ).all()
                 result.update(
@@ -520,6 +540,7 @@ class GraphStore:
                             name=row.name,
                             entry_node_id=row.entry_node_id,
                             created_at=row.created_at,
+                            mark=Mark.of(row.emoji, row.icon_digest),
                         )
                         for row in rows
                     }
@@ -566,18 +587,43 @@ class GraphStore:
             ).scalar_one_or_none()
         return None if body is None else str(body)
 
+    def marked(self) -> MarkedGraphs:
+        """One range seek per table and mark column: a set mark sorts after the empty string, a null matches nothing."""
+        found: dict[str, dict[str, Mark]] = {"graphs": {}, "nodes": {}}
+        with self._store.read("marked") as conn:
+            for kind, table, key in (
+                ("graphs", graphs, graphs.c.graph_id),
+                ("nodes", graph_nodes, graph_nodes.c.node_id),
+            ):
+                for column in (table.c.emoji, table.c.icon_digest):
+                    rows = conn.execute(
+                        self._store.select(table, key, table.c.emoji, table.c.icon_digest).where(column > "")
+                    )
+                    found[kind].update({row[0]: Mark(row.emoji, row.icon_digest) for row in rows})
+        return MarkedGraphs(graphs=found["graphs"], nodes=found["nodes"])
+
     def list_summaries(self) -> list[GraphSummary]:
         """Every minted graph's listing-shape fields, newest first, with no per-graph
         fan-out into nodes/edges/sessions/artifacts."""
         with self._store.read("list_summaries") as conn:
             rows = conn.execute(
                 self._store.select(
-                    graphs, graphs.c.graph_id, graphs.c.name, graphs.c.entry_node_id, graphs.c.created_at
+                    graphs,
+                    graphs.c.graph_id,
+                    graphs.c.name,
+                    graphs.c.entry_node_id,
+                    graphs.c.created_at,
+                    graphs.c.emoji,
+                    graphs.c.icon_digest,
                 ).order_by(graphs.c.created_at.desc())
             ).all()
             return [
                 GraphSummary(
-                    graph_id=row.graph_id, name=row.name, entry_node_id=row.entry_node_id, created_at=row.created_at
+                    graph_id=row.graph_id,
+                    name=row.name,
+                    entry_node_id=row.entry_node_id,
+                    created_at=row.created_at,
+                    mark=Mark.of(row.emoji, row.icon_digest),
                 )
                 for row in rows
             ]
@@ -682,8 +728,10 @@ class GraphStore:
             created_at=graph_row.created_at,
             sessions=[SESSIONS.of(sr) for sr in session_rows],
             artifacts=[GRAPH_ARTIFACTS.of(ar) for ar in artifact_rows],
+            mark=Mark.of(graph_row.emoji, graph_row.icon_digest),
         )
 
 
 _graph_store_conforms: type[IWriteGraphRepository] = GraphStore
 _graph_bodies_conforms: type[IReadGraphBodies] = GraphStore
+_graph_marks_conforms: type[IReadGraphMarks] = GraphStore

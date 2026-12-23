@@ -298,6 +298,8 @@ HUMAN: dict[tuple[str, str], Permission] = {
     ("POST", "/api/urgencies/{key}/retire"): Permission.CONFIG_EDIT,
     ("POST", "/api/urgencies/{key}/enable"): Permission.CONFIG_EDIT,
     ("GET", "/api/urgencies/{key}/icon"): Permission.FLEET_VIEW,
+    ("GET", "/api/marks/graphs"): Permission.FLEET_VIEW,
+    ("GET", "/api/marks/icons/{digest}"): Permission.FLEET_VIEW,
     ("GET", "/api/verbs"): Permission.FLEET_VIEW,
     ("GET", "/api/settings"): Permission.FLEET_VIEW,
     ("PATCH", "/api/settings"): Permission.CONFIG_EDIT,

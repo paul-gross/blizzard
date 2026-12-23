@@ -15728,6 +15728,51 @@
         "title": "GraphLifecycle",
         "type": "string"
       },
+      "GraphMarkView": {
+        "description": "One marked graph.",
+        "properties": {
+          "graph_id": {
+            "title": "Graph Id",
+            "type": "string"
+          },
+          "mark": {
+            "$ref": "#/components/schemas/MarkView"
+          }
+        },
+        "required": [
+          "graph_id",
+          "mark"
+        ],
+        "title": "GraphMarkView",
+        "type": "object"
+      },
+      "GraphMarksView": {
+        "description": "Every marked graph and node of the tenant, superseded and retired graphs included; an unmarked one is absent.",
+        "properties": {
+          "graphs": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/GraphMarkView"
+            },
+            "title": "Graphs",
+            "type": "array"
+          },
+          "nodes": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/NodeMarkView"
+            },
+            "title": "Nodes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "graphs",
+          "nodes"
+        ],
+        "title": "GraphMarksView",
+        "type": "object"
+      },
       "GraphMintRequest": {
         "description": "A graph definition to mint \u2014 the raw YAML body.",
         "properties": {
@@ -15864,6 +15909,16 @@
               }
             ],
             "title": "Judgement Prompt"
+          },
+          "mark": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MarkView"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "mode": {
             "anyOf": [
@@ -16040,7 +16095,8 @@
           "park_poll_floor_seconds",
           "action_timeout_seconds",
           "ci_reruns",
-          "nudges"
+          "nudges",
+          "mark"
         ],
         "title": "GraphNodeView",
         "type": "object"
@@ -16228,6 +16284,16 @@
             "default": "effective",
             "x-blizzard-open": true
           },
+          "mark": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MarkView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -16245,7 +16311,8 @@
           "created_at",
           "effective",
           "retired",
-          "lifecycle"
+          "lifecycle",
+          "mark"
         ],
         "title": "GraphSummaryView",
         "type": "object"
@@ -16421,6 +16488,16 @@
             "title": "Graph Id",
             "type": "string"
           },
+          "mark": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MarkView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -16467,7 +16544,8 @@
           "nodes",
           "edges",
           "warnings",
-          "definition_yaml"
+          "definition_yaml",
+          "mark"
         ],
         "title": "GraphView",
         "type": "object"
@@ -19432,6 +19510,75 @@
         "title": "MalformedCursorProblem",
         "type": "object"
       },
+      "MarkIconNotFoundProblem": {
+        "additionalProperties": true,
+        "description": "No icon the tenant holds has the digest.",
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "instance": {
+            "title": "Instance",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "const": "urn:blizzard:problem:mark-icon-not-found",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "detail",
+          "instance",
+          "status"
+        ],
+        "title": "MarkIconNotFoundProblem",
+        "type": "object"
+      },
+      "MarkView": {
+        "description": "The mark shown for a named thing: its emoji, or the digest its icon is served under at\n``GET /api/marks/icons/{digest}``. Exactly one is set.",
+        "properties": {
+          "emoji": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Emoji"
+          },
+          "icon_digest": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Icon Digest"
+          }
+        },
+        "required": [
+          "emoji",
+          "icon_digest"
+        ],
+        "title": "MarkView",
+        "type": "object"
+      },
       "MeResponse": {
         "description": "The resolved identity's wire view. ``role`` and ``permissions`` are those of the tenant\nthe request resolves \u2014 the one ``X-Winter-Tenant`` names among ``tenants``, else the\ncaller's only membership. When the request resolves no tenant ``role`` is null and ``permissions`` holds\nonly the hub-level permissions of a hub administrator.",
         "properties": {
@@ -20685,6 +20832,24 @@
           "graph_artifacts"
         ],
         "title": "NodeEnvelope",
+        "type": "object"
+      },
+      "NodeMarkView": {
+        "description": "One marked graph node; its id is unique to its graph's mint.",
+        "properties": {
+          "mark": {
+            "$ref": "#/components/schemas/MarkView"
+          },
+          "node_id": {
+            "title": "Node Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "node_id",
+          "mark"
+        ],
+        "title": "NodeMarkView",
         "type": "object"
       },
       "NodeNotOnGraphProblem": {
@@ -60359,6 +60524,178 @@
         "summary": "Revoke Invitation",
         "tags": [
           "invitations"
+        ]
+      }
+    },
+    "/api/marks/graphs": {
+      "get": {
+        "description": "Every marked graph by `graph_id`, and every marked node by `node_id`. An unmarked one is not listed.\n\nUnpaged: a reader looks marks up by the ids other reads name, a chunk's among them, and those can name any mint\never made. The read costs only the marked rows.",
+        "operationId": "list_graph_marks_api_marks_graphs_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GraphMarksView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantCredentialMismatchProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthenticationRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantNotFoundProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HubStoreUnavailableProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          }
+        },
+        "summary": "List Graph Marks",
+        "tags": [
+          "marks"
+        ]
+      }
+    },
+    "/api/marks/icons/{digest}": {
+      "get": {
+        "description": "The icon a mark's `icon_digest` names, served with its media type, its digest as the entity tag, and a policy\nthat lets no browser run it; 304 when `If-None-Match` names the digest, answered without reading the icon's bytes.\n404 when the tenant holds no such icon.",
+        "operationId": "get_mark_icon_api_marks_icons__digest__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "digest",
+            "required": true,
+            "schema": {
+              "title": "Digest",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/png": {},
+              "image/webp": {}
+            },
+            "description": "The icon"
+          },
+          "304": {
+            "description": "The icon the client holds is current"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantCredentialMismatchProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthenticationRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/TenantNotFoundProblem"
+                    },
+                    {
+                      "$ref": "#/components/schemas/MarkIconNotFoundProblem"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HubStoreUnavailableProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          }
+        },
+        "summary": "Get Mark Icon",
+        "tags": [
+          "marks"
         ]
       }
     },
