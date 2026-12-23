@@ -25,12 +25,17 @@ from winter_fleet.foundation.registry.scopes import ScopeValues
 from winter_fleet.foundation.store.engine import create_engine_from_url
 from winter_fleet.foundation.store.utc import UtcDateTime
 from winter_fleet.hub.domain.chunk.ports.record import IReadChunkRecordRepository
+from winter_fleet.hub.domain.config.changes import ChangeOp, ConfigChange, Door, FieldChange, RecordKind
+from winter_fleet.hub.domain.config.repositories import RepositoryId
+from winter_fleet.hub.domain.config.work_sources import WorkSourceId
+from winter_fleet.hub.domain.projects.links import LINKED_FIELD, RepositoryLink, SourceLink
 from winter_fleet.hub.domain.projects.model import IReadProjectRepository, ProjectId
 from winter_fleet.hub.process_root import HubProcess
 from winter_fleet.hub.scopes.narrowed import NarrowedChunkReads, NarrowedProjectReads
 from winter_fleet.hub.scopes.tenants import NarrowedTenantScope
 from winter_fleet.hub.store import schema as s
 from winter_fleet.hub.store.internal.chunk_record_store import ChunkRecordStore
+from winter_fleet.hub.store.internal.project_link_store import ProjectLinkStore
 from winter_fleet.hub.store.internal.project_store import ProjectStore
 from winter_fleet.hub.store.narrowed_wiring import open_narrowed_reads
 from winter_fleet.hub.store.narrowing import NarrowedWrite
@@ -124,10 +129,56 @@ def _seed_project(store: _Store, project: str) -> None:
     insert(s.cadence_chores, chore_id=f"chore_{project}", cadence_id=f"cad_{project}")
     insert(s.cadence_chore_scopes, chore_id=f"chore_{project}", scope_slug=f"scope_{project}")
     insert(s.work_sources, work_source_id=f"ws_{project}")
-    insert(s.project_source_links, project_id=project, work_source_id=f"ws_{project}")
     insert(s.repositories, repository_id=f"repo_{project}")
-    insert(s.project_repository_links, project_id=project, repository_id=f"repo_{project}")
+    _link(store, project, f"ws_{project}", f"repo_{project}")
     insert(s.flows, flow_id=f"flow_{project}", repository_id=f"repo_{project}")
+
+
+def _change(kind: RecordKind, project: str, record: str, revision: int, linked: bool | None) -> ConfigChange:
+    """The change a link write carries — a flip of its standing when ``linked`` is given — keyed apart from the
+    ``cc_`` rows a read counts."""
+    return ConfigChange(
+        recorded_at=_AT,
+        actor="test",
+        door=Door.API,
+        record_kind=kind,
+        record_key=f"lnk_{record}",
+        revision=revision,
+        op=ChangeOp.CREATE if linked is None else ChangeOp.EDIT,
+        diff=() if linked is None else (FieldChange(LINKED_FIELD, not linked, linked),),
+        project_id=project,
+    )
+
+
+def _link(store: _Store, project: str, source: str, repository: str) -> None:
+    """``project`` linked to ``source`` and ``repository`` through the link writer."""
+    links = ProjectLinkStore(store.connections(None))
+    pid = ProjectId(project)
+    links.create_source_link(
+        SourceLink(project_id=pid, work_source_id=WorkSourceId(source), revision=1),
+        change=_change(RecordKind.PROJECT_SOURCE_LINK, project, source, 1, None),
+    )
+    links.create_repository_link(
+        RepositoryLink(project_id=pid, repository_id=RepositoryId(repository), revision=1),
+        change=_change(RecordKind.PROJECT_REPOSITORY_LINK, project, repository, 1, None),
+    )
+
+
+def _set_standing(store: _Store, project: str, source: str, repository: str, *, revision: int, linked: bool) -> None:
+    """``project``'s links to ``source`` and ``repository`` unlinked or relinked through the link writer, from
+    ``revision - 1``."""
+    links = ProjectLinkStore(store.connections(None))
+    pid = ProjectId(project)
+    links.record_source_link(
+        SourceLink(project_id=pid, work_source_id=WorkSourceId(source), revision=revision, linked=linked),
+        from_revision=revision - 1,
+        change=_change(RecordKind.PROJECT_SOURCE_LINK, project, source, revision, linked),
+    )
+    links.record_repository_link(
+        RepositoryLink(project_id=pid, repository_id=RepositoryId(repository), revision=revision, linked=linked),
+        from_revision=revision - 1,
+        change=_change(RecordKind.PROJECT_REPOSITORY_LINK, project, repository, revision, linked),
+    )
 
 
 @pytest.fixture
@@ -163,11 +214,31 @@ def test_a_narrowed_read_returns_exactly_the_named_projects_rows(
     store: _Store, guarded: None, reach: str, table: sa.Table, key: str, prefix: str
 ) -> None:
     one, two = _PROJECTS
-    assert store.read(frozenset({one}), table, key) == {f"{prefix}{one}"}
-    assert store.read(frozenset({two}), table, key) == {f"{prefix}{two}"}
-    assert store.read(frozenset(_PROJECTS), table, key) == {f"{prefix}{one}", f"{prefix}{two}"}
+
+    def read(projects: frozenset[str] | None) -> set[str]:
+        # The link writer's own change rows carry another prefix.
+        return {value for value in store.read(projects, table, key) if value.startswith(prefix)}
+
+    assert read(frozenset({one})) == {f"{prefix}{one}"}
+    assert read(frozenset({two})) == {f"{prefix}{two}"}
+    assert read(frozenset(_PROJECTS)) == {f"{prefix}{one}", f"{prefix}{two}"}
     assert store.read(frozenset(), table, key) == set()
-    assert {f"{prefix}{one}", f"{prefix}{two}"} <= store.read(None, table, key)
+    assert {f"{prefix}{one}", f"{prefix}{two}"} <= read(None)
+
+
+_LINKED_READS = [read for read in _READS if read[0].startswith("linked")]
+
+
+@pytest.mark.parametrize(("reach", "table", "key", "prefix"), _LINKED_READS, ids=[read[0] for read in _LINKED_READS])
+def test_a_narrowed_read_hides_an_unlinked_record_and_shows_it_again_once_relinked(
+    store: _Store, guarded: None, reach: str, table: sa.Table, key: str, prefix: str
+) -> None:
+    one, two = _PROJECTS
+    _set_standing(store, one, f"ws_{one}", f"repo_{one}", revision=2, linked=False)
+    assert store.read(frozenset({one}), table, key) == set()
+    assert store.read(frozenset(_PROJECTS), table, key) == {f"{prefix}{two}"}
+    _set_standing(store, one, f"ws_{one}", f"repo_{one}", revision=3, linked=True)
+    assert store.read(frozenset({one}), table, key) == {f"{prefix}{one}"}
 
 
 def test_a_narrowed_read_of_a_shared_table_returns_every_row_and_of_a_tenant_table_none(

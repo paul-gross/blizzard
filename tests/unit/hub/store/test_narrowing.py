@@ -10,6 +10,7 @@ from typing import Any
 import pytest
 import sqlalchemy as sa
 from sqlalchemy.sql import ClauseElement
+from sqlalchemy.sql.elements import BooleanClauseList
 from structlog import get_logger
 
 from winter_fleet.foundation.store.key_scoping import KeyedStatements
@@ -35,7 +36,6 @@ def test_a_scope_covers_every_project_by_default() -> None:
     assert StoreScope(_T).projects == AllProjects()
     assert not StoreScope(_T).narrowed
     assert StoreScope(_T, frozenset()).narrowed
-    assert _NARROWED.whole_tenant() == _WHOLE
 
 
 @pytest.mark.parametrize("table", _TENANT_TABLES, ids=lambda table: table.name)
@@ -175,6 +175,48 @@ def test_the_guard_passes_a_union_and_a_subquery_each_built_narrowed() -> None:
     )
 
 
+def test_a_linked_table_is_narrowed_to_a_link_whose_newest_fact_reads_linked() -> None:
+    sql = _predicate_sql(schema.work_sources)
+    assert "project_source_link_facts_1.linked IS 1" in sql or "project_source_link_facts_1.linked IS true" in sql
+    assert "NOT (EXISTS" in sql
+    assert "project_source_link_facts_2.id > project_source_link_facts_1.id" in sql
+
+
+@pytest.mark.parametrize("isouter", [True, False], ids=["left outer", "inner"])
+def test_the_guard_passes_a_scope_join_onto_a_two_parent_table(isouter: bool) -> None:
+    builders = ScopedStatements(_NARROWED)
+    chunks, dependencies = schema.chunks, schema.chunk_dependencies
+    on = chunks.c.chunk_id == dependencies.c.dependent_chunk_id
+    TenantStatementGuard(schema.metadata).check_narrowed(
+        builders.select(builders.scope_join(chunks, dependencies, on, isouter=isouter))
+    )
+
+
+def test_the_guard_fails_a_two_parent_table_missing_one_parent() -> None:
+    builders = ScopedStatements(_NARROWED)
+    dependencies = schema.chunk_dependencies
+    where = builders.select(dependencies).whereclause
+    assert isinstance(where, BooleanClauseList)
+    kept = [clause for clause in where.clauses if "prerequisite_chunk_id" not in _sql(clause)]
+    with pytest.raises(UnscopedTenantStatement, match="chunk_dependencies without its reach predicate"):
+        TenantStatementGuard(schema.metadata).check_narrowed(sa.select(dependencies).where(*kept))
+
+
+def test_the_guard_fails_an_unpredicated_join_onto_a_two_parent_table() -> None:
+    chunks, dependencies = schema.chunks, schema.chunk_dependencies
+    statement = (
+        ScopedStatements(_NARROWED)
+        .select(chunks)
+        .join(
+            dependencies,
+            sa.and_(chunks.c.chunk_id == dependencies.c.dependent_chunk_id, dependencies.c.tenant_id == _T),
+            isouter=True,
+        )
+    )
+    with pytest.raises(UnscopedTenantStatement, match="chunk_dependencies without its reach predicate"):
+        TenantStatementGuard(schema.metadata).check_narrowed(statement)
+
+
 def test_the_guard_passes_a_shared_table_read_without_a_predicate() -> None:
     TenantStatementGuard(schema.metadata).check_narrowed(ScopedStatements(_WHOLE).select(schema.graphs))
 
@@ -208,8 +250,8 @@ def _indexed(table: sa.Table) -> bool:
         case tuple() as parents:
             return all(_leads(parent.table, parent.parent_key(table)) for parent in parents)
         case "linked":
-            column, links = linked_through(table)
-            return _leads(links, column)
+            column, links, facts = linked_through(table)
+            return _leads(links, column) and _leads(facts, "project_id")
         case _:
             return True
 

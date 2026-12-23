@@ -48,10 +48,6 @@ class StoreScope:
         """Whether this scope names a set of projects rather than all of them."""
         return names_projects(self.projects)
 
-    def whole_tenant(self) -> StoreScope:
-        """This scope's tenant over every project."""
-        return StoreScope(self.tenant)
-
 
 class UnknownTenant(LookupError):
     """Raised when a tenant id names no tenant in the store."""

@@ -7,11 +7,13 @@ tenant-owned table a ``select``, ``exists``, or ``scope_join`` names, and nothin
 - ``project``: ``t.project_id IN (…)``;
 - ``chunk``, :class:`~winter_fleet.hub.store.table_reach.Parent`: ``EXISTS`` the row the column names, under that row's
   own predicate — a ``chunk`` is a ``Parent`` on ``chunks`` through ``chunk_id``;
-- ``linked``: ``EXISTS`` a standing link from one of the projects to the work source or repository the row names;
+- ``linked``: ``EXISTS`` a standing link from one of the projects to the work source or repository the row names — a
+  link row whose newest fact, the one with no later ``id``, reads linked;
 - ``shared``: none;
 - ``tenant``, and a table that declares no reach: ``FALSE``.
 
-Each predicate is marked with the table it narrows, so :func:`unpredicated_tables` can tell a narrowed statement that
+Each predicate — each ``EXISTS`` of a two-parent one apart, so flattening a conjunction cannot drop its mark — is marked
+with the table it narrows, so :func:`unpredicated_tables` can tell a narrowed statement that
 names a table without its predicate in the ``SELECT`` that renders it. A narrowed scope reads only:
 :class:`NarrowedWrite` refuses a write on one."""
 
@@ -31,7 +33,7 @@ from winter_fleet.hub.store import schema as s
 from winter_fleet.hub.store.table_reach import Parent, Reach, reach_of
 from winter_fleet.hub.tenancy import AllProjects, StoreScope
 
-#: The annotation key that marks a reach predicate with the table (or alias) it narrows.
+#: The annotation key that marks a reach predicate with the table (or alias) it narrows and which of its parts it is.
 _NARROWS = "blizzard_narrows"
 
 #: The tables whose reach predicate has no index to use — no key or index led by the predicate's column, alone or after
@@ -43,10 +45,11 @@ UNINDEXED_REACH: dict[str, str] = {
     "work_items": "its indexes lead with tenant_id and source",
 }
 
-#: The link table each ``linked`` row reaches a project through, by the column naming the linked record.
-_LINKS: tuple[tuple[str, Table], ...] = (
-    ("work_source_id", s.project_source_links),
-    ("repository_id", s.project_repository_links),
+#: The link table each ``linked`` row reaches a project through, and the facts a link stands by, by the column naming
+#: the linked record.
+_LINKS: tuple[tuple[str, Table, Table], ...] = (
+    ("work_source_id", s.project_source_links, s.project_source_link_facts),
+    ("repository_id", s.project_repository_links, s.project_repository_link_facts),
 )
 
 
@@ -63,11 +66,12 @@ def narrowed_projects(scope: StoreScope) -> list[str] | None:
     return None if isinstance(scope.projects, AllProjects) else sorted(scope.projects)
 
 
-def linked_through(table: Table) -> tuple[str, Table]:
-    """The column of ``linked`` ``table`` naming its linked record, and the link table a project names it through."""
-    for column, links in _LINKS:
+def linked_through(table: Table) -> tuple[str, Table, Table]:
+    """The column of ``linked`` ``table`` naming its linked record, the link table a project names it through, and the
+    facts that link stands by."""
+    for column, links, facts in _LINKS:
         if column in table.c:
-            return column, links
+            return column, links, facts
     raise LookupError(f"{table.name} names no work source or repository to reach a project through")
 
 
@@ -79,29 +83,76 @@ def reach_predicate(leaf: FromClause, scope: StoreScope) -> ColumnElement[bool] 
     if table is None or projects is None:
         return None
     reach = reach_of(table) if isinstance(table, Table) else None
-    predicate = _predicate(leaf, table, reach, scope, projects)
-    return None if predicate is None else predicate._annotate({_NARROWS: leaf})  # pyright: ignore[reportPrivateUsage]  # Marks the predicate for the guard.
+    parts = _parts(leaf, table, reach, scope, projects)
+    if not parts:
+        return None
+    marked = [part._annotate({_NARROWS: (leaf, index)}) for index, part in enumerate(parts)]  # pyright: ignore[reportPrivateUsage]  # Marks each part for the guard.
+    return marked[0] if len(marked) == 1 else sa.and_(*marked)
 
 
-def _predicate(
+def _parts(
     leaf: FromClause, table: Any, reach: Reach | None, scope: StoreScope, projects: list[str]
-) -> ColumnElement[bool] | None:
+) -> list[ColumnElement[bool]]:
+    """The conjuncts of ``leaf``'s predicate, each marked apart: one, or one per parent of a two-parent reach."""
     match reach:
         case "shared":
-            return None
+            return []
         case "project":
-            return leaf.c.project_id.in_(projects)
+            return [leaf.c.project_id.in_(projects)]
         case "chunk":
-            return _through(leaf, table, Parent("chunk_id", s.chunks), scope)
+            return [_through(leaf, table, Parent("chunk_id", s.chunks), scope)]
         case Parent():
-            return _through(leaf, table, reach, scope)
+            return [_through(leaf, table, reach, scope)]
         case tuple():
-            return sa.and_(*(_through(leaf, table, parent, scope) for parent in reach))
+            return [_through(leaf, table, parent, scope) for parent in reach]
         case "linked":
-            column, links = linked_through(table)
-            return _exists_in(links.alias(), column, leaf.c[column], scope)
+            return [_standing_link(leaf, table, scope)]
         case _:  # "tenant", or no reach declared: a narrowed read never returns the row
-            return sa.false()
+            return [sa.false()]
+
+
+def _part_count(leaf: FromClause) -> int:
+    """How many marked parts ``leaf``'s predicate has."""
+    table = base_table(leaf)
+    reach = reach_of(table) if isinstance(table, Table) else None
+    return len(reach) if isinstance(reach, tuple) else 1
+
+
+def _standing_link(leaf: FromClause, table: Table, scope: StoreScope) -> ColumnElement[bool]:
+    """``EXISTS`` a link from one of ``scope``'s projects to the record ``leaf`` names whose newest fact — the one no
+    later ``id`` follows — reads linked; each table under its own predicate."""
+    column, links, facts = linked_through(table)
+    link, fact, later = links.alias(), facts.alias(), facts.alias()
+    one: ColumnElement[int] = sa.literal_column("1")
+    superseded = _where_own(
+        later,
+        scope,
+        [
+            later.c.project_id == fact.c.project_id,
+            later.c[column] == fact.c[column],
+            later.c.id > fact.c.id,
+        ],
+    )
+    standing = _where_own(
+        fact,
+        scope,
+        [
+            fact.c.project_id == link.c.project_id,
+            fact.c[column] == link.c[column],
+            fact.c.linked.is_(True),
+            ~sa.exists(sa.select(one).select_from(later).where(*superseded)),
+        ],
+    )
+    criteria = _where_own(
+        link, scope, [link.c[column] == leaf.c[column], sa.exists(sa.select(one).select_from(fact).where(*standing))]
+    )
+    return sa.exists(sa.select(one).select_from(link).where(*criteria))
+
+
+def _where_own(row: FromClause, scope: StoreScope, criteria: list[ColumnElement[bool]]) -> list[ColumnElement[bool]]:
+    """``criteria`` on a ``row`` of ``scope``'s tenant, under that row's own predicate."""
+    own = reach_predicate(row, scope)
+    return [row.c.tenant_id == scope.tenant, *criteria, *([] if own is None else [own])]
 
 
 def _through(leaf: FromClause, table: Table, parent: Parent, scope: StoreScope) -> ColumnElement[bool]:
@@ -110,10 +161,7 @@ def _through(leaf: FromClause, table: Table, parent: Parent, scope: StoreScope) 
 
 def _exists_in(row: FromClause, key: str, value: ColumnElement[Any], scope: StoreScope) -> ColumnElement[bool]:
     """``EXISTS`` a ``row`` of ``scope``'s tenant whose ``key`` is ``value``, under that row's own predicate."""
-    criteria: list[ColumnElement[bool]] = [row.c.tenant_id == scope.tenant, row.c[key] == value]
-    own = reach_predicate(row, scope)
-    if own is not None:
-        criteria.append(own)
+    criteria = _where_own(row, scope, [row.c[key] == value])
     one: ColumnElement[int] = sa.literal_column("1")
     return sa.exists(sa.select(one).select_from(row).where(*criteria))
 
@@ -127,9 +175,9 @@ def _narrowed_leaf(leaf: FromClause) -> bool:
     return "tenant_id" in table.c and reach_of(table) != "shared"
 
 
-def _marks(condition: ClauseElement | None) -> Iterator[object]:
-    """The leaves the reach predicates among ``condition``'s conjuncts narrow — a ``FALSE`` one wrapped as a boolean
-    included."""
+def _marks(condition: ClauseElement | None) -> Iterator[tuple[object, int]]:
+    """The leaves, with the part, the reach predicates among ``condition``'s conjuncts narrow — a ``FALSE`` one wrapped
+    as a boolean included."""
     if condition is None:
         return
     narrows = condition._annotations.get(_NARROWS)  # pyright: ignore[reportPrivateUsage]  # The guard's mark.
@@ -175,15 +223,15 @@ class _NarrowedWalk(Walk):
         leaves = [leaf for from_ in [*froms, *extra] for leaf in _filtered(from_, conditions)]
         conditions.append((where, leaves))
         marked = {
-            id(narrows)
+            (id(narrows), part)
             for clause, filters in conditions
-            for narrows in _marks(clause)
+            for narrows, part in _marks(clause)
             if any(narrows is leaf for leaf in filters)
         }
         self.violations.extend(
             f"narrowed read names {_name(leaf)} without its reach predicate"
             for leaf in leaves
-            if _narrowed_leaf(leaf) and id(leaf) not in marked
+            if _narrowed_leaf(leaf) and any((id(leaf), part) not in marked for part in range(_part_count(leaf)))
         )
 
 
