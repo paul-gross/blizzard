@@ -20970,6 +20970,11 @@
           "question:answer",
           "gate:resolve",
           "queue:reorder",
+          "garden:triage",
+          "routine:edit",
+          "cadence:edit",
+          "link:edit",
+          "project:edit",
           "runner:pause",
           "runner:retire",
           "runner:add",
@@ -33302,6 +33307,35 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "VerbView": {
+        "description": "One tenant verb: ``held_in`` is ``project`` when it can be held in a project as well as across the tenant, and\n``tenant`` when it counts only held tenant-wide.",
+        "properties": {
+          "held_in": {
+            "enum": [
+              "project",
+              "tenant"
+            ],
+            "title": "Held In",
+            "type": "string",
+            "x-blizzard-open": true
+          },
+          "help": {
+            "title": "Help",
+            "type": "string"
+          },
+          "verb": {
+            "$ref": "#/components/schemas/Permission",
+            "x-blizzard-open": true
+          }
+        },
+        "required": [
+          "verb",
+          "help",
+          "held_in"
+        ],
+        "title": "VerbView",
         "type": "object"
       },
       "VersionRefusalReason": {
@@ -76466,6 +76500,82 @@
           }
         },
         "summary": "Assign Role",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/verbs": {
+      "get": {
+        "description": "Each tenant verb with its help, ``held_in`` ``project`` when a project grant can carry it.",
+        "operationId": "verbs_api_verbs_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/VerbView"
+                  },
+                  "title": "Response Verbs Api Verbs Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantCredentialMismatchProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthenticationRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantNotFoundProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HubStoreUnavailableProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          }
+        },
+        "summary": "Verbs",
         "tags": [
           "auth"
         ]

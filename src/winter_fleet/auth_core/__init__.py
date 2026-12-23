@@ -31,6 +31,16 @@ class Permission(StrEnum):
     GATE_RESOLVE = "gate:resolve"
     #: Reorder or group the ready queue.
     QUEUE_REORDER = "queue:reorder"
+    #: Accept, pass on, and edit garden proposals, and settle findings.
+    GARDEN_TRIAGE = "garden:triage"
+    #: Change routines and the scopes they sweep.
+    ROUTINE_EDIT = "routine:edit"
+    #: Change cadences.
+    CADENCE_EDIT = "cadence:edit"
+    #: Change or remove a project's links to work sources and repositories; held tenant-wide, add one.
+    LINK_EDIT = "link:edit"
+    #: Change a project's own settings; held tenant-wide, create a project.
+    PROJECT_EDIT = "project:edit"
     #: Pause/resume a runner.
     RUNNER_PAUSE = "runner:pause"
     #: Retire/reinstate a runner, or revoke its token.

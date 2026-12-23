@@ -123,6 +123,7 @@ from winter_fleet.hub.api.traces import router as traces_router
 from winter_fleet.hub.api.transcripts import router as transcripts_router
 from winter_fleet.hub.api.urgencies import router as urgencies_router
 from winter_fleet.hub.api.users import router as users_router
+from winter_fleet.hub.api.verbs import router as verbs_router
 from winter_fleet.hub.api.version_window import HubVersionWindow
 from winter_fleet.hub.api.work_item_reads import router as work_item_reads_router
 from winter_fleet.hub.api.work_source_params import refuse_built_in_work_source
@@ -648,6 +649,7 @@ def create_app(
     app.include_router(hosts_router)
     app.include_router(subscriptions_router)
     app.include_router(spend_router)
+    app.include_router(verbs_router)
     app.include_router(env_timeline_router)
     app.include_router(users_router)
     app.include_router(members_router)
