@@ -6,6 +6,7 @@ the wire carries are shared."""
 from __future__ import annotations
 
 from winter_fleet.auth_core import Permission, Role
+from winter_fleet.foundation.verb_area import VerbArea
 
 #: ``guest`` holds only the read permission.
 _GUEST_PERMISSIONS: frozenset[Permission] = frozenset({Permission.FLEET_VIEW})
@@ -128,6 +129,11 @@ VERB_HELP: dict[Permission, str] = {
     Permission.RUNNER_RETIRE: "Retire and reinstate runners and hosts, and revoke their tokens.",
     Permission.ANALYTICS_ADMIN: "Rebuild analytics.",
 }
+
+
+def held_in(verb: Permission) -> VerbArea:
+    """Where tenant ``verb`` can be held: ``project`` when a project grant can carry it, else ``tenant``."""
+    return "project" if verb in PROJECT_VERBS else "tenant"
 
 
 def permissions_for(role: Role | None, hub_admin: bool) -> frozenset[Permission]:

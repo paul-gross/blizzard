@@ -33318,7 +33318,8 @@
               "tenant"
             ],
             "title": "Held In",
-            "type": "string"
+            "type": "string",
+            "x-blizzard-open": true
           },
           "help": {
             "title": "Help",

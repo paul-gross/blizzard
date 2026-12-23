@@ -227,7 +227,7 @@ def test_every_tenant_verb_is_held_in_exactly_one_place() -> None:
     assert (len(TENANT_ONLY), len(PROJECT_VERBS)) == (6, 13)
 
 
-def test_every_tenant_verb_has_help_and_no_hub_level_one_does() -> None:
+def test_every_tenant_verb_has_help() -> None:
     assert set(VERB_HELP) == set(_ROLES_TABLE)
     assert all(text.strip() for text in VERB_HELP.values())
 

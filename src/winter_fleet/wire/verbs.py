@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-from typing import Annotated, Literal
+from typing import Annotated
 
 from winter_fleet.auth_core import Permission
 from winter_fleet.foundation.unrecognized import Unrecognized
+from winter_fleet.foundation.verb_area import VerbArea
 from winter_fleet.wire.base import WireModel
 from winter_fleet.wire.vocabulary import OPEN
 
@@ -16,4 +17,4 @@ class VerbView(WireModel):
 
     verb: Annotated[Permission | Unrecognized, OPEN]
     help: str
-    held_in: Literal["project", "tenant"]
+    held_in: Annotated[VerbArea | Unrecognized, OPEN]
