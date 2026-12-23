@@ -94,7 +94,9 @@
    column is narrow, and a wrapped card is worse than a clipped one twice over: it
    breaks a value mid-token (a chunk name split across two lines is unreadable and
    unsearchable) and it makes cards in the same column different heights, so the
-   column stops scanning as a list. The full value stays reachable in the detail. */
+   column stops scanning as a list. The full value stays reachable in the detail.
+   The one exception is a card too narrow for its step row's slivers, whose row wraps
+   rather than push the id out of the card (see `.step-row`). */
 .row {
   display: flex;
   align-items: baseline;
