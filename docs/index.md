@@ -20,4 +20,4 @@ one file that owns it.
 | [`packaging/docker/README.md`](../packaging/docker/README.md)              | You need the container image's own mount and environment-variable reference                                                                                                                         |
 
 These documents are the deployed-side half of the release cut; the cut sequence itself is owned by
-[`blizzard-workspace/context/project/workflows/release.md`](https://github.com/c5xlabs/winter-fleet-workspace/blob/master/context/project/workflows/release.md).
+[`winter-fleet-dev/context/project/workflows/release.md`](https://github.com/c5xlabs/winter-fleet-dev/blob/master/context/project/workflows/release.md).
