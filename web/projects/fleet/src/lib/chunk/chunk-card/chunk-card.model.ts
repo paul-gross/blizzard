@@ -143,6 +143,22 @@ export interface ChunkCardBlocked {
   readonly state: string | null;
 }
 
+/** How many of a chunk's repos have landed, of how many it delivers to — the hub's own count. */
+export interface ChunkLanding {
+  readonly landed: number;
+  readonly total: number;
+}
+
+/** The hub's count while some but not all of a chunk's repos have landed, else `null`. */
+export function partlyLanded(landedCount: number, landingTotal: number): ChunkLanding | null {
+  return landedCount > 0 && landedCount < landingTotal ? { landed: landedCount, total: landingTotal } : null;
+}
+
+/** `landed 2 of 3`. */
+export function landingCountLabel(landing: ChunkLanding): string {
+  return `landed ${landing.landed} of ${landing.total}`;
+}
+
 /**
  * One chunk as the fleet card and list row draw it — presentation data each app derives from its own reads,
  * never a mirror of one of them (`bzh:frontend-domain-boundary`). Status arrives as a word and a {@link Tone}, never
@@ -176,6 +192,8 @@ export interface ChunkCardView {
   readonly awaitingExternalMerge?: boolean;
   readonly openPrs?: readonly ChunkPr[];
   readonly landedRepos?: readonly ChunkLandedRepo[];
+  /** Some but not all of the chunk's repos landed, else `null`: its places and awaited merge then name only the rest. */
+  readonly landing?: ChunkLanding | null;
   /** The chunk's spend, already formatted, or `null` for none to show. */
   readonly cost?: string | null;
   /** When a finished chunk finished, or `null` for one not finished. */

@@ -84,8 +84,11 @@
         }
       </span>
     }
-    @if (card().awaitingExternalMerge || card().openPrs?.length || card().landedRepos?.length) {
+    @if (card().awaitingExternalMerge || card().openPrs?.length || card().landedRepos?.length || card().landing) {
       <span class="prs">
+        @if (card().landing; as landing) {
+          <span class="landing" data-testid="list-row-landing">{{ landingLabel(landing) }}</span>
+        }
         @if (card().awaitingExternalMerge) {
           <span class="merge-wait">awaiting merge</span>
         }

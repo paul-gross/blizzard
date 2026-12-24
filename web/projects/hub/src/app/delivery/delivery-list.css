@@ -131,6 +131,10 @@
 .stage.at {
   font-weight: 700;
 }
+.landing {
+  font-weight: 700;
+  white-space: nowrap;
+}
 .places {
   color: var(--c-meta);
   white-space: nowrap;

@@ -19,6 +19,10 @@ describe('fromChunkDetail', () => {
     expect(wire.neighborhood.prerequisites[0]).not.toHaveProperty('laneStatus');
   });
 
+  it('carries the hub\'s landing count and the repos it resolved as needing no code', () => {
+    expect(fromChunkDetail(chunkDetail({ landed_count: 1, landing_total: 2, no_code_repos: ['acme/docs'] }))).toMatchObject({ landed_count: 1, landing_total: 2, no_code_repos: ['acme/docs'] });
+  });
+
   it('translates the urgency reference, keeping an absent one null', () => {
     expect(fromChunkDetail(chunkDetail({ urgency: { urgency_id: 'urg_1', slug: 'soon' } })).urgency).toEqual({ id: 'urg_1', slug: 'soon' });
     expect(fromChunkDetail(chunkDetail({ urgency: null })).urgency).toBeNull();

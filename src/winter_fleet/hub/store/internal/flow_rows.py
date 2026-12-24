@@ -12,12 +12,15 @@ from collections.abc import Sequence
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import Connection, Row
+from sqlalchemy import Connection, Row, or_
 
+from winter_fleet.foundation.artifacts import ArtifactKind
 from winter_fleet.foundation.event_log import EVENT_LOG_SEVERITY
 from winter_fleet.foundation.hub_event_types import FlowChangeKind
 from winter_fleet.foundation.store.batching import id_batches
+from winter_fleet.hub.domain.artifact.model import StoredArtifact
 from winter_fleet.hub.domain.chunk.flow_writes import FlowFactWritten
+from winter_fleet.hub.domain.chunk.no_code import current_no_code
 from winter_fleet.hub.domain.delivery.flows import Flow, FlowFact, FlowLanding, TurnEvent, Withdrawal
 from winter_fleet.hub.store import schema as s
 from winter_fleet.hub.store.scoped import statements_of
@@ -62,6 +65,65 @@ def flows_held(conn: Connection, submission_ids: Sequence[str]) -> dict[str, tup
         for row in rows:
             held.setdefault(row.submission_id, []).append(flow_of(row))
     return {submission_id: tuple(flows) for submission_id, flows in held.items()}
+
+
+def flows_landed(conn: Connection, submission_ids: Sequence[str]) -> dict[str, frozenset[str]]:
+    """The flows each submission has a ``landed`` fact on, by submission id; a submission that landed on none has no
+    entry."""
+    stmts = statements_of(conn)
+    facts = s.flow_facts
+    landed: dict[str, set[str]] = {}
+    for batch in id_batches(list(submission_ids)):
+        rows = conn.execute(
+            stmts.select(facts, facts.c.submission_id, facts.c.flow_id).where(
+                facts.c.submission_id.in_(batch), facts.c.kind == "landed"
+            )
+        ).all()
+        for row in rows:
+            landed.setdefault(row.submission_id, set()).add(row.flow_id)
+    return {submission_id: frozenset(flows) for submission_id, flows in landed.items()}
+
+
+def no_code_records(conn: Connection, chunk_ids: Sequence[str]) -> dict[str, frozenset[str]]:
+    """The repository records each chunk's current ``no-code/`` markers resolved as needing no code, by chunk id — a
+    marker for a commit the chunk has since redeclared resolves nothing; a chunk with none has no entry."""
+    stmts = statements_of(conn)
+    artifacts = s.artifacts
+    markers: dict[str, list[StoredArtifact]] = {}
+    commits: dict[str, list[StoredArtifact]] = {}
+    for batch in id_batches(sorted(set(chunk_ids))):
+        rows = conn.execute(
+            stmts.select(artifacts).where(
+                artifacts.c.chunk_id.in_(batch),
+                or_(artifacts.c.name.like("no-code/%"), artifacts.c.kind == ArtifactKind.GIT_COMMIT.value),
+            )
+        ).all()
+        for row in rows:
+            artifact = StoredArtifact(
+                kind=ArtifactKind(row.kind),
+                name=row.name,
+                data=row.data,
+                repo=row.repo,
+                forge=row.forge,
+                artifact_id=row.artifact_id,
+                chunk_id=row.chunk_id,
+                node_id=row.node_id,
+                node_name=row.node_name,
+                epoch=row.epoch,
+                produced_at=row.produced_at,
+            )
+            target = commits if artifact.kind is ArtifactKind.GIT_COMMIT else markers
+            target.setdefault(row.chunk_id, []).append(artifact)
+    found: dict[str, frozenset[str]] = {}
+    for chunk_id, chunk_markers in markers.items():
+        records = frozenset(
+            record
+            for _, marker in current_no_code(chunk_markers, commits.get(chunk_id, []))
+            if isinstance(record := json.loads(marker.data).get("record"), str) and record
+        )
+        if records:
+            found[chunk_id] = records
+    return found
 
 
 def held_by(conn: Connection, submission_id: str) -> tuple[str, tuple[Flow, ...]]:

@@ -8,7 +8,7 @@ import type { DeliveryFlow, DeliveryFlowFact, DeliveryRepository, DeliveryTransi
 import { deliveryDiagnostic, deliveryFailureLabel } from './delivery-failure-label.model';
 
 type ChunkDetail = Pick<ChunkDetailAggregate,
-  'artifacts' | 'awaiting_external_merge' | 'bounces' | 'closed_prs' | 'flow_places' | 'flow_record' | 'history' | 'landed_repos' | 'open_prs'>;
+  'artifacts' | 'awaiting_external_merge' | 'bounces' | 'closed_prs' | 'flow_places' | 'flow_record' | 'history' | 'landed_repos' | 'no_code_repos' | 'open_prs' | 'terminal'>;
 type FlowFactView = DeliveryFlowFact;
 type BounceUnlandedRepo = ParsedBounceEnvelope['unlanded'][number];
 
@@ -315,12 +315,13 @@ function repoBlock(detail: ChunkDetail, forge: string, forges: ReadonlyMap<strin
   if (landed) [state, tone] = ['landed', 'done'];
   // A turn that landed with nothing to merge leaves no landed repository behind.
   else if (settled?.verdict === 'landed') [state, tone] = ['landed · no changes', 'done'];
+  else if (detail.no_code_repos.some((repo) => repo.toLowerCase() === forge.toLowerCase())) [state, tone] = ['no code needed', 'done'];
   else if (place) {
     const raw = openWord(place.state);
     [state, tone] = [placeInLine(place) ? `in line · ${ordinal(place.position)}` : placeStateLabel(raw), placeStateTone(raw)];
   }
   else if (settled) [state, tone] = [`bounced · ${deliveryFailureLabel(settled.outcome)}`, verdictTone(settled)];
-  else if (openPrs.length) [state, tone] = [detail.awaiting_external_merge ? 'awaiting merge' : 'PR open', 'idle'];
+  else if (openPrs.length) [state, tone] = [detail.awaiting_external_merge && !detail.terminal ? 'awaiting merge' : 'PR open', 'idle'];
   else [state, tone] = ['not submitted', 'idle'];
 
   return {

@@ -135,10 +135,10 @@ class IReadFlowViews(Protocol):
         ...
 
     def open_submissions_of(
-        self, chunk_ids: Sequence[str], *, transaction: ReadTransaction | None = None
+        self, chunk_ids: Sequence[str], *, transaction: ReadTransaction | None = None, finished: bool = False
     ) -> list[Submission]:
         """Every open submission of the named chunks, in arrival order, each with every flow it holds. Joins
-        ``transaction`` when given."""
+        ``transaction`` when given. ``finished`` also reads each submission's landed and no-code flows."""
         ...
 
     def chunk_records(

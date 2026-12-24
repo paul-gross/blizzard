@@ -9,7 +9,7 @@ import { projectTint } from '../../kit/kit-swatch-color';
 import { KitRef } from '../../kit/kit-ref';
 import { KitLink } from '../../kit/kit-link';
 import { ChunkBlocked } from './chunk-blocked';
-import { type ChunkCardView, foldTitles, WORK_LINE_FAILURE, workLinesFailure } from './chunk-card.model';
+import { type ChunkCardView, foldTitles, landingCountLabel, WORK_LINE_FAILURE, workLinesFailure } from './chunk-card.model';
 
 /**
  * One chunk as a row of a board's list view, read across the full width: its id over its work items and, once
@@ -34,6 +34,7 @@ import { type ChunkCardView, foldTitles, WORK_LINE_FAILURE, workLinesFailure } f
 export class ChunkListRow {
   protected readonly shortCommitHash = shortCommitHash;
   protected readonly toneColor = toneColor;
+  protected readonly landingLabel = landingCountLabel;
   protected readonly failureText = WORK_LINE_FAILURE;
 
   readonly card = input.required<ChunkCardView>();

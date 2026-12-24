@@ -3837,6 +3837,11 @@
             "title": "Landed",
             "type": "boolean"
           },
+          "landed_count": {
+            "default": 0,
+            "title": "Landed Count",
+            "type": "integer"
+          },
           "landed_repos": {
             "default": [],
             "items": {
@@ -3844,6 +3849,11 @@
             },
             "title": "Landed Repos",
             "type": "array"
+          },
+          "landing_total": {
+            "default": 0,
+            "title": "Landing Total",
+            "type": "integer"
           },
           "latest_epoch": {
             "anyOf": [
@@ -3866,6 +3876,14 @@
           },
           "neighborhood": {
             "$ref": "#/components/schemas/ChunkNeighborhoodView"
+          },
+          "no_code_repos": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "No Code Repos",
+            "type": "array"
           },
           "open_prs": {
             "default": [],
@@ -4090,6 +4108,9 @@
           "usage",
           "pending",
           "landed",
+          "landed_count",
+          "landing_total",
+          "no_code_repos",
           "bounces",
           "escalation",
           "flow_places",
@@ -4151,7 +4172,7 @@
         "type": "object"
       },
       "ChunkFlowPlaceView": {
-        "description": "A chunk's place on one flow its open submission holds.",
+        "description": "A chunk's place on one flow its open submission holds and has yet to land on: the chunk's places leave out the\nflows it landed on or whose repository was resolved as needing no code.",
         "properties": {
           "branch": {
             "title": "Branch",
@@ -5613,6 +5634,11 @@
             "title": "Landed",
             "type": "boolean"
           },
+          "landed_count": {
+            "default": 0,
+            "title": "Landed Count",
+            "type": "integer"
+          },
           "landed_repos": {
             "default": [],
             "items": {
@@ -5620,6 +5646,11 @@
             },
             "title": "Landed Repos",
             "type": "array"
+          },
+          "landing_total": {
+            "default": 0,
+            "title": "Landing Total",
+            "type": "integer"
           },
           "latest_bounce": {
             "anyOf": [
@@ -5630,6 +5661,14 @@
                 "type": "null"
               }
             ]
+          },
+          "no_code_repos": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "No Code Repos",
+            "type": "array"
           },
           "open_prs": {
             "default": [],
@@ -5763,6 +5802,9 @@
           "awaiting_external_merge",
           "landed_repos",
           "landed",
+          "landed_count",
+          "landing_total",
+          "no_code_repos",
           "flow_places",
           "project_id",
           "project_slug",

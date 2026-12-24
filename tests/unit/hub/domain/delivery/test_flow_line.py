@@ -259,6 +259,40 @@ def test_a_parked_visit_has_its_own_place_state_and_due_instant() -> None:
     assert (place.state, place.due_at) == ("awaiting-merge", _AT + timedelta(minutes=2))
 
 
+def test_a_parked_visit_awaits_a_merge_only_on_flows_neither_landed_nor_resolved_as_needing_no_code() -> None:
+    third = Flow("flw_third", "repo_c", "main", _AT)
+    parked = replace(
+        _submission("ch_parked", 1, _MAIN, _OTHER, third),
+        landed=frozenset({_MAIN.flow_id}),
+        no_code=frozenset({third.flow_id}),
+    )
+    poll = HubNodePollFact(_DELIVER, 1, _AT, kind="awaiting-merge")
+    line = _line((parked, _at_node(hub_node_polls=[poll])))
+
+    assert [(place.flow.flow_id, place.state) for place in line.unlanded_places_of(parked, now=_AT)] == [
+        (_OTHER.flow_id, "awaiting-merge")
+    ]
+    assert len(line.places_of(parked, now=_AT)) == 3
+
+
+def test_a_visit_that_landed_on_every_flow_it_holds_has_nothing_left_to_land() -> None:
+    landed = replace(_submission("ch_1", 1, _MAIN), landed=frozenset({_MAIN.flow_id}))
+
+    assert _line((landed, _at_node())).unlanded_places_of(landed, now=_AT) == ()
+
+
+def test_the_flow_line_still_shows_a_landed_holder_ahead_of_the_one_it_counts_it_before() -> None:
+    holder = replace(_submission("ch_1", 1, _MAIN), landed=frozenset({_MAIN.flow_id}))
+    behind = _submission("ch_2", 2, _MAIN)
+    line = _line((holder, _at_node()), (behind, _at_node()))
+
+    [held] = line.places_of(holder, now=_AT)
+    [waiting] = line.places_of(behind, now=_AT)
+    assert held.flow.flow_id == _MAIN.flow_id
+    assert waiting.position > 1
+    assert [place.submission.chunk_id for place in line.places(now=_AT)] == ["ch_1", "ch_2"]
+
+
 def test_a_place_is_in_line_exactly_when_its_state_holds_a_queue_position() -> None:
     first, second = _submission("ch_1", 1, _MAIN), _submission("ch_2", 2, _MAIN)
     polled, parked = _submission("ch_3", 3, _MAIN), _submission("ch_4", 4, _OTHER)

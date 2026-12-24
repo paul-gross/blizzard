@@ -43,16 +43,16 @@
     emptyTestid="delivery-empty"
   >
     <div loading class="loading-content" data-testid="delivery-glance-loading">
-      <fleet-kit-count-strip-skeleton [cells]="2" [captions]="['no repo landing', 'repo landed']" />
+      <fleet-kit-count-strip-skeleton [cells]="2" [captions]="['still to land', 'finished']" />
       <ul class="cards">
         @for (rows of loadingDelivering; track $index) {
           <li><app-glance-card-skeleton data-testid="delivery-loading-card" [rows]="rows" /></li>
         }
         @if (loadingDelivering.length > 0) {
-          <li class="divider" role="separator" aria-label="No repository landing above, repository landed below">
-            <span>▲ No repository landing</span>
+          <li class="divider" role="separator" aria-label="Still to land above, finished below">
+            <span>▲ Still to land</span>
             <span class="divider-rule"></span>
-            <span>Repository landed ▼</span>
+            <span>Finished ▼</span>
           </li>
         }
         @for (rows of loadingDelivered; track $index) {
@@ -67,15 +67,15 @@
           <ng-container *ngTemplateOutlet="card; context: { $implicit: row }" />
         } @empty {
           @if (filter() === 'delivering') {
-            <li class="empty">No chunks without a repository landing.</li>
+            <li class="empty">No chunks with a repository still to land.</li>
           }
         }
       }
       @if (filter() === null) {
-        <li class="divider" role="separator" aria-label="No repository landing above, repository landed below">
-          <span>▲ No repository landing</span>
+        <li class="divider" role="separator" aria-label="Still to land above, finished below">
+          <span>▲ Still to land</span>
           <span class="divider-rule"></span>
-          <span>Repository landed ▼</span>
+          <span>Finished ▼</span>
         </li>
       }
       @if (filter() !== 'delivering') {
@@ -83,7 +83,7 @@
           <ng-container *ngTemplateOutlet="card; context: { $implicit: row }" />
         } @empty {
           @if (filter() === 'delivered') {
-            <li class="empty">No chunks with a landed repository.</li>
+            <li class="empty">No finished chunks.</li>
           }
         }
       }

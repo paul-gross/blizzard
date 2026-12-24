@@ -33,6 +33,7 @@ from winter_fleet.foundation.escalation_causes import EscalationCause
 from winter_fleet.hub.api.board_window import BOARD_DONE_WINDOW
 from winter_fleet.hub.domain.actions.effects import ActionEscalation, Pass
 from winter_fleet.hub.domain.chunk.model import CloseEnqueueDecision, WorkRef
+from winter_fleet.hub.domain.chunk.no_code import no_code_marker
 from winter_fleet.hub.domain.delivery.flows import FlowOverview, Submission, SubmissionRecord
 from winter_fleet.hub.domain.kernel.transactions import ReadTransaction
 from winter_fleet.hub.store import schema as s
@@ -177,9 +178,9 @@ def test_a_submission_closed_between_the_chunk_reads_holds_no_place(
     found_open = FlowStore.open_submissions_of
 
     def then_closed(
-        self: FlowStore, chunk_ids: Sequence[str], *, transaction: ReadTransaction | None = None
+        self: FlowStore, chunk_ids: Sequence[str], *, transaction: ReadTransaction | None = None, finished: bool = False
     ) -> list[Submission]:
-        found = found_open(self, chunk_ids, transaction=transaction)
+        found = found_open(self, chunk_ids, transaction=transaction, finished=finished)
         with flow_unit(hub_store_connections(line.world.hub.engine), closing) as unit:
             store.close(closing.submission_id, outcome="superseded", at=line.world.hub.clock.now(), transaction=unit)
         return found
@@ -525,3 +526,81 @@ def test_a_stored_cause_and_outcome_outside_the_vocabularies_are_served_raw(line
 
     assert bounce["cause"] == "checks"
     assert "checks" in {f["outcome"] for f in record if f["kind"] == "turn-ended"}
+
+
+def _insert_artifact(
+    line: Line, chunk_id: str, *, artifact_id: str, name: str, kind: str, data: str, **cols: Any
+) -> None:
+    with line.world.hub.engine.begin() as conn:
+        seq = conn.execute(hub_scoped(sa.select(sa.func.max(s.artifacts.c.seq)))).scalar_one() or 0
+        conn.execute(
+            sa.insert(s.artifacts).values(
+                stamp(
+                    s.artifacts,
+                    artifact_id=artifact_id,
+                    chunk_id=chunk_id,
+                    node_id="nd_build",
+                    node_name="build",
+                    epoch=1,
+                    name=name,
+                    kind=kind,
+                    data=data,
+                    repo=cols.get("repo"),
+                    forge=cols.get("forge"),
+                    produced_at=line.world.hub.clock.now(),
+                    seq=seq + 1,
+                )
+            )
+        )
+
+
+def test_a_chunks_places_leave_out_flows_it_landed_on_or_resolved_as_needing_no_code_while_the_flow_shows_it(
+    line: Line,
+) -> None:
+    landed, no_code = _seed_flow(line, "landed"), _seed_flow(line, "nocode")
+    held = line.submission(line.first)
+    with line.world.hub.engine.begin() as conn:
+        for flow_id in (landed, no_code):
+            conn.execute(
+                sa.insert(s.flow_submission_flows).values(
+                    stamp(s.flow_submission_flows, submission_id=held.submission_id, flow_id=flow_id)
+                )
+            )
+        conn.execute(
+            sa.insert(s.flow_facts).values(
+                stamp(
+                    s.flow_facts,
+                    flow_id=landed,
+                    submission_id=held.submission_id,
+                    chunk_id=line.first,
+                    kind="landed",
+                    revision="sha-landed",
+                    at=line.world.hub.clock.now(),
+                )
+            )
+        )
+    _insert_artifact(
+        line,
+        line.first,
+        artifact_id="art_nocode_commit",
+        name="nocode",
+        kind="git_commit",
+        data="feat/x:abc123",
+        repo="acme/nocode",
+        forge="https://forge.example/acme/nocode.git",
+    )
+    payload = {
+        "repo": "acme/nocode",
+        "record": "rp_nocode",
+        "base_branch": "main",
+        "branch": "feat/x",
+        "commit": "abc123",
+    }
+    marker_name, marker_data = no_code_marker(payload)
+    _insert_artifact(
+        line, line.first, artifact_id="art_nocode_marker", name=marker_name, kind="asset", data=marker_data
+    )
+
+    assert [flow_id for flow_id, _, _ in line.chunk_places(line.first)] == [line.flow_id]
+    landed_line = line.client.get(f"/api/flows/{landed}").json()["line"]
+    assert [p["chunk_id"] for p in landed_line] == [line.first]
