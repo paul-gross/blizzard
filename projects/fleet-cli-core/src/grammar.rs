@@ -410,8 +410,27 @@ pub(crate) struct Command {
 }
 
 impl Command {
+    /// Whether `text` names a default or a variable, which the table prints instead.
+    fn names_derived(&self, text: &str) -> bool {
+        let lower = text.to_lowercase();
+        ["(default", "default:", "defaults to", "default is"]
+            .iter()
+            .any(|phrase| lower.contains(phrase))
+            || text
+                .split(|c: char| !(c.is_alphanumeric() || c == '_' || c == '$'))
+                .any(|word| {
+                    word.starts_with('$')
+                        || self.params.iter().any(|q| q.env.as_deref() == Some(word))
+                })
+    }
+
     /// Every visible option has a description, and none repeats what the table prints.
     fn validate(&self, path: &str) -> Result<(), String> {
+        if self.names_derived(&self.help) {
+            return Err(format!(
+                "command '{path}''s description names a default or a variable, which the table prints"
+            ));
+        }
         for p in self.params.iter().filter(|p| !p.hidden) {
             let label = format!("command '{path}' parameter '{}'", p.key);
             if p.help.is_empty() {
@@ -428,18 +447,7 @@ impl Command {
             {
                 return Err(format!("{label} must read '{fixed}'"));
             }
-            let lower = p.help.to_lowercase();
-            let names_default = ["(default", "default:", "defaults to", "default is"]
-                .iter()
-                .any(|phrase| lower.contains(phrase));
-            let names_variable = p
-                .help
-                .split(|c: char| !(c.is_alphanumeric() || c == '_' || c == '$'))
-                .any(|word| {
-                    word.starts_with('$')
-                        || self.params.iter().any(|q| q.env.as_deref() == Some(word))
-                });
-            if names_default || names_variable {
+            if self.names_derived(&p.help) {
                 return Err(format!(
                     "{label}'s description names a default or a variable, which the table prints"
                 ));
@@ -560,7 +568,7 @@ impl Param {
         if self.kind == "file"
             || matches!(
                 self.key.as_str(),
-                "dir" | "directory" | "path" | "body-file"
+                "dir" | "directory" | "path" | "body-file" | "hub-url"
             )
         {
             return Ok(());
@@ -913,6 +921,18 @@ fn dispatch(
         };
         if name.contains(' ') {
             return Err(unknown(i));
+        }
+        if name.starts_with('-') && name != "-" {
+            i.usage = format!("Usage: {} [OPTIONS] <COMMAND>", i.prefix);
+            let mut known = vec!["--help", "-h"];
+            if root.is_empty() {
+                known.extend(["--version", "-V"]);
+            }
+            return Err(Failure::usage(format!(
+                "unknown option {}{}",
+                quote(&name),
+                suggest(&name, known)
+            )));
         }
         let path = format!("{root}{name}");
         let canonical = format!("{root}get");

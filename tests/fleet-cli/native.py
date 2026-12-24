@@ -6,9 +6,14 @@ failure differs from the Python client's only in the lower-case ``error:`` that 
 """
 
 import re
+from typing import overload
 
 
-def comparable[Text: (str, bytes)](stderr: Text, code: int, native: bool) -> Text:
+@overload
+def comparable(stderr: str, code: int, native: bool) -> str: ...
+@overload
+def comparable(stderr: bytes, code: int, native: bool) -> bytes: ...
+def comparable(stderr: str | bytes, code: int, native: bool) -> str | bytes:
     """``stderr`` as a comparison reads it: nothing for a usage refusal, else the Python client's ``Error:`` prefix."""
     text = stderr.decode() if isinstance(stderr, bytes) else stderr
     if code == 2:
@@ -17,4 +22,4 @@ def comparable[Text: (str, bytes)](stderr: Text, code: int, native: bool) -> Tex
     elif native:
         assert not re.search(r"(?m)^Error: ", text), text
         text = re.sub(r"(?m)^error: ", "Error: ", text)
-    return text.encode() if isinstance(stderr, bytes) else text  # type: ignore[return-value]
+    return text.encode() if isinstance(stderr, bytes) else text

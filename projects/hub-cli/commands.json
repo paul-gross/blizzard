@@ -4989,7 +4989,7 @@
     "project check add": {
       "summary": "Add a check",
       "area": "projects",
-      "help": "Add a local check (default: always). Adding an inherited slug overrides it.",
+      "help": "Add a local check. Adding an inherited slug overrides it.",
       "params": [
         {
           "key": "owner",
@@ -5021,7 +5021,8 @@
             "always",
             "changed"
           ],
-          "help": "Workspace checks only allow always"
+          "help": "Workspace checks only allow always",
+          "default": "always"
         },
         {
           "key": "if-match",
@@ -5816,7 +5817,7 @@
     "repo check add": {
       "summary": "Add a check",
       "area": "projects",
-      "help": "Add a local check (default: always). Adding an inherited slug overrides it.",
+      "help": "Add a local check. Adding an inherited slug overrides it.",
       "params": [
         {
           "key": "owner",
@@ -5840,7 +5841,8 @@
             "always",
             "changed"
           ],
-          "help": "Workspace checks only allow always"
+          "help": "Workspace checks only allow always",
+          "default": "always"
         },
         {
           "key": "if-match",
@@ -6416,7 +6418,7 @@
     "routine create": {
       "summary": "Create a routine",
       "area": "automation",
-      "help": "Mint a routine whose slug is NAME, running GRAPH_NAME with DEFAULT_SCOPE_SLUG's scope.\n\nNAME is the routine's slug \u2014 its immutable lineage and handle; --name sets a display name that\ndefaults to the slug. DEFAULT_SCOPE_SLUG mints a fresh scope if unseen. GRAPH_NAME must resolve to\nan enabled graph.",
+      "help": "Mint a routine whose slug is NAME, running GRAPH_NAME with DEFAULT_SCOPE_SLUG's scope.\n\nNAME is the routine's slug \u2014 its immutable lineage and handle; --name sets a display name, and\nwithout it the slug is shown. DEFAULT_SCOPE_SLUG mints a fresh scope if unseen. GRAPH_NAME must resolve to\nan enabled graph.",
       "params": [
         {
           "key": "name",

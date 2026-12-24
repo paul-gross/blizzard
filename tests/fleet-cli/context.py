@@ -300,7 +300,8 @@ def check_package(role: str, isolate: list[str]) -> dict[str, str]:
                     == run([*start, "context", path], env, work).stdout
                 )
             err = refused(run([*start, "context", "nope"], env, work))
-            assert err.endswith(f"Run `{prefix}` to list available topics.\n"), err
+            assert err.startswith("error: unknown guide 'nope'\ntip: "), err
+            assert err.endswith(f"\nFor help, run '{prefix} --help'.\n"), err
         assert snapshot(home) == before, "context reads changed session, configuration or cache locations"
     print(f"{role}: packaged alone; {len(topics)} topics followed directly and through the launcher")
     return served
