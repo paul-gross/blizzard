@@ -2903,7 +2903,7 @@ export const createRoutineApiRoutinesPost = <ThrowOnError extends boolean = fals
  * Routine Proposal Counts
  *
  * Garden-proposal counts per origin, routine, and class over
- * `[since, until)`, split into open/passed/accepted-with-item/accepted-without-item —
+ * `[since, until)` (`until` defaulting to now), split into open/passed/accepted-with-item/accepted-without-item —
  * `created` is their sum. `routine` narrows to one routine's rows of
  * both origins when given, looked up in the project `?project=` names, else in the call's project (the tenant's
  * only one, else `422 project_required`); 404 on an unknown one. `?project=` alone narrows to that project's
@@ -2915,7 +2915,7 @@ export const routineProposalCountsApiRoutinesProposalCountsGet = <ThrowOnError e
 /**
  * Routine Trend
  *
- * `routine`'s finding inflow-against-outflow over `[since, until)`: per
+ * `routine`'s finding inflow-against-outflow over `[since, until)`, `until` defaulting to now: per
  * `period_days`-wide period, findings created and per-kind exit counts, the outflow/
  * withdrawn roll-ups, and the age cut against `introduced_boundary`. `routine` is read in the project
  * `?project=` names, else in the call's project (the tenant's only one, else `422 project_required`). 404 on an
@@ -3036,8 +3036,9 @@ export const linkRoutineScopeApiRoutinesRoutineIdScopesScopeSlugPut = <ThrowOnEr
  *
  * ``routine_id``'s per-scope last-swept table — the routine's declared
  * set, retired scopes filtered out unless already swept while linked — and its
- * measurement series over ``[since, until)``; the last-swept table is not windowed. 404 on an unknown id; 422 on a
- * malformed instant or a non-positive span. Positive spans are uncapped for historical comparison.
+ * measurement series over ``[since, until)``, ``until`` defaulting to now; the last-swept table is not windowed.
+ * 404 on an unknown id; 422 on a malformed instant or a non-positive span. Positive spans are uncapped for
+ * historical comparison.
  */
 export const routineSweepsApiRoutinesRoutineIdSweepsGet = <ThrowOnError extends boolean = false>(options: Options<RoutineSweepsApiRoutinesRoutineIdSweepsGetData, ThrowOnError>): RequestResult<RoutineSweepsApiRoutinesRoutineIdSweepsGetResponses, RoutineSweepsApiRoutinesRoutineIdSweepsGetErrors, ThrowOnError> => (options.client ?? client).get<RoutineSweepsApiRoutinesRoutineIdSweepsGetResponses, RoutineSweepsApiRoutinesRoutineIdSweepsGetErrors, ThrowOnError>({ url: '/api/routines/{routine_id}/sweeps', ...options });
 

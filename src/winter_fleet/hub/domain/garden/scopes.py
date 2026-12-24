@@ -251,13 +251,20 @@ class ScopeRegistry:
         self._clock = clock
 
     def ensure(self, project: Project, slug: ScopeSlug, ctx: ChangeContext, *, description: str = "") -> Scope:
-        """Mint ``slug`` in ``project`` if unseen there, else return the existing scope unchanged — the one
-        mint path ``scope create`` takes."""
+        """Mint ``slug`` in ``project`` if unseen there, else return the existing scope unchanged."""
+        return self.mint(project, slug, ctx, description=description)[0]
+
+    def mint(
+        self, project: Project, slug: ScopeSlug, ctx: ChangeContext, *, description: str = ""
+    ) -> tuple[Scope, bool]:
+        """:meth:`ensure`, beside whether this call wrote the scope — false when the project held it already or a
+        racing mint won — the one mint path ``scope create`` takes."""
         existing, mint = self.resolve(project.project_id, slug, ctx, description=description)
         if mint is None:
-            return existing
+            return existing, False
         record, change = mint
-        return self._scopes.ensure(record, change=change)
+        stored = self._scopes.ensure(record, change=change)
+        return stored, stored.scope_id == record.scope_id
 
     def resolve(
         self, project_id: str, slug: ScopeSlug, ctx: ChangeContext, *, description: str = ""

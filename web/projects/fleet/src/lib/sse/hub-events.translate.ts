@@ -15,6 +15,7 @@ const kinds = openLookup<WireHubEventType, HubEventKind | null>({
   'runner-changed': HubEventKind.RUNNER_CHANGED,
   'host-changed': HubEventKind.HOST_CHANGED,
   'flow-changed': HubEventKind.FLOW_CHANGED,
+  'garden-changed': HubEventKind.GARDEN_CHANGED,
   'event-logged': HubEventKind.EVENT_LOGGED,
 }, () => null);
 const chunkCauses = openLookup<ChunkChangeCause, HubChunkCause>({
@@ -80,7 +81,7 @@ export function translateHubEventType(type: string): HubEventType {
   return kinds(type) ?? openUnknown(type);
 }
 const fields = ['key', 'chunk_id', 'runner_id', 'runner_name', 'host_id', 'host_name', 'question_id', 'decision_id',
-  'flow_id', 'submission_id', 'project_id', 'graph_id', 'status', 'prev_status', 'node', 'prev_node', 'transition_from', 'transition_to',
+  'flow_id', 'submission_id', 'subject_id', 'project_id', 'graph_id', 'status', 'prev_status', 'node', 'prev_node', 'transition_from', 'transition_to',
   'by', 'reason', 'severity', 'outcome'] as const;
 
 /** A frame value as an optional nullable string: anything else reads as absent. */

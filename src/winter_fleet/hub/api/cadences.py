@@ -25,6 +25,7 @@ from winter_fleet.hub.api import problems, problems_garden
 from winter_fleet.hub.api.auth import reject_runner_principal
 from winter_fleet.hub.api.auth_session import require, tenant_bound
 from winter_fleet.hub.api.door import RequestDoor, change_context
+from winter_fleet.hub.api.garden_frames import publish_written
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
 from winter_fleet.hub.api.project_label_fields import ProjectLabelFields
 from winter_fleet.hub.api.project_labels import ProjectLabels
@@ -58,6 +59,7 @@ from winter_fleet.hub.domain.kernel.unset import UNSET
 from winter_fleet.hub.domain.projects.model import IReadProjectRepository, Project
 from winter_fleet.hub.domain.urgency.model import Urgency, UrgencyId
 from winter_fleet.hub.domain.urgency.services import UrgencyReading
+from winter_fleet.hub.events.broker import EventBroker
 from winter_fleet.wire.cadence import (
     CadenceAttentionView,
     CadenceCreateRequest,
@@ -86,6 +88,7 @@ Authoring = FromDishka[CadenceAuthoring]
 Lifecycle = FromDishka[CadenceLifecycle]
 Urgencies = FromDishka[UrgencyReading]
 ProjectReads = FromDishka[IReadProjectRepository]
+Events = FromDishka[EventBroker]
 
 
 def schedule_shape(schedule: CadenceScheduleDocument | None) -> ScheduleShape | None:
@@ -257,6 +260,7 @@ def _create(
     reading: CadenceReading,
     urgencies: UrgencyReading,
     project: Project,
+    events: EventBroker,
 ) -> CadenceView:
     try:
         cadence = authoring.create(
@@ -271,6 +275,9 @@ def _create(
         raise ProblemHTTPException(partial(problems_garden.cadence_slug_taken_problem, str(exc))) from exc
     except CadenceAdmissionRefused as exc:
         raise admission_refused(exc) from exc
+    events.publish_garden_changed(
+        cadence.cadence_id, kind="cadence-created", project_id=cadence.project_id, by=identity.username
+    )
     read = reading.view(cadence)
     return _cadence_view(read, ProjectLabels.of_project(project).fields(cadence.project_id), urgencies.by_id())
 
@@ -285,13 +292,14 @@ def create_project_cadence(
     reading: Reading,
     urgencies: Urgencies,
     project: PathProject,
+    events: Events,
 ) -> CadenceView:
     """Create a cadence in the project. 422 naming the field on a shape that cannot mean anything — no schedule and
     no spacing, a malformed cron, zone, spacing, anchor, or chore — or on a slug the project already holds; 403 when
     it would keep a promoting chore and the caller may not promote chunks; 404 on an unknown project. A chore whose
     routine or scopes do not resolve is accepted, and shown in the cadence's `attention`; a chore's `urgency`, by id
     or slug, is refused 422 `urgency_unknown` or `urgency_retired` when it names no urgency or a retired one."""
-    return _create(request, identity, door, authoring, reading, urgencies, project)
+    return _create(request, identity, door, authoring, reading, urgencies, project, events)
 
 
 @router.get("/cadences", response_model=list[CadenceView], dependencies=[Depends(require(Permission.FLEET_VIEW))])
@@ -380,6 +388,7 @@ def edit_cadence(
     reading: Reading,
     projects: ProjectReads,
     urgencies: Urgencies,
+    events: Events,
     if_match: Annotated[int | None, Header()] = None,
 ) -> CadenceView:
     """Apply only the fields present; chores match the stored ones by key, keeping their ids, and `null` clears
@@ -401,6 +410,7 @@ def edit_cadence(
         raise _revision_conflict(exc) from exc
     except CadenceAdmissionRefused as exc:
         raise admission_refused(exc) from exc
+    publish_written(events, cadence_id, cadence, edited, kind="cadence-edited", by=identity.username)
     return _labelled(edited, reading, projects, urgencies)
 
 
@@ -416,6 +426,7 @@ def retire_cadence(
     reading: Reading,
     projects: ProjectReads,
     urgencies: Urgencies,
+    events: Events,
     if_match: Annotated[int | None, Header()] = None,
 ) -> CadenceView:
     """Retire a cadence — a reversible brake: a retired cadence mints nothing. Retiring a retired cadence writes
@@ -425,6 +436,7 @@ def retire_cadence(
         retired = lifecycle.retire(cadence, change_context(identity, door), by=identity.username, if_match=if_match)
     except ConfigRevisionConflict as exc:
         raise _revision_conflict(exc) from exc
+    publish_written(events, cadence_id, cadence, retired, kind="cadence-retired", by=identity.username)
     return _labelled(retired, reading, projects, urgencies)
 
 
@@ -440,6 +452,7 @@ def enable_cadence(
     reading: Reading,
     projects: ProjectReads,
     urgencies: Urgencies,
+    events: Events,
     if_match: Annotated[int | None, Header()] = None,
 ) -> CadenceView:
     """Re-enable a retired cadence; enabling an enabled one writes nothing. 404 on an unknown id; 403 when it keeps
@@ -457,4 +470,5 @@ def enable_cadence(
         raise _revision_conflict(exc) from exc
     except CadenceAdmissionRefused as exc:
         raise admission_refused(exc) from exc
+    publish_written(events, cadence_id, cadence, enabled, kind="cadence-enabled", by=identity.username)
     return _labelled(enabled, reading, projects, urgencies)

@@ -25,6 +25,7 @@ from winter_fleet.hub.api.auth import reject_runner_principal
 from winter_fleet.hub.api.auth_session import RequestTenant, require, tenant_bound
 from winter_fleet.hub.api.cadences import admission_refused, cadence_shape, chore_scopes, chore_shapes, schedule_shape
 from winter_fleet.hub.api.forges import delays_in, delays_out
+from winter_fleet.hub.api.garden_frames import publish_applied
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
 from winter_fleet.hub.api.project_params import PROJECT_REQUIRED, QueryProject
 from winter_fleet.hub.api.urgency_refs import urgency_slug
@@ -703,6 +704,7 @@ def _apply(
     if not dry_run and any(o.kind is RecordKind.URGENCY_ORDER and o.op is not None for o in applied.outcomes):
         # The apply has committed; a reordered set moves the queue's claim order as the reorder routes do.
         applying.events.publish_queue_changed()
+    publish_applied(applying.events, applied.committed, by=identity.username)
     return ConfigApplyResponse(
         dry_run=dry_run, apply_id=applied.apply_id, outcomes=[_outcome(o) for o in applied.outcomes]
     )

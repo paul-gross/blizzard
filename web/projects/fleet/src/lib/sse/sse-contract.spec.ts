@@ -17,6 +17,7 @@ import questionAnsweredGolden from '../../../../../../contracts/sse/question-ans
 import questionAskedGolden from '../../../../../../contracts/sse/question-asked.json';
 import hostChangedGolden from '../../../../../../contracts/sse/host-changed.json';
 import flowChangedGolden from '../../../../../../contracts/sse/flow-changed.json';
+import gardenChangedGolden from '../../../../../../contracts/sse/garden-changed.json';
 import runnerChangedGolden from '../../../../../../contracts/sse/runner-changed.json';
 import runnerAskChangedGolden from '../../../../../../contracts/sse/runner/ask-changed.json';
 import runnerEnvironmentChangedGolden from '../../../../../../contracts/sse/runner/environment-changed.json';
@@ -92,6 +93,7 @@ const HUB_GOLDENS: Readonly<Record<string, GoldenCases>> = {
   'runner-changed': runnerChangedGolden as GoldenCases,
   'host-changed': hostChangedGolden as GoldenCases,
   'flow-changed': flowChangedGolden as GoldenCases,
+  'garden-changed': gardenChangedGolden as GoldenCases,
   'event-logged': eventLoggedGolden as GoldenCases,
 };
 const HUB_CASES = casesOf(hubManifest, HUB_GOLDENS);

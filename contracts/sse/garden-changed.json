@@ -1,0 +1,13 @@
+{
+  "cadence-edited": {
+    "kind": "cadence-edited",
+    "subject_id": "cad_01J9Z3QK7M4X8V2N5R6T1W0YAB",
+    "project_id": "prj_01J9Z3QK7M4X8V2N5R6T1W0YAC",
+    "by": "alice"
+  },
+  "proposal-filed": {
+    "kind": "proposal-filed",
+    "subject_id": "gp_01J9Z3QK7M4X8V2N5R6T1W0YAD",
+    "project_id": "prj_01J9Z3QK7M4X8V2N5R6T1W0YAC"
+  }
+}

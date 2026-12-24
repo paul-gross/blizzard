@@ -37,9 +37,8 @@ export interface FindingSupersedeVars extends FindingExitVars {
  * ({@link hubFindingsBucketPrefixKey}) and the docket detail's evidence table
  * ({@link hubFindingsKey}, which caches the same findings under its own by-id key,
  * `finding.query.ts`'s own `injectHubFindingsQuery`) — invalidated together on every
- * exit/reopen so neither is left showing a finding's stale state. Findings carry no
- * SSE event of their own (`hubGardenProposalsKey`'s own standing), so this is direct
- * invalidation only, `garden-proposal.mutations.ts`'s own shape. A mutation doesn't
+ * exit/reopen so neither is left showing a finding's stale state. A triage write carries no
+ * SSE event, so this is direct invalidation only. A mutation doesn't
  * know which routine/scope is currently selected, so it invalidates the bucket's bare
  * key prefix rather than one selection's own key (`hubFindingsBucketPrefixKey`'s own
  * doc comment); it likewise invalidates `hubFindingsKey`'s bare prefix rather than one

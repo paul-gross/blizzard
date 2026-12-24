@@ -506,14 +506,14 @@
     },
     {
       "id": "web-config-change-no-sse-event",
-      "statement": "No SSE event names a hub config change, so the admin config reads refresh only on a config mutation's invalidation of the shared config root or on their own refetch.",
+      "statement": "No SSE event names a change to the work sources, repositories, secrets, or change log under the shared config root, so those admin config reads refresh only on a config mutation's invalidation of that root or on their own refetch.",
       "owner": "web/projects/hub/src/app/core/query-keys.ts#hubConfigKey",
       "owner_kind": "module",
       "owner_assert": {
-        "quote": "No SSE event names a config change"
+        "quote": "No SSE event names a change to these"
       },
       "markers": [
-        "no sse event names a config change"
+        "no sse event names a change to these"
       ],
       "sites": [
         {

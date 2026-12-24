@@ -20,6 +20,7 @@ class HubEventType(StrEnum):
     RUNNER_CHANGED = "runner-changed"
     HOST_CHANGED = "host-changed"
     FLOW_CHANGED = "flow-changed"
+    GARDEN_CHANGED = "garden-changed"
     EVENT_LOGGED = "event-logged"
 
 
@@ -84,6 +85,28 @@ HostChangeKind = Literal[
     "token-enrolled",
     "token-revoked",
     "retired",
+]
+
+#: What a ``garden-changed`` frame reports: which gardening record a write changed, and how. A garden run is a chunk,
+#: so its start and end, and the findings and proposals it delivers, ride ``chunk-changed``; ``proposal-filed`` is an
+#: operator's filing.
+GardenChangeKind = Literal[
+    "cadence-created",
+    "cadence-edited",
+    "cadence-retired",
+    "cadence-enabled",
+    "scope-created",
+    "scope-edited",
+    "scope-retired",
+    "scope-enabled",
+    "routine-created",
+    "routine-edited",
+    "routine-retired",
+    "routine-enabled",
+    "proposal-filed",
+    "proposal-edited",
+    "proposal-passed",
+    "proposal-accepted",
 ]
 
 

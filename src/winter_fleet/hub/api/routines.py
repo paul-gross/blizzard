@@ -21,6 +21,7 @@ from dishka.integrations.fastapi import FromDishka, inject_sync
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Response, status
 
 from winter_fleet.auth_core import Permission
+from winter_fleet.foundation.clock import IClock
 from winter_fleet.foundation.garden_proposals import GardenProposalOrigin
 from winter_fleet.foundation.instants import as_utc, iso_utc
 from winter_fleet.hub.api import chunk_events, problems, problems_garden
@@ -29,6 +30,7 @@ from winter_fleet.hub.api.auth_session import require, tenant_bound
 from winter_fleet.hub.api.chunk_frames import ChunkFrameLoader
 from winter_fleet.hub.api.chunk_views import ingest_conflict_refusal
 from winter_fleet.hub.api.door import RequestDoor, change_context
+from winter_fleet.hub.api.garden_frames import publish_written
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
 from winter_fleet.hub.api.project_label_fields import ProjectLabelFields
 from winter_fleet.hub.api.project_labels import ProjectLabels
@@ -101,6 +103,7 @@ Scopes = FromDishka[IReadScopeRepository]
 RoutineScopes = FromDishka[IReadRoutineScopeRepository]
 Proposals = FromDishka[IReadGardenProposalRepository]
 ProjectReads = FromDishka[IReadProjectRepository]
+Events = FromDishka[EventBroker]
 Urgencies = FromDishka[UrgencyReading]
 Cadences = FromDishka[CadenceReading]
 Authoring = FromDishka[RoutineAuthoring]
@@ -222,6 +225,7 @@ def _create(
     urgencies: UrgencyReading,
     cadences: CadenceReading,
     project: Project,
+    events: EventBroker,
 ) -> RoutineView:
     try:
         slug = ScopeSlug.parse(request.default_scope_slug)
@@ -251,6 +255,9 @@ def _create(
         raise _definition_refusal(exc) from exc
     except ConfigFieldError as exc:
         raise _unprocessable(exc) from exc
+    events.publish_garden_changed(
+        routine.routine_id, kind="routine-created", project_id=routine.project_id, by=identity.username
+    )
     return _routine_view(
         routine,
         ProjectLabels.of_project(project).fields(routine.project_id),
@@ -270,11 +277,12 @@ def create_routine(
     urgencies: Urgencies,
     cadences: Cadences,
     project: CallProject,
+    events: Events,
 ) -> RoutineView:
     """Mint a routine in the call's project, its default scope resolved or minted there; 422 on a duplicate slug
     in the project, a malformed default scope slug, or a graph name with no enabled mint. Deprecated: `POST
     /api/projects/{project}/routines`."""
-    return _create(request, identity, door, authoring, urgencies, cadences, project)
+    return _create(request, identity, door, authoring, urgencies, cadences, project, events)
 
 
 @project_router.post("/routines", response_model=RoutineView, status_code=status.HTTP_201_CREATED)
@@ -287,11 +295,12 @@ def create_project_routine(
     urgencies: Urgencies,
     cadences: Cadences,
     project: PathProject,
+    events: Events,
 ) -> RoutineView:
     """Mint a routine in the project, its default scope resolved or minted there; 422 on a duplicate slug in the
     project, a malformed default scope slug, or a graph name with no enabled mint, and 422 `urgency_unknown` or
     `urgency_retired` on a `default_urgency` naming no urgency or a retired one; 404 on an unknown project."""
-    return _create(request, identity, door, authoring, urgencies, cadences, project)
+    return _create(request, identity, door, authoring, urgencies, cadences, project, events)
 
 
 @router.get("/routines", response_model=list[RoutineView], dependencies=[Depends(require(Permission.FLEET_VIEW))])
@@ -371,11 +380,12 @@ def routine_trend(
     project: QueryProject,
     routine: Annotated[str, Query()],
     since: Annotated[str, Query()],
-    until: Annotated[str, Query()],
     introduced_boundary: Annotated[str, Query()],
+    clock: FromDishka[IClock],
+    until: Annotated[str | None, Query()] = None,
     period_days: Annotated[int, Query()] = 7,
 ) -> TrendView:
-    """`routine`'s finding inflow-against-outflow over `[since, until)`: per
+    """`routine`'s finding inflow-against-outflow over `[since, until)`, `until` defaulting to now: per
     `period_days`-wide period, findings created and per-kind exit counts, the outflow/
     withdrawn roll-ups, and the age cut against `introduced_boundary`. `routine` is read in the project
     `?project=` names, else in the call's project (the tenant's only one, else `422 project_required`). 404 on an
@@ -388,7 +398,7 @@ def routine_trend(
             partial(problems_garden.routine_not_found_problem, f"unknown routine {routine!r}", 404)
         )
     parsed_since = _parse_instant(since, field="since")
-    parsed_until = _parse_instant(until, field="until")
+    parsed_until = clock.now() if until is None else _parse_instant(until, field="until")
     parsed_boundary = _parse_instant(introduced_boundary, field="introduced_boundary")
     try:
         window = TrendWindow.of(
@@ -427,19 +437,20 @@ def routine_proposal_counts(
     projects: ProjectReads,
     project: QueryProject,
     since: Annotated[str, Query()],
-    until: Annotated[str, Query()],
+    clock: FromDishka[IClock],
+    until: Annotated[str | None, Query()] = None,
     routine: Annotated[str | None, Query()] = None,
     origin: Annotated[GardenProposalOrigin | None, Query()] = None,
 ) -> GardenProposalCountsView:
     """Garden-proposal counts per origin, routine, and class over
-    `[since, until)`, split into open/passed/accepted-with-item/accepted-without-item —
+    `[since, until)` (`until` defaulting to now), split into open/passed/accepted-with-item/accepted-without-item —
     `created` is their sum. `routine` narrows to one routine's rows of
     both origins when given, looked up in the project `?project=` names, else in the call's project (the tenant's
     only one, else `422 project_required`); 404 on an unknown one. `?project=` alone narrows to that project's
     rows; with neither, every project's rows are counted, one row per project. `origin` narrows to one origin.
     422 on a malformed instant or `until <= since`."""
     parsed_since = _parse_instant(since, field="since")
-    parsed_until = _parse_instant(until, field="until")
+    parsed_until = clock.now() if until is None else _parse_instant(until, field="until")
     try:
         require_until_after_since(parsed_since, parsed_until)
     except InvalidWindowError as exc:
@@ -546,6 +557,7 @@ def link_routine_scope(
     routines: Routines,
     scopes: Scopes,
     membership: Membership,
+    events: Events,
     if_match: Annotated[int | None, Header()] = None,
 ) -> Response:
     """Link `scope_slug` into `routine_id`'s own set — a routine edit of its `scopes`;
@@ -554,11 +566,13 @@ def link_routine_scope(
     routine = _routine_or_404(routine_id, routines)
     scope = _resolve_scope_for_membership(routine, scope_slug, scopes)
     try:
-        membership.link(routine, scope, change_context(identity, door), if_match=if_match)
+        moved = membership.link(routine, scope, change_context(identity, door), if_match=if_match)
     except RoutineScopeOtherProject as exc:
         raise _definition_refusal(exc) from exc
     except ConfigRevisionConflict as exc:
         raise _revision_conflict(exc) from exc
+    # A routine's scope set is what its cadences' `all` chores fan out over, so the link moves their errands too.
+    publish_written(events, routine_id, routine, moved, kind="routine-edited", by=identity.username)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -574,6 +588,7 @@ def unlink_routine_scope(
     routines: Routines,
     scopes: Scopes,
     membership: Membership,
+    events: Events,
     if_match: Annotated[int | None, Header()] = None,
 ) -> Response:
     """Unlink `scope_slug` from `routine_id`'s own set — a routine edit of its `scopes`;
@@ -583,11 +598,13 @@ def unlink_routine_scope(
     routine = _routine_or_404(routine_id, routines)
     scope = _resolve_scope_for_membership(routine, scope_slug, scopes)
     try:
-        membership.unlink(routine, scope, change_context(identity, door), if_match=if_match)
+        moved = membership.unlink(routine, scope, change_context(identity, door), if_match=if_match)
     except (RoutineDefaultScopeUnlinkError, RoutineScopeOtherProject) as exc:
         raise _definition_refusal(exc) from exc
     except ConfigRevisionConflict as exc:
         raise _revision_conflict(exc) from exc
+    # A routine's scope set is what its cadences' `all` chores fan out over, so the link moves their errands too.
+    publish_written(events, routine_id, routine, moved, kind="routine-edited", by=identity.username)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -618,6 +635,7 @@ def edit_routine(
     projects: ProjectReads,
     urgencies: Urgencies,
     cadences: Cadences,
+    events: Events,
     if_match: Annotated[int | None, Header()] = None,
 ) -> RoutineView:
     """Apply only the fields present; an explicit `null` clears `default_effort` or `default_urgency`, and a present
@@ -641,6 +659,7 @@ def edit_routine(
         InvalidHarnesses,
     ) as exc:
         raise _definition_refusal(exc) from exc
+    publish_written(events, routine_id, routine, edited, kind="routine-edited", by=identity.username)
     return _labelled(edited, projects, urgencies, cadences)
 
 
@@ -656,6 +675,7 @@ def retire_routine(
     projects: ProjectReads,
     urgencies: Urgencies,
     cadences: Cadences,
+    events: Events,
     if_match: Annotated[int | None, Header()] = None,
 ) -> RoutineView:
     """Retire a routine — a reversible brake; retiring a retired routine writes nothing.
@@ -665,6 +685,7 @@ def retire_routine(
         retired = lifecycle.retire(routine, change_context(identity, door), by=identity.username, if_match=if_match)
     except ConfigRevisionConflict as exc:
         raise _revision_conflict(exc) from exc
+    publish_written(events, routine_id, routine, retired, kind="routine-retired", by=identity.username)
     return _labelled(retired, projects, urgencies, cadences)
 
 
@@ -680,6 +701,7 @@ def enable_routine(
     projects: ProjectReads,
     urgencies: Urgencies,
     cadences: Cadences,
+    events: Events,
     if_match: Annotated[int | None, Header()] = None,
 ) -> RoutineView:
     """Re-enable a retired routine; enabling an enabled one writes nothing. 404 on an
@@ -689,6 +711,7 @@ def enable_routine(
         enabled = lifecycle.enable(routine, change_context(identity, door), by=identity.username, if_match=if_match)
     except ConfigRevisionConflict as exc:
         raise _revision_conflict(exc) from exc
+    publish_written(events, routine_id, routine, enabled, kind="routine-enabled", by=identity.username)
     return _labelled(enabled, projects, urgencies, cadences)
 
 
@@ -726,19 +749,21 @@ def routine_sweeps(
     sweeps_service: FromDishka[GardenSweepsService],
     routines: Routines,
     since: Annotated[str, Query()],
-    until: Annotated[str, Query()],
+    clock: FromDishka[IClock],
+    until: Annotated[str | None, Query()] = None,
 ) -> GardenSweepsView:
     """``routine_id``'s per-scope last-swept table — the routine's declared
     set, retired scopes filtered out unless already swept while linked — and its
-    measurement series over ``[since, until)``; the last-swept table is not windowed. 404 on an unknown id; 422 on a
-    malformed instant or a non-positive span. Positive spans are uncapped for historical comparison."""
+    measurement series over ``[since, until)``, ``until`` defaulting to now; the last-swept table is not windowed.
+    404 on an unknown id; 422 on a malformed instant or a non-positive span. Positive spans are uncapped for
+    historical comparison."""
     routine = routines.get(routine_id)
     if routine is None:
         raise ProblemHTTPException(
             partial(problems_garden.routine_not_found_problem, f"unknown routine {routine_id}", 404)
         )
     parsed_since = _parse_instant(since, field="since")
-    parsed_until = _parse_instant(until, field="until")
+    parsed_until = clock.now() if until is None else _parse_instant(until, field="until")
     try:
         window = SweepWindow.of(parsed_since, parsed_until)
     except InvalidWindowError as exc:

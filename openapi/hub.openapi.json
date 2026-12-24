@@ -14565,6 +14565,61 @@
         "title": "GapPlacement",
         "type": "object"
       },
+      "GardenChangedPayload": {
+        "additionalProperties": false,
+        "description": "One write to a gardening record \u2014 a cadence, scope, routine, or garden proposal.",
+        "properties": {
+          "by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "By"
+          },
+          "kind": {
+            "enum": [
+              "cadence-created",
+              "cadence-edited",
+              "cadence-retired",
+              "cadence-enabled",
+              "scope-created",
+              "scope-edited",
+              "scope-retired",
+              "scope-enabled",
+              "routine-created",
+              "routine-edited",
+              "routine-retired",
+              "routine-enabled",
+              "proposal-filed",
+              "proposal-edited",
+              "proposal-passed",
+              "proposal-accepted"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "project_id": {
+            "title": "Project Id",
+            "type": "string"
+          },
+          "subject_id": {
+            "title": "Subject Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "subject_id",
+          "project_id"
+        ],
+        "title": "GardenChangedPayload",
+        "type": "object"
+      },
       "GardenProposalAcceptRequest": {
         "additionalProperties": false,
         "description": "`POST /api/garden-proposals/{proposal_id}/accept`. `mint_work_item`\ndefaults to `True`: minting a linked hub work item is the default, and declining it\nis the deliberate act. `body` replaces the proposal's own body as the minted item's\nbody, wrapped in the \"Related findings\" template when the proposal cites findings and\nminted bare otherwise; refused (422) when `mint_work_item` is `False`. A blank\n`reason` is stored as none.",
@@ -17578,6 +17633,7 @@
           "runner-changed",
           "host-changed",
           "flow-changed",
+          "garden-changed",
           "event-logged"
         ],
         "title": "HubEventType",
@@ -69194,7 +69250,7 @@
     },
     "/api/routines/proposal-counts": {
       "get": {
-        "description": "Garden-proposal counts per origin, routine, and class over\n`[since, until)`, split into open/passed/accepted-with-item/accepted-without-item \u2014\n`created` is their sum. `routine` narrows to one routine's rows of\nboth origins when given, looked up in the project `?project=` names, else in the call's project (the tenant's\nonly one, else `422 project_required`); 404 on an unknown one. `?project=` alone narrows to that project's\nrows; with neither, every project's rows are counted, one row per project. `origin` narrows to one origin.\n422 on a malformed instant or `until <= since`.",
+        "description": "Garden-proposal counts per origin, routine, and class over\n`[since, until)` (`until` defaulting to now), split into open/passed/accepted-with-item/accepted-without-item \u2014\n`created` is their sum. `routine` narrows to one routine's rows of\nboth origins when given, looked up in the project `?project=` names, else in the call's project (the tenant's\nonly one, else `422 project_required`); 404 on an unknown one. `?project=` alone narrows to that project's\nrows; with neither, every project's rows are counted, one row per project. `origin` narrows to one origin.\n422 on a malformed instant or `until <= since`.",
         "operationId": "routine_proposal_counts_api_routines_proposal_counts_get",
         "parameters": [
           {
@@ -69209,10 +69265,17 @@
           {
             "in": "query",
             "name": "until",
-            "required": true,
+            "required": false,
             "schema": {
-              "title": "Until",
-              "type": "string"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Until"
             }
           },
           {
@@ -69363,7 +69426,7 @@
     },
     "/api/routines/trend": {
       "get": {
-        "description": "`routine`'s finding inflow-against-outflow over `[since, until)`: per\n`period_days`-wide period, findings created and per-kind exit counts, the outflow/\nwithdrawn roll-ups, and the age cut against `introduced_boundary`. `routine` is read in the project\n`?project=` names, else in the call's project (the tenant's only one, else `422 project_required`). 404 on an\nunknown routine slug in that project; 422 on a malformed instant, a non-positive `period_days`, a\nnon-positive span, or a span/`period_days` pair bucketing past the period cap.",
+        "description": "`routine`'s finding inflow-against-outflow over `[since, until)`, `until` defaulting to now: per\n`period_days`-wide period, findings created and per-kind exit counts, the outflow/\nwithdrawn roll-ups, and the age cut against `introduced_boundary`. `routine` is read in the project\n`?project=` names, else in the call's project (the tenant's only one, else `422 project_required`). 404 on an\nunknown routine slug in that project; 422 on a malformed instant, a non-positive `period_days`, a\nnon-positive span, or a span/`period_days` pair bucketing past the period cap.",
         "operationId": "routine_trend_api_routines_trend_get",
         "parameters": [
           {
@@ -69386,20 +69449,27 @@
           },
           {
             "in": "query",
-            "name": "until",
-            "required": true,
-            "schema": {
-              "title": "Until",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
             "name": "introduced_boundary",
             "required": true,
             "schema": {
               "title": "Introduced Boundary",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "until",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Until"
             }
           },
           {
@@ -70895,7 +70965,7 @@
     },
     "/api/routines/{routine_id}/sweeps": {
       "get": {
-        "description": "``routine_id``'s per-scope last-swept table \u2014 the routine's declared\nset, retired scopes filtered out unless already swept while linked \u2014 and its\nmeasurement series over ``[since, until)``; the last-swept table is not windowed. 404 on an unknown id; 422 on a\nmalformed instant or a non-positive span. Positive spans are uncapped for historical comparison.",
+        "description": "``routine_id``'s per-scope last-swept table \u2014 the routine's declared\nset, retired scopes filtered out unless already swept while linked \u2014 and its\nmeasurement series over ``[since, until)``, ``until`` defaulting to now; the last-swept table is not windowed.\n404 on an unknown id; 422 on a malformed instant or a non-positive span. Positive spans are uncapped for\nhistorical comparison.",
         "operationId": "routine_sweeps_api_routines__routine_id__sweeps_get",
         "parameters": [
           {
@@ -70919,10 +70989,17 @@
           {
             "in": "query",
             "name": "until",
-            "required": true,
+            "required": false,
             "schema": {
-              "title": "Until",
-              "type": "string"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Until"
             }
           }
         ],

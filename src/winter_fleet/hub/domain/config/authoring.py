@@ -136,9 +136,10 @@ _UNCHECKED: _OffersCheck = None
 @domain_model
 @dataclass(frozen=True)
 class Applied:
-    """An apply's answer: an outcome row per named record."""
+    """An apply's answer: an outcome row per named record, and the writes it committed — none on a dry run."""
 
     outcomes: tuple[EntryOutcome, ...]
+    committed: tuple[PlannedWrite, ...] = ()
 
 
 class ConfigAuthoring:
@@ -628,7 +629,7 @@ class ConfigAuthoring:
                         raise _Rollback
             except _Rollback:
                 pass
-        return Applied(plan.outcomes)
+        return Applied(plan.outcomes, () if dry_run else plan.writes)
 
     def _settle_credentials(
         self,

@@ -15,8 +15,8 @@ import { type GardenProjectSelection, injectSelectedProject } from './project-se
 /**
  * The scope list as {@link Scope}s — every scope, newest first, each marked retired or not. Under a project lens it is
  * that project's scopes (`GET /api/projects/{project}/scopes`); on All it is the tenant's (`GET /api/scopes`). Feeds
- * the gardening run dialog's scope picker and the routines panel's scope list. Scopes change rarely and carry no SSE
- * event of their own, `injectHubRoutinesQuery`'s own standing.
+ * the gardening run dialog's scope picker and the routines panel's scope list. `garden-changed` and `chunk-changed`
+ * frames re-read it.
  *
  * `selection` names the project read: the lens (the default), the whole tenant, or one explicit project — the run
  * dialog reads its routine's own.
