@@ -2,10 +2,14 @@
 
 A verdict is remembered under the statement's SQLAlchemy cache key with its parameter keys, so bound values share one
 and an insert's column names do not; a remembered violation refuses every later execution, for the tenant guard and the
-runner guard alike; a statement without a cache key is walked every time; the cache is bounded."""
+runner guard alike; a statement without a cache key is walked every time; the cache is bounded; a statement naming a
+table of another ``MetaData`` is not remembered, so the cache keeps no foreign schema alive."""
 
 from __future__ import annotations
 
+import gc
+import weakref
+from collections.abc import Callable
 from typing import Any
 
 import pytest
@@ -118,3 +122,50 @@ def test_the_verdict_cache_is_bounded(
     for index in range(10):
         guard.check(sa.select(table.c[key], sa.literal_column(f"c{index}", sa.Integer)).where(table.c[key] == "a"))
     assert len(guard.verdicts) == 3
+
+
+def _foreign_select(own: sa.Table, key: str, foreign: sa.Table) -> sa.Executable:
+    return sa.select(foreign.c.id)
+
+
+def _foreign_insert(own: sa.Table, key: str, foreign: sa.Table) -> sa.Executable:
+    return sa.insert(foreign).values(id=1)
+
+
+def _foreign_join(own: sa.Table, key: str, foreign: sa.Table) -> sa.Executable:
+    return sa.select(own.c[key]).join_from(own, foreign, sa.true()).where(own.c[key] == "a")
+
+
+def _foreign_subquery(own: sa.Table, key: str, foreign: sa.Table) -> sa.Executable:
+    inner = sa.select(foreign.c.id).subquery()
+    return sa.select(own.c[key]).where(own.c[key] == "a", sa.exists(sa.select(inner.c.id)))
+
+
+@pytest.mark.parametrize("build", [_foreign_select, _foreign_insert, _foreign_join, _foreign_subquery])
+def test_a_statement_naming_a_foreign_table_does_not_keep_its_metadata_alive(
+    guard_case: tuple[KeyedStatementGuard, sa.Table, str, type[Exception]],
+    build: Callable[[sa.Table, str, sa.Table], sa.Executable],
+    walks: list[int],
+) -> None:
+    guard, table, key, _error = guard_case
+    foreign_metadata = sa.MetaData()
+    foreign = sa.Table("reflected", foreign_metadata, sa.Column("id", sa.Integer))
+    statement = build(table, key, foreign)
+    guard.check(statement)
+    guard.check(statement)
+    reference = weakref.ref(foreign_metadata)
+    del foreign_metadata, foreign, statement
+    gc.collect()
+    assert reference() is None
+    assert len(walks) == 2
+
+
+def test_a_statement_over_only_its_own_tables_is_walked_once_per_shape(
+    guard_case: tuple[KeyedStatementGuard, sa.Table, str, type[Exception]], walks: list[int]
+) -> None:
+    guard, table, key, _error = guard_case
+    alias = table.alias()
+    statement = sa.select(table.c[key]).join_from(table, alias, table.c[key] == alias.c[key]).where(table.c[key] == "a")
+    guard.check(statement)
+    guard.check(statement)
+    assert len(walks) == 1
