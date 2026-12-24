@@ -21,8 +21,8 @@ import { GlanceCardSkeleton } from '../core/glance-card-skeleton/glance-card-ske
 type DeliveryFilter = 'delivering' | 'delivered';
 
 /**
- * The phone's Delivery list as compact cards — chunks with a repo still to land above chunks landed, under a strip of their
- * counts that narrows the list to one. Presentational: the list, its read state and the reading clock come in; a card
+ * The phone's Delivery list as compact cards — chunks with a repo still to land above the finished (landed, or ended
+ * with a repo never landed), under a strip of their counts that narrows the list to one. Presentational: the list, its read state and the reading clock come in; a card
  * links to the chunk's own delivery screen (`/delivery/chunk/:chunkId`).
  */
 @Component({
@@ -56,7 +56,7 @@ export class DeliveryGlanceView {
   /** The filter strip's two tiles: each group's count over its caption. */
   protected readonly filterCells = computed<readonly KitCountCell[]>(() => [
     { key: 'delivering', count: this.list().delivering.length, caption: 'still to land', testid: 'delivery-filter-delivering', selectable: true },
-    { key: 'delivered', count: this.list().delivered.length, caption: 'landed', testid: 'delivery-filter-delivered', selectable: true },
+    { key: 'delivered', count: this.list().delivered.length, caption: 'finished', testid: 'delivery-filter-delivered', selectable: true },
   ]);
 
   /** Takes a {@link filterCells} key, so always a {@link DeliveryFilter}. */

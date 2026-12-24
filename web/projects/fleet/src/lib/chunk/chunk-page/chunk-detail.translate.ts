@@ -54,6 +54,7 @@ export function fromChunkDetail(detail: WireChunkDetail): ChunkDetail {
     landed_count: detail.landed_count,
     landed_repos: detail.landed_repos.map((r) => ({ commit_hash: r.commit_hash, repo: r.repo, url: r.url })),
     landing_total: detail.landing_total,
+    no_code_repos: detail.no_code_repos,
     latest_epoch: detail.latest_epoch,
     migrations: detail.migrations.map((m) => ({ choice_name: m.choice_name, epoch: m.epoch, from_graph_id: m.from_graph_id,
       from_graph_name: m.from_graph_name, from_node_id: m.from_node_id, from_node_name: m.from_node_name,

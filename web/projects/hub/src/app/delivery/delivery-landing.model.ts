@@ -1,4 +1,5 @@
 import { type ChunkLanding, landingCountLabel } from 'fleet/chunk-card';
+import type { LaneStatus } from 'fleet/core';
 
 import type { DeliveryChunk } from './delivery.domain';
 
@@ -7,9 +8,10 @@ export function fullyLanded(chunk: DeliveryChunk): boolean {
   return chunk.landed && chunk.landed_count >= chunk.landing_total;
 }
 
-/** Listed with the delivered: nothing left to land, or ended (done or stopped) after a landing, leaving none to land. */
-export function delivered(chunk: DeliveryChunk): boolean {
-  return fullyLanded(chunk) || (chunk.landed && chunk.terminal);
+/** A chunk that ended with a repo it never landed: the stopped glyph when stopped, else the inert stack — never the
+ * done check. */
+export function endedIcon(chunk: DeliveryChunk): { readonly lane: string; readonly status: LaneStatus } {
+  return chunk.laneStatus === 'stopped' ? { lane: 'done', status: 'stopped' } : { lane: 'notready', status: chunk.laneStatus };
 }
 
 /** A row's landing count: `partly landed 2 of 3` while delivering, `ended, landed 2 of 3` once it ended. */

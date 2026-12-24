@@ -23,7 +23,8 @@ interface DeliveryRow {
   styleUrl: './chunk-delivery.css',
 })
 export class ChunkDelivery {
-  readonly detail = input.required<Pick<ChunkDetail, 'open_prs' | 'closed_prs' | 'landed_count' | 'landed_repos' | 'landing_total' | 'pending' | 'awaiting_external_merge'>>();
+  /** `terminal`, where given, marks an ended chunk: it waits on no merge, so no wait reads. */
+  readonly detail = input.required<Pick<ChunkDetail, 'open_prs' | 'closed_prs' | 'landed_count' | 'landed_repos' | 'landing_total' | 'pending' | 'awaiting_external_merge'> & { readonly terminal?: boolean }>();
 
   /** Whether the chunk is parked on its change's merge; a pending kind this build does not know is not. */
   protected readonly parkWait = computed(() => this.detail().pending?.kind === 'awaiting-merge');

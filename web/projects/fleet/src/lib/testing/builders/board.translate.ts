@@ -61,6 +61,7 @@ export function chunkSummary(
     landed: false,
     landed_count: 0,
     landing_total: 0,
+    no_code_repos: [],
     landed_repos: [],
     latest_bounce: null,
     open_prs: [],

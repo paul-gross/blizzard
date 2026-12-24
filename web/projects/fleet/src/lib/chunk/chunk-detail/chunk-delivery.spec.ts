@@ -47,4 +47,14 @@ describe('ChunkDelivery', () => {
     await fixture.whenStable();
     expect(el.querySelector('[data-testid="delivery-landing-count"]')).toBeNull();
   });
+
+  it('asks for no merge on an ended chunk, keeping its count and PR link', async () => {
+    const fixture = TestBed.createComponent(ChunkDelivery);
+    fixture.componentRef.setInput('detail', chunkDetail({ terminal: true, status: 'stopped', awaiting_external_merge: true, open_prs: [prView()], landed_count: 1, landing_total: 2 }));
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('[data-testid="delivery-merge-wait"]')).toBeNull();
+    expect(el.querySelector('[data-testid="delivery-landing-count"]')?.textContent?.trim()).toBe('Landed 1 of 2');
+    expect(el.querySelector('[data-testid="delivery-pr-link"]')).not.toBeNull();
+  });
 });

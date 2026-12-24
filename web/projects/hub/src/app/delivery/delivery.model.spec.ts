@@ -187,18 +187,28 @@ describe('a row\'s stage', () => {
   });
 
   it('reads a turn that landed with nothing to merge as landed once nothing is left to land', () => {
-    const list = deliveryList(inputs([chunk('ch_1', { landed: true, landed_count: 0, landing_total: 0 })], { facts: [fact('fl_a', 'ch_1', 'turn-ended', MIN, 'landed')] }));
+    // Every repo needing no code: the hub reads it unlanded, none of none.
+    const list = deliveryList(inputs([chunk('ch_1', { landed: false, landed_count: 0, landing_total: 0 })], { facts: [fact('fl_a', 'ch_1', 'turn-ended', MIN, 'landed')] }));
+    expect(list.delivering).toEqual([]);
     expect(list.delivered.map((row) => [row.chunk.chunkId, row.stage])).toEqual([['ch_1', 3]]);
   });
 
-  it('reads a turn the hub judged landed as landed, though it left no landed repository', () => {
+  it('lists a chunk that ended with nothing landed and an open PR as ended, with the finished', () => {
+    const list = deliveryList(inputs([chunk('ch_1', { landed: false, terminal: true, status: 'stopped', open_prs: [domainPr({ number: 7 })] })]));
+    expect(list.delivering).toEqual([]);
+    const [row] = list.delivered;
+    expect([row.ended, row.landing, cardStageLabel(row), stageTone(row), row.icon]).toEqual([true, null, 'ended', 'idle', { lane: 'done', status: 'stopped' }]);
+    expect(row.links.map((link) => [link.kind, link.text])).toEqual([['pr', '#7']]);
+  });
+
+  it('reads a turn the hub judged landed as landed, though it left no landed repository, and an ended chunk as finished', () => {
     const list = deliveryList(inputs([
       chunk('ch_1'),
       chunk('ch_2', { status: 'done', terminal: true, open_prs: [domainPr()] }),
       chunk('ch_3', { landed: true }),
     ], { facts: [fact('fl_a', 'ch_1', 'turn-ended', MIN, 'landed')] }));
-    expect(list.delivering.map((row) => [row.chunk.chunkId, row.stage])).toEqual([['ch_1', 3], ['ch_2', 0]]);
-    expect(list.delivered.map((row) => row.chunk.chunkId)).toEqual(['ch_3']);
+    expect(list.delivering).toEqual([]);
+    expect(list.delivered.map((row) => [row.chunk.chunkId, row.stage, row.ended]).sort()).toEqual([['ch_1', 3, false], ['ch_2', 0, true], ['ch_3', 3, false]]);
   });
 
   it('lists no row for a chunk with no footprint and no bounce', () => {
@@ -399,10 +409,10 @@ describe('a row\'s line, links, step and icon', () => {
     expect(only(inputs([chunk('ch_1', { open_prs: [domainPr()] })])).step).toBeNull();
   });
 
-  it('keeps terminal and human-waiting icons, draws other in-flight chunks as running, and landed ones as done', () => {
+  it('keeps human-waiting and stopped icons, draws other in-flight chunks as running, an ended one never done, and landed ones as done', () => {
     expect(only(inputs([chunk('ch_1', { status: 'needs_human', open_prs: [domainPr()] })])).icon).toEqual({ lane: 'needs', status: 'needs_human' });
     expect(only(inputs([chunk('ch_1', { status: 'delivering', open_prs: [domainPr()] })])).icon).toEqual({ lane: 'running', status: 'running' });
-    expect(only(inputs([chunk('ch_1', { status: 'done', terminal: true, open_prs: [domainPr()] })])).icon).toEqual({ lane: 'done', status: 'done' });
+    expect(only(inputs([chunk('ch_1', { status: 'done', terminal: true, open_prs: [domainPr()] })])).icon).toEqual({ lane: 'notready', status: 'done' });
     expect(only(inputs([chunk('ch_1', { status: 'stopped', terminal: true, open_prs: [domainPr()] })])).icon).toEqual({ lane: 'done', status: 'stopped' });
     expect(only(inputs([chunk('ch_1', { landed: true, status: 'done' })])).icon).toEqual({ lane: 'done', status: 'done' });
   });

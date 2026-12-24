@@ -149,6 +149,7 @@ export function chunkDetail(overrides: Partial<ChunkDetail> = {}): ChunkDetail {
     landed: false,
     landed_count: 0,
     landing_total: 0,
+    no_code_repos: [],
     landed_repos: [],
     migrations: [],
     neighborhood: chunkNeighborhoodView(),

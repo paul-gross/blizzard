@@ -70,10 +70,10 @@ describe('DeliveryGlanceView', () => {
     expect(el.querySelector('[data-testid="delivery-filter-delivering"] .cell-count')?.textContent).toBe('2');
     expect(el.querySelector('[data-testid="delivery-filter-delivered"] .cell-count')?.textContent).toBe('2');
     expect(el.querySelector('[data-testid="delivery-filter-delivering"] .cell-caption')?.textContent?.trim()).toBe('still to land');
-    expect(el.querySelector('[data-testid="delivery-filter-delivered"] .cell-caption')?.textContent?.trim()).toBe('landed');
+    expect(el.querySelector('[data-testid="delivery-filter-delivered"] .cell-caption')?.textContent?.trim()).toBe('finished');
     const divider = el.querySelector('.divider');
-    expect([...(divider?.querySelectorAll('span') ?? [])].map((span) => span.textContent?.trim()).filter(Boolean)).toEqual(['▲ Still to land', 'Landed ▼']);
-    expect(divider?.getAttribute('aria-label')).toBe('Still to land above, landed below');
+    expect([...(divider?.querySelectorAll('span') ?? [])].map((span) => span.textContent?.trim()).filter(Boolean)).toEqual(['▲ Still to land', 'Finished ▼']);
+    expect(divider?.getAttribute('aria-label')).toBe('Still to land above, finished below');
     expect(el.querySelector('[data-chunk="ch_bounced"] .stage')?.textContent?.trim()).toBe('merge conflict');
   });
 
@@ -92,7 +92,7 @@ describe('DeliveryGlanceView', () => {
 
   it.each([
     ['delivering', 'No chunks with a repository still to land.'],
-    ['delivered', 'No chunks landed.'],
+    ['delivered', 'No finished chunks.'],
   ] as const)('says no chunks matched when the %s tile narrows to an empty group', async (group, copy) => {
     const { el, fixture } = await render('ready', { ...LIST, [group]: [] });
 

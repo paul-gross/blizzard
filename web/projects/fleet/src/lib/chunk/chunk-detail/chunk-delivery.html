@@ -7,7 +7,7 @@
         Awaiting merge
       }
     </p>
-  } @else if (detail().awaiting_external_merge) {
+  } @else if (detail().awaiting_external_merge && !detail().terminal) {
     <p class="wait" data-testid="delivery-merge-wait">Awaiting your merge</p>
   }
   @if (landingCount(); as count) {

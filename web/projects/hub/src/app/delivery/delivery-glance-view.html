@@ -43,16 +43,16 @@
     emptyTestid="delivery-empty"
   >
     <div loading class="loading-content" data-testid="delivery-glance-loading">
-      <fleet-kit-count-strip-skeleton [cells]="2" [captions]="['still to land', 'landed']" />
+      <fleet-kit-count-strip-skeleton [cells]="2" [captions]="['still to land', 'finished']" />
       <ul class="cards">
         @for (rows of loadingDelivering; track $index) {
           <li><app-glance-card-skeleton data-testid="delivery-loading-card" [rows]="rows" /></li>
         }
         @if (loadingDelivering.length > 0) {
-          <li class="divider" role="separator" aria-label="Still to land above, landed below">
+          <li class="divider" role="separator" aria-label="Still to land above, finished below">
             <span>▲ Still to land</span>
             <span class="divider-rule"></span>
-            <span>Landed ▼</span>
+            <span>Finished ▼</span>
           </li>
         }
         @for (rows of loadingDelivered; track $index) {
@@ -72,10 +72,10 @@
         }
       }
       @if (filter() === null) {
-        <li class="divider" role="separator" aria-label="Still to land above, landed below">
+        <li class="divider" role="separator" aria-label="Still to land above, finished below">
           <span>▲ Still to land</span>
           <span class="divider-rule"></span>
-          <span>Landed ▼</span>
+          <span>Finished ▼</span>
         </li>
       }
       @if (filter() !== 'delivering') {
@@ -83,7 +83,7 @@
           <ng-container *ngTemplateOutlet="card; context: { $implicit: row }" />
         } @empty {
           @if (filter() === 'delivered') {
-            <li class="empty">No chunks landed.</li>
+            <li class="empty">No finished chunks.</li>
           }
         }
       }

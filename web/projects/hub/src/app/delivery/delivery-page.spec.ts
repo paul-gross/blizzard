@@ -146,17 +146,27 @@ describe('DeliveryPage', () => {
     expect(icon?.getAttribute('title')).toBe('Paused');
   });
 
-  it('shows a completed unlanded chunk as done above the not-landed divider', async () => {
+  it('shows a completed unlanded chunk as ended below the divider, not done', async () => {
     configure(hubRoutes(undefined, {
       'GET /api/chunks': () => ({ chunks: [
         chunkSummary({ chunk_id: IN_LINE, graph_id: 'gr_1', status: 'done', terminal: true, landed: false, open_prs: [prView()], flow_places: [] }),
       ], next_cursor: null, board_done_policy: null }),
     }));
     const { el } = await open();
-    expect(listed(el)).toEqual([IN_LINE, 'delivery-divider']);
+    expect(listed(el)).toEqual(['delivery-divider', IN_LINE]);
     const icon = row(el, IN_LINE).querySelector('[data-testid="delivery-lane-icon"]');
-    expect(icon?.getAttribute('title')).toBe('Done');
-    expect(el.querySelector('[data-testid="delivery-divider"]')?.getAttribute('aria-label')).toBe('Still to land above, landed below');
+    expect(icon?.getAttribute('title')).not.toBe('Done');
+    expect(el.querySelector('[data-testid="delivery-divider"]')?.getAttribute('aria-label')).toBe('Still to land above, finished below');
+  });
+
+  it('writes a partly landed row\'s count on the desktop list', async () => {
+    configure(hubRoutes(undefined, {
+      'GET /api/chunks': () => ({ chunks: [
+        chunkSummary({ chunk_id: IN_LINE, graph_id: 'gr_1', status: 'delivering', landed: true, landed_count: 1, landing_total: 2, open_prs: [prView()], flow_places: [] }),
+      ], next_cursor: null, board_done_policy: null }),
+    }));
+    const { el } = await open();
+    expect(row(el, IN_LINE).querySelector('[data-testid="delivery-landing"]')?.textContent?.trim()).toBe('partly landed 1 of 2');
   });
 
   it('draws a row\'s place in line, its bounce, its step and its links', async () => {

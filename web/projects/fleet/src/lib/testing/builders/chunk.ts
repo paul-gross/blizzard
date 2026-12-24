@@ -98,7 +98,7 @@ export function domainChunkDetail(overrides: Partial<Omit<ChunkDetail, 'status'>
     current_node_terminal: false, latest_epoch: 1, artifacts: [], awaiting_external_merge: false, blocked: null, bounces: [],
     closed_prs: [], completable: false, cost: domainUsageTotal(), default_effort: null,
     default_harnesses: [], default_model: [], deletable: false, delete_refusal: null, escalation: null, flow_places: [],
-    flow_record: [], history: [], intended_migration: null, landed: false, landed_count: 0, landed_repos: [], landing_total: 0, migrations: [],
+    flow_record: [], history: [], intended_migration: null, landed: false, landed_count: 0, landed_repos: [], landing_total: 0, no_code_repos: [], migrations: [],
     neighborhood: { prerequisites: [], dependents: [] }, open_prs: [], pausable: false, pause: null, pending: null,
     project_id: null, project_name: null, project_slug: null, promotable: false, repository_targets: [],
     requeues: [], resolutions: [], restarts: [], route: null, urgency: null, usage: [], work_refs: [],
