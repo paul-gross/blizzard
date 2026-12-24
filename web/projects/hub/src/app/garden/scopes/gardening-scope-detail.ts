@@ -45,7 +45,7 @@ import { scopeSwept } from './gardening-scopes-page.model';
  * scope-routines read returns into a name and its default-ness off this already-held
  * list — do not "clean up" what looks like an unused query.
  *
- * Scopes are editable and retire/enable-able, gated on `graph:edit` (the
+ * Scopes are editable and retire/enable-able, gated on `routine:edit` (the
  * same permission the hub's scope routes require) — `graph-detail.ts`'s
  * own `canEdit`/`actionError` shape, transliterated to scopes.
  */
@@ -106,10 +106,10 @@ export class GardeningScopeDetail {
 
   private readonly scopeRoutinesQuery = injectHubScopeRoutinesQuery(this.selectedRef);
 
-  /** Whether the current identity may author scopes (`graph:edit`, admin-tier — the
+  /** Whether the current identity may author scopes (`routine:edit`, admin-tier — the
    * same permission the scope write routes require server-side); `null`/pending
    * resolves to `false`, `graph-detail.ts`'s own `canEdit`. */
-  protected readonly canEditScopes = computed(() => hasPermission(this.meQuery.data(), 'graph:edit'));
+  protected readonly canEditScopes = computed(() => hasPermission(this.meQuery.data(), 'routine:edit'));
 
   /** What an edit of the selected scope would start from now; `null` with none to guard it. */
   private readonly selectedBaseline = computed(() => scopeEditBaseline(this.selectedScope()));

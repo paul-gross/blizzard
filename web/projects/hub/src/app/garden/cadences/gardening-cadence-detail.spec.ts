@@ -43,10 +43,10 @@ describe('GardeningCadenceDetail', () => {
   afterEach(() => stub?.restore());
 
   async function render(
-    opts: { url?: string; patch?: () => unknown; errands?: () => unknown; cadences?: () => unknown[]; routineScopes?: () => unknown } = {},
+    opts: { url?: string; permissions?: typeof OPERATOR_ME_RESPONSE.permissions; patch?: () => unknown; errands?: () => unknown; cadences?: () => unknown[]; routineScopes?: () => unknown } = {},
   ) {
     stub = stubHubClient({
-      'GET /api/me': () => OPERATOR_ME_RESPONSE,
+      'GET /api/me': () => (opts.permissions ? { ...OPERATOR_ME_RESPONSE, permissions: opts.permissions } : OPERATOR_ME_RESPONSE),
       'GET /api/projects/{project}/cadences': (opts.cadences ?? (() => [EVENING])) as never,
       'GET /api/cadences/{cadence_id}/errands': (opts.errands ?? (() => [
         gardenCadenceErrandView({ scope: 'blizzard' }),
@@ -114,6 +114,17 @@ describe('GardeningCadenceDetail', () => {
     expect(stub.forRoute('/api/cadences/cad_evening/errands', 'GET')).toHaveLength(1);
     expect(q('gardening-cadence-errand-nightly-blizzard')).not.toBeNull();
     expect(q('gardening-cadence-errand-odd-web')?.textContent).toContain('due');
+  });
+
+  it('offers Edit with cadence:edit alone', async () => {
+    const { q } = await render({ permissions: ['fleet:view', 'cadence:edit'] });
+    expect(q('gardening-cadence-panel-edit')).not.toBeNull();
+  });
+
+  it('withholds Edit without cadence:edit, even with graph:edit', async () => {
+    const { q } = await render({ permissions: ['fleet:view', 'graph:edit'] });
+    expect(q('gardening-cadence-panel')).not.toBeNull();
+    expect(q('gardening-cadence-panel-edit')).toBeNull();
   });
 
   it('forwards an errands read failure without hiding cadence controls', async () => {

@@ -246,7 +246,7 @@ def _unknown_runner(exc: UnknownRunner | RunnerNotUnderHost) -> ProblemHTTPExcep
 def add_host(
     request: HostAddRequest,
     http_request: Request,
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.RUNNER_RETIRE))],
+    identity: Annotated[ResolvedIdentity, Depends(require(Permission.RUNNER_ADD))],
     host_enrollment: HostEnrollment,
     events: Events,
 ) -> HostAddResponse | JSONResponse:
@@ -324,7 +324,7 @@ def adopt_runners(
     users: Users,
     host_enrollment: HostEnrollment,
     events: Events,
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.RUNNER_RETIRE))],
+    identity: Annotated[ResolvedIdentity, Depends(require(Permission.RUNNER_ADD))],
 ) -> HostRegistryView:
     """Place existing runners under the host, all or none. A runner of another tenant is refused as unknown (404), one
     already under a host or a retired one 409, and so is a retired host — one retired while the adoption was decided
@@ -357,7 +357,7 @@ def release_runners(
     users: Users,
     host_enrollment: HostEnrollment,
     events: Events,
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.RUNNER_RETIRE))],
+    identity: Annotated[ResolvedIdentity, Depends(require(Permission.RUNNER_ADD))],
 ) -> HostRegistryView:
     """Return runners under the host to standing alone, keeping their ids and tokens, all or none. A runner not under
     the host is refused as unknown (404). A retired host releases only retired runners: an unretired one is refused 409
@@ -379,7 +379,7 @@ def release_runners(
     "/hosts/{host_id}/enrollments",
     response_model=HostEnrollmentResponse,
     status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(require(Permission.RUNNER_RETIRE))],
+    dependencies=[Depends(require(Permission.RUNNER_ADD))],
 )
 @inject_sync
 def enroll_host(

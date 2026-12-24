@@ -6,14 +6,14 @@ import { backlogPeekEntry, type RequestClientStub, stubHubClient, settle } from 
 import { injectHubBacklogQuery } from './queue.query';
 import { hubBacklogKey, lensedKey } from '../../core/query-keys';
 
-/** A minimal host so {@link injectHubBacklogQuery}'s reactive `canReorder`
+/** A minimal host so {@link injectHubBacklogQuery}'s reactive `canRead`
  * accessor is driven by a real input, the same way `BoardPage` drives it off
- * `canReorder` — an `injectQuery`'s `enabled` gate only re-evaluates inside a
+ * `canView` — an `injectQuery`'s `enabled` gate only re-evaluates inside a
  * live reactive graph, not a bare `TestBed.runInInjectionContext` call. */
 @Component({ selector: 'app-test-backlog-query-host', template: '' })
 class BacklogQueryHost {
-  readonly canReorder = input(false);
-  readonly query = injectHubBacklogQuery(this.canReorder);
+  readonly canRead = input(false);
+  readonly query = injectHubBacklogQuery(this.canRead);
 }
 
 const BACKLOG_ENTRY = backlogPeekEntry({ chunk_id: 'ch_backlog_1', position: 0 });
@@ -33,9 +33,9 @@ describe('injectHubBacklogQuery (bzh:ranking-is-per-list)', () => {
 
   afterEach(() => stub.restore());
 
-  it('never issues GET /api/backlog without queue:reorder — the enabled gate itself, not a discarded 403', async () => {
+  it('never issues GET /api/backlog without fleet:view — the enabled gate itself, not a discarded 403', async () => {
     const fixture = TestBed.createComponent(BacklogQueryHost);
-    fixture.componentRef.setInput('canReorder', false);
+    fixture.componentRef.setInput('canRead', false);
     await settle(fixture);
 
     expect(stub.forRoute('/api/backlog', 'GET')).toHaveLength(0);
@@ -47,9 +47,9 @@ describe('injectHubBacklogQuery (bzh:ranking-is-per-list)', () => {
     expect(fixture.componentInstance.query.isError()).toBe(false);
   });
 
-  it('issues GET /api/backlog and resolves its entries once queue:reorder holds', async () => {
+  it('issues GET /api/backlog and resolves its entries once fleet:view holds', async () => {
     const fixture = TestBed.createComponent(BacklogQueryHost);
-    fixture.componentRef.setInput('canReorder', true);
+    fixture.componentRef.setInput('canRead', true);
     await settle(fixture);
 
     expect(stub.forRoute('/api/backlog', 'GET')).toHaveLength(1);
@@ -57,13 +57,13 @@ describe('injectHubBacklogQuery (bzh:ranking-is-per-list)', () => {
     expect(TestBed.inject(QueryClient).getQueryData(lensedKey(hubBacklogKey, null))).toEqual([BACKLOG_ENTRY]);
   });
 
-  it('starts firing once the identity resolves queue:reorder mid-life — the gate re-evaluates, not a one-shot check', async () => {
+  it('starts firing once the identity resolves fleet:view mid-life — the gate re-evaluates, not a one-shot check', async () => {
     const fixture = TestBed.createComponent(BacklogQueryHost);
-    fixture.componentRef.setInput('canReorder', false);
+    fixture.componentRef.setInput('canRead', false);
     await settle(fixture);
     expect(stub.forRoute('/api/backlog', 'GET')).toHaveLength(0);
 
-    fixture.componentRef.setInput('canReorder', true);
+    fixture.componentRef.setInput('canRead', true);
     await settle(fixture);
 
     expect(stub.forRoute('/api/backlog', 'GET')).toHaveLength(1);
@@ -80,7 +80,7 @@ describe('injectHubBacklogQuery (bzh:ranking-is-per-list)', () => {
       },
     });
     const fixture = TestBed.createComponent(BacklogQueryHost);
-    fixture.componentRef.setInput('canReorder', true);
+    fixture.componentRef.setInput('canRead', true);
     await settle(fixture);
 
     expect(fixture.componentInstance.query.data()?.map((e) => e.chunk_id)).toEqual(['ch_backlog_1', 'ch_backlog_2']);

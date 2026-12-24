@@ -54,7 +54,7 @@ const LINKS = {
   repository_links: [link('repo_a', 'alpha', 1), link('repo_b', 'bravo', 2), link('repo_x', 'xray', null)],
 };
 type PositionAnswer = NonNullable<Parameters<typeof stubHubClient>[0]['POST /api/projects/{project}/landing-order/position']>;
-const EDITOR = { ...OPERATOR_ME_RESPONSE, permissions: [...OPERATOR_ME_RESPONSE.permissions, 'config:edit' as const] };
+const EDITOR = { ...OPERATOR_ME_RESPONSE, permissions: [...OPERATOR_ME_RESPONSE.permissions, 'link:edit' as const] };
 
 /** Render what has arrived without waiting for the app to be stable, for a write held open on purpose. */
 async function pump(fixture: { detectChanges: () => void }): Promise<void> {

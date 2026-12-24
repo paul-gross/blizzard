@@ -227,19 +227,31 @@ describe('GardeningFindingDetail', () => {
       );
     });
 
-    it('forwards chunk:control to the finding panel, withholding its triage actions for a read-only identity', async () => {
+    it('forwards garden:triage to the finding panel, withholding its triage actions for a read-only identity', async () => {
       const { fixture } = await mount('fnd_10', {
         routes: {
           'GET /api/findings/{finding_id}': () => FINDING_LIVE,
           'GET /api/me': () => ({
             ...OPERATOR_ME_RESPONSE,
-            permissions: OPERATOR_ME_RESPONSE.permissions.filter((p) => p !== 'chunk:control'),
+            permissions: OPERATOR_ME_RESPONSE.permissions.filter((p) => p !== 'garden:triage'),
           }),
         },
       });
       const el = fixture.nativeElement as HTMLElement;
 
       expect(el.querySelector('[data-testid="gardening-finding-panel-head"] button')).toBeNull();
+    });
+
+    it('offers the triage actions with garden:triage and without chunk:control', async () => {
+      const { fixture } = await mount('fnd_10', {
+        routes: {
+          'GET /api/findings/{finding_id}': () => FINDING_LIVE,
+          'GET /api/me': () => ({ ...OPERATOR_ME_RESPONSE, permissions: ['fleet:view', 'garden:triage'] }),
+        },
+      });
+      const el = fixture.nativeElement as HTMLElement;
+
+      expect(el.querySelector('[data-testid="gardening-finding-panel-head"] button')).not.toBeNull();
     });
 
     it('closes the triage dialog again on (closed)', async () => {

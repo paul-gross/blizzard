@@ -330,7 +330,7 @@ describe('gardening panels shell sweep (web:shell-sweep)', () => {
     const fixture = TestBed.createComponent(FleetFindingPanel);
     fixture.componentRef.setInput('vm', PANEL_FINDING);
     fixture.componentRef.setInput('state', 'ready');
-    fixture.componentRef.setInput('canControl', true);
+    fixture.componentRef.setInput('canTriage', true);
     const root = fixture.nativeElement as HTMLElement;
     document.body.appendChild(root);
     await fixture.whenStable();

@@ -41,9 +41,9 @@ export class GlanceBoard {
   private readonly chunksQuery = injectDomainBoardChunksQuery();
   private readonly queueQuery = injectHubQueueQuery();
   private readonly meQuery = injectMeQuery();
-  private readonly canReorder = computed(() => hasPermission(this.meQuery.data(), 'queue:reorder'));
-  /** The backlog's hub order — only readable with `queue:reorder`; without it the backlog keeps the chunk read's order. */
-  private readonly backlogQuery = injectHubBacklogQuery(this.canReorder);
+  private readonly canView = computed(() => hasPermission(this.meQuery.data(), 'fleet:view'));
+  /** The backlog's hub order — only readable with `fleet:view`; without it the backlog keeps the chunk read's order. */
+  private readonly backlogQuery = injectHubBacklogQuery(this.canView);
   private readonly questionsQuery = injectBoardQuestionsQuery();
   private readonly decisionsQuery = injectBoardDecisionsQuery();
   private readonly runnersQuery = injectGlanceRunnersQuery();

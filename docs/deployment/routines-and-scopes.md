@@ -22,8 +22,8 @@ description. Retiring a retired scope, or enabling an enabled one, writes nothin
 
 The hub board's Gardening tab renders the same reads from its own Scopes sub-tab: every scope beside the selected one's
 own panel, which names the routines related to it — marking which of them default here — edits the description in place,
-and retires or re-enables it. Every one of those writes is gated on `graph:edit`; without it the panel reads, and offers
-nothing.
+and retires or re-enables it. Every one of those writes is gated on `routine:edit`; without it the panel reads, and
+offers nothing.
 
 On mobile, the Scopes, Routines, and Runs subtabs use a drill-down instead of the desktop side-by-side layout. Each
 opens on its list; selecting a row replaces that list with the row's full-width detail, and the Back row returns to the
@@ -138,8 +138,8 @@ The hub board's Gardening tab renders the trend, sweeps, and proposal-counts rea
 routine's stored record, its own related scopes — marking its default among them — and the effective graph's own node
 prompts, as read-only prose, and the Run action above it. A routine whose graph has lost every enabled mint shows as
 blocked there instead of offering a run. The same panel retires and re-enables the routine itself — gated on
-`graph:edit`, the same permission its Retire/Enable action on a scope takes — and offers no Run action while the routine
-is retired.
+`routine:edit`, the same permission its Retire/Enable action on a scope takes — and offers no Run action while the
+routine is retired.
 
 ## Reading runs
 

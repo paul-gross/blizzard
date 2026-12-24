@@ -22,10 +22,10 @@ import { GardeningProposalDetail } from './gardening-proposal-detail';
 import { GardeningProposalsState } from './gardening-proposals-state';
 
 /** A read-only identity — every permission `OPERATOR_ME_RESPONSE` carries except
- * `chunk:control` — the default for tests unconcerned with the Pass/Accept gate. */
+ * `garden:triage` — the default for tests unconcerned with the Pass/Accept gate. */
 const VIEWER_ME_RESPONSE: typeof OPERATOR_ME_RESPONSE = {
   ...OPERATOR_ME_RESPONSE,
-  permissions: OPERATOR_ME_RESPONSE.permissions.filter((p) => p !== 'chunk:control'),
+  permissions: OPERATOR_ME_RESPONSE.permissions.filter((p) => p !== 'garden:triage'),
 };
 
 const WAITING_A = gardenProposalView({
@@ -212,14 +212,21 @@ describe('GardeningProposalDetail', () => {
     expect(findingLink?.textContent).toBe('hub#42');
   });
 
-  it('withholds Pass and Accept without chunk:control', async () => {
+  it('withholds Pass and Accept without garden:triage', async () => {
     const { el } = await render([WAITING_A], VIEWER_ME_RESPONSE, 'gp_1');
 
     expect(el.querySelector('[data-testid="gardening-proposal-case"] button')).toBeNull();
   });
 
-  it('offers Pass and Accept for a waiting proposal with chunk:control', async () => {
+  it('offers Pass and Accept for a waiting proposal with garden:triage', async () => {
     const { el } = await render([WAITING_A], OPERATOR_ME_RESPONSE, 'gp_1');
+
+    expect(el.querySelector('[data-testid="gardening-proposal-pass"]')).toBeTruthy();
+    expect(el.querySelector('[data-testid="gardening-proposal-accept"]')).toBeTruthy();
+  });
+
+  it('offers Pass and Accept with garden:triage and without chunk:control', async () => {
+    const { el } = await render([WAITING_A], { ...OPERATOR_ME_RESPONSE, permissions: ['fleet:view', 'garden:triage'] }, 'gp_1');
 
     expect(el.querySelector('[data-testid="gardening-proposal-pass"]')).toBeTruthy();
     expect(el.querySelector('[data-testid="gardening-proposal-accept"]')).toBeTruthy();

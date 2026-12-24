@@ -266,7 +266,7 @@ describe('desktop Fleet tab layout shell sweep (web:shell-sweep)', () => {
     fixture.componentRef.setInput('selectedId', firstFleetId(list));
     fixture.componentRef.setInput('selection', resolveSelection(groups, firstFleetId(list)));
     fixture.componentRef.setInput('canPause', true);
-    fixture.componentRef.setInput('hostVerbs', { ...NO_HOST_VERBS, canRetire: true });
+    fixture.componentRef.setInput('hostVerbs', { ...NO_HOST_VERBS, canAdd: true, canRetire: true });
     const root = fixture.nativeElement as HTMLElement;
     root.style.display = 'block';
     root.style.height = '700px';

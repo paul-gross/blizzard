@@ -374,7 +374,7 @@ export const callbackApiAuthNameCallbackGet = <ThrowOnError extends boolean = fa
  * Get Backlog
  *
  * The hub-ordered ``not_ready`` list, read-only and keyset-paginated
- * — an operator triage surface, requiring ``queue:reorder`` not ``fleet:view``.
+ * — anyone who can see the fleet reads it in its order.
  * ``?project=`` narrows it to that project's chunks at their whole-list positions, never
  * reranked; without it, the whole tenant's.
  */

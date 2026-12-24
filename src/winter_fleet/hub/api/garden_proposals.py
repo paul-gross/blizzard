@@ -1,7 +1,6 @@
 """Garden-proposal routes — the read routes render a proposal's closure
 once one exists; the two closing writes are their own POST routes, both
-human-plane and gated on `Permission.CHUNK_CONTROL` — the same permission a not-chunk-scoped
-work-item write already carries."""
+human-plane and gated on `Permission.GARDEN_TRIAGE`, as is every authoring write and a finding's settlement."""
 
 from __future__ import annotations
 
@@ -248,7 +247,7 @@ def pass_garden_proposal(
     closing: Closing,
     projects: ProjectReads,
     events: Events,
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.CHUNK_CONTROL))],
+    identity: Annotated[ResolvedIdentity, Depends(require(Permission.GARDEN_TRIAGE))],
 ) -> GardenProposalView:
     """Pass the proposal at `{proposal_id}`, recording the given reason. Passing is not a
     dismissal — it is the note that stops a later run raising the same response as
@@ -281,7 +280,7 @@ def accept_garden_proposal(
     events: Events,
     projects: ProjectReads,
     urgencies: Urgencies,
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.CHUNK_CONTROL))],
+    identity: Annotated[ResolvedIdentity, Depends(require(Permission.GARDEN_TRIAGE))],
 ) -> object:
     """Accept the proposal. `mint_work_item` mints a linked hub item from `body` (or the proposal's own), wrapped in
     the "Related findings" template when it names findings; false records the decline. Promotes nothing; a blank
@@ -380,7 +379,7 @@ def create_garden_proposal(
     authoring: Authoring,
     projects: ProjectReads,
     events: Events,
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.CHUNK_CONTROL))],
+    identity: Annotated[ResolvedIdentity, Depends(require(Permission.GARDEN_TRIAGE))],
 ) -> GardenProposalView:
     """Mint an operator-authored proposal in the call's project (the tenant's only one, else `422
     project_required`), naming `routine` when the caller names one, else none. 422 for a blank title/class/body,
@@ -400,7 +399,7 @@ def create_project_garden_proposal(
     routines: Routines,
     findings: Findings,
     authoring: Authoring,
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.CHUNK_CONTROL))],
+    identity: Annotated[ResolvedIdentity, Depends(require(Permission.GARDEN_TRIAGE))],
     project: PathProject,
     events: Events,
 ) -> GardenProposalView:
@@ -424,7 +423,7 @@ def edit_garden_proposal(
     authoring: Authoring,
     projects: ProjectReads,
     events: Events,
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.CHUNK_CONTROL))],
+    identity: Annotated[ResolvedIdentity, Depends(require(Permission.GARDEN_TRIAGE))],
 ) -> GardenProposalView:
     """Replace the given fields of `{proposal_id}` in place, all-or-nothing
     — works on either origin while open. 404 unknown proposal, 409 already closed,
@@ -461,7 +460,7 @@ def attach_garden_proposal_findings(
     authoring: Authoring,
     projects: ProjectReads,
     events: Events,
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.CHUNK_CONTROL))],
+    identity: Annotated[ResolvedIdentity, Depends(require(Permission.GARDEN_TRIAGE))],
 ) -> GardenProposalView:
     """Link the given finding ids to `{proposal_id}` — works on either origin
     while open. 404 unknown proposal, 409 already closed, 422 no finding id, an unknown,
@@ -502,7 +501,7 @@ def detach_garden_proposal_findings(
     authoring: Authoring,
     projects: ProjectReads,
     events: Events,
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.CHUNK_CONTROL))],
+    identity: Annotated[ResolvedIdentity, Depends(require(Permission.GARDEN_TRIAGE))],
 ) -> GardenProposalView:
     """Unlink the given finding ids from `{proposal_id}` — works on either
     origin while open. 404 unknown proposal, 409 already closed, 422 no finding id, an

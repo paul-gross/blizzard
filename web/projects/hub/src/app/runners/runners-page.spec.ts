@@ -18,10 +18,10 @@ import {
 
 import { RunnersPage } from './runners-page';
 
-/** An admin's `/api/me` — `runner:retire` too, so a host verb would render anywhere it is offered. */
+/** An admin's `/api/me` — `runner:add` and `runner:retire` too, so a host verb would render anywhere it is offered. */
 const ADMIN_ME = meResponse({
   ...OPERATOR_ME_RESPONSE,
-  permissions: [...OPERATOR_ME_RESPONSE.permissions, 'runner:retire' as const],
+  permissions: [...OPERATOR_ME_RESPONSE.permissions, 'runner:add' as const, 'runner:retire' as const],
 });
 /** A `contributor`'s `/api/me` — every day-to-day operating permission, but not
  * the admin-tier `runner:pause`. */

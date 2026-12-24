@@ -21,10 +21,10 @@ import {
 import { FleetPage } from './fleet-page';
 import { hubHostsKey, hubRunnersKey } from '../core/query-keys';
 
-/** The operator's identity with `runner:retire` — the permission the host verbs need. */
+/** The operator's identity with `runner:add` and `runner:retire` — the permissions the host verbs need. */
 const RETIRE_ME = meResponse({
   ...OPERATOR_ME_RESPONSE,
-  permissions: [...OPERATOR_ME_RESPONSE.permissions, 'runner:retire' as const],
+  permissions: [...OPERATOR_ME_RESPONSE.permissions, 'runner:add' as const, 'runner:retire' as const],
 });
 
 const NOW = new Date().toISOString();
@@ -215,10 +215,31 @@ for (const [name, container, release, hostCard] of [
       expect(el.textContent).not.toContain(TOKEN);
     });
 
-    it('withholds every host verb without runner:retire', async () => {
-      expect(OPERATOR_ME_RESPONSE.permissions).not.toContain(
-        'runner:retire' as const,
-      );
+    it('offers Enroll but neither Revoke token nor Retire with runner:add alone', async () => {
+      const { el } = await render(routes({}, meResponse({
+        ...OPERATOR_ME_RESPONSE,
+        permissions: [...OPERATOR_ME_RESPONSE.permissions, 'runner:add' as const],
+      })));
+
+      expect(el.querySelector('[data-testid="host-enroll"]')).not.toBeNull();
+      expect(el.querySelector('[data-testid="host-revoke-token"]')).toBeNull();
+      expect(el.querySelector('[data-testid="host-retire"]')).toBeNull();
+    });
+
+    it('offers Revoke token and Retire but not Enroll with runner:retire alone', async () => {
+      const { el } = await render(routes({}, meResponse({
+        ...OPERATOR_ME_RESPONSE,
+        permissions: [...OPERATOR_ME_RESPONSE.permissions, 'runner:retire' as const],
+      })));
+
+      expect(el.querySelector('[data-testid="host-enroll"]')).toBeNull();
+      expect(el.querySelector('[data-testid="host-revoke-token"]')).not.toBeNull();
+      expect(el.querySelector('[data-testid="host-retire"]')).not.toBeNull();
+    });
+
+    it('withholds every host verb without runner:add or runner:retire', async () => {
+      expect(OPERATOR_ME_RESPONSE.permissions).not.toContain('runner:retire' as const);
+      expect(OPERATOR_ME_RESPONSE.permissions).not.toContain('runner:add' as const);
       const { el } = await render(routes({}, OPERATOR_ME_RESPONSE));
 
       expect(el.querySelector(`[data-testid="${hostCard}"]`)).not.toBeNull();

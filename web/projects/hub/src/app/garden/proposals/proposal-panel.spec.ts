@@ -49,7 +49,7 @@ describe('FleetProposalPanel', () => {
     state?: 'loading' | 'error' | 'empty' | 'ready';
     evidence?: readonly ProposalEvidenceRowVm[];
     evidenceState?: 'loading' | 'error' | 'empty' | 'ready';
-    canControl?: boolean;
+    canTriage?: boolean;
   }) {
     await TestBed.configureTestingModule({
       imports: [FleetProposalPanel],
@@ -60,7 +60,7 @@ describe('FleetProposalPanel', () => {
     fixture.componentRef.setInput('state', inputs.state ?? 'ready');
     fixture.componentRef.setInput('evidence', inputs.evidence ?? EVIDENCE);
     fixture.componentRef.setInput('evidenceState', inputs.evidenceState ?? 'ready');
-    fixture.componentRef.setInput('canControl', inputs.canControl ?? false);
+    fixture.componentRef.setInput('canTriage', inputs.canTriage ?? false);
     await fixture.whenStable();
     return fixture;
   }
@@ -213,7 +213,7 @@ describe('FleetProposalPanel', () => {
 
   describe('inline evidence triage', () => {
     it('offers every exit verb on a live row', async () => {
-      const fixture = await mount({ canControl: true });
+      const fixture = await mount({ canTriage: true });
       const el = fixture.nativeElement as HTMLElement;
 
       for (const verb of ['resolve', 'confirm-gone', 'wont-fix', 'not-a-finding']) {
@@ -224,8 +224,8 @@ describe('FleetProposalPanel', () => {
       }
     });
 
-    it('withholds them entirely without chunk:control, rather than offering a button that 403s', async () => {
-      const fixture = await mount({ canControl: false });
+    it('withholds them entirely without garden:triage, rather than offering a button that 403s', async () => {
+      const fixture = await mount({ canTriage: false });
       const el = fixture.nativeElement as HTMLElement;
 
       expect(el.querySelector('[data-testid="gardening-proposal-finding-resolve-fin_1"]')).toBeNull();
@@ -233,7 +233,7 @@ describe('FleetProposalPanel', () => {
 
     it('disables every verb on a row whose triage is in flight', async () => {
       const evidence = EVIDENCE.map((row) => ({ ...row, pending: row.findingId === 'fin_1' }));
-      const fixture = await mount({ canControl: true, evidence });
+      const fixture = await mount({ canTriage: true, evidence });
       const el = fixture.nativeElement as HTMLElement;
       const button = (id: string) =>
         el.querySelector<HTMLButtonElement>(`[data-testid="gardening-proposal-finding-resolve-${id}"]`);
@@ -243,7 +243,7 @@ describe('FleetProposalPanel', () => {
     });
 
     it('withholds the actions on a row that already left the bucket', async () => {
-      const fixture = await mount({ canControl: true });
+      const fixture = await mount({ canTriage: true });
       const el = fixture.nativeElement as HTMLElement;
 
       // `fin_2` is resolved — an exit verb has nothing left to do to it.
@@ -252,7 +252,7 @@ describe('FleetProposalPanel', () => {
     });
 
     it('still offers every verb on a gone-flagged row, which has not exited', async () => {
-      const fixture = await mount({ canControl: true });
+      const fixture = await mount({ canTriage: true });
       const el = fixture.nativeElement as HTMLElement;
 
       // `fin_3` is `gone`: `FindingView.live` would read `false` here, but the row is
@@ -267,7 +267,7 @@ describe('FleetProposalPanel', () => {
     });
 
     it('emits the finding and the verb, dispatching nothing itself', async () => {
-      const fixture = await mount({ canControl: true });
+      const fixture = await mount({ canTriage: true });
       const el = fixture.nativeElement as HTMLElement;
       const emitted: { findingId: string; verb: string }[] = [];
       fixture.componentInstance.evidenceTriage.subscribe((e) => emitted.push({ ...e }));
@@ -372,8 +372,8 @@ describe('FleetProposalPanel', () => {
     expect(el.querySelector('[data-testid="gardening-proposal-work-item-label"]')).toBeNull();
   });
 
-  it('offers Pass and Accept for a waiting proposal with chunk:control, both as default-size buttons in the head', async () => {
-    const fixture = await mount({ canControl: true });
+  it('offers Pass and Accept for a waiting proposal with garden:triage, both as default-size buttons in the head', async () => {
+    const fixture = await mount({ canTriage: true });
     const el = fixture.nativeElement as HTMLElement;
 
     const pass = el.querySelector('[data-testid="gardening-proposal-pass"]');
@@ -388,7 +388,7 @@ describe('FleetProposalPanel', () => {
   });
 
   it('offers actions without pass or accept CLI hints', async () => {
-    const fixture = await mount({ canControl: true });
+    const fixture = await mount({ canTriage: true });
     const el = fixture.nativeElement as HTMLElement;
 
     const actions = el.querySelector('[data-testid="gardening-proposal-case"] .actions');
@@ -430,28 +430,28 @@ describe('FleetProposalPanel', () => {
     expect(reason?.textContent).toBe('not worth it yet');
   });
 
-  it('withholds Pass and Accept without chunk:control', async () => {
-    const fixture = await mount({ canControl: false });
+  it('withholds Pass and Accept without garden:triage', async () => {
+    const fixture = await mount({ canTriage: false });
     const el = fixture.nativeElement as HTMLElement;
 
     expect(el.querySelector('[data-testid="gardening-proposal-case"] button')).toBeNull();
   });
 
-  it('withholds Pass and Accept once a proposal is closed, even with chunk:control', async () => {
+  it('withholds Pass and Accept once a proposal is closed, even with garden:triage', async () => {
     const closure: ProposalClosureVm = {
       kind: 'passed',
       closedBy: 'u_1',
       closedAt: '2026-01-04T00:00:00Z',
       reason: 'not worth it yet',
     };
-    const fixture = await mount({ vm: { ...BASE_VM, closure }, canControl: true });
+    const fixture = await mount({ vm: { ...BASE_VM, closure }, canTriage: true });
     const el = fixture.nativeElement as HTMLElement;
 
     expect(el.querySelector('[data-testid="gardening-proposal-case"] button')).toBeNull();
   });
 
   it('emits pass and accept', async () => {
-    const fixture = await mount({ canControl: true });
+    const fixture = await mount({ canTriage: true });
     const el = fixture.nativeElement as HTMLElement;
     let passed = false;
     let accepted = false;

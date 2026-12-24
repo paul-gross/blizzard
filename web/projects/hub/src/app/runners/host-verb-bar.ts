@@ -20,7 +20,8 @@ interface PendingConfirm {
  * tab's host detail both render it, so the dialogs have one home.
  *
  * Presentational only: the container runs each confirmed {@link HostVerbEvent}. The bar
- * renders nothing but the dialogs when `verbs().canRetire` is false.
+ * offers Enroll only with `verbs().canAdd`, Revoke token and Retire only with
+ * `verbs().canRetire`, and nothing but the dialogs with neither.
  */
 @Component({
   selector: 'app-host-verb-bar',

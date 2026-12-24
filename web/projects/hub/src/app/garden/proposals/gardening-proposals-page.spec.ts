@@ -23,10 +23,10 @@ import { GardeningProposalDetail } from './gardening-proposal-detail';
 import { GardeningProposalsPage } from './gardening-proposals-page';
 
 /** A read-only identity — every permission `OPERATOR_ME_RESPONSE` carries except
- * `chunk:control` — the default for tests unconcerned with the Pass/Accept gate. */
+ * `garden:triage` — the default for tests unconcerned with the Pass/Accept gate. */
 const VIEWER_ME_RESPONSE: typeof OPERATOR_ME_RESPONSE = {
   ...OPERATOR_ME_RESPONSE,
-  permissions: OPERATOR_ME_RESPONSE.permissions.filter((p) => p !== 'chunk:control'),
+  permissions: OPERATOR_ME_RESPONSE.permissions.filter((p) => p !== 'garden:triage'),
 };
 
 const WAITING_A = gardenProposalView({
