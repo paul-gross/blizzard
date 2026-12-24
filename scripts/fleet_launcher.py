@@ -246,7 +246,7 @@ def _check_release(github: GitHub, pins: Pins) -> set[str]:
     return _asset_names(github, _field(release, "id"))
 
 
-def _check_run(github: GitHub, pins: Pins) -> None:
+def _check_run(github: GitHub, pins: Pins) -> int:
     match = _RUN.fullmatch(pins.run)
     assert match is not None
     run = _object(github, f"actions/runs/{match.group(1)}")
@@ -258,12 +258,17 @@ def _check_run(github: GitHub, pins: Pins) -> None:
         (("head_sha",), pins.source_sha),
         (("status",), "completed"),
         (("conclusion",), "success"),
-        (("run_attempt",), 1),
     )
     for keys, want in expected:
         got = _field(run, *keys)
         if got != want:
             raise ArchiveError(pins.run, f"run {'.'.join(keys)} is {got!r}, expected {want!r}")
+    attempt = _field(run, "run_attempt")
+    if type(attempt) is not int or attempt < 1:
+        raise ArchiveError(pins.run, f"run run_attempt is {attempt!r}, not a run attempt")
+    # A successful run ends on the attempt that pushed and published the release: every later attempt refuses and
+    # fails. That attempt's `build` made the provenance.
+    return attempt
 
 
 def _sums(name: str, data: bytes) -> dict[str, str]:
@@ -281,8 +286,7 @@ def _sums(name: str, data: bytes) -> dict[str, str]:
 def verify_evidence(pins: Pins, github: GitHub) -> list[str]:
     """Check the pins against the published release over bytes only; return the evidence lines to retain."""
     listed = _check_release(github, pins)
-    _check_run(github, pins)
-    invocation = f"{pins.run}/attempts/1"
+    invocation = f"{pins.run}/attempts/{_check_run(github, pins)}"
     names = [name for target in TARGETS for name in (launcher_name(target), launcher_name(target) + ".sha256")]
     missing = sorted({SUMS, *names} - listed)
     if missing:
