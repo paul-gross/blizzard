@@ -105,6 +105,7 @@ def test_mock_hub_openapi_serves_every_ihubclient_endpoint() -> None:
 #: IHubClient operation (or fact kind) it exercises — ``research-mock.md`` §4c.
 _EXPECTED_DRIVE_VERBS: dict[str, str] = {
     "register": "IHubClient.register_runner — POST /api/fleet/runners",
+    "upload-mark-icon": "IHubClient.upload_mark_icon — PUT /api/fleet/runners/{id}/mark/icon",
     "peek": "GET /api/fleet/queue/peek — the hub's unmatched peek, which no IHubClient operation calls",
     "peek-matched": "IHubClient.peek_queue — POST /api/fleet/queue/peek — the capability-matched verb",
     "claim": "IHubClient.claim_route — POST /api/fleet/routes (+ the lease-minted fact's /events push)",
