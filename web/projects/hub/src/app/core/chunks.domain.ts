@@ -37,7 +37,7 @@ export interface RunnerClaimChunk {
 /** Board facts translated from the chunk summary, with server judgments intact. */
 export type BoardSummary = RunnerClaimChunk & Pick<ChunkDetailAggregate,
   'awaiting_external_merge' | 'blocked' | 'cost' | 'current_node_id' | 'current_node_name' |
-  'flow_places' | 'graph_id' | 'graph_name' | 'landed_repos' | 'open_prs' |
+  'flow_places' | 'graph_id' | 'graph_name' | 'landed_count' | 'landed_repos' | 'landing_total' | 'open_prs' |
   'project_id' | 'project_name' | 'project_slug' | 'promotable' | 'terminal' | 'work_refs'> & {
   readonly status: string;
   readonly completed_at: string | null;

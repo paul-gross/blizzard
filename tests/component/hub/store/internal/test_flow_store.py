@@ -28,6 +28,7 @@ from tests.support.scaffolding import (
 )
 from winter_fleet.foundation.clock import FixedClock
 from winter_fleet.hub.domain.chunk.flow_writes import FlowFactWritten
+from winter_fleet.hub.domain.chunk.no_code import no_code_marker
 from winter_fleet.hub.domain.delivery.flows import (
     FlowResource,
     LandingTerms,
@@ -360,6 +361,103 @@ def test_the_floor_walk_returns_only_open_submissions_at_or_above_the_floor(worl
     assert [sub.submission_id for sub in walked] == [ids[1], ids[3]]
     assert [sub.arrival for sub in walked] == [2, 4]
     assert all(sub.closed is None and len(sub.flows) == 1 for sub in walked)
+
+
+def test_an_open_submission_reads_the_flows_it_already_landed_on(world: _World, flows: FlowStore) -> None:
+    submitted = world.submit("ch_1", resources=(_MAIN, _OTHER))
+    assert submitted is not None
+    main = next(flow for flow in submitted.flows if flow.resource == _MAIN.resource)
+    with world.engine.begin() as conn:
+        conn.execute(
+            s.flow_facts.insert().values(
+                stamp(
+                    s.flow_facts,
+                    flow_id=main.flow_id,
+                    submission_id=submitted.submission_id,
+                    chunk_id="ch_1",
+                    kind="landed",
+                    revision="sha-1",
+                    at=_AT,
+                )
+            )
+        )
+
+    [read] = flows.open_submissions_of(["ch_1"], finished=True)
+
+    assert read.landed == frozenset({main.flow_id})
+    assert len(read.flows) == 2
+    assert [sub.landed for sub in flows.open_submissions_on([main.flow_id])] == [frozenset()], "the line reads none"
+    assert [sub.landed for sub in flows.open_submissions_from(0)] == [frozenset()], "the floor walk reads none"
+
+
+def _artifact(world: _World, artifact_id: str, *, epoch: int, name: str, kind: str, data: str, **extra: object) -> None:
+    with world.engine.begin() as conn:
+        conn.execute(
+            s.artifacts.insert().values(
+                stamp(
+                    s.artifacts,
+                    artifact_id=artifact_id,
+                    chunk_id="ch_1",
+                    node_id="nd_deliver",
+                    node_name="deliver",
+                    epoch=epoch,
+                    name=name,
+                    kind=kind,
+                    data=data,
+                    repo=extra.get("repo"),
+                    forge=extra.get("forge"),
+                    produced_at=_AT,
+                    seq=epoch,
+                )
+            )
+        )
+
+
+def _no_code_on_b(world: _World) -> None:
+    name, data = no_code_marker(
+        {"repo": "acme/b", "record": _OTHER.repository_id, "base_branch": "main", "branch": "x", "commit": "c"}
+    )
+    _artifact(world, "art_no_code", epoch=1, name=name, kind="asset", data=data)
+
+
+def _commit_on_b(world: _World, *, epoch: int, data: str) -> None:
+    _artifact(
+        world,
+        f"art_commit_{epoch}",
+        epoch=epoch,
+        name="b",
+        kind="git_commit",
+        data=data,
+        repo="acme/b",
+        forge="https://forge.example/acme/b.git",
+    )
+
+
+def test_an_open_submission_reads_the_flows_its_chunk_resolved_as_needing_no_code(
+    world: _World, flows: FlowStore
+) -> None:
+    submitted = world.submit("ch_1", resources=(_MAIN, _OTHER))
+    assert submitted is not None
+    other = next(flow for flow in submitted.flows if flow.resource == _OTHER.resource)
+    _commit_on_b(world, epoch=1, data="x:c")
+    _no_code_on_b(world)
+
+    [read] = flows.open_submissions_of(["ch_1"], finished=True)
+
+    assert read.no_code == frozenset({other.flow_id})
+    assert read.landed == frozenset()
+
+
+def test_a_no_code_marker_for_a_commit_since_redeclared_resolves_no_flow(world: _World, flows: FlowStore) -> None:
+    submitted = world.submit("ch_1", resources=(_MAIN, _OTHER))
+    assert submitted is not None
+    _commit_on_b(world, epoch=1, data="x:c")
+    _no_code_on_b(world)
+    _commit_on_b(world, epoch=2, data="x:d")
+
+    [read] = flows.open_submissions_of(["ch_1"], finished=True)
+
+    assert read.no_code == frozenset()
 
 
 def test_the_per_visit_lookup_answers_the_newest_generation(world: _World, flows: FlowStore) -> None:

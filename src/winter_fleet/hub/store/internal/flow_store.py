@@ -51,8 +51,10 @@ from winter_fleet.hub.store.internal.flow_rows import (
     fact_of,
     flow_of,
     flows_held,
+    flows_landed,
     has_open_turn,
     held_by,
+    no_code_records,
     write_event,
     write_facts,
     write_landing,
@@ -308,7 +310,7 @@ class FlowStore:
             return self._submissions(conn, sorted(rows.values(), key=lambda r: r.arrival), closed={})
 
     def open_submissions_of(
-        self, chunk_ids: Sequence[str], *, transaction: ReadTransaction | None = None
+        self, chunk_ids: Sequence[str], *, transaction: ReadTransaction | None = None, finished: bool = False
     ) -> list[Submission]:
         with connection_in(self._store, transaction, "open_submissions_of") as conn:
             rows = [
@@ -316,7 +318,7 @@ class FlowStore:
                 for batch in id_batches(sorted(set(chunk_ids)))
                 for row in conn.execute(self._store.select(_sub).where(_sub.c.chunk_id.in_(batch), self._open())).all()
             ]
-            return self._submissions(conn, sorted(rows, key=lambda r: r.arrival), closed={})
+            return self._submissions(conn, sorted(rows, key=lambda r: r.arrival), closed={}, finished=finished)
 
     def chunk_records(
         self, chunk_ids: Sequence[str], *, transaction: ReadTransaction | None = None
@@ -759,9 +761,13 @@ class FlowStore:
         return tuple(existing[resource.resource] for resource in unique)
 
     def _submissions(
-        self, conn: Connection, rows: Sequence[Row[Any]], *, closed: dict[str, str | None]
+        self, conn: Connection, rows: Sequence[Row[Any]], *, closed: dict[str, str | None], finished: bool = False
     ) -> list[Submission]:
+        """``finished`` also reads the flows each submission landed on or whose repository was resolved as needing no
+        code — only the chunk views' places read them, so every other read leaves them empty."""
         held = flows_held(conn, [r.submission_id for r in rows])
+        landed = flows_landed(conn, [r.submission_id for r in rows]) if finished else {}
+        no_code = no_code_records(conn, [r.chunk_id for r in rows]) if finished else {}
         return [
             Submission(
                 submission_id=r.submission_id,
@@ -773,6 +779,12 @@ class FlowStore:
                 submitted_at=r.submitted_at,
                 flows=held.get(r.submission_id, ()),
                 closed=closed.get(r.submission_id),
+                landed=landed.get(r.submission_id, frozenset()),
+                no_code=frozenset(
+                    flow.flow_id
+                    for flow in held.get(r.submission_id, ())
+                    if flow.repository_id in no_code.get(r.chunk_id, frozenset())
+                ),
             )
             for r in rows
         ]

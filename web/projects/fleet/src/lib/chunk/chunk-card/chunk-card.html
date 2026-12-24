@@ -55,6 +55,9 @@
       @for (place of card().places ?? []; track place.key) {
         <span class="flow-place" data-testid="card-flow-place" [style.color]="toneColor(place.tone)" [title]="place.title">{{ place.text }}</span>
       }
+      @if (card().landing; as landing) {
+        <span class="landing" data-testid="card-landing">{{ landingLabel(landing) }}</span>
+      }
       @if (card().awaitingExternalMerge) {
         <span class="merge-wait" data-testid="card-merge-wait">Awaiting your merge</span>
       }

@@ -90,6 +90,12 @@ describe('BoardShell', () => {
     expect(selected).toEqual([READY('delivery').chunk_id]);
   });
 
+  it('carries the hub\'s landing count from the summary to the card', async () => {
+    const fixture = await render([{ ...READY('partly'), status: 'delivering', laneStatus: 'delivering', landed_count: 2, landing_total: 3 }]);
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('[data-testid="card-landing"]')?.textContent?.trim()).toBe('landed 2 of 3');
+  });
+
   it('does not mistake an auto-merging PR for a human merge wait', async () => {
     const fixture = await render([{ ...READY('auto'), status: 'delivering', laneStatus: 'delivering', open_prs: [{ repo: 'widget', number: 7, url: 'https://forge.example/widget/pull/7' }] }]);
     const el = fixture.nativeElement as HTMLElement;

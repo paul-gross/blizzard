@@ -15,6 +15,8 @@ const row = (chunkId: string, fields: Partial<DeliveryRow> = {}): DeliveryRow =>
   at: fixtureInstant(-60),
   stage: 0,
   bounce: null,
+  landing: null,
+  ended: false,
   line: null,
   step: null,
   links: [],
@@ -67,11 +69,11 @@ describe('DeliveryGlanceView', () => {
     expect(cards(el)).toEqual(['ch_pr', 'ch_bounced', 'ch_new', 'ch_old']);
     expect(el.querySelector('[data-testid="delivery-filter-delivering"] .cell-count')?.textContent).toBe('2');
     expect(el.querySelector('[data-testid="delivery-filter-delivered"] .cell-count')?.textContent).toBe('2');
-    expect(el.querySelector('[data-testid="delivery-filter-delivering"] .cell-caption')?.textContent?.trim()).toBe('no repo landing');
-    expect(el.querySelector('[data-testid="delivery-filter-delivered"] .cell-caption')?.textContent?.trim()).toBe('repo landed');
+    expect(el.querySelector('[data-testid="delivery-filter-delivering"] .cell-caption')?.textContent?.trim()).toBe('still to land');
+    expect(el.querySelector('[data-testid="delivery-filter-delivered"] .cell-caption')?.textContent?.trim()).toBe('finished');
     const divider = el.querySelector('.divider');
-    expect([...(divider?.querySelectorAll('span') ?? [])].map((span) => span.textContent?.trim()).filter(Boolean)).toEqual(['▲ No repository landing', 'Repository landed ▼']);
-    expect(divider?.getAttribute('aria-label')).toBe('No repository landing above, repository landed below');
+    expect([...(divider?.querySelectorAll('span') ?? [])].map((span) => span.textContent?.trim()).filter(Boolean)).toEqual(['▲ Still to land', 'Finished ▼']);
+    expect(divider?.getAttribute('aria-label')).toBe('Still to land above, finished below');
     expect(el.querySelector('[data-chunk="ch_bounced"] .stage')?.textContent?.trim()).toBe('merge conflict');
   });
 
@@ -89,8 +91,8 @@ describe('DeliveryGlanceView', () => {
   });
 
   it.each([
-    ['delivering', 'No chunks without a repository landing.'],
-    ['delivered', 'No chunks with a landed repository.'],
+    ['delivering', 'No chunks with a repository still to land.'],
+    ['delivered', 'No finished chunks.'],
   ] as const)('says no chunks matched when the %s tile narrows to an empty group', async (group, copy) => {
     const { el, fixture } = await render('ready', { ...LIST, [group]: [] });
 

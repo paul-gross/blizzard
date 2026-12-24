@@ -281,6 +281,22 @@ describe('deliveryDrawerView', () => {
     expect(view.repos[0].lastAttempt).toMatchObject({ outcome: 'conflict', age: '[5m 0s]' });
   });
 
+  it('reads a repository the hub resolved as needing no code as needing none, not as not submitted', () => {
+    const view = deliveryDrawerView(
+      detail({ flow_record: [fact('fl_b', 'submitted', 5)], landed_repos: [landedRepoView({ repo: 'paul-gross/blizzard' })], no_code_repos: ['paul-gross/blizzard-context'] }),
+      FLOWS,
+      REPOSITORIES,
+      FIXTURE_NOW,
+    )!;
+    expect(view.repos.map((repo) => [repo.state, repo.tone])).toEqual([['no code needed', 'done'], ['landed', 'done']]);
+  });
+
+  it('reads an ended chunk\'s open PR as open, never as awaiting a merge', () => {
+    const fields = { open_prs: [prView({ repo: 'paul-gross/blizzard' })], awaiting_external_merge: true, flow_record: [fact('fl_a', 'submitted', 5)] };
+    const stateOf = (terminal: boolean) => deliveryDrawerView(detail({ ...fields, terminal }), FLOWS, REPOSITORIES, FIXTURE_NOW)!.repos[0].state;
+    expect([stateOf(false), stateOf(true)]).toEqual(['awaiting merge', 'PR open']);
+  });
+
   it('does not attribute a chunk timeout to an uncorrelated repository settlement', () => {
     const view = deliveryDrawerView(detail({
       flow_record: [fact('fl_a', 'turn-ended', 5, { outcome: 'failure' })],
