@@ -1,8 +1,9 @@
 """The pass/fail decision over classifier findings, pure over their results.
 
-A finding the base already carried is inherited, and one an applicable allowance names is allowed; neither fails. A
-new one passes only with a ``!`` commit and either a deprecated baseline or, on an open ``master``, a breaking note
-declaring it; on a release line nothing else passes. The window's own moves are judged here too."""
+A finding the base, or a patch's own ``X.Y.0``, already carried is inherited, and one an applicable allowance names is
+allowed; neither fails. A new one passes only with a ``!`` commit and either a deprecated baseline or, on an open
+``master``, a breaking note declaring it; on a release line nothing else passes. The window's own moves are judged here
+too."""
 
 from __future__ import annotations
 
