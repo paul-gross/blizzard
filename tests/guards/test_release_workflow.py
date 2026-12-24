@@ -77,6 +77,7 @@ def test_each_job_holds_exactly_its_own_scopes() -> None:
     """A job-level block replaces the workflow-level one, so each is pinned whole."""
     assert _build_job()["permissions"] == {
         "contents": "read",
+        "actions": "read",
         "packages": "write",
         "id-token": "write",
         "attestations": "write",
@@ -393,7 +394,7 @@ def test_publish_attaches_the_inventory_in_one_call_with_the_notes_file() -> Non
 def test_verify_runs_last_and_proves_the_tag_it_just_published() -> None:
     job = _verify_job()
     assert job["needs"] == ["publish"]
-    assert not job.get("outputs")
+    assert job.get("outputs") == {"pushed_attempt": "${{ needs.publish.outputs.pushed_attempt }}"}
     assert job["env"]["GH_TOKEN"] == "${{ github.token }}"
     runs = [str(s.get("run", "")) for s in job["steps"] if "verify-release.sh" in str(s.get("run", ""))]
     assert any('./verify-release.sh "${GITHUB_REF_NAME}"' in run for run in runs)
@@ -498,12 +499,15 @@ def test_the_isolation_cross_check_gates_the_build_and_never_runs_on_a_pull_requ
     assert set(workflow["jobs"]["compare"]["needs"]) == {"declared", "raised"}
 
 
-def test_proof_runs_first_and_alone_holds_the_actions_scope() -> None:
+def test_proof_runs_first_and_only_it_and_build_hold_the_actions_scope() -> None:
     jobs = _workflow()["jobs"]
     assert next(iter(jobs)) == "proof"
     assert "needs" not in jobs["proof"]
     assert "env" not in jobs["proof"]
-    assert [name for name, job in jobs.items() if "actions" in (job.get("permissions") or {})] == ["proof"]
+    assert [name for name, job in jobs.items() if "actions" in (job.get("permissions") or {})] == [
+        "proof",
+        "build",
+    ]
     steps = jobs["proof"]["steps"]
     assert steps[0]["with"]["sparse-checkout"].splitlines() == [
         "scripts/borrowed-proof.sh",
