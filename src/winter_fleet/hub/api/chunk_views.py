@@ -19,6 +19,7 @@ from winter_fleet.hub.api.graph_names import GraphNames, GraphNaming
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
 from winter_fleet.hub.api.project_label_fields import ProjectLabelFields, project_label_fields
 from winter_fleet.hub.api.urgency_refs import urgency_ref
+from winter_fleet.hub.api.usernames import Usernames, username_of, username_or_none
 from winter_fleet.hub.domain.artifact.model import GitCommitArtifact, StoredArtifact
 from winter_fleet.hub.domain.chunk.delivery_read import DeliveryRead, DeliverySources
 from winter_fleet.hub.domain.chunk.dependencies import BlockedMarking, derive_blocked_prerequisites
@@ -90,10 +91,11 @@ class _RouteNotInjected(Enum):
 _ROUTE_NOT_INJECTED: Final = _RouteNotInjected.TOKEN
 
 
-def pause_view(pause: PauseFact | None) -> PauseView | None:
+def pause_view(pause: PauseFact | None, names: Usernames) -> PauseView | None:
     """The one place a :class:`PauseFact` becomes a :class:`PauseView` — every wire shape
-    carrying pause state calls through here, so they stay in agreement by construction."""
-    return PauseView(by=pause.set_by, set_at=iso_utc(pause.set_at)) if pause is not None else None
+    carrying pause state calls through here, so they stay in agreement by construction. ``by`` is the pauser's
+    current username out of ``names``."""
+    return PauseView(by=username_of(names, pause.set_by), set_at=iso_utc(pause.set_at)) if pause is not None else None
 
 
 def usage_total_view(usage: UsageTotal) -> ChunkUsageTotalView:
@@ -627,6 +629,8 @@ class ChunkHistoryView:
 
     facts: ChunkFacts
     names: GraphNaming
+    #: The current username of each person the history names, by user id.
+    people: Usernames
 
     def transitions(self) -> list[TransitionView]:
         """The chunk's transitions oldest-first.
@@ -666,7 +670,7 @@ class ChunkHistoryView:
                 graph_id=r.graph_id,
                 graph_name=self.names.graph_name(r.graph_id),
                 epoch=r.epoch,
-                restarted_by=r.restarted_by,
+                restarted_by=username_of(self.people, r.restarted_by),
                 decision_id=r.decision_id,
                 recorded_at=iso_utc(r.recorded_at),
                 note=r.note,
@@ -677,7 +681,11 @@ class ChunkHistoryView:
     def requeues(self) -> list[RequeueView]:
         """The chunk's hub requeues oldest-first."""
         return [
-            RequeueView(requeued_at=iso_utc(r.requeued_at), requeued_by=r.requeued_by, note=r.note)
+            RequeueView(
+                requeued_at=iso_utc(r.requeued_at),
+                requeued_by=username_or_none(self.people, r.requeued_by),
+                note=r.note,
+            )
             for r in sorted(self.facts.requeues, key=lambda r: r.requeued_at)
         ]
 

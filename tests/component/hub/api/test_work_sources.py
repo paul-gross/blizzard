@@ -440,12 +440,32 @@ def test_delete_deletes_an_unacquired_holder_and_returns_200(tmp_path: Path) -> 
     assert frame["key"].startswith("chunk_deleted:")
 
 
+def test_a_signed_in_withdrawal_names_the_person_by_username_on_the_holder_s_live_update(tmp_path: Path) -> None:
+    """The holder-deletion frame names who withdrew by their username — never the user id the record keeps."""
+    hub = build_hub(tmp_path, auth_mode="oauth")
+    user = seed_user(hub, username="alice", role=Role.ADMIN)
+    assert user.user_id != user.username
+    hub.client.cookies.set("bz_session", seed_session(hub, user))
+    ref = hub.client.post("/api/work-sources/hub/items", json={"title": "t", "body": "b"}).json()["ref"]
+    since = hub.events.latest_id()
+
+    assert hub.client.delete(f"/api/work-sources/hub/items/{ref}").status_code == 200
+
+    frames = [
+        json.loads(e["data"]) for e in emitted_events(hub, since=since) if e["event"] == HubEventType.CHUNK_CHANGED
+    ]
+    assert [(f["cause"], f["by"]) for f in frames] == [("deleted", "alice")]
+
+
 def test_a_withdrawal_lost_to_a_delivery_is_409_and_still_publishes_the_holder_deletion(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A delivery closes the item after the withdrawal read it open: the unacquired holder's deletion has
-    committed, so its frames go out even though the withdrawal itself is refused."""
-    hub = build_hub(tmp_path)
+    committed, so its frames go out even though the withdrawal itself is refused — naming the signed-in
+    person by username."""
+    hub = build_hub(tmp_path, auth_mode="oauth")
+    user = seed_user(hub, username="alice", role=Role.ADMIN)
+    hub.client.cookies.set("bz_session", seed_session(hub, user))
     created = hub.client.post("/api/work-sources/hub/items", json={"title": "t", "body": "b"}).json()
     ref, chunk_id = created["ref"], created["chunk_id"]
     items = WorkItemStore(hub_store_connections(hub.engine))
@@ -465,7 +485,9 @@ def test_a_withdrawal_lost_to_a_delivery_is_409_and_still_publishes_the_holder_d
     events = emitted_events(hub, since=since)
     assert HubEventType.QUEUE_CHANGED in [e["event"] for e in events]
     frames = [json.loads(e["data"]) for e in events if e["event"] == HubEventType.CHUNK_CHANGED]
-    assert [(f["chunk_id"], f["cause"], f["status"]) for f in frames] == [(chunk_id, "deleted", "not_ready")]
+    assert [(f["chunk_id"], f["cause"], f["status"], f["by"]) for f in frames] == [
+        (chunk_id, "deleted", "not_ready", "alice")
+    ]
     assert frames[0]["key"].startswith("chunk_deleted:")
 
 

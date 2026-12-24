@@ -1,0 +1,148 @@
+id: bzh:actors-by-user-id
+snapshots:
+  ? |
+    def answer(questions, question, identity):
+        by = identity.username
+        return questions.answer(question, answered_by=by)
+  : labels:
+    - source: identity.username
+      style: primary
+      start: 52
+      end: 69
+    - source: username
+      style: secondary
+      start: 61
+      end: 69
+  ? |
+    def create_tenant(body, admin, door, actor):
+        return admin.create(body.name, admin_user_id=body.admin_user_id, by=actor.username, door=door)
+  : labels:
+    - source: actor.username
+      style: primary
+      start: 117
+      end: 131
+    - source: username
+      style: secondary
+      start: 123
+      end: 131
+  ? |
+    def delete_tenant(tenant, teardown, principal):
+        return teardown.delete(tenant, by=principal.username)
+  : labels:
+    - source: principal.username
+      style: primary
+      start: 86
+      end: 104
+    - source: username
+      style: secondary
+      start: 96
+      end: 104
+  ? |
+    def grant_hub_admin(user_id, admins, users, actor):
+        admins.grant(_subject(users, user_id), by=actor.username)
+  : labels:
+    - source: actor.username
+      style: primary
+      start: 98
+      end: 112
+    - source: username
+      style: secondary
+      start: 104
+      end: 112
+  ? |
+    def pause_chunk(chunk_id, identity):
+        return paused(chunk_id, identity.username)
+  : labels:
+    - source: identity.username
+      style: primary
+      start: 65
+      end: 82
+    - source: username
+      style: secondary
+      start: 74
+      end: 82
+  ? |
+    def retire(events, fleet, identity):
+        events.publish_runner_changed(fleet.retire(by=identity.username))
+  : labels:
+    - source: identity.username
+      style: primary
+      start: 87
+      end: 104
+    - source: username
+      style: secondary
+      start: 96
+      end: 104
+  ? |
+    def revoke(invitations, invitation_id, identity):
+        caller = identity
+        return invitations.revoke(invitation_id, by=caller.username)
+  : labels:
+    - source: caller.username
+      style: primary
+      start: 120
+      end: 135
+    - source: username
+      style: secondary
+      start: 127
+      end: 135
+  ? |
+    def set(self):
+        return self.fleet.set_paused(self.registration, paused=True, by=self.identity.username)
+  : labels:
+    - source: self.identity.username
+      style: primary
+      start: 83
+      end: 105
+    - source: username
+      style: secondary
+      start: 97
+      end: 105
+  ? |
+    def stop_chunk(chunk, stops, identity):
+        return stops.stop(chunk, by=identity.username)
+  : labels:
+    - source: identity.username
+      style: primary
+      start: 72
+      end: 89
+    - source: username
+      style: secondary
+      start: 81
+      end: 89
+  ? |
+    def stop_chunk(chunk, stops, identity):
+        return stops.stop(chunk, username=identity.username)
+  : labels:
+    - source: identity.username
+      style: primary
+      start: 78
+      end: 95
+    - source: username
+      style: secondary
+      start: 87
+      end: 95
+  ? |
+    def view(stops, chunk, identity):
+        return ChunkView(stopped=stops.stop(chunk, username=identity.username))
+  : labels:
+    - source: identity.username
+      style: primary
+      start: 90
+      end: 107
+    - source: username
+      style: secondary
+      start: 99
+      end: 107
+  ? |
+    def withdraw(editor, pointer, identity):
+        return editor.withdraw(pointer, by=identity.username)
+  : labels:
+    - source: identity.username
+      style: primary
+      start: 80
+      end: 97
+    - source: username
+      style: secondary
+      start: 89
+      end: 97

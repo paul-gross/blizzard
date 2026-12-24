@@ -39,8 +39,9 @@ function causeWording(cause: HubChunkCause | null | undefined): string {
 export interface ChunkChangeSummary {
   /** Line 1 — the chunk shortname and the fact's cause. */
   readonly transition: string;
-  /** Line 2 — who acted: the runner's display name, e.g. `atlas/r-claude`, or, on a
-   * runnerless deletion, the deleting actor; omitted otherwise. */
+  /** Line 2 — who acted: the person who paused or resumed the chunk, else the runner's
+   * display name, e.g. `atlas/r-claude`, else, on a runnerless deletion, the deleting
+   * actor; omitted otherwise. */
   readonly runner?: string;
 }
 
@@ -55,6 +56,8 @@ export function summarizeChunkChange(data: LoggedEvent['data'], hostNames: Reado
   const moved = data.cause === HubChunkCauseKind.NODE_COMPLETED || data.cause === HubChunkCauseKind.HUB_ADVANCED;
   const edge = moved && data.transition_from && data.transition_to ? ` ${data.transition_from} → ${data.transition_to}` : '';
   const summary: ChunkChangeSummary = { transition: `${compactRef(data.chunk_id ?? '—')}${cause ? ` ${cause}` : ''}${edge}${reason}` };
+  const personal = data.cause === HubChunkCauseKind.PAUSED || data.cause === HubChunkCauseKind.RESUMED;
+  if (personal && data.by) return { ...summary, runner: data.by };
   if (data.runner_id) return { ...summary, runner: runnerDisplayName(data.runner_id, data.runner_name, hostNames.get(data.runner_id)) };
   if (data.cause === HubChunkCauseKind.DELETED && data.by) return { ...summary, runner: data.by };
   return summary;

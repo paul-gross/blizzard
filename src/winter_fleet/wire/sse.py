@@ -51,7 +51,8 @@ class ChunkChangedPayload(SseFramePayload):
     runner_name: str | None = None
     cause: ChunkChangeCause | None = None
     graph_id: str | None = None
-    #: Who deleted the chunk — set on the ``deleted`` cause; omitted on every other cause.
+    #: The acting person's username — set on the ``deleted``, ``paused``, and ``resumed`` causes a person drives;
+    #: omitted on every other cause and when the fleet acts.
     by: str | None = None
     key: str | None = None
     #: The releasing runner's own reason — rides the ``released`` cause; omitted on every other.

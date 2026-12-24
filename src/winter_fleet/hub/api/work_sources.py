@@ -619,7 +619,7 @@ def withdraw_work_item(
     except ChunkNotFound as exc:
         raise ProblemHTTPException(partial(problems.chunk_disappeared_problem, exc)) from exc
     except WithdrawalLostToClosure as exc:
-        _publish_holder_deletion(frames, events, exc.deletion, by=identity.user_id)
+        _publish_holder_deletion(frames, events, exc.deletion, by=identity.username)
         raise ProblemHTTPException(partial(problems_admin.work_item_not_editable_problem, str(exc))) from exc
     except WorkItemNotEditable as exc:
         raise ProblemHTTPException(partial(problems_admin.work_item_not_editable_problem, str(exc))) from exc
@@ -627,7 +627,7 @@ def withdraw_work_item(
         raise ProblemHTTPException(partial(problems_admin.work_item_held_by_live_chunk_problem, str(exc))) from exc
     except WorkItemHeldByDependents as exc:
         raise ProblemHTTPException(partial(problems_admin.work_item_held_by_dependents_problem, str(exc))) from exc
-    _publish_holder_deletion(frames, events, withdrawn, by=identity.user_id)
+    _publish_holder_deletion(frames, events, withdrawn, by=identity.username)
     holder = holders.find_live_holder(pointer)
     return _view(
         withdrawn.item,
@@ -644,7 +644,8 @@ def _publish_holder_deletion(
     frames: ChunkFrameLoader, events: EventBroker, withdrawn: WithdrawnWorkItem, *, by: str
 ) -> None:
     """Publish the cascade-deleted holder's frames, if the withdrawal deleted one — whether
-    the withdrawal then stood or was refused, the deletion has committed."""
+    the withdrawal then stood or was refused, the deletion has committed. ``by`` names the
+    withdrawing person by username, as every live update names who acted."""
     if withdrawn.deleted_chunk_id is None:
         return
     chunk_events.ChunkChanged.of(

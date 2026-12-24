@@ -69,8 +69,8 @@ class ChunkChanged:
     ) -> ChunkFacts:
         """Publish the fully enriched frame, loading the post-write facts, chunk, and pinned
         graph, and return those facts. ``key`` names the durable fact just written, or
-        ``None``. ``by`` (delete-route-only) still degrades a gone chunk to a bare
-        ``{chunk_id, status}`` frame rather than raising. ``released_by`` names the runner a
+        ``None``. ``by`` names the acting person by username; a gone chunk
+        degrades to a bare ``{chunk_id, status}`` frame rather than raising. ``released_by`` names the runner a
         release just freed the route of, since the post-write state holds no route to name it;
         ``reason`` is that release's own."""
         state = self.frames.state(self.chunk_id)

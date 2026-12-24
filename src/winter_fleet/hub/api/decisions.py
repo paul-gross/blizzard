@@ -23,7 +23,9 @@ from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
 from winter_fleet.hub.api.project_label_fields import ProjectLabelFields
 from winter_fleet.hub.api.project_labels import ProjectLabels
 from winter_fleet.hub.api.project_params import QueryProject
+from winter_fleet.hub.api.usernames import Usernames, username_of, username_or_none, usernames
 from winter_fleet.hub.auth.models import ResolvedIdentity
+from winter_fleet.hub.auth.users import IReadUserRepository
 from winter_fleet.hub.domain.chunk.model import DecisionClosed, GateDecision, NotADecisionChoice
 from winter_fleet.hub.domain.chunk.ports.decisions import IReadChunkDecisionsRepository
 from winter_fleet.hub.domain.execution.decisions import DecisionService
@@ -44,8 +46,11 @@ router = APIRouter(
 )
 
 
-def to_decision_view(row: GateDecision, runner_names: Mapping[str, str], project: ProjectLabelFields) -> DecisionView:
-    """Map a :class:`GateDecision` to its wire view, using ``runner_names`` and ``project``."""
+def to_decision_view(
+    row: GateDecision, runner_names: Mapping[str, str], names: Usernames, project: ProjectLabelFields
+) -> DecisionView:
+    """Map a :class:`GateDecision` to its wire view, using ``runner_names``, the resolver's current ``names``, and
+    ``project``."""
     return DecisionView(
         decision_id=row.decision_id,
         chunk_id=row.chunk_id,
@@ -63,7 +68,7 @@ def to_decision_view(row: GateDecision, runner_names: Mapping[str, str], project
         ],
         submitted_at=iso_utc(row.submitted_at),
         resolved_choice=row.resolved_choice,
-        resolved_by=row.resolved_by,
+        resolved_by=username_or_none(names, row.resolved_by),
         resolved_at=iso_utc(row.resolved_at) if row.resolved_at is not None else None,
         transitioned=row.transitioned,
         imposed_by_runner_id=row.imposed_by_runner_id,
@@ -84,14 +89,16 @@ def list_decisions(
     decision_reads: FromDishka[IReadChunkDecisionsRepository],
     runners: FromDishka[IReadRunnerRegistry],
     projects: FromDishka[IReadProjectRepository],
+    users: FromDishka[IReadUserRepository],
 ) -> OpenDecisionsResponse:
     """The fleet's open decisions, or only ``?project=``'s. Return the whole pending
     attention set: operators need every gate awaiting a choice, not a page of them."""
     rows = decision_reads.list_open_decisions(project=project)
     runner_names = runners.names_for(d.imposed_by_runner_id for d in rows if d.imposed_by_runner_id is not None)
     labels = ProjectLabels.read(projects, (d.project_id for d in rows))
+    names = usernames(users, (d.resolved_by for d in rows))
     return OpenDecisionsResponse(
-        decisions=[to_decision_view(d, runner_names, labels.fields(d.project_id)) for d in rows]
+        decisions=[to_decision_view(d, runner_names, names, labels.fields(d.project_id)) for d in rows]
     )
 
 
@@ -113,11 +120,13 @@ def resolve_decision(
     decision_reads: FromDishka[IReadChunkDecisionsRepository],
     frames: FromDishka[ChunkFrameLoader],
     events: FromDishka[EventBroker],
+    users: FromDishka[IReadUserRepository],
     identity: Annotated[ResolvedIdentity, Depends(require(Permission.GATE_RESOLVE))],
 ) -> object:
     """Resolve an open decision, first-write-wins CAS.
 
-    ``resolved_by`` is the authenticated session's username."""
+    The resolution records the caller's user id; ``resolved_by`` answers with whoever resolved it first, by their
+    current username."""
     pre_decision = decision_reads.get_decision(decision_id)
     if pre_decision is None:
         raise ProblemHTTPException(
@@ -125,20 +134,19 @@ def resolve_decision(
         )
     change = chunk_events.ChunkChanged.before(frames, pre_decision.chunk_id)
     try:
-        result = decisions.resolve(
-            pre_decision, choice=request.choice, resolved_by=identity.username, note=request.note
-        )
+        result = decisions.resolve(pre_decision, choice=request.choice, resolved_by=identity.user_id, note=request.note)
     except NotADecisionChoice as exc:
         raise ProblemHTTPException(partial(problems_chunks.not_a_decision_choice_problem, str(exc))) from exc
     except DecisionClosed as exc:
         raise ProblemHTTPException(partial(problems_chunks.decision_closed_problem, str(exc))) from exc
     decision = decision_reads.get_decision(decision_id)
+    names = usernames(users, [result.resolved_by])
     if not result.resolved:
         raise ProblemHTTPException(
             partial(
                 problems.decision_already_resolved_problem,
                 decision_id,
-                result.resolved_by,
+                username_of(names, result.resolved_by),
                 (decision.resolved_choice or "") if decision is not None else "",
                 (iso_utc(decision.resolved_at) if decision is not None and decision.resolved_at else ""),
             )
@@ -159,7 +167,7 @@ def resolve_decision(
     return DecisionResolutionResponse(
         decision_id=decision_id,
         choice=result.choice,
-        resolved_by=result.resolved_by,
+        resolved_by=username_of(names, result.resolved_by),
         resolved_at=(iso_utc(decision.resolved_at) if decision is not None and decision.resolved_at else ""),
         overrode_red_checks=decision.overrode_red_checks if decision is not None else False,
         note=decision.note if decision is not None else None,

@@ -150,7 +150,7 @@ def _set_retired(
     scope = _scope_or_404(project, slug, scopes)
     verb = lifecycle.retire if retire else lifecycle.enable
     try:
-        changed = verb(scope, change_context(identity, door), by=identity.username, if_match=if_match)
+        changed = verb(scope, change_context(identity, door), by=identity.user_id, if_match=if_match)
     except ConfigRevisionConflict as exc:
         raise _revision_conflict(exc) from exc
     kind = "scope-retired" if retire else "scope-enabled"

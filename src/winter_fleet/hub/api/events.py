@@ -33,7 +33,9 @@ from winter_fleet.hub.api.auth_session import PresentedSession, RequestTenant, r
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
 from winter_fleet.hub.api.project_params import QueryProject
 from winter_fleet.hub.api.resolution import shutdown_event
+from winter_fleet.hub.api.usernames import Usernames, username_or_none, usernames
 from winter_fleet.hub.auth.models import ResolvedIdentity
+from winter_fleet.hub.auth.users import IReadUserRepository
 from winter_fleet.hub.domain.chunk.live_reads import OpenEscalationReads
 from winter_fleet.hub.domain.chunk.model import ActivityEntry, ActivityFeed, EventFeed, EventPosition, OperationalEvent
 from winter_fleet.hub.domain.chunk.ports.events import FeedLens, IReadChunkEventsRepository
@@ -216,7 +218,7 @@ def list_events(
     return Events(feed.rows, _runner_names(registry, (row.runner_id for row in feed.rows)), feed.next_cursor).response()
 
 
-def _activity_view(row: ActivityEntry, runner_names: Mapping[str, str]) -> ActivityView:
+def _activity_view(row: ActivityEntry, runner_names: Mapping[str, str], people: Usernames) -> ActivityView:
     return ActivityView(
         type=row.type,
         key=row.key,
@@ -234,7 +236,7 @@ def _activity_view(row: ActivityEntry, runner_names: Mapping[str, str]) -> Activ
         graph_id=row.graph_id,
         severity=row.severity,
         kind=row.kind,
-        by=row.by,
+        by=username_or_none(people, row.by),
         reason=row.reason,
     )
 
@@ -245,9 +247,11 @@ class Activity:
     rows: Sequence[ActivityEntry]
     #: The rows' runners' registered names, keyed by runner id.
     runner_names: Mapping[str, str]
+    #: Whoever the rows name as acting, by current username, keyed by user id.
+    people: Usernames
 
     def response(self) -> ActivityResponse:
-        return ActivityResponse(activity=[_activity_view(row, self.runner_names) for row in self.rows])
+        return ActivityResponse(activity=[_activity_view(row, self.runner_names, self.people) for row in self.rows])
 
 
 @router.get(
@@ -260,6 +264,7 @@ def list_activity(
     events: FromDishka[IReadChunkEventsRepository],
     registry: FromDishka[IReadRunnerRegistry],
     clock: FromDishka[IClock],
+    users: FromDishka[IReadUserRepository],
     since: Annotated[datetime | None, Query()] = None,
     limit: Annotated[int, Query(ge=1, le=FEED_MAX_LIMIT)] = DEFAULT_LIMIT,
     project: QueryProject = None,
@@ -278,4 +283,6 @@ def list_activity(
         since_utc, limit=limit, runners=lens.runners if lens is not None else None
     )
     rows = ActivityFeed.of(chunk_changed, activity, runner_changed, limit=limit).rows
-    return Activity(rows, _runner_names(registry, (row.runner_id for row in rows))).response()
+    return Activity(
+        rows, _runner_names(registry, (row.runner_id for row in rows)), usernames(users, (row.by for row in rows))
+    ).response()

@@ -151,6 +151,26 @@ describe('summarizeChunkChange', () => {
     expect(summarizeChunkChange(data, NO_HOSTS).runner).toBeUndefined();
   });
 
+  // --- Pause and resume's person --------------------------
+
+  it.each(['paused', 'resumed'] as const)('names the person on a %s frame, over any runner', (cause) => {
+    const data: ChunkChangedData = {
+      chunk_id: 'ch_01KXKVVF1J3D6H6VYZ3XYN3YJ9',
+      status: cause === 'paused' ? 'paused' : 'ready',
+      cause,
+      runner_id: 'runner-local',
+      by: 'dana',
+    };
+    const summary = summarizeChunkChange(data, NO_HOSTS);
+    expect(summary.transition).toBe(`C-3YJ9 ${cause}`);
+    expect(summary.runner).toBe('dana');
+  });
+
+  it.each(['paused', 'resumed'] as const)('omits the person line on a %s frame that names no one', (cause) => {
+    const data: ChunkChangedData = { chunk_id: 'ch_01KXKVVF1J3D6H6VYZ3XYN3YJ9', status: 'ready', cause };
+    expect(summarizeChunkChange(data, NO_HOSTS).runner).toBeUndefined();
+  });
+
   it('never surfaces graph_id in either rendered line', () => {
     const data: ChunkChangedData = {
       chunk_id: 'ch_01KXKVVF1J3D6H6VYZ3XYN3YJ9',

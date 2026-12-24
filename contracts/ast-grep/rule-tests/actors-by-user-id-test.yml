@@ -1,0 +1,77 @@
+id: bzh:actors-by-user-id
+valid:
+  # A route records the caller's user id.
+  - |
+    def stop_chunk(chunk, stops, identity):
+        return stops.stop(chunk, by=identity.user_id)
+  # A live update names the caller by username.
+  - |
+    def add_host(events, added, identity):
+        events.publish_host_changed(added.host_id, kind="added", host_name=added.name, by=identity.username)
+  # A brake's frame names its writer by username.
+  - |
+    def set(self):
+        self.events.publish_runner_changed(self.runner_id, by=self.identity.username)
+  # A route's own publishing helper.
+  - |
+    def retire(events, frames, registration, outcome, identity):
+        publish_retirement(events, frames, registration, outcome, by=identity.username)
+  # A view rendering a person's own username field.
+  - |
+    def view(user):
+        return HubAdminView(user_id=user.user_id, username=user.username)
+  # A pause names its caller on the live update.
+  - |
+    def pause_chunk(chunk_id, identity):
+        return paused(chunk_id, identity.user_id, shown_as=identity.username)
+invalid:
+  # A username passed as the actor of a write.
+  - |
+    def stop_chunk(chunk, stops, identity):
+        return stops.stop(chunk, by=identity.username)
+  # Passed positionally.
+  - |
+    def pause_chunk(chunk_id, identity):
+        return paused(chunk_id, identity.username)
+  # Laundered through a local first.
+  - |
+    def answer(questions, question, identity):
+        by = identity.username
+        return questions.answer(question, answered_by=by)
+  # A brake recording its writer by username.
+  - |
+    def set(self):
+        return self.fleet.set_paused(self.registration, paused=True, by=self.identity.username)
+  # A hub-admin grant recording the caller bound as `actor`.
+  - |
+    def grant_hub_admin(user_id, admins, users, actor):
+        admins.grant(_subject(users, user_id), by=actor.username)
+  # A tenant creation recording the caller bound as `actor`.
+  - |
+    def create_tenant(body, admin, door, actor):
+        return admin.create(body.name, admin_user_id=body.admin_user_id, by=actor.username, door=door)
+  # A tenant teardown recording a principal.
+  - |
+    def delete_tenant(tenant, teardown, principal):
+        return teardown.delete(tenant, by=principal.username)
+  # The caller aliased under a local first.
+  - |
+    def revoke(invitations, invitation_id, identity):
+        caller = identity
+        return invitations.revoke(invitation_id, by=caller.username)
+  # A username named as the actor of a live update's write but not inside its publish.
+  - |
+    def withdraw(editor, pointer, identity):
+        return editor.withdraw(pointer, by=identity.username)
+  # A write nested inside a publish call's arguments.
+  - |
+    def retire(events, fleet, identity):
+        events.publish_runner_changed(fleet.retire(by=identity.username))
+  # A username passed to a write under the `username=` keyword.
+  - |
+    def stop_chunk(chunk, stops, identity):
+        return stops.stop(chunk, username=identity.username)
+  # A `username=` keyword nested in a view's arguments but passed to a write.
+  - |
+    def view(stops, chunk, identity):
+        return ChunkView(stopped=stops.stop(chunk, username=identity.username))

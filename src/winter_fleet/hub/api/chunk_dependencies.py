@@ -18,7 +18,9 @@ from winter_fleet.hub.api.auth import reject_runner_principal
 from winter_fleet.hub.api.auth_session import require, tenant_bound
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
 from winter_fleet.hub.api.problem_rendering import problem_response
+from winter_fleet.hub.api.usernames import username_of, username_or_none, usernames
 from winter_fleet.hub.auth.models import ResolvedIdentity
+from winter_fleet.hub.auth.users import IReadUserRepository
 from winter_fleet.hub.domain.chunk.dependencies import (
     DependencyService,
     DependencyWouldCloseCycle,
@@ -78,15 +80,17 @@ def _resolve_standing_edge(
     return edge
 
 
-def _edge_view(edge: DependencyEdge) -> ChunkDependencyEdgeView:
+def _edge_view(edge: DependencyEdge, users: IReadUserRepository) -> ChunkDependencyEdgeView:
+    """The edge's view, naming who declared and released it by their current username."""
+    names = usernames(users, [edge.declared_by, edge.released_by])
     return ChunkDependencyEdgeView(
         dependency_id=edge.dependency_id,
         dependent_chunk_id=edge.dependent_chunk_id,
         prerequisite_chunk_id=edge.prerequisite_chunk_id,
         declared_at=iso_utc(edge.declared_at),
-        declared_by=edge.declared_by,
+        declared_by=username_of(names, edge.declared_by),
         released_at=iso_utc(edge.released_at) if edge.released_at is not None else None,
-        released_by=edge.released_by,
+        released_by=username_or_none(names, edge.released_by),
     )
 
 
@@ -103,6 +107,7 @@ def declare_dependency(
     records: FromDishka[IReadChunkRecordRepository],
     lifecycle: FromDishka[IReadChunkLifecycleRepository],
     dependencies: FromDishka[DependencyService],
+    users: FromDishka[IReadUserRepository],
     identity: Annotated[ResolvedIdentity, Depends(require(Permission.CHUNK_CONTROL))],
 ) -> object:
     """Declare that CHUNK depends on ``prerequisite_chunk_id``.
@@ -113,7 +118,7 @@ def declare_dependency(
     dependent = _resolve_dependent(records, chunk_id)
     prerequisite = resolve_prerequisite(records, lifecycle, request.prerequisite_chunk_id)
     try:
-        edge = dependencies.declare(dependent, prerequisite, by=identity.username)
+        edge = dependencies.declare(dependent, prerequisite, by=identity.user_id)
     except ChunkNotFound as exc:
         raise ProblemHTTPException(partial(problems.chunk_disappeared_problem, exc)) from exc
     except DependentNotEditable as exc:
@@ -126,7 +131,7 @@ def declare_dependency(
         ) from exc
     except PrerequisiteIsEphemeral as exc:
         raise ProblemHTTPException(partial(problems.prerequisite_ephemeral_problem, exc.chunk_id)) from exc
-    return _edge_view(edge)
+    return _edge_view(edge, users)
 
 
 @router.post(
@@ -141,6 +146,7 @@ def release_dependency(
     records: FromDishka[IReadChunkRecordRepository],
     edges: FromDishka[IReadChunkDependenciesRepository],
     dependencies: FromDishka[DependencyService],
+    users: FromDishka[IReadUserRepository],
     identity: Annotated[ResolvedIdentity, Depends(require(Permission.CHUNK_CONTROL))],
 ) -> object:
     """Release CHUNK's standing dependency on ``prerequisite_chunk_id``
@@ -149,9 +155,9 @@ def release_dependency(
     dependent = _resolve_dependent(records, chunk_id)
     try:
         edge = _resolve_standing_edge(edges, dependent, request.prerequisite_chunk_id)
-        released = dependencies.release(edge, by=identity.username)
+        released = dependencies.release(edge, by=identity.user_id)
     except NoStandingDependencyToRelease as exc:
         raise ProblemHTTPException(
             partial(problems.no_standing_dependency_problem, exc.dependent_chunk_id, exc.prerequisite_chunk_id)
         ) from exc
-    return _edge_view(released)
+    return _edge_view(released, users)
