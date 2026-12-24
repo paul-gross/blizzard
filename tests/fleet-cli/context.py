@@ -172,7 +172,8 @@ def check_slice(role: str) -> None:
                 usage = f"Usage: {prefix} [OPTIONS] [TOPIC]"
                 shown = run([binary, "context", "--help"], env, home)
                 assert shown.returncode == 0 and shown.stderr == "", shown
-                assert shown.stdout.startswith(usage + "\n\n") and shown.stdout.endswith("Options:\n  --help\n")
+                assert shown.stdout.startswith("Read built-in guides by topic\n\n"), shown.stdout
+                assert f"\n\n{usage}\n\nArguments:\n  [TOPIC]\n\nOptions:\n  -h, --help  Print help\n" in shown.stdout
                 omitted = run([binary, "context"], env, home)
                 assert omitted.stdout == run([binary, "context", "index"], env, home).stdout
                 for path, (_meta, body) in topics.items():
@@ -185,20 +186,23 @@ def check_slice(role: str) -> None:
                         run([binary, "context", alias], env, home).stdout
                         == run([binary, "context", path], env, home).stdout
                     )
-                hint = f"Run `{prefix}` to list available topics.\n"
+                tail = f"{usage}\nFor help, run '{prefix} --help'.\n"
+                listing = f"tip: run '{prefix}' to list the guides\n"
                 for bad in INVALID:
                     err = refused(run([binary, "context", bad], env, home))
-                    assert err.startswith("Error: Invalid topic ") and bad in err and err.endswith(hint), err
+                    assert err.startswith("error: invalid guide ") and bad in err, err
+                    assert err.endswith(listing + tail), err
                 for name in UNKNOWN:
                     err = refused(run([binary, "context", name], env, home))
-                    assert err == f"Error: No such topic '{name}'. {hint}", err
+                    assert err.startswith(f"error: unknown guide '{name}'\ntip: "), err
+                    assert err.endswith(tail), err
                 for args, message in [
-                    (["index", "overview"], "Got unexpected extra argument (overview)"),
-                    (["--bogus"], "No such option '--bogus'."),
-                    (["--topic", "index"], "No such option '--topic'."),
+                    (["index", "overview"], "unexpected argument 'overview'"),
+                    (["--bogus"], "unknown option '--bogus'"),
+                    (["--topic", "index"], "unknown option '--topic'"),
                 ]:
                     err = refused(run([binary, "context", *args], env, home))
-                    assert err == f"{usage}\nTry '{prefix} --help' for help.\n\nError: {message}\n", err
+                    assert err == f"error: {message}\n{tail}", err
         assert snapshot(home) == before, "context reads changed the home directory"
     print(f"{role}: {len(topics)} topics read and refusals checked with a silent peer")
 

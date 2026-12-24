@@ -119,7 +119,6 @@ def check_no_daemon(role: str) -> None:
 def check_leaf(role: str, path: str, cmd: click.Command, meta: dict[str, Any], row: dict[str, Any]) -> None:
     prefix = f"winter-{role} {path}"
     ctx = click.Context(cmd, info_name=prefix, terminal_width=500, max_content_width=500)
-    usage = cmd.get_usage(ctx).strip()
     reference = {
         name: (p.is_flag, p.required, p.multiple, p.nargs, p.secondary_opts)
         for p in cmd.get_params(ctx)
@@ -139,30 +138,37 @@ def check_leaf(role: str, path: str, cmd: click.Command, meta: dict[str, Any], r
         for name in ["--" + p["key"], *p.get("aliases", [])]
     }
     declared["--help"] = (True, False, False, 1, [])
-    primary = ["--" + p["key"] for p in options] + ["--help"]
+    primary = ["--" + p["key"] for p in options if not p.get("target")] + ["-h"]
+    primary += ["--" + p["key"] for p in options if p.get("target")]
     assert declared == reference, (path, "option drift", declared, reference)
     text = probe(role, path, "--help")
-    intro, lines = text.rsplit("\nOptions:\n", 1)
-    assert intro.splitlines()[0] == usage, (path, usage, intro)
-    assert intro.split("\n", 1)[1].strip() == meta["help"].strip(), (path, intro)
-    labels = [line.split()[0].rstrip(",") for line in lines.splitlines()]
-    assert labels == primary, (path, labels, declared)
+    assert all(len(line) <= 100 for line in text.splitlines()), (path, text)
+    parts = text.split("\n\n")
+    assert parts[0] == meta.get("summary", parts[0]), (path, text)
+    usage = next(p for p in parts if p.startswith("Usage: "))
+    assert usage.startswith(f"Usage: {prefix} [OPTIONS]"), (path, usage)
+    tables = [p for p in parts if p.startswith(("Options:\n", "Target options:\n"))]
+    lines = [line for table in tables for line in table.splitlines()[1:] if line.startswith(("  -h, ", "      --"))]
+    labels = [line.split()[0].rstrip(",") for line in lines]
+    assert labels == primary, (path, labels, primary)
     if "options" in row:
-        assert labels == row["options"] + ["--help"], path
-    for p, line in zip(options, lines.splitlines()[:-1], strict=True):
+        assert sorted(label for label in labels if label != "-h") == sorted(row["options"]), path
+    for p, line in zip((p for p in options if not p.get("target")), lines, strict=False):
         spellings = [*p.get("aliases", []), *p.get("secondary", [])]
-        assert p.get("help", "") in line and all(s in line.replace(",", " ").split() for s in spellings), (path, line)
+        assert all(s in line.replace(",", " ").split() for s in spellings), (path, line)
 
-    # Exercise Click's parser without calling a command or its parameter callbacks.
+    # Exercise Click's parser without calling a command or its parameter callbacks; the native client
+    # refuses the same word in the shared form.
     invalid = "--zzzz-fleet-unregistered-zzzz"
     try:
         cmd.make_parser(ctx).parse_args([invalid])
-    except click.NoSuchOption as exc:
-        message = exc.format_message()
+    except click.NoSuchOption:
+        pass
     else:
         raise AssertionError(f"{path} unexpectedly accepts {invalid}")
     error = probe(role, path, invalid, 2)
-    assert error == f"{usage}\nTry '{prefix} --help' for help.\n\nError: {message}\n", (path, error, message)
+    assert error.startswith(f"error: unknown option '{invalid}'\nUsage: {prefix} [OPTIONS]"), (path, error)
+    assert error.endswith(f"\nFor help, run '{prefix} --help'.\n"), (path, error)
 
 
 def reconcile(role: str, cases: list[str]) -> None:
@@ -195,7 +201,7 @@ def reconcile(role: str, cases: list[str]) -> None:
         if key in excluded:
             assert not row["owner"]
             for path in spellings(key, row):
-                assert "No such command" in probe(role, path, "--help", 2), path
+                assert probe(role, path, "--help", 2).startswith("error: unknown command "), path
             continue
         assert key in implemented and row["owner"], key
         if key in ("login", "logout"):

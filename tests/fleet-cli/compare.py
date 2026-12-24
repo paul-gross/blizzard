@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any, NamedTuple
 
 from inventory import HERE, ROOT, ledger, reconcile, spellings
+from native import comparable
 
 WIRE = json.loads((HERE / "wire.json").read_text())
 LAUNCHER = ROOT / "target/fleet/launcher/debug/winter"
@@ -555,7 +556,7 @@ def check(role: str, case: str, install: str | None) -> tuple[str, str, Any]:
     assert branch["authority"] == ("Hub" if role == "hub" else "SelectedRunner")
     assert branch["output"] == ("json" if case == "json" else "text")
     with world(role, case, install) as (proc, base, events, writes, script, code):
-        err = proc.stderr.decode()
+        err = comparable(proc.stderr.decode(), proc.returncode, native=bool(install))
         out = proc.stdout.decode()
         assert proc.returncode == code, (proc.returncode, err)
         assert not (err if code == 0 else out), (out, err)
@@ -636,10 +637,6 @@ def check(role: str, case: str, install: str | None) -> tuple[str, str, Any]:
             else:
                 assert ("refused" if case == "transport" else "disconnected") in err.lower(), err
             err = ""
-        if case in ("usage", "conflict"):
-            name = "blizzard" if not install else "winter"
-            assert err.startswith(f"Usage: {name} {role} "), err
-            err = err.replace(f"Usage: {name} ", "Usage: winter ").replace(f"Try '{name} ", "Try 'winter ")
         if case in ("hub-pause", "null-id"):
             out = out.replace("`blizzard hub runner ", "`winter hub runner ")
         if case == "auth":
@@ -666,7 +663,7 @@ def check_exchange(role: str, path: str, exchange: Exchange, install: str | None
         assert writes == ([exchange.body] if exchange.method == "PATCH" else []), path
         assert proc.returncode == code, (role, path, proc.returncode, proc.stderr)
         assert not (proc.stdout if code else proc.stderr), (path, proc.stdout, proc.stderr)
-        err = proc.stderr.replace(base.encode(), b"<peer>")
+        err = comparable(proc.stderr.replace(base.encode(), b"<peer>"), proc.returncode, native=bool(install))
         if path == "chunk pm":
             err = err.replace(b"`blizzard hub chunk ", b"`winter hub chunk ")
             assert err.startswith(b"warning: `winter hub chunk pm` is deprecated"), err

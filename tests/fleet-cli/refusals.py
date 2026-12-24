@@ -15,6 +15,7 @@ from urllib.parse import parse_qsl, urlsplit
 from click.testing import CliRunner
 from compare import HOST, ROOT
 from inventory import PROJECT_LOOKUP, blizzard, ledger, spellings, unique
+from native import comparable
 from operator_commands import CONFIG
 from reference import silence
 
@@ -136,7 +137,12 @@ def run(home: str, server: HTTPServer) -> None:
                     warning, separator, rest = error.partition(b"\n")
                     assert warning.startswith(b"warning: `blizzard ")
                     error = warning.replace(b"`blizzard ", b"`winter ") + separator + rest
-                expected = events.copy(), result.exit_code, result.stdout_bytes, error
+                expected = (
+                    events.copy(),
+                    result.exit_code,
+                    result.stdout_bytes,
+                    comparable(error, result.exit_code, False),
+                )
                 observed = [f"{method} {path}" for method, path, *_ in events]
                 assert observed == saved[key]["evidence"]["peer"], (role, key, observed)
                 if (role, key) == ("hub", "runner enroll"):
@@ -158,7 +164,7 @@ def run(home: str, server: HTTPServer) -> None:
                         input=b"example\n",
                         timeout=10,
                     )
-                    actual = events.copy(), proc.returncode, proc.stdout, proc.stderr
+                    actual = events.copy(), proc.returncode, proc.stdout, comparable(proc.stderr, proc.returncode, True)
                     checked += 1
                     # No Hub setting currently has a default to restore.
                     local = (role, key) == ("hub", "settings unset")
@@ -184,7 +190,7 @@ def check_optional(env: dict[str, str], runner: CliRunner) -> list[str]:
         result = runner.invoke(blizzard, ["hub", *args], input="example\n")
         error = result.stderr_bytes.replace(b"Usage: blizzard hub ", b"Usage: winter hub ")
         error = error.replace(b"Try 'blizzard hub ", b"Try 'winter hub ")
-        expected = events.copy(), result.exit_code, result.stdout_bytes, error
+        expected = events.copy(), result.exit_code, result.stdout_bytes, comparable(error, result.exit_code, False)
         events.clear()
         proc = subprocess.run(
             [ROOT / "target/debug/winter-hub", *args],
@@ -193,7 +199,7 @@ def check_optional(env: dict[str, str], runner: CliRunner) -> list[str]:
             input=b"example\n",
             timeout=10,
         )
-        actual = events.copy(), proc.returncode, proc.stdout, proc.stderr
+        actual = events.copy(), proc.returncode, proc.stdout, comparable(proc.stderr, proc.returncode, True)
         if bool(expected[0]) != sends or expected != actual:
             print(key, extra, expected, actual, flush=True)
             problems.append(f"{key} {extra}")

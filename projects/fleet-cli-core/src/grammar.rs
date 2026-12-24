@@ -61,6 +61,16 @@ const HELP_GRAMMAR: &str = r#"{
 }"#;
 /// The widest a line of a group's listing may be.
 const LISTING_COLUMNS: usize = 80;
+/// The widest a line of a command's help may be, whatever the terminal.
+const HELP_COLUMNS: usize = 100;
+/// The description column past which a table prints each description under its label.
+const NEXT_LINE_COLUMN: usize = 40;
+/// Options whose description is fixed across every Winter tool.
+const FIXED_DESCRIPTIONS: [(&str, &str); 3] = [
+    ("json", "Print the result as one JSON document"),
+    ("dry-run", "Report what would change, and change nothing"),
+    ("yes", "Skip the confirmation prompt"),
+];
 
 /// A role's exported command metadata plus the shared local commands.
 pub(crate) fn load(grammar: &str) -> Catalog {
@@ -129,6 +139,7 @@ impl Catalog {
         for (path, command) in &self.commands {
             if !command.hidden {
                 check_summary(&format!("command '{path}'"), &command.summary)?;
+                command.validate(path)?;
             }
         }
         let mut groups = BTreeSet::from([String::new()]);
@@ -201,6 +212,16 @@ impl Catalog {
         Ok(())
     }
 
+    /// The names a mistyped word under `group` may have meant: its visible commands and
+    /// the aliases of its `get`.
+    fn spellings(&self, group: &str) -> Vec<String> {
+        let mut names: Vec<String> = self.children(group).into_iter().map(String::from).collect();
+        if let Some(get) = self.commands.get(&Self::path(group, "get")) {
+            names.extend(get.aliases.iter().cloned());
+        }
+        names
+    }
+
     /// The help of a root or group: its summary, usage, listing and options.
     fn group_help(&self, group: &str, prefix: &str) -> String {
         let entry = &self.groups[group];
@@ -258,6 +279,121 @@ fn check_summary(label: &str, summary: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// A description is one capitalized line with no final period.
+fn check_description(label: &str, text: &str) -> Result<(), String> {
+    if !text.starts_with(|c: char| c.is_uppercase()) || text.ends_with('.') || text.contains('\n') {
+        return Err(format!(
+            "{label}'s description must be one capitalized line with no final period"
+        ));
+    }
+    Ok(())
+}
+
+/// Wrap `text` greedily at spaces into lines of at most `width` columns; a word wider
+/// than `width` is cut into pieces that fit.
+fn wrap(text: &str, width: usize) -> Vec<String> {
+    let mut lines = Vec::new();
+    let mut line = String::new();
+    let words = text.split_whitespace().flat_map(|word| {
+        let chars: Vec<char> = word.chars().collect();
+        chars
+            .chunks(width.max(1))
+            .map(|piece| piece.iter().collect::<String>())
+            .collect::<Vec<_>>()
+    });
+    for word in words {
+        let word = word.as_str();
+        if !line.is_empty() && line.chars().count() + 1 + word.chars().count() > width {
+            lines.push(std::mem::take(&mut line));
+        }
+        if !line.is_empty() {
+            line.push(' ');
+        }
+        line.push_str(word);
+    }
+    if !line.is_empty() {
+        lines.push(line);
+    }
+    lines
+}
+
+/// One labelled table, as `Options:`, with each description wrapped beside its label, or
+/// under it when the labels are too wide to leave the descriptions room.
+fn table(heading: &str, rows: &[(String, String)]) -> String {
+    let width = rows
+        .iter()
+        .map(|(l, _)| l.chars().count())
+        .max()
+        .unwrap_or(0);
+    let column = 2 + width + 2;
+    let mut text = format!("{heading}:");
+    for (label, detail) in rows {
+        if column > NEXT_LINE_COLUMN {
+            text.push_str(&format!("\n  {label}"));
+            for line in wrap(detail, HELP_COLUMNS - 10) {
+                text.push_str(&format!("\n{:10}{line}", ""));
+            }
+            continue;
+        }
+        let lines = wrap(detail, HELP_COLUMNS - column);
+        let first = lines.first().map_or("", String::as_str);
+        text.push_str(format!("\n  {label:<width$}  {first}").trim_end());
+        for line in lines.iter().skip(1) {
+            text.push_str(&format!("\n{:column$}{line}", ""));
+        }
+    }
+    text
+}
+
+/// Up to three of `names` close to the mistyped `given`, as a `tip:` line, or nothing.
+pub(crate) fn suggest<S: AsRef<str>>(given: &str, names: impl IntoIterator<Item = S>) -> String {
+    let given: Vec<char> = given.chars().collect();
+    let mut close: Vec<(usize, String)> = names
+        .into_iter()
+        .filter_map(|name| {
+            let name = name.as_ref();
+            let other: Vec<char> = name.chars().collect();
+            let distance = edit_distance(&given, &other);
+            let allowed = (given.len().max(other.len()) / 3).max(1);
+            (distance > 0 && distance <= allowed).then(|| (distance, name.to_owned()))
+        })
+        .collect();
+    close.sort();
+    close.dedup_by(|a, b| a.1 == b.1);
+    let names: Vec<String> = close
+        .into_iter()
+        .take(3)
+        .map(|(_, n)| format!("'{n}'"))
+        .collect();
+    match names.as_slice() {
+        [] => String::new(),
+        [one] => format!("\ntip: did you mean {one}?"),
+        [init @ .., last] => format!("\ntip: did you mean {} or {last}?", init.join(", ")),
+    }
+}
+
+/// The Levenshtein distance, counting a swap of two neighbours as one edit.
+fn edit_distance(a: &[char], b: &[char]) -> usize {
+    let mut rows = vec![vec![0; b.len() + 1]; a.len() + 1];
+    for (i, row) in rows.iter_mut().enumerate() {
+        row[0] = i;
+    }
+    rows[0] = (0..=b.len()).collect();
+    for i in 1..=a.len() {
+        for j in 1..=b.len() {
+            let cost = usize::from(a[i - 1] != b[j - 1]);
+            let mut best = (rows[i - 1][j] + 1)
+                .min(rows[i][j - 1] + 1)
+                .min(rows[i - 1][j - 1] + cost);
+            if i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1] {
+                best = best.min(rows[i - 2][j - 2] + 1);
+            }
+            rows[i][j] = best;
+        }
+    }
+    rows[a.len()][b.len()]
+}
+
 #[derive(Deserialize, Default)]
 #[serde(default)]
 pub(crate) struct Command {
@@ -267,6 +403,64 @@ pub(crate) struct Command {
     pub(crate) hidden: bool,
     pub(crate) aliases: Vec<String>,
     pub(crate) params: Vec<Param>,
+    /// Command lines that show the command in use, printed under `Examples:`.
+    examples: Vec<String>,
+    /// The `context` topic that guides the command's use.
+    guide: Option<String>,
+}
+
+impl Command {
+    /// Every visible option has a description, and none repeats what the table prints.
+    fn validate(&self, path: &str) -> Result<(), String> {
+        for p in self.params.iter().filter(|p| !p.hidden) {
+            let label = format!("command '{path}' parameter '{}'", p.key);
+            if p.help.is_empty() {
+                if p.argument {
+                    continue;
+                }
+                return Err(format!("{label} has no description"));
+            }
+            check_description(&label, &p.help)?;
+            if let Some((_, fixed)) = FIXED_DESCRIPTIONS
+                .iter()
+                .find(|(key, _)| !p.argument && *key == p.key)
+                && p.help != *fixed
+            {
+                return Err(format!("{label} must read '{fixed}'"));
+            }
+            let lower = p.help.to_lowercase();
+            let names_default = ["(default", "default:", "defaults to", "default is"]
+                .iter()
+                .any(|phrase| lower.contains(phrase));
+            let names_variable = p
+                .help
+                .split(|c: char| !(c.is_alphanumeric() || c == '_' || c == '$'))
+                .any(|word| {
+                    word.starts_with('$')
+                        || self.params.iter().any(|q| q.env.as_deref() == Some(word))
+                });
+            if names_default || names_variable {
+                return Err(format!(
+                    "{label}'s description names a default or a variable, which the table prints"
+                ));
+            }
+        }
+        for example in &self.examples {
+            if 2 + example.chars().count() > HELP_COLUMNS {
+                return Err(format!(
+                    "command '{path}' has an example over {HELP_COLUMNS} columns"
+                ));
+            }
+        }
+        if let Some(guide) = &self.guide
+            && !context::valid_topic_path(guide)
+        {
+            return Err(format!(
+                "command '{path}' points at the guide '{guide}', no topic address"
+            ));
+        }
+        Ok(())
+    }
 }
 
 #[derive(Deserialize, Default)]
@@ -285,6 +479,8 @@ pub(crate) struct Param {
     /// Further primary spellings of an option, as Click's `--repo, --repository`.
     aliases: Vec<String>,
     nargs: i32,
+    /// Whether the option chooses where the command acts: printed under `Target options:`.
+    target: bool,
     env: Option<String>,
     default: Option<String>,
     meta: Option<String>,
@@ -294,13 +490,71 @@ pub(crate) struct Param {
 }
 
 impl Param {
-    fn label(&self) -> String {
-        if self.argument && !self.choices.is_empty() {
-            return format!("{{{}}}", self.choices.join("|"));
-        }
+    /// The value's name: `NAME` in capitals.
+    fn name(&self) -> String {
         self.meta
             .clone()
             .unwrap_or_else(|| self.key.replace('-', "_").to_uppercase())
+    }
+    /// How an argument shows in usage: `<NAME>`, `[NAME]` when optional, `...` when it repeats.
+    fn usage(&self) -> String {
+        let name = self.name();
+        let mut shown = if self.required {
+            format!("<{name}>")
+        } else {
+            format!("[{name}]")
+        };
+        if self.nargs == -1 {
+            shown.push_str("...");
+        }
+        shown
+    }
+    /// How a refusal names the parameter: `<NAME>` for an argument, else its option.
+    fn label(&self) -> String {
+        if self.argument {
+            format!("<{}>", self.name())
+        } else {
+            format!("--{}", self.key)
+        }
+    }
+    /// Every spelling that names the option on a command line.
+    fn spellings(&self) -> impl Iterator<Item = String> + '_ {
+        std::iter::once(format!("--{}", self.key))
+            .chain(self.aliases.iter().cloned())
+            .chain(self.secondary.iter().cloned())
+    }
+    /// A table row: the parameter's spellings and value, and its description followed by
+    /// what the program derives — its variable, default and possible values.
+    fn row(&self) -> (String, String) {
+        let label = if self.argument {
+            self.usage()
+        } else {
+            let mut label = format!("    --{}", self.key);
+            for alias in &self.aliases {
+                label.push_str(&format!(", {alias}"))
+            }
+            for other in &self.secondary {
+                label.push_str(&format!(" / {other}"))
+            }
+            if !self.flag {
+                label.push_str(&format!(" <{}>", self.name()));
+                if self.multiple || self.nargs > 1 {
+                    label.push_str("...");
+                }
+            }
+            label
+        };
+        let mut detail = vec![self.help.clone()];
+        if let Some(env) = &self.env {
+            detail.push(format!("[env: {env}]"));
+        }
+        if let Some(default) = &self.default {
+            detail.push(format!("[default: {default}]"));
+        }
+        if !self.choices.is_empty() {
+            detail.push(format!("[possible values: {}]", self.choices.join(", ")));
+        }
+        (label, detail.join(" ").trim().to_owned())
     }
     fn check(&self, raw: &mut OsString) -> Result<(), Failure> {
         if self.kind == "file"
@@ -311,26 +565,25 @@ impl Param {
         {
             return Ok(());
         }
-        let label = if self.argument {
-            self.label()
-        } else {
-            format!("--{}", self.key)
+        let label = self.label();
+        let s = raw.to_str().ok_or_else(|| {
+            Failure::usage(format!("invalid value for '{label}': not valid UTF-8"))
+        })?;
+        let bad = |why: String| {
+            Failure::usage(format!("invalid value {} for '{label}': {why}", quote(s)))
         };
-        let bad = |why: String| Failure::usage(format!("Invalid value for '{label}': {why}"));
-        let s = raw.to_str().ok_or_else(|| bad("invalid UTF-8".into()))?;
         if !self.choices.is_empty() && !self.choices.iter().any(|x| x == s) {
             return Err(bad(format!(
-                "{} is not one of '{}'.",
-                quote(s),
-                self.choices.join("', '")
+                "not one of '{}'{}",
+                self.choices.join("', '"),
+                suggest(s, &self.choices)
             )));
         }
         if self.kind == "float" && float(s).is_none() {
-            return Err(bad(format!("{} is not a valid float.", quote(s))));
+            return Err(bad("not a number".into()));
         }
         if self.kind.starts_with("integer") {
-            let n =
-                integer(s).ok_or_else(|| bad(format!("{} is not a valid integer.", quote(s))))?;
+            let n = integer(s).ok_or_else(|| bad("not a whole number".into()))?;
             if self.min.is_some_and(|min| n < min) || self.max.is_some_and(|max| n > max) {
                 let range = match (self.min, self.max) {
                     (Some(l), Some(h)) => format!("{l}<=x<={h}"),
@@ -338,7 +591,7 @@ impl Param {
                     (None, Some(h)) => format!("x<={h}"),
                     _ => unreachable!(),
                 };
-                return Err(bad(format!("{n} is not in the range {range}.")));
+                return Err(bad(format!("not in the range {range}")));
             }
             *raw = n.to_string().into();
         }
@@ -382,20 +635,36 @@ pub fn float(raw: &str) -> Option<f64> {
     raw.trim().parse::<f64>().ok().filter(|n| n.is_finite())
 }
 
+/// The usage line: required options and every argument, wrapped under its first word
+/// when it passes the width.
 fn usage(prefix: &str, command: &Command) -> String {
-    let mut line = format!("Usage: {prefix} [OPTIONS]");
-    for p in command.params.iter().filter(|p| p.argument && !p.hidden) {
-        let mut name = p.label();
-        if p.nargs == -1 && !name.ends_with("...") {
-            name.push_str("...")
-        }
-        if !p.required && !name.starts_with('[') {
-            name = format!("[{name}]")
-        }
-        line.push(' ');
-        line.push_str(&name);
+    let mut words = vec![format!("Usage: {prefix} [OPTIONS]")];
+    for p in command
+        .params
+        .iter()
+        .filter(|p| !p.hidden && !p.argument && p.required)
+    {
+        words.push(if p.flag {
+            format!("--{}", p.key)
+        } else {
+            format!("--{} <{}>", p.key, p.name())
+        });
     }
-    line
+    for p in command.params.iter().filter(|p| p.argument && !p.hidden) {
+        words.push(p.usage());
+    }
+    let indent = " ".repeat("Usage: ".len());
+    let mut lines = vec![words.remove(0)];
+    for word in words {
+        let line = lines.last_mut().expect("a first line");
+        if line.chars().count() + 1 + word.chars().count() > HELP_COLUMNS {
+            lines.push(format!("{indent}{word}"));
+        } else {
+            line.push(' ');
+            line.push_str(&word);
+        }
+    }
+    lines.join("\n")
 }
 
 fn emit(mut out: impl Write, text: &str) -> Result<(), Failure> {
@@ -404,41 +673,46 @@ fn emit(mut out: impl Write, text: &str) -> Result<(), Failure> {
         .map_err(|_| Failure::exit(1))
 }
 
-fn help(prefix: &str, command: &Command) -> String {
-    let mut text = format!(
-        "{}\n\n{}\n\nOptions:\n",
-        usage(prefix, command),
-        command.help
-    );
-    for p in command.params.iter().filter(|p| !p.argument && !p.hidden) {
-        let mut label = format!("--{}", p.key);
-        for alias in &p.aliases {
-            label.push_str(&format!(", {alias}"))
-        }
-        for other in &p.secondary {
-            label.push_str(&format!(" / {other}"))
-        }
-        if !p.flag {
-            label.push(' ');
-            label.push_str(&p.label());
-        }
-        let mut detail = p.help.clone();
-        if !p.choices.is_empty() {
-            detail.push_str(&format!(" [{}]", p.choices.join("|")))
-        }
-        if p.required {
-            detail.push_str(" [required]")
-        }
-        if p.multiple {
-            detail.push_str(" [repeatable]")
-        }
-        if let Some(d) = &p.default {
-            detail.push_str(&format!(" [default: {d}]"))
-        }
-        text.push_str(&format!("  {label:<25} {detail}\n"));
+/// A command's help, in its fixed order: summary, description, usage, arguments, options,
+/// target options, examples and the guide to read. A part with nothing in it is left out.
+fn help(prefix: &str, root: &str, command: &Command) -> String {
+    let mut parts = Vec::new();
+    if !command.summary.is_empty() {
+        parts.push(command.summary.clone());
     }
-    text.push_str("  --help");
-    text
+    for paragraph in command.help.split("\n\n") {
+        let lines = wrap(paragraph, HELP_COLUMNS);
+        if !lines.is_empty() {
+            parts.push(lines.join("\n"));
+        }
+    }
+    parts.push(usage(prefix, command));
+    let visible = || command.params.iter().filter(|p| !p.hidden);
+    let arguments: Vec<_> = visible().filter(|p| p.argument).map(Param::row).collect();
+    if !arguments.is_empty() {
+        parts.push(table("Arguments", &arguments));
+    }
+    let mut options: Vec<_> = visible()
+        .filter(|p| !p.argument && !p.target)
+        .map(Param::row)
+        .collect();
+    options.push(("-h, --help".into(), "Print help".into()));
+    parts.push(table("Options", &options));
+    let targets: Vec<_> = visible()
+        .filter(|p| !p.argument && p.target)
+        .map(Param::row)
+        .collect();
+    if !targets.is_empty() {
+        parts.push(table("Target options", &targets));
+    }
+    if !command.examples.is_empty() {
+        let lines: Vec<_> = command.examples.iter().map(|e| format!("  {e}")).collect();
+        parts.push(format!("Examples:\n{}", lines.join("\n")));
+    }
+    if let Some(guide) = &command.guide {
+        parts.push(format!("For guidance, run '{root} {CONTEXT} {guide}'."));
+    }
+    parts.join("\n\n")
 }
 
 pub(crate) enum Action {
@@ -475,11 +749,7 @@ pub(crate) fn parse(
         let mut parts = bytes.splitn(2, |b| *b == b'=');
         let name = String::from_utf8_lossy(parts.next().unwrap());
         if name == "--help" {
-            let _ = writeln!(
-                io::stderr(),
-                "Error: Option '--help' does not take a value."
-            );
-            return Err(Failure::exit(2));
+            return Err(Failure::usage("option '--help' takes no value"));
         }
         let Some(p) = cmd.params.iter().find(|p| {
             !p.argument
@@ -487,17 +757,22 @@ pub(crate) fn parse(
                     || p.aliases.iter().any(|a| a == &name)
                     || p.secondary.iter().any(|a| a == &name))
         }) else {
-            return Err(Failure::usage(format!("No such option '{name}'.")));
+            let known = cmd
+                .params
+                .iter()
+                .filter(|p| !p.argument && !p.hidden)
+                .flat_map(Param::spellings)
+                .chain(["--help".to_owned()]);
+            return Err(Failure::usage(format!(
+                "unknown option '{name}'{}",
+                suggest(&name, known)
+            )));
         };
         let inline = parts.next().map(|b| OsStr::from_bytes(b).to_owned());
         let mut vals = Vec::new();
         if p.flag {
             if inline.is_some() {
-                let _ = writeln!(
-                    io::stderr(),
-                    "Error: Option '{name}' does not take a value."
-                );
-                return Err(Failure::exit(2));
+                return Err(Failure::usage(format!("option '{name}' takes no value")));
             }
             vals.push(OsString::from(if p.secondary.iter().any(|a| a == &name) {
                 "false"
@@ -508,17 +783,11 @@ pub(crate) fn parse(
             let mut next = inline.into_iter().chain(args.by_ref());
             for _ in 0..p.nargs.max(1) {
                 let Some(v) = next.next() else {
-                    if p.nargs > 1 {
-                        let _ = writeln!(
-                            io::stderr(),
-                            "Error: Option '{name}' requires {} arguments.",
-                            p.nargs
-                        );
+                    return Err(Failure::usage(if p.nargs > 1 {
+                        format!("option '{name}' needs {} values", p.nargs)
                     } else {
-                        let _ =
-                            writeln!(io::stderr(), "Error: Option '{name}' requires an argument.");
-                    }
-                    return Err(Failure::exit(2));
+                        format!("option '{name}' needs a value")
+                    }));
                 };
                 vals.push(v);
             }
@@ -559,7 +828,7 @@ pub(crate) fn parse(
     input.given = input.values.keys().cloned().collect();
     if input.given("dir") && input.given("runner-url") {
         return Err(Failure::usage(
-            "--dir and --runner-url are mutually exclusive: --dir names the socket, --runner-url TCP",
+            "'--dir' and '--runner-url' cannot be used together\ntip: give --dir to reach the runner by its socket, or --runner-url by TCP",
         ));
     }
     for p in &cmd.params {
@@ -577,26 +846,20 @@ pub(crate) fn parse(
             p.check(&mut v)?;
             input.values.insert(dest.clone(), vec![v]);
         } else if p.required {
-            let mut message = if p.argument {
-                let mut label = p.label();
-                if p.nargs == -1 && !label.ends_with("...") {
-                    label.push_str("...")
-                }
-                format!("Missing argument '{label}'.")
-            } else {
-                format!("Missing option '--{}'.", p.key)
-            };
+            let kind = if p.argument { "argument" } else { "option" };
+            let mut message = format!("missing {kind} '{}'", p.label());
             if !p.choices.is_empty() {
-                message.push_str(&format!(" Choose from:\n\t{}", p.choices.join(",\n\t")))
+                message.push_str(&format!("\ntip: give one of '{}'", p.choices.join("', '")))
             }
             return Err(Failure::usage(message));
         }
     }
     if !extra.is_empty() {
+        let quoted: Vec<_> = extra.iter().map(|e| quote(e)).collect();
         return Err(Failure::usage(format!(
-            "Got unexpected extra argument{} ({})",
+            "unexpected argument{} {}",
             if extra.len() > 1 { "s" } else { "" },
-            extra.join(" ")
+            quoted.join(" ")
         )));
     }
     Ok(Action::Run)
@@ -639,8 +902,17 @@ fn dispatch(
             args = rest.into_iter();
         }
         let name = raw.to_string_lossy();
+        let group = root.trim_end();
+        let unknown = |i: &mut Input| {
+            i.usage = format!("Usage: {} [OPTIONS] <COMMAND>", i.prefix);
+            Failure::usage(format!(
+                "unknown command {}{}",
+                quote(&name),
+                suggest(&name, catalog.spellings(group))
+            ))
+        };
         if name.contains(' ') {
-            return Err(Failure::usage(format!("No such command '{name}'.")));
+            return Err(unknown(i));
         }
         let path = format!("{root}{name}");
         let canonical = format!("{root}get");
@@ -658,11 +930,12 @@ fn dispatch(
             i.command = path;
             i.prefix.push_str(&format!(" {name}"));
         } else {
-            return Err(Failure::usage(format!("No such command '{name}'.")));
+            return Err(unknown(i));
         }
     };
+    let root = root_prefix(&i.prefix, &i.command);
     if help_only {
-        return emit(io::stdout().lock(), &help(&i.prefix, cmd));
+        return emit(io::stdout().lock(), &help(&i.prefix, &root, cmd));
     }
     i.area = cmd.area.clone();
     i.usage = usage(&i.prefix, cmd);
@@ -670,7 +943,7 @@ fn dispatch(
     setting_names::resolve(setting_names::role(role), &mut i.env)?;
     let parsed = parse(i, cmd, args.collect());
     if matches!(parsed, Ok(Action::Help)) {
-        return emit(io::stdout().lock(), &help(&i.prefix, cmd));
+        return emit(io::stdout().lock(), &help(&i.prefix, &root, cmd));
     }
     if i.command == CONTEXT {
         return parsed.and_then(|_| context::serve_stdio(i.arg("topic"), &i.prefix, version));
@@ -687,6 +960,13 @@ fn dispatch(
         span.finish(i, result.as_ref().err().map_or(0, Failure::code))
     }
     result
+}
+
+/// The words that invoke the client, without the command's own words.
+fn root_prefix(prefix: &str, command: &str) -> String {
+    let words: Vec<&str> = prefix.split(' ').collect();
+    let keep = words.len().saturating_sub(command.split(' ').count());
+    words[..keep.max(1)].join(" ")
 }
 
 /// # Safety
@@ -718,14 +998,14 @@ pub unsafe fn run(
             }
             let _ = writeln!(
                 io::stderr(),
-                "{}\nTry '{} --help' for help.\n\nError: {s}",
+                "error: {s}\n{}\nFor help, run '{} --help'.",
                 i.usage,
                 i.prefix
             );
             2.into()
         }
         Err(e) => {
-            let _ = writeln!(io::stderr(), "Error: {}", e.message());
+            let _ = writeln!(io::stderr(), "error: {}", e.message());
             1.into()
         }
     }
@@ -852,6 +1132,165 @@ mod tests {
                     text.lines().all(|l| l.chars().count() <= LISTING_COLUMNS),
                     "{text}"
                 );
+            }
+        }
+    }
+
+    #[test]
+    fn a_command_prints_its_screen() {
+        let catalog = load(HUB);
+        assert_eq!(
+            format!(
+                "{}\n",
+                help(
+                    "winter hub chunk ingest",
+                    "winter hub",
+                    &catalog["chunk ingest"]
+                )
+            ),
+            include_str!("../help-screens/hub-chunk-ingest.txt")
+        );
+    }
+
+    #[test]
+    fn every_command_help_fits_the_width_in_its_order() {
+        for grammar in [HUB, RUNNER] {
+            for (path, command) in load(grammar).iter() {
+                let text = help(&format!("winter role {path}"), "winter role", command);
+                assert!(
+                    text.lines().all(|l| l.chars().count() <= HELP_COLUMNS),
+                    "{text}"
+                );
+                let order = [
+                    "\nUsage: ",
+                    "\nArguments:\n",
+                    "\nOptions:\n",
+                    "\nTarget options:\n",
+                ];
+                let found: Vec<_> = order.iter().filter_map(|h| text.find(h)).collect();
+                assert!(found.is_sorted(), "{path}: {text}");
+                let options = text.split("\nOptions:\n").nth(1).unwrap();
+                let options = options.split("\n\n").next().unwrap();
+                let after = options.split("  -h, --help").nth(1).unwrap();
+                assert!(
+                    !after.lines().any(|l| l.starts_with("      --")),
+                    "{path}: {options}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn help_holds_examples_a_guide_and_derived_values() {
+        let command: Command = serde_json::from_value(serde_json::json!({
+            "summary": "Show a thing",
+            "examples": ["winter role thing show a"],
+            "guide": "work/prepare",
+            "params": [
+                {"key": "thing", "argument": true, "required": true, "help": "The thing"},
+                {"key": "more", "argument": true, "nargs": -1},
+                {"key": "mode", "help": "How", "choices": ["a", "b"], "default": "a"},
+                {"key": "name", "required": true, "help": "A name"},
+                {"key": "dir", "help": "Where", "env": "WR_DIR", "target": true}
+            ]
+        }))
+        .unwrap();
+        command.validate("thing show").unwrap();
+        assert_eq!(
+            help("winter role thing show", "winter role", &command),
+            "Show a thing\n\n\
+             Usage: winter role thing show [OPTIONS] --name <NAME> <THING> [MORE]...\n\n\
+             Arguments:\n  <THING>    The thing\n  [MORE]...\n\n\
+             Options:\n      --mode <MODE>  How [default: a] [possible values: a, b]\n\
+             \x20     --name <NAME>  A name\n  -h, --help         Print help\n\n\
+             Target options:\n      --dir <DIR>  Where [env: WR_DIR]\n\n\
+             Examples:\n  winter role thing show a\n\n\
+             For guidance, run 'winter role context work/prepare'."
+        );
+    }
+
+    #[test]
+    fn loading_refuses_a_description_that_repeats_the_table() {
+        for (param, why) in [
+            (
+                serde_json::json!({"key": "x", "help": "Where (default $X)", "env": "X"}),
+                "names a default",
+            ),
+            (
+                serde_json::json!({"key": "x", "help": "Where, overriding X", "env": "X"}),
+                "names a default",
+            ),
+            (
+                serde_json::json!({"key": "x", "help": "Where."}),
+                "no final period",
+            ),
+            (
+                serde_json::json!({"key": "x", "help": "where"}),
+                "no final period",
+            ),
+            (serde_json::json!({"key": "x"}), "has no description"),
+            (
+                serde_json::json!({"key": "json", "flag": true, "help": "Print JSON"}),
+                "must read",
+            ),
+        ] {
+            let error =
+                catalog(|f| f["commands"]["chunk get"]["params"] = serde_json::json!([param]))
+                    .err()
+                    .expect(why);
+            assert!(error.contains(why), "{error}");
+        }
+    }
+
+    #[test]
+    fn a_mistyped_name_gets_up_to_three_close_names() {
+        assert_eq!(
+            suggest("chnk", ["chunk", "item"]),
+            "\ntip: did you mean 'chunk'?"
+        );
+        assert_eq!(
+            suggest("--jsn", ["--json", "--help"]),
+            "\ntip: did you mean '--json'?"
+        );
+        assert_eq!(
+            suggest("lst", ["list", "get"]),
+            "\ntip: did you mean 'list'?"
+        );
+        assert_eq!(suggest("zzzz", ["list", "get"]), "");
+        assert_eq!(
+            suggest("ab", ["ac", "ad", "ae", "af"]),
+            "\ntip: did you mean 'ac', 'ad' or 'ae'?"
+        );
+        assert_eq!(suggest("list", ["list"]), "");
+    }
+
+    #[test]
+    fn refusals_take_the_shared_form() {
+        let cmd: Command = serde_json::from_str(
+            r#"{"params":[{"key":"mode","choices":["full","delta"]},{"key":"n","kind":"integer range","min":1},{"key":"id","argument":true,"required":true}]}"#,
+        )
+        .unwrap();
+        for (args, expected) in [
+            (
+                &["--mod", "x"][..],
+                "unknown option '--mod'\ntip: did you mean '--mode'?",
+            ),
+            (
+                &["--mode", "fulll", "a"],
+                "invalid value 'fulll' for '--mode': not one of 'full', 'delta'\ntip: did you mean 'full'?",
+            ),
+            (
+                &["--n", "0", "a"],
+                "invalid value '0' for '--n': not in the range x>=1",
+            ),
+            (&["--n"], "option '--n' needs a value"),
+            (&[], "missing argument '<ID>'"),
+            (&["a", "b"], "unexpected argument 'b'"),
+        ] {
+            let args = args.iter().map(OsString::from).collect();
+            match parse(&mut Input::default(), &cmd, args) {
+                Err(Failure::Usage(text)) => assert_eq!(text, expected),
+                _ => panic!("{expected}"),
             }
         }
     }

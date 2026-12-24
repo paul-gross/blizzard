@@ -337,10 +337,25 @@ fn damaged_packaging_is_an_exit_without_output() {
 }
 
 #[test]
-fn refusals_name_the_input_and_the_listing_command() {
-    for (topic, needle) in [
-        ("nope", "No such topic 'nope'"),
-        ("../x", "Invalid topic '../x'"),
+fn refusals_name_the_input_and_suggest_a_guide() {
+    let first = CATALOG.topics[1].path;
+    let mistyped = format!("{first}x");
+    for (topic, message, tip) in [
+        (
+            "nope",
+            "unknown guide 'nope'".to_owned(),
+            "\ntip: run 'winter runner context' to list the guides".to_owned(),
+        ),
+        (
+            "../x",
+            "invalid guide '../x'".to_owned(),
+            "\ntip: run 'winter runner context' to list the guides".to_owned(),
+        ),
+        (
+            mistyped.as_str(),
+            format!("unknown guide '{mistyped}'"),
+            format!("\ntip: did you mean '{first}'"),
+        ),
     ] {
         let (mut out, mut err) = (Vec::new(), Vec::new());
         let result = serve(
@@ -351,13 +366,11 @@ fn refusals_name_the_input_and_the_listing_command() {
             &mut out,
             &mut err,
         );
-        assert!(matches!(result, Err(Failure::Exit(2))));
-        let err = String::from_utf8(err).unwrap();
-        assert!(out.is_empty() && err.contains(needle), "{err}");
-        assert!(
-            err.contains("Run `winter runner context` to list available topics."),
-            "{err}"
-        );
+        let Err(Failure::Usage(text)) = result else {
+            panic!("{topic} was not refused as usage");
+        };
+        assert!(out.is_empty() && err.is_empty());
+        assert!(text.starts_with(&message) && text.contains(&tip), "{text}");
     }
 }
 

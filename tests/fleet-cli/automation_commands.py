@@ -11,6 +11,8 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from typing import Any, NamedTuple
 
+from native import comparable
+
 ROOT = Path(__file__).resolve().parents[2]
 HUB = [str(ROOT / "target/debug/winter-hub")]
 REFERENCE = [str(ROOT / "tests/fleet-cli/reference"), "hub"]
@@ -74,17 +76,15 @@ def run(binary: list[str], args: str, script: list[Call]) -> tuple[int, str, str
             thread.join()
     expected = [(c.path, c.method, c.body, c.door, c.revision) for c in script]
     assert calls == expected, (args, calls, expected, proc.stderr)
-    # Usage headings include the executable name and wrap at different columns.
-    err = proc.stderr.replace(url, "<hub>")
-    if proc.returncode == 2:
-        err = err.splitlines()[-1] + "\n"
+    err = comparable(proc.stderr.replace(url, "<hub>"), proc.returncode, native=binary == HUB)
     return proc.returncode, proc.stdout, err
 
 
 def check(binary: list[str]) -> None:
     def case(args: str, calls: list[Call], stdout: str = "", code: int = 0, error: str = "") -> None:
         result = run(binary, args, calls)
-        assert result == (code, stdout, error), (args, result, (code, stdout, error))
+        expected = (code, stdout, comparable(error, code, native=False))
+        assert result == expected, (args, result, expected)
 
     project = {"project_id": "p1", "project_slug": "demo", "project_name": "Demo"}
     routine = {

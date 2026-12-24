@@ -167,7 +167,7 @@ pub fn validate_example_surface(
             break c;
         }
         if !grammar.keys().any(|k| k.starts_with(&format!("{path} "))) {
-            return Err(Failure::usage(format!("No such command '{word}'.")));
+            return Err(Failure::usage(format!("unknown command '{word}'")));
         }
     };
     if path == CONTEXT && example.mode == ExampleMode::ReadOnlyFixture {

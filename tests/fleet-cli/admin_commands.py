@@ -21,6 +21,8 @@ REFERENCE = "--reference" in sys.argv
 if REFERENCE:
     sys.argv.remove("--reference")
 CLI = [str(ROOT / "tests/fleet-cli/reference"), "hub"] if REFERENCE else [str(ROOT / "target/debug/winter-hub")]
+# The native client leads an error with the shared lower-case form; the Python one capitalizes it.
+ERROR = "Error: " if REFERENCE else "error: "
 OTHER = {"https://other.invalid": "unrelated"}
 PROJECT = {
     "project_id": "p",
@@ -203,7 +205,7 @@ class AdminCommands(unittest.TestCase):
         before = self.sessions.read_bytes()
         self.env["WH_URL"] = "http://127.0.0.1:9"
         p = self.invoke(f"login --paste --hub-url {self.base}", stdin="opaque\n", code=1)
-        self.assertEqual(p.stderr, "Error: WH_URL and BZ_HUB_URL are both set and disagree; set only WH_URL\n")
+        self.assertEqual(p.stderr, f"{ERROR}WH_URL and BZ_HUB_URL are both set and disagree; set only WH_URL\n")
         self.assertEqual(before, self.sessions.read_bytes())
 
     def test_callback_state_mismatch(self):
@@ -230,7 +232,7 @@ class AdminCommands(unittest.TestCase):
                     self.assertEqual(response.status, 200)
                 _, err = p.communicate(timeout=5)
                 self.assertEqual(p.returncode, 1)
-                self.assertEqual(err, "Error: login failed: state mismatch\n")
+                self.assertEqual(err, f"{ERROR}login failed: state mismatch\n")
             finally:
                 if p.poll() is None:
                     p.kill()
@@ -252,9 +254,9 @@ class AdminCommands(unittest.TestCase):
     def test_failed_login_preserves_sessions(self):
         before = self.sessions.read_bytes()
         for status, reply, message in [
-            (401, {"detail": "grant refused"}, "Error: login failed: grant refused\n"),
-            (400, {"type": None, "detail": "grant refused"}, "Error: login failed: grant refused\n"),
-            (400, {}, "Error: login failed: POST /auth/cli/token: HTTP 400\n"),
+            (401, {"detail": "grant refused"}, f"{ERROR}login failed: grant refused\n"),
+            (400, {"type": None, "detail": "grant refused"}, f"{ERROR}login failed: grant refused\n"),
+            (400, {}, f"{ERROR}login failed: POST /auth/cli/token: HTTP 400\n"),
             (
                 400,
                 {"type": "urn:blizzard:problem:cli-token-refused", "detail": "private"},
@@ -263,9 +265,9 @@ class AdminCommands(unittest.TestCase):
             (
                 404,
                 {"type": "urn:blizzard:problem:idp-disabled", "title": "IdP disabled", "detail": "IdP is off"},
-                "Error: login failed: IdP is off\n",
+                f"{ERROR}login failed: IdP is off\n",
             ),
-            (502, {}, "Error: login failed: POST /auth/cli/token: HTTP 502\n"),
+            (502, {}, f"{ERROR}login failed: POST /auth/cli/token: HTTP 502\n"),
             (200, {"token": ["private"]}, "1 validation error"),
             (200, {"token": ""}, "carried no token"),
         ]:
@@ -321,7 +323,7 @@ class AdminCommands(unittest.TestCase):
         self.assertEqual(p.stdout, json.dumps({"tenant_id": "t", "state": "deleted", "rows_removed": None}) + "\n")
         if not REFERENCE:
             p = self.invoke("tenant delete t --yes --json", (410, {"detail": "unknown refusal"}), code=1)
-            self.assertEqual(p.stderr, "Error: unknown refusal\n")
+            self.assertEqual(p.stderr, f"{ERROR}unknown refusal\n")
 
     def test_settings(self):
         current = {
@@ -367,7 +369,7 @@ class AdminCommands(unittest.TestCase):
             "detail": [{"loc": ["body", "repositories", 1, "slug"], "msg": "missing", "line": 5, "column": 3}],
         }
         p = self.invoke("config apply input.toml", (422, problem), code=1)
-        self.assertEqual(p.stderr, "Error: repositories.1.slug: missing (line 5, column 3)\n")
+        self.assertEqual(p.stderr, f"{ERROR}repositories.1.slug: missing (line 5, column 3)\n")
 
     def test_config_export_version(self):
         p = self.invoke("config export --format json", (200, {"version": 3}))

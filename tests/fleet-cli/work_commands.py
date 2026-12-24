@@ -10,6 +10,8 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from typing import Any, NamedTuple
 
+from native import comparable
+
 ROOT = Path(__file__).resolve().parents[2]
 WIRE = json.loads(Path(__file__).with_name("wire.json").read_text())
 PROJECT = {"project_id": "p", "project_slug": "alpha", "project_name": "Café"}
@@ -103,7 +105,12 @@ def check(
                     assert revision == call.if_match, (result, call, revision)
             assert result.returncode == code and result.stdout == stdout, result
             error = stderr.replace("<origin>", env["BZ_HUB_URL"])
-            assert result.stderr.endswith(error) if code == 2 else result.stderr == error, result
+            native = program == programs[0]
+            shown = comparable(result.stderr, code, native)
+            if not native and code == 2:
+                assert result.stderr.endswith(error), result
+            else:
+                assert shown == comparable(error, code, native=False), result
             assert not any(Path(home).rglob("*")), result
 
 

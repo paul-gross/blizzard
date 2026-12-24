@@ -173,25 +173,32 @@ pub(crate) fn serve(
         Err(ContextError::Corrupt(why)) => {
             let _ = writeln!(
                 err,
-                "Error: the packaged context catalog is damaged: {why}. Reinstall this client."
+                "error: the packaged context catalog is damaged: {why}\ntip: reinstall this client"
             );
             return Err(Failure::exit(1));
         }
         Err(ContextError::Invalid(key)) => {
-            let _ = writeln!(
-                err,
-                "Error: Invalid topic {}: topics are lowercase addresses such as `index` or `connection`. Run `{prefix}` to list available topics.",
+            return Err(Failure::usage(format!(
+                "invalid guide {}: guides are lowercase addresses such as 'index' or 'connection'\ntip: run '{prefix}' to list the guides",
                 crate::quote(&key)
-            );
-            return Err(Failure::exit(2));
+            )));
         }
         Err(ContextError::Unknown(key)) => {
-            let _ = writeln!(
-                err,
-                "Error: No such topic {}. Run `{prefix}` to list available topics.",
+            let names = catalog
+                .topics
+                .iter()
+                .map(|t| t.path)
+                .chain(catalog.aliases.iter().map(|(alias, _)| *alias));
+            let tip = crate::grammar::suggest(&key, names);
+            let tip = if tip.is_empty() {
+                format!("\ntip: run '{prefix}' to list the guides")
+            } else {
+                tip
+            };
+            return Err(Failure::usage(format!(
+                "unknown guide {}{tip}",
                 crate::quote(&key)
-            );
-            return Err(Failure::exit(2));
+            )));
         }
     };
     out.write_all(render_markdown(&document).as_bytes())
