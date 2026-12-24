@@ -7,6 +7,8 @@ import sys
 from typing import TypeGuard
 
 TARGETS = ("x86_64-unknown-linux-musl", "aarch64-unknown-linux-musl", "x86_64-apple-darwin", "aarch64-apple-darwin")
+BUILD = "build the image, sign and attest, assemble the inventory"
+PUBLISH = "publish GitHub Release with every file attached"
 VERIFY = "verify the published release from outside (scripts/verify-release.sh)"
 SHA = re.compile(r"[0-9a-f]{40}")
 TAG = re.compile(r"v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-rc\.([1-9][0-9]*))?")
@@ -211,8 +213,6 @@ def main() -> None:
             require(successful(run), "candidate run not successful")
             attempt = integer_value(run.get("run_attempt"), "candidate run not successful")
             require(attempt > 0, "candidate run not successful")
-            if marked:
-                require(attempt == 1, "candidate run was retried")
             jobs: list[dict[str, object]] = []
             for value in listing(f"actions/runs/{run_id}/attempts/{attempt}/jobs?per_page=100", "jobs"):
                 job = object_value(value, "malformed jobs")
@@ -221,10 +221,15 @@ def main() -> None:
                     "malformed jobs",
                 )
                 jobs.append(job)
-            names = [VERIFY] + ([f"client-install ({q})" for q in TARGETS] if marked else [])
+            # A marked candidate's run publishes, verifies and installs in the one attempt that pushed its image, and a
+            # successful run ends on that attempt: every later one refuses and fails. Its jobs must have run there.
+            names = [VERIFY] + ([PUBLISH] + [f"client-install ({q})" for q in TARGETS] if marked else [])
             for name in names:
                 selected = [j for j in jobs if j["name"] == name]
                 require(len(selected) == 1 and successful(selected[0]), f"missing or failed job: {name}")
+                if marked:
+                    ran = integer_value(selected[0].get("run_attempt"), "malformed jobs")
+                    require(ran == attempt, f"{name} ran in attempt {ran}, not {attempt}, the attempt that published")
             output = ["borrowed=true"]
             if marked:
                 body = string_value(release.get("body"), "candidate notes missing")
