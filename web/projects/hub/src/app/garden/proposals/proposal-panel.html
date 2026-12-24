@@ -22,7 +22,7 @@
           <ng-template fleetKitJoinPart>{{ originLabel(panel.origin) }}</ng-template>
           <ng-template fleetKitJoinPart><fleet-when [iso]="panel.createdAt" /></ng-template>
           <ng-container fleetKitRecordActions>
-            @if (panel.closure === null && canControl()) {
+            @if (panel.closure === null && canTriage()) {
               <fleet-kit-button (click)="pass.emit()" testid="gardening-proposal-pass">Pass</fleet-kit-button>
               <fleet-kit-button variant="primary" (click)="accept.emit()" testid="gardening-proposal-accept">
                 Accept
@@ -120,8 +120,8 @@
                       <!-- Offered on any row that has not exited, gated off `state`; pinned by
                            `proposal-panel.spec.ts`'s "still offers every verb on a
                            gone-flagged row, which has not exited". Withheld without
-                           `chunk:control`, the permission the exit routes require. -->
-                      @if (canControl() && !isExited(row.exit)) {
+                           `garden:triage`, the permission the exit routes require. -->
+                      @if (canTriage() && !isExited(row.exit)) {
                         <span class="pp-finding-actions">
                           @for (action of actions; track action.verb) {
                             <fleet-kit-button

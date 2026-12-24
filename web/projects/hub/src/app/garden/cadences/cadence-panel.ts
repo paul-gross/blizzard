@@ -154,7 +154,7 @@ export class FleetCadencePanel {
   readonly projectMarker = input<ProjectMarker | null>(null);
   readonly state = input.required<KitAsyncStateValue>();
 
-  /** Whether the current identity may author cadences (`graph:edit`); withholds every control when `false`. */
+  /** Whether the current identity may author cadences (`cadence:edit`); withholds every control when `false`. */
   readonly canEdit = input(false);
   /** The project a link to one of the cadence's routines names: the cadence's own on All, `null` under a lens, where
    * the lens is the project. */

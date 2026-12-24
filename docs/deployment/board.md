@@ -15,17 +15,18 @@ row takes its project's color as its background; under one project's lens, or on
 is the same project and the board drops the color. PRs show by number alone, a blocked chunk's marking is plain text,
 and a finished row closes on a check with the time it completed or stopped.
 
-With the `queue:reorder` permission ([tenants.md](./tenants.md)), each ready and backlog row carries a grip and drags to
-a new place in its own list; with `chunk:control` as well, a row dragged above the line is promoted into the ready queue
-and one dragged below it is demoted to the backlog. A row dragged within its own list lands between the rows it was
-dropped between. With no project lens it lands exactly in that gap: if another change has since put a chunk there, or
-taken one of those rows away, nothing moves, the error line explains why, and the list refreshes so you can drop again.
-Under a project lens, chunks of other projects may rank between the two visible rows; the dragged row lands somewhere
-between those two, and the hidden chunks keep their order. Dropped first or last under a lens, it lands right before the
-row below or right after the row above. A row promoted or demoted lands right after the row above where it was dropped,
-or first at the top. See [chunk-operations/placement.md](./chunk-operations/placement.md) for the same moves from the
-CLI. Only ready and backlog rows drag; a row's own controls — its links and its `+N more` fold — still act for
-themselves, and a click anywhere else opens the chunk. Without the permission the rows are the same, without the grip.
+Anyone who can see the fleet sees the backlog in the hub's order. With the `queue:reorder` permission
+([tenants.md](./tenants.md)), each ready and backlog row carries a grip and drags to a new place in its own list; with
+`chunk:control` as well, a row dragged above the line is promoted into the ready queue and one dragged below it is
+demoted to the backlog. A row dragged within its own list lands between the rows it was dropped between. With no project
+lens it lands exactly in that gap: if another change has since put a chunk there, or taken one of those rows away,
+nothing moves, the error line explains why, and the list refreshes so you can drop again. Under a project lens, chunks
+of other projects may rank between the two visible rows; the dragged row lands somewhere between those two, and the
+hidden chunks keep their order. Dropped first or last under a lens, it lands right before the row below or right after
+the row above. A row promoted or demoted lands right after the row above where it was dropped, or first at the top. See
+[chunk-operations/placement.md](./chunk-operations/placement.md) for the same moves from the CLI. Only ready and backlog
+rows drag; a row's own controls — its links and its `+N more` fold — still act for themselves, and a click anywhere else
+opens the chunk. Without the permission the rows are the same, without the grip.
 
 **Tracks** lays the fleet out in time: one track per environment, grouped under its workspace and the workspace under
 its runner host, with every runner on the host named beside it. Chips pick how far back the window reaches — 6 hours, 24
@@ -274,8 +275,10 @@ permissions in the selected tenant:
 - **Settings → Hub settings** needs `settings:admin`.
 - **Setup** appears in the sidebar and the phone menu when either of those holds.
 
-`config:edit` alone does not show the Setup entry, although the Setup pages still load at their `/setup/…` address and
-offer their writes to a `config:edit` holder on a desktop.
+`config:edit`, `project:edit`, or `link:edit` alone does not show the Setup entry, although the Setup pages still load
+at their `/setup/…` address and offer each write to its verb's holder on a desktop: a project to `project:edit`, a
+project's links and its landing order to `link:edit`, and the rest to `config:edit`. The board shows a project's
+workspace checks and its links' checks but offers no write to them.
 
 ## On a phone
 

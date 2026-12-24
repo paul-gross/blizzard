@@ -37,7 +37,6 @@ router = APIRouter(
     prefix="/api", tags=["checks"], dependencies=[Depends(reject_runner_principal), Depends(tenant_bound)]
 )
 _VIEW = Depends(require(Permission.FLEET_VIEW))
-Editor = Annotated[ResolvedIdentity, Depends(require(Permission.CONFIG_EDIT))]
 Revision = Annotated[str, Header(alias="If-Match", pattern=r"^[0-9]+$", max_length=20)]
 Writer = FromDishka[CheckAuthoring]
 
@@ -137,7 +136,7 @@ def _edit(
     return wire.CheckCollection.model_validate(current, from_attributes=True)
 
 
-def _routes(path: str, scope: str, resolve: Callable[..., CheckOwner]) -> None:
+def _routes(path: str, scope: str, resolve: Callable[..., CheckOwner], verb: Permission) -> None:
     @router.get(path, name=f"get_{scope}_checks", dependencies=[_VIEW])
     @inject_sync
     def get_checks(
@@ -151,7 +150,7 @@ def _routes(path: str, scope: str, resolve: Callable[..., CheckOwner]) -> None:
     @router.post(path, name=f"create_{scope}_check", status_code=201)
     @inject_sync
     def create_check(
-        identity: Editor,
+        identity: Annotated[ResolvedIdentity, Depends(require(verb))],
         door: RequestDoor,
         owner: Annotated[CheckOwner, Depends(resolve)],
         body: wire.CheckDefinitionRequest,
@@ -163,7 +162,7 @@ def _routes(path: str, scope: str, resolve: Callable[..., CheckOwner]) -> None:
     @router.put(path + "/{slug}", name=f"replace_{scope}_check")
     @inject_sync
     def replace_check(
-        identity: Editor,
+        identity: Annotated[ResolvedIdentity, Depends(require(verb))],
         door: RequestDoor,
         owner: Annotated[CheckOwner, Depends(resolve)],
         slug: str,
@@ -176,7 +175,7 @@ def _routes(path: str, scope: str, resolve: Callable[..., CheckOwner]) -> None:
     @router.delete(path + "/{slug}", name=f"delete_{scope}_check")
     @inject_sync
     def delete_check(
-        identity: Editor,
+        identity: Annotated[ResolvedIdentity, Depends(require(verb))],
         door: RequestDoor,
         owner: Annotated[CheckOwner, Depends(resolve)],
         slug: str,
@@ -186,6 +185,6 @@ def _routes(path: str, scope: str, resolve: Callable[..., CheckOwner]) -> None:
         return _edit(writer, owner, if_match, change_context(identity, door), slug=slug)
 
 
-_routes("/repositories/{repository}/checks", "repository", _repository)
-_routes("/projects/{project}/checks", "workspace", _workspace)
-_routes("/projects/{project}/repository-links/{repository}/checks", "link", _link)
+_routes("/repositories/{repository}/checks", "repository", _repository, Permission.CONFIG_EDIT)
+_routes("/projects/{project}/checks", "workspace", _workspace, Permission.PROJECT_EDIT)
+_routes("/projects/{project}/repository-links/{repository}/checks", "link", _link, Permission.LINK_EDIT)

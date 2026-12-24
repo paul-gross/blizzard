@@ -1,6 +1,7 @@
-"""The human-plane route-permission matrix, proven end to end (component tier, #210):
+"""The human-plane route-permission matrix, proven end to end (component tier):
 ``pending`` is refused everywhere except ``GET /api/me``; ``guest`` reads every
-``FLEET_VIEW`` route and is refused every mutation.
+``FLEET_VIEW`` route and is refused every mutation; a ``contributor`` and an ``admin`` get the answer the verb a
+route asked for before it moved onto its own gave them.
 
 Proves the *dynamic* half — an actual session of each role gets the status code the
 static route-classification test predicts."""
@@ -9,8 +10,12 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
+from tests.support.route_classes import HUMAN
 from tests.support.scaffolding import HubHarness, build_hub, seed_runner, seed_session, seed_user
-from winter_fleet.auth_core import Role
+from winter_fleet.auth_core import Permission, Role
+from winter_fleet.hub.auth.permissions import expand
 
 _GRAPH_YAML = """
 name: default-delivery
@@ -76,6 +81,7 @@ def _reads(ids: dict[str, str]) -> list[tuple[str, str]]:
         ("GET", "/api/graphs"),
         ("GET", f"/api/graphs/{ids['graph_id']}"),
         ("GET", "/api/queue"),
+        ("GET", "/api/backlog"),
         ("GET", "/api/traces/status"),
         ("GET", "/api/egress/status"),
         ("GET", "/api/runners"),
@@ -188,3 +194,89 @@ def test_pending_is_refused_every_route_but_me(tmp_path: Path) -> None:
     for method, path, body in _mutations(ids):
         resp = hub.client.request(method, path, json=None if method == "GET" else body, headers=_cookie(token))
         assert resp.status_code == _pending_refusal(path), f"{method} {path} -> {resp.status_code}: {resp.text}"
+
+
+#: Each human route whose gate moved onto the verb naming its act, with the verb it asked for before. A role's
+#: answer on each must be the one that earlier verb gave it.
+_MOVED: dict[tuple[str, str], Permission] = {
+    ("POST", "/api/scopes"): Permission.GRAPH_EDIT,
+    ("PATCH", "/api/scopes/{slug}"): Permission.GRAPH_EDIT,
+    ("POST", "/api/scopes/{slug}/retire"): Permission.GRAPH_EDIT,
+    ("POST", "/api/scopes/{slug}/enable"): Permission.GRAPH_EDIT,
+    ("POST", "/api/routines"): Permission.GRAPH_EDIT,
+    ("PATCH", "/api/routines/{routine_id}"): Permission.GRAPH_EDIT,
+    ("POST", "/api/routines/{routine_id}/retire"): Permission.GRAPH_EDIT,
+    ("POST", "/api/routines/{routine_id}/enable"): Permission.GRAPH_EDIT,
+    ("PUT", "/api/routines/{routine_id}/scopes/{scope_slug}"): Permission.GRAPH_EDIT,
+    ("DELETE", "/api/routines/{routine_id}/scopes/{scope_slug}"): Permission.GRAPH_EDIT,
+    ("POST", "/api/projects/{project}/cadences"): Permission.GRAPH_EDIT,
+    ("PATCH", "/api/cadences/{cadence_id}"): Permission.GRAPH_EDIT,
+    ("POST", "/api/cadences/{cadence_id}/retire"): Permission.GRAPH_EDIT,
+    ("POST", "/api/cadences/{cadence_id}/enable"): Permission.GRAPH_EDIT,
+    ("POST", "/api/garden-proposals/{proposal_id}/pass"): Permission.CHUNK_CONTROL,
+    ("POST", "/api/garden-proposals/{proposal_id}/accept"): Permission.CHUNK_CONTROL,
+    ("POST", "/api/garden-proposals"): Permission.CHUNK_CONTROL,
+    ("PATCH", "/api/garden-proposals/{proposal_id}"): Permission.CHUNK_CONTROL,
+    ("POST", "/api/garden-proposals/{proposal_id}/attach"): Permission.CHUNK_CONTROL,
+    ("POST", "/api/garden-proposals/{proposal_id}/detach"): Permission.CHUNK_CONTROL,
+    ("POST", "/api/findings/resolve"): Permission.CHUNK_CONTROL,
+    ("POST", "/api/findings/confirm-gone"): Permission.CHUNK_CONTROL,
+    ("POST", "/api/findings/wont-fix"): Permission.CHUNK_CONTROL,
+    ("POST", "/api/findings/not-a-finding"): Permission.CHUNK_CONTROL,
+    ("POST", "/api/findings/supersede"): Permission.CHUNK_CONTROL,
+    ("POST", "/api/findings/reopen"): Permission.CHUNK_CONTROL,
+    ("GET", "/api/backlog"): Permission.QUEUE_REORDER,
+    ("POST", "/api/chunks/{chunk_id}/group"): Permission.QUEUE_REORDER,
+    ("POST", "/api/hosts"): Permission.RUNNER_RETIRE,
+    ("POST", "/api/hosts/{host_id}/adoptions"): Permission.RUNNER_RETIRE,
+    ("POST", "/api/hosts/{host_id}/releases"): Permission.RUNNER_RETIRE,
+    ("POST", "/api/hosts/{host_id}/enrollments"): Permission.RUNNER_RETIRE,
+    ("POST", "/api/projects/{project}/checks"): Permission.CONFIG_EDIT,
+    ("PUT", "/api/projects/{project}/checks/{slug}"): Permission.CONFIG_EDIT,
+    ("DELETE", "/api/projects/{project}/checks/{slug}"): Permission.CONFIG_EDIT,
+    ("POST", "/api/projects/{project}/repository-links/{repository}/checks"): Permission.CONFIG_EDIT,
+    ("PUT", "/api/projects/{project}/repository-links/{repository}/checks/{slug}"): Permission.CONFIG_EDIT,
+    ("DELETE", "/api/projects/{project}/repository-links/{repository}/checks/{slug}"): Permission.CONFIG_EDIT,
+    ("POST", "/api/projects"): Permission.CONFIG_EDIT,
+    ("PATCH", "/api/projects/{project}"): Permission.CONFIG_EDIT,
+    ("PUT", "/api/projects/{project}/source-links/{source}"): Permission.CONFIG_EDIT,
+    ("POST", "/api/projects/{project}/source-links/{source}/retire"): Permission.CONFIG_EDIT,
+    ("PUT", "/api/projects/{project}/repository-links/{repository}"): Permission.CONFIG_EDIT,
+    ("PATCH", "/api/projects/{project}/repository-links/{repository}"): Permission.CONFIG_EDIT,
+    ("POST", "/api/projects/{project}/repository-links/{repository}/retire"): Permission.CONFIG_EDIT,
+    ("PUT", "/api/projects/{project}/landing-order"): Permission.CONFIG_EDIT,
+    ("POST", "/api/projects/{project}/landing-order/position"): Permission.CONFIG_EDIT,
+    ("POST", "/api/projects/{project}/scopes"): Permission.GRAPH_EDIT,
+    ("PATCH", "/api/projects/{project}/scopes/{slug}"): Permission.GRAPH_EDIT,
+    ("POST", "/api/projects/{project}/scopes/{slug}/retire"): Permission.GRAPH_EDIT,
+    ("POST", "/api/projects/{project}/scopes/{slug}/enable"): Permission.GRAPH_EDIT,
+    ("POST", "/api/projects/{project}/routines"): Permission.GRAPH_EDIT,
+    ("POST", "/api/projects/{project}/garden-proposals"): Permission.CHUNK_CONTROL,
+    ("POST", "/api/work-sources/{source}/items"): Permission.CHUNK_CONTROL,
+}
+
+
+def test_every_moved_route_is_still_classified() -> None:
+    assert set(_MOVED) <= set(HUMAN)
+    assert all(HUMAN[route] != before for route, before in _MOVED.items())
+
+
+def _concrete(path: str, ids: dict[str, str]) -> str:
+    for name, value in ids.items():
+        path = path.replace("{" + name + "}", value)
+    return path.replace("{", "").replace("}", "")
+
+
+@pytest.mark.parametrize("role", [Role.CONTRIBUTOR, Role.ADMIN])
+def test_a_contributor_and_an_admin_get_the_same_answer_on_every_moved_route(tmp_path: Path, role: Role) -> None:
+    hub = build_hub(tmp_path, auth_mode="oauth")
+    ids = _seed_fixture(hub)
+    root = _cookie(seed_session(hub, seed_user(hub, username="root2", role=Role.SUPERUSER)))
+    ids["project"] = hub.client.get("/api/projects", headers=root).json()["projects"][0]["slug"]
+    token = seed_session(hub, seed_user(hub, username=f"as-{role.value}", role=role))
+    held = expand(role)
+
+    for (method, path), before in _MOVED.items():
+        resp = hub.client.request(method, _concrete(path, ids), json={}, headers=_cookie(token))
+        refused = resp.status_code == 403
+        assert refused == (before not in held), f"{role} {method} {path} -> {resp.status_code}: {resp.text}"

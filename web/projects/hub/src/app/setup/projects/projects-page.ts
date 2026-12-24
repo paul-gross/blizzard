@@ -73,8 +73,8 @@ export class ProjectsPage {
   });
   protected readonly createOpen = signal(false);
 
-  /** New is a write: a desktop with `config:edit` only. */
-  protected readonly canCreate = computed(() => !this.mobile() && hasPermission(this.meQuery.data(), 'config:edit'));
+  /** New is a write: a desktop with `project:edit` only. */
+  protected readonly canCreate = computed(() => !this.mobile() && hasPermission(this.meQuery.data(), 'project:edit'));
 
   constructor() {
     // On desktop a bare Projects tab opens a project rather than an empty detail; a phone stays on the list.

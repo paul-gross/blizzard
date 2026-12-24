@@ -19,7 +19,7 @@ import { FleetPage } from './fleet-page';
 
 const ME = meResponse({
   ...OPERATOR_ME_RESPONSE,
-  permissions: [...OPERATOR_ME_RESPONSE.permissions, 'runner:retire' as const],
+  permissions: [...OPERATOR_ME_RESPONSE.permissions, 'runner:add' as const, 'runner:retire' as const],
 });
 /** A `contributor`'s `/api/me` — every day-to-day operating permission, but not the
  * admin-tier `runner:pause`. */
@@ -189,7 +189,7 @@ describe('FleetPage', () => {
     expect(el.querySelector('[data-testid$="release"]')).toBeNull();
   });
 
-  it('withholds the host verbs without runner:retire', async () => {
+  it('withholds the host verbs without runner:add or runner:retire', async () => {
     const { el } = await open('/fleet/hs_h1', OPERATOR_ME_RESPONSE);
 
     expect(el.querySelector('[data-testid="host-verbs"]')).toBeNull();

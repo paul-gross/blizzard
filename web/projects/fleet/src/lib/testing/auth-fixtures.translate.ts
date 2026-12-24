@@ -9,8 +9,11 @@ const OPERATOR_PERMISSIONS: MeResponse['permissions'] = [
   Permission.QUESTION_ANSWER,
   Permission.GATE_RESOLVE,
   Permission.QUEUE_REORDER,
+  Permission.GARDEN_TRIAGE,
   Permission.RUNNER_PAUSE,
   Permission.GRAPH_EDIT,
+  Permission.ROUTINE_EDIT,
+  Permission.CADENCE_EDIT,
   Permission.USER_MANAGE,
   Permission.TRANSCRIPT_READ,
 ];

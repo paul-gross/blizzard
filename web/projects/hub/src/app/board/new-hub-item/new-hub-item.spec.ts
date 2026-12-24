@@ -14,9 +14,9 @@ describe('NewHubItem', () => {
   let stub: RequestClientStub;
   afterEach(() => stub?.restore());
 
-  async function mount(options: { lens?: string; denied?: boolean; fail?: boolean; held?: Promise<void> } = {}) {
+  async function mount(options: { lens?: string; permissions?: typeof OPERATOR_ME_RESPONSE.permissions; fail?: boolean; held?: Promise<void> } = {}) {
     stub = stubHubClient({
-      'GET /api/me': () => options.denied ? { ...OPERATOR_ME_RESPONSE, permissions: [] } : OPERATOR_ME_RESPONSE,
+      'GET /api/me': () => options.permissions ? { ...OPERATOR_ME_RESPONSE, permissions: options.permissions } : OPERATOR_ME_RESPONSE,
       'GET /api/projects': () => ({ projects: [PROJECT] }),
       'GET /api/urgencies': () => ({ urgencies: [URGENCY, { ...URGENCY, urgency_id: 'u_retired', name: 'Retired', default: false, retired: true }] }),
       'POST /api/work-sources/{source}/items': async () => { await options.held; return options.fail ? stubError(422, { detail: 'Creation refused' }) : CREATED_ITEM; },
@@ -30,9 +30,14 @@ describe('NewHubItem', () => {
     return fixture;
   }
 
-  it('withholds the action without chunk:control', async () => {
-    const fixture = await mount({ denied: true });
+  it('withholds the action without chunk:ingest, even with chunk:control', async () => {
+    const fixture = await mount({ permissions: ['fleet:view', 'chunk:control'] });
     expect(fixture.nativeElement.querySelector('[data-testid="new-hub-item"]')).toBeNull();
+  });
+
+  it('offers the action with chunk:ingest alone', async () => {
+    const fixture = await mount({ permissions: ['fleet:view', 'chunk:ingest'] });
+    expect(fixture.nativeElement.querySelector('[data-testid="new-hub-item"]')).not.toBeNull();
   });
 
   it('starts at the tenant default urgency and withholds retired ones', async () => {

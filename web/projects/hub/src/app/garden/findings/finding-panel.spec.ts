@@ -50,7 +50,7 @@ describe('FleetFindingPanel', () => {
   async function mount(inputs: {
     vm?: FindingPanelVm | null;
     state?: KitAsyncStateValue;
-    canControl?: boolean;
+    canTriage?: boolean;
   }) {
     await TestBed.configureTestingModule({
       imports: [FleetFindingPanel],
@@ -59,7 +59,7 @@ describe('FleetFindingPanel', () => {
     const fixture = TestBed.createComponent(FleetFindingPanel);
     fixture.componentRef.setInput('vm', inputs.vm ?? LIVE_VM);
     fixture.componentRef.setInput('state', inputs.state ?? 'ready');
-    fixture.componentRef.setInput('canControl', inputs.canControl ?? false);
+    fixture.componentRef.setInput('canTriage', inputs.canTriage ?? false);
     await fixture.whenStable();
     return fixture;
   }
@@ -280,15 +280,15 @@ describe('FleetFindingPanel', () => {
     expect(el.querySelector('.fp-cli')).toBeNull();
   });
 
-  it('withholds every triage button without chunk:control', async () => {
-    const fixture = await mount({ canControl: false });
+  it('withholds every triage button without garden:triage', async () => {
+    const fixture = await mount({ canTriage: false });
     const el = fixture.nativeElement as HTMLElement;
 
     expect(el.querySelector('[data-testid="gardening-finding-panel-head"] button')).toBeNull();
   });
 
   it('offers the four exit verbs but not reopen for a still-open finding', async () => {
-    const fixture = await mount({ canControl: true });
+    const fixture = await mount({ canTriage: true });
     const el = fixture.nativeElement as HTMLElement;
 
     expect(el.querySelector('[data-testid="gardening-finding-panel-resolve"]')).toBeTruthy();
@@ -299,7 +299,7 @@ describe('FleetFindingPanel', () => {
   });
 
   it('offers reopen and no exit verb once the finding has exited', async () => {
-    const fixture = await mount({ vm: RESOLVED_VM, canControl: true });
+    const fixture = await mount({ vm: RESOLVED_VM, canTriage: true });
     const el = fixture.nativeElement as HTMLElement;
 
     expect(el.querySelector('[data-testid="gardening-finding-panel-reopen"]')).toBeTruthy();
@@ -309,7 +309,7 @@ describe('FleetFindingPanel', () => {
   });
 
   it('heads the finding with its class, ref, state and locus, dot-joined, and its triage verbs as default-size buttons', async () => {
-    const fixture = await mount({ canControl: true });
+    const fixture = await mount({ canTriage: true });
     const head = (fixture.nativeElement as HTMLElement).querySelector('[data-testid="gardening-finding-panel-head"]')!;
 
     expect(head.querySelector('h3')?.textContent).toBe('stale-docstring');
@@ -320,7 +320,7 @@ describe('FleetFindingPanel', () => {
   });
 
   it('emits triage with the clicked verb', async () => {
-    const fixture = await mount({ canControl: true });
+    const fixture = await mount({ canTriage: true });
     const el = fixture.nativeElement as HTMLElement;
     let emitted: FindingPanelTriageVerb | undefined;
     fixture.componentInstance.triage.subscribe((verb) => (emitted = verb));

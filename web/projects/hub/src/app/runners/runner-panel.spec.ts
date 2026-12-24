@@ -20,7 +20,7 @@ import { RunnerPanel } from './runner-panel';
 /** Every permission a runner action could be gated on — the rail must still offer none. */
 const ALL_PERMISSIONS_ME = meResponse({
   ...OPERATOR_ME_RESPONSE,
-  permissions: [...OPERATOR_ME_RESPONSE.permissions, 'runner:pause' as const, 'runner:retire' as const],
+  permissions: [...OPERATOR_ME_RESPONSE.permissions, 'runner:pause' as const, 'runner:add' as const, 'runner:retire' as const],
 });
 
 const NOW = new Date().toISOString();

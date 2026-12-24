@@ -17,7 +17,7 @@ from tests.support.store_free_process import store_free
 from winter_fleet.auth_core import Permission, Role
 from winter_fleet.cli.config_inputs import packaged_flag_registry
 from winter_fleet.hub.api.auth_session import require, require_either, require_hub
-from winter_fleet.hub.api.problem_declarations import OPERATOR_DEPENDENCY_DECLARATIONS
+from winter_fleet.hub.api.problem_declarations import OPERATOR_DEPENDENCY_DECLARATIONS, RETAINED_PERMISSION_REFUSALS
 from winter_fleet.hub.app import create_app_for_export
 from winter_fleet.wire.auth import AuthenticationRequiredProblem, PermissionRequiredProblem
 from winter_fleet.wire.flags import FlagOffProblem
@@ -74,7 +74,7 @@ def _observe_each(
 def test_each_dependency_declares_exactly_the_operations_reaching_it() -> None:
     reached = operator_dependencies(create_app_for_export(packaged_flag_registry()))
     assert _declaring(401, AuthenticationRequiredProblem) == reached.authentication
-    assert _declaring(403, PermissionRequiredProblem) == reached.permission
+    assert _declaring(403, PermissionRequiredProblem) == reached.permission | set(RETAINED_PERMISSION_REFUSALS)
     assert _declaring(400, TenantCredentialMismatchProblem) == reached.tenant
     assert _declaring(404, TenantNotFoundProblem) == reached.tenant
     assert _declaring(409, TenantRequiredProblem) == reached.tenant
@@ -112,12 +112,22 @@ def test_permission_refusals_match_each_operation(tmp_path: Path) -> None:
     guest = cookie(seed_session(hub, seed_user(hub, username="guest", role=Role.GUEST)))
     mismatches = _observe_each(
         hub,
-        _declaring(403, PermissionRequiredProblem),
+        _declaring(403, PermissionRequiredProblem) - set(RETAINED_PERMISSION_REFUSALS),
         403,
         PermissionRequiredProblem,
         lambda client, method, path: client.request(method, _url(path, project="default"), headers=guest, json={}),
     )
     assert mismatches == []
+
+
+def test_a_retained_refusal_is_one_no_member_draws(tmp_path: Path) -> None:
+    reached = operator_dependencies(create_app_for_export(packaged_flag_registry()))
+    assert not set(RETAINED_PERMISSION_REFUSALS) & reached.permission
+    hub = build_hub(tmp_path, auth_mode="oauth")
+    guest = cookie(seed_session(hub, seed_user(hub, username="guest", role=Role.GUEST)))
+    for method, path in RETAINED_PERMISSION_REFUSALS:
+        response = hub.client.request(method, _url(path, project="default"), headers=guest)
+        assert response.status_code == 200, (method, path, response.text)
 
 
 def test_tenant_refusals_match_each_operation(tmp_path: Path) -> None:

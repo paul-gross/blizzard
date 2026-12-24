@@ -28,12 +28,12 @@ import { vi } from 'vitest';
 import { GardeningRoutineDetail } from './gardening-routine-detail';
 
 /** A read-only identity — every permission `OPERATOR_ME_RESPONSE` carries except
- * `graph:edit` — the default for tests unconcerned with the panel's gated
+ * `routine:edit` — the default for tests unconcerned with the panel's gated
  * retire/enable controls (`gardening-scope-detail.spec.ts`'s own
  * `VIEWER_ME_RESPONSE`). */
 const VIEWER_ME_RESPONSE: typeof OPERATOR_ME_RESPONSE = {
   ...OPERATOR_ME_RESPONSE,
-  permissions: OPERATOR_ME_RESPONSE.permissions.filter((p) => p !== 'graph:edit'),
+  permissions: OPERATOR_ME_RESPONSE.permissions.filter((p) => p !== 'routine:edit'),
 };
 
 const ROUTINE = gardenRoutineView({
@@ -395,8 +395,8 @@ describe('GardeningRoutineDetail', () => {
     expect(el.querySelector('[data-testid="gardening-routine-panel-retire"]')).toBeNull();
   });
 
-  it('shows the lifecycle control for an identity with graph:edit', async () => {
-    const fixture = await render({ me: OPERATOR_ME_RESPONSE, params: { routineSlug: 'nightly' } });
+  it('shows the lifecycle control for an identity with routine:edit alone', async () => {
+    const fixture = await render({ me: { ...OPERATOR_ME_RESPONSE, permissions: ['fleet:view', 'routine:edit'] }, params: { routineSlug: 'nightly' } });
     const el = fixture.nativeElement as HTMLElement;
 
     expect(el.querySelector('[data-testid="gardening-routine-panel-retire"]')).toBeTruthy();
@@ -789,7 +789,7 @@ describe('GardeningRoutineDetail', () => {
     expect(stub.forRoute('/api/routines/rtn_2/retire', 'POST')).toHaveLength(0);
   });
 
-  it('withholds Edit from an identity without graph:edit', async () => {
+  it('withholds Edit from an identity without routine:edit', async () => {
     const fixture = await render({ params: { routineSlug: 'nightly' } });
     const el = fixture.nativeElement as HTMLElement;
 

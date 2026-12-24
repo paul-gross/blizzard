@@ -149,7 +149,7 @@ export class BoardColumn {
   );
 
   /** Whether a card may cross between READY and BACKLOG — a demote or promote
-   * (`chunk:control`) from lists that exist at all (`queue:reorder`). */
+   * (`chunk:control`) by an identity that may reshape the lists (`queue:reorder`). */
   protected readonly crossLane = computed(() => this.reorderControls() && this.canReorder() && this.canControl());
 
   /** The count's color — its lane's tone. */

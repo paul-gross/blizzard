@@ -5,7 +5,7 @@ A cadence's slug is unique only within its project: the create and the project's
 keyed by ``cadence_id`` need no project, since the id settles it.
 
 The controller stays read-only (``bzh:controller-read-only``), resolving a ``cadence_id`` before delegating to the
-domain. Every write needs ``graph:edit``, carries the request's :class:`ChangeContext` and an optional ``If-Match``
+domain. Every write needs ``cadence:edit``, carries the request's :class:`ChangeContext` and an optional ``If-Match``
 (``bzh:configured-record``), and tells the domain whether the caller may admit work, which a write leaving the
 cadence promoting its runs needs. Every view carries the cadence's attention, resolved in bulk."""
 
@@ -80,7 +80,7 @@ _GUARDS = [Depends(reject_runner_principal), Depends(tenant_bound)]
 router = APIRouter(prefix="/api", tags=["cadences"], dependencies=_GUARDS)
 project_router = APIRouter(prefix="/api/projects/{project}", tags=["cadences"], dependencies=_GUARDS)
 
-_EDIT = Depends(require(Permission.GRAPH_EDIT))
+_EDIT = Depends(require(Permission.CADENCE_EDIT))
 
 Cadences = FromDishka[IReadCadenceRepository]
 Reading = FromDishka[CadenceReading]

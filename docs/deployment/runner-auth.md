@@ -252,15 +252,16 @@ host is gone: `release` of a runner the retire has not retired yet refuses with 
 refuses with a `409`. When another verb changes a host's or runner's lifecycle while `adopt`, `release`, `retire`, or
 `add --adopt` is deciding, the verb writes nothing and answers `409`; running it again decides it on the current state.
 
-The writes require the `runner:retire` permission and the reads `fleet:view`.
+`add`, `enroll`, `adopt`, and `release` require the `runner:add` permission, `revoke-token` and `retire` the
+`runner:retire` permission, and the reads `fleet:view`.
 
 The board's runner panel, the Fleet registry, is a glance: its layout is described in
 [board.md](./board.md#fleet-spend), and each runner's name links to the Fleet tab. It carries no host cards and no
 actions. The host cards, and the verbs below, live on the desktop Fleet tab. To an identity holding `runner:retire`, a
-host's card carries retire, revoke-token and enroll. Retire and revoke-token each ask for confirmation first. A retire
-the hub refuses shows the refusal and asks again before forcing it. Enroll shows the new token once. Releasing a runner
-back to standing alone is a CLI and API verb (`winter hub runner-host release`, `POST /api/hosts/{host_id}/releases`),
-not a button.
+host's card carries retire and revoke-token, and to one holding `runner:add`, enroll. Retire and revoke-token each ask
+for confirmation first. A retire the hub refuses shows the refusal and asks again before forcing it. Enroll shows the
+new token once. Releasing a runner back to standing alone is a CLI and API verb (`winter hub runner-host release`,
+`POST /api/hosts/{host_id}/releases`), not a button.
 
 On a desktop-width screen the Fleet tab lists the hosts, then the runners under no host, and shows the selected one
 beside the list. A host's detail carries the same retire, revoke-token and enroll in its title bar, with the same

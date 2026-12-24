@@ -24,7 +24,7 @@ export class NewHubItem {
   private readonly projects = injectProjectDomainsQuery();
   private readonly urgencies = injectDomainUrgenciesQuery();
   private readonly service = injectNewHubItemService();
-  protected readonly allowed = computed(() => hasPermission(this.me.data(), 'chunk:control'));
+  protected readonly allowed = computed(() => hasPermission(this.me.data(), 'chunk:ingest'));
   protected readonly projectOptions = computed(() => projectOptions(this.projects.data() ?? []));
   protected readonly urgencyOptions = computed(() => urgencyOptions(this.urgencies.data() ?? []));
   protected readonly open = signal(false);

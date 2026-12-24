@@ -260,7 +260,18 @@ describe('GlanceBoard — one list and the vitals', () => {
     ]);
   });
 
-  it('keeps the backlog in the chunk read\'s order, unread, without queue:reorder', async () => {
+  it('reads the backlog\'s hub order for a guest with only fleet:view', async () => {
+    stub.restore();
+    stubHub({ 'GET /api/me': () => ({ ...OPERATOR_ME_RESPONSE, permissions: ['fleet:view'] }) });
+    const fixture = TestBed.createComponent(GlanceBoard);
+    await settle(fixture);
+
+    const list = ids(fixture.nativeElement as HTMLElement);
+    expect(list.slice(list.indexOf('glance-ready-divider') + 1, list.indexOf('glance-done-divider'))).toEqual(['ch_01notreadylater000000000000', 'ch_01notready00000000000000000']);
+    expect(stub.forRoute('/api/backlog', 'GET')).toHaveLength(1);
+  });
+
+  it('keeps the backlog in the chunk read\'s order, unread, without fleet:view', async () => {
     stub.restore();
     stubHub({ 'GET /api/me': () => ({ ...OPERATOR_ME_RESPONSE, permissions: [] }) });
     const fixture = TestBed.createComponent(GlanceBoard);

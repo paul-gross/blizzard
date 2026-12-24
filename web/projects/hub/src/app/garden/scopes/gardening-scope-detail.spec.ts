@@ -18,11 +18,11 @@ import { GardeningScopeDetail } from './gardening-scope-detail';
 import { HUB_PROJECT_FILTER } from '../../core/project-filter';
 
 /** A read-only identity — every permission `OPERATOR_ME_RESPONSE` carries except
- * `graph:edit` — the default for tests unconcerned with the scope panel's gated
+ * `routine:edit` — the default for tests unconcerned with the scope panel's gated
  * description-editor/retire/enable controls. */
 const VIEWER_ME_RESPONSE: typeof OPERATOR_ME_RESPONSE = {
   ...OPERATOR_ME_RESPONSE,
-  permissions: OPERATOR_ME_RESPONSE.permissions.filter((p) => p !== 'graph:edit'),
+  permissions: OPERATOR_ME_RESPONSE.permissions.filter((p) => p !== 'routine:edit'),
 };
 
 const SCOPE = gardenScopeView({
@@ -172,7 +172,7 @@ describe('GardeningScopeDetail', () => {
     expect(section?.textContent).not.toContain('No routine tends this scope.');
   });
 
-  it('shows the description editor and lifecycle control for an identity with graph:edit', async () => {
+  it('shows the description editor and lifecycle control for an identity with routine:edit', async () => {
     const fixture = await render({ me: OPERATOR_ME_RESPONSE, params: { scopeSlug: 'blizzard' } });
     const el = fixture.nativeElement as HTMLElement;
 
@@ -180,6 +180,16 @@ describe('GardeningScopeDetail', () => {
     await fixture.whenStable();
     expect(el.querySelector('[data-testid="gardening-scope-panel-description-input"]')).toBeTruthy();
     expect(el.querySelector('[data-testid="gardening-scope-panel-retire"]')).toBeTruthy();
+  });
+
+  it('shows the scope controls with routine:edit alone', async () => {
+    const fixture = await render({ me: { ...OPERATOR_ME_RESPONSE, permissions: ['fleet:view', 'routine:edit'] }, params: { scopeSlug: 'blizzard' } });
+    expect((fixture.nativeElement as HTMLElement).querySelector('[data-testid="gardening-scope-panel-retire"]')).toBeTruthy();
+  });
+
+  it('withholds the scope controls with graph:edit but without routine:edit', async () => {
+    const fixture = await render({ me: { ...OPERATOR_ME_RESPONSE, permissions: ['fleet:view', 'graph:edit'] }, params: { scopeSlug: 'blizzard' } });
+    expect((fixture.nativeElement as HTMLElement).querySelector('[data-testid="gardening-scope-panel-retire"]')).toBeNull();
   });
 
   it('submits an edited description through PATCH /api/projects/{project}/scopes/{slug}', async () => {

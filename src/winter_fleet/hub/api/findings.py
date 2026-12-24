@@ -344,7 +344,7 @@ def resolve_findings(
     findings_repo: Findings,
     exits: Exits,
     projects: Projects,
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.CHUNK_CONTROL))],
+    identity: Annotated[ResolvedIdentity, Depends(require(Permission.GARDEN_TRIAGE))],
 ) -> list[FindingView]:
     """Resolve every finding in `finding_ids`, recording NOTE: the work that answers a
     finding landed. 404 for an unknown id, 409 for a finding already exited (reopen it
@@ -360,7 +360,7 @@ def confirm_gone_findings(
     findings_repo: Findings,
     exits: Exits,
     projects: Projects,
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.CHUNK_CONTROL))],
+    identity: Annotated[ResolvedIdentity, Depends(require(Permission.GARDEN_TRIAGE))],
 ) -> list[FindingView]:
     """Confirm by hand that every finding in `finding_ids` no longer reproduces,
     recording NOTE. 404 for an unknown id, 409 for a finding already exited, 422 for a
@@ -375,7 +375,7 @@ def wont_fix_findings(
     findings_repo: Findings,
     exits: Exits,
     projects: Projects,
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.CHUNK_CONTROL))],
+    identity: Annotated[ResolvedIdentity, Depends(require(Permission.GARDEN_TRIAGE))],
 ) -> list[FindingView]:
     """Withdraw every finding in `finding_ids` as won't-fix, recording NOTE: the ground
     hasn't moved, a person has decided it doesn't merit standing regardless. 404 for an
@@ -390,7 +390,7 @@ def not_a_finding_findings(
     findings_repo: Findings,
     exits: Exits,
     projects: Projects,
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.CHUNK_CONTROL))],
+    identity: Annotated[ResolvedIdentity, Depends(require(Permission.GARDEN_TRIAGE))],
 ) -> list[FindingView]:
     """Withdraw every finding in `finding_ids` as not a finding, recording NOTE. 404 for
     an unknown id, 409 for a finding already exited, 422 for a blank note or a duplicate id."""
@@ -404,7 +404,7 @@ def supersede_findings(
     findings_repo: Findings,
     exits: Exits,
     projects: Projects,
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.CHUNK_CONTROL))],
+    identity: Annotated[ResolvedIdentity, Depends(require(Permission.GARDEN_TRIAGE))],
 ) -> list[FindingView]:
     """Withdraw every finding in `finding_ids` as superseded by `superseded_by`,
     recording NOTE. 404 for an unknown id in either `finding_ids` or `superseded_by`
@@ -425,7 +425,7 @@ def reopen_findings(
     findings_repo: Findings,
     exits: Exits,
     projects: Projects,
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.CHUNK_CONTROL))],
+    identity: Annotated[ResolvedIdentity, Depends(require(Permission.GARDEN_TRIAGE))],
 ) -> list[FindingView]:
     """Reopen every finding in `finding_ids`, undoing whichever exit or `gone` fact was
     newest, recording NOTE. 404 for an unknown id, 409 for a finding already live, 422 for

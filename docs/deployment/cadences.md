@@ -210,7 +210,7 @@ cadence's revision and writes a row to the [change log](./config-changes.md) nam
 changed by its key. `--hold` writes `promote: false`, and `--promote` writes it back. `--urgency` sets the chore's
 override, and `--clear-urgency` removes it; a chore verb carries every other chore's override through unchanged.
 
-Every write needs `graph:edit`. A write that leaves a live cadence with a promoting chore also needs `chunk:control`;
-retiring needs only `graph:edit`.
+Every write needs `cadence:edit`. A write that leaves a live cadence with a promoting chore also needs `chunk:control`;
+retiring needs only `cadence:edit`.
 
 Many cadences are kept more easily in a [configuration document](./config-documents.md), in its `cadences` section.

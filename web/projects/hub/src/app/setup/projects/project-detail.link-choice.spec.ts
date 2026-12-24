@@ -58,7 +58,7 @@ const SOURCE_LINKS = {
     sourceLinkView({ project_id: 'proj_b', name: 'wsrc_j', slug: 'jira', linked: true, revision: 2 }),
   ],
 };
-const EDITOR = { ...OPERATOR_ME_RESPONSE, permissions: [...OPERATOR_ME_RESPONSE.permissions, 'config:edit' as const] };
+const EDITOR = { ...OPERATOR_ME_RESPONSE, permissions: [...OPERATOR_ME_RESPONSE.permissions, 'link:edit' as const] };
 
 /** Render what has arrived without waiting for the app to be stable, for a read held open on purpose. */
 async function pump(fixture: { detectChanges: () => void }): Promise<void> {

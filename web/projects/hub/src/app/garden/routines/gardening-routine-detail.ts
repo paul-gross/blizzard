@@ -50,7 +50,7 @@ import { injectDomainUrgenciesQuery } from '../../core/urgencies.query';
  * the record, its read-only strategy, its three health readings, and its
  * garden-proposal counts. Mounted by both of that route's children,
  * so the bare one renders the panel's own "nothing selected" empty state. Edit sets
- * the graph the routine runs, gated on `graph:edit` like the scope detail's own Edit.
+ * the graph the routine runs, gated on `routine:edit` like the scope detail's own Edit.
  *
  * A container: it injects the routine, graph, trend, sweeps, scopes, and
  * proposal-counts queries and forwards a plain view model to the presentational
@@ -131,10 +131,10 @@ export class GardeningRoutineDetail {
     return routine !== null && isRoutineBlocked(this.graphs(), this.graphsQuery.isPending(), routine.graph);
   });
 
-  /** Whether the current identity may edit or retire/enable a routine (`graph:edit`, the
+  /** Whether the current identity may edit or retire/enable a routine (`routine:edit`, the
    * scope panel's own permission) — `null`/pending resolves to `false`,
    * `GardeningScopeDetail.canEditScopes`'s own shape. */
-  protected readonly canEdit = computed(() => hasPermission(this.meQuery.data(), 'graph:edit'));
+  protected readonly canEdit = computed(() => hasPermission(this.meQuery.data(), 'routine:edit'));
 
   /** The selected routine's `retired` flag as it will read once a currently pending
    * Retire/Enable settles (`bzh:frontend-pending-override`) — `GardeningScopeDetail

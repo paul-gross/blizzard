@@ -449,7 +449,7 @@ def list_work_items(
 )
 @inject_sync
 def create_work_item(
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.CHUNK_CONTROL))],
+    identity: Annotated[ResolvedIdentity, Depends(require(Permission.CHUNK_INGEST))],
     source: PathSourceKey,
     request: WorkItemCreateRequest,
     sources: Sources,
