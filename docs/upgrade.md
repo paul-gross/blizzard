@@ -52,12 +52,14 @@ restarting. A downgrade that would remove shell support is refused while shell n
 ### Sign-ins move to the state folder
 
 The clients now save hub sign-ins in `$XDG_STATE_HOME/winter/fleet/sessions.json`, which is
-`~/.local/state/winter/fleet/sessions.json` when `XDG_STATE_HOME` is unset or not an absolute path. A config folder kept
-in git no longer holds a live token. On macOS the file stays in `~/Library/Application Support/winter/fleet/`.
+`~/.local/state/winter/fleet/sessions.json` when `XDG_STATE_HOME` is unset or not an absolute path. Once the old files
+are deleted, a config folder kept in git holds no live token. On macOS the file stays in
+`~/Library/Application Support/winter/fleet/`.
 
 Nothing needs doing: while the new file does not exist, the clients read the first that exists of
 `<config home>/winter/fleet/sessions.json` and `<config home>/blizzard/sessions.json`, and never write either. The next
-sign-in or sign-out carries every saved session into the new file. After that, the old files can be deleted.
+sign-in, or sign-out of a saved session, carries every saved session into the new file. After that, the old files can be
+deleted.
 
 **Going back to an older release.** An older release reads only the config folder, so it does not see a sign-in made
 after the upgrade, and may need a new sign-in.

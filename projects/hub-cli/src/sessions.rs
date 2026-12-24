@@ -72,7 +72,7 @@ impl<'a> Sessions<'a> {
         self.legacy
             .iter()
             .map(PathBuf::as_path)
-            .find(|p| p.symlink_metadata().is_ok())
+            .find(|p| p.is_file())
     }
 
     pub(crate) fn bearer(&self) -> Option<String> {

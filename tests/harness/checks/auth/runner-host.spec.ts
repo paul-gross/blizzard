@@ -10,8 +10,10 @@ test.describe('on the auth profile', () => {
     const listed = await api.get('/api/runners');
     expect((listed.body.runners as { runner_id: string }[]).map((entry) => entry.runner_id)).toContain(runner?.id);
 
-    // The host's own config home holds no session; the operator's was the config home init ran under.
-    expect(fs.existsSync(path.join(runnerHost.home, '.config', 'winter', 'fleet', 'sessions.json'))).toBe(false);
+    // The host's own homes hold no session; the operator's was the home init ran under.
+    for (const home of ['.config', path.join('.local', 'state')]) {
+      expect(fs.existsSync(path.join(runnerHost.home, home, 'winter', 'fleet', 'sessions.json'))).toBe(false);
+    }
 
     // Over the socket a pass completes; over TCP the step route is gated for want of a session.
     expect((await runnerHost.step()).outcome).toBe('completed');

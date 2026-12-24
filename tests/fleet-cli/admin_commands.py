@@ -164,7 +164,7 @@ class AdminCommands(unittest.TestCase):
             with self.subTest(old=str(old.relative_to(self.home))):
                 self.old_session_file_is_read_until_the_state_one_is_written(old)
 
-    def old_session_file_is_read_until_the_state_one_is_written(self, old):
+    def old_session_file_is_read_until_the_state_one_is_written(self, old: Path) -> None:
         self.sessions.unlink(missing_ok=True)
         for f in (self.config_sessions, self.legacy_sessions):
             f.unlink(missing_ok=True)
