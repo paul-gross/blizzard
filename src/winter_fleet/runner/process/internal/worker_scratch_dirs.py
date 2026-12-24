@@ -19,7 +19,7 @@ from typing import cast
 
 from winter_fleet.foundation.logging import get_logger
 from winter_fleet.foundation.roles import collaborator
-from winter_fleet.runner.process.worker_scratch import IWorkerScratchDirs
+from winter_fleet.runner.process.worker_scratch import IWorkerScratchDirs, ScratchOwnershipMismatchError
 
 _log = get_logger("winter_fleet.runner.process")
 
@@ -123,15 +123,25 @@ def _owned(path: Path, token: str) -> bool:
 
 
 def _identity(path: Path) -> str:
+    """The inode alone: a device number can change at every mount, so it is never stored."""
+    return str(path.lstat().st_ino)
+
+
+def _matches(path: Path, recorded: str) -> bool:
+    """``path`` is the recorded directory: same inode, on the same device as the directory holding it now.
+
+    Records from earlier releases carry ``dev:ino``; their device part is ignored."""
+    if not _directory(path):
+        return False
     info = path.lstat()
-    return f"{info.st_dev}:{info.st_ino}"
+    return info.st_dev == path.parent.lstat().st_dev and str(info.st_ino) == recorded.rsplit(":", 1)[-1]
 
 
 def _payload_owned(path: Path, record: dict[str, str]) -> bool:
     if not _directory(path):
         return False
     if "directory" in record:
-        return _identity(path) == record["directory"]
+        return _matches(path, record["directory"])
     return _owned(path, record["token"])
 
 
@@ -298,12 +308,10 @@ class WorkerScratchDirs:
                 del lease_record["directory"]
                 lease_record["token"] = secrets.token_hex(32)
                 _write(allocation[1], lease_record)
-            if os.path.lexists(path) and "directory" in lease_record:
-                if not _payload_owned(path, lease_record):
-                    raise OSError(f"Scratch directory ownership mismatch: {path}")
-            else:
-                _publish_directory(path, lease_record["token"])
+            if os.path.lexists(path) and not _payload_owned(path, lease_record):
+                raise ScratchOwnershipMismatchError(path)
             if "directory" not in lease_record:
+                _publish_directory(path, lease_record["token"])
                 lease_record["directory"] = _identity(path)
                 _write(allocation[1], lease_record)
             return str(path)
@@ -327,22 +335,15 @@ class WorkerScratchDirs:
         if "deleting" not in lease_record and os.path.lexists(path):
             if not _payload_owned(path, lease_record) or os.path.lexists(tombstone):
                 return False
-            info = path.lstat()
-            lease_record["deleting"] = f"{info.st_dev}:{info.st_ino}"
+            lease_record["deleting"] = _identity(path)
             _write(record, lease_record)
         if "deleting" in lease_record:
-
-            def matches(candidate: Path) -> bool:
-                if not _directory(candidate):
-                    return False
-                info = candidate.lstat()
-                return lease_record["deleting"] == f"{info.st_dev}:{info.st_ino}"
-
+            deleting = lease_record["deleting"]
             if os.path.lexists(tombstone):
-                if not matches(tombstone):
+                if not _matches(tombstone, deleting):
                     return False
             elif "moved" not in lease_record and os.path.lexists(path):
-                if not matches(path):
+                if not _matches(path, deleting):
                     return False
                 os.rename(path, tombstone)
                 _sync_directory(path.parent)

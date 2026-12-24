@@ -46,6 +46,7 @@ from winter_fleet.runner.lifecycle.shell_runs import cancel_shell
 from winter_fleet.runner.lifecycle.spawn import Environments, LaunchVersionRefusedError, SpawnContext, Spawner
 from winter_fleet.runner.lifecycle.takeover import EscalationCommands, resolve_resume_command
 from winter_fleet.runner.process.owned_process import interrupt_owned_process, kill_owned_process
+from winter_fleet.runner.process.worker_scratch import ScratchOwnershipMismatchError
 from winter_fleet.runner.throttle.pause import USAGE_LIMIT_PARK_CAUSE
 from winter_fleet.runner.transcripts.transcript_pump import PUMP_LEASE_MAX_SECONDS, TranscriptPump
 
@@ -479,13 +480,51 @@ class Attempt:
 
     def escalating_refused_launch(self, launch: Callable[[], None], *, via: str) -> bool:
         """Run one lease's launch-bearing ``launch``; a refusal from a changed harness version escalates this lease
-        alone under ``via`` and returns True, so the caller's pass goes on to the rest; False when none was refused."""
+        alone under ``via`` and returns True, so the caller's pass goes on to the rest; False when none was refused.
+        A scratch directory this lease does not own refuses its launch the same way."""
         try:
             launch()
         except LaunchVersionRefusedError as exc:
             self.escalate_harness_version_refused(exc, via=via)
             return True
+        except ScratchOwnershipMismatchError as exc:
+            self.escalate_scratch_mismatch(exc, via=via)
+            return True
         return False
+
+    def escalate_scratch_mismatch(self, exc: ScratchOwnershipMismatchError, *, via: str) -> None:
+        """Escalate this still-OPEN lease in place because its scratch path holds a directory it does not own, which
+        no relaunch can change. Takes the same detached/paused precedence as :meth:`escalate_owner_unresolvable`."""
+        lease = self.lease
+        move = in_place_escalation_move(detached=self.detached(), braked=self._braked())
+        if move is InPlaceEscalationMove.ABANDON:
+            OutboundFacts(self.ctx).event(
+                kind=_ATTEMPT_ABANDONED,
+                chunk_id=lease.chunk_id,
+                lease_id=lease.lease_id,
+                node_name=lease.node_name,
+                message=f"attempt abandoned — chunk reassigned (scratch directory refused, via {via})",
+                detail={"via": via, "directory": str(exc.path)},
+                at=self.ctx.clock.now(),
+            )
+            self.abandon(via=via)
+            return
+        if move is InPlaceEscalationMove.DEFER:
+            _log.info(
+                "scratch-mismatch escalation deferred — locally paused",
+                runner_name=self.ctx.config.runner_name,
+                via=via,
+                chunk_id=lease.chunk_id,
+                lease_id=lease.lease_id,
+            )
+            return
+        self._tear_down()  # best-effort hygiene; the refusal came before anything started
+        self.close_escalated(
+            self.ctx.clock.now(),
+            cause=EscalationCause.RETRIES_EXHAUSTED,
+            detail=f"{exc} — move or delete that directory, then requeue (via {via})",
+            clear_resume_intent=True,
+        )
 
     def escalate_harness_version_refused(self, exc: LaunchVersionRefusedError, *, via: str) -> None:
         """Escalate this still-OPEN lease in place because a changed harness version refused its launch and the one
