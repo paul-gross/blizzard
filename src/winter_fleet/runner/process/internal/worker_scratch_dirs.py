@@ -369,7 +369,7 @@ class WorkerScratchDirs:
         except OSError as error:
             _log.warning("[scratch] lease %s scratch was not removed; the next sweep retries: %s", lease_id, error)
 
-    def sweep_orphans(self, active_lease_ids: Iterable[str], *, strict: bool = False, defer_stuck: bool = True) -> int:
+    def sweep_orphans(self, active_lease_ids: Iterable[str], *, strict: bool = False, defer_stuck: bool = False) -> int:
         """``strict`` raises on a failed removal, except a stuck tombstone while ``defer_stuck``: that one is logged
         and left with its record for the next sweep."""
         if not self.root or not self.runner_id:

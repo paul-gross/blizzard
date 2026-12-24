@@ -116,6 +116,25 @@ def test_host_starts_past_a_stuck_tombstone_and_the_next_start_retries(tmp_path:
     assert not tombstones[0].exists()
 
 
+def test_a_stuck_tombstone_in_the_previous_root_blocks_the_switch(tmp_path: Path) -> None:
+    old, new = tmp_path / "old", tmp_path / "new"
+    repo = MagicMock()
+    repo.list_active_leases.return_value = []
+    repo.lease.return_value = None
+    runners = {"rn_1111ABCD": repo}
+    reconcile_scratch_roots(tmp_path, old, runners)
+    payload = Path(WorkerScratchDirs(str(old), "rn_1111ABCD").ensure("lease_1111WXYZ"))
+    (payload / "work" / "work").mkdir(parents=True)
+    (payload / "work" / "work").chmod(0o000)
+    grant = "winter_fleet.runner.process.internal.worker_scratch_dirs._grant_owner"
+    with patch(grant, side_effect=OSError("left")), pytest.raises(OSError, match="tombstone cannot be deleted"):
+        reconcile_scratch_roots(tmp_path, new, runners)
+    assert (tmp_path / "data" / "worker-scratch-root").read_text() == str(old)
+    reconcile_scratch_roots(tmp_path, new, runners)
+    assert (tmp_path / "data" / "worker-scratch-root").read_text() == str(new)
+    assert not list((old / ".owners" / "r-abcd").glob(".deleting-*"))
+
+
 def test_host_start_deletes_a_mode_000_directory_in_a_tombstone(tmp_path: Path) -> None:
     root = tmp_path / "scratch"
     repo = MagicMock()

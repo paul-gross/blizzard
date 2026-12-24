@@ -478,10 +478,10 @@ def test_a_failed_lease_end_removal_is_logged_and_kept_for_the_sweep(tmp_path: P
         capture_logs() as logs,
     ):
         dirs.remove("lease_1111WXYZ")
-        assert dirs.sweep_orphans(set(), strict=True) == 0
+        assert dirs.sweep_orphans(set(), strict=True, defer_stuck=True) == 0
     tombstones = list((tmp_path / ".owners" / "r-abcd").glob(".deleting-*"))
     assert len(tombstones) == 1 and "lease_1111WXYZ" in logs[0]["event"] and str(tombstones[0]) in logs[1]["event"]
     with patch.object(scratch.shutil, "rmtree", side_effect=OSError("busy")), pytest.raises(OSError, match="busy"):
-        dirs.sweep_orphans(set(), strict=True, defer_stuck=False)
+        dirs.sweep_orphans(set(), strict=True)
     assert dirs.sweep_orphans(set(), strict=True) == 1
     assert not path.exists() and not tombstones[0].exists()
