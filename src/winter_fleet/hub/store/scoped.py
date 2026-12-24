@@ -17,7 +17,14 @@ tenant to every tenant-owned table they name:
   column; a caller never supplies the key itself. ``update``/``delete`` are confined to the
   tenant's rows.
 
-The seam knows no project. An insert into a project-keyed table (:func:`is_project_keyed`) names its
+A scope may also narrow a read to a set of projects (``StoreScope.projects``). On a narrowed scope ``select``,
+``scope_join`` and ``exists`` add, beside each tenant equality, the predicate the table's declared ``reach`` gives
+(``src/winter_fleet/hub/store/narrowing.py``); on a scope that covers every project they add nothing, so its statements
+are exactly what they were. A narrowed scope reads only: its ``write``, ``founding`` and ``teardown`` raise
+:class:`~winter_fleet.hub.store.narrowing.NarrowedWrite`, and so does any insert, update or delete executed on a
+connection it yielded.
+
+The seam writes no project. An insert into a project-keyed table (:func:`is_project_keyed`) names its
 row's ``project_id`` — in its values, in each of its rows, or among its selected column names — or is
 refused with :class:`ProjectKeyMissing`: ``insert_rows`` and ``insert_from_select`` refuse as they
 build, and ``insert``, whose values arrive after it builds, when the statement executes. A row's
@@ -58,7 +65,7 @@ from typing import Any
 
 import sqlalchemy as sa
 from sqlalchemy import Connection, Engine, event
-from sqlalchemy.sql import ColumnElement, FromClause, Insert, TableClause
+from sqlalchemy.sql import ColumnElement, Delete, FromClause, Insert, TableClause, Update
 
 from winter_fleet.foundation.store.key_scoping import (
     KeyedStatements,
@@ -66,9 +73,11 @@ from winter_fleet.foundation.store.key_scoping import (
     base_table,
     execute_time_rows,
     key_name,
+    preserved,
 )
 from winter_fleet.hub.store import schema as s
 from winter_fleet.hub.store.errors import HubStoreConnections, HubStoreErrorFactory
+from winter_fleet.hub.store.narrowing import NarrowedWrite, reach_predicate
 from winter_fleet.hub.tenancy import StoreScope, TenantClosed, UnknownTenant
 
 TENANT_COLUMN = "tenant_id"
@@ -176,9 +185,21 @@ class ScopedStatements(KeyedStatements):
     def scope(self) -> StoreScope:
         return self._scope
 
+    def key_predicates(self, from_: FromClause) -> list[ColumnElement[bool]]:
+        """``tenant_id = <tenant>`` for each tenant-owned table a read of ``from_`` returns rows of unconditionally,
+        each followed on a narrowed scope by the predicate its ``reach`` declares."""
+        predicates = KeyedStatements.key_predicates(self, from_)
+        if not self._scope.narrowed:
+            return predicates
+        for table in preserved(from_):
+            if is_tenant_owned(table) and (narrowing := reach_predicate(table, self._scope)) is not None:
+                predicates.append(narrowing)
+        return predicates
+
     def tenant_predicates(self, from_: FromClause) -> list[ColumnElement[bool]]:
         """``tenant_id = <tenant>`` for each tenant-owned table a read of ``from_`` returns rows
-        of unconditionally — empty for a global table or a derived FROM."""
+        of unconditionally, with its reach predicate on a narrowed scope — empty for a global table or a derived
+        FROM."""
         return self.key_predicates(from_)
 
     def _check_rows(self, table: TableClause, rows: Sequence[Mapping[str, Any]]) -> None:
@@ -190,11 +211,17 @@ class ScopedStatements(KeyedStatements):
             raise ProjectKeyMissing(table.name)
 
 
+def scope_of(execution_options: Mapping[str, Any]) -> StoreScope | None:
+    """The store scope a scoped ``read``/``write`` set among a connection's execution options, if any."""
+    scope = execution_options.get(_SCOPE_OPTION)
+    return scope if isinstance(scope, StoreScope) else None
+
+
 def statements_of(conn: Connection) -> ScopedStatements:
     """The scoped builders for ``conn``, a ``Connection`` a :class:`ScopedConnections` ``read`` or
     ``write`` yielded. Raises :class:`UnscopedConnection` for any other connection."""
-    scope = conn.get_execution_options().get(_SCOPE_OPTION)
-    if not isinstance(scope, StoreScope):
+    scope = scope_of(conn.get_execution_options())
+    if scope is None:
         raise UnscopedConnection("this connection carries no store scope; open it through ScopedConnections")
     return ScopedStatements(scope)
 
@@ -207,8 +234,11 @@ def _check_execute_time_keys(
     execution_options: Mapping[str, Any],
 ) -> None:
     """A ``before_execute`` listener on one scoped ``Connection``: an insert or update of a
-    tenant-owned table may not carry ``tenant_id`` among its execute-time parameters, and an insert
-    into a project-keyed table names ``project_id`` for every row it writes."""
+    tenant-owned table may not carry ``tenant_id`` among its execute-time parameters, an insert
+    into a project-keyed table names ``project_id`` for every row it writes, and a narrowed scope writes nothing."""
+    scope = scope_of(execution_options)
+    if scope is not None and scope.narrowed and isinstance(clauseelement, Insert | Update | Delete):
+        raise NarrowedWrite(scope)
     rows = execute_time_rows(multiparams, params)
     TENANT_SCOPING.refuse_supplied_key(clauseelement, rows)
     if not isinstance(clauseelement, Insert) or not is_tenant_owned(clauseelement.table):
@@ -260,7 +290,9 @@ class ScopedConnections(HubStoreConnections, ScopedStatements):
         self, operation: str, *, expect: tuple[type[BaseException], ...] = ()
     ) -> Generator[Connection, None, None]:
         """Like :meth:`HubStoreConnections.write`, opened by :meth:`_lock_open_tenant`, so the
-        whole transaction runs under the tenant's lock and a closed tenant writes nothing."""
+        whole transaction runs under the tenant's lock and a closed tenant writes nothing. A narrowed scope raises
+        :class:`NarrowedWrite` before it opens anything."""
+        self._refuse_narrowed()
         with super().write(operation, expect=expect) as conn:
             self._lock_open_tenant(conn)
             yield self._bind(conn)
@@ -272,6 +304,7 @@ class ScopedConnections(HubStoreConnections, ScopedStatements):
         """Like :meth:`write`, opened by inserting the scope's ``tenants`` row instead of locking it: the write that
         brings its tenant into being. On connections joined to an open transaction it runs on that transaction, so
         each later write there locks the row this one inserted and everything commits or rolls back together."""
+        self._refuse_narrowed()
         with super().write(operation) as conn:
             conn.execute(
                 sa.insert(s.tenants).values(
@@ -286,6 +319,7 @@ class ScopedConnections(HubStoreConnections, ScopedStatements):
         deletion is underway, instead of the tenant row on the condition that the tenant is open: the one write a
         closed tenant takes, which removes its rows. Concurrent teardowns of one tenant serialize on that row; a
         teardown that opens after the deletion completed raises :class:`TeardownNotUnderway`."""
+        self._refuse_narrowed()
         with super().write(operation, expect=(TeardownNotUnderway,)) as conn:
             deletions = s.tenant_deletions
             locked = conn.execute(
@@ -296,6 +330,10 @@ class ScopedConnections(HubStoreConnections, ScopedStatements):
             if locked.rowcount != 1:
                 raise TeardownNotUnderway(self.scope.tenant)
             yield self._bind(conn)
+
+    def _refuse_narrowed(self) -> None:
+        if self.scope.narrowed:
+            raise NarrowedWrite(self.scope)
 
     def _lock_open_tenant(self, conn: Connection) -> None:
         """Lock the scope's tenant row, then refuse the write if the tenant is closed, as the transaction's first
