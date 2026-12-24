@@ -20,6 +20,8 @@ pytestmark = [pytest.mark.component]
 _PARENT = "20261105_1300_cadences"
 _REVISION = "20261106_0900_errand_marks"
 _RESHAPED = ("work_item_runs", "routine_scopes")
+#: Indexes on the reshaped tables a later revision adds, which the declared schema holds and this revision does not.
+_LATER_INDEXES = ("ix_work_item_runs_tenant_project",)
 
 
 def _snapshot(engine: sa.Engine) -> dict[str, object]:
@@ -71,6 +73,9 @@ def test_the_upgrade_reshapes_both_tables_as_the_schema_declares(
         _, declared = peer("head")
         s.metadata.drop_all(declared)
         s.metadata.create_all(declared)
+        with declared.begin() as conn:
+            for name in _LATER_INDEXES:
+                conn.execute(sa.text(f"DROP INDEX {name}"))
         migrated, wanted = _snapshot(engine), _snapshot(declared)
         assert {t: migrated[t] for t in _RESHAPED} == {t: wanted[t] for t in _RESHAPED}
     indexes = {i["name"]: i["column_names"] for i in sa.inspect(engine).get_indexes("work_item_runs")}

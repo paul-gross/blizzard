@@ -3055,7 +3055,9 @@ Index("ix_hub_admin_facts_user_id", hub_admin_facts.c.user_id)
 roles = Table(
     "roles",
     metadata,
-    Column("role_id", String, primary_key=True, info={"hub_unique": True}),  # role_<ulid>
+    Column(
+        "role_id", String, primary_key=True, info={"hub_unique": True}
+    ),  # role_<ulid>, or role_<builtin>_<tenant_id> on a role the upgrade seeded
     Column("tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_roles_tenant_id"), nullable=False),
     Column("name", String, nullable=False),
     Column("builtin", String, nullable=True),  # guest | contributor | admin; null on a defined role
