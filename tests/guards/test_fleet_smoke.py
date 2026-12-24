@@ -23,7 +23,7 @@ _EXECUTABLE = """\
 #!/bin/sh
 [ -z "$(ls -A .)" ] && [ -z "$(ls -A "$HOME")" ] && [ -z "$BLIZZARD_HUB_URL" ] || exit 7
 case "$1" in
-  --help) echo "Usage: HELP_ROLE [OPTIONS] COMMAND"; exit HELP_EXIT ;;
+  --help) printf 'Steer it\n\nUsage: HELP_ROLE [OPTIONS] <COMMAND>\n'; exit HELP_EXIT ;;
   --version) echo "ROLE REPORTED" ;;
   *) exit 2 ;;
 esac

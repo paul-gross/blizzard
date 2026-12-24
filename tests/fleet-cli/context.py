@@ -165,7 +165,7 @@ def check_slice(role: str) -> None:
         )
         before = snapshot(home)
         root_help = run([binary, "--help"], plain, home)
-        assert "\n  context\n" in root_help.stdout, root_help.stdout
+        assert "\n  context " in root_help.stdout, root_help.stdout
         for base in (plain, worker):
             for invoked, prefix in [(None, f"winter-{role} context"), (f"winter {role}", f"winter {role} context")]:
                 env = dict(base, **({"WINTER_INVOKED_AS": invoked} if invoked else {}))

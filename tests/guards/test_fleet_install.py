@@ -38,7 +38,7 @@ role = "ROLE"
 if fault == "direct-exit" and role == "winter-runner":
     sys.exit(3)
 if sys.argv[1] == "--help":
-    print("Usage: " + ("someone-else" if fault == "direct-help" else role) + " [OPTIONS] COMMAND")
+    print("Steer it\\n\\nUsage: " + ("someone-else" if fault == "direct-help" else role) + " [OPTIONS] <COMMAND>")
 else:
     print(role + " " + ("0.0.0" if fault == "direct-version" else "VERSION"))
 """
@@ -120,7 +120,7 @@ else:
     if fault == "launch-cache" and "rehearsals" in str(cache):
         (cache.parents[3] / "winter/versions").mkdir(parents=True, exist_ok=True)
     if flag == "--help":
-        print("Usage: " + ("winter-" + role if fault == "launch-help" else "winter " + role) + " [OPTIONS]")
+        print("Steer it\\n\\nUsage: " + ("winter-" + role if fault == "launch-help" else "winter " + role) + " [OPTIONS]")
     elif fault == "launch-version":
         print("winter-" + role + " 0.0.0")
     else:
@@ -360,10 +360,10 @@ def test_a_local_run_needs_no_job_summary(
         ("selection", "changed the version selection"),
         ("launch-config", "changed the version selection"),
         ("direct-exit", "exited 3"),
-        ("direct-help", "does not start with 'Usage: winter-hub '"),
+        ("direct-help", "has no line starting 'Usage: winter-hub '"),
         ("direct-version", "expected winter-hub"),
         ("launch-absent", "exited 127"),
-        ("launch-help", "does not start with 'Usage: winter hub '"),
+        ("launch-help", "has no line starting 'Usage: winter hub '"),
         ("launch-version", "expected winter-hub"),
     ],
 )

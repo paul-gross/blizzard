@@ -126,10 +126,11 @@ def _current_program(role: str, words: list[str], trees: dict[tuple[str, str], d
 
 
 def _client_tree(role: str) -> dict[str, Any]:
-    """The Rust client's flat ``commands.json``, shaped like a ``contracts/cli`` tree."""
-    commands = json.loads((repo_root() / "projects" / f"{role}-cli" / "commands.json").read_text())
-    # Each client also carries `context`, whose argument names an embedded topic.
-    root: dict[str, Any] = {"commands": {"context": {"topics": True}}}
+    """The commands of the Rust client's ``commands.json``, shaped like a ``contracts/cli`` tree."""
+    commands = json.loads((repo_root() / "projects" / f"{role}-cli" / "commands.json").read_text())["commands"]
+    # Each client also carries `context`, whose argument names an embedded topic, and `help`, which names commands.
+    help_command: dict[str, Any] = {"aliases": [], "params": [], "operands": (0, None)}
+    root: dict[str, Any] = {"commands": {"context": {"topics": True}, "help": help_command}}
     for path, spec in commands.items():
         *groups, leaf = path.split()
         node = root

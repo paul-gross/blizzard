@@ -59,7 +59,8 @@ def check(role: str, leaf: str) -> None:
                     == f"winter-{role} {version}\n".encode()
                 )
                 for result, prefix in [(direct, override or f"winter-{role}"), (launched, f"winter {role}")]:
-                    assert (result.stderr if code else result.stdout).startswith(f"Usage: {prefix} ".encode()), result
+                    shown = result.stderr if code else result.stdout
+                    assert any(line.startswith(f"Usage: {prefix} ".encode()) for line in shown.splitlines()), result
                     assert not (result.stdout if code else result.stderr)
         if role == "runner":
             missing = launch("start", "--dir", tmp)

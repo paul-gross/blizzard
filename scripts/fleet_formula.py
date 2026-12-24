@@ -152,7 +152,7 @@ def _exercise(role: str, version: str, brew: str, older: str, newer: str, env: d
     brewed("upgrade", "upgrade", name)
     expect_version("upgrade", version)
     usage = installed("help", "--help")
-    if f"Usage: {role} ".encode() not in usage:
+    if not any(line.startswith(f"Usage: {role} ".encode()) for line in usage.splitlines()):
         raise FormulaError(role, "help", f"no usage line for {role}")
     marker = Path(env["XDG_CACHE_HOME"]) / "winter" / "versions" / f"{role}-marker"
     try:

@@ -24,8 +24,9 @@ An interactive session that copies a worker's variables does not become one; the
 
 ## The worker's commands
 
-In `winter runner --help`, a command whose help begins `Worker:` is part of the leased-step interface; the rest are the
-host operator's. Each reads its identity from the execution context, never from an argument you invent.
+`winter runner --help` lists the leased-step interface under `Inside an agent's session`; a command whose own help
+begins `Worker:` is part of it, and the rest are the host operator's. Each reads its identity from the execution
+context, never from an argument you invent.
 
 <!-- context-example: syntax-only -->
 

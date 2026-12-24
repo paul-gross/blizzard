@@ -119,7 +119,7 @@ def run(home: str, server: HTTPServer) -> None:
         check_tracing(env, base)
         for role in ["hub", "runner"]:
             saved = ledger(role)
-            catalog = json.loads((ROOT / f"projects/{role}-cli/commands.json").read_text())
+            catalog = json.loads((ROOT / f"projects/{role}-cli/commands.json").read_text())["commands"]
             for key, meta in catalog.items():
                 if key in ("login", "logout"):
                     continue
@@ -176,7 +176,7 @@ events: list[tuple[str, str, list[tuple[str, str]], dict[str, str], Any]] = []
 
 
 def check_optional(env: dict[str, str], runner: CliRunner) -> list[str]:
-    catalog = json.loads((ROOT / "projects/hub-cli/commands.json").read_text())
+    catalog = json.loads((ROOT / "projects/hub-cli/commands.json").read_text())["commands"]
     problems: list[str] = []
     for key, extra, sends in OPTIONAL:
         args = [*key.split(), *arguments("hub", key, catalog[key]), *extra.split()]

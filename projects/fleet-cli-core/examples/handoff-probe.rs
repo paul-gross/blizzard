@@ -23,7 +23,12 @@ fn main() -> ExitCode {
         fleet_cli_core::run(
             "probe",
             "0",
-            r#"{"probe":{"params":[{"key":"dir"}]}}"#,
+            r#"{
+                "groups": {"": {"summary": "Probe the shared entry point",
+                                "headings": [{"name": "Probing", "commands": ["probe"]}]}},
+                "commands": {"probe": {"summary": "Print clean when the handoff held",
+                                       "params": [{"key": "dir"}]}}
+            }"#,
             probe,
         )
     }
