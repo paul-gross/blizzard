@@ -1,16 +1,5 @@
-"""roles and grants — each tenant's own roles, and a grant beside every membership.
-
-Adds ``roles``, ``role_verbs``, ``grant_facts``, and the ``role_id`` and ``project_id`` columns of ``invitations``, and
-the index each narrowed read of ``project_former_slugs``, ``work_items``, and ``work_item_runs`` lacked. Then, in every
-tenant, seeds the built-in roles ``guest``, ``contributor`` and ``admin`` — ``admin`` carries every verb and so has no
-``role_verbs`` rows — writes each membership in force as a grant of the same role across the tenant, its ``set_at``
-and ``set_by`` kept, and fills each invitation's ``role_id`` from its ``role``.
-
-SQLite commits each revision on its own, so a crash can leave a table made and its rows not written, or the revision
-not stamped. Every step therefore looks at what is there before it acts: a table, column or index is made only when
-missing, and each backfill is set-based SQL in batches of ``_BATCH`` rows, each batch picking only rows still left to
-write. A run stopped after any step or batch reruns to the end an unbroken run reaches, and a rerun changes nothing.
-The downgrade drops exactly what the upgrade added, each piece only while it is there.
+"""roles and grants — built-in roles per tenant, a grant per membership, invitations' role ids, narrowed-read indexes.
+Each step inspects the store first and backfills in ``_BATCH`` batches, so a stopped run reruns to the unbroken end.
 
 Revision ID: 20261224_0900_roles_and_grants
 Revises: 20261223_0900_actors_by_id
@@ -69,7 +58,7 @@ _INVITATION_COLUMNS = ("role_id", "project_id")
 
 _SEED_ROLE = sa.text(
     "INSERT INTO roles (role_id, tenant_id, name, builtin, revision, created_at)"
-    " SELECT 'role_' || CAST(:builtin AS VARCHAR) || '_' || t.tenant_id, t.tenant_id,"
+    " SELECT 'rol_' || CAST(:builtin AS VARCHAR) || '_' || t.tenant_id, t.tenant_id,"
     " CAST(:builtin AS VARCHAR), CAST(:builtin AS VARCHAR), 1, t.created_at"
     " FROM tenants t"
     " WHERE NOT EXISTS (SELECT 1 FROM roles r WHERE r.tenant_id = t.tenant_id AND r.builtin = :builtin)"

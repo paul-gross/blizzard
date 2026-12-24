@@ -22,7 +22,7 @@ from tests.support.scaffolding import (
 )
 from winter_fleet.auth_core import Role
 from winter_fleet.foundation.tenants import TenantDeletionState
-from winter_fleet.hub.auth.grants import BUILTIN_ROLE_VERBS, Grant, GrantFact
+from winter_fleet.hub.auth.grants import BUILTIN_ROLE_VERBS, BuiltinRoleMissing, Grant, GrantFact
 from winter_fleet.hub.auth.internal.grant_repository import GrantRepository
 from winter_fleet.hub.auth.invitations import InvitationService
 from winter_fleet.hub.auth.memberships import TenantMembers
@@ -108,6 +108,21 @@ def test_a_new_invitation_names_its_roles_id(hub: HubHarness) -> None:
         _grants(hub, tenant).builtin_role_id(Role.CONTRIBUTOR),
         None,
     )
+
+
+def test_an_invitation_to_a_role_the_tenant_lacks_is_refused_and_writes_nothing(hub: HubHarness) -> None:
+    tenant = _created(hub)
+    with hub.engine.begin() as conn:
+        for table in (schema.role_verbs, schema.roles):
+            conn.execute(hub_scoped(sa.delete(table).where(table.c.tenant_id == tenant)))
+    service = InvitationService(
+        tenant=lambda: tenant, invitations=InvitationStore(scoped_connections(hub.engine, tenant)), clock=hub.clock
+    )
+
+    with pytest.raises(BuiltinRoleMissing):
+        service.issue(email="ivy@example.com", role=Role.GUEST, lifetime_days=7, by="usr_creator")
+
+    assert _rows(hub, schema.invitations, tenant) == []
 
 
 def test_a_deleted_tenant_leaves_none_of_its_roles_verbs_grants_or_invitations(hub: HubHarness) -> None:

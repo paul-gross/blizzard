@@ -3047,17 +3047,15 @@ hub_admin_facts = Table(
 
 Index("ix_hub_admin_facts_user_id", hub_admin_facts.c.user_id)
 
-# --- Roles and grants -------------------------------------------------------------
-# A tenant's roles: each names the verbs it carries in ``role_verbs``. ``builtin`` is ``guest``, ``contributor`` or
-# ``admin`` on the three every tenant is founded with, and null on a role the tenant defined; ``admin`` carries every
-# verb and so has no ``role_verbs`` rows. ``removed_at`` is set once, when a defined role is removed.
+# --- Roles and grants: ``builtin`` names the three every tenant is founded with, null on a defined role -----------
+# A role carries the verbs ``role_verbs`` lists; ``admin`` carries every verb, so it has no ``role_verbs`` rows.
 
 roles = Table(
     "roles",
     metadata,
     Column(
         "role_id", String, primary_key=True, info={"hub_unique": True}
-    ),  # role_<ulid>, or role_<builtin>_<tenant_id> on a role the upgrade seeded
+    ),  # rol_<ulid>, or rol_<builtin>_<tenant_id> when the upgrade seeded it
     Column("tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_roles_tenant_id"), nullable=False),
     Column("name", String, nullable=False),
     Column("builtin", String, nullable=True),  # guest | contributor | admin; null on a defined role
@@ -3094,11 +3092,7 @@ role_verbs = Table(
 )
 Index("ix_role_verbs_tenant_role", role_verbs.c.tenant_id, role_verbs.c.role_id)
 
-# A grant of one role to one holder, across the tenant (``project_id`` null) or in one project, recorded as facts
-# (``bzh:facts-not-status``): the newest fact per ``(holder, project_id)`` is in force, and a null ``role_id``
-# revokes. ``holder_id`` is a user id under ``user`` and carries no foreign key, nor does ``project_id``: a
-# ``tenant``-reached table hangs from no project's row. ``set_by`` names who granted it as
-# ``membership_facts.set_by`` does.
+# The newest grant fact per (holder, project_id) is in force; a null role_id revokes. No FK on holder or project.
 grant_facts = Table(
     "grant_facts",
     metadata,
@@ -3138,9 +3132,7 @@ invitations = Table(
     Column("created_by", String, nullable=False),
     Column("created_at", UtcDateTime, nullable=False),
     Column("expires_at", UtcDateTime, nullable=False),
-    # The role the invitation grants, and the project it grants it in — null across the tenant. Neither carries a
-    # foreign key, which the release before's invitations would refuse; ``role_id`` is null on a row that release
-    # wrote until the revision that added the columns fills it from ``role``.
+    # The role granted and its project (null: the tenant); no foreign keys, so the release before still writes rows.
     Column("role_id", String, nullable=True),
     Column("project_id", String, nullable=True),
     info={"reach": "tenant"},

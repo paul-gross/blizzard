@@ -1,12 +1,9 @@
-"""Roles and grants — each tenant's own roles, and the grants that give a person one of them across the tenant or in
-one project, recorded as facts (``bzh:facts-not-status``).
+"""Roles and grants — each tenant's roles, and the grants giving a person one across the tenant or in a project, as
+facts (``bzh:facts-not-status``): the newest per ``(holder, project)`` is in force, and one with no role revokes.
 
-Every tenant holds the built-in roles of :data:`BUILTIN_ROLE_VERBS` from the transaction that founds it. The newest
-grant fact per ``(holder, project)`` is in force; a fact with no role revokes. A grant is written beside every
-membership fact (:func:`~winter_fleet.hub.auth.memberships.record_membership`), so ``grant_facts`` names every member
-while membership reads still answer from ``membership_facts``. Both tables are the tenant's, so the repository holds a
-tenant's connections. The concrete adapter lives at ``src/winter_fleet/hub/auth/internal/grant_repository.py``
-(``bzh:dependency-inversion``)."""
+Every tenant holds the :data:`BUILTIN_ROLE_VERBS` roles from its founding, and a grant is written beside every
+(global) membership fact. Roles and grants are the tenant's, so the repository holds a tenant's connections; its
+adapter is ``src/winter_fleet/hub/auth/internal/grant_repository.py`` (``bzh:dependency-inversion``)."""
 
 from __future__ import annotations
 

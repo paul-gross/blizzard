@@ -36,8 +36,7 @@ from winter_fleet.hub.tenancy import AllProjects, StoreScope
 #: The annotation key that marks a reach predicate with the table (or alias) it narrows and which of its parts it is.
 _NARROWS = "blizzard_narrows"
 
-#: The tables whose reach predicate has no index to use — no key or index led by the predicate's column, alone or after
-#: ``tenant_id``, on the table the predicate filters — each with why.
+#: Tables whose reach predicate no key or index leads (alone or after ``tenant_id``), each with why.
 UNINDEXED_REACH: dict[str, str] = {}
 
 #: The link table each ``linked`` row reaches a project through, and the facts a link stands by, by the column naming

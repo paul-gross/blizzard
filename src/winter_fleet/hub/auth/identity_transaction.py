@@ -47,8 +47,7 @@ class IdentityWrites:
     #: the whole unit back — and every write commits or rolls back with the identity writes. A unit that records a
     #: global row naming a tenant — a membership — opens a write here first, holding the tenant open until it commits.
     tenant_connections: Callable[[StoreScope], ScopedConnections]
-    #: A tenant's roles and grants on the unit's transaction, over :attr:`tenant_connections`: the grant every
-    #: membership fact is written beside commits or rolls back with it.
+    #: A tenant's roles and grants on the unit's transaction, so a membership's grant commits with it.
     grants: Callable[[TenantId], IWriteGrantRepository]
 
 

@@ -13,6 +13,7 @@ from sqlalchemy import Row, Select
 from sqlalchemy.exc import IntegrityError
 
 from winter_fleet.auth_core import Role
+from winter_fleet.hub.auth.internal.grant_repository import GrantRepository
 from winter_fleet.hub.auth.invitations import (
     Invitation,
     InvitationAlreadyResolved,
@@ -21,7 +22,7 @@ from winter_fleet.hub.auth.invitations import (
     InvitationRecord,
     IWriteInvitationRepository,
 )
-from winter_fleet.hub.store.schema import invitation_facts, invitations, roles
+from winter_fleet.hub.store.schema import invitation_facts, invitations
 from winter_fleet.hub.store.scoped import ScopedConnections
 from winter_fleet.hub.tenancy import TenantId
 
@@ -47,10 +48,9 @@ class InvitationStore:
     # --- writes ---------------------------------------------------------
 
     def create(self, invitation: Invitation) -> None:
-        """Insert ``invitation``, naming the id of the tenant's built-in role of its ``role`` beside the role itself."""
-        role_id = (
-            self._store.select(roles, roles.c.role_id).where(roles.c.builtin == invitation.role.value).scalar_subquery()
-        )
+        """Insert ``invitation`` with its built-in role's id beside ``role``; :class:`BuiltinRoleMissing`, writing
+        nothing, when the tenant holds no such role."""
+        role_id = GrantRepository(self._store).builtin_role_id(invitation.role)
         with self._store.write("create invitation") as conn:
             conn.execute(
                 self._store.insert(invitations).values(

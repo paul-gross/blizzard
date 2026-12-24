@@ -10,7 +10,7 @@ from textwrap import dedent
 import pytest
 
 from tests.support.fake_grants import FakeGrantStore, builtin_role_id
-from tests.support.membership_write_census import census, membership_paths
+from tests.support.membership_write_census import MembershipPath, census, membership_paths
 from winter_fleet.auth_core import Role
 from winter_fleet.hub.auth.grants import Grant, GrantFact
 from winter_fleet.hub.auth.identity_transaction import IdentityWrites
@@ -63,12 +63,48 @@ def test_every_path_that_writes_a_membership_writes_its_grant() -> None:
             """,
             id="reads-a-grant-but-writes-none",
         ),
+        pytest.param(
+            """
+            def seed(conn):
+                f_ = s.membership_facts
+                conn.execute(insert(f_).values(role="guest"))
+            """,
+            id="table-alias",
+        ),
+        pytest.param(
+            """
+            def seed(conn):
+                conn.execute(s.membership_facts.insert().values(role="guest"))
+            """,
+            id="table-insert-method",
+        ),
+        pytest.param(
+            """
+            def admit(w, x):
+                repo = w.memberships
+                repo.record(x)
+            """,
+            id="repository-alias",
+        ),
+        pytest.param(
+            """
+            def admit(c, x):
+                MembershipRepository(c).record(x)
+            """,
+            id="repository-built-in-place",
+        ),
     ],
 )
 def test_the_census_fails_a_path_that_writes_no_grant(source: str) -> None:
     [path] = membership_paths(dedent(source), "hub/added.py")
 
     assert not path.writes_grant
+
+
+def test_a_module_level_alias_of_the_table_is_a_path_of_its_own() -> None:
+    paths = membership_paths("_facts = s.membership_facts\n", "hub/added.py")
+
+    assert paths == [MembershipPath("hub/added.py:<module>", False)]
 
 
 @pytest.mark.parametrize(

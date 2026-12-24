@@ -13,7 +13,7 @@ from winter_fleet.hub.tenancy import TenantId
 
 def builtin_role_id(tenant: TenantId, role: Role) -> str:
     """The id a fake tenant's built-in ``role`` carries."""
-    return f"role_{role.value}_{tenant}"
+    return f"rol_{role.value}_{tenant}"
 
 
 class FakeGrants:

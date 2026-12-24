@@ -1,11 +1,9 @@
 """SQLAlchemy adapter for tenant administration (package-private).
 
-``tenants`` and ``tenant_deletions`` are on the global list, so the directory reads and renames through the hub-level
-connections. A creation runs inside an identity unit of work, the one transaction that may write both the global
-identity tables and a tenant's own, opened through ``src/winter_fleet/hub/store/scoped.py``'s
-``ScopedConnections.founding``. The first admin's membership
-is written through the unit's own membership repository, beside its grant, and the tenant's built-in roles through
-the unit's grant repository, so the tenant, its roles and its admin commit or roll back together."""
+``tenants`` and ``tenant_deletions`` are global, so the directory reads and renames through hub-level connections. A
+creation runs in one identity unit of work, opened through ``src/winter_fleet/hub/store/scoped.py``'s
+``ScopedConnections.founding``; the tenant's built-in roles, its first admin's membership and that membership's grant
+are written on the unit, so they commit or roll back together."""
 
 from __future__ import annotations
 
