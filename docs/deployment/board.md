@@ -79,11 +79,12 @@ What a runner reaches for next is read through the CLI's `winter hub runner next
 
 A card names each work item as its work-ref label over its title. A chunk carrying up to three items lists every pair;
 past three it shows the first two and folds the rest behind `+N more`, which opens in place without opening the chunk.
-Beneath the items come a blocked chunk's `blocked by` marking, then, on a card in the Running or Human Attention column,
-its open PRs or `Awaiting your merge`. Next is a row with the chunk's step on the left, beside a `gate` badge while a
-decision waits on a person, and its id on the right, and last its cost on the right, with a done card's completion time
-on the left. The step row names paused and waiting-on-human states within Human Attention, and delivering within
-Running. In the list each label links out to its item at the work source.
+Beneath the items come a blocked chunk's `blocked by` marking, then, on a card in the Running or Human Attention column
+or a partly landed card in any column, its landing count, open PRs or `Awaiting your merge` — never that prompt on a
+chunk that ended. Next is a row with the chunk's step on the left, beside a `gate` badge while a decision waits on a
+person, and its id on the right, and last its cost on the right, with a done card's completion time on the left. The
+step row names paused and waiting-on-human states within Human Attention, and delivering within Running. In the list
+each label links out to its item at the work source.
 
 A card in Running or Human Attention, or a list row in the running, waiting, or needs-human lane, also carries the
 chunk's graph-progress strip: one block per node of its graph, in tens, each block reading its node's state — current in
@@ -120,14 +121,15 @@ A chunk can deliver to several repositories, and each lands on its own. While so
 to land, the chunk is **partly landed**: still delivering, and its card, its list row and its detail's Delivery panel
 count the landings, as in `landed 2 of 3`. A chunk that ends partly landed — done or stopped — leaves nothing to land.
 On the Delivery page it sorts below the divider with the finished chunks and reads `ended, landed 1 of 2` — on the
-desktop row and the phone card alike — in a neutral tone and with no done check, at the furthest stage its remaining
-repositories reached rather than landed; its row links its open PRs beside its landed commits and merged PRs. Its board
-card keeps the count in whichever lane it sits. The count is the hub's, derived from each repository's landing and
-served on every chunk view, so the board and the CLI read one number. It counts the repositories the chunk's current
-declaration delivers to, and any repository that landed though the declaration no longer names it; a repository resolved
-as needing no code finishes without landing and leaves the count, so it never holds a chunk at partly landed. A chunk's
-place lines name only the repositories still to land, leaving out those that landed or were resolved as needing no code.
-The chunk reads landed only once no repository is left to land.
+desktop row and the phone card alike — in a neutral tone under an `Ended` icon (the stopped one when stopped), never the
+done check; its pipeline stops at `PR open` while a PR stays open, else at no stage, and never reads landed; its row
+links its open PRs beside its landed commits and merged PRs. Its board card keeps the count in whichever lane it sits.
+The count is the hub's, derived from each repository's landing and served on every chunk view, so the board and the CLI
+read one number. It counts the repositories the chunk's current declaration delivers to, and any repository that landed
+though the declaration no longer names it; a repository resolved as needing no code finishes without landing and leaves
+the count, so it never holds a chunk at partly landed. A chunk's place lines name only the repositories still to land,
+leaving out those that landed or were resolved as needing no code. The chunk reads landed only once no repository is
+left to land.
 
 ## The chunk dock
 
@@ -178,13 +180,13 @@ lane icon and when it last moved, names the chunk's work items and its current s
 `PR open → in line → landing → landed` lit up to the furthest stage it reached — `in line` carries its best position —
 and links each repository's PR or landed commit. A turn that landed with no code still reaches the pipeline's `landed`
 stage without recording a repository landing. A delivering partly landed chunk's pipeline shows the furthest stage its
-remaining repositories reached, with `partly landed 2 of 3` beside it in the waiting tone rather than the landed one;
-its row links the open PR beside the landed commits, and keeps the remaining repository's place in line or bounce. A
-chunk that ended with nothing landed reads `ended`, in a neutral tone with no done check. A chunk standing out of line
-after a bounce shows a compact repository and PR identity when available, followed by its reason. Hovering that bounce
-shows the original diagnostic text, a `withdrawn` marker if its submission was withdrawn right after the bounced turn,
-and the absolute time; a bounced chunk with no other delivery footprint drops off the list after 24 hours. A tenant with
-no delivery activity reads "No delivery activity."
+remaining repositories reached, with `partly landed 2 of 3` beside it in the waiting tone rather than the landed one —
+the stale tone while it stands out of line after a bounce; its row links the open PR beside the landed commits, and
+keeps the remaining repository's place in line or bounce. A chunk that ended with nothing landed reads `ended`, in a
+neutral tone with no done check. A chunk standing out of line after a bounce shows a compact repository and PR identity
+when available, followed by its reason. Hovering that bounce shows the original diagnostic text, a `withdrawn` marker if
+its submission was withdrawn right after the bounced turn, and the absolute time; a bounced chunk with no other delivery
+footprint drops off the list after 24 hours. A tenant with no delivery activity reads "No delivery activity."
 
 Failure captions use structured evidence: `merge conflict`, `existing check failures`, or `timed out`. A reason the
 board has no wording for reads as itself, and a failure with no reason reads `delivery failed`; a repository failure
@@ -284,5 +286,6 @@ for a user [allowed into it](#who-sees-setup-and-settings), Setup, and, for a me
 tenant. The mobile board counts and lists the server-selected done chunks, including the newest floor as well as those
 inside the window ([observability.md](./observability.md#list-pagination)), each with when it finished and how long ago.
 The mobile Delivery tab shows the same chunks as cards, with filters for still to land and finished; a partly landed
-card reads `partly landed 2 of 3` while it delivers and `ended, landed 1 of 2` once it ended, followed by its remaining
-repository's place in line or bounce. Tapping one opens that chunk's delivery on a screen of its own.
+card reads `partly landed 2 of 3` while it delivers, followed by its remaining repository's place in line or bounce, and
+`ended, landed 1 of 2` alone once it ended; a card that ended with nothing landed reads `ended`. Tapping one opens that
+chunk's delivery on a screen of its own.
