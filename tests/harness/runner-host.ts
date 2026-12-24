@@ -551,7 +551,8 @@ export function runnerHostBuilder(given: BuilderContext): RunnerHostBuilder {
         fs.writeFileSync(path.join(trapDir, 'winter'), `#!/bin/sh\n[ "$1" != runner ] || exec '${WORKER_BIN}/winter' "$@"\ntouch '${trapSentinel}'\nexit 99\n`, { mode: 0o755 });
         env.PATH = [trapDir, env.PATH].filter((entry) => entry !== undefined && entry !== '').join(path.delimiter);
       }
-      const cliEnv = (configHome: string): NodeJS.ProcessEnv => ({ ...env, XDG_CONFIG_HOME: configHome });
+      // A CLI's sign-ins live under its state home, so the operator's config home doubles as it.
+      const cliEnv = (configHome: string): NodeJS.ProcessEnv => ({ ...env, XDG_CONFIG_HOME: configHome, XDG_STATE_HOME: configHome });
       const run = async (command: string, args: string[], cliHome: string): Promise<CliResult> => {
         const result = await runCommand(command, args, { env: cliEnv(cliHome), cwd: root });
         if (result.code !== 0) throw new Error(`\`${[path.basename(command), ...args].join(' ')}\` exited ${result.code}:\n${result.stdout}${result.stderr}`);
@@ -1017,6 +1018,7 @@ export function isolatedEnv(home: string, configHome: string, runnerEnv: Record<
     {
       HOME: home,
       XDG_DATA_HOME: path.join(home, '.local', 'share'),
+      XDG_STATE_HOME: path.join(home, '.local', 'state'),
       XDG_CACHE_HOME: path.join(home, '.cache'),
       CLAUDE_CONFIG_DIR: path.join(home, '.claude'),
       CODEX_HOME: path.join(home, '.codex'),

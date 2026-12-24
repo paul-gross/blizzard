@@ -460,3 +460,5 @@ def _isolated_session_store(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, req
         return str(tmp_path / "config" / "blizzard")
 
     monkeypatch.setattr(session_file.platformdirs, "user_config_dir", user_config_dir)
+    monkeypatch.setattr(session_file.platformdirs, "user_state_dir", user_config_dir)
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
