@@ -2,7 +2,8 @@
 
 Each fact source's live path is driven over the real routes (the hub node's through the flow driver), then
 ``GET /api/activity`` is rebuilt and compared with the ``chunk-changed`` frames the broker recorded: the same
-``(key, cause)`` pairs on both sides. Keyless frames are outside the comparison.
+``(key, cause, by)`` rows on both sides — the person a row names, by username, included. Keyless frames are outside
+the comparison.
 """
 
 from __future__ import annotations
@@ -283,18 +284,20 @@ _SCENARIOS: dict[str, _Scenario] = {
 _NO_LIVE_PATH = frozenset({RouteReleaseCause.DELIVERY})
 
 
-def _live_pairs(hub: HubHarness) -> set[tuple[str, str]]:
+def _live_rows(hub: HubHarness) -> set[tuple[str, str, str | None]]:
     frames = [json.loads(e["data"]) for e in emitted_events(hub) if e["event"] == HubEventType.CHUNK_CHANGED]
     keyed = [f for f in frames if f.get("key") is not None]
     # A deleted chunk's history leaves the feed, all but its deletion.
     deleted = {f["chunk_id"] for f in keyed if f["cause"] == "deleted"}
-    return {(f["key"], f["cause"]) for f in keyed if f["chunk_id"] not in deleted or f["cause"] == "deleted"}
+    return {
+        (f["key"], f["cause"], f.get("by")) for f in keyed if f["chunk_id"] not in deleted or f["cause"] == "deleted"
+    }
 
 
-def _reconstructed_pairs(hub: HubHarness) -> set[tuple[str, str]]:
+def _reconstructed_rows(hub: HubHarness) -> set[tuple[str, str, str | None]]:
     resp = hub.client.get("/api/activity", params={"limit": 200})
     assert resp.status_code == 200, resp.text
-    return {(r["key"], r["cause"]) for r in resp.json()["activity"] if r["type"] == "chunk-changed"}
+    return {(r["key"], r["cause"], r.get("by")) for r in resp.json()["activity"] if r["type"] == "chunk-changed"}
 
 
 def _release_causes(hub: HubHarness) -> list[str | None]:
@@ -312,7 +315,7 @@ def test_the_live_frames_and_the_reconstructed_feed_hold_the_same_rows(tmp_path:
     with hub.engine.connect() as conn:
         rows = conn.execute(hub_scoped(sa.select(sa.func.count()).select_from(scenario.table))).scalar_one()
     assert rows > 0, f"{name} wrote no {scenario.table.name} fact"
-    live, reconstructed = _live_pairs(hub), _reconstructed_pairs(hub)
+    live, reconstructed = _live_rows(hub), _reconstructed_rows(hub)
     assert reconstructed == live
     if scenario.releases is not None:
         assert _release_causes(hub) == [scenario.releases.value]

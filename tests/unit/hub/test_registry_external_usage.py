@@ -346,6 +346,7 @@ def test_the_rendered_view_sends_the_fingerprint_null_or_not() -> None:
         stale_after=_STALE_AFTER,
         projects={},
         hosts={},
+        people={},
     )
 
     sent = [s.model_dump(mode="json") for s in view.subscriptions]
@@ -360,6 +361,7 @@ def test_the_rendered_view_carries_the_lapsed_condition_through_runner_view() ->
         stale_after=_STALE_AFTER,
         projects={},
         hosts={},
+        people={},
     )
 
     assert len(view.subscriptions) == 1
@@ -376,6 +378,7 @@ def test_the_rendered_view_carries_an_explicit_utc_offset_on_every_instant() -> 
         stale_after=_STALE_AFTER,
         projects={},
         hosts={},
+        people={},
     )
 
     assert_utc_iso(view.subscriptions[0].sampled_at)
@@ -392,6 +395,7 @@ def test_the_rendered_view_has_no_subscriptions_when_never_sampled() -> None:
         stale_after=_STALE_AFTER,
         projects={},
         hosts={},
+        people={},
     )
     assert view.subscriptions == []
 
@@ -404,6 +408,7 @@ def test_the_rendered_view_has_no_subscriptions_when_the_sample_is_stale() -> No
         stale_after=_STALE_AFTER,
         projects={},
         hosts={},
+        people={},
     )
     assert view.subscriptions == []
 
@@ -421,6 +426,7 @@ def test_the_rendered_view_carries_every_registered_capability() -> None:
         stale_after=_STALE_AFTER,
         projects={},
         hosts={},
+        people={},
     )
 
     assert [c.harness_id for c in view.capabilities] == ["claude", "codex"]
@@ -438,6 +444,7 @@ def test_the_rendered_view_has_no_capabilities_when_none_were_registered() -> No
         stale_after=_STALE_AFTER,
         projects={},
         hosts={},
+        people={},
     )
     assert view.capabilities == []
 
@@ -452,6 +459,7 @@ def test_the_rendered_view_omits_a_stale_sibling_without_affecting_a_healthy_sub
         stale_after=_STALE_AFTER,
         projects={},
         hosts={},
+        people={},
     )
 
     assert [s.slug for s in view.subscriptions] == ["anthropic"]

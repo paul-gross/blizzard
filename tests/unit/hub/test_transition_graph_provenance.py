@@ -127,6 +127,7 @@ def test_history_view_resolves_each_step_name_against_its_own_graph() -> None:
     views = ChunkHistoryView(
         facts,
         GraphNames(lookup),  # pyright: ignore[reportArgumentType]  # a stand-in for only the two projections GraphNames reads
+        {},
     ).transitions()
 
     assert [(v.from_node_name, v.to_node_name) for v in views] == [("build", "review"), ("triage", "fix")]
@@ -186,7 +187,7 @@ def test_migration_view_projects_both_graphs_and_orders_tied_instants_by_epoch()
     lookup = _GraphLookup({source.graph_id: source, target.graph_id: target})
     names = GraphNames(lookup)  # pyright: ignore[reportArgumentType]  # a stand-in for only the two projections GraphNames reads
 
-    views = ChunkHistoryView(facts, names).migrations()
+    views = ChunkHistoryView(facts, names, {}).migrations()
 
     assert [v.epoch for v in views] == [2, 4, 1]
     assert views[0].model_dump() == {

@@ -1,4 +1,5 @@
-"""Every operator route that records who acted records the authenticated caller, never a name the body supplies.
+"""Every operator route that records who acted records the authenticated caller by user id, never a name the body
+supplies, and names them by username on the live update.
 
 Each case signs in as a seeded user who is not ``operator`` and sends a body naming someone else, so a route that
 read the body, or recorded a constant, fails here. A runner a host retires under itself is recorded as retired by
@@ -11,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import sqlalchemy as sa
 
 from tests.support.scaffolding import (
     HubHarness,
@@ -62,6 +64,11 @@ def _actors(hub: HubHarness, table: str, column: str = "set_by") -> list[str]:
         return [row[0] for row in conn.exec_driver_sql(f"SELECT {column} FROM {table} ORDER BY rowid")]
 
 
+def _caller_id(hub: HubHarness) -> str:
+    with hub.engine.connect() as conn:
+        return conn.execute(sa.text("SELECT id FROM users WHERE username = :name"), {"name": _CALLER}).scalar_one()
+
+
 def _frames(hub: HubHarness, event: str, *, since: int) -> list[tuple[str, str]]:
     frames = [json.loads(e["data"]) for e in emitted_events(hub, since=since) if e["event"] == event]
     return [(f["kind"], f["by"]) for f in frames if "by" in f]
@@ -91,11 +98,11 @@ def test_the_chunk_routes_record_the_caller(tmp_path: Path) -> None:
     since = hub.events.latest_id()
     _accepted(hub.client.request("DELETE", f"/api/chunks/{deleted}", json=_SPOOF))
 
-    assert _actors(hub, "chunk_pause_facts") == [_CALLER, _CALLER]
-    assert _actors(hub, "chunk_stopped", "stopped_by") == [_CALLER]
-    assert _actors(hub, "chunk_completed", "completed_by") == [_CALLER]
-    assert _actors(hub, "chunk_restarts", "restarted_by") == [_CALLER]
-    assert _actors(hub, "chunk_deleted", "deleted_by") == [_CALLER]
+    assert _actors(hub, "chunk_pause_facts") == [_caller_id(hub)] * 2
+    assert _actors(hub, "chunk_stopped", "stopped_by") == [_caller_id(hub)]
+    assert _actors(hub, "chunk_completed", "completed_by") == [_caller_id(hub)]
+    assert _actors(hub, "chunk_restarts", "restarted_by") == [_caller_id(hub)]
+    assert _actors(hub, "chunk_deleted", "deleted_by") == [_caller_id(hub)]
     [frame] = [json.loads(e["data"]) for e in emitted_events(hub, since=since) if e["event"] == "chunk-changed"]
     assert frame["by"] == _CALLER
 
@@ -109,8 +116,8 @@ def test_the_dependency_routes_record_the_caller(tmp_path: Path) -> None:
     _accepted(hub.client.post(f"/api/chunks/{dependent}/dependencies", json=body))
     _accepted(hub.client.post(f"/api/chunks/{dependent}/dependencies/release", json=body))
 
-    assert _actors(hub, "chunk_dependencies", "declared_by") == [_CALLER]
-    assert _actors(hub, "chunk_dependencies", "released_by") == [_CALLER]
+    assert _actors(hub, "chunk_dependencies", "declared_by") == [_caller_id(hub)]
+    assert _actors(hub, "chunk_dependencies", "released_by") == [_caller_id(hub)]
 
 
 def test_the_runner_routes_record_the_caller(tmp_path: Path) -> None:
@@ -124,9 +131,9 @@ def test_the_runner_routes_record_the_caller(tmp_path: Path) -> None:
     _accepted(hub.client.post("/api/runners/rn_a/retire", json=_SPOOF))
     _accepted(hub.client.post("/api/runners/rn_a/reinstate", json=_SPOOF))
 
-    assert _actors(hub, "runner_pause_facts") == [_CALLER, _CALLER]
-    assert _actors(hub, "runner_token_revocations", "revoked_by") == [_CALLER]
-    assert _actors(hub, "runner_lifecycle_facts") == [_CALLER, _CALLER]
+    assert _actors(hub, "runner_pause_facts") == [_caller_id(hub)] * 2
+    assert _actors(hub, "runner_token_revocations", "revoked_by") == [_caller_id(hub)]
+    assert _actors(hub, "runner_lifecycle_facts") == [_caller_id(hub)] * 2
     kinds = ("paused", "resumed", "token-revoked", "retired", "reinstated")
     assert _frames(hub, "runner-changed", since=since) == [(kind, _CALLER) for kind in kinds]
 
@@ -149,9 +156,9 @@ def test_the_host_routes_record_the_caller(tmp_path: Path) -> None:
     kinds = ("adopted", "released", "adopted", "token-revoked", "retired")
     assert _frames(hub, "host-changed", since=since) == [(kind, _CALLER) for kind in kinds]
     assert ("retired", _CALLER) in _frames(hub, "runner-changed", since=since)
-    assert _actors(hub, "host_token_revocations", "revoked_by") == [_CALLER]
-    assert _actors(hub, "host_lifecycle_facts") == [_CALLER]
-    assert _actors(hub, "runner_lifecycle_facts") == [_CALLER]
+    assert _actors(hub, "host_token_revocations", "revoked_by") == [_caller_id(hub)]
+    assert _actors(hub, "host_lifecycle_facts") == [_caller_id(hub)]
+    assert _actors(hub, "runner_lifecycle_facts") == [_caller_id(hub)]
 
 
 def test_the_cadence_routes_record_the_caller(tmp_path: Path) -> None:
@@ -165,7 +172,7 @@ def test_the_cadence_routes_record_the_caller(tmp_path: Path) -> None:
     _accepted(hub.client.post(f"{url}/retire", json=_SPOOF))
     _accepted(hub.client.post(f"{url}/enable", json=_SPOOF))
 
-    assert _actors(hub, "cadence_lifecycle_facts") == [_CALLER, _CALLER]
+    assert _actors(hub, "cadence_lifecycle_facts") == [_caller_id(hub)] * 2
 
 
 def test_the_routine_routes_record_the_caller(tmp_path: Path) -> None:
@@ -181,7 +188,7 @@ def test_the_routine_routes_record_the_caller(tmp_path: Path) -> None:
     _accepted(hub.client.post(f"{url}/retire", json=_SPOOF))
     _accepted(hub.client.post(f"{url}/enable", json=_SPOOF))
 
-    assert _actors(hub, "routine_lifecycle_facts") == [_CALLER, _CALLER]
+    assert _actors(hub, "routine_lifecycle_facts") == [_caller_id(hub)] * 2
 
 
 def test_the_scope_routes_record_the_caller_on_both_paths(tmp_path: Path) -> None:
@@ -194,7 +201,7 @@ def test_the_scope_routes_record_the_caller_on_both_paths(tmp_path: Path) -> Non
     _accepted(hub.client.post(f"/api/projects/{project}/scopes/blizzard/retire", json=_SPOOF))
     _accepted(hub.client.post(f"/api/projects/{project}/scopes/blizzard/enable", json=_SPOOF))
 
-    assert _actors(hub, "scope_lifecycle_facts") == [_CALLER] * 4
+    assert _actors(hub, "scope_lifecycle_facts") == [_caller_id(hub)] * 4
 
 
 def test_a_runner_a_host_retires_under_itself_is_retired_by_that_host(tmp_path: Path) -> None:

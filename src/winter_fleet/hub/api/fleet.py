@@ -60,6 +60,8 @@ from winter_fleet.hub.api.project_params import QueryProject
 from winter_fleet.hub.api.request_config import request_config
 from winter_fleet.hub.api.request_graphs import RequestGraphs
 from winter_fleet.hub.api.scopes import scope_view
+from winter_fleet.hub.api.usernames import usernames
+from winter_fleet.hub.auth.users import IReadUserRepository
 from winter_fleet.hub.config import HubConfig
 from winter_fleet.hub.delivery.flow_driver import StepWake
 from winter_fleet.hub.domain.chunk.live_reads import LiveHolderReads
@@ -286,6 +288,7 @@ ProjectReads = FromDishka[IReadProjectRepository]
 Graphs = FromDishka[IReadGraphRepository]
 Frames = FromDishka[ChunkFrameLoader]
 DecisionReads = FromDishka[IReadChunkDecisionsRepository]
+Users = FromDishka[IReadUserRepository]
 Claims = FromDishka[ClaimService]
 Releases = FromDishka[ReleaseService]
 Applies = FromDishka[ApplyService]
@@ -416,10 +419,11 @@ def get_chunk_statuses(
     decisions: FromDishka[IReadChunkDecisionsRepository],
     records: Records,
     projects: ProjectReads,
+    users: Users,
 ) -> list[ChunkStatusView]:
     """The runner tick's slim batch status read — repeatable ``chunk_id``;
     an unknown or ephemeral id is omitted, never a 404."""
-    reads = chunk_statuses_api.ChunkStatusReads(facts, route, decisions, records, projects)
+    reads = chunk_statuses_api.ChunkStatusReads(facts, route, decisions, records, projects, users)
     return chunk_statuses_api.chunk_statuses(chunk_id, reads)
 
 
@@ -501,6 +505,7 @@ def get_question(
     facts: FromDishka[IReadChunkFactsRepository],
     runners: runners_api.Runners,
     projects: ProjectReads,
+    users: Users,
 ) -> QuestionView:
     """The runner's answer poll before it resumes the dormant session."""
     row = question_reads.get_question(question_id)
@@ -510,6 +515,7 @@ def get_question(
     return questions_api.question_view(
         row,
         runners.names_for([row.runner_id]),
+        usernames(users, [row.answered_by]),
         labels.fields(row.project_id),
         superseded_by_restart=facts.restarted_past(row.chunk_id, row.epoch),
     )
@@ -1567,6 +1573,7 @@ def list_runner_decisions(
     decision_reads: DecisionReads,
     runners: runners_api.Runners,
     projects: ProjectReads,
+    users: Users,
 ) -> OpenDecisionsResponse:
     """The calling runner's own open gate decisions — the unresolved ones its configuration imposed, whole rather than
     paged; 403 when the path names another runner."""
@@ -1574,8 +1581,9 @@ def list_runner_decisions(
     rows = decision_reads.list_open_decisions(imposed_by_runner_id=runner_id)
     runner_names = runners.names_for([runner_id]) if rows else {}
     labels = ProjectLabels.read(projects, (d.project_id for d in rows))
+    names = usernames(users, (d.resolved_by for d in rows))
     return OpenDecisionsResponse(
-        decisions=[to_decision_view(d, runner_names, labels.fields(d.project_id)) for d in rows]
+        decisions=[to_decision_view(d, runner_names, names, labels.fields(d.project_id)) for d in rows]
     )
 
 
@@ -1590,6 +1598,7 @@ def get_runner(
     projects: runners_api.Projects,
     hosts: runners_api.Hosts,
     usage_stale: runners_api.UsageStale,
+    users: Users,
 ) -> RunnerView:
     """The calling runner's own declarative state — its pull read; 403 when retired or when the path
     names another runner, 409 before its first registration."""
@@ -1607,5 +1616,6 @@ def get_runner(
         stale_after=usage_stale.threshold(),
         projects=runners_api.served_projects(projects, registration.served),
         hosts=runners_api.hosts_of(hosts, [registration]),
+        people=usernames(users, [registration.locally_paused_by, registration.retired_by]),
     )
     return view
