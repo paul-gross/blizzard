@@ -233,6 +233,21 @@ def _inherited(
     }
 
 
+def _shipped_by_line(
+    repo: Repository, candidate: Release, tags: Sequence[str], releases: Sequence[Release]
+) -> set[tuple[str, str, str, str]]:
+    """The findings a patch inherits: those its line's ``X.Y.0`` already carries against a release of an earlier line.
+
+    Nothing without that tag, and nothing against a release on the patch's own line: a surface ``X.Y.0`` lacks because
+    a later patch added it is new when it goes."""
+    opening = f"v{candidate.major}.{candidate.minor}.0"
+    if candidate.patch == 0 or opening not in tags:
+        return set()
+    line = (candidate.major, candidate.minor)
+    earlier = [r for r in releases if (r.major, r.minor) < line]
+    return _inherited(repo, opening, earlier, _base_documents(repo, opening))
+
+
 def _base_documents(repo: Repository, rev: str) -> dict[str, dict[str, Any]]:
     documents: dict[str, dict[str, Any]] = {}
     for document in DOCUMENTS:
@@ -409,8 +424,9 @@ def _run_tag(version: str, as_json: bool) -> None:
     """Judge HEAD as the tag ``v<version>`` against each supported release, each read over its own ``R..HEAD``.
 
     A candidate or release above every stable major admits what an open ``master`` admits; any other minor or
-    major admits deprecated breaks only; a patch admits nothing. An allowance admits for a candidate on a later line
-    than its own, a patch included. Always writes ``compat-breaks.json``."""
+    major admits deprecated breaks only; a patch admits only what its line's ``X.Y.0`` already shipped, as
+    inherited. An allowance admits for a candidate on a later line than its own, a patch included. Always writes
+    ``compat-breaks.json``."""
     candidate = _candidate(version)
     repo = Repository(Path.cwd())
     root = repo.toplevel()
@@ -425,6 +441,7 @@ def _run_tag(version: str, as_json: bool) -> None:
     allowed = allowances.admitting(entries, (candidate.major, candidate.minor), [r.tag for r in releases])
     head_documents = _head_documents(root)
     outcomes = {r.tag: _check_release(repo, r.tag, head_documents) for r in releases}
+    inherited = _shipped_by_line(repo, candidate, tags, releases)
     verdicts: list[gate.Verdict] = []
     for release in releases:
         verdicts += gate.judge(
@@ -433,6 +450,7 @@ def _run_tag(version: str, as_json: bool) -> None:
             line=patch,
             declarable=declarable,
             declared=_declared(repo, root, release.tag),
+            inherited=inherited,
             allowed=allowed,
         )
     breaks = [
