@@ -27,7 +27,7 @@ export class ChunkDelivery {
   readonly detail = input.required<Pick<ChunkDetail, 'open_prs' | 'closed_prs' | 'landed_count' | 'landed_repos' | 'landing_total' | 'pending' | 'awaiting_external_merge'> & { readonly terminal?: boolean }>();
 
   /** Whether the chunk is parked on its change's merge; a pending kind this build does not know is not. */
-  protected readonly parkWait = computed(() => this.detail().pending?.kind === 'awaiting-merge');
+  protected readonly parkWait = computed(() => !this.detail().terminal && this.detail().pending?.kind === 'awaiting-merge');
 
   /** `Landed 2 of 3` once any repo the hub counts has landed, else `null`. */
   protected readonly landingCount = computed(() => {

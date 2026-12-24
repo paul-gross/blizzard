@@ -128,8 +128,9 @@ The count is the hub's, derived from each repository's landing and served on eve
 read one number. It counts the repositories the chunk's current declaration delivers to, and any repository that landed
 though the declaration no longer names it; a repository resolved as needing no code finishes without landing and leaves
 the count, so it never holds a chunk at partly landed. A chunk's place lines name only the repositories still to land,
-leaving out those that landed or were resolved as needing no code. The chunk reads landed only once no repository is
-left to land.
+leaving out those that landed or were resolved as needing no code. The chunk reads landed only once every repository it
+delivers to has landed or needs no code; a chunk that ends partly landed never reads landed, since its remaining
+repositories will never land.
 
 ## The chunk dock
 

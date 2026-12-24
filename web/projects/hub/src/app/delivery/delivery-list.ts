@@ -10,7 +10,7 @@ import { rowLandingLabel } from './delivery-landing.model';
 import { skeletonRows } from './delivery-skeleton.model';
 
 /**
- * The Delivery list — a row per chunk, chunks not landed above chunks landed — drawn through the kit's
+ * The Delivery list — a row per chunk, chunks still to land above finished chunks — drawn through the kit's
  * async state. Presentational: its rows, its state and the reading clock come in; a row's pick goes out. The rows'
  * dates and ages are read against the clock here, so a tick redraws them without rejoining the list.
  */

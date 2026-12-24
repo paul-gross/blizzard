@@ -80,7 +80,7 @@ def _commit_url(repo: str, sha: str, pr_url: str) -> str | None:
 
 def _declared_repos(sources: DeliverySources, declarations: Sequence[Mapping[str, str | None]]) -> list[str]:
     """The repos the chunk's commit declaration delivers to: the resolved declarations when given, else each
-    ``git_commit`` row's own repo (:func:`_commit_repo`) — whether or not the declaration has converged on one branch
+    ``git_commit`` row's own repo (:func:`commit_repo`) — whether or not the declaration has converged on one branch
     per repo."""
     if declarations:
         return [repo for declaration in declarations if (repo := declaration.get("repo")) is not None]

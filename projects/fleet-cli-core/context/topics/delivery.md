@@ -32,10 +32,10 @@ winter hub events --chunk <chunk-id> --tenant <tenant-id> --hub-url https://fact
 `chunk get` shows whether the chunk is delivering and which node it stands on, and — once a repository has landed —
 `landed <n> of <total>` with the repositories that landed: a chunk delivering to several repositories lands on each on
 its own, and a repository resolved as needing no code leaves the total. `chunk list` marks a partly landed chunk
-`[landed <n> of <total>]`. `flow list` shows each target branch's line of chunks waiting to land and what landed last.
-`events` shows what happened to the chunk on its way: each landing, each refused credential, each escalation and its
-cause. A landing visit that bounces writes findings for the worker that repairs it, one section per repository opening
-with its cause.
+`[landed <n> of <total>]`, or `[landed <n> of <total>, ended]` once the chunk is done or stopped. `flow list` shows each
+target branch's line of chunks waiting to land and what landed last. `events` shows what happened to the chunk on its
+way: each landing, each refused credential, each escalation and its cause. A landing visit that bounces writes findings
+for the worker that repairs it, one section per repository opening with its cause.
 
 ## Policy, checks and mergeability
 
