@@ -13,6 +13,8 @@ const ROW: DeliveryRow = {
   bounce: null,
   line: null,
   step: [namePart('graph', 'gr_1', 'adv-dwf'), { text: '/' }, namePart('node', 'nd_1', 'deliver')],
+  landing: null,
+  ended: false,
   links: [],
   icon: { lane: 'running', status: 'running' },
   statusColor: '',
