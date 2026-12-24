@@ -89,8 +89,11 @@ class AdminCommands(unittest.TestCase):
             "BZ_HUB_URL": self.base,
             "BZ_HUB_TENANT": "ambient",
         }
-        config = self.home / "Library/Application Support" if sys.platform == "darwin" else self.home
-        self.sessions = config / "winter/fleet/sessions.json"
+        darwin = sys.platform == "darwin"
+        config = self.home / "Library/Application Support" if darwin else self.home
+        self.state = config if darwin else self.home / ".local/state"
+        self.sessions = self.state / "winter/fleet/sessions.json"
+        self.config_sessions = config / "winter/fleet/sessions.json"
         self.legacy_sessions = config / "blizzard/sessions.json"
         self.sessions.parent.mkdir(parents=True)
         self.sessions.write_text(json.dumps({**OTHER, self.base + "/": "previous"}))
@@ -147,16 +150,27 @@ class AdminCommands(unittest.TestCase):
         self.assertEqual(json.loads(self.sessions.read_text()), {**OTHER, key: "replacement"})
         self.assertEqual(stat.S_IMODE(self.sessions.stat().st_mode), 0o600)
         self.assertEqual(stat.S_IMODE(self.sessions.parent.stat().st_mode), 0o700)
+        if sys.platform != "darwin":
+            self.assertFalse((self.home / "winter").exists())
+            self.assertFalse((self.home / "blizzard").exists())
         self.invoke("logout", (503, {}))
         self.assertEqual(self.calls[0][:3], ("POST", "/api/auth/logout", None))
         self.assertEqual(self.calls[0][3]["Authorization"], "Bearer replacement")
         self.assertEqual(json.loads(self.sessions.read_text()), OTHER)
 
-    def test_blizzard_session_file_is_read_until_the_winter_one_is_written(self):
-        self.sessions.unlink()
-        self.legacy_sessions.parent.mkdir(parents=True)
+    def test_an_old_session_file_is_read_until_the_state_one_is_written(self):
+        olds = [self.legacy_sessions] if sys.platform == "darwin" else [self.config_sessions, self.legacy_sessions]
+        for old in olds:
+            with self.subTest(old=str(old.relative_to(self.home))):
+                self.old_session_file_is_read_until_the_state_one_is_written(old)
+
+    def old_session_file_is_read_until_the_state_one_is_written(self, old):
+        self.sessions.unlink(missing_ok=True)
+        for f in (self.config_sessions, self.legacy_sessions):
+            f.unlink(missing_ok=True)
+        old.parent.mkdir(parents=True, exist_ok=True)
         legacy = json.dumps({**OTHER, self.base + "/": "previous"})
-        self.legacy_sessions.write_text(legacy)
+        old.write_text(legacy)
         for variable in ("WH_URL", "BZ_HUB_URL"):
             with self.subTest(variable=variable):
                 self.env.pop("WH_URL", None)
@@ -167,9 +181,23 @@ class AdminCommands(unittest.TestCase):
         self.invoke("login --paste", (200, {"token": "replacement"}), stdin="opaque\n")
         self.assertEqual(json.loads(self.sessions.read_text()), {**OTHER, self.base: "replacement"})
         self.assertEqual(stat.S_IMODE(self.sessions.stat().st_mode), 0o600)
-        self.assertEqual(self.legacy_sessions.read_text(), legacy)
+        self.assertEqual(old.read_text(), legacy)
         self.invoke("project list", (200, {"projects": []}))
         self.assertEqual(self.calls[0][3]["Authorization"], "Bearer replacement")
+        self.invoke("logout", (200, {}))
+        self.invoke("project list", (200, {"projects": []}))
+        self.assertIsNone(self.calls[0][3].get("Authorization"))
+        self.assertEqual(old.read_text(), legacy)
+
+    @unittest.skipIf(sys.platform == "darwin", "XDG state home is Linux behavior")
+    def test_an_absolute_state_home_is_honored_and_a_relative_one_falls_back(self):
+        for value, state in (("relative/state", self.state), (str(self.home / "xdg-state"), self.home / "xdg-state")):
+            with self.subTest(XDG_STATE_HOME=value):
+                self.env["XDG_STATE_HOME"] = value
+                self.invoke("login --paste", (200, {"token": value}), stdin="opaque\n")
+                written = json.loads((state / "winter/fleet/sessions.json").read_text())
+                self.assertEqual(written[self.base], value)
+        self.assertFalse((self.home / "relative").exists())
 
     def test_conflicting_hub_urls_refuse_before_any_request(self):
         before = self.sessions.read_bytes()

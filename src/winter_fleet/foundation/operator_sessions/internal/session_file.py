@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import os
 import stat
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -12,26 +13,38 @@ from winter_fleet.foundation.operator_sessions import IReadSessionStore, IWriteS
 from winter_fleet.foundation.roles import collaborator
 from winter_fleet.foundation.untyped import as_table
 
-#: Under the platform config home: the file's directory, and the one an earlier release wrote, still read until the
-#: Winter one exists.
+#: The file's directory, under the platform state home. Earlier releases wrote it under the config home, and before
+#: that under ``blizzard``; those files are still read until a newer one exists.
 _DIRECTORY = ("winter", "fleet")
 _LEGACY_DIRECTORY = ("blizzard",)
 _FILENAME = "sessions.json"
+
+
+def _state_home() -> Path:
+    """The platform state home. On Linux an unset or relative ``XDG_STATE_HOME`` means ``~/.local/state``, which
+    platformdirs would not check; on macOS it is the config home, so the file does not move there."""
+    if sys.platform == "darwin" or sys.platform == "win32":
+        return Path(platformdirs.user_state_dir())
+    configured = Path(os.environ.get("XDG_STATE_HOME", ""))
+    return configured if configured.is_absolute() else Path.home() / ".local" / "state"
 
 
 @collaborator
 @dataclass(frozen=True)
 class SessionFile:
     """The CLI's ``sessions.json`` — one session bearer per hub, so more than one may be held at once. While ``path``
-    is absent, ``legacy`` — the file an earlier release wrote — is read in its place; it is never written."""
+    is absent, the first existing of ``legacy`` — files earlier releases wrote — is read in its place; they are never
+    written."""
 
     path: Path
-    legacy: Path | None = None
+    legacy: tuple[Path, ...] = ()
 
     @classmethod
     def of(cls) -> SessionFile:
-        home = Path(platformdirs.user_config_dir())
-        return cls(home.joinpath(*_DIRECTORY, _FILENAME), home.joinpath(*_LEGACY_DIRECTORY, _FILENAME))
+        path = _state_home().joinpath(*_DIRECTORY, _FILENAME)
+        config = Path(platformdirs.user_config_dir())
+        olds = (config.joinpath(*_DIRECTORY, _FILENAME), config.joinpath(*_LEGACY_DIRECTORY, _FILENAME))
+        return cls(path, tuple(old for old in olds if old != path))
 
     def load(self, hub_url: str) -> str | None:
         return self._all().get(_key(hub_url))
@@ -47,16 +60,16 @@ class SessionFile:
         if key not in sessions:
             return
         del sessions[key]
-        if sessions or (self.legacy is not None and self.legacy.exists()):
-            # An emptied Winter file stays while the legacy one would otherwise be read in its place.
+        if sessions or any(old.exists() for old in self.legacy):
+            # An emptied file stays while an older one would otherwise be read in its place.
             self._write(sessions)
         else:
             self.path.unlink(missing_ok=True)
 
     def _read_from(self) -> Path:
-        if self.path.is_file() or self.legacy is None:
+        if self.path.is_file():
             return self.path
-        return self.legacy
+        return next((old for old in self.legacy if old.is_file()), self.path)
 
     def _all(self) -> dict[str, str]:
         source = self._read_from()
