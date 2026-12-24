@@ -4,7 +4,8 @@ import type { Open } from '../core/open-vocabulary.domain';
 export const HubEventKind = {
   CHUNK_CHANGED: 'chunk-changed', QUESTION_ASKED: 'question-asked', QUESTION_ANSWERED: 'question-answered',
   DECISION_OPENED: 'decision-opened', DECISION_RESOLVED: 'decision-resolved', QUEUE_CHANGED: 'queue-changed',
-  RUNNER_CHANGED: 'runner-changed', HOST_CHANGED: 'host-changed', FLOW_CHANGED: 'flow-changed', EVENT_LOGGED: 'event-logged',
+  RUNNER_CHANGED: 'runner-changed', HOST_CHANGED: 'host-changed', FLOW_CHANGED: 'flow-changed',
+  GARDEN_CHANGED: 'garden-changed', EVENT_LOGGED: 'event-logged',
 } as const;
 export type HubEventKind = typeof HubEventKind[keyof typeof HubEventKind];
 
@@ -75,6 +76,8 @@ export interface HubEventData {
   readonly decision_id?: string | null;
   readonly flow_id?: string | null;
   readonly submission_id?: string | null;
+  /** The gardening record a garden-changed fact names. */
+  readonly subject_id?: string | null;
   readonly project_id?: string | null;
   readonly graph_id?: string | null;
   readonly status?: string | null;

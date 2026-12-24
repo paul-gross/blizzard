@@ -23,6 +23,7 @@ from winter_fleet.hub.api import problems, problems_garden
 from winter_fleet.hub.api.auth import reject_runner_principal
 from winter_fleet.hub.api.auth_session import require, tenant_bound
 from winter_fleet.hub.api.door import RequestDoor, change_context
+from winter_fleet.hub.api.garden_frames import publish_written
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
 from winter_fleet.hub.api.project_label_fields import ProjectLabelFields
 from winter_fleet.hub.api.project_labels import ProjectLabels
@@ -40,6 +41,7 @@ from winter_fleet.hub.domain.garden.scopes import (
     ScopeSlugError,
 )
 from winter_fleet.hub.domain.projects.model import IReadProjectRepository, Project
+from winter_fleet.hub.events.broker import EventBroker
 from winter_fleet.wire.scope import ScopeCreateRequest, ScopeEditRequest, ScopeLifecycleRequest, ScopeView
 
 _GUARDS = [Depends(reject_runner_principal), Depends(tenant_bound)]
@@ -51,6 +53,7 @@ Registry = FromDishka[ScopeRegistry]
 Lifecycle = FromDishka[ScopeLifecycle]
 RoutineScopes = FromDishka[IReadRoutineScopeRepository]
 ProjectReads = FromDishka[IReadProjectRepository]
+Events = FromDishka[EventBroker]
 
 
 def scope_view(scope: Scope, labels: ProjectLabelFields | None = None) -> ScopeView:
@@ -91,12 +94,17 @@ def _create(
     door: RequestDoor,
     registry: ScopeRegistry,
     project: Project,
+    events: EventBroker,
 ) -> ScopeView:
     try:
         slug = ScopeSlug.parse(request.slug)
     except ScopeSlugError as exc:
         raise ProblemHTTPException(partial(problems_garden.scope_slug_invalid_problem, str(exc))) from exc
-    scope = registry.ensure(project, slug, change_context(identity, door), description=request.description)
+    scope, minted = registry.mint(project, slug, change_context(identity, door), description=request.description)
+    if minted:
+        events.publish_garden_changed(
+            scope.slug, kind="scope-created", project_id=scope.project_id, by=identity.username
+        )
     return _labelled(scope, project)
 
 
@@ -109,6 +117,7 @@ def _edit(
     scopes: IReadScopeRepository,
     project: Project,
     if_match: int | None,
+    events: EventBroker,
 ) -> ScopeView:
     try:
         parsed = ScopeSlug.parse(slug)
@@ -122,6 +131,7 @@ def _edit(
         raise _unprocessable(exc) from exc
     except ConfigRevisionConflict as exc:
         raise _revision_conflict(exc) from exc
+    publish_written(events, scope.slug, scope, edited, kind="scope-edited", by=identity.username)
     return _labelled(edited, project)
 
 
@@ -135,6 +145,7 @@ def _set_retired(
     scopes: IReadScopeRepository,
     project: Project,
     if_match: int | None,
+    events: EventBroker,
 ) -> ScopeView:
     scope = _scope_or_404(project, slug, scopes)
     verb = lifecycle.retire if retire else lifecycle.enable
@@ -142,6 +153,8 @@ def _set_retired(
         changed = verb(scope, change_context(identity, door), by=identity.username, if_match=if_match)
     except ConfigRevisionConflict as exc:
         raise _revision_conflict(exc) from exc
+    kind = "scope-retired" if retire else "scope-enabled"
+    publish_written(events, scope.slug, scope, changed, kind=kind, by=identity.username)
     return _labelled(changed, project)
 
 
@@ -162,10 +175,11 @@ def create_scope(
     door: RequestDoor,
     registry: Registry,
     project: CallProject,
+    events: Events,
 ) -> ScopeView:
     """Mint a scope in the call's project, or no-op onto the project's existing one of the same slug; 422 on a
     malformed slug, naming the rejected value. Deprecated: `POST /api/projects/{project}/scopes`."""
-    return _create(request, identity, door, registry, project)
+    return _create(request, identity, door, registry, project, events)
 
 
 @router.get("/scopes", response_model=list[ScopeView], dependencies=[_VIEW])
@@ -204,13 +218,14 @@ def edit_scope(
     registry: Registry,
     scopes: Scopes,
     project: CallProject,
+    events: Events,
     if_match: Annotated[int | None, Header()] = None,
 ) -> ScopeView:
     """Apply only the fields present; an edit that changes nothing writes nothing. 422 on a
     malformed slug naming the rejected value or on a `null` field, 404 on a well-formed but
     unknown slug, 409 on a stale `If-Match` naming the current revision. Deprecated: `PATCH
     /api/projects/{project}/scopes/{slug}`."""
-    return _edit(slug, request, identity, door, registry, scopes, project, if_match)
+    return _edit(slug, request, identity, door, registry, scopes, project, if_match, events)
 
 
 @router.post("/scopes/{slug}/retire", response_model=ScopeView, status_code=status.HTTP_202_ACCEPTED, deprecated=True)
@@ -223,11 +238,12 @@ def retire_scope(
     lifecycle: Lifecycle,
     scopes: Scopes,
     project: CallProject,
+    events: Events,
     if_match: Annotated[int | None, Header()] = None,
 ) -> ScopeView:
     """Retire a scope — a reversible brake; retiring a retired scope writes nothing. 404 on
     an unknown slug, 409 on a stale `If-Match`. Deprecated: `POST /api/projects/{project}/scopes/{slug}/retire`."""
-    return _set_retired(True, slug, request, identity, door, lifecycle, scopes, project, if_match)
+    return _set_retired(True, slug, request, identity, door, lifecycle, scopes, project, if_match, events)
 
 
 @router.post("/scopes/{slug}/enable", response_model=ScopeView, status_code=status.HTTP_202_ACCEPTED, deprecated=True)
@@ -240,11 +256,12 @@ def enable_scope(
     lifecycle: Lifecycle,
     scopes: Scopes,
     project: CallProject,
+    events: Events,
     if_match: Annotated[int | None, Header()] = None,
 ) -> ScopeView:
     """Re-enable a retired scope; enabling an enabled one writes nothing. 404 on an unknown
     slug, 409 on a stale `If-Match`. Deprecated: `POST /api/projects/{project}/scopes/{slug}/enable`."""
-    return _set_retired(False, slug, request, identity, door, lifecycle, scopes, project, if_match)
+    return _set_retired(False, slug, request, identity, door, lifecycle, scopes, project, if_match, events)
 
 
 # --- under /api/projects/{project} ---
@@ -258,10 +275,11 @@ def create_project_scope(
     door: RequestDoor,
     registry: Registry,
     project: PathProject,
+    events: Events,
 ) -> ScopeView:
     """Mint a scope in the project, or no-op onto its existing one of the same slug; 422 on a malformed slug,
     naming the rejected value; 404 on an unknown project."""
-    return _create(request, identity, door, registry, project)
+    return _create(request, identity, door, registry, project, events)
 
 
 @project_router.get("/scopes", response_model=list[ScopeView], dependencies=[_VIEW])
@@ -298,11 +316,12 @@ def edit_project_scope(
     registry: Registry,
     scopes: Scopes,
     project: PathProject,
+    events: Events,
     if_match: Annotated[int | None, Header()] = None,
 ) -> ScopeView:
     """Apply only the fields present to the project's scope `slug`; an edit that changes nothing writes nothing.
     422 on a malformed slug or a `null` field, 404 on an unknown project or slug, 409 on a stale `If-Match`."""
-    return _edit(slug, request, identity, door, registry, scopes, project, if_match)
+    return _edit(slug, request, identity, door, registry, scopes, project, if_match, events)
 
 
 @project_router.post("/scopes/{slug}/retire", response_model=ScopeView, status_code=status.HTTP_202_ACCEPTED)
@@ -315,11 +334,12 @@ def retire_project_scope(
     lifecycle: Lifecycle,
     scopes: Scopes,
     project: PathProject,
+    events: Events,
     if_match: Annotated[int | None, Header()] = None,
 ) -> ScopeView:
     """Retire the project's scope `slug`; retiring a retired scope writes nothing. 404 on an unknown project or
     slug, 409 on a stale `If-Match`."""
-    return _set_retired(True, slug, request, identity, door, lifecycle, scopes, project, if_match)
+    return _set_retired(True, slug, request, identity, door, lifecycle, scopes, project, if_match, events)
 
 
 @project_router.post("/scopes/{slug}/enable", response_model=ScopeView, status_code=status.HTTP_202_ACCEPTED)
@@ -332,8 +352,9 @@ def enable_project_scope(
     lifecycle: Lifecycle,
     scopes: Scopes,
     project: PathProject,
+    events: Events,
     if_match: Annotated[int | None, Header()] = None,
 ) -> ScopeView:
     """Re-enable the project's retired scope `slug`; enabling an enabled one writes nothing. 404 on an unknown
     project or slug, 409 on a stale `If-Match`."""
-    return _set_retired(False, slug, request, identity, door, lifecycle, scopes, project, if_match)
+    return _set_retired(False, slug, request, identity, door, lifecycle, scopes, project, if_match, events)

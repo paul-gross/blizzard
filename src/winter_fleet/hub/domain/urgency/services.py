@@ -40,6 +40,7 @@ from winter_fleet.hub.domain.urgency.model import (
 )
 from winter_fleet.hub.domain.urgency.order import PositionFact, UrgencyOrder, order_change
 from winter_fleet.hub.domain.urgency.ports import (
+    ClearedReference,
     IReadTenantSettings,
     IReadUrgencyChunks,
     IReadUrgencyOrder,
@@ -296,6 +297,8 @@ class Retired:
 
     urgency: Urgency
     moved: tuple[str, ...]
+    #: The records whose references to the urgency the retire cleared.
+    cleared: tuple[ClearedReference, ...] = ()
 
 
 class UrgencyLifecycle:
@@ -388,8 +391,11 @@ class UrgencyLifecycle:
                 if destination is not None
                 else []
             )
-            for references in self._references:
-                references.clear(current, ctx, at=at, transaction=locked)
+            cleared = [
+                record
+                for references in self._references
+                for record in references.clear(current, ctx, at=at, transaction=locked)
+            ]
             decided = current.set_retired(True, ctx, if_match=None, at=at, extra=moved_diff(destination, len(moved)))
             assert decided is not None, "the model answered the no-op above"
             retired, change = decided
@@ -402,7 +408,7 @@ class UrgencyLifecycle:
                 change=change,
                 transaction=locked,
             )
-        return Retired(stored, tuple(moved))
+        return Retired(stored, tuple(moved), tuple(cleared))
 
     def enable(self, urgency: Urgency, ctx: ChangeContext, *, if_match: int | None) -> Urgency:
         """Bring a retired urgency back at its standing place; enabling a live one writes nothing."""

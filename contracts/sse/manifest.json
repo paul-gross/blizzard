@@ -9,6 +9,7 @@
     "runner-changed",
     "host-changed",
     "flow-changed",
+    "garden-changed",
     "event-logged"
   ],
   "reserved_comment": ": blizzard hub event stream\n\n",

@@ -61,7 +61,7 @@ export const hubAuthProvidersKey = ['hub', 'auth', 'providers'] as const;
  * the membership mutations directly (no SSE event names a membership change). */
 export const hubMembersKey = ['hub', 'members'] as const;
 /** The root every live-configuration read shares — work sources, repositories,
- * secrets, and the change log. No SSE event names a config change, so a write made
+ * secrets, and the change log. No SSE event names a change to these, so a write made
  * through another door shows only on a config read's next refetch. */
 export const hubConfigKey = ['hub', 'config'] as const;
 export const hubChecksKey = [...hubConfigKey, 'checks'] as const;
@@ -116,12 +116,25 @@ export function lensedKey(key: readonly unknown[], project: string | null): read
   return [...key, part];
 }
 
-/** The gardening tab's docket read — `GET /api/garden-proposals`. Not
- * in the SSE event vocabulary, so nothing invalidates this key on a live event. */
+/** The gardening tab's docket read — `GET /api/garden-proposals`. A `garden-changed` proposal frame stales it, and so
+ * does a `chunk-changed` one, since a garden run files its proposals as its chunk moves on. */
 export const hubGardenProposalsKey = ['hub', 'garden-proposals'] as const;
-/** The gardening tab's routine list — `GET /api/routines`. Routines change rarely and
- * carry no SSE event of their own, the same standing `hubGraphsKey` has. */
+/** The gardening tab's routine list — `GET /api/routines`; a `garden-changed` frame for any gardening record stales
+ * it. */
 export const hubRoutinesKey = ['hub', 'routines'] as const;
+
+/** The cadence list's key — `GET /api/projects/{project}/cadences`, or `GET /api/cadences` on All. A `garden-changed`
+ * frame for a cadence, scope or routine stales it, and a `chunk-changed` one does too, since a cadence's errand
+ * counts and next moments move as its runs start and end. */
+export const hubCadencesKey = ['hub', 'cadences'] as const;
+
+/** Every cadence's errands' key prefix — the live updates stale every cadence's errands at once. */
+export const hubCadenceErrandsPrefixKey = ['hub', 'cadence-errands'] as const;
+
+/** One cadence's errands — `GET /api/cadences/{cadence_id}/errands`. */
+export function hubCadenceErrandsKey(cadenceId: string | null): readonly unknown[] {
+  return [...hubCadenceErrandsPrefixKey, cadenceId];
+}
 
 /** One garden proposal's full record, keyed by id — `GET
  * /api/garden-proposals/{proposal_id}`, `hubGraphKey`'s own null-tolerant shape for
@@ -130,12 +143,15 @@ export function hubGardenProposalKey(proposalId: string | null): readonly unknow
   return ['hub', 'garden-proposal', proposalId];
 }
 
+/** Every {@link hubFindingsKey} fan-out's prefix — a run filing findings stales every one at once. */
+export const hubFindingsPrefixKey = ['hub', 'findings'] as const;
+
 /** The docket detail's live evidence read — every finding named in `findingIds`,
  * fanned out and joined through `GET /api/findings/{finding_id}`. The
  * whole id list rides the key, so a different selected proposal is its own cache
  * entry. */
 export function hubFindingsKey(findingIds: readonly string[]): readonly unknown[] {
-  return ['hub', 'findings', ...findingIds];
+  return [...hubFindingsPrefixKey, ...findingIds];
 }
 
 /** One finding read on its own through `GET /api/findings/{finding_id}` — the
@@ -176,34 +192,33 @@ export function hubWorkItemKey(source: string | null, ref: string | null): reado
 export function hubWorkItemsKey(pointers: readonly (readonly [string, string])[]): readonly unknown[] {
   return ['hub', 'work-items', ...pointers.flatMap(([source, ref]) => [source, ref])];
 }
-/** The scope list — `GET /api/scopes`. Scopes change rarely and carry no SSE
- * event of their own, `hubRoutinesKey`'s own standing. */
+/** The scope list — `GET /api/scopes`; a `garden-changed` frame for any gardening record stales it,
+ * `hubRoutinesKey`'s own standing. */
 export const hubScopesKey = ['hub', 'scopes'] as const;
 
-/** One routine's inflow-against-outflow trend over a window — `GET /api/routines/trend`.
- * Every window argument rides the key, `hubFleetSpendKey`'s own reason: a new window is
- * its own cache entry, not a collision with one already read. `routineName` is nullable,
+/** Every routine trend read's key prefix — a garden run's chunk frame stales every routine and window at once. */
+export const hubRoutineTrendPrefixKey = ['hub', 'routine-trend'] as const;
+
+/** One routine's inflow-against-outflow trend over its sliding window — `GET /api/routines/trend`. The window's
+ * width and period ride the key; its start and end are read at each fetch, so neither does. `routineName` is nullable,
  * `hubChunkKey`'s own null-tolerant shape, for the disabled-query rest state. */
-export function hubRoutineTrendKey(
-  routineName: string | null,
-  since: string,
-  until: string,
-  introducedBoundary: string,
-  periodDays: number,
-): readonly unknown[] {
-  return ['hub', 'routine-trend', routineName, since, until, introducedBoundary, periodDays];
+export function hubRoutineTrendKey(routineName: string | null, days: number, periodDays: number): readonly unknown[] {
+  return [...hubRoutineTrendPrefixKey, routineName, days, periodDays];
 }
 
-/** One routine's last-swept table and measurement series — `GET
- * /api/routines/{routine_id}/sweeps`, keyed by id since the route itself is.
- * `routineId` is nullable, `hubChunkKey`'s own null-tolerant shape, for the
- * disabled-query rest state. */
-export function hubRoutineSweepsKey(routineId: string | null, since: string, until: string): readonly unknown[] {
-  return ['hub', 'routine-sweeps', routineId, since, until];
+/** Every routine sweeps read's key prefix — a garden run's chunk frame stales every routine and window at once. */
+export const hubRoutineSweepsPrefixKey = ['hub', 'routine-sweeps'] as const;
+
+/** One routine's last-swept table and measurement series — `GET /api/routines/{routine_id}/sweeps`, keyed by id
+ * since the route itself is, and by its sliding window's width, `hubRoutineTrendKey`'s own reason. `routineId` is
+ * nullable, `hubChunkKey`'s own null-tolerant shape, for the disabled-query rest state. */
+export function hubRoutineSweepsKey(routineId: string | null, days: number): readonly unknown[] {
+  return [...hubRoutineSweepsPrefixKey, routineId, days];
 }
 
 /** One routine's garden-proposal counts read's key prefix — `GET
- * /api/routines/proposal-counts`. The full key appends the routine and window, so
+ * /api/routines/proposal-counts`. The full key appends the routine and its sliding window's width, `hubRoutineTrendKey`'s
+ * own reason, so
  * invalidating this bare prefix closes every cached routine/window combination at
  * once (TanStack's default prefix match). */
 export const hubRoutineProposalCountsPrefixKey = ['hub', 'routine-proposal-counts'] as const;
@@ -211,12 +226,8 @@ export const hubRoutineProposalCountsPrefixKey = ['hub', 'routine-proposal-count
 /** @see hubRoutineProposalCountsPrefixKey — `routineName` is nullable,
  * `hubRoutineTrendKey`'s own null-tolerant shape, for the disabled-query rest state
  * while no routine is selected. */
-export function hubRoutineProposalCountsKey(
-  routineName: string | null,
-  since: string,
-  until: string,
-): readonly unknown[] {
-  return [...hubRoutineProposalCountsPrefixKey, routineName, since, until];
+export function hubRoutineProposalCountsKey(routineName: string | null, days: number): readonly unknown[] {
+  return [...hubRoutineProposalCountsPrefixKey, routineName, days];
 }
 
 /** One routine's recorded scope baselines, keyed by routine id — `GET
@@ -229,20 +240,29 @@ export function hubRoutineBaselinesKey(routineId: string): readonly unknown[] {
  * /api/routines/{routine_id}/scopes`. `routineId` is nullable, `hubChunkKey`'s own
  * null-tolerant shape, for the disabled-query rest state. */
 export function hubRoutineScopesKey(routineId: string | null): readonly unknown[] {
-  return ['hub', 'routine', routineId, 'scopes'];
+  return [...hubRoutineScopesPrefixKey, routineId, 'scopes'];
 }
+
+/** Every {@link hubRoutineScopesKey}'s prefix — a routine or scope write stales every routine's linked set at once. */
+export const hubRoutineScopesPrefixKey = ['hub', 'routine'] as const;
 
 /** One scope's linked routine set, keyed by slug — `GET /api/scopes/{slug}/routines`,
  * the reverse of {@link hubRoutineScopesKey}. `scopeSlug` is nullable, `hubChunkKey`'s
  * own null-tolerant shape, for the disabled-query rest state. */
 export function hubScopeRoutinesKey(scopeSlug: string | null): readonly unknown[] {
-  return ['hub', 'scope', scopeSlug, 'routines'];
+  return [...hubScopeRoutinesPrefixKey, scopeSlug, 'routines'];
 }
+
+/** Every {@link hubScopeRoutinesKey}'s prefix — a routine or scope write stales every scope's linked set at once. */
+export const hubScopeRoutinesPrefixKey = ['hub', 'scope'] as const;
+
+/** Every garden run list's key prefix — a run is a chunk, so a `chunk-changed` frame stales every window at once. */
+export const hubRunsPrefixKey = ['hub', 'runs'] as const;
 
 /** The garden run list's key — `GET /api/runs`, windowed by `since` alone, so a new
  * `since` is its own cache entry. */
 export function hubRunsKey(since: string): readonly unknown[] {
-  return ['hub', 'runs', since];
+  return [...hubRunsPrefixKey, since];
 }
 
 /** One run's own delta, keyed by chunk id — `GET /api/runs/{chunk_id}`. Nullable,

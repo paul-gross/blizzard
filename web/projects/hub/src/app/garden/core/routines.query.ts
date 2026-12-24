@@ -1,4 +1,6 @@
+import { inject } from '@angular/core';
 import { injectQuery } from '@tanstack/angular-query-experimental';
+import { FLEET_CLOCK } from 'fleet/core';
 
 import {
   listProjectRoutinesApiProjectsProjectRoutinesGet,
@@ -28,6 +30,7 @@ import type { Routine } from './routine.domain';
 import type { RoutineProposalCounts, RoutineSweeps, RoutineTrend } from './routine-read.domain';
 import { fromRoutineView as toRoutine } from './routine.translate';
 import { fromGardenProposalCountsView, fromGardenSweepsView, fromTrendView } from './routine-read.translate';
+import { type RoutineWindow, windowSince } from './routine-window';
 
 async function fetchRoutines(lens: string | null): Promise<RoutineView[]> {
   const { data, error } =
@@ -57,8 +60,7 @@ function routinesQueryOptions(selection: () => GardenProjectSelection) {
  * The routine list as {@link Routine}s — every routine, newest first, including a retired one marked as such. Under a
  * project lens it is that project's routines (`GET /api/projects/{project}/routines`); on All it is the tenant's (`GET
  * /api/routines`): every consumer of this one query renders a routine's full history regardless of its lifecycle
- * state. `selection` names the project read, as {@link injectHubScopesQuery}'s does. Routines change rarely and carry
- * no SSE event of their own, `injectHubGraphsQuery`'s own standing.
+ * state. `selection` names the project read, as {@link injectHubScopesQuery}'s does. A `garden-changed` frame re-reads it.
  */
 export function injectHubRoutinesQuery(selection: () => GardenProjectSelection = () => 'lens') {
   const read = routinesQueryOptions(selection);
@@ -72,34 +74,31 @@ export function injectHubRoutinesAsScopeRoutinesQuery(selection: () => GardenPro
 }
 
 /**
- * Hub `GET /api/routines/trend` read — one routine's finding inflow against outflow
- * over `[since, until)`, as a {@link RoutineTrend}. Every argument is an accessor so the caller can recompute the
- * window without re-wiring the query (`injectHubFleetSpendDomainQuery`'s own shape). A routine's slug is unique only inside
- * its project, so the read names the routine's own project (`?project=`), which rides the key; disabled while
+ * Hub `GET /api/routines/trend` read — one routine's finding inflow against outflow over its reporting window, as a
+ * {@link RoutineTrend}. The window slides: its start (and the age cut) is `window().days` before the moment of each
+ * fetch, read off `FLEET_CLOCK` then, and its end is left to the hub's own now — so a re-read a live frame triggers
+ * counts what landed since the page opened, and only the window's width rides the key. A routine's slug is unique only
+ * inside its project, so the read names the routine's own project (`?project=`), which rides the key; disabled while
  * `routine()` is `null` — the panel's own "nothing selected" rest state.
  */
-export function injectHubRoutineTrendQuery(
-  routine: () => GardenRecordRef | null,
-  since: () => string,
-  until: () => string,
-  introducedBoundary: () => string,
-  periodDays: () => number,
-) {
+export function injectHubRoutineTrendQuery(routine: () => GardenRecordRef | null, window: () => RoutineWindow) {
+  const clock = inject(FLEET_CLOCK);
   return injectQuery(() => {
     const ref = routine();
     const slug = ref?.slug ?? null;
     const project = ref?.project ?? null;
+    const { days, periodDays } = window();
     return {
-      queryKey: lensedKey(hubRoutineTrendKey(slug, since(), until(), introducedBoundary(), periodDays()), project),
+      queryKey: lensedKey(hubRoutineTrendKey(slug, days, periodDays), project),
       enabled: slug !== null,
       queryFn: async (): Promise<TrendView> => {
+        const since = windowSince(clock(), days);
         const { data, error } = await routineTrendApiRoutinesTrendGet({
           query: {
             routine: slug!,
-            since: since(),
-            until: until(),
-            introduced_boundary: introducedBoundary(),
-            period_days: periodDays(),
+            since,
+            introduced_boundary: since,
+            period_days: periodDays,
             ...(project !== null ? { project } : {}),
           },
           throwOnError: false,
@@ -113,21 +112,22 @@ export function injectHubRoutineTrendQuery(
 }
 
 /**
- * Hub `GET /api/routines/{routine_id}/sweeps` read — one routine's per-scope
- * last-swept table (unwindowed) and its measurement series over `[since, until)`, as {@link RoutineSweeps}.
- * Disabled while `routineId()` is `null`, the same rest state
- * {@link injectHubRoutineTrendQuery} carries.
+ * Hub `GET /api/routines/{routine_id}/sweeps` read — one routine's per-scope last-swept table (unwindowed) and its
+ * measurement series over its sliding reporting window, as {@link RoutineSweeps} — the window read at each fetch, as
+ * {@link injectHubRoutineTrendQuery}'s is. Disabled while `routineId()` is `null`.
  */
-export function injectHubRoutineSweepsQuery(routineId: () => string | null, since: () => string, until: () => string) {
+export function injectHubRoutineSweepsQuery(routineId: () => string | null, window: () => RoutineWindow) {
+  const clock = inject(FLEET_CLOCK);
   return injectQuery(() => {
     const id = routineId();
+    const { days } = window();
     return {
-      queryKey: hubRoutineSweepsKey(id, since(), until()),
+      queryKey: hubRoutineSweepsKey(id, days),
       enabled: id !== null,
       queryFn: async (): Promise<GardenSweepsView> => {
         const { data, error } = await routineSweepsApiRoutinesRoutineIdSweepsGet({
           path: { routine_id: id! },
-          query: { since: since(), until: until() },
+          query: { since: windowSince(clock(), days) },
           throwOnError: false,
         });
         if (error) throw error;
@@ -139,26 +139,24 @@ export function injectHubRoutineSweepsQuery(routineId: () => string | null, sinc
 }
 
 /**
- * Hub `GET /api/routines/proposal-counts` read — one routine's
- * garden-proposal counts, per class, over `[since, until)`, as {@link RoutineProposalCounts}. Every window argument is
- * an accessor, `injectHubRoutineTrendQuery`'s own shape, and like it the read names the routine's own project;
- * disabled while `routine()` is `null`, the same "nothing selected" rest state.
+ * Hub `GET /api/routines/proposal-counts` read — one routine's garden-proposal counts, per class, over its sliding
+ * reporting window, as {@link RoutineProposalCounts} — the window read at each fetch and the read naming the routine's
+ * own project, as {@link injectHubRoutineTrendQuery}'s are; disabled while `routine()` is `null`.
  */
-export function injectHubRoutineProposalCountsQuery(
-  routine: () => GardenRecordRef | null,
-  since: () => string,
-  until: () => string,
-) {
+export function injectHubRoutineProposalCountsQuery(routine: () => GardenRecordRef | null, window: () => RoutineWindow) {
+  const clock = inject(FLEET_CLOCK);
   return injectQuery(() => {
     const ref = routine();
     const slug = ref?.slug ?? null;
     const project = ref?.project ?? null;
+    const { days } = window();
     return {
-      queryKey: lensedKey(hubRoutineProposalCountsKey(slug, since(), until()), project),
+      queryKey: lensedKey(hubRoutineProposalCountsKey(slug, days), project),
       enabled: slug !== null,
       queryFn: async (): Promise<GardenProposalCountsView> => {
+        const since = windowSince(clock(), days);
         const { data, error } = await routineProposalCountsApiRoutinesProposalCountsGet({
-          query: { routine: slug!, since: since(), until: until(), ...(project !== null ? { project } : {}) },
+          query: { routine: slug!, since, ...(project !== null ? { project } : {}) },
           throwOnError: false,
         });
         if (error) throw error;

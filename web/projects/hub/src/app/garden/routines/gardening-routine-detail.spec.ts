@@ -142,14 +142,14 @@ describe('GardeningRoutineDetail', () => {
     return fixture;
   }
 
-  it('cuts the trend read’s window from FLEET_CLOCK, 28 days back', async () => {
+  it('cuts the trend read’s window from FLEET_CLOCK, 28 days back, leaving its end to the hub', async () => {
     const nowMs = Date.UTC(2026, 6, 16, 12, 0, 0);
     TestBed.overrideProvider(FLEET_CLOCK, { useValue: () => nowMs });
     await render({ params: { routineSlug: 'nightly' } });
 
     const search = stub.forRoute('/api/routines/trend', 'GET').map((r) => r.search).join('\n');
     expect(search).toContain(`since=${encodeURIComponent(new Date(nowMs - 28 * 24 * 60 * 60 * 1000).toISOString())}`);
-    expect(search).toContain(`until=${encodeURIComponent(new Date(nowMs).toISOString())}`);
+    expect(search).not.toContain('until=');
   });
 
   it('resolves the routine by its slug, reads its trend and proposal counts by slug, and shows its display name', async () => {

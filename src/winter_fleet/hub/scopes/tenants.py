@@ -4,6 +4,10 @@ A tenant scope opens beneath the process scope this cache borrows, with the tena
 The cache owns the tenant scopes and nothing above them: ``close`` finalizes every tenant's resources and leaves the
 process scope, and the engine, connections, tracing and settings it borrowed, to the entrypoint that built them.
 
+A tenant scope's adapters are one instance per tenant, shared by every caller, so a store scope narrowed to a set of
+projects is never given to it: every entry refuses one with :class:`NarrowedTenantScope`. A narrowed read opens its own
+ports beneath a request (``src/winter_fleet/hub/scopes/narrowed.py``).
+
 A tenant scope that is closing or closed answers ``TenantClosed`` from every lookup, so a request racing a deletion or
 the hub's shutdown is refused as a closed tenant, never as a server fault."""
 
@@ -19,6 +23,15 @@ from typing import Any
 from winter_fleet.foundation.registry.interface import Lifetime, ScopeClosed, port
 from winter_fleet.foundation.registry.scopes import OwnedChild, Resolver, ScopeValues, open_child, supply
 from winter_fleet.hub.tenancy import StoreScope, TenantClosed, TenantId, UnknownTenant
+
+
+class NarrowedTenantScope(ValueError):
+    """Raised when a store scope narrowed to a set of projects is asked to open, resolve, or request beneath a tenant
+    scope, whose adapters every caller shares."""
+
+    def __init__(self, scope: StoreScope) -> None:
+        super().__init__(f"tenant {scope.tenant}'s shared scope takes no scope narrowed to projects")
+        self.scope = scope
 
 
 class TenantContainers:
@@ -104,6 +117,8 @@ class TenantContainers:
             raise ExceptionGroup("closing the tenant scopes", failures)
 
     def _entry(self, scope: StoreScope) -> _TenantScope:
+        if scope.narrowed:
+            raise NarrowedTenantScope(scope)
         while True:
             with self._lock:
                 if self._closed:

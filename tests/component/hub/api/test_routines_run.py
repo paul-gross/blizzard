@@ -230,6 +230,11 @@ def test_run_also_publishes_queue_changed(tmp_path: Path) -> None:
     _mint_graph(hub)
     routine = _create_routine(hub)
 
+    since = int(emitted_events(hub)[-1]["id"])  # the routine's own create published a garden-changed frame
+
     hub.client.post(f"/api/routines/{routine['routine_id']}/run", json={})
 
-    assert [e["event"] for e in emitted_events(hub)] == [HubEventType.CHUNK_CHANGED, HubEventType.QUEUE_CHANGED]
+    assert [e["event"] for e in emitted_events(hub, since=since)] == [
+        HubEventType.CHUNK_CHANGED,
+        HubEventType.QUEUE_CHANGED,
+    ]

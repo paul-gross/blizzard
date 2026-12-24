@@ -9052,6 +9052,30 @@ export type GapPlacement = {
 };
 
 /**
+ * GardenChangedPayload
+ *
+ * One write to a gardening record — a cadence, scope, routine, or garden proposal.
+ */
+export type GardenChangedPayload = {
+    /**
+     * By
+     */
+    by?: string | null;
+    /**
+     * Kind
+     */
+    kind: 'cadence-created' | 'cadence-edited' | 'cadence-retired' | 'cadence-enabled' | 'scope-created' | 'scope-edited' | 'scope-retired' | 'scope-enabled' | 'routine-created' | 'routine-edited' | 'routine-retired' | 'routine-enabled' | 'proposal-filed' | 'proposal-edited' | 'proposal-passed' | 'proposal-accepted';
+    /**
+     * Project Id
+     */
+    project_id: string;
+    /**
+     * Subject Id
+     */
+    subject_id: string;
+};
+
+/**
  * GardenProposalAcceptRequest
  *
  * `POST /api/garden-proposals/{proposal_id}/accept`. `mint_work_item`
@@ -10943,6 +10967,7 @@ export const HubEventType = {
     RUNNER_CHANGED: 'runner-changed',
     HOST_CHANGED: 'host-changed',
     FLOW_CHANGED: 'flow-changed',
+    GARDEN_CHANGED: 'garden-changed',
     EVENT_LOGGED: 'event-logged'
 } as const;
 
@@ -36879,7 +36904,7 @@ export type RoutineProposalCountsApiRoutinesProposalCountsGetData = {
         /**
          * Until
          */
-        until: string;
+        until?: string | null;
         /**
          * Routine
          */
@@ -36947,13 +36972,13 @@ export type RoutineTrendApiRoutinesTrendGetData = {
          */
         since: string;
         /**
-         * Until
-         */
-        until: string;
-        /**
          * Introduced Boundary
          */
         introduced_boundary: string;
+        /**
+         * Until
+         */
+        until?: string | null;
         /**
          * Period Days
          */
@@ -37586,7 +37611,7 @@ export type RoutineSweepsApiRoutinesRoutineIdSweepsGetData = {
         /**
          * Until
          */
-        until: string;
+        until?: string | null;
     };
     url: '/api/routines/{routine_id}/sweeps';
 };

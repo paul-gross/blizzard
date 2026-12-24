@@ -11,6 +11,7 @@ from winter_fleet.foundation.event_log import EventLogSeverity
 from winter_fleet.foundation.hub_event_types import (
     ChunkChangeCause,
     FlowChangeKind,
+    GardenChangeKind,
     HostChangeKind,
     HubEventType,
     RunnerChangeKind,
@@ -126,6 +127,18 @@ class FlowChangedPayload(SseFramePayload):
     outcome: str | None = None
 
 
+class GardenChangedPayload(SseFramePayload):
+    """One write to a gardening record — a cadence, scope, routine, or garden proposal."""
+
+    kind: GardenChangeKind
+    #: The changed record's identity, as ``kind`` names it — a cadence, routine, or proposal id, or a scope's slug.
+    subject_id: str
+    #: The id of the record's project.
+    project_id: str
+    #: The writing actor; omitted when the write names none.
+    by: str | None = None
+
+
 class EventLoggedPayload(SseFramePayload):
     severity: EventLogSeverity
     kind: str
@@ -152,5 +165,6 @@ SSE_FRAME_MODELS: dict[str, type[SseFramePayload]] = {
     HubEventType.RUNNER_CHANGED: RunnerChangedPayload,
     HubEventType.HOST_CHANGED: HostChangedPayload,
     HubEventType.FLOW_CHANGED: FlowChangedPayload,
+    HubEventType.GARDEN_CHANGED: GardenChangedPayload,
     HubEventType.EVENT_LOGGED: EventLoggedPayload,
 }

@@ -31,7 +31,7 @@ from winter_fleet.hub.store.scoped import (
     is_tenant_owned,
     statements_of,
 )
-from winter_fleet.hub.tenancy import HUB_SCOPED_OPTION, StoreScope, TenantClosed, TenantId, UnknownTenant
+from winter_fleet.hub.tenancy import HUB_SCOPED_OPTION, AllProjects, StoreScope, TenantClosed, TenantId, UnknownTenant
 
 TEN_A = TenantId("ten_A")
 TEN_B = TenantId("ten_B")
@@ -143,8 +143,9 @@ def _sql(stmt: Any) -> str:
 # --- The scope and the seam's shape ------------------------------------------------------
 
 
-def test_the_scope_is_the_tenant_and_nothing_narrower() -> None:
-    assert [f.name for f in dataclasses.fields(StoreScope)] == ["tenant"]
+def test_the_scope_is_the_tenant_over_every_project_unless_narrowed() -> None:
+    assert [f.name for f in dataclasses.fields(StoreScope)] == ["tenant", "projects"]
+    assert StoreScope(TEN_A).projects == AllProjects()
     with pytest.raises(dataclasses.FrozenInstanceError):
         StoreScope(TEN_A).tenant = TEN_B  # pyright: ignore[reportAttributeAccessIssue]  # the refused write is the point
 

@@ -88,8 +88,8 @@ export class GardeningRoutineDetail {
   private readonly pendingRoutineLifecycle =
     injectPendingMutationVariables<RoutineLifecycleVars>(routineLifecycleMutationKey);
 
-  /** The panel's fixed reporting window (AC 3, AC 4) — read once from `FLEET_CLOCK` at
-   * construction, not re-derived per render; a page reload is what refreshes it. */
+  /** The panel's reporting window, "the last 28 days" — the trend, sweeps and proposal-count reads slide it to the
+   * moment of each fetch; the runs read takes the start as of the page's opening. */
   private readonly window = defaultRoutineWindow(inject(FLEET_CLOCK)());
 
   private readonly routines = computed<readonly Routine[]>(() => this.routinesQuery.data() ?? []);
@@ -144,24 +144,10 @@ export class GardeningRoutineDetail {
   );
 
   private readonly graphQuery = injectHubGraphQuery(() => this.effectiveGraph()?.graphId ?? null);
-  private readonly trendQuery = injectHubRoutineTrendQuery(
-    () => this.selectedRef(),
-    () => this.window.since,
-    () => this.window.until,
-    () => this.window.introducedBoundary,
-    () => this.window.periodDays,
-  );
-  private readonly sweepsQuery = injectHubRoutineSweepsQuery(
-    () => this.selectedRoutine()?.id ?? null,
-    () => this.window.since,
-    () => this.window.until,
-  );
+  private readonly trendQuery = injectHubRoutineTrendQuery(() => this.selectedRef(), () => this.window);
+  private readonly sweepsQuery = injectHubRoutineSweepsQuery(() => this.selectedRoutine()?.id ?? null, () => this.window);
   private readonly scopesQuery = injectHubRoutineScopesQuery(() => this.selectedRoutine()?.id ?? null);
-  private readonly proposalCountsQuery = injectHubRoutineProposalCountsQuery(
-    () => this.selectedRef(),
-    () => this.window.since,
-    () => this.window.until,
-  );
+  private readonly proposalCountsQuery = injectHubRoutineProposalCountsQuery(() => this.selectedRef(), () => this.window);
 
   private readonly strategy = computed<readonly StrategyStepVm[]>(() => strategySteps(this.graphQuery.data()));
 

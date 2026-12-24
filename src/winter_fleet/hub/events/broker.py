@@ -9,6 +9,7 @@ from winter_fleet.foundation.events.broker import EventBroker as _EventBroker
 from winter_fleet.foundation.hub_event_types import (
     ChunkChangeCause,
     FlowChangeKind,
+    GardenChangeKind,
     HostChangeKind,
     HubEventType,
     RunnerChangeKind,
@@ -19,6 +20,7 @@ from winter_fleet.wire.sse import (
     DecisionResolvedPayload,
     EventLoggedPayload,
     FlowChangedPayload,
+    GardenChangedPayload,
     HostChangedPayload,
     QuestionAnsweredPayload,
     QuestionAskedPayload,
@@ -175,6 +177,15 @@ class EventBroker(_EventBroker):
             flow_id=flow_id, kind=kind, submission_id=submission_id, chunk_id=chunk_id, outcome=outcome
         ).to_payload()
         return self.publish(HubEventType.FLOW_CHANGED, payload)
+
+    def publish_garden_changed(
+        self, subject_id: str, *, kind: GardenChangeKind, project_id: str, by: str | None = None
+    ) -> int:
+        """A gardening record changed — ``kind`` names which record and how, ``subject_id`` its id. Published once the
+        write committed; the frame names the record's project, so a lensed stream
+        sends it only to that project's subscribers."""
+        payload = GardenChangedPayload(kind=kind, subject_id=subject_id, project_id=project_id, by=by).to_payload()
+        return self.publish(HubEventType.GARDEN_CHANGED, payload)
 
     def publish_event_logged(
         self,
