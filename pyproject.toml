@@ -39,9 +39,9 @@ dependencies = [
     "pyjwt[crypto]>=2.15.0",
     # The secret store's AES-256-GCM sealing, imported directly by `foundation/secrets/internal/`.
     "cryptography>=50.0.0",
-    # `blizzard hub login`'s local session-token store (issue #96) — the
-    # per-platform user config dir (`~/.config/blizzard/` on Linux) `sessions.json`
-    # is written under.
+    # The CLI's local session-token store — the per-platform user state dir
+    # (`~/.local/state/winter/fleet/` on Linux) `sessions.json` is written under,
+    # and the config dir the files of earlier releases are read from.
     "platformdirs>=4.0.0",
     # Semver range parsing for a harness binding's admitted-version gate (blizzard#438) —
     # OpenCode's own `SpecifierSet` membership check, promoted from a transitive pytest

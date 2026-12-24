@@ -114,11 +114,18 @@ description = "Format with ruff"
 run = "uv run ruff format ."
 
 [tasks.typecheck]
-description = "Type-check with pyright"
-run = "uv run pyright"
+description = "Type-check with pyright; skipped when it passed and no source changed (mise run --force typecheck runs it anyway)"
+# Every Python file Pyright's include/exclude in pyproject.toml checks, with its settings and lockfile.
+sources = ["*.py", "src/**/*.py", "tests/**/*.py", "exemplars/**/*.py", "scripts/**/*.py", "pyproject.toml", "uv.lock", "mise.toml"]
+# The pass stamp, not `outputs = { auto = true }`: Mise records the source list even when a run fails, so after a deleted
+# source the auto output would look current and the next run would skip a failing check. The run removes its stamp first
+# and writes it only on success, so a failed run always runs again.
+outputs = [".task-passes/typecheck"]
+run = "rm -f .task-passes/typecheck && uv run pyright && mkdir -p .task-passes && touch .task-passes/typecheck"
 
 [tasks.export-openapi]
 description = "Export the hub and runner OpenAPI specs to ./openapi (frontend codegen + CI drift baseline)"
+# No sources: Mise compares file times, so a wrong committed document would look current. Runs every time.
 run = "uv run winter-fleet-export-openapi --out-dir openapi"
 
 [tasks.export-contracts]
@@ -150,6 +157,10 @@ description = "blizzard:collector-config — validate the example operator colle
 tools = { "github:open-telemetry/opentelemetry-collector-releases" = { version = "0.162.0", asset_pattern = 'otelcol-contrib_*_{{ os(macos="darwin") }}_{{ arch(x64="amd64") }}.tar.gz' } }
 env = { TRACE_STORE_ENDPOINT = "tempo.example:4317", TRACE_STORE_INSECURE = "false", HOSTED_TRACES_ENDPOINT = "https://api.example.com", HOSTED_TRACES_API_KEY = "placeholder" }
 run = "otelcol-contrib validate --config=packaging/otel-collector/collector.yaml"
+
+[tasks."check:build"]
+description = "Run the quick static checks a change must pass before it is verified (formatting, lint, Markdown, prose, pointers, change notes, fast type checks) and print the command that fixes each failure; the merge gate runs them all and more"
+run = "./scripts/check-build.sh"
 
 [tasks.gate]
 description = "Run the local equivalent of the PR-to-master merge gate (ruff, pyright, Vale prose lint, pytest, spec/client drift, eslint, vitest) — the gate job only; `mise run gate-full` mirrors the whole pull-request pipeline"
@@ -183,22 +194,57 @@ dir = "web"
 run = "npm ci"
 
 [tasks.web-lint]
-description = "Lint the Angular workspace (eslint, no prettier)"
+description = "Lint the Angular workspace (eslint, no prettier); skipped when it passed and no source changed"
 dir = "web"
-run = "npm run lint"
+# Relative to dir: every file under web/projects/, the web/ settings and lockfile, the contracts the specs import, and
+# mise.toml.
+sources = [
+    "projects/**/*",
+    "*.js",
+    "*.ts",
+    "*.mts",
+    "*.json",
+    "{{config_root}}/contracts/sse/**/*",
+    "{{config_root}}/contracts/config/**/*",
+    "{{config_root}}/mise.toml",
+]
+# The pass stamp, not `outputs = { auto = true }`: Mise records the source list even when a run fails, so after a deleted
+# source the auto output would look current and the next run would skip a failing check. The run removes its stamp first
+# and writes it only on success, so a failed run always runs again.
+outputs = ["{{config_root}}/.task-passes/web-lint"]
+run = "rm -f ../.task-passes/web-lint && npm run lint && mkdir -p ../.task-passes && touch ../.task-passes/web-lint"
 
 [tasks.web-test]
-description = "Run the frontend unit/component tier (vitest)"
+description = "Run the frontend unit/component tier (vitest); skipped when it passed and no source changed"
 dir = "web"
-run = "npm run test"
+# Relative to dir: every file under web/projects/, the web/ settings and lockfile, the contracts the specs import, and
+# mise.toml.
+sources = [
+    "projects/**/*",
+    "*.js",
+    "*.ts",
+    "*.mts",
+    "*.json",
+    "{{config_root}}/contracts/sse/**/*",
+    "{{config_root}}/contracts/config/**/*",
+    "{{config_root}}/mise.toml",
+]
+# The pass stamp, not `outputs = { auto = true }`: Mise records the source list even when a run fails, so after a deleted
+# source the auto output would look current and the next run would skip a failing check. The run removes its stamp first
+# and writes it only on success, so a failed run always runs again.
+outputs = ["{{config_root}}/.task-passes/web-test"]
+run = "rm -f ../.task-passes/web-test && npm run test && mkdir -p ../.task-passes && touch ../.task-passes/web-test"
 
 [tasks.web-build]
-description = "Build both apps into src/winter_fleet/static/{hub,runner} for the wheel embed"
+description = "Regenerate the API documents and clients, then build both apps into src/winter_fleet/static/{hub,runner} for the wheel embed"
+# Always built from the API the code serves; no sources, so it runs every time.
+depends = ["web-generate-client"]
 dir = "web"
 run = "npm run build"
 
 [tasks.web-generate-client]
-description = "Regenerate the openapi-ts clients from ./openapi (CI drift check baseline)"
+description = "Export ./openapi, then regenerate the openapi-ts clients from it (CI drift check baseline)"
+depends = ["export-openapi"]
 dir = "web"
 run = "npm run generate:client"
 

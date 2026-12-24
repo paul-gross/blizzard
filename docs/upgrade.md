@@ -49,6 +49,22 @@ directory identities at acquisition and cannot run [named checks](./runner-check
 record. Stop the runner host, back up its store and run `winter-fleet runner migrate --dir <host-directory>` before
 restarting. A downgrade that would remove shell support is refused while shell nodes remain in stored graphs.
 
+### Sign-ins move to the state folder
+
+The clients now save hub sign-ins in `$XDG_STATE_HOME/winter/fleet/sessions.json`, which is
+`~/.local/state/winter/fleet/sessions.json` when `XDG_STATE_HOME` is unset or not an absolute path. Once the old files
+are deleted, a config folder kept in git holds no live token. On macOS the file stays in
+`~/Library/Application Support/winter/fleet/`. Only a macOS user who set `XDG_CONFIG_HOME` sees the file move there from
+under that folder.
+
+Nothing needs doing: while the new file does not exist, the clients read the first that exists of
+`<config home>/winter/fleet/sessions.json` and `<config home>/blizzard/sessions.json`, and never write either. The next
+sign-in, or sign-out of a saved session, carries every saved session into the new file. After that, the old files can be
+deleted.
+
+**Going back to an older release.** An older release reads only the config folder, so it does not see a sign-in made
+after the upgrade, and may need a new sign-in.
+
 ## Upgrading to 0.7.0
 
 ### The package and its command are named `winter-fleet`
@@ -131,7 +147,8 @@ mv /var/lib/blizzard/hub/blizzard-hub.toml /var/lib/blizzard/hub/winter-hub.toml
 ```
 
 The clients read `blizzard/sessions.json` while `winter/fleet/sessions.json` does not exist and never write it, so a
-saved sign-in carries over on its own. The first sign-in or sign-out writes the new file. A host's `.env` keeps the
+saved sign-in carries over on its own. The first sign-in or sign-out writes the new file. The next release moves it to
+the state folder ([Sign-ins move to the state folder](#sign-ins-move-to-the-state-folder)). A host's `.env` keeps the
 token name it holds; `init` writes `WR_HOST_TOKEN` into a new one.
 
 For Compose, rename the four `BLIZZARD_*` variables in `.env` and, from the deployment directory, run `./preflight.sh`

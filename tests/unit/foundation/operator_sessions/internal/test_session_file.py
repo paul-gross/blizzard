@@ -2,16 +2,19 @@
 session-token file (unit tier).
 
 Pins the two acceptance-criteria facts directly: the file (and its parent directory)
-are created owner-only, and ``logout`` removes the entry. The real machine's config
-dir is never touched — ``conftest``'s suite-wide fixture redirects it already."""
+are created owner-only, and ``logout`` removes the entry. The real machine's state and
+config dirs are never touched — ``conftest``'s suite-wide fixture redirects them already."""
 
 from __future__ import annotations
 
 import json
 import stat
+import sys
+from pathlib import Path
 
 import pytest
 
+from winter_fleet.foundation.operator_sessions.internal import session_file
 from winter_fleet.foundation.operator_sessions.internal.session_file import SessionFile
 
 
@@ -86,32 +89,110 @@ def test_an_entry_written_with_a_trailing_slash_still_resolves() -> None:
     assert SessionFile.of().load("http://127.0.0.1:8421") == "the-token"
 
 
-def _write_legacy(sessions: dict[str, str]) -> SessionFile:
+def _write_legacy(sessions: dict[str, str], which: int = -1) -> SessionFile:
     store = SessionFile.of()
-    assert store.legacy is not None
-    store.legacy.parent.mkdir(parents=True, exist_ok=True)
-    store.legacy.write_text(json.dumps(sessions))
+    old = store.legacy[which]
+    old.parent.mkdir(parents=True, exist_ok=True)
+    old.write_text(json.dumps(sessions))
     return store
 
 
-def test_the_legacy_file_is_read_while_the_winter_one_is_absent_and_never_written() -> None:
-    store = _write_legacy({"http://127.0.0.1:8421": "old-token"})
+linux_only = pytest.mark.skipif(sys.platform in ("darwin", "win32"), reason="XDG state home is Linux behavior")
+
+
+@linux_only
+def test_the_file_lives_under_the_state_home_and_nothing_is_created_under_the_config_home(tmp_path: Path) -> None:
+    store = SessionFile.of()
+    store.save("http://127.0.0.1:8421", "the-token")
+
+    assert store.path == tmp_path / "state" / "winter" / "fleet" / "sessions.json"
+    assert store.legacy == (
+        tmp_path / "config" / "blizzard" / "winter" / "fleet" / "sessions.json",
+        tmp_path / "config" / "blizzard" / "blizzard" / "sessions.json",
+    )
+    assert not (tmp_path / "config").exists()
+
+
+@linux_only
+@pytest.mark.parametrize("value", [None, "", "relative/state"])
+def test_an_unset_or_relative_state_home_falls_back(
+    value: str | None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    if value is None:
+        monkeypatch.delenv("XDG_STATE_HOME")
+    else:
+        monkeypatch.setenv("XDG_STATE_HOME", value)
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+
+    assert SessionFile.of().path == tmp_path / "home" / ".local" / "state" / "winter" / "fleet" / "sessions.json"
+
+
+@pytest.mark.parametrize("state", [None, "/elsewhere/state", "relative/state"])
+@pytest.mark.parametrize("config", [None, "xdg-config"])
+def test_on_macos_the_file_stays_in_application_support_whatever_xdg_says(
+    state: str | None, config: str | None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from platformdirs.macos import MacOS
+
+    monkeypatch.setattr(session_file.sys, "platform", "darwin")
+    monkeypatch.setattr(session_file.platformdirs, "user_config_dir", lambda: MacOS().user_config_dir)
+    for name, value in (("XDG_STATE_HOME", state), ("XDG_CONFIG_HOME", config and str(tmp_path / config))):
+        if value is None:
+            monkeypatch.delenv(name, raising=False)
+        else:
+            monkeypatch.setenv(name, value)
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    support = tmp_path / "home" / "Library" / "Application Support"
+
+    store = SessionFile.of()
+
+    assert store.path == support / "winter" / "fleet" / "sessions.json"
+    old_home = support if config is None else tmp_path / config
+    expected = (old_home / "winter" / "fleet" / "sessions.json", old_home / "blizzard" / "sessions.json")
+    assert store.legacy == tuple(old for old in expected if old != store.path)
+
+
+@pytest.mark.parametrize("which", [0, 1])
+def test_an_old_file_is_read_while_the_state_one_is_absent_and_never_written(which: int) -> None:
+    store = _write_legacy({"http://127.0.0.1:8421": "old-token"}, which)
 
     assert store.load("http://127.0.0.1:8421") == "old-token"
     assert not store.path.exists()
 
 
-def test_logging_out_of_a_legacy_only_session_writes_the_winter_file() -> None:
-    store = _write_legacy({"http://127.0.0.1:8421": "old-token"})
+def test_the_newer_old_file_wins_over_the_blizzard_one() -> None:
+    _write_legacy({"http://127.0.0.1:8421": "blizzard"}, 1)
+    store = _write_legacy({"http://127.0.0.1:8421": "config"}, 0)
+
+    assert store.load("http://127.0.0.1:8421") == "config"
+
+
+@pytest.mark.parametrize("which", [0, 1])
+def test_the_first_sign_in_carries_every_old_session_over(which: int) -> None:
+    old = {"http://127.0.0.1:8421": "old-a", "http://127.0.0.1:9000": "old-b"}
+    store = _write_legacy(old, which)
+
+    store.save("http://127.0.0.1:8421", "new-a")
+
+    assert json.loads(store.path.read_text()) == {"http://127.0.0.1:8421": "new-a", "http://127.0.0.1:9000": "old-b"}
+    assert json.loads(store.legacy[which].read_text()) == old
+    assert stat.S_IMODE(store.path.stat().st_mode) == stat.S_IRUSR | stat.S_IWUSR
+    assert stat.S_IMODE(store.path.parent.stat().st_mode) == stat.S_IRWXU
+
+
+@pytest.mark.parametrize("which", [0, 1])
+def test_logging_out_of_an_old_session_writes_the_state_file(which: int) -> None:
+    store = _write_legacy({"http://127.0.0.1:8421": "old-token", "http://127.0.0.1:9000": "old-b"}, which)
 
     store.delete("http://127.0.0.1:8421")
 
-    assert json.loads(store.path.read_text()) == {}
+    assert json.loads(store.path.read_text()) == {"http://127.0.0.1:9000": "old-b"}
     assert store.load("http://127.0.0.1:8421") is None
 
 
-def test_logout_after_save_does_not_resurrect_the_legacy_token() -> None:
-    store = _write_legacy({"http://127.0.0.1:8421": "old-token"})
+@pytest.mark.parametrize("which", [0, 1])
+def test_logout_after_save_does_not_resurrect_an_old_token(which: int) -> None:
+    store = _write_legacy({"http://127.0.0.1:8421": "old-token"}, which)
     store.save("http://127.0.0.1:8421", "new-token")
 
     store.delete("http://127.0.0.1:8421")

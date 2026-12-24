@@ -61,6 +61,10 @@ the gate's concurrent jobs, which can queue the full gate when runners are scarc
 whole suite runs, and a `BLIZZARD_TEST_SHARD_BY` other than `test` or `file` is a usage error; the local commands below
 run unsharded.
 
+`mise run check:build` ([`scripts/check-build.sh`](../scripts/check-build.sh)) runs the gate's quick static checks in
+about a minute and prints the command that fixes each failure. Run it after committing and before verifying a change. It
+leaves out pyright, the tests, the drift checks and the sweep over the sibling repositories.
+
 `mise run gate` ([`scripts/ci-gate.sh`](../scripts/ci-gate.sh)) reproduces the whole merge gate in one command before
 pushing. Its restatement sweep reads the sibling `../blizzard-context` and `../blizzard-mock` checkouts, so both must be
 present, as a feature env supplies them. The gate's exact individual commands:
@@ -89,6 +93,15 @@ uv run winter-fleet-flag-lifecycle pr
 cd web && npm ci && npm run lint && npm run test && npm run structural-gate && npm run bundle-check && npm run story-render && npm run generate:client && cd .. && git diff --exit-code -- web/
 ```
 
+These commands call the tools directly and always run in full. The Mise tasks `typecheck`, `web-lint` and `web-test`
+skip when they last passed and none of their `sources` has changed since: the files the check reads, including the
+`contracts/` documents the web specs import, its lockfile, its settings and `mise.toml`. Each run removes its pass stamp
+under `.task-passes/` and writes it only on success, so a failed check runs again even after a source is deleted.
+`mise run --force <task>` runs one anyway. `web-build` depends on `web-generate-client`, which depends on
+`export-openapi`; all three declare no `sources` and run every time, so both apps build from the API the code serves.
+When the API has changed, `web-build` rewrites the committed documents under `openapi/` and the generated clients under
+`web/`; commit them with the change. `tests/guards/test_mise_task_sources.py` holds the chain and the source sets.
+
 `blizzard:compat` (`src/winter_fleet/tools/compat/`) holds `HEAD`'s committed surface documents to the supported
 releases `docs/versioning.md` defines — `bzh:released-surface-additive` owns what counts as breaking. The `gate.yml` job
 runs on every trigger but a tag, with full history, over the event's own range: a pull request's base and head, a push's
@@ -97,6 +110,10 @@ reported as inherited and does not fail; a new one fails unless a `!`-marked com
 release's baseline marked it deprecated or, with `opening` set in the window, an added breaking change note declares it,
 or unless an entry in `contracts/compat/allowances.toml` admits it — that file's README owns when one does.
 `mise run compat` reproduces it locally against `origin/master`; `--json` prints every finding with its verdict.
+
+`--tag X.Y.P` judges `HEAD` as that release. A patch, its candidates included, inherits each finding `vX.Y.0` already
+carries against a release of an earlier line, matched on surface, `where` and reason. It is printed as `[inherited]` and
+stays in `compat-breaks.json`; any other break fails the patch unless an allowance admits it.
 
 `winter-fleet-change-notes check` (`src/winter_fleet/tools/change_notes/`) fails on a file under `changes/` that breaks
 the format [`changes/README.md`](../changes/README.md) documents, naming the file and the rule for every failure. The

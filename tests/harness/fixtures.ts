@@ -185,7 +185,7 @@ export const test = mergeTests(tenancy, runnerWorld, uiWorld).extend<Fixtures>({
       disposePeople = made.disposeAll;
       const person = await made.people.create({ role: 'admin' });
       const home = testInfo.outputPath('operator-config-home');
-      const env = daemonEnv({ WH_URL: hub.url, WH_TENANT: tenant.id, PYTHONUNBUFFERED: '1' }, home);
+      const env = daemonEnv({ WH_URL: hub.url, WH_TENANT: tenant.id, PYTHONUNBUFFERED: '1', XDG_STATE_HOME: home }, home);
       const run = (args: string[], runEnv: NodeJS.ProcessEnv, prompt?: Prompt): Promise<CliResult> =>
         runCommand(requireBinary(binDir(), 'blizzard'), args, { env: runEnv, prompt });
       const holder: SessionHolder = {
@@ -347,7 +347,8 @@ export const test = mergeTests(tenancy, runnerWorld, uiWorld).extend<Fixtures>({
     const envFor = (home: string): NodeJS.ProcessEnv => {
       fs.mkdirSync(home, { recursive: true });
       // Unbuffered, so the login URL reaches the harness before the command waits on the code.
-      return daemonEnv({ WH_URL: testHub.coordinates.url, WH_TENANT: tenant.id, PYTHONUNBUFFERED: '1' }, home);
+      // Sign-ins live under the state home: it is the person's config home too, so nothing reaches the real one.
+      return daemonEnv({ WH_URL: testHub.coordinates.url, WH_TENANT: tenant.id, PYTHONUNBUFFERED: '1', XDG_STATE_HOME: home }, home);
     };
     // One login per person per test, in the config home that person's later commands read.
     const logins = new Map<string, { done: Promise<void>; refresh: () => Promise<void> }>();
