@@ -4,34 +4,264 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::env;
 use std::ffi::{OsStr, OsString};
 use std::io::{self, Write};
+use std::ops::Deref;
 use std::os::unix::ffi::OsStrExt;
 use std::process::ExitCode;
 
-pub(crate) type Catalog = BTreeMap<String, Command>;
+/// The commands a role registers, by path, and the groups that list them.
+pub(crate) struct Catalog {
+    commands: BTreeMap<String, Command>,
+    groups: BTreeMap<String, Group>,
+}
 
-/// The one client-local command both roles register; it never reaches a role handler.
+impl Deref for Catalog {
+    type Target = BTreeMap<String, Command>;
+    fn deref(&self) -> &Self::Target {
+        &self.commands
+    }
+}
+
+/// A root or group: the line that describes it and how its listing places each command.
+#[derive(Deserialize, Default)]
+#[serde(default, deny_unknown_fields)]
+pub(crate) struct Group {
+    summary: String,
+    headings: Vec<Heading>,
+    commands: Vec<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Heading {
+    name: String,
+    commands: Vec<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CatalogFile {
+    groups: BTreeMap<String, Group>,
+    commands: BTreeMap<String, Command>,
+}
+
+/// The client-local commands both roles register; they never reach a role handler.
 pub(crate) const CONTEXT: &str = "context";
+const HELP: &str = "help";
 const CONTEXT_GRAMMAR: &str = r#"{
+  "summary": "Read built-in guides by topic",
   "area": "context",
   "help": "Print a topic of this client's offline usage guide as Markdown; without TOPIC, the guide's index of topics.",
   "params": [{"key": "topic", "meta": "TOPIC", "argument": true}]
 }"#;
+const HELP_GRAMMAR: &str = r#"{
+  "summary": "Show the help of a command",
+  "area": "help",
+  "help": "Print the help of COMMAND; without COMMAND, this client's help.",
+  "params": [{"key": "command", "meta": "COMMAND", "argument": true, "nargs": -1}]
+}"#;
+/// The widest a line of a group's listing may be.
+const LISTING_COLUMNS: usize = 80;
 
 /// A role's exported command metadata plus the shared local commands.
 pub(crate) fn load(grammar: &str) -> Catalog {
-    let mut catalog: Catalog =
-        serde_json::from_str(grammar).expect("invalid embedded command catalog");
-    let local = serde_json::from_str(CONTEXT_GRAMMAR).expect("context grammar");
-    assert!(
-        catalog.insert(CONTEXT.into(), local).is_none(),
-        "a role command shadows the local context command"
-    );
-    catalog
+    try_load(grammar).unwrap_or_else(|why| panic!("invalid embedded command catalog: {why}"))
+}
+
+pub(crate) fn try_load(grammar: &str) -> Result<Catalog, String> {
+    let file: CatalogFile = serde_json::from_str(grammar).map_err(|e| e.to_string())?;
+    let mut catalog = Catalog {
+        commands: file.commands,
+        groups: file.groups,
+    };
+    for (name, local) in [(HELP, HELP_GRAMMAR), (CONTEXT, CONTEXT_GRAMMAR)] {
+        let local = serde_json::from_str(local).expect("local command grammar");
+        if catalog.commands.insert(name.into(), local).is_some() {
+            return Err(format!("a role command shadows the local {name} command"));
+        }
+    }
+    let root = catalog
+        .groups
+        .get_mut("")
+        .ok_or("the root has no group entry")?;
+    if root.headings.is_empty() {
+        return Err("the root lists its commands under no heading".into());
+    }
+    root.headings.push(Heading {
+        name: "Help".into(),
+        commands: vec![HELP.into(), CONTEXT.into()],
+    });
+    catalog.validate()?;
+    Ok(catalog)
+}
+
+impl Catalog {
+    /// The visible commands and groups directly under `group`, `""` being the root.
+    fn children(&self, group: &str) -> BTreeSet<&str> {
+        let prefix = if group.is_empty() {
+            String::new()
+        } else {
+            format!("{group} ")
+        };
+        self.commands
+            .iter()
+            .filter(|(_, c)| !c.hidden)
+            .filter_map(|(k, _)| k.strip_prefix(&prefix)?.split_whitespace().next())
+            .collect()
+    }
+
+    fn path(group: &str, name: &str) -> String {
+        if group.is_empty() {
+            name.into()
+        } else {
+            format!("{group} {name}")
+        }
+    }
+
+    /// The line a listing shows for `path`: a command's summary, else its group's.
+    fn summary(&self, path: &str) -> &str {
+        match self.commands.get(path) {
+            Some(c) => &c.summary,
+            None => self.groups.get(path).map_or("", |g| &g.summary),
+        }
+    }
+
+    fn validate(&self) -> Result<(), String> {
+        for (path, command) in &self.commands {
+            if !command.hidden {
+                check_summary(&format!("command '{path}'"), &command.summary)?;
+            }
+        }
+        let mut groups = BTreeSet::from([String::new()]);
+        for path in self
+            .commands
+            .iter()
+            .filter(|(_, c)| !c.hidden)
+            .map(|(k, _)| k)
+        {
+            let words: Vec<_> = path.split(' ').collect();
+            for end in 1..words.len() {
+                groups.insert(words[..end].join(" "));
+            }
+        }
+        for path in self.groups.keys() {
+            if !groups.contains(path) {
+                return Err(format!("group '{path}' has no visible command"));
+            }
+        }
+        for group in &groups {
+            let label = if group.is_empty() {
+                "the root".to_owned()
+            } else {
+                format!("group '{group}'")
+            };
+            let entry = self
+                .groups
+                .get(group)
+                .ok_or_else(|| format!("{label} has no group entry"))?;
+            check_summary(&label, &entry.summary)?;
+            if entry.headings.is_empty() == entry.commands.is_empty() {
+                return Err(format!("{label} needs either headings or commands"));
+            }
+            let mut placed = BTreeSet::new();
+            for heading in &entry.headings {
+                if heading.name.is_empty() || heading.commands.is_empty() {
+                    return Err(format!("{label} has an unnamed or empty heading"));
+                }
+            }
+            let names = entry
+                .headings
+                .iter()
+                .flat_map(|h| &h.commands)
+                .chain(&entry.commands);
+            let children = self.children(group);
+            for name in names {
+                if !children.contains(name.as_str()) {
+                    return Err(format!(
+                        "{label} lists '{name}', which names no visible command"
+                    ));
+                }
+                if !placed.insert(name.as_str()) {
+                    return Err(format!("{label} lists '{name}' twice"));
+                }
+            }
+            if let Some(name) = children.difference(&placed).next() {
+                return Err(format!("{label} does not place its command '{name}'"));
+            }
+            let width = placed.iter().map(|n| n.chars().count()).max().unwrap_or(0);
+            for name in placed {
+                let path = Self::path(group, name);
+                let columns = 2 + width + 2 + self.summary(&path).chars().count();
+                if columns > LISTING_COLUMNS {
+                    return Err(format!(
+                        "the listing line of '{path}' is {columns} columns, over {LISTING_COLUMNS}"
+                    ));
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// The help of a root or group: its summary, usage, listing and options.
+    fn group_help(&self, group: &str, prefix: &str) -> String {
+        let entry = &self.groups[group];
+        let mut sections = Vec::new();
+        if entry.headings.is_empty() {
+            sections.push(("Commands", &entry.commands));
+        }
+        sections.extend(
+            entry
+                .headings
+                .iter()
+                .map(|h| (h.name.as_str(), &h.commands)),
+        );
+        let width = sections
+            .iter()
+            .flat_map(|(_, names)| names.iter())
+            .map(|n| n.chars().count())
+            .max()
+            .unwrap_or(0);
+        let mut text = format!("{}\n\nUsage: {prefix} [OPTIONS] <COMMAND>\n", entry.summary);
+        for (heading, names) in sections {
+            text.push_str(&format!("\n{heading}:\n"));
+            for name in names {
+                let summary = self.summary(&Self::path(group, name));
+                text.push_str(&format!("  {name:<width$}  {summary}\n"));
+            }
+        }
+        if group.is_empty() {
+            text.push_str(
+                "\nOptions:\n  -h, --help     Print help\n  -V, --version  Print version\n",
+            );
+            text.push_str(&format!(
+                "\nRun '{prefix} <COMMAND> --help' for a command's details."
+            ));
+        } else {
+            text.push_str("\nOptions:\n  -h, --help  Print help");
+        }
+        text
+    }
+}
+
+/// A summary is one capitalized line with no final period.
+fn check_summary(label: &str, summary: &str) -> Result<(), String> {
+    if summary.is_empty() {
+        return Err(format!("{label} has no summary"));
+    }
+    if !summary.starts_with(|c: char| c.is_uppercase())
+        || summary.ends_with('.')
+        || summary.contains(['\n', '`', '*'])
+    {
+        return Err(format!(
+            "{label}'s summary must be one capitalized line with no final period or markup"
+        ));
+    }
+    Ok(())
 }
 
 #[derive(Deserialize, Default)]
 #[serde(default)]
 pub(crate) struct Command {
+    summary: String,
     area: String,
     help: String,
     pub(crate) hidden: bool,
@@ -229,7 +459,7 @@ pub(crate) fn parse(
             positional.extend(args);
             break;
         }
-        if raw == "--help" {
+        if raw == "--help" || raw == "-h" {
             show_help = true;
             continue;
         }
@@ -379,7 +609,7 @@ fn dispatch(
     i: &mut Input,
     run: fn(&Input) -> Result<String, Failure>,
 ) -> Result<(), Failure> {
-    let mut args = env::args_os().skip(1);
+    let mut args = env::args_os().skip(1).collect::<Vec<_>>().into_iter();
     let cmd = loop {
         let root = if i.command.is_empty() {
             String::new()
@@ -387,27 +617,27 @@ fn dispatch(
             format!("{} ", i.command)
         };
         let raw = args.next().unwrap_or_else(|| "--help".into());
-        if raw == "--version" && root.is_empty() {
+        if (raw == "--version" || raw == "-V") && root.is_empty() {
             return emit(io::stdout().lock(), &format!("winter-{role} {version}"));
         }
-        if raw == "--help" {
-            let mut text = format!(
-                "Usage: {} [OPTIONS] COMMAND [ARGS]...\n\nOptions:\n  --help",
-                i.prefix
+        if raw == "--help" || raw == "-h" {
+            return emit(
+                io::stdout().lock(),
+                &catalog.group_help(root.trim_end(), &i.prefix),
             );
-            if root.is_empty() {
-                text.push_str("\n  --version")
+        }
+        // `help COMMAND...` is `COMMAND... --help`; `help --help` is the help of `help` itself.
+        if raw == HELP && root.is_empty() {
+            let rest: Vec<OsString> = args.collect();
+            if !matches!(rest.as_slice(), [only] if only == "--help" || only == "-h") {
+                args = rest
+                    .into_iter()
+                    .chain([OsString::from("--help")])
+                    .collect::<Vec<_>>()
+                    .into_iter();
+                continue;
             }
-            text.push_str("\n\nCommands:");
-            let names: BTreeSet<_> = catalog
-                .iter()
-                .filter(|(_, v)| !v.hidden)
-                .filter_map(|(k, _)| k.strip_prefix(&root)?.split_whitespace().next())
-                .collect();
-            for name in names {
-                text.push_str(&format!("\n  {name}"))
-            }
-            return emit(io::stdout().lock(), &text);
+            args = rest.into_iter();
         }
         let name = raw.to_string_lossy();
         if name.contains(' ') {
@@ -576,5 +806,118 @@ mod tests {
             emit(&mut short[..], "help"),
             Err(Failure::Exit(1))
         ));
+    }
+
+    const HUB: &str = include_str!("../../hub-cli/commands.json");
+    const RUNNER: &str = include_str!("../../runner-cli/commands.json");
+
+    #[test]
+    fn roots_and_chunk_print_their_screens() {
+        for (grammar, group, prefix, screen) in [
+            (
+                HUB,
+                "",
+                "winter hub",
+                include_str!("../help-screens/hub.txt"),
+            ),
+            (
+                RUNNER,
+                "",
+                "winter runner",
+                include_str!("../help-screens/runner.txt"),
+            ),
+            (
+                HUB,
+                "chunk",
+                "winter hub chunk",
+                include_str!("../help-screens/hub-chunk.txt"),
+            ),
+        ] {
+            assert_eq!(
+                format!("{}\n", load(grammar).group_help(group, prefix)),
+                screen
+            );
+        }
+    }
+
+    #[test]
+    fn every_group_lists_lines_within_the_width() {
+        for grammar in [HUB, RUNNER] {
+            let catalog = load(grammar);
+            for group in catalog.groups.keys() {
+                let text = catalog.group_help(group, "winter role");
+                assert!(
+                    text.lines().all(|l| l.chars().count() <= LISTING_COLUMNS),
+                    "{text}"
+                );
+            }
+        }
+    }
+
+    /// A one-group catalog: `chunk` lists `list` and `get` and holds the hidden `pm`.
+    fn catalog(edit: impl FnOnce(&mut serde_json::Value)) -> Result<Catalog, String> {
+        let mut file = serde_json::json!({
+            "groups": {
+                "": {"summary": "Steer it", "headings": [{"name": "Work", "commands": ["chunk"]}]},
+                "chunk": {"summary": "Steer chunks", "commands": ["list", "get"]}
+            },
+            "commands": {
+                "chunk list": {"summary": "List chunks"},
+                "chunk get": {"summary": "Show a chunk"},
+                "chunk pm": {"hidden": true}
+            }
+        });
+        edit(&mut file);
+        try_load(&file.to_string())
+    }
+
+    #[test]
+    fn loading_refuses_an_unplaced_or_undescribed_command() {
+        assert!(catalog(|_| ()).is_ok());
+        type Edit = fn(&mut serde_json::Value);
+        let refused: [(Edit, &str); 9] = [
+            (
+                |f| f["groups"]["chunk"]["commands"] = serde_json::json!(["list"]),
+                "does not place its command 'get'",
+            ),
+            (
+                |f| f["groups"]["chunk"]["commands"] = serde_json::json!(["list", "get", "pm"]),
+                "lists 'pm', which names no visible command",
+            ),
+            (
+                |f| f["groups"]["chunk"]["commands"] = serde_json::json!(["list", "get", "get"]),
+                "lists 'get' twice",
+            ),
+            (
+                |f| f["groups"]["stray"] = serde_json::json!({"summary": "S", "commands": ["x"]}),
+                "group 'stray' has no visible command",
+            ),
+            (
+                |f| f["commands"]["chunk get"]["summary"] = "".into(),
+                "command 'chunk get' has no summary",
+            ),
+            (
+                |f| f["commands"]["chunk get"]["summary"] = "Show a chunk.".into(),
+                "no final period",
+            ),
+            (
+                |f| {
+                    f["groups"].as_object_mut().unwrap().remove("chunk");
+                },
+                "group 'chunk' has no group entry",
+            ),
+            (
+                |f| f["groups"]["chunk"]["summary"] = "".into(),
+                "group 'chunk' has no summary",
+            ),
+            (
+                |f| f["commands"]["chunk get"]["summary"] = format!("S{}", "x".repeat(72)).into(),
+                "the listing line of 'chunk get' is 81 columns, over 80",
+            ),
+        ];
+        for (edit, why) in refused {
+            let error = catalog(edit).err().expect(why);
+            assert!(error.contains(why), "{error}");
+        }
     }
 }

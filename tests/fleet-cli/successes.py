@@ -216,7 +216,7 @@ def in_sole_project(calls: list[Event], replies: dict[str, Reply]) -> tuple[list
 
 def compare(role: str, runner: CliRunner, env: dict[str, str]) -> list[str]:
     problems: list[str] = []
-    catalog = json.loads((ROOT / f"projects/{role}-cli/commands.json").read_text())
+    catalog = json.loads((ROOT / f"projects/{role}-cli/commands.json").read_text())["commands"]
     cases = {k: v for k, v in SCRIPTS.items() if k.startswith(role + " ")}
     # Browser sessions and interactive takeover have their own effect-aware
     # suites. Hub settings unset currently only has a local refusal branch.

@@ -111,7 +111,7 @@ pub fn generate(role: &str) {
     let bindings = &manifest["adapters"];
     let pinned = manifest["operations"].as_object().unwrap();
     let commands = manifest["commands"].as_object().unwrap();
-    let catalog = read("commands.json");
+    let catalog = read("commands.json")["commands"].take();
     assert_eq!(catalog.as_object().unwrap().len(), commands.len());
     let mut consumers: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
     for (command, routes) in commands {

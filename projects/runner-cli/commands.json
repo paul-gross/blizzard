@@ -1,1306 +1,1551 @@
 {
-  "add": {
-    "area": "membership",
-    "help": "Register NAME through the running host and bind projects and workspaces. Neither the host configuration file nor .env is modified.",
-    "params": [
-      {
-        "key": "name",
-        "required": true,
-        "argument": true
-      },
-      {
-        "key": "dir",
-        "help": "Host directory (overrides $WR_DIR).",
-        "env": "WR_DIR",
-        "default": "."
-      },
-      {
-        "key": "project",
-        "required": true,
-        "multiple": true,
-        "help": "A project the runner serves, by id or slug; repeat for several.",
-        "meta": "PROJECT"
-      },
-      {
-        "key": "workspace",
-        "multiple": true,
-        "help": "The host's workspace each --project runs in: once for all of them, or once per --project in order. Default: the host's only workspace.",
-        "meta": "WORKSPACE"
-      },
-      {
-        "key": "agents",
-        "multiple": true,
-        "help": "How many agents the runner runs at once, shared by every --project: once for the count, or once per --project to sum them into it. Default: 1.",
-        "meta": "N",
-        "kind": "integer range",
-        "min": 1
-      }
-    ]
+  "groups": {
+    "": {
+      "summary": "Operate the machine that runs a fleet's agents",
+      "headings": [
+        {
+          "name": "Getting started",
+          "commands": [
+            "status"
+          ]
+        },
+        {
+          "name": "Running and pausing",
+          "commands": [
+            "pause",
+            "start",
+            "tick",
+            "clear-floor"
+          ]
+        },
+        {
+          "name": "Work held here",
+          "commands": [
+            "takeover",
+            "requeue",
+            "transcript"
+          ]
+        },
+        {
+          "name": "Setting up a host",
+          "commands": [
+            "add",
+            "retire",
+            "token",
+            "workspace",
+            "subscription",
+            "prompt",
+            "settings"
+          ]
+        },
+        {
+          "name": "Checks and exports",
+          "commands": [
+            "selftest",
+            "traces"
+          ]
+        },
+        {
+          "name": "Inside an agent's session",
+          "commands": [
+            "work-items",
+            "chunk",
+            "artifact",
+            "ask",
+            "finding",
+            "garden",
+            "scope",
+            "analytics",
+            "heartbeat",
+            "session-end"
+          ]
+        }
+      ]
+    },
+    "analytics": {
+      "summary": "Read counts and costs over a window",
+      "commands": [
+        "counts",
+        "spend"
+      ]
+    },
+    "analytics counts": {
+      "summary": "Count what agents did over a window",
+      "commands": [
+        "nodes",
+        "agent-types",
+        "skills",
+        "files"
+      ]
+    },
+    "analytics spend": {
+      "summary": "Add up what agents cost over a window",
+      "commands": [
+        "graphs",
+        "nodes"
+      ]
+    },
+    "artifact": {
+      "summary": "Submit and read the results of a step",
+      "commands": [
+        "list",
+        "get",
+        "staged",
+        "create",
+        "commit"
+      ]
+    },
+    "chunk": {
+      "summary": "Read the notes, answers and history of this chunk",
+      "commands": [
+        "notes",
+        "asks",
+        "history"
+      ]
+    },
+    "finding": {
+      "summary": "Read the findings this chunk answers",
+      "commands": [
+        "list",
+        "get"
+      ]
+    },
+    "garden": {
+      "summary": "Read this run's findings and earlier proposals",
+      "commands": [
+        "findings",
+        "proposals"
+      ]
+    },
+    "prompt": {
+      "summary": "Install or clear the prompt agents get for a workspace",
+      "commands": [
+        "install",
+        "clear"
+      ]
+    },
+    "scope": {
+      "summary": "List the scopes of the project",
+      "commands": [
+        "list"
+      ]
+    },
+    "settings": {
+      "summary": "Read and change the host's settings",
+      "commands": [
+        "get",
+        "changes",
+        "export",
+        "apply",
+        "set",
+        "unset"
+      ]
+    },
+    "subscription": {
+      "summary": "Manage the model subscriptions agents spend",
+      "commands": [
+        "list",
+        "get",
+        "create",
+        "edit",
+        "enable",
+        "retire"
+      ]
+    },
+    "token": {
+      "summary": "Replace a runner's token",
+      "commands": [
+        "set"
+      ]
+    },
+    "traces": {
+      "summary": "Check and repeat the export of traces",
+      "commands": [
+        "status",
+        "replay"
+      ]
+    },
+    "transcript": {
+      "summary": "Read the transcripts of sessions run here",
+      "commands": [
+        "list",
+        "get"
+      ]
+    },
+    "workspace": {
+      "summary": "Manage the workspaces agents work in",
+      "commands": [
+        "list",
+        "get",
+        "create",
+        "edit",
+        "enable",
+        "retire"
+      ]
+    }
   },
-  "analytics counts agent-types": {
-    "area": "worker_evidence",
-    "help": "Worker: occurrence counts by agent type over the window, as JSON.",
-    "params": [
-      {
-        "key": "since",
-        "required": true,
-        "help": "Only records at/after this instant: a bare time is read in the caller's own local time, one ending Z or +hh:mm is that instant.",
-        "kind": "datetime"
-      },
-      {
-        "key": "until",
-        "help": "Only records before this instant: a bare time is read in the caller's own local time, one ending Z or +hh:mm is that instant.",
-        "kind": "datetime"
-      }
-    ]
-  },
-  "analytics counts files": {
-    "area": "worker_evidence",
-    "help": "Worker: file-read occurrence counts over the window, as JSON.",
-    "params": [
-      {
-        "key": "since",
-        "required": true,
-        "help": "Only records at/after this instant: a bare time is read in the caller's own local time, one ending Z or +hh:mm is that instant.",
-        "kind": "datetime"
-      },
-      {
-        "key": "until",
-        "help": "Only records before this instant: a bare time is read in the caller's own local time, one ending Z or +hh:mm is that instant.",
-        "kind": "datetime"
-      },
-      {
-        "key": "limit",
-        "help": "Return only the N paths with the highest counts.",
-        "kind": "integer range",
-        "min": 1
-      }
-    ]
-  },
-  "analytics counts nodes": {
-    "area": "worker_evidence",
-    "help": "Worker: occurrence counts by node over the window, as JSON.",
-    "params": [
-      {
-        "key": "since",
-        "required": true,
-        "help": "Only records at/after this instant: a bare time is read in the caller's own local time, one ending Z or +hh:mm is that instant.",
-        "kind": "datetime"
-      },
-      {
-        "key": "until",
-        "help": "Only records before this instant: a bare time is read in the caller's own local time, one ending Z or +hh:mm is that instant.",
-        "kind": "datetime"
-      },
-      {
-        "key": "by-name",
-        "flag": true,
-        "help": "Fold each node's or graph's per-mint rows into one row per name; a node's key is <graph>/<node>."
-      }
-    ]
-  },
-  "analytics counts skills": {
-    "area": "worker_evidence",
-    "help": "Worker: skill-invocation occurrence counts over the window, as JSON.",
-    "params": [
-      {
-        "key": "since",
-        "required": true,
-        "help": "Only records at/after this instant: a bare time is read in the caller's own local time, one ending Z or +hh:mm is that instant.",
-        "kind": "datetime"
-      },
-      {
-        "key": "until",
-        "help": "Only records before this instant: a bare time is read in the caller's own local time, one ending Z or +hh:mm is that instant.",
-        "kind": "datetime"
-      }
-    ]
-  },
-  "analytics spend graphs": {
-    "area": "worker_evidence",
-    "help": "Worker: usage/cost rollups by graph over the window, as JSON.",
-    "params": [
-      {
-        "key": "since",
-        "required": true,
-        "help": "Only records at/after this instant: a bare time is read in the caller's own local time, one ending Z or +hh:mm is that instant.",
-        "kind": "datetime"
-      },
-      {
-        "key": "until",
-        "help": "Only records before this instant: a bare time is read in the caller's own local time, one ending Z or +hh:mm is that instant.",
-        "kind": "datetime"
-      },
-      {
-        "key": "by-name",
-        "flag": true,
-        "help": "Fold each node's or graph's per-mint rows into one row per name; a node's key is <graph>/<node>."
-      }
-    ]
-  },
-  "analytics spend nodes": {
-    "area": "worker_evidence",
-    "help": "Worker: usage/cost rollups by node over the window, as JSON.",
-    "params": [
-      {
-        "key": "since",
-        "required": true,
-        "help": "Only records at/after this instant: a bare time is read in the caller's own local time, one ending Z or +hh:mm is that instant.",
-        "kind": "datetime"
-      },
-      {
-        "key": "until",
-        "help": "Only records before this instant: a bare time is read in the caller's own local time, one ending Z or +hh:mm is that instant.",
-        "kind": "datetime"
-      },
-      {
-        "key": "by-name",
-        "flag": true,
-        "help": "Fold each node's or graph's per-mint rows into one row per name; a node's key is <graph>/<node>."
-      }
-    ]
-  },
-  "artifact commit": {
-    "area": "artifacts",
-    "help": "Worker: durably declare a git-commit artifact for REPO. Carries the ``git_commit``\nkind only — an asset is declared through ``artifact create``. Node scope only. Echoes a\nconfirmation naming REPO, BRANCH, and the sha on success.",
-    "params": [
-      {
-        "key": "env",
-        "help": "The leased environment the repo worktree lives in. Inferred while a chunk holds exactly one environment; required once it holds several."
-      },
-      {
-        "key": "repo",
-        "required": true,
-        "help": "The repo's name in the environment's repo manifest (not an `owner/name` slug or URL). A name the manifest does not list is refused, naming the repos that are."
-      },
-      {
-        "key": "branch",
-        "required": true,
-        "help": "The branch the commit was pushed to."
-      },
-      {
-        "key": "commit",
-        "required": true,
-        "help": "The FULL commit sha (`git rev-parse HEAD`); an abbreviated sha fails verification against the pushed commit."
-      },
-      {
-        "key": "scope",
-        "choices": [
-          "node",
-          "graph",
-          "system"
-        ],
-        "help": "Always `node` — `graph` and `system` are read-only and refused."
-      }
-    ]
-  },
-  "artifact create": {
-    "area": "artifacts",
-    "help": "Worker: durably submit an asset artifact for a ``produces:`` NAME (content on stdin), node\nscope only. A submission *stages* the content, published into the envelope only on completion\n— read it back with ``artifact staged``. Empty stdin is refused locally. Content the hub's\ncheck refuses — it fails the format the chunk's graph's delivery applies to NAME — is refused\nwith the delivery-time message and nothing stored. When the hub gives no usable verdict the\ncontent is stored unchecked. A recorded submission is a durable local save, never acceptance:\ndelivery still judges it. Any refusal exits non-zero rather than silently losing the\nsubmission.",
-    "params": [
-      {
-        "key": "name",
-        "required": true,
-        "help": "The `produces:` name this content is submitted for."
-      },
-      {
-        "key": "scope",
-        "choices": [
-          "node",
-          "graph",
-          "system"
-        ],
-        "help": "Always `node` — `graph` and `system` are read-only and refused."
-      }
-    ]
-  },
-  "artifact get": {
-    "area": "artifacts",
-    "help": "Worker: read one published artifact by NAME, passed literally, slashes included, from node,\ngraph, or system scope. Refused when NAME is unknown or resolves in more than one scope (naming\nthem), or when this node-step has only staged it (pointing at ``artifact staged``).\n``--content`` prints raw asset text, refused for a git-commit artifact, which carries none.",
-    "params": [
-      {
-        "key": "name_arg",
-        "argument": true,
-        "meta": "[NAME]"
-      },
-      {
-        "key": "name",
-        "help": "The artifact's NAME, as an alternative to passing it positionally."
-      },
-      {
-        "key": "node",
-        "help": "The producing node's name, to read that one node's series of a NAME several nodes emit (a bare read returns the newest). Neither a graph declaration nor a system artifact has a producing node, so this narrows to node scope on its own — pairing it with `--scope graph`/`--scope system` is a contradiction and is refused."
-      },
-      {
-        "key": "epoch",
-        "help": "Read the entry of a node-scope series that `--all-epochs` lists under this number (a bare read returns the newest). This narrows to node scope, so pairing it with `--scope graph`/`--scope system` is refused. A number the series does not hold is refused, naming those it holds.",
-        "kind": "integer range",
-        "min": 0
-      },
-      {
-        "key": "scope",
-        "choices": [
-          "node",
-          "graph",
-          "system"
-        ],
-        "help": "Resolve NAME from one scope only — `node`, `graph`, or `system`. Omitted searches all three, and a NAME present in more than one scope is ambiguous — unless `--node` or `--epoch` narrows to node scope."
-      },
-      {
-        "key": "content",
-        "flag": true,
-        "help": "Print the raw asset text to stdout instead of JSON (errors on a git-commit artifact)."
-      }
-    ],
-    "aliases": [
-      "show",
-      "read"
-    ]
-  },
-  "artifact list": {
-    "area": "artifacts",
-    "help": "Worker: list artifacts as kind-discriminated JSON — the newest entry of each node-scope series,\nthe graph mint's declarations, and Winter Fleet's system artifacts. ``--scope`` narrows to one scope,\n``--all-epochs`` adds earlier entries, and ``--content`` includes the otherwise elided content.\nAlso includes this node-step's own staged submissions, marked ``\"staged\": true``; published\nentries carry ``\"staged\": false``.",
-    "params": [
-      {
-        "key": "content",
-        "flag": true,
-        "help": "Include each artifact's full content instead of just its byte length."
-      },
-      {
-        "key": "scope",
-        "choices": [
-          "node",
-          "graph",
-          "system"
-        ],
-        "help": "Filter to one scope — `node` (this node-step's own artifacts), `graph` (the graph mint's baked-in declarations), or `system` (Winter Fleet's own published documents). Omitted reads all three."
-      },
-      {
-        "key": "all-epochs",
-        "flag": true,
-        "help": "Include the earlier entries of each node-scope series, newest first, each naming its node and `epoch`. Graph and system scope keep no earlier entries, so pairing this with `--scope graph`/`--scope system` is refused."
-      }
-    ]
-  },
-  "artifact staged": {
-    "area": "artifacts",
-    "help": "Worker: list this node-step's own staged (not-yet-published) submissions, node scope only.\nA fresh ``artifact create`` shows up here immediately; ``--content`` gives the full text.",
-    "params": [
-      {
-        "key": "content",
-        "flag": true,
-        "help": "Include each staged submission's full content instead of just its byte length."
-      },
-      {
-        "key": "scope",
-        "choices": [
-          "node",
-          "graph",
-          "system"
-        ],
-        "help": "Always `node` — `graph` and `system` hold no staged submission and are refused."
-      }
-    ]
-  },
-  "ask": {
-    "area": "leases",
-    "help": "Worker: ask a question, then exit — the question is recorded before this returns, and its id printed.",
-    "params": [
-      {
-        "key": "prompt",
-        "required": true,
-        "argument": true
-      },
-      {
-        "key": "options",
-        "help": "Pipe-separated answer options."
-      }
-    ]
-  },
-  "attach": {
-    "area": "artifacts",
-    "help": "Deprecated alias for ``winter runner artifact create``.\n\nKept working, hidden from ``--help``: it warns on stderr and delegates with identical behavior.",
-    "params": [
-      {
-        "key": "name",
-        "required": true,
-        "help": "The `produces:` name this content is submitted for."
-      }
-    ],
-    "hidden": true
-  },
-  "chunk asks": {
-    "area": "leases",
-    "help": "Worker: read every question asked on this chunk, with its answer, as JSON — oldest-first,\nopen and answered alike, each row naming the asking node. A person's answer binds every later\nsession on the chunk: read this before asking again, and never contradict an answer.",
-    "params": []
-  },
-  "chunk history": {
-    "area": "leases",
-    "help": "Worker: read this chunk's own transition history as kind-discriminated JSON — the\nmerged, oldest-first timeline, one row per accepted transition, cross-graph migration, delivery\nbounce, gate resolution, hub requeue, or restart, each carrying its own ``kind``. The in-flight\nnode-step this call is part of is not there yet: a transition is recorded only once an attempt completes.",
-    "params": []
-  },
-  "chunk notes": {
-    "area": "leases",
-    "help": "Worker: read every note a person left on this chunk resolving a gate, requeueing it, or\nrestarting it, as JSON — oldest-first, each row carrying its ``kind`` and who left it. A\nperson's note binds every later session on the chunk as an answer does: never contradict one.",
-    "params": []
-  },
-  "clear-floor": {
-    "area": "pause",
-    "help": "Open a usage-limit floor now, before its reset: a subscription's with ``--subscription``, for every runner\nspending it, or with ``--runner`` the floor of a runner spending none. Exactly one of the two.\n\nA runner that spends a subscription refuses ``--runner``, naming the subscription to clear instead.",
-    "params": [
-      {
-        "key": "subscription",
-        "help": "The declared subscription whose usage-limit floor to open, for every runner spending it."
-      },
-      {
-        "key": "by",
-        "help": "Who is clearing, recorded as the actor.",
-        "default": "operator"
-      },
-      {
-        "key": "dir",
-        "help": "Runner runtime directory (overrides $WR_DIR).",
-        "env": "WR_DIR",
-        "default": "."
-      },
-      {
-        "key": "runner-url",
-        "help": "Runner local API over TCP (overrides $WR_URL).",
-        "env": "WR_URL"
-      },
-      {
-        "key": "runner",
-        "help": "The host's runner to address, by name or id; may be omitted on a host of one runner."
-      }
-    ]
-  },
-  "finding get": {
-    "area": "worker_evidence",
-    "help": "Worker: read one finding within the set this chunk's work items answer by FINDING_ID, as\nJSON — a key within the worker's own brief, the way ``artifact get NAME`` is a key\nwithin its own node-step.",
-    "params": [
-      {
-        "key": "finding_id",
-        "required": true,
-        "argument": true
-      }
-    ],
-    "aliases": [
-      "show",
-      "read"
-    ]
-  },
-  "finding list": {
-    "area": "worker_evidence",
-    "help": "Worker: list the findings the accepted, minted garden proposals behind\nthis chunk's work items answer, as JSON.",
-    "params": []
-  },
-  "garden findings": {
-    "area": "worker_evidence",
-    "help": "Worker: list this run's finding bucket as JSON — the routine's findings in every scope.",
-    "params": []
-  },
-  "garden proposals": {
-    "area": "worker_evidence",
-    "help": "Worker: list this run's own routine's garden proposals as JSON, filtered by\nSTATE — closed ones carry their closure and pass reason.",
-    "params": [
-      {
-        "key": "state",
-        "choices": [
-          "open",
-          "closed",
-          "all"
-        ],
-        "help": "Which of the routine's proposals to list.",
-        "default": "open"
-      }
-    ]
-  },
-  "heartbeat": {
-    "area": "leases",
-    "help": "Worker hook: report that this worker is still alive (identity from the environment).\n\nFails **soft**: a missing identity or an unreachable runner is reported to stderr and this still exits 0.",
-    "params": []
-  },
-  "pause": {
-    "area": "pause",
-    "help": "Pause this runner: it starts no new workers until ``winter runner start``, and works with the hub\nunreachable. Running workers are left alone — this is not a drain — but while paused a stalled worker is not\nkilled and an exhausted retry budget does not escalate. Separate from a pause set at the hub; each is cleared\nwhere it was set.",
-    "params": [
-      {
-        "key": "by",
-        "help": "Who is pausing, recorded as the actor.",
-        "default": "operator"
-      },
-      {
-        "key": "dir",
-        "help": "Runner runtime directory (overrides $WR_DIR).",
-        "env": "WR_DIR",
-        "default": "."
-      },
-      {
-        "key": "runner-url",
-        "help": "Runner local API over TCP (overrides $WR_URL).",
-        "env": "WR_URL"
-      },
-      {
-        "key": "runner",
-        "help": "The host's runner to address, by name or id; may be omitted on a host of one runner."
-      }
-    ]
-  },
-  "pm-items": {
-    "area": "leases",
-    "help": "Deprecated alias for ``winter runner work-items``.\n\nKept working, hidden from ``--help``: it warns on stderr and delegates with identical behavior.",
-    "params": [
-      {
-        "key": "chunk_id",
-        "required": true,
-        "argument": true
-      }
-    ],
-    "hidden": true
-  },
-  "prompt clear": {
-    "area": "settings",
-    "help": "Return the selected workspace prompt settings to their defaults on the running host.",
-    "params": [
-      {
-        "key": "dir",
-        "help": "Runner runtime directory (overrides $WR_DIR).",
-        "env": "WR_DIR",
-        "default": "."
-      },
-      {
-        "key": "runner-url",
-        "help": "Runner local API over TCP (overrides $WR_URL).",
-        "env": "WR_URL"
-      },
-      {
-        "key": "runner",
-        "help": "The host's runner to address, by name or id; may be omitted on a host of one runner."
-      }
-    ]
-  },
-  "prompt install": {
-    "area": "settings",
-    "help": "Copy the named packaged sample into the runtime root and update the workspace prompt through the running host.",
-    "params": [
-      {
-        "key": "name",
-        "required": true,
-        "argument": true
-      },
-      {
-        "key": "dir",
-        "help": "Runner runtime directory (overrides $WR_DIR).",
-        "env": "WR_DIR",
-        "default": "."
-      },
-      {
-        "key": "force",
-        "flag": true,
-        "help": "Overwrite an existing workspace-prompt.md in the runtime root."
-      },
-      {
-        "key": "runner",
-        "help": "The host's runner to address, by name or id; may be omitted on a host of one runner."
-      }
-    ]
-  },
-  "requeue": {
-    "area": "recovery",
-    "help": "Hand a needs_human chunk back to this runner after a human has worked it: one more try at its current\nnode, with its retry budget carried over. The runner keeps its claim, so the chunk never returns to the\nhub's queue. Refused while a takeover of the chunk is open, when the chunk is not needs_human, or when\nthis runner holds no environment for it; repeating a pending requeue changes nothing.",
-    "params": [
-      {
-        "key": "chunk_id",
-        "required": true,
-        "argument": true
-      },
-      {
-        "key": "note",
-        "help": "A note reaching every later session on the chunk, recorded under this runner."
-      },
-      {
-        "key": "dir",
-        "help": "Runner runtime directory (overrides $WR_DIR).",
-        "env": "WR_DIR",
-        "default": "."
-      },
-      {
-        "key": "runner-url",
-        "help": "Runner local API over TCP (overrides $WR_URL).",
-        "env": "WR_URL"
-      },
-      {
-        "key": "runner",
-        "help": "The host's runner to address, by name or id; may be omitted on a host of one runner."
-      }
-    ]
-  },
-  "retire": {
-    "area": "membership",
-    "help": "Retire the selected runner through its running host. This preserves history and settings. Use --force to release held chunks.",
-    "params": [
-      {
-        "key": "dir",
-        "help": "Host directory (overrides $WR_DIR).",
-        "env": "WR_DIR",
-        "default": "."
-      },
-      {
-        "key": "runner",
-        "required": true,
-        "help": "The host's runner to retire, by name or id; one the store holds retired, by id."
-      },
-      {
-        "key": "force",
-        "flag": true,
-        "help": "Retire it even while it holds chunks, releasing them."
-      }
-    ]
-  },
-  "scope list": {
-    "area": "worker_evidence",
-    "help": "Worker: list every scope (slug, description, retired) as JSON.",
-    "params": []
-  },
-  "selftest": {
-    "area": "status",
-    "help": "Check CODING_HARNESS still works before an unattended period: runs it against a throwaway scratch repo\n— a spawn, a trivial edit and commit, a verdict, an automated resume, and the resume command — touching\nno chunk, environment, or hub. Prints each check and exits non-zero when any fails; refused for an\nunknown coding harness.",
-    "params": [
-      {
-        "key": "coding_harness",
-        "required": true,
-        "argument": true
-      },
-      {
-        "key": "dir",
-        "help": "Runner runtime directory (overrides $WR_DIR).",
-        "env": "WR_DIR",
-        "default": "."
-      },
-      {
-        "key": "runner-url",
-        "help": "Runner local API over TCP (overrides $WR_URL).",
-        "env": "WR_URL"
-      },
-      {
-        "key": "runner",
-        "help": "The host's runner to address, by name or id; may be omitted on a host of one runner."
-      }
-    ]
-  },
-  "session-end": {
-    "area": "leases",
-    "help": "Worker hook: record the session's exit (identity from the environment) — the worker's\n\"declared done\" signal.\n\nFails **soft**, like the heartbeat.",
-    "params": []
-  },
-  "settings apply": {
-    "area": "settings",
-    "help": "Apply a host settings document FILE, shaped like winter-host.toml, to the host whole.",
-    "params": [
-      {
-        "key": "file",
-        "required": true,
-        "argument": true,
-        "kind": "file"
-      },
-      {
-        "key": "dry-run",
-        "flag": true,
-        "help": "Show what would change and write nothing."
-      },
-      {
-        "key": "dir",
-        "help": "Runner runtime directory (overrides $WR_DIR).",
-        "env": "WR_DIR",
-        "default": "."
-      },
-      {
-        "key": "runner-url",
-        "help": "Runner local API over TCP (overrides $WR_URL).",
-        "env": "WR_URL"
-      }
-    ]
-  },
-  "settings changes": {
-    "area": "settings",
-    "help": "Read the settings change history.",
-    "params": [
-      {
-        "key": "host",
-        "flag": true,
-        "help": "The host's own settings record, not a runner's."
-      },
-      {
-        "key": "dir",
-        "help": "Runner runtime directory (overrides $WR_DIR).",
-        "env": "WR_DIR",
-        "default": "."
-      },
-      {
-        "key": "runner-url",
-        "help": "Runner local API over TCP (overrides $WR_URL).",
-        "env": "WR_URL"
-      },
-      {
-        "key": "runner",
-        "help": "The host's runner to address, by name or id; may be omitted on a host of one runner."
-      }
-    ]
-  },
-  "settings export": {
-    "area": "settings",
-    "help": "Print the host settings document, every entry not at its default, as TOML that applies back unchanged.",
-    "params": [
-      {
-        "key": "dir",
-        "help": "Runner runtime directory (overrides $WR_DIR).",
-        "env": "WR_DIR",
-        "default": "."
-      },
-      {
-        "key": "runner-url",
-        "help": "Runner local API over TCP (overrides $WR_URL).",
-        "env": "WR_URL"
-      }
-    ]
-  },
-  "settings get": {
-    "area": "settings",
-    "help": "Read the settings view, or one KEY.",
-    "params": [
-      {
-        "key": "key",
-        "argument": true
-      },
-      {
-        "key": "host",
-        "flag": true,
-        "help": "The host's own settings record, not a runner's."
-      },
-      {
-        "key": "dir",
-        "help": "Runner runtime directory (overrides $WR_DIR).",
-        "env": "WR_DIR",
-        "default": "."
-      },
-      {
-        "key": "runner-url",
-        "help": "Runner local API over TCP (overrides $WR_URL).",
-        "env": "WR_URL"
-      },
-      {
-        "key": "runner",
-        "help": "The host's runner to address, by name or id; may be omitted on a host of one runner."
-      }
-    ],
-    "aliases": [
-      "show",
-      "read"
-    ]
-  },
-  "settings set": {
-    "area": "settings",
-    "help": "Set KEY to VALUE, a TOML literal (including inline tables and lists).",
-    "params": [
-      {
-        "key": "key",
-        "required": true,
-        "argument": true
-      },
-      {
-        "key": "value",
-        "required": true,
-        "argument": true
-      },
-      {
-        "key": "host",
-        "flag": true,
-        "help": "The host's own settings record, not a runner's."
-      },
-      {
-        "key": "dir",
-        "help": "Runner runtime directory (overrides $WR_DIR).",
-        "env": "WR_DIR",
-        "default": "."
-      },
-      {
-        "key": "runner-url",
-        "help": "Runner local API over TCP (overrides $WR_URL).",
-        "env": "WR_URL"
-      },
-      {
-        "key": "runner",
-        "help": "The host's runner to address, by name or id; may be omitted on a host of one runner."
-      }
-    ]
-  },
-  "settings unset": {
-    "area": "settings",
-    "help": "Restore KEY to its default.",
-    "params": [
-      {
-        "key": "key",
-        "required": true,
-        "argument": true
-      },
-      {
-        "key": "host",
-        "flag": true,
-        "help": "The host's own settings record, not a runner's."
-      },
-      {
-        "key": "dir",
-        "help": "Runner runtime directory (overrides $WR_DIR).",
-        "env": "WR_DIR",
-        "default": "."
-      },
-      {
-        "key": "runner-url",
-        "help": "Runner local API over TCP (overrides $WR_URL).",
-        "env": "WR_URL"
-      },
-      {
-        "key": "runner",
-        "help": "The host's runner to address, by name or id; may be omitted on a host of one runner."
-      }
-    ]
-  },
-  "start": {
-    "area": "pause",
-    "help": "Clear the local pause on a running runner. A Hub pause still prevents new work.",
-    "params": [
-      {
-        "key": "by",
-        "help": "Who is starting, recorded as the actor.",
-        "default": "operator"
-      },
-      {
-        "key": "dir",
-        "help": "Runner runtime directory (overrides $WR_DIR).",
-        "env": "WR_DIR",
-        "default": "."
-      },
-      {
-        "key": "runner-url",
-        "help": "Runner local API over TCP (overrides $WR_URL).",
-        "env": "WR_URL"
-      },
-      {
-        "key": "runner",
-        "help": "The host's runner to address, by name or id; may be omitted on a host of one runner."
-      }
-    ]
-  },
-  "status": {
-    "area": "status",
-    "help": "The machine-local view: capacities, held environments, open asks, escalations, open takeovers.\nEvery section is this runner's own local read, so the view renders fully with the\nhub unreachable; hub reachability is itself reported, not assumed.",
-    "params": [
-      {
-        "key": "json",
-        "flag": true,
-        "help": "Print the view as one JSON object, or on failure one error object, instead of text; the exit code is the same."
-      },
-      {
-        "key": "dir",
-        "help": "Runner runtime directory (overrides $WR_DIR).",
-        "env": "WR_DIR",
-        "default": "."
-      },
-      {
-        "key": "runner-url",
-        "help": "Runner local API over TCP (overrides $WR_URL).",
-        "env": "WR_URL"
-      },
-      {
-        "key": "runner",
-        "help": "The host's runner to address, by name or id; may be omitted on a host of one runner."
-      }
-    ]
-  },
-  "subscription create": {
-    "area": "settings",
-    "help": "Create subscription SLUG from KEY=VALUE settings, each VALUE a TOML literal, named as its [[subscription]] table names them; judged as the host file is at boot.",
-    "params": [
-      {
-        "key": "key",
-        "required": true,
-        "argument": true,
-        "meta": "SLUG"
-      },
-      {
-        "key": "pairs",
-        "argument": true,
-        "meta": "[KEY=VALUE]...",
-        "nargs": -1
-      },
-      {
-        "key": "dir",
-        "help": "Host directory (overrides $WR_DIR).",
-        "env": "WR_DIR",
-        "default": "."
-      }
-    ]
-  },
-  "subscription edit": {
-    "area": "settings",
-    "help": "Set each KEY=VALUE of subscription SLUG, each VALUE a TOML literal, and return each --unset KEY to its default; every other setting stands. A retired record stays retired.",
-    "params": [
-      {
-        "key": "key",
-        "required": true,
-        "argument": true,
-        "meta": "SLUG"
-      },
-      {
-        "key": "pairs",
-        "argument": true,
-        "meta": "[KEY=VALUE]...",
-        "nargs": -1
-      },
-      {
-        "key": "unset",
-        "multiple": true,
-        "help": "Return KEY to its default; repeatable.",
-        "meta": "KEY"
-      },
-      {
-        "key": "dir",
-        "help": "Host directory (overrides $WR_DIR).",
-        "env": "WR_DIR",
-        "default": "."
-      }
-    ]
-  },
-  "subscription enable": {
-    "area": "settings",
-    "help": "Reverse the retirement of subscription SLUG. Of an enabled one, writes nothing.",
-    "params": [
-      {
-        "key": "key",
-        "required": true,
-        "argument": true,
-        "meta": "SLUG"
-      },
-      {
-        "key": "dir",
-        "help": "Host directory (overrides $WR_DIR).",
-        "env": "WR_DIR",
-        "default": "."
-      }
-    ]
-  },
-  "subscription get": {
-    "area": "settings",
-    "help": "Print subscription SLUG, retired or not.",
-    "params": [
-      {
-        "key": "key",
-        "required": true,
-        "argument": true,
-        "meta": "SLUG"
-      },
-      {
-        "key": "dir",
-        "help": "Host directory (overrides $WR_DIR).",
-        "env": "WR_DIR",
-        "default": "."
-      }
-    ],
-    "aliases": [
-      "show",
-      "read"
-    ]
-  },
-  "subscription list": {
-    "area": "settings",
-    "help": "List this host's subscriptions; --retired lists the retired ones too.",
-    "params": [
-      {
-        "key": "retired",
-        "flag": true,
-        "help": "Include retired records."
-      },
-      {
-        "key": "dir",
-        "help": "Host directory (overrides $WR_DIR).",
-        "env": "WR_DIR",
-        "default": "."
-      }
-    ]
-  },
-  "subscription retire": {
-    "area": "settings",
-    "help": "Retire subscription SLUG, keeping its record and history; the host stops serving it. Of a retired one, writes nothing.",
-    "params": [
-      {
-        "key": "key",
-        "required": true,
-        "argument": true,
-        "meta": "SLUG"
-      },
-      {
-        "key": "dir",
-        "help": "Host directory (overrides $WR_DIR).",
-        "env": "WR_DIR",
-        "default": "."
-      }
-    ]
-  },
-  "takeover": {
-    "area": "recovery",
-    "help": "Take over a chunk this runner holds: resume its session interactively in this terminal. The runner\nleaves the chunk alone until the session exits, and an interrupted session still ends the takeover.\nRefused when this runner holds no environment for the chunk, a takeover is already open, there is no\nsession to resume, a worker is running (unless ``--force``), or its result is still waiting to reach\nthe hub.",
-    "params": [
-      {
-        "key": "chunk_id",
-        "required": true,
-        "argument": true
-      },
-      {
-        "key": "force",
-        "flag": true,
-        "help": "End a running worker instead of refusing."
-      },
-      {
-        "key": "end",
-        "flag": true,
-        "help": "End the chunk's open takeover instead of starting a session — the recovery for a stranded one. The runner resumes driving the chunk's session, and `runner requeue` is no longer refused for a takeover. Reports nothing open, exiting 0, when none is."
-      },
-      {
-        "key": "dir",
-        "help": "Runner runtime directory (overrides $WR_DIR).",
-        "env": "WR_DIR",
-        "default": "."
-      },
-      {
-        "key": "runner-url",
-        "help": "Runner local API over TCP (overrides $WR_URL).",
-        "env": "WR_URL"
-      },
-      {
-        "key": "runner",
-        "help": "The host's runner to address, by name or id; may be omitted on a host of one runner."
-      }
-    ]
-  },
-  "tick": {
-    "area": "status",
-    "help": "Ask the running host to complete one pass for the selected runner, or for the entire host with --host.",
-    "params": [
-      {
-        "key": "dir",
-        "help": "Host directory (overrides $WR_DIR).",
-        "env": "WR_DIR",
-        "default": "."
-      },
-      {
-        "key": "runner",
-        "help": "The host's runner to address, by name or id; may be omitted on a host of one runner."
-      },
-      {
-        "key": "host",
-        "flag": true,
-        "help": "Run the host-wide pass of a running host instead of a runner's; refused when no host is running."
-      }
-    ]
-  },
-  "token set": {
-    "area": "membership",
-    "help": "Replace a runner token through the running host. Supply the token on stdin. DIRECTORY and --dir select the host socket.",
-    "params": [
-      {
-        "key": "directory",
-        "argument": true
-      },
-      {
-        "key": "dir",
-        "help": "Host directory (overrides $WR_DIR).",
-        "env": "WR_DIR",
-        "default": "."
-      },
-      {
-        "key": "runner",
-        "help": "The host's runner whose token to set, by name or id; may be omitted on a host of one runner."
-      }
-    ]
-  },
-  "traces replay": {
-    "area": "recovery",
-    "help": "Export again the spans of every node-step run that ended in [since, until), under their original span\nids, so a span the trace backend already holds is not duplicated; ongoing export is unaffected. A range\nover replay_max_window is sent in windows; a failure names the --since to resume from.",
-    "params": [
-      {
-        "key": "since",
-        "required": true,
-        "help": "Only records at/after this instant: a bare time is read in the caller's own local time, one ending Z or +hh:mm is that instant.",
-        "kind": "datetime"
-      },
-      {
-        "key": "until",
-        "required": true,
-        "help": "Only records before this instant: a bare time is read in the caller's own local time, one ending Z or +hh:mm is that instant.",
-        "kind": "datetime"
-      },
-      {
-        "key": "dry-run",
-        "flag": true,
-        "help": "Count what would be told; export nothing."
-      },
-      {
-        "key": "json",
-        "flag": true,
-        "help": "Print the response body as JSON."
-      },
-      {
-        "key": "dir",
-        "help": "Runner runtime directory (overrides $WR_DIR).",
-        "env": "WR_DIR",
-        "default": "."
-      },
-      {
-        "key": "runner-url",
-        "help": "Runner local API over TCP (overrides $WR_URL).",
-        "env": "WR_URL"
-      },
-      {
-        "key": "runner",
-        "help": "The host's runner to address, by name or id; may be omitted on a host of one runner."
-      }
-    ]
-  },
-  "traces status": {
-    "area": "recovery",
-    "help": "Whether tracing is on, the endpoint's origin, the cursor and its lag, the last export, and the\nlast error. A credential in the endpoint is never shown.",
-    "params": [
-      {
-        "key": "json",
-        "flag": true,
-        "help": "Print the response body as JSON."
-      },
-      {
-        "key": "dir",
-        "help": "Runner runtime directory (overrides $WR_DIR).",
-        "env": "WR_DIR",
-        "default": "."
-      },
-      {
-        "key": "runner-url",
-        "help": "Runner local API over TCP (overrides $WR_URL).",
-        "env": "WR_URL"
-      },
-      {
-        "key": "runner",
-        "help": "The host's runner to address, by name or id; may be omitted on a host of one runner."
-      }
-    ]
-  },
-  "transcript get": {
-    "area": "recovery",
-    "help": "Show SEGMENT_ID of CHUNK_ID as this runner holds it, turn by turn: each turn's time and kind, a tool turn's\nname, input and output, a subagent's turns indented under the call that spawned it.\n\nReads the running runner, so the host must be up. Refused when the harness that recorded the segment is not\ninstalled here.",
-    "params": [
-      {
-        "key": "chunk_id",
-        "required": true,
-        "argument": true
-      },
-      {
-        "key": "segment_id",
-        "required": true,
-        "argument": true
-      },
-      {
-        "key": "json",
-        "flag": true,
-        "help": "Print the response body as JSON."
-      },
-      {
-        "key": "dir",
-        "help": "Runner runtime directory (overrides $WR_DIR).",
-        "env": "WR_DIR",
-        "default": "."
-      },
-      {
-        "key": "runner-url",
-        "help": "Runner local API over TCP (overrides $WR_URL).",
-        "env": "WR_URL"
-      },
-      {
-        "key": "runner",
-        "help": "The host's runner to address, by name or id; may be omitted on a host of one runner."
-      }
-    ],
-    "aliases": [
-      "show",
-      "read"
-    ]
-  },
-  "transcript list": {
-    "area": "recovery",
-    "help": "List the transcript segments this runner holds for CHUNK_ID — id, node, epoch, turn range, whether it is\nclosed or cut short, and size.\n\nReads the running runner, so the host must be up. A chunk this runner never ran lists none. Pass a segment id to\n`transcript get` to read it.",
-    "params": [
-      {
-        "key": "chunk_id",
-        "required": true,
-        "argument": true
-      },
-      {
-        "key": "json",
-        "flag": true,
-        "help": "Print the response body as JSON."
-      },
-      {
-        "key": "dir",
-        "help": "Runner runtime directory (overrides $WR_DIR).",
-        "env": "WR_DIR",
-        "default": "."
-      },
-      {
-        "key": "runner-url",
-        "help": "Runner local API over TCP (overrides $WR_URL).",
-        "env": "WR_URL"
-      },
-      {
-        "key": "runner",
-        "help": "The host's runner to address, by name or id; may be omitted on a host of one runner."
-      }
-    ]
-  },
-  "work-items": {
-    "area": "leases",
-    "help": "Worker: read a chunk's work items from its tracker, printed as JSON, one entry per pointer.",
-    "params": [
-      {
-        "key": "chunk_id",
-        "required": true,
-        "argument": true
-      }
-    ]
-  },
-  "workspace create": {
-    "area": "settings",
-    "help": "Create workspace ID from KEY=VALUE settings, each VALUE a TOML literal, named as its [[workspace]] table names them; judged as the host file is at boot.",
-    "params": [
-      {
-        "key": "key",
-        "required": true,
-        "argument": true,
-        "meta": "ID"
-      },
-      {
-        "key": "pairs",
-        "argument": true,
-        "meta": "[KEY=VALUE]...",
-        "nargs": -1
-      },
-      {
-        "key": "dir",
-        "help": "Host directory (overrides $WR_DIR).",
-        "env": "WR_DIR",
-        "default": "."
-      }
-    ]
-  },
-  "workspace edit": {
-    "area": "settings",
-    "help": "Set each KEY=VALUE of workspace ID, each VALUE a TOML literal, and return each --unset KEY to its default; every other setting stands. A retired record stays retired.",
-    "params": [
-      {
-        "key": "key",
-        "required": true,
-        "argument": true,
-        "meta": "ID"
-      },
-      {
-        "key": "pairs",
-        "argument": true,
-        "meta": "[KEY=VALUE]...",
-        "nargs": -1
-      },
-      {
-        "key": "unset",
-        "multiple": true,
-        "help": "Return KEY to its default; repeatable.",
-        "meta": "KEY"
-      },
-      {
-        "key": "dir",
-        "help": "Host directory (overrides $WR_DIR).",
-        "env": "WR_DIR",
-        "default": "."
-      }
-    ]
-  },
-  "workspace enable": {
-    "area": "settings",
-    "help": "Reverse the retirement of workspace ID. Of an enabled one, writes nothing.",
-    "params": [
-      {
-        "key": "key",
-        "required": true,
-        "argument": true,
-        "meta": "ID"
-      },
-      {
-        "key": "dir",
-        "help": "Host directory (overrides $WR_DIR).",
-        "env": "WR_DIR",
-        "default": "."
-      }
-    ]
-  },
-  "workspace get": {
-    "area": "settings",
-    "help": "Print workspace ID, retired or not.",
-    "params": [
-      {
-        "key": "key",
-        "required": true,
-        "argument": true,
-        "meta": "ID"
-      },
-      {
-        "key": "dir",
-        "help": "Host directory (overrides $WR_DIR).",
-        "env": "WR_DIR",
-        "default": "."
-      }
-    ],
-    "aliases": [
-      "show",
-      "read"
-    ]
-  },
-  "workspace list": {
-    "area": "settings",
-    "help": "List this host's workspaces; --retired lists the retired ones too.",
-    "params": [
-      {
-        "key": "retired",
-        "flag": true,
-        "help": "Include retired records."
-      },
-      {
-        "key": "dir",
-        "help": "Host directory (overrides $WR_DIR).",
-        "env": "WR_DIR",
-        "default": "."
-      }
-    ]
-  },
-  "workspace retire": {
-    "area": "settings",
-    "help": "Retire workspace ID, keeping its record and history; the host stops serving it. Of a retired one, writes nothing.",
-    "params": [
-      {
-        "key": "key",
-        "required": true,
-        "argument": true,
-        "meta": "ID"
-      },
-      {
-        "key": "dir",
-        "help": "Host directory (overrides $WR_DIR).",
-        "env": "WR_DIR",
-        "default": "."
-      }
-    ]
+  "commands": {
+    "add": {
+      "summary": "Register a runner on this host",
+      "area": "membership",
+      "help": "Register NAME through the running host and bind projects and workspaces. Neither the host configuration file nor .env is modified.",
+      "params": [
+        {
+          "key": "name",
+          "required": true,
+          "argument": true
+        },
+        {
+          "key": "dir",
+          "help": "Host directory (overrides $WR_DIR).",
+          "env": "WR_DIR",
+          "default": "."
+        },
+        {
+          "key": "project",
+          "required": true,
+          "multiple": true,
+          "help": "A project the runner serves, by id or slug; repeat for several.",
+          "meta": "PROJECT"
+        },
+        {
+          "key": "workspace",
+          "multiple": true,
+          "help": "The host's workspace each --project runs in: once for all of them, or once per --project in order. Default: the host's only workspace.",
+          "meta": "WORKSPACE"
+        },
+        {
+          "key": "agents",
+          "multiple": true,
+          "help": "How many agents the runner runs at once, shared by every --project: once for the count, or once per --project to sum them into it. Default: 1.",
+          "meta": "N",
+          "kind": "integer range",
+          "min": 1
+        }
+      ]
+    },
+    "analytics counts agent-types": {
+      "summary": "Count occurrences by agent type",
+      "area": "worker_evidence",
+      "help": "Worker: occurrence counts by agent type over the window, as JSON.",
+      "params": [
+        {
+          "key": "since",
+          "required": true,
+          "help": "Only records at/after this instant: a bare time is read in the caller's own local time, one ending Z or +hh:mm is that instant.",
+          "kind": "datetime"
+        },
+        {
+          "key": "until",
+          "help": "Only records before this instant: a bare time is read in the caller's own local time, one ending Z or +hh:mm is that instant.",
+          "kind": "datetime"
+        }
+      ]
+    },
+    "analytics counts files": {
+      "summary": "Count the files read",
+      "area": "worker_evidence",
+      "help": "Worker: file-read occurrence counts over the window, as JSON.",
+      "params": [
+        {
+          "key": "since",
+          "required": true,
+          "help": "Only records at/after this instant: a bare time is read in the caller's own local time, one ending Z or +hh:mm is that instant.",
+          "kind": "datetime"
+        },
+        {
+          "key": "until",
+          "help": "Only records before this instant: a bare time is read in the caller's own local time, one ending Z or +hh:mm is that instant.",
+          "kind": "datetime"
+        },
+        {
+          "key": "limit",
+          "help": "Return only the N paths with the highest counts.",
+          "kind": "integer range",
+          "min": 1
+        }
+      ]
+    },
+    "analytics counts nodes": {
+      "summary": "Count occurrences by node",
+      "area": "worker_evidence",
+      "help": "Worker: occurrence counts by node over the window, as JSON.",
+      "params": [
+        {
+          "key": "since",
+          "required": true,
+          "help": "Only records at/after this instant: a bare time is read in the caller's own local time, one ending Z or +hh:mm is that instant.",
+          "kind": "datetime"
+        },
+        {
+          "key": "until",
+          "help": "Only records before this instant: a bare time is read in the caller's own local time, one ending Z or +hh:mm is that instant.",
+          "kind": "datetime"
+        },
+        {
+          "key": "by-name",
+          "flag": true,
+          "help": "Fold each node's or graph's per-mint rows into one row per name; a node's key is <graph>/<node>."
+        }
+      ]
+    },
+    "analytics counts skills": {
+      "summary": "Count the skills invoked",
+      "area": "worker_evidence",
+      "help": "Worker: skill-invocation occurrence counts over the window, as JSON.",
+      "params": [
+        {
+          "key": "since",
+          "required": true,
+          "help": "Only records at/after this instant: a bare time is read in the caller's own local time, one ending Z or +hh:mm is that instant.",
+          "kind": "datetime"
+        },
+        {
+          "key": "until",
+          "help": "Only records before this instant: a bare time is read in the caller's own local time, one ending Z or +hh:mm is that instant.",
+          "kind": "datetime"
+        }
+      ]
+    },
+    "analytics spend graphs": {
+      "summary": "Add up usage and cost by graph",
+      "area": "worker_evidence",
+      "help": "Worker: usage/cost rollups by graph over the window, as JSON.",
+      "params": [
+        {
+          "key": "since",
+          "required": true,
+          "help": "Only records at/after this instant: a bare time is read in the caller's own local time, one ending Z or +hh:mm is that instant.",
+          "kind": "datetime"
+        },
+        {
+          "key": "until",
+          "help": "Only records before this instant: a bare time is read in the caller's own local time, one ending Z or +hh:mm is that instant.",
+          "kind": "datetime"
+        },
+        {
+          "key": "by-name",
+          "flag": true,
+          "help": "Fold each node's or graph's per-mint rows into one row per name; a node's key is <graph>/<node>."
+        }
+      ]
+    },
+    "analytics spend nodes": {
+      "summary": "Add up usage and cost by node",
+      "area": "worker_evidence",
+      "help": "Worker: usage/cost rollups by node over the window, as JSON.",
+      "params": [
+        {
+          "key": "since",
+          "required": true,
+          "help": "Only records at/after this instant: a bare time is read in the caller's own local time, one ending Z or +hh:mm is that instant.",
+          "kind": "datetime"
+        },
+        {
+          "key": "until",
+          "help": "Only records before this instant: a bare time is read in the caller's own local time, one ending Z or +hh:mm is that instant.",
+          "kind": "datetime"
+        },
+        {
+          "key": "by-name",
+          "flag": true,
+          "help": "Fold each node's or graph's per-mint rows into one row per name; a node's key is <graph>/<node>."
+        }
+      ]
+    },
+    "artifact commit": {
+      "summary": "Declare a git commit as an artifact",
+      "area": "artifacts",
+      "help": "Worker: durably declare a git-commit artifact for REPO. Carries the ``git_commit``\nkind only — an asset is declared through ``artifact create``. Node scope only. Echoes a\nconfirmation naming REPO, BRANCH, and the sha on success.",
+      "params": [
+        {
+          "key": "env",
+          "help": "The leased environment the repo worktree lives in. Inferred while a chunk holds exactly one environment; required once it holds several."
+        },
+        {
+          "key": "repo",
+          "required": true,
+          "help": "The repo's name in the environment's repo manifest (not an `owner/name` slug or URL). A name the manifest does not list is refused, naming the repos that are."
+        },
+        {
+          "key": "branch",
+          "required": true,
+          "help": "The branch the commit was pushed to."
+        },
+        {
+          "key": "commit",
+          "required": true,
+          "help": "The FULL commit sha (`git rev-parse HEAD`); an abbreviated sha fails verification against the pushed commit."
+        },
+        {
+          "key": "scope",
+          "choices": [
+            "node",
+            "graph",
+            "system"
+          ],
+          "help": "Always `node` — `graph` and `system` are read-only and refused."
+        }
+      ]
+    },
+    "artifact create": {
+      "summary": "Submit an asset artifact read from stdin",
+      "area": "artifacts",
+      "help": "Worker: durably submit an asset artifact for a ``produces:`` NAME (content on stdin), node\nscope only. A submission *stages* the content, published into the envelope only on completion\n— read it back with ``artifact staged``. Empty stdin is refused locally. Content the hub's\ncheck refuses — it fails the format the chunk's graph's delivery applies to NAME — is refused\nwith the delivery-time message and nothing stored. When the hub gives no usable verdict the\ncontent is stored unchecked. A recorded submission is a durable local save, never acceptance:\ndelivery still judges it. Any refusal exits non-zero rather than silently losing the\nsubmission.",
+      "params": [
+        {
+          "key": "name",
+          "required": true,
+          "help": "The `produces:` name this content is submitted for."
+        },
+        {
+          "key": "scope",
+          "choices": [
+            "node",
+            "graph",
+            "system"
+          ],
+          "help": "Always `node` — `graph` and `system` are read-only and refused."
+        }
+      ]
+    },
+    "artifact get": {
+      "summary": "Read a published artifact",
+      "area": "artifacts",
+      "help": "Worker: read one published artifact by NAME, passed literally, slashes included, from node,\ngraph, or system scope. Refused when NAME is unknown or resolves in more than one scope (naming\nthem), or when this node-step has only staged it (pointing at ``artifact staged``).\n``--content`` prints raw asset text, refused for a git-commit artifact, which carries none.",
+      "params": [
+        {
+          "key": "name_arg",
+          "argument": true,
+          "meta": "[NAME]"
+        },
+        {
+          "key": "name",
+          "help": "The artifact's NAME, as an alternative to passing it positionally."
+        },
+        {
+          "key": "node",
+          "help": "The producing node's name, to read that one node's series of a NAME several nodes emit (a bare read returns the newest). Neither a graph declaration nor a system artifact has a producing node, so this narrows to node scope on its own — pairing it with `--scope graph`/`--scope system` is a contradiction and is refused."
+        },
+        {
+          "key": "epoch",
+          "help": "Read the entry of a node-scope series that `--all-epochs` lists under this number (a bare read returns the newest). This narrows to node scope, so pairing it with `--scope graph`/`--scope system` is refused. A number the series does not hold is refused, naming those it holds.",
+          "kind": "integer range",
+          "min": 0
+        },
+        {
+          "key": "scope",
+          "choices": [
+            "node",
+            "graph",
+            "system"
+          ],
+          "help": "Resolve NAME from one scope only — `node`, `graph`, or `system`. Omitted searches all three, and a NAME present in more than one scope is ambiguous — unless `--node` or `--epoch` narrows to node scope."
+        },
+        {
+          "key": "content",
+          "flag": true,
+          "help": "Print the raw asset text to stdout instead of JSON (errors on a git-commit artifact)."
+        }
+      ],
+      "aliases": [
+        "show",
+        "read"
+      ]
+    },
+    "artifact list": {
+      "summary": "List the published artifacts",
+      "area": "artifacts",
+      "help": "Worker: list artifacts as kind-discriminated JSON — the newest entry of each node-scope series,\nthe graph mint's declarations, and Winter Fleet's system artifacts. ``--scope`` narrows to one scope,\n``--all-epochs`` adds earlier entries, and ``--content`` includes the otherwise elided content.\nAlso includes this node-step's own staged submissions, marked ``\"staged\": true``; published\nentries carry ``\"staged\": false``.",
+      "params": [
+        {
+          "key": "content",
+          "flag": true,
+          "help": "Include each artifact's full content instead of just its byte length."
+        },
+        {
+          "key": "scope",
+          "choices": [
+            "node",
+            "graph",
+            "system"
+          ],
+          "help": "Filter to one scope — `node` (this node-step's own artifacts), `graph` (the graph mint's baked-in declarations), or `system` (Winter Fleet's own published documents). Omitted reads all three."
+        },
+        {
+          "key": "all-epochs",
+          "flag": true,
+          "help": "Include the earlier entries of each node-scope series, newest first, each naming its node and `epoch`. Graph and system scope keep no earlier entries, so pairing this with `--scope graph`/`--scope system` is refused."
+        }
+      ]
+    },
+    "artifact staged": {
+      "summary": "List this step's submissions not yet published",
+      "area": "artifacts",
+      "help": "Worker: list this node-step's own staged (not-yet-published) submissions, node scope only.\nA fresh ``artifact create`` shows up here immediately; ``--content`` gives the full text.",
+      "params": [
+        {
+          "key": "content",
+          "flag": true,
+          "help": "Include each staged submission's full content instead of just its byte length."
+        },
+        {
+          "key": "scope",
+          "choices": [
+            "node",
+            "graph",
+            "system"
+          ],
+          "help": "Always `node` — `graph` and `system` hold no staged submission and are refused."
+        }
+      ]
+    },
+    "ask": {
+      "summary": "Ask a person a question, then exit",
+      "area": "leases",
+      "help": "Worker: ask a question, then exit — the question is recorded before this returns, and its id printed.",
+      "params": [
+        {
+          "key": "prompt",
+          "required": true,
+          "argument": true
+        },
+        {
+          "key": "options",
+          "help": "Pipe-separated answer options."
+        }
+      ]
+    },
+    "attach": {
+      "area": "artifacts",
+      "help": "Deprecated alias for ``winter runner artifact create``.\n\nKept working, hidden from ``--help``: it warns on stderr and delegates with identical behavior.",
+      "params": [
+        {
+          "key": "name",
+          "required": true,
+          "help": "The `produces:` name this content is submitted for."
+        }
+      ],
+      "hidden": true
+    },
+    "chunk asks": {
+      "summary": "Read the questions asked on this chunk and their answers",
+      "area": "leases",
+      "help": "Worker: read every question asked on this chunk, with its answer, as JSON — oldest-first,\nopen and answered alike, each row naming the asking node. A person's answer binds every later\nsession on the chunk: read this before asking again, and never contradict an answer.",
+      "params": []
+    },
+    "chunk history": {
+      "summary": "Read this chunk's transition history",
+      "area": "leases",
+      "help": "Worker: read this chunk's own transition history as kind-discriminated JSON — the\nmerged, oldest-first timeline, one row per accepted transition, cross-graph migration, delivery\nbounce, gate resolution, hub requeue, or restart, each carrying its own ``kind``. The in-flight\nnode-step this call is part of is not there yet: a transition is recorded only once an attempt completes.",
+      "params": []
+    },
+    "chunk notes": {
+      "summary": "Read the notes people left on this chunk",
+      "area": "leases",
+      "help": "Worker: read every note a person left on this chunk resolving a gate, requeueing it, or\nrestarting it, as JSON — oldest-first, each row carrying its ``kind`` and who left it. A\nperson's note binds every later session on the chunk as an answer does: never contradict one.",
+      "params": []
+    },
+    "clear-floor": {
+      "summary": "Lift a usage-limit wait before its reset",
+      "area": "pause",
+      "help": "Open a usage-limit floor now, before its reset: a subscription's with ``--subscription``, for every runner\nspending it, or with ``--runner`` the floor of a runner spending none. Exactly one of the two.\n\nA runner that spends a subscription refuses ``--runner``, naming the subscription to clear instead.",
+      "params": [
+        {
+          "key": "subscription",
+          "help": "The declared subscription whose usage-limit floor to open, for every runner spending it."
+        },
+        {
+          "key": "by",
+          "help": "Who is clearing, recorded as the actor.",
+          "default": "operator"
+        },
+        {
+          "key": "dir",
+          "help": "Runner runtime directory (overrides $WR_DIR).",
+          "env": "WR_DIR",
+          "default": "."
+        },
+        {
+          "key": "runner-url",
+          "help": "Runner local API over TCP (overrides $WR_URL).",
+          "env": "WR_URL"
+        },
+        {
+          "key": "runner",
+          "help": "The host's runner to address, by name or id; may be omitted on a host of one runner."
+        }
+      ]
+    },
+    "finding get": {
+      "summary": "Read one of the findings this chunk answers",
+      "area": "worker_evidence",
+      "help": "Worker: read one finding within the set this chunk's work items answer by FINDING_ID, as\nJSON — a key within the worker's own brief, the way ``artifact get NAME`` is a key\nwithin its own node-step.",
+      "params": [
+        {
+          "key": "finding_id",
+          "required": true,
+          "argument": true
+        }
+      ],
+      "aliases": [
+        "show",
+        "read"
+      ]
+    },
+    "finding list": {
+      "summary": "List the findings this chunk answers",
+      "area": "worker_evidence",
+      "help": "Worker: list the findings the accepted, minted garden proposals behind\nthis chunk's work items answer, as JSON.",
+      "params": []
+    },
+    "garden findings": {
+      "summary": "List this run's findings",
+      "area": "worker_evidence",
+      "help": "Worker: list this run's finding bucket as JSON — the routine's findings in every scope.",
+      "params": []
+    },
+    "garden proposals": {
+      "summary": "List this routine's garden proposals",
+      "area": "worker_evidence",
+      "help": "Worker: list this run's own routine's garden proposals as JSON, filtered by\nSTATE — closed ones carry their closure and pass reason.",
+      "params": [
+        {
+          "key": "state",
+          "choices": [
+            "open",
+            "closed",
+            "all"
+          ],
+          "help": "Which of the routine's proposals to list.",
+          "default": "open"
+        }
+      ]
+    },
+    "heartbeat": {
+      "summary": "Report that the agent is alive; called by a hook",
+      "area": "leases",
+      "help": "Worker hook: report that this worker is still alive (identity from the environment).\n\nFails **soft**: a missing identity or an unreachable runner is reported to stderr and this still exits 0.",
+      "params": []
+    },
+    "pause": {
+      "summary": "Stop starting new agents until the runner is started again",
+      "area": "pause",
+      "help": "Pause this runner: it starts no new workers until ``winter runner start``, and works with the hub\nunreachable. Running workers are left alone — this is not a drain — but while paused a stalled worker is not\nkilled and an exhausted retry budget does not escalate. Separate from a pause set at the hub; each is cleared\nwhere it was set.",
+      "params": [
+        {
+          "key": "by",
+          "help": "Who is pausing, recorded as the actor.",
+          "default": "operator"
+        },
+        {
+          "key": "dir",
+          "help": "Runner runtime directory (overrides $WR_DIR).",
+          "env": "WR_DIR",
+          "default": "."
+        },
+        {
+          "key": "runner-url",
+          "help": "Runner local API over TCP (overrides $WR_URL).",
+          "env": "WR_URL"
+        },
+        {
+          "key": "runner",
+          "help": "The host's runner to address, by name or id; may be omitted on a host of one runner."
+        }
+      ]
+    },
+    "pm-items": {
+      "area": "leases",
+      "help": "Deprecated alias for ``winter runner work-items``.\n\nKept working, hidden from ``--help``: it warns on stderr and delegates with identical behavior.",
+      "params": [
+        {
+          "key": "chunk_id",
+          "required": true,
+          "argument": true
+        }
+      ],
+      "hidden": true
+    },
+    "prompt clear": {
+      "summary": "Return a workspace's prompt settings to their defaults",
+      "area": "settings",
+      "help": "Return the selected workspace prompt settings to their defaults on the running host.",
+      "params": [
+        {
+          "key": "dir",
+          "help": "Runner runtime directory (overrides $WR_DIR).",
+          "env": "WR_DIR",
+          "default": "."
+        },
+        {
+          "key": "runner-url",
+          "help": "Runner local API over TCP (overrides $WR_URL).",
+          "env": "WR_URL"
+        },
+        {
+          "key": "runner",
+          "help": "The host's runner to address, by name or id; may be omitted on a host of one runner."
+        }
+      ]
+    },
+    "prompt install": {
+      "summary": "Install a packaged prompt for a workspace",
+      "area": "settings",
+      "help": "Copy the named packaged sample into the runtime root and update the workspace prompt through the running host.",
+      "params": [
+        {
+          "key": "name",
+          "required": true,
+          "argument": true
+        },
+        {
+          "key": "dir",
+          "help": "Runner runtime directory (overrides $WR_DIR).",
+          "env": "WR_DIR",
+          "default": "."
+        },
+        {
+          "key": "force",
+          "flag": true,
+          "help": "Overwrite an existing workspace-prompt.md in the runtime root."
+        },
+        {
+          "key": "runner",
+          "help": "The host's runner to address, by name or id; may be omitted on a host of one runner."
+        }
+      ]
+    },
+    "requeue": {
+      "summary": "Give a chunk another try after you have worked on it",
+      "area": "recovery",
+      "help": "Hand a needs_human chunk back to this runner after a human has worked it: one more try at its current\nnode, with its retry budget carried over. The runner keeps its claim, so the chunk never returns to the\nhub's queue. Refused while a takeover of the chunk is open, when the chunk is not needs_human, or when\nthis runner holds no environment for it; repeating a pending requeue changes nothing.",
+      "params": [
+        {
+          "key": "chunk_id",
+          "required": true,
+          "argument": true
+        },
+        {
+          "key": "note",
+          "help": "A note reaching every later session on the chunk, recorded under this runner."
+        },
+        {
+          "key": "dir",
+          "help": "Runner runtime directory (overrides $WR_DIR).",
+          "env": "WR_DIR",
+          "default": "."
+        },
+        {
+          "key": "runner-url",
+          "help": "Runner local API over TCP (overrides $WR_URL).",
+          "env": "WR_URL"
+        },
+        {
+          "key": "runner",
+          "help": "The host's runner to address, by name or id; may be omitted on a host of one runner."
+        }
+      ]
+    },
+    "retire": {
+      "summary": "Take a runner out of service, keeping its history",
+      "area": "membership",
+      "help": "Retire the selected runner through its running host. This preserves history and settings. Use --force to release held chunks.",
+      "params": [
+        {
+          "key": "dir",
+          "help": "Host directory (overrides $WR_DIR).",
+          "env": "WR_DIR",
+          "default": "."
+        },
+        {
+          "key": "runner",
+          "required": true,
+          "help": "The host's runner to retire, by name or id; one the store holds retired, by id."
+        },
+        {
+          "key": "force",
+          "flag": true,
+          "help": "Retire it even while it holds chunks, releasing them."
+        }
+      ]
+    },
+    "scope list": {
+      "summary": "List every scope",
+      "area": "worker_evidence",
+      "help": "Worker: list every scope (slug, description, retired) as JSON.",
+      "params": []
+    },
+    "selftest": {
+      "summary": "Check that a coding harness works before leaving it alone",
+      "area": "status",
+      "help": "Check CODING_HARNESS still works before an unattended period: runs it against a throwaway scratch repo\n— a spawn, a trivial edit and commit, a verdict, an automated resume, and the resume command — touching\nno chunk, environment, or hub. Prints each check and exits non-zero when any fails; refused for an\nunknown coding harness.",
+      "params": [
+        {
+          "key": "coding_harness",
+          "required": true,
+          "argument": true
+        },
+        {
+          "key": "dir",
+          "help": "Runner runtime directory (overrides $WR_DIR).",
+          "env": "WR_DIR",
+          "default": "."
+        },
+        {
+          "key": "runner-url",
+          "help": "Runner local API over TCP (overrides $WR_URL).",
+          "env": "WR_URL"
+        },
+        {
+          "key": "runner",
+          "help": "The host's runner to address, by name or id; may be omitted on a host of one runner."
+        }
+      ]
+    },
+    "session-end": {
+      "summary": "Report that the session ended; called by a hook",
+      "area": "leases",
+      "help": "Worker hook: record the session's exit (identity from the environment) — the worker's\n\"declared done\" signal.\n\nFails **soft**, like the heartbeat.",
+      "params": []
+    },
+    "settings apply": {
+      "summary": "Apply a host settings document",
+      "area": "settings",
+      "help": "Apply a host settings document FILE, shaped like winter-host.toml, to the host whole.",
+      "params": [
+        {
+          "key": "file",
+          "required": true,
+          "argument": true,
+          "kind": "file"
+        },
+        {
+          "key": "dry-run",
+          "flag": true,
+          "help": "Show what would change and write nothing."
+        },
+        {
+          "key": "dir",
+          "help": "Runner runtime directory (overrides $WR_DIR).",
+          "env": "WR_DIR",
+          "default": "."
+        },
+        {
+          "key": "runner-url",
+          "help": "Runner local API over TCP (overrides $WR_URL).",
+          "env": "WR_URL"
+        }
+      ]
+    },
+    "settings changes": {
+      "summary": "Read the history of settings changes",
+      "area": "settings",
+      "help": "Read the settings change history.",
+      "params": [
+        {
+          "key": "host",
+          "flag": true,
+          "help": "The host's own settings record, not a runner's."
+        },
+        {
+          "key": "dir",
+          "help": "Runner runtime directory (overrides $WR_DIR).",
+          "env": "WR_DIR",
+          "default": "."
+        },
+        {
+          "key": "runner-url",
+          "help": "Runner local API over TCP (overrides $WR_URL).",
+          "env": "WR_URL"
+        },
+        {
+          "key": "runner",
+          "help": "The host's runner to address, by name or id; may be omitted on a host of one runner."
+        }
+      ]
+    },
+    "settings export": {
+      "summary": "Print the host's settings as a document",
+      "area": "settings",
+      "help": "Print the host settings document, every entry not at its default, as TOML that applies back unchanged.",
+      "params": [
+        {
+          "key": "dir",
+          "help": "Runner runtime directory (overrides $WR_DIR).",
+          "env": "WR_DIR",
+          "default": "."
+        },
+        {
+          "key": "runner-url",
+          "help": "Runner local API over TCP (overrides $WR_URL).",
+          "env": "WR_URL"
+        }
+      ]
+    },
+    "settings get": {
+      "summary": "Show the host's settings, or one of them",
+      "area": "settings",
+      "help": "Read the settings view, or one KEY.",
+      "params": [
+        {
+          "key": "key",
+          "argument": true
+        },
+        {
+          "key": "host",
+          "flag": true,
+          "help": "The host's own settings record, not a runner's."
+        },
+        {
+          "key": "dir",
+          "help": "Runner runtime directory (overrides $WR_DIR).",
+          "env": "WR_DIR",
+          "default": "."
+        },
+        {
+          "key": "runner-url",
+          "help": "Runner local API over TCP (overrides $WR_URL).",
+          "env": "WR_URL"
+        },
+        {
+          "key": "runner",
+          "help": "The host's runner to address, by name or id; may be omitted on a host of one runner."
+        }
+      ],
+      "aliases": [
+        "show",
+        "read"
+      ]
+    },
+    "settings set": {
+      "summary": "Set a host setting",
+      "area": "settings",
+      "help": "Set KEY to VALUE, a TOML literal (including inline tables and lists).",
+      "params": [
+        {
+          "key": "key",
+          "required": true,
+          "argument": true
+        },
+        {
+          "key": "value",
+          "required": true,
+          "argument": true
+        },
+        {
+          "key": "host",
+          "flag": true,
+          "help": "The host's own settings record, not a runner's."
+        },
+        {
+          "key": "dir",
+          "help": "Runner runtime directory (overrides $WR_DIR).",
+          "env": "WR_DIR",
+          "default": "."
+        },
+        {
+          "key": "runner-url",
+          "help": "Runner local API over TCP (overrides $WR_URL).",
+          "env": "WR_URL"
+        },
+        {
+          "key": "runner",
+          "help": "The host's runner to address, by name or id; may be omitted on a host of one runner."
+        }
+      ]
+    },
+    "settings unset": {
+      "summary": "Return a host setting to its default",
+      "area": "settings",
+      "help": "Restore KEY to its default.",
+      "params": [
+        {
+          "key": "key",
+          "required": true,
+          "argument": true
+        },
+        {
+          "key": "host",
+          "flag": true,
+          "help": "The host's own settings record, not a runner's."
+        },
+        {
+          "key": "dir",
+          "help": "Runner runtime directory (overrides $WR_DIR).",
+          "env": "WR_DIR",
+          "default": "."
+        },
+        {
+          "key": "runner-url",
+          "help": "Runner local API over TCP (overrides $WR_URL).",
+          "env": "WR_URL"
+        },
+        {
+          "key": "runner",
+          "help": "The host's runner to address, by name or id; may be omitted on a host of one runner."
+        }
+      ]
+    },
+    "start": {
+      "summary": "Clear a pause set on this machine",
+      "area": "pause",
+      "help": "Clear the local pause on a running runner. A Hub pause still prevents new work.",
+      "params": [
+        {
+          "key": "by",
+          "help": "Who is starting, recorded as the actor.",
+          "default": "operator"
+        },
+        {
+          "key": "dir",
+          "help": "Runner runtime directory (overrides $WR_DIR).",
+          "env": "WR_DIR",
+          "default": "."
+        },
+        {
+          "key": "runner-url",
+          "help": "Runner local API over TCP (overrides $WR_URL).",
+          "env": "WR_URL"
+        },
+        {
+          "key": "runner",
+          "help": "The host's runner to address, by name or id; may be omitted on a host of one runner."
+        }
+      ]
+    },
+    "status": {
+      "summary": "Show capacity, held work, open questions and escalations",
+      "area": "status",
+      "help": "The machine-local view: capacities, held environments, open asks, escalations, open takeovers.\nEvery section is this runner's own local read, so the view renders fully with the\nhub unreachable; hub reachability is itself reported, not assumed.",
+      "params": [
+        {
+          "key": "json",
+          "flag": true,
+          "help": "Print the view as one JSON object, or on failure one error object, instead of text; the exit code is the same."
+        },
+        {
+          "key": "dir",
+          "help": "Runner runtime directory (overrides $WR_DIR).",
+          "env": "WR_DIR",
+          "default": "."
+        },
+        {
+          "key": "runner-url",
+          "help": "Runner local API over TCP (overrides $WR_URL).",
+          "env": "WR_URL"
+        },
+        {
+          "key": "runner",
+          "help": "The host's runner to address, by name or id; may be omitted on a host of one runner."
+        }
+      ]
+    },
+    "subscription create": {
+      "summary": "Create a subscription",
+      "area": "settings",
+      "help": "Create subscription SLUG from KEY=VALUE settings, each VALUE a TOML literal, named as its [[subscription]] table names them; judged as the host file is at boot.",
+      "params": [
+        {
+          "key": "key",
+          "required": true,
+          "argument": true,
+          "meta": "SLUG"
+        },
+        {
+          "key": "pairs",
+          "argument": true,
+          "meta": "[KEY=VALUE]...",
+          "nargs": -1
+        },
+        {
+          "key": "dir",
+          "help": "Host directory (overrides $WR_DIR).",
+          "env": "WR_DIR",
+          "default": "."
+        }
+      ]
+    },
+    "subscription edit": {
+      "summary": "Change a subscription's settings",
+      "area": "settings",
+      "help": "Set each KEY=VALUE of subscription SLUG, each VALUE a TOML literal, and return each --unset KEY to its default; every other setting stands. A retired record stays retired.",
+      "params": [
+        {
+          "key": "key",
+          "required": true,
+          "argument": true,
+          "meta": "SLUG"
+        },
+        {
+          "key": "pairs",
+          "argument": true,
+          "meta": "[KEY=VALUE]...",
+          "nargs": -1
+        },
+        {
+          "key": "unset",
+          "multiple": true,
+          "help": "Return KEY to its default; repeatable.",
+          "meta": "KEY"
+        },
+        {
+          "key": "dir",
+          "help": "Host directory (overrides $WR_DIR).",
+          "env": "WR_DIR",
+          "default": "."
+        }
+      ]
+    },
+    "subscription enable": {
+      "summary": "Bring back a retired subscription",
+      "area": "settings",
+      "help": "Reverse the retirement of subscription SLUG. Of an enabled one, writes nothing.",
+      "params": [
+        {
+          "key": "key",
+          "required": true,
+          "argument": true,
+          "meta": "SLUG"
+        },
+        {
+          "key": "dir",
+          "help": "Host directory (overrides $WR_DIR).",
+          "env": "WR_DIR",
+          "default": "."
+        }
+      ]
+    },
+    "subscription get": {
+      "summary": "Show a subscription",
+      "area": "settings",
+      "help": "Print subscription SLUG, retired or not.",
+      "params": [
+        {
+          "key": "key",
+          "required": true,
+          "argument": true,
+          "meta": "SLUG"
+        },
+        {
+          "key": "dir",
+          "help": "Host directory (overrides $WR_DIR).",
+          "env": "WR_DIR",
+          "default": "."
+        }
+      ],
+      "aliases": [
+        "show",
+        "read"
+      ]
+    },
+    "subscription list": {
+      "summary": "List this host's subscriptions",
+      "area": "settings",
+      "help": "List this host's subscriptions; --retired lists the retired ones too.",
+      "params": [
+        {
+          "key": "retired",
+          "flag": true,
+          "help": "Include retired records."
+        },
+        {
+          "key": "dir",
+          "help": "Host directory (overrides $WR_DIR).",
+          "env": "WR_DIR",
+          "default": "."
+        }
+      ]
+    },
+    "subscription retire": {
+      "summary": "Retire a subscription, keeping its history",
+      "area": "settings",
+      "help": "Retire subscription SLUG, keeping its record and history; the host stops serving it. Of a retired one, writes nothing.",
+      "params": [
+        {
+          "key": "key",
+          "required": true,
+          "argument": true,
+          "meta": "SLUG"
+        },
+        {
+          "key": "dir",
+          "help": "Host directory (overrides $WR_DIR).",
+          "env": "WR_DIR",
+          "default": "."
+        }
+      ]
+    },
+    "takeover": {
+      "summary": "Continue a chunk's session yourself in this terminal",
+      "area": "recovery",
+      "help": "Take over a chunk this runner holds: resume its session interactively in this terminal. The runner\nleaves the chunk alone until the session exits, and an interrupted session still ends the takeover.\nRefused when this runner holds no environment for the chunk, a takeover is already open, there is no\nsession to resume, a worker is running (unless ``--force``), or its result is still waiting to reach\nthe hub.",
+      "params": [
+        {
+          "key": "chunk_id",
+          "required": true,
+          "argument": true
+        },
+        {
+          "key": "force",
+          "flag": true,
+          "help": "End a running worker instead of refusing."
+        },
+        {
+          "key": "end",
+          "flag": true,
+          "help": "End the chunk's open takeover instead of starting a session — the recovery for a stranded one. The runner resumes driving the chunk's session, and `runner requeue` is no longer refused for a takeover. Reports nothing open, exiting 0, when none is."
+        },
+        {
+          "key": "dir",
+          "help": "Runner runtime directory (overrides $WR_DIR).",
+          "env": "WR_DIR",
+          "default": "."
+        },
+        {
+          "key": "runner-url",
+          "help": "Runner local API over TCP (overrides $WR_URL).",
+          "env": "WR_URL"
+        },
+        {
+          "key": "runner",
+          "help": "The host's runner to address, by name or id; may be omitted on a host of one runner."
+        }
+      ]
+    },
+    "tick": {
+      "summary": "Ask the running host to complete one pass now",
+      "area": "status",
+      "help": "Ask the running host to complete one pass for the selected runner, or for the entire host with --host.",
+      "params": [
+        {
+          "key": "dir",
+          "help": "Host directory (overrides $WR_DIR).",
+          "env": "WR_DIR",
+          "default": "."
+        },
+        {
+          "key": "runner",
+          "help": "The host's runner to address, by name or id; may be omitted on a host of one runner."
+        },
+        {
+          "key": "host",
+          "flag": true,
+          "help": "Run the host-wide pass of a running host instead of a runner's; refused when no host is running."
+        }
+      ]
+    },
+    "token set": {
+      "summary": "Replace a runner's token, read from stdin",
+      "area": "membership",
+      "help": "Replace a runner token through the running host. Supply the token on stdin. DIRECTORY and --dir select the host socket.",
+      "params": [
+        {
+          "key": "directory",
+          "argument": true
+        },
+        {
+          "key": "dir",
+          "help": "Host directory (overrides $WR_DIR).",
+          "env": "WR_DIR",
+          "default": "."
+        },
+        {
+          "key": "runner",
+          "help": "The host's runner whose token to set, by name or id; may be omitted on a host of one runner."
+        }
+      ]
+    },
+    "traces replay": {
+      "summary": "Export the traces of a window again",
+      "area": "recovery",
+      "help": "Export again the spans of every node-step run that ended in [since, until), under their original span\nids, so a span the trace backend already holds is not duplicated; ongoing export is unaffected. A range\nover replay_max_window is sent in windows; a failure names the --since to resume from.",
+      "params": [
+        {
+          "key": "since",
+          "required": true,
+          "help": "Only records at/after this instant: a bare time is read in the caller's own local time, one ending Z or +hh:mm is that instant.",
+          "kind": "datetime"
+        },
+        {
+          "key": "until",
+          "required": true,
+          "help": "Only records before this instant: a bare time is read in the caller's own local time, one ending Z or +hh:mm is that instant.",
+          "kind": "datetime"
+        },
+        {
+          "key": "dry-run",
+          "flag": true,
+          "help": "Count what would be told; export nothing."
+        },
+        {
+          "key": "json",
+          "flag": true,
+          "help": "Print the response body as JSON."
+        },
+        {
+          "key": "dir",
+          "help": "Runner runtime directory (overrides $WR_DIR).",
+          "env": "WR_DIR",
+          "default": "."
+        },
+        {
+          "key": "runner-url",
+          "help": "Runner local API over TCP (overrides $WR_URL).",
+          "env": "WR_URL"
+        },
+        {
+          "key": "runner",
+          "help": "The host's runner to address, by name or id; may be omitted on a host of one runner."
+        }
+      ]
+    },
+    "traces status": {
+      "summary": "Show whether tracing is on, and the export's cursor and lag",
+      "area": "recovery",
+      "help": "Whether tracing is on, the endpoint's origin, the cursor and its lag, the last export, and the\nlast error. A credential in the endpoint is never shown.",
+      "params": [
+        {
+          "key": "json",
+          "flag": true,
+          "help": "Print the response body as JSON."
+        },
+        {
+          "key": "dir",
+          "help": "Runner runtime directory (overrides $WR_DIR).",
+          "env": "WR_DIR",
+          "default": "."
+        },
+        {
+          "key": "runner-url",
+          "help": "Runner local API over TCP (overrides $WR_URL).",
+          "env": "WR_URL"
+        },
+        {
+          "key": "runner",
+          "help": "The host's runner to address, by name or id; may be omitted on a host of one runner."
+        }
+      ]
+    },
+    "transcript get": {
+      "summary": "Show a transcript segment turn by turn",
+      "area": "recovery",
+      "help": "Show SEGMENT_ID of CHUNK_ID as this runner holds it, turn by turn: each turn's time and kind, a tool turn's\nname, input and output, a subagent's turns indented under the call that spawned it.\n\nReads the running runner, so the host must be up. Refused when the harness that recorded the segment is not\ninstalled here.",
+      "params": [
+        {
+          "key": "chunk_id",
+          "required": true,
+          "argument": true
+        },
+        {
+          "key": "segment_id",
+          "required": true,
+          "argument": true
+        },
+        {
+          "key": "json",
+          "flag": true,
+          "help": "Print the response body as JSON."
+        },
+        {
+          "key": "dir",
+          "help": "Runner runtime directory (overrides $WR_DIR).",
+          "env": "WR_DIR",
+          "default": "."
+        },
+        {
+          "key": "runner-url",
+          "help": "Runner local API over TCP (overrides $WR_URL).",
+          "env": "WR_URL"
+        },
+        {
+          "key": "runner",
+          "help": "The host's runner to address, by name or id; may be omitted on a host of one runner."
+        }
+      ],
+      "aliases": [
+        "show",
+        "read"
+      ]
+    },
+    "transcript list": {
+      "summary": "List the transcript segments held for a chunk",
+      "area": "recovery",
+      "help": "List the transcript segments this runner holds for CHUNK_ID — id, node, epoch, turn range, whether it is\nclosed or cut short, and size.\n\nReads the running runner, so the host must be up. A chunk this runner never ran lists none. Pass a segment id to\n`transcript get` to read it.",
+      "params": [
+        {
+          "key": "chunk_id",
+          "required": true,
+          "argument": true
+        },
+        {
+          "key": "json",
+          "flag": true,
+          "help": "Print the response body as JSON."
+        },
+        {
+          "key": "dir",
+          "help": "Runner runtime directory (overrides $WR_DIR).",
+          "env": "WR_DIR",
+          "default": "."
+        },
+        {
+          "key": "runner-url",
+          "help": "Runner local API over TCP (overrides $WR_URL).",
+          "env": "WR_URL"
+        },
+        {
+          "key": "runner",
+          "help": "The host's runner to address, by name or id; may be omitted on a host of one runner."
+        }
+      ]
+    },
+    "work-items": {
+      "summary": "Read a chunk's work items from their tracker",
+      "area": "leases",
+      "help": "Worker: read a chunk's work items from its tracker, printed as JSON, one entry per pointer.",
+      "params": [
+        {
+          "key": "chunk_id",
+          "required": true,
+          "argument": true
+        }
+      ]
+    },
+    "workspace create": {
+      "summary": "Create a workspace",
+      "area": "settings",
+      "help": "Create workspace ID from KEY=VALUE settings, each VALUE a TOML literal, named as its [[workspace]] table names them; judged as the host file is at boot.",
+      "params": [
+        {
+          "key": "key",
+          "required": true,
+          "argument": true,
+          "meta": "ID"
+        },
+        {
+          "key": "pairs",
+          "argument": true,
+          "meta": "[KEY=VALUE]...",
+          "nargs": -1
+        },
+        {
+          "key": "dir",
+          "help": "Host directory (overrides $WR_DIR).",
+          "env": "WR_DIR",
+          "default": "."
+        }
+      ]
+    },
+    "workspace edit": {
+      "summary": "Change a workspace's settings",
+      "area": "settings",
+      "help": "Set each KEY=VALUE of workspace ID, each VALUE a TOML literal, and return each --unset KEY to its default; every other setting stands. A retired record stays retired.",
+      "params": [
+        {
+          "key": "key",
+          "required": true,
+          "argument": true,
+          "meta": "ID"
+        },
+        {
+          "key": "pairs",
+          "argument": true,
+          "meta": "[KEY=VALUE]...",
+          "nargs": -1
+        },
+        {
+          "key": "unset",
+          "multiple": true,
+          "help": "Return KEY to its default; repeatable.",
+          "meta": "KEY"
+        },
+        {
+          "key": "dir",
+          "help": "Host directory (overrides $WR_DIR).",
+          "env": "WR_DIR",
+          "default": "."
+        }
+      ]
+    },
+    "workspace enable": {
+      "summary": "Bring back a retired workspace",
+      "area": "settings",
+      "help": "Reverse the retirement of workspace ID. Of an enabled one, writes nothing.",
+      "params": [
+        {
+          "key": "key",
+          "required": true,
+          "argument": true,
+          "meta": "ID"
+        },
+        {
+          "key": "dir",
+          "help": "Host directory (overrides $WR_DIR).",
+          "env": "WR_DIR",
+          "default": "."
+        }
+      ]
+    },
+    "workspace get": {
+      "summary": "Show a workspace",
+      "area": "settings",
+      "help": "Print workspace ID, retired or not.",
+      "params": [
+        {
+          "key": "key",
+          "required": true,
+          "argument": true,
+          "meta": "ID"
+        },
+        {
+          "key": "dir",
+          "help": "Host directory (overrides $WR_DIR).",
+          "env": "WR_DIR",
+          "default": "."
+        }
+      ],
+      "aliases": [
+        "show",
+        "read"
+      ]
+    },
+    "workspace list": {
+      "summary": "List this host's workspaces",
+      "area": "settings",
+      "help": "List this host's workspaces; --retired lists the retired ones too.",
+      "params": [
+        {
+          "key": "retired",
+          "flag": true,
+          "help": "Include retired records."
+        },
+        {
+          "key": "dir",
+          "help": "Host directory (overrides $WR_DIR).",
+          "env": "WR_DIR",
+          "default": "."
+        }
+      ]
+    },
+    "workspace retire": {
+      "summary": "Retire a workspace, keeping its history",
+      "area": "settings",
+      "help": "Retire workspace ID, keeping its record and history; the host stops serving it. Of a retired one, writes nothing.",
+      "params": [
+        {
+          "key": "key",
+          "required": true,
+          "argument": true,
+          "meta": "ID"
+        },
+        {
+          "key": "dir",
+          "help": "Host directory (overrides $WR_DIR).",
+          "env": "WR_DIR",
+          "default": "."
+        }
+      ]
+    }
   }
 }

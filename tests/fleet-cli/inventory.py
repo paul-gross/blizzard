@@ -14,8 +14,8 @@ from winter_fleet.cli.get_group import GET_ALIASES
 from winter_fleet.cli.main import blizzard
 
 HERE = Path(__file__).parent
-# Client-local Rust commands: in root help with no Click counterpart; tests/fleet-cli/context.py checks them.
-LOCAL = {"context"}
+# Client-local Rust commands: in root help with no Click counterpart; tests/fleet-cli/context.py checks `context`.
+LOCAL = {"help", "context"}
 ROOT = HERE.parents[1]
 # Hub commands that call a project's route. Without --project the native client reads the tenant's projects first,
 # where the Python one calls the same path without its project.
@@ -111,7 +111,7 @@ def check_no_daemon(role: str) -> None:
         env |= {"BZ_HUB_URL": "http://127.0.0.1:1", "BZ_RUNNER_URL": "http://127.0.0.1:1"}
         bare = subprocess.run([binary], env=env, cwd=home, input="", text=True, capture_output=True, timeout=5)
         failed = subprocess.run([binary, live], env=env, cwd=home, input="", text=True, capture_output=True, timeout=5)
-        assert bare.returncode == 0 and bare.stdout.startswith(f"Usage: winter-{role} "), bare
+        assert bare.returncode == 0 and f"\nUsage: winter-{role} " in bare.stdout, bare
         assert failed.returncode == 1 and "could not reach" in failed.stderr, failed
         assert not record.exists(), record.read_text()
 
@@ -170,7 +170,9 @@ def reconcile(role: str, cases: list[str]) -> None:
     saved = ledger(role)
     registrations = live(role)
     assert set(registrations) == set(saved), set(registrations) ^ set(saved)
-    catalog = json.loads((ROOT / f"projects/{role}-cli/commands.json").read_text(), object_pairs_hook=unique)
+    catalog = json.loads((ROOT / f"projects/{role}-cli/commands.json").read_text(), object_pairs_hook=unique)[
+        "commands"
+    ]
     implemented = {k for k, v in saved.items() if v["state"] == "implemented"}
     assert implemented == set(catalog), implemented ^ set(catalog)
     assert len(implemented) == (205 if role == "hub" else 60)
@@ -216,6 +218,16 @@ def reconcile(role: str, cases: list[str]) -> None:
         for path in spellings(key, row):
             check_leaf(role, path, cmd, meta, row)
     for path, children in groups.items():
-        names = probe(role, path, "--help").split("Commands:\n")[1].split()
+        shown = probe(role, path, "--help")
+        *words, last = ["help", *path.split()]
+        assert probe(role, path, "-h") == shown == probe(role, " ".join(words), last), (role, path)
+        assert f"\nUsage: winter-{role} {path} [OPTIONS] <COMMAND>\n".replace("  ", " ") in shown, (role, path)
+        names = listed(shown)
         expected = children | (LOCAL if path == "" else set[str]())
         assert sorted(names) == sorted(expected), (role, path, names, expected)
+
+
+def listed(help_text: str) -> list[str]:
+    """The names a group's help lists: the first word of each indented line before its options."""
+    listing = help_text.split("\nOptions:\n")[0]
+    return [line.split()[0] for line in listing.splitlines() if line.startswith("  ")]

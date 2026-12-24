@@ -69,7 +69,7 @@ def _probe(role: str, version: str, where: str, prefix: Sequence[str], cwd: Path
                 role, f"{where} {flag}: exited {result.returncode}: {result.stderr.decode(errors='replace').strip()}"
             )
         stdout = result.stdout.decode(errors="replace")
-        if flag == "--help" and not stdout.startswith(f"Usage: {role} "):
+        if flag == "--help" and not any(line.startswith(f"Usage: {role} ") for line in stdout.splitlines()):
             raise ArchiveError(role, f"{where} --help: does not identify {role}: {stdout[:80]!r}")
         if flag == "--version" and stdout != f"{role} {version}\n":
             raise ArchiveError(role, f"{where} --version: expected {role} {version}, got {stdout!r}")
