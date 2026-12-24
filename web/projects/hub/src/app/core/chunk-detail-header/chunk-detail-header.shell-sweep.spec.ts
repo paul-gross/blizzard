@@ -97,6 +97,24 @@ async function renderHeader(
   return { root, fixture };
 }
 
+/** The range over the first `length` characters an element draws, whichever elements hold them. */
+function leadRange(host: HTMLElement, length: number): Range {
+  const range = document.createRange();
+  range.setStart(host, 0);
+  const texts = document.createTreeWalker(host, NodeFilter.SHOW_TEXT);
+  let left = length;
+  while (texts.nextNode()) {
+    const text = texts.currentNode as Text;
+    if (text.data.trim() === '') continue;
+    if (text.data.length >= left) {
+      range.setEnd(text, left);
+      return range;
+    }
+    left -= text.data.length;
+  }
+  throw new Error(`the element draws fewer than ${length} characters`);
+}
+
 describe('chunk detail header action row shell sweep (web:shell-sweep)', () => {
   for (const width of WIDTHS) {
     it(`keeps every dock control within the header's own edge at width ${width}`, async () => {
@@ -179,17 +197,15 @@ describe('chunk detail header action row shell sweep (web:shell-sweep)', () => {
         const chip = root.querySelector<HTMLElement>(
           '[data-testid="route-info"]',
         )!;
-        const text = chip.firstChild as Text;
         // Through the separator: an ellipsis that clips the name lands on it at the earliest.
         const named = runnerDisplayName(DETAIL.route!.runner_id, 'n');
         const lead = named.slice(0, -1);
+        const drawn = chip.textContent.trimStart();
         expect(
-          text.data.startsWith(lead),
-          `width ${width}: the chip reads ${JSON.stringify(text.data)}`,
+          drawn.startsWith(lead),
+          `width ${width}: the chip reads ${JSON.stringify(drawn)}`,
         ).toBe(true);
-        const range = document.createRange();
-        range.setStart(text, 0);
-        range.setEnd(text, lead.length);
+        const range = leadRange(chip, lead.length);
         const visibleRight =
           chip.getBoundingClientRect().left + chip.clientWidth;
         expect(
