@@ -39,7 +39,7 @@ class _Sweeper:
     def __init__(self, log: list[Any], root: str, runner_id: str) -> None:
         self.log, self.root, self.runner_id = log, root, runner_id
 
-    def sweep_orphans(self, active_lease_ids: set[str], *, strict: bool = False) -> int:
+    def sweep_orphans(self, active_lease_ids: set[str], *, strict: bool = False, defer_stuck: bool = False) -> int:
         self.log.append(("orphans", self.root, self.runner_id, sorted(active_lease_ids), strict))
         return 0
 
