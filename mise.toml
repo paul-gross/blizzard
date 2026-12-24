@@ -114,11 +114,15 @@ description = "Format with ruff"
 run = "uv run ruff format ."
 
 [tasks.typecheck]
-description = "Type-check with pyright"
+description = "Type-check with pyright; skipped when it passed and no source changed (mise run --force typecheck runs it anyway)"
+# Every Python file Pyright's include/exclude in pyproject.toml checks, with its settings and lockfile.
+sources = ["*.py", "src/**/*.py", "tests/**/*.py", "exemplars/**/*.py", "scripts/**/*.py", "pyproject.toml", "uv.lock", "mise.toml"]
+outputs = { auto = true }
 run = "uv run pyright"
 
 [tasks.export-openapi]
 description = "Export the hub and runner OpenAPI specs to ./openapi (frontend codegen + CI drift baseline)"
+# No sources: Mise compares file times, so a wrong committed document would look current. Runs every time.
 run = "uv run winter-fleet-export-openapi --out-dir openapi"
 
 [tasks.export-contracts]
@@ -183,22 +187,46 @@ dir = "web"
 run = "npm ci"
 
 [tasks.web-lint]
-description = "Lint the Angular workspace (eslint, no prettier)"
+description = "Lint the Angular workspace (eslint, no prettier); skipped when it passed and no source changed"
 dir = "web"
+# Relative to dir: every file under web/projects/, the web/ settings and lockfile, and mise.toml.
+sources = [
+    "projects/**/*",
+    "*.js",
+    "*.ts",
+    "*.mts",
+    "*.json",
+    "{{config_root}}/mise.toml",
+]
+outputs = { auto = true }
 run = "npm run lint"
 
 [tasks.web-test]
-description = "Run the frontend unit/component tier (vitest)"
+description = "Run the frontend unit/component tier (vitest); skipped when it passed and no source changed"
 dir = "web"
+# Relative to dir: every file under web/projects/, the web/ settings and lockfile, and mise.toml.
+sources = [
+    "projects/**/*",
+    "*.js",
+    "*.ts",
+    "*.mts",
+    "*.json",
+    "{{config_root}}/contracts/sse/**/*",
+    "{{config_root}}/mise.toml",
+]
+outputs = { auto = true }
 run = "npm run test"
 
 [tasks.web-build]
-description = "Build both apps into src/winter_fleet/static/{hub,runner} for the wheel embed"
+description = "Regenerate the API documents and clients, then build both apps into src/winter_fleet/static/{hub,runner} for the wheel embed"
+# Always built from the API the code serves; no sources, so it runs every time.
+depends = ["web-generate-client"]
 dir = "web"
 run = "npm run build"
 
 [tasks.web-generate-client]
-description = "Regenerate the openapi-ts clients from ./openapi (CI drift check baseline)"
+description = "Export ./openapi, then regenerate the openapi-ts clients from it (CI drift check baseline)"
+depends = ["export-openapi"]
 dir = "web"
 run = "npm run generate:client"
 
