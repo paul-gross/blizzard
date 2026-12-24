@@ -542,10 +542,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -562,10 +562,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -587,10 +587,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -618,10 +618,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -643,10 +643,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -663,10 +663,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -687,10 +687,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ],
       "aliases": [
@@ -721,10 +721,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -746,10 +746,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -847,10 +847,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -888,10 +888,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -1007,10 +1007,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         },
         {
           "key": "by-name",
@@ -1044,10 +1044,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ],
       "aliases": [
@@ -1113,10 +1113,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -1146,10 +1146,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -1225,10 +1225,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -1315,10 +1315,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -1357,10 +1357,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -1420,10 +1420,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -1492,10 +1492,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -1529,10 +1529,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         },
         {
           "key": "by",
@@ -1570,10 +1570,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -1607,10 +1607,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ],
       "aliases": [
@@ -1648,10 +1648,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -1685,10 +1685,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         },
         {
           "key": "by",
@@ -1731,10 +1731,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -1767,10 +1767,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -1809,10 +1809,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -1841,10 +1841,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -1878,10 +1878,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -1910,10 +1910,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ],
       "aliases": [
@@ -1952,10 +1952,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -1996,10 +1996,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -2028,10 +2028,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -2073,10 +2073,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -2110,10 +2110,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -2141,10 +2141,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ],
       "hidden": true
@@ -2178,10 +2178,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -2220,10 +2220,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -2256,10 +2256,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -2305,10 +2305,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -2342,10 +2342,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -2404,10 +2404,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -2441,10 +2441,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -2478,10 +2478,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ],
       "aliases": [
@@ -2514,10 +2514,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -2546,10 +2546,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -2584,10 +2584,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -2642,10 +2642,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -2688,10 +2688,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -2730,10 +2730,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -2799,10 +2799,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -2866,10 +2866,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -2903,10 +2903,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -2935,10 +2935,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ],
       "aliases": [
@@ -2971,10 +2971,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -3008,10 +3008,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -3040,10 +3040,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -3086,10 +3086,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -3127,10 +3127,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -3158,10 +3158,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -3178,10 +3178,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -3258,10 +3258,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -3296,10 +3296,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -3328,10 +3328,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ],
       "aliases": [
@@ -3385,10 +3385,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -3423,10 +3423,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -3461,10 +3461,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -3499,10 +3499,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -3542,10 +3542,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -3580,10 +3580,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -3624,10 +3624,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ],
       "aliases": [
@@ -3660,10 +3660,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -3735,10 +3735,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -3833,10 +3833,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -3870,10 +3870,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -3902,10 +3902,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ],
       "aliases": [
@@ -3938,10 +3938,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -3975,10 +3975,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -4025,10 +4025,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -4063,10 +4063,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -4119,10 +4119,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -4157,10 +4157,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -4201,10 +4201,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -4233,10 +4233,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ],
       "aliases": [
@@ -4277,10 +4277,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -4314,10 +4314,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -4346,10 +4346,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -4388,10 +4388,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -4420,10 +4420,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ],
       "aliases": [
@@ -4451,10 +4451,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -4483,10 +4483,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -4515,10 +4515,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -4535,10 +4535,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -4586,10 +4586,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -4613,10 +4613,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -4645,10 +4645,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -4707,10 +4707,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -4745,10 +4745,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -4795,10 +4795,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -4810,10 +4810,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         },
         {
           "key": "paste",
@@ -4835,10 +4835,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -4877,10 +4877,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -4904,10 +4904,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -4936,10 +4936,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -4988,10 +4988,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -5054,10 +5054,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -5118,10 +5118,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -5164,10 +5164,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ],
       "aliases": [
@@ -5209,10 +5209,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -5261,10 +5261,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -5307,10 +5307,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -5361,10 +5361,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -5393,10 +5393,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ],
       "aliases": [
@@ -5444,10 +5444,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -5471,10 +5471,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -5509,10 +5509,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -5561,10 +5561,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -5608,10 +5608,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -5650,10 +5650,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -5682,10 +5682,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -5714,10 +5714,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ],
       "aliases": [
@@ -5783,10 +5783,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -5816,10 +5816,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -5874,10 +5874,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -5930,10 +5930,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -5968,10 +5968,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ],
       "aliases": [
@@ -6005,10 +6005,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -6049,10 +6049,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -6148,10 +6148,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -6261,10 +6261,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -6298,10 +6298,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -6330,10 +6330,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ],
       "aliases": [
@@ -6366,10 +6366,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -6403,10 +6403,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -6418,10 +6418,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -6488,10 +6488,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -6565,10 +6565,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -6607,10 +6607,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -6639,10 +6639,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ],
       "aliases": [
@@ -6680,10 +6680,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -6736,10 +6736,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -6778,10 +6778,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -6837,10 +6837,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -6874,10 +6874,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -6911,10 +6911,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -6960,10 +6960,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -7021,10 +7021,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -7053,10 +7053,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ],
       "aliases": [
@@ -7099,10 +7099,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -7142,10 +7142,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -7174,10 +7174,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -7206,10 +7206,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ],
       "aliases": [
@@ -7242,10 +7242,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -7274,10 +7274,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -7311,10 +7311,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -7348,10 +7348,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -7385,10 +7385,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -7427,10 +7427,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -7464,10 +7464,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -7502,10 +7502,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -7545,10 +7545,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -7577,10 +7577,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -7609,10 +7609,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ],
       "aliases": [
@@ -7645,10 +7645,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -7688,10 +7688,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -7730,10 +7730,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -7767,10 +7767,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -7809,10 +7809,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -7851,10 +7851,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -7893,10 +7893,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -7930,10 +7930,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ],
       "aliases": [
@@ -7966,10 +7966,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -8008,10 +8008,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -8040,10 +8040,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -8072,10 +8072,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -8104,10 +8104,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ],
       "aliases": [
@@ -8140,10 +8140,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -8172,10 +8172,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -8204,10 +8204,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -8236,10 +8236,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -8268,10 +8268,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ],
       "aliases": [
@@ -8309,10 +8309,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -8341,10 +8341,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -8420,10 +8420,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -8515,10 +8515,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -8552,10 +8552,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -8584,10 +8584,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ],
       "aliases": [
@@ -8620,10 +8620,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -8657,10 +8657,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -8689,10 +8689,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -8719,10 +8719,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -8749,10 +8749,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -8769,10 +8769,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -8799,10 +8799,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -8836,10 +8836,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -8856,10 +8856,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -8915,10 +8915,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -8969,10 +8969,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -9001,10 +9001,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -9033,10 +9033,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ],
       "aliases": [
@@ -9069,10 +9069,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -9102,10 +9102,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -9144,10 +9144,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     },
@@ -9181,10 +9181,10 @@
         {
           "key": "hub-url",
           "help": "The hub to call",
-          "env": "WH_URL",
-          "default": "http://127.0.0.1:8421",
           "meta": "URL",
-          "target": true
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
         }
       ]
     }

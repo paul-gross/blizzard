@@ -57,7 +57,7 @@ fn tenant_projects<C: Concept>(c: &Port<C>) -> Result<Vec<ProjectView>, Failure>
 
 fn ambiguous(projects: &[ProjectView]) -> Failure {
     let mut lines = vec![
-        "this tenant holds several projects — name the one to act in with --project <id|slug>"
+        "this tenant holds several projects\ntip: name the one to act in with --project <id|slug>"
             .to_string(),
     ];
     if !projects.is_empty() {

@@ -107,7 +107,7 @@ fn refuse(client: Client, e: Failure) -> Failure {
             }
         }
         "project-required" => {
-            lines.push("this tenant holds several projects — name the one to act in with --project <id|slug>".into());
+            lines.push("this tenant holds several projects\ntip: name the one to act in with --project <id|slug>".into());
             for row in p.detail["projects"].as_array().into_iter().flatten() {
                 if let (Some(id), Some(slug), Some(name)) = (
                     row["project_id"].as_str(),
@@ -122,7 +122,7 @@ fn refuse(client: Client, e: Failure) -> Failure {
             }
         }
         "authentication-required" | "authentication-revoked" | "authentication-unresolved" => {
-            lines.push("not authenticated — run `winter hub login`".into())
+            lines.push("not authenticated\ntip: run `winter hub login`".into())
         }
         _ => return e,
     }

@@ -167,7 +167,7 @@ fn takeover<S: Session>(
             }
             other @ Failure::Refusal(_) => crate::operator::refused(c, other),
             other => Failure::local(format!(
-                "{}; if a takeover was opened, recover with `winter runner takeover {chunk} --end`",
+                "{}\ntip: if a takeover was opened, recover with `winter runner takeover {chunk} --end`",
                 other.message()
             )),
         })?;

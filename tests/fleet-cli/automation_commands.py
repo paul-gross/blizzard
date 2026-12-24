@@ -382,7 +382,7 @@ def project_lookup() -> None:
         assert run(HUB, args, [one, call]) == (1, "", "Error: denied\n"), args
         named = call._replace(path=call.path.replace("/p1/", "/demo/"))
         assert run(HUB, args + " --project demo", [named]) == (1, "", "Error: denied\n"), args
-    hint = "Error: this tenant holds several projects — name the one to act in with --project <id|slug>\n"
+    hint = "Error: this tenant holds several projects\ntip: name the one to act in with --project <id|slug>\n"
     rows = "its projects:\n  p1  slug1  Name 1\n  p2  slug2  Name 2\n"
     for args, _ in targets:
         assert run(HUB, args, [several]) == (1, "", hint + rows), args

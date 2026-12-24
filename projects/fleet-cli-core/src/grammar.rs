@@ -437,7 +437,9 @@ impl Command {
                 .split(|c: char| !(c.is_alphanumeric() || c == '_' || c == '$'))
                 .any(|word| {
                     word.starts_with('$')
-                        || self.params.iter().any(|q| q.env.as_deref() == Some(word))
+                        || self.params.iter().any(|q| {
+                            q.env.as_deref() == Some(word) || q.shown_env.as_deref() == Some(word)
+                        })
                 })
     }
 
@@ -474,6 +476,9 @@ impl Command {
             }
             if p.default.is_some() && p.shown_default.is_some() {
                 return Err(format!("{label} has both a default and a shown default"));
+            }
+            if p.env.is_some() && p.shown_env.is_some() {
+                return Err(format!("{label} has both a variable and a shown variable"));
             }
             if self.names_derived(&p.help) {
                 return Err(format!(
@@ -519,8 +524,11 @@ pub(crate) struct Param {
     target: bool,
     env: Option<String>,
     default: Option<String>,
-    /// A default the hub applies, printed in help and never sent: the request omits the option.
+    /// A default applied outside the parser — by the hub, or by the handler — printed in help
+    /// and never filled in: the value stays absent unless given.
     shown_default: Option<String>,
+    /// A variable the handler reads for the option, printed in help and never read by the parser.
+    shown_env: Option<String>,
     meta: Option<String>,
     min: Option<i64>,
     max: Option<i64>,
@@ -592,10 +600,15 @@ impl Param {
             label
         };
         let mut detail = vec![self.help.clone()];
-        if let Some(env) = &self.env {
+        if let Some(env) = self.env.as_ref().or(self.shown_env.as_ref()) {
             detail.push(format!("[env: {env}]"));
         }
-        if let Some(default) = self.default.as_ref().or(self.shown_default.as_ref()) {
+        if let Some(default) = self
+            .default
+            .as_ref()
+            .or(self.shown_default.as_ref())
+            .filter(|d| !d.is_empty())
+        {
             detail.push(format!("[default: {default}]"));
         }
         if !self.choices.is_empty() {
@@ -607,7 +620,7 @@ impl Param {
         if self.kind == "file"
             || matches!(
                 self.key.as_str(),
-                "dir" | "directory" | "path" | "body-file" | "hub-url"
+                "dir" | "directory" | "path" | "body-file"
             )
         {
             return Ok(());
@@ -694,7 +707,12 @@ fn usage(prefix: &str, command: &Command) -> String {
         words.push(if p.flag {
             format!("--{}", p.key)
         } else {
-            format!("--{} {}", p.key, p.value())
+            format!(
+                "--{} {}{}",
+                p.key,
+                p.value(),
+                if p.multiple { "..." } else { "" }
+            )
         });
     }
     for p in command.params.iter().filter(|p| p.argument && !p.hidden) {
@@ -1312,6 +1330,25 @@ mod tests {
                     .expect(why);
             assert!(error.contains(why), "{error}");
         }
+    }
+
+    #[test]
+    fn a_given_hub_url_must_be_text_and_its_variable_is_left_to_the_handler() {
+        let catalog = load(HUB);
+        let cmd = &catalog["chunk list"];
+        let raw = OsStr::from_bytes(b"\xff");
+        assert!(matches!(
+            parse(
+                &mut Input::default(),
+                cmd,
+                vec!["--hub-url".into(), raw.into()]
+            ),
+            Err(Failure::Usage(_))
+        ));
+        let mut input = Input::default();
+        input.env.insert("WH_URL".into(), raw.into());
+        parse(&mut input, cmd, vec![]).unwrap();
+        assert_eq!(input.native("hub-url"), None);
     }
 
     #[test]

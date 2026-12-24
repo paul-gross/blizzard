@@ -217,8 +217,8 @@ winter hub runner next RUNNER
 
 ```console
 $ winter hub urgency retire urgent
-error: urgency urgent carries 2 open chunks; name where they go:
-  winter hub urgency retire urgent --move-to <SLUG>
+error: urgency urgent carries 2 open chunks
+tip: name where they go: winter hub urgency retire urgent --move-to <SLUG>
 ```
 
 `runner next` prints the runner's next chunk, then each passed chunk with its position, urgency, and reason, a blocked

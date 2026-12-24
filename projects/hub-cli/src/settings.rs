@@ -365,7 +365,7 @@ fn retire(i: &Input, c: &Port, slug: &str, path: &str) -> Result<String, Failure
                 .map(|t| format!(" --tenant {t}"))
                 .unwrap_or_default();
             return Err(Failure::local(format!(
-                "urgency {slug} carries {count} open chunks; name where they go:\n  winter hub urgency retire {slug} --move-to <SLUG>{tenant}"
+                "urgency {slug} carries {count} open chunks\ntip: name where they go: winter hub urgency retire {slug} --move-to <SLUG>{tenant}"
             )));
         }
         Err(e) => return Err(validation(e)),

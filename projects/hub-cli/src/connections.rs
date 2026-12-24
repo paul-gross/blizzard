@@ -203,10 +203,10 @@ fn secret_failure(error: Failure, verb: &str, name: &str, submitted: &str) -> Fa
                 .words
                 .filter(|s| !s.is_empty())
                 .unwrap_or_else(|| format!("secret {name} already exists"));
-            Failure::local(format!("{message} — replace it with `secret set`"))
+            Failure::local(format!("{message}\ntip: replace it with `secret set`"))
         }
         ("set", "secret-not-found") => Failure::local(format!(
-            "unknown secret {name} — create it with `secret create`"
+            "unknown secret {name}\ntip: create it with `secret create`"
         )),
         _ => Failure::Refusal(p),
     }
@@ -283,7 +283,7 @@ fn fields(i: &Input, kind: &str, create: bool) -> Result<Value, Failure> {
         }
         if body == json!({}) {
             return Err(Failure::usage(
-                "nothing to change — give a field to set or --clear",
+                "nothing to change\ntip: give a field to set or --clear",
             ));
         }
     } else {
@@ -308,7 +308,9 @@ fn fields(i: &Input, kind: &str, create: bool) -> Result<Value, Failure> {
         }
     }
     if body == json!({}) {
-        return Err(Failure::usage("nothing to change — give a field to set"));
+        return Err(Failure::usage(
+            "nothing to change\ntip: give a field to set",
+        ));
     }
     Ok(body)
 }

@@ -64,7 +64,7 @@ pub(crate) fn run(i: &Input, c: &Port) -> Result<String, Failure> {
                 {
                     let slug = p.detail["slug"].as_str().unwrap_or("<slug>");
                     Err(Failure::local(format!(
-                        "clear-floor: {target} spends subscription '{slug}' — its floor is that subscription's; clear it with `winter runner clear-floor --subscription {slug}`"
+                        "clear-floor: {target} spends subscription '{slug}', so its floor is that subscription's\ntip: clear it with `winter runner clear-floor --subscription {slug}`"
                     )))
                 }
                 Err(Failure::Refusal(p))

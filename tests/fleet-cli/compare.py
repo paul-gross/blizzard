@@ -641,6 +641,8 @@ def check(role: str, case: str, install: str | None) -> tuple[str, str, Any]:
             out = out.replace("`blizzard hub runner ", "`winter hub runner ")
         if case == "auth":
             err = err.replace("`blizzard hub login`", "`winter hub login`")
+        # The native client puts a refusal's next step on its own tip line; the Python one joins it with a dash.
+        err = err.replace("\ntip: ", " — ")
         return out, err.replace(base, "<peer>"), body
 
 

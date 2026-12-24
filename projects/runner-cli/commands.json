@@ -386,7 +386,8 @@
             "graph",
             "system"
           ],
-          "help": "Always `node` — `graph` and `system` are read-only and refused"
+          "help": "Always `node` — `graph` and `system` are read-only and refused",
+          "shown_default": "node"
         }
       ]
     },
@@ -407,7 +408,8 @@
             "graph",
             "system"
           ],
-          "help": "Always `node` — `graph` and `system` are read-only and refused"
+          "help": "Always `node` — `graph` and `system` are read-only and refused",
+          "shown_default": "node"
         }
       ]
     },
@@ -498,7 +500,8 @@
             "graph",
             "system"
           ],
-          "help": "Always `node` — `graph` and `system` hold no staged submission and are refused"
+          "help": "Always `node` — `graph` and `system` hold no staged submission and are refused",
+          "shown_default": "node"
         }
       ]
     },
@@ -778,7 +781,8 @@
         {
           "key": "runner",
           "required": true,
-          "help": "The host's runner to retire, by name or id; one the store holds retired, by id"
+          "help": "The host's runner to retire, by name or id; one the store holds retired, by id",
+          "target": true
         },
         {
           "key": "force",
@@ -1056,7 +1060,7 @@
     "status": {
       "summary": "Show capacity, held work, open questions and escalations",
       "area": "status",
-      "help": "The machine-local view: capacities, held environments, open asks, escalations, open takeovers.\nEvery section is this runner's own local read, so the view renders fully with the\nhub unreachable; hub reachability is itself reported, not assumed.",
+      "help": "The machine-local view: capacities, held environments, open asks, escalations, open takeovers.\nEvery section is this runner's own local read, so the view renders fully with the\nhub unreachable; hub reachability is itself reported, not assumed. Under --json it prints one JSON object, or on failure one error object instead of text;\nthe exit code is the same.",
       "params": [
         {
           "key": "json",
@@ -1306,7 +1310,8 @@
         },
         {
           "key": "runner",
-          "help": "The host's runner whose token to set, by name or id; may be omitted on a host of one runner"
+          "help": "The host's runner whose token to set, by name or id; may be omitted on a host of one runner",
+          "target": true
         }
       ]
     },
