@@ -312,6 +312,8 @@
  *     done-lane fleet chunk card's completion stamp, billed cost, and estimate stay side by side on
  *     one line below the step row, flush right, without overflowing the card, at 800px
  *     and at 390/320px.
+ *   - projects/fleet/src/lib/chunk/chunk-card/chunk-card-marks.shell-sweep.spec.ts — a
+ *     step drawn wholly in marks is never cut, on a narrow gated card with a long status.
  *   - projects/fleet/src/lib/chunk/chunk-card/chunk-card-tone.shell-sweep.spec.ts — the
  *     fleet chunk card's and list row's left edge resolve to `toneColor` in every tone;
  *     card and list-row ids stay gold, a blocker count never does, and selected
@@ -518,6 +520,7 @@ const SWEEPS = [
   { project: 'runner', spec: 'projects/runner/src/app/board/chunk-dock/machine-detail-header.shell-sweep.spec.ts' },
   { project: 'fleet', spec: 'projects/fleet/src/lib/chunk/chunk-detail/chunk-artifact-structured.shell-sweep.spec.ts' },
   { project: 'fleet', spec: 'projects/fleet/src/lib/chunk/chunk-card/chunk-card-tone.shell-sweep.spec.ts' },
+  { project: 'fleet', spec: 'projects/fleet/src/lib/chunk/chunk-card/chunk-card-marks.shell-sweep.spec.ts' },
   { project: 'hub', spec: 'projects/hub/src/app/graphs/graph-explorer-list.shell-sweep.spec.ts' },
   { project: 'hub', spec: 'projects/hub/src/app/graphs/graph-session-table.shell-sweep.spec.ts' },
   { project: 'hub', spec: 'projects/hub/src/app/graphs/graph-detail-header.shell-sweep.spec.ts' },

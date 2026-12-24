@@ -230,6 +230,12 @@
 .step-row .nd {
   min-width: 3ch;
 }
+/* A step drawn wholly in marks is short and says nothing when cut, so it keeps its width and the row wraps the status
+   instead. */
+.step-row .nd.marked {
+  flex: none;
+  max-width: 100%;
+}
 /* The chunk's one derived cost figure, rendered by `formatCost`; no separate badge on a
    card this small. */
 .cost {
