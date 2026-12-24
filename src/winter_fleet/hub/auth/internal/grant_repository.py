@@ -33,13 +33,6 @@ class GrantRepository:
 
     # --- reads ----------------------------------------------------------
 
-    def builtin_roles(self) -> dict[Role, str]:
-        with self._store.read("builtin_roles") as conn:
-            rows = conn.execute(
-                self._store.select(_roles, _roles.c.builtin, _roles.c.role_id).where(_roles.c.builtin.is_not(None))
-            ).all()
-        return {Role(row.builtin): row.role_id for row in rows}
-
     def grants_of(self, holder_id: str) -> list[Grant]:
         with self._store.read("grants_of") as conn:
             rows = conn.execute(

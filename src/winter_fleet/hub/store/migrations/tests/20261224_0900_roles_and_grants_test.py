@@ -17,8 +17,6 @@ from alembic.operations import Operations
 from alembic.runtime.migration import MigrationContext
 
 from tests.support.migrations.store_backends import MigratedHub
-from winter_fleet.auth_core import Role
-from winter_fleet.hub.auth.grants import BUILTIN_ROLE_VERBS
 from winter_fleet.hub.store import schema
 from winter_fleet.hub.store.narrowing import UNINDEXED_REACH, linked_through
 from winter_fleet.hub.store.scoped import is_tenant_owned
@@ -32,6 +30,21 @@ _REVISION = "20261224_0900_roles_and_grants"
 _MODULE = importlib.import_module(f"winter_fleet.hub.store.migrations.versions.{_REVISION}")
 _AT = datetime(2026, 12, 1, tzinfo=UTC)
 _OTHER = "ten_other"
+#: The verbs each built-in role is seeded with, as the bundles stood when the revision was written.
+_VERBS: dict[str, set[str]] = {
+    "guest": {"fleet:view"},
+    "contributor": {
+        "fleet:view",
+        "chunk:ingest",
+        "chunk:control",
+        "question:answer",
+        "gate:resolve",
+        "queue:reorder",
+        "transcript:read",
+        "garden:triage",
+    },
+    "admin": set(),
+}
 _ADDED_TABLES = ("roles", "role_verbs", "grant_facts")
 _ADDED_INDEXES = {
     "project_former_slugs": {"ix_project_former_slugs_tenant_project"},
@@ -177,14 +190,13 @@ def test_the_upgrade_seeds_every_tenants_roles_and_carries_each_membership_in_fo
                 ("contributor", "contributor", 1, None),
                 ("guest", "guest", 1, None),
             ]
-            for role, verbs in BUILTIN_ROLE_VERBS.items():
+            for role, verbs in _VERBS.items():
                 held = _rows(
                     conn,
                     "SELECT v.verb FROM role_verbs v JOIN roles r ON r.role_id = v.role_id"
-                    f" WHERE r.tenant_id = '{each}' AND r.builtin = '{role.value}' AND v.tenant_id = '{each}'",
+                    f" WHERE r.tenant_id = '{each}' AND r.builtin = '{role}' AND v.tenant_id = '{each}'",
                 )
-                assert {verb for (verb,) in held} == {v.value for v in verbs}, role
-        assert "garden:triage" in {v.value for v in BUILTIN_ROLE_VERBS[Role.CONTRIBUTOR]}
+                assert {verb for (verb,) in held} == verbs, role
         g = schema.grant_facts.c
         grants = [
             tuple(row)

@@ -50,6 +50,10 @@ def _grants(hub: HubHarness, tenant: TenantId) -> GrantRepository:
     return GrantRepository(scoped_connections(hub.engine, tenant))
 
 
+def _roles(grants: GrantRepository) -> dict[Role, str]:
+    return {role: grants.builtin_role_id(role) for role in BUILTIN_ROLE_VERBS}
+
+
 def _rows(hub: HubHarness, table: sa.Table, tenant: TenantId) -> list[sa.Row[Any]]:
     with hub.engine.connect() as conn:
         statement = sa.select(table).where(table.c.tenant_id == tenant).order_by(*table.primary_key.columns)
@@ -83,8 +87,9 @@ def test_a_tenant_founded_afterwards_holds_the_three_roles_and_its_first_admins_
     tenant = _created(hub, founder)
 
     grants = _grants(hub, tenant)
-    roles = grants.builtin_roles()
+    roles = _roles(grants)
     assert set(roles) == {Role.GUEST, Role.CONTRIBUTOR, Role.ADMIN}
+    assert len(_rows(hub, schema.roles, tenant)) == 3
     verbs = {(r.role_id, r.verb) for r in _rows(hub, schema.role_verbs, tenant)}
     assert verbs == {(roles[role], verb.value) for role, held in BUILTIN_ROLE_VERBS.items() for verb in held}
     assert not any(role_id == roles[Role.ADMIN] for role_id, _ in verbs)
@@ -149,7 +154,7 @@ def test_a_removed_member_keeps_no_grant_and_regains_only_what_a_new_addition_gr
     members = hub.resolve_hub(TenantMembers)
     actor = _actor(admin, tenant)
     grants = _grants(hub, tenant)
-    roles = grants.builtin_roles()
+    roles = _roles(grants)
     project = default_project(hub.engine, tenant)
 
     members.change(actor=actor, subject=members.member(person, tenant=tenant), to_role=Role.CONTRIBUTOR)
@@ -186,7 +191,7 @@ def test_a_role_change_grants_the_new_role_across_the_tenant(hub: HubHarness) ->
     person = seed_user(hub, username="pat", role=Role.PENDING)
     members = hub.resolve_hub(TenantMembers)
     actor = _actor(admin, tenant)
-    roles = _grants(hub, tenant).builtin_roles()
+    roles = _roles(_grants(hub, tenant))
 
     members.change(actor=actor, subject=members.member(person, tenant=tenant), to_role=Role.GUEST)
     members.change(actor=actor, subject=members.member(person, tenant=tenant), to_role=Role.ADMIN)

@@ -376,8 +376,9 @@ _default_tenants: weakref.WeakKeyDictionary[Engine, TenantId] = weakref.WeakKeyD
 def add_tenant(engine: Engine, name: str) -> TenantId:
     """Add a tenant named ``name`` to the store under a freshly minted id, holding its ``default``
     project, as tenant administration would, and return its id. A store migrated past the urgency tables also holds its
-    ``standard`` urgency and settings, and one past the roles table its built-in roles. Once a store holds two tenants, :func:`default_tenant` and :func:`stamp`
-    no longer name one — a test adding one names the tenant on every raw read and write."""
+    ``standard`` urgency and settings, and one past the roles table its built-in roles. Once a store holds two tenants,
+    :func:`default_tenant` and :func:`stamp` no longer name one — a test adding one names the tenant on every raw read
+    and write."""
     tenant = TenantId(Id.mint_at(IdPrefix.TENANT, _GRAPH_T0).value)
     project = Id.mint_at(IdPrefix.PROJECT, _GRAPH_T0).value
     with engine.begin() as conn:

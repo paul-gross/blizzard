@@ -60,8 +60,8 @@ class BuiltinRoleMissing(LookupError):
 class IReadGrantRepository(Protocol):
     """One tenant's roles and grants, read."""
 
-    def builtin_roles(self) -> dict[Role, str]:
-        """The id of each built-in role the tenant holds."""
+    def builtin_role_id(self, role: Role) -> str:
+        """The id of the tenant's built-in ``role``; :class:`BuiltinRoleMissing` when it holds none."""
         ...
 
     def grants_of(self, holder_id: str) -> list[Grant]:
@@ -74,10 +74,6 @@ class IWriteGrantRepository(IReadGrantRepository, Protocol):
 
     def seed_builtin_roles(self, *, at: datetime) -> None:
         """Write the tenant's built-in roles of :data:`BUILTIN_ROLE_VERBS` and their verbs, created at ``at``."""
-        ...
-
-    def builtin_role_id(self, role: Role) -> str:
-        """The id of the tenant's built-in ``role``; :class:`BuiltinRoleMissing` when it holds none."""
         ...
 
     def record(self, fact: GrantFact) -> None:

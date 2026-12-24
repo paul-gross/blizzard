@@ -1,6 +1,6 @@
-"""An in-memory stand-in for each tenant's roles and grants (:class:`~winter_fleet.hub.auth.grants.IWriteGrantRepository`),
-for an identity unit of work a unit test fakes: every tenant already holds its built-in roles, each with a fixed id,
-and every grant fact recorded is kept, in order, per tenant."""
+"""An in-memory stand-in for each tenant's roles and grants
+(:class:`~winter_fleet.hub.auth.grants.IWriteGrantRepository`): every tenant already holds its built-in roles, each with
+a fixed id, and every grant fact recorded is kept, in order, per tenant."""
 
 from __future__ import annotations
 
@@ -23,9 +23,6 @@ class FakeGrants:
         self.tenant = tenant
         self.facts: list[GrantFact] = []
         self.seeded: list[datetime] = []
-
-    def builtin_roles(self) -> dict[Role, str]:
-        return {role: builtin_role_id(self.tenant, role) for role in BUILTIN_ROLE_VERBS}
 
     def grants_of(self, holder_id: str) -> list[Grant]:
         newest: dict[str | None, str | None] = {}

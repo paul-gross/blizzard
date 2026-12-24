@@ -93,12 +93,62 @@ def test_every_path_that_writes_a_membership_writes_its_grant() -> None:
             """,
             id="repository-built-in-place",
         ),
+        pytest.param(
+            """
+            def admit(repo: IWriteMembershipRepository, x):
+                repo.record(x)
+            """,
+            id="typed-parameter",
+        ),
+        pytest.param(
+            """
+            def admit(make, x):
+                repo: MembershipRepository = make()
+                repo.record(x)
+            """,
+            id="annotated-local",
+        ),
+        pytest.param(
+            """
+            class Admitter:
+                def __init__(self, repo: IWriteMembershipRepository) -> None:
+                    self._repo = repo
+
+                def admit(self, x):
+                    self._repo.record(x)
+            """,
+            id="typed-self-attribute",
+        ),
+        pytest.param(
+            """
+            def admit(w, x):
+                self_record = w.memberships.record
+                self_record(x)
+            """,
+            id="bound-record-method",
+        ),
+        pytest.param(
+            """
+            def seed(conn):
+                conn.execute(text("INSERT INTO membership_facts (tenant_id) VALUES ('t')"))
+            """,
+            id="raw-sql-text",
+        ),
+        pytest.param(
+            """
+            def admit(writes, fact, grant, sure):
+                writes.memberships.record(fact)
+                if sure:
+                    writes.grants(fact.tenant_id).record(grant)
+            """,
+            id="grants-on-one-branch-only",
+        ),
     ],
 )
 def test_the_census_fails_a_path_that_writes_no_grant(source: str) -> None:
-    [path] = membership_paths(dedent(source), "hub/added.py")
+    paths = membership_paths(dedent(source), "hub/added.py")
 
-    assert not path.writes_grant
+    assert paths and not any(path.writes_grant for path in paths)
 
 
 def test_a_module_level_alias_of_the_table_is_a_path_of_its_own() -> None:
@@ -118,6 +168,20 @@ def test_a_module_level_alias_of_the_table_is_a_path_of_its_own() -> None:
         def admit(writes, fact, grant):
             writes.memberships.record(fact)
             writes.grants(fact.tenant_id).record(grant)
+        """,
+        """
+        def admit(writes, fact, grant, sure):
+            if sure:
+                writes.memberships.record(fact)
+                writes.grants(fact.tenant_id).record(grant)
+        """,
+        """
+        def admit(writes, fact, grant, sure):
+            writes.memberships.record(fact)
+            if sure:
+                writes.grants(fact.tenant_id).record(grant)
+            else:
+                writes.grants(fact.tenant_id).revoke_all(fact.user_id)
         """,
     ],
 )
