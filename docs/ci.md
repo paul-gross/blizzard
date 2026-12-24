@@ -61,6 +61,10 @@ the gate's concurrent jobs, which can queue the full gate when runners are scarc
 whole suite runs, and a `BLIZZARD_TEST_SHARD_BY` other than `test` or `file` is a usage error; the local commands below
 run unsharded.
 
+`mise run check:build` ([`scripts/check-build.sh`](../scripts/check-build.sh)) runs the gate's quick static checks in
+about a minute and prints the command that fixes each failure. Run it after committing and before verifying a change. It
+leaves out pyright, the tests, the drift checks and the sweep over the sibling repositories.
+
 `mise run gate` ([`scripts/ci-gate.sh`](../scripts/ci-gate.sh)) reproduces the whole merge gate in one command before
 pushing. Its restatement sweep reads the sibling `../blizzard-context` and `../blizzard-mock` checkouts, so both must be
 present, as a feature env supplies them. The gate's exact individual commands:

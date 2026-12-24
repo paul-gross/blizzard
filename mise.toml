@@ -151,6 +151,10 @@ tools = { "github:open-telemetry/opentelemetry-collector-releases" = { version =
 env = { TRACE_STORE_ENDPOINT = "tempo.example:4317", TRACE_STORE_INSECURE = "false", HOSTED_TRACES_ENDPOINT = "https://api.example.com", HOSTED_TRACES_API_KEY = "placeholder" }
 run = "otelcol-contrib validate --config=packaging/otel-collector/collector.yaml"
 
+[tasks."check:build"]
+description = "Run the quick static checks a change must pass before it is verified (formatting, lint, Markdown, prose, pointers, change notes, fast type checks) and print the command that fixes each failure; the merge gate runs them all and more"
+run = "./scripts/check-build.sh"
+
 [tasks.gate]
 description = "Run the local equivalent of the PR-to-master merge gate (ruff, pyright, Vale prose lint, pytest, spec/client drift, eslint, vitest) — the gate job only; `mise run gate-full` mirrors the whole pull-request pipeline"
 run = "./scripts/ci-gate.sh"
