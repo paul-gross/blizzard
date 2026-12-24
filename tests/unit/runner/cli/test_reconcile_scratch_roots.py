@@ -186,3 +186,42 @@ def test_host_reconciliation_aggregates_runners_before_changing_root(
     closed = adapters[0][2].sweep_legacy.call_args.args[0]
     assert closed("closed")
     assert not closed("unknown")
+
+
+def _closed_lease_with_a_foreign_directory(root: Path) -> Path:
+    payload = Path(WorkerScratchDirs(str(root), "rn_1111ABCD").ensure("lease_1111WXYZ"))
+    payload.rename(payload.with_name("displaced"))
+    payload.mkdir()
+    (payload / "sentinel").write_text("foreign")
+    return payload
+
+
+def test_host_starts_past_a_closed_lease_whose_directory_is_refused_and_keeps_it(tmp_path: Path) -> None:
+    root = tmp_path / "scratch"
+    repo = MagicMock()
+    repo.list_active_leases.return_value = []
+    repo.lease.return_value = None
+    reconcile_scratch_roots(tmp_path, root, {"rn_1111ABCD": repo})
+    payload = _closed_lease_with_a_foreign_directory(root)
+
+    with capture_logs() as logs:
+        reconcile_scratch_roots(tmp_path, root, {"rn_1111ABCD": repo})
+        reconcile_scratch_roots(tmp_path, root, {"rn_1111ABCD": repo})
+
+    assert (payload / "sentinel").read_text() == "foreign"
+    assert any("ownership mismatch" in str(log.get("event", "")) for log in logs)
+
+
+def test_a_refused_directory_in_the_previous_root_blocks_the_switch(tmp_path: Path) -> None:
+    old, new = tmp_path / "old", tmp_path / "new"
+    repo = MagicMock()
+    repo.list_active_leases.return_value = []
+    repo.lease.return_value = None
+    reconcile_scratch_roots(tmp_path, old, {"rn_1111ABCD": repo})
+    payload = _closed_lease_with_a_foreign_directory(old)
+
+    with pytest.raises(OSError, match="Cannot remove scratch allocation"):
+        reconcile_scratch_roots(tmp_path, new, {"rn_1111ABCD": repo})
+
+    assert (payload / "sentinel").read_text() == "foreign"
+    assert (tmp_path / "data" / "worker-scratch-root").read_text() == str(old)
