@@ -48,6 +48,7 @@ const CAUSE_SENTENCES = openLookup<string, string>(
     'owner-unresolvable': "The runner could not resolve the chunk's owner",
     'no-acceptable-harness': 'No acceptable harness was available for the chunk',
     'harness-version-changed': "The runner refused to launch the worker on its harness's changed version",
+    'scratch-directory-refused': "The runner refused the job's scratch directory because it is not the one it created",
     'spend-cap': 'The worker hit its spend cap',
     'bounce-cap': 'The chunk reached its bounce cap',
     'migration-target-unresolvable': "The chunk's migration target could not be resolved",

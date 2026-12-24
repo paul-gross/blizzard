@@ -171,7 +171,7 @@ def _listing(scopes: IReadScopeRepository, projects: IReadProjectRepository, pro
 @inject_sync
 def create_scope(
     request: ScopeCreateRequest,
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.GRAPH_EDIT))],
+    identity: Annotated[ResolvedIdentity, Depends(require(Permission.ROUTINE_EDIT))],
     door: RequestDoor,
     registry: Registry,
     project: CallProject,
@@ -213,7 +213,7 @@ def list_scope_routines(slug: str, scopes: Scopes, routine_scopes: RoutineScopes
 def edit_scope(
     slug: str,
     request: ScopeEditRequest,
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.GRAPH_EDIT))],
+    identity: Annotated[ResolvedIdentity, Depends(require(Permission.ROUTINE_EDIT))],
     door: RequestDoor,
     registry: Registry,
     scopes: Scopes,
@@ -233,7 +233,7 @@ def edit_scope(
 def retire_scope(
     slug: str,
     request: ScopeLifecycleRequest,
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.GRAPH_EDIT))],
+    identity: Annotated[ResolvedIdentity, Depends(require(Permission.ROUTINE_EDIT))],
     door: RequestDoor,
     lifecycle: Lifecycle,
     scopes: Scopes,
@@ -251,7 +251,7 @@ def retire_scope(
 def enable_scope(
     slug: str,
     request: ScopeLifecycleRequest,
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.GRAPH_EDIT))],
+    identity: Annotated[ResolvedIdentity, Depends(require(Permission.ROUTINE_EDIT))],
     door: RequestDoor,
     lifecycle: Lifecycle,
     scopes: Scopes,
@@ -271,7 +271,7 @@ def enable_scope(
 @inject_sync
 def create_project_scope(
     request: ScopeCreateRequest,
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.GRAPH_EDIT))],
+    identity: Annotated[ResolvedIdentity, Depends(require(Permission.ROUTINE_EDIT))],
     door: RequestDoor,
     registry: Registry,
     project: PathProject,
@@ -311,7 +311,7 @@ def list_project_scope_routines(
 def edit_project_scope(
     slug: str,
     request: ScopeEditRequest,
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.GRAPH_EDIT))],
+    identity: Annotated[ResolvedIdentity, Depends(require(Permission.ROUTINE_EDIT))],
     door: RequestDoor,
     registry: Registry,
     scopes: Scopes,
@@ -329,7 +329,7 @@ def edit_project_scope(
 def retire_project_scope(
     slug: str,
     request: ScopeLifecycleRequest,
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.GRAPH_EDIT))],
+    identity: Annotated[ResolvedIdentity, Depends(require(Permission.ROUTINE_EDIT))],
     door: RequestDoor,
     lifecycle: Lifecycle,
     scopes: Scopes,
@@ -347,7 +347,7 @@ def retire_project_scope(
 def enable_project_scope(
     slug: str,
     request: ScopeLifecycleRequest,
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.GRAPH_EDIT))],
+    identity: Annotated[ResolvedIdentity, Depends(require(Permission.ROUTINE_EDIT))],
     door: RequestDoor,
     lifecycle: Lifecycle,
     scopes: Scopes,

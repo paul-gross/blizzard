@@ -44,7 +44,7 @@ const SERVING = runnerRegistryView({
 });
 
 /** An operator who may change configuration. */
-const EDITOR = { ...OPERATOR_ME_RESPONSE, permissions: [...OPERATOR_ME_RESPONSE.permissions, 'config:edit' as const] };
+const EDITOR = { ...OPERATOR_ME_RESPONSE, permissions: [...OPERATOR_ME_RESPONSE.permissions, 'project:edit' as const] };
 
 /** A lens fixed on `project` (or All), linking the way the shell's lens does. */
 function lensOn(project: Project | null) {
@@ -71,7 +71,7 @@ describe('ProjectsPage', () => {
     document.querySelectorAll('dialog').forEach((d) => d.remove());
   });
 
-  async function open(url: string, lens: Project | null = null, options: { refuse?: boolean; readonly?: boolean; mobile?: boolean } = {}) {
+  async function open(url: string, lens: Project | null = null, options: { refuse?: boolean; readonly?: boolean; mobile?: boolean; me?: typeof OPERATOR_ME_RESPONSE } = {}) {
     const projects = new Map(
       [WINTER, BLIZZARD, NOVA].flatMap((project) => [
         [project.project_id, project],
@@ -79,7 +79,7 @@ describe('ProjectsPage', () => {
       ]),
     );
     stub = stubHubClient({
-      'GET /api/me': () => options.readonly ? OPERATOR_ME_RESPONSE : EDITOR,
+      'GET /api/me': () => options.me ?? (options.readonly ? OPERATOR_ME_RESPONSE : EDITOR),
       'POST /api/projects': () => options.refuse
         ? stubError(409, { type: 'urn:blizzard:problem:project-slug-taken', detail: 'Slug already taken.' })
         : NOVA,
@@ -231,12 +231,19 @@ describe('ProjectsPage', () => {
     expect(router.url).toBe('/setup/projects/proj_b');
   });
 
-  it('hides create without config permission', async () => {
+  it('hides create without project:edit', async () => {
     const { el } = await open('/setup/projects', null, { readonly: true });
     expect(el.querySelector('[data-testid="admin-projects-new"]')).toBeNull();
   });
 
-  it('hides create on mobile even with config permission', async () => {
+  it('hides create with config:edit and link:edit but without project:edit', async () => {
+    const { el } = await open('/setup/projects', null, {
+      me: { ...OPERATOR_ME_RESPONSE, permissions: [...OPERATOR_ME_RESPONSE.permissions, 'config:edit', 'link:edit'] },
+    });
+    expect(el.querySelector('[data-testid="admin-projects-new"]')).toBeNull();
+  });
+
+  it('hides create on mobile even with project:edit', async () => {
     const { harness, el } = await open('/setup/projects');
     TestBed.inject(ViewportService).setOverride('mobile');
     await settle(harness.fixture);

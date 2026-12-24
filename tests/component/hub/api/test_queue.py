@@ -465,18 +465,31 @@ def test_post_queue_position_naming_a_not_ready_after_chunk_id_is_409(tmp_path: 
     assert "not_ready" in detail
 
 
-# --- Backlog permission — QUEUE_REORDER even to read, an operator triage surface,
-# unlike the ready queue's FLEET_VIEW read ---------------------------------------------
+# --- Backlog permission — read under FLEET_VIEW like the ready queue, reordered under QUEUE_REORDER ---------
 
 
-def test_a_fleet_view_only_principal_is_refused_the_backlog_read(tmp_path: Path) -> None:
+def test_a_guest_reads_the_backlog_in_its_order_and_is_refused_its_reorder(tmp_path: Path) -> None:
     hub = build_hub(tmp_path, auth_mode="oauth")
-    guest = seed_user(hub, username="reader", role=Role.GUEST)
-    token = seed_session(hub, guest)
-    resp = hub.client.get("/api/backlog", headers={"Cookie": f"bz_session={token}"})
-    assert resp.status_code == 403
-    # The same principal reads the ready queue fine — FLEET_VIEW is enough there.
-    assert hub.client.get("/api/queue", headers={"Cookie": f"bz_session={token}"}).status_code == 200
+    admin_token = seed_session(hub, seed_user(hub, username="root", role=Role.ADMIN))
+    admin = {"Cookie": f"bz_session={admin_token}"}
+    a = hub.client.post("/api/chunks", json={"tokens": ["default:b1"]}, headers=admin).json()["chunk_id"]
+    b = hub.client.post("/api/chunks", json={"tokens": ["default:b2"]}, headers=admin).json()["chunk_id"]
+    reorder = hub.client.put("/api/backlog", json={"chunk_ids": [b, a]}, headers=admin)
+    assert reorder.status_code == 200, reorder.text
+    guest = {"Cookie": f"bz_session={seed_session(hub, seed_user(hub, username='reader', role=Role.GUEST))}"}
+
+    read = hub.client.get("/api/backlog", headers=guest)
+
+    assert read.status_code == 200, read.text
+    assert _ids(read.json()["entries"]) == [b, a]
+    assert hub.client.put("/api/backlog", json={"chunk_ids": [a, b]}, headers=guest).status_code == 403
+    assert (
+        hub.client.post(
+            "/api/backlog/position", json={"chunk_id": a, "after_chunk_id": None}, headers=guest
+        ).status_code
+        == 403
+    )
+    assert _ids(hub.client.get("/api/backlog", headers=guest).json()["entries"]) == [b, a]
 
 
 # --- Promotion still lands a backlog-ranked chunk at the ready tail —

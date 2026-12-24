@@ -72,9 +72,9 @@ export class GardeningFindingDetail {
     restingAsyncState(this.findingId() === null, this.findingQuery, this.findingPanelVm() === null),
   );
 
-  /** Whether the current identity may triage findings (`chunk:control`) — `null`/
+  /** Whether the current identity may triage findings (`garden:triage`) — `null`/
    * pending resolves to `false`. */
-  protected readonly canControl = computed(() => hasPermission(this.meQuery.data(), 'chunk:control'));
+  protected readonly canTriage = computed(() => hasPermission(this.meQuery.data(), 'garden:triage'));
 
   /** The single-finding action the triage dialog is open against — `null` closes
    * it. Only the finding panel's own `triage` output ({@link onPanelTriage}) sets

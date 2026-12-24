@@ -94,7 +94,7 @@ tenants, with a different role in each.
 
 | Role          | Holds                                                                                                                                                                             |
 | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `guest`       | `fleet:view`: reads the tenant's fleet and changes nothing                                                                                                                        |
+| `guest`       | `fleet:view`: reads the tenant's fleet, the backlog in its order among it, and changes nothing                                                                                    |
 | `contributor` | Adds `chunk:ingest`, `chunk:control`, `question:answer`, `gate:resolve`, `queue:reorder`, `garden:triage` and `transcript:read`                                                   |
 | `admin`       | Adds `runner:pause`, `runner:retire`, `runner:add`, `graph:edit`, `user:manage`, `analytics:admin`, `config:edit`, `routine:edit`, `cadence:edit`, `link:edit` and `project:edit` |
 

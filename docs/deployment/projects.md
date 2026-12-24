@@ -56,8 +56,9 @@ apart: you may rename it or change its slug like any other project.
 
 ## Managing projects
 
-Creating and editing a project, and linking or unlinking it, take the tenant role that holds `config:edit`. Reading
-projects and their links takes `fleet:view`.
+Creating and editing a project, and its workspace checks, take `project:edit`. Linking or unlinking a work source or
+repository, editing a link or its checks, and the landing order take `link:edit`. Reading projects and their links takes
+`fleet:view`.
 
 | Verb                                                                                                   | Route                                                               |
 | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------- |
@@ -134,7 +135,7 @@ Unlinking a repository takes it out of the order; linking it again restores its 
 ([repositories.md](./repositories.md#how-delivery-uses-a-record)).
 
 On the board, Setup → Projects shows a project's repositories in two sections, the ranked order and "Unranked". A user
-with `config:edit` drags a repository to reorder it, and each drop writes one position; a move within "Unranked" writes
+with `link:edit` drags a repository to reorder it, and each drop writes one position; a move within "Unranked" writes
 nothing.
 
 ### A link's base branch
@@ -162,7 +163,7 @@ is refused `409`. `get` shows each repository's effective branch, marked `inheri
 changes nothing. Unlinking a repository keeps the link's branch, and linking it again restores it.
 
 On the board, Setup → Projects shows each linked repository's effective branch, marked `inherited` or `override`. A user
-with `config:edit` opens its Branch dialog to name the link's branch, or chooses Inherit to clear the override. A blank
+with `link:edit` opens its Branch dialog to name the link's branch, or chooses Inherit to clear the override. A blank
 branch is not an instruction to inherit; use Inherit explicitly. Invalid branch names and field-specific hub refusals
 appear beside the branch field.
 

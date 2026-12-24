@@ -104,9 +104,9 @@ export class FleetFindingPanel {
   readonly projectMarker = input<ProjectMarker | null>(null);
   readonly state = input.required<KitAsyncStateValue>();
 
-  /** Whether the current identity may triage this finding (`chunk:control`) —
+  /** Whether the current identity may triage this finding (`garden:triage`) —
    * `false` withholds every triage button outright. */
-  readonly canControl = input(false);
+  readonly canTriage = input(false);
 
   /** Emitted with the verb a triage button names. */
   readonly triage = output<FindingPanelTriageVerb>();

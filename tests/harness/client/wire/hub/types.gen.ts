@@ -6691,7 +6691,7 @@ export type ErrandState = 'due' | 'running' | 'waiting' | 'stopped';
 /**
  * EscalationCause
  */
-export type EscalationCause = 'retries-exhausted' | 'owner-unresolvable' | 'no-acceptable-harness' | 'harness-version-changed' | 'spend-cap' | 'bounce-cap' | 'migration-target-unresolvable' | 'shell-handoff-refused' | 'hub-action-missing' | 'hub-action-stuck' | 'unroutable-outcome' | 'forge-auth' | 'forge-config' | 'forge-capability-missing' | 'change-closed' | 'branch-protected' | 'merge-method-refused' | 'missing-checks' | 'park-timeout' | 'escalate-choice';
+export type EscalationCause = 'retries-exhausted' | 'owner-unresolvable' | 'no-acceptable-harness' | 'harness-version-changed' | 'scratch-directory-refused' | 'spend-cap' | 'bounce-cap' | 'migration-target-unresolvable' | 'shell-handoff-refused' | 'hub-action-missing' | 'hub-action-stuck' | 'unroutable-outcome' | 'forge-auth' | 'forge-config' | 'forge-capability-missing' | 'change-closed' | 'branch-protected' | 'merge-method-refused' | 'missing-checks' | 'park-timeout' | 'escalate-choice';
 
 /**
  * EscalationRecorded

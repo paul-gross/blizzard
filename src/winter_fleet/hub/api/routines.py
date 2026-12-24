@@ -271,7 +271,7 @@ def _create(
 @inject_sync
 def create_routine(
     request: RoutineCreateRequest,
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.GRAPH_EDIT))],
+    identity: Annotated[ResolvedIdentity, Depends(require(Permission.ROUTINE_EDIT))],
     door: RequestDoor,
     authoring: Authoring,
     urgencies: Urgencies,
@@ -289,7 +289,7 @@ def create_routine(
 @inject_sync
 def create_project_routine(
     request: RoutineCreateRequest,
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.GRAPH_EDIT))],
+    identity: Annotated[ResolvedIdentity, Depends(require(Permission.ROUTINE_EDIT))],
     door: RequestDoor,
     authoring: Authoring,
     urgencies: Urgencies,
@@ -552,7 +552,7 @@ def _resolve_scope_for_membership(routine: Routine, scope_slug: str, scopes: IRe
 def link_routine_scope(
     routine_id: str,
     scope_slug: str,
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.GRAPH_EDIT))],
+    identity: Annotated[ResolvedIdentity, Depends(require(Permission.ROUTINE_EDIT))],
     door: RequestDoor,
     routines: Routines,
     scopes: Scopes,
@@ -583,7 +583,7 @@ def link_routine_scope(
 def unlink_routine_scope(
     routine_id: str,
     scope_slug: str,
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.GRAPH_EDIT))],
+    identity: Annotated[ResolvedIdentity, Depends(require(Permission.ROUTINE_EDIT))],
     door: RequestDoor,
     routines: Routines,
     scopes: Scopes,
@@ -628,7 +628,7 @@ def _routine_edit(request: RoutineEditRequest, urgencies: UrgencyReading) -> Rou
 def edit_routine(
     routine_id: str,
     request: RoutineEditRequest,
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.GRAPH_EDIT))],
+    identity: Annotated[ResolvedIdentity, Depends(require(Permission.ROUTINE_EDIT))],
     door: RequestDoor,
     routines: Routines,
     authoring: Authoring,
@@ -668,7 +668,7 @@ def edit_routine(
 def retire_routine(
     routine_id: str,
     request: RoutineLifecycleRequest,
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.GRAPH_EDIT))],
+    identity: Annotated[ResolvedIdentity, Depends(require(Permission.ROUTINE_EDIT))],
     door: RequestDoor,
     routines: Routines,
     lifecycle: Lifecycle,
@@ -694,7 +694,7 @@ def retire_routine(
 def enable_routine(
     routine_id: str,
     request: RoutineLifecycleRequest,
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.GRAPH_EDIT))],
+    identity: Annotated[ResolvedIdentity, Depends(require(Permission.ROUTINE_EDIT))],
     door: RequestDoor,
     routines: Routines,
     lifecycle: Lifecycle,

@@ -42,23 +42,23 @@ export function injectHubQueueQuery() {
 /**
  * Hub `GET /api/backlog` read — the `not_ready` list in the hub's explicit
  * reorder order, through TanStack Query and the generated hub client
- * (bzh:generated-client). Unlike the ready queue's read, the backlog's requires
- * `queue:reorder`: an operator triage surface, not fleet-wide visibility, so
- * `canReorder` gates this query's `enabled` — the read must never fire and then
- * discard a 403, it must not fire at all without the permission. Pass the
- * identity's `queue:reorder` check as a reactive accessor.
+ * (bzh:generated-client). The read requires `fleet:view`, so `canRead` gates
+ * this query's `enabled` — the read must never fire and then discard a 403, it
+ * must not fire at all without the permission. Pass the identity's `fleet:view`
+ * check as a reactive accessor; reordering the backlog is a separate
+ * `queue:reorder` write.
  * Each entry carries its `position`, `graph_id`, and work refs so the board can
  * render and reshape the backlog. The read is keyset-paginated on the hub;
  * {@link drainPages} follows `next_cursor` to exhaustion, the same
  * as {@link injectHubQueueQuery}. Freshness: `EVENT_INVALIDATION_REGISTRY` (`web/projects/hub/src/app/core/live/hub-live-updates.ts`).
  */
-export function injectHubBacklogQuery(canReorder: () => boolean) {
+export function injectHubBacklogQuery(canRead: () => boolean) {
   const projectFilter = injectProjectFilter();
   return injectQuery(() => {
     const project = projectFilter() ?? undefined;
     return {
       queryKey: lensedKey(hubBacklogKey, project ?? null),
-      enabled: canReorder(),
+      enabled: canRead(),
       queryFn: (): Promise<BacklogPeekEntry[]> =>
         drainPages(
           (cursor) => getBacklogApiBacklogGet({ query: { cursor, limit: DRAIN_LIMIT, project }, throwOnError: false }),

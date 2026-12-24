@@ -47,7 +47,8 @@ not mean your hub is too old. Against a hub without the placement routes, upgrad
 
 `POST /api/queue/placement` and `POST /api/backlog/placement` need the `queue:reorder` permission
 ([../tenants.md](../tenants.md)) and take `{"chunk_id": "...", "placement": {...}}`. `placement` names its form by
-`kind` and carries only that form's fields; any other field is refused `422`.
+`kind` and carries only that form's fields; any other field is refused `422`. Reading either list needs only
+`fleet:view`.
 
 | `kind`    | Fields                                                                                    |
 | --------- | ----------------------------------------------------------------------------------------- |

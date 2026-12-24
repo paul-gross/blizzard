@@ -223,7 +223,7 @@ export class FleetRoutinePanel {
   readonly recordProject = input<string | null>(null);
 
 
-  /** Whether the current identity may edit or retire/enable this routine (`graph:edit`) —
+  /** Whether the current identity may edit or retire/enable this routine (`routine:edit`) —
    * withholds Edit and the lifecycle controls when `false`, `FleetScopePanel.canEdit`'s own
    * shape. */
   readonly canEdit = input(false);

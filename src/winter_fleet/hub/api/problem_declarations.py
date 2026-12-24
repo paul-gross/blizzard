@@ -713,6 +713,9 @@ _OPERATOR_PROJECT_OPERATIONS = (
 )
 
 _OPERATOR_OPERATIONS = (*_OPERATOR_TENANT_OPERATIONS, *_OPERATOR_HUB_OPERATIONS)
+#: Permission-gated operations whose gate every member now passes, still declaring the ``403`` a supported release
+#: publishes for them: the released surface keeps the refusal although no member draws it.
+RETAINED_PERMISSION_REFUSALS: tuple[tuple[str, str], ...] = (("GET", "/api/backlog"),)
 _OPERATOR_PERMISSION_OPERATIONS = tuple(
     operation for operation in _OPERATOR_OPERATIONS if operation not in _OPERATOR_MEMBER_READS
 )

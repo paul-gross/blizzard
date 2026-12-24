@@ -48,8 +48,8 @@ import {
  *
  * Owns the two closing dialogs' own dialog-open signals, telling the list route
  * which proposal an open one is for through {@link GardeningProposalsState} (both verbs
- * gate on `chunk:control`, resolved here through `injectMeQuery` +
- * `hasPermission` and forwarded to the panel as `canControl`).
+ * gate on `garden:triage`, resolved here through `injectMeQuery` +
+ * `hasPermission` and forwarded to the panel as `canTriage`).
  */
 @Component({
   selector: 'app-gardening-proposal-detail',
@@ -144,10 +144,10 @@ export class GardeningProposalDetail {
   private readonly pendingWontFix = injectPendingMutationVariables<FindingExitVars>(wontFixFindingsMutationKey);
   private readonly pendingNotAFinding = injectPendingMutationVariables<FindingExitVars>(notAFindingFindingsMutationKey);
 
-  /** Whether the current identity may pass or accept (`chunk:control` — the same
+  /** Whether the current identity may pass or accept (`garden:triage` — the same
    * permission the hub's two closing routes require server-side);
    * `null`/pending resolves to `false`. */
-  protected readonly canControl = computed(() => hasPermission(this.meQuery.data(), 'chunk:control'));
+  protected readonly canTriage = computed(() => hasPermission(this.meQuery.data(), 'garden:triage'));
 
   private readonly resolveFindings = injectResolveFindingsMutation();
   private readonly confirmGoneFindings = injectConfirmGoneFindingsMutation();

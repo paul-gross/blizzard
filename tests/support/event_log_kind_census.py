@@ -54,6 +54,7 @@ EVENT_LOG_KIND_CENSUS: dict[str, Disposition] = {
     "harness-version-changed": Recorded(
         "runner/lifecycle/attempt.py:Attempt._escalate_harness_version_refused", "critical"
     ),
+    "scratch-directory-refused": Recorded("runner/lifecycle/attempt.py:Attempt.escalate_scratch_mismatch", "critical"),
     "hub-node-unroutable-outcome": Recorded("hub/delivery/hub_node.py:HubNodeRouter._unroutable_on", "critical"),
     "hub-action-overran": Recorded("hub/delivery/flow_turn.py:TurnRunner._answer", "warning"),
     "turn-interrupted": Recorded("hub/domain/delivery/reconcile.py:FlowLineReconciler.end_unanswered", "warning"),

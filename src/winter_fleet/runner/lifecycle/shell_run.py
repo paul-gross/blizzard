@@ -155,6 +155,10 @@ def advance_shell(ctx: ShellContext, lease: Lease, journal: ShellAttempt) -> Non
         if worker.deferred:
             # No plan or command was issued. Retry selection on the admitted lease.
             del ctx.shell_runs.active[lease.lease_id]
+        elif worker.scratch_refused is not None:
+            del ctx.shell_runs.active[lease.lease_id]
+            if cancel_shell(ctx, lease):
+                Attempt(ctx, lease, journal=journal).escalate_scratch_mismatch(worker.scratch_refused, via="shell")
         elif not worker.refused:
             _fail(ctx, lease, journal, f"{worker.stage}: {worker.failure or 'interrupted'}")
     elif worker.command_active():

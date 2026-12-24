@@ -2,8 +2,8 @@
 
 The ``ready`` queue and ``not_ready`` list each rank independently
 (``bzh:ranking-is-per-list``); controllers stay read-only and delegate writes to the
-queue-shaping domain (``bzh:controller-read-only``). Backlog routes require
-``Permission.QUEUE_REORDER`` even to read — an operator triage surface, not fleet-wide visibility."""
+queue-shaping domain (``bzh:controller-read-only``). Reading either list takes ``Permission.FLEET_VIEW``;
+reordering one takes ``Permission.QUEUE_REORDER``, and grouping chunks ``Permission.CHUNK_CONTROL``."""
 
 from __future__ import annotations
 
@@ -768,7 +768,7 @@ class Backlog:
         )
 
 
-@router.get("/backlog", response_model=BacklogPageView, dependencies=[Depends(require(Permission.QUEUE_REORDER))])
+@router.get("/backlog", response_model=BacklogPageView, dependencies=[Depends(require(Permission.FLEET_VIEW))])
 @inject_sync
 def get_backlog(
     queues: FromDishka[QueueViewAssembler],
@@ -778,7 +778,7 @@ def get_backlog(
     limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = DEFAULT_LIMIT,
 ) -> BacklogPageView:
     """The hub-ordered ``not_ready`` list, read-only and keyset-paginated
-    — an operator triage surface, requiring ``queue:reorder`` not ``fleet:view``.
+    — anyone who can see the fleet reads it in its order.
     ``?project=`` narrows it to that project's chunks at their whole-list positions, never
     reranked; without it, the whole tenant's."""
     statuses = facts.load_live_statuses()
@@ -860,7 +860,7 @@ def place_in_backlog(
 @router.post(
     "/chunks/{chunk_id}/group",
     response_model=ChunkGroupResponse,
-    dependencies=[Depends(require(Permission.QUEUE_REORDER))],
+    dependencies=[Depends(require(Permission.CHUNK_CONTROL))],
 )
 @inject_sync
 def group_chunks(

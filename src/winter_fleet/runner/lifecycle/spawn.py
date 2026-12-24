@@ -72,7 +72,7 @@ from winter_fleet.runner.lifecycle.shell_runs import ShellRunContext
 from winter_fleet.runner.node_steps.chunk_state import ChunkState
 from winter_fleet.runner.node_steps.envelope import Envelope
 from winter_fleet.runner.process.probe import IProcessProbe
-from winter_fleet.runner.process.worker_scratch import IWorkerScratchDirs
+from winter_fleet.runner.process.worker_scratch import IWorkerScratchDirs, ScratchOwnershipMismatchError
 from winter_fleet.runner.throttle.gate import (
     GateConfig,
     GateContext,
@@ -521,6 +521,11 @@ class Spawner:
                 owners.release(invocation)
             self._escalate_version_refused(lease.lease_id, exc, via=via)
             return
+        except ScratchOwnershipMismatchError as exc:
+            if owners is not None:
+                owners.release(invocation)
+            self._escalate_scratch_mismatch(lease.lease_id, exc, via=via)
+            return
         except HarnessSpawnError as exc:
             # Surface the launch-time failure then RE-RAISE: nothing was ever
             # launched, but the lease minted above is durable — REAP reaps it (a retry), below.
@@ -705,6 +710,14 @@ class Spawner:
         from winter_fleet.runner.lifecycle.attempt import Attempt
 
         Attempt(self.ctx, lease).escalate_harness_version_refused(exc, via=via)
+
+    def _escalate_scratch_mismatch(self, lease_id: str, exc: ScratchOwnershipMismatchError, *, via: str) -> None:
+        """Escalate the lease this spawn minted, whose scratch path holds a directory it does not own."""
+        lease = self.ctx.stores.lease_record.active_lease(lease_id)
+        assert lease is not None  # minted by this same spawn, and nothing else has touched it yet
+        from winter_fleet.runner.lifecycle.attempt import Attempt  # deferred: attempt imports this module
+
+        Attempt(self.ctx, lease).escalate_scratch_mismatch(exc, via=via)
 
     def spawn_carrying_owner(
         self,

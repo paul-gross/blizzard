@@ -37,8 +37,10 @@ export interface ProjectUnlinkEvent {
 })
 export class ProjectRecordPanel {
   readonly project = input.required<Project>();
-  /** Whether the viewer may edit the project and its links. */
+  /** Whether the viewer may edit the project's own settings. */
   readonly canEdit = input(false);
+  /** Whether the viewer may link, unlink, reorder, and edit the project's source and repository links. */
+  readonly canEditLinks = input(false);
   readonly tabs = input.required<readonly KitTabOption[]>();
   readonly tab = input.required<ProjectTab>();
   /** The slugs the project left, newest first. */

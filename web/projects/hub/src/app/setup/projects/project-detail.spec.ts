@@ -110,10 +110,10 @@ const HISTORY = configChangesPage({
   ],
 });
 
-/** An operator who may change configuration and read the members. */
+/** An operator who may edit the project and its links and read the members. */
 const EDITOR = {
   ...OPERATOR_ME_RESPONSE,
-  permissions: [...OPERATOR_ME_RESPONSE.permissions, 'config:edit' as const, 'user:manage' as const],
+  permissions: [...OPERATOR_ME_RESPONSE.permissions, 'project:edit' as const, 'link:edit' as const, 'user:manage' as const],
 };
 
 function lensOn(project: Project | null) {
@@ -376,6 +376,24 @@ describe('ProjectDetail', () => {
     });
     expect(document.querySelector('[data-testid="admin-projects-edit-field-slug"]')).not.toBeNull();
     expect(document.body.textContent).toContain('#rrggbb');
+  });
+
+  it('offers the link controls but not the project Edit with link:edit alone', async () => {
+    const { harness, el } = await open('/setup/projects/proj_b', [], {
+      'GET /api/me': () => ({ ...OPERATOR_ME_RESPONSE, permissions: [...OPERATOR_ME_RESPONSE.permissions, 'link:edit' as const] }),
+    });
+    expect(el.querySelector('[data-testid="admin-projects-edit"]')).toBeNull();
+    await click(harness, el, 'admin-projects-tab-sources');
+    expect(el.querySelector('[data-testid="admin-projects-sources-link"]')).not.toBeNull();
+  });
+
+  it('offers the project Edit but not the link controls with project:edit alone', async () => {
+    const { harness, el } = await open('/setup/projects/proj_b', [], {
+      'GET /api/me': () => ({ ...OPERATOR_ME_RESPONSE, permissions: [...OPERATOR_ME_RESPONSE.permissions, 'project:edit' as const] }),
+    });
+    expect(el.querySelector('[data-testid="admin-projects-edit"]')).not.toBeNull();
+    await click(harness, el, 'admin-projects-tab-sources');
+    expect(el.querySelector('[data-testid="admin-projects-sources-link"]')).toBeNull();
   });
 
   it('links a source the project does not link yet, and unlinks one at its revision', async () => {
@@ -740,7 +758,7 @@ describe('ProjectDetail', () => {
       expect(stub.forRoute('/api/projects/proj_other/repository-links/repo_c', 'PATCH')).toHaveLength(0);
     });
 
-    it('shows a viewer without config:edit the branch but no edit control', async () => {
+    it('shows a viewer without link:edit the branch but no edit control', async () => {
       const { harness, el } = await open('/setup/projects/proj_b', [], {
         ...linkRoutes(),
         'GET /api/me': () => OPERATOR_ME_RESPONSE,

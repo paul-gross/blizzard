@@ -180,8 +180,13 @@ export class ProjectDetail {
 
   private readonly meQuery = injectMeQuery();
 
+  /** Editing the project's own settings is a write: a desktop with `project:edit` only. */
   protected readonly canEdit = computed(
-    () => this.viewport.mode() !== 'mobile' && hasPermission(this.meQuery.data(), 'config:edit'),
+    () => this.viewport.mode() !== 'mobile' && hasPermission(this.meQuery.data(), 'project:edit'),
+  );
+  /** Linking, unlinking, and editing its links is a write: a desktop with `link:edit` only. */
+  protected readonly canEditLinks = computed(
+    () => this.viewport.mode() !== 'mobile' && hasPermission(this.meQuery.data(), 'link:edit'),
   );
 
   protected readonly projectService = injectProjectService();
@@ -300,7 +305,7 @@ export class ProjectDetail {
 
   protected onLinkOpen(kind: ProjectLinkKind): void {
     const id = this.projectId();
-    if (id === null || !this.canEdit()) return;
+    if (id === null || !this.canEditLinks()) return;
     this.endLinkOpening();
     this.linkRefusal.clear();
     this.linkForm().reset({ name: '' });
@@ -314,7 +319,7 @@ export class ProjectDetail {
 
   protected async onLink(): Promise<void> {
     const opening = this.linkOpening();
-    if (opening === null || this.key() !== opening.key || !this.canEdit()) return;
+    if (opening === null || this.key() !== opening.key || !this.canEditLinks()) return;
     const isCurrent = () => !this.destroyRef.destroyed && this.linkOpening() === opening;
     // An ended opening settles the save at once, so a reopened dialog's form is free before the old request answers.
     const save = (draft: ProjectLinkDraft) =>
@@ -336,7 +341,7 @@ export class ProjectDetail {
 
   protected onBranchOpen(row: ProjectLinkRowVm): void {
     const link = repositoryLinkFor(this.repositoryLinksQuery.data(), row.key);
-    if (!link || !row.branch || !this.canEdit()) return;
+    if (!link || !row.branch || !this.canEditLinks()) return;
     const baseline = projectBranchBaseline(link);
     this.branchBaseline.set(baseline);
     this.branchProjectName.set(this.project()!.name);
@@ -352,14 +357,14 @@ export class ProjectDetail {
 
   protected async onBranch(): Promise<void> {
     const baseline = this.branchBaseline();
-    if (!baseline || !this.canEdit()) return;
+    if (!baseline || !this.canEditLinks()) return;
     const ok = await submitForm(this.branchForm, (draft) => this.branchService.save(baseline, draft), { refusalState: this.branchRefusal });
     if (ok) this.branchRow.set(null);
   }
 
   protected async onInherit(): Promise<void> {
     const baseline = this.branchBaseline();
-    if (!baseline || !this.canEdit() || this.branchService.pending()) return;
+    if (!baseline || !this.canEditLinks() || this.branchService.pending()) return;
     this.inheriting.set(true);
     try {
       const ok = await submitForm(this.branchForm, () => this.branchService.inherit(baseline), { ignoreLocalErrors: true, refusalState: this.branchRefusal });
