@@ -4,6 +4,7 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import pytest
+from structlog.testing import capture_logs
 
 import winter_fleet.runner.cli.runtime as runtime
 import winter_fleet.runner.process.internal.scratch_binding_files as scratch_binding_files
@@ -93,6 +94,43 @@ def test_real_cleanup_permission_failure_preserves_binding(tmp_path: Path) -> No
         payload.chmod(0o700)
     reconcile_scratch_roots(tmp_path, new, runners)
     assert not payload.exists()
+
+
+def test_host_starts_past_a_stuck_tombstone_and_the_next_start_retries(tmp_path: Path) -> None:
+    root = tmp_path / "scratch"
+    repo = MagicMock()
+    repo.list_active_leases.return_value = []
+    repo.lease.return_value = None
+    runners = {"rn_1111ABCD": repo}
+    reconcile_scratch_roots(tmp_path, root, runners)
+    payload = Path(WorkerScratchDirs(str(root), "rn_1111ABCD").ensure("lease_1111WXYZ"))
+    with (
+        patch("winter_fleet.runner.process.internal.worker_scratch_dirs.shutil.rmtree", side_effect=OSError("busy")),
+        capture_logs() as logs,
+    ):
+        reconcile_scratch_roots(tmp_path, root, runners)
+    tombstones = list((root / ".owners" / "r-abcd").glob(".deleting-*"))
+    assert not payload.exists() and len(tombstones) == 1
+    assert any(str(tombstones[0]) in log["event"] and log["log_level"] == "warning" for log in logs)
+    reconcile_scratch_roots(tmp_path, root, runners)
+    assert not tombstones[0].exists()
+
+
+def test_host_start_deletes_a_mode_000_directory_in_a_tombstone(tmp_path: Path) -> None:
+    root = tmp_path / "scratch"
+    repo = MagicMock()
+    repo.list_active_leases.return_value = []
+    repo.lease.return_value = None
+    runners = {"rn_1111ABCD": repo}
+    reconcile_scratch_roots(tmp_path, root, runners)
+    payload = Path(WorkerScratchDirs(str(root), "rn_1111ABCD").ensure("lease_1111WXYZ"))
+    (payload / "overlay" / "work" / "work").mkdir(parents=True)
+    (payload / "overlay" / "work" / "work").chmod(0o000)
+    with patch("winter_fleet.runner.process.internal.worker_scratch_dirs._grant_owner", side_effect=OSError("left")):
+        WorkerScratchDirs(str(root), "rn_1111ABCD").remove("lease_1111WXYZ")
+    assert len(list((root / ".owners" / "r-abcd").glob(".deleting-*"))) == 1
+    reconcile_scratch_roots(tmp_path, root, runners)
+    assert [p.name for p in (root / ".owners" / "r-abcd").iterdir()] == [".owner"]
 
 
 def test_host_reconciliation_aggregates_runners_before_changing_root(

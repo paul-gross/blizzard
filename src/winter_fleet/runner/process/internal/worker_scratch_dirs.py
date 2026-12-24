@@ -17,8 +17,44 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import cast
 
+from winter_fleet.foundation.logging import get_logger
 from winter_fleet.foundation.roles import collaborator
 from winter_fleet.runner.process.worker_scratch import IWorkerScratchDirs
+
+_log = get_logger("winter_fleet.runner.process")
+
+
+class ScratchTombstoneStuckError(OSError):
+    """A lease's moved-aside scratch directory that cleanup could not delete; its record stays for a retry."""
+
+    def __init__(self, tombstone: Path, cause: OSError) -> None:
+        super().__init__(f"Scratch tombstone cannot be deleted: {tombstone}: {cause}")
+        self.tombstone = tombstone
+
+
+def _grant_owner(path: Path) -> None:
+    """Give the owner rwx on every directory in the tree at ``path``, never following a symlink."""
+    info = path.lstat()
+    if not stat.S_ISDIR(info.st_mode):
+        return
+    if info.st_mode & stat.S_IRWXU != stat.S_IRWXU:
+        os.chmod(path, stat.S_IMODE(info.st_mode) | stat.S_IRWXU)
+    with os.scandir(path) as entries:
+        for entry in entries:
+            if entry.is_dir(follow_symlinks=False):
+                _grant_owner(Path(entry.path))
+
+
+def _delete_tombstone(tombstone: Path) -> None:
+    """Delete a tombstone, repairing directory modes inside it once when a worker left one unreadable."""
+    try:
+        try:
+            shutil.rmtree(tombstone)
+        except PermissionError:
+            _grant_owner(tombstone)
+            shutil.rmtree(tombstone)
+    except OSError as error:
+        raise ScratchTombstoneStuckError(tombstone, error) from error
 
 
 def _directory(path: Path) -> bool:
@@ -315,7 +351,7 @@ class WorkerScratchDirs:
                 if "moved" not in lease_record:
                     lease_record["moved"] = "yes"
                     _write(record, lease_record)
-                shutil.rmtree(tombstone)
+                _delete_tombstone(tombstone)
                 _sync_directory(tombstone.parent)
         record.unlink()
         _sync_directory(record.parent)
@@ -324,14 +360,18 @@ class WorkerScratchDirs:
     def remove(self, lease_id: str) -> None:
         if not self.root:
             return
-        with contextlib.suppress(OSError):
+        try:
             if not self.runner_id:
                 shutil.rmtree(self.path(lease_id))
             else:
                 with self._locked() as root:
                     self._remove(root, lease_id)
+        except OSError as error:
+            _log.warning("[scratch] lease %s scratch was not removed; the next sweep retries: %s", lease_id, error)
 
-    def sweep_orphans(self, active_lease_ids: Iterable[str], *, strict: bool = False) -> int:
+    def sweep_orphans(self, active_lease_ids: Iterable[str], *, strict: bool = False, defer_stuck: bool = True) -> int:
+        """``strict`` raises on a failed removal, except a stuck tombstone while ``defer_stuck``: that one is logged
+        and left with its record for the next sweep."""
         if not self.root or not self.runner_id:
             return 0  # no runner id, no ownership evidence: delete nothing
         if not _directory(Path(self.root)):
@@ -357,6 +397,10 @@ class WorkerScratchDirs:
                             removed += 1
                         elif strict:
                             raise OSError(f"Cannot remove scratch allocation for {lease_id}")
+                    except ScratchTombstoneStuckError as error:
+                        if strict and not defer_stuck:
+                            raise
+                        _log.warning("[scratch] %s; the next sweep retries", error)
                     except OSError:
                         if strict:
                             raise
