@@ -1,6 +1,5 @@
-import { ChangeDetectionStrategy, Component, Directive, computed, contentChild, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Directive, computed, contentChild, input, output, signal } from '@angular/core';
 
-import { FLEET_MARKS } from '../../core/marks/fleet-marks';
 import { MarkedNames } from '../../core/marks/marked-names';
 import { FleetWhen } from '../../core/when-display/fleet-when';
 import { KitBadge, toneColor } from '../../kit/kit-badge';
@@ -79,14 +78,6 @@ export class ChunkCard {
   protected readonly stepTitle = computed(() => {
     const { holder, stepTitle } = this.card();
     return this.showHolder() && holder ? `${holder.title} · ${stepTitle ?? ''}` : stepTitle;
-  });
-
-  private readonly marks = inject(FLEET_MARKS);
-
-  /** Whether every name on the step line is drawn as a mark, leaving a line short enough to hold whole. */
-  protected readonly stepMarked = computed(() => {
-    const named = this.card().step.flatMap((part) => (part.of ? [part.of] : []));
-    return named.length > 0 && named.every(({ owner, id }) => this.marks()[owner].has(id));
   });
 
   protected toggleFold(): void {

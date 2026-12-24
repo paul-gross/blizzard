@@ -28,7 +28,8 @@ export class KitMarkedName {
   /** Whether the current image has been decoded; a changed image starts over. */
   protected readonly loaded = linkedSignal({ source: this.iconUrl, computation: () => false });
   protected readonly drawn = computed(() => !!this.mark()?.emoji || this.loaded());
-  protected readonly alone = computed(() => this.drawn() && !this.beside());
+  /** Whether the mark stands in for the name. */
+  readonly alone = computed(() => this.drawn() && !this.beside());
 
   protected onLoaded(url: string): void {
     if (url === this.iconUrl()) this.loaded.set(true);

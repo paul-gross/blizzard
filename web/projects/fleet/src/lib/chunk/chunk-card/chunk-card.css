@@ -230,11 +230,14 @@
 .step-row .nd {
   min-width: 3ch;
 }
-/* A step drawn wholly in marks is short and says nothing when cut, so it keeps its width and the row wraps the status
-   instead. */
-.step-row .nd.marked {
+/* A step drawn wholly in marks says nothing when cut, so it keeps its width: the row wraps the status instead, and on a
+   column narrower than the marks the step wraps between them. While a name stands in for an image that is loading or
+   failed, the step is text and clips like any other. */
+.step-row .nd:has(> fleet-marked-names.drawn) {
   flex: none;
   max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 /* The chunk's one derived cost figure, rendered by `formatCost`; no separate badge on a
    card this small. */

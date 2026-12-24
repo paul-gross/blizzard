@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, booleanAttribute, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, booleanAttribute, computed, inject, input, viewChildren } from '@angular/core';
 
 import { KitMarkedName } from '../../kit/kit-marked-name';
 import { FLEET_MARKS } from './fleet-marks';
@@ -11,6 +11,7 @@ import type { NamePart } from './name-part';
  */
 @Component({
   selector: 'fleet-marked-names',
+  host: { '[class.drawn]': 'drawn()' },
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [KitMarkedName],
   templateUrl: './marked-names.html',
@@ -20,4 +21,8 @@ export class MarkedNames {
   readonly beside = input(false, { transform: booleanAttribute });
 
   protected readonly marks = inject(FLEET_MARKS);
+
+  private readonly names = viewChildren(KitMarkedName);
+  /** Whether every name on the line is drawn as its mark, carried to the host as `drawn`. */
+  private readonly drawn = computed(() => this.names().length > 0 && this.names().every((name) => name.alone()));
 }

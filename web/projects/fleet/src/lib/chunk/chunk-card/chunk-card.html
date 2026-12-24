@@ -82,7 +82,7 @@
   }
   <!-- The step row: where the chunk is, left, and its id flush right. -->
   <span class="row step-row">
-    <span class="nd" [class.marked]="stepMarked()" data-testid="chunk-node" [attr.title]="stepTitle()"
+    <span class="nd" data-testid="chunk-node" [attr.title]="stepTitle()"
       >@if (showHolder() && card().holder; as holder) {
         <span class="runner" data-testid="card-runner">{{ holder.name }}</span> ·
       }<fleet-marked-names [parts]="card().step" /></span
