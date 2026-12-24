@@ -11259,7 +11259,8 @@ export const IdPrefix = {
     HTN: 'htn',
     CAD: 'cad',
     CHR: 'chr',
-    URG: 'urg'
+    URG: 'urg',
+    ROL: 'rol'
 } as const;
 
 /**
