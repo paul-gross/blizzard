@@ -570,16 +570,18 @@ Where a marked run fails decides what remains:
 | After the image push, before the release is published (image only)         | The image and its moved tags exist with no release. Treat the version as spent: note the digest and every moved tag, keep deployments pinned to the last verified digest, check floating tags before deploying again, and cut a new version or the next candidate. Never rerun publication or reuse the tag. |
 | After publication, including a failed client install                       | The run is red; the tag and its immutable files stay. No promotion borrows it: supersede a failed candidate with the next candidate, and a failed stable with a new version.                                                                                                                                 |
 
-When a rerun is allowed: only while nothing has been pushed. `build` pushes on a later attempt only when every earlier
-attempt's own `build` was skipped or stopped with its push guard step failed, skipped or cancelled, and no release or
-draft exists for the tag; a listing it cannot read completely, or a step state it cannot place, refuses. Once an
-attempt's push guard has passed, whether the push then succeeded, failed or was cancelled, the version is spent: no
-later attempt pushes or publishes it. `publish`, `verify` and `client-install` act only in the attempt whose `build`
-pushed, so a rerun of any of them is refused, and an earlier green job a partial rerun reuses proves nothing. The native
-jobs are never borrowed: a marked stable tag rebuilds and reinstalls its clients even when it borrows its suite proof.
-`publish` cannot rule out a draft before it runs, and a draft it then finds is the image-only case. A candidate that
-proved green but was never promoted blocks the repository transfer until it is promoted or set aside for good. The first
-install from the moved repository without overrides belongs to its migration, not to any cut before it.
+When a rerun is allowed: only while nothing has been pushed, and only with "Re-run failed jobs" ("Re-run all jobs"
+collides with the run's own artifacts). `build` pushes on a later attempt only when every earlier attempt's `build` was
+skipped, never got a runner, or stopped with its push guard step failed, skipped or cancelled, and its token sees no
+release for the tag; `publish` refuses a draft. A listing it cannot read completely, or a step state it cannot place,
+refuses. Once an attempt's push guard has passed, whether the push then succeeded, failed or was cancelled, the version
+is spent: no later attempt pushes or publishes it. `publish`, `verify` and `client-install` act only in the attempt
+whose `build` pushed, so a rerun of any of them is refused, and an earlier green job a partial rerun reuses proves
+nothing. The native jobs are never borrowed: a marked stable tag rebuilds and reinstalls its clients even when it
+borrows its suite proof. `publish` cannot rule out a draft before it runs, and a draft it then finds is the image-only
+case. A candidate that proved green but was never promoted blocks the repository transfer until it is promoted or set
+aside for good. The first install from the moved repository without overrides belongs to its migration, not to any cut
+before it.
 
 ## Trigger workflows
 

@@ -180,14 +180,18 @@ def test_github_run_search_limit_refused(scenario: tuple[Path, dict[str, str]]) 
 
 
 def continued(root: Path) -> None:
-    """Rerun run 110's failed jobs: attempt 1 stopped before the push and attempt 2 pushed, published and installed."""
+    """Rerun run 110's failed jobs: attempt 1 stopped before the push and attempt 2 pushed, published and installed.
+
+    GitHub lists every job under attempt 2, a reused one with its original start.
+    """
     data = load(root, "runs.json")
-    data["workflow_runs"][-1]["run_attempt"] = 2
+    data["workflow_runs"][-1].update(run_attempt=2, run_started_at="2026-01-01T12:00:00Z")
     write(root, "runs.json", data)
     jobs = load(root, "jobs-110.json")
     for job in jobs["jobs"]:
+        job["run_attempt"] = 2
         if job["name"].startswith(("build the image", "publish GitHub", "verify the published", "client-install")):
-            job["run_attempt"] = 2
+            job["started_at"] = "2026-01-01T12:30:00Z"
     write(root, "jobs-110.json", jobs)
     routes = load(root, "routes.json")
     routes.insert(0, {"path": "repos/o/r/actions/runs/110/attempts/2/jobs", "body": "jobs-110.json"})
@@ -252,6 +256,8 @@ def test_patch_without_candidate_only_unmarked(scenario: tuple[Path, dict[str, s
         "duplicate_install",
         "verified_earlier",
         "published_earlier",
+        "no_run_start",
+        "no_job_start",
         "empty_notes",
         "duplicate_release",
         "wrong_release_id",
@@ -260,18 +266,20 @@ def test_patch_without_candidate_only_unmarked(scenario: tuple[Path, dict[str, s
 def test_evidence_refusals_never_emit_partial_output(scenario: tuple[Path, dict[str, str]], mutation: str) -> None:
     root, _ = scenario
     mark(root)
-    if mutation in ("newest_failed", "partial_runs"):
+    if mutation in ("newest_failed", "partial_runs", "no_run_start"):
         data = load(root, "runs.json")
         if mutation == "newest_failed":
             data["workflow_runs"][-1]["conclusion"] = "failure"
         if mutation == "partial_runs":
             data["total_count"] += 1
+        if mutation == "no_run_start":
+            del data["workflow_runs"][-1]["run_started_at"]
         write(root, "runs.json", data)
     elif mutation in ("verified_earlier", "published_earlier"):
         continued(root)
         data = load(root, "jobs-110.json")
         prefix = {"verified_earlier": "verify the published", "published_earlier": "publish GitHub Release"}[mutation]
-        next(j for j in data["jobs"] if j["name"].startswith(prefix))["run_attempt"] = 1
+        next(j for j in data["jobs"] if j["name"].startswith(prefix))["started_at"] = "2026-01-01T10:05:00Z"
         write(root, "jobs-110.json", data)
     elif mutation == "wrong_commit":
         data = load(root, "refs.json")
@@ -283,8 +291,10 @@ def test_evidence_refusals_never_emit_partial_output(scenario: tuple[Path, dict[
             {"draft": {"draft": True}, "not_prerelease": {"prerelease": False}, "empty_notes": {"body": ""}}[mutation]
         )
         write(root, "release-10.json", data)
-    elif mutation in ("missing_verify", "partial_jobs", "missing_install", "duplicate_install"):
+    elif mutation in ("missing_verify", "partial_jobs", "missing_install", "duplicate_install", "no_job_start"):
         data = load(root, "jobs-110.json")
+        if mutation == "no_job_start":
+            data["jobs"][-1]["started_at"] = None
         if mutation == "missing_verify":
             data["jobs"] = [j for j in data["jobs"] if not j["name"].startswith("verify the published")]
         if mutation == "missing_install":
