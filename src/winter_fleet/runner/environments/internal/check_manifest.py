@@ -4,6 +4,7 @@ import json
 from collections.abc import Iterable
 from pathlib import Path
 from tempfile import NamedTemporaryFile
+from typing import cast
 
 from winter_fleet.foundation.untyped import as_table
 from winter_fleet.runner.environments.checks import ICheckInspection
@@ -35,7 +36,10 @@ def capture(workdir: Path, repos: Iterable[str], inspection: ICheckInspection) -
 
 def _inode(expected: object) -> object:
     """The recorded inode; a manifest from an earlier release records ``[device, inode]`` and its device is ignored."""
-    return expected[1] if isinstance(expected, list) and len(expected) == 2 else expected
+    if isinstance(expected, list):
+        legacy = cast(list[object], expected)
+        return legacy[1] if len(legacy) == 2 else None
+    return expected
 
 
 def validate(workdir: Path, inspection: ICheckInspection) -> dict[Path, tuple[int, int]]:

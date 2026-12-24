@@ -94,7 +94,8 @@ def bind_scratch_root(
 
     ``root`` is already resolved. A previous root is reconciled before the binding
     is switched; if preparing or reconciling fails, nothing is published. A tombstone
-    in the bound root that cannot be deleted is logged and left for the next start.
+    in the bound root that cannot be deleted, or a closed lease's path holding a directory
+    it does not own, is logged and left for the next start.
     """
 
     def reconcile(target: Path, *, defer_stuck: bool) -> None:
@@ -116,7 +117,7 @@ def bind_scratch_root(
         )
     if action is not BindingAction.UNCHANGED:
         if action is BindingAction.RECONCILE_PREVIOUS_THEN_PUBLISH and previous is not None:
-            # No sweep visits a root once it is replaced, so a stuck tombstone there blocks the switch.
+            # No sweep visits a replaced root, so a stuck tombstone or refused directory there blocks the switch.
             reconcile(previous, defer_stuck=False)
         port.publish(root)
     reconcile(root, defer_stuck=True)

@@ -333,18 +333,20 @@ class WorkerScratchDirs:
             return False
         tombstone = record.parent / (".deleting-" + lease_record["token"])
         if "deleting" not in lease_record and os.path.lexists(path):
-            if not _payload_owned(path, lease_record) or os.path.lexists(tombstone):
-                return False
+            if not _payload_owned(path, lease_record):
+                raise ScratchOwnershipMismatchError(path)
+            if os.path.lexists(tombstone):
+                raise ScratchOwnershipMismatchError(tombstone)
             lease_record["deleting"] = _identity(path)
             _write(record, lease_record)
         if "deleting" in lease_record:
             deleting = lease_record["deleting"]
             if os.path.lexists(tombstone):
                 if not _matches(tombstone, deleting):
-                    return False
+                    raise ScratchOwnershipMismatchError(tombstone)
             elif "moved" not in lease_record and os.path.lexists(path):
                 if not _matches(path, deleting):
-                    return False
+                    raise ScratchOwnershipMismatchError(path)
                 os.rename(path, tombstone)
                 _sync_directory(path.parent)
                 _sync_directory(tombstone.parent)
@@ -371,8 +373,8 @@ class WorkerScratchDirs:
             _log.warning("[scratch] lease %s scratch was not removed; the next sweep retries: %s", lease_id, error)
 
     def sweep_orphans(self, active_lease_ids: Iterable[str], *, strict: bool = False, defer_stuck: bool = False) -> int:
-        """``strict`` raises on a failed removal, except a stuck tombstone while ``defer_stuck``: that one is logged
-        and left with its record for the next sweep."""
+        """``strict`` raises on a failed removal, except a stuck tombstone or a refused directory while
+        ``defer_stuck``: that one is logged and left, untouched, with its record for the next sweep."""
         if not self.root or not self.runner_id:
             return 0  # no runner id, no ownership evidence: delete nothing
         if not _directory(Path(self.root)):
@@ -402,6 +404,10 @@ class WorkerScratchDirs:
                         if strict and not defer_stuck:
                             raise
                         _log.warning("[scratch] %s; the next sweep retries", error)
+                    except ScratchOwnershipMismatchError as error:
+                        if strict and not defer_stuck:
+                            raise OSError(f"Cannot remove scratch allocation for {lease_id}: {error}") from error
+                        _log.warning("[scratch] %s; kept with its record, the next sweep retries", error)
                     except OSError:
                         if strict:
                             raise

@@ -19,7 +19,7 @@ class _Inspection:
 
     device: int = 54
     inodes: dict[str, int] = field(default_factory=lambda: {"env": 100, "repo": 200})
-    devices: dict[str, int] = field(default_factory=dict)
+    devices: dict[str, int] = field(default_factory=dict[str, int])
     profile: object = None
 
     def directory(self, path: Path) -> tuple[int, int]:
