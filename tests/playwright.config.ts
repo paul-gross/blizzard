@@ -2,12 +2,15 @@ import * as crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import * as path from 'node:path';
 import { defineConfig } from '@playwright/test';
-import { BLIZZARD_ROOT, RUNNER_VERSION, runDir } from './harness/env';
+import { BLIZZARD_ROOT, dropAmbientSession, RUNNER_VERSION, runDir } from './harness/env';
 import { discoverProfiles, SERVICE_HUB_DIR } from './harness/profiles';
 import { fleetProfileFolders, serviceProjects, uiProfileFolders, uiProjects } from './harness/projects';
 
 /** A run of up to this many workers shares one hub of the default profile. */
 export const WORKERS_PER_HUB = 8;
+
+// Every worker process loads this config too, so the removal holds before any test or command starts.
+dropAmbientSession();
 
 // Minted once, written back into the environment so the config's re-evaluation in every worker reads the same id.
 process.env.BLIZZARD_RUN_ID ??= `${new Date().toISOString().replace(/[-:.TZ]/g, '').slice(0, 14)}-${crypto.randomBytes(3).toString('hex')}`;

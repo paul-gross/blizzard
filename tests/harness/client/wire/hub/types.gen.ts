@@ -8669,6 +8669,30 @@ export type GapPlacement = {
 };
 
 /**
+ * GardenChangedPayload
+ *
+ * One write to a gardening record — a cadence, scope, routine, or garden proposal.
+ */
+export type GardenChangedPayload = {
+    /**
+     * By
+     */
+    by?: string | null;
+    /**
+     * Kind
+     */
+    kind: 'cadence-created' | 'cadence-edited' | 'cadence-retired' | 'cadence-enabled' | 'scope-created' | 'scope-edited' | 'scope-retired' | 'scope-enabled' | 'routine-created' | 'routine-edited' | 'routine-retired' | 'routine-enabled' | 'proposal-filed' | 'proposal-edited' | 'proposal-passed' | 'proposal-accepted';
+    /**
+     * Project Id
+     */
+    project_id: string;
+    /**
+     * Subject Id
+     */
+    subject_id: string;
+};
+
+/**
  * GardenProposalAcceptRequest
  *
  * `POST /api/garden-proposals/{proposal_id}/accept`. `mint_work_item`
@@ -10502,7 +10526,7 @@ export type HubAdvanceResponse = {
  *
  * Every hub SSE frame kind — the ``event:`` name a frame carries.
  */
-export type HubEventType = 'chunk-changed' | 'question-asked' | 'question-answered' | 'decision-opened' | 'decision-resolved' | 'queue-changed' | 'runner-changed' | 'host-changed' | 'flow-changed' | 'event-logged';
+export type HubEventType = 'chunk-changed' | 'question-asked' | 'question-answered' | 'decision-opened' | 'decision-resolved' | 'queue-changed' | 'runner-changed' | 'host-changed' | 'flow-changed' | 'garden-changed' | 'event-logged';
 
 /**
  * HubEventView
@@ -12654,7 +12678,7 @@ export type PendingView = {
  *
  * One grantable capability; a role expands to a fixed set of them.
  */
-export type Permission = 'fleet:view' | 'chunk:ingest' | 'chunk:control' | 'question:answer' | 'gate:resolve' | 'queue:reorder' | 'runner:pause' | 'runner:retire' | 'runner:add' | 'graph:edit' | 'user:manage' | 'transcript:read' | 'analytics:admin' | 'config:edit' | 'tenant:admin' | 'membership:grant-any' | 'hub-admin:grant' | 'export:admin' | 'settings:admin';
+export type Permission = 'fleet:view' | 'chunk:ingest' | 'chunk:control' | 'question:answer' | 'gate:resolve' | 'queue:reorder' | 'garden:triage' | 'routine:edit' | 'cadence:edit' | 'link:edit' | 'project:edit' | 'runner:pause' | 'runner:retire' | 'runner:add' | 'graph:edit' | 'user:manage' | 'transcript:read' | 'analytics:admin' | 'config:edit' | 'tenant:admin' | 'membership:grant-any' | 'hub-admin:grant' | 'export:admin' | 'settings:admin';
 
 /**
  * PermissionRequiredProblem
@@ -20440,6 +20464,24 @@ export type ValidationError = {
      * Error Type
      */
     type: string;
+};
+
+/**
+ * VerbView
+ *
+ * One tenant verb: ``held_in`` is ``project`` when it can be held in a project as well as across the tenant, and
+ * ``tenant`` when it counts only held tenant-wide.
+ */
+export type VerbView = {
+    /**
+     * Held In
+     */
+    held_in: 'project' | 'tenant';
+    /**
+     * Help
+     */
+    help: string;
+    verb: Permission;
 };
 
 /**
@@ -36000,7 +36042,7 @@ export type RoutineProposalCountsApiRoutinesProposalCountsGetData = {
         /**
          * Until
          */
-        until: string;
+        until?: string | null;
         /**
          * Routine
          */
@@ -36068,13 +36110,13 @@ export type RoutineTrendApiRoutinesTrendGetData = {
          */
         since: string;
         /**
-         * Until
-         */
-        until: string;
-        /**
          * Introduced Boundary
          */
         introduced_boundary: string;
+        /**
+         * Until
+         */
+        until?: string | null;
         /**
          * Period Days
          */
@@ -36707,7 +36749,7 @@ export type RoutineSweepsApiRoutinesRoutineIdSweepsGetData = {
         /**
          * Until
          */
-        until: string;
+        until?: string | null;
     };
     url: '/api/routines/{routine_id}/sweeps';
 };
@@ -39154,6 +39196,49 @@ export type AssignRoleApiUsersUserIdRolePostResponses = {
 };
 
 export type AssignRoleApiUsersUserIdRolePostResponse = AssignRoleApiUsersUserIdRolePostResponses[keyof AssignRoleApiUsersUserIdRolePostResponses];
+
+export type VerbsApiVerbsGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/verbs';
+};
+
+export type VerbsApiVerbsGetErrors = {
+    /**
+     * Problem
+     */
+    400: TenantCredentialMismatchProblem;
+    /**
+     * Problem
+     */
+    401: AuthenticationRequiredProblem;
+    /**
+     * Problem
+     */
+    404: TenantNotFoundProblem;
+    /**
+     * Problem
+     */
+    409: TenantRequiredProblem;
+    /**
+     * Problem
+     */
+    503: HubStoreUnavailableProblem;
+};
+
+export type VerbsApiVerbsGetError = VerbsApiVerbsGetErrors[keyof VerbsApiVerbsGetErrors];
+
+export type VerbsApiVerbsGetResponses = {
+    /**
+     * Response Verbs Api Verbs Get
+     *
+     * Successful Response
+     */
+    200: Array<VerbView>;
+};
+
+export type VerbsApiVerbsGetResponse = VerbsApiVerbsGetResponses[keyof VerbsApiVerbsGetResponses];
 
 export type GetBulkWorkItemsApiWorkItemsGetData = {
     body?: never;

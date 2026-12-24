@@ -8,6 +8,7 @@ import threading
 import time
 from collections.abc import Generator
 from contextlib import contextmanager
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import httpx2
@@ -24,6 +25,7 @@ from tests.support.worker_http import Bound, bind_local_only
 from winter_fleet.foundation.store.engine import create_engine_from_url
 from winter_fleet.runner.cli import runner as runner_group
 from winter_fleet.runner.listeners import Listeners, Uds
+from winter_fleet.wire.auth import IDP_DISABLED
 
 pytestmark = pytest.mark.usefixtures("short_host_sockets")
 
@@ -37,16 +39,15 @@ def _store(root: Path) -> SqlAlchemyRunnerStore:
 
 
 @contextmanager
-def _serve_local_api(root: Path) -> Generator[tuple[Path, str]]:
+def _serve_local_api(root: Path, *, hub_url: str = "http://127.0.0.1:1") -> Generator[tuple[Path, str]]:
     """A live runner daemon's local API on its real socket — yields (socket path, TCP url).
 
     Driven against a real server, since the socket itself is what has to work; TCP binds
-    on an ephemeral port so a test never collides with a daemon on the box.
+    on an ephemeral port so a test never collides with a daemon on the box. The hub is unreachable
+    unless ``hub_url`` names one.
     """
     config = load_runner_config(root, port=0)
-    # Pin the SSO auth-mode probe to a none-mode (unreachable) hub so the
-    # human-lane gating resolves to the authless path these hub-free tests assume.
-    config = dataclasses.replace(config, hub_url="http://127.0.0.1:1")
+    config = dataclasses.replace(config, hub_url=hub_url)
     app = hosted_app(config).app
     sockets = Listeners.of(config).bound()
     tcp_url = f"http://{sockets[1].getsockname()[0]}:{sockets[1].getsockname()[1]}"
@@ -74,6 +75,33 @@ def _await_socket(path: Path, timeout: float = 10.0) -> None:
                 pass
             time.sleep(0.05)
     raise AssertionError(f"runner local API never came up on {path}")
+
+
+class _NoSignIn(BaseHTTPRequestHandler):
+    """A hub without sign-in, as a runner's probe hears it."""
+
+    def do_GET(self) -> None:
+        body = json.dumps({"type": IDP_DISABLED}).encode()
+        self.send_response(404)
+        self.send_header("content-length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, format: str, *args: object) -> None:
+        pass
+
+
+@contextmanager
+def _hub_without_sign_in() -> Generator[str]:
+    server = ThreadingHTTPServer(("127.0.0.1", 0), _NoSignIn)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        yield f"http://127.0.0.1:{server.server_port}"
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=10.0)
 
 
 def _no_hub(*allow_base_urls: str) -> Bound:
@@ -152,9 +180,20 @@ def test_start_reports_the_resume_upward(tmp_path: Path) -> None:
 def test_pause_over_tcp_when_runner_url_is_given(tmp_path: Path) -> None:
     """--runner-url addresses the same API through its TCP door — same route, same effect."""
     root = _init_runner(tmp_path)
-    with _serve_local_api(root) as (_sock, tcp_url):
+    with _hub_without_sign_in() as hub_url, _serve_local_api(root, hub_url=hub_url) as (_sock, tcp_url):
         bound = _no_hub(tcp_url)
         result = bound.runner.invoke(runner_group, ["pause", "--runner-url", tcp_url])
 
     assert result.exit_code == 0, result.output
     assert _store(root).local_paused() is True
+
+
+def test_pause_over_tcp_is_refused_while_the_hub_is_unreachable(tmp_path: Path) -> None:
+    """A runner that cannot learn whether its hub has sign-in lets nobody act on it over the network."""
+    root = _init_runner(tmp_path)
+    with _serve_local_api(root) as (_sock, tcp_url):
+        result = _no_hub(tcp_url).runner.invoke(runner_group, ["pause", "--runner-url", tcp_url])
+
+    assert result.exit_code != 0
+    assert "401" in result.output or "session" in result.output, result.output
+    assert _store(root).local_paused() is False

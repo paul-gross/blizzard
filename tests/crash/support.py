@@ -843,6 +843,15 @@ def runner_api(runner_dir: Path, host_url: str) -> httpx2.Client:
     return httpx2.Client(base_url=f"{host_url}{prefix}", timeout=30.0)
 
 
+def runner_socket_api(runner_dir: Path) -> httpx2.Client:
+    """:func:`runner_api` over the host's own Unix socket, which serves whether or not the runner's hub answers."""
+    config = load_runner_config(runner_dir)
+    transport = httpx2.HTTPTransport(uds=str(config.socket_path))
+    return httpx2.Client(
+        transport=transport, base_url=f"http://runner{runner_prefix(config.served_id())}", timeout=30.0
+    )
+
+
 def await_host(runner_dir: Path, proc: subprocess.Popen[str]) -> str:
     """Wait until the host over ``runner_dir`` publishes its URL and answers its root health probe; return the URL."""
     url = await_listening_url(proc, runner_dir / LISTENING_FILE, log=runner_dir / "daemon.log")

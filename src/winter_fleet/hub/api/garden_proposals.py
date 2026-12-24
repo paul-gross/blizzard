@@ -247,6 +247,7 @@ def pass_garden_proposal(
     proposals: Proposals,
     closing: Closing,
     projects: ProjectReads,
+    events: Events,
     identity: Annotated[ResolvedIdentity, Depends(require(Permission.CHUNK_CONTROL))],
 ) -> GardenProposalView:
     """Pass the proposal at `{proposal_id}`, recording the given reason. Passing is not a
@@ -261,6 +262,9 @@ def pass_garden_proposal(
         raise ProblemHTTPException(partial(problems_garden.garden_proposal_invalid_problem, str(exc))) from exc
     except GardenProposalAlreadyClosed as exc:
         raise ProblemHTTPException(partial(problems_garden.garden_proposal_already_closed_problem, str(exc))) from exc
+    events.publish_garden_changed(
+        proposal_id, kind="proposal-passed", project_id=proposal.project_id, by=identity.username
+    )
     return _labelled(proposal, closure, projects)
 
 
@@ -306,6 +310,9 @@ def accept_garden_proposal(
         raise ProblemHTTPException(partial(problems_admin.default_graph_retired_problem, str(exc))) from exc
     except IngestConflict as exc:
         raise ingest_conflict_refusal(sources, exc) from exc
+    events.publish_garden_changed(
+        proposal_id, kind="proposal-accepted", project_id=proposal.project_id, by=identity.username
+    )
     if accepted.chunk_id is not None:
         # A freshly minted chunk rests `not_ready`, exactly as a `POST
         # /work-sources/hub/items` mint does.
@@ -325,6 +332,7 @@ def _create(
     authoring: GardenProposalAuthoring,
     identity: ResolvedIdentity,
     project: Project,
+    events: EventBroker,
 ) -> GardenProposalView:
     routine = None
     if request.routine is not None:
@@ -352,6 +360,9 @@ def _create(
         GardenProposalBlankFieldError,
     ) as exc:
         raise ProblemHTTPException(partial(problems_garden.garden_proposal_invalid_problem, str(exc))) from exc
+    events.publish_garden_changed(
+        proposal.proposal_id, kind="proposal-filed", project_id=proposal.project_id, by=identity.username
+    )
     return garden_proposal_view(proposal, None, ProjectLabels.of_project(project).fields(proposal.project_id))
 
 
@@ -368,13 +379,14 @@ def create_garden_proposal(
     findings: Findings,
     authoring: Authoring,
     projects: ProjectReads,
+    events: Events,
     identity: Annotated[ResolvedIdentity, Depends(require(Permission.CHUNK_CONTROL))],
 ) -> GardenProposalView:
     """Mint an operator-authored proposal in the call's project (the tenant's only one, else `422
     project_required`), naming `routine` when the caller names one, else none. 422 for a blank title/class/body,
     an unknown routine, or an unknown, exited, or duplicate finding id, or one of another project — the whole
     call is refused, nothing is linked. Deprecated: `POST /api/projects/{project}/garden-proposals`."""
-    return _create(request, routines, findings, authoring, identity, project_of_call(projects))
+    return _create(request, routines, findings, authoring, identity, project_of_call(projects), events)
 
 
 @project_router.post(
@@ -390,18 +402,18 @@ def create_project_garden_proposal(
     authoring: Authoring,
     identity: Annotated[ResolvedIdentity, Depends(require(Permission.CHUNK_CONTROL))],
     project: PathProject,
+    events: Events,
 ) -> GardenProposalView:
     """Mint an operator-authored proposal in the project, naming `routine` — one of the project's — when the
     caller names one, else none. 422 for a blank title/class/body, an unknown routine, or an unknown, exited, or
     duplicate finding id, or one of another project — the whole call is refused, nothing is linked. 404 on an
     unknown project."""
-    return _create(request, routines, findings, authoring, identity, project)
+    return _create(request, routines, findings, authoring, identity, project, events)
 
 
 @router.patch(
     "/garden-proposals/{proposal_id}",
     response_model=GardenProposalView,
-    dependencies=[Depends(require(Permission.CHUNK_CONTROL))],
 )
 @inject_sync
 def edit_garden_proposal(
@@ -411,6 +423,8 @@ def edit_garden_proposal(
     closures: Closures,
     authoring: Authoring,
     projects: ProjectReads,
+    events: Events,
+    identity: Annotated[ResolvedIdentity, Depends(require(Permission.CHUNK_CONTROL))],
 ) -> GardenProposalView:
     """Replace the given fields of `{proposal_id}` in place, all-or-nothing
     — works on either origin while open. 404 unknown proposal, 409 already closed,
@@ -427,13 +441,15 @@ def edit_garden_proposal(
         raise ProblemHTTPException(partial(problems_garden.garden_proposal_invalid_problem, str(exc))) from exc
     except GardenProposalAlreadyClosed as exc:
         raise ProblemHTTPException(partial(problems_garden.garden_proposal_already_closed_problem, str(exc))) from exc
+    events.publish_garden_changed(
+        proposal_id, kind="proposal-edited", project_id=updated.project_id, by=identity.username
+    )
     return _labelled(updated, closures.get(proposal_id), projects)
 
 
 @router.post(
     "/garden-proposals/{proposal_id}/attach",
     response_model=GardenProposalView,
-    dependencies=[Depends(require(Permission.CHUNK_CONTROL))],
 )
 @inject_sync
 def attach_garden_proposal_findings(
@@ -444,6 +460,8 @@ def attach_garden_proposal_findings(
     findings: Findings,
     authoring: Authoring,
     projects: ProjectReads,
+    events: Events,
+    identity: Annotated[ResolvedIdentity, Depends(require(Permission.CHUNK_CONTROL))],
 ) -> GardenProposalView:
     """Link the given finding ids to `{proposal_id}` — works on either origin
     while open. 404 unknown proposal, 409 already closed, 422 no finding id, an unknown,
@@ -464,13 +482,15 @@ def attach_garden_proposal_findings(
         raise ProblemHTTPException(partial(problems_garden.garden_proposal_invalid_problem, str(exc))) from exc
     except GardenProposalAlreadyClosed as exc:
         raise ProblemHTTPException(partial(problems_garden.garden_proposal_already_closed_problem, str(exc))) from exc
+    events.publish_garden_changed(
+        proposal_id, kind="proposal-edited", project_id=updated.project_id, by=identity.username
+    )
     return _labelled(updated, closures.get(proposal_id), projects)
 
 
 @router.post(
     "/garden-proposals/{proposal_id}/detach",
     response_model=GardenProposalView,
-    dependencies=[Depends(require(Permission.CHUNK_CONTROL))],
 )
 @inject_sync
 def detach_garden_proposal_findings(
@@ -481,6 +501,8 @@ def detach_garden_proposal_findings(
     findings: Findings,
     authoring: Authoring,
     projects: ProjectReads,
+    events: Events,
+    identity: Annotated[ResolvedIdentity, Depends(require(Permission.CHUNK_CONTROL))],
 ) -> GardenProposalView:
     """Unlink the given finding ids from `{proposal_id}` — works on either
     origin while open. 404 unknown proposal, 409 already closed, 422 no finding id, an
@@ -494,4 +516,7 @@ def detach_garden_proposal_findings(
         raise ProblemHTTPException(partial(problems_garden.garden_proposal_invalid_problem, str(exc))) from exc
     except GardenProposalAlreadyClosed as exc:
         raise ProblemHTTPException(partial(problems_garden.garden_proposal_already_closed_problem, str(exc))) from exc
+    events.publish_garden_changed(
+        proposal_id, kind="proposal-edited", project_id=updated.project_id, by=identity.username
+    )
     return _labelled(updated, closures.get(proposal_id), projects)

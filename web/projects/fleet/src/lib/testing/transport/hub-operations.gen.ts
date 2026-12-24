@@ -160,6 +160,7 @@ export interface HubOperations {
   'GET /api/urgencies/{key}': { path: T.GetUrgencyApiUrgenciesKeyGetData['path']; responses: T.GetUrgencyApiUrgenciesKeyGetResponses; errors: T.GetUrgencyApiUrgenciesKeyGetErrors };
   'GET /api/urgencies/{key}/icon': { path: T.GetUrgencyIconApiUrgenciesKeyIconGetData['path']; responses: T.GetUrgencyIconApiUrgenciesKeyIconGetResponses; errors: T.GetUrgencyIconApiUrgenciesKeyIconGetErrors };
   'GET /api/users': { path: T.ListUsersApiUsersGetData['path']; responses: T.ListUsersApiUsersGetResponses; errors: T.ListUsersApiUsersGetErrors };
+  'GET /api/verbs': { path: T.VerbsApiVerbsGetData['path']; responses: T.VerbsApiVerbsGetResponses; errors: T.VerbsApiVerbsGetErrors };
   'GET /api/work-items': { path: T.GetBulkWorkItemsApiWorkItemsGetData['path']; responses: T.GetBulkWorkItemsApiWorkItemsGetResponses; errors: T.GetBulkWorkItemsApiWorkItemsGetErrors };
   'GET /api/work-sources': { path: T.ListWorkSourcesApiWorkSourcesGetData['path']; responses: T.ListWorkSourcesApiWorkSourcesGetResponses; errors: T.ListWorkSourcesApiWorkSourcesGetErrors };
   'GET /api/work-sources/{source}': { path: T.GetWorkSourceApiWorkSourcesSourceGetData['path']; responses: T.GetWorkSourceApiWorkSourcesSourceGetResponses; errors: T.GetWorkSourceApiWorkSourcesSourceGetErrors };

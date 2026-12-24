@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any, Final
 from weakref import WeakKeyDictionary
 
+import httpx2
 from click.testing import CliRunner, Result
 from fastapi import FastAPI
 from sqlalchemy import StaticPool, create_engine, event
@@ -42,6 +43,7 @@ from winter_fleet.runner.host_layout import HostLayout
 from winter_fleet.runner.loop.mode import LoopMode
 from winter_fleet.runner.store.runner_bound import RunnerStoreBinding
 from winter_fleet.runner.store.schema import metadata as runner_metadata
+from winter_fleet.wire.auth import IDP_DISABLED
 
 #: The registry packaged with the wheel, as every root reads it.
 FLAG_REGISTRY: Final = packaged_flag_registry()
@@ -255,11 +257,13 @@ def create_runner_app(
 ) -> FastAPI:
     """:func:`winter_fleet.runner.app.create_app`, its flags the packaged defaults unless ``flags`` is given, its stores
     over ``store``'s engine — over :func:`in_memory_runner_engine` when handed no ``store``, ``engine`` or
-    ``host_resolver`` — each runner's bound as ``store`` is if bound, each of ``services`` replacing the
+    ``host_resolver``, its hub one without sign-in unless ``hub_http_client`` is given — each runner's bound as ``store`` is if bound, each of ``services`` replacing the
     registration of the key it is mapped from in the host-free graph, and each of ``runner_services`` replacing it
     with each runner's own by id, beside ``overrides``'s replacements."""
     if kwargs.get("flags") is None:
         kwargs["flags"] = RUNNER_FLAGS
+    if kwargs.get("hub_http_client") is None and kwargs.get("host_resolver") is None:
+        kwargs["hub_http_client"] = hub_without_sign_in()
     if store is not None:
         kwargs["engine"] = store.engine
         bound = store.connections.runner_id
@@ -272,6 +276,14 @@ def create_runner_app(
     if runner_services:
         kwargs["overrides"] = replacing_per_runner(runner_services, then=kwargs.get("overrides"))
     return runner_app.create_app(config, **kwargs)
+
+
+def hub_without_sign_in() -> httpx2.Client:
+    """An app hub client whose hub says it has no sign-in, so the human lane is open; no request leaves the process."""
+    return httpx2.Client(
+        transport=httpx2.MockTransport(lambda _request: httpx2.Response(404, json={"type": IDP_DISABLED})),
+        base_url="http://hub-without-sign-in.invalid",
+    )
 
 
 def in_memory_runner_engine() -> Engine:

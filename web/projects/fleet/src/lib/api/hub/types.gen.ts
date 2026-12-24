@@ -9069,6 +9069,30 @@ export type GapPlacement = {
 };
 
 /**
+ * GardenChangedPayload
+ *
+ * One write to a gardening record — a cadence, scope, routine, or garden proposal.
+ */
+export type GardenChangedPayload = {
+    /**
+     * By
+     */
+    by?: string | null;
+    /**
+     * Kind
+     */
+    kind: 'cadence-created' | 'cadence-edited' | 'cadence-retired' | 'cadence-enabled' | 'scope-created' | 'scope-edited' | 'scope-retired' | 'scope-enabled' | 'routine-created' | 'routine-edited' | 'routine-retired' | 'routine-enabled' | 'proposal-filed' | 'proposal-edited' | 'proposal-passed' | 'proposal-accepted';
+    /**
+     * Project Id
+     */
+    project_id: string;
+    /**
+     * Subject Id
+     */
+    subject_id: string;
+};
+
+/**
  * GardenProposalAcceptRequest
  *
  * `POST /api/garden-proposals/{proposal_id}/accept`. `mint_work_item`
@@ -10960,6 +10984,7 @@ export const HubEventType = {
     RUNNER_CHANGED: 'runner-changed',
     HOST_CHANGED: 'host-changed',
     FLOW_CHANGED: 'flow-changed',
+    GARDEN_CHANGED: 'garden-changed',
     EVENT_LOGGED: 'event-logged'
 } as const;
 
@@ -13247,6 +13272,11 @@ export const Permission = {
     QUESTION_ANSWER: 'question:answer',
     GATE_RESOLVE: 'gate:resolve',
     QUEUE_REORDER: 'queue:reorder',
+    GARDEN_TRIAGE: 'garden:triage',
+    ROUTINE_EDIT: 'routine:edit',
+    CADENCE_EDIT: 'cadence:edit',
+    LINK_EDIT: 'link:edit',
+    PROJECT_EDIT: 'project:edit',
     RUNNER_PAUSE: 'runner:pause',
     RUNNER_RETIRE: 'runner:retire',
     RUNNER_ADD: 'runner:add',
@@ -21283,6 +21313,24 @@ export type ValidationError = {
      * Error Type
      */
     type: string;
+};
+
+/**
+ * VerbView
+ *
+ * One tenant verb: ``held_in`` is ``project`` when it can be held in a project as well as across the tenant, and
+ * ``tenant`` when it counts only held tenant-wide.
+ */
+export type VerbView = {
+    /**
+     * Held In
+     */
+    held_in: 'project' | 'tenant';
+    /**
+     * Help
+     */
+    help: string;
+    verb: Permission;
 };
 
 /**
@@ -36873,7 +36921,7 @@ export type RoutineProposalCountsApiRoutinesProposalCountsGetData = {
         /**
          * Until
          */
-        until: string;
+        until?: string | null;
         /**
          * Routine
          */
@@ -36941,13 +36989,13 @@ export type RoutineTrendApiRoutinesTrendGetData = {
          */
         since: string;
         /**
-         * Until
-         */
-        until: string;
-        /**
          * Introduced Boundary
          */
         introduced_boundary: string;
+        /**
+         * Until
+         */
+        until?: string | null;
         /**
          * Period Days
          */
@@ -37580,7 +37628,7 @@ export type RoutineSweepsApiRoutinesRoutineIdSweepsGetData = {
         /**
          * Until
          */
-        until: string;
+        until?: string | null;
     };
     url: '/api/routines/{routine_id}/sweeps';
 };
@@ -40027,6 +40075,49 @@ export type AssignRoleApiUsersUserIdRolePostResponses = {
 };
 
 export type AssignRoleApiUsersUserIdRolePostResponse = AssignRoleApiUsersUserIdRolePostResponses[keyof AssignRoleApiUsersUserIdRolePostResponses];
+
+export type VerbsApiVerbsGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/verbs';
+};
+
+export type VerbsApiVerbsGetErrors = {
+    /**
+     * Problem
+     */
+    400: TenantCredentialMismatchProblem;
+    /**
+     * Problem
+     */
+    401: AuthenticationRequiredProblem;
+    /**
+     * Problem
+     */
+    404: TenantNotFoundProblem;
+    /**
+     * Problem
+     */
+    409: TenantRequiredProblem;
+    /**
+     * Problem
+     */
+    503: HubStoreUnavailableProblem;
+};
+
+export type VerbsApiVerbsGetError = VerbsApiVerbsGetErrors[keyof VerbsApiVerbsGetErrors];
+
+export type VerbsApiVerbsGetResponses = {
+    /**
+     * Response Verbs Api Verbs Get
+     *
+     * Successful Response
+     */
+    200: Array<VerbView>;
+};
+
+export type VerbsApiVerbsGetResponse = VerbsApiVerbsGetResponses[keyof VerbsApiVerbsGetResponses];
 
 export type GetBulkWorkItemsApiWorkItemsGetData = {
     body?: never;

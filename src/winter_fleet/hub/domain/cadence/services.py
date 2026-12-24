@@ -32,7 +32,7 @@ from winter_fleet.hub.domain.cadence.ports import (
     IReadErrandRunsRepository,
     IWriteCadenceRepository,
 )
-from winter_fleet.hub.domain.config.changes import ChangeContext
+from winter_fleet.hub.domain.config.changes import ChangeContext, RecordKind
 from winter_fleet.hub.domain.garden.brake import BrakeVerb
 from winter_fleet.hub.domain.garden.routines import IReadRoutineRepository, IReadRoutineScopeRepository, Routine
 from winter_fleet.hub.domain.garden.scopes import IReadScopeRepository
@@ -40,6 +40,7 @@ from winter_fleet.hub.domain.graph.model import IReadGraphRepository
 from winter_fleet.hub.domain.kernel.transactions import Transaction
 from winter_fleet.hub.domain.projects.model import Project
 from winter_fleet.hub.domain.urgency.model import Urgency
+from winter_fleet.hub.domain.urgency.ports import ClearedReference
 from winter_fleet.hub.domain.urgency.services import UrgencyReferences
 
 #: How many of a schedule's coming moments a cadence's view carries.
@@ -298,20 +299,25 @@ class CadenceUrgencyClearing:
     def __init__(self, *, cadences: IWriteCadenceRepository) -> None:
         self._cadences = cadences
 
-    def clear(self, urgency: Urgency, ctx: ChangeContext, *, at: datetime, transaction: Transaction) -> None:
+    def clear(
+        self, urgency: Urgency, ctx: ChangeContext, *, at: datetime, transaction: Transaction
+    ) -> list[ClearedReference]:
         # A cadence a concurrent edit moved since the read is read again; one moved off the urgency drops out.
+        cleared_ids: list[ClearedReference] = []
         while naming := self._cadences.naming_urgency(urgency.urgency_id, transaction=transaction):
             for cadence in naming:
                 decided = cadence.without_urgency(urgency.urgency_id, ctx, at=at)
                 assert decided is not None, "a cadence naming the urgency always clears"
                 cleared, change = decided
-                self._cadences.clear_urgency(
+                if self._cadences.clear_urgency(
                     cleared,
                     from_revision=cadence.revision,
                     urgency_id=urgency.urgency_id,
                     change=change,
                     transaction=transaction,
-                )
+                ):
+                    cleared_ids.append(ClearedReference(RecordKind.CADENCE, cadence.cadence_id, cadence.project_id))
+        return cleared_ids
 
 
 class CadenceLifecycle:

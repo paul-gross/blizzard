@@ -4,6 +4,7 @@ import {
   type DecisionResolvedPayload,
   type EventLoggedPayload,
   type FlowChangedPayload,
+  type GardenChangedPayload,
   type HostChangedPayload,
   HubEventType,
   type QuestionAnsweredPayload,
@@ -42,6 +43,7 @@ export interface HubEventPayloads {
   [HubEventType.RUNNER_CHANGED]: RunnerChangedPayload;
   [HubEventType.HOST_CHANGED]: HostChangedPayload;
   [HubEventType.FLOW_CHANGED]: FlowChangedPayload;
+  [HubEventType.GARDEN_CHANGED]: GardenChangedPayload;
   [HubEventType.EVENT_LOGGED]: EventLoggedPayload;
 }
 
@@ -60,6 +62,8 @@ export type RunnerEvent = RunnerChangedPayload;
 export type HostEvent = HostChangedPayload;
 /** A `flow-changed` frame's payload. */
 export type FlowEvent = FlowChangedPayload;
+/** A `garden-changed` frame's payload. */
+export type GardenEvent = GardenChangedPayload;
 /** An `event-logged` frame's payload. */
 export type EventLoggedEvent = EventLoggedPayload;
 /** The fact-identity stamp every keyed frame carries ({@link HubEventPayloads}). */

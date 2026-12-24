@@ -24,6 +24,7 @@ from winter_fleet.hub.api.auth_session import require, tenant_bound
 from winter_fleet.hub.api.chunk_events import ChunkChanged
 from winter_fleet.hub.api.chunk_frames import ChunkFrameLoader
 from winter_fleet.hub.api.door import RequestDoor, change_context
+from winter_fleet.hub.api.garden_frames import publish_cleared
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
 from winter_fleet.hub.auth.models import ResolvedIdentity
 from winter_fleet.hub.auth.permissions import may_edit_chunks
@@ -329,6 +330,7 @@ def retire_urgency(
                 state, cause="edited"
             )
         events.publish_queue_changed()
+    publish_cleared(events, retired.cleared, by=identity.username)
     view = _shown(retired.urgency, reading, identity)
     return UrgencyRetireView(**view.model_dump(), moved_chunks=len(retired.moved))
 

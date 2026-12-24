@@ -6,8 +6,7 @@ import {
   editCadenceApiCadencesCadenceIdPatch,
 } from 'fleet/hub-api';
 import { editCadenceMutationKey } from '../../core/mutation-keys';
-import { hubCadenceErrandsKey, hubCadencesKey } from '../core/cadences.query';
-import { hubRoutinesKey } from '../../core/query-keys';
+import { hubCadenceErrandsKey, hubCadencesKey, hubRoutinesKey } from '../../core/query-keys';
 
 /** An edit of one cadence, sent against the revision it was read at. A chore edit or remove is an edit whose body
  * carries the whole `chores` list. */

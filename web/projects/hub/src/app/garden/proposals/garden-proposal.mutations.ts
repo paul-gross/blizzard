@@ -19,10 +19,8 @@ export interface GardenProposalPassVars {
 
 /**
  * Records that a proposal was considered and declined — the note that stops a later
- * run raising the same response as though it were new. Garden proposals carry no SSE
- * event of their own (`hubGardenProposalsKey`'s own doc comment), so a successful
- * pass invalidates the docket list and this proposal's own detail read directly,
- * `scope-edit.mutations.ts`'s own shape — plus every cached garden-proposal-counts
+ * run raising the same response as though it were new. A successful pass invalidates the docket list and this
+ * proposal's own detail read directly, `scope-edit.mutations.ts`'s own shape — plus every cached garden-proposal-counts
  * window/routine variant (`hubRoutineProposalCountsPrefixKey`), since a pass changes
  * a proposal's own closure count and this mutation doesn't know which window or
  * routine the counts panel currently has cached.

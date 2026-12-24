@@ -626,9 +626,11 @@ test('test_a_grpc_protocol_serves_with_tracing_off_and_one_rejection_reaches_the
     runnerConfig: { tracing: { sweep_seconds: 1n, settle_seconds: 0n } },
   });
   const runner = host.runners[RUNNER]!;
-  // Held unreachable from the boot: the rejection is buffered under the runner and waits there, unsent.
-  await mockHub.levers.arm('unreachable', { remaining: 10_000 });
   await host.restart();
+  // The hub says it has no sign-in, without which the host refuses every read below.
+  expect((await host.api.raw.get('/api/auth/session')).body).toMatchObject({ auth_enabled: false });
+  // Unreachable before the first pass: the rejection is buffered under the runner and waits there, unsent.
+  await mockHub.levers.arm('unreachable', { remaining: 10_000 });
   await steps(host, 2);
   expect(await runner.bufferDepth()).toBeGreaterThanOrEqual(1);
   expect(await traceConfigRejections(mockHub)).toEqual([]);

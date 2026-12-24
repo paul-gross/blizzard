@@ -166,7 +166,7 @@ class KeyedStatementGuard:
         violations = self._remembered(key)
         if violations is None:
             walk = Walk(self, parameter_keys)
-            walk.visit(statement, _TOP)
+            walk.walk(statement)
             violations = tuple(sorted(set(walk.violations)))
             self._remember(key, violations)
         if violations:
@@ -207,6 +207,10 @@ class Walk:
         self._parameter_keys = parameter_keys
         self._seen: set[tuple[int, _Enclosing, bool, bool]] = set()
         self.violations: list[str] = []
+
+    def walk(self, statement: ClauseElement) -> None:
+        """Walk ``statement`` as a top-level statement, which correlates to nothing."""
+        self.visit(statement, _TOP)
 
     @property
     def started(self) -> bool:

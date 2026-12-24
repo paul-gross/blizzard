@@ -6,6 +6,7 @@ the wire carries are shared."""
 from __future__ import annotations
 
 from winter_fleet.auth_core import Permission, Role
+from winter_fleet.foundation.verb_area import VerbArea
 
 #: ``guest`` holds only the read permission.
 _GUEST_PERMISSIONS: frozenset[Permission] = frozenset({Permission.FLEET_VIEW})
@@ -19,6 +20,7 @@ _CONTRIBUTOR_PERMISSIONS: frozenset[Permission] = _GUEST_PERMISSIONS | frozenset
         Permission.GATE_RESOLVE,
         Permission.QUEUE_REORDER,
         Permission.TRANSCRIPT_READ,
+        Permission.GARDEN_TRIAGE,
     }
 )
 
@@ -32,6 +34,10 @@ _ADMIN_PERMISSIONS: frozenset[Permission] = _CONTRIBUTOR_PERMISSIONS | frozenset
         Permission.USER_MANAGE,
         Permission.ANALYTICS_ADMIN,
         Permission.CONFIG_EDIT,
+        Permission.ROUTINE_EDIT,
+        Permission.CADENCE_EDIT,
+        Permission.LINK_EDIT,
+        Permission.PROJECT_EDIT,
     }
 )
 
@@ -64,6 +70,70 @@ HUB_PERMISSIONS: frozenset[Permission] = frozenset(
         Permission.SETTINGS_ADMIN,
     }
 )
+
+
+#: The tenant verbs that count only when held tenant-wide: each acts on what the tenant owns.
+TENANT_ONLY: frozenset[Permission] = frozenset(
+    {
+        Permission.GRAPH_EDIT,
+        Permission.CONFIG_EDIT,
+        Permission.RUNNER_ADD,
+        Permission.RUNNER_PAUSE,
+        Permission.RUNNER_RETIRE,
+        Permission.ANALYTICS_ADMIN,
+    }
+)
+
+#: The tenant verbs that can be held in a project as well as across the tenant.
+PROJECT_VERBS: frozenset[Permission] = frozenset(
+    {
+        Permission.FLEET_VIEW,
+        Permission.TRANSCRIPT_READ,
+        Permission.CHUNK_INGEST,
+        Permission.CHUNK_CONTROL,
+        Permission.QUESTION_ANSWER,
+        Permission.GATE_RESOLVE,
+        Permission.QUEUE_REORDER,
+        Permission.GARDEN_TRIAGE,
+        Permission.ROUTINE_EDIT,
+        Permission.CADENCE_EDIT,
+        Permission.LINK_EDIT,
+        Permission.PROJECT_EDIT,
+        Permission.USER_MANAGE,
+    }
+)
+
+#: What each tenant verb allows, in the operator's words — the order ``GET /api/verbs`` answers in.
+VERB_HELP: dict[Permission, str] = {
+    Permission.FLEET_VIEW: "See work, the queue, the backlog, events, the garden, and configuration.",
+    Permission.TRANSCRIPT_READ: "Read what a worker saw and did, and the analytics drawn from it.",
+    Permission.CHUNK_INGEST: "Put work forward: ingest a chunk, or create a work item.",
+    Permission.CHUNK_CONTROL: (
+        "Promote, pause, resume, requeue, restart, stop, complete, edit, and group work, and run a routine now."
+    ),
+    Permission.QUESTION_ANSWER: "Answer a question a worker asked.",
+    Permission.GATE_RESOLVE: "Decide an open gate.",
+    Permission.QUEUE_REORDER: "Change the order of the queue and the backlog.",
+    Permission.GARDEN_TRIAGE: "Accept, pass on, and edit garden proposals, and settle findings.",
+    Permission.ROUTINE_EDIT: "Change routines and the scopes they sweep.",
+    Permission.CADENCE_EDIT: "Change cadences.",
+    Permission.LINK_EDIT: (
+        "Change or remove a project's links to work sources and repositories; held tenant-wide, add one."
+    ),
+    Permission.PROJECT_EDIT: "Change a project's own settings; held tenant-wide, create a project.",
+    Permission.USER_MANAGE: "Grant and revoke roles; held tenant-wide, invite members and define roles.",
+    Permission.GRAPH_EDIT: "Change graphs.",
+    Permission.CONFIG_EDIT: "Change forges, credentials, secrets, work sources, repositories, urgencies, and settings.",
+    Permission.RUNNER_ADD: "Add a host or a runner, place a runner under a host, or renew either's token.",
+    Permission.RUNNER_PAUSE: "Pause and resume a runner.",
+    Permission.RUNNER_RETIRE: "Retire and reinstate runners and hosts, and revoke their tokens.",
+    Permission.ANALYTICS_ADMIN: "Rebuild analytics.",
+}
+
+
+def held_in(verb: Permission) -> VerbArea:
+    """Where tenant ``verb`` can be held: ``project`` when a project grant can carry it, else ``tenant``."""
+    return "project" if verb in PROJECT_VERBS else "tenant"
 
 
 def permissions_for(role: Role | None, hub_admin: bool) -> frozenset[Permission]:

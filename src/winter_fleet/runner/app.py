@@ -22,6 +22,7 @@ from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import HTTPException, RequestValidationError
 from fastapi.responses import JSONResponse, RedirectResponse, Response
 from sqlalchemy import Engine
+from starlette.concurrency import run_in_threadpool
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from winter_fleet import __version__
@@ -444,7 +445,7 @@ def create_app(
         )
 
     # The served shell's half of the human web lane's gate — see :class:`Lane` — handed the sign-in values as the app
-    # is built, so it resolves nothing on the event loop.
+    # is built, so it resolves nothing on the event loop; it runs on a worker thread, since it may ask the hub.
     web_gate = functools.partial(
         require_human_session,
         auth_mode=resolver.get(IHubAuthMode),
@@ -457,7 +458,7 @@ def create_app(
     async def _gate_web_surface(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
         if not is_api_path(request.url.path):
             try:
-                web_gate(request)
+                await run_in_threadpool(web_gate, request)
             except NeedsFederationBounce as exc:
                 return RedirectResponse(f"/api/auth/login?return_to={quote(exc.return_to, safe='')}")
             except HTTPException as exc:

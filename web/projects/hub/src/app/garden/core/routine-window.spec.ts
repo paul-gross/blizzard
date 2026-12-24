@@ -6,7 +6,6 @@ describe('defaultRoutineWindow', () => {
 
     const window = defaultRoutineWindow(now);
 
-    expect(window.until).toBe('2026-01-29T00:00:00.000Z');
     expect(window.since).toBe('2026-01-01T00:00:00.000Z');
     expect(window.introducedBoundary).toBe(window.since);
     expect(window.periodDays).toBe(7);

@@ -12,6 +12,8 @@ import {
   stubHubClient,
   settle,
 } from 'fleet/testing';
+import { defaultRoutineWindow, windowSince } from './routine-window';
+import { FLEET_CLOCK } from 'fleet/core';
 import {
   injectHubRoutineProposalCountsQuery,
   injectHubRoutineSweepsQuery,
@@ -47,10 +49,7 @@ class TestRoutinesDomainQueryHost {
 class TestRoutineTrendQueryHost {
   readonly query = injectHubRoutineTrendQuery(
     () => ({ project: null, slug: 'nightly' }),
-    () => '2026-01-01T00:00:00Z',
-    () => '2026-01-15T00:00:00Z',
-    () => '2026-01-01T00:00:00Z',
-    () => 7,
+    () => defaultRoutineWindow(Date.UTC(2026, 0, 15)),
   );
 }
 
@@ -62,10 +61,7 @@ class TestRoutineTrendQueryHost {
 class TestRoutineTrendOfWinterHost {
   readonly query = injectHubRoutineTrendQuery(
     () => ({ project: 'winter', slug: 'nightly' }),
-    () => '2026-01-01T00:00:00Z',
-    () => '2026-01-15T00:00:00Z',
-    () => '2026-01-01T00:00:00Z',
-    () => 7,
+    () => defaultRoutineWindow(Date.UTC(2026, 0, 15)),
   );
 }
 
@@ -77,8 +73,7 @@ class TestRoutineTrendOfWinterHost {
 class TestRoutineCountsOfWinterHost {
   readonly query = injectHubRoutineProposalCountsQuery(
     () => ({ project: 'winter', slug: 'nightly' }),
-    () => '2026-01-01T00:00:00Z',
-    () => '2026-01-15T00:00:00Z',
+    () => defaultRoutineWindow(Date.UTC(2026, 0, 15)),
   );
 }
 
@@ -90,8 +85,7 @@ class TestRoutineCountsOfWinterHost {
 class TestRoutineSweepsQueryHost {
   readonly query = injectHubRoutineSweepsQuery(
     () => 'rtn_1',
-    () => '2026-01-01T00:00:00Z',
-    () => '2026-01-15T00:00:00Z',
+    () => defaultRoutineWindow(Date.UTC(2026, 0, 15)),
   );
 }
 
@@ -103,8 +97,7 @@ class TestRoutineSweepsQueryHost {
 class TestRoutineSweepsDisabledQueryHost {
   readonly query = injectHubRoutineSweepsQuery(
     () => null,
-    () => '2026-01-01T00:00:00Z',
-    () => '2026-01-15T00:00:00Z',
+    () => defaultRoutineWindow(Date.UTC(2026, 0, 15)),
   );
 }
 
@@ -116,8 +109,7 @@ class TestRoutineSweepsDisabledQueryHost {
 class TestRoutineProposalCountsQueryHost {
   readonly query = injectHubRoutineProposalCountsQuery(
     () => ({ project: null, slug: 'nightly' }),
-    () => '2026-01-01T00:00:00Z',
-    () => '2026-01-15T00:00:00Z',
+    () => defaultRoutineWindow(Date.UTC(2026, 0, 15)),
   );
 }
 
@@ -129,8 +121,7 @@ class TestRoutineProposalCountsQueryHost {
 class TestRoutineProposalCountsDisabledQueryHost {
   readonly query = injectHubRoutineProposalCountsQuery(
     () => null,
-    () => '2026-01-01T00:00:00Z',
-    () => '2026-01-15T00:00:00Z',
+    () => defaultRoutineWindow(Date.UTC(2026, 0, 15)),
   );
 }
 
@@ -140,15 +131,65 @@ class TestRoutineProposalCountsDisabledQueryHost {
   template: '',
 })
 class TestTwoProjectsRoutineReadsHost {
-  private readonly since = () => '2026-01-01T00:00:00Z';
-  private readonly until = () => '2026-01-15T00:00:00Z';
-  readonly blizzardTrend = injectHubRoutineTrendQuery(() => ({ project: 'blizzard', slug: 'nightly' }), this.since, this.until, this.since, () => 7);
-  readonly winterTrend = injectHubRoutineTrendQuery(() => ({ project: 'winter', slug: 'nightly' }), this.since, this.until, this.since, () => 7);
-  readonly blizzardCounts = injectHubRoutineProposalCountsQuery(() => ({ project: 'blizzard', slug: 'nightly' }), this.since, this.until);
-  readonly winterCounts = injectHubRoutineProposalCountsQuery(() => ({ project: 'winter', slug: 'nightly' }), this.since, this.until);
+  private readonly window = () => defaultRoutineWindow(Date.UTC(2026, 0, 15));
+  readonly blizzardTrend = injectHubRoutineTrendQuery(() => ({ project: 'blizzard', slug: 'nightly' }), this.window);
+  readonly winterTrend = injectHubRoutineTrendQuery(() => ({ project: 'winter', slug: 'nightly' }), this.window);
+  readonly blizzardCounts = injectHubRoutineProposalCountsQuery(() => ({ project: 'blizzard', slug: 'nightly' }), this.window);
+  readonly winterCounts = injectHubRoutineProposalCountsQuery(() => ({ project: 'winter', slug: 'nightly' }), this.window);
   readonly winterRoutines = injectHubRoutinesQuery(() => ({ project: 'winter' }));
   readonly tenantRoutines = injectHubRoutinesQuery(() => 'tenant');
 }
+
+/** The three windowed reads, as the routine detail pane wires them, over a clock a spec moves. */
+@Component({
+  selector: 'app-test-sliding-window-reads-host',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: '',
+})
+class TestSlidingWindowReadsHost {
+  private readonly window = () => defaultRoutineWindow(Date.UTC(2026, 0, 15));
+  readonly trend = injectHubRoutineTrendQuery(() => ({ project: 'blizzard', slug: 'nightly' }), this.window);
+  readonly sweeps = injectHubRoutineSweepsQuery(() => 'rtn_1', this.window);
+  readonly counts = injectHubRoutineProposalCountsQuery(() => ({ project: 'blizzard', slug: 'nightly' }), this.window);
+}
+
+describe('the windowed routine reads', () => {
+  let stub: RequestClientStub;
+  afterEach(() => stub?.restore());
+
+  it('slide the window to each fetch, leaving its end to the hub, so a re-read reaches later work under the same key', async () => {
+    stub = stubHubClient({
+      'GET /api/routines/trend': () => gardenTrendView({}),
+      'GET /api/routines/{routine_id}/sweeps': () => gardenSweepsView({}),
+      'GET /api/routines/proposal-counts': () => gardenProposalCountsView({ routine: 'nightly', rows: [] }),
+    });
+    let nowMs = Date.UTC(2026, 0, 15);
+    const opened = nowMs;
+    const queryClient = new QueryClient();
+    TestBed.configureTestingModule({
+      imports: [TestSlidingWindowReadsHost],
+      providers: [
+        provideZonelessChangeDetection(),
+        provideTanStackQuery(queryClient),
+        { provide: FLEET_CLOCK, useValue: () => nowMs },
+      ],
+    });
+    const fixture = TestBed.createComponent(TestSlidingWindowReadsHost);
+    await settle(fixture);
+    const cached = queryClient.getQueryCache().getAll().length;
+
+    nowMs = opened + 60 * 60 * 1000;
+    await queryClient.invalidateQueries({ queryKey: ['hub'] });
+    await settle(fixture);
+
+    for (const route of ['/api/routines/trend', '/api/routines/rtn_1/sweeps', '/api/routines/proposal-counts']) {
+      const reads = stub.forRoute(route, 'GET').map((r) => new URLSearchParams(r.search));
+      expect(reads.map((r) => r.get('since'))).toEqual([windowSince(opened, 28), windowSince(nowMs, 28)]);
+      expect(reads.every((r) => !r.has('until'))).toBe(true);
+    }
+    expect(queryClient.getQueryCache().getAll()).toHaveLength(cached);
+  });
+});
 
 describe('the routine list read', () => {
   let stub: RequestClientStub;

@@ -50,9 +50,6 @@ nodes:
     produces:
       - survey                   # candidate observations, no ids yet — or, on the
                                  # `no-strategy` path, one bail-out candidate
-      - delta                    # the empty skeleton `clean` delivers directly; see
-                                 # ./README.md's Corrections section for why survey
-                                 # also declares it
     judgement:
       prompt: ./prompts/survey.judgement.md
       choices:
@@ -63,8 +60,8 @@ nodes:
           description: The target's gardening-axes registry declares no entry for this routine's axis. The survey holds a single undeclared-axis candidate and no inventory at all; reconcile converges it against any bail-out already live on this routine.
           to: reconcile
         clean:
-          description: The scope was swept and nothing was observed. The run still delivers, because its measurement is the product whether or not it found anything.
-          to: deliver
+          description: The scope was swept and nothing was observed. The run still goes through reconcile, which re-checks the routine's delivered findings in scope, and still delivers, because its measurement is the product whether or not it found anything.
+          to: reconcile
     retries:
       max: 2
       exhausted: escalate
@@ -122,7 +119,7 @@ nodes:
     # commit cited exists. It reads none of the prose. On success it mints a
     # fin_<ULID> per addition, a fins_<ULID> set per artifact list, applies the
     # transformations, and attaches the surviving proposals to the routine. A run
-    # that reached here clean records its measurement and mints nothing.
+    # whose delta is empty records its measurement and mints nothing.
     judgement:
       choices:
         recorded:

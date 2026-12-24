@@ -23,10 +23,30 @@ STORE_UNAVAILABLE = "hub_store_unavailable"
 
 @domain_model
 @dataclass(frozen=True)
+class AllProjects:
+    """A store scope that covers every project of its tenant — the scope of every write, and of a tenant-wide read."""
+
+
+def names_projects(projects: AllProjects | frozenset[str]) -> bool:
+    """Whether ``projects`` is a set of projects rather than all of them."""
+    return not isinstance(projects, AllProjects)
+
+
+@domain_model
+@dataclass(frozen=True)
 class StoreScope:
-    """The tenant every read and write through a scoped store is confined to."""
+    """The tenant every read and write through a scoped store is confined to, and the projects a read may return.
+
+    ``projects`` is every project by default; a set narrows a read to the rows each table's declared ``reach`` leads to
+    those projects, and a narrowed scope takes no write."""
 
     tenant: TenantId
+    projects: AllProjects | frozenset[str] = AllProjects()
+
+    @property
+    def narrowed(self) -> bool:
+        """Whether this scope names a set of projects rather than all of them."""
+        return names_projects(self.projects)
 
 
 class UnknownTenant(LookupError):
