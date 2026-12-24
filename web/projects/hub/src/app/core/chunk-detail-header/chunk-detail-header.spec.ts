@@ -1,6 +1,7 @@
-import { provideZonelessChangeDetection } from '@angular/core';
+import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { FLEET_MARKS, NO_FLEET_MARKS } from 'fleet/core';
 
 import type { ChunkDetailAggregate as ChunkDetail } from 'fleet/chunk-page';
 import { chunkControlStub, domainChunkDetail as chunkDetail } from 'fleet/testing';
@@ -385,5 +386,25 @@ describe('ChunkDetailHeader', () => {
     expect(inOverlay('[data-testid="detach-chunk"]')?.textContent).toContain(
       'Detach from atlas/r-claude',
     );
+  });
+
+  it('draws the marks of the holding runner, its host and the current node beside their names', async () => {
+    TestBed.overrideProvider(FLEET_MARKS, {
+      useValue: signal({
+        ...NO_FLEET_MARKS,
+        runner: new Map([['rn_01', { emoji: '🤖', iconUrl: null }]]),
+        runnerHost: new Map([['rn_01', { emoji: '🏠', iconUrl: null }]]),
+        node: new Map([['nd_build', { emoji: '🔨', iconUrl: null }]]),
+      }),
+    });
+    const fixture = TestBed.createComponent(ChunkDetailHeader);
+    fixture.componentRef.setInput('detail', { ...ROUTED_DETAIL, current_node_name: 'build' });
+    fixture.componentRef.setInput('renderedStatus', ROUTED_DETAIL.status as string);
+    fixture.componentRef.setInput('runnerHosts', new Map([['rn_01', 'atlas']]));
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+
+    expect(el.querySelector('[data-testid="route-info"]')?.textContent).toBe('🏠atlas/🤖r-claude');
+    expect(el.querySelector('[data-testid="detail-node"]')?.textContent).toBe('🔨build');
   });
 });

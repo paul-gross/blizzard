@@ -143,8 +143,7 @@ TenantUnits = Callable[[TenantId], IHubTransactions]
 #: The key the tenant-set-changed notice is taken under: told after every committed change to the tenant set or names.
 TenantSetChanged = Callable[[], object]
 
-#: The key the packaged-graph mint is taken under: reconciles the packaged graph set into the graphs and icons it is
-#: handed.
+#: The key the packaged-graph mint is taken under: reconciles the packaged set into the graphs and icons it is handed.
 PackagedGraphMint = Callable[[IWriteGraphRepository, IWriteMarkIcons], object]
 
 
@@ -155,11 +154,9 @@ DEFAULT_PROJECT_NAME = "Default"
 
 
 class TenantAdministration:
-    """Creates, renames and lists the hub's tenants.
-
-    ``mint_packaged`` reconciles the packaged graph set into the graphs and icons it is handed. ``units`` opens a
-    tenant's ordinary unit of work, which refuses a tenant that is closed or unknown. ``changed`` is told after every
-    committed change to the tenant set or a tenant's name."""
+    """Creates, renames and lists the hub's tenants. ``units`` opens a tenant's ordinary unit of work, which refuses a
+    tenant that is closed or unknown. ``changed`` is told after every committed change to the tenant set or a tenant's
+    name."""
 
     def __init__(
         self,

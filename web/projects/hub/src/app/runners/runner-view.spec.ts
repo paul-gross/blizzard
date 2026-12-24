@@ -1,8 +1,9 @@
 import { runnerCapability } from '../core/runners.builders';
 import type { HubRunner } from '../core/runners.domain';
-import { provideZonelessChangeDetection } from '@angular/core';
+import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { FLEET_MARKS, NO_FLEET_MARKS } from 'fleet/core';
 
 import type { HostCard } from './host-rows.model';
 import type { RunnerRow } from './runner-rows.model';
@@ -461,5 +462,23 @@ describe('RunnerPanelView', () => {
       const quiet = await renderToggles();
       expect(quiet.el.querySelector('[data-testid="runner-action-error"]')).toBeNull();
     });
+  });
+
+  it.each([false, true])("draws a host's and a runner's marks beside their names, mobile overview %s", async (mobileOverview) => {
+    TestBed.overrideProvider(FLEET_MARKS, { useValue: signal({
+      ...NO_FLEET_MARKS,
+      host: new Map([['h1', { emoji: '🏠', iconUrl: null }]]),
+      runner: new Map([['rn_1', { emoji: '🤖', iconUrl: null }]]),
+    }) });
+    const fixture = TestBed.createComponent(RunnerPanelView);
+    fixture.componentRef.setInput('state', 'ready');
+    fixture.componentRef.setInput('mobileOverview', mobileOverview);
+    fixture.componentRef.setInput('rows', [row('rn_1', { host_id: 'h1' })]);
+    fixture.componentRef.setInput('cards', [CARD]);
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('[data-testid="runner-host-link"]') !== null).toBe(mobileOverview);
+    expect(el.querySelector('[data-testid="runner-host-heading"]')?.textContent?.trim()).toBe('🏠build-box');
+    expect(el.querySelector('[data-testid="runner-fleet-link"]')?.textContent).toBe('🤖rn_1-name');
   });
 });

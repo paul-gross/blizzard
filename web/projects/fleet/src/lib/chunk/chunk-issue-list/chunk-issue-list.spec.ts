@@ -1,6 +1,7 @@
-import { provideZonelessChangeDetection } from '@angular/core';
+import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
+import { FLEET_MARKS, NO_FLEET_MARKS } from '../../core/marks/fleet-marks';
 
 import { APP_SCOPE, type InAppLink } from '../../core/app-scope';
 import type { WorkItemAuthor as WorkItemAuthorView, WorkItem as WorkItemEntry } from '../chunk-detail/work-item.model';
@@ -350,5 +351,11 @@ describe('ChunkIssueList', () => {
     expect(errors).toHaveLength(1);
     expect(errors[0].textContent).toContain('no open hub:3 work item exists');
     expect(el.querySelector('[data-testid="issue-body"]')?.textContent).toContain('the body');
+  });
+
+  it("draws the proposing runner's mark beside its name", async () => {
+    TestBed.overrideProvider(FLEET_MARKS, { useValue: signal({ ...NO_FLEET_MARKS, runner: new Map([[FLEET_AUTHOR.runner_id!, { emoji: '🤖', iconUrl: null }]]) }) });
+    const { el } = await render([hubItem({ ref: '1', author: FLEET_AUTHOR })]);
+    expect(el.querySelector('[data-testid="issue-author"] fleet-marked-names')?.textContent).toMatch(/🤖.*r-claude$/u);
   });
 });

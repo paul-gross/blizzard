@@ -1558,13 +1558,10 @@ export const getHostRecordApiFleetHostGet = <ThrowOnError extends boolean = fals
 /**
  * Report Host
  *
- * Report the calling host — the one its bearer token names — and answer its record.
- *
- * The hub never rejects a report over its content — it doubles as the heartbeat every tick. A ``name`` another live
- * host holds is not recorded, and the answer carries the name the hub holds. A ``mark`` that is invalid keeps the held
- * one, as does one naming an icon the hub does not hold, whose digest the answer names in ``mark_icon_wanted``. The
- * ``host-changed`` frame is published only when the report changed what the hub held, or found the host offline. A
- * retired host is refused 403.
+ * Report the calling host, the one its bearer token names, and answer its record. The report is its heartbeat every
+ * tick, so never rejected over its content: a ``name`` another live host holds is not recorded, and an invalid
+ * ``mark`` keeps the held one, as does one naming an icon the hub does not hold, whose digest the answer names in
+ * ``mark_icon_wanted``. A retired host is refused 403.
  */
 export const reportHostApiFleetHostPost = <ThrowOnError extends boolean = false>(options: Options<ReportHostApiFleetHostPostData, ThrowOnError>): RequestResult<ReportHostApiFleetHostPostResponses, ReportHostApiFleetHostPostErrors, ThrowOnError> => (options.client ?? client).post<ReportHostApiFleetHostPostResponses, ReportHostApiFleetHostPostErrors, ThrowOnError>({
     url: '/api/fleet/host',
@@ -1704,14 +1701,10 @@ export const claimRouteApiFleetRoutesPost = <ThrowOnError extends boolean = fals
 /**
  * Register Runner
  *
- * Register the calling runner — the one its bearer token names — with its workspace binding
- * and the name it declares; idempotent.
- *
- * The hub never rejects a registration over its roster — it doubles as the heartbeat every tick,
- * so the tenant it answers, named as the hub holds it now, carries a rename on the next tick. A
- * body ``runner_id`` from an older runner is ignored. A ``mark`` that is invalid keeps the held one, as does one
- * naming an icon the hub does not hold, whose digest the answer names in ``mark_icon_wanted``. A retired runner is
- * refused 403, a refused version 409, and a capability list repeating a harness id 422.
+ * Register the calling runner, the one its bearer token names; idempotent, and its heartbeat every tick, so never
+ * rejected over its roster. An invalid ``mark`` keeps the held one, as does one naming an icon the hub does not hold,
+ * whose digest the answer names in ``mark_icon_wanted``. A body ``runner_id`` from an older runner is ignored. A
+ * retired runner is refused 403, a refused version 409, and a capability list repeating a harness id 422.
  */
 export const registerRunnerApiFleetRunnersPost = <ThrowOnError extends boolean = false>(options: Options<RegisterRunnerApiFleetRunnersPostData, ThrowOnError>): RequestResult<RegisterRunnerApiFleetRunnersPostResponses, RegisterRunnerApiFleetRunnersPostErrors, ThrowOnError> => (options.client ?? client).post<RegisterRunnerApiFleetRunnersPostResponses, RegisterRunnerApiFleetRunnersPostErrors, ThrowOnError>({
     url: '/api/fleet/runners',

@@ -21,7 +21,7 @@ from winter_fleet.foundation.runner_version import VersionRefusalReason
 from winter_fleet.foundation.store.batching import id_batches
 from winter_fleet.hub.domain.kernel.transactions import ReadTransaction, Transaction
 from winter_fleet.hub.domain.kernel.unset import UNSET, UnsetType
-from winter_fleet.hub.domain.runners.lifecycle_version import HostLifecycleVersion
+from winter_fleet.hub.domain.runners.lifecycle_version import HostLifecycleVersion, RunnerLifecycleVersion
 from winter_fleet.hub.domain.runners.registration import (
     DeclaredSubscription,
     IWriteRunnerRegistry,
@@ -392,10 +392,12 @@ class RunnerRegistryStore:
             )
             return bool(first.rowcount)
 
-    def record_mark(self, runner_id: str, mark: Mark, *, transaction: Transaction) -> None:
+    def record_mark(self, runner: RunnerLifecycleVersion, mark: Mark, *, transaction: Transaction) -> None:
         runners = s.runner_registrations
-        connection_for(self._store, transaction).execute(
-            self._store.update(runners).where(runners.c.runner_id == runner_id).values(mark_columns(mark))
+        conn = connection_for(self._store, transaction)
+        require_runner_lifecycles(conn, {runner.runner_id: runner.version})
+        conn.execute(
+            self._store.update(runners).where(runners.c.runner_id == runner.runner_id).values(mark_columns(mark))
         )
 
     def record_version_refusal(

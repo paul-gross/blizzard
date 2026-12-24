@@ -1,6 +1,7 @@
-import { provideZonelessChangeDetection } from '@angular/core';
+import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { FLEET_MARKS, NO_FLEET_MARKS } from 'fleet/core';
 
 import { type Tone, toneColor } from 'fleet/kit';
 import { chunkDetail, settle, turnSegmentView } from 'fleet/testing';
@@ -422,6 +423,44 @@ describe('StepDrawerView', () => {
       expect(el.querySelector('fleet-transcript-viewer')).not.toBeNull();
       expect(heading(el)).toBe('Transcript · 2');
       expect(section(el)).toContain('truncated — some turns were dropped');
+    });
+  });
+
+  describe('marks', () => {
+    beforeEach(() =>
+      TestBed.overrideProvider(FLEET_MARKS, {
+        useValue: signal({
+          ...NO_FLEET_MARKS,
+          graph: new Map([['gr_1', { emoji: '📦', iconUrl: null }]]),
+          node: new Map([['nd_plan', { emoji: '📝', iconUrl: null }], ['nd_build', { emoji: '🔨', iconUrl: null }], ['nd_verify', { emoji: '🔎', iconUrl: null }]]),
+          host: new Map([['host_01', { emoji: '🏠', iconUrl: null }]]),
+          runner: new Map([['rn_01', { emoji: '🤖', iconUrl: null }]]),
+        }),
+      }),
+    );
+
+    it("draws the marks of the step's graph, node, host and runner beside their names", async () => {
+      const { el } = await render();
+      expect(q(el, 'step-drawer-graph')?.textContent).toBe('📦delivery/🔨build');
+      expect(q(el, 'step-drawer-runner')?.textContent).toBe('🏠xps/🤖runner-one');
+    });
+
+    it("draws the node's mark on a step named by its node", async () => {
+      const { el } = await render({ view: stepView(placed({ lease_id: null })) });
+      expect(q(el, 'step-drawer-lease')?.textContent).toBe('🔨build');
+    });
+
+    it('draws the marks on a step whose graph has no page to link', async () => {
+      const { el } = await render({ view: stepView(placed({ graph_id: null })) });
+      expect(q(el, 'step-drawer-graph')).toBeNull();
+      expect(el.querySelector('.d-sub .node')?.textContent).toBe('delivery/🔨build');
+    });
+
+    it('draws the marks of the nodes the chunk came from and went on to', async () => {
+      const from = placed({ ...PLAN.segment, node_id: 'nd_plan' });
+      const onTo = placed({ ...VERIFY.segment, node_id: 'nd_verify' });
+      const { el } = await render({ view: stepView(BUILD, { journey: [from, BUILD, onTo] }) });
+      expect([...el.querySelectorAll('.sd-nb b')].map((node) => node.textContent)).toEqual(['📝plan', '🔎verify']);
     });
   });
 });

@@ -13,10 +13,7 @@ const NONE: ReadonlyMap<string, KitMarkValue> = new Map();
 
 export const NO_FLEET_MARKS: FleetMarks = { graph: NONE, node: NONE, runner: NONE, host: NONE, runnerHost: NONE };
 
-/**
- * The marks of graphs, nodes, runners and hosts. A neutral seam: the hub app provides it from its own reads, and an app
- * that provides nothing (the runner's) shows every name as text.
- */
+/** The marks of graphs, nodes, runners and hosts, as they stand now. No owner has a mark until this is provided. */
 export const FLEET_MARKS = new InjectionToken<Signal<FleetMarks>>('fleet.FLEET_MARKS', {
   providedIn: 'root',
   factory: () => signal(NO_FLEET_MARKS).asReadonly(),

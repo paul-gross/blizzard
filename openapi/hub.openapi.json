@@ -54354,7 +54354,7 @@
         ]
       },
       "post": {
-        "description": "Report the calling host \u2014 the one its bearer token names \u2014 and answer its record.\n\nThe hub never rejects a report over its content \u2014 it doubles as the heartbeat every tick. A ``name`` another live\nhost holds is not recorded, and the answer carries the name the hub holds. A ``mark`` that is invalid keeps the held\none, as does one naming an icon the hub does not hold, whose digest the answer names in ``mark_icon_wanted``. The\n``host-changed`` frame is published only when the report changed what the hub held, or found the host offline. A\nretired host is refused 403.",
+        "description": "Report the calling host, the one its bearer token names, and answer its record. The report is its heartbeat every\ntick, so never rejected over its content: a ``name`` another live host holds is not recorded, and an invalid\n``mark`` keeps the held one, as does one naming an icon the hub does not hold, whose digest the answer names in\n``mark_icon_wanted``. A retired host is refused 403.",
         "operationId": "report_host_api_fleet_host_post",
         "requestBody": {
           "content": {
@@ -55430,7 +55430,7 @@
     },
     "/api/fleet/runners": {
       "post": {
-        "description": "Register the calling runner \u2014 the one its bearer token names \u2014 with its workspace binding\nand the name it declares; idempotent.\n\nThe hub never rejects a registration over its roster \u2014 it doubles as the heartbeat every tick,\nso the tenant it answers, named as the hub holds it now, carries a rename on the next tick. A\nbody ``runner_id`` from an older runner is ignored. A ``mark`` that is invalid keeps the held one, as does one\nnaming an icon the hub does not hold, whose digest the answer names in ``mark_icon_wanted``. A retired runner is\nrefused 403, a refused version 409, and a capability list repeating a harness id 422.",
+        "description": "Register the calling runner, the one its bearer token names; idempotent, and its heartbeat every tick, so never\nrejected over its roster. An invalid ``mark`` keeps the held one, as does one naming an icon the hub does not hold,\nwhose digest the answer names in ``mark_icon_wanted``. A body ``runner_id`` from an older runner is ignored. A\nretired runner is refused 403, a refused version 409, and a capability list repeating a harness id 422.",
         "operationId": "register_runner_api_fleet_runners_post",
         "requestBody": {
           "content": {

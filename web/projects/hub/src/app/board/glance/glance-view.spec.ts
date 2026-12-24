@@ -1,7 +1,7 @@
 import { signal, provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import type { Urgency } from 'fleet/core';
+import { FLEET_MARKS, NO_FLEET_MARKS, type Urgency } from 'fleet/core';
 import type { KitAsyncStateValue } from 'fleet/kit';
 import { QueryClient, provideTanStackQuery } from '@tanstack/angular-query-experimental';
 import { TenantContext } from '../../core/auth/tenant-context';
@@ -475,5 +475,21 @@ describe('GlanceView', () => {
     expect(text(title)).toBe('Failed to reach the forge');
     expect(title?.getAttribute('title')).toBe('rate limited');
     expect(el.querySelector('.hit')?.getAttribute('title')).toBe('rate limited');
+  });
+
+  it("draws a card's step and runner by their marks, the step's hover text in words", async () => {
+    TestBed.overrideProvider(FLEET_MARKS, {
+      useValue: signal({
+        ...NO_FLEET_MARKS,
+        graph: new Map([['gr_1', { emoji: '📦', iconUrl: null }]]),
+        node: new Map([['nd_1', { emoji: '🔨', iconUrl: null }]]),
+        runnerHost: new Map([['rn_1', { emoji: '🏠', iconUrl: null }]]),
+        runner: new Map([['rn_1', { emoji: '🤖', iconUrl: null }]]),
+      }),
+    });
+    const [card] = await cards({ live: [row({ graphName: 'adv-dwf', nodeId: 'nd_1', runner: { id: 'rn_1', name: 'r-claude', host: 'xps' } })] });
+    expect(card.querySelector('.step')?.textContent).toBe('📦/🔨');
+    expect(card.querySelector('.step')?.getAttribute('title')).toBe('adv-dwf/build (nd_1)');
+    expect(card.querySelector('[data-testid="glance-runner"]')?.textContent).toBe('🏠/🤖');
   });
 });

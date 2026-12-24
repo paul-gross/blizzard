@@ -196,7 +196,8 @@ often. A change applies to the next sign-in; a session already minted keeps its 
 ### `mark.emoji`
 
 Default: `null`. Set one emoji to mark the host wherever the fleet lists it. A host's mark is an emoji or an image:
-unset `mark.icon_file` in the write that sets this. [Marks](./marks.md) has the rules and the commands.
+unset `mark.icon_file` before you set this. [Marks](./marks.md#marking-a-host-and-a-runner) has the rules and the
+commands.
 
 ### `mark.icon_file`
 
@@ -327,7 +328,8 @@ Required. Set the runner's name on the host. Changing the name does not change t
 ### `runner[].mark.emoji`
 
 Default: `null`. Set one emoji to mark the runner wherever the fleet lists it. A runner never takes its host's mark, and
-its own is an emoji or an image: unset its `mark.icon_file` in the write that sets this. See [Marks](./marks.md).
+its own is an emoji or an image: unset its `mark.icon_file` before you set this. See
+[Marks](./marks.md#marking-a-host-and-a-runner).
 
 ### `runner[].mark.icon_file`
 

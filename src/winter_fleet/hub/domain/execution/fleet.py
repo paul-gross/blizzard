@@ -189,18 +189,11 @@ class FleetService:
         version: str | None = None,
         mark: MarkStatement | None = None,
     ) -> Registered:
-        """Register (or refresh) ``held``, a runner the hub added — the one its bearer token names.
-
-        The runner's reported facts are overwritten on every registration; absent values store as
-        null/empty. A declared ``name`` replaces the one held; none, or a blank one, keeps it. A sent
-        ``projects`` replaces the served declaration (``[]`` clears it); ``None`` keeps it, re-resolving
-        only its unresolved entries. Sent ``bindings`` replace ``projects`` as the declaration, each binding's project
-        in binding order; ``bindings``, ``subscription``, ``agents`` and ``declining`` are stored as sent. ``mark`` is
-        judged by :class:`~winter_fleet.hub.domain.runners.marks.ReportedMarks`, which refuses nothing.
-        A registration is also the runner's heartbeat, so only these are refused: a retired runner raises
-        :class:`~winter_fleet.hub.domain.runners.registration.RunnerRetired` before any write. A ``version`` the window
-        refuses records only the judgement, then raises :class:`RunnerVersionRefused`. ``capabilities`` naming one
-        ``harness_id`` twice raise :class:`DuplicateCapabilityHarness` before any write."""
+        """Register (or refresh) ``held``, the runner its bearer token names. It is also the runner's heartbeat, so only
+        these are refused: a retired runner (:class:`~winter_fleet.hub.domain.runners.registration.RunnerRetired`) and
+        ``capabilities`` naming a harness twice (:class:`DuplicateCapabilityHarness`), before any write, and a
+        ``version`` the window refuses (:class:`RunnerVersionRefused`), recording the judgement alone. ``None`` for
+        ``projects`` keeps the served declaration, which sent ``bindings`` supersede."""
         held.refuse_if_retired(action="registration")
         runner_id = held.runner_id
         now = self._clock.now()

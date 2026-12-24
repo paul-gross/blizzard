@@ -238,11 +238,8 @@ class DefaultGraphService:
 
 
 class GraphMintService:
-    """Validate, reify, and persist a graph.
-
-    Holds the *write* graph repository; the model refuses an invalid definition
-    (:class:`~winter_fleet.hub.domain.graph.validation.GraphValidationError`) before anything persists. ``transactions``
-    opens the unit a mint's icons and graph commit in, and the one :meth:`reconcile` re-decides in."""
+    """Validate, reify, and persist a graph with the icons its marks name, in one unit. The model refuses an invalid
+    definition (:class:`~winter_fleet.hub.domain.graph.validation.GraphValidationError`) before anything persists."""
 
     def __init__(
         self,

@@ -1461,14 +1461,10 @@ def register_runner(
     executors: runners_api.Executors,
     events: runners_api.Events,
 ) -> object:
-    """Register the calling runner — the one its bearer token names — with its workspace binding
-    and the name it declares; idempotent.
-
-    The hub never rejects a registration over its roster — it doubles as the heartbeat every tick,
-    so the tenant it answers, named as the hub holds it now, carries a rename on the next tick. A
-    body ``runner_id`` from an older runner is ignored. A ``mark`` that is invalid keeps the held one, as does one
-    naming an icon the hub does not hold, whose digest the answer names in ``mark_icon_wanted``. A retired runner is
-    refused 403, a refused version 409, and a capability list repeating a harness id 422."""
+    """Register the calling runner, the one its bearer token names; idempotent, and its heartbeat every tick, so never
+    rejected over its roster. An invalid ``mark`` keeps the held one, as does one naming an icon the hub does not hold,
+    whose digest the answer names in ``mark_icon_wanted``. A body ``runner_id`` from an older runner is ignored. A
+    retired runner is refused 403, a refused version 409, and a capability list repeating a harness id 422."""
     runner_id = fleet.caller_id()
     registration = registry.get_runner(runner_id)
     if registration is None:

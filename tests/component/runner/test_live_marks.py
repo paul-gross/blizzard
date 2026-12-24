@@ -57,6 +57,11 @@ class _World:
         """The mark the runner's next tick declares."""
         return self.app.steppers[0]._context().config.mark  # pyright: ignore[reportPrivateUsage]
 
+    def runner_reported(self) -> DeclaredMark | None:
+        """The mark the runner's next registration states, ``None`` leaving it out."""
+        context = self.app.steppers[0]._context()  # pyright: ignore[reportPrivateUsage]
+        return context.marks.declared(context.config.runner_id, context.config.mark)
+
 
 @pytest.fixture
 def world(tmp_path: Path) -> Generator[_World]:
@@ -115,11 +120,12 @@ def test_a_write_setting_an_unusable_mark_is_refused_under_its_key(world: _World
 def test_an_image_gone_missing_refuses_no_other_write_and_only_leaves_the_mark_out(
     world: _World, route: str, other: dict[str, object]
 ) -> None:
+    declared = world.host_mark if route == _HOST else world.runner_reported
     assert world.edit(route, {"mark.icon_file": "a.png"}).status_code == 200
+    assert declared() == DeclaredMark(icon=icon_of(PNG))
     (world.root / "a.png").unlink()
     assert world.edit(route, other).status_code == 200
-    if route == _HOST:
-        assert world.host_mark() is None
+    assert declared() is None
 
 
 def test_an_apply_judges_only_the_images_it_moves(world: _World) -> None:

@@ -28,7 +28,7 @@ from winter_fleet.foundation.flags import (
     resolve_for_keys,
 )
 from winter_fleet.foundation.forwarded import TrustedProxies
-from winter_fleet.foundation.marks import MarkRefused, parse_emoji
+from winter_fleet.foundation.marks import MarkConflict, MarkRefused, parse_emoji, require_one_mark
 from winter_fleet.foundation.roles import collaborator, domain_model
 from winter_fleet.foundation.runner_token_names import HOST_TOKEN_VARIABLE
 from winter_fleet.foundation.setting_names import SettingConflict, token_setting
@@ -1542,8 +1542,10 @@ def _mark(document: ConfigView) -> MarkSetting:
     icon_file = table.get("icon_file")
     if "icon_file" in table and (not isinstance(icon_file, str) or not icon_file.strip() or "\0" in icon_file):
         raise ConfigError("mark.icon_file must be a non-blank path without NUL")
-    if emoji is not None and icon_file is not None:
-        raise ConfigError("mark.emoji and mark.icon_file are both set: a mark is an emoji or an image, not both")
+    try:
+        require_one_mark(emoji, icon_file)
+    except MarkConflict as exc:
+        raise ConfigError(f"mark.emoji and mark.icon_file are both set: {exc.message}") from exc
     return MarkSetting(emoji, icon_file)
 
 

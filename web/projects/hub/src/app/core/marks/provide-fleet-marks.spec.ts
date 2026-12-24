@@ -3,10 +3,12 @@ import { TestBed } from '@angular/core/testing';
 import { QueryClient, provideTanStackQuery } from '@tanstack/angular-query-experimental';
 import { FLEET_MARKS } from 'fleet/core';
 import { hubClient } from 'fleet/hub-api';
+import { LIVE_COVERED_POLL_BACKSTOP_MS } from 'fleet/shell';
 import { hostRegistryView, runnerRegistryView } from 'fleet/testing';
 import { vi } from 'vitest';
 
 import { TenantContext } from '../auth/tenant-context';
+import { hubGraphMarksKey } from '../query-keys';
 import { provideFleetMarks } from './provide-fleet-marks';
 
 @Component({ selector: 'app-marks-host', template: '' })
@@ -74,5 +76,11 @@ describe('provideFleetMarks', () => {
     await vi.waitFor(() => expect(requests).toContain('/api/marks/icons/d1'));
     await vi.waitFor(() => expect(marks().runner.has('rn_1')).toBe(true));
     expect(marks().runner.get('rn_1')).toEqual({ emoji: null, iconUrl: null });
+  });
+
+  it("polls the graph marks at the backstop, a new mint's marks naming no live event", async () => {
+    await TestBed.createComponent(MarksHost).whenStable();
+    const query = TestBed.inject(QueryClient).getQueryCache().find({ queryKey: hubGraphMarksKey, exact: true });
+    expect(query?.observers[0].options.refetchInterval).toBe(LIVE_COVERED_POLL_BACKSTOP_MS);
   });
 });

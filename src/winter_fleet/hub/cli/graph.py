@@ -134,9 +134,8 @@ def graph_mint(cli: CliContext, path: str) -> None:
     """Mint a graph from PATH's definition; PATH may be '-' to read stdin.
 
     A file PATH is decoded by extension (.yaml, .yml, .json, .toml; else refused); YAML is strict — a duplicate key
-    is an error, 'yes' or a date stays a string. It inlines file references relative to its own directory: a 'prompt'
-    only when it reads as a path, every 'artifacts:' and 'icon:' value always. Stdin is sent as is. Refusal lists every
-    error."""
+    is an error, 'yes' or a date stays a string. File references are inlined relative to its directory: a 'prompt' that
+    reads as a path, every 'artifacts:' and 'icon:' path. Stdin is sent as is. Refusal lists every error."""
     if path == "-":
         definition_yaml = click.get_text_stream("stdin").read()
     else:

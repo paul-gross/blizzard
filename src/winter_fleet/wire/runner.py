@@ -144,8 +144,7 @@ class RunnerRegistrationRequest(BaseModel):
     #: The throttles saying no to new work right now, one member per throttle — ``[]`` when none is (or the runner is
     #: braked), ``None`` from a runner that predates the report. Supersedes the earlier report whole.
     declining: list[RunnerDeclining] | None = None
-    #: The runner's own mark now; both members ``null`` clear the held one. Absent, ``null`` or invalid, it leaves the
-    #: held mark and refuses nothing.
+    #: The runner's own mark now: both members ``null`` clear the held one; absent, ``null`` or invalid keeps it.
     mark: Annotated[MarkReport | UnreadableMark | None, TOLERATED_MARK] = None
 
 
@@ -243,8 +242,7 @@ class RunnerRegistrationResponse(WireModel):
     window: VersionWindowView | None = None
     #: The registered gates the hub reports as not enforceable; ``None`` from a hub that predates the report.
     unenforceable_gates: list[UnenforceableGateView] | None = None
-    #: The digest of the declared mark's icon when the hub does not hold it, which keeps the held mark until the runner
-    #: uploads the icon; ``None`` when none is wanted.
+    #: The digest of the declared icon when the hub lacks it and asks for its upload; ``None`` otherwise.
     mark_icon_wanted: str | None = None
 
 

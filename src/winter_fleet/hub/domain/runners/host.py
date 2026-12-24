@@ -385,8 +385,9 @@ class IWriteHostRegistry(IReadHostRegistry, Protocol):
         written."""
         ...
 
-    def record_mark(self, host_id: str, mark: Mark, *, transaction: Transaction) -> None:
-        """Replace the host's mark in ``transaction``, which holds the icon it names."""
+    def record_mark(self, host: HostLifecycleVersion, mark: Mark, *, transaction: Transaction) -> None:
+        """Replace the host's mark in ``transaction``, which holds the icon it names, only while the host stands at its
+        version; :class:`HostLifecycleConflict` otherwise, writing nothing."""
         ...
 
     def adopt(

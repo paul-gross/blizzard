@@ -1,6 +1,7 @@
-import { provideZonelessChangeDetection } from '@angular/core';
+import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { QueryClient, provideTanStackQuery } from '@tanstack/angular-query-experimental';
+import { FLEET_MARKS, NO_FLEET_MARKS } from 'fleet/core';
 import { vi } from 'vitest';
 
 import {
@@ -252,5 +253,11 @@ describe('GraphDetail', () => {
     fixture.componentRef.setInput('graphId', 'gr_build_v2');
     await tick();
     expect(lifecycleDisabled()).toBe(true);
+  });
+
+  it("draws the graph's mark beside its name in the panel's label", async () => {
+    TestBed.overrideProvider(FLEET_MARKS, { useValue: signal({ ...NO_FLEET_MARKS, graph: new Map([['gr_build_v2', { emoji: '📦', iconUrl: null }]]) }) });
+    const fixture = await mount('gr_build_v2', { 'GET /api/graphs/{graph_id}': () => GRAPH });
+    expect((fixture.nativeElement as HTMLElement).querySelector('.lbl')?.textContent).toBe('📦build');
   });
 });

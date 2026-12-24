@@ -275,4 +275,10 @@ describe('GraphDiagramDetail', () => {
     expect(el.querySelector('[data-testid="graph-diagram-detail-choice-description"]')).toBeNull();
     expect(el.querySelector('[data-testid="graph-diagram-detail-prompt-addendum"]')).toBeNull();
   });
+
+  it("draws the selected node's mark beside its name", () => {
+    TestBed.overrideProvider(FLEET_MARKS, { useValue: signal({ ...NO_FLEET_MARKS, node: new Map([['n_build', { emoji: '🔨', iconUrl: null }]]) }) });
+    const el = mount(GRAPH, { kind: 'node', nodeId: 'n_build' }).nativeElement as HTMLElement;
+    expect(el.querySelector('[data-testid="graph-diagram-detail-node-facts"]')?.textContent).toContain('🔨build');
+  });
 });

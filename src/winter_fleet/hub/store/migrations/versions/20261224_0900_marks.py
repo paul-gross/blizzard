@@ -1,7 +1,5 @@
-"""Marks: an emoji or an icon on a graph, a graph node, a host and a runner, and the icons they name.
-
-Creates ``mark_icons``, keyed by tenant and digest, and adds ``emoji`` and ``icon_digest`` to the four tables, null on
-every existing row. Graphs and nodes are read by their mark, so each of their columns has a tenant-led index.
+"""Marks on graphs, graph nodes, hosts and runners, and the icons they name. Graphs and nodes are read by their mark,
+so their mark columns are indexed.
 
 Revision ID: 20261224_0900_marks
 Revises: 20261223_0900_actors_by_id

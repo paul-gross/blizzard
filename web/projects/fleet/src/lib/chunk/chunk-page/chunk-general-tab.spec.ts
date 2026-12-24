@@ -1,6 +1,7 @@
-import { provideZonelessChangeDetection } from '@angular/core';
+import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { FLEET_MARKS, NO_FLEET_MARKS } from '../../core/marks/fleet-marks';
 
 import type { ChunkDetail } from './chunk-detail.model';
 import { domainChunkDetail as chunkDetail, domainDecision as decisionView, domainQuestion as questionView, domainTransition as transitionView, workItem } from '../../testing/builders/chunk';
@@ -280,5 +281,16 @@ describe('ChunkGeneralTab', () => {
     const loading = (fixture.nativeElement as HTMLElement).querySelector('[data-testid="issue-loading"]');
     expect(loading?.querySelectorAll('fleet-kit-skeleton')).toHaveLength(2);
     expect(loading?.textContent?.trim()).toBe('');
+  });
+
+  it.each([['linked', ['/graphs']], ['plain', null]])("draws the chunk graph's mark beside its name on the node history panel, %s", async (_, base) => {
+    TestBed.overrideProvider(FLEET_MARKS, { useValue: signal({ ...NO_FLEET_MARKS, graph: new Map([['gr_1', { emoji: '📦', iconUrl: null }]]) }) });
+    const fixture = TestBed.createComponent(ChunkGeneralTab);
+    fixture.componentRef.setInput('detail', { ...DETAIL, graph_name: 'glacier', graph_created_at: '2026-07-19T10:00:00Z' });
+    fixture.componentRef.setInput('graphLinkBase', base);
+    await fixture.whenStable();
+    const graph = (fixture.nativeElement as HTMLElement).querySelector('[data-testid="node-history-graph"]');
+    expect(graph?.tagName).toBe(base ? 'A' : 'SPAN');
+    expect(graph?.textContent).toMatch(/^📦.*glacier/u);
   });
 });

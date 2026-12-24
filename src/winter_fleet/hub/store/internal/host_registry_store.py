@@ -247,9 +247,10 @@ class HostRegistryStore:
             )
             return bool(first.rowcount)
 
-    def record_mark(self, host_id: str, mark: Mark, *, transaction: Transaction) -> None:
+    def record_mark(self, host: HostLifecycleVersion, mark: Mark, *, transaction: Transaction) -> None:
         conn = connection_for(self._store, transaction)
-        conn.execute(self._store.update(s.hosts).where(s.hosts.c.host_id == host_id).values(mark_columns(mark)))
+        require_host_lifecycle(conn, host.host_id, host.version)
+        conn.execute(self._store.update(s.hosts).where(s.hosts.c.host_id == host.host_id).values(mark_columns(mark)))
 
     def adopt(
         self,

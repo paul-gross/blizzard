@@ -767,21 +767,11 @@ class IHubClient(
         declining: tuple[DecliningDeclaration, ...] | None = None,
         mark: DeclaredMark | None = None,
     ) -> RegistrationReply:
-        """``POST /api/fleet/runners`` — register the runner this client's token names under its
-        declared ``name``, and learn its hub-minted id from the reply. Idempotent, and refreshes the
-        runner's liveness at the hub. Every optional field is unconditionally overwritten each call
-        but ``subscriptions``, which ``None`` omits — a runner of a registered host, whose host reports the
-        roster, sends none.
-        ``gates`` is the runner's own configured human-gate node names — reported for display, never
-        read back to enforce. ``projects`` is the projects the runner serves, by id or slug: sent as
-        given, ``None`` as null — never ``[]`` — so the hub keeps the declaration it holds, where
-        ``()`` declares that the runner serves none. ``bindings`` is the same declaration by workspace and agent count,
-        which a hub that reads it takes over ``projects`` for; ``agents`` is the runner's one shared count,
-        ``None`` declaring none; ``subscription`` is the slug of the declared
-        subscription the runner spends, ``None`` naming none. ``declining`` is the throttles saying no right now, one
-        reason each: ``()`` for none, ``None`` omitted as null, which the hub reads as none. ``mark`` is the runner's
-        mark, ``None`` omitted, so the hub keeps the one it holds. A refused version raises
-        :class:`RunnerVersionRefused`, a refused token :class:`HubClientError`."""
+        """``POST /api/fleet/runners`` — register the runner this client's token names, and learn its hub-minted id;
+        also its heartbeat. ``None`` keeps the ``projects`` and ``mark`` the hub holds, where ``()`` declares no
+        projects, and for ``subscriptions`` says the runner's host reports them; every other field is overwritten. A hub
+        that reads ``bindings`` takes them over ``projects``. A refused version raises :class:`RunnerVersionRefused`, a
+        refused token :class:`HubClientError`."""
         ...
 
     def fetch_runner_paused(self, runner_id: str) -> bool:

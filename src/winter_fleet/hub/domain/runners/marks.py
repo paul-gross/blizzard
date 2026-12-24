@@ -15,12 +15,20 @@ from winter_fleet.foundation.roles import domain_model
 from winter_fleet.hub.domain.kernel.mark_icons import IReadMarkIcons, IWriteMarkIcons
 from winter_fleet.hub.domain.kernel.transactions import IHubTransactions
 from winter_fleet.hub.domain.kernel.unset import UNSET, UnsetType
-from winter_fleet.hub.domain.runners.host import Host, IWriteHostRegistry
-from winter_fleet.hub.domain.runners.registration import IWriteRunnerRegistry, RunnerRegistration
+from winter_fleet.hub.domain.runners.host import Host, HostLifecycleConflict, HostRetired, IWriteHostRegistry
+from winter_fleet.hub.domain.runners.lifecycle_version import HostLifecycleVersion, RunnerLifecycleVersion
+from winter_fleet.hub.domain.runners.registration import (
+    IWriteRunnerRegistry,
+    RunnerLifecycleConflict,
+    RunnerRegistration,
+    RunnerRetired,
+)
 
 _log = get_logger("winter_fleet.hub.marks")
 
 _DIGEST = re.compile(r"[0-9a-f]{64}")
+
+_UPLOAD = "mark icon upload"
 
 
 @domain_model
@@ -77,7 +85,8 @@ class ReportedMarks:
 
 class MarkIconUploads:
     """Takes the icon a report was asked for, and makes it the uploader's mark in the unit that holds it. Each upload
-    answers whether it changed the mark the hub held."""
+    answers whether it changed the mark the hub held. The write lands only on the lifecycle read: an unretired
+    uploader's next transition is its retirement, so one that moved is refused as retired and nothing is held."""
 
     def __init__(
         self,
@@ -93,19 +102,27 @@ class MarkIconUploads:
         self._transactions = transactions
 
     def for_runner(self, runner: RunnerRegistration, icon: Icon) -> bool:
-        """A retired runner raises :class:`~winter_fleet.hub.domain.runners.registration.RunnerRetired`."""
-        runner.refuse_if_retired(action="mark icon upload")
+        """A retired runner, or one retired before the write lands, raises :class:`RunnerRetired`."""
+        runner.refuse_if_retired(action=_UPLOAD)
         mark = Mark(icon_digest=icon.digest)
-        with self._transactions.begin() as transaction:
-            self._icons.hold(icon, transaction=transaction)
-            self._runners.record_mark(runner.runner_id, mark, transaction=transaction)
+        version = RunnerLifecycleVersion(runner.runner_id, runner.lifecycle_version)
+        try:
+            with self._transactions.begin() as transaction:
+                self._icons.hold(icon, transaction=transaction)
+                self._runners.record_mark(version, mark, transaction=transaction)
+        except RunnerLifecycleConflict as exc:
+            raise RunnerRetired(runner.runner_id, action=_UPLOAD) from exc
         return mark != runner.mark
 
     def for_host(self, host: Host, icon: Icon) -> bool:
-        """A retired host raises :class:`~winter_fleet.hub.domain.runners.host.HostRetired`."""
-        host.refuse_if_retired(action="mark icon upload")
+        """A retired host, or one retired before the write lands, raises :class:`HostRetired`."""
+        host.refuse_if_retired(action=_UPLOAD)
         mark = Mark(icon_digest=icon.digest)
-        with self._transactions.begin() as transaction:
-            self._icons.hold(icon, transaction=transaction)
-            self._hosts.record_mark(host.host_id, mark, transaction=transaction)
+        version = HostLifecycleVersion(host.host_id, host.lifecycle_version)
+        try:
+            with self._transactions.begin() as transaction:
+                self._icons.hold(icon, transaction=transaction)
+                self._hosts.record_mark(version, mark, transaction=transaction)
+        except HostLifecycleConflict as exc:
+            raise HostRetired(host.host_id, action=_UPLOAD) from exc
         return mark != host.mark

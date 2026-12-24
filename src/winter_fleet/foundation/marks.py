@@ -1,10 +1,8 @@
 """A mark: the emoji or the icon shown for a named thing, validated so a word cannot pass for a mark and an icon can
 never carry script.
 
-An emoji is 1 to 16 code points with no whitespace, control character, surrogate, or ASCII letter; an ASCII digit, ``#``
-or ``*`` stands only as the base of a keycap sequence. An icon is PNG or WebP by its bytes' signature, at most 32 KiB
-decoded; SVG is refused outright. Its digest — the hex SHA-256 of its bytes — is what every view carries instead of the
-bytes."""
+:func:`parse_emoji` and :func:`icon_of` hold the rules. An icon's digest, the hex SHA-256 of its bytes, is what every
+view carries instead of the bytes."""
 
 from __future__ import annotations
 
@@ -171,7 +169,7 @@ def icon_of(data: bytes) -> Icon:
     return Icon(sniffed, data)
 
 
-def require_one_mark(emoji: str | None, icon: Icon | IconMark | None) -> None:
-    """:class:`MarkConflict` when both marks are set."""
+def require_one_mark(emoji: object | None, icon: object | None) -> None:
+    """:class:`MarkConflict` when both are set, whatever form each is stated in; ``None`` is one not set."""
     if emoji is not None and icon is not None:
         raise MarkConflict()

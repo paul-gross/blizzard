@@ -105,13 +105,10 @@ def report_host(
     principal: Annotated[HostPrincipal, Depends(require_host_principal)],
     http_request: Request,
 ) -> HostRecordResponse | JSONResponse:
-    """Report the calling host — the one its bearer token names — and answer its record.
-
-    The hub never rejects a report over its content — it doubles as the heartbeat every tick. A ``name`` another live
-    host holds is not recorded, and the answer carries the name the hub holds. A ``mark`` that is invalid keeps the held
-    one, as does one naming an icon the hub does not hold, whose digest the answer names in ``mark_icon_wanted``. The
-    ``host-changed`` frame is published only when the report changed what the hub held, or found the host offline. A
-    retired host is refused 403."""
+    """Report the calling host, the one its bearer token names, and answer its record. The report is its heartbeat every
+    tick, so never rejected over its content: a ``name`` another live host holds is not recorded, and an invalid
+    ``mark`` keeps the held one, as does one naming an icon the hub does not hold, whose digest the answer names in
+    ``mark_icon_wanted``. A retired host is refused 403."""
     held = _held_host(hosts, principal)
     if held is None:
         return _unresolved(http_request)

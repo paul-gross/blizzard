@@ -72,8 +72,7 @@ class HostRecordResponse(WireModel):
     registered_at: str | None = None
     last_seen_at: str | None = None
     runners: list[HostRunnerView] = []
-    #: The digest of the reported mark's icon when the hub does not hold it, which keeps the held mark until the host
-    #: uploads the icon; ``None`` on a read, or when none is wanted.
+    #: The digest of the reported icon when the hub lacks it and asks for its upload; ``None`` otherwise.
     mark_icon_wanted: str | None = None
 
 

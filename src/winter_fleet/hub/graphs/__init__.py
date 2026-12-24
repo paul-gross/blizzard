@@ -7,7 +7,6 @@ definition file through the config codec and inlines prompt, artifact and icon *
 
 from __future__ import annotations
 
-import base64
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -16,6 +15,7 @@ from winter_fleet.foundation.untyped import as_list, as_table
 from winter_fleet.hub.documents import accepted_extensions, codec_for_path
 from winter_fleet.hub.documents.codec import IConfigCodec
 from winter_fleet.hub.domain.graph.model import GraphDoc
+from winter_fleet.hub.icon_files import icon_document
 
 # The prompt-carrying fields whose file references are inlined at load.
 _PROMPT_KEYS = ("prompt", "prompt_addendum")
@@ -23,9 +23,6 @@ _PROMPT_KEYS = ("prompt", "prompt_addendum")
 # The top-level key `Inliner`'s tree walk never descends into — `artifacts:` is inlined by
 # its own pass below instead, popped before the walk runs.
 _TOP_LEVEL_ARTIFACTS_KEY = "artifacts"
-
-# The media type an icon file's extension states; the hub holds the bytes to it.
-_ICON_TYPES = {".png": "image/png", ".webp": "image/webp"}
 
 
 class GraphArtifactFileMissing(ValueError):
@@ -91,14 +88,13 @@ class IconInliner:
         if not isinstance(reference, str):
             return
         path = self.base / reference
-        media_type = _ICON_TYPES.get(path.suffix.lower())
-        if media_type is None:
-            raise GraphIconFileRefused(f"{owner}: icon `{path}`: an icon is a .png or .webp file")
         try:
-            data = path.read_bytes()
+            document = icon_document(path)
         except OSError as exc:
             raise GraphIconFileRefused(f"{owner}: icon: no file at `{path}`") from exc
-        table["icon"] = {"media_type": media_type, "data": base64.b64encode(data).decode("ascii")}
+        if document is None:
+            raise GraphIconFileRefused(f"{owner}: icon `{path}`: an icon is a .png or .webp file")
+        table["icon"] = document
 
 
 @collaborator
@@ -145,12 +141,9 @@ class GraphFile:
 
     @property
     def body(self) -> dict[str, object]:  # ast-grep-ignore: bzh:property-delegates
-        """The definition mapping, with every prompt reference and every top-level
-        ``artifacts:`` entry replaced by its referenced file's text, and every ``icon:`` by its
-        file's media type and bytes, resolved relative to :attr:`path`. A missing prompt file
-        raises :class:`FileNotFoundError`; a missing ``artifacts:`` file raises
-        :class:`GraphArtifactFileMissing`, naming the entry; an ``icon:`` file that is missing or
-        no icon by its extension raises :class:`GraphIconFileRefused`."""
+        """The definition mapping, every prompt, ``artifacts:`` and ``icon:`` file reference replaced by what its file
+        holds, resolved relative to :attr:`path`. A missing prompt file raises :class:`FileNotFoundError`, a missing
+        artifact :class:`GraphArtifactFileMissing`, and an unusable icon file :class:`GraphIconFileRefused`."""
         codec = codec_for_path(self.path)
         if codec is None:
             raise ValueError(f"{self.path}: unsupported extension; expected one of {', '.join(accepted_extensions())}")
