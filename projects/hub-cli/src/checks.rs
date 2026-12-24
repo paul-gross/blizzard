@@ -118,7 +118,9 @@ pub(crate) fn run(i: &Input, c: &Port, kind: &str, verb: &str) -> Result<String,
                 .flatten()
                 .zip(&answer.value.effective)
                 .find(|(_, row)| row.slug == target)
-                .ok_or_else(|| Failure::local(format!("No effective check named {target}.")))?;
+                .ok_or_else(|| {
+                    Failure::local(format!("no effective check named {}", quote(target)))
+                })?;
             show(raw, line(row))
         }
         "add" => {
@@ -142,7 +144,7 @@ pub(crate) fn run(i: &Input, c: &Port, kind: &str, verb: &str) -> Result<String,
                 && expected != current.revision.to_string()
             {
                 return Err(Failure::local(format!(
-                    "Expected revision {expected}, found {}. Reload the checks.",
+                    "expected revision {expected}, found {}\ntip: reload the checks",
                     current.revision
                 )));
             }
@@ -152,7 +154,8 @@ pub(crate) fn run(i: &Input, c: &Port, kind: &str, verb: &str) -> Result<String,
                 .find(|row| row.slug == target)
                 .ok_or_else(|| {
                     Failure::local(format!(
-                        "No local check named {target}. Use add to create a definition or override."
+                        "no local check named {}\ntip: use add to create a definition or override",
+                        quote(target)
                     ))
                 })?;
             let body = json!({

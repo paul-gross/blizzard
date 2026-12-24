@@ -551,14 +551,14 @@ def project_checks() -> None:
         "project check edit alpha test --repo backend --command new --if-match 6",
         Call("GET", path, 200, collection),
         code=1,
-        stderr="Error: Expected revision 6, found 7. Reload the checks.\n",
+        stderr="Error: expected revision 6, found 7\ntip: reload the checks\n",
         reference=False,
     )
     check(
         "project check edit alpha test --repo backend --command new --if-match 7",
         Call("GET", path, 200, dict(collection, local=[])),
         code=1,
-        stderr="Error: No local check named test. Use add to create a definition or override.\n",
+        stderr="Error: no local check named 'test'\ntip: use add to create a definition or override\n",
         reference=False,
     )
 

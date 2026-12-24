@@ -983,7 +983,7 @@
         },
         {
           "key": "limit",
-          "help": "For spend-chunks, max rows in one page, 1-1000; for counts-files, only the top N paths by count, with complete counts; illegal with --ndjson",
+          "help": "For spend-chunks, max rows in one page, 1-1000, 200 when omitted; for counts-files, only the top N paths by count, with complete counts; illegal with --ndjson",
           "kind": "integer"
         },
         {
@@ -3185,7 +3185,7 @@
     "events": {
       "summary": "Read the log of what happened, newest first",
       "area": "diagnostics",
-      "help": "Read the operational event feed — the event log unified with open escalations,\nnewest first. ``--json`` prints the raw response, ``detail`` included.\n\nOne call reads one page of ``--limit`` rows; a page that has more\nprints its next cursor for ``--cursor``. ``--all`` reads every page instead.",
+      "help": "Read the operational event feed — the event log unified with open escalations,\nnewest first. ``--json`` prints the raw response, ``detail`` included.\n\nOne call reads one page of ``--limit`` rows, 200 when omitted; a page that has more\nprints its next cursor for ``--cursor``. ``--all`` reads every page instead.",
       "params": [
         {
           "key": "severity",
@@ -3220,7 +3220,7 @@
         },
         {
           "key": "limit",
-          "help": "Rows per page, 1-1000; the hub's page size when omitted",
+          "help": "Rows per page, 1-1000; 200 when omitted",
           "kind": "integer range",
           "min": 1,
           "max": 1000
@@ -3693,23 +3693,23 @@
         },
         {
           "key": "rate-reserve-watching",
-          "help": "Percent of the rate limit held back from watching callers; the hub's when omitted",
+          "help": "Percent of the rate limit held back from watching callers; 20 when omitted",
           "kind": "integer"
         },
         {
           "key": "rate-reserve-sweeping",
-          "help": "Percent of the rate limit held back from sweeping callers; the hub's when omitted",
+          "help": "Percent of the rate limit held back from sweeping callers; 40 when omitted",
           "kind": "integer"
         },
         {
           "key": "attempt-timeout",
-          "help": "Seconds each connect, send, read, or pool wait of a forge call may take; the hub's when omitted",
+          "help": "Seconds each connect, send, read, or pool wait of a forge call may take; 30 when omitted",
           "kind": "float",
           "meta": "FLOAT"
         },
         {
           "key": "retry-delays",
-          "help": "Seconds to wait before each re-attempt at an unavailable forge, comma-separated, or 'none' for no retry; the hub's when omitted",
+          "help": "Seconds to wait before each re-attempt at an unavailable forge, comma-separated, or 'none' for no retry; 1,3 when omitted",
           "meta": "LIST"
         },
         {
@@ -3787,13 +3787,13 @@
         },
         {
           "key": "attempt-timeout",
-          "help": "Seconds each connect, send, read, or pool wait of a forge call may take; the hub's when omitted",
+          "help": "Seconds each connect, send, read, or pool wait of a forge call may take; 30 when omitted",
           "kind": "float",
           "meta": "FLOAT"
         },
         {
           "key": "retry-delays",
-          "help": "Seconds to wait before each re-attempt at an unavailable forge, comma-separated, or 'none' for no retry; the hub's when omitted",
+          "help": "Seconds to wait before each re-attempt at an unavailable forge, comma-separated, or 'none' for no retry; 1,3 when omitted",
           "meta": "LIST"
         },
         {
@@ -5282,7 +5282,7 @@
         {
           "key": "color",
           "help": "The project's color on the board, by palette name or '#rrggbb' hex (quote the hex in a shell); the hub picks the least-used palette color when omitted",
-          "meta": "NAME|#RRGGBB"
+          "meta": "COLOR"
         },
         {
           "key": "json",
@@ -5331,7 +5331,7 @@
         {
           "key": "color",
           "help": "The project's color on the board, by palette name or '#rrggbb' hex (quote the hex in a shell); the hub picks the least-used palette color when omitted",
-          "meta": "NAME|#RRGGBB"
+          "meta": "COLOR"
         },
         {
           "key": "if-match",
@@ -8242,7 +8242,7 @@
         {
           "key": "key",
           "argument": true,
-          "meta": "[KEY]"
+          "meta": "KEY"
         },
         {
           "key": "json",

@@ -66,10 +66,16 @@ const HELP_COLUMNS: usize = 100;
 /// The description column past which a table prints each description under its label.
 const NEXT_LINE_COLUMN: usize = 40;
 /// Options whose description is fixed across every Winter tool.
-const FIXED_DESCRIPTIONS: [(&str, &str); 3] = [
-    ("json", "Print the result as one JSON document"),
-    ("dry-run", "Report what would change, and change nothing"),
-    ("yes", "Skip the confirmation prompt"),
+const FIXED_DESCRIPTIONS: [(&str, &[&str]); 3] = [
+    (
+        "json",
+        &[
+            "Print the result as one JSON document",
+            "Print each event as one line of JSON",
+        ],
+    ),
+    ("dry-run", &["Report what would change, and change nothing"]),
+    ("yes", &["Skip the confirmation prompt"]),
 ];
 
 /// A role's exported command metadata plus the shared local commands.
@@ -212,14 +218,9 @@ impl Catalog {
         Ok(())
     }
 
-    /// The names a mistyped word under `group` may have meant: its visible commands and
-    /// the aliases of its `get`.
+    /// The names a mistyped word under `group` may have meant: its visible commands.
     fn spellings(&self, group: &str) -> Vec<String> {
-        let mut names: Vec<String> = self.children(group).into_iter().map(String::from).collect();
-        if let Some(get) = self.commands.get(&Self::path(group, "get")) {
-            names.extend(get.aliases.iter().cloned());
-        }
-        names
+        self.children(group).into_iter().map(String::from).collect()
     }
 
     /// The help of a root or group: its summary, usage, listing and options.
@@ -354,7 +355,7 @@ pub(crate) fn suggest<S: AsRef<str>>(given: &str, names: impl IntoIterator<Item 
             let name = name.as_ref();
             let other: Vec<char> = name.chars().collect();
             let distance = edit_distance(&given, &other);
-            let allowed = (given.len().max(other.len()) / 3).max(1);
+            let allowed = given.len().max(other.len()) / 3;
             (distance > 0 && distance <= allowed).then(|| (distance, name.to_owned()))
         })
         .collect();
@@ -449,9 +450,17 @@ impl Command {
             if let Some((_, fixed)) = FIXED_DESCRIPTIONS
                 .iter()
                 .find(|(key, _)| !p.argument && *key == p.key)
-                && p.help != *fixed
+                && !fixed.contains(&p.help.as_str())
             {
-                return Err(format!("{label} must read '{fixed}'"));
+                return Err(format!("{label} must read '{}'", fixed.join("' or '")));
+            }
+            if p.meta.as_deref().is_some_and(|m| {
+                !m.chars()
+                    .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || "_=- ".contains(c))
+            }) {
+                return Err(format!(
+                    "{label}'s value name must be bare capitals, which the help brackets"
+                ));
             }
             if self.names_derived(&p.help) {
                 return Err(format!(
@@ -510,6 +519,15 @@ impl Param {
             .clone()
             .unwrap_or_else(|| self.key.replace('-', "_").to_uppercase())
     }
+    /// An option's value: `<NAME>`, or one `<NAME>` per value it takes.
+    fn value(&self) -> String {
+        let name = self.name();
+        if self.nargs > 1 {
+            let names: Vec<_> = name.split_whitespace().map(|n| format!("<{n}>")).collect();
+            return names.join(" ");
+        }
+        format!("<{name}>")
+    }
     /// How an argument shows in usage: `<NAME>`, `[NAME]` when optional, `...` when it repeats.
     fn usage(&self) -> String {
         let name = self.name();
@@ -551,8 +569,8 @@ impl Param {
                 label.push_str(&format!(" / {other}"))
             }
             if !self.flag {
-                label.push_str(&format!(" <{}>", self.name()));
-                if self.multiple || self.nargs > 1 {
+                label.push_str(&format!(" {}", self.value()));
+                if self.multiple {
                     label.push_str("...");
                 }
             }
@@ -661,7 +679,7 @@ fn usage(prefix: &str, command: &Command) -> String {
         words.push(if p.flag {
             format!("--{}", p.key)
         } else {
-            format!("--{} <{}>", p.key, p.name())
+            format!("--{} {}", p.key, p.value())
         });
     }
     for p in command.params.iter().filter(|p| p.argument && !p.hidden) {
@@ -778,7 +796,8 @@ pub(crate) fn parse(
                 .flat_map(Param::spellings)
                 .chain(["--help".to_owned()]);
             return Err(Failure::usage(format!(
-                "unknown option '{name}'{}",
+                "unknown option {}{}",
+                quote(&name),
                 suggest(&name, known)
             )));
         };
@@ -1284,9 +1303,10 @@ mod tests {
         );
         assert_eq!(suggest("zzzz", ["list", "get"]), "");
         assert_eq!(
-            suggest("ab", ["ac", "ad", "ae", "af"]),
-            "\ntip: did you mean 'ac', 'ad' or 'ae'?"
+            suggest("abcd", ["abce", "abcf", "abcg", "abch"]),
+            "\ntip: did you mean 'abce', 'abcf' or 'abcg'?"
         );
+        assert_eq!(suggest("-x", ["-h", "-V", "--help"]), "");
         assert_eq!(suggest("list", ["list"]), "");
     }
 

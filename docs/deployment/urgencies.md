@@ -217,7 +217,7 @@ winter hub runner next RUNNER
 
 ```console
 $ winter hub urgency retire urgent
-Error: urgency urgent carries 2 open chunks; name where they go:
+error: urgency urgent carries 2 open chunks; name where they go:
   winter hub urgency retire urgent --move-to <SLUG>
 ```
 
