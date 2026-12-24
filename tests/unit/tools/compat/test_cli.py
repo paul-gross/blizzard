@@ -448,7 +448,7 @@ def test_a_note_already_at_the_base_declares_nothing(tmp_path: Path, monkeypatch
 
 class _BreaksFile(TypedDict):
     tag: str
-    breaks: list[object]
+    breaks: list[dict[str, object]]
 
 
 def _breaks_file(repo: _Repo) -> _BreaksFile:
@@ -878,6 +878,114 @@ def test_an_allowance_admits_only_for_a_candidate_above_its_line_against_that_li
     assert allowances.admitting([entry], (0, 3), judged) == admitted
     assert allowances.admitting([entry], (0, 2), judged) == {}
     assert allowances.admitting([entry], (0, 1), judged) == {}
+
+
+# --- a patch inherits its line's own breaks ---------------------------------------------------------
+
+
+def _opened(tmp_path: Path) -> _Repo:
+    """``v0.2.0`` with a deprecated widgets route, and ``v0.3.0``, which removed it."""
+    repo = _Repo(tmp_path / "r")
+    _shipped(repo, deprecated_in={"v0.2.0": True})
+    repo.commit("feat!: remove the widgets route", notes={_NOTE_PATH: _note()})
+    repo.git("tag", "v0.3.0")
+    return repo
+
+
+@pytest.mark.parametrize("version", ["0.3.1-rc.1", "0.3.1"])
+def test_a_patch_inherits_a_break_its_line_shipped_and_lists_it(
+    version: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo = _opened(tmp_path)
+    repo.commit("fix: one thing")
+    printed = _run(repo, monkeypatch, "--tag", version)
+    assert printed.exit_code == 0, printed.output
+    assert f"[inherited] wire {_ROUTE}: surface path removed" in printed.output
+    [finding] = json.loads(_run(repo, monkeypatch, "--tag", version, "--json").stdout)["findings"]
+    assert finding["release"] == "v0.2.0" and finding["inherited"] and finding["passes"]
+    assert _breaks_file(repo)["breaks"] == [
+        {
+            "release": "v0.2.0",
+            "surface": "wire",
+            "where": _ROUTE,
+            "reason": "surface path removed",
+            "allowance": None,
+        }
+    ]
+
+
+def test_the_opening_release_itself_is_judged_as_before(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    repo = _opened(tmp_path)
+    opening = _run(repo, monkeypatch, "--tag", "0.3.0")
+    assert opening.exit_code == 0 and f"[allowed] wire {_ROUTE}" in opening.output
+    unmarked = _Repo(tmp_path / "unmarked")
+    _shipped(unmarked, deprecated_in={"v0.2.0": True})
+    unmarked.commit("feat: remove the widgets route")
+    unmarked.git("tag", "v0.3.0")
+    refused = _run(unmarked, monkeypatch, "--tag", "0.3.0")
+    assert refused.exit_code == 1 and f"[BREAK] wire {_ROUTE}" in refused.output
+
+
+def test_the_next_minor_and_an_untagged_run_inherit_nothing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    repo = _Repo(tmp_path / "r")
+    _shipped(repo, deprecated_in={"v0.2.0": False})
+    repo.commit("feat!: remove the widgets route")
+    repo.git("tag", "v0.3.0")
+    repo.commit("feat: more")
+    for args in (("--tag", "0.4.0"), (), ("--commits", "v0.2.0..HEAD")):
+        result = _run(repo, monkeypatch, *args)
+        assert result.exit_code == 1 and f"[BREAK] wire {_ROUTE}" in result.output, args
+
+
+def test_a_break_new_in_the_patch_is_refused_beside_an_inherited_one(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    other = "/api/fleet/gadgets"
+    gadgets: Operation = {"deprecated": True, "responses": {"204": {}}}
+    both, one = _spec(route=True, deprecated=True), _empty_spec()
+    both["paths"] = {**both.get("paths", {}), other: {"get": gadgets}}
+    one["paths"] = {other: {"get": gadgets}}
+    repo = _Repo(tmp_path / "r")
+    for tag, hub in (("v0.2.0", both), ("v0.3.0", one)):
+        repo.commit(f"feat!: cut {tag}", hub=hub)
+        repo.git("tag", tag)
+    repo.commit("fix!: remove the gadgets route", notes={_NOTE_PATH: _note(breaks=other)})
+    result = _run(repo, monkeypatch, "--tag", "0.3.1")
+    assert result.exit_code == 1
+    assert f"[inherited] wire {_ROUTE}" in result.output and f"[BREAK] wire {other}" in result.output
+    assert {entry["where"] for entry in _breaks_file(repo)["breaks"]} == {_ROUTE}
+
+
+def test_a_wider_break_in_an_inherited_place_is_refused(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    repo = _Repo(tmp_path / "r")
+    _cut(repo, "v0.2.0")
+    _gain(repo)
+    repo.git("tag", "v0.3.0")
+    _gain(repo)
+    assert _run(repo, monkeypatch, "--tag", "0.3.1").exit_code == 0
+    repo.commit("fix: a widget can stop", hub=_enum_spec(["ready", "paused", "stopped"], marked=True))
+    result = _run(repo, monkeypatch, "--tag", "0.3.1")
+    assert result.exit_code == 1
+    assert "[BREAK] wire State: response enum gained value(s) ['paused', 'stopped']" in result.output
+
+
+def test_a_patch_may_not_drop_what_an_earlier_patch_added(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    repo = _Repo(tmp_path / "r")
+    for tag, route in (("v0.2.0", False), ("v0.3.0", False), ("v0.3.1", True)):
+        repo.commit(f"chore: cut {tag}", hub=_spec(route=route))
+        repo.git("tag", tag)
+    repo.commit("fix: drop the widgets route")
+    result = _run(repo, monkeypatch, "--tag", "0.3.2")
+    assert result.exit_code == 1 and f"[BREAK] wire {_ROUTE}" in result.output
+
+
+def test_a_patch_whose_line_has_no_opening_tag_inherits_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo = _opened(tmp_path)
+    repo.git("tag", "-d", "v0.3.0")
+    repo.commit("fix: one thing")
+    assert _run(repo, monkeypatch, "--tag", "0.3.1").exit_code == 1
 
 
 _SSE_MANIFEST = "contracts/sse/manifest.json"
