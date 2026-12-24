@@ -1,4 +1,4 @@
-"""Source-reviewed fleet read producers, independent of response declarations.
+"""Source-reviewed fleet read and icon upload producers, independent of response declarations.
 
 Keys are hub operations; owners include delegated functions, not just route handlers.
 Shared dependency and framework producers apply in addition to each entry.
@@ -103,6 +103,18 @@ DIRECT_PRODUCERS = {
     ("GET", "/api/fleet/runners/{runner_id}/decisions"): {
         "fleet.FleetRequest.assert_owns": {
             "ProblemHTTPException(partial(problems.runner_ownership_problem, caller_id=self.principal.runner_id, runner_id=runner_id))",
+        },
+    },
+    ("PUT", "/api/fleet/runners/{runner_id}/mark/icon"): {
+        "fleet.FleetRequest.assert_owns": {
+            "ProblemHTTPException(partial(problems.runner_ownership_problem, caller_id=self.principal.runner_id, runner_id=runner_id))",
+        },
+        "reported_mark.uploaded_icon": {
+            "ProblemHTTPException(partial(problems_admin.config_field_invalid_problem, 'body', exc.field, exc.message, 'value_error'))",
+        },
+        "fleet.upload_runner_mark_icon": {
+            "Response(status_code=status.HTTP_204_NO_CONTENT)",
+            "ProblemHTTPException(partial(problems.runner_not_found_problem, runner_id))",
         },
     },
     ("GET", "/api/fleet/runners/{runner_id}"): {

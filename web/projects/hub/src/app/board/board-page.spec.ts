@@ -110,7 +110,7 @@ type HubRoutes = Parameters<typeof stubHubClient>[0];
  * fleet rather than an error.
  *
  * `me` is a parameter (defaulting to the full-permission fixture) rather than
- * baked in, so a spec asserting the withheld-`queue:reorder` case can answer
+ * baked in, so a spec asserting a withheld-permission case can answer
  * `/api/me` with a narrower identity without duplicating every other route.
  */
 function hubRoutes(me: typeof OPERATOR_ME_RESPONSE = OPERATOR_ME_RESPONSE): HubRoutes {
@@ -395,7 +395,7 @@ describe('BoardPage', () => {
   /*
    * The BACKLOG lane's reorder wiring, reading `GET /api/backlog` and writing
    * `POST /api/backlog/placement` instead of the queue's own routes
-   * (`bzh:ranking-is-per-list`), and gated on `queue:reorder` even to read.
+   * (`bzh:ranking-is-per-list`) — the read gated on `fleet:view`, the reorder on `queue:reorder`.
    */
   describe('the BACKLOG lane', () => {
     it('renders the backlog in its own hub order, in the notready column', async () => {
@@ -424,24 +424,24 @@ describe('BoardPage', () => {
       expect(stub.forRoute('/api/queue/placement', 'POST')).toHaveLength(0);
     });
 
-    it('never reads the backlog, and withholds its drag list and grip, without queue:reorder', async () => {
-      // A narrower identity than OPERATOR_ME_RESPONSE: everything queue:reorder
-      // gates is missing, everything else stays so the rest of the board still
-      // renders normally.
-      const restrictedMe = {
-        ...OPERATOR_ME_RESPONSE,
-        permissions: OPERATOR_ME_RESPONSE.permissions.filter((p) => p !== 'queue:reorder'),
-      };
+    it('reads the backlog, but withholds its drag list and grip, for a guest with only fleet:view', async () => {
+      stub.restore();
+      stub = stubHubClient(hubRoutes({ ...OPERATOR_ME_RESPONSE, permissions: ['fleet:view'] }));
+      const { el } = await open();
+      expect(stub.forRoute('/api/backlog', 'GET')).toHaveLength(1);
+      expect(el.querySelector('[data-testid="board-reorder-grip"]')).toBeNull();
+    });
+
+    it('never reads the backlog without fleet:view', async () => {
+      // Everything but fleet:view, so queue:reorder alone does not arm the read.
+      const restrictedMe = { ...OPERATOR_ME_RESPONSE, permissions: OPERATOR_ME_RESPONSE.permissions.filter((p) => p !== 'fleet:view') };
       stub.restore();
       stub = stubHubClient(hubRoutes(restrictedMe));
-
       const { el } = await open();
 
       // The read itself never fires — not a fired-then-discarded 403.
       expect(stub.forRoute('/api/backlog', 'GET')).toHaveLength(0);
-      expect(el.querySelector('[data-testid="board-reorder-grip"]')).toBeNull();
-      // The backlog chunk still renders as a card — a withheld read only
-      // withholds the order and the reorder controls, not the chunk itself.
+      // A withheld read withholds only the order, not the chunk's card.
       expect(el.querySelectorAll(`[data-chunk="${BACKLOG}"]`)).toHaveLength(1);
       // No error surfaces anywhere on the board from the withheld read.
       expect(el.querySelector('[data-testid="board-error"]')).toBeNull();

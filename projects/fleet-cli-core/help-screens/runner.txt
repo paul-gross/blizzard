@@ -1,0 +1,52 @@
+Operate the machine that runs a fleet's agents
+
+Usage: winter runner [OPTIONS] <COMMAND>
+
+Getting started:
+  status        Show capacity, held work, open questions and escalations
+
+Running and pausing:
+  pause         Stop starting new agents until the runner is started again
+  start         Clear a pause set on this machine
+  tick          Ask the running host to complete one pass now
+  clear-floor   Lift a usage-limit wait before its reset
+
+Work held here:
+  takeover      Continue a chunk's session yourself in this terminal
+  requeue       Give a chunk another try after you have worked on it
+  transcript    Read the transcripts of sessions run here
+
+Setting up a host:
+  add           Register a runner on this host
+  retire        Take a runner out of service, keeping its history
+  token         Replace a runner's token
+  workspace     Manage the workspaces agents work in
+  subscription  Manage the model subscriptions agents spend
+  prompt        Install or clear the prompt agents get for a workspace
+  settings      Read and change the host's settings
+
+Checks and exports:
+  selftest      Check that a coding harness works before leaving it alone
+  traces        Check and repeat the export of traces
+
+Inside an agent's session:
+  work-items    Read a chunk's work items from their tracker
+  chunk         Read the notes, answers and history of this chunk
+  artifact      Submit and read the results of a step
+  ask           Ask a person a question, then exit
+  finding       Read the findings this chunk answers
+  garden        Read this run's findings and earlier proposals
+  scope         List the scopes of the project
+  analytics     Read counts and costs over a window
+  heartbeat     Report that the agent is alive; called by a hook
+  session-end   Report that the session ended; called by a hook
+
+Help:
+  help          Show the help of a command
+  context       Read built-in guides by topic
+
+Options:
+  -h, --help     Print help
+  -V, --version  Print version
+
+Run 'winter runner <COMMAND> --help' for a command's details.

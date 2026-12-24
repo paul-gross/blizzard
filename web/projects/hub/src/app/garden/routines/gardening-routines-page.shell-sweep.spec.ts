@@ -98,7 +98,7 @@ const ME: typeof OPERATOR_ME_RESPONSE = {
   username: 'gardener',
   display_name: 'Gardener',
   role: 'admin',
-  permissions: ['graph:edit'],
+  permissions: ['routine:edit'],
 };
 
 const TREND = gardenTrendView({

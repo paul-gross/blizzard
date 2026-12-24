@@ -28,11 +28,18 @@ from winter_fleet.runner.host_records.service import (
     SubscriptionRecordService,
     WorkspaceRecordService,
 )
-from winter_fleet.runner.host_settings_reader import HostRecordValidation, HostSettingsReader, HostSettingsSnapshot
+from winter_fleet.runner.host_settings_reader import (
+    HostRecordValidation,
+    HostSettingsInForce,
+    HostSettingsReader,
+    HostSettingsSnapshot,
+)
 from winter_fleet.runner.hub.client import HostReport, HostReportedWorkspace, IHostReportSource
 from winter_fleet.runner.hub.client import SubscriptionDeclaration as HubSubscriptionDeclaration
 from winter_fleet.runner.hub.host_registration import ICurrentHostRegistration
+from winter_fleet.runner.hub.mark_reports import HOST_OWNER, MarkReports
 from winter_fleet.runner.loop.host_tick import HostTick, HostTickInForce
+from winter_fleet.runner.marks.model import DeclaredMark, MarkSetting
 from winter_fleet.runner.process.child_env import ToolProfileHolder
 from winter_fleet.runner.process.child_processes import IChildProcesses
 from winter_fleet.runner.stores import IRunnerAudit
@@ -460,11 +467,14 @@ def host_record_services(
 
 
 def host_report(
-    config: RunnerConfig, workspaces: IWorkspaceEntries, subscriptions: Sequence[SubscriptionDeclaration]
+    config: RunnerConfig,
+    workspaces: IWorkspaceEntries,
+    subscriptions: Sequence[SubscriptionDeclaration],
+    mark: DeclaredMark | None,
 ) -> HostReport:
     """What the host reports about itself: every public URL in declaration order, the panel's sign-in callback URIs,
     each workspace it serves with the environments it holds, and the subscriptions it serves — a retired one of
-    either never among them."""
+    either never among them — and ``mark``."""
     reported = [
         HostReportedWorkspace(
             workspace_id=entry.workspace_id,
@@ -482,30 +492,48 @@ def host_report(
             HubSubscriptionDeclaration(slug=declared.slug, name=declared.name, provider=declared.provider)
             for declared in subscriptions
         ),
+        mark=mark,
     )
 
 
 class HostReportSource:
-    """The host report over the workspaces and subscriptions in force at each call."""
+    """The host report over the workspaces, subscriptions and mark in force at each call: the mark as the host tick's
+    pass took it, or as the host's record stands before the first pass and on a host that takes none."""
 
     def __init__(
         self,
         config: RunnerConfig,
         workspaces: HostWorkspaces,
         tick_in_force: HostTickInForce[SubscriptionDeclaration],
+        in_force: HostSettingsInForce | None,
+        reader: HostSettingsReader,
+        marks: MarkReports,
     ) -> None:
         self._config = config
         self._workspaces = workspaces
         self._tick_in_force = tick_in_force
+        self._in_force = in_force
+        self._recorded_mark = reader.live(lambda host: host.mark)
+        self._marks = marks
 
     def report(self) -> HostReport:
-        return host_report(self._config, self._workspaces, self._tick_in_force.subscriptions())
+        mark = self._marks.declared(HOST_OWNER, self._mark())
+        return host_report(self._config, self._workspaces, self._tick_in_force.subscriptions(), mark)
+
+    def _mark(self) -> MarkSetting:
+        effective = self._in_force.effective if self._in_force is not None else None
+        return effective.mark if effective is not None else self._recorded_mark()
 
 
 _conforms: type[IHostReportSource] = HostReportSource
 
 
 def host_report_source(
-    config: RunnerConfig, workspaces: HostWorkspaces, tick_in_force: HostTickInForce[SubscriptionDeclaration]
+    config: RunnerConfig,
+    workspaces: HostWorkspaces,
+    tick_in_force: HostTickInForce[SubscriptionDeclaration],
+    in_force: HostSettingsInForce | None,
+    reader: HostSettingsReader,
+    marks: MarkReports,
 ) -> HostReportSource:
-    return HostReportSource(config, workspaces, tick_in_force)
+    return HostReportSource(config, workspaces, tick_in_force, in_force, reader, marks)

@@ -2,21 +2,22 @@ import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
 import { LaneIcon } from 'fleet/chunk-card';
-import { formatSeenTag } from 'fleet/core';
+import { formatSeenTag, MarkedNames, namePartsText } from 'fleet/core';
 import { KitAsyncState, type KitAsyncStateValue, KitCardOpen, KitLink, KitRef, KitSkeleton } from 'fleet/kit';
 import { DeliveryChunk } from './delivery-chunk';
 import { cardStageColor, deliveryHoverTitle, deliveryWhen, type DeliveryList as DeliveryListValue, type DeliveryRow, type DeliveryWhen, STAGES } from './delivery.model';
+import { rowLandingLabel } from './delivery-landing.model';
 import { skeletonRows } from './delivery-skeleton.model';
 
 /**
- * The Delivery list — a row per chunk, chunks not landed above chunks landed — drawn through the kit's
+ * The Delivery list — a row per chunk, chunks still to land above finished chunks — drawn through the kit's
  * async state. Presentational: its rows, its state and the reading clock come in; a row's pick goes out. The rows'
  * dates and ages are read against the clock here, so a tick redraws them without rejoining the list.
  */
 @Component({
   selector: 'app-delivery-list',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DeliveryChunk, KitAsyncState, KitCardOpen, KitSkeleton, LaneIcon, NgTemplateOutlet, KitRef, KitLink],
+  imports: [DeliveryChunk, KitAsyncState, KitCardOpen, KitSkeleton, LaneIcon, NgTemplateOutlet, KitRef, KitLink, MarkedNames],
   templateUrl: './delivery-list.html',
   styleUrl: './delivery-list.css',
 })
@@ -29,6 +30,8 @@ export class DeliveryList {
   readonly picked = output<string>();
 
   protected readonly stages = STAGES;
+  protected readonly landingLabel = rowLandingLabel;
+  protected readonly stepText = namePartsText;
   protected readonly hoverTitle = deliveryHoverTitle;
   protected readonly stageColor = cardStageColor;
   /** The loading placeholders, drawn once. */

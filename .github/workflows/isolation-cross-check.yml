@@ -106,6 +106,8 @@ jobs:
           path: blizzard/tests/test-results/report.json
           retention-days: 14
           if-no-files-found: ignore
+          # A failed attempt has already kept its report under this name; "Re-run failed jobs" replaces it.
+          overwrite: true
       - name: keep the failure evidence
         if: ${{ failure() }}
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
@@ -189,6 +191,8 @@ jobs:
           path: blizzard/tests/test-results/report.json
           retention-days: 14
           if-no-files-found: ignore
+          # A failed attempt has already kept its report under this name; "Re-run failed jobs" replaces it.
+          overwrite: true
       - name: keep the failure evidence
         if: ${{ failure() }}
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0

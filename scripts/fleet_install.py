@@ -178,8 +178,8 @@ def _install_role(
             (launched, f"Usage: winter {role} ", {**env, "XDG_CACHE_HOME": str(home_cache)}),
         ):
             stdout = _run(executable, [*prefix, "--help"], work, launch_env).stdout
-            if not stdout.startswith(usage):
-                raise ArchiveError(executable, f"--help does not start with {usage!r}: {stdout[:80]!r}")
+            if not any(line.startswith(usage) for line in stdout.splitlines()):
+                raise ArchiveError(executable, f"--help has no line starting {usage!r}: {stdout[:80]!r}")
             stdout = _run(executable, [*prefix, "--version"], work, launch_env).stdout
             if stdout != f"{executable} {version}\n":
                 raise ArchiveError(executable, f"expected {executable} {version}, got {stdout!r}")

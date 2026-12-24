@@ -15,6 +15,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 
 from winter_fleet.foundation.clock import IClock
+from winter_fleet.foundation.marks import Icon
 from winter_fleet.foundation.roles import collaborator, domain_model
 from winter_fleet.hub.domain.config.changes import ChangeContext
 from winter_fleet.hub.domain.kernel import id_or_slug
@@ -23,7 +24,6 @@ from winter_fleet.hub.domain.kernel.transactions import IHubTransactions, ReadTr
 from winter_fleet.hub.domain.kernel.unset import UNSET, UnsetType
 from winter_fleet.hub.domain.projects.color import ColorPick
 from winter_fleet.hub.domain.urgency.chain import URGENCY_FIELD, ChainLinks, resolve_chain
-from winter_fleet.hub.domain.urgency.mark import Icon
 from winter_fleet.hub.domain.urgency.model import (
     URGENCY_KIND,
     StatedUrgency,

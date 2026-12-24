@@ -10,7 +10,7 @@ from __future__ import annotations
 from typing import Annotated
 
 from dishka.integrations.fastapi import FromDishka, inject_sync
-from fastapi import APIRouter, Depends, Request, status
+from fastapi import APIRouter, Depends, Request, Response, status
 from fastapi.responses import JSONResponse
 
 from winter_fleet.foundation.instants import iso_utc
@@ -20,6 +20,7 @@ from winter_fleet.hub.api.auth import HostPrincipal, require_host_principal
 from winter_fleet.hub.api.auth_session import tenant_bound
 from winter_fleet.hub.api.ingest_broadcast import pushed_facts
 from winter_fleet.hub.api.problem_rendering import problem_response
+from winter_fleet.hub.api.reported_mark import mark_statement, uploaded_icon
 from winter_fleet.hub.api.runners import (
     Events,
     Fleet,
@@ -42,6 +43,7 @@ from winter_fleet.hub.domain.runners.host import (
     origins_of,
 )
 from winter_fleet.hub.domain.runners.host_report import HostReportService
+from winter_fleet.hub.domain.runners.marks import MarkIconUploads
 from winter_fleet.hub.domain.runners.registration import (
     DeclaredSubscription,
     IReadRunnerRegistry,
@@ -52,6 +54,7 @@ from winter_fleet.hub.domain.runners.served import UnknownServedProject
 from winter_fleet.hub.events.broker import EventBroker
 from winter_fleet.wire.facts import HostFactAck, HostFactBatch
 from winter_fleet.wire.host import HostRecordResponse, HostReportRequest, HostRunnerAddRequest, HostRunnerView
+from winter_fleet.wire.mark import MarkIconUpload
 from winter_fleet.wire.runner import RunnerAddResponse, RunnerRetireRequest, RunnerRetireResponse
 
 _log = get_logger("winter_fleet.hub.fleet_host")
@@ -76,7 +79,9 @@ def _unresolved(request: Request) -> JSONResponse:
     )
 
 
-def _record(registry: IReadRunnerRegistry, principal: HostPrincipal, host: Host) -> HostRecordResponse:
+def _record(
+    registry: IReadRunnerRegistry, principal: HostPrincipal, host: Host, *, mark_icon_wanted: str | None = None
+) -> HostRecordResponse:
     runners = registry.list_runners(host_id=host.host_id)
     return HostRecordResponse(
         host_id=host.host_id,
@@ -85,6 +90,7 @@ def _record(registry: IReadRunnerRegistry, principal: HostPrincipal, host: Host)
         registered_at=None if host.registered_at is None else iso_utc(host.registered_at),
         last_seen_at=None if host.last_seen_at is None else iso_utc(host.last_seen_at),
         runners=[HostRunnerView(runner_id=r.runner_id, runner_name=r.name) for r in runners],
+        mark_icon_wanted=mark_icon_wanted,
     )
 
 
@@ -99,11 +105,10 @@ def report_host(
     principal: Annotated[HostPrincipal, Depends(require_host_principal)],
     http_request: Request,
 ) -> HostRecordResponse | JSONResponse:
-    """Report the calling host — the one its bearer token names — and answer its record.
-
-    The hub never rejects a report over its content — it doubles as the heartbeat every tick. A ``name`` another live
-    host holds is not recorded, and the answer carries the name the hub holds. The ``host-changed`` frame is published
-    only when the report changed what the hub held, or found the host offline. A retired host is refused 403."""
+    """Report the calling host, the one its bearer token names, and answer its record. The report is its heartbeat every
+    tick, so never rejected over its content: a ``name`` another live host holds is not recorded, and an invalid
+    ``mark`` keeps the held one, as does one naming an icon the hub does not hold, whose digest the answer names in
+    ``mark_icon_wanted``. A retired host is refused 403."""
     held = _held_host(hosts, principal)
     if held is None:
         return _unresolved(http_request)
@@ -122,6 +127,7 @@ def report_host(
                     DeclaredSubscription(slug=d.slug, name=d.name, provider=d.provider) for d in request.subscriptions
                 ),
             ),
+            mark=mark_statement(request.mark),
         )
     except HostRetired as exc:
         return problem_response(problems.host_retired_problem(exc, instance=http_request.url.path))
@@ -130,7 +136,7 @@ def report_host(
     refreshed = _held_host(hosts, principal)
     if refreshed is None:
         return _unresolved(http_request)
-    return _record(registry, principal, refreshed)
+    return _record(registry, principal, refreshed, mark_icon_wanted=reported.mark_icon_wanted)
 
 
 @router.get("", response_model=HostRecordResponse)
@@ -146,6 +152,31 @@ def get_host_record(
     if host is None:
         return _unresolved(http_request)
     return _record(registry, principal, host)
+
+
+@router.put("/mark/icon", status_code=status.HTTP_204_NO_CONTENT, response_model=None)
+@inject_sync
+def upload_host_mark_icon(
+    request: MarkIconUpload,
+    hosts: Hosts,
+    uploads: FromDishka[MarkIconUploads],
+    events: Events,
+    principal: Annotated[HostPrincipal, Depends(require_host_principal)],
+    http_request: Request,
+) -> Response:
+    """Hold the icon the calling host's report was asked for, and make it the host's mark. 422 for an icon that is not
+    a PNG or WebP of at most 32 KiB, and 403 when the host is retired."""
+    host = _held_host(hosts, principal)
+    if host is None:
+        return _unresolved(http_request)
+    icon = uploaded_icon(request)
+    try:
+        changed = uploads.for_host(host, icon)
+    except HostRetired as exc:
+        return problem_response(problems.host_retired_problem(exc, instance=http_request.url.path))
+    if changed:
+        events.publish_host_changed(host.host_id, kind="reported", host_name=host.name)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.post("/runners", response_model=RunnerAddResponse, status_code=status.HTTP_201_CREATED)

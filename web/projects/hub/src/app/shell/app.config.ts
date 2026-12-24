@@ -6,6 +6,7 @@ import { provideDoorInterceptor } from '../core/auth/door.interceptor';
 import { provideTenantInterceptor } from '../core/auth/tenant.interceptor';
 import { provideFlags, provideViewportRenavigation } from 'fleet/shell';
 import { hubFlagsRead } from '../core/flags.query';
+import { provideFleetMarks } from '../core/marks/provide-fleet-marks';
 import { provideProjectLens } from '../core/project-lens';
 import { provideRunnerHostNames } from '../runners/runner-host-names';
 
@@ -34,6 +35,8 @@ export const appConfig: ApplicationConfig = {
     provideProjectLens(),
     // Every runner reference names its host, read off the host registry.
     provideRunnerHostNames(),
+    // Every graph, node, runner and host shows its mark, resolved here once.
+    provideFleetMarks(),
     // Features read the hub's flags through the shared store: one read at start.
     provideFlags(hubFlagsRead),
   ],

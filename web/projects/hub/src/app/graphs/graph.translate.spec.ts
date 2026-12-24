@@ -136,3 +136,10 @@ describe('fromGraphView', () => {
     expect(graph.sessions).toEqual([]);
   });
 });
+
+describe('a marked node', () => {
+  it('is told apart, so its box can leave room for the mark', () => {
+    const graph = fromGraphView(graphView({ nodes: [graphNodeView({ mark: { emoji: '🔨', icon_digest: null } }), graphNodeView()] }));
+    expect(graph.nodes.map((node) => node.marked ?? false)).toEqual([true, false]);
+  });
+});

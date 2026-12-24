@@ -54,7 +54,7 @@
                   }
                   @case ('fleet') {
                     <span
-                      >Proposed by runner {{ runnerLabel(author) }}, chunk
+                      >Proposed by runner <fleet-marked-names beside [parts]="runnerParts(author)" />, chunk
                       <a fleetKitRef [routerLink]="[...linkBase(), author.chunk_id] | appLink" data-testid="issue-author-chunk">{{
                         author.chunk_id
                       }}</a>, node {{ author.node_name }}</span

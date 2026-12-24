@@ -41,6 +41,11 @@ export type {
   SubscriptionUsage,
 } from '../lib/core/host.domain';
 export { hostConnection, renewalFailure, renewalResult, sampleMiss } from '../lib/core/host.translate';
+export { FLEET_MARKS, type FleetMarks, type MarkOwner, NO_FLEET_MARKS } from '../lib/core/marks/fleet-marks';
+export { MarkedName } from '../lib/core/marks/marked-name';
+export { MarkedNames } from '../lib/core/marks/marked-names';
+export { MarkedRunner } from '../lib/core/marks/marked-runner';
+export { type NamePart, namePart, namePartsText } from '../lib/core/marks/name-part';
 export { injectPendingMutationVariables, isPendingFor } from '../lib/core/mutation-pending/pending-state';
 export { FLEET_CLOCK, injectNowSignal } from '../lib/core/now-signal/now-signal';
 export { openLookup, unlisted } from '../lib/core/open-lookup';
@@ -48,7 +53,7 @@ export { type Open, openUnknown, openWord, type Unknown } from '../lib/core/open
 export { LIVE_COVERED_POLL_BACKSTOP_MS, RUNNER_LIVE_COVERED_POLL_BACKSTOP_MS } from '../lib/core/polling/polling';
 export { chunkDetailKey, chunkTranscriptSegmentKey, chunkTranscriptsKey, chunkWorkItemsKey } from '../lib/core/query-keys';
 export { asyncState, asyncStateOf, type AsyncStateQuery, restingAsyncState } from '../lib/core/query-state/query-state';
-export { injectRunnerHostNames, RUNNER_HOST_NAMES, RUNNER_NAMES, runnerBoardLabel, runnerBoardParts, type RunnerBoardParts, runnerDisplayName, runnerTitle } from '../lib/core/runner-display-name';
+export { injectRunnerHostNames, RUNNER_HOST_NAMES, RUNNER_NAMES, runnerBoardLabel, runnerBoardNameParts, runnerBoardParts, type RunnerBoardParts, runnerDisplayName, runnerDisplayParts, runnerTitle } from '../lib/core/runner-display-name';
 export { SessionEfficiency } from '../lib/core/session-efficiency-view';
 export type { SessionEfficiencyInput } from '../lib/core/session-efficiency';
 export { parseSettingText, settingValueText } from '../lib/core/setting-value.domain';

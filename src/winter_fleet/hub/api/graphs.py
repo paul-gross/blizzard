@@ -18,6 +18,7 @@ from winter_fleet.foundation.instants import iso_utc
 from winter_fleet.hub.api import problems, problems_admin
 from winter_fleet.hub.api.auth import reject_runner_principal
 from winter_fleet.hub.api.auth_session import require, tenant_bound
+from winter_fleet.hub.api.mark_view import optional_mark_view
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
 from winter_fleet.hub.auth.models import ResolvedIdentity
 from winter_fleet.hub.documents.codec import ConfigDecodeError, IConfigCodec
@@ -100,6 +101,7 @@ def _node_view(node: Node) -> GraphNodeView:
         action_timeout_seconds=node.action_timeout_seconds,
         ci_reruns=node.ci_reruns,
         nudges=node.nudges,
+        mark=optional_mark_view(node.mark),
     )
 
 
@@ -150,6 +152,7 @@ def _graph_view(
         ],
         warnings=warnings or [],
         definition_yaml=definition_yaml,
+        mark=optional_mark_view(graph.mark),
     )
 
 
@@ -231,6 +234,7 @@ def list_graphs(graphs: Graphs) -> list[GraphSummaryView]:
             effective=effective_by_id[g.graph_id],
             retired=g.graph_id in retired_ids,
             lifecycle=lifecycle_by_id[g.graph_id],
+            mark=optional_mark_view(g.mark),
         )
         for g in summaries
     ]

@@ -55,7 +55,7 @@ exited, `reopen` — are dispatched one finding at a time from that panel, with 
 needs the absorbing finding's id, which the panel collects nowhere, so it stays a CLI and API verb. A `gone`-flagged
 finding renders tinted but stays selectable under All states or Gone; an exited finding is dimmed under All states or
 its own state. A finding named by an accepted-and-minted proposal shows that proposal's linked work item beside it.
-Neither the triage actions nor their dialog is offered without `chunk:control`.**
+Neither the triage actions nor their dialog is offered without `garden:triage`.**
 
 On mobile, the Findings sub-tab opens on its filters and list alone. Selecting a finding replaces both with the
 full-width finding panel; its Back row restores the same filtered list because the filter query parameters remain in the
@@ -153,7 +153,7 @@ proposal, filtered by waiting state and by class, each body shown as its plain t
 finding at a time, never a copy the proposal itself carries. Passing and accepting are each a dialog off the selected
 proposal, the reason and the mint/decline choice exposed the same way the CLI takes them; an accepted proposal's linked
 work item, once one exists, is read through the closure's own pointer and shown beside every finding it answers. Neither
-dialog is offered without `chunk:control`.**
+dialog is offered without `garden:triage`.**
 
 On mobile, the Proposals sub-tab likewise opens on its filters and docket rather than automatically selecting the first
 proposal. Selecting one replaces the filters and docket with its full-width detail; Back restores the same filtered
@@ -165,7 +165,7 @@ detail together.
 place a note is not collected: the board writes one naming the proposal the row was triaged from, because the verbs
 require a note server-side and a one-click action has nowhere to ask for one. `supersede` and `reopen` are not offered
 here — the first needs an absorbing finding this row cannot name, and the second is not a way to clear a row off a
-docket. The buttons are withheld on a row that has already exited, and withheld entirely without `chunk:control`; a
+docket. The buttons are withheld on a row that has already exited, and withheld entirely without `garden:triage`; a
 `gone`-flagged row still carries them, since it has not exited and confirming it is exactly what it is waiting for.**
 
 ## Trend

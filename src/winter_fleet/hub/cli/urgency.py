@@ -5,7 +5,6 @@ carries is refused unless ``--move-to`` names where that work goes; the refusal 
 
 from __future__ import annotations
 
-import base64
 from pathlib import Path
 from typing import Any
 
@@ -18,10 +17,8 @@ from winter_fleet.cli.refusal import refusal_of
 from winter_fleet.hub.cli.command import FleetCommand
 from winter_fleet.hub.cli.context import CliContext
 from winter_fleet.hub.cli.views import Listing
+from winter_fleet.hub.icon_files import icon_document
 from winter_fleet.wire.urgency import URGENCY_IN_USE, UrgenciesListView, UrgencyRetireView, UrgencyView
-
-#: The icon media types the hub accepts, by the file's suffix.
-_ICON_TYPES = {".png": "image/png", ".webp": "image/webp"}
 
 _URGENCY = TypeAdapter(UrgencyView)
 _URGENCIES = TypeAdapter(UrgenciesListView)
@@ -57,10 +54,10 @@ def urgency_group() -> None:
 
 
 def _icon_document(path: Path) -> dict[str, str]:
-    media_type = _ICON_TYPES.get(path.suffix.lower())
-    if media_type is None:
+    document = icon_document(path)
+    if document is None:
         raise click.BadParameter("an icon is a .png or .webp file", param_hint="--icon")
-    return {"media_type": media_type, "data": base64.b64encode(path.read_bytes()).decode("ascii")}
+    return document
 
 
 def _show_one(cli: CliContext, resp: Response, operation: str, headline: str) -> None:

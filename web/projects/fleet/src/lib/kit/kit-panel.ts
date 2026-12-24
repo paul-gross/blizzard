@@ -1,5 +1,8 @@
 import { ChangeDetectionStrategy, Component, Directive, computed, contentChild, input } from '@angular/core';
 
+import type { KitMarkValue } from './kit-mark';
+import { KitMarkedName } from './kit-marked-name';
+
 /**
  * Marks the element projected into {@link KitPanel}'s header slot, so the panel
  * observes slot occupancy through a content query instead of a second input that
@@ -31,6 +34,7 @@ export class KitPanelHeader {}
 @Component({
   selector: 'fleet-kit-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [KitMarkedName],
   templateUrl: './kit-panel.html',
   styleUrl: './kit-panel.css',
 })
@@ -38,6 +42,9 @@ export class KitPanel {
   /** The header's engraved label — the panel's name. `null`/`''` renders no
    * `.lbl` span at all, rather than an empty one beside the slot's content. */
   readonly label = input<string | null>(null);
+
+  /** The mark of what the panel shows, drawn beside its {@link label}. */
+  readonly mark = input<KitMarkValue | null>(null);
 
   /** An optional trailing header value (a count, or any short string); omitted
    * entirely (not rendered as `0` or empty) when `null`/`undefined`/`''`. */

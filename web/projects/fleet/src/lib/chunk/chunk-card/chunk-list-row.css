@@ -167,29 +167,7 @@
   overflow: clip;
   overflow-clip-margin: 3px;
 }
-/* A runner's host and name clip apart, each to its own ellipsis: the host gives way first,
-   the separator never. */
 .runner {
-  display: flex;
-  min-width: 0;
-  color: var(--c-meta);
-}
-.r-host,
-.r-name {
-  min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.r-host {
-  flex: 0 1000 auto;
-  color: var(--c-meta);
-}
-.r-name {
-  flex: 0 1 auto;
-}
-.r-sep {
-  flex: none;
   color: var(--c-meta);
 }
 .places {
@@ -209,6 +187,10 @@
 }
 .merge-wait {
   color: var(--c-warn);
+}
+.landing {
+  color: var(--c-body);
+  font-weight: 600;
 }
 .end {
   text-align: right;

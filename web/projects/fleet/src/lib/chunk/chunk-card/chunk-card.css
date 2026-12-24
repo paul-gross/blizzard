@@ -86,6 +86,7 @@
   min-width: 0;
 }
 .delivery-links .merge-wait { color: var(--c-warn); }
+.delivery-links .landing { color: var(--c-body); font-weight: 600; }
 /* One place per flow, on a line of its own, in its state's tone. */
 .delivery-links .flow-place { flex-basis: 100%; overflow-wrap: anywhere; }
 /* The step and cost rows.
@@ -228,6 +229,15 @@
 }
 .step-row .nd {
   min-width: 3ch;
+}
+/* A step drawn wholly in marks says nothing when cut, so it keeps its width: the row wraps the status instead, and on a
+   column narrower than the marks the step wraps between them. While a name stands in for an image that is loading or
+   failed, the step is text and clips like any other. */
+.step-row .nd:has(> fleet-marked-names.drawn) {
+  flex: none;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 /* The chunk's one derived cost figure, rendered by `formatCost`; no separate badge on a
    card this small. */

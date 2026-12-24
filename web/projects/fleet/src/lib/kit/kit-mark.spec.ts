@@ -1,18 +1,19 @@
 import { Component, provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { KitUrgencyMark } from './kit-urgency-mark';
+import { KitMark } from './kit-mark';
 
 @Component({
   selector: 'fleet-test-host',
-  imports: [KitUrgencyMark],
-  template: `<fleet-kit-urgency-mark [emoji]="emoji()" [iconUrl]="icon()" />`,
+  imports: [KitMark],
+  template: `<fleet-kit-mark [emoji]="emoji()" [iconUrl]="icon()" (imageLoaded)="loaded = $event" />`,
 })
 class TestHost {
   readonly emoji = signal<string | null>(null);
   readonly icon = signal<string | null>(null);
+  loaded: string | null = null;
 }
 
-describe('KitUrgencyMark', () => {
+describe('KitMark', () => {
   beforeEach(() => TestBed.configureTestingModule({ imports: [TestHost], providers: [provideZonelessChangeDetection()] }));
 
   it('renders nothing without an emoji or an icon', async () => {
@@ -28,6 +29,9 @@ describe('KitUrgencyMark', () => {
     const img = (fixture.nativeElement as HTMLElement).querySelector('img.mark');
     expect(img?.getAttribute('alt')).toBe('');
     expect(img?.getAttribute('src')).toBe('/icon.png');
+    expect(fixture.componentInstance.loaded).toBeNull();
+    img?.dispatchEvent(new Event('load'));
+    expect(fixture.componentInstance.loaded).toBe('/icon.png');
   });
 
   it('prefers the emoji over the icon, as a decorative span', async () => {

@@ -64,7 +64,8 @@ class FlowPlaceView(WireModel):
 
 
 class ChunkFlowPlaceView(WireModel):
-    """A chunk's place on one flow its open submission holds."""
+    """A chunk's place on one flow its open submission holds and has yet to land on: the chunk's places leave out the
+    flows it landed on or whose repository was resolved as needing no code."""
 
     flow_id: str
     resource: str

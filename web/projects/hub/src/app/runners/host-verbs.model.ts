@@ -7,10 +7,13 @@ export type HostVerbEvent =
   | { readonly kind: 'enroll'; readonly hostId: string }
   | { readonly kind: 'dismiss' };
 
-/** What the host cards render of the verbs: whether they are offered at all, which hosts
+/** What the host cards render of the verbs: which of them are offered, which hosts
  * have one in flight, the hub's refusal of an unforced retire, and a token just enrolled —
  * the last two shown only on the card they name. */
 export interface HostVerbsVm {
+  /** Whether Enroll — a fresh host token — is offered (`runner:add`). */
+  readonly canAdd: boolean;
+  /** Whether Revoke token and Retire are offered (`runner:retire`). */
   readonly canRetire: boolean;
   readonly pendingHostIds: readonly string[];
   readonly refusal: { readonly hostId: string; readonly message: string } | null;
@@ -19,6 +22,7 @@ export interface HostVerbsVm {
 
 /** The verbs withheld — what a card renders before the container says otherwise. */
 export const NO_HOST_VERBS: HostVerbsVm = {
+  canAdd: false,
   canRetire: false,
   pendingHostIds: [],
   refusal: null,

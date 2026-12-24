@@ -16,6 +16,7 @@ import pytest
 import sqlalchemy as sa
 
 from tests.support.child_launch import CHECKS
+from tests.support.marks import mark_reports
 from tests.support.runner_fakes import (
     FIXTURE_PROJECT_ID,
     FIXTURE_RUNNER_ID,
@@ -121,6 +122,7 @@ def _ctx(
     hub_client = HttpHubClient(hub.client)
     return LoopContext(
         shell_runs=ShellRuns(CHECKS),
+        marks=mark_reports(),
         stores=make_stores(store),
         host_stores=make_host_stores(store),
         clock=hub.clock,

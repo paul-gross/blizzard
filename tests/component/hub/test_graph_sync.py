@@ -121,6 +121,36 @@ def test_a_prompt_only_edit_is_detected_and_minted(tmp_path: Path) -> None:
     assert shown["nodes"][0]["prompt"] == "do the work, but carefully"
 
 
+def test_a_changed_mark_mints_and_an_unchanged_one_does_not(tmp_path: Path) -> None:
+    hub = build_hub(tmp_path)
+    path = _packaged(tmp_path, "marked", body=f"{_GRAPH_YAML.format(name='marked')}\nicon: ./mark.png\n")
+    icon = path.parent / "mark.png"
+    icon.write_bytes(b"\x89PNG\r\n\x1a\nold")
+
+    first, unchanged = _sync(hub, _written(tmp_path)), _sync(hub, _written(tmp_path))
+    hub.clock.advance(timedelta(minutes=1))
+    icon.write_bytes(b"\x89PNG\r\n\x1a\nnew")
+    changed = _sync(hub, _written(tmp_path))
+
+    assert [_statuses(run) for run in (first, unchanged, changed)] == [
+        [("marked", "minted")],
+        [("marked", "up-to-date")],
+        [("marked", "minted")],
+    ]
+    digests = {g["graph_id"]: g["mark"]["icon_digest"] for g in hub.client.get("/api/graphs").json()}
+    assert digests[first[0].graph_id] != digests[changed[0].graph_id]
+
+
+def test_a_packaged_graph_with_a_refused_mark_is_a_failed_row(tmp_path: Path) -> None:
+    hub = build_hub(tmp_path)
+    _packaged(tmp_path, "worded", body=f"{_GRAPH_YAML.format(name='worded')}\nemoji: hi\n")
+
+    (outcome,) = _sync(hub, _written(tmp_path))
+
+    assert outcome.status is GraphSyncStatus.FAILED
+    assert outcome.detail == "graph: `emoji` must not carry a letter, got 'hi'"
+
+
 def test_reformatting_the_yaml_is_not_a_change(tmp_path: Path) -> None:
     # The comparison is over the parsed, inlined definition — not bytes — so quoting,
     # block style and key order do not churn the lineage.

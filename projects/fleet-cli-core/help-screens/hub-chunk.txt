@@ -1,0 +1,34 @@
+Create, steer and inspect chunks of work
+
+Usage: winter hub chunk [OPTIONS] <COMMAND>
+
+Reading:
+  list                List chunks with the status of each
+  get                 Show a chunk: its status, place, runner, links and cost
+  work-items          Show a chunk's work items as their trackers report them
+  transcript          Read what agents did on a chunk, turn by turn
+
+Creating and shaping:
+  ingest              Create a chunk from work items
+  group               Merge other chunks into one
+  set                 Change a chunk's graph, defaults or urgency
+  depend              Make a chunk wait until another is done
+  release-dependency  Stop a chunk waiting for another
+
+Moving work along:
+  promote             Mark a chunk ready, so a runner may take it
+  demote              Return a ready chunk to the backlog
+  migrate             Move a chunk to another graph at its next step
+  restart             Restart a chunk at a step now, in a new session
+  requeue             Close an escalation and try the current step again
+  detach              Take a chunk away from the runner that holds it
+
+Pausing and ending:
+  pause               Hold a chunk where it stands until it is resumed
+  resume              Let a paused chunk go on
+  done                Mark a chunk done, whatever its status
+  stop                Abandon a chunk for good, keeping its record
+  delete              Delete a chunk and withdraw its hub items
+
+Options:
+  -h, --help  Print help

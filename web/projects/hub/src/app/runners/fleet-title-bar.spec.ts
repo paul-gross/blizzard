@@ -1,12 +1,14 @@
-import { Component, provideZonelessChangeDetection } from '@angular/core';
+import { Component, provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
+import { FLEET_MARKS, NO_FLEET_MARKS } from 'fleet/core';
 import { FleetTitleBar } from './fleet-title-bar';
 
 @Component({
   imports: [FleetTitleBar],
   template: `
     <app-fleet-title-bar
+      owner="runner"
       [light]="{ kind: 'never' }"
       name="build-box"
       nameTitle="build-box title"
@@ -51,5 +53,12 @@ describe('FleetTitleBar', () => {
     const el = fixture.nativeElement as HTMLElement;
     expect(el.querySelector('[data-testid="fleet-detail-report"]')).toBeNull();
     expect(el.querySelectorAll('.sep').length).toBe(2);
+  });
+
+  it("draws the mark of what it names beside the name, looked up by the full id", async () => {
+    TestBed.overrideProvider(FLEET_MARKS, { useValue: signal({ ...NO_FLEET_MARKS, runner: new Map([['hst_1', { emoji: '🤖', iconUrl: null }]]) }) });
+    const fixture = TestBed.createComponent(Host);
+    await fixture.whenStable();
+    expect((fixture.nativeElement as HTMLElement).querySelector('[data-testid="fleet-detail-name"]')?.textContent?.trim()).toBe('🤖build-box');
   });
 });

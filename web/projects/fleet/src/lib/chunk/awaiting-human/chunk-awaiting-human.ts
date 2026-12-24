@@ -2,7 +2,10 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
 import { KitSectionHead } from '../../kit/kit-section-head';
 import { FleetWhen } from '../../core/when-display/fleet-when';
-import { injectRunnerHostNames, runnerDisplayName } from '../../core/runner-display-name';
+import { MarkedName } from '../../core/marks/marked-name';
+import { MarkedNames } from '../../core/marks/marked-names';
+import type { NamePart } from '../../core/marks/name-part';
+import { injectRunnerHostNames, runnerDisplayParts } from '../../core/runner-display-name';
 import { type AwaitingHuman, type AwaitingHumanFormActions, type AwaitingQuestion, deliveryLine } from './awaiting-human.domain';
 import { ChunkDecisionForm } from './chunk-decision-form';
 import { ChunkQuestionForm } from './chunk-question-form';
@@ -26,7 +29,7 @@ import { ChunkQuestionForm } from './chunk-question-form';
 @Component({
   selector: 'fleet-chunk-detail-awaiting-human',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ChunkDecisionForm, ChunkQuestionForm, FleetWhen, KitSectionHead],
+  imports: [ChunkDecisionForm, ChunkQuestionForm, FleetWhen, KitSectionHead, MarkedName, MarkedNames],
   templateUrl: './chunk-awaiting-human.html',
   styleUrl: './chunk-awaiting-human.css',
 })
@@ -54,8 +57,8 @@ export class ChunkAwaitingHuman {
   private readonly runnerHosts = injectRunnerHostNames();
 
   /** A gate-imposing runner's display name, with its host when known. */
-  protected hostedRunnerName(runnerId: string, name: string | null | undefined): string {
-    return runnerDisplayName(runnerId, name, this.runnerHosts().get(runnerId));
+  protected hostedRunnerParts(runnerId: string, name: string | null | undefined): readonly NamePart[] {
+    return runnerDisplayParts(runnerId, name, this.runnerHosts().get(runnerId));
   }
 
   /** The delivery leg of one answered question's trail. */

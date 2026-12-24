@@ -28,6 +28,7 @@ from winter_fleet.foundation.flags import (
     resolve_for_keys,
 )
 from winter_fleet.foundation.forwarded import TrustedProxies
+from winter_fleet.foundation.marks import MarkConflict, MarkRefused, parse_emoji, require_one_mark
 from winter_fleet.foundation.roles import collaborator, domain_model
 from winter_fleet.foundation.runner_token_names import HOST_TOKEN_VARIABLE
 from winter_fleet.foundation.setting_names import SettingConflict, token_setting
@@ -109,6 +110,7 @@ from winter_fleet.runner.leases.overload import (
 from winter_fleet.runner.lifecycle.node_defaults import RunnerNodeDefaults
 from winter_fleet.runner.lifecycle.shutdown_drain import DEFAULT_SHUTDOWN_DRAIN_SECONDS
 from winter_fleet.runner.loop.mode import LoopMode
+from winter_fleet.runner.marks.model import MarkSetting
 from winter_fleet.runner.process.child_env import is_env_name
 from winter_fleet.runner.public_origins import PublicOrigins
 from winter_fleet.runner.subscriptions.subscription_sampler import PROVIDER_ANTHROPIC, SAMPLED_PROVIDERS
@@ -210,6 +212,7 @@ _GRADUATED_HOST_KEYS = tuple(
 #: Every ``[[runner]]`` path key, the harness sections' with the runner's: what ``runner ingest`` copies and rewrites.
 RUNNER_PATH_KEYS: tuple[RunnerPathKey, ...] = (
     RunnerPathKey(("runner_prompt_file",), "RunnerConfig.runner_prompt_file"),
+    RunnerPathKey(("mark", "icon_file"), "RunnerConfig.mark_icon_file"),
     RunnerPathKey(("transcripts_root",), "RunnerConfig.transcripts_root"),
     RunnerPathKey(("harness", "config_dir"), "RunnerConfig.harness_config_dir"),
     RunnerPathKey(("worker", "env_file"), "RunnerConfig.worker_env_file"),
@@ -342,6 +345,8 @@ class HostConfig:
     tool_env_passthrough: tuple[str, ...] = ()
     #: The host's own credential, resolved from the environment, then the host file, then ``.env``.
     host_token: ResolvedToken = field(default_factory=ResolvedToken)
+    #: The host's own mark, never laid over a runner's.
+    mark: MarkSetting = field(default_factory=MarkSetting)
     subscriptions: tuple[SubscriptionDeclaration, ...] = ()
     workspaces: tuple[HostWorkspace, ...] = ()
     runners: tuple[RunnerEntry, ...] = ()
@@ -383,6 +388,8 @@ class HostConfig:
             "tracing.harness_telemetry": tracing.harness_telemetry,
             "tools.path_prepend": list(self.tool_path_prepend),
             "tools.env_passthrough": list(self.tool_env_passthrough),
+            "mark.emoji": self.mark.emoji,
+            "mark.icon_file": self.mark.icon_file,
         }
 
     @property
@@ -882,6 +889,7 @@ class HostConfig:
         if self.tools.body:
             lines.append("\n[tools]\n")
             lines.extend(f"{key} = {_toml_scalar(value)}\n" for key, value in self.tools.body.items())
+        lines.append(_mark_toml("mark", self.mark))
         return lines
 
 
@@ -1026,6 +1034,7 @@ def parse(
     tools_declared = "tools" in document
     tool_path_prepend = errors.attempt("[tools]", lambda: expanded_path_prepend(tools.names("path_prepend")), ())
     tool_env_passthrough = errors.attempt("[tools]", lambda: tools.names("env_passthrough"), ())
+    mark = errors.attempt("[mark]", lambda: _mark(document), MarkSetting())
     subscriptions = errors.attempt("[[subscription]]", lambda: SubscriptionDeclaration.declared(document), ())
     workspaces = _workspaces(document, root=root, errors=errors)
     db_url = str(document.get("db_url")) if "db_url" in document else layout.default_db_url
@@ -1115,6 +1124,7 @@ def parse(
         tool_path_prepend=tool_path_prepend,
         tool_env_passthrough=tool_env_passthrough,
         host_token=host_token,
+        mark=mark,
         subscriptions=subscriptions,
         workspaces=workspaces,
         runners=entries,
@@ -1471,6 +1481,7 @@ def _own_tables(raw: ConfigView, *, root: Path, db_url: str, path: Path) -> Runn
         raise ConfigError(
             f"overload.backoff_cap_seconds {backoff_cap} is below overload.backoff_base_seconds {backoff_base}"
         )
+    mark = _mark(raw)
     return RunnerConfig(
         root=root,
         db_url=db_url,
@@ -1487,6 +1498,8 @@ def _own_tables(raw: ConfigView, *, root: Path, db_url: str, path: Path) -> Runn
         gates=tuple(str(gate) for gate in gates),
         runner_prompt=str(raw.get("runner_prompt", "")),
         runner_prompt_file=str(raw.get("runner_prompt_file", "")),
+        mark_emoji=mark.emoji,
+        mark_icon_file=mark.icon_file,
         transcripts_root=str(raw.get("transcripts_root", "")),
         queue_strict=Queue.of(raw.table("queue")).strict,
         chunk_cap_usd=spend.chunk_cap_usd,
@@ -1514,6 +1527,35 @@ def _own_tables(raw: ConfigView, *, root: Path, db_url: str, path: Path) -> Runn
         worker_env_values=_worker_env_values(worker),
         worker_env_file=_worker_env_file(worker.get("env_file")),
     )
+
+
+def _mark(document: ConfigView) -> MarkSetting:
+    """The ``mark`` table of a host or a ``[[runner]]``. The image file is not read here: one gone missing since it was
+    set refuses nothing."""
+    table = document.table("mark")
+    emoji: str | None = None
+    if "emoji" in table:
+        try:
+            emoji = parse_emoji(table.get("emoji"))
+        except MarkRefused as exc:
+            raise ConfigError(f"mark.emoji {exc.message}") from exc
+    icon_file = table.get("icon_file")
+    if "icon_file" in table and (not isinstance(icon_file, str) or not icon_file.strip() or "\0" in icon_file):
+        raise ConfigError("mark.icon_file must be a non-blank path without NUL")
+    try:
+        require_one_mark(emoji, icon_file)
+    except MarkConflict as exc:
+        raise ConfigError(f"mark.emoji and mark.icon_file are both set: {exc.message}") from exc
+    return MarkSetting(emoji, icon_file)
+
+
+def _mark_toml(table: str, mark: MarkSetting) -> str:
+    """``mark`` as ``[table]``; empty for none."""
+    if mark.emoji is not None:
+        return f"\n[{table}]\nemoji = {json.dumps(mark.emoji, ensure_ascii=False)}\n"
+    if mark.icon_file is not None:
+        return f"\n[{table}]\nicon_file = {json.dumps(mark.icon_file)}\n"
+    return ""
 
 
 def _worker_env_values(worker: Table) -> tuple[tuple[str, str], ...]:
@@ -1694,6 +1736,7 @@ def _runner_toml(entry: RunnerEntry) -> str:
     text += f"runner_prompt_file = {json.dumps(own.runner_prompt_file)}\n"
     text += f"transcripts_root = {json.dumps(own.transcripts_root)}\n"
     text += "".join(section.root_toml() for section in own.harness_sections)
+    text += _mark_toml("runner.mark", MarkSetting(own.mark_emoji, own.mark_icon_file))
     text += f"\n[runner.harness]\nautonomy = {json.dumps(str(own.autonomy))}\n"
     if own.harness_config_dir:
         text += f"config_dir = {json.dumps(str(own.harness_config_dir))}\n"

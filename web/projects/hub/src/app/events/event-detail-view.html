@@ -5,7 +5,7 @@
       <ng-template #runnerFact>
         @if (ev.runnerId; as id) {
           <a fleetKitLink data-testid="event-detail-runner"
-            [routerLink]="['/fleet', fleetId(id)] | appLink">{{ runnerName(id, ev.runnerName) }} ({{ id }})</a>
+            [routerLink]="['/fleet', fleetId(id)] | appLink"><fleet-marked-names beside [parts]="runnerParts(id, ev.runnerName)" /> ({{ id }})</a>
         }
       </ng-template>
       <ng-template #chunkFact>

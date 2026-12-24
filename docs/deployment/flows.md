@@ -27,6 +27,11 @@ Every place also carries `in_line`, the hub's judgement of whether it holds a po
 `waiting`, and `polling`; false for `landing`, `awaiting-merge`, and `passed-over`. A reader takes it from there rather
 than sorting the states itself, and treats a state it does not know as not in line.
 
+A submission that has landed on some of its flows keeps holding them until its verdict, so a flow's line still shows it
+there, ahead of the submissions behind it. A chunk's own places — on its card, its list row, its detail and in
+`winter hub chunk get` — leave out the flows it already landed on or whose repository was resolved as needing no code,
+naming only what is left to land.
+
 ## The record
 
 A flow's **record** is every entry written about it, newest first: each submission, each turn's start and end, each
@@ -56,7 +61,8 @@ landings. The existing chunk detail's `landed_repos` remains alphabetically orde
 position, and its last verdict and landing. A flow is active while a chunk is in its line or it changed in the last 48
 hours; `--all` prints every flow. `winter hub flow get <flow>` prints one flow the same way. With `--record` it prints
 the flow's record instead, newest first, up to `--limit` entries (50 by default). Both take `--json` for the raw
-response body. `winter hub chunk get <chunk>` prints a line under the chunk's status for each place it holds.
+response body. `winter hub chunk get <chunk>` prints a line under the chunk's status for each place it still has to land
+on.
 
 The same reads over HTTP:
 

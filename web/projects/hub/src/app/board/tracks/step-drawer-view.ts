@@ -10,7 +10,7 @@ import {
 } from 'fleet/chunk-detail';
 import { ChunkIssuePane } from 'fleet/chunk-detail/panes';
 import { type ChunkDetailAggregate } from 'fleet/chunk-page';
-import { SessionEfficiency, compactRef, formatAbsolute } from 'fleet/core';
+import { MarkedName, SessionEfficiency, compactRef, formatAbsolute } from 'fleet/core';
 import {
   KitAsyncState,
   type KitAsyncStateValue,
@@ -86,6 +86,7 @@ const TRANSCRIPT_SKELETON: readonly (readonly string[])[] = [
     KitLink,
     KitDotJoin,
     KitJoinPart,
+    MarkedName,
   ],
   templateUrl: './step-drawer-view.html',
   styleUrls: ['../../core/drawer/drawer-header.css', '../../core/drawer/drawer-body.css', './node-shades.css', './step-drawer-view.css'],

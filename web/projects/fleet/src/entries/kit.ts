@@ -21,6 +21,7 @@ export { KitForm } from '../lib/kit/kit-form';
 export { KitGlyph, type KitGlyphName } from '../lib/kit/kit-glyph';
 export { KitLink } from '../lib/kit/kit-link';
 export { KitMarkdown } from '../lib/kit/kit-markdown';
+export { KitMark, type KitMarkValue } from '../lib/kit/kit-mark';
 export { KitMasterDetail } from '../lib/kit/kit-master-detail';
 export { KitNumberInput } from '../lib/kit/kit-number-input';
 export { KitOptionGroup } from '../lib/kit/kit-option-group';

@@ -61,7 +61,8 @@ router = APIRouter(
 )
 
 _VIEW = Depends(require(Permission.FLEET_VIEW))
-Editor = Annotated[ResolvedIdentity, Depends(require(Permission.CONFIG_EDIT))]
+ProjectEditor = Annotated[ResolvedIdentity, Depends(require(Permission.PROJECT_EDIT))]
+LinkEditor = Annotated[ResolvedIdentity, Depends(require(Permission.LINK_EDIT))]
 IfMatch = Annotated[int | None, Header()]
 Authoring = FromDishka[ProjectAuthoring]
 ProjectReads = FromDishka[IReadProjectRepository]
@@ -169,7 +170,7 @@ def list_projects(projects: ProjectReads) -> ProjectsListView:
 @router.post("/projects", response_model=ProjectView, status_code=status.HTTP_201_CREATED)
 @inject_sync
 def create_project(
-    request: ProjectCreateRequest, identity: Editor, door: RequestDoor, authoring: Authoring
+    request: ProjectCreateRequest, identity: ProjectEditor, door: RequestDoor, authoring: Authoring
 ) -> ProjectView:
     """Store a new project at revision 1, serving no source or repository but the built-in ``hub`` source until it is
     linked. With no ``color``, it takes the tenant's least-used one. 422 naming the field for a malformed slug, a blank
@@ -202,7 +203,7 @@ def get_project(project: PathProject) -> ProjectView:
 def patch_project(
     project: PathProject,
     request: ProjectPatchRequest,
-    identity: Editor,
+    identity: ProjectEditor,
     door: RequestDoor,
     authoring: Authoring,
     if_match: IfMatch = None,
@@ -240,7 +241,7 @@ def list_source_links(project: PathProject, links: LinkReads, work_sources: Work
 def link_source(
     project: PathProject,
     source: str,
-    identity: Editor,
+    identity: LinkEditor,
     door: RequestDoor,
     authoring: Authoring,
     work_sources: WorkSourceReads,
@@ -264,7 +265,7 @@ def link_source(
 def unlink_source(
     project: PathProject,
     source: str,
-    identity: Editor,
+    identity: LinkEditor,
     door: RequestDoor,
     authoring: Authoring,
     links: LinkReads,
@@ -326,7 +327,7 @@ def list_repository_links(project: PathProject, loader: FromDishka[RepositoryLin
 @inject_sync
 def link_repository(
     checks: FromDishka[IReadCheckRepository],
-    identity: Editor,
+    identity: LinkEditor,
     project: PathProject,
     repository: PathRepository,
     door: RequestDoor,
@@ -347,7 +348,7 @@ def link_repository(
 @inject_sync
 def patch_repository_link(
     checks: FromDishka[IReadCheckRepository],
-    identity: Editor,
+    identity: LinkEditor,
     project: PathProject,
     repository: PathRepository,
     request: RepositoryLinkPatchRequest,
@@ -376,7 +377,7 @@ def patch_repository_link(
 @router.post("/projects/{project}/repository-links/{repository}/retire", response_model=RepositoryLinkView)
 @inject_sync
 def unlink_repository(
-    identity: Editor,
+    identity: LinkEditor,
     project: PathProject,
     repository: PathRepository,
     door: RequestDoor,
@@ -416,7 +417,7 @@ def put_landing_order(
     loader: FromDishka[RepositoryLinksLoader],
     project: PathProject,
     request: LandingOrderRequest,
-    identity: Editor,
+    identity: LinkEditor,
     door: RequestDoor,
     authoring: Authoring,
     repositories: RepositoryReads,
@@ -442,7 +443,7 @@ def position_repository(
     loader: FromDishka[RepositoryLinksLoader],
     project: PathProject,
     request: LandingPositionRequest,
-    identity: Editor,
+    identity: LinkEditor,
     door: RequestDoor,
     authoring: Authoring,
     repositories: RepositoryReads,

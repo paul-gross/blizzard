@@ -17,6 +17,7 @@ from winter_fleet.hub.domain.execution.detach import DetachService, held_routes
 from winter_fleet.hub.domain.kernel.transactions import IHubTransactions, Transaction
 from winter_fleet.hub.domain.runners.host import Host, HostLifecycleConflict, HostRetired, IReadHostRegistry
 from winter_fleet.hub.domain.runners.lifecycle_version import HostLifecycleVersion, RunnerLifecycleVersion
+from winter_fleet.hub.domain.runners.marks import MarkStatement, ReportedMarks
 from winter_fleet.hub.domain.runners.registration import (
     DeclaredSubscription,
     IWriteRunnerRegistry,
@@ -68,6 +69,8 @@ class Registered:
     #: The bindings and subscription the runner now holds — what it sent, ``None`` included.
     bindings: tuple[RunnerBinding, ...] | None = None
     subscription: str | None = None
+    #: The digest of the declared mark's icon when the tenant does not hold it.
+    mark_icon_wanted: str | None = None
 
 
 @domain_model
@@ -138,6 +141,7 @@ class FleetService:
         retired: RetiredRunnerGuard,
         served_projects: IServedProjects,
         versions: IVersionWindow,
+        marks: ReportedMarks,
         clock: IClock,
         cutoff: LiveOfflineCutoff,
     ) -> None:
@@ -155,6 +159,7 @@ class FleetService:
         self._detach = detach
         self._retired = retired
         self._versions = versions
+        self._marks = marks
         self._clock = clock
         # The hub's live offline cutoff, read once per entry and handed down as the threshold.
         self._cutoff = cutoff
@@ -182,18 +187,13 @@ class FleetService:
         agents: int | None = None,
         declining: tuple[RunnerDeclining, ...] | None = None,
         version: str | None = None,
+        mark: MarkStatement | None = None,
     ) -> Registered:
-        """Register (or refresh) ``held``, a runner the hub added — the one its bearer token names.
-
-        The runner's reported facts are overwritten on every registration; absent values store as
-        null/empty. A declared ``name`` replaces the one held; none, or a blank one, keeps it. A sent
-        ``projects`` replaces the served declaration (``[]`` clears it); ``None`` keeps it, re-resolving
-        only its unresolved entries. Sent ``bindings`` replace ``projects`` as the declaration, each binding's project
-        in binding order; ``bindings``, ``subscription``, ``agents`` and ``declining`` are stored as sent.
-        A registration is also the runner's heartbeat, so only these are refused: a retired runner raises
-        :class:`~winter_fleet.hub.domain.runners.registration.RunnerRetired` before any write. A ``version`` the window
-        refuses records only the judgement, then raises :class:`RunnerVersionRefused`. ``capabilities`` naming one
-        ``harness_id`` twice raise :class:`DuplicateCapabilityHarness` before any write."""
+        """Register (or refresh) ``held``, the runner its bearer token names. It is also the runner's heartbeat, so only
+        these are refused: a retired runner (:class:`~winter_fleet.hub.domain.runners.registration.RunnerRetired`) and
+        ``capabilities`` naming a harness twice (:class:`DuplicateCapabilityHarness`), before any write, and a
+        ``version`` the window refuses (:class:`RunnerVersionRefused`), recording the judgement alone. ``None`` for
+        ``projects`` keeps the served declaration, which sent ``bindings`` supersede."""
         held.refuse_if_retired(action="registration")
         runner_id = held.runner_id
         now = self._clock.now()
@@ -217,6 +217,7 @@ class FleetService:
         recorded_name = declared_name(name)
         declared = projects if bindings is None else [b.project for b in bindings]
         served = declaration_at_registration(held.served, declared, self._served_projects)
+        judged = self._marks.judge(mark, held=held.mark, owner_id=runner_id)
         changed = held.registration_changes(
             RunnerReport(
                 name=recorded_name,
@@ -232,6 +233,7 @@ class FleetService:
                 subscription=subscription,
                 agents=agents,
                 declining=declining,
+                mark=judged.mark,
             ),
             served=served,
             judgement=judgement,
@@ -255,6 +257,7 @@ class FleetService:
             agents=agents,
             declining=declining,
             version=judgement.reported_version,
+            mark=judged.mark,
             at=now,
         )
         _log.info(
@@ -277,6 +280,7 @@ class FleetService:
             version=judgement,
             bindings=bindings,
             subscription=subscription,
+            mark_icon_wanted=judged.icon_wanted,
         )
 
     def heartbeat(self, runner_id: str) -> bool:

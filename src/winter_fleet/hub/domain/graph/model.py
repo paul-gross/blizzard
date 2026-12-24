@@ -19,9 +19,11 @@ from winter_fleet.foundation.artifacts import ArtifactKind
 from winter_fleet.foundation.flow_outcomes import FlowOutcome
 from winter_fleet.foundation.graph_lifecycle import GraphLifecycle
 from winter_fleet.foundation.graph_targets import ChoiceTargetKind
+from winter_fleet.foundation.marks import Icon, Mark
 from winter_fleet.foundation.node_steps import Executor, JudgedBy, RunnerMode, SessionMode
 from winter_fleet.foundation.roles import domain_model
 from winter_fleet.hub.domain.graph.actions import ArtifactFormat, HubActionCatalogue
+from winter_fleet.hub.domain.graph.marks import NO_AUTHORED_MARK, AuthoredMark
 from winter_fleet.hub.domain.kernel.locks import LockKey, LockNamespace
 from winter_fleet.hub.domain.kernel.transactions import LockedTransaction, ReadTransaction, Transaction
 
@@ -427,6 +429,8 @@ class NodeDoc(NodeShape):
     mode: RunnerMode | None = None
     # Presence matters even for null, empty and false values that otherwise parse as defaults.
     forbidden_shell_fields: tuple[str, ...] = ()
+    # The ``emoji:`` or ``icon:`` the node declares.
+    mark: AuthoredMark = NO_AUTHORED_MARK
 
     def outputs(self) -> list[ProducesSpec]:
         return [ProducesSpec("check-report")] if self.mode == "shell" else list(self.produces)
@@ -546,6 +550,7 @@ class NodeDoc(NodeShape):
             checks_timeout=checks_timeout,
             time_limit_seconds=body.number("time_limit_seconds"),
             retired_keys=tuple(sorted(key for key in RETIRED_NODE_KEYS if key in body.body)),
+            mark=AuthoredMark.of(body.body.get("emoji"), body.body.get("icon")),
         )
 
     @staticmethod
@@ -678,6 +683,8 @@ class GraphDoc:
     # The graph-scoped `artifacts:` map, name -> baked content — a top-level sibling of
     # `nodes:`/`sessions:`. Every value is already inlined text by the time this parses.
     artifacts: dict[str, str] = field(default_factory=dict[str, str])
+    # The ``emoji:`` or ``icon:`` the graph declares.
+    mark: AuthoredMark = NO_AUTHORED_MARK
 
     @classmethod
     def of(cls, raw: dict[str, object]) -> GraphDoc:
@@ -697,6 +704,7 @@ class GraphDoc:
             nodes=[NodeDoc.of(node_name, body) for node_name, body in nodes.items()],
             sessions=cls._sessions(raw.get("sessions")),
             artifacts=cls._artifacts(raw.get("artifacts")),
+            mark=AuthoredMark.of(raw.get("emoji"), raw.get("icon")),
         )
 
     @staticmethod
@@ -728,6 +736,11 @@ class GraphDoc:
 
     def _canonical(self) -> GraphDoc:
         return replace(self, nodes=[node.canonical() for node in self.nodes])
+
+    def icons(self) -> list[Icon]:
+        """Every icon the graph and its nodes declare."""
+        marks = [self.mark, *(node.mark for node in self.nodes)]
+        return [mark.icon for mark in marks if mark.icon is not None]
 
     def node(self, name: str) -> NodeDoc | None:
         return next((n for n in self.nodes if n.name == name), None)
@@ -813,6 +826,7 @@ class Node(NodeShape):
     # See ``NodeDoc.time_limit_seconds``.
     time_limit_seconds: int | None = None
     mode: RunnerMode | None = None
+    mark: Mark | None = None
 
     def __post_init__(self) -> None:
         if self.executor is Executor.RUNNER and self.mode is None:
@@ -850,6 +864,7 @@ class Graph:
     sessions: list[SessionDecl] = field(default_factory=list[SessionDecl])
     # The graph-scoped `artifacts:` declarations, in authored order.
     artifacts: list[GraphArtifact] = field(default_factory=list[GraphArtifact])
+    mark: Mark | None = None
 
     @property
     def declares_git_commit(self) -> bool:  # ast-grep-ignore: bzh:property-delegates
@@ -1026,6 +1041,16 @@ class GraphSummary:
     name: str
     entry_node_id: str
     created_at: datetime
+    mark: Mark | None = None
+
+
+@domain_model
+@dataclass(frozen=True)
+class MarkedGraphs:
+    """The tenant's marked graphs by ``graph_id``, and marked nodes by ``node_id``; an unmarked one is absent."""
+
+    graphs: Mapping[str, Mark]
+    nodes: Mapping[str, Mark]
 
 
 # --- Mint selection (which mint of a name a chunk sees) ---------------------
@@ -1046,7 +1071,11 @@ class Mint:
             return cls(graph)
         return cls(
             GraphSummary(
-                graph_id=graph.graph_id, name=graph.name, entry_node_id=graph.entry_node_id, created_at=graph.created_at
+                graph_id=graph.graph_id,
+                name=graph.name,
+                entry_node_id=graph.entry_node_id,
+                created_at=graph.created_at,
+                mark=graph.mark,
             )
         )
 
@@ -1170,6 +1199,14 @@ class IReadNodeExecutors(Protocol):
     def executors_by_node_name(self) -> dict[str, frozenset[NodeExecution]]:
         """Executors and modes by name across every non-retired graph in the tenant, answered in one statement.
         A name no non-retired graph has is absent."""
+        ...
+
+
+class IReadGraphMarks(Protocol):
+    """The marks read: which graphs and nodes carry one, across every mint of the tenant."""
+
+    def marked(self) -> MarkedGraphs:
+        """Every marked graph and node, retired and superseded mints included, reading only marked rows."""
         ...
 
 

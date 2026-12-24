@@ -749,9 +749,17 @@ export type ChunkDetail = {
      */
     landed: boolean;
     /**
+     * Landed Count
+     */
+    landed_count: number;
+    /**
      * Landed Repos
      */
     landed_repos: Array<LandedRepoView>;
+    /**
+     * Landing Total
+     */
+    landing_total: number;
     /**
      * Latest Epoch
      */
@@ -761,6 +769,10 @@ export type ChunkDetail = {
      */
     migrations: Array<MigrationView>;
     neighborhood: ChunkNeighborhoodView;
+    /**
+     * No Code Repos
+     */
+    no_code_repos: Array<string>;
     /**
      * Open Prs
      */
@@ -862,7 +874,8 @@ export type ChunkEscalationView = {
 /**
  * ChunkFlowPlaceView
  *
- * A chunk's place on one flow its open submission holds.
+ * A chunk's place on one flow its open submission holds and has yet to land on: the chunk's places leave out the
+ * flows it landed on or whose repository was resolved as needing no code.
  */
 export type ChunkFlowPlaceView = {
     /**
@@ -1107,10 +1120,22 @@ export type ChunkSummary = {
      */
     landed: boolean;
     /**
+     * Landed Count
+     */
+    landed_count: number;
+    /**
      * Landed Repos
      */
     landed_repos: Array<LandedRepoView>;
+    /**
+     * Landing Total
+     */
+    landing_total: number;
     latest_bounce: BounceView | null;
+    /**
+     * No Code Repos
+     */
+    no_code_repos: Array<string>;
     /**
      * Open Prs
      */

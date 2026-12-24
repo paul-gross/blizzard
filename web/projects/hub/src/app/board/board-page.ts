@@ -113,13 +113,16 @@ export class BoardPage {
   protected readonly canControl = computed(() => hasPermission(this.meQuery.data(), 'chunk:control'));
 
   /** Whether the current identity may reorder the ready queue or backlog
-   * (`queue:reorder`). Declared before {@link backlogQuery}, whose `enabled` gate
-   * reads it during field initialization. */
+   * (`queue:reorder`). */
   protected readonly canReorder = computed(() => hasPermission(this.meQuery.data(), 'queue:reorder'));
 
+  /** Whether the current identity may read the backlog (`fleet:view`). Declared before
+   * {@link backlogQuery}, whose `enabled` gate reads it during field initialization. */
+  private readonly canView = computed(() => hasPermission(this.meQuery.data(), 'fleet:view'));
+
   /** The backlog's hub-ordered read — the BACKLOG lane's ranking. Gated on
-   * {@link canReorder}, so a board without `queue:reorder` never attempts it. */
-  private readonly backlogQuery = injectHubBacklogQuery(this.canReorder);
+   * {@link canView}, so a board without `fleet:view` never attempts it. */
+  private readonly backlogQuery = injectHubBacklogQuery(this.canView);
 
   /** Promote a backlog chunk into READY — a card dropped across the lanes ({@link moveAcrossLanes}). */
   protected readonly promoteChunk = injectPromoteChunkMutation();

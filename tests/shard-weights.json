@@ -7104,15 +7104,15 @@
           "seconds": 2.966,
           "weight": 3
         },
-        "tests/component/hub/api/test_fleet_identity_aggregate_observations.py::test_runner_registration_and_reads_problem_variants[decisions]": {
+        "tests/component/hub/api/test_fleet_identity_aggregate_observations.py::test_runner_registration_read_and_mark_problem_variants[decisions]": {
           "seconds": 3.044,
           "weight": 3
         },
-        "tests/component/hub/api/test_fleet_identity_aggregate_observations.py::test_runner_registration_and_reads_problem_variants[read]": {
+        "tests/component/hub/api/test_fleet_identity_aggregate_observations.py::test_runner_registration_read_and_mark_problem_variants[read]": {
           "seconds": 2.94,
           "weight": 3
         },
-        "tests/component/hub/api/test_fleet_identity_aggregate_observations.py::test_runner_registration_and_reads_problem_variants[registration]": {
+        "tests/component/hub/api/test_fleet_identity_aggregate_observations.py::test_runner_registration_read_and_mark_problem_variants[registration]": {
           "seconds": 3.048,
           "weight": 3
         },

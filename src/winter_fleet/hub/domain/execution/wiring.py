@@ -38,6 +38,7 @@ from winter_fleet.hub.domain.graph.model import IReadGraphRepository
 from winter_fleet.hub.domain.kernel.transactions import IHubTransactions
 from winter_fleet.hub.domain.projects.bulk_resolve import BulkProjectResolver
 from winter_fleet.hub.domain.runners.host import IReadHostRegistry
+from winter_fleet.hub.domain.runners.marks import ReportedMarks
 from winter_fleet.hub.domain.runners.registration import IWriteRunnerRegistry, LiveOfflineCutoff, RetiredRunnerGuard
 from winter_fleet.hub.domain.runners.served import IServedProjects
 from winter_fleet.hub.domain.runners.version import IVersionWindow
@@ -60,6 +61,7 @@ def fleet_service(
     retired: RetiredRunnerGuard,
     served: IServedProjects,
     versions: IVersionWindow,
+    marks: ReportedMarks,
     clock: IClock,
     cutoff: LiveOfflineCutoff,
 ) -> FleetService:
@@ -75,6 +77,7 @@ def fleet_service(
         retired=retired,
         served_projects=served,
         versions=versions,
+        marks=marks,
         clock=clock,
         cutoff=cutoff,
     )

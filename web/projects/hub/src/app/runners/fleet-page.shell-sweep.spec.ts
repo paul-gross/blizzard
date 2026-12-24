@@ -85,7 +85,7 @@ const ROW: RunnerRow = {
   locally_paused: false,
   env_capacity: 4,
   used: 1,
-  claims: [{ chunkId: 'ch_01claim000000000000000000000', shortId: 'C-01CLAIM0000000000000000', node: 'build', status: 'running' }],
+  claims: [{ chunkId: 'ch_01claim000000000000000000000', shortId: 'C-01CLAIM0000000000000000', nodeId: 'nd_1', node: 'build', status: 'running' }],
   subscriptionPaces: [],
 };
 
@@ -105,7 +105,7 @@ const card = (id: string, name: string, over: Partial<HostCard> = {}): HostCard 
   lastSeenLabel: 'now',
   reportedAgo: '4s ago',
   heldChunks: new Map([
-    [LONG, [{ chunkId: 'ch_1', shortRef: 'C-0001', step: 'build', runnerName: 'runner-alpha', environments: 1 }]],
+    [LONG, [{ chunkId: 'ch_1', shortRef: 'C-0001', nodeId: 'nd_1', step: 'build', runnerId: 'rn_1', runnerName: 'runner-alpha', environments: 1 }]],
   ]),
   workspaces: [{ workspaceId: LONG, capacity: 6, inUse: 1, flag: null, environments: [] }],
   subscriptionPaces: [],
@@ -143,8 +143,8 @@ describe('desktop Fleet tab layout shell sweep (web:shell-sweep)', () => {
     const solo = {
       ...row('rn_solo', 'solo', null),
       claims: [
-        { chunkId: 'ch_first', shortId: 'C-FIRST', node: 'build', status: 'running' as const },
-        { chunkId: 'ch_second', shortId: 'C-SECOND', node: 'deliver', status: 'delivering' as const },
+        { chunkId: 'ch_first', shortId: 'C-FIRST', nodeId: 'nd_1', node: 'build', status: 'running' as const },
+        { chunkId: 'ch_second', shortId: 'C-SECOND', nodeId: 'nd_1', node: 'deliver', status: 'delivering' as const },
       ],
     };
     const groups = groupHostRows([solo], []);
@@ -266,7 +266,7 @@ describe('desktop Fleet tab layout shell sweep (web:shell-sweep)', () => {
     fixture.componentRef.setInput('selectedId', firstFleetId(list));
     fixture.componentRef.setInput('selection', resolveSelection(groups, firstFleetId(list)));
     fixture.componentRef.setInput('canPause', true);
-    fixture.componentRef.setInput('hostVerbs', { ...NO_HOST_VERBS, canRetire: true });
+    fixture.componentRef.setInput('hostVerbs', { ...NO_HOST_VERBS, canAdd: true, canRetire: true });
     const root = fixture.nativeElement as HTMLElement;
     root.style.display = 'block';
     root.style.height = '700px';

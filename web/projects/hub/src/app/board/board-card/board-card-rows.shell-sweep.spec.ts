@@ -21,6 +21,7 @@ const CARD: BoardCard = {
   promotable: false,
   node: 'verify',
   nodeId: 'nd_verify',
+  graphId: 'gr_1',
   graphName: null,
   graphProgress: [],
   workLines: [{ label: 'hub#7', title: 'Migrate the event log onto the new store' }],

@@ -18,6 +18,9 @@ export const META_LINE_HEIGHT = 15;
 export const META_FIRST_LINE_Y = 44;
 
 const NAME_PAD_L = 14;
+/** The side of a marked node's square mark, and what the mark takes of the name row with the gap after it. */
+export const MARK_SIZE = 16;
+export const MARK_SLOT = MARK_SIZE + 6;
 const NAME_GAP = 10;
 const BADGE_PAD_X = 6;
 const BADGE_GAP_R = 8;
@@ -96,7 +99,7 @@ export interface NodeBox {
  * downward by {@link META_LINE_HEIGHT} per extra line. */
 export function nodeBox(node: GraphNode, measure: TextMeasurer): NodeBox {
   const badgeWidth = measure(openWord(node.executor).toUpperCase(), 'badge') + BADGE_PAD_X * 2;
-  const nameRow = NAME_PAD_L + measure(node.name, 'name') + NAME_GAP + badgeWidth + BADGE_GAP_R;
+  const nameRow = NAME_PAD_L + (node.marked ? MARK_SLOT : 0) + measure(node.name, 'name') + NAME_GAP + badgeWidth + BADGE_GAP_R;
   const metaLines = wrapMetaSegments(nodeMetaSegments(node), measure, MAX_NODE_WIDTH - META_PAD_X * 2);
   const metaRow = metaLines.reduce((max, line) => Math.max(max, META_PAD_X * 2 + measure(line, 'meta')), 0);
   return {

@@ -14,6 +14,7 @@ from enum import StrEnum
 from typing import Protocol
 
 from winter_fleet.foundation.instants import as_utc
+from winter_fleet.foundation.marks import Mark
 from winter_fleet.foundation.roles import domain_model
 from winter_fleet.foundation.runner_connection import RunnerConnection
 from winter_fleet.foundation.runner_tokens import RunnerTokenRefusalReason
@@ -21,7 +22,8 @@ from winter_fleet.foundation.runner_version import RunnerVersionStanding, Versio
 from winter_fleet.foundation.subscription_miss import SampleMissReason
 from winter_fleet.foundation.usage_windows import admit_usage_window
 from winter_fleet.hub.domain.kernel.transactions import ReadTransaction, Transaction
-from winter_fleet.hub.domain.runners.lifecycle_version import HostLifecycleVersion
+from winter_fleet.hub.domain.kernel.unset import UNSET, UnsetType
+from winter_fleet.hub.domain.runners.lifecycle_version import HostLifecycleVersion, RunnerLifecycleVersion
 from winter_fleet.hub.domain.runners.route import Route
 from winter_fleet.hub.domain.runners.version import VersionJudgement
 
@@ -232,6 +234,8 @@ class RunnerRegistration:
     version_refusal: VersionRefusalReason | None = None
     #: When the latest registration was judged; ``None`` when none ever was.
     version_judged_at: datetime | None = None
+    #: The runner's own mark, as last accepted; ``None`` for none.
+    mark: Mark | None = None
 
     def version_standing(self) -> RunnerVersionStanding | None:
         """``None`` for a runner never registered nor judged."""
@@ -279,6 +283,7 @@ class RunnerRegistration:
             or report.agents != self.agents
             or (report.declining or ()) != self.declining
             or (served is not None and served != self.served)
+            or (report.mark is not UNSET and report.mark != self.mark)
         )
 
     def reading_host_usage(
@@ -419,6 +424,8 @@ class RunnerReport:
     agents: int | None = None
     declining: tuple[RunnerDeclining, ...] | None = None
     shell_checks: bool = False
+    #: ``None`` clears the held mark; :data:`UNSET` keeps it.
+    mark: Mark | None | UnsetType = UNSET
 
 
 @domain_model
@@ -850,15 +857,19 @@ class IWriteRunnerRegistry(IReadRunnerRegistry, Protocol):
         agents: int | None = None,
         declining: tuple[RunnerDeclining, ...] | None = None,
         version: str | None = None,
+        mark: Mark | None | UnsetType = UNSET,
         at: datetime,
     ) -> bool:
-        """Record a registration of the added runner ``runner_id``, refreshing ``last_seen_at``, as an admitted
-        ``version`` judged ``at`` (its refusal cleared); returns
-        True on its first one, which also stamps ``registered_at``. ``name`` replaces the held name
-        unless ``None``, and ``projects`` the served declaration unless ``None``; every other field is
-        written on **every** registration, absent ones verbatim to null/empty, and ``subscriptions`` and
-        ``bindings`` keep ``None`` vs ``()`` distinct; ``declining`` stores ``None`` as null. A ``runner_id``
-        with no row raises :class:`LookupError` — a registration only ever follows an add."""
+        """Record a registration of the added runner ``runner_id``, refreshing ``last_seen_at`` and clearing any version
+        refusal; returns True on its first one, which also stamps ``registered_at``. ``None`` keeps the held ``name``
+        and ``projects``, and :data:`UNSET` the held ``mark``, which ``None`` clears; every other field is written
+        verbatim, ``None`` and ``()`` kept distinct for ``subscriptions`` and ``bindings``. A ``runner_id`` with no row
+        raises :class:`LookupError`."""
+        ...
+
+    def record_mark(self, runner: RunnerLifecycleVersion, mark: Mark, *, transaction: Transaction) -> None:
+        """Replace the runner's mark in ``transaction``, which holds the icon it names, only while the runner stands at
+        its version; :class:`RunnerLifecycleConflict` otherwise, writing nothing."""
         ...
 
     def record_version_refusal(

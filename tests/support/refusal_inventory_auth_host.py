@@ -114,6 +114,17 @@ DIRECT_PRODUCERS = {
             "problem_response(problems.host_retired_problem(exc, instance=http_request.url.path))"
         },
     },
+    ("PUT", "/api/fleet/host/mark/icon"): {
+        **_HOST_AUTH,
+        **_TENANT,
+        **_HELD_HOST,
+        "reported_mark.uploaded_icon": {
+            "ProblemHTTPException(partial(problems_admin.config_field_invalid_problem, 'body', exc.field, exc.message, 'value_error'))",
+        },
+        "fleet_host.upload_host_mark_icon": {
+            "problem_response(problems.host_retired_problem(exc, instance=http_request.url.path))"
+        },
+    },
     ("POST", "/api/fleet/host/runners"): {
         **_HOST_AUTH,
         **_TENANT,

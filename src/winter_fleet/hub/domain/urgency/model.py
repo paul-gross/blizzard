@@ -14,6 +14,7 @@ from datetime import datetime
 from typing import NewType
 
 from winter_fleet.foundation.ids import Id, IdPrefix
+from winter_fleet.foundation.marks import Icon, IconMark, IconShape, parse_emoji, parse_icon, require_one_mark
 from winter_fleet.foundation.project_colors import HexColor, ProjectColor
 from winter_fleet.foundation.roles import domain_model
 from winter_fleet.foundation.urgency_retire_refusal import UrgencyRetireRefusal
@@ -31,14 +32,7 @@ from winter_fleet.hub.domain.kernel.id_or_slug import SluggedKind
 from winter_fleet.hub.domain.kernel.slugs import NAME_MAX, SLUG_MAX, DisplayName, Slug
 from winter_fleet.hub.domain.kernel.unset import UNSET, UnsetType
 from winter_fleet.hub.domain.projects.color import ColorPick, decide_color, parse_color
-from winter_fleet.hub.domain.urgency.mark import (
-    Icon,
-    IconMark,
-    IconShape,
-    parse_emoji,
-    parse_icon,
-    require_one_mark,
-)
+from winter_fleet.hub.domain.urgency.mark import mark_refusals
 
 UrgencyId = NewType("UrgencyId", str)
 
@@ -233,9 +227,10 @@ class Urgency:
         slug = UrgencySlug.parse(shape.slug).value
         name = slug if shape.name is UNSET else parse_name(shape.name)
         color = decide_color(None, siblings, pick) if shape.color is UNSET else _parse_color(shape.color)
-        emoji = None if shape.emoji is UNSET or shape.emoji is None else parse_emoji(shape.emoji)
-        icon = None if shape.icon is UNSET or shape.icon is None else parse_icon(shape.icon)
-        require_one_mark(emoji, None if icon is None else icon.mark)
+        with mark_refusals():
+            emoji = None if shape.emoji is UNSET or shape.emoji is None else parse_emoji(shape.emoji)
+            icon = None if shape.icon is UNSET or shape.icon is None else parse_icon(shape.icon)
+            require_one_mark(emoji, icon)
         record = cls(
             urgency_id=UrgencyId(Id.mint_at(IdPrefix.URGENCY, at).value),
             slug=slug,
@@ -281,16 +276,15 @@ class Urgency:
         elif edit.icon is None:
             icon_mark = None
         else:
-            icon = parse_icon(edit.icon)
+            with mark_refusals():
+                icon = parse_icon(edit.icon)
             icon_mark = icon.mark
-        edited = replace(
-            self,
-            name=self.name if edit.name is UNSET else parse_name(edit.name),
-            color=self.color if edit.color is UNSET else _parse_color(edit.color),
-            emoji=self.emoji if edit.emoji is UNSET else None if edit.emoji is None else parse_emoji(edit.emoji),
-            icon=icon_mark,
-        )
-        require_one_mark(edited.emoji, edited.icon)
+        name = self.name if edit.name is UNSET else parse_name(edit.name)
+        color = self.color if edit.color is UNSET else _parse_color(edit.color)
+        with mark_refusals():
+            emoji = self.emoji if edit.emoji is UNSET else None if edit.emoji is None else parse_emoji(edit.emoji)
+            require_one_mark(emoji, icon_mark)
+        edited = replace(self, name=name, color=color, emoji=emoji, icon=icon_mark)
         changes = _diff(self, edited)
         if not changes:
             return None

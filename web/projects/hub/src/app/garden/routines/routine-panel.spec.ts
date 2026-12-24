@@ -428,7 +428,7 @@ describe('FleetRoutinePanel', () => {
 
   // --- Lifecycle: retire/enable, `FleetScopePanel`'s own shape -------
 
-  it('renders the enabled state and shows no lifecycle control without graph:edit', async () => {
+  it('renders the enabled state and shows no lifecycle control without routine:edit', async () => {
     const fixture = await mount({});
     const el = fixture.nativeElement as HTMLElement;
 
@@ -444,7 +444,7 @@ describe('FleetRoutinePanel', () => {
     expect(el.querySelector('[data-testid="gardening-routine-panel-state"]')?.textContent).toContain('retired');
   });
 
-  it('shows Retire for an identity with graph:edit, and Re-enable once retired', async () => {
+  it('shows Retire for an identity with routine:edit, and Re-enable once retired', async () => {
     const fixture = await mount({ canEdit: true });
     const el = fixture.nativeElement as HTMLElement;
 
@@ -536,7 +536,7 @@ describe('FleetRoutinePanel', () => {
     expect(el.querySelector('[data-testid="gardening-routine-panel-enable"]')).toBeNull();
   });
 
-  it('shows Edit in the header only for an identity with graph:edit', async () => {
+  it('shows Edit in the header only for an identity with routine:edit', async () => {
     const fixture = await mount({});
     const el = fixture.nativeElement as HTMLElement;
     expect(el.querySelector('[data-testid="gardening-routine-panel-edit"]')).toBeNull();

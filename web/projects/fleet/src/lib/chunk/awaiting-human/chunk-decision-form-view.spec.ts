@@ -15,6 +15,7 @@ import { ChunkDecisionFormView } from './chunk-decision-form-view';
 class Host {
   readonly decision = awaitingDecision({
     decision_id: 'de_1',
+    node_id: 'nd_gate',
     node_name: 'gate',
     choices: [
       { name: 'approve', description: 'Ship it.', would_override_red_checks: false },

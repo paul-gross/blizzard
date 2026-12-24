@@ -890,6 +890,10 @@ fn both_roles_register_the_local_command_once() {
         let context = &catalog["context"];
         assert!(!context.hidden && context.params.len() == 1 && context.params[0].argument);
     }
-    let clash = std::panic::catch_unwind(|| load(r#"{"context": {}}"#));
-    assert!(clash.is_err());
+    for local in ["context", "help"] {
+        let clash = format!(
+            r#"{{"groups": {{"": {{"summary": "S", "headings": [{{"name": "N", "commands": ["{local}"]}}]}}}}, "commands": {{"{local}": {{"summary": "S"}}}}}}"#
+        );
+        assert!(std::panic::catch_unwind(|| load(&clash)).is_err());
+    }
 }

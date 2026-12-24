@@ -180,7 +180,8 @@ class ClosedLease:
     ``reason`` is the closure vocabulary: ``transitioned`` | ``reaped`` | ``failed`` |
     ``escalated`` | ``parked`` | ``released`` | ``owner-unresolvable-mint`` | ``no-acceptable-harness-mint``
     (both zero-budget, minted only to escalate a resume owner or mint selection that failed) |
-    ``harness-version-refused`` (a launch a changed harness version refused, escalated unspent)."""
+    ``harness-version-refused`` (a launch a changed harness version refused, escalated unspent) |
+    ``scratch-refused`` (a scratch path holding a directory the lease does not own, escalated unspent)."""
 
     lease: Lease
     reason: str

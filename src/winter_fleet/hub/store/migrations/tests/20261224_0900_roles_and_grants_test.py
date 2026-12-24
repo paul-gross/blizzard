@@ -27,7 +27,7 @@ from winter_fleet.hub.tenancy import HUB_SCOPED_OPTION
 
 pytestmark = pytest.mark.component
 
-_PARENT = "20261223_0900_actors_by_id"
+_PARENT = "20261224_0900_marks"
 _REVISION = "20261224_0900_roles_and_grants"
 _MODULE = importlib.import_module(f"winter_fleet.hub.store.migrations.versions.{_REVISION}")
 _AT = datetime(2026, 12, 1, tzinfo=UTC)

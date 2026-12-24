@@ -41,6 +41,7 @@ export function answeredQuestion(overrides: Partial<AwaitingQuestion> = {}): Awa
 export function awaitingDecision(overrides: Partial<AwaitingDecision> = {}): AwaitingDecision {
   return {
     decision_id: 'dc_01fixture0000000000000000000',
+    node_id: 'nd_review',
     node_name: 'review',
     imposed_by_runner_id: null,
     imposed_by_runner_name: null,

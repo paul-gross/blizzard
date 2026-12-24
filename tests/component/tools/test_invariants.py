@@ -3486,6 +3486,37 @@ def test_submission_terms_must_stand_on_what_the_submission_holds(tmp_path: Path
     ]
 
 
+def test_a_mark_naming_an_icon_its_own_tenant_does_not_hold_is_a_violation(tmp_path: Path) -> None:
+    engine = _hub_engine(tmp_path)
+    tenant = default_tenant(engine)
+    with engine.begin() as conn:
+        conn.execute(
+            hub_scoped(insert(hub.tenants)).values(tenant_id="ten_other", name="other", created_at=NOW, created_by="t")
+        )
+        for owner, digest in ((tenant, "held"), ("ten_other", "theirs")):
+            conn.execute(
+                hub_scoped(insert(hub.mark_icons)).values(
+                    tenant_id=owner, digest=digest, media_type="image/png", data=b"x"
+                )
+            )
+        for graph_id, digest in (("gr_held", "held"), ("gr_theirs", "theirs"), ("gr_plain", None)):
+            conn.execute(
+                hub_scoped(insert(hub.graphs)).values(
+                    tenant_id=tenant,
+                    graph_id=graph_id,
+                    name=graph_id,
+                    entry_node_id="nd_1",
+                    definition_yaml="",
+                    created_at=NOW,
+                    icon_digest=digest,
+                )
+            )
+
+    assert _project_breaches(engine, "hub:mark-icon-held") == [
+        f"graphs row gr_theirs of tenant {tenant} names icon theirs, which its tenant does not hold"
+    ]
+
+
 def _credential(
     conn: sa.Connection,
     credential_id: str,

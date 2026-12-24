@@ -1,24 +1,28 @@
-@if (verbs().canRetire) {
+@if (verbs().canAdd || verbs().canRetire) {
   <div class="verbs" data-testid="host-verbs">
-    <fleet-kit-button
-      testid="host-enroll"
-      [ariaLabel]="'Enroll host ' + hostName()"
-      [disabled]="hostPending()"
-      (click)="enroll()"
-    >Enroll</fleet-kit-button>
-    <fleet-kit-button
-      testid="host-revoke-token"
-      [ariaLabel]="'Revoke the token of host ' + hostName()"
-      [disabled]="hostPending()"
-      (click)="askRevokeToken()"
-    >Revoke token</fleet-kit-button>
-    <fleet-kit-button
-      testid="host-retire"
-      variant="danger"
-      [ariaLabel]="'Retire host ' + hostName()"
-      [disabled]="hostPending()"
-      (click)="askRetire()"
-    >Retire</fleet-kit-button>
+    @if (verbs().canAdd) {
+      <fleet-kit-button
+        testid="host-enroll"
+        [ariaLabel]="'Enroll host ' + hostName()"
+        [disabled]="hostPending()"
+        (click)="enroll()"
+      >Enroll</fleet-kit-button>
+    }
+    @if (verbs().canRetire) {
+      <fleet-kit-button
+        testid="host-revoke-token"
+        [ariaLabel]="'Revoke the token of host ' + hostName()"
+        [disabled]="hostPending()"
+        (click)="askRevokeToken()"
+      >Revoke token</fleet-kit-button>
+      <fleet-kit-button
+        testid="host-retire"
+        variant="danger"
+        [ariaLabel]="'Retire host ' + hostName()"
+        [disabled]="hostPending()"
+        (click)="askRetire()"
+      >Retire</fleet-kit-button>
+    }
   </div>
 }
 @if (pendingConfirm(); as confirm) {

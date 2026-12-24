@@ -91,7 +91,7 @@ export class GardeningCadenceDetail {
 
   private readonly errandsQuery = injectHubCadenceErrandsQuery(() => this.selected()?.id ?? null);
 
-  protected readonly canEdit = computed(() => hasPermission(this.meQuery.data(), 'graph:edit'));
+  protected readonly canEdit = computed(() => hasPermission(this.meQuery.data(), 'cadence:edit'));
 
   protected readonly panelVm = computed<CadencePanelVm | null>(() => {
     const cadence = this.selected();

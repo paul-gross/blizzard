@@ -22,11 +22,11 @@ const VIEW: ChunkCardView = {
   status: 'running',
   tone: 'running',
   statusWord: null,
-  step: 'build',
+  step: [{ text: 'build' }],
   stepTitle: null,
   workLines: [{ label: 'hub#7', title: 'Migrate the event log' }],
   itemsRead: true,
-  holder: { host: null, name: 'r-claude', title: 'r-claude' },
+  holder: { runnerId: 'rn_1', host: null, name: 'r-claude', title: 'r-claude' },
 };
 
 async function loadDesignTokens(): Promise<void> {

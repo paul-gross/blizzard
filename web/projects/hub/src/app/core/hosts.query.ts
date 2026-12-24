@@ -2,6 +2,7 @@ import { injectQuery } from '@tanstack/angular-query-experimental';
 
 import { type HostRegistryView, listHostsApiHostsGet, LIVE_COVERED_POLL_BACKSTOP_MS } from 'fleet/shell';
 import { hostFact } from './host.translate';
+import { markedHosts } from './marks/mark.translate';
 import { hubHostsKey } from './query-keys';
 
 /**
@@ -33,4 +34,9 @@ export function hostQueryOptions(includeRetired: () => boolean) {
 /** Domain projection over the same cached registry read. */
 export function injectHostFactsQuery(includeRetired: () => boolean = () => false) {
   return injectQuery(() => ({ ...hostQueryOptions(includeRetired), select: (rows: HostRegistryView[]) => rows.map(hostFact) }));
+}
+
+/** The marked hosts, over the same cached registry read. */
+export function injectHostMarksQuery() {
+  return injectQuery(() => ({ ...hostQueryOptions(() => false), select: markedHosts }));
 }

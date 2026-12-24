@@ -4883,6 +4883,12 @@
           "server_default": false,
           "type": "Integer"
         },
+        "emoji": {
+          "deprecated": null,
+          "nullable": true,
+          "server_default": false,
+          "type": "String"
+        },
         "executor": {
           "deprecated": null,
           "nullable": false,
@@ -4892,6 +4898,12 @@
         "graph_id": {
           "deprecated": null,
           "nullable": false,
+          "server_default": false,
+          "type": "String"
+        },
+        "icon_digest": {
+          "deprecated": null,
+          "nullable": true,
           "server_default": false,
           "type": "String"
         },
@@ -5226,6 +5238,12 @@
           "server_default": false,
           "type": "Text"
         },
+        "emoji": {
+          "deprecated": null,
+          "nullable": true,
+          "server_default": false,
+          "type": "String"
+        },
         "entry_node_id": {
           "deprecated": null,
           "nullable": false,
@@ -5235,6 +5253,12 @@
         "graph_id": {
           "deprecated": null,
           "nullable": false,
+          "server_default": false,
+          "type": "String"
+        },
+        "icon_digest": {
+          "deprecated": null,
+          "nullable": true,
           "server_default": false,
           "type": "String"
         },
@@ -5610,9 +5634,21 @@
           "server_default": false,
           "type": "String"
         },
+        "emoji": {
+          "deprecated": null,
+          "nullable": true,
+          "server_default": false,
+          "type": "String"
+        },
         "host_id": {
           "deprecated": null,
           "nullable": false,
+          "server_default": false,
+          "type": "String"
+        },
+        "icon_digest": {
+          "deprecated": null,
+          "nullable": true,
           "server_default": false,
           "type": "String"
         },
@@ -6423,6 +6459,54 @@
       ],
       "primary_key": [
         "id"
+      ],
+      "unique": []
+    },
+    "mark_icons": {
+      "checks": [],
+      "columns": {
+        "data": {
+          "deprecated": null,
+          "nullable": false,
+          "server_default": false,
+          "type": "LargeBinary"
+        },
+        "digest": {
+          "deprecated": null,
+          "nullable": false,
+          "server_default": false,
+          "type": "String"
+        },
+        "media_type": {
+          "deprecated": null,
+          "nullable": false,
+          "server_default": false,
+          "type": "String"
+        },
+        "tenant_id": {
+          "deprecated": null,
+          "nullable": false,
+          "server_default": false,
+          "type": "String"
+        }
+      },
+      "deprecated": null,
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "references": {
+            "columns": [
+              "tenant_id"
+            ],
+            "table": "tenants"
+          }
+        }
+      ],
+      "primary_key": [
+        "tenant_id",
+        "digest"
       ],
       "unique": []
     },
@@ -8756,6 +8840,12 @@
           "server_default": false,
           "type": "Text"
         },
+        "emoji": {
+          "deprecated": null,
+          "nullable": true,
+          "server_default": false,
+          "type": "String"
+        },
         "env_capacity": {
           "deprecated": null,
           "nullable": true,
@@ -8769,6 +8859,12 @@
           "type": "Text"
         },
         "host_id": {
+          "deprecated": null,
+          "nullable": true,
+          "server_default": false,
+          "type": "String"
+        },
+        "icon_digest": {
           "deprecated": null,
           "nullable": true,
           "server_default": false,

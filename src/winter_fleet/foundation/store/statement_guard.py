@@ -103,7 +103,8 @@ class KeyedStatementGuard:
 
     The walk's verdict depends only on a statement's structure, so it is remembered per statement shape — SQLAlchemy's
     cache key, which ignores bound values, with the parameter keys — in a bounded, least-recently-used cache owned by
-    the instance. A statement without a cache key is walked every time."""
+    the instance. A statement without a cache key is walked every time, and so is one whose key holds a table of another
+    ``MetaData``: the key holds its tables, and a table its whole ``MetaData``, which the cache would keep alive."""
 
     def __init__(
         self,
@@ -182,7 +183,7 @@ class KeyedStatementGuard:
             return violations
 
     def _remember(self, key: tuple[object, frozenset[str]] | None, violations: tuple[str, ...]) -> None:
-        if key is None:
+        if key is None or _holds_foreign_table(key[0], self._metadata):
             return
         with self._verdicts_lock:
             self._verdicts[key] = violations
@@ -342,6 +343,16 @@ class Walk:
                     f"{verb} names {self._owner} table {_leaf_name(leaf, table)} "
                     f"without a {self._column} equality in its WHERE or join ON"
                 )
+
+
+def _holds_foreign_table(cache_key: object, metadata: MetaData) -> bool:
+    """Whether ``cache_key``, a SQLAlchemy cache key's nested tuples, holds a table of a ``MetaData`` other than
+    ``metadata``."""
+    if isinstance(cache_key, Table):
+        return cache_key.metadata is not metadata
+    if isinstance(cache_key, tuple | list):
+        return any(_holds_foreign_table(entry, metadata) for entry in cast("Iterable[object]", cache_key))
+    return False
 
 
 def _parameter_keys(multiparams: Sequence[object], params: Mapping[str, Any]) -> frozenset[str]:

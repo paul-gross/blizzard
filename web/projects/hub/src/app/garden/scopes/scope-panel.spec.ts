@@ -57,7 +57,7 @@ describe('FleetScopePanel', () => {
     await fixture.whenStable();
   }
 
-  it('renders the slug, its enabled state, and the description as plain text without graph:edit', async () => {
+  it('renders the slug, its enabled state, and the description as plain text without routine:edit', async () => {
     const fixture = await mount({});
     const el = fixture.nativeElement as HTMLElement;
 
@@ -98,7 +98,7 @@ describe('FleetScopePanel', () => {
     expect(el.querySelector('[data-testid="gardening-scope-panel-state"]')?.textContent).toContain('retired');
   });
 
-  it('shows Edit and Retire in the header for an identity with graph:edit, the editor opening on Edit', async () => {
+  it('shows Edit and Retire in the header for an identity with routine:edit, the editor opening on Edit', async () => {
     const fixture = await mount({ canEdit: true });
     const el = fixture.nativeElement as HTMLElement;
 

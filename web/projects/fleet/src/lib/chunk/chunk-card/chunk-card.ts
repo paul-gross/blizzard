@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, Directive, computed, contentChild, input, output, signal } from '@angular/core';
 
+import { MarkedNames } from '../../core/marks/marked-names';
 import { FleetWhen } from '../../core/when-display/fleet-when';
 import { KitBadge, toneColor } from '../../kit/kit-badge';
 import { KitCardOpen } from '../../kit/kit-card-open';
@@ -8,7 +9,7 @@ import { projectTint } from '../../kit/kit-swatch-color';
 import { KitRef } from '../../kit/kit-ref';
 import { KitLink } from '../../kit/kit-link';
 import { ChunkBlocked } from './chunk-blocked';
-import { type ChunkCardView, foldTitles, WORK_LINE_FAILURE } from './chunk-card.model';
+import { type ChunkCardView, foldTitles, landingCountLabel, WORK_LINE_FAILURE } from './chunk-card.model';
 
 /**
  * Marks the element projected into {@link ChunkCard}'s progress slot, so the card observes slot occupancy through a
@@ -31,12 +32,13 @@ export class ChunkCardProgress {}
 @Component({
   selector: 'fleet-chunk-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ChunkBlocked, FleetWhen, KitBadge, KitCardOpen, KitSkeleton, KitRef, KitLink],
+  imports: [ChunkBlocked, FleetWhen, KitBadge, KitCardOpen, KitSkeleton, KitRef, KitLink, MarkedNames],
   templateUrl: './chunk-card.html',
   styleUrl: './chunk-card.css',
 })
 export class ChunkCard {
   protected readonly toneColor = toneColor;
+  protected readonly landingLabel = landingCountLabel;
   protected readonly failureText = WORK_LINE_FAILURE;
 
   readonly card = input.required<ChunkCardView>();

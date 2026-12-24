@@ -10,8 +10,10 @@ import pytest
 
 from tests.support.scaffolding import build_hub
 from winter_fleet.hub.config_defaults import DEFAULT_RUNNER_OFFLINE_AFTER_SECONDS
+from winter_fleet.hub.domain.kernel.mark_icons import IReadMarkIcons
 from winter_fleet.hub.domain.runners.host import HostNameTaken, HostReport, IReadHostRegistry
 from winter_fleet.hub.domain.runners.host_report import HostReportService
+from winter_fleet.hub.domain.runners.marks import ReportedMarks
 from winter_fleet.hub.domain.runners.registration import LiveOfflineCutoff
 from winter_fleet.hub.store.internal.host_registry_store import HostRegistryStore
 
@@ -51,6 +53,7 @@ def test_a_report_that_loses_the_rename_race_still_lands_as_a_heartbeat(tmp_path
         hosts=cast(Any, _StaleNames(store)),
         clock=hub.clock,
         cutoff=LiveOfflineCutoff(lambda: DEFAULT_RUNNER_OFFLINE_AFTER_SECONDS),
+        marks=ReportedMarks(icons=hub.default_adapter(IReadMarkIcons)),
     )
     held = store.get_host(ids["two"]["host_id"])
     assert held is not None

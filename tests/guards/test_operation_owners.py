@@ -86,7 +86,7 @@ def _root(group: click.Group, role: str) -> click.Group:
 
 
 def _catalog(role: str) -> dict[str, Any]:
-    return json.loads((_ROOT / f"projects/{role}-cli/commands.json").read_text())
+    return json.loads((_ROOT / f"projects/{role}-cli/commands.json").read_text())["commands"]
 
 
 def _owner(role: str, path: str, carried: set[str], state: State) -> Owner:

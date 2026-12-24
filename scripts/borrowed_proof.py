@@ -4,9 +4,12 @@ import os
 import re
 import subprocess
 import sys
+from datetime import datetime
 from typing import TypeGuard
 
 TARGETS = ("x86_64-unknown-linux-musl", "aarch64-unknown-linux-musl", "x86_64-apple-darwin", "aarch64-apple-darwin")
+BUILD = "build the image, sign and attest, assemble the inventory"
+PUBLISH = "publish GitHub Release with every file attached"
 VERIFY = "verify the published release from outside (scripts/verify-release.sh)"
 SHA = re.compile(r"[0-9a-f]{40}")
 TAG = re.compile(r"v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-rc\.([1-9][0-9]*))?")
@@ -100,6 +103,12 @@ def peel(value: object) -> str:
         tag_obj = object_value(api(f"git/tags/{sha}"), "malformed annotated tag")
         require(tag_obj.get("sha") == sha, "malformed annotated tag")
         value = tag_obj.get("object")
+
+
+def instant(value: object, message: str) -> datetime:
+    text = string_value(value, message)
+    require(re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", text), message)
+    return datetime.fromisoformat(text)
 
 
 def successful(job: dict[str, object]) -> bool:
@@ -211,8 +220,6 @@ def main() -> None:
             require(successful(run), "candidate run not successful")
             attempt = integer_value(run.get("run_attempt"), "candidate run not successful")
             require(attempt > 0, "candidate run not successful")
-            if marked:
-                require(attempt == 1, "candidate run was retried")
             jobs: list[dict[str, object]] = []
             for value in listing(f"actions/runs/{run_id}/attempts/{attempt}/jobs?per_page=100", "jobs"):
                 job = object_value(value, "malformed jobs")
@@ -221,10 +228,18 @@ def main() -> None:
                     "malformed jobs",
                 )
                 jobs.append(job)
-            names = [VERIFY] + ([f"client-install ({q})" for q in TARGETS] if marked else [])
+            # A marked candidate's run publishes, verifies and installs in the one attempt that pushed its image, and a
+            # successful run ends on that attempt: every later one refuses and fails. Its jobs must have run there. A
+            # job a partial rerun reuses is listed under the new attempt with its original start, so the start decides.
+            started = instant(run.get("run_started_at"), "candidate run not successful") if marked else None
+            names = [VERIFY] + ([PUBLISH] + [f"client-install ({q})" for q in TARGETS] if marked else [])
             for name in names:
                 selected = [j for j in jobs if j["name"] == name]
                 require(len(selected) == 1 and successful(selected[0]), f"missing or failed job: {name}")
+                if marked:
+                    assert started is not None
+                    ran = instant(selected[0].get("started_at"), "malformed jobs")
+                    require(ran >= started, f"{name} started before attempt {attempt}, the attempt that published")
             output = ["borrowed=true"]
             if marked:
                 body = string_value(release.get("body"), "candidate notes missing")

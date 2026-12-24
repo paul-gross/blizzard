@@ -1,4 +1,5 @@
 import { harnessName } from '../../core/harness-name';
+import type { NamePart } from '../../core/marks/name-part';
 import type { HistoryRow, StepUsageTotal } from './chunk-timeline-rows';
 
 /** A history row's test id — `history-step` for a transition, `history-<kind>-step` otherwise. */
@@ -18,11 +19,12 @@ export function rowSpan(hasUsage: boolean, bounceIdentity: string | null | undef
   return 1 + (hasUsage ? 1 : 0) + (bounceIdentity ? 1 : 0);
 }
 
-/** Who ran a step — `xps/r-claude · claude code`: its runner as `runnerLabel` writes it, then its
- * harness; either alone when the other is unrecorded, `null` when neither is. `runnerLabel` is
+/** Who ran a step — `xps/r-claude · claude code`: its runner as `runnerParts` names it, then its
+ * harness; either alone when the other is unrecorded, `null` when neither is. `runnerParts` is
  * called only when a runner is recorded. */
-export function ranBy(u: Pick<StepUsageTotal, 'runnerId' | 'harnessId'>, runnerLabel: (runnerId: string) => string): string | null {
-  const runner = u.runnerId !== null ? runnerLabel(u.runnerId) : null;
-  const harness = u.harnessId ? harnessName(u.harnessId) : null;
-  return [runner, harness].filter((part) => part !== null).join(' · ') || null;
+export function ranBy(u: Pick<StepUsageTotal, 'runnerId' | 'harnessId'>, runnerParts: (runnerId: string) => readonly NamePart[]): readonly NamePart[] | null {
+  const runner = u.runnerId !== null ? runnerParts(u.runnerId) : [];
+  const harness = u.harnessId ? [{ text: harnessName(u.harnessId) }] : [];
+  const parts = runner.length && harness.length ? [...runner, { text: ' · ' }, ...harness] : [...runner, ...harness];
+  return parts.length ? parts : null;
 }

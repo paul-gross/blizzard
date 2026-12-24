@@ -1,7 +1,7 @@
 @if (label() || hasCount() || headerContent()) {
   <div class="p-hdr">
     @if (label()) {
-      <span class="lbl" [style.color]="accent()">{{ label() }}</span>
+      <span class="lbl" [style.color]="accent()">@if (mark(); as mark) {<fleet-kit-marked-name [name]="label() ?? ''" [mark]="mark" beside />} @else {{{ label() }}}</span>
     }
     @if (hasCount()) {
       <span class="lbl" [class.cnt-accent]="!!accent()" [attr.data-testid]="countTestid()">{{ count() }}</span>

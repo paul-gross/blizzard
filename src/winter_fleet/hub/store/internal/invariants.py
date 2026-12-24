@@ -1586,6 +1586,34 @@ class SubmissionTermsStanding(HubQueryCheck):
         return violations
 
 
+class MarkIconHeld(HubQueryCheck):
+    """``hub:mark-icon-held`` — every ``icon_digest`` a graph, graph node, host or runner registration carries names an
+    icon its own tenant holds. An icon is held on the unit that names it and never removed, and no foreign key says
+    so."""
+
+    def run(self) -> list[Violation]:
+        icons = hub.mark_icons
+        held = {(row.tenant_id, row.digest) for row in self.rows(select(icons.c.tenant_id, icons.c.digest))}
+        violations: list[Violation] = []
+        for table, key in (
+            (hub.graphs, hub.graphs.c.graph_id),
+            (hub.graph_nodes, hub.graph_nodes.c.node_id),
+            (hub.hosts, hub.hosts.c.host_id),
+            (hub.runner_registrations, hub.runner_registrations.c.runner_id),
+        ):
+            marked = select(key, table.c.tenant_id, table.c.icon_digest).where(table.c.icon_digest.is_not(None))
+            violations.extend(
+                Violation(
+                    "hub:mark-icon-held",
+                    f"{table.name} row {row[0]} of tenant {row.tenant_id} names icon {row.icon_digest}, "
+                    "which its tenant does not hold",
+                )
+                for row in self.rows(marked.order_by(key))
+                if (row.tenant_id, row.icon_digest) not in held
+            )
+        return violations
+
+
 @dataclass(frozen=True)
 class TenantReads:
     """One tenant's read repositories, the facts checks' view of its chunks."""
@@ -1654,6 +1682,7 @@ class HubInvariants:
                     LandedRepositoryLinked(conn),
                     LandingPositionOnLink(conn),
                     SubmissionTermsStanding(conn),
+                    MarkIconHeld(conn),
                 )
                 for check in checks:
                     violations.extend(check.run())

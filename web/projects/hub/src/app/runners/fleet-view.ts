@@ -1,6 +1,7 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
+import { MarkedName } from 'fleet/core';
 import {
   KitAsyncState,
   type KitAsyncStateValue,
@@ -28,7 +29,7 @@ import { StatusLight } from './status-light';
 @Component({
   selector: 'app-fleet-view',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [HostDetail, HostlessRunnerDetail, KitAsyncState, KitMasterDetail, KitPanel, KitSectionHead, KitSelectList, KitSelectRow, NgTemplateOutlet, RunnerInstanceDetail, StatusLight, KitErrorLine],
+  imports: [HostDetail, HostlessRunnerDetail, KitAsyncState, KitMasterDetail, KitPanel, KitSectionHead, KitSelectList, KitSelectRow, NgTemplateOutlet, RunnerInstanceDetail, StatusLight, KitErrorLine, MarkedName],
   templateUrl: './fleet-view.html',
   styleUrl: './fleet-view.css',
 })

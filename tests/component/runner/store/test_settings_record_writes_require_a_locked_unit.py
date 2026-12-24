@@ -12,6 +12,7 @@ from typing import cast
 import pytest
 import sqlalchemy as sa
 
+from tests.support.marks import mark_images
 from tests.support.runner_fakes import make_store, runner_store_errors
 from winter_fleet.foundation.clock import FixedClock
 from winter_fleet.foundation.config_keys import ConfigView
@@ -243,6 +244,7 @@ def test_a_committed_apply_leaves_the_lock_rows_of_every_record_it_states(tmp_pa
         _AdmitAll(),
         HOST_REGISTRY,
         _CLOCK,
+        mark_images(),
     )
 
     application.apply({"tick_seconds": 5, "runner": [{"id": "rn_a"}, {"id": "rn_b"}]}, actor="ada", dry_run=False)

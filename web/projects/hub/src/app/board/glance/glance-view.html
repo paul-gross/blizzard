@@ -50,16 +50,11 @@
         <span class="where">
           <fleet-kit-dot-join oneLine class="at">
             <ng-template fleetKitJoinPart>
-              <span class="step" [title]="stepLabel(row) + (row.nodeId ? ' (' + row.nodeId + ')' : '')">{{ stepLabel(row) }}</span>
+              <span class="step" [title]="stepTitle(row)"><fleet-marked-names [parts]="stepParts(row)" /></span>
             </ng-template>
             @if (row.runner; as runner) {
               <ng-template fleetKitJoinPart>
-                <span class="runner" data-testid="glance-runner">
-                  @if (runner.host; as host) {
-                    <span class="r-host">{{ host }}</span><span class="r-sep">/</span>
-                  }
-                  <span class="r-name">{{ runner.name }}</span>
-                </span>
+                <fleet-marked-runner class="runner" data-testid="glance-runner" [runnerId]="runner.id" [name]="runner.name" [host]="runner.host" />
               </ng-template>
             }
           </fleet-kit-dot-join>

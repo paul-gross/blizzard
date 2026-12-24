@@ -2,6 +2,7 @@ use crate::api::models::{
     HubSettingRow, HubSettingsView, SettingsView, UrgenciesListView, UrgencyRetireView, UrgencyView,
 };
 use crate::api::ports::Settings as Port;
+use crate::icon;
 use crate::listing::render;
 use base64::{Engine, engine::general_purpose::STANDARD};
 use fleet_cli_core::{Answer, Failure, Input, output, segment};
@@ -250,11 +251,8 @@ fn fields(i: &Input, create: bool) -> Result<Value, Failure> {
         body["emoji"] = json!(s);
     }
     if let Some(path) = icon {
-        let media = match extension(path).as_str() {
-            "png" => "image/png",
-            "webp" => "image/webp",
-            _ => return Err(Failure::usage("--icon: an icon is a .png or .webp file")),
-        };
+        let media = icon::media_type(path)
+            .ok_or_else(|| Failure::usage("--icon: an icon is a .png or .webp file"))?;
         body["icon"] = json!({"media_type":media,"data":STANDARD.encode(read_file(path)?)});
     }
     if body == json!({}) {

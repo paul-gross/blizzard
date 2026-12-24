@@ -57,6 +57,7 @@ from winter_fleet.runner.hub.host_registration import HostRegistrationHolder
 from winter_fleet.runner.hub.hub_version import HubVersionHolder
 from winter_fleet.runner.hub.identity import ICurrentRunnerIdentity, IdentityVerdictHolder, RunnerIdentityHolder
 from winter_fleet.runner.hub.internal.http_hub import HeldTokenAuth, HttpHubClient
+from winter_fleet.runner.hub.mark_reports import MarkReports
 from winter_fleet.runner.hub.outbound_buffer import IReadOutboundRepository
 from winter_fleet.runner.hub.served_projects import IReadServedProjectsRepository
 from winter_fleet.runner.hub.verified import VerifiedHubClient
@@ -90,6 +91,7 @@ from winter_fleet.runner.loop.retention_floor import RetentionPasses
 from winter_fleet.runner.loop.step_passes import PassResult, StepLock, TickInProgress, ended
 from winter_fleet.runner.loop.tick import tick
 from winter_fleet.runner.loop.wake import IntervalWait, Wait, WakeSignal
+from winter_fleet.runner.marks.model import MarkSetting
 from winter_fleet.runner.process.check_supervisor import ICheckSupervision
 from winter_fleet.runner.process.child_processes import IChildProcesses
 from winter_fleet.runner.process.internal.linux_process_probe import LinuxProcessProbe
@@ -166,6 +168,7 @@ class LoopContextFactory:
     host_registration: HostRegistrationHolder
     env_release: EnvironmentRelease
     pause: PauseService
+    marks: MarkReports
 
     def build(
         self,
@@ -234,6 +237,7 @@ class LoopContextFactory:
             ),
             agents=config.agents,
             subscription=resolved_subscriptions[0].slug if resolved_subscriptions else None,
+            mark=MarkSetting(config.mark_emoji, config.mark_icon_file),
             declares_subscriptions=not self.host_registration.current().registered(),
             throttle=config.throttle,
             host_zone=self.host_zone,
@@ -321,6 +325,7 @@ class LoopContextFactory:
             harness_selector=HarnessSelector(harnesses=harnesses, health=harness_set.health),
             env_release=self.env_release,
             pause=self.pause,
+            marks=self.marks,
             # The startup guard above already resolved the default harness's transcript
             # source (or raised) — this composition's transcripts lane is always wired.
             transcripts_wired=True,
@@ -359,6 +364,7 @@ def loop_context_factory(
     trace_settings: TracingSettings,
     env_release: EnvironmentRelease,
     pause: PauseService,
+    marks: MarkReports,
 ) -> LoopContextFactory:
     """A runner child's loop-context factory over its host's registrations and its own."""
     return LoopContextFactory(
@@ -384,6 +390,7 @@ def loop_context_factory(
         host_registration=host_registration,
         env_release=env_release,
         pause=pause,
+        marks=marks,
     )
 
 

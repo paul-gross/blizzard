@@ -19,8 +19,9 @@ import {
 /**
  * The host verbs a runners container owns — retire, revoke-token and enroll —
  * with their pending state, the hub's refusal of an unforced retire, and the token an
- * enroll returned, folded into the {@link HostVerbsVm} the host cards render. Offered
- * only when the identity holds `runner:retire`, read off `me` as `runner:pause` is.
+ * enroll returned, folded into the {@link HostVerbsVm} the host cards render. Enroll is
+ * offered only when the identity holds `runner:add`, retire and revoke-token only with
+ * `runner:retire`, each read off `me` as `runner:pause` is.
  *
  * `run` takes a confirmed {@link HostVerbEvent}; a failure is handed to `onError`, the
  * container's own error slot. The enrolled token lives only in this signal, cleared on
@@ -43,6 +44,7 @@ export function injectHostVerbs(onError: (message: string | null) => void): {
   const enrolled = signal<HostVerbsVm['enrolled']>(null);
 
   const vm = computed<HostVerbsVm>(() => ({
+    canAdd: hasPermission(meQuery.data(), 'runner:add'),
     canRetire: hasPermission(meQuery.data(), 'runner:retire'),
     pendingHostIds: [
       ...pendingRetires().map((vars) => vars.hostId),

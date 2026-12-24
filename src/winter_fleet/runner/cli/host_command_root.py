@@ -2,8 +2,8 @@
 host's store graph, beside the verb's own areas.
 
 It composes the store engine, the host store graph, the host's settings reader and record services, the seed of its
-records and their reads, its sealed hub tokens and their keys, the runner settings adapters, the hosted-runner seeder
-and the host's roster. It composes areas and registers nothing itself."""
+records and their reads, its mark images, its sealed hub tokens and their keys, the runner settings adapters, the
+hosted-runner seeder and the host's roster. It composes areas and registers nothing itself."""
 
 from __future__ import annotations
 
@@ -23,6 +23,7 @@ from winter_fleet.runner.config import RunnerConfig
 from winter_fleet.runner.host_config import HostConfig
 from winter_fleet.runner.host_root import register_host_store_graph
 from winter_fleet.runner.hub import wiring as hub
+from winter_fleet.runner.marks import wiring as marks
 from winter_fleet.runner.process import wiring as process
 from winter_fleet.runner.store import wiring as store
 
@@ -41,6 +42,7 @@ AREAS: tuple[command_root.Area, ...] = (
     store.register_host_infrastructure,
     process.register_process_probe,
     _store_graph_area,
+    marks.register_host_infrastructure,
     runner_wiring.register_host_settings,
     hub.register_host_tokens,
     runner_wiring.register_host_token_keys,

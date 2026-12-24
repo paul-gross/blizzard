@@ -96,7 +96,7 @@ export class FleetScopePanel {
    * lens is the project. */
   readonly recordProject = input<string | null>(null);
 
-  /** Whether the current identity may author scopes (`graph:edit`) — withholds the
+  /** Whether the current identity may author scopes (`routine:edit`) — withholds the
    * Edit and the retire/enable controls when `false`. */
   readonly canEdit = input(false);
 

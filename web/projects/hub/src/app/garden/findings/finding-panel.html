@@ -24,7 +24,7 @@
         >
         <ng-template fleetKitJoinPart><span data-testid="fp-locus">{{ panel.locus }}</span></ng-template>
         <ng-container fleetKitRecordActions>
-          @if (canControl()) {
+          @if (canTriage()) {
             @if (exited()) {
               <fleet-kit-button testid="gardening-finding-panel-reopen" (click)="triage.emit('reopen')">
                 Reopen

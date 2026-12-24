@@ -1,5 +1,6 @@
-import { provideZonelessChangeDetection } from '@angular/core';
+import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { FLEET_MARKS, NO_FLEET_MARKS } from 'fleet/core';
 
 import type { GraphEdge, GraphNode } from './graph.domain';
 import { GraphNodeTable } from './graph-node-table';
@@ -108,5 +109,14 @@ describe('GraphNodeTable', () => {
     expect(session('n_targeted')).toBe('agent: resume:code');
     expect(session('n_bare')).toBe('agent: resume');
     expect(session('n_fresh')).toBe('agent: fresh');
+  });
+
+  it("draws a node's mark beside its name", async () => {
+    TestBed.overrideProvider(FLEET_MARKS, { useValue: signal({ ...NO_FLEET_MARKS, node: new Map([['n_review', { emoji: '🔎', iconUrl: null }]]) }) });
+    const fixture = TestBed.createComponent(GraphNodeTable);
+    fixture.componentRef.setInput('nodes', NODES);
+    fixture.componentRef.setInput('entryNodeId', 'n_build');
+    await fixture.whenStable();
+    expect((fixture.nativeElement as HTMLElement).querySelector('[data-node-id="n_review"] .nid')?.textContent?.trim()).toBe('🔎review');
   });
 });

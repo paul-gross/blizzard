@@ -2230,9 +2230,17 @@ export type ChunkDetail = {
      */
     landed: boolean;
     /**
+     * Landed Count
+     */
+    landed_count: number;
+    /**
      * Landed Repos
      */
     landed_repos: Array<LandedRepoView>;
+    /**
+     * Landing Total
+     */
+    landing_total: number;
     /**
      * Latest Epoch
      */
@@ -2242,6 +2250,10 @@ export type ChunkDetail = {
      */
     migrations: Array<MigrationView>;
     neighborhood: ChunkNeighborhoodView;
+    /**
+     * No Code Repos
+     */
+    no_code_repos: Array<string>;
     /**
      * Open Prs
      */
@@ -2343,7 +2355,8 @@ export type ChunkEscalationView = {
 /**
  * ChunkFlowPlaceView
  *
- * A chunk's place on one flow its open submission holds.
+ * A chunk's place on one flow its open submission holds and has yet to land on: the chunk's places leave out the
+ * flows it landed on or whose repository was resolved as needing no code.
  */
 export type ChunkFlowPlaceView = {
     /**
@@ -3247,10 +3260,22 @@ export type ChunkSummary = {
      */
     landed: boolean;
     /**
+     * Landed Count
+     */
+    landed_count: number;
+    /**
      * Landed Repos
      */
     landed_repos: Array<LandedRepoView>;
+    /**
+     * Landing Total
+     */
+    landing_total: number;
     latest_bounce: BounceView | null;
+    /**
+     * No Code Repos
+     */
+    no_code_repos: Array<string>;
     /**
      * Open Prs
      */
@@ -6666,7 +6691,7 @@ export type ErrandState = 'due' | 'running' | 'waiting' | 'stopped';
 /**
  * EscalationCause
  */
-export type EscalationCause = 'retries-exhausted' | 'owner-unresolvable' | 'no-acceptable-harness' | 'harness-version-changed' | 'spend-cap' | 'bounce-cap' | 'migration-target-unresolvable' | 'shell-handoff-refused' | 'hub-action-missing' | 'hub-action-stuck' | 'unroutable-outcome' | 'forge-auth' | 'forge-config' | 'forge-capability-missing' | 'change-closed' | 'branch-protected' | 'merge-method-refused' | 'missing-checks' | 'park-timeout' | 'escalate-choice';
+export type EscalationCause = 'retries-exhausted' | 'owner-unresolvable' | 'no-acceptable-harness' | 'harness-version-changed' | 'scratch-directory-refused' | 'spend-cap' | 'bounce-cap' | 'migration-target-unresolvable' | 'shell-handoff-refused' | 'hub-action-missing' | 'hub-action-stuck' | 'unroutable-outcome' | 'forge-auth' | 'forge-config' | 'forge-capability-missing' | 'change-closed' | 'branch-protected' | 'merge-method-refused' | 'missing-checks' | 'park-timeout' | 'escalate-choice';
 
 /**
  * EscalationRecorded
@@ -9336,6 +9361,35 @@ export type GraphFlagsPatchRequest = {
 export type GraphLifecycle = 'effective' | 'retired' | 'superseded';
 
 /**
+ * GraphMarkView
+ *
+ * One marked graph.
+ */
+export type GraphMarkView = {
+    /**
+     * Graph Id
+     */
+    graph_id: string;
+    mark: MarkView;
+};
+
+/**
+ * GraphMarksView
+ *
+ * Every marked graph and node of the tenant, superseded and retired graphs included; an unmarked one is absent.
+ */
+export type GraphMarksView = {
+    /**
+     * Graphs
+     */
+    graphs: Array<GraphMarkView>;
+    /**
+     * Nodes
+     */
+    nodes: Array<NodeMarkView>;
+};
+
+/**
  * GraphMintRequest
  *
  * A graph definition to mint — the raw YAML body.
@@ -9401,6 +9455,7 @@ export type GraphNodeView = {
      * Judgement Prompt
      */
     judgement_prompt: string | null;
+    mark: MarkView | null;
     /**
      * Mode
      */
@@ -9587,6 +9642,7 @@ export type GraphSummaryView = {
      */
     graph_id: string;
     lifecycle: GraphLifecycle;
+    mark: MarkView | null;
     /**
      * Name
      */
@@ -9721,6 +9777,7 @@ export type GraphView = {
      * Graph Id
      */
     graph_id: string;
+    mark: MarkView | null;
     /**
      * Name
      */
@@ -10083,6 +10140,10 @@ export type HostRecordResponse = {
      */
     last_seen_at: string | null;
     /**
+     * Mark Icon Wanted
+     */
+    mark_icon_wanted: string | null;
+    /**
      * Registered At
      */
     registered_at: string | null;
@@ -10139,6 +10200,7 @@ export type HostRegistryView = {
      * Last Seen At
      */
     last_seen_at: string | null;
+    mark: MarkView | null;
     /**
      * Online
      */
@@ -10194,9 +10256,11 @@ export type HostRegistryView = {
  *
  * What the calling host reports about itself — the host its bearer token was issued to. The
  * ``workspaces`` and ``subscriptions`` replace what the hub holds, whole. A report is never refused over its
- * content: a ``name`` that is blank, or that another live host holds, leaves the held name.
+ * content: a ``name`` that is blank, or that another live host holds, leaves the held name, and a ``mark`` that is
+ * absent, ``null`` or invalid leaves the held mark.
  */
 export type HostReportRequest = {
+    mark?: MarkReport | null;
     /**
      * Name
      */
@@ -11715,6 +11779,85 @@ export type MalformedCursorProblem = {
 };
 
 /**
+ * MarkIconNotFoundProblem
+ *
+ * No icon the tenant holds has the digest.
+ */
+export type MarkIconNotFoundProblem = {
+    /**
+     * Detail
+     */
+    detail: string;
+    /**
+     * Instance
+     */
+    instance: string;
+    /**
+     * Status
+     */
+    status: number;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Type
+     */
+    type: 'urn:blizzard:problem:mark-icon-not-found';
+    [key: string]: unknown;
+};
+
+/**
+ * MarkIconUpload
+ *
+ * An icon a report was asked for: its media type and its bytes in base64.
+ */
+export type MarkIconUpload = {
+    /**
+     * Data
+     */
+    data: string;
+    /**
+     * Media Type
+     */
+    media_type: string;
+};
+
+/**
+ * MarkReport
+ *
+ * The mark a reporter has now: its emoji, or the hex SHA-256 of its icon's bytes. Both stated as ``null`` says it
+ * has none.
+ */
+export type MarkReport = {
+    /**
+     * Emoji
+     */
+    emoji?: string | null;
+    /**
+     * Icon Digest
+     */
+    icon_digest?: string | null;
+};
+
+/**
+ * MarkView
+ *
+ * The mark shown for a named thing: its emoji, or the digest its icon is served under at
+ * ``GET /api/marks/icons/{digest}``. Exactly one is set.
+ */
+export type MarkView = {
+    /**
+     * Emoji
+     */
+    emoji: string | null;
+    /**
+     * Icon Digest
+     */
+    icon_digest: string | null;
+};
+
+/**
  * MeResponse
  *
  * The resolved identity's wire view. ``role`` and ``permissions`` are those of the tenant
@@ -12409,6 +12552,19 @@ export type NodeEnvelope = {
     work_refs: Array<{
         [key: string]: string;
     }>;
+};
+
+/**
+ * NodeMarkView
+ *
+ * One marked graph node; its id is unique to its graph's mint.
+ */
+export type NodeMarkView = {
+    mark: MarkView;
+    /**
+     * Node Id
+     */
+    node_id: string;
 };
 
 /**
@@ -16622,6 +16778,7 @@ export type RunnerRegistrationRequest = {
      * Gates
      */
     gates?: Array<string>;
+    mark?: MarkReport | null;
     /**
      * Name
      */
@@ -16679,6 +16836,10 @@ export type RunnerRegistrationResponse = {
      * Hub Version
      */
     hub_version: string | null;
+    /**
+     * Mark Icon Wanted
+     */
+    mark_icon_wanted: string | null;
     /**
      * Projects
      */
@@ -16797,6 +16958,7 @@ export type RunnerRegistryView = {
      * Locally Paused Reason
      */
     locally_paused_reason: string | null;
+    mark: MarkView | null;
     /**
      * Online
      */
@@ -29523,6 +29685,51 @@ export type IngestHostFactsApiFleetHostEventsPostResponses = {
 
 export type IngestHostFactsApiFleetHostEventsPostResponse = IngestHostFactsApiFleetHostEventsPostResponses[keyof IngestHostFactsApiFleetHostEventsPostResponses];
 
+export type UploadHostMarkIconApiFleetHostMarkIconPutData = {
+    body: MarkIconUpload;
+    path?: never;
+    query?: never;
+    url: '/api/fleet/host/mark/icon';
+};
+
+export type UploadHostMarkIconApiFleetHostMarkIconPutErrors = {
+    /**
+     * Problem
+     */
+    400: TenantCredentialMismatchProblem;
+    /**
+     * Problem
+     */
+    401: AuthenticationRequiredProblem | AuthenticationRevokedProblem | AuthenticationUnresolvedProblem;
+    /**
+     * Problem
+     */
+    403: HostRetiredProblem;
+    /**
+     * Problem
+     */
+    404: TenantNotFoundProblem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+    /**
+     * Problem
+     */
+    503: HubStoreUnavailableProblem;
+};
+
+export type UploadHostMarkIconApiFleetHostMarkIconPutError = UploadHostMarkIconApiFleetHostMarkIconPutErrors[keyof UploadHostMarkIconApiFleetHostMarkIconPutErrors];
+
+export type UploadHostMarkIconApiFleetHostMarkIconPutResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type UploadHostMarkIconApiFleetHostMarkIconPutResponse = UploadHostMarkIconApiFleetHostMarkIconPutResponses[keyof UploadHostMarkIconApiFleetHostMarkIconPutResponses];
+
 export type AddHostRunnerApiFleetHostRunnersPostData = {
     body: HostRunnerAddRequest;
     path?: never;
@@ -30051,6 +30258,56 @@ export type HeartbeatRunnerApiFleetRunnersRunnerIdHeartbeatsPostResponses = {
 };
 
 export type HeartbeatRunnerApiFleetRunnersRunnerIdHeartbeatsPostResponse = HeartbeatRunnerApiFleetRunnersRunnerIdHeartbeatsPostResponses[keyof HeartbeatRunnerApiFleetRunnersRunnerIdHeartbeatsPostResponses];
+
+export type UploadRunnerMarkIconApiFleetRunnersRunnerIdMarkIconPutData = {
+    body: MarkIconUpload;
+    path: {
+        /**
+         * Runner Id
+         */
+        runner_id: string;
+    };
+    query?: never;
+    url: '/api/fleet/runners/{runner_id}/mark/icon';
+};
+
+export type UploadRunnerMarkIconApiFleetRunnersRunnerIdMarkIconPutErrors = {
+    /**
+     * Problem
+     */
+    400: TenantCredentialMismatchProblem;
+    /**
+     * Problem
+     */
+    401: AuthenticationRequiredProblem | AuthenticationRevokedProblem | AuthenticationUnresolvedProblem;
+    /**
+     * Problem
+     */
+    403: RunnerOwnershipProblem | RunnerRetiredProblem;
+    /**
+     * Problem
+     */
+    404: RunnerNotFoundProblem | TenantNotFoundProblem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+    /**
+     * Problem
+     */
+    503: HubStoreUnavailableProblem;
+};
+
+export type UploadRunnerMarkIconApiFleetRunnersRunnerIdMarkIconPutError = UploadRunnerMarkIconApiFleetRunnersRunnerIdMarkIconPutErrors[keyof UploadRunnerMarkIconApiFleetRunnersRunnerIdMarkIconPutErrors];
+
+export type UploadRunnerMarkIconApiFleetRunnersRunnerIdMarkIconPutResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type UploadRunnerMarkIconApiFleetRunnersRunnerIdMarkIconPutResponse = UploadRunnerMarkIconApiFleetRunnersRunnerIdMarkIconPutResponses[keyof UploadRunnerMarkIconApiFleetRunnersRunnerIdMarkIconPutResponses];
 
 export type GetScopesApiFleetScopesGetData = {
     body?: never;
@@ -32229,6 +32486,95 @@ export type RevokeInvitationApiInvitationsInvitationIdRevocationsPostResponses =
 };
 
 export type RevokeInvitationApiInvitationsInvitationIdRevocationsPostResponse = RevokeInvitationApiInvitationsInvitationIdRevocationsPostResponses[keyof RevokeInvitationApiInvitationsInvitationIdRevocationsPostResponses];
+
+export type ListGraphMarksApiMarksGraphsGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/marks/graphs';
+};
+
+export type ListGraphMarksApiMarksGraphsGetErrors = {
+    /**
+     * Problem
+     */
+    400: TenantCredentialMismatchProblem;
+    /**
+     * Problem
+     */
+    401: AuthenticationRequiredProblem;
+    /**
+     * Problem
+     */
+    404: TenantNotFoundProblem;
+    /**
+     * Problem
+     */
+    409: TenantRequiredProblem;
+    /**
+     * Problem
+     */
+    503: HubStoreUnavailableProblem;
+};
+
+export type ListGraphMarksApiMarksGraphsGetError = ListGraphMarksApiMarksGraphsGetErrors[keyof ListGraphMarksApiMarksGraphsGetErrors];
+
+export type ListGraphMarksApiMarksGraphsGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: GraphMarksView;
+};
+
+export type ListGraphMarksApiMarksGraphsGetResponse = ListGraphMarksApiMarksGraphsGetResponses[keyof ListGraphMarksApiMarksGraphsGetResponses];
+
+export type GetMarkIconApiMarksIconsDigestGetData = {
+    body?: never;
+    path: {
+        /**
+         * Digest
+         */
+        digest: string;
+    };
+    query?: never;
+    url: '/api/marks/icons/{digest}';
+};
+
+export type GetMarkIconApiMarksIconsDigestGetErrors = {
+    /**
+     * Problem
+     */
+    400: TenantCredentialMismatchProblem;
+    /**
+     * Problem
+     */
+    401: AuthenticationRequiredProblem;
+    /**
+     * Problem
+     */
+    404: TenantNotFoundProblem | MarkIconNotFoundProblem;
+    /**
+     * Problem
+     */
+    409: TenantRequiredProblem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+    /**
+     * Problem
+     */
+    503: HubStoreUnavailableProblem;
+};
+
+export type GetMarkIconApiMarksIconsDigestGetError = GetMarkIconApiMarksIconsDigestGetErrors[keyof GetMarkIconApiMarksIconsDigestGetErrors];
+
+export type GetMarkIconApiMarksIconsDigestGetResponses = {
+    /**
+     * The icon
+     */
+    200: unknown;
+};
 
 export type MeApiMeGetData = {
     body?: never;

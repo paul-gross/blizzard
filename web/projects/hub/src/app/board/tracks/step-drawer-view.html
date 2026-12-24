@@ -27,7 +27,7 @@
                  a session that took the chunk over on a forced entry — is named by its node. -->
             @let who = identity(s);
             @if (s.lease_id === null) {
-              <span class="id by-node" data-testid="step-drawer-lease" [title]="who.title">{{ who.label }}</span>
+              <span class="id by-node" data-testid="step-drawer-lease" [title]="who.title"><fleet-marked-name owner="node" [ownerId]="s.node_id" [name]="who.label" /></span>
             } @else {
               <span fleetKitRef class="id" data-testid="step-drawer-lease" [title]="who.title">{{ who.label }}</span>
             }
@@ -57,14 +57,14 @@
             </ng-template>
             <ng-template fleetKitJoinPart>
               @if (s.graph_id) {
-                <a fleetKitLink class="node" data-testid="step-drawer-graph" [routerLink]="['/graphs', s.graph_id] | appLink">{{ s.graph_name === null ? '' : s.graph_name + '/' }}<b>{{ s.node_name }}</b></a>
+                <a fleetKitLink class="node" data-testid="step-drawer-graph" [routerLink]="['/graphs', s.graph_id] | appLink">@if (s.graph_name !== null) {<fleet-marked-name owner="graph" [ownerId]="s.graph_id" [name]="s.graph_name" />/}<b><fleet-marked-name owner="node" [ownerId]="s.node_id" [name]="s.node_name" /></b></a>
               } @else {
-                <span class="node">{{ s.graph_name === null ? '' : s.graph_name + '/' }}<b>{{ s.node_name }}</b></span>
+                <span class="node">@if (s.graph_name !== null) {<fleet-marked-name owner="graph" [ownerId]="s.graph_id" [name]="s.graph_name" />/}<b><fleet-marked-name owner="node" [ownerId]="s.node_id" [name]="s.node_name" /></b></span>
               }
             </ng-template>
             <ng-template fleetKitJoinPart>
               <!-- The fleet page lists a host's runners on the host's own page, and only a hostless runner on its own. -->
-              <a fleetKitLink class="runner" data-testid="step-drawer-runner" [routerLink]="['/fleet', here.host_id ?? s.runner_id] | appLink">{{ host(here) }}/{{ s.runner_name }}</a>
+              <a fleetKitLink class="runner" data-testid="step-drawer-runner" [routerLink]="['/fleet', here.host_id ?? s.runner_id] | appLink"><fleet-marked-name owner="host" [ownerId]="here.host_id" [name]="host(here)" />/<fleet-marked-name owner="runner" [ownerId]="s.runner_id" [name]="s.runner_name" /></a>
             </ng-template>
             @if (stepPending()) {
               <ng-template fleetKitJoinPart><fleet-kit-skeleton class="sd-sk-model" [rows]="1" /></ng-template>
@@ -107,7 +107,7 @@
               <!-- eslint-disable-next-line no-restricted-syntax -- An inline text link along the strip, not an action: the kit button's bordered chrome would outweigh the sentence it is. -->
               <button type="button" class="sd-nb" (click)="selectStep.emit(stepOf(p))">
                 <fleet-kit-dot-join oneLine>
-                  <ng-template fleetKitJoinPart><span>← from <b>{{ p.segment.node_name }}</b> by <i>{{ p.segment.exit_choice ?? '—' }}</i></span></ng-template>
+                  <ng-template fleetKitJoinPart><span>← from <b><fleet-marked-name owner="node" [ownerId]="p.segment.node_id" [name]="p.segment.node_name" /></b> by <i>{{ p.segment.exit_choice ?? '—' }}</i></span></ng-template>
                   <ng-template fleetKitJoinPart><span class="sd-held">{{ held(p) }}</span></ng-template>
                 </fleet-kit-dot-join>
               </button>
@@ -118,7 +118,7 @@
               <!-- eslint-disable-next-line no-restricted-syntax -- An inline text link along the strip, not an action: the kit button's bordered chrome would outweigh the sentence it is. -->
               <button type="button" class="sd-nb" (click)="selectStep.emit(stepOf(n))">
                 <fleet-kit-dot-join oneLine>
-                  <ng-template fleetKitJoinPart><span>on to <b>{{ n.segment.node_name }}</b>{{ n.environment_id !== here.environment_id ? ' on ' + n.environment_id : '' }}</span></ng-template>
+                  <ng-template fleetKitJoinPart><span>on to <b><fleet-marked-name owner="node" [ownerId]="n.segment.node_id" [name]="n.segment.node_name" /></b>{{ n.environment_id !== here.environment_id ? ' on ' + n.environment_id : '' }}</span></ng-template>
                   <ng-template fleetKitJoinPart><span class="sd-held">{{ held(n) }} →</span></ng-template>
                 </fleet-kit-dot-join>
               </button>

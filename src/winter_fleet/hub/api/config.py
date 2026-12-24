@@ -20,6 +20,7 @@ from starlette.concurrency import run_in_threadpool
 
 from winter_fleet.auth_core import Permission
 from winter_fleet.foundation.instants import iso_utc
+from winter_fleet.foundation.marks import IconShape
 from winter_fleet.hub.api import problems, problems_admin
 from winter_fleet.hub.api.auth import reject_runner_principal
 from winter_fleet.hub.api.auth_session import RequestTenant, require, tenant_bound
@@ -85,7 +86,6 @@ from winter_fleet.hub.domain.projects.declarations import EntryProjectRequired, 
 from winter_fleet.hub.domain.projects.links import IReadProjectLinks, RepositoryLink
 from winter_fleet.hub.domain.projects.model import IReadProjectRepository, ProjectEdit, ProjectId
 from winter_fleet.hub.domain.urgency.declarations import UrgencyDeclaration, UrgencySections, urgency_color
-from winter_fleet.hub.domain.urgency.mark import IconShape
 from winter_fleet.hub.domain.urgency.model import Urgency, UrgencyId
 from winter_fleet.hub.domain.urgency.services import UrgencyReading
 from winter_fleet.hub.events.broker import EventBroker

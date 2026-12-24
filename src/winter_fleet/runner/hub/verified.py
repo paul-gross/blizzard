@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
 
+from winter_fleet.foundation.marks import Icon
 from winter_fleet.foundation.queue_policy import QueueMatchPolicy
 from winter_fleet.foundation.runner_identity_state import IdentityState
 from winter_fleet.runner.harness.capability_snapshot import HarnessCapability
@@ -29,6 +30,7 @@ from winter_fleet.runner.hub.client import (
     TranscriptPushAck,
 )
 from winter_fleet.runner.hub.identity import ICurrentIdentityVerdict
+from winter_fleet.runner.marks.model import DeclaredMark
 from winter_fleet.runner.node_steps.chunk_state import ChunkState
 from winter_fleet.runner.node_steps.envelope import Envelope
 from winter_fleet.runner.node_steps.submissions import ApplyReply, Completion, GateSubmission
@@ -121,6 +123,7 @@ class VerifiedHubClient:
         agents: int | None = None,
         subscription: str | None = None,
         declining: tuple[DecliningDeclaration, ...] | None = None,
+        mark: DeclaredMark | None = None,
     ) -> RegistrationReply:
         retries = self._verdict.registration_checks() or self._verdict.verdict().state is IdentityState.VERSION_REFUSED
         hub = self._inner if retries else self._verified()
@@ -139,7 +142,11 @@ class VerifiedHubClient:
             agents=agents,
             subscription=subscription,
             declining=declining,
+            mark=mark,
         )
+
+    def upload_mark_icon(self, runner_id: str, icon: Icon) -> None:
+        self._verified().upload_mark_icon(runner_id, icon)
 
     def fetch_runner_paused(self, runner_id: str) -> bool:
         return self._verified().fetch_runner_paused(runner_id)

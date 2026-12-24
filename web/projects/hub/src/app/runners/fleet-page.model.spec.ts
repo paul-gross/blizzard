@@ -118,7 +118,7 @@ describe('resolveSelection', () => {
 
   it('lays out held chunks then FREE lines up to capacity', () => {
     const ws: WorkspaceRow = { workspaceId: 'ws_a', capacity: 3, inUse: 1, flag: null, environments: [] };
-    const held = { chunkId: 'ch_1', shortRef: 'C-0001', step: 'build', runnerName: 'name-rn_1', environments: 1 };
+    const held = { chunkId: 'ch_1', shortRef: 'C-0001', nodeId: 'nd_1', step: 'build', runnerId: 'rn_1', runnerName: 'name-rn_1', environments: 1 };
     const groups: HostGroups<RunnerRow> = {
       cards: [{ card: card('hs_AAAA1111', { workspaces: [ws], heldChunks: new Map([['ws_a', [held]]]) }), rows: [] }],
       hostless: [],

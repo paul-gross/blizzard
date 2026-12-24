@@ -133,8 +133,8 @@ export interface ProposalPanelVm {
  * not do.
  *
  * A still-waiting proposal (`vm.closure === null`) offers Pass and Accept,
- * withheld without `chunk:control`, the
- * same permission the closing routes themselves require, via the `canControl` input
+ * withheld without `garden:triage`, the
+ * same permission the closing routes themselves require, via the `canTriage` input
  * a viewer identity resolves to `false`.
  */
 @Component({
@@ -153,9 +153,9 @@ export class FleetProposalPanel {
   readonly evidence = input<readonly ProposalEvidenceRowVm[]>([]);
   readonly evidenceState = input<KitAsyncStateValue>('empty');
 
-  /** Whether the current identity may pass or accept (`chunk:control`) — `false`
+  /** Whether the current identity may pass or accept (`garden:triage`) — `false`
    * withholds both triggers outright rather than offering a button that 403s. */
-  readonly canControl = input(false);
+  readonly canTriage = input(false);
 
   readonly pass = output<void>();
   readonly accept = output<void>();

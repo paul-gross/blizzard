@@ -62,10 +62,11 @@ class FlowLineRead:
         return self.repositories.get(RepositoryId(flow.repository_id))
 
     def chunk_places(self, submissions: Sequence[Submission]) -> dict[str, list[ChunkFlowPlaceView]]:
-        """Each of ``submissions``' places, by chunk id, in arrival order then each submission's ``flows`` order."""
+        """Each of ``submissions``' places on the flows it has yet to land on, by chunk id, in arrival order then each
+        submission's ``flows`` order."""
         places: dict[str, list[ChunkFlowPlaceView]] = {}
         for sub in submissions:
-            for place in self.line.places_of(sub, now=self.now):
+            for place in self.line.unlanded_places_of(sub, now=self.now):
                 places.setdefault(sub.chunk_id, []).append(self._chunk_place(place))
         return places
 
@@ -206,7 +207,10 @@ class FlowLineReads:
 
         A place depends on the submissions ahead of it, whose chunks may sit on no page that names them, so the line
         is read whole over the flows the chunks hold — a fixed number of batched reads bounded by the line."""
-        own = self._flow_views.open_submissions_of(chunk_ids, transaction=transaction) if chunk_ids else []
+        # Only the named chunks' own submissions read the flows they landed on or resolved as needing no code.
+        own = (
+            self._flow_views.open_submissions_of(chunk_ids, transaction=transaction, finished=True) if chunk_ids else []
+        )
         flow_ids = sorted({flow.flow_id for sub in own for flow in sub.flows})
         if not flow_ids:
             return {}
@@ -215,5 +219,7 @@ class FlowLineReads:
             transaction=transaction,
             known=known,
         )
-        named = set(chunk_ids)
-        return read.chunk_places([sub for sub in read.line.submissions if sub.chunk_id in named])
+        finished = {sub.submission_id: sub for sub in own}
+        return read.chunk_places(
+            [finished[sub.submission_id] for sub in read.line.submissions if sub.submission_id in finished]
+        )

@@ -1,9 +1,10 @@
 import { runnerCapability } from '../core/runners.builders';
 import type { HubRunner } from '../core/runners.domain';
-import { provideZonelessChangeDetection } from '@angular/core';
+import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
+import { FLEET_MARKS, NO_FLEET_MARKS } from 'fleet/core';
 import type { RunnerRow } from './runner-rows.model';
 import { FleetRunnerRow } from './fleet-runner-row';
 
@@ -86,8 +87,8 @@ describe('FleetRunnerRow', () => {
 
   it('keeps held chunks in a nested list and the pause action outside their links', async () => {
     const { el } = await render(row('rn_a', { claims: [
-      { chunkId: 'ch_01', shortId: 'C-01', node: 'build', status: 'running' },
-      { chunkId: 'ch_02', shortId: 'C-02', node: 'deliver', status: 'delivering' },
+      { chunkId: 'ch_01', shortId: 'C-01', nodeId: 'nd_1', node: 'build', status: 'running' },
+      { chunkId: 'ch_02', shortId: 'C-02', nodeId: 'nd_1', node: 'deliver', status: 'delivering' },
     ] }), { canPause: true });
     const list = el.querySelector('[data-testid="fleet-runner-claims"] ul[aria-label="Held chunks"]')!;
     expect(list.querySelectorAll(':scope > li')).toHaveLength(2);
@@ -97,7 +98,7 @@ describe('FleetRunnerRow', () => {
   });
 
   it('ends each claim with the chunk status', async () => {
-    const { el } = await render(row('rn_a', { claims: [{ chunkId: 'ch_01', shortId: 'C-01', node: 'build', status: 'running' }] }));
+    const { el } = await render(row('rn_a', { claims: [{ chunkId: 'ch_01', shortId: 'C-01', nodeId: 'nd_1', node: 'build', status: 'running' }] }));
 
     const claim = el.querySelector('[data-testid="fleet-runner-claims"] .claim');
     expect(claim?.textContent).toContain('build');
@@ -105,7 +106,7 @@ describe('FleetRunnerRow', () => {
   });
 
   it('preserves an unknown status on a held chunk', async () => {
-    const { el } = await render(row('rn_a', { claims: [{ chunkId: 'ch_01', shortId: 'C-01', node: 'build', status: { kind: 'unknown', raw: 'future status' } }] }));
+    const { el } = await render(row('rn_a', { claims: [{ chunkId: 'ch_01', shortId: 'C-01', nodeId: 'nd_1', node: 'build', status: { kind: 'unknown', raw: 'future status' } }] }));
     expect(el.querySelector('[data-testid="fleet-runner-claims"] .claim')?.textContent).toContain('future status');
   });
 
@@ -113,8 +114,8 @@ describe('FleetRunnerRow', () => {
     const { el } = await render(
       row('rn_a', {
         claims: [
-          { chunkId: 'ch_01', shortId: 'C-01', node: 'build', status: 'running' },
-          { chunkId: 'ch_02', shortId: 'C-02', node: 'deliver', status: 'delivering' },
+          { chunkId: 'ch_01', shortId: 'C-01', nodeId: 'nd_1', node: 'build', status: 'running' },
+          { chunkId: 'ch_02', shortId: 'C-02', nodeId: 'nd_1', node: 'deliver', status: 'delivering' },
         ],
       }),
     );
@@ -195,7 +196,7 @@ describe('FleetRunnerRow', () => {
   });
 
   it('states a live runner as working or idle by its claims, an offline one as such, and says when it holds no chunk', async () => {
-    const claim = { chunkId: 'ch_1', shortId: 'C-0001', node: 'build', status: 'running' };
+    const claim = { chunkId: 'ch_1', shortId: 'C-0001', nodeId: 'nd_1', node: 'build', status: 'running' };
     const working = await render(row('rn_busy', { claims: [claim] } as unknown as Partial<RunnerRow>));
     expect(working.el.querySelector('[data-testid="fleet-runner-claims"]')?.textContent).toContain('C-0001');
     expect(working.el.querySelector('.badges')?.textContent?.trim()).toBe('WORKING');
@@ -273,5 +274,14 @@ describe('FleetRunnerRow', () => {
 
     const { el: unjudged } = await render(row('rn_d'));
     expect(unjudged.querySelector('[data-testid="fleet-runner-version-standing"]')).toBeNull();
+  });
+
+  it('draws the marks of the runner and of the node a held chunk is on beside their names', async () => {
+    TestBed.overrideProvider(FLEET_MARKS, {
+      useValue: signal({ ...NO_FLEET_MARKS, runner: new Map([['rn_a', { emoji: '🤖', iconUrl: null }]]), node: new Map([['nd_1', { emoji: '🔨', iconUrl: null }]]) }),
+    });
+    const { el } = await render(row('rn_a', { claims: [{ chunkId: 'ch_01', shortId: 'C-01', nodeId: 'nd_1', node: 'build', status: 'running' }] }));
+    expect(el.querySelector('[data-testid="fleet-runner-name"]')?.textContent).toBe('🤖rn_a-name');
+    expect(el.querySelector('.claim .node')?.textContent).toBe('🔨build');
   });
 });

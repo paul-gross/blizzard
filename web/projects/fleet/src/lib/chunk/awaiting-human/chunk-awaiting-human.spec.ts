@@ -64,6 +64,7 @@ const WAITING_DECISION: Parts = {
   chunk_id: 'ch_01gate0000000000000000000000',
   decision: awaitingDecision({
     decision_id: 'de_01',
+    node_id: 'nd_gate',
     node_name: 'approve-gate',
     choices: [
       { name: 'approve', description: 'Ship it.', would_override_red_checks: false },

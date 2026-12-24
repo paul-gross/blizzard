@@ -52,6 +52,7 @@ from winter_fleet.wire.chunk import (
 from winter_fleet.wire.config import (
     ConfigApplyConflictProblem,
     ConfigDocumentInvalidProblem,
+    ConfigFieldInvalidProblem,
     ConfigMediaTypeUnsupportedProblem,
 )
 from winter_fleet.wire.decision import DecisionResolutionConflict
@@ -163,6 +164,10 @@ PROXY_RESOURCE_DECLARATIONS: tuple[ProblemDeclaration, ...] = (
     ProblemDeclaration("GET", "/api/fleet/runners/{runner_id}", 403, RunnerOwnershipProblem),
     ProblemDeclaration("GET", "/api/fleet/runners/{runner_id}", 404, RunnerNotFoundProblem),
     ProblemDeclaration("GET", "/api/fleet/runners/{runner_id}", 409, RunnerNotRegisteredProblem),
+    ProblemDeclaration("PUT", "/api/fleet/runners/{runner_id}/mark/icon", 403, RunnerOwnershipProblem),
+    ProblemDeclaration("PUT", "/api/fleet/runners/{runner_id}/mark/icon", 404, RunnerNotFoundProblem),
+    ProblemDeclaration("PUT", "/api/fleet/runners/{runner_id}/mark/icon", 422, ConfigFieldInvalidProblem),
+    ProblemDeclaration("PUT", "/api/fleet/host/mark/icon", 422, ConfigFieldInvalidProblem),
     ProblemDeclaration("GET", "/api/me", 401, AuthenticationRequiredProblem),
     ProblemDeclaration("POST", "/api/hosts", 404, RunnerNotFoundProblem),
     *(
@@ -306,11 +311,13 @@ _RUNNER_OPERATIONS = (
             "/api/fleet/transcripts",
         )
     ),
+    ("PUT", "/api/fleet/runners/{runner_id}/mark/icon"),
 )
 _HOST_OPERATIONS = (
     ("GET", "/api/fleet/host"),
     ("POST", "/api/fleet/host"),
     ("POST", "/api/fleet/host/events"),
+    ("PUT", "/api/fleet/host/mark/icon"),
     ("POST", "/api/fleet/host/runners"),
     ("POST", "/api/fleet/host/runners/{runner_id}/retire"),
 )
@@ -466,6 +473,8 @@ _OPERATOR_TENANT_OPERATIONS = (
     ("GET", "/api/invitations"),
     ("POST", "/api/invitations"),
     ("POST", "/api/invitations/{invitation_id}/revocations"),
+    ("GET", "/api/marks/graphs"),
+    ("GET", "/api/marks/icons/{digest}"),
     ("GET", "/api/members"),
     ("DELETE", "/api/members/{user_id}"),
     ("PUT", "/api/members/{user_id}"),
@@ -646,6 +655,8 @@ _OPERATOR_MEMBER_READS = (
     ("GET", "/api/graphs/{graph_id}"),
     ("GET", "/api/hosts"),
     ("GET", "/api/hosts/{host_id}"),
+    ("GET", "/api/marks/graphs"),
+    ("GET", "/api/marks/icons/{digest}"),
     ("GET", "/api/projects"),
     ("GET", "/api/projects/{project}"),
     ("GET", "/api/projects/{project}/cadences"),
@@ -713,6 +724,9 @@ _OPERATOR_PROJECT_OPERATIONS = (
 )
 
 _OPERATOR_OPERATIONS = (*_OPERATOR_TENANT_OPERATIONS, *_OPERATOR_HUB_OPERATIONS)
+#: Permission-gated operations whose gate every member now passes, still declaring the ``403`` a supported release
+#: publishes for them: the released surface keeps the refusal although no member draws it.
+RETAINED_PERMISSION_REFUSALS: tuple[tuple[str, str], ...] = (("GET", "/api/backlog"),)
 _OPERATOR_PERMISSION_OPERATIONS = tuple(
     operation for operation in _OPERATOR_OPERATIONS if operation not in _OPERATOR_MEMBER_READS
 )

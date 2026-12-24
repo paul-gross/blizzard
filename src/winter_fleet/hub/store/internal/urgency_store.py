@@ -17,13 +17,13 @@ from sqlalchemy import ColumnElement, Row, func
 from sqlalchemy.engine import Connection
 from sqlalchemy.exc import IntegrityError
 
+from winter_fleet.foundation.marks import Icon, IconMark, IconMediaType
 from winter_fleet.foundation.project_colors import HexColor, ProjectColor
 from winter_fleet.foundation.store.batching import id_batches
 from winter_fleet.hub.domain.config.changes import ConfigChange
 from winter_fleet.hub.domain.config.errors import ConfigRevisionConflict
 from winter_fleet.hub.domain.kernel.transactions import ReadTransaction, Transaction
 from winter_fleet.hub.domain.urgency.declarations import NamedRevision
-from winter_fleet.hub.domain.urgency.mark import Icon, IconMark, IconMediaType
 from winter_fleet.hub.domain.urgency.model import MarkWrite, Urgency, UrgencyId, UrgencySlugTaken
 from winter_fleet.hub.domain.urgency.order import Placed, PositionFact, UrgencyOrder, UrgencyOrderConflict
 from winter_fleet.hub.domain.urgency.ports import IWriteUrgencyOrder, IWriteUrgencyRepository

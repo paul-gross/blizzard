@@ -19,6 +19,7 @@ from winter_fleet.foundation.roles import domain_model
 from winter_fleet.foundation.tenants import TENANT_NAME_MAX_LENGTH, TenantState, is_tenant_name
 from winter_fleet.hub.domain.config.changes import ChangeContext, Door
 from winter_fleet.hub.domain.graph.model import IWriteGraphRepository
+from winter_fleet.hub.domain.kernel.mark_icons import IWriteMarkIcons
 from winter_fleet.hub.domain.kernel.transactions import IHubTransactions, Transaction
 from winter_fleet.hub.domain.projects.color import ColorPick, least_used
 from winter_fleet.hub.domain.projects.model import IWriteProjectRepository, Project
@@ -87,6 +88,11 @@ class ITenantCreation(Protocol):
         """The new tenant's graphs, which the packaged graphs are minted into."""
         ...
 
+    @property
+    def mark_icons(self) -> IWriteMarkIcons:
+        """The new tenant's mark icons, which its packaged graphs' icons are held in."""
+        ...
+
     def seed_hub_sequence(self) -> None:
         """Seed the new tenant's built-in ``hub`` work source: its sequence row, numbering from 1."""
         ...
@@ -137,8 +143,8 @@ TenantUnits = Callable[[TenantId], IHubTransactions]
 #: The key the tenant-set-changed notice is taken under: told after every committed change to the tenant set or names.
 TenantSetChanged = Callable[[], object]
 
-#: The key the packaged-graph mint is taken under: reconciles the packaged graph set into the graphs it is handed.
-PackagedGraphMint = Callable[[IWriteGraphRepository], object]
+#: The key the packaged-graph mint is taken under: reconciles the packaged set into the graphs and icons it is handed.
+PackagedGraphMint = Callable[[IWriteGraphRepository, IWriteMarkIcons], object]
 
 
 #: The slug and display name of the project every tenant starts with. Nothing else sets it apart: it is renamed, and
@@ -148,18 +154,16 @@ DEFAULT_PROJECT_NAME = "Default"
 
 
 class TenantAdministration:
-    """Creates, renames and lists the hub's tenants.
-
-    ``mint_packaged`` reconciles the packaged graph set into the graphs it is handed. ``units`` opens a tenant's
-    ordinary unit of work, which refuses a tenant that is closed or unknown. ``changed`` is told after every committed
-    change to the tenant set or a tenant's name."""
+    """Creates, renames and lists the hub's tenants. ``units`` opens a tenant's ordinary unit of work, which refuses a
+    tenant that is closed or unknown. ``changed`` is told after every committed change to the tenant set or a tenant's
+    name."""
 
     def __init__(
         self,
         *,
         tenants: IWriteTenantDirectory,
         units: Callable[[TenantId], IHubTransactions],
-        mint_packaged: Callable[[IWriteGraphRepository], object],
+        mint_packaged: PackagedGraphMint,
         changed: Callable[[], object],
         pick: ColorPick,
         clock: IClock,
@@ -180,7 +184,7 @@ class TenantAdministration:
         at = self._clock.now()
         tenant = TenantId(Id.mint(IdPrefix.TENANT, self._clock).value)
         with self._tenants.create(tenant, name=name, at=at, by=by) as creation:
-            self._mint_packaged(creation.graphs)
+            self._mint_packaged(creation.graphs, creation.mark_icons)
             creation.seed_hub_sequence()
             project, change = Project.new(
                 DEFAULT_PROJECT_SLUG,

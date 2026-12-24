@@ -47,6 +47,9 @@ export interface DeliveryChunk {
   readonly laneStatus: LaneStatus;
   readonly terminal: boolean;
   readonly landed: boolean;
+  /** How many of the repos the chunk delivers to have landed, of `landing_total` — the hub's own count. */
+  readonly landed_count: number;
+  readonly landing_total: number;
   readonly landed_repos: readonly DeliveryLandedRepo[];
   readonly open_prs: readonly DeliveryPr[];
   readonly closed_prs: readonly DeliveryPr[];
@@ -60,6 +63,7 @@ export interface DeliveryChunk {
   readonly completed_at: string | null;
   readonly current_node_id: string | null;
   readonly current_node_name: string | null;
+  readonly graph_id: string;
   readonly graph_name: string | null;
   readonly runner_id: string | null;
   readonly runner_name: string | null;

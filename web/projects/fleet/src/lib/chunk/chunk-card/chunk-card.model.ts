@@ -1,4 +1,5 @@
 import type { ChunkLandedRepo, ChunkPr } from '../chunk-page/chunk-detail.model';
+import type { NamePart } from '../../core/marks/name-part';
 import type { Tone } from '../../kit/tone';
 
 /** A group past this many titles folds to its first {@link FOLDED_TITLES} until opened. */
@@ -126,6 +127,8 @@ export interface ChunkCardPlace {
 
 /** The runner holding a chunk, as a card or row names it. */
 export interface ChunkCardHolder {
+  /** The holder's id, which its mark and its host's are looked up by. */
+  readonly runnerId: string;
   /** The holder's host, clipped first — `null` where it is not told. */
   readonly host: string | null;
   readonly name: string;
@@ -141,6 +144,22 @@ export interface ChunkCardBlocked {
   readonly title: string;
   /** The single blocker's own status, or `null` where none, or more than one, is named. */
   readonly state: string | null;
+}
+
+/** How many of a chunk's repos have landed, of how many it delivers to — the hub's own count. */
+export interface ChunkLanding {
+  readonly landed: number;
+  readonly total: number;
+}
+
+/** The hub's count while some but not all of a chunk's repos have landed, else `null`. */
+export function partlyLanded(landedCount: number, landingTotal: number): ChunkLanding | null {
+  return landedCount > 0 && landedCount < landingTotal ? { landed: landedCount, total: landingTotal } : null;
+}
+
+/** `landed 2 of 3`. */
+export function landingCountLabel(landing: ChunkLanding): string {
+  return `landed ${landing.landed} of ${landing.total}`;
 }
 
 /**
@@ -159,8 +178,8 @@ export interface ChunkCardView {
   readonly tone: Tone;
   /** The status word the step row names, or `null` where it would only repeat the lane. */
   readonly statusWord: string | null;
-  /** The step the chunk is on. */
-  readonly step: string;
+  /** The step the chunk is on, each name on the line shown by its owner's mark where it carries one. */
+  readonly step: readonly NamePart[];
   /** The step's hover text, or `null` for none. */
   readonly stepTitle: string | null;
   /** The chunk's work items, each a label over its title. */
@@ -176,6 +195,8 @@ export interface ChunkCardView {
   readonly awaitingExternalMerge?: boolean;
   readonly openPrs?: readonly ChunkPr[];
   readonly landedRepos?: readonly ChunkLandedRepo[];
+  /** Some but not all of the chunk's repos landed, else `null`: its places and awaited merge then name only the rest. */
+  readonly landing?: ChunkLanding | null;
   /** The chunk's spend, already formatted, or `null` for none to show. */
   readonly cost?: string | null;
   /** When a finished chunk finished, or `null` for one not finished. */

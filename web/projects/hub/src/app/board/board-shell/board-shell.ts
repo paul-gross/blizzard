@@ -1,4 +1,4 @@
-import { workLines } from 'fleet/chunk-card';
+import { partlyLanded, workLines } from 'fleet/chunk-card';
 import type { ChunkControl } from 'fleet/chunk-detail';
 import {
   columnCount,
@@ -192,6 +192,7 @@ export class BoardShell {
         promotable: chunk.promotable ?? false,
         node: chunk.current_node_name ?? chunk.current_node_id ?? '—',
         nodeId: chunk.current_node_id ?? '',
+        graphId: chunk.graph_id,
         graphName: chunk.graph_name,
         graphProgress: chunk.graphProgress,
         costUsd: chunk.cost?.cost_usd ?? 0,
@@ -201,6 +202,7 @@ export class BoardShell {
         blocked: chunkBlocked(chunk.blocked, statusById),
         openPrs: chunk.open_prs ?? [],
         landedRepos: chunk.landed_repos ?? [],
+        landing: partlyLanded(chunk.landed_count ?? 0, chunk.landing_total ?? 0),
         awaitingExternalMerge: chunk.awaiting_external_merge ?? false,
         flowPlaces: placeLines(chunk.flow_places),
         projectName: chunk.project_name ?? null,

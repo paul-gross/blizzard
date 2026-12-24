@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
-import { compactRef, runnerDisplayName } from 'fleet/core';
+import { compactRef, MarkedNames, type NamePart, namePart, namePartsText, runnerDisplayParts } from 'fleet/core';
 import { KitAsyncState, type KitAsyncStateValue, KitPanel, KitRef } from 'fleet/kit';
 import { KitSelectList, KitSelectRow } from 'fleet/kit/select-list';
 import type { BoardDecisionPresentation } from './gates.domain';
@@ -17,7 +17,7 @@ import type { BoardDecisionPresentation } from './gates.domain';
 @Component({
   selector: 'app-gates-view',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KitAsyncState, KitPanel, KitSelectList, KitSelectRow, KitRef],
+  imports: [KitAsyncState, KitPanel, KitSelectList, KitSelectRow, KitRef, MarkedNames],
   templateUrl: './gates-view.html',
   styleUrl: './gates-view.css',
 })
@@ -48,10 +48,25 @@ export class GatesPanelView {
   }
 
   /** Who imposed the gate: the chunk's graph, or the runner that added it. */
-  protected origin(gate: BoardDecisionPresentation): string {
+  protected origin(gate: BoardDecisionPresentation): readonly NamePart[] {
     return gate.imposed_by_runner_id
-      ? `runner ${runnerDisplayName(gate.imposed_by_runner_id, gate.imposed_by_runner_name, this.runnerHosts().get(gate.imposed_by_runner_id))}`
-      : 'graph';
+      ? [
+          { text: 'runner ' },
+          ...runnerDisplayParts(gate.imposed_by_runner_id, gate.imposed_by_runner_name, this.runnerHosts().get(gate.imposed_by_runner_id)),
+        ]
+      : [{ text: 'graph' }];
+  }
+
+  protected node(gate: BoardDecisionPresentation): readonly NamePart[] {
+    return [namePart('node', gate.node_id, gate.node_name)];
+  }
+
+  protected readonly text = namePartsText;
+
+  /** The row in words. It replaces the row's content for a screen reader, so it spells the node and the runner out. */
+  protected rowLabel(gate: BoardDecisionPresentation): string {
+    const origin = gate.imposed_by_runner_id ? namePartsText(this.origin(gate)) : 'the graph';
+    return `Open chunk ${compactRef(gate.chunk_id)} to resolve its gate at ${gate.node_name}, imposed by ${origin}`;
   }
 
   protected choices(gate: BoardDecisionPresentation): string {

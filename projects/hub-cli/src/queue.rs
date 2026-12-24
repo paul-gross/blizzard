@@ -304,15 +304,24 @@ fn entry(v: &Entry) -> String {
 fn cost(v: &ChunkUsageTotalView) -> String {
     view::cost(Cost::new(v.cost_usd, v.estimated_cost_usd, v.cost_partial))
 }
+/// `landed <n> of <total>` while some but not all of the chunk's repos have landed; a chunk that ended — done or
+/// stopped — reads `, ended` after it, as no repo is left to land.
+fn partly_landed(landed: i64, total: i64, terminal: bool) -> Option<String> {
+    let ended = if terminal { ", ended" } else { "" };
+    (0 < landed && landed < total).then(|| format!("landed {landed} of {total}{ended}"))
+}
 fn chunk(v: &ChunkSummary) -> String {
     format!(
-        "{}  {:<16} {:<12} @ {}  {:>10}{}",
+        "{}  {:<16} {:<12} @ {}  {:>10}{}{}",
         text(&v.chunk_id),
         text(&v.status),
         v.urgency.as_ref().map_or("-", |u| text(&u.slug)),
         prefer(&v.current_node_name, &v.current_node_id),
         cost(&v.cost),
-        blocking(&v.blocked)
+        blocking(&v.blocked),
+        partly_landed(v.landed_count, v.landing_total, v.terminal)
+            .map(|s| format!("  [{s}]"))
+            .unwrap_or_default()
     )
 }
 fn pointer(v: &WorkRefView) -> String {
@@ -402,6 +411,19 @@ fn detail(v: &ChunkDetail) -> String {
         v.urgency.as_ref().map_or("-", |u| text(&u.slug)),
         string(&v.graph_name).unwrap_or_else(|| text(&v.graph_id))
     )];
+    if v.landed_count > 0 {
+        let repos = v
+            .landed_repos
+            .iter()
+            .map(|r| text(&r.repo))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let mut line = format!("  landed {} of {}", v.landed_count, v.landing_total);
+        if !repos.is_empty() {
+            line += &format!(": {repos}");
+        }
+        lines.push(line);
+    }
     for row in &v.flow_places {
         lines.push(format!(
             "  on {} ({}): {}",
@@ -619,4 +641,119 @@ pub(crate) fn run(i: &Input, c: &Port) -> Result<String, Failure> {
         }
         _ => return Err(Failure::usage("unknown queue command")),
     })
+}
+
+#[cfg(test)]
+mod landing_tests {
+    use super::*;
+    use serde_json::{Map, Value, json};
+
+    const SPEC: &str = include_str!("../../../openapi/hub.openapi.json");
+
+    /// A zero value for `schema`: every required property filled, recursively.
+    fn zero(doc: &Value, schema: &Value) -> Value {
+        if let Some(target) = schema["$ref"].as_str() {
+            let name = target.rsplit('/').next().unwrap();
+            return zero(doc, &doc["components"]["schemas"][name]);
+        }
+        if schema.get("anyOf").is_some() {
+            return Value::Null;
+        }
+        if let Some(values) = schema["enum"].as_array() {
+            return values[0].clone();
+        }
+        match schema["type"].as_str() {
+            Some("object") => {
+                let mut object = Map::new();
+                for key in schema["required"].as_array().into_iter().flatten() {
+                    let key = key.as_str().unwrap();
+                    object.insert(key.into(), zero(doc, &schema["properties"][key]));
+                }
+                Value::Object(object)
+            }
+            Some("array") => json!([]),
+            Some("string") => json!(""),
+            Some("integer") | Some("number") => json!(0),
+            Some("boolean") => json!(false),
+            _ => Value::Null,
+        }
+    }
+
+    fn sample<T: serde::de::DeserializeOwned>(name: &str, fields: Value) -> T {
+        let doc: Value = serde_json::from_str(SPEC).unwrap();
+        let mut value = zero(&doc, &doc["components"]["schemas"][name]);
+        value
+            .as_object_mut()
+            .unwrap()
+            .extend(fields.as_object().unwrap().clone());
+        serde_json::from_value(value).unwrap()
+    }
+
+    fn landed(repos: &[&str]) -> Value {
+        json!(
+            repos
+                .iter()
+                .map(|r| json!({"repo": r, "commit_hash": "abc", "url": null}))
+                .collect::<Vec<_>>()
+        )
+    }
+
+    #[test]
+    fn chunk_list_marks_a_partly_landed_chunk_with_its_count() {
+        let row: ChunkSummary = sample(
+            "ChunkSummary",
+            json!({"chunk_id": "ch_1", "status": "delivering", "landed": true,
+                "landed_count": 2, "landing_total": 3}),
+        );
+        assert!(
+            chunk(&row).ends_with("  [landed 2 of 3]"),
+            "{}",
+            chunk(&row)
+        );
+    }
+
+    #[test]
+    fn chunk_list_marks_a_chunk_that_ended_partly_landed_as_ended() {
+        let row: ChunkSummary = sample(
+            "ChunkSummary",
+            json!({"chunk_id": "ch_1", "status": "stopped", "terminal": true, "landed": true,
+                "landed_count": 1, "landing_total": 2}),
+        );
+        assert!(
+            chunk(&row).ends_with("  [landed 1 of 2, ended]"),
+            "{}",
+            chunk(&row)
+        );
+    }
+
+    #[test]
+    fn chunk_list_leaves_unmarked_a_chunk_with_none_or_all_landed() {
+        for (count, total) in [(0, 3), (3, 3), (0, 0)] {
+            let row: ChunkSummary = sample(
+                "ChunkSummary",
+                json!({"chunk_id": "ch_1", "landed_count": count, "landing_total": total}),
+            );
+            assert!(!chunk(&row).contains("landed"), "{}", chunk(&row));
+        }
+    }
+
+    #[test]
+    fn chunk_get_names_the_landed_repos_under_the_count() {
+        let row: ChunkDetail = sample(
+            "ChunkDetail",
+            json!({"chunk_id": "ch_1", "status": "delivering", "landed": true,
+                "landed_count": 2, "landing_total": 3, "landed_repos": landed(&["o/a", "o/b"])}),
+        );
+        let lines = detail(&row);
+        assert_eq!(lines.lines().nth(1), Some("  landed 2 of 3: o/a, o/b"));
+    }
+
+    #[test]
+    fn chunk_get_shows_no_landing_line_before_any_repo_lands() {
+        let row: ChunkDetail = sample(
+            "ChunkDetail",
+            json!({"chunk_id": "ch_1", "landed_count": 0, "landing_total": 3}),
+        );
+        assert!(!detail(&row).contains("landed"));
+    }
 }

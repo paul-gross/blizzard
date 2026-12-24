@@ -4,7 +4,17 @@ pulled assets in — `WR_TMPDIR`. Driver: ``src/winter_fleet/runner/process/inte
 from __future__ import annotations
 
 from collections.abc import Iterable
+from pathlib import Path
 from typing import Protocol
+
+
+class ScratchOwnershipMismatchError(OSError):
+    """A lease's scratch path holds a directory this runner did not create for it — another inode, or a directory
+    on another device than the one holding it. Only that lease's job stops: its launch site escalates it."""
+
+    def __init__(self, path: Path) -> None:
+        super().__init__(f"Scratch directory ownership mismatch: {path}")
+        self.path = path
 
 
 class IWorkerScratchDirs(Protocol):
@@ -17,7 +27,8 @@ class IWorkerScratchDirs(Protocol):
     def ensure(self, lease_id: str) -> str:
         """Create this lease's directory, owner-only, if it does not already exist; return its
         path (``""`` when disabled). Idempotent — safe on every spawn, resume, and judge of the
-        same lease, and recreates a directory lost to anything short of lease closure."""
+        same lease, and recreates a directory lost to anything short of lease closure. Raises
+        :class:`ScratchOwnershipMismatchError` when the lease's path holds a directory it does not own."""
         ...
 
     def remove(self, lease_id: str) -> None:

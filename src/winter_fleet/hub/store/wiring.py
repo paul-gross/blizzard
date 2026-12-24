@@ -85,6 +85,7 @@ from winter_fleet.hub.store.internal.hub_event_log_store import HubEventLogStore
 from winter_fleet.hub.store.internal.hub_scoped_reads import HubScopedReads, build_hub_scoped_reads
 from winter_fleet.hub.store.internal.invariants import HubInvariants, TenantReads
 from winter_fleet.hub.store.internal.invitation_store import InvitationStore
+from winter_fleet.hub.store.internal.mark_icon_store import MarkIconStore
 from winter_fleet.hub.store.internal.project_link_store import ProjectLinkStore
 from winter_fleet.hub.store.internal.project_position_store import ProjectPositionStore
 from winter_fleet.hub.store.internal.project_store import ProjectStore
@@ -706,6 +707,16 @@ def register_findings(registry: Registry) -> Ref[FindingStore]:
 def register_findings_absent(registry: Registry) -> None:
     """Declare the tenant's finding adapter absent, for the store-free graph."""
     registry.absent(port(FindingStore), lifetime=Lifetime.TENANT, label=STORE_UNAVAILABLE)
+
+
+def register_mark_icons(registry: Registry) -> Ref[MarkIconStore]:
+    """Declare the tenant's mark-icon adapter."""
+    return registry.service(MarkIconStore, lifetime=Lifetime.TENANT)
+
+
+def register_mark_icons_absent(registry: Registry) -> None:
+    """Declare the tenant's mark-icon adapter absent, for the store-free graph."""
+    registry.absent(port(MarkIconStore), lifetime=Lifetime.TENANT, label=STORE_UNAVAILABLE)
 
 
 def register_graphs(registry: Registry) -> Ref[GraphStore]:

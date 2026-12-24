@@ -1,12 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import type { Urgency, UrgencyReference } from '../../core/urgency/urgency.domain';
 import { legibleInk } from '../../kit/kit-swatch-color';
-import { KitUrgencyMark } from '../../kit/kit-urgency-mark';
+import { KitMark } from '../../kit/kit-mark';
 import type { ChunkControl } from './chunk-control';
 
 @Component({
   selector: 'fleet-chunk-urgency',
-  imports: [KitUrgencyMark],
+  imports: [KitMark],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './chunk-urgency.html',
   styleUrl: './chunk-urgency.css',

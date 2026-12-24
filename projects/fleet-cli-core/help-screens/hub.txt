@@ -1,0 +1,68 @@
+Steer a fleet of coding agents through its hub
+
+Usage: winter hub [OPTIONS] <COMMAND>
+
+Getting started:
+  login               Sign in to a hub and store the session on this machine
+  logout              Sign out and revoke the stored session
+  status              Show every chunk, the runners and the open questions
+
+Work in progress:
+  chunk               Create, steer and inspect chunks of work
+  item                Write, edit and withdraw work items on the hub itself
+  backlog             Show and order the chunks that are not ready to run
+  queue               Show and order the chunks that are ready to run
+  question            List and answer the questions agents ask
+  decision            List and resolve the choices waiting for a person
+  flow                Show what is landing on each branch and what waits
+
+Recurring work and findings:
+  routine             Define, run and measure repeatable pieces of work
+  cadence             Schedule routines to run on a rhythm
+  scope               Manage the areas of a project that routines sweep
+  run                 Inspect the runs of routines
+  finding             Review the problems that runs report
+  garden-proposal     Review the improvements that runs propose
+
+Projects and sources:
+  project             Manage projects and what is linked to them
+  repo                Manage the repositories that work lands in
+  source              Manage the trackers that work items come from
+  forge               Manage the code hosts the hub talks to
+  credential          Manage what the hub signs in to a code host with
+  secret              Store the secret values that credentials use
+
+Graphs and settings:
+  graph               Manage the graphs that chunks move through
+  urgency             Define how urgent work can be, and in what order
+  settings            Read and change the tenant's settings
+  config              Apply, export and audit the configuration as a file
+
+Runners:
+  runner              Add, pause and retire runners
+  runner-host         Add and retire the machines that hold runners
+
+People and access:
+  member              List members and change their roles
+  invite              Invite people and withdraw invitations
+
+Activity and exports:
+  events              Read the log of what happened, newest first
+  analytics           Count and cost what agents did
+  egress              Check and repeat the export of data to files
+  traces              Check and repeat the export of traces
+
+Hub administration:
+  tenant              Create, rename and delete tenants
+  admin               Manage hub administrators and hub-wide settings
+  rotate-signing-key  Replace the key that signs session tokens
+
+Help:
+  help                Show the help of a command
+  context             Read built-in guides by topic
+
+Options:
+  -h, --help     Print help
+  -V, --version  Print version
+
+Run 'winter hub <COMMAND> --help' for a command's details.

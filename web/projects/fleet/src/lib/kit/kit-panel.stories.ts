@@ -5,7 +5,7 @@ import { KitPanel } from './kit-panel';
 const meta: Meta<KitPanel> = {
   title: 'Kit/Panel',
   component: KitPanel,
-  args: { label: 'Runners', count: 3, countTestid: null, accent: null, bodyScroll: true, inset: true },
+  args: { label: 'Runners', mark: null, count: 3, countTestid: null, accent: null, bodyScroll: true, inset: true },
   render: (args) => ({
     props: args,
     template: `
@@ -25,6 +25,10 @@ type Story = StoryObj<KitPanel>;
 export const Labelled: Story = {};
 export const WithoutCount: Story = { args: { count: null } };
 export const Accented: Story = { args: { accent: 'var(--red)' } };
+export const Marked: Story = {
+  args: { mark: { emoji: '📦', iconUrl: null }, label: 'adv-dwf', count: null },
+  render: (args) => ({ props: args, template: `<fleet-kit-panel [label]="label" [mark]="mark">One minted graph.</fleet-kit-panel>` }),
+};
 export const Unlabelled: Story = { args: { label: null, count: null } };
 /** An edge-to-edge body: the rows run the panel's width and pad themselves. */
 export const EdgeToEdge: Story = {

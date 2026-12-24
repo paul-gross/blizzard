@@ -6,6 +6,7 @@ import {
   listRunnersApiRunnersGet,
   LIVE_COVERED_POLL_BACKSTOP_MS,
 } from 'fleet/shell';
+import { markedRunners } from './marks/mark.translate';
 import { hubRunnersKey } from './query-keys';
 
 /**
@@ -58,4 +59,9 @@ export function injectHubRunnerDomainsQuery(
     ...HubRunnersQueryOptions(includeRetired),
     select: (rows: RunnerRegistryView[]) => rows.map(toHubRunner),
   }));
+}
+
+/** The marked runners, over the same cached wire read. */
+export function injectRunnerMarksQuery() {
+  return injectQuery(() => ({ ...HubRunnersQueryOptions(), select: markedRunners }));
 }
