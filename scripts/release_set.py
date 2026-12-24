@@ -121,8 +121,9 @@ def installs(lookup: str, tag: str, run: Run = run) -> int:
     version = tag.removeprefix("v")
     listing = f"repos/{lookup}/actions/workflows/release.yml/runs?event=push&branch={tag}"
     runs = json.loads(run(["gh", "api", listing]))["workflow_runs"]
-    if len(runs) != 1 or runs[0]["run_attempt"] != 1 or runs[0]["conclusion"] != "success":
-        raise ValueError(f"{tag} has no single release run that passed on its first attempt")
+    # A successful marked run ends on the attempt that pushed and published: every later attempt refuses and fails.
+    if len(runs) != 1 or runs[0]["conclusion"] != "success":
+        raise ValueError(f"{tag} has no single successful release run")
     jobs = json.loads(run(["gh", "api", f"repos/{lookup}/actions/runs/{runs[0]['id']}/jobs?per_page=100"]))["jobs"]
     found: list[dict[str, str]] = []
     for target in TARGETS:

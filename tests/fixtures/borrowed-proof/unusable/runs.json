@@ -8,7 +8,8 @@
       "run_attempt": 1,
       "status": "completed",
       "conclusion": "success",
-      "event": "push"
+      "event": "push",
+      "run_started_at": "2026-01-01T10:00:00Z"
     },
     {
       "id": 110,
@@ -17,7 +18,8 @@
       "run_attempt": 1,
       "status": "completed",
       "conclusion": "failure",
-      "event": "push"
+      "event": "push",
+      "run_started_at": "2026-01-01T10:00:00Z"
     }
   ]
 }

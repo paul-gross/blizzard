@@ -531,22 +531,24 @@ On a marked tag, `release.yml` runs:
    this run's four bundles to `$RUNNER_TEMP/incoming`, outside the image context, has `fleet_release.py collect` check
    exactly the eight pairs into `$RUNNER_TEMP/checked`, verifies the root pins' published evidence
    (`fleet_release.py launcher-pins`), renders the notes and, on a marked promotion, replaces them with the candidate's
-   body (`winter-fleet-change-notes render --promote-from`). Immediately before the push it refuses any attempt but the
-   first and a release for the tag (`scripts/release_publication.py first-attempt` and `unpublished`). After the push it
-   copies the checked files into `inventory/` without overwriting and compares their bytes
-   (`release_publication.py transfer`), runs `scripts/release-inventory.sh`, requires exactly the original files and the
-   sixteen client files under `SHA256SUMS` (`release_publication.py inventory`) and only then attests them.
-3. `publish` — the only `contents: write` job. It refuses any attempt but the first and any release or draft for the tag
-   its token can list, then makes the one `gh release create` call.
-4. `verify` — refuses a rerun, then runs `scripts/verify-release.sh`; on a marked promotion `RELEASE_NOTES_SHA256` holds
-   the public body to the candidate digest `proof` recorded.
-5. `client-install (<target>)` — four native jobs after a green `verify`, each refusing a rerun, then installing both
-   roles from the published release with `fleet_release.py install`, checked against this run's bundle for its target.
+   body (`winter-fleet-change-notes render --promote-from`). Immediately before the push it refuses a version an earlier
+   attempt of the run may have pushed, and a release for the tag (`scripts/release_publication.py unpushed` and
+   `unpublished`). After the push it copies the checked files into `inventory/` without overwriting and compares their
+   bytes (`release_publication.py transfer`), runs `scripts/release-inventory.sh`, requires exactly the original files
+   and the sixteen client files under `SHA256SUMS` (`release_publication.py inventory`) and only then attests them.
+3. `publish` — the only `contents: write` job. It refuses any attempt but the one whose `build` pushed the image
+   (`release_publication.py pushing-attempt`) and any release or draft for the tag its token can list, then makes the
+   one `gh release create` call.
+4. `verify` — refuses any attempt but the one that pushed, then runs `scripts/verify-release.sh`; on a marked promotion
+   `RELEASE_NOTES_SHA256` holds the public body to the candidate digest `proof` recorded.
+5. `client-install (<target>)` — four native jobs after a green `verify`, each refusing any attempt but the one that
+   pushed, then installing both roles from the published release with `fleet_release.py install`, checked against this
+   run's bundle for its target.
 
 A failure in `build` after the push, or in `publish`, runs `scripts/release-image-spent.sh`, which reports the pushed
 digest and every moved image tag as errors and in the job summary.
 
-A marked tag's run must have, all on attempt 1:
+A marked tag's run must have, all on the one attempt whose `build` pushed the image:
 
 - four successful native package jobs and a collection that checked exactly their eight archive pairs, with eight
   `loopback` install records for each of `paul-gross/blizzard` and `c5xlabs/winter-fleet` from their preflight;
@@ -557,23 +559,29 @@ A marked tag's run must have, all on attempt 1:
 An install record is the run URL, commit, version, target, role, launcher version, repository, mode, archive SHA-256 and
 the direct and launched results. Each expected mode, repository, target and role has exactly one, and its run, commit,
 version and digest match the run's own checked bundle. `blizzard:manual-release-verify` then runs the verifier once from
-outside GitHub. A skipped, cancelled or failed leg, a missing record, a rerun or artifacts from another run is no
-evidence; promotion and the repository transfer both need the complete set.
+outside GitHub. A skipped, cancelled or failed leg, a missing record, a job from another attempt or artifacts from
+another run is no evidence; promotion and the repository transfer both need the complete set.
 
 Where a marked run fails decides what remains:
 
 | Failure                                                                    | What it leaves and what follows                                                                                                                                                                                                                                                                              |
 | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| A native job skipped, cancelled or failed, an incomplete collection or pin | Nothing is pushed or published. The failed job names the target and step; fix it and cut the next candidate.                                                                                                                                                                                                 |
+| A native job skipped, cancelled or failed, an incomplete collection or pin | Nothing is pushed or published. The failed job names the target and step. A transient failure, such as no machine for a client build, can be continued with "Re-run failed jobs"; a fix to the tree needs the next candidate.                                                                                |
 | After the image push, before the release is published (image only)         | The image and its moved tags exist with no release. Treat the version as spent: note the digest and every moved tag, keep deployments pinned to the last verified digest, check floating tags before deploying again, and cut a new version or the next candidate. Never rerun publication or reuse the tag. |
 | After publication, including a failed client install                       | The run is red; the tag and its immutable files stay. No promotion borrows it: supersede a failed candidate with the next candidate, and a failed stable with a new version.                                                                                                                                 |
 
-A rerun cannot repair any of them: on a marked tag, the jobs that push, publish, verify and install must refuse any
-attempt but the first, and an earlier green job a partial rerun reuses proves nothing. The native jobs are never
-borrowed: a marked stable tag rebuilds and reinstalls its clients even when it borrows its suite proof. `publish` cannot
-rule out a draft before it runs, and a draft it then finds is the image-only case. A candidate that proved green but was
-never promoted blocks the repository transfer until it is promoted or set aside for good. The first install from the
-moved repository without overrides belongs to its migration, not to any cut before it.
+When a rerun is allowed: only while nothing has been pushed, and only with "Re-run failed jobs" ("Re-run all jobs"
+collides with the run's own artifacts). `build` pushes on a later attempt only when every earlier attempt's `build` was
+skipped, never got a runner, or stopped with its push guard step failed, skipped or cancelled, and its token sees no
+release for the tag; `publish` refuses a draft. A listing it cannot read completely, or a step state it cannot place,
+refuses. Once an attempt's push guard has passed, whether the push then succeeded, failed or was cancelled, the version
+is spent: no later attempt pushes or publishes it. `publish`, `verify` and `client-install` act only in the attempt
+whose `build` pushed, so a rerun of any of them is refused, and an earlier green job a partial rerun reuses proves
+nothing. The native jobs are never borrowed: a marked stable tag rebuilds and reinstalls its clients even when it
+borrows its suite proof. `publish` cannot rule out a draft before it runs, and a draft it then finds is the image-only
+case. A candidate that proved green but was never promoted blocks the repository transfer until it is promoted or set
+aside for good. The first install from the moved repository without overrides belongs to its migration, not to any cut
+before it.
 
 ## Trigger workflows
 
@@ -639,9 +647,11 @@ For a stable tag, select the highest **numeric** `-rc.N` tag of that exact versi
 back to an older candidate. Its peeled commit must equal the event commit, and its exact GitHub Release must be
 published, non-draft and a prerelease. The latest `release.yml` push run for that exact tag and commit must be completed
 successfully, including the completed successful job
-`verify the published release from outside (scripts/verify-release.sh)`. On a marked tree, the run must also be attempt
-1, with exactly one completed successful `client-install (Q)` job for each native matrix target, and a nonempty UTF-8
-release body. Proof exports the selected tag and the SHA-256 digest of its body for a marked promotion.
+`verify the published release from outside (scripts/verify-release.sh)`. On a marked tree, the
+`publish GitHub Release with every file attached` job, the `verify` job and exactly one completed successful
+`client-install (Q)` job for each native matrix target must all have run in the run's latest attempt, the one that
+pushed and published, and the release body must be nonempty UTF-8. Proof exports the selected tag and the SHA-256 digest
+of its body for a marked promotion.
 
 A `.0` promotion and a marked patch require that proof. An unmarked patch may run the full suite directly only when no
 matching candidate exists; an existing candidate that fails proof is a refusal. API errors or incomplete pagination fail

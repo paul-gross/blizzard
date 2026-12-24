@@ -26,8 +26,14 @@
 #
 # This tree carries the root `fleet-cli-release.toml`, so every tag cut from it is marked: `clients` builds the native
 # Fleet clients on every tag, a borrowed proof included, `build` collects them before any push and attaches them, and
-# the four `client-install` jobs install each role from the published release last. `build`, `publish`, `verify` and
-# `client-install` refuse any run attempt but the first (scripts/release_publication.py).
+# the four `client-install` jobs install each role from the published release last (scripts/release_publication.py):
+# - A run that failed before its image push can be continued with "Re-run failed jobs", never "Re-run all jobs":
+#   `build` pushes on a later attempt only when every earlier attempt's `build` provably stopped before its push guard
+#   passed, and its token sees no release for the tag; `publish` then refuses a draft. Any doubt, an unreadable
+#   listing included, refuses.
+# - Once an attempt's push guard has passed, whether the push then succeeded, failed or was cancelled, the version is
+#   spent: no later attempt pushes or publishes it. `publish`, `verify` and `client-install` run only in the attempt
+#   whose `build` pushed the image, so a rerun of any of them is refused.
 name: release
 
 on:
@@ -36,7 +42,8 @@ on:
       - "v*"
 
 # Read-only by default: the test jobs hold no write scope. Every job past the tiers declares
-# their own scopes at job level; only `publish` holds `contents: write`, and `verify` reads only.
+# their own scopes at job level; only `publish` holds `contents: write`, and `verify` reads only. `proof` and `build`
+# alone hold `actions: read`, to read a run's attempts.
 permissions:
   contents: read
 
@@ -44,7 +51,7 @@ jobs:
   proof:
     name: borrow the candidate's proof, or refuse
     # First, so a refusal fails before anything is built. See docs/ci.md for proof policy.
-    # The only job holding `actions: read`.
+    # Holds `actions: read` to read the candidate's run, as `build` does to read its own run's earlier attempts.
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -241,13 +248,18 @@ jobs:
       notes_sha256: ${{ needs.proof.outputs.notes_sha256 }}
       image_digest: ${{ steps.build_push.outputs.digest }}
       image_tags: ${{ steps.image_meta.outputs.tags }}
+      # The attempt that ran this job. A partial rerun reuses a green `build` with its outputs, so `publish`, `verify`
+      # and `client-install` compare it with their own attempt and refuse to act for an earlier attempt's push.
+      pushed_attempt: ${{ github.run_attempt }}
     # A job-level `permissions:` block REPLACES the workflow-level one rather than
     # merging with it — every unlisted scope becomes `none`. This job pushes to GHCR,
     # mints the OIDC identity the signature and attestations carry, and stores them;
-    # it cannot write the Release, which `publish` alone does.
+    # it cannot write the Release, which `publish` alone does. `actions: read` lists this run's earlier attempts, to
+    # establish that none of them started the push.
     # tests/guards/test_release_workflow.py pins the exact scopes.
     permissions:
       contents: read
+      actions: read
       packages: write
       id-token: write
       attestations: write
@@ -336,11 +348,11 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: refuse a rerun or an existing release immediately before the image push
+      - name: refuse a pushed version or an existing release immediately before the image push
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          python3 scripts/release_publication.py first-attempt build
+          python3 scripts/release_publication.py unpushed "${GITHUB_RUN_ID}" "${GITHUB_RUN_ATTEMPT}"
           python3 scripts/release_publication.py unpublished "${GITHUB_REF_NAME}"
       - name: build and push the hub image (linux/amd64, linux/arm64)
         # Before `publish` — a failed image build must never leave a published Release
@@ -479,6 +491,7 @@ jobs:
       contents: write
     outputs:
       notes_sha256: ${{ needs.build.outputs.notes_sha256 }}
+      pushed_attempt: ${{ needs.build.outputs.pushed_attempt }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
@@ -495,8 +508,9 @@ jobs:
       - name: refuse a rerun, and any release or draft for the tag this job's token can see
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PUSHED_ATTEMPT: ${{ needs.build.outputs.pushed_attempt }}
         run: |
-          python3 scripts/release_publication.py first-attempt publish
+          python3 scripts/release_publication.py pushing-attempt publish "${PUSHED_ATTEMPT}"
           python3 scripts/release_publication.py unpublished "${GITHUB_REF_NAME}"
       - name: publish GitHub Release (one call, so immutable releases see every file)
         env:
@@ -528,6 +542,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    outputs:
+      pushed_attempt: ${{ needs.publish.outputs.pushed_attempt }}
     env:
       # `gh` needs a token to read a public repository; the job holds no write scope.
       GH_TOKEN: ${{ github.token }}
@@ -543,7 +559,9 @@ jobs:
           sparse-checkout-cone-mode: false
           persist-credentials: false
       - name: refuse a rerun, which cannot repair a failed verification
-        run: python3 scripts/release_publication.py first-attempt verify
+        env:
+          PUSHED_ATTEMPT: ${{ needs.publish.outputs.pushed_attempt }}
+        run: python3 scripts/release_publication.py pushing-attempt verify "${PUSHED_ATTEMPT}"
       - run: cp scripts/verify-release.sh "${RUNNER_TEMP}/verify-release.sh"
       - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
         with:
@@ -590,7 +608,9 @@ jobs:
         with:
           python-version: "3.12"
       - name: refuse a rerun, which cannot stand in for a first install
-        run: python3 scripts/release_publication.py first-attempt client-install
+        env:
+          PUSHED_ATTEMPT: ${{ needs.verify.outputs.pushed_attempt }}
+        run: python3 scripts/release_publication.py pushing-attempt client-install "${PUSHED_ATTEMPT}"
       - name: derive the version from the tag and the commit from the checkout
         run: |
           echo "FLEET_VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
