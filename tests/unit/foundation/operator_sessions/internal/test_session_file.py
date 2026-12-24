@@ -127,11 +127,29 @@ def test_an_unset_or_relative_state_home_falls_back(
     assert SessionFile.of().path == tmp_path / "home" / ".local" / "state" / "winter" / "fleet" / "sessions.json"
 
 
-@pytest.mark.skipif(sys.platform != "darwin", reason="macOS behavior")
-def test_on_macos_the_file_stays_in_the_config_home() -> None:
+@pytest.mark.parametrize("state", [None, "/elsewhere/state", "relative/state"])
+@pytest.mark.parametrize("config", [None, "xdg-config"])
+def test_on_macos_the_file_stays_in_application_support_whatever_xdg_says(
+    state: str | None, config: str | None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from platformdirs.macos import MacOS
+
+    monkeypatch.setattr(session_file.sys, "platform", "darwin")
+    monkeypatch.setattr(session_file.platformdirs, "user_config_dir", lambda: MacOS().user_config_dir)
+    for name, value in (("XDG_STATE_HOME", state), ("XDG_CONFIG_HOME", config and str(tmp_path / config))):
+        if value is None:
+            monkeypatch.delenv(name, raising=False)
+        else:
+            monkeypatch.setenv(name, value)
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    support = tmp_path / "home" / "Library" / "Application Support"
+
     store = SessionFile.of()
-    assert store.path.parent.parent == Path(session_file.platformdirs.user_config_dir()) / "winter"
-    assert store.path not in store.legacy
+
+    assert store.path == support / "winter" / "fleet" / "sessions.json"
+    old_home = support if config is None else tmp_path / config
+    expected = (old_home / "winter" / "fleet" / "sessions.json", old_home / "blizzard" / "sessions.json")
+    assert store.legacy == tuple(old for old in expected if old != store.path)
 
 
 @pytest.mark.parametrize("which", [0, 1])

@@ -22,8 +22,11 @@ _FILENAME = "sessions.json"
 
 def _state_home() -> Path:
     """The platform state home. On Linux an unset or relative ``XDG_STATE_HOME`` means ``~/.local/state``, which
-    platformdirs would not check; on macOS it is the config home, so the file does not move there."""
-    if sys.platform == "darwin" or sys.platform == "win32":
+    platformdirs would not check. On macOS it is ``~/Library/Application Support`` whatever the XDG variables say, where
+    the file already lived, and where the native client looks."""
+    if sys.platform == "darwin":
+        return Path.home() / "Library" / "Application Support"
+    if sys.platform == "win32":
         return Path(platformdirs.user_state_dir())
     configured = Path(os.environ.get("XDG_STATE_HOME", ""))
     return configured if configured.is_absolute() else Path.home() / ".local" / "state"
