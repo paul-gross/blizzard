@@ -8,6 +8,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import pytest
+from structlog.testing import capture_logs
 
 from winter_fleet.runner.process.internal.worker_scratch_dirs import WorkerScratchDirs
 
@@ -449,3 +450,38 @@ def test_foreign_bookkeeping_after_reservation_is_not_adopted(tmp_path: Path) ->
         dirs.path("lease_1111WXYZ")
     dirs.remove("lease_1111WXYZ")
     assert (records / "sentinel").read_text() == "foreign"
+
+
+def test_lease_end_deletes_a_mode_000_directory_in_its_tombstone(tmp_path: Path) -> None:
+    dirs = WorkerScratchDirs(str(tmp_path), "rn_1111ABCD")
+    path = Path(dirs.ensure("lease_1111WXYZ"))
+    (path / "overlay" / "work" / "work").mkdir(parents=True)
+    (path / "overlay" / "work" / "work").chmod(0o000)
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    outside.chmod(0o500)
+    (path / "overlay" / "link").symlink_to(outside)
+    dirs.remove("lease_1111WXYZ")
+    assert not path.exists()
+    assert [p.name for p in (tmp_path / ".owners" / "r-abcd").iterdir()] == [".owner"]
+    assert stat.S_IMODE(outside.lstat().st_mode) == 0o500
+    outside.chmod(0o700)
+
+
+def test_a_failed_lease_end_removal_is_logged_and_kept_for_the_sweep(tmp_path: Path) -> None:
+    from winter_fleet.runner.process.internal import worker_scratch_dirs as scratch
+
+    dirs = WorkerScratchDirs(str(tmp_path), "rn_1111ABCD")
+    path = Path(dirs.ensure("lease_1111WXYZ"))
+    with (
+        patch.object(scratch.shutil, "rmtree", side_effect=OSError("busy")),
+        capture_logs() as logs,
+    ):
+        dirs.remove("lease_1111WXYZ")
+        assert dirs.sweep_orphans(set(), strict=True, defer_stuck=True) == 0
+    tombstones = list((tmp_path / ".owners" / "r-abcd").glob(".deleting-*"))
+    assert len(tombstones) == 1 and "lease_1111WXYZ" in logs[0]["event"] and str(tombstones[0]) in logs[1]["event"]
+    with patch.object(scratch.shutil, "rmtree", side_effect=OSError("busy")), pytest.raises(OSError, match="busy"):
+        dirs.sweep_orphans(set(), strict=True)
+    assert dirs.sweep_orphans(set(), strict=True) == 1
+    assert not path.exists() and not tombstones[0].exists()

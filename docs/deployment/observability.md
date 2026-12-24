@@ -160,15 +160,17 @@ or an extended collision suffix can still exceed those limits.
 
 Unlike `worker-stdout/`, scratch does not outlive its run: the runner removes it after the run closes. Startup
 reconciliation preserves active allocations and cleans owned closed allocations left by a crash, without deleting
-unknown or another runner's data. Active allocations from the older `worker-tmp/<runner_id>/<lease_id>/` and
-`worker-tmp/<lease_id>/` layouts are reused until their runs close; legacy entries are cleaned only with evidence of
-ownership and closure.
+unknown or another runner's data. Cleanup gives the owner access to unreadable directories inside a closed run's
+scratch, without following symlinks; scratch that still cannot be deleted is logged as a warning naming its path and
+retried at the next start, which it does not block. Active allocations from the older
+`worker-tmp/<runner_id>/<lease_id>/` and `worker-tmp/<lease_id>/` layouts are reused until their runs close; legacy
+entries are cleaned only with evidence of ownership and closure.
 
 Before changing the effective scratch root, drain all active worker runs on the host. Pause each runner at the hub to
 stop new claims while in-flight chunks finish ([runner-doors.md](./runner-doors.md#the-two-brakes)); a paused chunk or
 parked session can still hold an open run. The host refuses a root change while any runs remain active; restore the
 previous setting and finish draining before trying again. After draining, the host reconciles the previous root before
-switching.
+switching, and refuses to switch while scratch there cannot be deleted.
 
 ## Reading the feed
 

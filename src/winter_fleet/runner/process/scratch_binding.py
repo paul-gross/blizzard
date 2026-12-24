@@ -21,7 +21,7 @@ from winter_fleet.runner.process.scratch_cleanup import ClosedLeaseLookup, sweep
 
 
 class ScratchSweeper(Protocol):
-    def sweep_orphans(self, active_lease_ids: set[str], *, strict: bool = False) -> int: ...
+    def sweep_orphans(self, active_lease_ids: set[str], *, strict: bool = False, defer_stuck: bool = False) -> int: ...
 
     def sweep_legacy(self, removable: Callable[[str], bool], *, strict: bool = False) -> int: ...
 
@@ -93,14 +93,15 @@ def bind_scratch_root(
     """Bind and reconcile ``root`` once, before any runner on this host can spawn.
 
     ``root`` is already resolved. A previous root is reconciled before the binding
-    is switched; if preparing or reconciling fails, nothing is published.
+    is switched; if preparing or reconciling fails, nothing is published. A tombstone
+    in the bound root that cannot be deleted is logged and left for the next start.
     """
 
-    def reconcile(target: Path) -> None:
+    def reconcile(target: Path, *, defer_stuck: bool) -> None:
         port.probe(target)
         for runner_id, leases in runners.items():
             scratch = scratch_factory(str(target), runner_id=runner_id, legacy_root=str(legacy_root))
-            scratch.sweep_orphans(set(leases.active_lease_ids), strict=True)
+            scratch.sweep_orphans(set(leases.active_lease_ids), strict=True, defer_stuck=defer_stuck)
             sweep_closed_legacy(scratch, leases.closed, strict=True)
 
     port.prepare(root)
@@ -115,6 +116,7 @@ def bind_scratch_root(
         )
     if action is not BindingAction.UNCHANGED:
         if action is BindingAction.RECONCILE_PREVIOUS_THEN_PUBLISH and previous is not None:
-            reconcile(previous)
+            # No sweep visits a root once it is replaced, so a stuck tombstone there blocks the switch.
+            reconcile(previous, defer_stuck=False)
         port.publish(root)
-    reconcile(root)
+    reconcile(root, defer_stuck=True)
