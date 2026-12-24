@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 
-import { compactRef, FleetWhen, openWord } from 'fleet/core';
+import { compactRef, FleetWhen, MarkedName, openWord } from 'fleet/core';
 import { KitBadge, type Tone } from 'fleet/kit';
 import { KitChip } from 'fleet/kit/chips';
 import { KitSelectList, KitSelectRow } from 'fleet/kit/select-list';
@@ -60,7 +60,7 @@ interface ExpansionOverride {
 @Component({
   selector: 'app-graph-explorer-list',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FleetWhen, KitBadge, KitChip, KitSelectList, KitSelectRow],
+  imports: [FleetWhen, KitBadge, KitChip, KitSelectList, KitSelectRow, MarkedName],
   templateUrl: './graph-explorer-list.html',
   styleUrl: './graph-explorer-list.css',
 })

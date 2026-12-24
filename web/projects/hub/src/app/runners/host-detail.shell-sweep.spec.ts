@@ -73,8 +73,8 @@ const RUNNER_NAME = 'runner-with-a-genuinely-long-operator-chosen-name';
 const HOST_URL = `https://${window.location.hostname}:8443`;
 
 const CLAIMS = [
-  { chunkId: 'ch_01KXKVVF1J3D6H6VYZ3XYNCL01', shortId: 'C-CL01', node: 'build', status: 'running' as const },
-  { chunkId: 'ch_01KXKVVF1J3D6H6VYZ3XYNCL02', shortId: 'C-CL02', node: 'deliver', status: 'delivering' as const },
+  { chunkId: 'ch_01KXKVVF1J3D6H6VYZ3XYNCL01', shortId: 'C-CL01', nodeId: 'nd_1', node: 'build', status: 'running' as const },
+  { chunkId: 'ch_01KXKVVF1J3D6H6VYZ3XYNCL02', shortId: 'C-CL02', nodeId: 'nd_1', node: 'deliver', status: 'delivering' as const },
 ];
 
 const ROW: RunnerRow = {
@@ -117,7 +117,7 @@ const CARD: HostCard = {
   heldChunks: new Map([
     [
       WORKSPACE,
-      CLAIMS.map((claim) => ({ chunkId: claim.chunkId, shortRef: claim.shortId, step: claim.node, runnerName: RUNNER_NAME, environments: 1 })),
+      CLAIMS.map((claim) => ({ chunkId: claim.chunkId, shortRef: claim.shortId, nodeId: 'nd_1', step: claim.node, runnerId: 'rn_1', runnerName: RUNNER_NAME, environments: 1 })),
     ],
   ]),
   subscriptionPaces: [],

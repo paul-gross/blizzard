@@ -192,6 +192,7 @@ export class BoardShell {
         promotable: chunk.promotable ?? false,
         node: chunk.current_node_name ?? chunk.current_node_id ?? '—',
         nodeId: chunk.current_node_id ?? '',
+        graphId: chunk.graph_id,
         graphName: chunk.graph_name,
         graphProgress: chunk.graphProgress,
         costUsd: chunk.cost?.cost_usd ?? 0,

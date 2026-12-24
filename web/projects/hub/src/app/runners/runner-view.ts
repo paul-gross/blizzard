@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
-import { injectNowSignal, openWord } from 'fleet/core';
+import { injectNowSignal, MarkedName, openWord } from 'fleet/core';
 
 import { SubscriptionBlocks } from 'fleet/host';
 import {
@@ -36,7 +36,7 @@ import { StatusLight } from './status-light';
 @Component({
   selector: 'app-runner-view',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [NgTemplateOutlet, KitAsyncState, KitDividedItem, KitDividedList, KitButton, KitGlyph, KitPanel, KitSkeleton, KitSlotBar, AppLink, RouterLink, StatusLight, SubscriptionBlocks, KitErrorLine, KitLink],
+  imports: [NgTemplateOutlet, KitAsyncState, KitDividedItem, KitDividedList, KitButton, KitGlyph, KitPanel, KitSkeleton, KitSlotBar, AppLink, RouterLink, StatusLight, SubscriptionBlocks, KitErrorLine, KitLink, MarkedName],
   templateUrl: './runner-view.html',
   styleUrl: './runner-view.css',
 })

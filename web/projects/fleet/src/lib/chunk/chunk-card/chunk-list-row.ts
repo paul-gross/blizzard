@@ -1,6 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 
 import { shortCommitHash } from '../../core/commit-hash';
+import { MarkedNames } from '../../core/marks/marked-names';
+import { MarkedRunner } from '../../core/marks/marked-runner';
+import { namePartsText } from '../../core/marks/name-part';
 import { FleetWhen } from '../../core/when-display/fleet-when';
 import { KitBadge, toneColor } from '../../kit/kit-badge';
 import { KitCardOpen } from '../../kit/kit-card-open';
@@ -27,7 +30,7 @@ import { type ChunkCardView, foldTitles, landingCountLabel, WORK_LINE_FAILURE, w
 @Component({
   selector: 'fleet-chunk-list-row',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ChunkBlocked, FleetWhen, KitBadge, KitCardOpen, KitSkeleton, KitRef, KitLink],
+  imports: [ChunkBlocked, FleetWhen, KitBadge, KitCardOpen, KitSkeleton, KitRef, KitLink, MarkedNames, MarkedRunner],
   templateUrl: './chunk-list-row.html',
   styleUrl: './chunk-list-row.css',
 })
@@ -56,6 +59,9 @@ export class ChunkListRow {
 
   /** The status tone as a colour — the row's left edge and closing line. */
   protected readonly edge = computed(() => toneColor(this.card().tone));
+
+  /** The step's hover text — its own, else the line in words. */
+  protected readonly stepTitle = computed(() => this.card().stepTitle ?? namePartsText(this.card().step));
 
   protected toggleFold(): void {
     this.expanded.update((open) => !open);

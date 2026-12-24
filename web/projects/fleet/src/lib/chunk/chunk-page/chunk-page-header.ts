@@ -4,7 +4,9 @@ import type { ChunkDetail, ChunkRoute, ChunkWorkRef } from './chunk-detail.model
 import { ChunkUrgency } from '../chunk-detail/chunk-urgency';
 import { ChunkActionsMenu, type ChunkActionsDetail } from '../chunk-detail/chunk-actions-menu';
 import type { ChunkControl } from '../chunk-detail/chunk-control';
-import { injectRunnerHostNames, runnerDisplayName, runnerTitle } from '../../core/runner-display-name';
+import { MarkedNames } from '../../core/marks/marked-names';
+import { type NamePart, namePartsText } from '../../core/marks/name-part';
+import { injectRunnerHostNames, runnerDisplayParts, runnerTitle } from '../../core/runner-display-name';
 import { KitDotJoin, KitJoinPart } from '../../kit/kit-dot-join';
 import { KitSwatch } from '../../kit/kit-swatch';
 import { toneColor } from '../../kit/kit-badge';
@@ -25,7 +27,7 @@ import { WorkRefLink } from '../work-ref-link/work-ref-link';
 @Component({
   selector: 'fleet-chunk-page-header',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ChunkUrgency, KitDotJoin, KitJoinPart, WorkRefLink, KitSwatch, ChunkActionsMenu, KitRef],
+  imports: [ChunkUrgency, KitDotJoin, KitJoinPart, WorkRefLink, KitSwatch, ChunkActionsMenu, KitRef, MarkedNames],
   templateUrl: './chunk-page-header.html',
   styleUrl: './chunk-page-header.css',
 })
@@ -57,9 +59,15 @@ export class ChunkPageHeader {
   private readonly runnerHosts = injectRunnerHostNames();
 
   /** The runner holding the route as `host/runner`, or `null` while none does. */
-  protected readonly claimant = computed<string | null>(() => {
+  protected readonly claimantParts = computed<readonly NamePart[] | null>(() => {
     const route = this.route();
-    return route ? runnerDisplayName(route.runner_id, route.runner_name, this.runnerHosts().get(route.runner_id)) : null;
+    return route ? runnerDisplayParts(route.runner_id, route.runner_name, this.runnerHosts().get(route.runner_id)) : null;
+  });
+
+  /** {@link claimantParts} in words, for the ⋮ menu's own copy. */
+  protected readonly claimant = computed<string | null>(() => {
+    const parts = this.claimantParts();
+    return parts && namePartsText(parts);
   });
 
   protected readonly claimantTitle = computed<string | null>(() => {

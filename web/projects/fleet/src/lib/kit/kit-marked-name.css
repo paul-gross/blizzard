@@ -1,0 +1,14 @@
+/* Text in its consumer's line, so the consumer's own clipping and wrapping govern it. */
+:host {
+  display: inline;
+}
+.mark {
+  white-space: nowrap;
+}
+.mark.beside {
+  margin-inline-end: 0.4em;
+}
+/* An undecoded image still loads out of sight, the name standing in for it. */
+.mark.pending {
+  display: none;
+}

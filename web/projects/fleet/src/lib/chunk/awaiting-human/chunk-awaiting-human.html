@@ -36,13 +36,13 @@
     @if (state().live_decision; as d) {
       <div class="gate" data-testid="open-decision">
         <fleet-kit-section-head label="Gate">
-          <span class="gate-node" data-testid="decision-node">{{ d.node_name }}</span>
+          <span class="gate-node" data-testid="decision-node"><fleet-marked-name owner="node" [ownerId]="d.node_id" [name]="d.node_name" /></span>
         </fleet-kit-section-head>
         <!-- Who holds this gate: a runner's own configuration when the decision names one,
              the graph's declaration otherwise. -->
         <p class="gate-origin" data-testid="decision-origin">
           @if (d.imposed_by_runner_id; as runnerId) {
-            gated by runner <span class="gate-runner" data-testid="decision-origin-runner" [attr.title]="runnerId">{{ hostedRunnerName(runnerId, d.imposed_by_runner_name) }}</span> (runner config)
+            gated by runner <span class="gate-runner" data-testid="decision-origin-runner" [attr.title]="runnerId"><fleet-marked-names beside [parts]="hostedRunnerParts(runnerId, d.imposed_by_runner_name)" /></span> (runner config)
           } @else {
             declared by the graph
           }
@@ -69,7 +69,7 @@
     @if (state().resolved_decision; as d) {
       <div class="gate" data-testid="resolved-decision">
         <fleet-kit-section-head label="Gate">
-          <span class="gate-node" data-testid="decision-node">{{ d.node_name }}</span>
+          <span class="gate-node" data-testid="decision-node"><fleet-marked-name owner="node" [ownerId]="d.node_id" [name]="d.node_name" /></span>
         </fleet-kit-section-head>
         <!-- Resolved, awaiting the runner's transition: the choices give way to the outcome. -->
         <p class="gate-resolved" data-testid="decision-resolved-line">

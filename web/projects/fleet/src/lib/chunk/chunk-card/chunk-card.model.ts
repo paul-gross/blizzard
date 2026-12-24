@@ -1,4 +1,5 @@
 import type { ChunkLandedRepo, ChunkPr } from '../chunk-page/chunk-detail.model';
+import type { NamePart } from '../../core/marks/name-part';
 import type { Tone } from '../../kit/tone';
 
 /** A group past this many titles folds to its first {@link FOLDED_TITLES} until opened. */
@@ -126,6 +127,8 @@ export interface ChunkCardPlace {
 
 /** The runner holding a chunk, as a card or row names it. */
 export interface ChunkCardHolder {
+  /** The holder's id, which its mark and its host's are looked up by. */
+  readonly runnerId: string;
   /** The holder's host, clipped first — `null` where it is not told. */
   readonly host: string | null;
   readonly name: string;
@@ -175,8 +178,8 @@ export interface ChunkCardView {
   readonly tone: Tone;
   /** The status word the step row names, or `null` where it would only repeat the lane. */
   readonly statusWord: string | null;
-  /** The step the chunk is on. */
-  readonly step: string;
+  /** The step the chunk is on, each name on the line shown by its owner's mark where it carries one. */
+  readonly step: readonly NamePart[];
   /** The step's hover text, or `null` for none. */
   readonly stepTitle: string | null;
   /** The chunk's work items, each a label over its title. */

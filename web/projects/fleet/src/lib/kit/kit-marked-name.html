@@ -1,0 +1,13 @@
+@if (mark(); as m) {
+  <span
+    class="mark"
+    [class.pending]="!drawn()"
+    [class.beside]="beside()"
+    [attr.role]="alone() ? 'img' : null"
+    [attr.aria-label]="alone() ? name() : null"
+    [attr.aria-hidden]="alone() ? null : true"
+    [attr.title]="alone() ? name() : null"
+    ><fleet-kit-mark [emoji]="m.emoji" [iconUrl]="iconUrl()" (imageLoaded)="onLoaded($event)"
+  /></span>
+}
+@if (!alone()) {<span>{{ name() }}</span>}

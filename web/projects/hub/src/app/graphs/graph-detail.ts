@@ -1,6 +1,6 @@
-import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 
-import { errorMessage, injectPendingMutationVariables, isPendingFor, asyncState } from 'fleet/core';
+import { errorMessage, FLEET_MARKS, injectPendingMutationVariables, isPendingFor, asyncState } from 'fleet/core';
 import { KitAsyncState, type KitAsyncStateValue, KitPanel, KitPanelHeader } from 'fleet/kit';
 import { hasPermission, injectMeQuery } from '../core/auth/me.query';
 import { graphLifecycleMutationKey } from '../core/mutation-keys';
@@ -66,6 +66,9 @@ export class GraphDetail {
   private readonly pendingGraphLifecycles = injectPendingMutationVariables<GraphLifecycleVars>(graphLifecycleMutationKey);
 
   protected readonly graph = computed(() => this.graphQuery.data());
+
+  private readonly marks = inject(FLEET_MARKS);
+  protected readonly mark = computed(() => this.marks().graph.get(this.graphId()) ?? null);
 
   /** This detail's async state — a single-resource read never reaches `'empty'`
    * (a graph either resolves or the read errors), so `isEmpty` is always

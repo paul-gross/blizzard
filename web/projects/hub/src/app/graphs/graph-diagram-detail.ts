@@ -1,6 +1,6 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, type TemplateRef } from '@angular/core';
 
-import { unlisted, openWord } from 'fleet/core';
+import { MarkedName, unlisted, openWord } from 'fleet/core';
 import { KitFactList, type KitFact, KitPanel, KitProseBlock } from 'fleet/kit';
 import {
   type DiagramSelection,
@@ -28,7 +28,7 @@ import { type Graph, type GraphNode } from './graph.domain';
 @Component({
   selector: 'app-graph-diagram-detail',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KitPanel, KitFactList, KitProseBlock],
+  imports: [KitPanel, KitFactList, KitProseBlock, MarkedName],
   templateUrl: './graph-diagram-detail.html',
   styleUrl: './graph-diagram-detail.css',
 })
@@ -67,10 +67,9 @@ export class GraphDiagramDetail {
     }
   }
 
-  /** The selected node's record as an aligned fact grid (`fleet-kit-fact-list`) —
-   * every row is plain text, so this is a straight `KitFactText` list rather than
-   * the templated form `finding-panel.ts`'s own `factRows` needs. */
-  protected nodeFactRows(node: GraphNode): readonly KitFact[] {
+  /** The selected node's record as an aligned fact grid (`fleet-kit-fact-list`) — every row plain text but its name,
+   * which `name` draws with the node's mark. */
+  protected nodeFactRows(node: GraphNode, name: TemplateRef<unknown>): readonly KitFact[] {
     // Only a hub node naming an action shows it, with what its `with:` passes.
     const action: readonly KitFact[] = node.action
       ? [
@@ -79,7 +78,7 @@ export class GraphDiagramDetail {
         ]
       : [];
     return [
-      { label: 'Node', value: node.name },
+      { label: 'Node', template: name },
       { label: 'Executor', value: executorLabel(node) },
       ...action,
       { label: 'Judged by', value: openWord(node.judgedBy) },

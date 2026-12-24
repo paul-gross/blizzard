@@ -3,6 +3,7 @@
   aria-label="Graph detail"
   data-testid="graph-detail"
   [label]="graph()?.name ?? null"
+  [mark]="mark()"
   [bodyScroll]="false"
 >
   @if (graph(); as g) {

@@ -1,4 +1,4 @@
-import { domainStatusTone, type LaneStatus } from 'fleet/core';
+import { domainStatusTone, type LaneStatus, namePartsText } from 'fleet/core';
 import { toneColor } from 'fleet/kit';
 import { domainBounce, domainLandedRepo, domainPr, FIXTURE_NOW, fixtureInstant } from 'fleet/testing';
 import { describe, expect, it } from 'vitest';
@@ -404,9 +404,9 @@ describe('a row\'s line, links, step and icon', () => {
 
   it('writes the step as graph/node · host/runner, the runner only while one holds it', () => {
     const held = chunk('ch_1', { open_prs: [domainPr()], current_node_name: 'deliver', graph_name: 'adv-dwf', runner_id: 'rn_1', runner_name: 'r-claude' });
-    expect(only(inputs([held], { runnerHosts: new Map([['rn_1', 'xps']]) })).step).toBe('adv-dwf/deliver · xps/r-claude');
-    expect(only(inputs([chunk('ch_1', { open_prs: [domainPr()], current_node_name: 'deliver' })])).step).toBe('deliver');
-    expect(only(inputs([chunk('ch_1', { open_prs: [domainPr()] })])).step).toBeNull();
+    expect(namePartsText(only(inputs([held], { runnerHosts: new Map([['rn_1', 'xps']]) })).step)).toBe('adv-dwf/deliver · xps/r-claude');
+    expect(namePartsText(only(inputs([chunk('ch_1', { open_prs: [domainPr()], current_node_name: 'deliver' })])).step)).toBe('deliver');
+    expect(only(inputs([chunk('ch_1', { open_prs: [domainPr()] })])).step).toEqual([]);
   });
 
   it('keeps human-waiting and stopped icons, draws other in-flight chunks as running, an ended one never done, and landed ones as done', () => {

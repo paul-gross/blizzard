@@ -177,29 +177,9 @@
 fleet-chunk-blocked {
   flex: 0 1 auto;
 }
-/* A runner's host and name clip apart, each to its own ellipsis: the host gives way first,
-   the separator never. */
 .runner {
   flex: 0 1 auto;
-  display: flex;
-  min-width: 0;
   color: var(--c-meta);
-}
-.r-host,
-.r-name {
-  min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.r-host {
-  flex: 0 1000 auto;
-}
-.r-name {
-  flex: 0 1 auto;
-}
-.r-sep {
-  flex: none;
 }
 
 .ask {

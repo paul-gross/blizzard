@@ -76,8 +76,8 @@
     </span>
     <div class="who">
       <app-delivery-chunk [ref]="row.chunk" />
-      @if (row.step; as step) {
-        <span class="step" [title]="step">{{ step }}</span>
+      @if (row.step.length > 0) {
+        <span class="step" [title]="stepText(row.step)"><fleet-marked-names [parts]="row.step" /></span>
       }
     </div>
     <div class="stage-cell">

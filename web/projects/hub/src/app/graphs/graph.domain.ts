@@ -38,6 +38,8 @@ export interface GraphChoice {
 export interface GraphNode {
   readonly nodeId: string;
   readonly name: string;
+  /** Whether the node carries a mark, so a box drawn around its name leaves room for one. */
+  readonly marked?: boolean;
   readonly executor: Executor;
   readonly mode?: Open<'agent' | 'shell'>;
   /** The session mode, as authored. */

@@ -1,4 +1,4 @@
-import { openWord } from 'fleet/core';
+import { MarkedName, openWord } from 'fleet/core';
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
 import { KitBadge } from 'fleet/kit';
@@ -17,7 +17,7 @@ import type { GraphEdge, GraphNode } from './graph.domain';
 @Component({
   selector: 'app-graph-node-table',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KitBadge],
+  imports: [KitBadge, MarkedName],
   templateUrl: './graph-node-table.html',
   styleUrl: './graph-node-table.css',
 })

@@ -62,12 +62,14 @@ export interface GlanceRow extends RowWork {
   readonly nodeId: string;
   readonly terminal: boolean;
   readonly urgency?: UrgencyReference | null;
+  /** The mint of the graph the chunk is pinned to. */
+  readonly graphId: string;
   /** The chunk's graph's name, `null` when unresolvable. */
   readonly graphName: string | null;
   /** The chunk's progress through its graph — the strip its card carries. */
   readonly graphProgress: readonly GraphProgressNode[];
   /** The holding runner's host and name, or `null` when none holds it. */
-  readonly runner: RunnerBoardParts | null;
+  readonly runner: (RunnerBoardParts & { readonly id: string }) | null;
   readonly gated: boolean;
   readonly blocked?: ChunkCardBlocked | null;
   /** An open ask's question, shown under the card. */
@@ -126,9 +128,10 @@ export function glanceListGroups(
       nodeId: chunk.current_node_id ?? '',
       terminal: chunk.terminal ?? false,
       urgency: chunk.urgency,
+      graphId: chunk.graph_id,
       graphName: chunk.graph_name,
       graphProgress: chunk.graphProgress,
-      runner: chunk.runner_id ? runnerBoardParts(chunk.runner_id, chunk.runner_name, runnerHosts.get(chunk.runner_id) ?? null) : null,
+      runner: chunk.runner_id ? { id: chunk.runner_id, ...runnerBoardParts(chunk.runner_id, chunk.runner_name, runnerHosts.get(chunk.runner_id) ?? null) } : null,
       gated: gated.has(chunk.chunk_id),
       blocked: chunkBlocked(chunk.blocked, statusById),
       ask: asks.get(chunk.chunk_id) ?? null,

@@ -63,6 +63,7 @@ export interface DeliveryChunk {
   readonly completed_at: string | null;
   readonly current_node_id: string | null;
   readonly current_node_name: string | null;
+  readonly graph_id: string;
   readonly graph_name: string | null;
   readonly runner_id: string | null;
   readonly runner_name: string | null;

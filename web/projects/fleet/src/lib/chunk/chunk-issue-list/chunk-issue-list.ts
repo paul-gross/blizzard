@@ -11,7 +11,9 @@ import { KitSectionHead } from '../../kit/kit-section-head';
 import type { Tone } from '../../kit/tone';
 import { KitRef } from '../../kit/kit-ref';
 import { KitLink } from '../../kit/kit-link';
-import { injectRunnerHostNames, runnerDisplayName } from '../../core/runner-display-name';
+import { MarkedNames } from '../../core/marks/marked-names';
+import type { NamePart } from '../../core/marks/name-part';
+import { injectRunnerHostNames, runnerDisplayParts } from '../../core/runner-display-name';
 import { AppLink } from '../../core/app-scope';
 import { openLookup } from '../../core/open-lookup';
 import { openWord } from '../../core/open-vocabulary.domain';
@@ -53,7 +55,7 @@ const PRIORITY_TONE = openLookup<'low' | 'normal' | 'high', Tone>({ high: 'needs
 @Component({
   selector: 'fleet-chunk-issue-list',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KitAccordionGroup, KitAccordionSection, KitAsyncState, KitBadge, KitMarkdown, KitSectionHead, RouterLink, AppLink, KitRef, KitLink],
+  imports: [KitAccordionGroup, KitAccordionSection, KitAsyncState, KitBadge, KitMarkdown, KitSectionHead, RouterLink, AppLink, KitRef, KitLink, MarkedNames],
   templateUrl: './chunk-issue-list.html',
   styleUrl: './chunk-issue-list.css',
 })
@@ -131,8 +133,10 @@ export class ChunkIssueList {
   }
 
   /** A `fleet`-authored item's proposing runner, by display name. */
-  protected runnerLabel(author: WorkItemAuthorView): string {
-    return author.runner_id ? runnerDisplayName(author.runner_id, author.runner_name, this.runnerHosts().get(author.runner_id)) : 'unknown';
+  protected runnerParts(author: WorkItemAuthorView): readonly NamePart[] {
+    return author.runner_id
+      ? runnerDisplayParts(author.runner_id, author.runner_name, this.runnerHosts().get(author.runner_id))
+      : [{ text: 'unknown' }];
   }
 
   /** Whether `item`'s section reads open right now — the operator's own

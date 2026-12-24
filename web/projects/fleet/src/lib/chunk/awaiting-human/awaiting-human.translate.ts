@@ -18,6 +18,7 @@ function fromQuestionView(wire: QuestionView): AwaitingQuestion {
 function fromDecisionView(wire: DecisionView): AwaitingDecision {
   return {
     decision_id: wire.decision_id,
+    node_id: wire.node_id,
     node_name: wire.node_name,
     imposed_by_runner_id: wire.imposed_by_runner_id,
     imposed_by_runner_name: wire.imposed_by_runner_name,

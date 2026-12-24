@@ -62,6 +62,7 @@ function fromNodeView(wire: GraphNodeView): GraphNode {
   return {
     nodeId: wire.node_id,
     name: wire.name,
+    ...(wire.mark ? { marked: true } : {}),
     executor: executor(wire.executor),
     ...(wire.mode ? { mode: runnerMode(wire.mode) } : {}),
     session: wire.session,

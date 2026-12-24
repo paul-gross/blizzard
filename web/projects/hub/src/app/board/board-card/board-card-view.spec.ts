@@ -1,7 +1,8 @@
-import { provideZonelessChangeDetection } from '@angular/core';
+import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { ChunkCard } from 'fleet/chunk-card';
+import { FLEET_MARKS, type FleetMarks, namePartsText, NO_FLEET_MARKS } from 'fleet/core';
 import { type BoardCard, boardCardView, chunkBlocked } from './board-card-view.model';
 
 const PREREQ = 'ch_01prereq00000000000000000';
@@ -17,6 +18,7 @@ const BASE: BoardCard = {
   promotable: false,
   node: 'done',
   nodeId: 'nd_done',
+  graphId: 'gr_1',
   graphName: null,
   graphProgress: [],
   workLines: [],
@@ -479,23 +481,39 @@ describe('boardCardView step label', () => {
   const HELD: BoardCard = { ...RUNNING, graphName: 'adv-dwf', runnerId: 'rn_1', runnerName: 'r-claude', hostName: 'xps' };
 
   it('names the step by graph/node when the hub names the graph, then the holding runner by host/runner', () => {
-    expect(boardCardView({ ...RUNNING, graphName: 'adv-dwf' }).step).toBe('adv-dwf/build');
-    expect(boardCardView(HELD).step).toBe('adv-dwf/build · xps/r-claude');
+    expect(namePartsText(boardCardView({ ...RUNNING, graphName: 'adv-dwf' }).step)).toBe('adv-dwf/build');
+    expect(namePartsText(boardCardView(HELD).step)).toBe('adv-dwf/build · xps/r-claude');
     expect(boardCardView(HELD).stepTitle).toBe('adv-dwf/build · xps/r-claude (nd_build)');
   });
 
   it('leaves the runner off the list row, which names its holder in a cell of its own', () => {
-    expect(boardCardView(HELD, 'row').step).toBe('adv-dwf/build');
+    expect(namePartsText(boardCardView(HELD, 'row').step)).toBe('adv-dwf/build');
     expect(boardCardView(HELD, 'row').holder?.name).toBe('r-claude');
   });
 
   it('keeps the bare node when the hub names no graph, and a status word standing in for it bare', () => {
-    expect(boardCardView(RUNNING).step).toBe('build');
-    expect(boardCardView({ ...RUNNING, status: 'stopped', laneStatus: 'stopped', terminal: true, graphName: 'adv-dwf' }).step).toBe('stopped');
+    expect(namePartsText(boardCardView(RUNNING).step)).toBe('build');
+    expect(namePartsText(boardCardView({ ...RUNNING, status: 'stopped', laneStatus: 'stopped', terminal: true, graphName: 'adv-dwf' }).step)).toBe('stopped');
   });
 
   it('writes the step once on the card, the holder never repeated ahead of it', async () => {
     expect((await render(HELD)).querySelector('[data-testid="chunk-node"]')?.textContent?.trim()).toBe('adv-dwf/build · xps/r-claude');
+  });
+
+  const one = (id: string, emoji: string) => new Map([[id, { emoji, iconUrl: null }]]);
+  const MARKS: FleetMarks = { ...NO_FLEET_MARKS, graph: one('gr_1', '📦'), node: one('nd_build', '🔨'), runnerHost: one('rn_1', '🏠'), runner: one('rn_1', '🤖') };
+
+  it.each([
+    ['all four', {}, '📦/🔨 · 🏠/🤖'],
+    ['no graph', { graph: new Map() }, 'adv-dwf/🔨 · 🏠/🤖'],
+    ['no node', { node: new Map() }, '📦/build · 🏠/🤖'],
+    ['no host', { runnerHost: new Map() }, '📦/🔨 · xps/🤖'],
+    ['no runner', { runner: new Map() }, '📦/🔨 · 🏠/r-claude'],
+  ])('draws the marks in the names\' places with %s marked, the hover text spelling every name out', async (_, missing, line) => {
+    TestBed.overrideProvider(FLEET_MARKS, { useValue: signal({ ...MARKS, ...missing }) });
+    const node = (await render(HELD)).querySelector('[data-testid="chunk-node"]');
+    expect(node?.textContent?.trim()).toBe(line);
+    expect(node?.getAttribute('title')).toBe('adv-dwf/build · xps/r-claude (nd_build)');
   });
 });
 

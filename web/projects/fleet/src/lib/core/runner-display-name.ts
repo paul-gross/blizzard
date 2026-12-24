@@ -11,6 +11,7 @@
 import { InjectionToken, type Signal, inject, signal } from '@angular/core';
 
 import { compactRef } from './compact-ref';
+import { type NamePart, namePart, namePartsText } from './marks/name-part';
 
 /** What joins a runner's compact id to its name in {@link runnerDisplayName}. */
 export const RUNNER_NAME_SEPARATOR = '.';
@@ -23,9 +24,18 @@ export const RUNNER_HOST_SEPARATOR = '/';
  * no name, `compactRef(id)` in its place.
  */
 export function runnerDisplayName(runnerId: string, runnerName?: string | null, hostName?: string | null): string {
+  return namePartsText(runnerDisplayParts(runnerId, runnerName, hostName));
+}
+
+/** {@link runnerDisplayName} as the host's and the runner's own names, for a view that shows their marks. */
+export function runnerDisplayParts(runnerId: string, runnerName?: string | null, hostName?: string | null): readonly NamePart[] {
   const ref = compactRef(runnerId);
-  if (hostName) return `${hostName}${RUNNER_HOST_SEPARATOR}${runnerName || ref}`;
-  return runnerName ? `${ref}${RUNNER_NAME_SEPARATOR}${runnerName}` : ref;
+  if (hostName) return hostedParts(runnerId, runnerName || ref, hostName);
+  return [namePart('runner', runnerId, runnerName ? `${ref}${RUNNER_NAME_SEPARATOR}${runnerName}` : ref)];
+}
+
+function hostedParts(runnerId: string, name: string, hostName: string): readonly NamePart[] {
+  return [namePart('runnerHost', runnerId, hostName), { text: RUNNER_HOST_SEPARATOR }, namePart('runner', runnerId, name)];
 }
 
 /**
@@ -47,6 +57,12 @@ export function runnerBoardParts(runnerId: string, runnerName?: string | null, h
 /** A runner as the board writes it from its {@link runnerBoardParts}: `xps/r-claude`, or the bare name with no host. */
 export function runnerBoardLabel(runner: RunnerBoardParts): string {
   return runner.host ? `${runner.host}/${runner.name}` : runner.name;
+}
+
+/** {@link runnerBoardLabel} as the host's and the runner's own names, for a line that shows their marks. */
+export function runnerBoardNameParts(runnerId: string, runnerName?: string | null, hostName?: string | null): readonly NamePart[] {
+  if (!runnerName) return runnerDisplayParts(runnerId, runnerName, hostName);
+  return hostName ? hostedParts(runnerId, runnerName, hostName) : [namePart('runner', runnerId, runnerName)];
 }
 
 /** A runner reference's tooltip — the display name a surface may clip, then the full id:

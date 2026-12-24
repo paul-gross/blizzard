@@ -1,0 +1,22 @@
+:host {
+  display: flex;
+  min-width: 0;
+}
+.r-host,
+.r-name {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.r-host {
+  flex: 0 1000 auto;
+}
+.r-name {
+  flex: 0 1 auto;
+}
+.r-sep,
+.r-host.alone,
+.r-name.alone {
+  flex: none;
+}

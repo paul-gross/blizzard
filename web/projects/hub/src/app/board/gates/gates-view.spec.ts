@@ -1,6 +1,7 @@
-import { provideZonelessChangeDetection } from '@angular/core';
+import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
+import { FLEET_MARKS, NO_FLEET_MARKS } from 'fleet/core';
 import type { BoardDecisionPresentation } from './gates.domain';
 import { GatesPanelView } from './gates-view';
 
@@ -8,6 +9,7 @@ const GATES: BoardDecisionPresentation[] = [
   {
     decision_id: 'dc_01',
     chunk_id: 'ch_01KXKVVF1J3D6H6VYZ3XYN3YJ9',
+    node_id: 'nd_gate',
     node_name: 'approve-gate',
     imposed_by_runner_id: null,
     imposed_by_runner_name: null,
@@ -16,6 +18,7 @@ const GATES: BoardDecisionPresentation[] = [
   {
     decision_id: 'dc_02',
     chunk_id: 'ch_01KXKVVF1J3D6H6VYZ3XYN3YAB',
+    node_id: 'nd_gate',
     node_name: 'deploy-gate',
     imposed_by_runner_id: 'rn_01KXKVVF1J3D6H6VYZ3XYNABF3',
     imposed_by_runner_name: 'r-claude',
@@ -58,7 +61,7 @@ describe('GatesPanelView', () => {
     );
 
     expect(row?.getAttribute('aria-label')).toBe(
-      'Open chunk C-3YJ9 to resolve its gate',
+      'Open chunk C-3YJ9 to resolve its gate at approve-gate, imposed by the graph',
     );
   });
 
@@ -68,6 +71,21 @@ describe('GatesPanelView', () => {
 
     expect(rows[0].querySelector('[data-testid="rail-gate-origin"]')?.textContent?.trim()).toBe('graph');
     expect(rows[1].querySelector('[data-testid="rail-gate-origin"]')?.textContent?.trim()).toBe('runner R-ABF3.r-claude');
+  });
+
+  it('draws its names by their marks, the row still naming them in words', async () => {
+    const runner = 'rn_01KXKVVF1J3D6H6VYZ3XYNABF3';
+    TestBed.overrideProvider(FLEET_MARKS, {
+      useValue: signal({ ...NO_FLEET_MARKS, node: new Map([['nd_gate', { emoji: '🚦', iconUrl: null }]]), runner: new Map([[runner, { emoji: '🤖', iconUrl: null }]]) }),
+    });
+    const fixture = await render('ready', [GATES[1]]);
+    fixture.componentRef.setInput('runnerHosts', new Map([[runner, 'atlas']]));
+    await fixture.whenStable();
+    const row = (fixture.nativeElement as HTMLElement).querySelector('[data-testid="rail-gate"]')!;
+    expect(row.querySelector('[data-testid="rail-gate-node"]')?.textContent).toBe('🚦');
+    expect(row.querySelector('[data-testid="rail-gate-origin"]')?.textContent).toBe('runner atlas/🤖');
+    expect(row.querySelector('[data-testid="rail-gate-origin"]')?.getAttribute('title')).toBe('runner atlas/r-claude');
+    expect(row.getAttribute('aria-label')).toBe('Open chunk C-3YAB to resolve its gate at deploy-gate, imposed by runner atlas/r-claude');
   });
 
   it('omits the choices line for a gate that offers none', async () => {

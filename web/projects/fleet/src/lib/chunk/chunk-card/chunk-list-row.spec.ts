@@ -1,6 +1,7 @@
-import { provideZonelessChangeDetection } from '@angular/core';
+import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
+import { FLEET_MARKS, NO_FLEET_MARKS } from '../../core/marks/fleet-marks';
 import type { ChunkCardView } from './chunk-card.model';
 import { ChunkListRow } from './chunk-list-row';
 
@@ -10,7 +11,7 @@ const CARD: ChunkCardView = {
   status: 'running',
   tone: 'running',
   statusWord: null,
-  step: 'build',
+  step: [{ text: 'build' }],
   stepTitle: null,
   workLines: [{ label: 'hub#1', title: 'Fix the lease' }],
   itemsRead: true,
@@ -47,5 +48,20 @@ describe('ChunkListRow', () => {
 
   it('draws no count without a partial landing', async () => {
     expect((await render({ ...CARD, awaitingExternalMerge: true })).querySelector('[data-testid="list-row-landing"]')).toBeNull();
+  });
+
+  it('draws the marks of its step and its holder in place of their names, the hover text in words', async () => {
+    TestBed.overrideProvider(FLEET_MARKS, {
+      useValue: signal({ ...NO_FLEET_MARKS, node: new Map([['nd_1', { emoji: '🔨', iconUrl: null }]]), runnerHost: new Map([['rn_1', { emoji: '🏠', iconUrl: null }]]) }),
+    });
+    const row = await render({
+      ...CARD,
+      step: [{ text: 'build', of: { owner: 'node', id: 'nd_1' } }],
+      holder: { runnerId: 'rn_1', host: 'atlas', name: 'r-claude', title: 'atlas/r-claude · rn_1' },
+    });
+    expect(row.querySelector('.step-name')?.textContent).toBe('🔨');
+    expect(row.querySelector('.step-name')?.getAttribute('title')).toBe('build');
+    expect(row.querySelector('[data-testid="list-row-runner"]')?.textContent).toBe('🏠/r-claude');
+    expect(row.querySelector('[data-testid="list-row-runner"]')?.getAttribute('title')).toBe('atlas/r-claude · rn_1');
   });
 });

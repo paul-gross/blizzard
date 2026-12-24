@@ -20,6 +20,7 @@ const CARD: BoardCard = {
   promotable: false,
   node: 'build',
   nodeId: 'nd_build',
+  graphId: 'gr_1',
   graphName: null,
   graphProgress: [],
   workLines: [{ label: 'hub#1', title: null }],

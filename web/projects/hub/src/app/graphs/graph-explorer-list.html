@@ -28,7 +28,7 @@
         [testid]="'graph-explorer-group-toggle'"
       >
         <div class="ge-group-body">
-          <p class="ge-name">{{ group.name }}</p>
+          <p class="ge-name"><fleet-marked-name owner="graph" [ownerId]="group.effective.graphId" [name]="group.name" /></p>
           <div class="ge-group-line">
             <span class="ge-group-left">
               <span class="ge-count" data-testid="graph-explorer-group-count">({{ group.versions.length }})</span>

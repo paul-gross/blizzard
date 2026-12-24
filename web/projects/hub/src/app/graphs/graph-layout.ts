@@ -59,6 +59,8 @@ const SELF_LOOP_MARGIN = 60;
 export interface LaidOutNode {
   readonly id: string;
   readonly name: string;
+  /** Whether the box leaves the name row its mark's slot ({@link MARK_SLOT}). */
+  readonly marked?: boolean;
   readonly executor: GraphNode['executor'];
   readonly mode?: GraphNode['mode'];
   /** The meta line, already wrapped to the box: one entry per rendered line, empty
@@ -248,6 +250,7 @@ export function layoutGraph(graph: Graph, measure: TextMeasurer): LayoutOutcome 
       return {
         id: n.nodeId,
         name: n.name,
+        marked: n.marked,
         executor: n.executor,
         mode: n.mode,
         metaLines: box.metaLines,

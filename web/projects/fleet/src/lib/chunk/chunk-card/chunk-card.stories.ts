@@ -12,7 +12,7 @@ const HUB_CARD: ChunkCardView = {
   status: 'waiting_on_human',
   tone: 'waiting',
   statusWord: 'waiting on human',
-  step: 'review',
+  step: [{ text: 'review' }],
   stepTitle: 'review (nd_review)',
   workLines: [
     { label: 'hub#712', title: 'One fleet card and list row for both boards' },
@@ -35,11 +35,11 @@ const RUNNER_CARD: ChunkCardView = {
   tone: 'waiting',
   statusWord: 'WAITING · ASK',
   rowStatus: 'WAITING · ASK',
-  step: 'build',
+  step: [{ text: 'build' }],
   stepTitle: 'build',
   workLines: [{ label: 'blizzard#61', title: 'runner machine panel' }],
   itemsRead: true,
-  holder: { host: null, name: 'r-claude', title: 'r-claude' },
+  holder: { runnerId: 'rn_1', host: null, name: 'r-claude', title: 'r-claude' },
   projectName: 'Blizzard',
   projectColor: 'violet',
 };

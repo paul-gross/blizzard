@@ -30,6 +30,7 @@ const row = (fields: Partial<GlanceRow> = {}): GlanceRow => ({
   node: 'build',
   nodeId: '',
   terminal: false,
+  graphId: 'gr_1',
   graphName: null,
   graphProgress: [],
   completedAt: null,
@@ -211,7 +212,7 @@ describe('GlanceView', () => {
   });
 
   it('meta-lines a card with its node and holding runner, host and name each their own span', async () => {
-    const [card] = await cards({ live: [row({ node: 'review', runner: { host: 'atlas', name: 'r-claude' } })] });
+    const [card] = await cards({ live: [row({ node: 'review', runner: { id: 'rn_1', host: 'atlas', name: 'r-claude' } })] });
 
     expect(text(card.querySelector('.step'))).toBe('review');
     expect(text(card.querySelector('[data-testid="glance-runner"] .r-host'))).toBe('atlas');
@@ -221,7 +222,7 @@ describe('GlanceView', () => {
 
   it('names a runner with no known host by its name alone, and no runner at all where none holds it', async () => {
     const [hostless, idle] = await cards({
-      live: [row({ chunkId: 'ch_a', runner: { host: null, name: 'r-claude' } }), row({ chunkId: 'ch_b' })],
+      live: [row({ chunkId: 'ch_a', runner: { id: 'rn_1', host: null, name: 'r-claude' } }), row({ chunkId: 'ch_b' })],
     });
 
     expect(hostless.querySelector('.r-host')).toBeNull();

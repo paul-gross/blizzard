@@ -3,9 +3,9 @@
   <fleet-kit-section-head class="head" [label]="'Node history'" labelId="chunk-timeline-heading">
     <span class="graph-sep" aria-hidden="true">·</span>
     @if (graphLinkBase(); as base) {
-      <a fleetKitLink class="graph-link" data-testid="node-history-graph" [routerLink]="[...base, detail().graph_id] | appLink" [title]="detail().graph_id">{{ graphLabel() }}</a>
+      <a fleetKitLink class="graph-link" data-testid="node-history-graph" [routerLink]="[...base, detail().graph_id] | appLink" [title]="detail().graph_id"><fleet-marked-name owner="graph" [ownerId]="detail().graph_id" [name]="graphLabel()" /></a>
     } @else {
-      <span class="graph-link" data-testid="node-history-graph" [title]="detail().graph_id">{{ graphLabel() }}</span>
+      <span class="graph-link" data-testid="node-history-graph" [title]="detail().graph_id"><fleet-marked-name owner="graph" [ownerId]="detail().graph_id" [name]="graphLabel()" /></span>
     }
   </fleet-kit-section-head>
 }
@@ -107,7 +107,7 @@
             } @else {
               {{ rowMark(row) }}
             }</span>
-          <span class="nd" [attr.title]="row.nodeId">{{ row.nodeName }}</span>
+          <span class="nd" [attr.title]="row.nodeId"><fleet-marked-name owner="node" [ownerId]="row.nodeId" [name]="row.nodeName" /></span>
           <!-- The judgement that closed the node, in a column of its own so the
                verdicts read down the timeline aligned, then where it routed the
                chunk — the fail loop's "→ build" consequence, dimmed. A graph
@@ -116,7 +116,7 @@
           <span class="jg">
             <span class="verdict" [class.bounce-diagnostic]="row.bounce && !row.bounce.identity" [attr.title]="row.bounce?.full ?? null" data-testid="history-choice" [style.color]="toneColor(verdictTone(rowChoice(row)))">{{ row.bounce ? (row.bounce.identity ?? row.bounce.reason) : (row.verdict ?? '·') }}</span>
             @if (row.toName !== null) {
-              <span class="jg-to" [attr.title]="row.toId">→ {{ row.toName }}</span>
+              <span class="jg-to" [attr.title]="row.toId">→ <fleet-marked-name owner="node" [ownerId]="row.toId" [name]="row.toName" /></span>
             }
             @if (row.actor !== null) {
               <span class="jg-by" data-testid="history-actor">by {{ row.actor }}</span>
@@ -133,7 +133,7 @@
                 <fleet-session-efficiency class="eff" data-testid="history-step-efficiency" [usage]="u" />
               }
               @if (ranBy(u); as by) {
-                <span class="harness" data-testid="history-step-harness" [attr.data-harness-id]="u.harnessId" [attr.title]="by">{{ by }}</span>
+                <span class="harness" data-testid="history-step-harness" [attr.data-harness-id]="u.harnessId" [attr.title]="text(by)"><fleet-marked-names beside [parts]="by" /></span>
               }
             </span>
           }
@@ -153,18 +153,18 @@
 <ng-template #graphHeader let-graph>
   @if (graphLinkBase(); as base) {
     @if (graph.id) {
-      <a fleetKitLink class="graph-link" data-testid="history-graph" [routerLink]="[...base, graph.id] | appLink" [title]="graph.id" [attr.aria-label]="'Graph ' + graph.label">{{ graph.label }}</a>
+      <a fleetKitLink class="graph-link" data-testid="history-graph" [routerLink]="[...base, graph.id] | appLink" [title]="graph.id" [attr.aria-label]="'Graph ' + graph.label"><fleet-marked-name owner="graph" [ownerId]="graph.id" [name]="graph.label" /></a>
     } @else {
-      <span class="graph-link" data-testid="history-graph">{{ graph.label }}</span>
+      <span class="graph-link" data-testid="history-graph"><fleet-marked-name owner="graph" [ownerId]="graph.id" [name]="graph.label" /></span>
     }
   } @else {
-    <span class="graph-link" data-testid="history-graph" [title]="graph.id">{{ graph.label }}</span>
+    <span class="graph-link" data-testid="history-graph" [title]="graph.id"><fleet-marked-name owner="graph" [ownerId]="graph.id" [name]="graph.label" /></span>
   }
 </ng-template>
 
 <ng-template #activeContent let-a>
           <span class="att">{{ a.epoch ?? '·' }}</span>
-          <span class="nd" [attr.title]="a.nodeId">{{ a.nodeName }}</span>
+          <span class="nd" [attr.title]="a.nodeId"><fleet-marked-name owner="node" [ownerId]="a.nodeId" [name]="a.nodeName" /></span>
           <span class="jg">
             <span class="verdict" data-testid="history-active-verb" [style.color]="toneColor(verdictTone(a.choice))">{{ a.label }}</span>
           </span>

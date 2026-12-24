@@ -33,6 +33,7 @@ export interface GateChoice {
 /** A chunk's gate decision — live while unresolved, then resolved until its transition is recorded. */
 export interface AwaitingDecision {
   readonly decision_id: string;
+  readonly node_id: string;
   readonly node_name: string;
   /** The runner whose own configuration imposed the gate; `null` when the graph declared it. */
   readonly imposed_by_runner_id: string | null;

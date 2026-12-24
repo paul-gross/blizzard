@@ -13,7 +13,7 @@
     @for (node of nodes(); track node.nodeId) {
       <tr data-testid="graph-detail-node-row" [attr.data-node-id]="node.nodeId">
         <td class="nid">
-          {{ node.name }}
+          <fleet-marked-name owner="node" [ownerId]="node.nodeId" [name]="node.name" />
           @if (node.nodeId === entryNodeId()) {
             <fleet-kit-badge class="entry-badge" data-testid="graph-detail-entry-badge" tone="idle" variant="soft"
               >entry</fleet-kit-badge
