@@ -1,8 +1,9 @@
 ---
 kind: added
-surfaces: [http-api, store, cli]
+surfaces: [wire, http-api, config, store, board, cli]
 ---
 
-A workflow graph and each of its nodes can carry a mark: `emoji:` or `icon:`, a PNG or WebP file of at most 32 KiB,
-beside its name in the definition. Graph reads carry `mark`, `GET /api/marks/graphs` lists the marked graphs and nodes,
-and `GET /api/marks/icons/{digest}` serves an image.
+A workflow graph, each of its nodes, a host and a runner can carry a mark: one emoji, or a PNG or WebP image of at most
+32 KiB. A definition states `emoji:` or `icon:` beside a name; a host and a runner set `mark.emoji` or `mark.icon_file`,
+which reach the hub at the next report. Graph, host and runner reads carry `mark`, `GET /api/marks/graphs` lists the
+marked graphs and nodes, and `GET /api/marks/icons/{digest}` serves an image. A hub from before marks ignores them.

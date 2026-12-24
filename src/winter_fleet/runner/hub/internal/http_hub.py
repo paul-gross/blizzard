@@ -23,6 +23,7 @@ from pydantic import BaseModel, TypeAdapter, ValidationError
 
 from winter_fleet import __version__
 from winter_fleet.foundation.logging import get_logger
+from winter_fleet.foundation.marks import Icon
 from winter_fleet.foundation.queue_policy import QueueMatchPolicy
 from winter_fleet.foundation.repository_history import RepositoryHistory
 from winter_fleet.foundation.roles import adapter_model
@@ -98,6 +99,7 @@ from winter_fleet.runner.hub.node_steps import (
     envelope_of,
 )
 from winter_fleet.runner.hub.served_projects import ServedProject
+from winter_fleet.runner.marks.model import DeclaredMark
 from winter_fleet.runner.node_steps.chunk_state import ChunkGate, ChunkPause, ChunkSpend, ChunkState
 from winter_fleet.runner.node_steps.envelope import Envelope
 from winter_fleet.runner.node_steps.submissions import ApplyReply, Completion, GateSubmission
@@ -122,6 +124,7 @@ from winter_fleet.wire.host import (
     HostRunnerAddRequest,
     HostWorkspace,
 )
+from winter_fleet.wire.mark import MarkIconUpload, MarkReport
 from winter_fleet.wire.question import QuestionView
 from winter_fleet.wire.queue import QueuePeekRequest, QueuePeekResponse, RepositoryTarget
 from winter_fleet.wire.release import (
@@ -451,6 +454,7 @@ class HttpHubClient:
         agents: int | None = None,
         subscription: str | None = None,
         declining: tuple[DecliningDeclaration, ...] | None = None,
+        mark: DeclaredMark | None = None,
     ) -> RegistrationReply:
         resp = self._post(
             f"{_FLEET_API}/runners",
@@ -488,7 +492,8 @@ class HttpHubClient:
                     if declining is not None
                     else None
                 ),
-            ).model_dump(mode="json"),
+                mark=_mark_report(mark),
+            ).model_dump(mode="json", exclude=_unstated_mark(mark)),
             refused=_version_refused,
         )
         reply = RunnerRegistrationResponse.model_validate(resp.json())
@@ -511,7 +516,16 @@ class HttpHubClient:
                 if reply.unenforceable_gates is not None
                 else None
             ),
+            mark_icon_wanted=reply.mark_icon_wanted,
         )
+
+    def upload_mark_icon(self, runner_id: str, icon: Icon) -> None:
+        path = f"{_FLEET_API}/runners/{runner_id}/mark/icon"
+        try:
+            resp = self._client.put(path, json=_icon_upload(icon))
+        except httpx2.HTTPError as exc:
+            raise self._wrap(exc, f"PUT {path}") from exc
+        self._raise_for_status(resp, f"PUT {path}")
 
     def fetch_runner_paused(self, runner_id: str) -> bool:
         resp = self._get(f"{_FLEET_API}/runners/{runner_id}")
@@ -811,9 +825,17 @@ class HttpHostHubClient:
                 for d in report.subscriptions
             ],
             version=self._version,
+            mark=_mark_report(report.mark),
         )
-        resp = self._send("POST", _HOST_API, body.model_dump(mode="json", exclude={"name"}), version_checked=True)
+        content = body.model_dump(mode="json", exclude={"name"} | _unstated_mark(report.mark))
+        resp = self._send("POST", _HOST_API, content, version_checked=True)
         return resp if isinstance(resp, HostRefused) else _host_record(_validated(HostRecordResponse, resp, _HOST_API))
+
+    def upload_mark_icon(self, icon: Icon) -> None:
+        path = f"{_HOST_API}/mark/icon"
+        resp = self._send("PUT", path, _icon_upload(icon))
+        if isinstance(resp, HostRefused):
+            raise HubClientError(f"PUT {path} -> {resp.status}: {resp.detail}")
 
     def record(self) -> HostRecord | HostRefused:
         resp = self._send("GET", _HOST_API)
@@ -913,6 +935,21 @@ def _body_kwargs(body: object) -> dict[str, Any]:
     return {"json": body}
 
 
+def _mark_report(mark: DeclaredMark | None) -> MarkReport | None:
+    if mark is None:
+        return None
+    return MarkReport(emoji=mark.emoji, icon_digest=mark.icon.digest if mark.icon is not None else None)
+
+
+def _unstated_mark(mark: DeclaredMark | None) -> set[str]:
+    """The member a report without a mark leaves out."""
+    return {"mark"} if mark is None else set()
+
+
+def _icon_upload(icon: Icon) -> dict[str, Any]:
+    return MarkIconUpload(media_type=icon.media_type, data=icon.encoded).model_dump(mode="json")
+
+
 def _validated[T: BaseModel](model: type[T], resp: httpx2.Response, path: str) -> T:
     try:
         return model.model_validate(resp.json())
@@ -926,6 +963,7 @@ def _host_record(wire: HostRecordResponse) -> HostRecord:
         tenant_id=wire.tenant_id,
         host_name=wire.host_name,
         runners=tuple(HostHeldRunner(runner_id=r.runner_id, runner_name=r.runner_name) for r in wire.runners),
+        mark_icon_wanted=wire.mark_icon_wanted,
     )
 
 

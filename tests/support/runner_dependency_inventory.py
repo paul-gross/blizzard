@@ -70,6 +70,7 @@ GET /api/fleet/chunks/{chunk_id}/envelope
 POST /api/fleet/chunks/{chunk_id}/check-plan
 GET /api/fleet/runners/{runner_id}
 GET /api/fleet/runners/{runner_id}/decisions
+PUT /api/fleet/runners/{runner_id}/mark/icon
 POST /api/fleet/transcripts
 POST /api/fleet/chunks/{chunk_id}/completions
 POST /api/fleet/chunks/{chunk_id}/decisions
@@ -95,6 +96,7 @@ POST /api/fleet/runners
 GET /api/fleet/host
 POST /api/fleet/host
 POST /api/fleet/host/events
+PUT /api/fleet/host/mark/icon
 POST /api/fleet/host/runners
 POST /api/fleet/host/runners/{runner_id}/retire
 """,

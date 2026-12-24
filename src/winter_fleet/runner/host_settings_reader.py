@@ -284,6 +284,7 @@ class HostSettingsReader:
                 tools=parsed.tools,
                 tool_path_prepend=parsed.tool_path_prepend,
                 tool_env_passthrough=parsed.tool_env_passthrough,
+                mark=parsed.mark,
                 workspaces=parsed.workspaces if records is not None else self.host.workspaces,
                 subscriptions=parsed.subscriptions if records is not None else self.host.subscriptions,
             ),
@@ -310,6 +311,8 @@ class HostSettingsInForce:
         self.failure: tuple[int, str, str] | None = None
         #: The snapshot last put in force; ``None`` before the first.
         self.taken: HostSettingsSnapshot | None = None
+        #: The configuration the latest pass works from; ``None`` before the first.
+        self.effective: HostConfig | None = None
 
     def status[T](self, read: Callable[[], T]) -> tuple[T, int | None, str | None, tuple[int, str, str] | None]:
         """``read`` of the store beside the host tick's published state, the three read as one."""
@@ -318,6 +321,10 @@ class HostSettingsInForce:
 
     def take(self) -> HostConfig:
         """Snapshot the record and put it in force; the configuration the pass works from."""
+        self.effective = effective = self._take()
+        return effective
+
+    def _take(self) -> HostConfig:
         snapshot = self.reader.snapshot_record()
         try:
             effective = self.reader.resolve(snapshot)

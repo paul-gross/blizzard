@@ -510,6 +510,9 @@ _PROBES: dict[tuple[str, str], _Probe] = {
     ("POST", "/api/fleet/runners"): _own({"workspace_id": "w2"}, status=201),
     ("GET", "/api/fleet/runners/{runner_id}"): _f(status=403, reason=_NOT_THE_BEARER),
     ("GET", "/api/fleet/runners/{runner_id}/decisions"): _f(status=403, reason=_NOT_THE_BEARER),
+    ("PUT", "/api/fleet/runners/{runner_id}/mark/icon"): _f(
+        {"media_type": "image/png", "data": "iVBORw0KGgo="}, status=403, reason=_NOT_THE_BEARER
+    ),
     ("POST", "/api/fleet/runners/{runner_id}/heartbeats"): _f(status=403, reason=_NOT_THE_BEARER),
     ("GET", "/api/fleet/scopes"): _LIST,
     ("GET", "/api/fleet/summary"): _LIST,

@@ -25,6 +25,7 @@ from winter_fleet.runner.hosting.ports import (
 from winter_fleet.runner.hosting.roster import recorded_name
 from winter_fleet.runner.hosting.service import HostedRunnerService
 from winter_fleet.runner.hub.sealed_tokens import HubTokens
+from winter_fleet.runner.marks.images import MarkImages
 from winter_fleet.runner.settings_reader import RunnerEntriesJudge
 from winter_fleet.runner.transactions import IHostTransactions
 
@@ -45,21 +46,22 @@ class _HostedRunnerNames:
         return frozenset(entry.name for entry in self.host.runners)
 
 
-@collaborator
 @dataclass(frozen=True)
 class _NewRunnerSettings:
     """A new runner's entries judged as a store-only runner's are, over the host as ``host`` reads it at the add —
     its workspaces and subscriptions as their records state them — before its hub mints its id."""
 
     host: Callable[[], HostConfig]
+    images: MarkImages
 
     def problems(self, name: str, entries: Mapping[str, Entry]) -> Mapping[str, str]:
         host = self.host()
         try:
-            entry = host.hosted_entry(None, name)
+            runner = host.hosted_entry(None, name)
         except (ConfigError, ValueError) as exc:
             return {"name": str(exc)}
-        return RunnerEntriesJudge(host, entry).validate(entries)
+        sets = {key: entry.value for key, entry in entries.items() if not entry.at_default}
+        return {**self.images.problems(sets), **RunnerEntriesJudge(host, runner).validate(entries)}
 
 
 @collaborator
@@ -86,6 +88,7 @@ def hosted_runner_service(
     transactions: IHostTransactions,
     tokens: Callable[[], HubTokens],
     judged: Callable[[], HostConfig],
+    images: MarkImages,
     hub: IHostRunnerHub,
     clock: IClock,
 ) -> HostedRunnerService:
@@ -98,7 +101,7 @@ def hosted_runner_service(
         stored_names=names,
         hub_tokens=hub_tokens,
         transactions=transactions,
-        settings=_NewRunnerSettings(judged),
+        settings=_NewRunnerSettings(judged, images),
         names=_HostedRunnerNames(host, names),
         tokens=_SealingTokens(tokens),
         hub=hub,
@@ -115,6 +118,7 @@ def stopped_host_runner_service(
     transactions: IHostTransactions,
     tokens: HubTokens,
     reader: HostSettingsReader,
+    images: MarkImages,
     hub: IHostRunnerHub,
     clock: IClock,
 ) -> HostedRunnerService:
@@ -128,6 +132,7 @@ def stopped_host_runner_service(
         transactions=transactions,
         tokens=tokens.ready_to_seal,
         judged=reader.current,
+        images=images,
         hub=hub,
         clock=clock,
     )

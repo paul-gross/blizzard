@@ -12,6 +12,7 @@ from typing import Any
 import pytest
 import sqlalchemy as sa
 
+from tests.support.marks import mark_images
 from tests.support.runner_fakes import make_store, runner_store_errors
 from winter_fleet.foundation.clock import FixedClock
 from winter_fleet.foundation.host_record_kind import RecordKind
@@ -109,6 +110,7 @@ class _Host:
             judge,
             HOST_REGISTRY,
             _CLOCK,
+            mark_images(),
         )
 
     def state(self) -> tuple[object, ...]:

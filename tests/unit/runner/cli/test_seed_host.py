@@ -11,6 +11,7 @@ import pytest
 from tests.support.config_inputs import FLAG_REGISTRY, STRICT
 from tests.support.host_files import write_minimal_host
 from tests.support.host_seed import seed_host
+from tests.support.marks import mark_images
 from tests.support.runner_fakes import make_store
 from tests.support.runner_units import transactions_over
 from winter_fleet.foundation.clock import SystemClock
@@ -88,7 +89,7 @@ def test_an_unset_survives_a_restart_against_a_file_stating_the_key(tmp_path: Pa
     config, store = _host(tmp_path, "tick_seconds = 2")
     seed_host(config, {}, clock=SystemClock())
     reader = HostSettingsReader(config, store)
-    HostSettingsAuthoring(reader, store, HOST_REGISTRY, transactions_over(store)).edit(
+    HostSettingsAuthoring(reader, store, HOST_REGISTRY, transactions_over(store), mark_images()).edit(
         {}, frozenset({"tick_seconds"}), if_match=store.revision(), door="cli", actor="test"
     )
 

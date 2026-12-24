@@ -16,8 +16,10 @@ from typing import Any
 from sqlalchemy import Connection, CursorResult, Row
 
 from winter_fleet.foundation.instants import as_utc
+from winter_fleet.foundation.marks import Mark
 from winter_fleet.foundation.store.batching import id_batches
 from winter_fleet.hub.domain.kernel.transactions import ReadTransaction, Transaction
+from winter_fleet.hub.domain.kernel.unset import UNSET
 from winter_fleet.hub.domain.runners.host import (
     Host,
     HostAddition,
@@ -38,6 +40,7 @@ from winter_fleet.hub.store import schema as s
 from winter_fleet.hub.store.internal.high_water import advance_high_water
 from winter_fleet.hub.store.internal.host_usage import read_host_usage
 from winter_fleet.hub.store.internal.lifecycle_versions import require_host_lifecycle, require_runner_lifecycles
+from winter_fleet.hub.store.internal.mark_columns import mark_columns
 from winter_fleet.hub.store.internal.newest_fact import newest_fact_select, newest_retired_select
 from winter_fleet.hub.store.scoped import ScopedConnections, statements_of
 from winter_fleet.hub.store.transactions import connection_for, connection_in
@@ -228,6 +231,8 @@ class HostRegistryStore:
         }
         if name is not None:
             refreshed["name"] = name
+        if report.mark is not UNSET:
+            refreshed.update(mark_columns(report.mark))
         match = s.hosts.c.host_id == host_id
         with self._store.write("record_host_report") as conn:
             if not conn.execute(self._store.update(s.hosts).where(match).values(refreshed)).rowcount:
@@ -241,6 +246,10 @@ class HostRegistryStore:
                 self._store.update(s.hosts).where(match, s.hosts.c.registered_at.is_(None)).values(registered_at=at)
             )
             return bool(first.rowcount)
+
+    def record_mark(self, host_id: str, mark: Mark, *, transaction: Transaction) -> None:
+        conn = connection_for(self._store, transaction)
+        conn.execute(self._store.update(s.hosts).where(s.hosts.c.host_id == host_id).values(mark_columns(mark)))
 
     def adopt(
         self,
@@ -423,6 +432,7 @@ class HostRegistryStore:
             retired_at=as_utc(retired_at) if retired_at is not None else None,
             retired_by=retired_by,
             lifecycle_version=lifecycle_version,
+            mark=Mark.of(row.emoji, row.icon_digest),
         )
 
 

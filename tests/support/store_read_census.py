@@ -346,6 +346,7 @@ from winter_fleet.runner.lifecycle.artifacts import IReadGraphArtifactRepository
 from winter_fleet.runner.lifecycle.daemon_liveness import IReadDaemonLivenessRepository
 from winter_fleet.runner.lifecycle.judgement.checks import ExecutedCheck, IReadCheckRepository
 from winter_fleet.runner.lifecycle.takeover import IReadTakeoverRepository
+from winter_fleet.runner.marks.images import IReadMarkFiles
 from winter_fleet.runner.settings.ports import IReadHostPassSnapshot, IReadHostSettings, IReadRunnerSettings
 from winter_fleet.runner.store.errors import RunnerStoreErrorFactory
 from winter_fleet.runner.store.scoped import RunnerStoreConnections
@@ -1316,6 +1317,7 @@ _HARNESS_HEALTH_EXEMPTION = (
 )
 
 RUNNER_EXEMPTIONS: dict[tuple[type, str], str] = {
+    (IReadMarkFiles, "read"): "a bounded read of one image file on the host — no SQL.",
     (IReadHarnessHealth, "get"): _HARNESS_HEALTH_EXEMPTION,
     (IReadHarnessHealth, "displayed_version"): _HARNESS_HEALTH_EXEMPTION,
     (IReadHarnessHealth, "admitted_range"): _HARNESS_HEALTH_EXEMPTION,

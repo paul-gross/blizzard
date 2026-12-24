@@ -1,7 +1,8 @@
 # Marks
 
-A mark is one emoji or one small image shown for a workflow graph or one of its nodes. Marking is optional: a graph or
-node without a mark goes by its name.
+A mark is one emoji or one small image shown for a workflow graph, one of its nodes, a host, or a runner. Marking is
+optional: whatever carries no mark goes by its name. A graph and its nodes are marked in the definition; a host and a
+runner are marked in their settings.
 
 ## The rules
 
@@ -45,10 +46,50 @@ definition's other errors, each naming the graph or the node.
 A mark is part of what a mint freezes. A graph minted without one keeps none; to add or change a mark, mint the
 definition again.
 
+## Marking a host and a runner
+
+The host's settings record and each runner's take the same two keys:
+
+| Key              | Meaning                                                                                     |
+| ---------------- | ------------------------------------------------------------------------------------------- |
+| `mark.emoji`     | The emoji.                                                                                  |
+| `mark.icon_file` | The path of a PNG or WebP file on the host. A relative path starts at the host's directory. |
+
+```sh
+winter runner settings set mark.emoji '"🚂"' --host
+winter runner settings set mark.icon_file '"icons/builder.png"' --runner <id>
+winter runner settings unset mark.icon_file --runner <id>
+```
+
+A value is a TOML literal, so its quotes reach the command.
+
+Setting one key while the other is set is refused, naming both. To change an emoji for an image or back, unset the one
+in place first, or state both in one `PATCH` of the [settings API](./runner-settings.md#operate):
+`{"set":{"mark.icon_file":"icons/builder.png"},"unset":["mark.emoji"]}`. A settings document never unsets a key, so
+`winter runner settings apply` cannot make that change by itself.
+
+In `winter-host.toml`, `[mark]` marks the host and `[runner.mark]`, under its `[[runner]]`, marks a runner. The file
+seeds only a key with no stored entry. A runner without a mark has none: it never takes its host's.
+
+The image file is judged when a write sets `mark.icon_file`: a file that is missing, is SVG, is over 32 KiB, or is
+neither PNG nor WebP by its bytes is refused `422`. Afterwards the host reads it at each report, so replacing the file
+changes the mark with no settings write. A file that can no longer be used is logged once and stops nothing: the hub
+keeps the mark it holds.
+
+A runner and a host report their mark each tick, with no restart. The report names an image by its digest, and the image
+itself is uploaded once, when the hub does not hold it. A host reports only when it holds a
+[host token](./runner-auth.md); a host without one shows no mark at the hub.
+
+## Upgrade order
+
+A hub from before marks ignores what a graph definition, a host, or a runner states of one, without refusing it. Once
+the hub is upgraded, hosts and runners mark themselves at their next report; a graph minted before then has to be minted
+again.
+
 ## Reading marks
 
 Every graph read carries `mark` on the graph and on each node: `{emoji, icon_digest}`, one of them set, or `null`.
-`GET /api/marks/graphs` lists every marked graph by `graph_id` and every marked node by `node_id`, retired and
-superseded graphs included. `GET /api/marks/icons/{digest}` serves an image, with its media type, the digest as the
-`ETag`, `Content-Security-Policy: default-src 'none'` and `X-Content-Type-Options: nosniff`. These reads need
-`fleet:view`.
+`GET /api/runners` and `GET /api/hosts` carry `mark` on each runner and host in the same shape. `GET /api/marks/graphs`
+lists every marked graph by `graph_id` and every marked node by `node_id`, retired and superseded graphs included.
+`GET /api/marks/icons/{digest}` serves an image, with its media type, the digest as the `ETag`,
+`Content-Security-Policy: default-src 'none'` and `X-Content-Type-Options: nosniff`. These reads need `fleet:view`.

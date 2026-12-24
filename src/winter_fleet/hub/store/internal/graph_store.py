@@ -41,6 +41,7 @@ from winter_fleet.hub.domain.graph.model import (
     SessionDecl,
 )
 from winter_fleet.hub.domain.kernel.transactions import LockedTransaction, ReadTransaction, Transaction
+from winter_fleet.hub.store.internal.mark_columns import mark_columns
 from winter_fleet.hub.store.internal.newest_fact import newer_row_exists, newest_retired_select
 from winter_fleet.hub.store.schema import (
     graph_artifacts,
@@ -202,13 +203,6 @@ class EdgeRow:
         )
 
 
-def _mark_values(mark: Mark | None) -> dict[str, str | None]:
-    return {
-        "emoji": None if mark is None else mark.emoji,
-        "icon_digest": None if mark is None else mark.icon_digest,
-    }
-
-
 @adapter_model
 @dataclass(frozen=True)
 class NodeRow:
@@ -249,7 +243,7 @@ class NodeRow:
             "nudges": node.nudges,
             "action": node.action,
             "action_args": json.dumps({k: list(v) for k, v in node.action_args.items()}) if node.action_args else None,
-            **_mark_values(node.mark),
+            **mark_columns(node.mark),
         }
 
     def of(self, row: Row[Any], *, choices: list[Choice]) -> Node:
@@ -317,7 +311,7 @@ class GraphStore:
                 entry_node_id=graph.entry_node_id,
                 definition_yaml=definition_yaml,
                 created_at=at,
-                **_mark_values(graph.mark),
+                **mark_columns(graph.mark),
             )
         )
         for ordinal, decl in enumerate(graph.sessions):

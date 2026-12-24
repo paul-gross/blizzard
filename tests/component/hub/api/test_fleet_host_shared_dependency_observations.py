@@ -43,6 +43,7 @@ from winter_fleet.wire.auth import (
     AuthenticationRevokedProblem,
     AuthenticationUnresolvedProblem,
 )
+from winter_fleet.wire.config import ConfigFieldInvalidProblem
 from winter_fleet.wire.host import HostRetiredProblem
 from winter_fleet.wire.problem import HubStoreUnavailableProblem
 from winter_fleet.wire.runner import (
@@ -58,6 +59,7 @@ OPERATIONS = [
     ("GET", "/api/fleet/host"),
     ("POST", "/api/fleet/host"),
     ("POST", "/api/fleet/host/events"),
+    ("PUT", "/api/fleet/host/mark/icon"),
     ("POST", "/api/fleet/host/runners"),
     ("POST", "/api/fleet/host/runners/{runner_id}/retire"),
 ]
@@ -114,6 +116,12 @@ def test_shared_refusals_match_each_host_operation(
             client.post(url, json={"name": "runner", "projects": ["missing"]}, headers=headers),
             422,
             UnknownServedProjectProblem,
+        )
+    if path == "/api/fleet/host/mark/icon":
+        observe(
+            client.request(method, url, json={"media_type": "image/png", "data": ""}, headers=headers),
+            422,
+            ConfigFieldInvalidProblem,
         )
     if path.endswith("/{runner_id}/retire"):
         observe(client.post(url, json={}, headers=headers), 404, RunnerNotFoundProblem)

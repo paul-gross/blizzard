@@ -274,6 +274,36 @@
     },
     {
       "default": null,
+      "deprecated": false,
+      "env": null,
+      "lifetime": null,
+      "path": "mark",
+      "replaced_by": null,
+      "required": false,
+      "type": "table"
+    },
+    {
+      "default": null,
+      "deprecated": false,
+      "env": null,
+      "lifetime": "pass",
+      "path": "mark.emoji",
+      "replaced_by": null,
+      "required": false,
+      "type": "string"
+    },
+    {
+      "default": null,
+      "deprecated": false,
+      "env": null,
+      "lifetime": "pass",
+      "path": "mark.icon_file",
+      "replaced_by": null,
+      "required": false,
+      "type": "string"
+    },
+    {
+      "default": null,
       "deprecated": true,
       "env": null,
       "lifetime": "pass",
@@ -801,6 +831,36 @@
       "replaced_by": null,
       "required": false,
       "type": "integer"
+    },
+    {
+      "default": null,
+      "deprecated": false,
+      "env": null,
+      "lifetime": null,
+      "path": "runner[].mark",
+      "replaced_by": null,
+      "required": false,
+      "type": "table"
+    },
+    {
+      "default": null,
+      "deprecated": false,
+      "env": null,
+      "lifetime": "pass",
+      "path": "runner[].mark.emoji",
+      "replaced_by": null,
+      "required": false,
+      "type": "string"
+    },
+    {
+      "default": null,
+      "deprecated": false,
+      "env": null,
+      "lifetime": "pass",
+      "path": "runner[].mark.icon_file",
+      "replaced_by": null,
+      "required": false,
+      "type": "string"
     },
     {
       "default": null,

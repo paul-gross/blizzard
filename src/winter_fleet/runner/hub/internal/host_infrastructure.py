@@ -12,6 +12,7 @@ from winter_fleet.runner.hub.host_identity import HostIdentityHolder, IWriteHost
 from winter_fleet.runner.hub.host_options import HostHubOptions
 from winter_fleet.runner.hub.host_registration import HostRegistration, HostRegistrationHolder, IRunnerRetirements
 from winter_fleet.runner.hub.internal.http_hub import HttpHostHubClient
+from winter_fleet.runner.hub.mark_reports import MarkReports
 
 
 @dataclass(frozen=True)
@@ -52,5 +53,8 @@ def host_registration(
     clock: IClock,
     reports: IHostReportSource,
     retirements: IRunnerRetirements,
+    marks: MarkReports,
 ) -> HostRegistration:
-    return HostRegistration(client, reports.report, identities, identity, status, options.runners, retirements, clock)
+    return HostRegistration(
+        client, reports.report, identities, identity, status, options.runners, retirements, clock, marks
+    )

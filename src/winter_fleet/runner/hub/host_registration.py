@@ -41,6 +41,7 @@ from winter_fleet.runner.hub.host_identity import (
     adopted,
 )
 from winter_fleet.runner.hub.identity import HostStanding, ICurrentRunnerIdentity, IHostStandingSink
+from winter_fleet.runner.hub.mark_reports import MarkReports
 
 _log = get_logger("winter_fleet.runner.host")
 
@@ -164,7 +165,8 @@ def standing_of(
 
 @dataclass
 class HostRegistration:
-    """Report the host, record its identity from the first answer, and judge each runner's standing.
+    """Report the host, record its identity from the first answer, judge each runner's standing, and send the mark's
+    icon if the answer asks for it.
 
     ``client`` is ``None`` on a host with no host token, and the step then does nothing."""
 
@@ -176,6 +178,7 @@ class HostRegistration:
     runners: Callable[[], Sequence[IStandingRunner]]
     retirements: IRunnerRetirements
     clock: IClock
+    marks: MarkReports
     _lock: threading.Lock = field(default_factory=threading.Lock, init=False, repr=False)
 
     def run(self) -> None:
@@ -191,7 +194,8 @@ class HostRegistration:
 
     def _run(self, client: IHostReporter) -> None:
         try:
-            answer = client.report(self.report())
+            report = self.report()
+            answer = client.report(report)
         except HubClientError as exc:
             # An outage: the standings judged from the last answer hold.
             self._hold(
@@ -231,6 +235,7 @@ class HostRegistration:
             runner.identity_verdict.stand(standing, reason=reason)
             if standing is HostStanding.NOT_HELD:
                 self._record_if_retired(runner)
+        self.marks.host_answered(report.mark, wanted=answer.mark_icon_wanted, hub=client)
 
     def _record_if_retired(self, runner: IStandingRunner) -> None:
         """A runner not held may be retired, or only awaiting adoption: it is recorded retired only on the hub's

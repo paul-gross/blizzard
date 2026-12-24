@@ -49,6 +49,7 @@ from winter_fleet.runner.hub.sealed_tokens import HubTokens, IHostTokenKeys, IRe
 from winter_fleet.runner.listeners import Listeners
 from winter_fleet.runner.loop.host_tick import HostTickInForce
 from winter_fleet.runner.loop.wake import WakeSignals
+from winter_fleet.runner.marks.model import MarkFilesRoot
 from winter_fleet.runner.process.child_env import ToolProfileHolder
 from winter_fleet.runner.runner_ingest import (
     IngestOptions,
@@ -120,6 +121,10 @@ def host_flags(config: RunnerConfig) -> Flags:
     return resolution.flags
 
 
+def mark_files_root(config: RunnerConfig) -> MarkFilesRoot:
+    return MarkFilesRoot(config.root)
+
+
 def host_settings_reader(
     host: HostConfig, store: IReadHostSettings, pass_snapshot: IReadHostPassSnapshot
 ) -> HostSettingsReader:
@@ -135,13 +140,15 @@ def host_settings_in_force(
 
 
 def register_host_settings(registry: Registry) -> None:
-    """Declare the host's settings reader, wake signals and record services, which every host graph holds, once per
-    host, and what the settings area's authoring takes from outside its package."""
+    """Declare the host's settings reader, wake signals, record services and the root its mark images are
+    under, which every host graph holds, once per host, and what the settings area's authoring takes from outside its
+    package."""
     reader = registry.factory(host_settings_reader, lifetime=Lifetime.PROCESS)
     registry.alias(port(HostSettingsValidator), reader)
     wakes = registry.service(WakeSignals, lifetime=Lifetime.PROCESS)
     registry.alias(port(IWakeDrivers), wakes)
     registry.factory(host_config_registry, lifetime=Lifetime.PROCESS)
+    registry.factory(mark_files_root, lifetime=Lifetime.PROCESS)
     registry.factory(workspace_record_service, lifetime=Lifetime.PROCESS)
     registry.factory(subscription_record_service, lifetime=Lifetime.PROCESS)
     registry.factory(host_record_services, lifetime=Lifetime.PROCESS)

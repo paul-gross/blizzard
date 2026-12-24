@@ -34,6 +34,7 @@ from winter_fleet.runner.hub.internal.host_infrastructure import (
 )
 from winter_fleet.runner.hub.internal.runner_infrastructure import retired_runner_watch, runner_hub_token_source
 from winter_fleet.runner.hub.internal.token_file import DotenvTokenFiles
+from winter_fleet.runner.hub.mark_reports import MarkReports
 from winter_fleet.runner.hub.outbound_buffer import IReadOutboundRepository, IWriteOutboundRepository
 from winter_fleet.runner.hub.sealed_tokens import HubTokens, IReadHubTokenRepository, IWriteHubTokenRepository
 from winter_fleet.runner.hub.served_projects import IReadServedProjectsRepository, IWriteServedProjectsRepository
@@ -67,9 +68,11 @@ def register_host_tokens(registry: Registry) -> None:
 
 
 def register_host_infrastructure(registry: Registry, *, registered: bool) -> Ref[IHostHubClient] | None:
-    """The host identity and registration holders and the sealed hub tokens, on every host. The hub transport, client
-    ports and registration step are absent unless ``registered``. Answers the hub client's ``Ref``, else ``None``."""
+    """The host identity and registration holders, the sealed hub tokens and the mark reports, on every host. The hub
+    transport, client ports and registration step are absent unless ``registered``. Answers the hub client's
+    ``Ref``, else ``None``."""
     register_host_tokens(registry)
+    registry.service(MarkReports, lifetime=Lifetime.PROCESS)
     identity = registry.factory(seeded_host_identity, lifetime=Lifetime.PROCESS)
     registry.alias(port(ICurrentHostIdentity), identity)
     holder = registry.factory(host_registration_holder, lifetime=Lifetime.PROCESS)

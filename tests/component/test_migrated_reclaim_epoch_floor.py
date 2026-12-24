@@ -10,6 +10,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from tests.support.child_launch import CHECKS
+from tests.support.marks import mark_reports
 from tests.support.runner_fakes import (
     FIXTURE_RUNNER_ID,
     REGISTERED_AT,
@@ -147,6 +148,7 @@ def test_migrated_chunk_reclaimed_by_a_fresh_runner_mints_above_the_hub_floor(tm
     )
     ctx = LoopContext(
         shell_runs=ShellRuns(CHECKS),
+        marks=mark_reports(),
         stores=make_stores(store),
         host_stores=make_host_stores(store),
         clock=hub.clock,

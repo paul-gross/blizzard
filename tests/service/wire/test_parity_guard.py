@@ -36,6 +36,7 @@ _SETUP_PORT_ENDPOINTS: dict[type, dict[str, tuple[str, str]]] = {
         "report": ("POST", "/api/fleet/host"),
         "record": ("GET", "/api/fleet/host"),
         "push_facts": ("POST", "/api/fleet/host/events"),
+        "upload_mark_icon": ("PUT", "/api/fleet/host/mark/icon"),
         "add_runner": ("POST", "/api/fleet/host/runners"),
         "retire_runner": ("POST", "/api/fleet/host/runners/{runner_id}/retire"),
     },

@@ -584,6 +584,7 @@ def test_migrated_helpers_and_retired_handlers_remain_covered() -> None:
         (("GET", "/api/fleet/host"), "fleet_host._unresolved"),
         (("POST", "/api/fleet/host"), "fleet_host._unresolved"),
         (("POST", "/api/fleet/host/events"), "fleet_host._unresolved"),
+        (("PUT", "/api/fleet/host/mark/icon"), "fleet_host._unresolved"),
         (("POST", "/api/fleet/host/runners"), "fleet_host._unresolved"),
         (("GET", "/api/auth/authorize"), "idp._unknown_client"),
     ):

@@ -5,15 +5,17 @@ from __future__ import annotations
 
 import json
 from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
 
+from tests.support.marks import PNG, mark_reports
 from tests.support.runner_fakes import FakeHub, make_host_stores, make_store
 from winter_fleet.foundation.clock import FixedClock
 from winter_fleet.foundation.host_registration_state import HostRegistrationState
+from winter_fleet.foundation.marks import Icon, icon_of
 from winter_fleet.foundation.queue_policy import QueueMatchPolicy
 from winter_fleet.foundation.runner_identity_state import IdentityState
 from winter_fleet.runner.hub.client import (
@@ -31,6 +33,7 @@ from winter_fleet.runner.hub.host_registration import HostRegistration, HostRegi
 from winter_fleet.runner.hub.identity import HostStanding, IdentityVerdictHolder, RunnerIdentity, RunnerIdentityHolder
 from winter_fleet.runner.hub.verified import IdentityNotVerified, VerifiedHubClient
 from winter_fleet.runner.lifecycle.host_lane_drain import HOST_LANE_DRAIN_LIMIT, HostLaneDrain
+from winter_fleet.runner.marks.model import DeclaredMark
 from winter_fleet.runner.stores import HostStores
 
 _AT = datetime(2026, 10, 1, 12, tzinfo=UTC)
@@ -48,12 +51,19 @@ class _FakeHostHub:
     push_answer: HostFactPushAck | HostRefused | HubClientError | None = None
     reports: list[HostReport] = field(default_factory=list[HostReport])
     pushes: list[list[PushedFact]] = field(default_factory=list[list[PushedFact]])
+    uploads: list[Icon] = field(default_factory=list[Icon])
+    upload_error: HubClientError | None = None
 
     def report(self, report: HostReport) -> HostRecord | HostRefused:
         self.reports.append(report)
         if isinstance(self.report_answer, HubClientError):
             raise self.report_answer
         return self.report_answer
+
+    def upload_mark_icon(self, icon: Icon) -> None:
+        self.uploads.append(icon)
+        if self.upload_error is not None:
+            raise self.upload_error
 
     def push_facts(self, facts: Sequence[PushedFact]) -> HostFactPushAck | HostRefused:
         self.pushes.append(list(facts))
@@ -137,13 +147,14 @@ def _world(tmp_path: Path, *runners: _Runner) -> _World:
     held = list(runners)
     step = HostRegistration(
         client=hub,
-        report=lambda: HostReport(url="https://host.example"),
+        report=lambda: HostReport(url="https://host.example", mark=DeclaredMark(icon=icon_of(PNG))),
         identities=stores.host_identity,
         identity=identity,
         status=status,
         runners=lambda: held,
         retirements=_Retirements(held),
         clock=clock,
+        marks=mark_reports({"mark.png": PNG}),
     )
     drain = HostLaneDrain(client=hub, lane=stores.host_lane, registration=status, clock=clock)
     return _World(hub, step, drain, held, status, identity, stores)
@@ -165,7 +176,7 @@ def test_the_first_answer_records_the_host_identity_and_registers(tmp_path: Path
     status = world.status.current()
     assert status.state is HostRegistrationState.REGISTERED
     assert status.held_runner_ids == ("rn_a",)
-    assert world.hub.reports == [HostReport(url="https://host.example")]
+    assert [report.url for report in world.hub.reports] == ["https://host.example"]
 
 
 def test_a_later_answer_naming_another_host_is_a_refusal_not_an_update(tmp_path: Path) -> None:
@@ -381,4 +392,20 @@ def test_a_failed_retirement_record_of_one_runner_reaches_neither_the_others_sta
 
     assert (broken.retirement.asked, other.retirement.asked) == (2, 2)
     assert other.identity_verdict.verdict().state is IdentityState.NOT_HELD
+    assert world.status.current().state is HostRegistrationState.REGISTERED
+
+
+def test_the_hosts_icon_is_sent_when_the_answer_asks_for_it_and_its_refusal_leaves_the_host_registered(
+    tmp_path: Path,
+) -> None:
+    world = _world(tmp_path, _runner("rn_a"))
+    world.hub.report_answer = _held("rn_a")
+    world.step.run()
+    assert world.hub.uploads == []
+
+    world.hub.report_answer = replace(_held("rn_a"), mark_icon_wanted=icon_of(PNG).digest)
+    world.hub.upload_error = HubClientError("refused")
+    world.step.run()
+
+    assert world.hub.uploads == [icon_of(PNG)]
     assert world.status.current().state is HostRegistrationState.REGISTERED

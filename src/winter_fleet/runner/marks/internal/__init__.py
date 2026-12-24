@@ -1,0 +1,1 @@
+"""Package-private adapters."""

@@ -154,13 +154,20 @@ def parse_icon(shape: object) -> Icon:
         data = base64.b64decode(shape.data, validate=True)
     except (binascii.Error, ValueError) as exc:
         raise MarkRefused("icon", "data must be base64") from exc
+    icon = icon_of(data)
+    if shape.media_type != icon.media_type.value:
+        raise MarkRefused("icon", f"its bytes are {icon.media_type.value}, not {shape.media_type!r}")
+    return icon
+
+
+def icon_of(data: bytes) -> Icon:
+    """The icon ``data`` is, its media type told by its bytes' signature; :class:`MarkRefused` on ``icon`` for bytes
+    over 32 KiB, or neither PNG nor WebP."""
     if len(data) > ICON_MAX_BYTES:
         raise MarkRefused("icon", f"must be at most {ICON_MAX_BYTES} bytes decoded, got {len(data)}")
     sniffed = _sniffed(data)
     if sniffed is None:
         raise MarkRefused("icon", "must be a PNG or WebP image by its bytes")
-    if shape.media_type != sniffed.value:
-        raise MarkRefused("icon", f"its bytes are {sniffed.value}, not {shape.media_type!r}")
     return Icon(sniffed, data)
 
 

@@ -8,6 +8,7 @@ import pytest
 
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import write_minimal_host
+from tests.support.marks import mark_images
 from tests.support.runner_fakes import make_store
 from tests.support.runner_units import transactions_over
 from winter_fleet.foundation.clock import SystemClock
@@ -26,7 +27,7 @@ def _authoring(tmp_path: Path, top: str = "") -> tuple[HostSettingsAuthoring, Ho
     write_minimal_host(tmp_path, top=f'db_url = "{url}"\n{top}')
     store = HostSettingsStore(make_store(url).connections, SystemClock())
     reader = HostSettingsReader(load_host_config(tmp_path), store)
-    return HostSettingsAuthoring(reader, store, HOST_REGISTRY, transactions_over(store)), reader, store
+    return HostSettingsAuthoring(reader, store, HOST_REGISTRY, transactions_over(store), mark_images()), reader, store
 
 
 def test_entries_lay_over_the_file_and_keep_its_boot_keys(tmp_path: Path) -> None:

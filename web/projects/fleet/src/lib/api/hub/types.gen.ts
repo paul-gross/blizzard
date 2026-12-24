@@ -10589,6 +10589,10 @@ export type HostRecordResponse = {
      */
     last_seen_at: string | null;
     /**
+     * Mark Icon Wanted
+     */
+    mark_icon_wanted: string | null;
+    /**
      * Registered At
      */
     registered_at: string | null;
@@ -10645,6 +10649,7 @@ export type HostRegistryView = {
      * Last Seen At
      */
     last_seen_at: string | null;
+    mark: MarkView | null;
     /**
      * Online
      */
@@ -10700,9 +10705,11 @@ export type HostRegistryView = {
  *
  * What the calling host reports about itself — the host its bearer token was issued to. The
  * ``workspaces`` and ``subscriptions`` replace what the hub holds, whole. A report is never refused over its
- * content: a ``name`` that is blank, or that another live host holds, leaves the held name.
+ * content: a ``name`` that is blank, or that another live host holds, leaves the held name, and a ``mark`` that is
+ * absent, ``null`` or invalid leaves the held mark.
  */
 export type HostReportRequest = {
+    mark?: MarkReport | null;
     /**
      * Name
      */
@@ -12353,6 +12360,39 @@ export type MarkIconNotFoundProblem = {
      */
     type: 'urn:blizzard:problem:mark-icon-not-found';
     [key: string]: unknown;
+};
+
+/**
+ * MarkIconUpload
+ *
+ * An icon a report was asked for: its media type and its bytes in base64.
+ */
+export type MarkIconUpload = {
+    /**
+     * Data
+     */
+    data: string;
+    /**
+     * Media Type
+     */
+    media_type: string;
+};
+
+/**
+ * MarkReport
+ *
+ * The mark a reporter has now: its emoji, or the hex SHA-256 of its icon's bytes. Both stated as ``null`` says it
+ * has none.
+ */
+export type MarkReport = {
+    /**
+     * Emoji
+     */
+    emoji?: string | null;
+    /**
+     * Icon Digest
+     */
+    icon_digest?: string | null;
 };
 
 /**
@@ -17482,6 +17522,7 @@ export type RunnerRegistrationRequest = {
      * Gates
      */
     gates?: Array<string>;
+    mark?: MarkReport | null;
     /**
      * Name
      */
@@ -17539,6 +17580,10 @@ export type RunnerRegistrationResponse = {
      * Hub Version
      */
     hub_version: string | null;
+    /**
+     * Mark Icon Wanted
+     */
+    mark_icon_wanted: string | null;
     /**
      * Projects
      */
@@ -17657,6 +17702,7 @@ export type RunnerRegistryView = {
      * Locally Paused Reason
      */
     locally_paused_reason: string | null;
+    mark: MarkView | null;
     /**
      * Online
      */
@@ -30519,6 +30565,51 @@ export type IngestHostFactsApiFleetHostEventsPostResponses = {
 
 export type IngestHostFactsApiFleetHostEventsPostResponse = IngestHostFactsApiFleetHostEventsPostResponses[keyof IngestHostFactsApiFleetHostEventsPostResponses];
 
+export type UploadHostMarkIconApiFleetHostMarkIconPutData = {
+    body: MarkIconUpload;
+    path?: never;
+    query?: never;
+    url: '/api/fleet/host/mark/icon';
+};
+
+export type UploadHostMarkIconApiFleetHostMarkIconPutErrors = {
+    /**
+     * Problem
+     */
+    400: TenantCredentialMismatchProblem;
+    /**
+     * Problem
+     */
+    401: AuthenticationRequiredProblem | AuthenticationRevokedProblem | AuthenticationUnresolvedProblem;
+    /**
+     * Problem
+     */
+    403: HostRetiredProblem;
+    /**
+     * Problem
+     */
+    404: TenantNotFoundProblem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+    /**
+     * Problem
+     */
+    503: HubStoreUnavailableProblem;
+};
+
+export type UploadHostMarkIconApiFleetHostMarkIconPutError = UploadHostMarkIconApiFleetHostMarkIconPutErrors[keyof UploadHostMarkIconApiFleetHostMarkIconPutErrors];
+
+export type UploadHostMarkIconApiFleetHostMarkIconPutResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type UploadHostMarkIconApiFleetHostMarkIconPutResponse = UploadHostMarkIconApiFleetHostMarkIconPutResponses[keyof UploadHostMarkIconApiFleetHostMarkIconPutResponses];
+
 export type AddHostRunnerApiFleetHostRunnersPostData = {
     body: HostRunnerAddRequest;
     path?: never;
@@ -31047,6 +31138,56 @@ export type HeartbeatRunnerApiFleetRunnersRunnerIdHeartbeatsPostResponses = {
 };
 
 export type HeartbeatRunnerApiFleetRunnersRunnerIdHeartbeatsPostResponse = HeartbeatRunnerApiFleetRunnersRunnerIdHeartbeatsPostResponses[keyof HeartbeatRunnerApiFleetRunnersRunnerIdHeartbeatsPostResponses];
+
+export type UploadRunnerMarkIconApiFleetRunnersRunnerIdMarkIconPutData = {
+    body: MarkIconUpload;
+    path: {
+        /**
+         * Runner Id
+         */
+        runner_id: string;
+    };
+    query?: never;
+    url: '/api/fleet/runners/{runner_id}/mark/icon';
+};
+
+export type UploadRunnerMarkIconApiFleetRunnersRunnerIdMarkIconPutErrors = {
+    /**
+     * Problem
+     */
+    400: TenantCredentialMismatchProblem;
+    /**
+     * Problem
+     */
+    401: AuthenticationRequiredProblem | AuthenticationRevokedProblem | AuthenticationUnresolvedProblem;
+    /**
+     * Problem
+     */
+    403: RunnerOwnershipProblem | RunnerRetiredProblem;
+    /**
+     * Problem
+     */
+    404: RunnerNotFoundProblem | TenantNotFoundProblem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+    /**
+     * Problem
+     */
+    503: HubStoreUnavailableProblem;
+};
+
+export type UploadRunnerMarkIconApiFleetRunnersRunnerIdMarkIconPutError = UploadRunnerMarkIconApiFleetRunnersRunnerIdMarkIconPutErrors[keyof UploadRunnerMarkIconApiFleetRunnersRunnerIdMarkIconPutErrors];
+
+export type UploadRunnerMarkIconApiFleetRunnersRunnerIdMarkIconPutResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type UploadRunnerMarkIconApiFleetRunnersRunnerIdMarkIconPutResponse = UploadRunnerMarkIconApiFleetRunnersRunnerIdMarkIconPutResponses[keyof UploadRunnerMarkIconApiFleetRunnersRunnerIdMarkIconPutResponses];
 
 export type GetScopesApiFleetScopesGetData = {
     body?: never;

@@ -270,7 +270,6 @@ def test_kernel_imports_no_non_kernel_blizzard_package() -> None:
 #: Kernel modules that stay shared despite one side reaching them, each with the reason — an entry the check no longer
 #: needs fails it (``bzh:shared-kernel``).
 _SINGLE_SIDE_KERNEL_ALLOWLIST: dict[str, str] = {
-    "winter_fleet.foundation.marks": "only the hub reaches it until a runner reads its own and its host's mark",
     "winter_fleet.foundation.secrets.rotation": (
         "only the hub reaches it until the host rotates the key its runners' tokens are sealed under"
     ),
@@ -4160,7 +4159,8 @@ def test_the_layer_walker_holds_the_actions_package_in_its_row(tmp_path: Path, r
 _RUNNER_PACKAGE_LAYERS: dict[str, frozenset[str]] = {
     "config_table": frozenset(),
     "transactions": frozenset(),
-    "settings": frozenset({"host_records", "transactions"}),
+    "marks": frozenset(),
+    "settings": frozenset({"host_records", "marks", "transactions"}),
     "node_steps": frozenset(),
     "process": frozenset(),
     "route_paths": frozenset(),
@@ -4171,7 +4171,7 @@ _RUNNER_PACKAGE_LAYERS: dict[str, frozenset[str]] = {
     "auth": frozenset({"transactions"}),
     "transfer": frozenset({"config_table", "environments", "hosting", "hub", "transactions"}),
     "leases": frozenset({"environments", "events", "harness", "node_steps", "transactions"}),
-    "hub": frozenset({"auth", "environments", "events", "harness", "leases", "node_steps", "transactions"}),
+    "hub": frozenset({"auth", "environments", "events", "harness", "leases", "marks", "node_steps", "transactions"}),
     "transcripts": frozenset({"environments", "harness", "hub", "leases", "transactions"}),
     "throttle": frozenset({"events", "harness", "hub", "leases", "subscriptions", "transactions", "usage"}),
     "usage": frozenset({"environments", "events", "harness", "leases", "subscriptions", "transactions", "transcripts"}),
@@ -4185,6 +4185,7 @@ _RUNNER_PACKAGE_LAYERS: dict[str, frozenset[str]] = {
             "harness",
             "hub",
             "leases",
+            "marks",
             "node_steps",
             "process",
             "throttle",
@@ -4232,6 +4233,7 @@ _RUNNER_PACKAGE_LAYERS: dict[str, frozenset[str]] = {
             "throttle",
             "usage",
             "lifecycle",
+            "marks",
             "tracing",
             "stores",
         }

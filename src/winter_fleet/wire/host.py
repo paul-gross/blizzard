@@ -11,6 +11,7 @@ from winter_fleet.foundation.runner_connection import RunnerConnection
 from winter_fleet.foundation.subscription_miss import SampleMissReason
 from winter_fleet.foundation.unrecognized import Unrecognized
 from winter_fleet.wire.base import WireModel
+from winter_fleet.wire.mark import TOLERATED_MARK, MarkReport, MarkView, UnreadableMark
 from winter_fleet.wire.problem import ProblemDetails
 from winter_fleet.wire.runner import (
     ExternalSubscriptionUsageWindowView,
@@ -39,7 +40,8 @@ class HostWorkspace(BaseModel):
 class HostReportRequest(BaseModel):
     """What the calling host reports about itself — the host its bearer token was issued to. The
     ``workspaces`` and ``subscriptions`` replace what the hub holds, whole. A report is never refused over its
-    content: a ``name`` that is blank, or that another live host holds, leaves the held name."""
+    content: a ``name`` that is blank, or that another live host holds, leaves the held name, and a ``mark`` that is
+    absent, ``null`` or invalid leaves the held mark."""
 
     name: str | None = None
     url: str | None = None
@@ -50,6 +52,8 @@ class HostReportRequest(BaseModel):
     subscriptions: list[RunnerSubscriptionDeclaration] = []
     #: The Winter Fleet version the host runs; ``None`` from a host that predates the handshake.
     version: str | None = None
+    #: The host's own mark now; both members ``null`` clear the held one.
+    mark: Annotated[MarkReport | UnreadableMark | None, TOLERATED_MARK] = None
 
 
 class HostRunnerView(WireModel):
@@ -68,6 +72,9 @@ class HostRecordResponse(WireModel):
     registered_at: str | None = None
     last_seen_at: str | None = None
     runners: list[HostRunnerView] = []
+    #: The digest of the reported mark's icon when the hub does not hold it, which keeps the held mark until the host
+    #: uploads the icon; ``None`` on a read, or when none is wanted.
+    mark_icon_wanted: str | None = None
 
 
 class HostRunnerAddRequest(BaseModel):
@@ -171,6 +178,8 @@ class HostRegistryView(WireModel):
     runner_ids: list[str] = []
     #: Each subscription the host reports, once, with its newest usage and the runners spending it, by slug.
     subscription_usage: list[HostSubscriptionUsageView] = []
+    #: The host's own mark; ``None`` when it has none.
+    mark: MarkView | None = None
 
 
 class HostRegistryListResponse(WireModel):

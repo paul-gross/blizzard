@@ -64,6 +64,7 @@
     "locally_paused": true,
     "locally_paused_by": null,
     "locally_paused_reason": null,
+    "mark": null,
     "online": false,
     "projects": [],
     "registered_at": null,

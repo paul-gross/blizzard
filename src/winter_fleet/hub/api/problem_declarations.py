@@ -52,6 +52,7 @@ from winter_fleet.wire.chunk import (
 from winter_fleet.wire.config import (
     ConfigApplyConflictProblem,
     ConfigDocumentInvalidProblem,
+    ConfigFieldInvalidProblem,
     ConfigMediaTypeUnsupportedProblem,
 )
 from winter_fleet.wire.decision import DecisionResolutionConflict
@@ -163,6 +164,10 @@ PROXY_RESOURCE_DECLARATIONS: tuple[ProblemDeclaration, ...] = (
     ProblemDeclaration("GET", "/api/fleet/runners/{runner_id}", 403, RunnerOwnershipProblem),
     ProblemDeclaration("GET", "/api/fleet/runners/{runner_id}", 404, RunnerNotFoundProblem),
     ProblemDeclaration("GET", "/api/fleet/runners/{runner_id}", 409, RunnerNotRegisteredProblem),
+    ProblemDeclaration("PUT", "/api/fleet/runners/{runner_id}/mark/icon", 403, RunnerOwnershipProblem),
+    ProblemDeclaration("PUT", "/api/fleet/runners/{runner_id}/mark/icon", 404, RunnerNotFoundProblem),
+    ProblemDeclaration("PUT", "/api/fleet/runners/{runner_id}/mark/icon", 422, ConfigFieldInvalidProblem),
+    ProblemDeclaration("PUT", "/api/fleet/host/mark/icon", 422, ConfigFieldInvalidProblem),
     ProblemDeclaration("GET", "/api/me", 401, AuthenticationRequiredProblem),
     ProblemDeclaration("POST", "/api/hosts", 404, RunnerNotFoundProblem),
     *(
@@ -306,11 +311,13 @@ _RUNNER_OPERATIONS = (
             "/api/fleet/transcripts",
         )
     ),
+    ("PUT", "/api/fleet/runners/{runner_id}/mark/icon"),
 )
 _HOST_OPERATIONS = (
     ("GET", "/api/fleet/host"),
     ("POST", "/api/fleet/host"),
     ("POST", "/api/fleet/host/events"),
+    ("PUT", "/api/fleet/host/mark/icon"),
     ("POST", "/api/fleet/host/runners"),
     ("POST", "/api/fleet/host/runners/{runner_id}/retire"),
 )

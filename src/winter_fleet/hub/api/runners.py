@@ -27,6 +27,7 @@ from winter_fleet.hub.api import queue as queue_api
 from winter_fleet.hub.api.auth import reject_runner_principal
 from winter_fleet.hub.api.auth_session import require, tenant_bound
 from winter_fleet.hub.api.chunk_frames import ChunkFrameLoader
+from winter_fleet.hub.api.mark_view import optional_mark_view
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
 from winter_fleet.hub.api.usernames import Usernames, username_or_none, usernames
 from winter_fleet.hub.auth.models import ResolvedIdentity
@@ -315,6 +316,7 @@ def registry_view(
         version=r.reported_version,
         version_standing=r.version_standing(),
         version_refusal=r.version_refusal,
+        mark=optional_mark_view(r.mark),
     )
 
 

@@ -191,6 +191,19 @@ Default: `28800` seconds (8 hours). Sets how long a sign-in to the runner's page
 its cookie's lifetime. Shorten it to make people sign in again sooner or lengthen it to bounce through the hub less
 often. A change applies to the next sign-in; a session already minted keeps its expiry.
 
+## The host's mark
+
+### `mark.emoji`
+
+Default: `null`. Set one emoji to mark the host wherever the fleet lists it. A host's mark is an emoji or an image:
+unset `mark.icon_file` in the write that sets this. [Marks](./marks.md) has the rules and the commands.
+
+### `mark.icon_file`
+
+Default: `null`. Set the path of a PNG or WebP file of at most 32 KiB to mark the host with an image. Relative paths
+start at the host root. A write that sets a missing or unusable file is refused; one that goes missing later leaves the
+mark the hub holds.
+
 ## Worker liveness
 
 ### `workers.hung_after_seconds`
@@ -310,6 +323,16 @@ regardless of age.
 ### `runner[].name`
 
 Required. Set the runner's name on the host. Changing the name does not change the runner's immutable ID.
+
+### `runner[].mark.emoji`
+
+Default: `null`. Set one emoji to mark the runner wherever the fleet lists it. A runner never takes its host's mark, and
+its own is an emoji or an image: unset its `mark.icon_file` in the write that sets this. See [Marks](./marks.md).
+
+### `runner[].mark.icon_file`
+
+Default: `null`. Set the path of a PNG or WebP file of at most 32 KiB to mark the runner with an image, judged as the
+host's [`mark.icon_file`](#markicon_file) is. Relative paths start at the host root.
 
 ### `runner[].projects[].project`
 

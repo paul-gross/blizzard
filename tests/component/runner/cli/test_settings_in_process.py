@@ -17,6 +17,7 @@ from tests.support.host_files import TEST_RUNNER_ID, write_minimal_host
 from tests.support.host_seed import seed_host, seed_runners
 from tests.support.hub_tokens import seal_runner_token
 from tests.support.loop_roots import stepper_of
+from tests.support.marks import mark_images
 from tests.support.runner_fakes import make_store
 from tests.support.runner_units import bound_runner_id, runner_settings_unit, transactions_over
 from winter_fleet.cli.collaborators import CliCollaborators
@@ -58,7 +59,7 @@ def test_cli_and_real_settings_routes_round_trip(tmp_path: Path, monkeypatch: py
         services={
             RunnerSettingsReader | None: reader,
             RunnerSettingsAuthoring | None: RunnerSettingsAuthoring(
-                reader, store, HOST_REGISTRY, transactions_over(store), bound_runner_id(store)
+                reader, store, HOST_REGISTRY, transactions_over(store), bound_runner_id(store), mark_images()
             ),
             RunnerStepper | None: stepper,
         },

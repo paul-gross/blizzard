@@ -13,6 +13,7 @@ from tests.support.host_files import TEST_RUNNER_ID, UnresolvableSettings, write
 from tests.support.host_seed import seed_runners
 from tests.support.hub_tokens import seal_runner_token
 from tests.support.loop_roots import stepper_of
+from tests.support.marks import mark_images
 from tests.support.runner_client import runner_client
 from tests.support.runner_fakes import make_store
 from tests.support.runner_mint import new_mint
@@ -132,7 +133,7 @@ def test_reading_an_identified_unseeded_record_writes_nothing_and_an_edit_needs_
         services={
             RunnerSettingsReader | None: reader,
             RunnerSettingsAuthoring | None: RunnerSettingsAuthoring(
-                reader, store, HOST_REGISTRY, transactions_over(store), bound_runner_id(store)
+                reader, store, HOST_REGISTRY, transactions_over(store), bound_runner_id(store), mark_images()
             ),
             RunnerStepper | None: stepper,
         },
@@ -193,7 +194,7 @@ def test_settings_writes_are_revision_conditioned_and_history_is_paged(
         services={
             RunnerSettingsReader | None: reader,
             RunnerSettingsAuthoring | None: RunnerSettingsAuthoring(
-                reader, store, HOST_REGISTRY, transactions_over(store), bound_runner_id(store)
+                reader, store, HOST_REGISTRY, transactions_over(store), bound_runner_id(store), mark_images()
             ),
             RunnerStepper | None: stepper,
         },
@@ -394,7 +395,7 @@ def test_settings_human_roles_and_worker_credential(
         services={
             RunnerSettingsReader | None: reader,
             RunnerSettingsAuthoring | None: RunnerSettingsAuthoring(
-                reader, store, HOST_REGISTRY, transactions_over(store), bound_runner_id(store)
+                reader, store, HOST_REGISTRY, transactions_over(store), bound_runner_id(store), mark_images()
             ),
             RunnerStepper | None: stepper,
         },
@@ -472,7 +473,7 @@ def test_legacy_entry_projects_provenance_and_can_be_unset(
         services={
             RunnerSettingsReader | None: reader,
             RunnerSettingsAuthoring | None: RunnerSettingsAuthoring(
-                reader, store, HOST_REGISTRY, transactions_over(store), bound_runner_id(store)
+                reader, store, HOST_REGISTRY, transactions_over(store), bound_runner_id(store), mark_images()
             ),
             RunnerStepper | None: stepper,
         },

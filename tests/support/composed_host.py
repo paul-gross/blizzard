@@ -52,6 +52,7 @@ from winter_fleet.runner.hub.sealed_tokens import HubTokens
 from winter_fleet.runner.loop.periodic_pass_driver import PeriodicPassDriver
 from winter_fleet.runner.loop.step_passes import HostPassStepper
 from winter_fleet.runner.loop.wake import WakeSignals
+from winter_fleet.runner.marks.images import MarkImages
 from winter_fleet.runner.settings.authoring import HostSettingsApplication
 from winter_fleet.runner.transactions import IHostTransactions
 
@@ -227,6 +228,7 @@ def running_host_service(host_config: HostConfig, host: HostProcess, hub: IHostR
         resolver.get(HubTokens),
         resolver.get(IClock),
         resolver.get(HostSettingsInForce | None),
+        resolver.get(MarkImages),
         hub,
     )
 
