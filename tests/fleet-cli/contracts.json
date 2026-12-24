@@ -1,5 +1,5 @@
 {
-  "fixtures": "be09a8a968888ce84d5f0862c0cc1b49aea1af56f023fc6b66ec089de8d0de8b",
+  "fixtures": "618ce1e422c926cdbc93a5246243125fd41aa596a58d70a017853d3a114ee6b8",
   "hub": {
     "#/components/schemas/AbsorberNotLiveProblem": "53adcbd44ffb45a35dd2d37d651965898b28cdd1b647f74eb294582ad9e3b588",
     "#/components/schemas/ActiveDormantReleaseRequest": "783b29afbb34a909d77c956f49f1a1f399de4f523a55aa8e9bf21e5d930ca5a7",
