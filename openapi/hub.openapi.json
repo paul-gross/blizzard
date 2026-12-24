@@ -41161,6 +41161,16 @@
             },
             "description": "Problem"
           },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
           "404": {
             "content": {
               "application/problem+json": {

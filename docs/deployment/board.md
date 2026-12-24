@@ -251,8 +251,9 @@ permissions in the selected tenant:
 - **Setup** appears in the sidebar and the phone menu when either of those holds.
 
 `config:edit`, `project:edit`, or `link:edit` alone does not show the Setup entry, although the Setup pages still load
-at their `/setup/…` address and offer each write to its verb's holder on a desktop: a project and its workspace checks
-to `project:edit`, a project's links, their checks and its landing order to `link:edit`, and the rest to `config:edit`.
+at their `/setup/…` address and offer each write to its verb's holder on a desktop: a project to `project:edit`, a
+project's links and its landing order to `link:edit`, and the rest to `config:edit`. The board shows a project's
+workspace checks and its links' checks but offers no write to them.
 
 ## On a phone
 

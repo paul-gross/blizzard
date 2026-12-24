@@ -609,7 +609,6 @@ _OPERATOR_HUB_OPERATIONS = (
 _OPERATOR_MEMBER_READS = (
     *(operation for operation in CHECK_OPERATIONS if operation[0] == "GET"),
     ("GET", "/api/activity"),
-    ("GET", "/api/backlog"),
     ("GET", "/api/cadences"),
     ("GET", "/api/cadences/{cadence_id}"),
     ("GET", "/api/cadences/{cadence_id}/errands"),
@@ -714,6 +713,9 @@ _OPERATOR_PROJECT_OPERATIONS = (
 )
 
 _OPERATOR_OPERATIONS = (*_OPERATOR_TENANT_OPERATIONS, *_OPERATOR_HUB_OPERATIONS)
+#: Permission-gated operations whose gate every member now passes, still declaring the ``403`` a supported release
+#: publishes for them: the released surface keeps the refusal although no member draws it.
+RETAINED_PERMISSION_REFUSALS: tuple[tuple[str, str], ...] = (("GET", "/api/backlog"),)
 _OPERATOR_PERMISSION_OPERATIONS = tuple(
     operation for operation in _OPERATOR_OPERATIONS if operation not in _OPERATOR_MEMBER_READS
 )
