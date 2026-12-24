@@ -21,7 +21,7 @@ import sys
 from collections.abc import Callable
 from pathlib import Path
 
-from borrowed_proof import BUILD, TARGETS, array_value, integer_value, listing, object_value, require, string_value
+from borrowed_proof import BUILD, TARGETS, array_value, listing, object_value, require, string_value
 
 ROLES = ("winter-hub", "winter-runner")
 VERSION = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-rc\.[1-9][0-9]*)?")
@@ -60,9 +60,10 @@ def _build_before_push(job: dict[str, object], attempt: int) -> bool:
     """Whether attempt `attempt`'s own `build` job provably stopped before its push guard passed."""
     if job.get("status") != "completed":
         return False
-    if job.get("conclusion") == "skipped":
-        return True
     listed = array_value(job.get("steps"), f"attempt {attempt}'s build lists no steps")
+    if job.get("conclusion") == "skipped" or (not listed and not job.get("runner_name")):
+        # Skipped, or ended without ever getting a runner: no step of it ran.
+        return True
     steps = [object_value(step, "malformed job steps") for step in listed]
     guards = [step for step in steps if step.get("name") == PUSH_GUARD]
     return (
@@ -80,12 +81,9 @@ def unpushed(run_id: str, current: str) -> None:
         jobs = [object_value(value, "malformed jobs listing") for value in values]
         builds = [job for job in jobs if job.get("name") == BUILD]
         require(len(builds) == 1, f"attempt {earlier} lists {len(builds)} build jobs, so its push cannot be ruled out")
+        # A job a partial rerun reuses is listed again under the new attempt with its original steps, so a push guard
+        # that passed in any attempt keeps refusing.
         build = builds[0]
-        ran = integer_value(build.get("run_attempt"), "malformed jobs listing")
-        require(1 <= ran <= earlier, "malformed jobs listing")
-        if ran != earlier:
-            # A job a partial rerun reused; the attempt that ran it is examined in its own turn.
-            continue
         require(
             _build_before_push(build, earlier),
             f"build refuses run attempt {attempt}: attempt {earlier}'s build reached the image push, or its steps "

@@ -4,6 +4,7 @@ import os
 import re
 import subprocess
 import sys
+from datetime import datetime
 from typing import TypeGuard
 
 TARGETS = ("x86_64-unknown-linux-musl", "aarch64-unknown-linux-musl", "x86_64-apple-darwin", "aarch64-apple-darwin")
@@ -102,6 +103,12 @@ def peel(value: object) -> str:
         tag_obj = object_value(api(f"git/tags/{sha}"), "malformed annotated tag")
         require(tag_obj.get("sha") == sha, "malformed annotated tag")
         value = tag_obj.get("object")
+
+
+def instant(value: object, message: str) -> datetime:
+    text = string_value(value, message)
+    require(re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", text), message)
+    return datetime.fromisoformat(text)
 
 
 def successful(job: dict[str, object]) -> bool:
@@ -222,14 +229,17 @@ def main() -> None:
                 )
                 jobs.append(job)
             # A marked candidate's run publishes, verifies and installs in the one attempt that pushed its image, and a
-            # successful run ends on that attempt: every later one refuses and fails. Its jobs must have run there.
+            # successful run ends on that attempt: every later one refuses and fails. Its jobs must have run there. A
+            # job a partial rerun reuses is listed under the new attempt with its original start, so the start decides.
+            started = instant(run.get("run_started_at"), "candidate run not successful") if marked else None
             names = [VERIFY] + ([PUBLISH] + [f"client-install ({q})" for q in TARGETS] if marked else [])
             for name in names:
                 selected = [j for j in jobs if j["name"] == name]
                 require(len(selected) == 1 and successful(selected[0]), f"missing or failed job: {name}")
                 if marked:
-                    ran = integer_value(selected[0].get("run_attempt"), "malformed jobs")
-                    require(ran == attempt, f"{name} ran in attempt {ran}, not {attempt}, the attempt that published")
+                    assert started is not None
+                    ran = instant(selected[0].get("started_at"), "malformed jobs")
+                    require(ran >= started, f"{name} started before attempt {attempt}, the attempt that published")
             output = ["borrowed=true"]
             if marked:
                 body = string_value(release.get("body"), "candidate notes missing")

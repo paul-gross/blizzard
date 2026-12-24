@@ -94,7 +94,13 @@ def test_the_first_attempt_reads_nothing_and_passes(publication: Any, monkeypatc
         {1: _listing(_build(1, "failure", "failure"))},
         # A second attempt that also stopped short, its `build` reused as skipped in the third's listing.
         {1: _listing(_build(1, "skipped")), 2: _listing(_build(2, "failure", "skipped"))},
-        {1: _listing(_build(1, "skipped")), 2: _listing(_build(1, "skipped"))},
+        # `build` never got a runner, or was cancelled while queued.
+        {1: _listing({"name": _BUILD, "status": "completed", "conclusion": "failure", "runner_name": "", "steps": []})},
+        {
+            1: _listing(
+                {"name": _BUILD, "status": "completed", "conclusion": "cancelled", "runner_name": None, "steps": []}
+            )
+        },
     ],
 )
 def test_a_run_that_stopped_before_the_push_is_continued(
@@ -120,7 +126,10 @@ def test_a_run_that_stopped_before_the_push_is_continued(
         ({1: _listing({"name": _BUILD, "run_attempt": 1, "status": "completed", "conclusion": "failure"})}, "no steps"),
         ({1: _listing()}, "lists 0 build jobs"),
         ({1: _listing(_build(1, "skipped"), _build(1, "skipped"))}, "lists 2 build jobs"),
-        ({1: _listing(_build(2, "skipped"))}, "malformed jobs listing"),
+        # A reused `build` is listed under the later attempt with its original, passed guard.
+        ({1: _listing(_build(1, "skipped")), 2: _listing(_build(2, "success", "success"))}, "attempt 2's build"),
+        # Steps that ran on a runner without the guard cannot show where it stopped.
+        ({1: _listing({**_build(1, "failure"), "runner_name": "r", "steps": []})}, "attempt 1's build reached"),
         ({1: _listing(_build(1, "skipped"), extra=1)}, "incomplete listing"),
         ({1: subprocess.CalledProcessError(1, "gh")}, "gh"),
         ({1: _listing(_build(1, "skipped")), 2: subprocess.TimeoutExpired("gh", 10)}, "timed out"),
