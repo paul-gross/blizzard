@@ -24,7 +24,12 @@ from winter_fleet.runner.hub.client import ChunkEndedError, ChunkNotFoundError, 
 from winter_fleet.runner.hub.identity import live_runner_name
 from winter_fleet.runner.hub.outbound import OutboundFacts
 from winter_fleet.runner.hub.outbound_buffer import escalation_payload, event_payload
-from winter_fleet.runner.leases.closure import HARNESS_VERSION_REFUSED, NO_ACCEPTABLE_HARNESS_MINT, SHELL_QUARANTINED
+from winter_fleet.runner.leases.closure import (
+    HARNESS_VERSION_REFUSED,
+    NO_ACCEPTABLE_HARNESS_MINT,
+    SCRATCH_REFUSED,
+    SHELL_QUARANTINED,
+)
 from winter_fleet.runner.leases.model import Lease, ShellAttempt
 from winter_fleet.runner.leases.record import ClosureFact
 from winter_fleet.runner.lifecycle.guarded_env_release import release_held
@@ -98,6 +103,7 @@ _OWNER_UNRESOLVABLE: EventLogKind = "owner-unresolvable"
 
 #: Surfaced when a changed harness version refused a launch and its one relaunch.
 _HARNESS_VERSION_CHANGED: EventLogKind = "harness-version-changed"
+_SCRATCH_DIRECTORY_REFUSED: EventLogKind = "scratch-directory-refused"
 
 #: Surfaced when a fresh mint's every acceptable harness is unknown, unavailable, or resolves no authored tier.
 _NO_ACCEPTABLE_HARNESS: EventLogKind = "no-acceptable-harness"
@@ -494,7 +500,8 @@ class Attempt:
 
     def escalate_scratch_mismatch(self, exc: ScratchOwnershipMismatchError, *, via: str) -> None:
         """Escalate this still-OPEN lease in place because its scratch path holds a directory it does not own, which
-        no relaunch can change. Takes the same detached/paused precedence as :meth:`escalate_owner_unresolvable`."""
+        no relaunch can change. Spends no retry: nothing launched. Takes the same detached/paused precedence as
+        :meth:`escalate_owner_unresolvable`."""
         lease = self.lease
         move = in_place_escalation_move(detached=self.detached(), braked=self._braked())
         if move is InPlaceEscalationMove.ABANDON:
@@ -519,10 +526,20 @@ class Attempt:
             )
             return
         self._tear_down()  # best-effort hygiene; the refusal came before anything started
+        event: dict[str, object] = event_payload(
+            kind=_SCRATCH_DIRECTORY_REFUSED,
+            chunk_id=lease.chunk_id,
+            lease_id=lease.lease_id,
+            node_name=lease.node_name,
+            message=f"escalated — scratch directory {exc.path} is not this lease's (via {via})",
+            detail={"via": via, "directory": str(exc.path)},
+        )
         self.close_escalated(
             self.ctx.clock.now(),
-            cause=EscalationCause.RETRIES_EXHAUSTED,
+            cause=EscalationCause.SCRATCH_DIRECTORY_REFUSED,
             detail=f"{exc} — move or delete that directory, then requeue (via {via})",
+            event=event,
+            closure_reason=SCRATCH_REFUSED,
             clear_resume_intent=True,
         )
 

@@ -394,6 +394,16 @@ describe('ChunkEscalation', () => {
       expect(detail).toBe(given);
     });
 
+    it('renders a scratch-directory-refused cause with the directory its detail names', async () => {
+      const given =
+        'Scratch directory ownership mismatch: /scratch/r-abcd/l-wxyz — move or delete that directory, then requeue (via restart-resume)';
+      const { sentence, detail } = await causeOf('scratch-directory-refused', given);
+      expect(sentence).toBe(
+        "The runner refused the job's scratch directory because it is not the one it created (epoch 3).",
+      );
+      expect(detail).toBe(given);
+    });
+
     it("renders an escalate-choice cause naming no actor, with its detail", async () => {
       const given =
         'node `triage` took choice `unfulfillable`, which escalates for a human';

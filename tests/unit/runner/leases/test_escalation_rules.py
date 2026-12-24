@@ -16,6 +16,7 @@ from winter_fleet.runner.leases.closure import (
     ESCALATION_REASONS,
     HARNESS_VERSION_REFUSED,
     NO_ACCEPTABLE_HARNESS_MINT,
+    SCRATCH_REFUSED,
     SPENT_REASONS,
     UNSPENT_REASONS,
     cause_of,
@@ -58,6 +59,13 @@ def test_a_version_refused_close_implies_its_own_cause_and_spends_no_retry() -> 
     assert HARNESS_VERSION_REFUSED in UNSPENT_REASONS
     assert HARNESS_VERSION_REFUSED in ESCALATION_REASONS
     assert HARNESS_VERSION_REFUSED not in SPENT_REASONS
+
+
+def test_a_scratch_refused_close_implies_its_own_cause_and_spends_no_retry() -> None:
+    assert cause_of(SCRATCH_REFUSED) == "scratch-directory-refused"
+    assert SCRATCH_REFUSED in UNSPENT_REASONS
+    assert SCRATCH_REFUSED in ESCALATION_REASONS
+    assert SCRATCH_REFUSED not in SPENT_REASONS
 
 
 def test_a_mint_reason_outranks_whatever_was_recorded() -> None:

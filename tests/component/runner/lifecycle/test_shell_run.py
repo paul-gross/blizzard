@@ -550,3 +550,19 @@ def test_running_shell_renews_between_commands_through_local_pause(tmp_path: Pat
     finally:
         worker.stop()
         assert worker.done.wait(10)
+
+
+def test_a_refused_scratch_directory_escalates_the_shell_attempt_unspent_naming_it(tmp_path: Path) -> None:
+    from unittest.mock import patch
+
+    from winter_fleet.runner.process.worker_scratch import ScratchOwnershipMismatchError
+
+    foreign = tmp_path / "scratch" / "lease_abc123"
+    hub, provider = _Hub(Plan("project", (_check("first", "touch unexpected"),), 600)), _Provider(tmp_path)
+    ctx, lease = _attempt(tmp_path, hub, provider)
+    with patch.object(WorkerScratchDirs, "ensure", side_effect=ScratchOwnershipMismatchError(foreign)):
+        _drive(ctx, lease)
+    assert ctx.stores.lease_record.closure_reason(lease.lease_id) == "scratch-refused"
+    assert ctx.stores.escalations.open_escalation_for_chunk("ch") is not None
+    assert any(str(foreign) in fact.payload for fact in ctx.stores.outbound.pending_outbound())
+    assert not (tmp_path / "unexpected").exists()

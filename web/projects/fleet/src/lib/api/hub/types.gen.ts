@@ -6915,6 +6915,7 @@ export const EscalationCause = {
     OWNER_UNRESOLVABLE: 'owner-unresolvable',
     NO_ACCEPTABLE_HARNESS: 'no-acceptable-harness',
     HARNESS_VERSION_CHANGED: 'harness-version-changed',
+    SCRATCH_DIRECTORY_REFUSED: 'scratch-directory-refused',
     SPEND_CAP: 'spend-cap',
     BOUNCE_CAP: 'bounce-cap',
     MIGRATION_TARGET_UNRESOLVABLE: 'migration-target-unresolvable',

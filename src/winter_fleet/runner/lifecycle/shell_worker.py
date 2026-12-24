@@ -15,7 +15,7 @@ from winter_fleet.runner.environments.repository import IdentifiedBinding
 from winter_fleet.runner.hub.check_plan import Candidate, Plan, PlanRequest
 from winter_fleet.runner.hub.client import CheckPlanDeferred, CheckPlanRefused, ICheckPlanner
 from winter_fleet.runner.process.check_supervisor import CheckSupervisor, CleanupUnproven, ICheckSupervision
-from winter_fleet.runner.process.worker_scratch import IWorkerScratchDirs
+from winter_fleet.runner.process.worker_scratch import IWorkerScratchDirs, ScratchOwnershipMismatchError
 
 
 def _target(candidate: Candidate) -> CheckTarget | None:
@@ -60,6 +60,8 @@ class ShellWorker:
     deferred: bool = False
     supervisor: CheckSupervisor | None = None
     unproven: bool = False
+    #: Set when the lease's scratch path holds a directory it does not own; the attempt escalates, never retries.
+    scratch_refused: ScratchOwnershipMismatchError | None = None
 
     def start(self, hub: ICheckPlanner) -> None:
         try:
@@ -129,6 +131,8 @@ class ShellWorker:
             self.refused = True
         except CleanupUnproven:
             self.unproven = True
+        except ScratchOwnershipMismatchError as exc:
+            self.scratch_refused = exc
         except Exception as exc:
             # Provider, transport and validation exceptions can contain commands, tokens or raw streams.
             self.failure = type(exc).__name__
