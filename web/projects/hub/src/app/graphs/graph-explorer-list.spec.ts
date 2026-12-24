@@ -1,5 +1,6 @@
-import { provideZonelessChangeDetection } from '@angular/core';
+import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { FLEET_MARKS, NO_FLEET_MARKS } from 'fleet/core';
 
 import { GraphExplorerList } from './graph-explorer-list';
 import { graphSummary } from './graph.builders';
@@ -435,5 +436,14 @@ describe('GraphExplorerList', () => {
     const badge = el.querySelector('[data-testid="graph-explorer-badge"]');
     expect(badge?.tagName.toLowerCase()).toBe('fleet-kit-badge');
     expect(badge?.textContent?.trim()).toBe('effective');
+  });
+
+  it("draws the effective version's mark beside the graph's name", async () => {
+    TestBed.overrideProvider(FLEET_MARKS, { useValue: signal({
+      ...NO_FLEET_MARKS,
+      graph: new Map([['gr_build_v2', { emoji: '📦', iconUrl: null }], ['gr_build_v1', { emoji: '🗃️', iconUrl: null }]]),
+    }) });
+    const el = (await mount()).nativeElement as HTMLElement;
+    expect(el.querySelector('[data-name="build"] .ge-name')?.textContent).toBe('📦build');
   });
 });

@@ -84,9 +84,9 @@
             <h3 class="host-heading" data-testid="runner-host-heading">
               @if (mobileOverview() && group.hostId !== null) {
                 <a fleetKitLink class="host-link" data-testid="runner-host-link" [routerLink]="['/fleet', group.hostId] | appLink"
-                  [attr.aria-label]="'Open host ' + group.label + ' on Fleet'">{{ group.label }}</a>
+                  [attr.aria-label]="'Open host ' + group.label + ' on Fleet'"><fleet-marked-name owner="host" [ownerId]="group.hostId" [name]="group.label" /></a>
               } @else {
-                {{ group.label }}
+                <fleet-marked-name owner="host" [ownerId]="group.hostId" [name]="group.label" />
               }
             </h3>
             <fleet-kit-divided-list class="runners" data-testid="runner-list" [label]="group.label + ' runners'">
@@ -117,11 +117,10 @@
                       </span>
                       <!-- On the board the name opens its host's detail, or its own when it has none; on the phone the whole card opens the runner itself. -->
                       @if (mobileOverview()) {
-                        <span class="name-link" data-testid="runner-fleet-link">{{ entry.row.runner_name }}</span>
+                        <span class="name-link" data-testid="runner-fleet-link"><fleet-marked-name owner="runner" [ownerId]="entry.row.runner_id" [name]="entry.row.runner_name" /></span>
                       } @else {
-                        <a class="name-link" data-testid="runner-fleet-link" [routerLink]="['/fleet', entry.fleetId] | appLink">{{
-                          entry.row.runner_name
-                        }}</a>
+                        <a class="name-link" data-testid="runner-fleet-link" [routerLink]="['/fleet', entry.fleetId] | appLink"
+                          ><fleet-marked-name owner="runner" [ownerId]="entry.row.runner_id" [name]="entry.row.runner_name" /></a>
                       }
                       <!-- Two brakes, two glyphs, outside the link: a runner stopped by both shows both, because
                            they are cleared by different people in different places. -->

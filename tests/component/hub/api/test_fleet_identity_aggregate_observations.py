@@ -1,5 +1,6 @@
 """Aggregate identity and runner registration problem responses."""
 
+import base64
 from pathlib import Path
 
 import pytest
@@ -11,6 +12,7 @@ from pydantic import BaseModel
 from tests.support.credential_runners import seed_credential_runners
 from tests.support.direct_auth import admission_for, machine_for
 from tests.support.hub_request_auth import bearer
+from tests.support.marks import PNG
 from tests.support.refusal_observation import RefusalObservation, coverage_mismatches, observe_refusal
 from tests.support.scaffolding import build_hub, close_tenant
 from tests.support.store_free_process import store_free
@@ -28,6 +30,7 @@ from winter_fleet.wire.auth import (
     AuthenticationRevokedProblem,
     AuthenticationUnresolvedProblem,
 )
+from winter_fleet.wire.config import ConfigFieldInvalidProblem
 from winter_fleet.wire.problem import HubStoreUnavailableProblem
 from winter_fleet.wire.runner import (
     DuplicateCapabilityHarnessProblem,
@@ -73,8 +76,8 @@ def test_identity_problem_variants(tmp_path: Path) -> None:
     assert coverage_mismatches(hub.app.openapi(), {("get", path)}, observations) == []
 
 
-@pytest.mark.parametrize("kind", ["registration", "read", "decisions"])
-def test_runner_registration_and_reads_problem_variants(
+@pytest.mark.parametrize("kind", ["registration", "read", "decisions", "mark-icon"])
+def test_runner_registration_read_and_mark_problem_variants(
     tmp_path: Path, kind: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     hub = build_hub(tmp_path, hub_version="0.3", version_window=VersionWindow(floor="0.2"))
@@ -85,6 +88,7 @@ def test_runner_registration_and_reads_problem_variants(
         "registration": ("post", "/api/fleet/runners"),
         "read": ("get", "/api/fleet/runners/{runner_id}"),
         "decisions": ("get", "/api/fleet/runners/{runner_id}/decisions"),
+        "mark-icon": ("put", "/api/fleet/runners/{runner_id}/mark/icon"),
     }[kind]
     url = path.format(runner_id="live")
     observations: list[RefusalObservation] = []
@@ -100,6 +104,8 @@ def test_runner_registration_and_reads_problem_variants(
         capabilities: list[dict[str, str]] | None = None,
     ) -> Response:
         body: dict[str, object] = {"workspace_id": "w1", "version": version}
+        if kind == "mark-icon":
+            body = {"media_type": "image/png", "data": base64.b64encode(PNG).decode()}
         if capabilities is not None:
             body["capabilities"] = capabilities
         return client.request(method, target, headers=headers, json=body)
@@ -121,7 +127,10 @@ def test_runner_registration_and_reads_problem_variants(
         observe(request(bearer(live), version="0.1"), 409, RunnerVersionProblem)
         duplicate = [{"harness_id": "claude"}, {"harness_id": "claude"}]
         observe(request(bearer(live), capabilities=duplicate), 422, DuplicateCapabilityHarnessProblem)
-    if kind in ("read", "registration"):
+    if kind == "mark-icon":
+        refused = client.put(url, headers=bearer(live), json={"media_type": "image/svg+xml", "data": ""})
+        observe(refused, 422, ConfigFieldInvalidProblem)
+    if kind in ("read", "registration", "mark-icon"):
         with monkeypatch.context() as patch:
 
             def vanish_after_auth(

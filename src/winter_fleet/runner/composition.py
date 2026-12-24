@@ -209,6 +209,7 @@ from winter_fleet.runner.lifecycle.takeover import (
 )
 from winter_fleet.runner.loop.host_tick import HostTick, HostTickInForce
 from winter_fleet.runner.loop.step_passes import HostPassStepper
+from winter_fleet.runner.marks.images import MarkImages
 from winter_fleet.runner.operator.attachments import AttachmentService
 from winter_fleet.runner.operator.requeue import RequeueService
 from winter_fleet.runner.process.child_env import IToolProfile, ToolProfileHolder
@@ -1093,6 +1094,7 @@ def build_host_settings_application(
     reads: IRunnerReadUnits,
     reader: HostSettingsReader,
     clock: IClock,
+    images: MarkImages,
     drivers: IWakeDrivers,
 ) -> HostSettingsApplication:
     """The host settings document's apply and export over the host's records and each served runner's, judged through
@@ -1104,6 +1106,7 @@ def build_host_settings_application(
         HostApplyJudge(reader, targets.entries),
         HOST_REGISTRY,
         clock,
+        images,
         drivers=drivers,
     )
 
@@ -1118,6 +1121,7 @@ def running_host_runner_service(
     tokens: HubTokens,
     clock: IClock,
     in_force: HostSettingsInForce | None,
+    images: MarkImages,
     hub: IHostRunnerHub,
 ) -> HostedRunnerService:
     """The service that adds and retires a running host's runners, under the host's token through ``hub``, over
@@ -1132,6 +1136,7 @@ def running_host_runner_service(
         transactions=transactions,
         tokens=tokens.ready_to_seal,
         judged=in_force.reader.current if in_force is not None else lambda: host_config,
+        images=images,
         hub=hub,
         clock=clock,
     )
@@ -1639,13 +1644,16 @@ def runner_trace_status(
 
 
 def runner_settings_authoring(
-    reader: RunnerSettingsReader | None, settings: IWriteRunnerSettings, transactions: IRunnerTransactions
+    reader: RunnerSettingsReader | None,
+    settings: IWriteRunnerSettings,
+    transactions: IRunnerTransactions,
+    images: MarkImages,
 ) -> RunnerSettingsAuthoring | None:
     """The runner's settings writes, over its settings reader; none without one."""
     if reader is None:
         return None
     assert reader.entry.id is not None
-    return RunnerSettingsAuthoring(reader, settings, HOST_REGISTRY, transactions, reader.entry.id)
+    return RunnerSettingsAuthoring(reader, settings, HOST_REGISTRY, transactions, reader.entry.id, images)
 
 
 def runner_reconcile(

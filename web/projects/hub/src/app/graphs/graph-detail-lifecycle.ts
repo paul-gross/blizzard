@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { MarkedName } from 'fleet/core';
 import { KitErrorLine } from 'fleet/kit';
 
 /**
@@ -7,13 +8,13 @@ import { KitErrorLine } from 'fleet/kit';
  * body content below `fleet-kit-panel`'s header bar; the retire/re-enable control
  * itself lives in `GraphDetailHeader`, and a failed attempt reports here.
  *
- * Presentational only: forwards its two inputs straight to the template
+ * Presentational only: forwards its inputs straight to the template
  * (`bzh:frontend-container-presentational`); it holds no state of its own.
  */
 @Component({
   selector: 'app-graph-detail-lifecycle',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KitErrorLine],
+  imports: [KitErrorLine, MarkedName],
   templateUrl: './graph-detail-lifecycle.html',
   styleUrl: './graph-detail-lifecycle.css',
 })
@@ -22,5 +23,6 @@ export class GraphDetailLifecycle {
    * `null` between attempts. */
   readonly actionError = input<string | null>(null);
 
+  readonly entryNodeId = input.required<string>();
   readonly entryNodeName = input.required<string>();
 }

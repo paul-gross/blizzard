@@ -1,6 +1,7 @@
-import { Component, provideZonelessChangeDetection } from '@angular/core';
+import { Component, provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { FLEET_MARKS, NO_FLEET_MARKS } from '../../core/marks/fleet-marks';
 
 import type { ChunkDetail, ChunkRoute as RouteView, ChunkWorkRef as WorkRefView } from './chunk-detail.model';
 import type { ChunkControl } from '../chunk-detail/chunk-control';
@@ -129,5 +130,11 @@ describe('ChunkPageHeader', () => {
     const menu = el.querySelector('[data-testid="chunk-actions-menu"]');
     expect(menu).not.toBeNull();
     expect(menu?.querySelector('svg')).not.toBeNull();
+  });
+
+  it("draws the holding runner's mark beside its name", async () => {
+    TestBed.overrideProvider(FLEET_MARKS, { useValue: signal({ ...NO_FLEET_MARKS, runner: new Map([['rn_1', { emoji: '🤖', iconUrl: null }]]) }) });
+    const el = await render({ route: routeView({ runner_id: 'rn_1', runner_name: 'r-claude' }) });
+    expect(el.querySelector('[data-testid="mobile-chunk-runner"]')?.textContent).toMatch(/🤖.*r-claude$/u);
   });
 });

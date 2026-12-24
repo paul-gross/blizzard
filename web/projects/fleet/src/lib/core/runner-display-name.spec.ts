@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 
-import { RUNNER_HOST_NAMES, RUNNER_NAMES, RUNNER_NAME_SEPARATOR, injectRunnerHostNames, injectRunnerNames, runnerBoardLabel, runnerBoardParts, runnerDisplayName, runnerTitle } from './runner-display-name';
+import { namePartsText } from './marks/name-part';
+import { RUNNER_HOST_NAMES, RUNNER_NAMES, RUNNER_NAME_SEPARATOR, injectRunnerHostNames, injectRunnerNames, runnerBoardLabel, runnerBoardNameParts, runnerBoardParts, runnerDisplayName, runnerDisplayParts, runnerTitle } from './runner-display-name';
 
 describe('runnerDisplayName', () => {
   it('joins the compact id to the name with the separator', () => {
@@ -41,6 +42,30 @@ describe('runnerBoardParts', () => {
   it('falls back to the display name, compact id and all, for a runner with no name', () => {
     expect(runnerBoardParts('rn_01KXKVVF1J3D6H6VYZ3XYNABF3', null)).toEqual({ host: null, name: 'R-ABF3' });
     expect(runnerBoardParts('rn_01KXKVVF1J3D6H6VYZ3XYNABF3', null, 'atlas')).toEqual({ host: null, name: 'atlas/R-ABF3' });
+  });
+});
+
+describe('runner name parts', () => {
+  const ID = 'rn_01KXKVVF1J3D6H6VYZ3XYNABF3';
+
+  it("names the host by the runner on it, apart from the runner's own name", () => {
+    const parts = [
+      { text: 'atlas', of: { owner: 'runnerHost', id: ID } },
+      { text: '/' },
+      { text: 'r-claude', of: { owner: 'runner', id: ID } },
+    ];
+    expect(runnerBoardNameParts(ID, 'r-claude', 'atlas')).toEqual(parts);
+    expect(runnerDisplayParts(ID, 'r-claude', 'atlas')).toEqual(parts);
+    expect(runnerDisplayParts(ID, 'r-claude')).toEqual([{ text: 'R-ABF3.r-claude', of: { owner: 'runner', id: ID } }]);
+  });
+
+  it.each([
+    ['r-claude', 'atlas'],
+    ['r-claude', null],
+    [null, 'atlas'],
+    [null, null],
+  ])('reads %s on %s in the same words as the board label', (name, host) => {
+    expect(namePartsText(runnerBoardNameParts(ID, name, host))).toBe(runnerBoardLabel(runnerBoardParts(ID, name, host)));
   });
 });
 

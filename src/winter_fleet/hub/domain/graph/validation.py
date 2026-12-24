@@ -118,6 +118,7 @@ class Validator:
         self._check_reserved_names()
         self._check_sessions()
         self._check_artifacts()
+        self._check_marks()
         shell_names = {node.name for node in self.doc.nodes if node.mode == "shell"}
         for node in self.doc.nodes:
             if node.session_source in shell_names:
@@ -138,6 +139,13 @@ class Validator:
     def _check_reserved_names(self) -> None:
         if RESERVED_ESCALATE in self.node_names:
             self.errors.append(f"node `{RESERVED_ESCALATE}`: the name is reserved for the escalation target")
+
+    def _check_marks(self) -> None:
+        if self.doc.mark.refusal is not None:
+            self.errors.append(f"graph: {self.doc.mark.refusal}")
+        self.errors.extend(
+            f"node `{node.name}`: {node.mark.refusal}" for node in self.doc.nodes if node.mark.refusal is not None
+        )
 
     def _check_entry(self) -> None:
         if self.doc.entry not in self.node_names:

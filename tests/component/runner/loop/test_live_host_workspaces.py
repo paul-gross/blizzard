@@ -22,6 +22,7 @@ from tests.support.composed_host import host_get, host_runners, runner_child, ru
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import TEST_WORKSPACE_ID
 from tests.support.loop_roots import workspaces_of
+from tests.support.marks import mark_images
 from tests.support.runner_fakes import FakeProvider, migrated_store_at
 from tests.support.runner_units import bound_runner_id, transactions_over
 from tests.support.seeded_host import seeded_host
@@ -323,6 +324,7 @@ def test_a_retired_workspace_refuses_its_runners_next_write_while_the_other_bind
             HOST_REGISTRY,
             transactions_over(runner_get(runner, RunnerStores).settings),
             bound_runner_id(runner_get(runner, RunnerStores).settings),
+            mark_images(),
         )
         both = [{"project": "p", "workspace": _HOME}, {"project": "q", "workspace": "ws-b"}]
         authoring.edit(

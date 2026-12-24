@@ -12,6 +12,7 @@ from winter_fleet.hub.documents.codec import IConfigCodec
 from winter_fleet.hub.domain.graph.actions import HubActionCatalogue
 from winter_fleet.hub.domain.graph.authoring import GraphMintService
 from winter_fleet.hub.domain.graph.model import IReadGraphRepository, IWriteGraphRepository
+from winter_fleet.hub.domain.kernel.mark_icons import IWriteMarkIcons
 from winter_fleet.hub.domain.kernel.transactions import IHubTransactions
 from winter_fleet.hub.domain.tenancy.administration import PackagedGraphMint
 from winter_fleet.hub.graph_sync import GraphReconciliation, GraphReconciliations, GraphSyncOutcome
@@ -29,14 +30,18 @@ class _NoUnits:
 
 def packaged_minter(
     clock: IClock, yaml: IConfigCodec, catalogue: HubActionCatalogue, packaged: PackagedGraphs
-) -> Callable[[IWriteGraphRepository], list[GraphSyncOutcome]]:
-    """Reconciles the packaged set into the graphs it is handed — a new tenant's, on its creation's transaction, so
-    its mint is built over those graphs rather than resolved over a tenant's."""
+) -> Callable[[IWriteGraphRepository, IWriteMarkIcons], list[GraphSyncOutcome]]:
+    """Reconciles the packaged set into the graphs and icons it is handed — a new tenant's, on its creation's
+    transaction, so its mint is built over those rather than resolved over a tenant's."""
 
-    def mint(graphs: IWriteGraphRepository) -> list[GraphSyncOutcome]:
+    def mint(graphs: IWriteGraphRepository, icons: IWriteMarkIcons) -> list[GraphSyncOutcome]:
         return GraphReconciliation(
             GraphMintService(
-                graphs=graphs, clock=clock, catalogue=catalogue, transactions=cast(IHubTransactions, _NoUnits())
+                graphs=graphs,
+                icons=icons,
+                clock=clock,
+                catalogue=catalogue,
+                transactions=cast(IHubTransactions, _NoUnits()),
             ),
             graphs,
             yaml,

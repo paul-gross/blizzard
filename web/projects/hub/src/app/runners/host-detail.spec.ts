@@ -1,7 +1,8 @@
-import { provideZonelessChangeDetection } from '@angular/core';
+import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { QueryClient, provideTanStackQuery } from '@tanstack/angular-query-experimental';
+import { FLEET_MARKS, NO_FLEET_MARKS } from 'fleet/core';
 
 import type { WorkspaceRow } from 'fleet/host';
 import { stubHubClient, type RequestClientStub } from 'fleet/testing';
@@ -179,5 +180,17 @@ describe('HostDetail', () => {
     const environments = el.querySelectorAll('[data-testid="fleet-workspaces"] ul');
     expect([...environments].map((list) => list.getAttribute('aria-label'))).toEqual(['Environments in ws_a', 'Environments in ws_b']);
     expect([...environments].map((list) => list.querySelectorAll(':scope > li').length)).toEqual([2, 1]);
+  });
+
+  it("draws the marks of a held environment's node and runner beside their names", async () => {
+    TestBed.overrideProvider(FLEET_MARKS, { useValue: signal({
+      ...NO_FLEET_MARKS,
+      node: new Map([['nd_1', { emoji: '🔨', iconUrl: null }]]),
+      runner: new Map([['rn_1', { emoji: '🤖', iconUrl: null }]]),
+    }) });
+    const held = { chunkId: 'ch_1', shortRef: 'C-0001', nodeId: 'nd_1', step: 'build', runnerId: 'rn_1', runnerName: 'r-claude', environments: 1 };
+    const el = await render(vm(card({ workspaces: [ws('ws_a', 1, 1)], heldChunks: new Map([['ws_a', [held]]]) })));
+    expect(el.querySelector('[data-testid="fleet-env-held"] .node')?.textContent).toBe('🔨build');
+    expect(el.querySelector('[data-testid="fleet-env-held"] .holder')?.textContent).toBe('🤖r-claude');
   });
 });

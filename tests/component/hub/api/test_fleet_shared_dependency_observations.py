@@ -41,6 +41,7 @@ OPERATIONS = [
     ("GET", "/api/fleet/questions/{question_id}"),
     ("GET", "/api/fleet/runners/{runner_id}"),
     ("GET", "/api/fleet/runners/{runner_id}/decisions"),
+    ("PUT", "/api/fleet/runners/{runner_id}/mark/icon"),
     ("GET", "/api/fleet/scopes"),
     ("GET", "/api/fleet/summary"),
     ("GET", "/api/fleet/system-artifacts"),

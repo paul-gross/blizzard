@@ -1,0 +1,5 @@
+:host { display: inline-flex; flex: none; }
+.mark { height: var(--kit-mark-size, 1em); line-height: 1; }
+/* An emoji's glyph is wider than its font size, so it takes its own width rather than overlap what follows. */
+span.mark { min-width: var(--kit-mark-size, 1em); }
+img.mark { width: var(--kit-mark-size, 1em); object-fit: contain; }

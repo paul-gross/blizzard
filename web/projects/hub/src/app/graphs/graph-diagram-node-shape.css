@@ -49,3 +49,9 @@
   font-family: var(--mono);
   font-size: 11px;
 }
+.node-mark {
+  --kit-mark-size: 16px;
+  display: block;
+  height: 16px;
+  font-size: 14px;
+}

@@ -1,5 +1,5 @@
 """The runners area's registrations: its runner and host registry ports over the adapters it is handed, the id-keyed
-retired-runner refusal, and the enrollment and report services over them.
+retired-runner refusal, and the enrollment, report and mark services over them.
 
 Each port aliases the one adapter instance the root hands in, so a reader and a writer in one tenant share it; the area
 names no adapter. The served-project reads a runner enrollment resolves against are not the area's to build — they
@@ -15,6 +15,7 @@ from winter_fleet.hub.domain.runners.enrollment import RunnerEnrollmentService
 from winter_fleet.hub.domain.runners.host import IReadHostRegistry, IWriteHostRegistry
 from winter_fleet.hub.domain.runners.host_enrollment import HostEnrollmentService
 from winter_fleet.hub.domain.runners.host_report import HostReportService
+from winter_fleet.hub.domain.runners.marks import MarkIconUploads, ReportedMarks
 from winter_fleet.hub.domain.runners.registration import (
     IReadRunnerRegistry,
     IWriteRunnerRegistry,
@@ -24,9 +25,11 @@ from winter_fleet.hub.domain.runners.registration import (
 from winter_fleet.hub.tenancy import STORE_UNAVAILABLE
 
 
-def host_report(hosts: IWriteHostRegistry, clock: IClock, cutoff: LiveOfflineCutoff) -> HostReportService:
+def host_report(
+    hosts: IWriteHostRegistry, marks: ReportedMarks, clock: IClock, cutoff: LiveOfflineCutoff
+) -> HostReportService:
     """The tenant's host reports, judged offline past the hub's live offline cutoff."""
-    return HostReportService(hosts=hosts, clock=clock, cutoff=cutoff)
+    return HostReportService(hosts=hosts, marks=marks, clock=clock, cutoff=cutoff)
 
 
 def register(registry: Registry, *, runners: Ref[IWriteRunnerRegistry], hosts: Ref[IWriteHostRegistry]) -> None:
@@ -39,6 +42,8 @@ def register(registry: Registry, *, runners: Ref[IWriteRunnerRegistry], hosts: R
     registry.service(RetiredRunnerGuard, lifetime=Lifetime.TENANT)
     registry.service(RunnerEnrollmentService, lifetime=Lifetime.TENANT)
     registry.service(HostEnrollmentService, lifetime=Lifetime.TENANT)
+    registry.service(ReportedMarks, lifetime=Lifetime.TENANT)
+    registry.service(MarkIconUploads, lifetime=Lifetime.TENANT)
     registry.factory(host_report, lifetime=Lifetime.TENANT)
 
 
@@ -51,6 +56,8 @@ _TENANT_KEYS: tuple[type[Any], ...] = (
     RetiredRunnerGuard,
     RunnerEnrollmentService,
     HostEnrollmentService,
+    ReportedMarks,
+    MarkIconUploads,
     HostReportService,
 )
 

@@ -238,6 +238,7 @@ def test_problem_registry_has_unique_stable_uris() -> None:
         "LOGIN_THROTTLED": "urn:blizzard:problem:login-throttled",
         "MACHINE_CREDENTIAL_FORBIDDEN": "urn:blizzard:problem:machine-credential-forbidden",
         "MALFORMED_CURSOR": "urn:blizzard:problem:malformed-cursor",
+        "MARK_ICON_NOT_FOUND": "urn:blizzard:problem:mark-icon-not-found",
         "MEMBERSHIP_CHANGE_REFUSED": "urn:blizzard:problem:membership-change-refused",
         "MEMBER_NOT_FOUND": "urn:blizzard:problem:member-not-found",
         "MIGRATION_TARGET_IS_CURRENT_PIN": "urn:blizzard:problem:migration-target-is-current-pin",

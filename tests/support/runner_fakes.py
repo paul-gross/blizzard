@@ -24,12 +24,14 @@ from sqlalchemy import Engine, MetaData, make_url
 from tests.support import engine_lifecycle
 from tests.support.child_launch import CHECKS
 from tests.support.loop_roots import loop_context_of
+from tests.support.marks import mark_reports
 from tests.support.runner_process import StandaloneRunner, build_runner_process
 from tests.support.runner_units import pause_service_over, record_served_answer, transactions_over
 from winter_fleet.foundation.chunk_status import ChunkStatus
 from winter_fleet.foundation.clock import FixedClock, IClock, ManualMonotonicClock, SystemClock
 from winter_fleet.foundation.credential_renewal import RenewalResult
 from winter_fleet.foundation.invariants import Violation
+from winter_fleet.foundation.marks import Icon
 from winter_fleet.foundation.node_steps import ApplyOutcome, SessionMode
 from winter_fleet.foundation.queue_policy import QueueMatchPolicy
 from winter_fleet.foundation.runner_identity_state import IdentityState
@@ -100,6 +102,7 @@ from winter_fleet.runner.hub.client import (
 )
 from winter_fleet.runner.hub.held_token import HubTokenHolder
 from winter_fleet.runner.hub.identity import IdentityVerdictHolder, RunnerIdentity, RunnerIdentityHolder
+from winter_fleet.runner.hub.mark_reports import MarkReports
 from winter_fleet.runner.hub.served_projects import ServedProject
 from winter_fleet.runner.hub.verified import VerifiedHubClient
 from winter_fleet.runner.leases.internal.worker_stdout_files import WorkerStdoutFiles
@@ -112,6 +115,7 @@ from winter_fleet.runner.lifecycle.session import HarnessSelector, SessionResolv
 from winter_fleet.runner.lifecycle.shell_runs import ShellRuns
 from winter_fleet.runner.loop.context import LoopConfig, LoopContext, ResolvedSubscription, lease_transcript_source
 from winter_fleet.runner.loop_wiring import UsageRegistryLookup
+from winter_fleet.runner.marks.model import DeclaredMark
 from winter_fleet.runner.node_steps.chunk_state import ChunkState
 from winter_fleet.runner.node_steps.envelope import Envelope, EnvelopeNode, GraphArtifact, ProducesSpec, RotateBounds
 from winter_fleet.runner.node_steps.submissions import ApplyReply, Completion, GateSubmission
@@ -649,6 +653,9 @@ class FakeHub:
         self.hub_version: str | None = None
         self.window: HubVersionWindow | None = None
         self.unenforceable_gates: tuple[UnenforceableGate, ...] | None = None
+        #: The digest a registration's reply asks for, and whether its upload is refused.
+        self.mark_icon_wanted: str | None = None
+        self.icon_upload_refused = False
         # Raised by every registration while set; the call is still recorded.
         self.version_refusal: VersionRefusal | None = None
         self.queue: list[QueueEntry] = []
@@ -705,6 +712,8 @@ class FakeHub:
         self.registered_agents: list[int | None] = []
         self.registered_subscription: list[str | None] = []
         self.registered_declining: list[tuple[DecliningDeclaration, ...] | None] = []
+        self.registered_marks: list[DeclaredMark | None] = []
+        self.uploaded_icons: list[tuple[str, Icon]] = []
         self.paused = False  # the hub-side pause brake this fake reports back
         self.down = False
         # chunk ids `get_envelope` 404s for; `chunk_statuses` never raises for
@@ -938,6 +947,7 @@ class FakeHub:
         agents: int | None = None,
         subscription: str | None = None,
         declining: tuple[DecliningDeclaration, ...] | None = None,
+        mark: DeclaredMark | None = None,
     ) -> RegistrationReply:
         if self.down:
             raise HubClientError("fake hub is down")
@@ -955,6 +965,7 @@ class FakeHub:
         self.registered_agents.append(agents)
         self.registered_subscription.append(subscription)
         self.registered_declining.append(declining)
+        self.registered_marks.append(mark)
         if self.version_refusal is not None:
             raise RunnerVersionRefused(self.version_refusal)
         return RegistrationReply(
@@ -967,7 +978,13 @@ class FakeHub:
             hub_version=self.hub_version,
             window=self.window,
             unenforceable_gates=self.unenforceable_gates,
+            mark_icon_wanted=self.mark_icon_wanted,
         )
+
+    def upload_mark_icon(self, runner_id: str, icon: Icon) -> None:
+        self.uploaded_icons.append((runner_id, icon))
+        if self.down or self.icon_upload_refused:
+            raise HubClientError("fake hub refused the icon")
 
     def identity(self) -> TokenIdentity | TokenRefusal:
         """``GET /api/fleet/identity`` — the runner the presented token was issued to, or unknown."""
@@ -1955,6 +1972,7 @@ def make_context(
     chunk_views: IChunkViews | None = None,
     harness_versions: HarnessVersionCache | None = None,
     harness_health: HarnessHealthCache | None = None,
+    marks: MarkReports | None = None,
     worker_scratch: WorkerScratchDirs | None = None,
     registered: bool = True,
     identity_verdict: IdentityVerdictHolder | None = None,
@@ -2038,6 +2056,7 @@ def make_context(
             )
     publisher = RunnerEventPublisher(events, FIXTURE_RUNNER_ID) if events is not None else None
     context = LoopContext(
+        marks=marks if marks is not None else mark_reports(),
         shell_runs=ShellRuns(CHECKS),
         stores=_stores,
         host_stores=make_host_stores(store, _clock),

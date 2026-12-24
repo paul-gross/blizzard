@@ -44,6 +44,7 @@ from winter_fleet.runner.hub.flags import FlagsHolder
 from winter_fleet.runner.hub.held_token import HubTokenHolder
 from winter_fleet.runner.hub.hub_version import HubVersionHolder
 from winter_fleet.runner.hub.identity import IdentityVerdictHolder, RunnerIdentityHolder
+from winter_fleet.runner.hub.mark_reports import MarkReports
 from winter_fleet.runner.leases.activity import DEFAULT_HUNG_AFTER_SECONDS, DEFAULT_NO_PROGRESS_AFTER_SECONDS
 from winter_fleet.runner.leases.liveness import IReadLeaseLivenessRepository
 from winter_fleet.runner.leases.overload import (
@@ -69,6 +70,7 @@ from winter_fleet.runner.lifecycle.session import HarnessSelector, SessionResolv
 from winter_fleet.runner.lifecycle.shell_runs import ShellRuns
 from winter_fleet.runner.lifecycle.shutdown_drain import DEFAULT_SHUTDOWN_DRAIN_SECONDS
 from winter_fleet.runner.loop.retention_floor import RetentionPasses
+from winter_fleet.runner.marks.model import MarkSetting
 from winter_fleet.runner.process.probe import IProcessProbe
 from winter_fleet.runner.process.worker_scratch import IWorkerScratchDirs
 from winter_fleet.runner.stores import HostStores, RunnerStores
@@ -133,6 +135,8 @@ class LoopConfig:
     agents: int = 0
     #: The slug of the declared subscription the runner spends; ``None`` names none.
     subscription: str | None = None
+    #: The runner's own mark, declared at every registration.
+    mark: MarkSetting = field(default_factory=MarkSetting)
     #: Whether the registration declares the host's subscriptions — false on a registered host, which reports them.
     declares_subscriptions: bool = True
     #: The throttles the runner's gate asks, ``None`` when it configures none.
@@ -262,6 +266,8 @@ class LoopContext:
     harnesses: IHarnessRegistry
     #: The local pause brake over this runner's pause store, publishing what it engages.
     pause: PauseService
+    #: The mark each registration declares, and the icon sent when the hub asks for it.
+    marks: MarkReports
     #: The check-runner seam — ``None`` when not wired, so a node with no
     #: ``checks:`` still ticks; a node that declares ``checks:`` needs it.
     check_runner: ICheckRunner | None = None

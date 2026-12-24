@@ -31,6 +31,7 @@ from winter_fleet.auth_core import Role
 from winter_fleet.hub.runtime import Migrations
 
 _PARENT = "20261215_1000_runner_requeue_notes"
+_REVISION = "20261223_0900_actors_by_id"
 
 #: Every column the revision rewrites, as the revision lists them.
 _LISTED = (
@@ -211,6 +212,11 @@ def test_every_read_naming_a_person_reads_the_same_across_the_upgrade_and_its_do
     assert _ADA not in world.actors() and world.ada in world.actors()
     assert world.pages() == before
     runner.downgrade(_PARENT)
+    assert world.ada not in world.actors()
+    # This build reads the columns later revisions add: restore them, leaving the downgraded actor values as they are.
+    with world.hub.engine.begin() as conn:
+        conn.execute(sa.text("UPDATE alembic_version SET version_num = :revision"), {"revision": _REVISION})
+    runner.upgrade("head")
     assert world.ada not in world.actors()
     assert world.pages() == before
 

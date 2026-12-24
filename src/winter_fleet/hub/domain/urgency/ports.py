@@ -11,11 +11,11 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Protocol
 
+from winter_fleet.foundation.marks import Icon
 from winter_fleet.foundation.roles import domain_model
 from winter_fleet.hub.domain.config.changes import ChangeContext, ConfigChange, RecordKind
 from winter_fleet.hub.domain.kernel.locks import LockKey, LockNamespace
 from winter_fleet.hub.domain.kernel.transactions import ReadTransaction, Transaction
-from winter_fleet.hub.domain.urgency.mark import Icon
 from winter_fleet.hub.domain.urgency.model import MarkWrite, Urgency, UrgencyId
 from winter_fleet.hub.domain.urgency.order import PositionFact, UrgencyOrder
 from winter_fleet.hub.domain.urgency.settings import TenantSettings

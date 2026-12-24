@@ -14,6 +14,7 @@ from sqlalchemy import func, select
 
 from tests.support.child_launch import CHECKS
 from tests.support.declaration_seeds import buffer_completion
+from tests.support.marks import mark_reports
 from tests.support.runner_fakes import (
     FIXTURE_RUNNER_ID,
     REGISTERED_AT,
@@ -148,6 +149,7 @@ class _RealRunner:
         )
         self.ctx = LoopContext(
             shell_runs=ShellRuns(CHECKS),
+            marks=mark_reports(),
             stores=make_stores(self.store),
             host_stores=make_host_stores(self.store),
             clock=hub.clock,

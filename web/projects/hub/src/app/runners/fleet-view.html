@@ -26,17 +26,17 @@
         (valueChange)="pick.emit($event)"
       >
       @for (card of list().hosts; track card.id) {
-        <ng-container *ngTemplateOutlet="listCard; context: { $implicit: card }" />
+        <ng-container *ngTemplateOutlet="listCard; context: { $implicit: card, owner: 'host' }" />
       }
       @if (list().hostless.length > 0) {
         <div role="group" aria-labelledby="fleet-hostless-heading">
         <fleet-kit-section-head class="hostless" label="No host" [level]="3" labelId="fleet-hostless-heading" data-testid="fleet-hostless-heading" />
         @for (card of list().hostless; track card.id) {
-          <ng-container *ngTemplateOutlet="listCard; context: { $implicit: card }" />
+          <ng-container *ngTemplateOutlet="listCard; context: { $implicit: card, owner: 'runner' }" />
         }
         </div>
       }
-        <ng-template #listCard let-card>
+        <ng-template #listCard let-card let-owner="owner">
           <fleet-kit-select-row
             bare
             [value]="card.id"
@@ -47,7 +47,7 @@
           >
             <span class="line1">
               <app-status-light class="dot" [light]="card.light" />
-              <span class="name" data-testid="fleet-card-name">{{ card.name }}</span>
+              <span class="name" data-testid="fleet-card-name"><fleet-marked-name [owner]="owner" [ownerId]="card.id" [name]="card.name" /></span>
               <span class="agents" data-testid="fleet-card-agents">
                 @if (card.agents !== null) {
                   <b>{{ card.agents }}</b> {{ card.agents === 1 ? 'agent' : 'agents' }}

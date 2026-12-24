@@ -21,11 +21,11 @@ export function machineChunkCardView(row: MachineChunkRow, linkedItems: readonly
     tone: status.tone,
     statusWord: shown,
     rowStatus: shown,
-    step: lease.node_name,
+    step: [{ text: lease.node_name }],
     stepTitle: lease.node_name,
     workLines: linkedItems.map((item) => ({ label: item.label ?? item.ref, title: item.title, url: item.web_url })),
     itemsRead: true,
-    holder: { host: null, name: lease.owner.label, title: lease.owner.label },
+    holder: { runnerId: lease.owner.runnerId, host: null, name: lease.owner.label, title: lease.owner.label },
     projectName: row.projectName,
     projectColor: row.projectColor,
   };

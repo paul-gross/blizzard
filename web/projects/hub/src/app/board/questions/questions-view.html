@@ -31,18 +31,13 @@
           [label]="shortId(q.chunk_id)"
           class="qq"
           testid="rail-question"
-          [ariaLabel]="'Open chunk ' + shortId(q.chunk_id) + ' to answer its question'"
+          [ariaLabel]="rowLabel(q)"
           [attr.data-chunk]="q.chunk_id"
         >
           <span class="h">
             <span fleetKitRef class="chunk-id" data-testid="rail-question-chunk">{{ shortId(q.chunk_id) }}</span>
             @let who = runner(q);
-            <span class="rid" data-testid="rail-question-runner" [attr.title]="runnerTooltip(q)">
-              @if (who.host; as host) {
-                <span class="r-host">{{ host }}</span><span class="r-sep">/</span>
-              }
-              <span class="r-name">{{ who.name }}</span>
-            </span>
+            <fleet-marked-runner class="rid" data-testid="rail-question-runner" [attr.title]="runnerTooltip(q)" [runnerId]="q.runner_id" [name]="who.name" [host]="who.host" />
           </span>
           <span class="qt" data-testid="rail-question-text">{{ q.question }}</span>
           @if (q.options && q.options.length > 0) {

@@ -57,6 +57,7 @@ from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
 from winter_fleet.hub.api.problem_rendering import problem_response
 from winter_fleet.hub.api.project_labels import ProjectLabels
 from winter_fleet.hub.api.project_params import QueryProject
+from winter_fleet.hub.api.reported_mark import mark_statement, uploaded_icon
 from winter_fleet.hub.api.request_config import request_config
 from winter_fleet.hub.api.request_graphs import RequestGraphs
 from winter_fleet.hub.api.scopes import scope_view
@@ -125,6 +126,7 @@ from winter_fleet.hub.domain.projects.checks import SelectedCheck
 from winter_fleet.hub.domain.projects.model import IReadProjectRepository, ProjectId
 from winter_fleet.hub.domain.runners.bindings import WorkEligibility, flag_bindings, offered_projects
 from winter_fleet.hub.domain.runners.host import IReadHostRegistry
+from winter_fleet.hub.domain.runners.marks import MarkIconUploads
 from winter_fleet.hub.domain.runners.registration import (
     DeclaredSubscription,
     DuplicateCapabilityHarness,
@@ -161,6 +163,7 @@ from winter_fleet.wire.facts import (
 from winter_fleet.wire.finding import FindingView
 from winter_fleet.wire.fleet import FleetSummaryView
 from winter_fleet.wire.garden_proposal import GardenProposalsPageView, GardenProposalView
+from winter_fleet.wire.mark import MarkIconUpload
 from winter_fleet.wire.question import QuestionView
 from winter_fleet.wire.queue import QueuePeekRequest, QueuePeekResponse, RepositoryTarget
 from winter_fleet.wire.release import (
@@ -1458,13 +1461,10 @@ def register_runner(
     executors: runners_api.Executors,
     events: runners_api.Events,
 ) -> object:
-    """Register the calling runner — the one its bearer token names — with its workspace binding
-    and the name it declares; idempotent.
-
-    The hub never rejects a registration over its roster — it doubles as the heartbeat every tick,
-    so the tenant it answers, named as the hub holds it now, carries a rename on the next tick. A
-    body ``runner_id`` from an older runner is ignored. A retired runner is refused 403, a refused version 409, and a
-    capability list repeating a harness id 422."""
+    """Register the calling runner, the one its bearer token names; idempotent, and its heartbeat every tick, so never
+    rejected over its roster. An invalid ``mark`` keeps the held one, as does one naming an icon the hub does not hold,
+    whose digest the answer names in ``mark_icon_wanted``. A body ``runner_id`` from an older runner is ignored. A
+    retired runner is refused 403, a refused version 409, and a capability list repeating a harness id 422."""
     runner_id = fleet.caller_id()
     registration = registry.get_runner(runner_id)
     if registration is None:
@@ -1514,6 +1514,7 @@ def register_runner(
                 )
             ),
             version=request.version,
+            mark=mark_statement(request.mark),
         )
     except DuplicateCapabilityHarness as exc:
         return problem_response(problems.duplicate_capability_harness_problem(exc, instance=http_request.url.path))
@@ -1543,6 +1544,7 @@ def register_runner(
         unenforceable_gates=runners_api.unenforceable_views(
             request.gates, executors.executors_by_node_name() if request.gates else {}
         ),
+        mark_icon_wanted=registered.mark_icon_wanted,
     )
     return response
 
@@ -1562,6 +1564,27 @@ def heartbeat_runner(
     if not alive:
         raise ProblemHTTPException(partial(problems.runner_not_found_problem, runner_id))
     events.publish_runner_changed(runner_id, kind="heartbeat", runner_name=fleet.principal.runner_name)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.put("/runners/{runner_id}/mark/icon", status_code=status.HTTP_204_NO_CONTENT, response_model=None)
+@inject_sync
+def upload_runner_mark_icon(
+    runner_id: str,
+    request: MarkIconUpload,
+    fleet: Annotated[FleetRequest, Depends(FleetRequest.of)],
+    registry: runners_api.Runners,
+    uploads: FromDishka[MarkIconUploads],
+    events: runners_api.Events,
+) -> Response:
+    """Hold the icon the calling runner's registration was asked for, and make it the runner's mark. 422 for an icon
+    that is not a PNG or WebP of at most 32 KiB; 403 when retired or when the path names another runner."""
+    fleet.assert_owns(runner_id)
+    registration = registry.get_runner(runner_id)
+    if registration is None:
+        raise ProblemHTTPException(partial(problems.runner_not_found_problem, runner_id))
+    if uploads.for_runner(registration, uploaded_icon(request)):
+        events.publish_runner_changed(runner_id, kind="registered", runner_name=registration.name)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 

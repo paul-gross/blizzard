@@ -14,6 +14,7 @@ from structlog.testing import capture_logs
 from tests.support.config_inputs import load_host_config
 from tests.support.host_files import TEST_RUNNER_ID, write_minimal_host
 from tests.support.liveness_cutoffs import HUNG_AFTER
+from tests.support.marks import PNG, mark_reports
 from tests.support.runner_fakes import (
     FIXTURE_PROJECT_ID,
     FakeHarness,
@@ -31,6 +32,7 @@ from tests.support.runner_units import runner_settings_unit, transactions_over
 from tests.support.status_settings import fixed_status_settings
 from winter_fleet.foundation.clock import FixedClock, SystemClock
 from winter_fleet.foundation.gate_enforceability import UnenforceableGateReason
+from winter_fleet.foundation.marks import icon_of
 from winter_fleet.foundation.runner_identity_state import IdentityState
 from winter_fleet.foundation.settings_record.vocabulary import Change, Entry
 from winter_fleet.runner.harness.adapter import WorkerHandle
@@ -44,6 +46,7 @@ from winter_fleet.runner.leases.model import NewLease
 from winter_fleet.runner.lifecycle.registration import Registration
 from winter_fleet.runner.loop.context import LoopConfig, LoopContext
 from winter_fleet.runner.loop.steps import Fill, Pull, Reap, Resume
+from winter_fleet.runner.marks.model import DeclaredMark, MarkSetting
 from winter_fleet.runner.settings_reader import RunnerSettingsReader
 from winter_fleet.runner.status.view import RunnerStatusService
 from winter_fleet.runner.store.internal.settings_store import RunnerSettingsStore
@@ -515,3 +518,43 @@ def test_a_registration_failing_after_its_served_projects_write_leaves_the_store
         Registration(failing).run()
 
     assert ctx.stores.served_projects.served_projects_answer() == ServedProjectsAnswer(first, _ANSWERED_AT)
+
+
+def _marked(ctx: LoopContext, mark: MarkSetting) -> LoopContext:
+    return replace(ctx, config=replace(ctx.config, mark=mark), marks=mark_reports({"a.png": PNG}))
+
+
+def test_a_registration_declares_the_runners_mark_and_sends_its_icon_when_asked(tmp_path: Path) -> None:
+    hub = FakeHub(default_runner_id="rn_minted")
+    ctx = _marked(_ctx(tmp_path / "runner.db", hub), MarkSetting(icon_file="a.png"))
+
+    Registration(ctx).run()
+    assert (hub.registered_marks, hub.uploaded_icons) == ([DeclaredMark(icon=icon_of(PNG))], [])
+
+    hub.mark_icon_wanted = icon_of(PNG).digest
+    Registration(ctx).run()
+    assert hub.uploaded_icons == [("rn_minted", icon_of(PNG))]
+
+
+def test_a_refused_icon_fails_no_registration_and_leaves_the_brake_mirrored(tmp_path: Path) -> None:
+    hub = FakeHub(default_runner_id="rn_minted")
+    hub.paused, hub.mark_icon_wanted, hub.icon_upload_refused = True, icon_of(PNG).digest, True
+    ctx = _marked(_ctx(tmp_path / "runner.db", hub), MarkSetting(icon_file="a.png"))
+
+    with capture_logs() as logs:
+        Registration(ctx).run()
+
+    assert len(hub.uploaded_icons) == 1
+    assert ctx.identity.current() is not None
+    assert ctx.stores.pause.hub_paused() is True
+    assert [log["owner"] for log in logs if log["event"] == "mark not reported"] == ["rn_minted"]
+
+
+def test_an_unreadable_image_registers_the_runner_without_a_mark(tmp_path: Path) -> None:
+    hub = FakeHub(default_runner_id="rn_minted")
+    ctx = _marked(_ctx(tmp_path / "runner.db", hub), MarkSetting(icon_file="gone.png"))
+
+    Registration(ctx).run()
+
+    assert hub.registered_marks == [None]
+    assert ctx.identity.current() is not None

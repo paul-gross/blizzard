@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 from typing import cast
 
 from tests.support.fake_runner_transactions import FakeRunnerTransactions
+from tests.support.marks import mark_images
 from winter_fleet.foundation.config_keys import ConfigView
 from winter_fleet.foundation.settings_record.validator import Validate
 from winter_fleet.foundation.settings_record.vocabulary import Change, Entry, FieldChange
@@ -63,7 +64,7 @@ class _Reader:
 def test_a_runner_edit_runs_on_a_unit_locking_its_runner() -> None:
     store, transactions = _Store(), FakeRunnerTransactions()
     authoring = RunnerSettingsAuthoring(
-        _Reader(), cast(IWriteRunnerSettings, store), HOST_REGISTRY, transactions.as_port(), "rn_1"
+        _Reader(), cast(IWriteRunnerSettings, store), HOST_REGISTRY, transactions.as_port(), "rn_1", mark_images()
     )
 
     authoring.edit({"agents": 2}, frozenset(), if_match=0, door="api", actor="test")
@@ -95,7 +96,12 @@ def test_a_host_edit_locks_the_host_settings_key_and_wakes_the_drivers_after_its
     transactions = FakeRunnerTransactions()
     drivers = _Drivers(transactions)
     authoring = HostSettingsAuthoring(
-        _Reader(), cast(IWriteHostSettings, store), HOST_REGISTRY, transactions.as_port(), drivers=drivers
+        _Reader(),
+        cast(IWriteHostSettings, store),
+        HOST_REGISTRY,
+        transactions.as_port(),
+        mark_images(),
+        drivers=drivers,
     )
 
     authoring.edit({"tick_seconds": 5}, frozenset(), if_match=0, door="api", actor="test")

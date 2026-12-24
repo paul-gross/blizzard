@@ -1,7 +1,7 @@
-import { provideZonelessChangeDetection } from '@angular/core';
+import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { openUnknown } from 'fleet/core';
+import { FLEET_MARKS, NO_FLEET_MARKS, openUnknown } from 'fleet/core';
 import { eventLogEntry } from './event-log.builders';
 import type { EventSeverity } from './event-log.domain';
 import { EventsView } from './events-view';
@@ -58,5 +58,15 @@ describe('EventsView', () => {
     const glyphs = [...(fixture.nativeElement as HTMLElement).querySelectorAll('[data-testid="events-row"] fleet-kit-glyph')];
     expect(glyphs.map((g) => g.getAttribute('data-glyph'))).toEqual(['info', 'warning', 'critical', 'unknown']);
     expect(glyphs.map((g) => g.getAttribute('title'))).toEqual(['info', 'warning', 'critical', 'mystery']);
+  });
+
+  it("draws the runner's and the host's marks beside their names", async () => {
+    TestBed.overrideProvider(FLEET_MARKS, {
+      useValue: signal({ ...NO_FLEET_MARKS, runner: new Map([['rn_01', { emoji: '🤖', iconUrl: null }]]), runnerHost: new Map([['rn_01', { emoji: '🏠', iconUrl: null }]]) }),
+    });
+    const fixture = await render();
+    fixture.componentRef.setInput('runnerHosts', new Map([['rn_01', 'atlas']]));
+    await fixture.whenStable();
+    expect((fixture.nativeElement as HTMLElement).querySelector('[data-testid="events-runner"]')?.textContent).toMatch(/^🏠atlas\/🤖/u);
   });
 });

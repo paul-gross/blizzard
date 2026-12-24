@@ -14,6 +14,7 @@ const DELIVERING: BoardCard = {
   promotable: false,
   node: 'deliver',
   nodeId: 'nd_deliver',
+  graphId: 'gr_1',
   graphName: null,
   graphProgress: [],
   workLines: [],

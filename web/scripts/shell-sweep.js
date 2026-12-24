@@ -235,6 +235,9 @@
  *     chrome: Tab walks the native controls in source order, Save on an invalid form
  *     focuses the first field in error, a chosen default makes Tab skip the number
  *     input, and long errors wrap within the form at 390px and 320px.
+ *   - projects/fleet/src/lib/kit/kit-marked-name.shell-sweep.spec.ts — a mark beside
+ *     its name shares its line at every width, an emoji stays clear of the text after
+ *     it, and an image sits centred on its line without growing it.
  *   - projects/fleet/src/lib/kit/kit-dot-join.shell-sweep.spec.ts — `KitDotJoin`'s
  *     wrap at 390px and 320px, squeezed until it breaks: a run of short parts, a
  *     long path part that breaks inside itself, and a part whose unbreakable last
@@ -309,6 +312,8 @@
  *     done-lane fleet chunk card's completion stamp, billed cost, and estimate stay side by side on
  *     one line below the step row, flush right, without overflowing the card, at 800px
  *     and at 390/320px.
+ *   - projects/fleet/src/lib/chunk/chunk-card/chunk-card-marks.shell-sweep.spec.ts — a
+ *     step drawn wholly in marks is never cut, on a narrow gated card with a long status.
  *   - projects/fleet/src/lib/chunk/chunk-card/chunk-card-tone.shell-sweep.spec.ts — the
  *     fleet chunk card's and list row's left edge resolve to `toneColor` in every tone;
  *     card and list-row ids stay gold, a blocker count never does, and selected
@@ -484,6 +489,7 @@ const SWEEPS = [
   { project: 'fleet', spec: 'projects/fleet/src/lib/kit/kit-select.shell-sweep.spec.ts' },
   { project: 'fleet', spec: 'projects/fleet/src/lib/kit/kit-option-group.shell-sweep.spec.ts' },
   { project: 'fleet', spec: 'projects/fleet/src/lib/kit/kit-form-chrome.shell-sweep.spec.ts' },
+  { project: 'fleet', spec: 'projects/fleet/src/lib/kit/kit-marked-name.shell-sweep.spec.ts' },
   { project: 'fleet', spec: 'projects/fleet/src/lib/kit/kit-dot-join.shell-sweep.spec.ts' },
   { project: 'fleet', spec: 'projects/fleet/src/lib/kit/kit-record-head.shell-sweep.spec.ts' },
   { project: 'fleet', spec: 'projects/fleet/src/lib/kit/kit-confirm-dialog.shell-sweep.spec.ts' },
@@ -514,6 +520,7 @@ const SWEEPS = [
   { project: 'runner', spec: 'projects/runner/src/app/board/chunk-dock/machine-detail-header.shell-sweep.spec.ts' },
   { project: 'fleet', spec: 'projects/fleet/src/lib/chunk/chunk-detail/chunk-artifact-structured.shell-sweep.spec.ts' },
   { project: 'fleet', spec: 'projects/fleet/src/lib/chunk/chunk-card/chunk-card-tone.shell-sweep.spec.ts' },
+  { project: 'fleet', spec: 'projects/fleet/src/lib/chunk/chunk-card/chunk-card-marks.shell-sweep.spec.ts' },
   { project: 'hub', spec: 'projects/hub/src/app/graphs/graph-explorer-list.shell-sweep.spec.ts' },
   { project: 'hub', spec: 'projects/hub/src/app/graphs/graph-session-table.shell-sweep.spec.ts' },
   { project: 'hub', spec: 'projects/hub/src/app/graphs/graph-detail-header.shell-sweep.spec.ts' },

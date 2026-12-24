@@ -15728,6 +15728,51 @@
         "title": "GraphLifecycle",
         "type": "string"
       },
+      "GraphMarkView": {
+        "description": "One marked graph.",
+        "properties": {
+          "graph_id": {
+            "title": "Graph Id",
+            "type": "string"
+          },
+          "mark": {
+            "$ref": "#/components/schemas/MarkView"
+          }
+        },
+        "required": [
+          "graph_id",
+          "mark"
+        ],
+        "title": "GraphMarkView",
+        "type": "object"
+      },
+      "GraphMarksView": {
+        "description": "Every marked graph and node of the tenant, superseded and retired graphs included; an unmarked one is absent.",
+        "properties": {
+          "graphs": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/GraphMarkView"
+            },
+            "title": "Graphs",
+            "type": "array"
+          },
+          "nodes": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/NodeMarkView"
+            },
+            "title": "Nodes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "graphs",
+          "nodes"
+        ],
+        "title": "GraphMarksView",
+        "type": "object"
+      },
       "GraphMintRequest": {
         "description": "A graph definition to mint \u2014 the raw YAML body.",
         "properties": {
@@ -15864,6 +15909,16 @@
               }
             ],
             "title": "Judgement Prompt"
+          },
+          "mark": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MarkView"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "mode": {
             "anyOf": [
@@ -16040,7 +16095,8 @@
           "park_poll_floor_seconds",
           "action_timeout_seconds",
           "ci_reruns",
-          "nudges"
+          "nudges",
+          "mark"
         ],
         "title": "GraphNodeView",
         "type": "object"
@@ -16228,6 +16284,16 @@
             "default": "effective",
             "x-blizzard-open": true
           },
+          "mark": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MarkView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -16245,7 +16311,8 @@
           "created_at",
           "effective",
           "retired",
-          "lifecycle"
+          "lifecycle",
+          "mark"
         ],
         "title": "GraphSummaryView",
         "type": "object"
@@ -16421,6 +16488,16 @@
             "title": "Graph Id",
             "type": "string"
           },
+          "mark": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MarkView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -16467,7 +16544,8 @@
           "nodes",
           "edges",
           "warnings",
-          "definition_yaml"
+          "definition_yaml",
+          "mark"
         ],
         "title": "GraphView",
         "type": "object"
@@ -16927,6 +17005,17 @@
             ],
             "title": "Last Seen At"
           },
+          "mark_icon_wanted": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mark Icon Wanted"
+          },
           "registered_at": {
             "anyOf": [
               {
@@ -16957,7 +17046,8 @@
           "host_name",
           "registered_at",
           "last_seen_at",
-          "runners"
+          "runners",
+          "mark_icon_wanted"
         ],
         "title": "HostRecordResponse",
         "type": "object"
@@ -17024,6 +17114,16 @@
               }
             ],
             "title": "Last Seen At"
+          },
+          "mark": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MarkView"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "online": {
             "title": "Online",
@@ -17145,14 +17245,25 @@
           "retired_at",
           "retired_by",
           "runner_ids",
-          "subscription_usage"
+          "subscription_usage",
+          "mark"
         ],
         "title": "HostRegistryView",
         "type": "object"
       },
       "HostReportRequest": {
-        "description": "What the calling host reports about itself \u2014 the host its bearer token was issued to. The\n``workspaces`` and ``subscriptions`` replace what the hub holds, whole. A report is never refused over its\ncontent: a ``name`` that is blank, or that another live host holds, leaves the held name.",
+        "description": "What the calling host reports about itself \u2014 the host its bearer token was issued to. The\n``workspaces`` and ``subscriptions`` replace what the hub holds, whole. A report is never refused over its\ncontent: a ``name`` that is blank, or that another live host holds, leaves the held name, and a ``mark`` that is\nabsent, ``null`` or invalid leaves the held mark.",
         "properties": {
+          "mark": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MarkReport"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "name": {
             "anyOf": [
               {
@@ -19432,6 +19543,123 @@
         "title": "MalformedCursorProblem",
         "type": "object"
       },
+      "MarkIconNotFoundProblem": {
+        "additionalProperties": true,
+        "description": "No icon the tenant holds has the digest.",
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "instance": {
+            "title": "Instance",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "const": "urn:blizzard:problem:mark-icon-not-found",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "detail",
+          "instance",
+          "status"
+        ],
+        "title": "MarkIconNotFoundProblem",
+        "type": "object"
+      },
+      "MarkIconUpload": {
+        "description": "An icon a report was asked for: its media type and its bytes in base64.",
+        "properties": {
+          "data": {
+            "title": "Data",
+            "type": "string"
+          },
+          "media_type": {
+            "title": "Media Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "media_type",
+          "data"
+        ],
+        "title": "MarkIconUpload",
+        "type": "object"
+      },
+      "MarkReport": {
+        "description": "The mark a reporter has now: its emoji, or the hex SHA-256 of its icon's bytes. Both stated as ``null`` says it\nhas none.",
+        "properties": {
+          "emoji": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Emoji"
+          },
+          "icon_digest": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Icon Digest"
+          }
+        },
+        "title": "MarkReport",
+        "type": "object"
+      },
+      "MarkView": {
+        "description": "The mark shown for a named thing: its emoji, or the digest its icon is served under at\n``GET /api/marks/icons/{digest}``. Exactly one is set.",
+        "properties": {
+          "emoji": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Emoji"
+          },
+          "icon_digest": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Icon Digest"
+          }
+        },
+        "required": [
+          "emoji",
+          "icon_digest"
+        ],
+        "title": "MarkView",
+        "type": "object"
+      },
       "MeResponse": {
         "description": "The resolved identity's wire view. ``role`` and ``permissions`` are those of the tenant\nthe request resolves \u2014 the one ``X-Winter-Tenant`` names among ``tenants``, else the\ncaller's only membership. When the request resolves no tenant ``role`` is null and ``permissions`` holds\nonly the hub-level permissions of a hub administrator.",
         "properties": {
@@ -20685,6 +20913,24 @@
           "graph_artifacts"
         ],
         "title": "NodeEnvelope",
+        "type": "object"
+      },
+      "NodeMarkView": {
+        "description": "One marked graph node; its id is unique to its graph's mint.",
+        "properties": {
+          "mark": {
+            "$ref": "#/components/schemas/MarkView"
+          },
+          "node_id": {
+            "title": "Node Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "node_id",
+          "mark"
+        ],
+        "title": "NodeMarkView",
         "type": "object"
       },
       "NodeNotOnGraphProblem": {
@@ -27301,6 +27547,16 @@
             "title": "Gates",
             "type": "array"
           },
+          "mark": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MarkReport"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "name": {
             "anyOf": [
               {
@@ -27429,6 +27685,17 @@
             ],
             "title": "Hub Version"
           },
+          "mark_icon_wanted": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mark Icon Wanted"
+          },
           "projects": {
             "anyOf": [
               {
@@ -27533,7 +27800,8 @@
           "subscription_unrostered",
           "hub_version",
           "window",
-          "unenforceable_gates"
+          "unenforceable_gates",
+          "mark_icon_wanted"
         ],
         "title": "RunnerRegistrationResponse",
         "type": "object"
@@ -27705,6 +27973,16 @@
             ],
             "title": "Locally Paused Reason"
           },
+          "mark": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MarkView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "online": {
             "title": "Online",
             "type": "boolean"
@@ -27872,7 +28150,8 @@
           "version",
           "version_standing",
           "version_refusal",
-          "declining"
+          "declining",
+          "mark"
         ],
         "title": "RunnerRegistryView",
         "type": "object"
@@ -54075,7 +54354,7 @@
         ]
       },
       "post": {
-        "description": "Report the calling host \u2014 the one its bearer token names \u2014 and answer its record.\n\nThe hub never rejects a report over its content \u2014 it doubles as the heartbeat every tick. A ``name`` another live\nhost holds is not recorded, and the answer carries the name the hub holds. The ``host-changed`` frame is published\nonly when the report changed what the hub held, or found the host offline. A retired host is refused 403.",
+        "description": "Report the calling host, the one its bearer token names, and answer its record. The report is its heartbeat every\ntick, so never rejected over its content: a ``name`` another live host holds is not recorded, and an invalid\n``mark`` keeps the held one, as does one naming an icon the hub does not hold, whose digest the answer names in\n``mark_icon_wanted``. A retired host is refused 403.",
         "operationId": "report_host_api_fleet_host_post",
         "requestBody": {
           "content": {
@@ -54272,6 +54551,106 @@
           }
         },
         "summary": "Ingest Host Facts",
+        "tags": [
+          "fleet-host"
+        ]
+      }
+    },
+    "/api/fleet/host/mark/icon": {
+      "put": {
+        "description": "Hold the icon the calling host's report was asked for, and make it the host's mark. 422 for an icon that is not\na PNG or WebP of at most 32 KiB, and 403 when the host is retired.",
+        "operationId": "upload_host_mark_icon_api_fleet_host_mark_icon_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarkIconUpload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantCredentialMismatchProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/AuthenticationRequiredProblem"
+                    },
+                    {
+                      "$ref": "#/components/schemas/AuthenticationRevokedProblem"
+                    },
+                    {
+                      "$ref": "#/components/schemas/AuthenticationUnresolvedProblem"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostRetiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantNotFoundProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfigFieldInvalidProblem"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HubStoreUnavailableProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          }
+        },
+        "summary": "Upload Host Mark Icon",
         "tags": [
           "fleet-host"
         ]
@@ -55051,7 +55430,7 @@
     },
     "/api/fleet/runners": {
       "post": {
-        "description": "Register the calling runner \u2014 the one its bearer token names \u2014 with its workspace binding\nand the name it declares; idempotent.\n\nThe hub never rejects a registration over its roster \u2014 it doubles as the heartbeat every tick,\nso the tenant it answers, named as the hub holds it now, carries a rename on the next tick. A\nbody ``runner_id`` from an older runner is ignored. A retired runner is refused 403, a refused version 409, and a\ncapability list repeating a harness id 422.",
+        "description": "Register the calling runner, the one its bearer token names; idempotent, and its heartbeat every tick, so never\nrejected over its roster. An invalid ``mark`` keeps the held one, as does one naming an icon the hub does not hold,\nwhose digest the answer names in ``mark_icon_wanted``. A body ``runner_id`` from an older runner is ignored. A\nretired runner is refused 403, a refused version 409, and a capability list repeating a harness id 422.",
         "operationId": "register_runner_api_fleet_runners_post",
         "requestBody": {
           "content": {
@@ -55515,6 +55894,131 @@
           }
         },
         "summary": "Heartbeat Runner",
+        "tags": [
+          "fleet"
+        ]
+      }
+    },
+    "/api/fleet/runners/{runner_id}/mark/icon": {
+      "put": {
+        "description": "Hold the icon the calling runner's registration was asked for, and make it the runner's mark. 422 for an icon\nthat is not a PNG or WebP of at most 32 KiB; 403 when retired or when the path names another runner.",
+        "operationId": "upload_runner_mark_icon_api_fleet_runners__runner_id__mark_icon_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "runner_id",
+            "required": true,
+            "schema": {
+              "title": "Runner Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarkIconUpload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantCredentialMismatchProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/AuthenticationRequiredProblem"
+                    },
+                    {
+                      "$ref": "#/components/schemas/AuthenticationRevokedProblem"
+                    },
+                    {
+                      "$ref": "#/components/schemas/AuthenticationUnresolvedProblem"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/RunnerOwnershipProblem"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RunnerRetiredProblem"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/RunnerNotFoundProblem"
+                    },
+                    {
+                      "$ref": "#/components/schemas/TenantNotFoundProblem"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfigFieldInvalidProblem"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HubStoreUnavailableProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          }
+        },
+        "summary": "Upload Runner Mark Icon",
         "tags": [
           "fleet"
         ]
@@ -60359,6 +60863,178 @@
         "summary": "Revoke Invitation",
         "tags": [
           "invitations"
+        ]
+      }
+    },
+    "/api/marks/graphs": {
+      "get": {
+        "description": "Every marked graph by `graph_id`, and every marked node by `node_id`. An unmarked one is not listed.\n\nUnpaged: a reader looks marks up by the ids other reads name, a chunk's among them, and those can name any mint\never made. The read costs only the marked rows.",
+        "operationId": "list_graph_marks_api_marks_graphs_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GraphMarksView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantCredentialMismatchProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthenticationRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantNotFoundProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HubStoreUnavailableProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          }
+        },
+        "summary": "List Graph Marks",
+        "tags": [
+          "marks"
+        ]
+      }
+    },
+    "/api/marks/icons/{digest}": {
+      "get": {
+        "description": "The icon a mark's `icon_digest` names, served with its media type, its digest as the entity tag, and a policy\nthat lets no browser run it; 304 when `If-None-Match` names the digest, answered without reading the icon's bytes.\n404 when the tenant holds no such icon.",
+        "operationId": "get_mark_icon_api_marks_icons__digest__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "digest",
+            "required": true,
+            "schema": {
+              "title": "Digest",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/png": {},
+              "image/webp": {}
+            },
+            "description": "The icon"
+          },
+          "304": {
+            "description": "The icon the client holds is current"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantCredentialMismatchProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthenticationRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/TenantNotFoundProblem"
+                    },
+                    {
+                      "$ref": "#/components/schemas/MarkIconNotFoundProblem"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HubStoreUnavailableProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          }
+        },
+        "summary": "Get Mark Icon",
+        "tags": [
+          "marks"
         ]
       }
     },

@@ -27,6 +27,8 @@ _SAMPLE_BY_TYPE: dict[str, object] = {
 
 
 _SAMPLE_BY_PATH: dict[str, object] = {
+    "mark.emoji": "🔥",
+    "runner[].mark.emoji": "🔥",
     "loop": "stepped",
     "trusted_proxies": ["127.0.0.1"],
     "workspace[].provider": "basic",
@@ -53,11 +55,16 @@ _SAMPLE_BY_PATH: dict[str, object] = {
 }
 
 
+#: Keys refused beside another the document holds: a mark is an emoji or an image.
+_REFUSED_BESIDE_ANOTHER = frozenset({"mark.icon_file", "runner[].mark.icon_file"})
+
+
 def document_carrying_every_key(registry: ConfigRegistry, overrides: dict[str, object] | None = None) -> dict[str, Any]:
-    """A host document holding every declared key that is not deprecated, nested as the file nests it."""
+    """A host document holding every declared key that is not deprecated, nested as the file nests it, but one of
+    each pair that may not be set together."""
     document: dict[str, Any] = {}
     for key in registry.keys:
-        if key.deprecated:
+        if key.deprecated or key.path in _REFUSED_BESIDE_ANOTHER:
             continue
         *parents, leaf = key.path.split(".")
         table = document

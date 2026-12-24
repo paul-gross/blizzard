@@ -1,6 +1,8 @@
-import { type Meta, moduleMetadata, type StoryObj } from '@storybook/angular-vite';
+import { signal } from '@angular/core';
+import { applicationConfig, type Meta, moduleMetadata, type StoryObj } from '@storybook/angular-vite';
 import { fn } from 'storybook/test';
 
+import { FLEET_MARKS, NO_FLEET_MARKS } from '../../core/marks/fleet-marks';
 import type { Tone } from '../../kit/tone';
 import { ChunkCard, ChunkCardProgress } from './chunk-card';
 import type { ChunkCardView } from './chunk-card.model';
@@ -12,7 +14,7 @@ const HUB_CARD: ChunkCardView = {
   status: 'waiting_on_human',
   tone: 'waiting',
   statusWord: 'waiting on human',
-  step: 'review',
+  step: [{ text: 'review' }],
   stepTitle: 'review (nd_review)',
   workLines: [
     { label: 'hub#712', title: 'One fleet card and list row for both boards' },
@@ -35,14 +37,23 @@ const RUNNER_CARD: ChunkCardView = {
   tone: 'waiting',
   statusWord: 'WAITING · ASK',
   rowStatus: 'WAITING · ASK',
-  step: 'build',
+  step: [{ text: 'build' }],
   stepTitle: 'build',
   workLines: [{ label: 'blizzard#61', title: 'runner machine panel' }],
   itemsRead: true,
-  holder: { host: null, name: 'r-claude', title: 'r-claude' },
+  holder: { runnerId: 'rn_1', host: null, name: 'r-claude', title: 'r-claude' },
   projectName: 'Blizzard',
   projectColor: 'violet',
 };
+
+/** A mark for every owner a marked card names. */
+const MARKS = signal({
+  ...NO_FLEET_MARKS,
+  graph: new Map([['gr_1', { emoji: '📦', iconUrl: null }]]),
+  node: new Map([['nd_1', { emoji: '🔎', iconUrl: null }]]),
+  runner: new Map([['rn_1', { emoji: '🤖', iconUrl: null }]]),
+  runnerHost: new Map([['rn_1', { emoji: '🏠', iconUrl: null }]]),
+});
 
 const TONES: readonly Tone[] = ['running', 'needs', 'waiting', 'takeover', 'spawning', 'stale', 'done', 'idle'];
 
@@ -65,6 +76,25 @@ export default meta;
 type Story = StoryObj<ChunkCard>;
 
 export const HubFilled: Story = {};
+/** Each name on the line drawn as its mark. */
+export const Marked: Story = {
+  decorators: [applicationConfig({ providers: [{ provide: FLEET_MARKS, useValue: MARKS }] })],
+  args: {
+    card: {
+      ...HUB_CARD,
+      step: [
+        { text: 'adv-dwf', of: { owner: 'graph', id: 'gr_1' } },
+        { text: '/' },
+        { text: 'review', of: { owner: 'node', id: 'nd_1' } },
+        { text: ' · ' },
+        { text: 'xps', of: { owner: 'runnerHost', id: 'rn_1' } },
+        { text: '/' },
+        { text: 'r-claude', of: { owner: 'runner', id: 'rn_1' } },
+      ],
+      stepTitle: 'adv-dwf/review · xps/r-claude (nd_1)',
+    },
+  },
+};
 export const Selected: Story = { args: { selected: true } };
 export const FailedLine: Story = {
   args: {

@@ -3,6 +3,7 @@
   aria-label="Graph detail"
   data-testid="graph-detail"
   [label]="graph()?.name ?? null"
+  [mark]="mark()"
   [bodyScroll]="false"
 >
   @if (graph(); as g) {
@@ -26,7 +27,7 @@
   >
   @if (graph(); as g) {
     <div class="body" data-testid="graph-detail-body">
-      <app-graph-detail-lifecycle [actionError]="actionError()" [entryNodeName]="entryNodeName()" />
+      <app-graph-detail-lifecycle [actionError]="actionError()" [entryNodeId]="g.entryNodeId" [entryNodeName]="entryNodeName()" />
 
       <app-graph-diagram-view [graph]="g" data-testid="graph-detail-diagram" />
 

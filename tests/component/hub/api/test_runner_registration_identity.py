@@ -24,12 +24,13 @@ from winter_fleet.hub.open_tenants import OpenTenants
 from winter_fleet.hub.store import schema
 from winter_fleet.hub.tenancy import TenantId
 
-#: What a registration answers when the runner sent no bindings.
+#: What a registration answers when the runner sent no bindings and no mark.
 _NO_BINDINGS: dict[str, object] = {
     "bindings": None,
     "subscription": None,
     "subscription_unrostered": False,
     "unenforceable_gates": [],
+    "mark_icon_wanted": None,
 }
 _HANDSHAKE = {
     "hub_version": __version__,

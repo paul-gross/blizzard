@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import json
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -94,8 +95,11 @@ def _seed(hub: HubHarness, harness: TenantHarness, label: str) -> _Tenant:
     t = _Tenant(harness, label)
     c = harness.client
     t.markers.add(t.runner())
-    graph = _ok(c.post("/api/graphs", json={"definition_yaml": _GRAPH.format(name=f"{label}-flow")}), 201)
+    icon = {"media_type": "image/png", "data": base64.b64encode(b"\x89PNG\r\n\x1a\n" + label.encode()).decode()}
+    definition = f"{_GRAPH.format(name=f'{label}-flow')}\nicon: {json.dumps(icon)}\n"
+    graph = _ok(c.post("/api/graphs", json={"definition_yaml": definition}), 201)
     t.keep("graph_id", graph["graph_id"])
+    t.keep("digest", graph["mark"]["icon_digest"])
     t.keep("graph_name", f"{label}-flow")
     item = _ok(c.post("/api/work-sources/hub/items", json={"title": f"{label}-item", "body": "b"}), 201)
     t.ids["ref"] = str(item["ref"])
@@ -230,7 +234,6 @@ def _seed(hub: HubHarness, harness: TenantHarness, label: str) -> _Tenant:
     created_repository = _ok(c.post("/api/repositories", json=repository), 201)
     t.keep("repository", created_repository["repository_id"])
     t.keep("forge", created_repository["forge_id"])
-    icon = {"media_type": "image/png", "data": base64.b64encode(b"\x89PNG\r\n\x1a\n" + label.encode()).decode()}
     urgency = _ok(c.post("/api/urgencies", json={"slug": f"{label}-urgency", "icon": icon}), 201)
     t.keep("key", urgency["urgency_id"])
     t.markers.add(urgency["slug"])

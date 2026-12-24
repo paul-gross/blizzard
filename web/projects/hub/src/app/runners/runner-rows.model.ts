@@ -26,6 +26,8 @@ import { type BindingLine, bindingLines, subscriptionName } from './host-rows.mo
 export interface ClaimLine {
   readonly chunkId: string;
   readonly shortId: string;
+  /** The node it stands on, by id; `null` where it stands on none. */
+  readonly nodeId: string | null;
   readonly node: string;
   readonly status: LaneStatus;
 }
@@ -149,6 +151,7 @@ function claimsByRunner(chunks: readonly RunnerClaimChunk[]): Map<string, ClaimL
     lines.push({
       chunkId: chunk.chunk_id,
       shortId: compactRef(chunk.chunk_id),
+      nodeId: chunk.current_node_id,
       node: chunk.current_node_name ?? chunk.current_node_id ?? '—',
       status: chunk.laneStatus,
     });

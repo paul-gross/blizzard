@@ -1,6 +1,7 @@
-import { provideZonelessChangeDetection } from '@angular/core';
+import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
+import { FLEET_MARKS, NO_FLEET_MARKS } from 'fleet/core';
 import { QuestionsPanelView } from './questions-view';
 import type { BoardQuestionPresentation } from './questions.domain';
 
@@ -55,8 +56,22 @@ describe('QuestionsPanelView', () => {
     );
 
     expect(row?.getAttribute('aria-label')).toBe(
-      'Open chunk C-3YJ9 to answer its question',
+      'Open chunk C-3YJ9 to answer its question, asked by R-01',
     );
+  });
+
+  it('draws its names by their marks, the row still naming them in words', async () => {
+    TestBed.overrideProvider(FLEET_MARKS, {
+      useValue: signal({ ...NO_FLEET_MARKS, runner: new Map([['rn_01', { emoji: '🤖', iconUrl: null }]]), runnerHost: new Map([['rn_01', { emoji: '🏠', iconUrl: null }]]) }),
+    });
+    const fixture = TestBed.createComponent(QuestionsPanelView);
+    fixture.componentRef.setInput('state', 'ready');
+    fixture.componentRef.setInput('runnerHosts', new Map([['rn_01', 'atlas']]));
+    fixture.componentRef.setInput('questions', [{ ...QUESTIONS[0], runner_name: 'r-claude' }]);
+    await fixture.whenStable();
+    const row = (fixture.nativeElement as HTMLElement).querySelector('[data-testid="rail-question"]')!;
+    expect(row.querySelector('[data-testid="rail-question-runner"]')?.textContent).toBe('🏠/🤖');
+    expect(row.getAttribute('aria-label')).toBe('Open chunk C-3YJ9 to answer its question, asked by atlas/r-claude');
   });
 
   it("names each ask's runner by its name, its host apart where known, and a runner with no name by its compact id", async () => {

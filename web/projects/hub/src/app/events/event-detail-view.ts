@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, input, type TemplateRef } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { formatAbsolute, openWord, runnerDisplayName } from 'fleet/core';
+import { formatAbsolute, MarkedNames, type NamePart, openWord, runnerDisplayParts } from 'fleet/core';
 import { KitAsyncState, type KitAsyncStateValue, type KitFact, KitFactList, KitLink, KitPanel, KitRef, KitSkeleton } from 'fleet/kit';
 import { AppLink } from 'fleet/shell';
 
@@ -10,7 +10,7 @@ import type { EventLogEntry } from './event-log.domain';
 @Component({
   selector: 'app-event-detail-view',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KitAsyncState, KitFactList, KitPanel, KitSkeleton, AppLink, RouterLink, KitRef, KitLink],
+  imports: [KitAsyncState, KitFactList, KitPanel, KitSkeleton, AppLink, RouterLink, KitRef, KitLink, MarkedNames],
   templateUrl: './event-detail-view.html',
   styleUrl: './event-detail-view.css',
 })
@@ -21,8 +21,8 @@ export class EventDetailView {
   /** The hosts and the runners each lists — what the runner link resolves against. */
   readonly hosts = input<readonly HostMembership[]>([]);
   readonly mobile = input(false);
-  protected runnerName(id: string, name: string | null): string {
-    return runnerDisplayName(id, name, this.runnerHosts().get(id));
+  protected runnerParts(id: string, name: string | null): readonly NamePart[] {
+    return runnerDisplayParts(id, name, this.runnerHosts().get(id));
   }
   protected fleetId(id: string): string { return fleetIdOf(id, this.hosts()); }
   /** The detail's rows: the kind, severity, message and instant as text, the optional ids as text, the links and payload as markup. */

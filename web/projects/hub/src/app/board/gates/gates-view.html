@@ -31,14 +31,14 @@
           [label]="shortId(gate.chunk_id)"
           class="gg"
           testid="rail-gate"
-          [ariaLabel]="'Open chunk ' + shortId(gate.chunk_id) + ' to resolve its gate'"
+          [ariaLabel]="rowLabel(gate)"
           [attr.data-chunk]="gate.chunk_id"
         >
           <span class="h">
             <span fleetKitRef class="chunk-id" data-testid="rail-gate-chunk">{{ shortId(gate.chunk_id) }}</span>
-            <span class="origin" data-testid="rail-gate-origin">{{ origin(gate) }}</span>
+            <span class="origin" data-testid="rail-gate-origin" [title]="text(origin(gate))"><fleet-marked-names [parts]="origin(gate)" /></span>
           </span>
-          <span class="node" data-testid="rail-gate-node">{{ gate.node_name }}</span>
+          <span class="node" data-testid="rail-gate-node" [title]="gate.node_name"><fleet-marked-names [parts]="node(gate)" /></span>
           @if (choices(gate); as choiceLine) {
             <span class="opts" data-testid="rail-gate-choices">{{ choiceLine }}</span>
           }

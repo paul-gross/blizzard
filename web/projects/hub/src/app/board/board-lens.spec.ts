@@ -206,6 +206,7 @@ describe('the board reads under the project lens', () => {
     expect(fixture.componentInstance.decisions.data()).toEqual([{
       chunk_id: decision.chunk_id,
       decision_id: 'd_shared',
+      node_id: decision.node_id,
       node_name: decision.node_name,
       imposed_by_runner_id: decision.imposed_by_runner_id,
       imposed_by_runner_name: decision.imposed_by_runner_name,

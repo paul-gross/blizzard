@@ -31,6 +31,7 @@ from tests.support.host_files import TEST_RUNNER_ID, write_minimal_host
 from tests.support.host_seed import seed_host, seed_runners
 from tests.support.hub_tokens import seal_runner_token
 from tests.support.loop_roots import runner_threads, stepper_of
+from tests.support.marks import mark_images
 from tests.support.runner_fakes import make_store
 from tests.support.runner_mint import new_mint
 from tests.support.runner_units import host_settings_unit, transactions_over
@@ -461,6 +462,7 @@ def test_a_tick_seconds_write_from_an_hour_to_a_second_takes_hold_without_waitin
             host_get(host, HostStores).settings,
             HOST_REGISTRY,
             transactions_over(host_get(host, HostStores).settings),
+            mark_images(),
             drivers=wakes,
         )
         authoring.edit(
@@ -491,6 +493,7 @@ def test_a_write_not_naming_an_interval_wakes_no_driver(tmp_path: Path, monkeypa
             host_get(host, HostStores).settings,
             HOST_REGISTRY,
             transactions_over(host_get(host, HostStores).settings),
+            mark_images(),
             drivers=wakes,
         )
         authoring.edit(

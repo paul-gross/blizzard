@@ -81,6 +81,8 @@ default. Declarers identify the registry or model, including where names overlap
 | `runner[].harness.identity_timeout_seconds`          | `HOST_REGISTRY`    | `60.0`                             | harness      | [Account](./runner-settings.md#runnerharnessidentity_timeout_seconds)         |
 | `runner[].judgement.check_output_chars`              | `HOST_REGISTRY`    | `4000`                             | runner       | [Account](./runner-settings.md#runnerjudgementcheck_output_chars)             |
 | `runner[].judgement.verdict_stale_after_seconds`     | `HOST_REGISTRY`    | `900`                              | runner       | [Account](./runner-settings.md#runnerjudgementverdict_stale_after_seconds)    |
+| `runner[].mark.emoji`                                | `HOST_REGISTRY`    | `null`                             | runner       | [Account](./runner-settings.md#runnermarkemoji)                               |
+| `runner[].mark.icon_file`                            | `HOST_REGISTRY`    | `null`                             | runner       | [Account](./runner-settings.md#runnermarkicon_file)                           |
 | `runner[].models.aliases`                            | `HOST_REGISTRY`    | `null`                             | runner       | [Account](./runner-settings.md#runnermodelsaliases)                           |
 | `runner[].models.supported`                          | `HOST_REGISTRY`    | `null`                             | runner       | [Account](./runner-settings.md#runnermodelssupported)                         |
 | `runner[].name`                                      | `HOST_REGISTRY`    | `required`                         | runner       | [Account](./runner-settings.md#runnername)                                    |
@@ -129,6 +131,8 @@ default. Declarers identify the registry or model, including where names overlap
 | `subscription[].unconfirmed_grace_seconds`           | `HOST_REGISTRY`    | `3600`                             | subscription | [Account](./runner-settings.md#subscriptionunconfirmed_grace_seconds)         |
 | `subscription[].usage_api_base`                      | `HOST_REGISTRY`    | `null`                             | subscription | [Account](./runner-settings.md#subscriptionusage_api_base)                    |
 | `hub_timeout_seconds`                                | `HOST_REGISTRY`    | `30.0`                             | host         | [Account](./runner-settings.md#hub_timeout_seconds)                           |
+| `mark.emoji`                                         | `HOST_REGISTRY`    | `null`                             | host         | [Account](./runner-settings.md#markemoji)                                     |
+| `mark.icon_file`                                     | `HOST_REGISTRY`    | `null`                             | host         | [Account](./runner-settings.md#markicon_file)                                 |
 | `retention.credential_renewal_days`                  | `HOST_REGISTRY`    | `1`                                | host         | [Account](./runner-settings.md#retentioncredential_renewal_days)              |
 | `retention.execution_observation_days`               | `HOST_REGISTRY`    | `1`                                | host         | [Account](./runner-settings.md#retentionexecution_observation_days)           |
 | `retention.heartbeat_days`                           | `HOST_REGISTRY`    | `1`                                | host         | [Account](./runner-settings.md#retentionheartbeat_days)                       |

@@ -28,6 +28,7 @@ const row = (chunkId: string, fields: Partial<GlanceRow>): GlanceRow => ({
   node: 'build',
   nodeId: '',
   terminal: false,
+  graphId: 'gr_1',
   graphName: null,
   graphProgress: [],
   completedAt: null,
@@ -74,7 +75,7 @@ describe('glance board layout shell sweep (web:shell-sweep)', () => {
         row('ch_motion', {
           node: 'deliver-a-very-long-node-name-that-must-clip-inside-the-card',
           lines: [{ label: 'toy-api#4', title: LONG_TITLE }],
-          runner: { host: 'a-very-long-runner-host-name', name: 'a-very-long-runner-name' },
+          runner: { id: 'rn_1', host: 'a-very-long-runner-host-name', name: 'a-very-long-runner-name' },
           costUsd: 1.25,
         }),
       ],

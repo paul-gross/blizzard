@@ -4,9 +4,11 @@ host only through ``runners``, and each runner's tick and the host's own tick ru
 from __future__ import annotations
 
 import dataclasses
+import gc
 import json
 import threading
 import time
+import weakref
 from collections.abc import Callable, Iterable
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
@@ -118,6 +120,16 @@ def _host(
     """The host the config's file declares, with one built runner for each of ``runner_ids``."""
     built = [BuiltRunner(rid, dataclasses.replace(config, runner_id=rid)) for rid in runner_ids]
     return build_host_process(host_config_of(config), built, halted=halted, extend=extend)
+
+
+def test_a_closed_hosts_runner_and_its_child_are_collected_once_dropped(tmp_path: Path) -> None:
+    host = _host(_config(tmp_path), "rn_a")
+    (runner,) = host_runners(host)
+    references = (weakref.ref(runner), weakref.ref(runner_child(runner)))
+    host.close()
+    del host, runner
+    gc.collect()
+    assert [reference() for reference in references] == [None, None]
 
 
 @pytest.mark.parametrize("version, recover", [("2.1.0", True), ("99.0.0", False), (None, False)])

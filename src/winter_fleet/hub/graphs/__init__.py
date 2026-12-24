@@ -2,7 +2,7 @@
 
 Packaged data is one directory per graph — its own ``graph.yaml`` plus its own ``prompts/``, never shared, since two
 can name the same prompt filename with different content. This module is the *loader*: the edge that decodes a
-definition file through the config codec and inlines prompt *file* references, outside the domain
+definition file through the config codec and inlines prompt, artifact and icon *file* references, outside the domain
 (``bzh:domain-core``)."""
 
 from __future__ import annotations
@@ -15,6 +15,7 @@ from winter_fleet.foundation.untyped import as_list, as_table
 from winter_fleet.hub.documents import accepted_extensions, codec_for_path
 from winter_fleet.hub.documents.codec import IConfigCodec
 from winter_fleet.hub.domain.graph.model import GraphDoc
+from winter_fleet.hub.icon_files import icon_document
 
 # The prompt-carrying fields whose file references are inlined at load.
 _PROMPT_KEYS = ("prompt", "prompt_addendum")
@@ -64,6 +65,38 @@ class ArtifactInliner:
         return inlined
 
 
+class GraphIconFileRefused(ValueError):
+    """An ``icon:`` names a file that is not a ``.png`` or ``.webp``, or that does not resolve."""
+
+
+@collaborator
+@dataclass(frozen=True)
+class IconInliner:
+    """The ``icon:`` pass: a string beside a graph's or a node's ``name`` is always a file reference, replaced by the
+    file's media type and base64 bytes. Any other value is left for the hub to judge."""
+
+    base: Path
+
+    def inline(self, raw: dict[str, object]) -> None:
+        self._inline(raw, "graph")
+        for name, node in (as_table(raw.get("nodes")) or {}).items():
+            if (table := as_table(node)) is not None:
+                self._inline(table, f"node `{name}`")
+
+    def _inline(self, table: dict[str, object], owner: str) -> None:
+        reference = table.get("icon")
+        if not isinstance(reference, str):
+            return
+        path = self.base / reference
+        try:
+            document = icon_document(path)
+        except OSError as exc:
+            raise GraphIconFileRefused(f"{owner}: icon: no file at `{path}`") from exc
+        if document is None:
+            raise GraphIconFileRefused(f"{owner}: icon `{path}`: an icon is a .png or .webp file")
+        table["icon"] = document
+
+
 @collaborator
 @dataclass(frozen=True)
 class Inliner:
@@ -108,10 +141,9 @@ class GraphFile:
 
     @property
     def body(self) -> dict[str, object]:  # ast-grep-ignore: bzh:property-delegates
-        """The definition mapping, with every prompt reference and every top-level
-        ``artifacts:`` entry replaced by its referenced file's text, resolved relative to
-        :attr:`path`. A missing prompt file raises :class:`FileNotFoundError`; a missing
-        ``artifacts:`` file raises :class:`GraphArtifactFileMissing`, naming the entry."""
+        """The definition mapping, every prompt, ``artifacts:`` and ``icon:`` file reference replaced by what its file
+        holds, resolved relative to :attr:`path`. A missing prompt file raises :class:`FileNotFoundError`, a missing
+        artifact :class:`GraphArtifactFileMissing`, and an unusable icon file :class:`GraphIconFileRefused`."""
         codec = codec_for_path(self.path)
         if codec is None:
             raise ValueError(f"{self.path}: unsupported extension; expected one of {', '.join(accepted_extensions())}")
@@ -121,6 +153,7 @@ class GraphFile:
         nodes = as_table(raw.get("nodes")) or {}
         shell_names = frozenset(name for name, node in nodes.items() if (as_table(node) or {}).get("mode") == "shell")
         Inliner(self.path.parent, shell_names).inline(raw)
+        IconInliner(self.path.parent).inline(raw)
         if artifacts is not None:
             raw[_TOP_LEVEL_ARTIFACTS_KEY] = ArtifactInliner(self.path.parent).inline(artifacts)
         return raw

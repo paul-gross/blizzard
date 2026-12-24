@@ -89,6 +89,7 @@ from winter_fleet.hub.api.hosts import router as hosts_router
 from winter_fleet.hub.api.hub_admins import router as hub_admins_router
 from winter_fleet.hub.api.idp import router as idp_router
 from winter_fleet.hub.api.invitations import router as invitations_router
+from winter_fleet.hub.api.marks import router as marks_router
 from winter_fleet.hub.api.me import router as me_router
 from winter_fleet.hub.api.members import grants_router as member_grants_router
 from winter_fleet.hub.api.members import refuse_membership_role
@@ -630,6 +631,7 @@ def create_app(
     app.include_router(idp_router)
     app.include_router(events_router)
     app.include_router(graphs_router)
+    app.include_router(marks_router)
     app.include_router(scopes_router)
     app.include_router(secrets_router)
     app.include_router(config_router)

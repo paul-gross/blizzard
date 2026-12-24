@@ -965,6 +965,9 @@ class RunnerConfig:
     #: workspace prompt; empty resolves to the baked default.
     runner_prompt: str = ""
     runner_prompt_file: str = ""
+    #: The runner's own mark, at most one of the two set: an emoji, or the path of an image file.
+    mark_emoji: str | None = None
+    mark_icon_file: str | None = None
     #: Where the harness writes session transcripts; read from the toml, never
     #: re-read from the environment live, so a changed env var needs a re-``init``.
     transcripts_root: str = ""
@@ -1087,6 +1090,8 @@ class RunnerConfig:
             "runner_prompt": self.runner_prompt,
             "runner_prompt_file": self.runner_prompt_file,
             "transcripts_root": self.transcripts_root,
+            "mark.emoji": self.mark_emoji,
+            "mark.icon_file": self.mark_icon_file,
             "harness.autonomy": self.autonomy.value,
             "harness.config_dir": str(self.harness_config_dir) if self.harness_config_dir else None,
             "harness.identity_timeout_seconds": self.harness_identity_timeout_seconds,

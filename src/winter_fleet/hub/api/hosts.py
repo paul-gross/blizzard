@@ -24,6 +24,7 @@ from winter_fleet.hub.api import chunk_events, problems, problems_runners
 from winter_fleet.hub.api.auth import reject_runner_principal
 from winter_fleet.hub.api.auth_session import require, tenant_bound
 from winter_fleet.hub.api.chunk_frames import ChunkFrameLoader
+from winter_fleet.hub.api.mark_view import optional_mark_view
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
 from winter_fleet.hub.api.problem_rendering import problem_response
 from winter_fleet.hub.api.problems import (
@@ -186,6 +187,7 @@ def registry_view(
         retired_by=username_or_none(people, host.retired_by),
         runner_ids=[r.runner_id for r in under],
         subscription_usage=_subscription_usage(host, usage, under, now=now, stale_after=reads.stale_after),
+        mark=optional_mark_view(host.mark),
     )
 
 

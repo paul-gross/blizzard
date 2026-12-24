@@ -84,6 +84,10 @@ EXPECTED_OPERATIONS = {
 /api/fleet/system-artifacts/{name}
 /api/me
 """,
+        "PUT": """
+/api/fleet/host/mark/icon
+/api/fleet/runners/{runner_id}/mark/icon
+""",
         "POST": """
 /api/fleet/chunks/{chunk_id}/artifact-check
 /api/fleet/chunks/{chunk_id}/check-plan

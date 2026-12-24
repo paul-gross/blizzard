@@ -1,5 +1,7 @@
 use super::*;
 use crate::api::models::{AdminGraphSyncResponse, GraphSummaryView, GraphView};
+use crate::icon;
+use base64::{Engine, engine::general_purpose::STANDARD};
 use fleet_cli_core::{
     Document,
     codec::{self, CodecError},
@@ -103,6 +105,12 @@ fn load(path: &Path) -> Result<String, String> {
     let base = path.parent().unwrap_or(Path::new("."));
     let artifacts = root.shift_remove("artifacts");
     inline(&mut doc, base)?;
+    inline_icon(&mut doc, base, "graph")?;
+    if let Some(nodes) = doc.get_mut("nodes").and_then(Value::as_object_mut) {
+        for (name, node) in nodes {
+            inline_icon(node, base, &format!("node `{name}`"))?;
+        }
+    }
     if let Some(mut artifacts) = artifacts.filter(|a| !a.is_null()) {
         if let Some(entries) = artifacts.as_object_mut() {
             for (key, value) in entries {
@@ -118,6 +126,28 @@ fn load(path: &Path) -> Result<String, String> {
     }
     serde_yaml::to_string(&Document(&doc)).map_err(|e| e.to_string())
 }
+
+/// Replace a string `icon` beside `owner`'s name, always a file reference, with the file's media type and bytes.
+fn inline_icon(table: &mut Value, base: &Path, owner: &str) -> Result<(), String> {
+    let Some(icon) = table.get_mut("icon") else {
+        return Ok(());
+    };
+    let Some(reference) = icon.as_str() else {
+        return Ok(());
+    };
+    let path = base.join(reference);
+    let media = icon::media_type(&path).ok_or_else(|| {
+        format!(
+            "{owner}: icon `{}`: an icon is a .png or .webp file",
+            path.display()
+        )
+    })?;
+    let data =
+        fs::read(&path).map_err(|_| format!("{owner}: icon: no file at `{}`", path.display()))?;
+    *icon = json!({"media_type":media,"data":STANDARD.encode(data)});
+    Ok(())
+}
+
 fn inline(node: &mut Value, base: &Path) -> Result<(), String> {
     match node {
         Value::Object(map) => {
@@ -289,6 +319,57 @@ mod tests {
         let back: serde_yaml::Value = serde_yaml::from_str(&yaml).unwrap();
         assert_eq!(back["ratio"].as_f64(), Some(0.5));
         assert!(!yaml.contains("serde_json::private"), "{yaml}");
+    }
+
+    #[test]
+    fn an_icon_reference_is_replaced_by_its_files_type_and_bytes() {
+        let file = graph_file(
+            r#"{"name":"g","icon":"graph.png","nodes":{"build":{"icon":"node.WEBP"},"ship":{"emoji":"🚀"}}}"#,
+        );
+        let dir = file.parent().unwrap();
+        fs::write(dir.join("graph.png"), [1, 2, 3]).unwrap();
+        fs::write(dir.join("node.WEBP"), [4, 5, 6]).unwrap();
+
+        let back: Value = serde_yaml::from_str(&load(&file).unwrap()).unwrap();
+
+        assert_eq!(
+            back,
+            json!({
+                "name": "g",
+                "icon": {"media_type": "image/png", "data": "AQID"},
+                "nodes": {
+                    "build": {"icon": {"media_type": "image/webp", "data": "BAUG"}},
+                    "ship": {"emoji": "🚀"},
+                },
+            })
+        );
+    }
+
+    #[test]
+    fn an_inlined_icon_is_sent_as_it_stands() {
+        let file = graph_file(r#"{"name":"g","icon":{"media_type":"image/png","data":"AQID"}}"#);
+        let back: Value = serde_yaml::from_str(&load(&file).unwrap()).unwrap();
+        assert_eq!(
+            back["icon"],
+            json!({"media_type": "image/png", "data": "AQID"})
+        );
+    }
+
+    #[test]
+    fn an_icon_file_that_is_missing_or_no_icon_is_refused_naming_its_owner() {
+        let missing = graph_file(r#"{"name":"g","nodes":{"build":{"icon":"gone.png"}}}"#);
+        let error = load(&missing).unwrap_err();
+        assert!(
+            error.starts_with("node `build`: icon: no file at"),
+            "{error}"
+        );
+
+        let svg = graph_file(r#"{"name":"g","icon":"mark.svg"}"#);
+        let error = load(&svg).unwrap_err();
+        assert!(
+            error.ends_with("an icon is a .png or .webp file"),
+            "{error}"
+        );
     }
 
     #[test]

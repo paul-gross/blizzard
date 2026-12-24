@@ -26,6 +26,7 @@ describe('toAwaitingHuman', () => {
     expect(state.answered_trail.map((q) => [q.question_id, q.answer, q.answered_by, q.delivered])).toEqual([['q_done', 'a', 'alice', true]]);
     expect(state.live_decision).toEqual({
       decision_id: 'dc_1',
+      node_id: 'nd_review',
       node_name: 'review',
       imposed_by_runner_id: 'rn_1',
       imposed_by_runner_name: 'r',

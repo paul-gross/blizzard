@@ -3,7 +3,10 @@ import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
 
 import type { TimelineDetail } from './chunk-timeline-rows';
-import { injectRunnerHostNames, injectRunnerNames, runnerBoardLabel, runnerBoardParts } from '../../core/runner-display-name';
+import { MarkedName } from '../../core/marks/marked-name';
+import { MarkedNames } from '../../core/marks/marked-names';
+import { type NamePart, namePartsText } from '../../core/marks/name-part';
+import { injectRunnerHostNames, injectRunnerNames, runnerBoardNameParts } from '../../core/runner-display-name';
 import { SessionEfficiency } from '../../core/session-efficiency-view';
 import { formatCost } from '../../core/cost-format';
 import { injectNowSignal } from '../../core/now-signal/now-signal';
@@ -50,7 +53,7 @@ import { activatedKey, ranBy, rowSpan, rowTestid } from './chunk-timeline.model'
 @Component({
   selector: 'fleet-chunk-detail-timeline',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KitAsyncState, KitSectionHead, NgTemplateOutlet, SessionEfficiency, RouterLink, AppLink, KitLink],
+  imports: [KitAsyncState, KitSectionHead, NgTemplateOutlet, SessionEfficiency, RouterLink, AppLink, KitLink, MarkedName, MarkedNames],
   templateUrl: './chunk-timeline.html',
   styleUrl: './chunk-timeline.css',
 })
@@ -137,10 +140,11 @@ export class ChunkTimeline {
   private readonly runnerHosts = injectRunnerHostNames();
   private readonly runnerNames = injectRunnerNames();
 
-  /** The step's "ran by" line, its runner written as {@link runnerBoardLabel} writes it. */
-  protected ranBy(u: StepUsageTotal): string | null {
-    return ranBy(u, (runnerId) =>
-      runnerBoardLabel(runnerBoardParts(runnerId, this.runnerNames().get(runnerId), this.runnerHosts().get(runnerId))));
+  protected readonly text = namePartsText;
+
+  /** The step's "ran by" line, its runner named as {@link runnerBoardNameParts} names it. */
+  protected ranBy(u: StepUsageTotal): readonly NamePart[] | null {
+    return ranBy(u, (runnerId) => runnerBoardNameParts(runnerId, this.runnerNames().get(runnerId), this.runnerHosts().get(runnerId)));
   }
 
   /** One history row's summed usage, or `null` when no usage fact has landed for its

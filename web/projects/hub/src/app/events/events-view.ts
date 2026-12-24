@@ -4,7 +4,7 @@ import { AppLink } from 'fleet/shell';
 
 import { fleetIdOf, type HostMembership } from '../core/runners.domain';
 
-import { compactRef, runnerDisplayName, runnerTitle, FleetWhen, openLookup, openWord } from 'fleet/core';
+import { compactRef, MarkedNames, type NamePart, runnerDisplayName, runnerDisplayParts, runnerTitle, FleetWhen, openLookup, openWord } from 'fleet/core';
 import { KitAsyncState, type KitAsyncStateValue, KitDotJoin, KitGlyph, type KitGlyphName, KitJoinPart, KitLink, KitRef, KitSkeleton } from 'fleet/kit';
 import { type KitChipOption } from 'fleet/kit/chips';
 import { KitSelect } from 'fleet/kit/select';
@@ -49,7 +49,7 @@ const SEVERITY_ICON = openLookup<(typeof EVENT_SEVERITIES)[number], KitGlyphName
 @Component({
   selector: 'app-events-view',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FleetWhen, KitAsyncState, KitGlyph, KitSelect, KitSkeleton, AppLink, RouterLink, KitRef, KitLink, KitDotJoin, KitJoinPart],
+  imports: [FleetWhen, KitAsyncState, KitGlyph, KitSelect, KitSkeleton, AppLink, RouterLink, KitRef, KitLink, KitDotJoin, KitJoinPart, MarkedNames],
   templateUrl: './events-view.html',
   styleUrl: './events-view.css',
 })
@@ -134,8 +134,8 @@ export class EventsView {
     return compactRef(id);
   }
 
-  protected runnerName(runnerId: string, name: string | null | undefined): string {
-    return runnerDisplayName(runnerId, name, this.runnerHosts().get(runnerId));
+  protected runnerParts(runnerId: string, name: string | null | undefined): readonly NamePart[] {
+    return runnerDisplayParts(runnerId, name, this.runnerHosts().get(runnerId));
   }
 
   /** The runner cell's tooltip — the display name the cell may ellipsize, then the full id it compacts. */

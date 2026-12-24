@@ -28,6 +28,7 @@ export function deliveryChunk(overrides: Partial<DeliveryChunk> = {}): DeliveryC
     completed_at: null,
     current_node_id: null,
     current_node_name: null,
+    graph_id: 'gr_1',
     graph_name: null,
     runner_id: null,
     runner_name: null,

@@ -103,6 +103,7 @@ from winter_fleet.hub.domain.projects.model import IReadProjectRepository
 from winter_fleet.hub.domain.runners.enrollment import RunnerEnrollmentService
 from winter_fleet.hub.domain.runners.host_enrollment import HostEnrollmentService
 from winter_fleet.hub.domain.runners.host_report import HostReportService
+from winter_fleet.hub.domain.runners.marks import MarkIconUploads
 from winter_fleet.hub.domain.runners.registration import IReadRunnerRegistry
 from winter_fleet.hub.domain.tenancy.teardown import ClosedTenantForgetting
 from winter_fleet.hub.domain.urgency.services import UrgencyReading
@@ -338,6 +339,8 @@ def test_every_routes_container_dependencies_resolve_at_the_lifetime_it_runs_in(
         ("POST /api/hosts/{host_id}/retire", HostRetirementService),
         ("POST /api/fleet/host", HostReportService),
         ("POST /api/fleet/host/events", HostFactIngestService),
+        ("PUT /api/fleet/host/mark/icon", MarkIconUploads),
+        ("PUT /api/fleet/runners/{runner_id}/mark/icon", MarkIconUploads),
         ("POST /api/fleet/runners", FleetService),
     }
     narrowed = ("/api/findings", "/api/config", "/api/secrets", "/api/forges", "/api/credentials", "/api/repositories")

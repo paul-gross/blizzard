@@ -1539,7 +1539,7 @@
     "cadence errands": {
       "summary": "Show a cadence's errands, their state and their next run",
       "area": "automation",
-      "help": "Cadence SLUG's errands \u2014 each chore over each scope \u2014 with its state, its last run, and when it is next due.\n\nA due errand mints on the next pass; due_at is empty while an errand is running or stopped.",
+      "help": "Cadence SLUG's errands — each chore over each scope — with its state, its last run, and when it is next due.\n\nA due errand mints on the next pass; due_at is empty while an errand is running or stopped.",
       "params": [
         {
           "key": "slug",
@@ -1576,7 +1576,7 @@
     "cadence get": {
       "summary": "Show a cadence: its rhythm, chores and attention",
       "area": "automation",
-      "help": "One cadence's whole record \u2014 its rhythm, its chores with their ids, and its attention.",
+      "help": "One cadence's whole record — its rhythm, its chores with their ids, and its attention.",
       "params": [
         {
           "key": "slug",
@@ -1617,7 +1617,7 @@
     "cadence list": {
       "summary": "List the cadences",
       "area": "automation",
-      "help": "List every cadence \u2014 its id, slug, name, rhythm, chore count, and attention.\n\nExcludes a retired cadence unless --include-retired.",
+      "help": "List every cadence — its id, slug, name, rhythm, chore count, and attention.\n\nExcludes a retired cadence unless --include-retired.",
       "params": [
         {
           "key": "include-retired",
@@ -1654,7 +1654,7 @@
     "cadence retire": {
       "summary": "Retire a cadence, so it starts nothing",
       "area": "automation",
-      "help": "Retire cadence SLUG \u2014 a reversible brake: a retired cadence mints nothing.",
+      "help": "Retire cadence SLUG — a reversible brake: a retired cadence mints nothing.",
       "params": [
         {
           "key": "slug",
@@ -1815,7 +1815,7 @@
     "chunk detach": {
       "summary": "Take a chunk away from the runner that holds it",
       "area": "direct_work",
-      "help": "Forcibly release CHUNK from its runner.\n\nThe runner's claim is removed and the chunk stays at its current node; its status re-derives\nfrom its remaining facts, ready only when nothing else holds it. Refused when nothing holds the\nchunk \u2014 a stopped or done chunk is held by nothing.",
+      "help": "Forcibly release CHUNK from its runner.\n\nThe runner's claim is removed and the chunk stays at its current node; its status re-derives\nfrom its remaining facts, ready only when nothing else holds it. Refused when nothing holds the\nchunk — a stopped or done chunk is held by nothing.",
       "params": [
         {
           "key": "chunk_id",
@@ -2043,7 +2043,7 @@
         },
         {
           "key": "to-graph",
-          "help": "Migration target \u2014 a graph id or name. Required unless --cancel"
+          "help": "Migration target — a graph id or name. Required unless --cancel"
         },
         {
           "key": "node",
@@ -2079,7 +2079,7 @@
     "chunk pause": {
       "summary": "Hold a chunk where it stands until it is resumed",
       "area": "direct_work",
-      "help": "Pause CHUNK \u2014 hold it where it stands until resumed.\n\nA runner holding the chunk parks its worker after a brief grace period, keeping the claim; an\nunclaimed chunk is held out of the queue. Refused when the chunk is done, stopped, or\ndelivering.",
+      "help": "Pause CHUNK — hold it where it stands until resumed.\n\nA runner holding the chunk parks its worker after a brief grace period, keeping the claim; an\nunclaimed chunk is held out of the queue. Refused when the chunk is done, stopped, or\ndelivering.",
       "params": [
         {
           "key": "chunk_id",
@@ -2271,7 +2271,7 @@
         },
         {
           "key": "to-graph",
-          "help": "Move CHUNK onto this graph as part of the same move \u2014 a graph id, or a name resolved to the newest enabled mint of it. Omit to restart CHUNK where it stands; naming its own pin is refused"
+          "help": "Move CHUNK onto this graph as part of the same move — a graph id, or a name resolved to the newest enabled mint of it. Omit to restart CHUNK where it stands; naming its own pin is refused"
         },
         {
           "key": "node",
@@ -2311,7 +2311,7 @@
     "chunk resume": {
       "summary": "Let a paused chunk go on",
       "area": "direct_work",
-      "help": "Resume a paused CHUNK \u2014 clear the pause.\n\nA held chunk continues from its current node; an unclaimed one rejoins the queue.\nResuming an unpaused chunk changes nothing; refused only when the chunk is unknown.",
+      "help": "Resume a paused CHUNK — clear the pause.\n\nA held chunk continues from its current node; an unclaimed one rejoins the queue.\nResuming an unpaused chunk changes nothing; refused only when the chunk is unknown.",
       "params": [
         {
           "key": "chunk_id",
@@ -2362,7 +2362,7 @@
         {
           "key": "default-model",
           "multiple": true,
-          "help": "Repin CHUNK's default model preference. Repeatable and ORDERED \u2014 the first entry that resolves at session mint wins. An entry is a `blizzard:` tier alias (frontier/advanced/basic) or a harness-native model name"
+          "help": "Repin CHUNK's default model preference. Repeatable and ORDERED — the first entry that resolves at session mint wins. An entry is a `blizzard:` tier alias (frontier/advanced/basic) or a harness-native model name"
         },
         {
           "key": "default-effort",
@@ -2378,7 +2378,7 @@
         {
           "key": "default-harnesses",
           "multiple": true,
-          "help": "Repin CHUNK's default harness preference. Repeatable and ORDERED \u2014 the first entry that resolves at session mint wins"
+          "help": "Repin CHUNK's default harness preference. Repeatable and ORDERED — the first entry that resolves at session mint wins"
         },
         {
           "key": "urgency",
@@ -2410,7 +2410,7 @@
     "chunk stop": {
       "summary": "Abandon a chunk for good, keeping its record",
       "area": "direct_work",
-      "help": "Terminally abandon CHUNK \u2014 the operator's last-resort verb.\n\nCHUNK becomes ``stopped`` and is never offered to a runner again; its runner is\nreleased and any open escalation closed. Refused when CHUNK is already done or\nstopped. There is no ``un-stop``.",
+      "help": "Terminally abandon CHUNK — the operator's last-resort verb.\n\nCHUNK becomes ``stopped`` and is never offered to a runner again; its runner is\nreleased and any open escalation closed. Refused when CHUNK is already done or\nstopped. There is no ``un-stop``.",
       "params": [
         {
           "key": "chunk_id",
@@ -2488,7 +2488,7 @@
     "chunk transcript list": {
       "summary": "List a chunk's transcript segments",
       "area": "diagnostics",
-      "help": "List CHUNK_ID's transcript segments \u2014 id, node, epoch, turn range, whether it is closed or cut short, and size.\n\nA chunk no worker has run lists none. Pass a segment id to `transcript get` to read it.",
+      "help": "List CHUNK_ID's transcript segments — id, node, epoch, turn range, whether it is closed or cut short, and size.\n\nA chunk no worker has run lists none. Pass a segment id to `transcript get` to read it.",
       "params": [
         {
           "key": "chunk_id",
@@ -2590,7 +2590,7 @@
     "config changes": {
       "summary": "List configuration changes, newest first",
       "area": "settings",
-      "help": "List configuration changes newest first \u2014 who changed which record, through which door, and what.\n\nShows the newest page unless --all. A secret's value never appears.",
+      "help": "List configuration changes newest first — who changed which record, through which door, and what.\n\nShows the newest page unless --all. A secret's value never appears.",
       "params": [
         {
           "key": "kind",
@@ -2694,7 +2694,7 @@
     "credential check": {
       "summary": "Check that a credential works for what it acts for",
       "area": "connections",
-      "help": "Check CREDENTIAL read-only against the repositories and work sources it acts for \u2014 those given by --repo and\n--source, else every enabled one naming it \u2014 reporting each operation proven, granted, unproven, refused or\nunsupported. Nothing is written to the forge or stored.\n\nExits 1 when any operation is refused or unsupported, or when the check reached none of its uses, else 0. Refused\nwhen a --repo or --source does not act with CREDENTIAL, or when its secret is missing or retired.",
+      "help": "Check CREDENTIAL read-only against the repositories and work sources it acts for — those given by --repo and\n--source, else every enabled one naming it — reporting each operation proven, granted, unproven, refused or\nunsupported. Nothing is written to the forge or stored.\n\nExits 1 when any operation is refused or unsupported, or when the check reached none of its uses, else 0. Refused\nwhen a --repo or --source does not act with CREDENTIAL, or when its secret is missing or retired.",
       "params": [
         {
           "key": "credential",
@@ -2909,7 +2909,7 @@
     "credential get": {
       "summary": "Show a credential and what it acts for",
       "area": "connections",
-      "help": "Show CREDENTIAL \u2014 named by its id, its slug, or a slug it has left \u2014 with its fields and every repository and\nwork source naming it.",
+      "help": "Show CREDENTIAL — named by its id, its slug, or a slug it has left — with its fields and every repository and\nwork source naming it.",
       "params": [
         {
           "key": "credential",
@@ -3184,7 +3184,7 @@
     "events": {
       "summary": "Read the log of what happened, newest first",
       "area": "diagnostics",
-      "help": "Read the operational event feed \u2014 the event log unified with open escalations,\nnewest first. ``--json`` prints the raw response, ``detail`` included.\n\nOne call reads one page, 200 rows unless ``--limit`` says otherwise; a page that has more\nprints its next cursor for ``--cursor``. ``--all`` reads every page instead.",
+      "help": "Read the operational event feed — the event log unified with open escalations,\nnewest first. ``--json`` prints the raw response, ``detail`` included.\n\nOne call reads one page, 200 rows unless ``--limit`` says otherwise; a page that has more\nprints its next cursor for ``--cursor``. ``--all`` reads every page instead.",
       "params": [
         {
           "key": "severity",
@@ -3337,7 +3337,7 @@
     "finding list": {
       "summary": "List the live findings, or every finding",
       "area": "findings",
-      "help": "List findings \u2014 live only, unless --include-gone, which also surfaces every\nexited finding, not just a merely `gone` one. --scope and --routine each narrow the\nlist; with neither, it lists every finding.",
+      "help": "List findings — live only, unless --include-gone, which also surfaces every\nexited finding, not just a merely `gone` one. --scope and --routine each narrow the\nlist; with neither, it lists every finding.",
       "params": [
         {
           "key": "routine",
@@ -3477,7 +3477,7 @@
         {
           "key": "note",
           "required": true,
-          "help": "Why the finding is resolved \u2014 the work that answered it"
+          "help": "Why the finding is resolved — the work that answered it"
         },
         {
           "key": "json",
@@ -3547,7 +3547,7 @@
     "finding wont-fix": {
       "summary": "Withdraw findings as not worth fixing",
       "area": "findings",
-      "help": "Withdraw FINDING_IDS as won't-fix \u2014 the ground hasn't moved, they don't merit standing.",
+      "help": "Withdraw FINDING_IDS as won't-fix — the ground hasn't moved, they don't merit standing.",
       "params": [
         {
           "key": "finding_ids",
@@ -3585,7 +3585,7 @@
     "flow get": {
       "summary": "Show a flow: its open turn, its line and its last landing",
       "area": "queue",
-      "help": "Show one flow: its open turn, the chunks in line with their place, and its last verdict and landing.\n\nWith --record, the flow's record instead \u2014 every submission, turn, landing and withdrawal, newest first, up to\n--limit entries.",
+      "help": "Show one flow: its open turn, the chunks in line with their place, and its last verdict and landing.\n\nWith --record, the flow's record instead — every submission, turn, landing and withdrawal, newest first, up to\n--limit entries.",
       "params": [
         {
           "key": "flow_id",
@@ -4158,7 +4158,7 @@
     "garden-proposal edit": {
       "summary": "Change a garden proposal",
       "area": "findings",
-      "help": "Edit PROPOSAL_ID in place \u2014 only the given fields change. Works on either origin;\nrefused once the proposal is passed or accepted.",
+      "help": "Edit PROPOSAL_ID in place — only the given fields change. Works on either origin;\nrefused once the proposal is passed or accepted.",
       "params": [
         {
           "key": "proposal_id",
@@ -4278,7 +4278,7 @@
     "garden-proposal pass": {
       "summary": "Pass on a garden proposal, recording why",
       "area": "findings",
-      "help": "Pass PROPOSAL_ID, recording REASON.\n\nPassing is not a dismissal \u2014 it is the note that stops a later run raising the same\nresponse as though it were new.",
+      "help": "Pass PROPOSAL_ID, recording REASON.\n\nPassing is not a dismissal — it is the note that stops a later run raising the same\nresponse as though it were new.",
       "params": [
         {
           "key": "proposal_id",
@@ -4389,7 +4389,7 @@
     "graph get": {
       "summary": "Show a graph's pools, nodes and edges",
       "area": "automation",
-      "help": "One graph's full reified definition \u2014 session pools, nodes, and edges.",
+      "help": "One graph's full reified definition — session pools, nodes, and edges.",
       "params": [
         {
           "key": "graph_id",
@@ -4425,7 +4425,7 @@
     "graph list": {
       "summary": "List the graphs, newest first",
       "area": "automation",
-      "help": "List every minted graph, newest first \u2014 name, graph_id, effective, retired.",
+      "help": "List every minted graph, newest first — name, graph_id, effective, retired.",
       "params": [
         {
           "key": "json",
@@ -4452,7 +4452,7 @@
     "graph mint": {
       "summary": "Create a graph from a definition",
       "area": "automation",
-      "help": "Mint a graph from PATH's definition; PATH may be '-' to read stdin.\n\nA file PATH is decoded by extension (.yaml, .yml, .json, .toml; else refused); YAML is strict \u2014 a duplicate key\nis an error, 'yes' or a date stays a string. It inlines file references relative to its own directory: a 'prompt'\nonly when it reads as a path, every 'artifacts:' value always. Stdin is sent as is. Refusal lists every error.",
+      "help": "Mint a graph from PATH's definition; PATH may be '-' to read stdin.\n\nA file PATH is decoded by extension (.yaml, .yml, .json, .toml; else refused); YAML is strict — a duplicate key\nis an error, 'yes' or a date stays a string. File references are inlined relative to its directory: a 'prompt' that\nreads as a path, every 'artifacts:' and 'icon:' path. Stdin is sent as is. Refusal lists every error.",
       "params": [
         {
           "key": "path",
@@ -4536,7 +4536,7 @@
     "invite create": {
       "summary": "Invite a person and print the invitation's link",
       "area": "governance",
-      "help": "Invite --email into the tenant as --role and print the invitation's link. The link is shown this once \u2014 the hub\nkeeps only its hash, so it cannot be printed again \u2014 and the hub sends no mail: hand it to the person yourself.",
+      "help": "Invite --email into the tenant as --role and print the invitation's link. The link is shown this once — the hub\nkeeps only its hash, so it cannot be printed again — and the hub sends no mail: hand it to the person yourself.",
       "params": [
         {
           "key": "email",
@@ -4587,7 +4587,7 @@
     "invite list": {
       "summary": "List the tenant's invitations",
       "area": "governance",
-      "help": "Every invitation of the tenant, oldest first: email, role, state (live, accepted by whom, expired, revoked),\nwho issued it \u2014 never its link.",
+      "help": "Every invitation of the tenant, oldest first: email, role, state (live, accepted by whom, expired, revoked),\nwho issued it — never its link.",
       "params": [
         {
           "key": "json",
@@ -4746,7 +4746,7 @@
     "item edit": {
       "summary": "Change a work item",
       "area": "submit",
-      "help": "Edit the item at TOKEN (e.g. hub:<n>) in place \u2014 only the given fields change.",
+      "help": "Edit the item at TOKEN (e.g. hub:<n>) in place — only the given fields change.",
       "params": [
         {
           "key": "token",
@@ -4796,7 +4796,7 @@
     "login": {
       "summary": "Sign in to a hub and store the session on this machine",
       "area": "access",
-      "help": "Log into the hub \u2014 opens the browser to authorize and stores the\nresulting session token locally. ``--paste`` uses the paste-code fallback for a\nshell with no reachable loopback listener; ``--no-browser`` still runs the loopback\nflow, printing the URL.",
+      "help": "Log into the hub — opens the browser to authorize and stores the\nresulting session token locally. ``--paste`` uses the paste-code fallback for a\nshell with no reachable loopback listener; ``--no-browser`` still runs the loopback\nflow, printing the URL.",
       "params": [
         {
           "key": "hub-url",
@@ -4821,7 +4821,7 @@
     "logout": {
       "summary": "Sign out and revoke the stored session",
       "area": "access",
-      "help": "Log out of the hub \u2014 deletes the locally stored session token and\nrevokes it at the hub, so it stops resolving even if it leaked. A no-op (locally)\nif never logged in; the revoke call is best-effort (a hub already unreachable, or\nan already-expired session, does not block the local cleanup).",
+      "help": "Log out of the hub — deletes the locally stored session token and\nrevokes it at the hub, so it stops resolving even if it leaked. A no-op (locally)\nif never logged in; the revoke call is best-effort (a hub already unreachable, or\nan already-expired session, does not block the local cleanup).",
       "params": [
         {
           "key": "hub-url",
@@ -4836,7 +4836,7 @@
     "member grant": {
       "summary": "Give a member a role, or change theirs",
       "area": "governance",
-      "help": "Give the member USER_ID the role ROLE in the tenant, or change the one they hold. USER_ID is a user id, never a\nusername or an email; one who is not yet a member needs an invitation \u2014 a hub administrator may grant them\ndirectly. Nobody changes their own role, and the tenant's last admin keeps theirs.",
+      "help": "Give the member USER_ID the role ROLE in the tenant, or change the one they hold. USER_ID is a user id, never a\nusername or an email; one who is not yet a member needs an invitation — a hub administrator may grant them\ndirectly. Nobody changes their own role, and the tenant's last admin keeps theirs.",
       "params": [
         {
           "key": "user_id",
@@ -5362,7 +5362,7 @@
     "project get": {
       "summary": "Show a project and what is linked to it",
       "area": "projects",
-      "help": "Show PROJECT \u2014 named by its id, its slug, or a slug it has left \u2014 with the work sources linked to it and the\nrepositories linked to it, in landing order, each with its position or \"unranked\" and its base branch, inherited\nfrom the repository or the link's own.",
+      "help": "Show PROJECT — named by its id, its slug, or a slug it has left — with the work sources linked to it and the\nrepositories linked to it, in landing order, each with its position or \"unranked\" and its base branch, inherited\nfrom the repository or the link's own.",
       "params": [
         {
           "key": "project",
@@ -5445,7 +5445,7 @@
     "project list": {
       "summary": "List the tenant's projects",
       "area": "projects",
-      "help": "List the tenant's projects \u2014 slug, name, color, id, revision.",
+      "help": "List the tenant's projects — slug, name, color, id, revision.",
       "params": [
         {
           "key": "json",
@@ -6050,7 +6050,7 @@
     "repo create": {
       "summary": "Add a repository",
       "area": "projects",
-      "help": "Add repository SLUG at revision 1, named NAME, else its slug, on the forge --forge names, acting with the\ncredential --credential names.\n\nRefused when no --forge names the forge or no --credential the credential, when SLUG is another repository's\ncurrent slug, when the forge, owner and repo are already taken \u2014 a retired repository keeps its claim \u2014 when the\ncredential is unknown, retired or of another forge, or when the forge cannot honour --policy. The hub resolves a\nchunk's commits against the record on its next deliver.",
+      "help": "Add repository SLUG at revision 1, named NAME, else its slug, on the forge --forge names, acting with the\ncredential --credential names.\n\nRefused when no --forge names the forge or no --credential the credential, when SLUG is another repository's\ncurrent slug, when the forge, owner and repo are already taken — a retired repository keeps its claim — when the\ncredential is unknown, retired or of another forge, or when the forge cannot honour --policy. The hub resolves a\nchunk's commits against the record on its next deliver.",
       "params": [
         {
           "key": "slug",
@@ -6086,7 +6086,7 @@
         },
         {
           "key": "secret",
-          "help": "Deprecated: the stored secret holding the forge token, resolved to its credential \u2014 give --credential",
+          "help": "Deprecated: the stored secret holding the forge token, resolved to its credential — give --credential",
           "hidden": true
         },
         {
@@ -6185,7 +6185,7 @@
         },
         {
           "key": "secret",
-          "help": "Deprecated: the new forge-token secret \u2014 give --credential",
+          "help": "Deprecated: the new forge-token secret — give --credential",
           "hidden": true
         },
         {
@@ -6298,7 +6298,7 @@
     "repo get": {
       "summary": "Show a repository and its fields",
       "area": "projects",
-      "help": "Show REPOSITORY \u2014 named by its id, its slug, or a slug it has left \u2014 with its fields, revision, and who created\nit and when.",
+      "help": "Show REPOSITORY — named by its id, its slug, or a slug it has left — with its fields, revision, and who created\nit and when.",
       "params": [
         {
           "key": "repository",
@@ -6334,7 +6334,7 @@
     "repo list": {
       "summary": "List the repositories",
       "area": "projects",
-      "help": "List every repository \u2014 slug, name, id, revision, state, owner/repo, base branch.",
+      "help": "List every repository — slug, name, id, revision, state, owner/repo, base branch.",
       "params": [
         {
           "key": "include-retired",
@@ -6418,7 +6418,7 @@
     "routine create": {
       "summary": "Create a routine",
       "area": "automation",
-      "help": "Mint a routine whose slug is NAME, running GRAPH_NAME with DEFAULT_SCOPE_SLUG's scope.\n\nNAME is the routine's slug \u2014 its immutable lineage and handle; --name sets a display name, and\nwithout it the slug is shown. DEFAULT_SCOPE_SLUG mints a fresh scope if unseen. GRAPH_NAME must resolve to\nan enabled graph.",
+      "help": "Mint a routine whose slug is NAME, running GRAPH_NAME with DEFAULT_SCOPE_SLUG's scope.\n\nNAME is the routine's slug — its immutable lineage and handle; --name sets a display name, and\nwithout it the slug is shown. DEFAULT_SCOPE_SLUG mints a fresh scope if unseen. GRAPH_NAME must resolve to\nan enabled graph.",
       "params": [
         {
           "key": "name",
@@ -6443,7 +6443,7 @@
         {
           "key": "model",
           "multiple": true,
-          "help": "The routine's default model preference. Repeatable and ORDERED \u2014 the first entry that resolves at session mint wins"
+          "help": "The routine's default model preference. Repeatable and ORDERED — the first entry that resolves at session mint wins"
         },
         {
           "key": "effort",
@@ -6452,7 +6452,7 @@
         {
           "key": "harnesses",
           "multiple": true,
-          "help": "The routine's default harness preference. Repeatable and ORDERED \u2014 the first entry that resolves at session mint wins"
+          "help": "The routine's default harness preference. Repeatable and ORDERED — the first entry that resolves at session mint wins"
         },
         {
           "key": "default-urgency",
@@ -6510,7 +6510,7 @@
         {
           "key": "model",
           "multiple": true,
-          "help": "The routine's default model preference. Repeatable and ORDERED \u2014 the first entry that resolves at session mint wins"
+          "help": "The routine's default model preference. Repeatable and ORDERED — the first entry that resolves at session mint wins"
         },
         {
           "key": "effort",
@@ -6519,7 +6519,7 @@
         {
           "key": "harnesses",
           "multiple": true,
-          "help": "The routine's default harness preference. Repeatable and ORDERED \u2014 the first entry that resolves at session mint wins"
+          "help": "The routine's default harness preference. Repeatable and ORDERED — the first entry that resolves at session mint wins"
         },
         {
           "key": "clear",
@@ -6607,7 +6607,7 @@
     "routine get": {
       "summary": "Show a routine: its graph, scopes and defaults",
       "area": "automation",
-      "help": "One routine's whole record \u2014 slug, name, graph, default scope, model/effort defaults,\nand its linked scopes.",
+      "help": "One routine's whole record — slug, name, graph, default scope, model/effort defaults,\nand its linked scopes.",
       "params": [
         {
           "key": "routine_id",
@@ -6643,7 +6643,7 @@
     "routine list": {
       "summary": "List the routines, newest first",
       "area": "automation",
-      "help": "List every routine, newest first \u2014 routine_id, slug, name, graph, default scope.\n\nExcludes a retired routine unless --include-retired.",
+      "help": "List every routine, newest first — routine_id, slug, name, graph, default scope.\n\nExcludes a retired routine unless --include-retired.",
       "params": [
         {
           "key": "include-retired",
@@ -6736,7 +6736,7 @@
     "routine retire": {
       "summary": "Retire a routine, leaving its runs in flight alone",
       "area": "automation",
-      "help": "Retire routine NAME (its slug) \u2014 a reversible brake; in-flight runs are untouched.",
+      "help": "Retire routine NAME (its slug) — a reversible brake; in-flight runs are untouched.",
       "params": [
         {
           "key": "name",
@@ -6787,7 +6787,7 @@
         },
         {
           "key": "scope",
-          "help": "Override the routine's default scope slug \u2014 must already be linked into the routine's own set"
+          "help": "Override the routine's default scope slug — must already be linked into the routine's own set"
         },
         {
           "key": "mode",
@@ -6982,7 +6982,7 @@
         {
           "key": "introduced-boundary",
           "required": true,
-          "help": "The recent/older cut, in local time \u2014 a created finding's own introduced instant, not this window's",
+          "help": "The recent/older cut, in local time — a created finding's own introduced instant, not this window's",
           "kind": "datetime"
         },
         {
@@ -7021,7 +7021,7 @@
     "run get": {
       "summary": "Show a run and the findings it delivered",
       "area": "findings",
-      "help": "One run's full detail \u2014 identity, derived outcome, and, per finding set it\ndelivered, the added/observed/gone entries its own artifact published.",
+      "help": "One run's full detail — identity, derived outcome, and, per finding set it\ndelivered, the added/observed/gone entries its own artifact published.",
       "params": [
         {
           "key": "chunk_id",
@@ -7057,7 +7057,7 @@
     "run list": {
       "summary": "List the runs in a window, newest first",
       "area": "findings",
-      "help": "List every run minted in --since/--until, newest first \u2014 both default to the\nlast 24 hours ending now.",
+      "help": "List every run minted in --since/--until, newest first — both default to the\nlast 24 hours ending now.",
       "params": [
         {
           "key": "since",
@@ -7142,7 +7142,7 @@
     "runner enroll": {
       "summary": "Replace a runner's token and print it once",
       "area": "registry",
-      "help": "Rotate RUNNER_ID's bearer token; prints the new plaintext exactly once.\n\nThe previous token, the one `add` issued included, stops working immediately. Refused when\nRUNNER_ID is unknown or retired \u2014 `reinstate` it first.",
+      "help": "Rotate RUNNER_ID's bearer token; prints the new plaintext exactly once.\n\nThe previous token, the one `add` issued included, stops working immediately. Refused when\nRUNNER_ID is unknown or retired — `reinstate` it first.",
       "params": [
         {
           "key": "runner_id",
@@ -7174,7 +7174,7 @@
     "runner get": {
       "summary": "Show a runner's connection and whether it is paused",
       "area": "registry",
-      "help": "One runner's connection and paused state, by RUNNER_ID \u2014 symmetric with ``runner list``.",
+      "help": "One runner's connection and paused state, by RUNNER_ID — symmetric with ``runner list``.",
       "params": [
         {
           "key": "runner_id",
@@ -7210,7 +7210,7 @@
     "runner list": {
       "summary": "List the runners with their connection and pause",
       "area": "registry",
-      "help": "The fleet registry \u2014 every added runner, oldest first: its id, name, connection and paused state.\n\nA runner added but never registered shows as never-connected. Excludes a retired runner\nunless --all.",
+      "help": "The fleet registry — every added runner, oldest first: its id, name, connection and paused state.\n\nA runner added but never registered shows as never-connected. Excludes a retired runner\nunless --all.",
       "params": [
         {
           "key": "all",
@@ -7242,7 +7242,7 @@
     "runner next": {
       "summary": "Show the chunk a runner takes next, and why",
       "area": "registry",
-      "help": "The chunk RUNNER_ID reaches for next, and each chunk it passes on the way with its urgency and why \u2014 the hub's\nbest account from what it holds of the runner, not a promise of what the runner claims.",
+      "help": "The chunk RUNNER_ID reaches for next, and each chunk it passes on the way with its urgency and why — the hub's\nbest account from what it holds of the runner, not a promise of what the runner claims.",
       "params": [
         {
           "key": "runner_id",
@@ -7274,7 +7274,7 @@
     "runner pause": {
       "summary": "Stop a runner taking new work",
       "area": "registry",
-      "help": "Pause runner RUNNER_ID \u2014 it stops claiming new work; in-flight chunks run on.",
+      "help": "Pause runner RUNNER_ID — it stops claiming new work; in-flight chunks run on.",
       "params": [
         {
           "key": "runner_id",
@@ -7311,7 +7311,7 @@
     "runner reinstate": {
       "summary": "Bring back a retired runner",
       "area": "registry",
-      "help": "Reinstate retired runner RUNNER_ID \u2014 it stays unenrolled; `enroll` it afresh.",
+      "help": "Reinstate retired runner RUNNER_ID — it stays unenrolled; `enroll` it afresh.",
       "params": [
         {
           "key": "runner_id",
@@ -7348,7 +7348,7 @@
     "runner resume": {
       "summary": "Let a paused runner take work again",
       "area": "registry",
-      "help": "Resume paused runner RUNNER_ID \u2014 it claims work again on its next pull.",
+      "help": "Resume paused runner RUNNER_ID — it claims work again on its next pull.",
       "params": [
         {
           "key": "runner_id",
@@ -7385,7 +7385,7 @@
     "runner retire": {
       "summary": "Retire a runner and revoke its token",
       "area": "registry",
-      "help": "Retire runner RUNNER_ID \u2014 revoke its token and refuse its claims and registrations.\n\nRefused while it holds chunks unless --force, which releases them. Re-running\nfinishes a partial release. Stop the runner process too: the hub refuses it from here on.",
+      "help": "Retire runner RUNNER_ID — revoke its token and refuse its claims and registrations.\n\nRefused while it holds chunks unless --force, which releases them. Re-running\nfinishes a partial release. Stop the runner process too: the hub refuses it from here on.",
       "params": [
         {
           "key": "runner_id",
@@ -7427,7 +7427,7 @@
     "runner revoke-token": {
       "summary": "Revoke a runner's token",
       "area": "registry",
-      "help": "Revoke runner RUNNER_ID's token \u2014 it stays added, and is refused until re-enrolled.",
+      "help": "Revoke runner RUNNER_ID's token — it stays added, and is refused until re-enrolled.",
       "params": [
         {
           "key": "runner_id",
@@ -7474,7 +7474,7 @@
         {
           "key": "adopt",
           "multiple": true,
-          "help": "A runner to place under the host (repeatable): refused when it is another tenant's, already under a host, or retired \u2014 and then no host is added",
+          "help": "A runner to place under the host (repeatable): refused when it is another tenant's, already under a host, or retired — and then no host is added",
           "meta": "RUNNER_ID"
         },
         {
@@ -7577,7 +7577,7 @@
     "runner-host get": {
       "summary": "Show a host's connection, facts and runners",
       "area": "registry",
-      "help": "One host's connection, reported facts and runners, by HOST_ID \u2014 symmetric with ``runner-host list``.",
+      "help": "One host's connection, reported facts and runners, by HOST_ID — symmetric with ``runner-host list``.",
       "params": [
         {
           "key": "host_id",
@@ -7613,7 +7613,7 @@
     "runner-host list": {
       "summary": "List the hosts with their connection and runner count",
       "area": "registry",
-      "help": "The host registry \u2014 every added host, oldest first: its id, name, connection and runner count.\n\nA host added but never reported shows as never-connected. Excludes a retired host unless --all.",
+      "help": "The host registry — every added host, oldest first: its id, name, connection and runner count.\n\nA host added but never reported shows as never-connected. Excludes a retired host unless --all.",
       "params": [
         {
           "key": "all",
@@ -7688,7 +7688,7 @@
     "runner-host retire": {
       "summary": "Retire a host and every runner under it",
       "area": "registry",
-      "help": "Retire host HOST_ID \u2014 revoke its token and retire every runner under it.\n\nRefused while any of them holds chunks unless --force, which releases them. Re-running finishes a partial\nretirement. Stop the host process too: the hub refuses it from here on.",
+      "help": "Retire host HOST_ID — revoke its token and retire every runner under it.\n\nRefused while any of them holds chunks unless --force, which releases them. Re-running finishes a partial\nretirement. Stop the host process too: the hub refuses it from here on.",
       "params": [
         {
           "key": "host_id",
@@ -7730,7 +7730,7 @@
     "runner-host revoke-token": {
       "summary": "Revoke a host's token",
       "area": "registry",
-      "help": "Revoke host HOST_ID's token and issue none \u2014 it stays added, and is refused until `enroll` issues a new one.",
+      "help": "Revoke host HOST_ID's token and issue none — it stays added, and is refused until `enroll` issues a new one.",
       "params": [
         {
           "key": "host_id",
@@ -7767,7 +7767,7 @@
     "scope create": {
       "summary": "Create a scope",
       "area": "automation",
-      "help": "Mint SLUG, or no-op onto the existing scope of the same slug.\n\nA re-create never overwrites a stored description \u2014 ``scope edit`` is the verb that\nchanges it.",
+      "help": "Mint SLUG, or no-op onto the existing scope of the same slug.\n\nA re-create never overwrites a stored description — ``scope edit`` is the verb that\nchanges it.",
       "params": [
         {
           "key": "slug",
@@ -7893,7 +7893,7 @@
     "scope get": {
       "summary": "Show a scope",
       "area": "automation",
-      "help": "Show SLUG's record \u2014 state, description, revision, and when it was created.",
+      "help": "Show SLUG's record — state, description, revision, and when it was created.",
       "params": [
         {
           "key": "slug",
@@ -7934,7 +7934,7 @@
     "scope list": {
       "summary": "List the scopes, newest first",
       "area": "automation",
-      "help": "List every scope, newest first \u2014 slug, retired, description.",
+      "help": "List every scope, newest first — slug, retired, description.",
       "params": [
         {
           "key": "project",
@@ -7966,7 +7966,7 @@
     "scope retire": {
       "summary": "Retire a scope",
       "area": "automation",
-      "help": "Retire SLUG \u2014 a reversible brake; in-flight users of it are untouched.",
+      "help": "Retire SLUG — a reversible brake; in-flight users of it are untouched.",
       "params": [
         {
           "key": "slug",
@@ -8008,7 +8008,7 @@
     "secret create": {
       "summary": "Store a new secret, read from stdin",
       "area": "connections",
-      "help": "Store a new secret NAME, its value read from stdin \u2014 never an argument.\n\nRefused for a name that already exists \u2014 replace it with `secret set`. Trailing CR/LF is\nstripped; an empty value is refused.",
+      "help": "Store a new secret NAME, its value read from stdin — never an argument.\n\nRefused for a name that already exists — replace it with `secret set`. Trailing CR/LF is\nstripped; an empty value is refused.",
       "params": [
         {
           "key": "name",
@@ -8072,7 +8072,7 @@
     "secret get": {
       "summary": "Show a secret's details, never its value",
       "area": "connections",
-      "help": "Show NAME's metadata \u2014 revision, who replaced it and when. Never its value.",
+      "help": "Show NAME's metadata — revision, who replaced it and when. Never its value.",
       "params": [
         {
           "key": "name",
@@ -8108,7 +8108,7 @@
     "secret list": {
       "summary": "List the secrets, never their values",
       "area": "connections",
-      "help": "List secrets \u2014 name, revision, retired. Never a value.",
+      "help": "List secrets — name, revision, retired. Never a value.",
       "params": [
         {
           "key": "include-retired",
@@ -8140,7 +8140,7 @@
     "secret retire": {
       "summary": "Retire a secret",
       "area": "connections",
-      "help": "Retire NAME \u2014 a reversible brake; a retired secret cannot be replaced.\n\nRefused while an active record still uses it; the refusal names those records.",
+      "help": "Retire NAME — a reversible brake; a retired secret cannot be replaced.\n\nRefused while an active record still uses it; the refusal names those records.",
       "params": [
         {
           "key": "name",
@@ -8172,7 +8172,7 @@
     "secret set": {
       "summary": "Replace a secret's value, read from stdin",
       "area": "connections",
-      "help": "Replace NAME's value, read from stdin \u2014 never an argument.\n\nRefused for a name that does not exist \u2014 create it with `secret create`. Trailing CR/LF is\nstripped; an empty value is refused.",
+      "help": "Replace NAME's value, read from stdin — never an argument.\n\nRefused for a name that does not exist — create it with `secret create`. Trailing CR/LF is\nstripped; an empty value is refused.",
       "params": [
         {
           "key": "name",
@@ -8204,7 +8204,7 @@
     "settings changes": {
       "summary": "List changes to the tenant's settings, newest first",
       "area": "settings",
-      "help": "List the tenant settings' changes newest first \u2014 the rows `config changes --kind tenant_settings` prints.",
+      "help": "List the tenant settings' changes newest first — the rows `config changes --kind tenant_settings` prints.",
       "params": [
         {
           "key": "all",
@@ -8341,7 +8341,7 @@
     "source create": {
       "summary": "Add a work source",
       "area": "projects",
-      "help": "Add work source SLUG at revision 1, named NAME, else its slug, on the forge --forge names, acting with the\ncredential --credential names.\n\nRefused when no --forge names the forge or no --credential the credential, when SLUG is another source's current\nslug or ``hub`` (the built-in source's), when the provider and locator are already taken \u2014 a retired source keeps\nits claim \u2014 or when the credential is unknown, retired or of another forge. The hub reads the record on its next\nuse of the source.",
+      "help": "Add work source SLUG at revision 1, named NAME, else its slug, on the forge --forge names, acting with the\ncredential --credential names.\n\nRefused when no --forge names the forge or no --credential the credential, when SLUG is another source's current\nslug or ``hub`` (the built-in source's), when the provider and locator are already taken — a retired source keeps\nits claim — or when the credential is unknown, retired or of another forge. The hub reads the record on its next\nuse of the source.",
       "params": [
         {
           "key": "slug",
@@ -8368,7 +8368,7 @@
         },
         {
           "key": "secret",
-          "help": "Deprecated: the stored secret holding the provider credential \u2014 give --credential",
+          "help": "Deprecated: the stored secret holding the provider credential — give --credential",
           "hidden": true
         },
         {
@@ -8449,7 +8449,7 @@
         },
         {
           "key": "secret",
-          "help": "Deprecated: the new credential secret \u2014 give --credential",
+          "help": "Deprecated: the new credential secret — give --credential",
           "hidden": true
         },
         {
@@ -8552,7 +8552,7 @@
     "source get": {
       "summary": "Show a work source and its fields",
       "area": "projects",
-      "help": "Show SOURCE \u2014 named by its id, its slug, or a slug it has left \u2014 with its fields, revision, and who created it\nand when.",
+      "help": "Show SOURCE — named by its id, its slug, or a slug it has left — with its fields, revision, and who created it\nand when.",
       "params": [
         {
           "key": "source",
@@ -8588,7 +8588,7 @@
     "source list": {
       "summary": "List the work sources",
       "area": "projects",
-      "help": "List the built-in hub source and every work source \u2014 slug, name, id, revision, state, provider, locator.",
+      "help": "List the built-in hub source and every work source — slug, name, id, revision, state, provider, locator.",
       "params": [
         {
           "key": "include-retired",
@@ -8689,7 +8689,7 @@
     "tenant create": {
       "summary": "Create a tenant",
       "area": "governance",
-      "help": "Create a tenant named NAME \u2014 its packaged graphs minted \u2014 usable the moment this answers. A name is a label: it\nis never refused for being taken, so the printed tenant id is what later verbs name it by.",
+      "help": "Create a tenant named NAME — its packaged graphs minted — usable the moment this answers. A name is a label: it\nis never refused for being taken, so the printed tenant id is what later verbs name it by.",
       "params": [
         {
           "key": "name",
@@ -8719,7 +8719,7 @@
     "tenant delete": {
       "summary": "Delete a tenant and everything it holds",
       "area": "governance",
-      "help": "Delete TENANT_ID and every row it holds; it cannot be undone. The hub closes the tenant at once, so its people\nand runners lose it, and removes its rows: a small tenant within this call, a large one in the background \u2014 watch\nit with 'tenant list'. Asking again while a deletion is underway changes nothing. The hub's only open tenant is\nrefused.",
+      "help": "Delete TENANT_ID and every row it holds; it cannot be undone. The hub closes the tenant at once, so its people\nand runners lose it, and removes its rows: a small tenant within this call, a large one in the background — watch\nit with 'tenant list'. Asking again while a deletion is underway changes nothing. The hub's only open tenant is\nrefused.",
       "params": [
         {
           "key": "tenant_id",

@@ -48,7 +48,10 @@ interface BindingUse extends BindingLine {
 export interface HeldChunk {
   readonly chunkId: string;
   readonly shortRef: string;
+  /** The node it stands on, by id; `null` where it stands on none. */
+  readonly nodeId: string | null;
   readonly step: string;
+  readonly runnerId: string;
   readonly runnerName: string;
   readonly environments: number;
 }
@@ -177,7 +180,9 @@ function workspaceHeld(
       entries.map(({ runner, chunk }) => ({
         chunkId: chunk.chunk_id,
         shortRef: compactRef(chunk.chunk_id),
+        nodeId: chunk.current_node_id,
         step: chunk.current_node_name ?? chunk.current_node_id ?? '—',
+        runnerId: runner.runner_id,
         runnerName: runner.runner_name,
         environments: chunk.environment_count ?? 0,
       })),

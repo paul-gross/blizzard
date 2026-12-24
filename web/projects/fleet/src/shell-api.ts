@@ -26,6 +26,8 @@ export { openUnknown } from './lib/core/open-vocabulary.domain';
 export { chunkDetailKey, chunkWorkItemsKey } from './lib/core/query-keys';
 export { FLEET_CLOCK, injectNowSignal } from './lib/core/now-signal/now-signal';
 export { RUNNER_HOST_NAMES, RUNNER_NAMES } from './lib/core/runner-display-name';
+export { FLEET_MARKS, type FleetMarks } from './lib/core/marks/fleet-marks';
+export type { KitMarkValue } from './lib/kit/kit-mark';
 export { FlagStore, provideFlags, type FlagsRead } from './lib/core/flags/flag-store';
 export { flagGuard } from './lib/core/flags/flag-guard';
 export { APP_SCOPE, AppLink, AppScope, type AppScopePolicy, type InAppLink } from './lib/core/app-scope';
@@ -51,7 +53,9 @@ export {
   fleetSpendApiSpendGet,
   flagsApiFlagsGet,
   getProjectApiProjectsProjectGet,
+  getMarkIconApiMarksIconsDigestGet,
   healthApiHealthGet,
+  listGraphMarksApiMarksGraphsGet,
   listHostsApiHostsGet,
   listChunksApiChunksGet,
   listDecisionsApiDecisionsGet,
@@ -69,7 +73,9 @@ export type {
   DecisionView,
   FlagsResponse,
   FleetSpendView,
+  GraphMarksView,
   HostRegistryView,
+  MarkView,
   MeResponse,
   MeTenant,
   ProjectNotFoundProblem,
