@@ -98,6 +98,10 @@ release's baseline marked it deprecated or, with `opening` set in the window, an
 or unless an entry in `contracts/compat/allowances.toml` admits it — that file's README owns when one does.
 `mise run compat` reproduces it locally against `origin/master`; `--json` prints every finding with its verdict.
 
+`--tag X.Y.P` judges `HEAD` as that release. A patch, its candidates included, inherits each finding `vX.Y.0` already
+carries against a release of an earlier line, matched on surface, `where` and reason. It is printed as `[inherited]` and
+stays in `compat-breaks.json`; any other break fails the patch unless an allowance admits it.
+
 `winter-fleet-change-notes check` (`src/winter_fleet/tools/change_notes/`) fails on a file under `changes/` that breaks
 the format [`changes/README.md`](../changes/README.md) documents, naming the file and the rule for every failure. The
 `gate.yml` job runs it on every trigger. On a pull request the job then runs
