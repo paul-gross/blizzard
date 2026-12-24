@@ -23934,10 +23934,6 @@ export type GetBacklogApiBacklogGetErrors = {
     /**
      * Problem
      */
-    403: PermissionRequiredProblem;
-    /**
-     * Problem
-     */
     404: TenantNotFoundProblem;
     /**
      * Problem
