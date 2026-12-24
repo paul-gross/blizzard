@@ -66,6 +66,55 @@ describe('Delivery failed work line shell sweep (web:shell-sweep)', () => {
   }
 });
 
+describe('Delivery partly landed card shell sweep (web:shell-sweep)', () => {
+  for (const width of [390, 320]) {
+    it(`shows a partly landed card's count and its remaining repo's bounce in full at ${width}px`, async () => {
+      await page.viewport(width, 800);
+      TestBed.resetTestingModule();
+      const tokens = document.createElement('style');
+      tokens.textContent = await commands.readFile('projects/fleet/src/lib/core/design/tokens.css');
+      document.head.appendChild(tokens);
+      await TestBed.configureTestingModule({
+        imports: [DeliveryGlanceView],
+        providers: [provideZonelessChangeDetection(), provideRouter([])],
+      }).compileComponents();
+      const glance = TestBed.createComponent(DeliveryGlanceView);
+      glance.componentRef.setInput('state', 'ready');
+      glance.componentRef.setInput('list', deliveryList({
+        chunks: [deliveryChunk({
+          chunk_id: deliveryId,
+          laneStatus: 'needs_human',
+          landed: true,
+          landed_count: 2,
+          landing_total: 3,
+          bounce_count: 1,
+          latest_bounce: domainBounce({ cause: 'poll-timeout', envelope: '{}', recorded_at: fixtureInstant(-60) }),
+        })],
+        flows: [], repositories: [], facts: new Map(), workItems: new Map(), projectColors: null, runnerHosts: new Map(), now: FIXTURE_NOW,
+      }));
+      glance.componentRef.setInput('now', FIXTURE_NOW);
+      const root = glance.nativeElement as HTMLElement;
+      document.body.append(root);
+      try {
+        await glance.whenStable();
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+        const card = root.querySelector<HTMLElement>('[data-testid="delivery-card"]')!;
+        const stage = card.querySelector<HTMLElement>('.stage')!;
+        expect(stage.textContent?.trim()).toMatch(/^partly landed 2 of 3 · \S/);
+        expect(stage.scrollWidth, `${width}px: the stage label is cut`).toBeLessThanOrEqual(stage.clientWidth + 0.5);
+        const rect = stage.getBoundingClientRect();
+        const bounds = card.getBoundingClientRect();
+        expect(rect.right, `${width}px: the stage label overflows the card`).toBeLessThanOrEqual(bounds.right + 0.5);
+        expect(rect.bottom, `${width}px: the stage label overflows the card`).toBeLessThanOrEqual(bounds.bottom + 0.5);
+        expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
+      } finally {
+        root.remove();
+        tokens.remove();
+      }
+    });
+  }
+});
+
 /** The app shell bounds and clips the routed page; neither route may grow it to fit its history. */
 @Component({
   selector: 'app-test-delivery-shell',

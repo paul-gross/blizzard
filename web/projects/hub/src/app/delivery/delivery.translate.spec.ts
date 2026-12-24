@@ -32,6 +32,8 @@ describe('fromChunkSummary', () => {
     terminal: true,
     landed: true,
     landed_repos: [landedRepoView()],
+    landed_count: 1,
+    landing_total: 2,
     open_prs: [prView({ number: 1 })],
     closed_prs: [prView({ number: 2 })],
     flow_places: [placeView({ flow_id: 'fl_a', state: 'landing', in_line: false })],
@@ -52,7 +54,7 @@ describe('fromChunkSummary', () => {
   it('carries every field the list reads, and the hub\'s own terminal and landed', () => {
     const chunk = fromChunkSummary(wire);
     expect(chunk).toMatchObject({
-      chunk_id: 'ch_1', laneStatus: 'needs_human', terminal: true, landed: true, awaiting_external_merge: true,
+      chunk_id: 'ch_1', laneStatus: 'needs_human', terminal: true, landed: true, landed_count: 1, landing_total: 2, awaiting_external_merge: true,
       bounce_count: 3, project_id: 'pj_1', project_name: 'Fleet', completed_at: '2026-07-15T00:00:00Z',
       current_node_id: 'nd_1', current_node_name: 'build', graph_name: 'adv', runner_id: 'rn_1', runner_name: 'r-claude',
     });

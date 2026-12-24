@@ -210,6 +210,10 @@
 .merge-wait {
   color: var(--c-warn);
 }
+.landing {
+  color: var(--c-body);
+  font-weight: 600;
+}
 .end {
   text-align: right;
 }

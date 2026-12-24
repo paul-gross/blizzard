@@ -2,15 +2,16 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from urllib.parse import quote, urlsplit
 
+from winter_fleet.foundation.artifacts import ArtifactKind
 from winter_fleet.foundation.roles import domain_model
 from winter_fleet.hub.domain.artifact.model import StoredArtifact
 from winter_fleet.hub.domain.chunk.model import ChunkFacts, LandedRepos, is_landed_revision
-from winter_fleet.hub.domain.chunk.no_code import no_code_repos
+from winter_fleet.hub.domain.chunk.no_code import commit_repo, current_no_code, no_code_repos
 from winter_fleet.hub.domain.chunk.ports.commit_links import CommitLink, no_commit_link
 from winter_fleet.hub.domain.chunk.pr_markers import AWAITING_MARKER, PrMarker, awaiting_marker_name, is_pr_marker_name
 
@@ -77,6 +78,51 @@ def _commit_url(repo: str, sha: str, pr_url: str) -> str | None:
     return f"{parsed.scheme}://{parsed.netloc}/{'/'.join(parts[:2])}/commit/{quote(sha, safe='')}"
 
 
+def _declared_repos(sources: DeliverySources, declarations: Sequence[Mapping[str, str | None]]) -> list[str]:
+    """The repos the chunk's commit declaration delivers to: the resolved declarations when given, else each
+    ``git_commit`` row's own repo (:func:`commit_repo`) — whether or not the declaration has converged on one branch
+    per repo."""
+    if declarations:
+        return [repo for declaration in declarations if (repo := declaration.get("repo")) is not None]
+    return list(dict.fromkeys(commit_repo(row) for row in sources.commits if row.kind is ArtifactKind.GIT_COMMIT))
+
+
+@domain_model
+@dataclass(frozen=True)
+class LandingCount:
+    """How many of the repos a chunk delivers to have landed: ``total`` is the repos its current declaration delivers
+    to and those that landed, less the ones resolved as needing no code — those finish without landing."""
+
+    landed: int
+    total: int
+
+    @classmethod
+    def of(cls, declared: Collection[str], landed: Collection[str], no_code: Collection[str]) -> LandingCount:
+        """Repos compare as forges resolve them, case-insensitively. A repo known only by its bare name (an origin
+        naming no owner, or a landing named bare) is the one ``owner/name`` on the other side sharing that name, when
+        exactly one does — whichever side names it bare, and a bare declared name is likewise the one qualified declared
+        repo sharing it."""
+        declared_keys = {repo.lower() for repo in declared}
+        skipped = {repo.lower() for repo in no_code}
+        landed_keys = {repo.lower() for repo in landed}
+        named = skipped | landed_keys
+        declared_keys = {_qualify(repo, {key for key in declared_keys if "/" in key}) for repo in declared_keys}
+        declared_keys = {_qualify(repo, named) for repo in declared_keys}
+        skipped = {_qualify(repo, declared_keys) for repo in skipped}
+        landed_keys = {_qualify(repo, declared_keys) for repo in landed_keys} - skipped
+        total = (declared_keys - skipped) | landed_keys
+        return cls(landed=len(landed_keys), total=len(total))
+
+
+def _qualify(repo: str, named: Collection[str]) -> str:
+    """``repo`` as the one key in ``named`` it names: itself when qualified or in ``named``, else the one qualified key
+    sharing its bare name, else itself."""
+    if "/" in repo or repo in named:
+        return repo
+    matches = [key for key in named if "/" in key and key.rpartition("/")[2] == repo]
+    return matches[0] if len(matches) == 1 else repo
+
+
 @domain_model
 @dataclass(frozen=True)
 class DeliveryRead:
@@ -84,7 +130,11 @@ class DeliveryRead:
     closed_prs: list[DeliveryPr]
     awaiting_external_merge: bool
     landed_repos: list[LandedRepo]
+    #: Whether any repo landed — informational; :attr:`landing` says whether any is left.
     landed: bool
+    landing: LandingCount = LandingCount(landed=0, total=0)
+    #: The repos resolved as needing no code, by their current declaration or a current ``no-code/`` marker, sorted.
+    no_code_repos: tuple[str, ...] = ()
 
     @classmethod
     def of(
@@ -96,12 +146,19 @@ class DeliveryRead:
     ) -> DeliveryRead:
         """``commit_link`` gives a landed repo's address when no PR on that repo derives one; a PR-derived one wins."""
         prs: dict[tuple[str, int], DeliveryPr] = {}
+        # Blank legacy revisions record no landing, so ``landed`` — and the count read from it — leaves them out.
         legacy = {repo: sha for repo, sha in sources.legacy_landed.items() if is_landed_revision(sha)}
         landed = {**legacy, **LandedRepos.of(sources.markers).shas}
+        # One no-code set serves the count, ``no_code_repos`` and the open-PR filter: resolved against the current
+        # declaration, or — when none resolves — read from the current markers themselves.
         resolved_no_code: dict[str, int] = {}
-        for row in sources.markers:
-            for repo in no_code_repos([row], declarations):
-                resolved_no_code[repo] = max(resolved_no_code.get(repo, -1), row.epoch)
+        held = (
+            ((repo, row.epoch) for row in sources.markers for repo in no_code_repos([row], declarations))
+            if declarations
+            else ((repo, row.epoch) for repo, row in current_no_code(sources.markers, sources.commits))
+        )
+        for repo, epoch in held:
+            resolved_no_code[repo] = max(resolved_no_code.get(repo, -1), epoch)
         script_prs: dict[str, tuple[str, int]] = {}
         script_epochs: dict[tuple[str, int], int] = {}
         external_markers = [
@@ -142,12 +199,15 @@ class DeliveryRead:
             )
             for repo, sha in sorted(landed.items())
         ]
+        no_code = set(resolved_no_code)
         return cls(
             open_prs=sorted(open_prs, key=lambda p: p.repo),
             closed_prs=sorted(closed_prs, key=lambda p: p.repo),
             awaiting_external_merge=external and bool(open_prs),
             landed_repos=rows,
             landed=facts.landed_with(landed.keys()),
+            landing=LandingCount.of(_declared_repos(sources, declarations), landed, no_code),
+            no_code_repos=tuple(sorted(no_code)),
         )
 
 

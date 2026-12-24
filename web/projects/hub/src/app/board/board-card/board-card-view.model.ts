@@ -3,6 +3,7 @@ import {
   cardStatusWord,
   type ChunkCardBlocked,
   type ChunkCardView,
+  type ChunkLanding,
   finishedWord,
   stepLabel,
   type WorkLine,
@@ -53,6 +54,8 @@ export interface BoardCard {
   readonly blocked: ChunkCardBlocked | null;
   readonly openPrs?: readonly ChunkDetailAggregate['open_prs'][number][];
   readonly landedRepos?: readonly ChunkDetailAggregate['landed_repos'][number][];
+  /** Some but not all of the chunk's repos landed, from `ChunkSummary.landed_count` of `landing_total`, else `null`. */
+  readonly landing?: ChunkLanding | null;
   readonly awaitingExternalMerge?: boolean;
   /** The chunk's place on each flow its open submission holds, from `ChunkSummary.flow_places` — one line per flow,
    * `landing on blizzard/master` or `3rd on blizzard/master`. */
@@ -91,10 +94,12 @@ export function chunkBlocked(
   };
 }
 
-/** Whether the card draws its delivery block: only in the lanes where a chunk's delivery is in flight (RUNNING,
- * WAIT/HUMAN, NEEDS HUMAN), and only when there is an open PR to link, a merge to await, or a place on a flow. Landed
- * commits never show here — the chunk detail owns the full history. */
+/** Whether the card draws its delivery block: whenever some but not all of its repos landed, ended or not, so the
+ * count shows in every lane; otherwise only in the lanes where a chunk's delivery is in flight (RUNNING, WAIT/HUMAN,
+ * NEEDS HUMAN), and only when there is an open PR to link, a merge to await, or a place on a flow. Landed commits never
+ * show here — the chunk detail owns the full history. */
 function showsDelivery(card: BoardCard): boolean {
+  if (card.landing) return true;
   const lane = domainStatusLane(openWord(card.laneStatus));
   return (
     !card.terminal &&
@@ -142,9 +147,11 @@ export function boardCardView(card: BoardCard, surface: BoardCardSurface = 'card
     blocked: card.blocked,
     showsDelivery: showsDelivery(card),
     places: (card.flowPlaces ?? []).map((place) => ({ key: place.flowId, text: place.text, tone: place.tone, title: place.flowId })),
-    awaitingExternalMerge: card.awaitingExternalMerge,
+    // An ended chunk waits on no merge, though its count and PR links stay.
+    awaitingExternalMerge: !card.terminal && card.awaitingExternalMerge,
     openPrs: card.openPrs,
     landedRepos: card.landedRepos,
+    landing: card.landing ?? null,
     cost: hasCostFigure(card.costUsd, card.estimatedCostUsd, card.costPartial)
       ? formatCost(card.costUsd, card.estimatedCostUsd, card.costPartial)
       : null,
