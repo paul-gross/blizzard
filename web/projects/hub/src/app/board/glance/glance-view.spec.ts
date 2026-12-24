@@ -1,7 +1,7 @@
 import { signal, provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import type { Urgency } from 'fleet/core';
+import { FLEET_MARKS, NO_FLEET_MARKS, type Urgency } from 'fleet/core';
 import type { KitAsyncStateValue } from 'fleet/kit';
 import { QueryClient, provideTanStackQuery } from '@tanstack/angular-query-experimental';
 import { TenantContext } from '../../core/auth/tenant-context';
@@ -30,6 +30,7 @@ const row = (fields: Partial<GlanceRow> = {}): GlanceRow => ({
   node: 'build',
   nodeId: '',
   terminal: false,
+  graphId: 'gr_1',
   graphName: null,
   graphProgress: [],
   completedAt: null,
@@ -211,7 +212,7 @@ describe('GlanceView', () => {
   });
 
   it('meta-lines a card with its node and holding runner, host and name each their own span', async () => {
-    const [card] = await cards({ live: [row({ node: 'review', runner: { host: 'atlas', name: 'r-claude' } })] });
+    const [card] = await cards({ live: [row({ node: 'review', runner: { id: 'rn_1', host: 'atlas', name: 'r-claude' } })] });
 
     expect(text(card.querySelector('.step'))).toBe('review');
     expect(text(card.querySelector('[data-testid="glance-runner"] .r-host'))).toBe('atlas');
@@ -221,7 +222,7 @@ describe('GlanceView', () => {
 
   it('names a runner with no known host by its name alone, and no runner at all where none holds it', async () => {
     const [hostless, idle] = await cards({
-      live: [row({ chunkId: 'ch_a', runner: { host: null, name: 'r-claude' } }), row({ chunkId: 'ch_b' })],
+      live: [row({ chunkId: 'ch_a', runner: { id: 'rn_1', host: null, name: 'r-claude' } }), row({ chunkId: 'ch_b' })],
     });
 
     expect(hostless.querySelector('.r-host')).toBeNull();
@@ -474,5 +475,21 @@ describe('GlanceView', () => {
     expect(text(title)).toBe('Failed to reach the forge');
     expect(title?.getAttribute('title')).toBe('rate limited');
     expect(el.querySelector('.hit')?.getAttribute('title')).toBe('rate limited');
+  });
+
+  it("draws a card's step and runner by their marks, the step's hover text in words", async () => {
+    TestBed.overrideProvider(FLEET_MARKS, {
+      useValue: signal({
+        ...NO_FLEET_MARKS,
+        graph: new Map([['gr_1', { emoji: '📦', iconUrl: null }]]),
+        node: new Map([['nd_1', { emoji: '🔨', iconUrl: null }]]),
+        runnerHost: new Map([['rn_1', { emoji: '🏠', iconUrl: null }]]),
+        runner: new Map([['rn_1', { emoji: '🤖', iconUrl: null }]]),
+      }),
+    });
+    const [card] = await cards({ live: [row({ graphName: 'adv-dwf', nodeId: 'nd_1', runner: { id: 'rn_1', name: 'r-claude', host: 'xps' } })] });
+    expect(card.querySelector('.step')?.textContent).toBe('📦/🔨');
+    expect(card.querySelector('.step')?.getAttribute('title')).toBe('adv-dwf/build (nd_1)');
+    expect(card.querySelector('[data-testid="glance-runner"]')?.textContent).toBe('🏠/🤖');
   });
 });

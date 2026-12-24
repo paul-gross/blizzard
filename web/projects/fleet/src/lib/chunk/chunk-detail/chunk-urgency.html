@@ -2,7 +2,7 @@
   @if (banner()) {
     <div class="banner" [class.mobile]="bannerLayout() === 'mobile'" [style.--urgency-color]="legibleInk(urgency.color)">
       <span class="banner-label">{{ urgency.name }}</span>
-      <fleet-kit-urgency-mark [emoji]="urgency.emoji" [iconUrl]="iconUrl()" />
+      <fleet-kit-mark [emoji]="urgency.emoji" [iconUrl]="iconUrl()" />
     </div>
   } @else {
     <span class="detail" data-testid="chunk-urgency" [style.color]="legibleInk(urgency.color)">{{ urgency.name }}@if (urgency.retired) { (retired) }</span>

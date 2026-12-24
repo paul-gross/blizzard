@@ -103,7 +103,7 @@ fn malformed_raw_event_rows_are_an_unreadable_answer_in_json_mode() {
 
 fn registration(id: &str) -> String {
     format!(
-        r#"{{"added_at":"t","added_by":null,"agents":null,"bindings":null,"capabilities":[],"connection":"online","declared_subscriptions":null,"declining":[],"env_capacity":null,"gates":[],"host_id":null,"hub_paused":false,"last_seen_at":null,"locally_paused":false,"locally_paused_by":null,"locally_paused_reason":null,"online":true,"projects":[],"registered_at":null,"retired":false,"retired_at":null,"retired_by":null,"runner_id":"{id}","runner_name":"n","subscription":null,"subscription_unrostered":false,"subscriptions":[],"unenforceable_gates":[],"version":null,"version_refusal":null,"version_standing":null,"workspace_id":null}}"#
+        r#"{{"added_at":"t","added_by":null,"agents":null,"bindings":null,"capabilities":[],"connection":"online","declared_subscriptions":null,"declining":[],"env_capacity":null,"gates":[],"host_id":null,"hub_paused":false,"last_seen_at":null,"locally_paused":false,"locally_paused_by":null,"locally_paused_reason":null,"mark":null,"online":true,"projects":[],"registered_at":null,"retired":false,"retired_at":null,"retired_by":null,"runner_id":"{id}","runner_name":"n","subscription":null,"subscription_unrostered":false,"subscriptions":[],"unenforceable_gates":[],"version":null,"version_refusal":null,"version_standing":null,"workspace_id":null}}"#
     )
 }
 

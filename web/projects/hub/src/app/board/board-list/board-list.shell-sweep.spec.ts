@@ -25,6 +25,7 @@ const CARD: BoardCard = {
   promotable: false,
   node: 'build',
   nodeId: 'nd_build',
+  graphId: 'gr_1',
   graphName: null,
   graphProgress: [],
   workLines: [{ label: 'hub#7', title: 'Migrate the event log onto the new store, partitioned by tenant', url: 'https://example.test/7' }],

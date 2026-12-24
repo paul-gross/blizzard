@@ -1,6 +1,6 @@
 <app-status-light class="dot" [light]="light()" />
 <h2 class="name" data-testid="fleet-detail-name" [title]="nameTitle()">
-  {{ name() }}
+  <fleet-marked-name [owner]="owner()" [ownerId]="refTitle()" [name]="name()" />
 </h2>
 <span class="sep" aria-hidden="true">·</span>
 <span class="ref" data-testid="fleet-detail-ref" [title]="refTitle()"

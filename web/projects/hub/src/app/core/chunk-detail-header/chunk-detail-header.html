@@ -29,14 +29,14 @@
       <!-- The runner holding the chunk as `host/runner` — a plain fact; Detach, in the ⋯ menu,
            names it again in its own copy. Then where the chunk is: its status and the node it
            sits at. -->
-      @if (claimant(); as runner) {
-      <ng-template fleetKitJoinPart><span class="runner" data-testid="route-info" [attr.title]="claimantTitle()">{{ runner }}</span></ng-template>
+      @if (claimantParts(); as runner) {
+      <ng-template fleetKitJoinPart><span class="runner" data-testid="route-info" [attr.title]="claimantTitle()"><fleet-marked-names beside [parts]="runner" /></span></ng-template>
       }
       @if (detail().urgency; as urgency) {
       <ng-template fleetKitJoinPart><fleet-chunk-urgency [urgency]="urgency" [control]="control()" /></ng-template>
       }
       <ng-template fleetKitJoinPart><span class="st" data-testid="detail-status">{{ renderedStatus() }}</span></ng-template>
-      <ng-template fleetKitJoinPart><span class="st" data-testid="detail-node" [attr.title]="detail().current_node_id">{{ currentNodeName() }}</span></ng-template>
+      <ng-template fleetKitJoinPart><span class="st" data-testid="detail-node" [attr.title]="detail().current_node_id"><fleet-marked-name owner="node" [ownerId]="detail().current_node_id" [name]="currentNodeName()" /></span></ng-template>
     </fleet-kit-dot-join>
   </div>
   <div class="d-meta">

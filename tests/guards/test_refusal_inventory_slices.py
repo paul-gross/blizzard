@@ -407,6 +407,7 @@ _RAISED_FACTORIES = {
             "last_admin_kept_problem",
             "last_hub_admin_problem",
             "last_tenant_problem",
+            "mark_icon_not_found_problem",
             "member_not_found_problem",
             "membership_change_refused_problem",
             "project_link_not_found_problem",
@@ -583,6 +584,7 @@ def test_migrated_helpers_and_retired_handlers_remain_covered() -> None:
         (("GET", "/api/fleet/host"), "fleet_host._unresolved"),
         (("POST", "/api/fleet/host"), "fleet_host._unresolved"),
         (("POST", "/api/fleet/host/events"), "fleet_host._unresolved"),
+        (("PUT", "/api/fleet/host/mark/icon"), "fleet_host._unresolved"),
         (("POST", "/api/fleet/host/runners"), "fleet_host._unresolved"),
         (("GET", "/api/auth/authorize"), "idp._unknown_client"),
     ):

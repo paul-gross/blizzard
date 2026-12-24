@@ -123,6 +123,20 @@ tenant_deletions = Table(
     UniqueConstraint("tenant_id", name="uq_tenant_deletions_tenant_id"),
 )
 
+# --- Mark icons ----------------------------------------------------------------
+# An image a record's ``icon_digest`` names, held once per tenant under its digest and never removed.
+
+mark_icons = Table(
+    "mark_icons",
+    metadata,
+    Column("digest", String, nullable=False),  # the bytes' hex sha256
+    Column("media_type", String, nullable=False),
+    Column("data", LargeBinary, nullable=False),
+    Column("tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_mark_icons_tenant_id"), nullable=False),
+    PrimaryKeyConstraint("tenant_id", "digest", name="pk_mark_icons"),
+    info={"reach": "shared"},
+)
+
 # --- Workflow graphs (immutable definitions, reified) -------------------------
 
 graphs = Table(
@@ -134,8 +148,13 @@ graphs = Table(
     Column("definition_yaml", Text, nullable=False),  # the inlined source, for audit/re-export
     Column("created_at", UtcDateTime, nullable=False),
     Column("tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_graphs_tenant_id"), nullable=False),
+    # The mark: an emoji, or the digest of an icon ``mark_icons`` holds for the tenant; both null when unmarked.
+    Column("emoji", String, nullable=True),
+    Column("icon_digest", String, nullable=True),
     info={"reach": "shared"},
 )
+Index("ix_graphs_tenant_emoji", graphs.c.tenant_id, graphs.c.emoji)
+Index("ix_graphs_tenant_icon_digest", graphs.c.tenant_id, graphs.c.icon_digest)
 Index("ix_graphs_tenant_name", graphs.c.tenant_id, graphs.c.name)
 
 graph_nodes = Table(
@@ -182,8 +201,13 @@ graph_nodes = Table(
     Column("ci_reruns", Integer, nullable=True),
     # Nudges per attempt for unmet ``produces:``; null accepts the runner's ``node_defaults.nudges``.
     Column("nudges", Integer, nullable=True),
+    # The mark: an emoji, or the digest of an icon ``mark_icons`` holds for the tenant; both null when unmarked.
+    Column("emoji", String, nullable=True),
+    Column("icon_digest", String, nullable=True),
     info={"reach": "shared"},
 )
+Index("ix_graph_nodes_tenant_emoji", graph_nodes.c.tenant_id, graph_nodes.c.emoji)
+Index("ix_graph_nodes_tenant_icon_digest", graph_nodes.c.tenant_id, graph_nodes.c.icon_digest)
 Index("ix_graph_nodes_tenant_graph_id", graph_nodes.c.tenant_id, graph_nodes.c.graph_id)
 
 graph_choices = Table(
@@ -2631,6 +2655,9 @@ hosts = Table(
     Column("token_hash", Text, nullable=True, index=True),
     Column("tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_hosts_tenant_id"), nullable=False),
     PrimaryKeyConstraint("host_id", name="pk_hosts"),
+    # The mark: an emoji, or the digest of an icon ``mark_icons`` holds for the tenant; both null when unmarked.
+    Column("emoji", String, nullable=True),
+    Column("icon_digest", String, nullable=True),
     info={"reach": "tenant"},
 )
 Index("ix_hosts_tenant_id", hosts.c.tenant_id)
@@ -2729,6 +2756,9 @@ runner_registrations = Table(
     Column(
         "tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_runner_registrations_tenant_id"), nullable=False
     ),
+    # The mark: an emoji, or the digest of an icon ``mark_icons`` holds for the tenant; both null when unmarked.
+    Column("emoji", String, nullable=True),
+    Column("icon_digest", String, nullable=True),
     info={"reach": "tenant"},
 )
 Index("ix_runner_registrations_tenant_id", runner_registrations.c.tenant_id)

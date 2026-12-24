@@ -1,3 +1,4 @@
+import { namePartsText } from '../../core/marks/name-part';
 import { activatedKey, ranBy, rowSpan, rowTestid } from './chunk-timeline.model';
 
 describe('rowTestid', () => {
@@ -38,15 +39,16 @@ describe('rowSpan', () => {
 });
 
 describe('ranBy', () => {
-  const label = (id: string) => `xps/${id}`;
+  const label = (id: string) => [{ text: 'xps' }, { text: '/' }, { text: id }];
+  const text = (parts: ReturnType<typeof ranBy>) => parts && namePartsText(parts);
 
   it('writes the runner, then the harness', () => {
-    expect(ranBy({ runnerId: 'r-claude', harnessId: 'claude_code' }, label)).toBe('xps/r-claude · claude code');
+    expect(text(ranBy({ runnerId: 'r-claude', harnessId: 'claude_code' }, label))).toBe('xps/r-claude · claude code');
   });
 
   it('writes either alone when the other is unrecorded', () => {
-    expect(ranBy({ runnerId: 'r-claude', harnessId: null }, label)).toBe('xps/r-claude');
-    expect(ranBy({ runnerId: null, harnessId: 'claude_code' }, label)).toBe('claude code');
+    expect(text(ranBy({ runnerId: 'r-claude', harnessId: null }, label))).toBe('xps/r-claude');
+    expect(text(ranBy({ runnerId: null, harnessId: 'claude_code' }, label))).toBe('claude code');
   });
 
   it('treats an empty harness id as unrecorded', () => {

@@ -56,6 +56,7 @@ from winter_fleet.foundation.clock import FixedClock, SystemClock
 from winter_fleet.foundation.event_log import EventLogSeverity
 from winter_fleet.foundation.garden_proposals import GardenProposalOrigin
 from winter_fleet.foundation.logging import get_logger
+from winter_fleet.foundation.marks import IconShape
 from winter_fleet.foundation.migration_source import MigrationSource
 from winter_fleet.foundation.run_mode import RunMode
 from winter_fleet.foundation.secrets.factories import secret_cipher
@@ -197,10 +198,12 @@ from winter_fleet.hub.domain.graph.lifecycle import GraphLifecycleService
 from winter_fleet.hub.domain.graph.model import (
     Graph,
     IReadGraphBodies,
+    IReadGraphMarks,
     IReadGraphRepository,
     IReadManyGraphs,
     IReadNodeExecutors,
 )
+from winter_fleet.hub.domain.kernel.mark_icons import IReadMarkIcons
 from winter_fleet.hub.domain.observability.analytics.derivation import EventDerivationReconciler, IReadDerivationCorpus
 from winter_fleet.hub.domain.observability.analytics.events import IReadTranscriptEvents
 from winter_fleet.hub.domain.observability.analytics.extraction import EXTRACTOR_VERSION
@@ -242,7 +245,6 @@ from winter_fleet.hub.domain.runners.registration import IReadRunnerRegistry
 from winter_fleet.hub.domain.runners.route import Route
 from winter_fleet.hub.domain.tenancy.administration import IReadTenantDirectory, TenantAdministration
 from winter_fleet.hub.domain.tenancy.teardown import IReadTenantTeardowns
-from winter_fleet.hub.domain.urgency.mark import IconShape
 from winter_fleet.hub.domain.urgency.model import Urgency, UrgencyId, UrgencyShape
 from winter_fleet.hub.domain.urgency.ports import (
     IReadTenantSettings,
@@ -344,6 +346,7 @@ from winter_fleet.runner.lifecycle.artifacts import IReadGraphArtifactRepository
 from winter_fleet.runner.lifecycle.daemon_liveness import IReadDaemonLivenessRepository
 from winter_fleet.runner.lifecycle.judgement.checks import ExecutedCheck, IReadCheckRepository
 from winter_fleet.runner.lifecycle.takeover import IReadTakeoverRepository
+from winter_fleet.runner.marks.images import IReadMarkFiles
 from winter_fleet.runner.settings.ports import IReadHostPassSnapshot, IReadHostSettings, IReadRunnerSettings
 from winter_fleet.runner.store.errors import RunnerStoreErrorFactory
 from winter_fleet.runner.store.scoped import RunnerStoreConnections
@@ -1314,6 +1317,7 @@ _HARNESS_HEALTH_EXEMPTION = (
 )
 
 RUNNER_EXEMPTIONS: dict[tuple[type, str], str] = {
+    (IReadMarkFiles, "read"): "a bounded read of one image file on the host — no SQL.",
     (IReadHarnessHealth, "get"): _HARNESS_HEALTH_EXEMPTION,
     (IReadHarnessHealth, "displayed_version"): _HARNESS_HEALTH_EXEMPTION,
     (IReadHarnessHealth, "admitted_range"): _HARNESS_HEALTH_EXEMPTION,
@@ -3355,6 +3359,9 @@ HUB_CENSUS: dict[tuple[type, str], HubRecipe] = {
     (IReadGraphBodies, "definition_yaml"): lambda w: w.hub.default_adapter(IReadGraphBodies).definition_yaml(
         w.retired_graph.graph_id
     ),
+    (IReadGraphMarks, "marked"): lambda w: w.hub.default_adapter(IReadGraphMarks).marked(),
+    (IReadMarkIcons, "holds"): lambda w: w.hub.default_adapter(IReadMarkIcons).holds("0" * 64),
+    (IReadMarkIcons, "get"): lambda w: w.hub.default_adapter(IReadMarkIcons).get("0" * 64),
     (IReadGraphRepository, "is_retired"): lambda w: w.hub.default_adapter(IReadGraphRepository).is_retired(
         w.retired_graph.graph_id
     ),

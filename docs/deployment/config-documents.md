@@ -164,13 +164,14 @@ only project, and is refused `project_required` when the tenant holds several.
 
 An urgency entry is keyed by its `slug` and carries the fields [urgencies.md](./urgencies.md#the-fields) owns, an `icon`
 as its `media_type` and its bytes in base64 `data`. One the tenant does not hold is created at the least urgent end, in
-document order; one it holds is edited in the fields the entry states, and `null` on `emoji` or `icon` clears the mark.
-An entry naming a retired urgency is refused `422 urgency_retired` rather than enabled: enabling an urgency is
-`winter hub urgency enable`. A stated `urgency_order` is the whole live order, most urgent first, naming every urgency
-live once the apply has run exactly once, else it is refused `422 urgency_order_incomplete`; left out, the order stands.
-A stated `settings.default_urgency` sets the tenant's default. An order or default naming an urgency neither stored nor
-declared is refused `422 urgency_unknown`, and one naming a retired urgency `422 urgency_retired`. An apply never
-retires an urgency. The three sections apply in that order, after the projects and before the scopes and the routines.
+document order; one it holds is edited in the fields the entry states, and `null` on `emoji` or `icon` clears the mark,
+whose rules [marks.md](./marks.md#the-rules) owns. An entry naming a retired urgency is refused `422 urgency_retired`
+rather than enabled: enabling an urgency is `winter hub urgency enable`. A stated `urgency_order` is the whole live
+order, most urgent first, naming every urgency live once the apply has run exactly once, else it is refused
+`422 urgency_order_incomplete`; left out, the order stands. A stated `settings.default_urgency` sets the tenant's
+default. An order or default naming an urgency neither stored nor declared is refused `422 urgency_unknown`, and one
+naming a retired urgency `422 urgency_retired`. An apply never retires an urgency. The three sections apply in that
+order, after the projects and before the scopes and the routines.
 
 A cadence entry is keyed by its `slug` within its project, and names its project with `project` as a scope entry does. A
 `chores` list it states is the cadence's whole list, matched to the stored chores by `key`; one it leaves out keeps the

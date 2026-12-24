@@ -72,7 +72,7 @@ export interface MockLeverListing {
 /** The mock runner wraps hub replies so tests can inspect both the drive and the hub outcome. */
 export interface MockDriveRegister {
   status: number;
-  response: { runner_id: string };
+  response: { runner_id: string; mark_icon_wanted: string | null };
 }
 
 export interface MockDriveClaim {

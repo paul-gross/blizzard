@@ -20,6 +20,7 @@ files:
   - src/winter_fleet/runner/leases/**
   - src/winter_fleet/runner/lifecycle/**
   - src/winter_fleet/runner/loop/**
+  - src/winter_fleet/runner/marks/**
   - src/winter_fleet/runner/node_steps/**
   - src/winter_fleet/runner/operator/**
   - src/winter_fleet/runner/process/**

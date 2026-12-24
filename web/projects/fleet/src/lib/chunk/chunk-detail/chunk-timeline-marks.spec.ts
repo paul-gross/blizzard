@@ -1,0 +1,61 @@
+import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+
+import { FLEET_MARKS, NO_FLEET_MARKS } from '../../core/marks/fleet-marks';
+import { domainChunkDetail as chunkDetail, domainTransition as transitionView } from 'fleet/testing';
+import { ChunkTimeline } from './chunk-timeline';
+
+describe('ChunkTimeline marks', () => {
+  async function render(graphLinkBase: readonly string[] | null): Promise<HTMLElement> {
+    TestBed.configureTestingModule({
+      imports: [ChunkTimeline],
+      providers: [
+        provideZonelessChangeDetection(),
+        provideRouter([]),
+        { provide: FLEET_MARKS, useValue: signal({
+          ...NO_FLEET_MARKS,
+          graph: new Map([['gr_1', { emoji: '📦', iconUrl: null }]]),
+          node: new Map([['nd_build', { emoji: '🔨', iconUrl: null }], ['nd_review', { emoji: '🔎', iconUrl: null }]]),
+        }) },
+      ],
+    });
+    const fixture = TestBed.createComponent(ChunkTimeline);
+    fixture.componentRef.setInput('graphLinkBase', graphLinkBase);
+    fixture.componentRef.setInput('detail', chunkDetail({
+      graph_id: 'gr_1',
+      graph_name: 'adv-dwf',
+      graph_created_at: '2026-07-19T10:00:00Z',
+      status: 'running',
+      current_node_id: 'nd_review',
+      current_node_name: 'review',
+      latest_epoch: 2,
+      history: [transitionView({
+        graph_id: 'gr_1', graph_name: 'adv-dwf', epoch: 1,
+        from_node_id: 'nd_build', from_node_name: 'build', to_node_id: 'nd_review', to_node_name: 'review',
+      })],
+    }));
+    await fixture.whenStable();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  const text = (el: HTMLElement, selector: string) => el.querySelector(selector)?.textContent;
+
+  it.each([
+    ['linked', ['/graphs'], 'A'],
+    ['plain', null, 'SPAN'],
+  ] as const)("draws the graph's mark beside its name in the heading and over its run, %s", async (_, base, tag) => {
+    const el = await render(base);
+    for (const testid of ['node-history-graph', 'history-graph']) {
+      const graph = el.querySelector(`[data-testid="${testid}"]`);
+      expect(graph?.tagName).toBe(tag);
+      expect(graph?.textContent).toMatch(/^📦.*adv-dwf/u);
+    }
+  });
+
+  it("draws the mark of the node a step routed to, and of the node in flight, beside their names", async () => {
+    const el = await render(null);
+    expect(text(el, '[data-testid="history-step"] .jg-to')).toBe('→ 🔎review');
+    expect(text(el, '[data-testid="history-active"] .nd')).toBe('🔎review');
+  });
+});

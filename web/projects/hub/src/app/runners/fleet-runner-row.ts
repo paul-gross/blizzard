@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, type TemplateRef, computed, input, output, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { compactRef, domainStatusTone, harnessName, type LaneStatus, openWord } from 'fleet/core';
+import { compactRef, domainStatusTone, harnessName, type LaneStatus, MarkedName, openWord } from 'fleet/core';
 import { GateBadgeGroup } from 'fleet/host';
 import { KitDividedItem, KitDividedList, KitAsyncState, KitBadge, KitButton, KitDotJoin, type KitFact, KitFactList, KitJoinPart, KitRef, KitSectionHead, toneColor } from 'fleet/kit';
 import { AppLink } from 'fleet/shell';
@@ -40,6 +40,7 @@ import { StatusLight } from './status-light';
     KitRef,
     KitDotJoin,
     KitJoinPart,
+    MarkedName,
   ],
   templateUrl: './fleet-runner-row.html',
   styleUrl: './fleet-runner-row.css',

@@ -2,7 +2,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
 import { LaneIcon } from 'fleet/chunk-card';
-import { formatSeenTag } from 'fleet/core';
+import { formatSeenTag, MarkedNames, namePartsText } from 'fleet/core';
 import { KitAsyncState, type KitAsyncStateValue, KitCardOpen, KitLink, KitRef, KitSkeleton } from 'fleet/kit';
 import { DeliveryChunk } from './delivery-chunk';
 import { cardStageColor, deliveryHoverTitle, deliveryWhen, type DeliveryList as DeliveryListValue, type DeliveryRow, type DeliveryWhen, STAGES } from './delivery.model';
@@ -17,7 +17,7 @@ import { skeletonRows } from './delivery-skeleton.model';
 @Component({
   selector: 'app-delivery-list',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DeliveryChunk, KitAsyncState, KitCardOpen, KitSkeleton, LaneIcon, NgTemplateOutlet, KitRef, KitLink],
+  imports: [DeliveryChunk, KitAsyncState, KitCardOpen, KitSkeleton, LaneIcon, NgTemplateOutlet, KitRef, KitLink, MarkedNames],
   templateUrl: './delivery-list.html',
   styleUrl: './delivery-list.css',
 })
@@ -31,6 +31,7 @@ export class DeliveryList {
 
   protected readonly stages = STAGES;
   protected readonly landingLabel = rowLandingLabel;
+  protected readonly stepText = namePartsText;
   protected readonly hoverTitle = deliveryHoverTitle;
   protected readonly stageColor = cardStageColor;
   /** The loading placeholders, drawn once. */

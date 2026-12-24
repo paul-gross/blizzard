@@ -11,6 +11,7 @@ from winter_fleet.hub.domain.graph.authoring import DefaultGraphService, GraphMi
 from winter_fleet.hub.domain.graph.lifecycle import GraphLifecycleService
 from winter_fleet.hub.domain.graph.model import (
     IReadGraphBodies,
+    IReadGraphMarks,
     IReadGraphRepository,
     IReadManyGraphs,
     IReadNodeExecutors,
@@ -18,7 +19,14 @@ from winter_fleet.hub.domain.graph.model import (
 )
 from winter_fleet.hub.tenancy import STORE_UNAVAILABLE
 
-_PORTS = (IReadGraphRepository, IReadManyGraphs, IWriteGraphRepository, IReadGraphBodies, IReadNodeExecutors)
+_PORTS = (
+    IReadGraphRepository,
+    IReadManyGraphs,
+    IWriteGraphRepository,
+    IReadGraphBodies,
+    IReadGraphMarks,
+    IReadNodeExecutors,
+)
 _SERVICES = (GraphMintService, DefaultGraphService, GraphLifecycleService)
 
 

@@ -1,0 +1,29 @@
+/* Text in its consumer's line, so the consumer's own clipping and wrapping govern it. */
+:host {
+  display: inline;
+}
+.mark {
+  white-space: nowrap;
+  letter-spacing: normal;
+}
+/* In a name's place an emoji is drawn as wide as an image, so a dense line holds as many of either. */
+.mark:not(.beside, .image) {
+  font-size: 0.85em;
+}
+/* An image stands on the baseline, which leaves it high beside text; it drops to the letters' middle, its box flat so the
+   drop never grows the line. */
+.mark.image {
+  line-height: 0;
+  vertical-align: -0.15em;
+}
+.mark.beside {
+  margin-inline-end: 0.4em;
+}
+/* A word joiner: a line never breaks between a mark and the name it is beside. */
+.mark.beside::after {
+  content: '\2060';
+}
+/* An undecoded image still loads out of sight, the name standing in for it. */
+.mark.pending {
+  display: none;
+}

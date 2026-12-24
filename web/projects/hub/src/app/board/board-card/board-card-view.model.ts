@@ -9,11 +9,11 @@ import {
   type WorkLine,
 } from 'fleet/chunk-card';
 import { type ChunkDetailAggregate } from 'fleet/chunk-page';
-import { compactRef, domainStatusLane, domainStatusTone, formatCost, hasCostFigure, type LaneStatus, openWord, runnerBoardLabel, runnerBoardParts, runnerTitle, type UrgencyReference } from 'fleet/core';
+import { compactRef, domainStatusLane, domainStatusTone, formatCost, hasCostFigure, type LaneStatus, namePartsText, openWord, runnerBoardNameParts, runnerBoardParts, runnerTitle, type UrgencyReference } from 'fleet/core';
 import type { BoardChunk } from '../../core/chunks.model';
 import type { FlowPlaceLine } from '../../core/flow-place.model';
 import type { GraphProgressNode } from '../../core/chunks.domain';
-import { graphStepLabel, STEP_RUNNER_SEP } from '../../core/step-label';
+import { graphStepParts, STEP_RUNNER_SEP } from '../../core/step-label';
 
 /** One rendered board card — the derived-status view of a chunk. */
 export interface BoardCard {
@@ -30,6 +30,8 @@ export interface BoardCard {
   readonly node: string;
   /** The raw `nd_` ULID, kept reachable as the node label's tooltip. */
   readonly nodeId: string;
+  /** The mint of the graph the chunk is pinned to, from `ChunkSummary.graph_id`. */
+  readonly graphId: string;
   /** The chunk's graph's name, from `ChunkSummary.graph_name` — null when unresolvable. */
   readonly graphName: string | null;
   /** The chunk's progress through its graph, from `ChunkSummary.graph_progress` — the strip it carries. */
@@ -126,13 +128,16 @@ export type BoardCardSurface = 'card' | 'row';
  *
  * A node step is prefixed with its graph's name (`adv-dwf/pre-release`) when the hub names that graph. On the card, whose
  * step row is the only place the holder is named, the holding runner follows it as the mobile card writes it
- * (`adv-dwf/pre-release · xps/r-claude`); the list row names the holder in a cell of its own.
+ * (`adv-dwf/pre-release · xps/r-claude`); the list row names the holder in a cell of its own. The hover text spells every
+ * name out, whatever marks stand in for them on the line.
  */
 export function boardCardView(card: BoardCard, surface: BoardCardSurface = 'card'): ChunkCardView {
   const { runnerId, runnerName, hostName } = card;
-  const label = graphStepLabel(card.graphName, card.node, stepLabel(card.status, card.node));
-  const parts = runnerId ? runnerBoardParts(runnerId, runnerName, hostName) : null;
-  const step = surface === 'card' && parts ? label + STEP_RUNNER_SEP + runnerBoardLabel(parts) : label;
+  const label = graphStepParts(card, stepLabel(card.status, card.node));
+  const step =
+    surface === 'card' && runnerId
+      ? [...label, { text: STEP_RUNNER_SEP }, ...runnerBoardNameParts(runnerId, runnerName, hostName)]
+      : label;
   return {
     chunkId: card.chunkId,
     shortId: card.shortId,
@@ -140,10 +145,10 @@ export function boardCardView(card: BoardCard, surface: BoardCardSurface = 'card
     tone: domainStatusTone(openWord(card.laneStatus)),
     statusWord: !card.terminal && cardShowsStatus(card.status) ? cardStatusWord(card.status) : null,
     step,
-    stepTitle: stepTitle(step, card.nodeId),
+    stepTitle: stepTitle(namePartsText(step), card.nodeId),
     workLines: card.workLines,
     itemsRead: card.itemsRead,
-    holder: runnerId && parts ? { ...parts, title: runnerTitle(runnerId, runnerName, hostName) } : null,
+    holder: runnerId ? { runnerId, ...runnerBoardParts(runnerId, runnerName, hostName), title: runnerTitle(runnerId, runnerName, hostName) } : null,
     blocked: card.blocked,
     showsDelivery: showsDelivery(card),
     places: (card.flowPlaces ?? []).map((place) => ({ key: place.flowId, text: place.text, tone: place.tone, title: place.flowId })),

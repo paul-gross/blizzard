@@ -10,6 +10,7 @@ export function graphSummaryView(overrides: Partial<GraphSummaryView> = {}): Gra
     effective: true,
     entry_node_id: 'nd_build',
     lifecycle: 'effective',
+    mark: null,
     retired: false,
     ...overrides,
   };

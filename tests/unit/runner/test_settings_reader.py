@@ -10,6 +10,7 @@ from typing import cast
 
 import pytest
 
+from tests.support.marks import mark_images
 from winter_fleet.foundation.clock import FixedClock
 from winter_fleet.foundation.config_keys import Lifetime
 from winter_fleet.foundation.settings_record.validator import Validate
@@ -110,6 +111,7 @@ def test_a_runner_withdrawn_before_it_is_judged_is_refused_by_name(tmp_path: Pat
         HostApplyJudge(host, lambda: served),
         HOST_REGISTRY,
         FixedClock(datetime(2026, 1, 1, tzinfo=UTC)),
+        mark_images(),
     )
 
     with pytest.raises(ApplyRefusal) as refused:

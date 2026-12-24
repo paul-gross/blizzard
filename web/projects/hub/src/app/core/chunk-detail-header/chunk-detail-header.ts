@@ -12,7 +12,7 @@ import { WorkRefLink } from 'fleet/chunk-card';
 import { type ChunkControl, ChunkUrgency } from 'fleet/chunk-detail';
 import { ChunkActionsMenu } from 'fleet/chunk-detail/actions';
 import { type ChunkDetailAggregate } from 'fleet/chunk-page';
-import { runnerDisplayName, runnerTitle } from 'fleet/core';
+import { MarkedName, MarkedNames, type NamePart, namePartsText, runnerDisplayParts, runnerTitle } from 'fleet/core';
 import { KitCloseButton, KitDotJoin, KitJoinPart, KitRef, KitSwatch } from 'fleet/kit';
 import { AppLink } from 'fleet/shell';
 
@@ -41,6 +41,8 @@ type ChunkHeaderDetail = Pick<ChunkDetailAggregate, 'chunk_id' | 'project_name' 
     KitRef,
     KitDotJoin,
     KitJoinPart,
+    MarkedName,
+    MarkedNames,
   ],
   templateUrl: './chunk-detail-header.html',
   styleUrls: ['../drawer/drawer-header.css', './chunk-detail-header.css'],
@@ -98,17 +100,22 @@ export class ChunkDetailHeader {
   /** Each runner's host name by runner id — a runner the map omits shows no host. */
   readonly runnerHosts = input<ReadonlyMap<string, string>>(new Map());
 
-  /** The display name of the runner holding the route, as `host/runner`, or `null` while none
-   * does — the runner fact, and the ⋮ menu's `<runner>` slot. */
-  protected readonly claimant = computed<string | null>(() => {
+  /** The runner holding the route, as `host/runner`, or `null` while none does. */
+  protected readonly claimantParts = computed<readonly NamePart[] | null>(() => {
     const route = this.route();
     return route
-      ? runnerDisplayName(
+      ? runnerDisplayParts(
           route.runner_id,
           route.runner_name,
           this.runnerHosts().get(route.runner_id),
         )
       : null;
+  });
+
+  /** {@link claimantParts} in words — the ⋮ menu's `<runner>` slot. */
+  protected readonly claimant = computed<string | null>(() => {
+    const parts = this.claimantParts();
+    return parts && namePartsText(parts);
   });
 
   /** The runner fact's tooltip — the display name the fact may clip, then the runner's full id. */

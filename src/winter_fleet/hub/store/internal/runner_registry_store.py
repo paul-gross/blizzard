@@ -16,10 +16,12 @@ from typing import Any
 from sqlalchemy import Connection, Row, Table
 
 from winter_fleet.foundation.instants import as_utc, iso_utc
+from winter_fleet.foundation.marks import Mark
 from winter_fleet.foundation.runner_version import VersionRefusalReason
 from winter_fleet.foundation.store.batching import id_batches
 from winter_fleet.hub.domain.kernel.transactions import ReadTransaction, Transaction
-from winter_fleet.hub.domain.runners.lifecycle_version import HostLifecycleVersion
+from winter_fleet.hub.domain.kernel.unset import UNSET, UnsetType
+from winter_fleet.hub.domain.runners.lifecycle_version import HostLifecycleVersion, RunnerLifecycleVersion
 from winter_fleet.hub.domain.runners.registration import (
     DeclaredSubscription,
     IWriteRunnerRegistry,
@@ -37,9 +39,10 @@ from winter_fleet.hub.domain.runners.registration import (
 from winter_fleet.hub.store import schema as s
 from winter_fleet.hub.store.internal.host_usage import read_host_rosters, read_host_usage, stored_usage_windows
 from winter_fleet.hub.store.internal.lifecycle_versions import require_host_lifecycle, require_runner_lifecycles
+from winter_fleet.hub.store.internal.mark_columns import mark_columns
 from winter_fleet.hub.store.internal.newest_fact import newest_fact_select
 from winter_fleet.hub.store.scoped import ScopedConnections, statements_of
-from winter_fleet.hub.store.transactions import connection_in
+from winter_fleet.hub.store.transactions import connection_for, connection_in
 
 #: ``(retired, retired_at, retired_by, lifecycle_version)`` off a runner's newest lifecycle fact.
 _Lifecycle = tuple[bool, datetime | None, str | None, int]
@@ -319,6 +322,7 @@ class RunnerRegistryStore:
         agents: int | None = None,
         declining: tuple[RunnerDeclining, ...] | None = None,
         version: str | None = None,
+        mark: Mark | None | UnsetType = UNSET,
         at: datetime,
     ) -> bool:
         # Written unconditionally on every registration, `None`/empty verbatim included: the
@@ -372,6 +376,8 @@ class RunnerRegistryStore:
         # `None` leaves the stored declaration as it is; `()` stores an empty one, which serves nothing.
         if projects is not None:
             refreshed["projects"] = _served_json(projects)
+        if mark is not UNSET:
+            refreshed.update(mark_columns(mark))
         registration = s.runner_registrations.c.runner_id == runner_id
         with self._store.write("record_registration") as conn:
             if not conn.execute(
@@ -385,6 +391,14 @@ class RunnerRegistryStore:
                 .values(registered_at=at)
             )
             return bool(first.rowcount)
+
+    def record_mark(self, runner: RunnerLifecycleVersion, mark: Mark, *, transaction: Transaction) -> None:
+        runners = s.runner_registrations
+        conn = connection_for(self._store, transaction)
+        require_runner_lifecycles(conn, {runner.runner_id: runner.version})
+        conn.execute(
+            self._store.update(runners).where(runners.c.runner_id == runner.runner_id).values(mark_columns(mark))
+        )
 
     def record_version_refusal(
         self, runner_id: str, *, version: str | None, reason: VersionRefusalReason, at: datetime
@@ -875,6 +889,7 @@ class RunnerRegistryStore:
             version_refusal=None if row.version_refusal is None else VersionRefusalReason(row.version_refusal),
             version_judged_at=row.version_judged_at,
             served=_served_entries(row.projects),
+            mark=Mark.of(row.emoji, row.icon_digest),
         )
 
 

@@ -12,6 +12,7 @@ import pytest
 from click.testing import CliRunner
 
 from tests.support.session_store_fakes import InMemorySessionStore
+from winter_fleet.foundation.marks import Icon
 from winter_fleet.foundation.runner_tokens import RunnerTokenRefusalReason
 from winter_fleet.runner.cli.runtime import HostClients, InitCollaborators
 from winter_fleet.runner.config import ENV_HUB_URL
@@ -126,6 +127,9 @@ class FakeHostHubClient:
     def report(self, report: HostReport) -> HostRecord | HostRefused:
         del report
         return self.record()
+
+    def upload_mark_icon(self, icon: Icon) -> None:
+        raise NotImplementedError("init uploads no icon")
 
     def record(self) -> HostRecord | HostRefused:
         host = self.admin.host_of(self.token)

@@ -17,6 +17,7 @@ from fastapi import APIRouter, Depends, Header, Request, Response, status
 
 from winter_fleet.auth_core import Permission
 from winter_fleet.foundation.instants import iso_utc
+from winter_fleet.foundation.marks import IconShape
 from winter_fleet.foundation.project_colors import ProjectColor
 from winter_fleet.hub.api import problems, problems_admin
 from winter_fleet.hub.api.auth import reject_runner_principal
@@ -25,13 +26,13 @@ from winter_fleet.hub.api.chunk_events import ChunkChanged
 from winter_fleet.hub.api.chunk_frames import ChunkFrameLoader
 from winter_fleet.hub.api.door import RequestDoor, change_context
 from winter_fleet.hub.api.garden_frames import publish_cleared
+from winter_fleet.hub.api.icon_response import icon_response, icon_responses
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
 from winter_fleet.hub.auth.models import ResolvedIdentity
 from winter_fleet.hub.auth.permissions import may_edit_chunks
 from winter_fleet.hub.domain.config.errors import ConfigFieldError, ConfigRevisionConflict
 from winter_fleet.hub.domain.kernel.unset import UNSET
 from winter_fleet.hub.domain.urgency.chain import URGENCY_FIELD
-from winter_fleet.hub.domain.urgency.mark import IconShape
 from winter_fleet.hub.domain.urgency.model import (
     StatedUrgency,
     Urgency,
@@ -76,9 +77,6 @@ Events = FromDishka[EventBroker]
 _VIEW = [Depends(require(Permission.FLEET_VIEW))]
 Viewer = Annotated[ResolvedIdentity, Depends(require(Permission.FLEET_VIEW))]
 Editor = Annotated[ResolvedIdentity, Depends(require(Permission.CONFIG_EDIT))]
-
-#: An icon is served so a browser draws it and never runs it.
-_ICON_POLICY = "default-src 'none'"
 
 
 @inject_sync
@@ -364,10 +362,7 @@ def _no_icon(urgency: Urgency) -> ProblemHTTPException:
     "/{key}/icon",
     response_class=Response,
     dependencies=_VIEW,
-    responses={
-        200: {"content": {"image/png": {}, "image/webp": {}}, "description": "The urgency's icon"},
-        304: {"description": "The icon the client holds is current"},
-    },
+    responses=icon_responses("The urgency's icon"),
 )
 @inject_sync
 def get_urgency_icon(urgency: PathUrgency, request: Request, reading: Reading) -> object:
@@ -376,11 +371,7 @@ def get_urgency_icon(urgency: PathUrgency, request: Request, reading: Reading) -
     urgency carries none."""
     if urgency.icon is None:
         raise _no_icon(urgency)
-    etag = f'"{urgency.icon.digest}"'
-    headers = {"ETag": etag, "Content-Security-Policy": _ICON_POLICY, "X-Content-Type-Options": "nosniff"}
-    if request.headers.get("if-none-match") == etag:
-        return Response(status_code=status.HTTP_304_NOT_MODIFIED, headers=headers)
-    icon = reading.icon(urgency)
-    if icon is None:
+    served = icon_response(urgency.icon.digest, request, lambda: reading.icon(urgency))
+    if served is None:
         raise _no_icon(urgency)
-    return Response(content=icon.data, media_type=icon.media_type.value, headers=headers)
+    return served

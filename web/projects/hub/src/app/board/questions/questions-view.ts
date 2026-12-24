@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
-import { compactRef, runnerBoardParts, runnerTitle, type RunnerBoardParts } from 'fleet/core';
+import { compactRef, MarkedRunner, runnerBoardLabel, runnerBoardParts, runnerTitle, type RunnerBoardParts } from 'fleet/core';
 import { KitAsyncState, type KitAsyncStateValue, KitPanel, KitRef } from 'fleet/kit';
 import { KitSelectList, KitSelectRow } from 'fleet/kit/select-list';
 import type { BoardQuestionPresentation } from './questions.domain';
@@ -18,7 +18,7 @@ import type { BoardQuestionPresentation } from './questions.domain';
 @Component({
   selector: 'app-questions-view',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KitAsyncState, KitPanel, KitSelectList, KitSelectRow, KitRef],
+  imports: [KitAsyncState, KitPanel, KitSelectList, KitSelectRow, KitRef, MarkedRunner],
   templateUrl: './questions-view.html',
   styleUrl: './questions-view.css',
 })
@@ -51,6 +51,11 @@ export class QuestionsPanelView {
   /** The asking runner's host and name, held apart so each clips on its own, as the board's do. */
   protected runner(question: BoardQuestionPresentation): RunnerBoardParts {
     return runnerBoardParts(question.runner_id, question.runner_name, this.runnerHosts().get(question.runner_id));
+  }
+
+  /** The row in words. It replaces the row's content for a screen reader, so it spells the runner out. */
+  protected rowLabel(question: BoardQuestionPresentation): string {
+    return `Open chunk ${compactRef(question.chunk_id)} to answer its question, asked by ${runnerBoardLabel(this.runner(question))}`;
   }
 
   /** The asking runner's tooltip — its full display name, then its id. */

@@ -156,4 +156,6 @@ def test_host_keys_are_the_top_level_pass_and_session_keys_each_whole() -> None:
         "retention.credential_renewal_days": Lifetime.PASS,
         "tools.path_prepend": Lifetime.SESSION,
         "tools.env_passthrough": Lifetime.SESSION,
+        "mark.emoji": Lifetime.PASS,
+        "mark.icon_file": Lifetime.PASS,
     }

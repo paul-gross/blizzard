@@ -18,6 +18,7 @@ from winter_fleet.runner.host_records.ports import (
     IWriteHostSubscriptionRecords,
     IWriteHostWorkspaceRecords,
 )
+from winter_fleet.runner.marks.images import MarkImages
 from winter_fleet.runner.settings.apply import (
     ApplyInvalid,
     HeldHostState,
@@ -54,6 +55,15 @@ class SettingsAuthoringReader(Protocol):
     def validate(self, entries: Mapping[str, Entry]) -> Mapping[str, str]: ...
 
 
+def image_judged(validate: Validate, problems: Mapping[str, str]) -> Validate:
+    """``validate`` beside ``problems`` with the image file the write sets, which the entries' own parse never reads."""
+
+    def judged(entries: Mapping[str, Entry]) -> Mapping[str, str]:
+        return {**problems, **validate(entries)}
+
+    return judged
+
+
 class RunnerSettingsAuthoring:
     def __init__(
         self,
@@ -62,12 +72,14 @@ class RunnerSettingsAuthoring:
         registry: ConfigRegistry,
         transactions: IRunnerTransactions,
         runner_id: str,
+        images: MarkImages,
     ) -> None:
         self._reader = reader
         self._store = store
         self._registry = registry
         self._transactions = transactions
         self._runner_id = runner_id
+        self._images = images
 
     def edit(
         self, sets: Mapping[str, object], unsets: frozenset[str], *, if_match: int | None, door: Door, actor: str
@@ -76,11 +88,12 @@ class RunnerSettingsAuthoring:
         if both:
             raise SettingsInvalid(dict.fromkeys(sorted(both), "cannot both set and unset"))
         check_keys(self._registry, [*sets, *unsets])
+        validate = image_judged(self._reader.validate, self._images.problems(sets))
         with self._transactions.begin() as unit:
             self._store.write(
                 Change("edit", sets=sets, unsets=unsets),
                 if_match=if_match,
-                validate=self._reader.validate,
+                validate=validate,
                 door=door,
                 actor=actor,
                 transaction=unit.lock_set(keys=[runner_lock(self._runner_id)]),
@@ -105,6 +118,7 @@ class HostSettingsAuthoring:
         store: IWriteHostSettings,
         registry: ConfigRegistry,
         transactions: IRunnerTransactions,
+        images: MarkImages,
         *,
         drivers: IWakeDrivers | None = None,
     ) -> None:
@@ -112,6 +126,7 @@ class HostSettingsAuthoring:
         self._store = store
         self._registry = registry
         self._transactions = transactions
+        self._images = images
         self._drivers = drivers
 
     def edit(
@@ -121,11 +136,12 @@ class HostSettingsAuthoring:
         if both:
             raise SettingsInvalid(dict.fromkeys(sorted(both), "cannot both set and unset"))
         check_host_keys(self._registry, [*sets, *unsets])
+        validate = image_judged(self._reader.validate, self._images.problems(sets))
         with self._transactions.begin() as unit:
             moved = self._store.write(
                 Change("edit", sets=sets, unsets=unsets),
                 if_match=if_match,
-                validate=self._reader.validate,
+                validate=validate,
                 door=door,
                 actor=actor,
                 transaction=unit.lock_set(keys=[host_settings_lock()]),
@@ -140,10 +156,11 @@ def build_host_settings_authoring(
     store: IWriteHostSettings,
     registry: ConfigRegistry,
     transactions: IHostTransactions,
+    images: MarkImages,
     drivers: IWakeDrivers,
 ) -> HostSettingsAuthoring:
     """The host record's write path over ``store``, judged by ``reader``, waking ``drivers`` after an interval moves."""
-    return HostSettingsAuthoring(reader, store, registry, transactions, drivers=drivers)
+    return HostSettingsAuthoring(reader, store, registry, transactions, images, drivers=drivers)
 
 
 class _DryRun(Exception):
@@ -183,6 +200,7 @@ class HostSettingsApplication:
         judge: IJudgeHostApply,
         registry: ConfigRegistry,
         clock: IClock,
+        images: MarkImages,
         *,
         drivers: IWakeDrivers | None = None,
     ) -> None:
@@ -192,6 +210,7 @@ class HostSettingsApplication:
         self._judge = judge
         self._registry = registry
         self._clock = clock
+        self._images = images
         self._drivers = drivers
 
     def apply(
@@ -314,6 +333,13 @@ class HostSettingsApplication:
 
         return PreparedApply(
             plan,
-            validate_host=validate_host,
-            validate_runner={write.runner_id: validate_runner(write.runner_id) for write in plan.runners},
+            validate_host=image_judged(
+                validate_host, self._images.problems(plan.host.sets) if plan.host is not None else {}
+            ),
+            validate_runner={
+                write.runner_id: image_judged(
+                    validate_runner(write.runner_id), self._images.problems(write.change.sets)
+                )
+                for write in plan.runners
+            },
         )

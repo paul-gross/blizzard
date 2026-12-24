@@ -298,6 +298,8 @@ HUMAN: dict[tuple[str, str], Permission] = {
     ("POST", "/api/urgencies/{key}/retire"): Permission.CONFIG_EDIT,
     ("POST", "/api/urgencies/{key}/enable"): Permission.CONFIG_EDIT,
     ("GET", "/api/urgencies/{key}/icon"): Permission.FLEET_VIEW,
+    ("GET", "/api/marks/graphs"): Permission.FLEET_VIEW,
+    ("GET", "/api/marks/icons/{digest}"): Permission.FLEET_VIEW,
     ("GET", "/api/verbs"): Permission.FLEET_VIEW,
     ("GET", "/api/settings"): Permission.FLEET_VIEW,
     ("PATCH", "/api/settings"): Permission.CONFIG_EDIT,
@@ -407,6 +409,7 @@ FLEET: set[tuple[str, str]] = {
     ("POST", "/api/fleet/runners/{runner_id}/heartbeats"),
     ("GET", "/api/fleet/runners/{runner_id}"),
     ("GET", "/api/fleet/runners/{runner_id}/decisions"),
+    ("PUT", "/api/fleet/runners/{runner_id}/mark/icon"),
     ("POST", "/api/fleet/transcripts"),  # the transcript lane's own push
     # A lease's own read-back of its shipped segments, confined by its own always-raising
     # ownership check rather than `assert_owns`.

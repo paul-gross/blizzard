@@ -15,6 +15,7 @@ from typing import Any, Protocol
 
 from winter_fleet.foundation.claim_denials import ClaimDenialReason
 from winter_fleet.foundation.gate_enforceability import UnenforceableGateReason
+from winter_fleet.foundation.marks import Icon
 from winter_fleet.foundation.queue_policy import QueueMatchPolicy
 from winter_fleet.foundation.roles import domain_model
 from winter_fleet.foundation.runner_tokens import RunnerTokenRefusalReason
@@ -24,6 +25,7 @@ from winter_fleet.runner.environments.provider import WorktreeTarget
 from winter_fleet.runner.harness.capability_snapshot import HarnessCapability
 from winter_fleet.runner.hub.check_plan import Plan, PlanRequest
 from winter_fleet.runner.hub.served_projects import ServedProject
+from winter_fleet.runner.marks.model import DeclaredMark
 from winter_fleet.runner.node_steps.chunk_state import ChunkState
 from winter_fleet.runner.node_steps.envelope import Envelope
 from winter_fleet.runner.node_steps.submissions import ApplyReply, Completion, GateSubmission
@@ -190,6 +192,8 @@ class HostReport:
     urls: tuple[str, ...] = ()
     workspaces: tuple[HostReportedWorkspace, ...] = ()
     subscriptions: tuple[SubscriptionDeclaration, ...] = ()
+    #: The host's mark; ``None`` states nothing about it, so the hub keeps the one it holds.
+    mark: DeclaredMark | None = None
 
 
 class IHostReportSource(Protocol):
@@ -217,6 +221,8 @@ class HostRecord:
     tenant_id: str
     host_name: str
     runners: tuple[HostHeldRunner, ...] = ()
+    #: The digest of the reported icon, when the hub does not hold it and asks for its upload.
+    mark_icon_wanted: str | None = None
 
     def serves(self, tenant_id: str | None) -> bool:
         """Whether this host serves the named tenant, or no tenant was requested."""
@@ -549,6 +555,8 @@ class RegistrationReply:
     window: HubVersionWindow | None = None
     #: The registered gates the hub reports as not enforceable; ``None`` from a hub that predates the report.
     unenforceable_gates: tuple[UnenforceableGate, ...] | None = None
+    #: The digest of the reported icon, when the hub does not hold it and asks for its upload.
+    mark_icon_wanted: str | None = None
 
 
 @domain_model
@@ -668,7 +676,24 @@ class ICheckPlanner(Protocol):
         ...
 
 
-class IHubClient(IChunkStatusReader, ITranscriptPusher, IArtifactChecker, IBindingRecoveryHub, ICheckPlanner, Protocol):
+class IMarkIconUploader(Protocol):
+    """The runner's icon upload alone, narrowed from :class:`IHubClient` (``bzh:seam-size-ceiling``)."""
+
+    def upload_mark_icon(self, runner_id: str, icon: Icon) -> None:
+        """``PUT /api/fleet/runners/{id}/mark/icon`` — send the icon a registration's reply asked for, which becomes the
+        runner's mark. Raises :class:`HubClientError` when the hub refuses it."""
+        ...
+
+
+class IHubClient(
+    IChunkStatusReader,
+    ITranscriptPusher,
+    IArtifactChecker,
+    IBindingRecoveryHub,
+    ICheckPlanner,
+    IMarkIconUploader,
+    Protocol,
+):
     """The runner's client of the hub API. Outbound-only."""
 
     def peek_queue(
@@ -740,21 +765,13 @@ class IHubClient(IChunkStatusReader, ITranscriptPusher, IArtifactChecker, IBindi
         agents: int | None = None,
         subscription: str | None = None,
         declining: tuple[DecliningDeclaration, ...] | None = None,
+        mark: DeclaredMark | None = None,
     ) -> RegistrationReply:
-        """``POST /api/fleet/runners`` — register the runner this client's token names under its
-        declared ``name``, and learn its hub-minted id from the reply. Idempotent, and refreshes the
-        runner's liveness at the hub. Every optional field is unconditionally overwritten each call
-        but ``subscriptions``, which ``None`` omits — a runner of a registered host, whose host reports the
-        roster, sends none.
-        ``gates`` is the runner's own configured human-gate node names — reported for display, never
-        read back to enforce. ``projects`` is the projects the runner serves, by id or slug: sent as
-        given, ``None`` as null — never ``[]`` — so the hub keeps the declaration it holds, where
-        ``()`` declares that the runner serves none. ``bindings`` is the same declaration by workspace and agent count,
-        which a hub that reads it takes over ``projects`` for; ``agents`` is the runner's one shared count,
-        ``None`` declaring none; ``subscription`` is the slug of the declared
-        subscription the runner spends, ``None`` naming none. ``declining`` is the throttles saying no right now, one
-        reason each: ``()`` for none, ``None`` omitted as null, which the hub reads as none. A refused version raises
-        :class:`RunnerVersionRefused`, a refused token :class:`HubClientError`."""
+        """``POST /api/fleet/runners`` — register the runner this client's token names, and learn its hub-minted id;
+        also its heartbeat. ``None`` keeps the ``projects`` and ``mark`` the hub holds, where ``()`` declares no
+        projects, and for ``subscriptions`` says the runner's host reports them; every other field is overwritten. A hub
+        that reads ``bindings`` takes them over ``projects``. A refused version raises :class:`RunnerVersionRefused`, a
+        refused token :class:`HubClientError`."""
         ...
 
     def fetch_runner_paused(self, runner_id: str) -> bool:
@@ -819,11 +836,17 @@ class IHubRunnerAdmin(Protocol):
 
 
 class IHostReporter(Protocol):
-    """The host's report alone, narrowed from :class:`IHostHubClient` (``bzh:seam-size-ceiling``)."""
+    """The host's report and the icon its answer asks for, narrowed from :class:`IHostHubClient`
+    (``bzh:seam-size-ceiling``)."""
 
     def report(self, report: HostReport) -> HostRecord | HostRefused:
         """``POST /api/fleet/host`` — report the host and its version, and read its record back. Never refused
         over its content — it doubles as the heartbeat — but a refused version answers ``VERSION_REFUSED``."""
+        ...
+
+    def upload_mark_icon(self, icon: Icon) -> None:
+        """``PUT /api/fleet/host/mark/icon`` — send the icon a report's answer asked for, which becomes the host's
+        mark. Raises :class:`HubClientError` when the hub refuses it, for the token's refusals too."""
         ...
 
 
@@ -870,5 +893,5 @@ class IHostRunnerRetirer(Protocol):
 class IHostHubClient(IHostReporter, IHostRecordReader, IHostFactPusher, IHostRunnerAdder, IHostRunnerRetirer, Protocol):
     """The calls a host makes under its own bearer token, every one under ``/api/fleet/host``. The hub
     takes the host from the token alone. Each answers its result, or :class:`HostRefused` when the hub
-    refuses the token (401, 403) or answers 404; an unreachable hub, a 5xx, or any other refusal raises
-    :class:`HubClientError`."""
+    refuses the token (401, 403) or answers 404 — but the icon upload, which has no result and raises; an
+    unreachable hub, a 5xx, or any other refusal raises :class:`HubClientError`."""

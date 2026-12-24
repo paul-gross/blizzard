@@ -34,6 +34,7 @@ export function fromChunkSummary(wire: ChunkSummary): DeliveryChunk {
     completed_at: wire.completed_at,
     current_node_id: wire.current_node_id,
     current_node_name: wire.current_node_name,
+    graph_id: wire.graph_id,
     graph_name: wire.graph_name,
     runner_id: wire.runner_id,
     runner_name: wire.runner_name,

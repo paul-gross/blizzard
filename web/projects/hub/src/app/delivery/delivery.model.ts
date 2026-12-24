@@ -1,10 +1,10 @@
 import { type ChunkLanding, partlyLanded, type WorkLine, workLines, workLinesFailure } from 'fleet/chunk-card';
 import { compactBounce } from 'fleet/chunk-detail';
-import { ageMs, HUMAN_COLUMN, asyncStateOf, type AsyncStateQuery, compactRef, domainChunkLane, domainStatusTone, formatAbsolute, formatWhenParts, type LaneStatus, openWord, runnerBoardLabel, runnerBoardParts, shortCommitHash } from 'fleet/core';
+import { ageMs, HUMAN_COLUMN, asyncStateOf, type AsyncStateQuery, compactRef, domainChunkLane, domainStatusTone, formatAbsolute, formatWhenParts, type LaneStatus, type NamePart, openWord, runnerBoardNameParts, shortCommitHash } from 'fleet/core';
 import { type KitAsyncStateValue, projectTint, toneColor, type Tone } from 'fleet/kit';
 
 import { ordinal, placeInLine } from '../core/flow-place.model';
-import { graphStepLabel, STEP_RUNNER_SEP } from '../core/step-label';
+import { graphStepParts, STEP_RUNNER_SEP } from '../core/step-label';
 import { deliveryDiagnostic, deliveryFailureLabel } from './delivery-failure-label.model';
 import { endedIcon, fullyLanded, rowLandingLabel } from './delivery-landing.model';
 import type { DeliveryChunk, DeliveryFlow, DeliveryFlowFact, DeliveryPr, DeliveryRepository, DeliveryWorkItems } from './delivery.domain';
@@ -130,8 +130,8 @@ export interface DeliveryRow {
   readonly bounce: DeliveryBounce | null;
   /** Its places in line, or `null` when it holds none. */
   readonly line: DeliveryLine | null;
-  /** `graph/node · host/runner` — the runner part only while one holds the chunk. */
-  readonly step: string | null;
+  /** `graph/node · host/runner` — the runner part only while one holds the chunk; empty for neither. */
+  readonly step: readonly NamePart[];
   /** Some but not all of its repos landed, else `null` — still to land while delivering, never to land once ended. */
   readonly landing: ChunkLanding | null;
   /** It ended (done or stopped) with a repo never landed: listed with the finished, though not at the landed stage. */
@@ -261,11 +261,11 @@ function prLink(pr: DeliveryPr): DeliveryLink {
 }
 
 /** `graph/node · host/runner`, the runner part only while one holds the chunk. */
-function stepLine(chunk: DeliveryChunk, inputs: DeliveryInputs): string | null {
+function stepLine(chunk: DeliveryChunk, inputs: DeliveryInputs): readonly NamePart[] {
   const node = chunk.current_node_name ?? chunk.current_node_id;
-  const step = node ? graphStepLabel(chunk.graph_name, node) : null;
-  const runner = chunk.runner_id ? runnerBoardLabel(runnerBoardParts(chunk.runner_id, chunk.runner_name, inputs.runnerHosts.get(chunk.runner_id))) : null;
-  return [step, runner].filter((part) => part !== null).join(STEP_RUNNER_SEP) || null;
+  const step = node ? graphStepParts({ graphId: chunk.graph_id, graphName: chunk.graph_name, nodeId: chunk.current_node_id, node }) : [];
+  const runner = chunk.runner_id ? runnerBoardNameParts(chunk.runner_id, chunk.runner_name, inputs.runnerHosts.get(chunk.runner_id)) : [];
+  return step.length && runner.length ? [...step, { text: STEP_RUNNER_SEP }, ...runner] : [...step, ...runner];
 }
 
 /** The commit each landed repository carries, as a row links it. */

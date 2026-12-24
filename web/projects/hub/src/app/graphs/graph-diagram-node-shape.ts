@@ -1,7 +1,8 @@
-import { openWord } from 'fleet/core';
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { FLEET_MARKS, openWord } from 'fleet/core';
+import { KitMark } from 'fleet/kit';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
-import { META_FIRST_LINE_Y, META_LINE_HEIGHT } from './graph-box-sizing';
+import { MARK_SIZE, MARK_SLOT, META_FIRST_LINE_Y, META_LINE_HEIGHT } from './graph-box-sizing';
 import type { LaidOutNode } from './graph-layout';
 
 /**
@@ -26,6 +27,7 @@ import type { LaidOutNode } from './graph-layout';
     '[class.selected]': 'selected()',
     '[class.incident]': 'incident()',
   },
+  imports: [KitMark],
   templateUrl: './graph-diagram-node-shape.html',
   styleUrl: './graph-diagram-node-shape.css',
 })
@@ -33,6 +35,12 @@ export class GraphDiagramNodeShape {
   readonly node = input.required<LaidOutNode>();
   readonly selected = input(false);
   readonly incident = input(false);
+
+  private readonly marks = inject(FLEET_MARKS);
+  protected readonly markSize = MARK_SIZE;
+  /** The node's mark, in the slot its box left for one. */
+  protected readonly mark = computed(() => (this.node().marked ? (this.marks().node.get(this.node().id) ?? null) : null));
+  protected readonly nameX = computed(() => this.node().x + 14 + (this.node().marked ? MARK_SLOT : 0));
 
   /** The executor badge's text — an executor this build does not know reads raw. */
   protected executorLabel(): string {

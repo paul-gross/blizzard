@@ -19,9 +19,11 @@ from enum import StrEnum
 from typing import Protocol
 
 from winter_fleet.foundation.instants import as_utc
+from winter_fleet.foundation.marks import Mark
 from winter_fleet.foundation.roles import domain_model
 from winter_fleet.foundation.runner_connection import RunnerConnection
 from winter_fleet.hub.domain.kernel.transactions import ReadTransaction, Transaction
+from winter_fleet.hub.domain.kernel.unset import UNSET, UnsetType
 from winter_fleet.hub.domain.runners.lifecycle_version import HostLifecycleVersion
 from winter_fleet.hub.domain.runners.registration import (
     DeclaredSubscription,
@@ -137,6 +139,8 @@ class HostReport:
     subscriptions: tuple[DeclaredSubscription, ...]
     #: Every origin the host answers on, in declaration order — already derived by :func:`origins_of`.
     urls: tuple[str, ...] = ()
+    #: ``None`` clears the held mark; :data:`UNSET` keeps it.
+    mark: Mark | None | UnsetType = UNSET
 
 
 def origins_of(urls: Sequence[str] | None, url: str | None) -> tuple[str, ...]:
@@ -183,6 +187,8 @@ class Host:
     #: The id of the newest lifecycle fact, ``0`` for a host with none — the version a write decided on this host is
     #: conditioned on.
     lifecycle_version: int = 0
+    #: The host's own mark, as last accepted; ``None`` for none.
+    mark: Mark | None = None
 
     def never_connected(self) -> bool:
         """Whether the host was added but has never reported."""
@@ -240,6 +246,7 @@ class Host:
             or reported.urls != self.urls
             or reported.workspaces != self.workspaces
             or reported.subscriptions != self.subscriptions
+            or (reported.mark is not UNSET and reported.mark != self.mark)
         )
         return ReportDecision(name=name, changed=changed)
 
@@ -372,9 +379,15 @@ class IWriteHostRegistry(IReadHostRegistry, Protocol):
 
     def record_report(self, host_id: str, report: HostReport, *, name: str | None, at: datetime) -> bool:
         """Record a report of the added host ``host_id``, refreshing ``last_seen_at``; returns True on its first one,
-        which also stamps ``registered_at``. ``name`` replaces the held name unless ``None``; every other field is
-        written verbatim. A ``host_id`` with no row raises :class:`LookupError`; a ``name`` a live host came to hold
-        first raises :class:`HostNameTaken`, with nothing written."""
+        which also stamps ``registered_at``. ``name`` replaces the held name unless ``None``, and the report's mark
+        the held one unless :data:`UNSET`; every other field is written verbatim. A ``host_id`` with no row raises
+        :class:`LookupError`; a ``name`` a live host came to hold first raises :class:`HostNameTaken`, with nothing
+        written."""
+        ...
+
+    def record_mark(self, host: HostLifecycleVersion, mark: Mark, *, transaction: Transaction) -> None:
+        """Replace the host's mark in ``transaction``, which holds the icon it names, only while the host stands at its
+        version; :class:`HostLifecycleConflict` otherwise, writing nothing."""
         ...
 
     def adopt(

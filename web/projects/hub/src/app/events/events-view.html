@@ -32,7 +32,7 @@
               <fleet-kit-dot-join>
                 @if (ev.runnerId; as runnerId) {
                   <ng-template fleetKitJoinPart>
-                    <a fleetKitLink data-testid="events-runner" [routerLink]="['/fleet', fleetId(runnerId)] | appLink" [title]="runnerTitle(runnerId, ev.runnerName)" (click)="$event.stopPropagation()">{{ runnerName(runnerId, ev.runnerName) }}</a>
+                    <a fleetKitLink data-testid="events-runner" [routerLink]="['/fleet', fleetId(runnerId)] | appLink" [title]="runnerTitle(runnerId, ev.runnerName)" (click)="$event.stopPropagation()"><fleet-marked-names beside [parts]="runnerParts(runnerId, ev.runnerName)" /></a>
                   </ng-template>
                 }
                 @if (ev.chunkId; as chunkId) {

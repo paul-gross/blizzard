@@ -1,6 +1,7 @@
 import { Component, provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
+import type { KitMarkValue } from './kit-mark';
 import { KitPanel, KitPanelHeader } from './kit-panel';
 
 @Component({
@@ -9,6 +10,7 @@ import { KitPanel, KitPanelHeader } from './kit-panel';
   template: `
     <fleet-kit-panel
       [label]="label()"
+      [mark]="mark()"
       [count]="count()"
       [countTestid]="'the-count'"
       [accent]="accent()"
@@ -24,6 +26,7 @@ import { KitPanel, KitPanelHeader } from './kit-panel';
 })
 class TestHost {
   readonly label = signal<string | null>('Runners · fleet registry');
+  readonly mark = signal<KitMarkValue | null>(null);
   readonly count = signal<number | string | null>(null);
   readonly withHeaderExtra = signal(false);
   readonly accent = signal<string | null>(null);
@@ -46,6 +49,13 @@ describe('KitPanel', () => {
 
     expect(el.querySelector('.lbl')?.textContent).toContain('Runners · fleet registry');
     expect(el.querySelector('[data-testid="body-content"]')?.textContent).toBe('body');
+  });
+
+  it('draws the mark beside the label', async () => {
+    const fixture = TestBed.createComponent(TestHost);
+    fixture.componentInstance.mark.set({ emoji: '📦', iconUrl: null });
+    await fixture.whenStable();
+    expect((fixture.nativeElement as HTMLElement).querySelector('.lbl')?.textContent).toBe('📦Runners · fleet registry');
   });
 
   it('omits the count span when count is null, empty, or undefined', async () => {

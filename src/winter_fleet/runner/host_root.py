@@ -88,6 +88,7 @@ from winter_fleet.runner.lifecycle.registration import ISeedRunnerSettings
 from winter_fleet.runner.listeners import Listeners
 from winter_fleet.runner.loop import wiring as loop
 from winter_fleet.runner.loop.host_tick import HostTickInForce
+from winter_fleet.runner.marks import wiring as marks
 from winter_fleet.runner.operator import wiring as operator
 from winter_fleet.runner.process import wiring as process
 from winter_fleet.runner.process.child_env import ToolProfileHolder
@@ -221,6 +222,7 @@ def register_host_infrastructure(
     register_runner_store_graph(registry)
     register_runner_child_graph(registry)
     stores = register_host_store_graph(registry)
+    marks.register_host_infrastructure(registry)
     runner_wiring.register_host_settings(registry)
     if settings_in_force:
         runner_wiring.register_settings_in_force(registry)

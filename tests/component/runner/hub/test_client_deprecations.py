@@ -20,8 +20,10 @@ from typing import Any, cast
 import httpx2
 import pytest
 
+from tests.support.marks import PNG
 from tests.support.repo_files import repo_root
 from tests.support.runner_refusal_discovery import hub_proxies_parameters
+from winter_fleet.foundation.marks import icon_of
 from winter_fleet.foundation.queue_policy import QueueMatchPolicy
 from winter_fleet.runner.hub.check_plan import PlanRequest
 from winter_fleet.runner.hub.client import (
@@ -174,6 +176,7 @@ _HUB_CLIENT: dict[str, Callable[[HttpHubClient], object]] = {
     "get_question": lambda c: c.get_question("q_1"),
     "register_runner": lambda c: c.register_runner("r", "ws", projects=("p",), subscription="s"),
     "fetch_runner_paused": lambda c: c.fetch_runner_paused("rn_1"),
+    "upload_mark_icon": lambda c: c.upload_mark_icon("rn_1", icon_of(PNG)),
     "identity": lambda c: c.identity(),
     "rekey_route_token": lambda c: c.rekey_route_token("ch_1"),
     "chunk_definitively_missing": lambda c: c.chunk_definitively_missing("ch_1"),
@@ -200,6 +203,7 @@ _ADMIN: dict[str, Callable[[HttpHubRunnerAdmin], object]] = {
 }
 _HOST_CLIENT: dict[str, Callable[[HttpHostHubClient], object]] = {
     "report": lambda h: h.report(HostReport(url="http://h")),
+    "upload_mark_icon": lambda h: h.upload_mark_icon(icon_of(PNG)),
     "record": lambda h: h.record(),
     "push_facts": lambda h: h.push_facts([_FACT]),
     "add_runner": lambda h: h.add_runner("r", projects=("p",)),

@@ -288,6 +288,7 @@ _NOT_KNOBS = {
         "retired_keys",
         "mode",
         "forbidden_shell_fields",
+        "mark",
     },
 }
 _NODE_NAMES = {

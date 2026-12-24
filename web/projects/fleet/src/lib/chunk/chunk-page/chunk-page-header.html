@@ -25,8 +25,8 @@
     @for (p of pointers(); track p.source + ':' + p.ref) {
       <ng-template fleetKitJoinPart><fleet-work-ref-link [workRef]="p" appearance="wrapping" testid="mobile-chunk-pointer" /></ng-template>
     }
-    @if (claimant(); as runner) {
-      <ng-template fleetKitJoinPart><span class="runner" data-testid="mobile-chunk-runner" [attr.title]="claimantTitle()">{{ runner }}</span></ng-template>
+    @if (claimantParts(); as runner) {
+      <ng-template fleetKitJoinPart><span class="runner" data-testid="mobile-chunk-runner" [attr.title]="claimantTitle()"><fleet-marked-names beside [parts]="runner" /></span></ng-template>
     }
     @if (detail()?.urgency; as urgency) {
       <ng-template fleetKitJoinPart><fleet-chunk-urgency [urgency]="urgency" [control]="control()" /></ng-template>

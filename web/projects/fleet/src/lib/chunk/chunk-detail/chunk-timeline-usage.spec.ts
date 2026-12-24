@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
 import type { ChunkDetail } from '../chunk-page/chunk-detail.model';
+import { FLEET_MARKS, NO_FLEET_MARKS } from '../../core/marks/fleet-marks';
 import { RUNNER_HOST_NAMES, RUNNER_NAMES } from '../../core/runner-display-name';
 import { domainChunkDetail as chunkDetail, domainUsage as chunkUsageView, domainTransition as transitionView } from 'fleet/testing';
 import { ChunkTimeline } from './chunk-timeline';
@@ -119,5 +120,21 @@ describe('ChunkTimeline step usage', () => {
     expect(stamp.querySelector('.ts-day')?.textContent).toMatch(/^\d{4}\/\d\d\/\d\d$/);
     expect(stamp.style.gridRow).toBe('1 / span 2');
     expect(withoutUsage.querySelector<HTMLElement>('[data-testid="history-when"]')!.style.gridRow).toBe('1 / span 1');
+  });
+
+  it('draws the marks of a step\'s node and runner beside their names, the hover text in words', async () => {
+    TestBed.overrideProvider(RUNNER_NAMES, { useValue: signal(new Map([[RUNNER_ID, 'r-claude']])) });
+    TestBed.overrideProvider(RUNNER_HOST_NAMES, { useValue: signal(new Map([[RUNNER_ID, 'atlas']])) });
+    TestBed.overrideProvider(FLEET_MARKS, {
+      useValue: signal({ ...NO_FLEET_MARKS, node: new Map([['nd_build', { emoji: '🔨', iconUrl: null }]]), runner: new Map([[RUNNER_ID, { emoji: '🤖', iconUrl: null }]]) }),
+    });
+    const fixture = TestBed.createComponent(ChunkTimeline);
+    fixture.componentRef.setInput('detail', chunkDetail({ ...COST_DETAIL, usage: [{ ...STEP_USAGE, runner_id: RUNNER_ID }] }));
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('[data-testid="history-step"] .nd')?.textContent).toMatch(/^🔨/u);
+    const ranBy = el.querySelector('[data-testid="history-step-harness"]');
+    expect(ranBy?.textContent).toMatch(/^atlas\/🤖r-claude/u);
+    expect(ranBy?.getAttribute('title')).toMatch(/^atlas\/r-claude/);
   });
 });

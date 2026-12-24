@@ -1,7 +1,8 @@
 <fleet-kit-panel label="Detail" data-testid="graph-diagram-detail">
   @if (selectedNode(); as node) {
     <div class="fields" data-testid="graph-diagram-detail-node">
-      <fleet-kit-fact-list [rows]="nodeFactRows(node)" testid="graph-diagram-detail-node-facts" />
+      <ng-template #nodeName><fleet-marked-name owner="node" [ownerId]="node.nodeId" [name]="node.name" /></ng-template>
+      <fleet-kit-fact-list [rows]="nodeFactRows(node, nodeName)" testid="graph-diagram-detail-node-facts" />
       @if (node.mode !== 'shell' && node.prompt) {
         <fleet-kit-prose-block kind="context" label="Prompt" [text]="node.prompt" testid="graph-diagram-detail-prompt" />
       }
@@ -33,7 +34,9 @@
     </div>
   } @else if (selectedChoice(); as choice) {
     <div class="fields" data-testid="graph-diagram-detail-edge">
-      <fleet-kit-fact-list [rows]="edgeFactRows(choice)" testid="graph-diagram-detail-edge-facts" />
+      <ng-template #source><fleet-marked-name owner="node" [ownerId]="choice.fromNodeId" [name]="nodeName(choice.fromNodeId)" /></ng-template>
+      <ng-template #target><fleet-marked-name owner="node" [ownerId]="targetNodeId(choice.target)" [name]="targetLabel(choice.target)" /></ng-template>
+      <fleet-kit-fact-list [rows]="edgeFactRows(choice, source, target)" testid="graph-diagram-detail-edge-facts" />
       @if (choice.description) {
         <fleet-kit-prose-block
           kind="context"

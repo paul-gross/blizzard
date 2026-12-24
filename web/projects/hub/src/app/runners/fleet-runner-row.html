@@ -10,7 +10,7 @@
   <div class="r1">
     <app-status-light class="dot" [light]="light()" />
     <fleet-kit-dot-join class="who">
-      <ng-template fleetKitJoinPart><span class="name" data-testid="fleet-runner-name">{{ row().runner_name }}</span></ng-template>
+      <ng-template fleetKitJoinPart><span class="name" data-testid="fleet-runner-name"><fleet-marked-name owner="runner" [ownerId]="row().runner_id" [name]="row().runner_name" /></span></ng-template>
       <ng-template fleetKitJoinPart><span class="ref" [title]="row().runner_id">{{ ref() }}</span></ng-template>
       @if (summary(); as text) {
         <ng-template fleetKitJoinPart><span class="summary" data-testid="fleet-runner-summary">{{ text }}</span></ng-template>
@@ -50,7 +50,7 @@
               <a class="claim-link" data-testid="fleet-runner-claim-link" [routerLink]="['/board', 'chunk', claim.chunkId] | appLink">
                 <span fleetKitRef class="c-id" [attr.title]="claim.chunkId">{{ claim.shortId }}</span>
                 <fleet-kit-dot-join oneLine>
-                  <ng-template fleetKitJoinPart><span class="node" [title]="claim.node">{{ claim.node }}</span></ng-template>
+                  <ng-template fleetKitJoinPart><span class="node" [title]="claim.node"><fleet-marked-name owner="node" [ownerId]="claim.nodeId" [name]="claim.node" /></span></ng-template>
                   <ng-template fleetKitJoinPart><span class="c-status" data-testid="fleet-runner-claim-status" [style.color]="statusColor(claim.status)">{{ statusText(claim.status) }}</span></ng-template>
                 </fleet-kit-dot-join>
               </a>

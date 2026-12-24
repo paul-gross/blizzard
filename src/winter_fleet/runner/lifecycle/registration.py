@@ -35,9 +35,11 @@ from winter_fleet.runner.hub.identity import (
     answered_tenant,
     judged,
 )
+from winter_fleet.runner.hub.mark_reports import MarkReports
 from winter_fleet.runner.hub.served_projects import IWriteServedProjectsRepository
 from winter_fleet.runner.lifecycle.identity_check import log_transition
 from winter_fleet.runner.lifecycle.shell_runs import ShellRunContext
+from winter_fleet.runner.marks.model import MarkSetting
 from winter_fleet.runner.process.check_supervisor import ICheckSupervision
 from winter_fleet.runner.throttle.gate import GateConfig, GateContext, GateStores, GateSubscription, ThrottleGate
 from winter_fleet.runner.throttle.pause import IWritePauseRepository, RunnerBrakes
@@ -119,6 +121,8 @@ class RegistrationConfig(GateConfig, Protocol):
     def subscription(self) -> str | None: ...
     @property
     def declares_subscriptions(self) -> bool: ...
+    @property
+    def mark(self) -> MarkSetting: ...
 
 
 class RegistrationContext(GateContext, ShellRunContext, Protocol):
@@ -144,6 +148,8 @@ class RegistrationContext(GateContext, ShellRunContext, Protocol):
     @property
     def workspaces(self) -> IWorkspaceHomes: ...
     @property
+    def marks(self) -> MarkReports: ...
+    @property
     def settings_seed(self) -> ISeedRunnerSettings | None:
         """The seed of this runner's settings record — ``None`` for a runner composed over no file entry."""
         ...
@@ -154,7 +160,7 @@ class RegistrationContext(GateContext, ShellRunContext, Protocol):
 @dataclass(frozen=True)
 class Registration:
     """Register (doubling as the runner-level liveness heartbeat), record the identity the reply
-    names, then mirror the hub's pause brake locally."""
+    names, mirror the hub's pause brake locally, then send the mark's icon if the reply asks for it."""
 
     ctx: RegistrationContext
 
@@ -167,6 +173,7 @@ class Registration:
             ThrottleGate(ctx).claims(RunnerBrakes(local=pause.local_paused(), hub=pause.hub_paused())),
             now=ctx.clock.now(),
         )
+        mark = ctx.marks.declared(ctx.config.runner_id, ctx.config.mark)
         try:
             reply = ctx.hub.register_runner(
                 ctx.config.runner_name,
@@ -193,6 +200,7 @@ class Registration:
                 agents=ctx.config.agents or None,
                 subscription=ctx.config.subscription,
                 declining=tuple(DecliningDeclaration(d.lever, d.detail, d.subscription, d.until) for d in declining),
+                mark=mark,
             )
         except RunnerVersionRefused as refused:
             was = ctx.identity_verdict.refuse_version(refused.refusal.detail)
@@ -250,8 +258,14 @@ class Registration:
             )
             log_transition(ctx.identity_verdict, was)
         self._seed_settings()
+        self._mirror_brake(reply.runner_id)
+        # Last, so a slow upload delays nothing the tick reads.
+        ctx.marks.runner_answered(reply.runner_id, mark, wanted=reply.mark_icon_wanted, hub=ctx.hub)
+
+    def _mirror_brake(self, runner_id: str) -> None:
+        ctx = self.ctx
         try:
-            paused = ctx.hub.fetch_runner_paused(reply.runner_id)
+            paused = ctx.hub.fetch_runner_paused(runner_id)
         except HubClientError:
             return  # keep the last-mirrored brake
         ctx.stores.pause.set_hub_paused(paused=paused, at=ctx.clock.now())

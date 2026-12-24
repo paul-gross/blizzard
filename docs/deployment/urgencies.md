@@ -75,12 +75,12 @@ runner reaches for next is read through the CLI and API, as [a runner's next cla
 | `emoji` | An optional mark: at most 16 code points, with no whitespace, control character, or ASCII letter, and a digit, `#` or `*` only as a keycap's base.                                                                                   |
 | `icon`  | An optional mark: a PNG or WebP image of at most 32 KiB, its bytes matching its stated media type. SVG is refused.                                                                                                                   |
 
-An urgency carries at most one mark: a write leaving both an emoji and an icon set is refused
-`422 urgency_mark_conflict`. An invalid field is refused `422`, naming the field. `GET /api/urgencies/{key}/icon` serves
-the icon with its media type, the digest of its bytes as the `ETag`, `Content-Security-Policy: default-src 'none'` and
-`X-Content-Type-Options:
-nosniff`, so a browser draws it and never runs it; it answers `304` when `If-None-Match` names
-the digest, and `404` for an urgency carrying no icon.
+An urgency carries at most one mark, under the rules every [mark](./marks.md) follows: a write leaving both an emoji and
+an icon set is refused `422 urgency_mark_conflict`. An invalid field is refused `422`, naming the field.
+`GET /api/urgencies/{key}/icon` serves the icon with its media type, the digest of its bytes as the `ETag`,
+`Content-Security-Policy: default-src 'none'` and `X-Content-Type-Options:
+nosniff`, so a browser draws it and never
+runs it; it answers `304` when `If-None-Match` names the digest, and `404` for an urgency carrying no icon.
 
 A view of an urgency, from `GET /api/urgencies` or `GET /api/urgencies/{key}`, adds its `place` in the live order (`1`
 the most urgent, `null` once retired), whether it is the `default`, its `revision`, `open_chunks`, how many chunks not

@@ -12,6 +12,7 @@ HOST_OPERATIONS = {
     ("GET", "/api/fleet/host"),
     ("POST", "/api/fleet/host"),
     ("POST", "/api/fleet/host/events"),
+    ("PUT", "/api/fleet/host/mark/icon"),
     ("POST", "/api/fleet/host/runners"),
     ("POST", "/api/fleet/host/runners/{runner_id}/retire"),
 }
@@ -49,7 +50,7 @@ _SHARED = _entries(
 
 _RECORD = (
     "winter_fleet.hub.api.fleet_host._record",
-    "HostRecordResponse(host_id=host.host_id, tenant_id=principal.tenant_id, host_name=host.name, registered_at=None if host.registered_at is None else iso_utc(host.registered_at), last_seen_at=None if host.last_seen_at is None else iso_utc(host.last_seen_at), runners=[HostRunnerView(runner_id=r.runner_id, runner_name=r.name) for r in runners])",
+    "HostRecordResponse(host_id=host.host_id, tenant_id=principal.tenant_id, host_name=host.name, registered_at=None if host.registered_at is None else iso_utc(host.registered_at), last_seen_at=None if host.last_seen_at is None else iso_utc(host.last_seen_at), runners=[HostRunnerView(runner_id=r.runner_id, runner_name=r.name) for r in runners], mark_icon_wanted=mark_icon_wanted)",
 )
 
 REVIEWED = {
@@ -113,6 +114,7 @@ READ_OPERATIONS = {
     ("GET", "/api/fleet/system-artifacts"),
     ("GET", "/api/fleet/system-artifacts/{name}"),
     ("POST", "/api/fleet/queue/peek"),
+    ("PUT", "/api/fleet/runners/{runner_id}/mark/icon"),
 }
 WRITE_OPERATIONS = set(CLAIM) - {CLAIM_OPERATION}
 for op in READ_OPERATIONS:
@@ -153,6 +155,9 @@ _APPLY = (
 for suffix in ("completions", "decisions"):
     REVIEWED[("POST", f"/api/fleet/chunks/{{chunk_id}}/{suffix}")].add(_APPLY)
 _MODELS = {
+    ("PUT", "/api/fleet/host/mark/icon"): {
+        ("winter_fleet.hub.api.fleet_host.upload_host_mark_icon", "Response(status_code=status.HTTP_204_NO_CONTENT)")
+    },
     ("POST", "/api/fleet/chunks/{chunk_id}/artifact-check"): {
         (
             "winter_fleet.hub.api.fleet.check_artifact",
@@ -202,7 +207,7 @@ _MODELS = {
     ("POST", "/api/fleet/runners"): {
         (
             "winter_fleet.hub.api.fleet.register_runner",
-            "RunnerRegistrationResponse(runner_id=runner_id, runner_name=registered.name, first_registration=registered.first, tenant_id=fleet.scope.tenant, tenant_name=fleet.tenant_name, projects=runners_api.served_views(registered.projects, runners_api.served_projects(projects, registered.projects)), bindings=runners_api.binding_views(registered.bindings, flags), subscription=registered.subscription, subscription_unrostered=flags.subscription_unrostered, hub_version=registered.version.hub_version, window=VersionWindowView(floor=registered.version.floor, ceiling=registered.version.ceiling), unenforceable_gates=runners_api.unenforceable_views(request.gates, executors.executors_by_node_name() if request.gates else {}))",
+            "RunnerRegistrationResponse(runner_id=runner_id, runner_name=registered.name, first_registration=registered.first, tenant_id=fleet.scope.tenant, tenant_name=fleet.tenant_name, projects=runners_api.served_views(registered.projects, runners_api.served_projects(projects, registered.projects)), bindings=runners_api.binding_views(registered.bindings, flags), subscription=registered.subscription, subscription_unrostered=flags.subscription_unrostered, hub_version=registered.version.hub_version, window=VersionWindowView(floor=registered.version.floor, ceiling=registered.version.ceiling), unenforceable_gates=runners_api.unenforceable_views(request.gates, executors.executors_by_node_name() if request.gates else {}), mark_icon_wanted=registered.mark_icon_wanted)",
         ),
     },
 }

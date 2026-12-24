@@ -72,6 +72,8 @@ POST /api/fleet/chunks/{chunk_id}/route-token/recovery
 POST /api/fleet/events
 POST /api/fleet/host
 POST /api/fleet/host/events
+PUT /api/fleet/host/mark/icon
+PUT /api/fleet/runners/{runner_id}/mark/icon
 POST /api/fleet/host/runners
 POST /api/fleet/host/runners/{runner_id}/retire
 POST /api/fleet/queue/peek
@@ -94,6 +96,7 @@ DIRECT_ENDPOINTS = {
     ("GET", "/api/fleet/chunks/{chunk_id}/findings/{finding_id}"): ("get_chunk_finding", PROBLEM_EXCEPTION),
     ("POST", "/api/fleet/chunks/{chunk_id}/decisions"): ("submit_decision", PROBLEM_EXCEPTION),
     ("GET", "/api/fleet/runners/{runner_id}"): ("get_runner", PROBLEM_EXCEPTION),
+    ("PUT", "/api/fleet/runners/{runner_id}/mark/icon"): ("upload_runner_mark_icon", PROBLEM_EXCEPTION),
     ("GET", "/api/fleet/chunks/{chunk_id}/transcript-segments"): (
         "get_lease_transcript_segments",
         "fastapi.exceptions.HTTPException",

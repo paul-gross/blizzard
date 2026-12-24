@@ -13,6 +13,7 @@ mod diagnostics;
 mod direct_work;
 mod findings;
 mod governance;
+mod icon;
 mod listing;
 mod project_option;
 mod projects;

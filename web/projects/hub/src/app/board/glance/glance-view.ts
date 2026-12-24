@@ -1,7 +1,7 @@
 import { urgencyPill } from '../../core/urgencies.model';
 import { type WorkLine, ChunkBlocked, LaneIcon, WORK_LINE_FAILURE, workLinesFailure } from 'fleet/chunk-card';
 import { ChunkUrgency } from 'fleet/chunk-detail';
-import { domainStatusTone, DONE_LANE, FleetWhen, formatCost, formatSeenTag, hasCostFigure, injectNowSignal, type LaneStatus, laneTone, openWord, type Urgency } from 'fleet/core';
+import { domainStatusTone, DONE_LANE, FleetWhen, formatCost, formatSeenTag, hasCostFigure, injectNowSignal, type LaneStatus, laneTone, MarkedNames, MarkedRunner, namePartsText, openWord, type Urgency } from 'fleet/core';
 import {
   KitAsyncState,
   type KitAsyncStateValue,
@@ -28,7 +28,7 @@ import type { FleetSpend as FleetSpendData } from '../fleet-spend/fleet-spend.do
 import { NodeStrip } from '../node-strip/node-strip';
 import { showsNodeStrip } from '../node-strip/node-strip.model';
 import { boardDonePolicy, type BoardDonePolicy } from '../../core/board-done-policy.model';
-import { graphStepLabel } from '../../core/step-label';
+import { graphStepParts } from '../../core/step-label';
 import { filterGlanceRows, type GlanceFilter, type GlanceListGroups, type GlanceRow } from './glance-board.model';
 import { GlanceCardSkeleton } from '../../core/glance-card-skeleton/glance-card-skeleton';
 
@@ -65,7 +65,7 @@ export interface Vitals {
 @Component({
   selector: 'app-glance-view',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [GlanceCardSkeleton, ChunkUrgency, FleetSpend, FleetWhen, NodeStrip, KitAsyncState, KitBadge, KitCountStrip, KitCountStripSkeleton, KitPanel, KitSkeleton, ChunkBlocked, LaneIcon, NgTemplateOutlet, RouterLink, AppLink, KitRef, KitDotJoin, KitJoinPart],
+  imports: [GlanceCardSkeleton, ChunkUrgency, FleetSpend, FleetWhen, NodeStrip, KitAsyncState, KitBadge, KitCountStrip, KitCountStripSkeleton, KitPanel, KitSkeleton, ChunkBlocked, LaneIcon, NgTemplateOutlet, RouterLink, AppLink, KitRef, KitDotJoin, KitJoinPart, MarkedNames, MarkedRunner],
   templateUrl: './glance-view.html',
   styleUrl: './glance-view.css',
 })
@@ -85,8 +85,11 @@ export class GlanceView {
   protected readonly showsNodeStrip = showsNodeStrip;
 
   /** A card's step, named with its graph when the hub names it (`adv-dwf/pre-release`). */
-  protected stepLabel(row: GlanceRow): string {
-    return graphStepLabel(row.graphName, row.node);
+  protected readonly stepParts = graphStepParts;
+
+  /** The step in words, then its raw node id — the hover text over a line that may be clipped or drawn in marks. */
+  protected stepTitle(row: GlanceRow): string {
+    return namePartsText(graphStepParts(row)) + (row.nodeId ? ` (${row.nodeId})` : '');
   }
 
   readonly urgencies = input<readonly Urgency[]>([]);

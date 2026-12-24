@@ -30,7 +30,8 @@ from winter_fleet.hub.domain.graph.model import (
     graph_name_lock,
 )
 from winter_fleet.hub.domain.graph.validation import Validator, cross_graph_warnings
-from winter_fleet.hub.domain.kernel.transactions import IHubTransactions, ReadTransaction
+from winter_fleet.hub.domain.kernel.mark_icons import IWriteMarkIcons
+from winter_fleet.hub.domain.kernel.transactions import IHubTransactions, ReadTransaction, Transaction
 
 
 class DefaultGraphRetired(Exception):
@@ -139,6 +140,7 @@ class Reification:
                 GraphArtifact(name=name, content=content, ordinal=ordinal)
                 for ordinal, (name, content) in enumerate(self.doc.artifacts.items())
             ],
+            mark=self.doc.mark.stored(),
         )
 
     @staticmethod
@@ -183,6 +185,7 @@ class Reification:
             checks_cwd=nd.checks_cwd,
             checks_timeout=nd.checks_timeout,
             time_limit_seconds=nd.time_limit_seconds,
+            mark=nd.mark.stored(),
         )
 
     def _edges(self, index: int, nd: NodeDoc) -> list[Edge]:
@@ -230,26 +233,25 @@ class DefaultGraphService:
             resolved = resolve_default(doc.name, enabled=existing, any_minted=any_minted)
             if resolved is not None:
                 return resolved
-            self._graphs.mint(graph, definition_yaml=definition_yaml, at=graph.created_at, transaction=locked)
+            self._mint.persist(graph, doc, definition_yaml=definition_yaml, transaction=locked)
         return graph
 
 
 class GraphMintService:
-    """Validate, reify, and persist a graph.
-
-    Holds the *write* graph repository; the model refuses an invalid definition
-    (:class:`~winter_fleet.hub.domain.graph.validation.GraphValidationError`) before anything persists. ``transactions``
-    opens the unit :meth:`reconcile` re-decides in."""
+    """Validate, reify, and persist a graph with the icons its marks name, in one unit. The model refuses an invalid
+    definition (:class:`~winter_fleet.hub.domain.graph.validation.GraphValidationError`) before anything persists."""
 
     def __init__(
         self,
         *,
         graphs: IWriteGraphRepository,
+        icons: IWriteMarkIcons,
         clock: IClock,
         catalogue: HubActionCatalogue,
         transactions: IHubTransactions,
     ) -> None:
         self._graphs = graphs
+        self._icons = icons
         self._clock = clock
         self._catalogue = catalogue
         self._transactions = transactions
@@ -260,8 +262,18 @@ class GraphMintService:
 
     def mint(self, doc: GraphDoc, *, definition_yaml: str) -> tuple[Graph, list[str]]:
         graph, warnings = self.prepared(doc)
-        self._graphs.mint(graph, definition_yaml=definition_yaml, at=graph.created_at)
+        with self._transactions.begin() as transaction:
+            self.persist(graph, doc, definition_yaml=definition_yaml, transaction=transaction)
         return graph, warnings
+
+    def persist(
+        self, graph: Graph, doc: GraphDoc, *, definition_yaml: str, transaction: Transaction | None = None
+    ) -> None:
+        """Store ``graph``, reified from ``doc``, and the icons its marks name on one unit. ``transaction`` is ``None``
+        only where the repositories already share one."""
+        for icon in doc.icons():
+            self._icons.hold(icon, transaction=transaction)
+        self._graphs.mint(graph, definition_yaml=definition_yaml, at=graph.created_at, transaction=transaction)
 
     def prepared(self, doc: GraphDoc) -> tuple[Graph, list[str]]:
         """``doc`` validated and reified, with its warnings. The cross-graph reads resolve other
@@ -299,14 +311,14 @@ class GraphMintService:
             return Reconciled(None, had_prior)
         graph, _ = self.prepared(doc)
         if exclusive:
-            self._graphs.mint(graph, definition_yaml=definition_yaml, at=graph.created_at)
+            self.persist(graph, doc, definition_yaml=definition_yaml)
             return Reconciled(graph, had_prior)
         with self._transactions.begin() as transaction:
             locked = transaction.lock_set(keys=[graph_name_lock(doc.name)])
             mint, had_prior = self._decide(doc, parse, locked)
             if not mint:
                 return Reconciled(None, had_prior)
-            self._graphs.mint(graph, definition_yaml=definition_yaml, at=graph.created_at, transaction=locked)
+            self.persist(graph, doc, definition_yaml=definition_yaml, transaction=locked)
         return Reconciled(graph, had_prior)
 
     def _decide(

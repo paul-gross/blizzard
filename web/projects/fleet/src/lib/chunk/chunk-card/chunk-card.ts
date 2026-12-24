@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, Directive, computed, contentChild, input, output, signal } from '@angular/core';
 
+import { MarkedNames } from '../../core/marks/marked-names';
 import { FleetWhen } from '../../core/when-display/fleet-when';
 import { KitBadge, toneColor } from '../../kit/kit-badge';
 import { KitCardOpen } from '../../kit/kit-card-open';
@@ -31,7 +32,7 @@ export class ChunkCardProgress {}
 @Component({
   selector: 'fleet-chunk-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ChunkBlocked, FleetWhen, KitBadge, KitCardOpen, KitSkeleton, KitRef, KitLink],
+  imports: [ChunkBlocked, FleetWhen, KitBadge, KitCardOpen, KitSkeleton, KitRef, KitLink, MarkedNames],
   templateUrl: './chunk-card.html',
   styleUrl: './chunk-card.css',
 })

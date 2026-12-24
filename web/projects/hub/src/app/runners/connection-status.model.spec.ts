@@ -105,7 +105,7 @@ describe('runnerStateBadges', () => {
 
   it('reads an online runner as IDLE, or WORKING while it holds a chunk', () => {
     expect(labels(row())).toEqual(['IDLE']);
-    expect(labels(row({ claims: [{ chunkId: 'c', shortId: 'c', node: 'build', status: 'running' }] }))).toEqual(['WORKING']);
+    expect(labels(row({ claims: [{ chunkId: 'c', shortId: 'c', nodeId: 'nd_1', node: 'build', status: 'running' }] }))).toEqual(['WORKING']);
   });
 
   describe('when a throttle says no', () => {

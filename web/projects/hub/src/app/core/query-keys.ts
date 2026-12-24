@@ -52,6 +52,12 @@ export const hubEnvTimelineKey = ['hub', 'env-timeline'] as const;
  * from its last answer with a small delta read, so an SSE invalidation of this prefix is cheap. */
 export const hubEnvTimelineLiveKey = [...hubEnvTimelineKey, 'live'] as const;
 export const hubGraphsKey = ['hub', 'graphs'] as const;
+/** The marked graphs and nodes — `GET /api/marks/graphs`. */
+export const hubGraphMarksKey = ['hub', 'graph-marks'] as const;
+/** One mark image, immutable by its digest — `GET /api/marks/icons/{digest}`. */
+export function hubMarkIconKey(tenant: string | null, digest: string): readonly unknown[] {
+  return ['hub', 'mark-icon', tenant, digest];
+}
 /** The resolved-identity read — `GET /api/me`. No SSE event names an
  * identity change. */
 export const hubMeKey = ['hub', 'me'] as const;

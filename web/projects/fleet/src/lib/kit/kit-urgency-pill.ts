@@ -1,12 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { legibleInk } from './kit-swatch-color';
 import { KitTooltip } from './kit-tooltip';
-import { KitUrgencyMark } from './kit-urgency-mark';
+import { KitMark } from './kit-mark';
 
 /** A named urgency with its configured color and optional mark. */
 @Component({
   selector: 'fleet-kit-urgency-pill',
-  imports: [KitTooltip, KitUrgencyMark],
+  imports: [KitTooltip, KitMark],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './kit-urgency-pill.html',
   styleUrl: './kit-urgency-pill.css',
