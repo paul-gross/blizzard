@@ -27,9 +27,10 @@
 # This tree carries the root `fleet-cli-release.toml`, so every tag cut from it is marked: `clients` builds the native
 # Fleet clients on every tag, a borrowed proof included, `build` collects them before any push and attaches them, and
 # the four `client-install` jobs install each role from the published release last (scripts/release_publication.py):
-# - A run that failed before its image push can be continued with "Re-run failed jobs": `build` pushes on a later
-#   attempt only when every earlier attempt's own `build` provably stopped before its push guard passed, and no
-#   release or draft exists for the tag. Any doubt, an unreadable listing included, refuses.
+# - A run that failed before its image push can be continued with "Re-run failed jobs", never "Re-run all jobs":
+#   `build` pushes on a later attempt only when every earlier attempt's `build` provably stopped before its push guard
+#   passed, and its token sees no release for the tag; `publish` then refuses a draft. Any doubt, an unreadable
+#   listing included, refuses.
 # - Once an attempt's push guard has passed, whether the push then succeeded, failed or was cancelled, the version is
 #   spent: no later attempt pushes or publishes it. `publish`, `verify` and `client-install` run only in the attempt
 #   whose `build` pushed the image, so a rerun of any of them is refused.
