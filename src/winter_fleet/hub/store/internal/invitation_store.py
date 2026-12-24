@@ -2,7 +2,8 @@
 
 All ``sqlalchemy`` usage is confined here (``bzh:dependency-inversion``); the domain sees only
 :mod:`winter_fleet.hub.auth.invitations`' shapes. Each invitation is read beside the one ``invitation_facts`` row that
-ended it, if any — an outer join, so a live invitation keeps its row."""
+ended it, if any — an outer join, so a live invitation keeps its row. A new invitation names its role twice: the
+built-in role in ``role``, which the release before reads, and that role's id in ``role_id``."""
 
 from __future__ import annotations
 
@@ -20,7 +21,7 @@ from winter_fleet.hub.auth.invitations import (
     InvitationRecord,
     IWriteInvitationRepository,
 )
-from winter_fleet.hub.store.schema import invitation_facts, invitations
+from winter_fleet.hub.store.schema import invitation_facts, invitations, roles
 from winter_fleet.hub.store.scoped import ScopedConnections
 from winter_fleet.hub.tenancy import TenantId
 
@@ -46,12 +47,17 @@ class InvitationStore:
     # --- writes ---------------------------------------------------------
 
     def create(self, invitation: Invitation) -> None:
+        """Insert ``invitation``, naming the id of the tenant's built-in role of its ``role`` beside the role itself."""
+        role_id = (
+            self._store.select(roles, roles.c.role_id).where(roles.c.builtin == invitation.role.value).scalar_subquery()
+        )
         with self._store.write("create invitation") as conn:
             conn.execute(
                 self._store.insert(invitations).values(
                     invitation_id=invitation.invitation_id,
                     email=invitation.email,
                     role=invitation.role.value,
+                    role_id=role_id,
                     token_hash=invitation.token_hash,
                     created_by=invitation.created_by,
                     created_at=invitation.created_at,

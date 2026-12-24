@@ -323,6 +323,7 @@ project_former_slugs = Table(
     PrimaryKeyConstraint("tenant_id", "slug", name="pk_project_former_slugs"),
     info={"reach": "project"},
 )
+Index("ix_project_former_slugs_tenant_project", project_former_slugs.c.tenant_id, project_former_slugs.c.project_id)
 
 # --- Scopes (operator-authored buckets: a surrogate id, a slug named per project) ---
 
@@ -3046,6 +3047,79 @@ hub_admin_facts = Table(
 
 Index("ix_hub_admin_facts_user_id", hub_admin_facts.c.user_id)
 
+# --- Roles and grants -------------------------------------------------------------
+# A tenant's roles: each names the verbs it carries in ``role_verbs``. ``builtin`` is ``guest``, ``contributor`` or
+# ``admin`` on the three every tenant is founded with, and null on a role the tenant defined; ``admin`` carries every
+# verb and so has no ``role_verbs`` rows. ``removed_at`` is set once, when a defined role is removed.
+
+roles = Table(
+    "roles",
+    metadata,
+    Column("role_id", String, primary_key=True, info={"hub_unique": True}),  # role_<ulid>
+    Column("tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_roles_tenant_id"), nullable=False),
+    Column("name", String, nullable=False),
+    Column("builtin", String, nullable=True),  # guest | contributor | admin; null on a defined role
+    Column("revision", Integer, nullable=False),
+    Column("created_at", UtcDateTime, nullable=False),
+    Column("removed_at", UtcDateTime, nullable=True),
+    info={"reach": "tenant"},
+)
+Index(
+    "uq_roles_tenant_name",
+    roles.c.tenant_id,
+    roles.c.name,
+    unique=True,
+    sqlite_where=roles.c.removed_at.is_(None),
+    postgresql_where=roles.c.removed_at.is_(None),
+)
+Index(
+    "uq_roles_tenant_builtin",
+    roles.c.tenant_id,
+    roles.c.builtin,
+    unique=True,
+    sqlite_where=roles.c.builtin.isnot(None),
+    postgresql_where=roles.c.builtin.isnot(None),
+)
+
+role_verbs = Table(
+    "role_verbs",
+    metadata,
+    Column("role_id", String, ForeignKey("roles.role_id", name="fk_role_verbs_role_id"), nullable=False),
+    Column("verb", String, nullable=False),  # a winter_fleet.auth_core.Permission value
+    Column("tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_role_verbs_tenant_id"), nullable=False),
+    PrimaryKeyConstraint("role_id", "verb", name="pk_role_verbs"),
+    info={"reach": "tenant"},
+)
+Index("ix_role_verbs_tenant_role", role_verbs.c.tenant_id, role_verbs.c.role_id)
+
+# A grant of one role to one holder, across the tenant (``project_id`` null) or in one project, recorded as facts
+# (``bzh:facts-not-status``): the newest fact per ``(holder, project_id)`` is in force, and a null ``role_id``
+# revokes. ``holder_id`` is a user id under ``user`` and carries no foreign key, nor does ``project_id``: a
+# ``tenant``-reached table hangs from no project's row. ``set_by`` names who granted it as
+# ``membership_facts.set_by`` does.
+grant_facts = Table(
+    "grant_facts",
+    metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_grant_facts_tenant_id"), nullable=False),
+    Column("holder_kind", String, nullable=False),  # user | identity
+    Column("holder_id", String, nullable=False),
+    Column("project_id", String, nullable=True),
+    Column("role_id", String, ForeignKey("roles.role_id", name="fk_grant_facts_role_id"), nullable=True),
+    Column("set_at", UtcDateTime, nullable=False),
+    Column("set_by", String, nullable=False),
+    CheckConstraint("holder_kind IN ('user', 'identity')", name="ck_grant_facts_holder_kind"),
+    info={"reach": "tenant"},
+)
+Index(
+    "ix_grant_facts_tenant_holder",
+    grant_facts.c.tenant_id,
+    grant_facts.c.holder_kind,
+    grant_facts.c.holder_id,
+    grant_facts.c.id,
+)
+Index("ix_grant_facts_tenant_role", grant_facts.c.tenant_id, grant_facts.c.role_id)
+
 # --- Invitations -----------------------------------------------------------------
 # One invitation admits one email address into one tenant with one role. ``email`` is stored
 # lowercased; ``token_hash`` is the sha256 of the link's token, which is never stored.
@@ -3056,11 +3130,17 @@ invitations = Table(
     Column("invitation_id", String, primary_key=True, info={"hub_unique": True}),  # inv_<ulid>
     Column("tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_invitations_tenant_id"), nullable=False),
     Column("email", String, nullable=False),
+    # The built-in role, kept for a hub rolled back to the release before ``role_id``.
     Column("role", String, nullable=False),  # winter_fleet.auth_core.Role value
     Column("token_hash", String, nullable=False),
     Column("created_by", String, nullable=False),
     Column("created_at", UtcDateTime, nullable=False),
     Column("expires_at", UtcDateTime, nullable=False),
+    # The role the invitation grants, and the project it grants it in — null across the tenant. Neither carries a
+    # foreign key, which the release before's invitations would refuse; ``role_id`` is null on a row that release
+    # wrote until the revision that added the columns fills it from ``role``.
+    Column("role_id", String, nullable=True),
+    Column("project_id", String, nullable=True),
     info={"reach": "tenant"},
 )
 
@@ -3468,6 +3548,7 @@ work_items = Table(
 )
 
 Index("ix_work_items_tenant_source", work_items.c.tenant_id, work_items.c.source)
+Index("ix_work_items_tenant_project", work_items.c.tenant_id, work_items.c.project_id)
 
 # --- Work item runs (a run's identity) -----------------------
 # What routine, scope, and mode a work item's run is executing under — minted together
@@ -3489,6 +3570,7 @@ work_item_runs = Table(
     info={"reach": "project"},
 )
 Index("ix_work_item_runs_tenant_id", work_item_runs.c.tenant_id)
+Index("ix_work_item_runs_tenant_project", work_item_runs.c.tenant_id, work_item_runs.c.project_id)
 Index(
     "ix_work_item_runs_tenant_chore_scope",
     work_item_runs.c.tenant_id,

@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from typing import Protocol
 
 from winter_fleet.hub.auth.facts import IWriteAuthFactsRepository
+from winter_fleet.hub.auth.grants import IWriteGrantRepository
 from winter_fleet.hub.auth.hub_admins import IWriteHubAdminRepository
 from winter_fleet.hub.auth.identities import IWriteIdentityRepository
 from winter_fleet.hub.auth.memberships import IWriteMembershipRepository
@@ -26,7 +27,7 @@ from winter_fleet.hub.auth.superuser_bootstrap import IWriteSuperuserBootstrapRe
 from winter_fleet.hub.auth.users import IWriteUserRepository
 from winter_fleet.hub.domain.kernel.locks import HubLock
 from winter_fleet.hub.store.scoped import ScopedConnections
-from winter_fleet.hub.tenancy import StoreScope
+from winter_fleet.hub.tenancy import StoreScope, TenantId
 
 
 @dataclass(frozen=True)
@@ -46,6 +47,9 @@ class IdentityWrites:
     #: the whole unit back — and every write commits or rolls back with the identity writes. A unit that records a
     #: global row naming a tenant — a membership — opens a write here first, holding the tenant open until it commits.
     tenant_connections: Callable[[StoreScope], ScopedConnections]
+    #: A tenant's roles and grants on the unit's transaction, over :attr:`tenant_connections`: the grant every
+    #: membership fact is written beside commits or rolls back with it.
+    grants: Callable[[TenantId], IWriteGrantRepository]
 
 
 class IIdentityTransactions(Protocol):

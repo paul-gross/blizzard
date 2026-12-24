@@ -133,6 +133,17 @@ def test_a_new_person_lands_in_the_invited_tenant_with_the_invited_role(tmp_path
         "contributor",
         invitation_id,
     )
+    [grant] = _rows(hub, schema.grant_facts)
+    contributor = next(
+        r.role_id for r in _rows(hub, schema.roles) if (r.tenant_id, r.builtin) == (other.tenant, "contributor")
+    )
+    assert (grant.tenant_id, grant.holder_id, grant.project_id, grant.role_id, grant.set_by) == (
+        other.tenant,
+        user.id,
+        None,
+        contributor,
+        invitation_id,
+    )
     [fact] = _rows(hub, schema.invitation_facts)
     assert (fact.tenant_id, fact.invitation_id, fact.kind, fact.actor_user_id) == (
         other.tenant,
