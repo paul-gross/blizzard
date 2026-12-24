@@ -9,7 +9,7 @@ import pytest
 
 from winter_fleet.foundation.artifacts import ArtifactKind
 from winter_fleet.hub.domain.artifact.model import StoredArtifact
-from winter_fleet.hub.domain.chunk.delivery_read import DeliveryRead, DeliverySources
+from winter_fleet.hub.domain.chunk.delivery_read import DeliveryRead, DeliverySources, current_no_code
 from winter_fleet.hub.domain.chunk.model import ChunkFacts, LandedRepos
 from winter_fleet.hub.domain.chunk.no_code import no_code_marker
 from winter_fleet.hub.domain.chunk.pr_markers import PrMarker
@@ -359,7 +359,6 @@ def test_a_chunk_with_some_repos_landed_counts_them_of_every_declared_repo_and_s
         ),
     )
     assert _count(view) == (2, 3)
-    assert view.landing.remaining == 1
     assert view.landed, "the wire's landed keeps meaning any repo landed"
     assert [p.repo for p in view.open_prs] == ["acme/three"]
 
@@ -370,7 +369,6 @@ def test_a_chunk_with_every_repo_landed_has_none_remaining() -> None:
         _declared("acme/one", "acme/two", markers=[marker("merged/acme/one", "a"), marker("merged/acme/two", "b")]),
     )
     assert _count(view) == (2, 2)
-    assert view.landing.remaining == 0
 
 
 def test_a_repo_resolved_as_needing_no_code_leaves_the_total_and_is_no_landing() -> None:
@@ -395,7 +393,6 @@ def test_a_repo_resolved_as_needing_no_code_leaves_the_total_and_is_no_landing()
     )
     view = DeliveryRead.of(ChunkFacts(minted=True), landed_both, declarations)
     assert _count(view) == (2, 2)
-    assert view.landing.remaining == 0
 
     landed_one = _declared(
         "acme/one", "acme/two", "acme/three", markers=[marker("merged/acme/one", "a"), marker(name, data)]
@@ -446,7 +443,6 @@ def test_a_repo_whose_origin_names_no_owner_is_the_landing_its_record_names(orig
     )
     view = DeliveryRead.of(ChunkFacts(minted=True), sources)
     assert _count(view) == (1, 1)
-    assert view.landing.remaining == 0
 
 
 @pytest.mark.parametrize("origin", ["file:///srv/backend.git", None])
@@ -586,3 +582,25 @@ def test_a_resolved_declaration_wins_over_a_marker_it_no_longer_matches() -> Non
     ]
     sources = _declared("acme/one", "acme/two", markers=[marker("merged/acme/one", "a"), marker("no-code/stale", data)])
     assert _count(DeliveryRead.of(ChunkFacts(minted=True), sources, declarations)) == (1, 2)
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        "not json",
+        '["acme/two", "feat/x", "abc123"]',
+        '{"repo": 2, "branch": "feat/x", "commit": "abc123"}',
+        '{"repo": "acme/two", "branch": null, "commit": "abc123"}',
+        '{"repo": "", "branch": "feat/x", "commit": "abc123"}',
+    ],
+)
+def test_a_no_code_marker_whose_payload_names_no_repo_branch_and_commit_holds_nothing(data: str) -> None:
+    assert current_no_code([marker("no-code/bad", data)], [commit("acme/two")]) == []
+
+
+def test_the_read_serves_the_repos_resolved_as_needing_no_code() -> None:
+    name, data = no_code_marker(
+        {"repo": "acme/two", "record": "re_two", "base_branch": "main", "branch": "feat/x", "commit": "abc123"}
+    )
+    sources = _declared("acme/one", "acme/two", markers=[marker(name, data)])
+    assert DeliveryRead.of(ChunkFacts(minted=True), sources, []).no_code_repos == ("acme/two",)

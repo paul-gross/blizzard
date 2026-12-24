@@ -157,6 +157,7 @@ class DeliveryWireFields(TypedDict):
     landed: bool
     landed_count: int
     landing_total: int
+    no_code_repos: list[str]
 
 
 class ChunkViewAssembler:
@@ -363,6 +364,7 @@ def delivery_fields(delivery: DeliveryRead) -> DeliveryWireFields:
         "landed": delivery.landed,
         "landed_count": delivery.landing.landed,
         "landing_total": delivery.landing.total,
+        "no_code_repos": list(delivery.no_code_repos),
     }
 
 

@@ -207,14 +207,19 @@ class FlowLineReads:
 
         A place depends on the submissions ahead of it, whose chunks may sit on no page that names them, so the line
         is read whole over the flows the chunks hold — a fixed number of batched reads bounded by the line."""
-        own = self._flow_views.open_submissions_of(chunk_ids, transaction=transaction) if chunk_ids else []
+        # Only the named chunks' own submissions read the flows they landed on or resolved as needing no code.
+        own = (
+            self._flow_views.open_submissions_of(chunk_ids, transaction=transaction, finished=True) if chunk_ids else []
+        )
         flow_ids = sorted({flow.flow_id for sub in own for flow in sub.flows})
         if not flow_ids:
             return {}
         read = self.read(
-            self._flow_views.open_submissions_on(flow_ids, transaction=transaction, finished=True),
+            self._flow_views.open_submissions_on(flow_ids, transaction=transaction),
             transaction=transaction,
             known=known,
         )
-        named = set(chunk_ids)
-        return read.chunk_places([sub for sub in read.line.submissions if sub.chunk_id in named])
+        finished = {sub.submission_id: sub for sub in own}
+        return read.chunk_places(
+            [finished[sub.submission_id] for sub in read.line.submissions if sub.submission_id in finished]
+        )

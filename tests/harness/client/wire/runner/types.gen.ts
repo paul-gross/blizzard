@@ -729,6 +729,10 @@ export type ChunkDetail = {
     migrations: Array<MigrationView>;
     neighborhood: ChunkNeighborhoodView;
     /**
+     * No Code Repos
+     */
+    no_code_repos: Array<string>;
+    /**
      * Open Prs
      */
     open_prs: Array<PrView>;
@@ -1070,6 +1074,10 @@ export type ChunkSummary = {
      */
     landing_total: number;
     latest_bounce: BounceView | null;
+    /**
+     * No Code Repos
+     */
+    no_code_repos: Array<string>;
     /**
      * Open Prs
      */

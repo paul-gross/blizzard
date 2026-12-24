@@ -386,9 +386,7 @@ def test_an_open_submission_reads_the_flows_it_already_landed_on(world: _World, 
 
     assert read.landed == frozenset({main.flow_id})
     assert len(read.flows) == 2
-    assert [sub.landed for sub in flows.open_submissions_on([main.flow_id], finished=True)] == [
-        frozenset({main.flow_id})
-    ]
+    assert [sub.landed for sub in flows.open_submissions_on([main.flow_id])] == [frozenset()], "the line reads none"
     assert [sub.landed for sub in flows.open_submissions_from(0)] == [frozenset()], "the floor walk reads none"
 
 

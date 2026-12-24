@@ -152,10 +152,6 @@ class LandingCount:
     landed: int
     total: int
 
-    @property
-    def remaining(self) -> int:
-        return self.total - self.landed
-
     @classmethod
     def of(cls, declared: Collection[str], landed: Collection[str], no_code: Collection[str]) -> LandingCount:
         """Repos compare as forges resolve them, case-insensitively. A repo known only by its bare name (an origin
@@ -191,6 +187,8 @@ class DeliveryRead:
     #: Whether any repo landed — informational; :attr:`landing` says whether any is left.
     landed: bool
     landing: LandingCount = LandingCount(landed=0, total=0)
+    #: The repos resolved as needing no code, by their current declaration or a current ``no-code/`` marker, sorted.
+    no_code_repos: tuple[str, ...] = ()
 
     @classmethod
     def of(
@@ -249,17 +247,15 @@ class DeliveryRead:
             )
             for repo, sha in sorted(landed.items())
         ]
+        no_code = set(resolved_no_code) if declarations else _marked_no_code(sources)
         return cls(
             open_prs=sorted(open_prs, key=lambda p: p.repo),
             closed_prs=sorted(closed_prs, key=lambda p: p.repo),
             awaiting_external_merge=external and bool(open_prs),
             landed_repos=rows,
             landed=facts.landed_with(landed.keys()),
-            landing=LandingCount.of(
-                _declared_repos(sources, declarations),
-                landed,
-                resolved_no_code if declarations else _marked_no_code(sources),
-            ),
+            landing=LandingCount.of(_declared_repos(sources, declarations), landed, no_code),
+            no_code_repos=tuple(sorted(no_code)),
         )
 
 

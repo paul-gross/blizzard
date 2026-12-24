@@ -259,19 +259,6 @@ def test_a_parked_visit_has_its_own_place_state_and_due_instant() -> None:
     assert (place.state, place.due_at) == ("awaiting-merge", _AT + timedelta(minutes=2))
 
 
-def test_a_parked_visit_that_landed_on_some_of_its_flows_awaits_a_merge_only_on_the_rest() -> None:
-    third = Flow("flw_third", "repo_c", "main", _AT)
-    parked = replace(
-        _submission("ch_parked", 1, _MAIN, _OTHER, third), landed=frozenset({_MAIN.flow_id, _OTHER.flow_id})
-    )
-    poll = HubNodePollFact(_DELIVER, 1, _AT, kind="awaiting-merge")
-    line = _line((parked, _at_node(hub_node_polls=[poll])))
-
-    assert [(place.flow.flow_id, place.state) for place in line.unlanded_places_of(parked, now=_AT)] == [
-        ("flw_third", "awaiting-merge")
-    ]
-
-
 def test_a_parked_visit_awaits_a_merge_only_on_flows_neither_landed_nor_resolved_as_needing_no_code() -> None:
     third = Flow("flw_third", "repo_c", "main", _AT)
     parked = replace(

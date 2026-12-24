@@ -1172,6 +1172,14 @@
           "neighborhood": {
             "$ref": "#/components/schemas/ChunkNeighborhoodView"
           },
+          "no_code_repos": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "No Code Repos",
+            "type": "array"
+          },
           "open_prs": {
             "default": [],
             "items": {
@@ -1397,6 +1405,7 @@
           "landed",
           "landed_count",
           "landing_total",
+          "no_code_repos",
           "bounces",
           "escalation",
           "flow_places",
@@ -1889,6 +1898,14 @@
               }
             ]
           },
+          "no_code_repos": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "No Code Repos",
+            "type": "array"
+          },
           "open_prs": {
             "default": [],
             "items": {
@@ -2023,6 +2040,7 @@
           "landed",
           "landed_count",
           "landing_total",
+          "no_code_repos",
           "flow_places",
           "project_id",
           "project_slug",

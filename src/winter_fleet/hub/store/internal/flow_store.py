@@ -297,7 +297,7 @@ class FlowStore:
             ]
 
     def open_submissions_on(
-        self, flow_ids: Sequence[str], *, transaction: ReadTransaction | None = None, finished: bool = False
+        self, flow_ids: Sequence[str], *, transaction: ReadTransaction | None = None
     ) -> list[Submission]:
         with connection_in(self._store, transaction, "open_submissions_on") as conn:
             joined = self._store.scope_join(_sub, _held, _held.c.submission_id == _sub.c.submission_id)
@@ -307,7 +307,7 @@ class FlowStore:
                     self._store.select(joined, *_sub.c).where(_held.c.flow_id.in_(batch), self._open())
                 ).all():
                     rows.setdefault(row.submission_id, row)
-            return self._submissions(conn, sorted(rows.values(), key=lambda r: r.arrival), closed={}, finished=finished)
+            return self._submissions(conn, sorted(rows.values(), key=lambda r: r.arrival), closed={})
 
     def open_submissions_of(
         self, chunk_ids: Sequence[str], *, transaction: ReadTransaction | None = None, finished: bool = False

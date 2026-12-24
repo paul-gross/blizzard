@@ -267,6 +267,8 @@ class ChunkSummary(WireModel):
     #: Repos landed of ``landing_total`` (declared or landed, less no-code) — derived on read, never a status.
     landed_count: int = 0
     landing_total: int = 0
+    #: The repos resolved as needing no code — they finish without landing and leave ``landing_total``.
+    no_code_repos: list[str] = []
     #: The chunk's place on each flow it holds and has yet to land on; landed and no-code flows are left out.
     flow_places: list[ChunkFlowPlaceView] = []
     #: The id of the project this belongs to; ``None`` where the hub reports none.
@@ -741,6 +743,8 @@ class ChunkDetail(WireModel):
     #: Repos landed of ``landing_total`` (declared or landed, less no-code) — derived on read, never a status.
     landed_count: int = 0
     landing_total: int = 0
+    #: The repos resolved as needing no code — they finish without landing and leave ``landing_total``.
+    no_code_repos: list[str] = []
     # The chunk's recorded delivery kick-backs, oldest first — informational, never a status:
     # a bounce is contention, not failure.
     bounces: list[BounceView] = []

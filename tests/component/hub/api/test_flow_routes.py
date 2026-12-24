@@ -178,9 +178,9 @@ def test_a_submission_closed_between_the_chunk_reads_holds_no_place(
     found_open = FlowStore.open_submissions_of
 
     def then_closed(
-        self: FlowStore, chunk_ids: Sequence[str], *, transaction: ReadTransaction | None = None
+        self: FlowStore, chunk_ids: Sequence[str], *, transaction: ReadTransaction | None = None, finished: bool = False
     ) -> list[Submission]:
-        found = found_open(self, chunk_ids, transaction=transaction)
+        found = found_open(self, chunk_ids, transaction=transaction, finished=finished)
         with flow_unit(hub_store_connections(line.world.hub.engine), closing) as unit:
             store.close(closing.submission_id, outcome="superseded", at=line.world.hub.clock.now(), transaction=unit)
         return found
