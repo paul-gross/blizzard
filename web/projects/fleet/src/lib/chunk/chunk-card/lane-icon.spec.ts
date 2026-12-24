@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { UNKNOWN_LANE, STATUS_TONE, type LaneStatus } from '../../core/chunk-lanes';
 import { toneColor } from '../../kit/kit-badge';
-import { LaneIcon, laneIconGlyph } from './lane-icon';
+import { ENDED_LANE, LaneIcon, laneIconGlyph } from './lane-icon';
 
 describe('laneIconGlyph', () => {
   it("draws the lane, but for the statuses that read apart from their lane's", () => {
@@ -47,6 +47,14 @@ describe('LaneIcon', () => {
   it('names a status-picked drawing by the status', async () => {
     const el = await render('done', 'stopped');
     expect(el.getAttribute('title')).toBe('Stopped');
+  });
+
+  it('draws an ended chunk apart from done, named Ended in the neutral tone', async () => {
+    const el = await render(ENDED_LANE, 'done');
+    expect(el.getAttribute('data-glyph')).toBe('ended');
+    expect(el.getAttribute('title')).toBe('Ended');
+    expect(el.querySelector('svg')?.getAttribute('aria-label')).toBe('Ended');
+    expect(el.style.color).toBe(toneColor('idle'));
   });
 
   it('names a status this build does not know by its raw value, in the inert idle tone', async () => {

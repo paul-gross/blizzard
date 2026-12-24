@@ -52,4 +52,8 @@ describe('board summary translation', () => {
     });
     expect(result).not.toHaveProperty('graph_progress');
   });
+
+  it('carries the hub\'s landing count', () => {
+    expect(fromBoardSummary(chunkSummary({ chunk_id: 'ch_1', graph_id: 'gr_1', status: 'delivering', landed_count: 2, landing_total: 3 }))).toMatchObject({ landed_count: 2, landing_total: 3 });
+  });
 });

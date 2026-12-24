@@ -1,4 +1,4 @@
-import { workLines } from 'fleet/chunk-card';
+import { partlyLanded, workLines } from 'fleet/chunk-card';
 import type { ChunkControl } from 'fleet/chunk-detail';
 import {
   columnCount,
@@ -201,6 +201,7 @@ export class BoardShell {
         blocked: chunkBlocked(chunk.blocked, statusById),
         openPrs: chunk.open_prs ?? [],
         landedRepos: chunk.landed_repos ?? [],
+        landing: partlyLanded(chunk.landed_count ?? 0, chunk.landing_total ?? 0),
         awaitingExternalMerge: chunk.awaiting_external_merge ?? false,
         flowPlaces: placeLines(chunk.flow_places),
         projectName: chunk.project_name ?? null,

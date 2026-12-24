@@ -86,6 +86,7 @@
   min-width: 0;
 }
 .delivery-links .merge-wait { color: var(--c-warn); }
+.delivery-links .landing { color: var(--c-body); font-weight: 600; }
 /* One place per flow, on a line of its own, in its state's tone. */
 .delivery-links .flow-place { flex-basis: 100%; overflow-wrap: anywhere; }
 /* The step and cost rows.

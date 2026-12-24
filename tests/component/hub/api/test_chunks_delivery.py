@@ -91,6 +91,58 @@ def test_delivery_survives_reread_and_partial_multi_repo_land(tmp_path: Path) ->
         assert not page["awaiting_external_merge"]
 
 
+def _commit(conn: Connection, chunk_id: str, repo: str, index: int, *, origin: str | None = None) -> None:
+    conn.execute(
+        s.artifacts.insert().values(
+            stamp(
+                s.artifacts,
+                artifact_id=f"art_commit_{index}",
+                chunk_id=chunk_id,
+                node_id="nd_build",
+                node_name="build",
+                epoch=1,
+                name=repo.rpartition("/")[2],
+                kind="git_commit",
+                data="feat/x:abc123",
+                repo=repo,
+                forge=origin if origin is not None else f"http://forge/{repo}.git",
+                produced_at=_NOW,
+                seq=index,
+            )
+        )
+    )
+
+
+def test_list_and_detail_serve_one_landing_count_over_the_declared_repos(tmp_path: Path) -> None:
+    hub = build_hub(tmp_path)
+    chunk_id = ingest(hub, [{"source": "default", "ref": "1"}])
+    with hub.engine.begin() as conn:
+        for index, repo in enumerate(("acme/one", "acme/two", "acme/three"), start=1):
+            _commit(conn, chunk_id, repo, index)
+        _marker(conn, chunk_id, "merged/acme/one", "sha-1", 10)
+        _marker(conn, chunk_id, "merged/acme/two", "sha-2", 11)
+
+    page = hub.client.get("/api/chunks").json()["chunks"][0]
+    detail = hub.client.get(f"/api/chunks/{chunk_id}").json()
+
+    for view in (page, detail):
+        assert (view["landed"], view["landed_count"], view["landing_total"]) == (True, 2, 3)
+
+
+def test_a_repo_whose_origin_names_no_owner_counts_once_its_record_named_landing_lands(tmp_path: Path) -> None:
+    hub = build_hub(tmp_path)
+    chunk_id = ingest(hub, [{"source": "default", "ref": "1"}])
+    with hub.engine.begin() as conn:
+        _commit(conn, chunk_id, "backend", 1, origin="file:///srv/backend.git")
+        _marker(conn, chunk_id, "merged/acme/backend", "sha-1", 10)
+
+    page = hub.client.get("/api/chunks").json()["chunks"][0]
+    detail = hub.client.get(f"/api/chunks/{chunk_id}").json()
+
+    for view in (page, detail):
+        assert (view["landed_count"], view["landing_total"]) == (1, 1)
+
+
 def test_a_landing_with_no_pr_links_its_commit_through_the_repository_records_forge_in_list_and_detail(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

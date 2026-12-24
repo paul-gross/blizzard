@@ -23,6 +23,8 @@ export const OnePullRequestOpen: Story = {
 export const SeveralRepositoriesLanded: Story = {
   args: {
     detail: landedChunkDetail({
+      landed_count: 2,
+      landing_total: 2,
       landed_repos: [
         landedRepoView(),
         landedRepoView({
@@ -31,6 +33,18 @@ export const SeveralRepositoriesLanded: Story = {
           url: 'https://github.com/paul-gross/blizzard-context/commit/1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d',
         }),
       ],
+    }),
+  },
+};
+export const PartlyLanded: Story = {
+  args: {
+    detail: chunkDetail({
+      status: 'delivering',
+      landed: true,
+      landed_count: 1,
+      landing_total: 2,
+      landed_repos: [landedRepoView()],
+      open_prs: [prView({ repo: 'paul-gross/blizzard-context', number: 1300, url: 'https://github.com/paul-gross/blizzard-context/pull/1300' })],
     }),
   },
 };

@@ -3,3 +3,4 @@
 .row span:first-child { color: var(--c-meta); }
 .row a { min-width: 0; overflow-wrap: anywhere; }
 .wait { margin: 0; color: var(--c-warn); }
+.count { margin: 0; color: var(--c-body); font-weight: 600; }
