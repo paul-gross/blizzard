@@ -8,7 +8,6 @@ from __future__ import annotations
 import dataclasses
 import functools
 import inspect
-import weakref
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any, cast
 
@@ -117,8 +116,9 @@ def build_host_process(
     return process
 
 
-#: The child each runner composed here was opened in, by the runner's identity, forgotten with the runner.
-_CHILDREN: dict[int, OwnedChild] = {}
+#: The attribute each runner composed here carries the child it was opened in under. The child refers back to its
+#: runner, so the pair is collected together once the test drops both; a table outside them would keep both alive.
+_CHILD_ATTRIBUTE = "_composed_host_child"
 
 
 def remember_child(runner: RunnerProcess, child: OwnedChild | None) -> None:
@@ -128,13 +128,12 @@ def remember_child(runner: RunnerProcess, child: OwnedChild | None) -> None:
 
 def _remember_child(runner: RunnerProcess, child: OwnedChild | None) -> None:
     assert child is not None, f"runner {runner.runner_id} was composed in no child"
-    _CHILDREN[id(runner)] = child
-    weakref.finalize(runner, _CHILDREN.pop, id(runner), None)
+    object.__setattr__(runner, _CHILD_ATTRIBUTE, child)  # A frozen runner, annotated in test support only.
 
 
 def runner_child(runner: RunnerProcess) -> OwnedChild:
     """The child ``runner`` was composed in by :func:`build_host_process`, :func:`open_host` or :func:`start_on`."""
-    return _CHILDREN[id(runner)]
+    return cast("OwnedChild", getattr(runner, _CHILD_ATTRIBUTE))
 
 
 def open_host(
