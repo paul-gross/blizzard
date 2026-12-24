@@ -215,8 +215,11 @@ def reconcile(role: str, cases: list[str]) -> None:
             children = groups.setdefault(" ".join(parts[:i]), set())
             if not cmd.hidden:
                 children.add(name)
+        # `help` reads only the command's words, so a trailing valued option or `--` cannot make it run.
+        valued = next(("--" + p["key"] for p in meta.get("params", []) if not p.get("argument")), "")
         for path in spellings(key, row):
             check_leaf(role, path, cmd, meta, row)
+            assert probe(role, f"help {path} {valued}", "--") == probe(role, path, "--help"), (role, path)
     for path, children in groups.items():
         shown = probe(role, path, "--help")
         *words, last = ["help", *path.split()]

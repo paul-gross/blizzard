@@ -7406,7 +7406,7 @@
       ]
     },
     "settings unset": {
-      "summary": "Return a tenant setting to its default",
+      "summary": "Return a tenant setting that has a default to that default",
       "area": "settings",
       "help": "Refused: no setting has a default to return to.",
       "params": [

@@ -610,6 +610,7 @@ fn dispatch(
     run: fn(&Input) -> Result<String, Failure>,
 ) -> Result<(), Failure> {
     let mut args = env::args_os().skip(1).collect::<Vec<_>>().into_iter();
+    let mut help_only = false;
     let cmd = loop {
         let root = if i.command.is_empty() {
             String::new()
@@ -626,15 +627,13 @@ fn dispatch(
                 &catalog.group_help(root.trim_end(), &i.prefix),
             );
         }
-        // `help COMMAND...` is `COMMAND... --help`; `help --help` is the help of `help` itself.
-        if raw == HELP && root.is_empty() {
+        // `help COMMAND...` prints the help of COMMAND, reading nothing after its words;
+        // `help --help` is the help of `help` itself.
+        if raw == HELP && root.is_empty() && !help_only {
             let rest: Vec<OsString> = args.collect();
             if !matches!(rest.as_slice(), [only] if only == "--help" || only == "-h") {
-                args = rest
-                    .into_iter()
-                    .chain([OsString::from("--help")])
-                    .collect::<Vec<_>>()
-                    .into_iter();
+                help_only = true;
+                args = rest.into_iter();
                 continue;
             }
             args = rest.into_iter();
@@ -662,6 +661,9 @@ fn dispatch(
             return Err(Failure::usage(format!("No such command '{name}'.")));
         }
     };
+    if help_only {
+        return emit(io::stdout().lock(), &help(&i.prefix, cmd));
+    }
     i.area = cmd.area.clone();
     i.usage = usage(&i.prefix, cmd);
     // Refuse a disagreeing pair before any request, write or trace.
