@@ -218,10 +218,11 @@
         {
           "key": "agents",
           "multiple": true,
-          "help": "How many agents the runner runs at once, shared by every --project: once for the count, or once per --project to sum them into it; 1 when omitted",
+          "help": "How many agents the runner runs at once, shared by every --project: once for the count, or once per --project to sum them into it",
           "meta": "N",
           "kind": "integer range",
-          "min": 1
+          "min": 1,
+          "default": "1"
         }
       ]
     },

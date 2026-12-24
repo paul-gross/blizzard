@@ -173,6 +173,13 @@ def check_leaf(role: str, path: str, cmd: click.Command, meta: dict[str, Any], r
 
 def reconcile(role: str, cases: list[str]) -> None:
     check_no_daemon(role)
+    group = "chunk" if role == "hub" else "artifact"
+    typo = {"hub": ("chnk", "chunk"), "runner": ("artifcat", "artifact")}[role]
+    assert probe(role, "", typo[0], 2) == (
+        f"error: unknown command '{typo[0]}'\ntip: did you mean '{typo[1]}'?\n"
+        f"Usage: winter-{role} [OPTIONS] <COMMAND>\nFor help, run 'winter-{role} --help'.\n"
+    )
+    assert probe(role, group, "lst", 2).startswith("error: unknown command 'lst'\ntip: did you mean 'list'?\n")
     saved = ledger(role)
     registrations = live(role)
     assert set(registrations) == set(saved), set(registrations) ^ set(saved)

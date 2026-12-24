@@ -413,9 +413,15 @@ impl Command {
     /// Whether `text` names a default or a variable, which the table prints instead.
     fn names_derived(&self, text: &str) -> bool {
         let lower = text.to_lowercase();
-        ["(default", "default:", "defaults to", "default is"]
-            .iter()
-            .any(|phrase| lower.contains(phrase))
+        [
+            "(default",
+            "default:",
+            "defaults to",
+            "default is",
+            "by default",
+        ]
+        .iter()
+        .any(|phrase| lower.contains(phrase))
             || text
                 .split(|c: char| !(c.is_alphanumeric() || c == '_' || c == '$'))
                 .any(|word| {

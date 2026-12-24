@@ -348,7 +348,7 @@ fn retry_delays(raw: &str) -> Result<Vec<f64>, Failure> {
     }
     text.split(',').map(float).collect::<Option<_>>().ok_or_else(|| {
         Failure::usage(format!(
-            "Invalid value for '--retry-delays': {} is not 'none' or comma-separated seconds such as 1,3",
+            "invalid value {} for '--retry-delays': not 'none' or comma-separated seconds such as 1,3",
             quote(raw)
         ))
     })

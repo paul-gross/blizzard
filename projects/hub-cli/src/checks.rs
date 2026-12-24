@@ -1,7 +1,7 @@
 //! Named check commands on repositories, project workspaces and project repository links.
 use crate::api::models::{CheckCollection, EffectiveCheck};
 use crate::api::ports::Projects as Port;
-use fleet_cli_core::{Answer, Failure, Input, output, segment};
+use fleet_cli_core::{Answer, Failure, Input, output, quote, segment};
 use serde_json::{Value, json};
 
 use fleet_cli_core::DOOR_HEADER as DOOR;
@@ -13,7 +13,8 @@ fn key(label: &str, value: &str) -> Result<(), Failure> {
             .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
     {
         return Err(Failure::usage(format!(
-            "Invalid value for {label}: expected an id or slug"
+            "invalid value {} for {label}: not an id or slug",
+            quote(value)
         )));
     }
     Ok(())
@@ -27,9 +28,10 @@ fn slug(value: &str) -> Result<(), Failure> {
     if !first
         || !chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_' || c == '-')
     {
-        return Err(Failure::usage(
-            "Invalid value for 'SLUG': expected a check slug, e.g. test or type-check",
-        ));
+        return Err(Failure::usage(format!(
+            "invalid value {} for '<SLUG>': not a check slug\ntip: a check slug reads like test or type-check",
+            quote(value)
+        )));
     }
     Ok(())
 }
@@ -51,7 +53,14 @@ fn read(c: &Port, path: &str) -> Result<Answer<CheckCollection>, Failure> {
 pub(crate) fn run(i: &Input, c: &Port, kind: &str, verb: &str) -> Result<String, Failure> {
     let project = kind == "project";
     let owner = i.arg("owner").unwrap_or_default();
-    key(if project { "'PROJECT'" } else { "'REPOSITORY'" }, owner)?;
+    key(
+        if project {
+            "'<PROJECT>'"
+        } else {
+            "'<REPOSITORY>'"
+        },
+        owner,
+    )?;
     if verb != "list" {
         slug(i.arg("slug").unwrap_or_default())?;
     }

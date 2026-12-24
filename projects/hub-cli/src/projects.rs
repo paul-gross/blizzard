@@ -438,7 +438,8 @@ fn fields(i: &Input, kind: &str, create: bool) -> Result<Value, Failure> {
 fn seconds_value(raw: &str) -> Result<f64, Failure> {
     let invalid = || {
         Failure::usage(format!(
-            "Invalid value for '--timeout': '{raw}' is not a valid float."
+            "invalid value {} for '--timeout': not a number",
+            fleet_cli_core::quote(raw)
         ))
     };
     let seconds = raw.trim().parse::<f64>().map_err(|_| invalid())?;

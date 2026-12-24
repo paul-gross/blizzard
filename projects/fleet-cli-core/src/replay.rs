@@ -23,7 +23,8 @@ fn parse(value: &str, zone: &impl TimeZone) -> Option<DateTime<Utc>> {
 }
 
 pub fn instant(value: &str) -> Result<DateTime<Utc>, Failure> {
-    parse(value, &Local).ok_or_else(|| Failure::usage(format!("invalid time: {value}")))
+    parse(value, &Local)
+        .ok_or_else(|| Failure::usage(format!("invalid time {}", crate::quote(value))))
 }
 
 pub fn iso(t: DateTime<Utc>) -> String {

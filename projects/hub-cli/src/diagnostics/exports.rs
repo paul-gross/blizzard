@@ -248,7 +248,7 @@ fn replay_at(i: &Input, c: &Port, now: impl FnOnce() -> DateTime<Utc>) -> Result
         i.arg("until").unwrap_or_default(),
         Local,
         now,
-        |s| Failure::usage(format!("invalid time: {s}")),
+        |s| Failure::usage(format!("invalid time {}", fleet_cli_core::quote(s))),
     )?;
     let status = c
         .request("GET", "/api/traces/status")

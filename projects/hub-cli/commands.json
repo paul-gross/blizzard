@@ -756,7 +756,7 @@
     "analytics events": {
       "summary": "List the transcript events that match filters",
       "area": "diagnostics",
-      "help": "List the transcript events matching the given filters: one page by default, or\nevery match streamed as NDJSON to stdout under ``--ndjson``.",
+      "help": "List the transcript events matching the given filters: one page, or every\nmatch streamed as NDJSON to stdout under ``--ndjson``.",
       "params": [
         {
           "key": "graph",
@@ -824,7 +824,8 @@
         {
           "key": "limit",
           "help": "Max rows in one page, 1-1000; illegal with --ndjson",
-          "kind": "integer"
+          "kind": "integer",
+          "default": "200"
         },
         {
           "key": "ndjson",
@@ -3184,7 +3185,7 @@
     "events": {
       "summary": "Read the log of what happened, newest first",
       "area": "diagnostics",
-      "help": "Read the operational event feed — the event log unified with open escalations,\nnewest first. ``--json`` prints the raw response, ``detail`` included.\n\nOne call reads one page, 200 rows unless ``--limit`` says otherwise; a page that has more\nprints its next cursor for ``--cursor``. ``--all`` reads every page instead.",
+      "help": "Read the operational event feed — the event log unified with open escalations,\nnewest first. ``--json`` prints the raw response, ``detail`` included.\n\nOne call reads one page of ``--limit`` rows; a page that has more\nprints its next cursor for ``--cursor``. ``--all`` reads every page instead.",
       "params": [
         {
           "key": "severity",
@@ -3219,7 +3220,7 @@
         },
         {
           "key": "limit",
-          "help": "Rows per page, 1-1000",
+          "help": "Rows per page, 1-1000; the hub's page size when omitted",
           "kind": "integer range",
           "min": 1,
           "max": 1000
@@ -7057,7 +7058,7 @@
     "run list": {
       "summary": "List the runs in a window, newest first",
       "area": "findings",
-      "help": "List every run minted in --since/--until, newest first — both default to the\nlast 24 hours ending now.",
+      "help": "List every run minted in --since/--until, newest first; the last 24 hours\nending now when both are omitted.",
       "params": [
         {
           "key": "since",
