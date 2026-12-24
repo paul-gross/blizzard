@@ -423,6 +423,16 @@ impl Command {
         ]
         .iter()
         .any(|phrase| lower.contains(phrase))
+            || ["when omitted", "when unset", "when unstated"]
+                .iter()
+                .any(|phrase| {
+                    lower.match_indices(phrase).any(|(at, _)| {
+                        lower[..at].split_whitespace().last().is_some_and(|word| {
+                            word.trim_start_matches('(')
+                                .starts_with(|c: char| c.is_ascii_digit())
+                        })
+                    })
+                })
             || text
                 .split(|c: char| !(c.is_alphanumeric() || c == '_' || c == '$'))
                 .any(|word| {
@@ -461,6 +471,9 @@ impl Command {
                 return Err(format!(
                     "{label}'s value name must be bare capitals, which the help brackets"
                 ));
+            }
+            if p.default.is_some() && p.shown_default.is_some() {
+                return Err(format!("{label} has both a default and a shown default"));
             }
             if self.names_derived(&p.help) {
                 return Err(format!(
@@ -506,6 +519,8 @@ pub(crate) struct Param {
     target: bool,
     env: Option<String>,
     default: Option<String>,
+    /// A default the hub applies, printed in help and never sent: the request omits the option.
+    shown_default: Option<String>,
     meta: Option<String>,
     min: Option<i64>,
     max: Option<i64>,
@@ -580,7 +595,7 @@ impl Param {
         if let Some(env) = &self.env {
             detail.push(format!("[env: {env}]"));
         }
-        if let Some(default) = &self.default {
+        if let Some(default) = self.default.as_ref().or(self.shown_default.as_ref()) {
             detail.push(format!("[default: {default}]"));
         }
         if !self.choices.is_empty() {
@@ -1268,6 +1283,18 @@ mod tests {
             (
                 serde_json::json!({"key": "x", "help": "Where."}),
                 "no final period",
+            ),
+            (
+                serde_json::json!({"key": "x", "help": "Where; 30 when omitted"}),
+                "names a default",
+            ),
+            (
+                serde_json::json!({"key": "x", "help": "Where (20 when unset)"}),
+                "names a default",
+            ),
+            (
+                serde_json::json!({"key": "x", "help": "Where", "default": "1", "shown_default": "2"}),
+                "both a default",
             ),
             (
                 serde_json::json!({"key": "x", "help": "where"}),
