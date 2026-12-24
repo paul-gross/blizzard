@@ -609,6 +609,7 @@ _OPERATOR_HUB_OPERATIONS = (
 _OPERATOR_MEMBER_READS = (
     *(operation for operation in CHECK_OPERATIONS if operation[0] == "GET"),
     ("GET", "/api/activity"),
+    ("GET", "/api/backlog"),
     ("GET", "/api/cadences"),
     ("GET", "/api/cadences/{cadence_id}"),
     ("GET", "/api/cadences/{cadence_id}/errands"),
