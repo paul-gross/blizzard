@@ -134,6 +134,7 @@ mark_icons = Table(
     Column("data", LargeBinary, nullable=False),
     Column("tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_mark_icons_tenant_id"), nullable=False),
     PrimaryKeyConstraint("tenant_id", "digest", name="pk_mark_icons"),
+    info={"reach": "shared"},
 )
 
 # --- Workflow graphs (immutable definitions, reified) -------------------------
