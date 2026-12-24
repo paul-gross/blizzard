@@ -531,3 +531,58 @@ def test_a_landing_named_bare_is_the_one_declared_repo_sharing_its_name() -> Non
 def test_a_bare_name_two_owners_share_stays_its_own_repo() -> None:
     sources = _declared("acme/one", "other/one", markers=[marker("merged/one", "sha-1")])
     assert _count(DeliveryRead.of(ChunkFacts(minted=True), sources)) == (1, 3)
+
+
+def test_an_ownerless_origin_keeps_the_owner_its_row_carries() -> None:
+    commits = [
+        StoredArtifact(
+            ArtifactKind.GIT_COMMIT,
+            "web",
+            "feat/x:abc123",
+            repo,
+            f"file:///srv/{repo}.git",
+            f"art_{i}",
+            "ch",
+            "nd",
+            "build",
+            1,
+        )
+        for i, repo in enumerate(("acme/web", "other/web"))
+    ]
+    sources = DeliverySources(markers=[marker("merged/acme/web", "sha-1")], commits=commits)
+    assert _count(DeliveryRead.of(ChunkFacts(minted=True), sources)) == (1, 2)
+
+
+def test_a_no_code_marker_names_an_ownerless_commit_by_its_bare_name() -> None:
+    name, data = no_code_marker(
+        {"repo": "acme/backend", "record": "re_b", "base_branch": "main", "branch": "feat/x", "commit": "abc123"}
+    )
+    sources = DeliverySources(
+        markers=[marker("merged/acme/one", "a"), marker(name, data)],
+        commits=[commit("acme/one"), _ownerless_commit("backend", None)],
+    )
+    assert _count(DeliveryRead.of(ChunkFacts(minted=True), sources, [])) == (1, 1)
+
+
+def test_a_repo_both_landed_and_resolved_as_needing_no_code_is_no_landing() -> None:
+    name, data = no_code_marker(
+        {"repo": "acme/two", "record": "re_two", "base_branch": "main", "branch": "feat/x", "commit": "abc123"}
+    )
+    sources = _declared(
+        "acme/one",
+        "acme/two",
+        markers=[marker("merged/acme/one", "a"), marker("merged/acme/two", "b"), marker(name, data)],
+    )
+    assert _count(DeliveryRead.of(ChunkFacts(minted=True), sources, [])) == (1, 1)
+
+
+def test_a_resolved_declaration_wins_over_a_marker_it_no_longer_matches() -> None:
+    _, data = no_code_marker(
+        {"repo": "acme/two", "record": "re_stale", "base_branch": "main", "branch": "feat/x", "commit": "abc123"}
+    )
+    declarations = [
+        {"repo": repo, "record": f"re_{repo[-3:]}", "base_branch": "main", "branch": "feat/x", "commit": "abc123"}
+        for repo in ("acme/one", "acme/two")
+    ]
+    sources = _declared("acme/one", "acme/two", markers=[marker("merged/acme/one", "a"), marker("no-code/stale", data)])
+    assert _count(DeliveryRead.of(ChunkFacts(minted=True), sources, declarations)) == (1, 2)

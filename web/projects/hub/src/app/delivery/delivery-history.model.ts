@@ -298,6 +298,23 @@ function chunkForges(detail: ChunkDetail, forges: ReadonlyMap<string, string>): 
   return [...new Set(seen)];
 }
 
+/** Whether a `no-code/` marker among the chunk's artifacts resolved `forge` as needing no code, for the commit it
+ * declares there now when one is known. */
+function resolvedNoCode(detail: ChunkDetail, forge: string, committed: { branch_name?: string | null; commit_hash?: string | null } | undefined): boolean {
+  return detail.artifacts.some((artifact) => {
+    if (!artifact.name.startsWith('no-code/') || !artifact.content) return false;
+    let marker: unknown;
+    try {
+      marker = JSON.parse(artifact.content);
+    } catch {
+      return false;
+    }
+    const { repo, branch, commit } = (marker ?? {}) as Record<string, unknown>;
+    if (typeof repo !== 'string' || repo.toLowerCase() !== forge.toLowerCase()) return false;
+    return !committed || (branch === committed.branch_name && commit === committed.commit_hash);
+  });
+}
+
 function repoBlock(detail: ChunkDetail, forge: string, forges: ReadonlyMap<string, string>, now: number): DrawerRepo {
   const flowIds = new Set([...forges.entries()].filter(([, each]) => each === forge).map(([flowId]) => flowId));
   const landed = detail.landed_repos.find((each) => each.repo === forge);
@@ -315,6 +332,7 @@ function repoBlock(detail: ChunkDetail, forge: string, forges: ReadonlyMap<strin
   if (landed) [state, tone] = ['landed', 'done'];
   // A turn that landed with nothing to merge leaves no landed repository behind.
   else if (settled?.verdict === 'landed') [state, tone] = ['landed · no changes', 'done'];
+  else if (resolvedNoCode(detail, forge, committed)) [state, tone] = ['no code needed', 'done'];
   else if (place) {
     const raw = openWord(place.state);
     [state, tone] = [placeInLine(place) ? `in line · ${ordinal(place.position)}` : placeStateLabel(raw), placeStateTone(raw)];

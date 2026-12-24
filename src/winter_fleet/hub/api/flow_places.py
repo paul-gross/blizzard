@@ -212,7 +212,7 @@ class FlowLineReads:
         if not flow_ids:
             return {}
         read = self.read(
-            self._flow_views.open_submissions_on(flow_ids, transaction=transaction),
+            self._flow_views.open_submissions_on(flow_ids, transaction=transaction, finished=True),
             transaction=transaction,
             known=known,
         )

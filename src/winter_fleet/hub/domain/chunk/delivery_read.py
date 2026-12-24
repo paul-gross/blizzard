@@ -82,11 +82,13 @@ def _commit_url(repo: str, sha: str, pr_url: str) -> str | None:
 
 
 def _commit_repo(row: StoredArtifact) -> str:
-    """A ``git_commit`` row's repo: the ``owner/name`` its origin encodes, else its bare name — an origin naming no
-    owner (a ``file://`` path, or none at all) leaves only the name its repository record is matched by."""
+    """A ``git_commit`` row's repo: the ``owner/name`` its origin encodes, else the ``owner/name`` the row itself
+    carries, else its bare name — only when no owner is known anywhere (a ``file://`` origin or none, and a bare row
+    name) is it left to the name its repository record is matched by."""
     if RepoRef.parse(row.forge or "") is not None:
         return repo_identity(row.forge, row.repo or row.name)
-    return (row.repo or row.name).rstrip("/").rpartition("/")[2]
+    name = (row.repo or row.name).strip("/")
+    return name if name.count("/") == 1 else name.rpartition("/")[2]
 
 
 def _declared_repos(sources: DeliverySources, declarations: Sequence[Mapping[str, str | None]]) -> list[str]:

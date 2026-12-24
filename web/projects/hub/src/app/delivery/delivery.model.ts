@@ -299,6 +299,11 @@ function inFlightRow(chunk: DeliveryChunk, inputs: DeliveryInputs): DeliveryRow 
   };
 }
 
+/** A chunk that ended partly landed: the stopped glyph when stopped, else the inert stack — never the done check. */
+function endedIcon(chunk: DeliveryChunk): DeliveryIcon {
+  return chunk.laneStatus === 'stopped' ? { lane: 'done', status: 'stopped' } : { lane: 'notready', status: chunk.laneStatus };
+}
+
 function landedRow(chunk: DeliveryChunk, inputs: DeliveryInputs): DeliveryRow {
   const facts = chunkFacts(chunk.chunk_id, inputs.facts);
   const landedAt = (facts.find((fact) => fact.kind === 'landed') ?? facts.find((fact) => fact.verdict === 'landed'))?.at;
@@ -313,7 +318,7 @@ function landedRow(chunk: DeliveryChunk, inputs: DeliveryInputs): DeliveryRow {
     line: null,
     step: stepLine(chunk, inputs),
     links: [...(landing ? chunk.open_prs.map(prLink) : []), ...commitLinks(chunk), ...chunk.closed_prs.map(prLink)],
-    icon: { lane: 'done', status: 'done' },
+    icon: landing ? endedIcon(chunk) : { lane: 'done', status: 'done' },
     statusColor: toneColor(landing ? 'idle' : domainStatusTone('done')),
   };
 }

@@ -382,11 +382,14 @@ def test_an_open_submission_reads_the_flows_it_already_landed_on(world: _World, 
             )
         )
 
-    [read] = flows.open_submissions_of(["ch_1"])
+    [read] = flows.open_submissions_of(["ch_1"], finished=True)
 
     assert read.landed == frozenset({main.flow_id})
     assert len(read.flows) == 2
-    assert [sub.landed for sub in flows.open_submissions_from(0)] == [frozenset({main.flow_id})]
+    assert [sub.landed for sub in flows.open_submissions_on([main.flow_id], finished=True)] == [
+        frozenset({main.flow_id})
+    ]
+    assert [sub.landed for sub in flows.open_submissions_from(0)] == [frozenset()], "the floor walk reads none"
 
 
 def _artifact(world: _World, artifact_id: str, *, epoch: int, name: str, kind: str, data: str, **extra: object) -> None:
@@ -445,7 +448,7 @@ def test_an_open_submission_reads_the_flows_its_chunk_resolved_as_needing_no_cod
     _commit_on_b(world, epoch=1, data="x:c")
     _no_code_on_b(world)
 
-    [read] = flows.open_submissions_of(["ch_1"])
+    [read] = flows.open_submissions_of(["ch_1"], finished=True)
 
     assert read.no_code == frozenset({other.flow_id})
     assert read.landed == frozenset()
@@ -458,7 +461,7 @@ def test_a_no_code_marker_for_a_commit_since_redeclared_resolves_no_flow(world: 
     _no_code_on_b(world)
     _commit_on_b(world, epoch=2, data="x:d")
 
-    [read] = flows.open_submissions_of(["ch_1"])
+    [read] = flows.open_submissions_of(["ch_1"], finished=True)
 
     assert read.no_code == frozenset()
 

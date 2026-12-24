@@ -147,7 +147,8 @@ export function boardCardView(card: BoardCard, surface: BoardCardSurface = 'card
     blocked: card.blocked,
     showsDelivery: showsDelivery(card),
     places: (card.flowPlaces ?? []).map((place) => ({ key: place.flowId, text: place.text, tone: place.tone, title: place.flowId })),
-    awaitingExternalMerge: card.awaitingExternalMerge,
+    // An ended chunk waits on no merge, though its count and PR links stay.
+    awaitingExternalMerge: !card.terminal && card.awaitingExternalMerge,
     openPrs: card.openPrs,
     landedRepos: card.landedRepos,
     landing: card.landing ?? null,

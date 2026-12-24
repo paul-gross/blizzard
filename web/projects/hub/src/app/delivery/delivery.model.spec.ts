@@ -182,6 +182,7 @@ describe('a row\'s stage', () => {
       expect(row.stage).toBeLessThan(3);
       expect(row.statusColor).not.toBe(toneColor(domainStatusTone('done')));
       expect(row.links.map((link) => [link.kind, link.text])).toEqual([['pr', '#7'], ['commit', '9f2c4e1']]);
+      expect(row.icon).toEqual(status === 'stopped' ? { lane: 'done', status: 'stopped' } : { lane: 'notready', status: 'done' });
     }
   });
 

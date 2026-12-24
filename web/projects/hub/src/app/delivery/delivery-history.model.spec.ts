@@ -281,6 +281,17 @@ describe('deliveryDrawerView', () => {
     expect(view.repos[0].lastAttempt).toMatchObject({ outcome: 'conflict', age: '[5m 0s]' });
   });
 
+  it('reads a repository resolved as needing no code as needing none, not as not submitted', () => {
+    const marker = JSON.stringify({ repo: 'paul-gross/blizzard-context', record: 'rp_b', base_branch: 'main', branch: 'feat/x', commit: 'abc' });
+    const view = deliveryDrawerView(
+      detail({ flow_record: [fact('fl_b', 'submitted', 5)], landed_repos: [landedRepoView({ repo: 'paul-gross/blizzard' })], artifacts: [assetArtifactView({ name: 'no-code/digest', key: 'nc', content: marker })] }),
+      FLOWS,
+      REPOSITORIES,
+      FIXTURE_NOW,
+    )!;
+    expect(view.repos.map((repo) => [repo.state, repo.tone])).toEqual([['no code needed', 'done'], ['landed', 'done']]);
+  });
+
   it('does not attribute a chunk timeout to an uncorrelated repository settlement', () => {
     const view = deliveryDrawerView(detail({
       flow_record: [fact('fl_a', 'turn-ended', 5, { outcome: 'failure' })],

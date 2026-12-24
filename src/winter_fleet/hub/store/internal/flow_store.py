@@ -297,7 +297,7 @@ class FlowStore:
             ]
 
     def open_submissions_on(
-        self, flow_ids: Sequence[str], *, transaction: ReadTransaction | None = None
+        self, flow_ids: Sequence[str], *, transaction: ReadTransaction | None = None, finished: bool = False
     ) -> list[Submission]:
         with connection_in(self._store, transaction, "open_submissions_on") as conn:
             joined = self._store.scope_join(_sub, _held, _held.c.submission_id == _sub.c.submission_id)
@@ -307,10 +307,10 @@ class FlowStore:
                     self._store.select(joined, *_sub.c).where(_held.c.flow_id.in_(batch), self._open())
                 ).all():
                     rows.setdefault(row.submission_id, row)
-            return self._submissions(conn, sorted(rows.values(), key=lambda r: r.arrival), closed={})
+            return self._submissions(conn, sorted(rows.values(), key=lambda r: r.arrival), closed={}, finished=finished)
 
     def open_submissions_of(
-        self, chunk_ids: Sequence[str], *, transaction: ReadTransaction | None = None
+        self, chunk_ids: Sequence[str], *, transaction: ReadTransaction | None = None, finished: bool = False
     ) -> list[Submission]:
         with connection_in(self._store, transaction, "open_submissions_of") as conn:
             rows = [
@@ -318,7 +318,7 @@ class FlowStore:
                 for batch in id_batches(sorted(set(chunk_ids)))
                 for row in conn.execute(self._store.select(_sub).where(_sub.c.chunk_id.in_(batch), self._open())).all()
             ]
-            return self._submissions(conn, sorted(rows, key=lambda r: r.arrival), closed={})
+            return self._submissions(conn, sorted(rows, key=lambda r: r.arrival), closed={}, finished=finished)
 
     def chunk_records(
         self, chunk_ids: Sequence[str], *, transaction: ReadTransaction | None = None
@@ -761,11 +761,13 @@ class FlowStore:
         return tuple(existing[resource.resource] for resource in unique)
 
     def _submissions(
-        self, conn: Connection, rows: Sequence[Row[Any]], *, closed: dict[str, str | None]
+        self, conn: Connection, rows: Sequence[Row[Any]], *, closed: dict[str, str | None], finished: bool = False
     ) -> list[Submission]:
+        """``finished`` also reads the flows each submission landed on or whose repository was resolved as needing no
+        code — only the chunk views' places read them, so every other read leaves them empty."""
         held = flows_held(conn, [r.submission_id for r in rows])
-        landed = flows_landed(conn, [r.submission_id for r in rows])
-        no_code = no_code_records(conn, [r.chunk_id for r in rows])
+        landed = flows_landed(conn, [r.submission_id for r in rows]) if finished else {}
+        no_code = no_code_records(conn, [r.chunk_id for r in rows]) if finished else {}
         return [
             Submission(
                 submission_id=r.submission_id,

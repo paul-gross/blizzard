@@ -524,6 +524,14 @@ describe('ChunkCard partly landed', () => {
     expect(el.querySelector('[data-testid="card-landing"]')?.textContent?.trim()).toBe('landed 1 of 2');
   });
 
+  it('asks for no merge on a chunk that ended partly landed, keeping its count and PR link', async () => {
+    const PR = { repo: 'widget', number: 42, url: 'https://forge.example/widget/pull/42' };
+    const el = await render({ ...BASE, status: 'stopped', laneStatus: 'stopped', terminal: true, landing: { landed: 1, total: 2 }, awaitingExternalMerge: true, openPrs: [PR] });
+    expect(el.querySelector('[data-testid="card-merge-wait"]')).toBeNull();
+    expect(el.querySelector('[data-testid="card-landing"]')?.textContent?.trim()).toBe('landed 1 of 2');
+    expect(el.querySelectorAll('[data-testid="card-pr-link"]')).toHaveLength(1);
+  });
+
   it('draws no count for a chunk with no partial landing', async () => {
     const el = await render({ ...DELIVERING, landing: null, flowPlaces: [awaiting] });
     expect(el.querySelector('[data-testid="card-landing"]')).toBeNull();

@@ -264,13 +264,10 @@ class ChunkSummary(WireModel):
     awaiting_external_merge: bool = False
     landed_repos: list[LandedRepoView] = []
     landed: bool = False
-    #: How many of the repos the chunk delivers to have landed, of ``landing_total`` — derived on read, never a status.
-    #: The total is the repos its current declaration delivers to and those that landed, less the repos resolved as
-    #: needing no code. Some but not all landed reads "partly landed"; ``landed`` keeps meaning any landed.
+    #: Repos landed of ``landing_total`` (declared or landed, less no-code) — derived on read, never a status.
     landed_count: int = 0
     landing_total: int = 0
-    #: The chunk's place on each flow its open submission holds and has yet to land on — flows it landed on or whose
-    #: repository was resolved as needing no code are left out; empty while none is left.
+    #: The chunk's place on each flow it holds and has yet to land on; landed and no-code flows are left out.
     flow_places: list[ChunkFlowPlaceView] = []
     #: The id of the project this belongs to; ``None`` where the hub reports none.
     project_id: str | None = None
@@ -741,17 +738,14 @@ class ChunkDetail(WireModel):
     # Informational, never a status (#63): true iff any repo has landed, whether or not delivery has
     # reached its terminal transition — "merged but stuck" reads honestly rather than hiding.
     landed: bool = False
-    #: How many of the repos the chunk delivers to have landed, of ``landing_total`` — derived on read, never a status.
-    #: The total is the repos its current declaration delivers to and those that landed, less the repos resolved as
-    #: needing no code. Some but not all landed reads "partly landed"; ``landed`` keeps meaning any landed.
+    #: Repos landed of ``landing_total`` (declared or landed, less no-code) — derived on read, never a status.
     landed_count: int = 0
     landing_total: int = 0
     # The chunk's recorded delivery kick-backs, oldest first — informational, never a status:
     # a bounce is contention, not failure.
     bounces: list[BounceView] = []
     escalation: ChunkEscalationView | None = None
-    #: The chunk's place on each flow its open submission holds and has yet to land on — flows it landed on or whose
-    #: repository was resolved as needing no code are left out; empty while none is left.
+    #: The chunk's place on each flow it holds and has yet to land on; landed and no-code flows are left out.
     flow_places: list[ChunkFlowPlaceView] = []
     #: Every fact the chunk's submissions wrote, on every flow, oldest first.
     flow_record: list[FlowFactView] = []
