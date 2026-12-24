@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import fnmatch
 import itertools
+import os
 import re
 import subprocess
 import tomllib
@@ -80,9 +81,15 @@ def test_chain_task_runs_every_time(name: str) -> None:
 
 
 @pytest.mark.parametrize("name", ["typecheck", "web-lint", "web-test"])
-def test_skipping_task_records_its_pass(name: str) -> None:
+def test_skipping_task_stamps_only_a_pass(name: str) -> None:
+    # Mise records the source list even on a failed run, so an auto output would let a deleted source skip a failure.
     task = _tasks()[name]
-    assert task.get("outputs") == {"auto": True}
+    stamp = f".task-passes/{name}"
+    in_dir = stamp if "dir" not in task else f"../{stamp}"
+    assert task["outputs"] in ([stamp], [f"{{{{config_root}}}}/{stamp}"])
+    run = task["run"]
+    assert run.startswith(f"rm -f {in_dir} && "), "a failed run must leave no stamp"
+    assert run.endswith(f" && mkdir -p {in_dir.rsplit('/', 1)[0]} && touch {in_dir}"), "only a pass writes the stamp"
     assert any(pattern.match("mise.toml") for pattern in _sources(name))
 
 
@@ -116,10 +123,30 @@ def test_web_sources_cover_projects_and_settings(name: str) -> None:
     assert _uncovered(name, files) == []
 
 
-def test_web_test_sources_cover_sse_contracts() -> None:
-    files = _tracked("contracts/sse/")
-    assert files
-    assert _uncovered("web-test", files) == []
+_RELATIVE_PATH = re.compile(r"""['"]((?:\.\./)+[^'"]+)['"]""")
+
+
+def _files_outside_web_the_specs_read() -> list[str]:
+    """Every tracked file a relative path in web/projects/ reaches outside web/, as an import or a read."""
+    root = repo_root()
+    web = PurePosixPath("web")
+    reached: set[str] = set()
+    for source in _tracked("web/projects/"):
+        if not source.endswith((".ts", ".mts", ".js")):
+            continue
+        for relative in _RELATIVE_PATH.findall((root / source).read_text(encoding="utf-8")):
+            target = PurePosixPath(os.path.normpath(PurePosixPath(source).parent / relative))
+            if not target.is_relative_to(web) and not str(target).startswith(".."):
+                reached.update(_tracked(str(target)))
+    return sorted(reached)
+
+
+@pytest.mark.parametrize("name", ["web-lint", "web-test"])
+def test_web_sources_cover_files_outside_web_the_specs_read(name: str) -> None:
+    files = _files_outside_web_the_specs_read()
+    assert "contracts/sse/manifest.json" in files
+    assert "contracts/config/hub.json" in files
+    assert _uncovered(name, files) == []
 
 
 def test_glob_translation_keeps_star_within_one_directory() -> None:
