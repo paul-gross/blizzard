@@ -175,13 +175,25 @@ def test_build_checks_the_root_pins_before_the_push() -> None:
     assert pins < _index("build", _push)
 
 
-def test_build_refuses_a_rerun_or_an_existing_release_immediately_before_the_push() -> None:
+def test_build_refuses_a_pushed_version_or_an_existing_release_immediately_before_the_push() -> None:
     push = _index("build", _push)
     guard = _steps("build")[push - 1]
+    assert guard["env"] == {"GH_TOKEN": "${{ github.token }}"}
     assert guard["run"].splitlines() == [
-        f"{_GUARD} first-attempt build",
+        f'{_GUARD} unpushed "${{GITHUB_RUN_ID}}" "${{GITHUB_RUN_ATTEMPT}}"',
         f'{_GUARD} unpublished "${{GITHUB_REF_NAME}}"',
     ]
+
+
+def test_the_pushing_attempt_reaches_every_job_after_the_push() -> None:
+    assert _jobs()["build"]["outputs"]["pushed_attempt"] == "${{ github.run_attempt }}"
+    assert _jobs()["publish"]["outputs"]["pushed_attempt"] == "${{ needs.build.outputs.pushed_attempt }}"
+    assert _jobs()["verify"]["outputs"] == {"pushed_attempt": "${{ needs.publish.outputs.pushed_attempt }}"}
+    sources = {"publish": "build", "verify": "publish", "client-install": "verify"}
+    for job, source in sources.items():
+        [guard] = [s for s in _steps(job) if f"{_GUARD} pushing-attempt {job}" in str(s.get("run", ""))]
+        assert f'pushing-attempt {job} "${{PUSHED_ATTEMPT}}"' in guard["run"]
+        assert guard["env"]["PUSHED_ATTEMPT"] == f"${{{{ needs.{source}.outputs.pushed_attempt }}}}"
 
 
 def test_the_checked_client_files_reach_the_inventory_after_the_push_and_before_the_sums_and_attestation() -> None:
@@ -223,7 +235,7 @@ def test_a_promotion_replaces_the_rendered_notes_through_the_selector_before_the
 
 def test_the_candidate_digest_reaches_the_public_body_check() -> None:
     assert _jobs()["build"]["outputs"]["notes_sha256"] == "${{ needs.proof.outputs.notes_sha256 }}"
-    assert _jobs()["publish"]["outputs"] == {"notes_sha256": "${{ needs.build.outputs.notes_sha256 }}"}
+    assert _jobs()["publish"]["outputs"]["notes_sha256"] == "${{ needs.build.outputs.notes_sha256 }}"
     verify = _steps("verify")[_index("verify", _runs("./verify-release.sh"))]
     assert verify["env"] == {"RELEASE_NOTES_SHA256": "${{ needs.publish.outputs.notes_sha256 }}"}
 
@@ -232,9 +244,9 @@ def test_the_candidate_digest_reaches_the_public_body_check() -> None:
 
 
 def test_publish_refuses_a_rerun_and_any_release_or_draft_before_its_one_create_call() -> None:
-    guard = _index("publish", _runs(f"{_GUARD} first-attempt publish"))
+    guard = _index("publish", _runs(f"{_GUARD} pushing-attempt publish"))
     step = _steps("publish")[guard]
-    assert step["env"] == {"GH_TOKEN": "${{ secrets.GITHUB_TOKEN }}"}
+    assert step["env"]["GH_TOKEN"] == "${{ secrets.GITHUB_TOKEN }}"
     assert f'{_GUARD} unpublished "${{GITHUB_REF_NAME}}"' in step["run"]
     create = _index("publish", _runs("gh release create"))
     assert guard < create
@@ -264,7 +276,7 @@ def test_a_failure_after_the_push_reports_the_digest_and_every_moved_tag(job: st
 
 
 def test_verify_refuses_a_rerun_before_it_verifies() -> None:
-    assert _index("verify", _runs(f"{_GUARD} first-attempt verify")) < _index("verify", _runs("./verify-release.sh"))
+    assert _index("verify", _runs(f"{_GUARD} pushing-attempt verify")) < _index("verify", _runs("./verify-release.sh"))
 
 
 def test_client_install_runs_four_native_jobs_after_the_verifier_holding_read_only() -> None:
@@ -282,7 +294,7 @@ def test_client_install_runs_four_native_jobs_after_the_verifier_holding_read_on
 def test_client_install_installs_this_runs_bundle_from_the_published_release_after_refusing_a_rerun() -> None:
     steps = _steps("client-install")
     assert steps[0]["with"] == {"persist-credentials": False}
-    guard = _index("client-install", _runs(f"{_GUARD} first-attempt client-install"))
+    guard = _index("client-install", _runs(f"{_GUARD} pushing-attempt client-install"))
     derive = _index("client-install", _runs("FLEET_VERSION=${GITHUB_REF_NAME#v}"))
     download = _index("client-install", lambda s: str(s.get("uses", "")).startswith("actions/download-artifact@"))
     install = _index("client-install", _runs("scripts/fleet_release.py install"))
@@ -296,9 +308,9 @@ def test_client_install_installs_this_runs_bundle_from_the_published_release_aft
     assert all("GH_TOKEN" not in str(step.get("env", {})) for step in steps)
 
 
-@pytest.mark.parametrize("job", _PUBLISHING)
-def test_every_protected_boundary_refuses_a_rerun(job: str) -> None:
-    assert any(f"{_GUARD} first-attempt {job}" in str(step.get("run", "")) for step in _steps(job))
+@pytest.mark.parametrize("job", ["publish", "verify", "client-install"])
+def test_every_protected_boundary_refuses_an_attempt_that_did_not_push(job: str) -> None:
+    assert any(f"{_GUARD} pushing-attempt {job}" in str(step.get("run", "")) for step in _steps(job))
 
 
 def test_the_proof_requires_exactly_the_install_jobs_this_workflow_names() -> None:

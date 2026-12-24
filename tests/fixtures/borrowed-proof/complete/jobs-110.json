@@ -7,7 +7,8 @@
       "run_attempt": 1,
       "name": "borrow the candidate's proof, or refuse",
       "status": "completed",
-      "conclusion": "success"
+      "conclusion": "success",
+      "started_at": "2026-01-01T10:05:00Z"
     },
     {
       "id": 11001,
@@ -15,7 +16,8 @@
       "run_attempt": 1,
       "name": "gate",
       "status": "completed",
-      "conclusion": "success"
+      "conclusion": "success",
+      "started_at": "2026-01-01T10:05:00Z"
     },
     {
       "id": 11002,
@@ -23,7 +25,8 @@
       "run_attempt": 1,
       "name": "compatibility against supported releases",
       "status": "completed",
-      "conclusion": "success"
+      "conclusion": "success",
+      "started_at": "2026-01-01T10:05:00Z"
     },
     {
       "id": 11003,
@@ -31,7 +34,8 @@
       "run_attempt": 1,
       "name": "flag lifecycle",
       "status": "completed",
-      "conclusion": "success"
+      "conclusion": "success",
+      "started_at": "2026-01-01T10:05:00Z"
     },
     {
       "id": 11004,
@@ -39,7 +43,8 @@
       "run_attempt": 1,
       "name": "upper-tiers",
       "status": "completed",
-      "conclusion": "success"
+      "conclusion": "success",
+      "started_at": "2026-01-01T10:05:00Z"
     },
     {
       "id": 11005,
@@ -47,7 +52,8 @@
       "run_attempt": 1,
       "name": "isolation-cross-check",
       "status": "completed",
-      "conclusion": "success"
+      "conclusion": "success",
+      "started_at": "2026-01-01T10:05:00Z"
     },
     {
       "id": 11006,
@@ -55,7 +61,8 @@
       "run_attempt": 1,
       "name": "build the release wheel",
       "status": "completed",
-      "conclusion": "success"
+      "conclusion": "success",
+      "started_at": "2026-01-01T10:05:00Z"
     },
     {
       "id": 11007,
@@ -63,7 +70,8 @@
       "run_attempt": 1,
       "name": "rehearsal",
       "status": "completed",
-      "conclusion": "success"
+      "conclusion": "success",
+      "started_at": "2026-01-01T10:05:00Z"
     },
     {
       "id": 11008,
@@ -71,7 +79,8 @@
       "run_attempt": 1,
       "name": "store-baseline",
       "status": "completed",
-      "conclusion": "success"
+      "conclusion": "success",
+      "started_at": "2026-01-01T10:05:00Z"
     },
     {
       "id": 11009,
@@ -79,7 +88,8 @@
       "run_attempt": 1,
       "name": "build the image, sign and attest, assemble the inventory",
       "status": "completed",
-      "conclusion": "success"
+      "conclusion": "success",
+      "started_at": "2026-01-01T10:05:00Z"
     },
     {
       "id": 11010,
@@ -87,7 +97,8 @@
       "run_attempt": 1,
       "name": "publish GitHub Release with every file attached",
       "status": "completed",
-      "conclusion": "success"
+      "conclusion": "success",
+      "started_at": "2026-01-01T10:05:00Z"
     },
     {
       "id": 11011,
@@ -95,27 +106,32 @@
       "run_attempt": 1,
       "name": "verify the published release from outside (scripts/verify-release.sh)",
       "status": "completed",
-      "conclusion": "success"
+      "conclusion": "success",
+      "started_at": "2026-01-01T10:05:00Z"
     },
     {
       "name": "client-install (x86_64-unknown-linux-musl)",
       "status": "completed",
-      "conclusion": "success"
+      "conclusion": "success",
+      "started_at": "2026-01-01T10:05:00Z"
     },
     {
       "name": "client-install (aarch64-unknown-linux-musl)",
       "status": "completed",
-      "conclusion": "success"
+      "conclusion": "success",
+      "started_at": "2026-01-01T10:05:00Z"
     },
     {
       "name": "client-install (x86_64-apple-darwin)",
       "status": "completed",
-      "conclusion": "success"
+      "conclusion": "success",
+      "started_at": "2026-01-01T10:05:00Z"
     },
     {
       "name": "client-install (aarch64-apple-darwin)",
       "status": "completed",
-      "conclusion": "success"
+      "conclusion": "success",
+      "started_at": "2026-01-01T10:05:00Z"
     }
   ]
 }

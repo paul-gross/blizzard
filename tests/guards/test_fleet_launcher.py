@@ -112,6 +112,18 @@ def test_complete_evidence_is_retained_without_running_the_launcher(launcher: An
     assert not (tmp_path / "ran").exists()
 
 
+def test_a_run_published_on_a_later_attempt_is_held_to_that_attempts_provenance(launcher: Any, tmp_path: Path) -> None:
+    github = _GitHub(launcher, tmp_path / "ran")
+    pins = _pins(launcher, github)
+    github.run["run_attempt"] = 2
+    github.invocation.update(dict.fromkeys(github.files, f"{_RUN}/attempts/2"))
+
+    assert launcher.verify_evidence(pins, github)[:2] == [f"run {_RUN}", f"commit {_SHA}"]
+    github.invocation[_X86] = f"{_RUN}/attempts/1"
+    with pytest.raises(launcher.ArchiveError, match="provenance names"):
+        launcher.verify_evidence(pins, github)
+
+
 _X86 = "winter-x86_64-unknown-linux-musl.tar.xz"
 
 
@@ -170,7 +182,9 @@ def _second_attempt(github: _GitHub) -> None:
         (_run_fact("head_branch", "v1.2.4"), "run head_branch"),
         (_run_fact("head_sha", "b" * 40), "run head_sha"),
         (_run_fact("conclusion", "failure"), "run conclusion"),
-        (_run_fact("run_attempt", 2), "run run_attempt"),
+        (_run_fact("run_attempt", 0), "run run_attempt"),
+        (_run_fact("run_attempt", "2"), "run run_attempt"),
+        (_run_fact("run_attempt", True), "run run_attempt"),
         (_run_fact("repository", {"full_name": "someone/winter"}), "run repository.full_name"),
         (_page(f"git/tags/{'t' * 40}", {"object": {"type": "commit", "sha": "b" * 40}}), "pins name"),
         (_page("releases/tags/v1.2.3", {"id": 5, "tag_name": "v1.2.3", "draft": True}), "no published release"),
