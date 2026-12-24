@@ -182,7 +182,7 @@ describe('a row\'s stage', () => {
       expect(row.stage).toBeLessThan(3);
       expect(row.statusColor).not.toBe(toneColor(domainStatusTone('done')));
       expect(row.links.map((link) => [link.kind, link.text])).toEqual([['pr', '#7'], ['commit', '9f2c4e1']]);
-      expect(row.icon).toEqual(status === 'stopped' ? { lane: 'done', status: 'stopped' } : { lane: 'notready', status: 'done' });
+      expect(row.icon).toEqual(status === 'stopped' ? { lane: 'done', status: 'stopped' } : { lane: 'ended', status: 'done' });
     }
   });
 
@@ -412,7 +412,7 @@ describe('a row\'s line, links, step and icon', () => {
   it('keeps human-waiting and stopped icons, draws other in-flight chunks as running, an ended one never done, and landed ones as done', () => {
     expect(only(inputs([chunk('ch_1', { status: 'needs_human', open_prs: [domainPr()] })])).icon).toEqual({ lane: 'needs', status: 'needs_human' });
     expect(only(inputs([chunk('ch_1', { status: 'delivering', open_prs: [domainPr()] })])).icon).toEqual({ lane: 'running', status: 'running' });
-    expect(only(inputs([chunk('ch_1', { status: 'done', terminal: true, open_prs: [domainPr()] })])).icon).toEqual({ lane: 'notready', status: 'done' });
+    expect(only(inputs([chunk('ch_1', { status: 'done', terminal: true, open_prs: [domainPr()] })])).icon).toEqual({ lane: 'ended', status: 'done' });
     expect(only(inputs([chunk('ch_1', { status: 'stopped', terminal: true, open_prs: [domainPr()] })])).icon).toEqual({ lane: 'done', status: 'stopped' });
     expect(only(inputs([chunk('ch_1', { landed: true, status: 'done' })])).icon).toEqual({ lane: 'done', status: 'done' });
   });

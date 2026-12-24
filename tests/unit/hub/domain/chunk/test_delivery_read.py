@@ -9,9 +9,9 @@ import pytest
 
 from winter_fleet.foundation.artifacts import ArtifactKind
 from winter_fleet.hub.domain.artifact.model import StoredArtifact
-from winter_fleet.hub.domain.chunk.delivery_read import DeliveryRead, DeliverySources, current_no_code
+from winter_fleet.hub.domain.chunk.delivery_read import DeliveryRead, DeliverySources
 from winter_fleet.hub.domain.chunk.model import ChunkFacts, LandedRepos
-from winter_fleet.hub.domain.chunk.no_code import no_code_marker
+from winter_fleet.hub.domain.chunk.no_code import current_no_code, no_code_marker
 from winter_fleet.hub.domain.chunk.pr_markers import PrMarker
 
 
@@ -604,3 +604,44 @@ def test_the_read_serves_the_repos_resolved_as_needing_no_code() -> None:
     )
     sources = _declared("acme/one", "acme/two", markers=[marker(name, data)])
     assert DeliveryRead.of(ChunkFacts(minted=True), sources, []).no_code_repos == ("acme/two",)
+
+
+def test_a_no_code_marker_whose_name_is_not_its_payloads_digest_holds_nothing() -> None:
+    _, data = no_code_marker(
+        {"repo": "acme/two", "record": "re_two", "base_branch": "main", "branch": "feat/x", "commit": "abc123"}
+    )
+    sources = _declared(
+        "acme/one", "acme/two", markers=[marker("merged/acme/one", "a"), marker("no-code/tampered", data)]
+    )
+    view = DeliveryRead.of(ChunkFacts(minted=True), sources, [])
+    assert (_count(view), view.no_code_repos) == ((1, 2), ())
+
+
+def test_with_no_resolved_declaration_a_no_code_repo_leaves_its_earlier_pr_out_of_the_open_ones() -> None:
+    name, data = no_code_marker(
+        {"repo": "acme/two", "record": "re_two", "base_branch": "main", "branch": "feat/x", "commit": "abc123"}
+    )
+    sources = _declared(
+        "acme/one",
+        "acme/two",
+        markers=[
+            pr(
+                "delivery-pr/acme/two/2",
+                '{"repo":"acme/two","number":2,"url":"https://forge/acme/two/pull/2"}',
+                epoch=1,
+            ),
+            marker(name, data, epoch=2),
+        ],
+    )
+    view = DeliveryRead.of(ChunkFacts(minted=True), sources, [])
+    assert view.open_prs == []
+    assert [p.repo for p in view.closed_prs] == ["acme/two"]
+    assert (view.no_code_repos, _count(view)) == (("acme/two",), (0, 1))
+
+
+def test_a_bare_declared_name_is_the_one_qualified_declared_repo_sharing_it() -> None:
+    sources = DeliverySources(
+        markers=[marker("merged/acme/one", "sha-1")],
+        commits=[commit("acme/one"), commit("acme/web"), _ownerless_commit("web", None)],
+    )
+    assert _count(DeliveryRead.of(ChunkFacts(minted=True), sources)) == (1, 2)

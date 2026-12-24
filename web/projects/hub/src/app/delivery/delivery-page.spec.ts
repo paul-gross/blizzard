@@ -146,16 +146,18 @@ describe('DeliveryPage', () => {
     expect(icon?.getAttribute('title')).toBe('Paused');
   });
 
-  it('shows a completed unlanded chunk as ended below the divider, not done', async () => {
+  it.each([['done', 'Ended'], ['stopped', 'Stopped']] as const)('shows a %s unlanded chunk below the divider, its icon named %s', async (status, title) => {
     configure(hubRoutes(undefined, {
       'GET /api/chunks': () => ({ chunks: [
-        chunkSummary({ chunk_id: IN_LINE, graph_id: 'gr_1', status: 'done', terminal: true, landed: false, open_prs: [prView()], flow_places: [] }),
+        chunkSummary({ chunk_id: IN_LINE, graph_id: 'gr_1', status, terminal: true, landed: false, open_prs: [prView()], flow_places: [] }),
       ], next_cursor: null, board_done_policy: null }),
     }));
     const { el } = await open();
     expect(listed(el)).toEqual(['delivery-divider', IN_LINE]);
     const icon = row(el, IN_LINE).querySelector('[data-testid="delivery-lane-icon"]');
-    expect(icon?.getAttribute('title')).not.toBe('Done');
+    expect(icon?.getAttribute('title')).toBe(title);
+    expect(icon?.querySelector('svg')?.getAttribute('aria-label')).toBe(title);
+    expect(row(el, IN_LINE).querySelector('[data-testid="delivery-landing"]')?.textContent?.trim()).toBe('ended');
     expect(el.querySelector('[data-testid="delivery-divider"]')?.getAttribute('aria-label')).toBe('Still to land above, finished below');
   });
 

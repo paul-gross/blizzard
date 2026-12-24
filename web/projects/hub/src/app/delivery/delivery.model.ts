@@ -381,7 +381,7 @@ export function cardStageLabel(row: DeliveryRow): string {
   const line = row.stage === 1 && row.line ? `in line ${row.line.best}` : null;
   const rest = row.bounce ? `${row.bounce.label}${row.bounce.withdrawn ? ' · withdrawn' : ''}` : line;
   if (landing) return rest ? `${landing} · ${rest}` : landing;
-  return rest ?? (row.ended ? 'ended' : row.stage >= 0 ? STAGES[row.stage] : 'no stage');
+  return rest ?? (row.stage >= 0 ? STAGES[row.stage] : 'no stage');
 }
 
 /** The tone a row's stage is drawn in, on the phone card and the desktop list alike: a bounce stale, a chunk that ended

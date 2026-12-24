@@ -8,7 +8,6 @@ what the visit's first turn took."""
 
 from __future__ import annotations
 
-import json
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -29,6 +28,7 @@ from tests.support.scaffolding import (
 )
 from winter_fleet.foundation.clock import FixedClock
 from winter_fleet.hub.domain.chunk.flow_writes import FlowFactWritten
+from winter_fleet.hub.domain.chunk.no_code import no_code_marker
 from winter_fleet.hub.domain.delivery.flows import (
     FlowResource,
     LandingTerms,
@@ -414,14 +414,10 @@ def _artifact(world: _World, artifact_id: str, *, epoch: int, name: str, kind: s
 
 
 def _no_code_on_b(world: _World) -> None:
-    _artifact(
-        world,
-        "art_no_code",
-        epoch=1,
-        name="no-code/digest",
-        kind="asset",
-        data=json.dumps({"repo": "acme/b", "record": _OTHER.repository_id, "branch": "x", "commit": "c"}),
+    name, data = no_code_marker(
+        {"repo": "acme/b", "record": _OTHER.repository_id, "base_branch": "main", "branch": "x", "commit": "c"}
     )
+    _artifact(world, "art_no_code", epoch=1, name=name, kind="asset", data=data)
 
 
 def _commit_on_b(world: _World, *, epoch: int, data: str) -> None:

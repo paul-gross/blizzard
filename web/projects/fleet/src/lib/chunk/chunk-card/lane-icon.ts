@@ -8,7 +8,10 @@ import { openWord } from '../../core/open-vocabulary.domain';
 /** The drawings the icon carries: one per board lane, plus the two statuses that read
  * differently from the lane they share — `paused` beside WAIT/HUMAN's waits, `stopped`
  * beside DONE's finishes. */
-export type LaneIconGlyph = 'notready' | 'ready' | 'waiting' | 'paused' | 'needs' | 'running' | 'done' | 'stopped';
+export type LaneIconGlyph = 'notready' | 'ready' | 'waiting' | 'paused' | 'needs' | 'running' | 'done' | 'stopped' | 'ended';
+
+/** The lane key a delivery row passes for a chunk that finished with work never landed: drawn `Ended`, neutral. */
+export const ENDED_LANE = 'ended';
 
 /** The drawing each lane key has — a lane added to `LANES` without one here falls back below. */
 const LANE_GLYPHS: Readonly<Record<string, LaneIconGlyph>> = {
@@ -18,6 +21,7 @@ const LANE_GLYPHS: Readonly<Record<string, LaneIconGlyph>> = {
   needs: 'needs',
   running: 'running',
   done: 'done',
+  [ENDED_LANE]: 'ended',
 };
 
 /** The drawing for a chunk in `lane` with `status`: the status's own where it has one, else
@@ -57,13 +61,14 @@ export class LaneIcon {
 
   protected readonly glyph = computed(() => laneIconGlyph(this.lane(), this.status()));
 
-  protected readonly color = computed(() => toneColor(STATUS_TONE(openWord(this.status()))));
+  protected readonly color = computed(() => toneColor(this.glyph() === 'ended' ? 'idle' : STATUS_TONE(openWord(this.status()))));
 
   protected readonly label = computed(() => {
     const status = this.status();
     if (this.lane() === UNKNOWN_LANE) return openWord(status);
     const glyph = this.glyph();
     if (glyph === 'paused') return 'Paused';
+    if (glyph === 'ended') return 'Ended';
     if (glyph === 'stopped') return finishedWord('stopped');
     return LANES.find((l) => l.key === glyph)?.headerLabel ?? glyph;
   });

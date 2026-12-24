@@ -4,7 +4,6 @@ action holding each visit ``pending``: every place the routes and the chunk read
 
 from __future__ import annotations
 
-import json
 from collections.abc import Sequence
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -34,6 +33,7 @@ from winter_fleet.foundation.escalation_causes import EscalationCause
 from winter_fleet.hub.api.board_window import BOARD_DONE_WINDOW
 from winter_fleet.hub.domain.actions.effects import ActionEscalation, Pass
 from winter_fleet.hub.domain.chunk.model import CloseEnqueueDecision, WorkRef
+from winter_fleet.hub.domain.chunk.no_code import no_code_marker
 from winter_fleet.hub.domain.delivery.flows import FlowOverview, Submission, SubmissionRecord
 from winter_fleet.hub.domain.kernel.transactions import ReadTransaction
 from winter_fleet.hub.store import schema as s
@@ -596,8 +596,9 @@ def test_a_chunks_places_leave_out_flows_it_landed_on_or_resolved_as_needing_no_
         "branch": "feat/x",
         "commit": "abc123",
     }
+    marker_name, marker_data = no_code_marker(payload)
     _insert_artifact(
-        line, line.first, artifact_id="art_nocode_marker", name="no-code/digest", kind="asset", data=json.dumps(payload)
+        line, line.first, artifact_id="art_nocode_marker", name=marker_name, kind="asset", data=marker_data
     )
 
     assert [flow_id for flow_id, _, _ in line.chunk_places(line.first)] == [line.flow_id]

@@ -19,8 +19,8 @@ from winter_fleet.foundation.event_log import EVENT_LOG_SEVERITY
 from winter_fleet.foundation.hub_event_types import FlowChangeKind
 from winter_fleet.foundation.store.batching import id_batches
 from winter_fleet.hub.domain.artifact.model import StoredArtifact
-from winter_fleet.hub.domain.chunk.delivery_read import current_no_code
 from winter_fleet.hub.domain.chunk.flow_writes import FlowFactWritten
+from winter_fleet.hub.domain.chunk.no_code import current_no_code
 from winter_fleet.hub.domain.delivery.flows import Flow, FlowFact, FlowLanding, TurnEvent, Withdrawal
 from winter_fleet.hub.store import schema as s
 from winter_fleet.hub.store.scoped import statements_of
@@ -118,8 +118,8 @@ def no_code_records(conn: Connection, chunk_ids: Sequence[str]) -> dict[str, fro
     for chunk_id, chunk_markers in markers.items():
         records = frozenset(
             record
-            for fields in current_no_code(chunk_markers, commits.get(chunk_id, []))
-            if isinstance(record := fields.get("record"), str) and record
+            for _, marker in current_no_code(chunk_markers, commits.get(chunk_id, []))
+            if isinstance(record := json.loads(marker.data).get("record"), str) and record
         )
         if records:
             found[chunk_id] = records
