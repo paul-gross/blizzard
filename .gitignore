@@ -14,6 +14,9 @@ build/
 # mise run mutation's working tree and report (blizzard:mutation).
 mutants/
 
+# The pass stamps of the Mise tasks that skip an unchanged check (typecheck, web-lint, web-test).
+.task-passes/
+
 # Runtime data directories a `blizzard {hub,runner} init` scaffolds.
 data/
 *.db

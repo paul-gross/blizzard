@@ -93,6 +93,15 @@ uv run winter-fleet-flag-lifecycle pr
 cd web && npm ci && npm run lint && npm run test && npm run structural-gate && npm run bundle-check && npm run story-render && npm run generate:client && cd .. && git diff --exit-code -- web/
 ```
 
+These commands call the tools directly and always run in full. The Mise tasks `typecheck`, `web-lint` and `web-test`
+skip when they last passed and none of their `sources` has changed since: the files the check reads, including the
+`contracts/` documents the web specs import, its lockfile, its settings and `mise.toml`. Each run removes its pass stamp
+under `.task-passes/` and writes it only on success, so a failed check runs again even after a source is deleted.
+`mise run --force <task>` runs one anyway. `web-build` depends on `web-generate-client`, which depends on
+`export-openapi`; all three declare no `sources` and run every time, so both apps build from the API the code serves.
+When the API has changed, `web-build` rewrites the committed documents under `openapi/` and the generated clients under
+`web/`; commit them with the change. `tests/guards/test_mise_task_sources.py` holds the chain and the source sets.
+
 `blizzard:compat` (`src/winter_fleet/tools/compat/`) holds `HEAD`'s committed surface documents to the supported
 releases `docs/versioning.md` defines — `bzh:released-surface-additive` owns what counts as breaking. The `gate.yml` job
 runs on every trigger but a tag, with full history, over the event's own range: a pull request's base and head, a push's
