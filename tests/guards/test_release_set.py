@@ -219,9 +219,8 @@ def test_missing_repeated_or_mismatched_install_records_are_refused(
         release_set.installs(_OLD, f"v{_VERSION}", _github(release_set, change, _MARKER, 1))
 
 
-def test_a_rerun_release_is_no_install_evidence(release_set: Any) -> None:
-    with pytest.raises(ValueError, match="first attempt"):
-        release_set.installs(_OLD, f"v{_VERSION}", _github(release_set, _keep, _MARKER, 2))
+def test_a_run_continued_past_a_failure_before_its_push_is_install_evidence(release_set: Any) -> None:
+    assert release_set.installs(_OLD, f"v{_VERSION}", _github(release_set, _keep, _MARKER, 2)) == 8
 
 
 @pytest.mark.parametrize("tag", ["0.7.0", "0.7.0-rc.1", "sha-" + "e" * 40])

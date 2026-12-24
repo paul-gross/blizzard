@@ -179,6 +179,33 @@ def test_github_run_search_limit_refused(scenario: tuple[Path, dict[str, str]]) 
     assert result.returncode != 0 and result.stdout == ""
 
 
+def continued(root: Path) -> None:
+    """Rerun run 110's failed jobs: attempt 1 stopped before the push and attempt 2 pushed, published and installed."""
+    data = load(root, "runs.json")
+    data["workflow_runs"][-1]["run_attempt"] = 2
+    write(root, "runs.json", data)
+    jobs = load(root, "jobs-110.json")
+    for job in jobs["jobs"]:
+        if job["name"].startswith(("build the image", "publish GitHub", "verify the published", "client-install")):
+            job["run_attempt"] = 2
+    write(root, "jobs-110.json", jobs)
+    routes = load(root, "routes.json")
+    routes.insert(0, {"path": "repos/o/r/actions/runs/110/attempts/2/jobs", "body": "jobs-110.json"})
+    write(root, "routes.json", routes)
+
+
+def test_marked_promotion_borrows_a_candidate_published_on_a_later_attempt(
+    scenario: tuple[Path, dict[str, str]],
+) -> None:
+    root, _ = scenario
+    mark(root)
+    continued(root)
+    result = run(scenario)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.startswith("borrowed=true\ncandidate_tag=v1.2.0-rc.10\n")
+    assert "actions/runs/110/attempts/2/jobs" in Path(scenario[1]["BORROWED_PROOF_CALLS"]).read_text()
+
+
 def test_marked_promotion_exports_exact_body_digest(scenario: tuple[Path, dict[str, str]]) -> None:
     root, _ = scenario
     mark(root)
@@ -223,7 +250,8 @@ def test_patch_without_candidate_only_unmarked(scenario: tuple[Path, dict[str, s
         "wrong_type",
         "missing_install",
         "duplicate_install",
-        "retry",
+        "verified_earlier",
+        "published_earlier",
         "empty_notes",
         "duplicate_release",
         "wrong_release_id",
@@ -232,15 +260,19 @@ def test_patch_without_candidate_only_unmarked(scenario: tuple[Path, dict[str, s
 def test_evidence_refusals_never_emit_partial_output(scenario: tuple[Path, dict[str, str]], mutation: str) -> None:
     root, _ = scenario
     mark(root)
-    if mutation in ("newest_failed", "retry", "partial_runs"):
+    if mutation in ("newest_failed", "partial_runs"):
         data = load(root, "runs.json")
         if mutation == "newest_failed":
             data["workflow_runs"][-1]["conclusion"] = "failure"
-        if mutation == "retry":
-            data["workflow_runs"][-1]["run_attempt"] = 2
         if mutation == "partial_runs":
             data["total_count"] += 1
         write(root, "runs.json", data)
+    elif mutation in ("verified_earlier", "published_earlier"):
+        continued(root)
+        data = load(root, "jobs-110.json")
+        prefix = {"verified_earlier": "verify the published", "published_earlier": "publish GitHub Release"}[mutation]
+        next(j for j in data["jobs"] if j["name"].startswith(prefix))["run_attempt"] = 1
+        write(root, "jobs-110.json", data)
     elif mutation == "wrong_commit":
         data = load(root, "refs.json")
         data[-1]["object"]["sha"] = "a" * 40
