@@ -1,4 +1,4 @@
 <fleet-kit-error-line [message]="actionError()" testid="graph-detail-lifecycle-error" />
 <p class="entry" data-testid="graph-detail-entry">
-  Entry node: <strong>{{ entryNodeName() }}</strong>
+  Entry node: <strong><fleet-marked-name owner="node" [ownerId]="entryNodeId()" [name]="entryNodeName()" /></strong>
 </p>

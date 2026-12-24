@@ -1,6 +1,7 @@
-import { provideZonelessChangeDetection } from '@angular/core';
+import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
+import { FLEET_MARKS, NO_FLEET_MARKS } from 'fleet/core';
 import type { Graph, GraphNode } from './graph.domain';
 import { GraphDiagramDetail } from './graph-diagram-detail';
 import type { DiagramSelection } from './graph-diagram-selection';
@@ -209,6 +210,30 @@ describe('GraphDiagramDetail', () => {
     expect(el.querySelector('[data-testid="graph-diagram-detail-prompt-addendum"]')?.textContent).toContain(
       'Watch for flaky tests.',
     );
+  });
+
+  it("draws each end's mark beside its name", () => {
+    TestBed.overrideProvider(FLEET_MARKS, {
+      useValue: signal({
+        ...NO_FLEET_MARKS,
+        node: new Map([
+          ['n_build', { emoji: '🔨', iconUrl: null }],
+          ['n_deliver', { emoji: '🚢', iconUrl: null }],
+        ]),
+      }),
+    });
+    const fixture = mount(GRAPH, {
+      kind: 'edge',
+      edgeId: 'e0',
+      fromNodeId: 'n_build',
+      target: { kind: 'node', nodeId: 'n_deliver' },
+      choiceId: 'c_pass',
+      edgeKind: 'advance',
+    });
+    const facts = (fixture.nativeElement as HTMLElement).querySelector('[data-testid="graph-diagram-detail-edge-facts"]')!;
+
+    expect(facts.textContent).toMatch(/🔨\s*build/);
+    expect(facts.textContent).toMatch(/🚢\s*deliver/);
   });
 
   it('renders "done" as the target for an edge into the reserved done terminal', () => {

@@ -2,6 +2,7 @@
   <span
     class="mark"
     [class.pending]="!drawn()"
+    [class.image]="!m.emoji"
     [class.beside]="beside()"
     [attr.role]="alone() ? 'img' : null"
     [attr.aria-label]="alone() ? name() : null"

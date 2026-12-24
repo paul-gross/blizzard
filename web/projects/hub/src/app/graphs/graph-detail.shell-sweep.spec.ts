@@ -43,6 +43,7 @@ async function mountLifecycle(): Promise<HTMLElement> {
   }).compileComponents();
   const fixture = TestBed.createComponent(GraphDetailLifecycle);
   fixture.componentRef.setInput('actionError', 'Retire failed.');
+  fixture.componentRef.setInput('entryNodeId', 'nd_1');
   fixture.componentRef.setInput('entryNodeName', 'build');
   await fixture.whenStable();
   const root = fixture.nativeElement as HTMLElement;

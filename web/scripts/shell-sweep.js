@@ -235,6 +235,9 @@
  *     chrome: Tab walks the native controls in source order, Save on an invalid form
  *     focuses the first field in error, a chosen default makes Tab skip the number
  *     input, and long errors wrap within the form at 390px and 320px.
+ *   - projects/fleet/src/lib/kit/kit-marked-name.shell-sweep.spec.ts — a mark beside
+ *     its name shares its line at every width, an emoji stays clear of the text after
+ *     it, and an image sits centred on its line without growing it.
  *   - projects/fleet/src/lib/kit/kit-dot-join.shell-sweep.spec.ts — `KitDotJoin`'s
  *     wrap at 390px and 320px, squeezed until it breaks: a run of short parts, a
  *     long path part that breaks inside itself, and a part whose unbreakable last
@@ -484,6 +487,7 @@ const SWEEPS = [
   { project: 'fleet', spec: 'projects/fleet/src/lib/kit/kit-select.shell-sweep.spec.ts' },
   { project: 'fleet', spec: 'projects/fleet/src/lib/kit/kit-option-group.shell-sweep.spec.ts' },
   { project: 'fleet', spec: 'projects/fleet/src/lib/kit/kit-form-chrome.shell-sweep.spec.ts' },
+  { project: 'fleet', spec: 'projects/fleet/src/lib/kit/kit-marked-name.shell-sweep.spec.ts' },
   { project: 'fleet', spec: 'projects/fleet/src/lib/kit/kit-dot-join.shell-sweep.spec.ts' },
   { project: 'fleet', spec: 'projects/fleet/src/lib/kit/kit-record-head.shell-sweep.spec.ts' },
   { project: 'fleet', spec: 'projects/fleet/src/lib/kit/kit-confirm-dialog.shell-sweep.spec.ts' },

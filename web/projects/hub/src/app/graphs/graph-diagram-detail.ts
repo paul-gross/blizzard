@@ -67,6 +67,11 @@ export class GraphDiagramDetail {
     }
   }
 
+  /** The id of the node an edge reaches; `null` where it reaches none in this graph. */
+  protected targetNodeId(target: EdgeTarget): string | null {
+    return target.kind === 'node' ? target.nodeId : null;
+  }
+
   /** The selected node's record as an aligned fact grid (`fleet-kit-fact-list`) — every row plain text but its name,
    * which `name` draws with the node's mark. */
   protected nodeFactRows(node: GraphNode, name: TemplateRef<unknown>): readonly KitFact[] {
@@ -91,12 +96,12 @@ export class GraphDiagramDetail {
   }
 
   /** The selected edge's choice as an aligned fact grid — `Target` carries a
-   * `testid` so specs can read the resolved target directly. */
-  protected edgeFactRows(choice: ResolvedChoiceSelection): readonly KitFact[] {
+   * `testid` so specs can read the resolved target directly. `source` and `target` draw each end with its mark. */
+  protected edgeFactRows(choice: ResolvedChoiceSelection, source: TemplateRef<unknown>, target: TemplateRef<unknown>): readonly KitFact[] {
     return [
       { label: 'Choice', value: choice.name },
-      { label: 'Source', value: this.nodeName(choice.fromNodeId) },
-      { label: 'Target', value: this.targetLabel(choice.target), testid: 'graph-diagram-detail-target' },
+      { label: 'Source', template: source },
+      { label: 'Target', template: target, testid: 'graph-diagram-detail-target' },
       { label: 'Kind', value: choice.edgeKind },
     ];
   }

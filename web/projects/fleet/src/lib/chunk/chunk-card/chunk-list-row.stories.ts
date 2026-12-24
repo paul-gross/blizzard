@@ -1,6 +1,8 @@
-import type { Meta, StoryObj } from '@storybook/angular-vite';
+import { signal } from '@angular/core';
+import { applicationConfig, type Meta, type StoryObj } from '@storybook/angular-vite';
 import { fn } from 'storybook/test';
 
+import { FLEET_MARKS, NO_FLEET_MARKS } from '../../core/marks/fleet-marks';
 import type { Tone } from '../../kit/tone';
 import type { ChunkCardView } from './chunk-card.model';
 import { ChunkListRow } from './chunk-list-row';
@@ -44,6 +46,15 @@ const RUNNER_CARD: ChunkCardView = {
   projectColor: 'violet',
 };
 
+/** A mark for every owner a marked card names. */
+const MARKS = signal({
+  ...NO_FLEET_MARKS,
+  graph: new Map([['gr_1', { emoji: '📦', iconUrl: null }]]),
+  node: new Map([['nd_1', { emoji: '🔎', iconUrl: null }]]),
+  runner: new Map([['rn_1', { emoji: '🤖', iconUrl: null }]]),
+  runnerHost: new Map([['rn_1', { emoji: '🏠', iconUrl: null }]]),
+});
+
 const TONES: readonly Tone[] = ['running', 'needs', 'waiting', 'takeover', 'spawning', 'stale', 'done', 'idle'];
 
 const meta: Meta<ChunkListRow> = {
@@ -68,6 +79,22 @@ export default meta;
 type Story = StoryObj<ChunkListRow>;
 
 export const HubFilled: Story = {};
+/** Each name on the line drawn as its mark. */
+export const Marked: Story = {
+  decorators: [applicationConfig({ providers: [{ provide: FLEET_MARKS, useValue: MARKS }] })],
+  args: {
+    card: {
+      ...HUB_CARD,
+      holder: { runnerId: 'rn_1', host: 'xps', name: 'r-claude', title: 'xps/r-claude · rn_01' },
+      step: [
+        { text: 'adv-dwf', of: { owner: 'graph', id: 'gr_1' } },
+        { text: '/' },
+        { text: 'review', of: { owner: 'node', id: 'nd_1' } },
+      ],
+      stepTitle: 'adv-dwf/review (nd_1)',
+    },
+  },
+};
 export const Selected: Story = { args: { selected: true } };
 export const FailedLine: Story = {
   args: {
