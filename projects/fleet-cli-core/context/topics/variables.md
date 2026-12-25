@@ -10,16 +10,16 @@ wins over its variable.
 
 ## Hub client
 
-| Variable               | Effect                                                                              | When unset                            |
-| ---------------------- | ----------------------------------------------------------------------------------- | ------------------------------------- |
-| `WH_URL`               | The hub every command calls, as `--hub-url` does                                    | The default `--hub-url` shows         |
-| `WH_TENANT`            | The tenant to act in, as `--tenant` does                                            | The one tenant you are in             |
-| `WH_TRACE_DEBUG`       | Any value prints a line on standard error when a trace cannot be sent               | Failed sends are silent               |
-| `WH_TRACE_SEND_CAP_MS` | Read, but no hub command sends a trace through a runner, so it changes nothing      | None                                  |
-| `BROWSER`              | The program the sign-in command opens its link with                                 | The system's default                  |
-| `XDG_STATE_HOME`       | Where the sign-in state file is kept, outside macOS, when it is absolute            | `.local/state` under `HOME`           |
-| `XDG_CONFIG_HOME`      | Where sign-in files from older clients are still read, outside macOS, when absolute | `.config` under `HOME`                |
-| `HOME`                 | The base of the two directories above, when it is absolute                          | Only an absolute XDG directory counts |
+| Variable               | Effect                                                                                                                          | When unset                            |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| `WH_URL`               | The hub every command calls, as `--hub-url` does                                                                                | The default `--hub-url` shows         |
+| `WH_TENANT`            | The tenant to act in, as `--tenant` does                                                                                        | The one tenant you are in             |
+| `WH_TRACE_DEBUG`       | Any value prints a line on standard error when a trace cannot be sent                                                           | Failed sends are silent               |
+| `WH_TRACE_SEND_CAP_MS` | No effect on what is sent, since no hub command sends a trace through a runner; it is still checked against its deprecated name | None                                  |
+| `BROWSER`              | The program the sign-in command opens its link with                                                                             | The system's default                  |
+| `XDG_STATE_HOME`       | Where the sign-in state file is kept, outside macOS, when it is absolute                                                        | `.local/state` under `HOME`           |
+| `XDG_CONFIG_HOME`      | Where sign-in files from older clients are still read, outside macOS, when absolute                                             | `.config` under `HOME`                |
+| `HOME`                 | The base of the two directories above, when it is absolute                                                                      | Only an absolute XDG directory counts |
 
 ## Runner client
 
@@ -52,9 +52,10 @@ that reads it refuses.
 
 ## Tracing
 
-A worker command (one marked `Worker:`) sends its span to its runner, and only when `WR_WORKER_URL` and `WR_TRACEPARENT`
-are set; it never exports over OTLP. Any other command exports its span over OTLP when an endpoint below is set, and
-sends nothing while `WR_WORKER_URL` or `WR_TRACEPARENT` is set.
+A worker command (one marked `Worker:` or `Worker hook:`) sends its span to its runner, and only when `WR_WORKER_URL`
+and `WR_TRACEPARENT` are set; `heartbeat` sends none, nor does `session-end` while `WR_ELICITATION` is set. A worker
+command never exports over OTLP. Any other command except `context` and `help` exports its span over OTLP when an
+endpoint below is set, and sends nothing while `WR_WORKER_URL` or `WR_TRACEPARENT` is set.
 
 | Variable                             | Effect                                                  | When unset                 |
 | ------------------------------------ | ------------------------------------------------------- | -------------------------- |
@@ -71,10 +72,11 @@ sends nothing while `WR_WORKER_URL` or `WR_TRACEPARENT` is set.
 
 The clients never name these, but the libraries they use read them.
 
-| Variable        | Effect                                                                    |
-| --------------- | ------------------------------------------------------------------------- |
-| `SSL_CERT_FILE` | A certificate bundle to trust for HTTPS instead of the system's own       |
-| `TZ`            | The time zone a time without `Z` or `+hh:mm`, as in `--since`, is read in |
+| Variable        | Effect                                                                                           |
+| --------------- | ------------------------------------------------------------------------------------------------ |
+| `SSL_CERT_FILE` | Outside macOS, a certificate bundle to trust for HTTPS instead of the system's own               |
+| `SSL_CERT_DIR`  | Outside macOS, a directory of hashed certificates to trust for HTTPS instead of the system's own |
+| `TZ`            | The time zone a time without `Z` or `+hh:mm`, as in `--since`, is read in                        |
 
 ## Set by the launcher
 

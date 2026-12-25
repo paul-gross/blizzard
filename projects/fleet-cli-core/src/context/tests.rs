@@ -1003,7 +1003,7 @@ fn variables_guide_names_every_variable_the_clients_read() {
         }
     }
     // Read by the TLS and time libraries, never named in the client source.
-    read.extend(["SSL_CERT_FILE", "TZ"].map(str::to_owned));
+    read.extend(["SSL_CERT_DIR", "SSL_CERT_FILE", "TZ"].map(str::to_owned));
     for name in crate::identity::IDENTITY_NAMES {
         read.insert(name.current.to_owned());
         deprecated.insert(name.deprecated.to_owned());
