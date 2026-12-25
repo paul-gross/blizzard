@@ -9,12 +9,12 @@ const meta: Meta<Args> = {
   title: 'Shell/Mobile appbar',
   component: MobileAppbar,
   decorators: [moduleMetadata({ imports: [KitSkeleton] })],
-  args: { testid: 'mobile-appbar', label: null, title: 'grosscode' },
+  args: { productRole: 'hub', testid: 'mobile-appbar', label: null, title: 'grosscode' },
   globals: { viewport: { value: 'phone', isRotated: false } },
   render: (args) => ({
     props: args,
     template: `
-      <fleet-mobile-appbar [testid]="testid" [label]="label">
+      <fleet-mobile-appbar [productRole]="productRole" [testid]="testid" [label]="label">
         <span fleetMobileTitle style="min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--label); font-size: var(--fs-sm)">{{ title }}</span>
         <span fleetMobileStatus style="color: var(--label); font-size: var(--fs-sm)">$1.23</span>
       </fleet-mobile-appbar>`,
@@ -25,6 +25,7 @@ export default meta;
 type Story = StoryObj<Args>;
 
 export const Default: Story = {};
+export const Runner: Story = { args: { productRole: 'runner' } };
 export const DefaultSmall: Story = {
   globals: { viewport: { value: 'phone-sm', isRotated: false } },
 };
@@ -42,7 +43,7 @@ export const Loading: Story = {
   render: (args) => ({
     props: args,
     template: `
-      <fleet-mobile-appbar [testid]="testid" [label]="label">
+      <fleet-mobile-appbar [productRole]="productRole" [testid]="testid" [label]="label">
         <fleet-kit-skeleton fleetMobileTitle [rows]="1" style="flex: none; width: 64px; --kit-skeleton-height: 9px" />
         <fleet-kit-skeleton fleetMobileTrailing [rows]="1" style="flex: none; width: 24px; --kit-skeleton-height: 24px; --kit-skeleton-radius: 50%" />
       </fleet-mobile-appbar>`,

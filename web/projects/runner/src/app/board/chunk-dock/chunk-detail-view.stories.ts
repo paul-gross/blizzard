@@ -1,8 +1,11 @@
-import type { Meta, StoryObj } from '@storybook/angular-vite';
+import { moduleMetadata, type Meta, type StoryObj } from '@storybook/angular-vite';
+import { formatAge } from 'fleet/core';
+import { FIXTURE_NOW } from 'fleet/testing';
 import { fn } from 'storybook/test';
 
 import { escalation } from '../../core/escalation.builders';
 import type { Lease } from '../../core/lease.domain';
+import { WorkerLine } from '../../runners/worker-line';
 import { MachineDetailView } from './chunk-detail-view';
 
 const LEASE: Lease = {
@@ -65,3 +68,34 @@ export const Requeued: Story = { args: { requeued: true } };
 export const RequeueRefused: Story = { args: { requeueError: 'Chunk has an open takeover — end the interactive session first.' } };
 export const NoEscalation: Story = { args: { escalation: null } };
 export const Phone: Story = { args: RequeueRefused.args, globals: { viewport: { value: 'phone', isRotated: false } } };
+
+// The dock header's worker line carries the status badge; the detail body shows the execution facts.
+function liveStory(state: 'running' | 'stale' | 'spawning' | 'backing-off', ageMs: number | null): Story {
+  const lease: Lease = {
+    ...LEASE,
+    state,
+    display_status: state,
+    liveness: 'live',
+    created_at: new Date(FIXTURE_NOW - (ageMs ?? 0) - 5000).toISOString(),
+    last_heartbeat_at: ageMs === null ? null : new Date(FIXTURE_NOW - ageMs).toISOString(),
+    closed_at: null,
+    closure_reason: null,
+    session_id: state === 'spawning' ? null : LEASE.session_id,
+    pid: state === 'running' || state === 'stale' ? 4217 : null,
+  };
+  return {
+    args: { lease, escalation: null, heartbeatLabel: ageMs === null ? '—' : formatAge(ageMs) },
+    decorators: [moduleMetadata({ imports: [WorkerLine] })],
+    render: (args) => ({
+      props: args,
+      template: `
+        <app-worker-line [lease]="lease" [showNode]="false" wrapping />
+        <app-machine-detail-view [lease]="lease" [heartbeatLabel]="heartbeatLabel" />`,
+    }),
+  };
+}
+
+export const Running: Story = liveStory('running', 34_000);
+export const Stale: Story = liveStory('stale', 3_900_000);
+export const Spawning: Story = liveStory('spawning', null);
+export const BackingOff: Story = liveStory('backing-off', 120_000);
