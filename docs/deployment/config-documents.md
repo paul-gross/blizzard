@@ -42,8 +42,8 @@ repositories:
   - slug: blizzard
     name: Blizzard
     forge: github
-    owner: paul-gross
-    repo: blizzard
+    owner: c5xlabs
+    repo: winter-fleet
     base_branch: master
     credential: deploy
     landing_policy: merge-on-checks
