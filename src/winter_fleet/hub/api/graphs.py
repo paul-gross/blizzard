@@ -16,10 +16,11 @@ from fastapi import APIRouter, Depends, status
 from winter_fleet.auth_core import Permission
 from winter_fleet.foundation.instants import iso_utc
 from winter_fleet.hub.api import problems, problems_admin
-from winter_fleet.hub.api.access import gate
+from winter_fleet.hub.api.access import anywhere, gate
 from winter_fleet.hub.api.auth import reject_runner_principal
 from winter_fleet.hub.api.auth_session import tenant_bound
 from winter_fleet.hub.api.mark_view import optional_mark_view
+from winter_fleet.hub.api.narrowed import Viewed
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
 from winter_fleet.hub.auth.models import ResolvedIdentity
 from winter_fleet.hub.documents.codec import ConfigDecodeError, IConfigCodec
@@ -37,6 +38,7 @@ from winter_fleet.hub.domain.graph.model import (
 )
 from winter_fleet.hub.domain.graph.validation import GraphValidationError
 from winter_fleet.hub.graph_sync import GraphReconciliation, GraphSyncStatus
+from winter_fleet.hub.scopes.narrowed import NarrowedGraphReads
 from winter_fleet.wire.graph import (
     GraphCheckView,
     GraphChoiceView,
@@ -157,7 +159,7 @@ def _graph_view(
     )
 
 
-def _body(bodies: IReadGraphBodies, graph_id: str) -> str:
+def _body(bodies: IReadGraphBodies | NarrowedGraphReads, graph_id: str) -> str:
     """The graph's stored authoring body; a graph the route already read always has one."""
     body = bodies.definition_yaml(graph_id)
     assert body is not None
@@ -212,17 +214,20 @@ def sync_graphs(reconciliation: Reconciliation) -> GraphSyncResponse:
     )
 
 
-@router.get("/graphs", response_model=list[GraphSummaryView], dependencies=[Depends(gate(Permission.FLEET_VIEW))])
-@inject_sync
-def list_graphs(graphs: Graphs) -> list[GraphSummaryView]:
+@router.get(
+    "/graphs",
+    response_model=list[GraphSummaryView],
+    dependencies=[Depends(gate(Permission.FLEET_VIEW, at=anywhere))],
+)
+def list_graphs(reads: Viewed) -> list[GraphSummaryView]:
     """Every minted graph, unpaged, newest first, newest non-retired per name marked ``effective``.
 
     Reads the listing-shape projection — nothing here touches nodes,
     edges, sessions or artifacts."""
     # Unpaged:
     # tests/component/hub/api/test_graphs_read.py::test_list_graphs_returns_every_mint_past_the_default_page_limit
-    summaries = graphs.list_summaries()
-    retired_ids = graphs.retired_graph_ids()
+    summaries = reads.graphs.list_summaries()
+    retired_ids = reads.graphs.retired_graph_ids()
     mints = Mints.of(summaries, retired_ids=retired_ids)
     effective_by_id = mints.effective
     lifecycle_by_id = mints.lifecycle
@@ -241,16 +246,20 @@ def list_graphs(graphs: Graphs) -> list[GraphSummaryView]:
     ]
 
 
-@router.get("/graphs/{graph_id}", response_model=GraphView, dependencies=[Depends(gate(Permission.FLEET_VIEW))])
-@inject_sync
-def get_graph(graph_id: str, graphs: Graphs, bodies: Bodies) -> GraphView:
+@router.get(
+    "/graphs/{graph_id}",
+    response_model=GraphView,
+    dependencies=[Depends(gate(Permission.FLEET_VIEW, at=anywhere))],
+)
+def get_graph(graph_id: str, reads: Viewed) -> GraphView:
     """One graph's full reified definition; 404 on unknown id."""
+    graphs = reads.graphs
     graph = graphs.get(graph_id)
     if graph is None:
         raise ProblemHTTPException(partial(problems_admin.graph_not_found_problem, f"unknown graph {graph_id}"))
     return _graph_view(
         graph,
-        definition_yaml=_body(bodies, graph_id),
+        definition_yaml=_body(graphs, graph_id),
         retired=graphs.is_retired(graph_id),
         follow_latest=graphs.follow_latest(graph_id),
     )

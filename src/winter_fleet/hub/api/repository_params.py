@@ -14,6 +14,7 @@ from fastapi import Depends
 
 from winter_fleet.hub.api import problems_admin
 from winter_fleet.hub.api.auth_session import RequestTenant
+from winter_fleet.hub.api.narrowed import Viewed
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
 from winter_fleet.hub.domain.config.repositories import ConfiguredRepository, IReadRepositoryRecordRepository
 
@@ -25,12 +26,24 @@ def path_repository(
     repositories: FromDishka[IReadRepositoryRecordRepository],
 ) -> ConfiguredRepository:
     """The repository the ``{repository}`` path segment names, by id, slug or former slug; ``404`` when none."""
-    found = repositories.resolve(repository)
-    if found is None:
+    return _found(repository, repositories.resolve(repository))
+
+
+def _found(value: str, repository: ConfiguredRepository | None) -> ConfiguredRepository:
+    if repository is None:
         raise ProblemHTTPException(
-            partial(problems_admin.repository_not_found_problem, f"unknown repository {repository!r}")
+            partial(problems_admin.repository_not_found_problem, f"unknown repository {value!r}")
         )
-    return found
+    return repository
 
 
 PathRepository = Annotated[ConfiguredRepository, Depends(path_repository)]
+
+
+def viewed_repository(repository: str, reads: Viewed) -> ConfiguredRepository:
+    """The repository a view's ``{repository}`` names, among those a project the caller views links; ``404`` when it
+    names none of them."""
+    return _found(repository, reads.repositories.resolve(repository))
+
+
+ViewedRepository = Annotated[ConfiguredRepository, Depends(viewed_repository)]

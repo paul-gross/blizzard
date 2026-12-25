@@ -35,6 +35,7 @@ from winter_fleet.hub.domain.observability.egress.repository import IReadEgressE
 from winter_fleet.hub.domain.observability.tracing.repository import StepHydrations
 from winter_fleet.hub.domain.work_items.closure import IReadCloseIntentCorpus
 from winter_fleet.hub.open_tenants import IReadOpenTenants, OpenTenants
+from winter_fleet.hub.scopes.narrowed import INarrowedReadsOpener
 from winter_fleet.hub.store import MIGRATIONS_DIR
 from winter_fleet.hub.store.errors import HubStoreConnections
 from winter_fleet.hub.store.internal.analytics_event_query_store import AnalyticsEventQueryStore
@@ -108,6 +109,7 @@ from winter_fleet.hub.store.internal.urgency_chunks_store import UrgencyChunksSt
 from winter_fleet.hub.store.internal.urgency_store import UrgencyOrderStore, UrgencyStore
 from winter_fleet.hub.store.internal.work_item_store import WorkItemStore
 from winter_fleet.hub.store.internal.work_source_record_store import WorkSourceRecordStore
+from winter_fleet.hub.store.narrowed_wiring import NarrowedReadsOpener
 from winter_fleet.hub.store.scoped import ScopedConnections
 from winter_fleet.hub.store.transactions import ClosedTenantUnits, HubReadUnits, HubTransactions
 from winter_fleet.hub.tenancy import STORE_UNAVAILABLE, StoreScope
@@ -816,4 +818,16 @@ def register_fleet(registry: Registry) -> FleetRefs:
 def register_fleet_absent(registry: Registry) -> None:
     """Declare the tenant's fleet registry adapters absent, for the store-free graph."""
     for missing in _FLEET_SERVICES:
+        registry.absent(port(missing), lifetime=Lifetime.TENANT, label=STORE_UNAVAILABLE)
+
+
+def register_narrowed_reads(registry: Registry) -> None:
+    """Declare the tenant's opener of narrowed reads."""
+    opener = registry.service(NarrowedReadsOpener, lifetime=Lifetime.TENANT)
+    registry.alias(port(INarrowedReadsOpener), opener)
+
+
+def register_narrowed_reads_absent(registry: Registry) -> None:
+    """Declare the opener absent, for the store-free graph."""
+    for missing in (NarrowedReadsOpener, INarrowedReadsOpener):
         registry.absent(port(missing), lifetime=Lifetime.TENANT, label=STORE_UNAVAILABLE)

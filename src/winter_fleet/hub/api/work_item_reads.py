@@ -6,8 +6,9 @@ orchestration returns domain values (:mod:`winter_fleet.hub.work_sources.reads`)
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
-from typing import Annotated
+from collections.abc import Callable, Iterable, Sequence
+from functools import partial
+from typing import Annotated, Protocol
 
 from dishka.integrations.fastapi import FromDishka, inject_sync
 from fastapi import APIRouter, Depends, Query
@@ -16,19 +17,17 @@ from winter_fleet.auth_core import Permission
 from winter_fleet.foundation.clock import IClock
 from winter_fleet.foundation.instants import iso_utc
 from winter_fleet.hub.api import problems_runners
-from winter_fleet.hub.api.access import RequestAccess, anywhere, gate
+from winter_fleet.hub.api.access import anywhere, gate
 from winter_fleet.hub.api.auth import reject_runner_principal
 from winter_fleet.hub.api.auth_session import tenant_bound
-from winter_fleet.hub.api.locators import in_projects
+from winter_fleet.hub.api.narrowed import Viewed
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
-from winter_fleet.hub.auth.reach import AllProjects
-from winter_fleet.hub.domain.chunk.live_reads import LiveHolderReads
-from winter_fleet.hub.domain.chunk.ports.record import IReadChunkRecordRepository
-from winter_fleet.hub.domain.runners.registration import IReadRunnerRegistry
-from winter_fleet.hub.work_sources.reads import ReadWorkItem, read_work_items
-from winter_fleet.hub.work_sources.source import AuthorView, IWorkSourceRegistry
+from winter_fleet.hub.api.work_item_authors import AuthorNames, author_names, author_view
+from winter_fleet.hub.domain.chunk.model import Chunk, WorkRef
+from winter_fleet.hub.scopes.narrowed import NarrowedReads
+from winter_fleet.hub.work_sources.reads import IWorkSourceContents, ReadWorkItem, read_work_items
+from winter_fleet.hub.work_sources.source import AuthorView
 from winter_fleet.wire.chunk import ChunkWorkItemsView, WorkItemEntry
-from winter_fleet.wire.work_source import WorkItemAuthorView
 
 #: The most chunk ids one bulk read names.
 MAX_BULK_CHUNK_IDS = 100
@@ -40,18 +39,30 @@ router = APIRouter(
 )
 
 
+class IWorkItemChunks(Protocol):
+    """The chunk records a work-item read resolves its ids through: the tenant's, or a request's narrowed ones."""
+
+    def get_many(self, chunk_ids: Sequence[str]) -> dict[str, Chunk]: ...
+
+
+class IWorkItemHolders(Protocol):
+    """The live-holder read a hub item's address needs: the tenant's, or a request's narrowed one."""
+
+    def live_holders(self, pointers: Iterable[WorkRef]) -> dict[WorkRef, str]: ...
+
+
 def read_chunk_work_items(
     chunk_ids: Sequence[str],
     *,
-    records: IReadChunkRecordRepository,
-    work_refs: LiveHolderReads,
-    sources: IWorkSourceRegistry,
+    records: IWorkItemChunks,
+    work_refs: IWorkItemHolders,
+    sources: IWorkSourceContents,
     clock: IClock,
-    runners: IReadRunnerRegistry,
+    names: Callable[[Iterable[AuthorView | None]], AuthorNames],
     include_comments: bool,
 ) -> dict[str, list[WorkItemEntry]]:
     """Each resolved chunk's work-item entries, keyed by chunk id; an id that does not resolve is absent. One chunk
-    read, one live-holder read, one read per source and one runner-name read serve the whole set."""
+    read, one live-holder read, one read per source and one read of the authors' ``names`` serve the whole set."""
     chunks = records.get_many(list(dict.fromkeys(chunk_ids)))
     if not chunks:
         return {}
@@ -59,16 +70,27 @@ def read_chunk_work_items(
     holders = work_refs.live_holders([ref for chunk_refs in refs.values() for ref in chunk_refs])
     read = read_work_items(refs, sources=sources, live_holders=holders, include_comments=include_comments)
     answered_at = iso_utc(clock.now())
-    runner_names = runners.names_for(
-        item.author.runner_id
-        for items in read.values()
-        for item in items
-        if item.author is not None and item.author.runner_id is not None
+    authors = names(item.author for items in read.values() for item in items)
+    return {chunk_id: [_entry(item, answered_at, authors) for item in items] for chunk_id, items in read.items()}
+
+
+def viewed_chunk_work_items(
+    chunk_ids: Sequence[str], reads: NarrowedReads, clock: IClock, *, include_comments: bool
+) -> dict[str, list[WorkItemEntry]]:
+    """:func:`read_chunk_work_items` as a person reads it, through their request's narrowed reads: a chunk they do not
+    view is absent, as an unknown one is."""
+    return read_chunk_work_items(
+        chunk_ids,
+        records=reads.chunks,
+        work_refs=reads.holders,
+        sources=reads.contents,
+        clock=clock,
+        names=partial(author_names, reads),
+        include_comments=include_comments,
     )
-    return {chunk_id: [_entry(item, answered_at, runner_names) for item in items] for chunk_id, items in read.items()}
 
 
-def _entry(item: ReadWorkItem, answered_at: str, runner_names: Mapping[str, str]) -> WorkItemEntry:
+def _entry(item: ReadWorkItem, answered_at: str, authors: AuthorNames) -> WorkItemEntry:
     return WorkItemEntry(
         source=item.pointer.source,
         ref=item.pointer.ref,
@@ -81,23 +103,8 @@ def _entry(item: ReadWorkItem, answered_at: str, runner_names: Mapping[str, str]
         body=item.body,
         comments=list(item.comments),
         error=item.error,
-        author=_author_view(item.author, runner_names) if item.author is not None else None,
+        author=author_view(item.author, authors) if item.author is not None else None,
         stated_priority=item.stated_priority,
-    )
-
-
-def _author_view(author: AuthorView, runner_names: Mapping[str, str]) -> WorkItemAuthorView:
-    """A seam-level :class:`AuthorView` onto the wire — no vocabulary resolved here: the
-    source already resolved it, this only reshapes the fields and names a fleet author's
-    runner out of ``runner_names``, the caller's one batched read."""
-    return WorkItemAuthorView(
-        kind=author.kind,
-        user_id=author.user_id,
-        login=author.login,
-        runner_id=author.runner_id,
-        runner_name=runner_names.get(author.runner_id) if author.runner_id is not None else None,
-        chunk_id=author.chunk_id,
-        node_name=author.node_name,
     )
 
 
@@ -108,13 +115,9 @@ def _author_view(author: AuthorView, runner_names: Mapping[str, str]) -> WorkIte
 )
 @inject_sync
 def get_bulk_work_items(
-    records: FromDishka[IReadChunkRecordRepository],
-    work_refs: FromDishka[LiveHolderReads],
-    sources: FromDishka[IWorkSourceRegistry],
+    reads: Viewed,
     clock: FromDishka[IClock],
-    runners: FromDishka[IReadRunnerRegistry],
     chunk_id: Annotated[list[str], Query(max_length=MAX_BULK_CHUNK_IDS)],
-    access: RequestAccess,
     include_comments: bool = False,
 ) -> ChunkWorkItemsView:
     """Many chunks' pass-through work items in one read — repeatable ``chunk_id``, at most 100 (``422`` beyond).
@@ -124,19 +127,4 @@ def get_bulk_work_items(
     as an unknown one."""
     if not chunk_id:
         raise ProblemHTTPException(problems_runners.work_items_chunk_ids_required_problem)
-    where = access.where(Permission.FLEET_VIEW)
-    viewable = chunk_id
-    if not isinstance(where, AllProjects):
-        found = records.get_many(list(dict.fromkeys(chunk_id)))
-        viewable = [one.chunk_id for one in found.values() if in_projects(where, one.project_id)]
-    return ChunkWorkItemsView(
-        chunks=read_chunk_work_items(
-            viewable,
-            records=records,
-            work_refs=work_refs,
-            sources=sources,
-            clock=clock,
-            runners=runners,
-            include_comments=include_comments,
-        )
-    )
+    return ChunkWorkItemsView(chunks=viewed_chunk_work_items(chunk_id, reads, clock, include_comments=include_comments))

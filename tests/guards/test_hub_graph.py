@@ -68,14 +68,13 @@ from winter_fleet.hub.config import HubConfig
 from winter_fleet.hub.config_keys import HUB_REGISTRY
 from winter_fleet.hub.delivery.action_registry import SHIPPED_ACTIONS, HubActions
 from winter_fleet.hub.domain.cadence.sweep import TenantCadences
-from winter_fleet.hub.domain.chunk.live_reads import LiveHolderReads, OpenEscalationReads
+from winter_fleet.hub.domain.chunk.live_reads import OpenEscalationReads
 from winter_fleet.hub.domain.chunk.ports.events import IReadChunkEventsRepository
 from winter_fleet.hub.domain.chunk.ports.route import IReadChunkRouteRepository
 from winter_fleet.hub.domain.chunk.ports.usage import IReadChunkUsageRepository
 from winter_fleet.hub.domain.config.authoring import ConfigAuthoring
 from winter_fleet.hub.domain.config.changes import IReadConfigChanges
 from winter_fleet.hub.domain.config.credentials import IReadCredentialRepository
-from winter_fleet.hub.domain.config.repositories import IReadRepositoryRecordRepository
 from winter_fleet.hub.domain.config.secrets import ISecretCatalog
 from winter_fleet.hub.domain.config_apply.service import ConfigApplication
 from winter_fleet.hub.domain.execution.fleet import FleetService
@@ -118,6 +117,7 @@ from winter_fleet.hub.graphs import PackagedGraphs
 from winter_fleet.hub.open_tenants import OpenTenants
 from winter_fleet.hub.process_root import HubProcess, registered
 from winter_fleet.hub.scopes.environ import HubEnviron
+from winter_fleet.hub.scopes.narrowed import INarrowedReadsOpener
 from winter_fleet.hub.settings.footing import HubSettingsFooting
 from winter_fleet.hub.settings.graph import HubSettingsGraph
 from winter_fleet.hub.settings.service import HubSettingsAuthoring
@@ -125,7 +125,6 @@ from winter_fleet.hub.store.errors import HubStoreConnections, HubStoreErrorFact
 from winter_fleet.hub.store.internal.hub_scoped_reads import HubScopedReads
 from winter_fleet.hub.system_artifacts import PACKAGED as SYSTEM_ARTIFACTS_PACKAGED
 from winter_fleet.hub.system_artifacts import PackagedSystemArtifacts
-from winter_fleet.hub.work_sources.source import IWorkSourceRegistry
 
 
 def _hub(
@@ -326,12 +325,12 @@ def test_every_routes_container_dependencies_resolve_at_the_lifetime_it_runs_in(
         ("POST /api/forges", ConfigAuthoring),
         ("POST /api/credentials/{credential}/checks", CredentialReadiness),
         ("GET /api/credentials/{credential}", IReadCredentialRepository),
-        ("GET /api/repositories/{repository}", IReadRepositoryRecordRepository),
+        ("GET /api/repositories/{repository}", INarrowedReadsOpener),
         ("PATCH /api/repositories/{repository}", ConfigAuthoring),
-        ("GET /api/work-sources", IWorkSourceRegistry),
+        ("GET /api/work-sources", INarrowedReadsOpener),
         ("POST /api/work-sources/{source}/items", DefaultGraphService),
         ("DELETE /api/work-sources/{source}/items/{ref}", ChunkFrameLoader),
-        ("GET /api/work-sources/{source}/items", LiveHolderReads),
+        ("GET /api/work-sources/{source}/items", INarrowedReadsOpener),
         ("POST /api/projects", ProjectAuthoring),
         ("GET /api/projects", IReadProjectRepository),
         ("GET /api/runners", FleetService),

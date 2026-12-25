@@ -8,7 +8,7 @@ unresolved source answers ``404`` on a path and ``422`` in a query."""
 from __future__ import annotations
 
 from functools import partial
-from typing import Annotated
+from typing import Annotated, Protocol
 
 from dishka.integrations.fastapi import FromDishka, inject_sync
 from fastapi import Depends, Request, status
@@ -16,6 +16,7 @@ from fastapi.responses import JSONResponse
 
 from winter_fleet.hub.api import problems_admin
 from winter_fleet.hub.api.auth_session import RequestTenant
+from winter_fleet.hub.api.narrowed import Viewed
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
 from winter_fleet.hub.domain.config.work_sources import (
     BuiltInWorkSource,
@@ -37,7 +38,13 @@ def _unknown(value: str) -> str:
     return f"unknown work source {value!r}"
 
 
-def source_key(value: str, source_records: IReadWorkSourceRepository) -> str | None:
+class _SourceNames(Protocol):
+    """Resolves a stored source's name: the tenant's record reads, or a request's narrowed ones."""
+
+    def resolve(self, value: str) -> ConfiguredWorkSource | None: ...
+
+
+def source_key(value: str, source_records: _SourceNames) -> str | None:
     """The key ``value`` names — ``hub`` for the built-in source, else the id of the configured source it names by id,
     slug or former slug — or ``None`` when it names none."""
     if is_built_in(value):
@@ -49,6 +56,10 @@ def source_key(value: str, source_records: IReadWorkSourceRepository) -> str | N
 @inject_sync
 def path_source_key(source: str, _tenant: RequestTenant, source_records: _SourceRecords) -> str:
     """The key the ``{source}`` path segment names (:func:`source_key`); ``404`` when it names none."""
+    return _named_key(source, source_records)
+
+
+def _named_key(source: str, source_records: _SourceNames) -> str:
     key = source_key(source, source_records)
     if key is None:
         raise ProblemHTTPException(partial(problems_admin.work_source_not_found_problem, _unknown(source)))
@@ -58,7 +69,16 @@ def path_source_key(source: str, _tenant: RequestTenant, source_records: _Source
 PathSourceKey = Annotated[str, Depends(path_source_key)]
 
 
-def resolved_work_source(value: str, source_records: IReadWorkSourceRepository) -> ConfiguredWorkSource:
+def viewed_source_key(source: str, reads: Viewed) -> str:
+    """The key a view's ``{source}`` names, ``hub`` or a source a project the caller views links; ``404`` when it names
+    none of them."""
+    return _named_key(source, reads.work_sources)
+
+
+ViewedSourceKey = Annotated[str, Depends(viewed_source_key)]
+
+
+def resolved_work_source(value: str, source_records: _SourceNames) -> ConfiguredWorkSource:
     """The configured source ``value`` names, by id, slug or former slug; ``404`` when it names none."""
     found = source_records.resolve(value)
     if found is None:

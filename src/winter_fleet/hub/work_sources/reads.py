@@ -9,13 +9,20 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
+from typing import Protocol
 
 from winter_fleet.foundation.roles import domain_model
 from winter_fleet.foundation.work_items import WorkItemPriority
 from winter_fleet.hub.domain.chunk.model import WorkRef
 from winter_fleet.hub.domain.kernel.hub_source import RESERVED_HUB_SOURCE_NAME
 from winter_fleet.hub.work_sources.registry import label_from_binding
-from winter_fleet.hub.work_sources.source import AuthorView, IWorkSourceRegistry, WorkItem, WorkSourceError
+from winter_fleet.hub.work_sources.source import (
+    AuthorView,
+    IWorkSource,
+    IWorkSourceBatchReader,
+    WorkItem,
+    WorkSourceError,
+)
 
 
 @domain_model
@@ -38,10 +45,21 @@ class ReadWorkItem:
     fetched_at: datetime | None = None
 
 
+class IWorkSourceContents(Protocol):
+    """The sources a pass-through read asks, each as :class:`~winter_fleet.hub.work_sources.source.IWorkSourceRegistry`
+    answers it — a tenant's registry, or a request's narrowed one."""
+
+    def get(self, source: str) -> IWorkSource | None: ...
+
+    def source_label(self, source: str) -> str: ...
+
+    def batch_reader(self, source: str) -> IWorkSourceBatchReader | None: ...
+
+
 def read_work_items(
     chunk_refs: Mapping[str, Sequence[WorkRef]],
     *,
-    sources: IWorkSourceRegistry,
+    sources: IWorkSourceContents,
     live_holders: Mapping[WorkRef, str],
     include_comments: bool,
 ) -> dict[str, list[ReadWorkItem]]:
@@ -61,7 +79,7 @@ def read_work_items(
 def _read_source(
     source: str,
     refs: Sequence[WorkRef],
-    sources: IWorkSourceRegistry,
+    sources: IWorkSourceContents,
     live_holders: Mapping[WorkRef, str],
     include_comments: bool,
 ) -> dict[WorkRef, ReadWorkItem]:

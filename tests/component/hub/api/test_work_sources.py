@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from unittest.mock import Mock, patch
+from unittest.mock import ANY, create_autospec, patch
 
 import pytest
 
@@ -39,9 +39,8 @@ from winter_fleet.hub.domain.chunk.ports.queue import IReadChunkQueueRepository
 from winter_fleet.hub.domain.graph.authoring import DefaultGraphService
 from winter_fleet.hub.domain.graph.lifecycle import GraphLifecycleService
 from winter_fleet.hub.graphs import PACKAGED as PACKAGED_GRAPHS
+from winter_fleet.hub.scopes.narrowed import NarrowedWorkContents
 from winter_fleet.hub.store.internal.work_item_store import WorkItemStore
-from winter_fleet.hub.tenancy import StoreScope
-from winter_fleet.hub.work_sources.source import IWorkSourceRegistry
 
 
 def test_a_hub_owned_pointer_ingests_and_renders_its_title_and_body(tmp_path: Path) -> None:
@@ -143,11 +142,10 @@ def test_list_work_items_resolves_liveness_with_one_bulk_call_regardless_of_item
         hub.client.post("/api/work-sources/hub/items", json={"title": f"t{i}", "body": "b"}).json() for i in range(3)
     ]
 
-    work_refs = hub.process.tenants.resolve(StoreScope(default_tenant(hub.engine)), LiveHolderReads)
-
+    bulk, single = LiveHolderReads.live_holders, LiveHolderReads.find_live_holder
     with (
-        patch.object(work_refs, "live_holders", wraps=work_refs.live_holders) as live_holders,
-        patch.object(work_refs, "find_live_holder", wraps=work_refs.find_live_holder) as find_live_holder,
+        patch.object(LiveHolderReads, "live_holders", autospec=True, side_effect=bulk) as live_holders,
+        patch.object(LiveHolderReads, "find_live_holder", autospec=True, side_effect=single) as find_live_holder,
     ):
         listed = hub.client.get("/api/work-sources/hub/items").json()["items"]
 
@@ -160,8 +158,8 @@ def test_editor_listing_resolves_its_source_label_once_only_when_nonempty(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     hub = build_hub(tmp_path)
-    label = Mock(wraps=hub.default_adapter(IWorkSourceRegistry).source_label)
-    monkeypatch.setattr(hub.default_adapter(IWorkSourceRegistry), "source_label", label)
+    label = create_autospec(NarrowedWorkContents.source_label, side_effect=NarrowedWorkContents.source_label)
+    monkeypatch.setattr(NarrowedWorkContents, "source_label", label)
 
     empty = hub.client.get("/api/work-sources/hub/items")
     assert empty.status_code == 200 and empty.json()["items"] == []
@@ -173,7 +171,7 @@ def test_editor_listing_resolves_its_source_label_once_only_when_nonempty(
         listed = hub.client.get("/api/work-sources/hub/items")
         assert listed.status_code == 200
         assert len(listed.json()["items"]) == (1 if size == 1 else 2)
-        label.assert_called_once_with("hub")
+        label.assert_called_once_with(ANY, "hub")
 
 
 def _seed_authored_items(hub: HubHarness, n: int) -> str:
