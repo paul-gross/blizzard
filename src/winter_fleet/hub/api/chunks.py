@@ -277,6 +277,10 @@ def ingest_chunk(
         return ingest_project_refusal(http_request, projects, sources, exc, access)
     except IngestConflict as exc:
         raise ingest_conflict_refusal(sources, exc) from exc
+    except IngestItemProjectMismatch as exc:  # a hub item of a project the choice could not see
+        raise ProblemHTTPException(
+            partial(problems_chunks.ingest_item_project_mismatch_problem, _mismatch_detail(exc, access))
+        ) from exc
     chunk_events.ChunkChanged.of(frames, chunk_id, prev_status=None).publish(cause="minted", key=f"chunks:{chunk_id}")
     events.publish_queue_changed()  # mint adds the chunk to the backlog list
     return ChunkIngestResponse(chunk_id=chunk_id, **project_label_fields(project, projects.get(project)))

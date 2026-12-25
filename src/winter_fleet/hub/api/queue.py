@@ -32,6 +32,7 @@ from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
 from winter_fleet.hub.api.project_label_fields import project_label_fields
 from winter_fleet.hub.api.project_params import QueryProject
 from winter_fleet.hub.api.urgency_refs import urgency_ref
+from winter_fleet.hub.auth.reach import Project as ProjectArea
 from winter_fleet.hub.domain.chunk.dependencies import derive_blocked_prerequisites
 from winter_fleet.hub.domain.chunk.errors import ChunkNotFound
 from winter_fleet.hub.domain.chunk.model import PRE_CLAIM_STATUSES, Chunk, ChunkFacts
@@ -942,6 +943,7 @@ def group_chunks(
     request: ChunkGroupRequest,
     groups: FromDishka[GroupService],
     records: FromDishka[IReadChunkRecordRepository],
+    dependencies: FromDishka[IReadChunkDependenciesRepository],
     frames: FromDishka[ChunkFrameLoader],
     events: FromDishka[EventBroker],
     access: RequestAccess,
@@ -951,10 +953,15 @@ def group_chunks(
     already finished, or one of another project than the survivor's. The survivor also
     absorbs each folded chunk's standing dependency edges; 409 refuses a fold that would
     close a cycle. Every folded chunk takes ``chunk:control`` where it lives; one the caller cannot see answers as an
-    unknown chunk."""
+    unknown chunk, and so does a prerequisite a folded chunk waits on that the caller cannot view, since the survivor
+    would wait on it."""
     access.require_each(
         Permission.CHUNK_CONTROL, [chunk_located(records, merged) for merged in request.merge_chunk_ids]
     )
+    for edge in dependencies.standing_edges_for_dependents(request.merge_chunk_ids):
+        prerequisite = chunk_located(records, edge.prerequisite_chunk_id)
+        if prerequisite is not None and not access.allows(Permission.FLEET_VIEW, ProjectArea(prerequisite.project_id)):
+            raise ProblemHTTPException(prerequisite.not_found)
     before = chunk_events.ChunkChanged.before(frames, chunk_id)
     try:
         result = groups.group(chunk_id, request.merge_chunk_ids)

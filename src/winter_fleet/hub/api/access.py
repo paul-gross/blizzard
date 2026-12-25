@@ -25,6 +25,8 @@ from typing import Annotated, Any, Final, Literal
 
 from dishka.integrations.fastapi import FromDishka, inject_sync
 from fastapi import Depends, Request
+from fastapi.dependencies.utils import request_body_to_args, request_params_to_args
+from fastapi.routing import APIRoute
 
 from winter_fleet.auth_core import Permission
 from winter_fleet.foundation.platform_tracing.attributes import annotate, annotate_caller
@@ -255,13 +257,48 @@ def gate(
         access.refuse_unheld(verb, at_tenant=False)
         return access
 
-    def _at_record(
-        access: Annotated[Access, Depends(_held)], located: Annotated[Located | None, Depends(at)]
+    async def _at_record(
+        request: Request, access: Annotated[Access, Depends(_held)], located: Annotated[Located | None, Depends(at)]
     ) -> ResolvedIdentity:
+        if located is not None and not access.sees(located.project_id) and await _refused_as_invalid(request):
+            # The route answers its validation 422 without running, as it does for a record that does not exist.
+            return access.identity
         access.require_located(verb, located)
         return access.identity
 
     return _marked(_at_record, spec)
+
+
+async def _refused_as_invalid(request: Request) -> bool:
+    """Whether FastAPI refuses ``request`` with a validation ``422`` once its dependencies resolve: a parameter or a
+    body the route declares does not validate. A gate leaves such a request to that ``422`` rather than answer a hidden
+    record's ``404``, so a malformed request tells a hidden record from a missing one no more than a valid one does."""
+    route = request.scope.get("route")
+    if not isinstance(route, APIRoute):
+        return False
+    dependant = route.dependant
+    errors: list[Any] = []
+    pending = [dependant]
+    while pending:
+        current = pending.pop()
+        for fields, received in (
+            (current.query_params, request.query_params),
+            (current.header_params, request.headers),
+            (current.cookie_params, request.cookies),
+        ):
+            errors.extend(request_params_to_args(fields, received)[1])
+        pending.extend(current.dependencies)
+    if dependant.body_params:
+        raw = await request.body()
+        body: Any = None
+        if raw:
+            try:
+                body = await request.json()
+            except ValueError:
+                return True
+        embed = bool(getattr(route, "_embed_body_fields", False))
+        errors.extend((await request_body_to_args(dependant.body_params, body, embed))[1])
+    return bool(errors)
 
 
 def member() -> Callable[..., ResolvedIdentity]:

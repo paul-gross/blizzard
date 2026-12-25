@@ -700,7 +700,8 @@ export const listSubmissionTurnsApiChunksChunkIdFlowSubmissionsSubmissionIdTurns
  * already finished, or one of another project than the survivor's. The survivor also
  * absorbs each folded chunk's standing dependency edges; 409 refuses a fold that would
  * close a cycle. Every folded chunk takes ``chunk:control`` where it lives; one the caller cannot see answers as an
- * unknown chunk.
+ * unknown chunk, and so does a prerequisite a folded chunk waits on that the caller cannot view, since the survivor
+ * would wait on it.
  */
 export const groupChunksApiChunksChunkIdGroupPost = <ThrowOnError extends boolean = false>(options: Options<GroupChunksApiChunksChunkIdGroupPostData, ThrowOnError>): RequestResult<GroupChunksApiChunksChunkIdGroupPostResponses, GroupChunksApiChunksChunkIdGroupPostErrors, ThrowOnError> => (options.client ?? client).post<GroupChunksApiChunksChunkIdGroupPostResponses, GroupChunksApiChunksChunkIdGroupPostErrors, ThrowOnError>({
     url: '/api/chunks/{chunk_id}/group',

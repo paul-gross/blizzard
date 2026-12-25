@@ -242,3 +242,72 @@ def test_built_in_tenant_roles_answer_a_missing_chunk_as_before(world: World) ->
 
 def _signed_in(world: World, username: str, role: Role) -> dict[str, str]:
     return {"Cookie": f"bz_session={seed_session(world.hub, seed_user(world.hub, username=username, role=role))}"}
+
+
+def test_a_malformed_act_on_a_hidden_chunk_answers_as_one_on_an_unknown_chunk(world: World) -> None:
+    theirs = _ingest(world, "b:1", world.beta)
+    member = seed_member_with(world.hub, "dev", {world.alpha: builtin_role(world.hub, Role.CONTRIBUTOR)})
+    client = world.hub.client
+
+    for body in (None, {"nonsense": 1}):
+        hidden = client.post(f"/api/chunks/{theirs}/pause", json=body, headers=member)
+        unknown = client.post(f"/api/chunks/{_UNKNOWN}/pause", json=body, headers=member)
+        assert hidden.status_code == unknown.status_code, (hidden.text, unknown.text)
+        assert hidden.text.replace(theirs, _UNKNOWN) == unknown.text
+
+    # A well-formed act on the hidden chunk still answers its unknown-chunk 404.
+    valid = client.post(f"/api/chunks/{theirs}/pause", json={"reason": "x"}, headers=member)
+    assert valid.status_code == 404, valid.text
+
+
+def test_ingesting_a_hidden_projects_hub_item_is_refused_naming_no_project(world: World) -> None:
+    client = world.hub.client
+    created = client.post(
+        "/api/work-sources/hub/items",
+        params={"project": world.beta},
+        json={"title": "t", "body": "b"},
+        headers=world.admin,
+    )
+    assert created.status_code == 201, created.text
+    ref = created.json()["ref"]
+    member = seed_member_with(world.hub, "dev", {world.alpha: builtin_role(world.hub, Role.CONTRIBUTOR)})
+
+    for body in ({"tokens": [f"hub:{ref}"]}, {"tokens": [f"hub:{ref}"], "project": world.alpha}):
+        refused = client.post("/api/chunks", json=body, headers=member)
+        assert refused.status_code == 422, refused.text
+        assert refused.json()["type"] == "urn:blizzard:problem:ingest-item-project-mismatch"
+        assert world.beta not in refused.text and "beta" not in refused.text
+
+
+def test_a_declarer_without_view_finds_a_hidden_prerequisite_unknown(world: World) -> None:
+    mine = _ingest(world, "a:1", world.alpha)
+    theirs = _ingest(world, "b:1", world.beta)
+    control_only = seed_member_with(world.hub, "ctl", {world.alpha: seed_role(world.hub, [Permission.CHUNK_CONTROL])})
+    client = world.hub.client
+
+    hidden = client.post(
+        f"/api/chunks/{mine}/dependencies", json={"prerequisite_chunk_id": theirs}, headers=control_only
+    )
+    unknown = client.post(
+        f"/api/chunks/{mine}/dependencies", json={"prerequisite_chunk_id": _UNKNOWN}, headers=control_only
+    )
+
+    _as_unknown(hidden, unknown, theirs)
+
+
+def test_grouping_never_makes_a_chunk_wait_on_one_its_caller_cannot_see(world: World) -> None:
+    folded = _ingest(world, "a:1", world.alpha)
+    survivor = _ingest(world, "a:2", world.alpha)
+    theirs = _ingest(world, "b:1", world.beta)
+    client = world.hub.client
+    declared = client.post(
+        f"/api/chunks/{folded}/dependencies", json={"prerequisite_chunk_id": theirs}, headers=world.admin
+    )
+    _ok(declared, 202)
+    member = seed_member_with(world.hub, "dev", {world.alpha: builtin_role(world.hub, Role.CONTRIBUTOR)})
+
+    refused = client.post(f"/api/chunks/{survivor}/group", json={"merge_chunk_ids": [folded]}, headers=member)
+
+    assert refused.status_code == 404, refused.text
+    assert refused.json()["type"] == "urn:blizzard:problem:chunk-not-found"
+    assert _ok(client.get(f"/api/chunks/{folded}", headers=world.admin))["chunk_id"] == folded

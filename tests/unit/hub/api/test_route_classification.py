@@ -145,7 +145,9 @@ def census_breaches(
 def test_every_tenant_route_declares_exactly_its_classified_gate(tmp_path: Path) -> None:
     """The census over the live app: one gate per human tenant route, of the verb :data:`HUMAN` classifies it."""
     by_key = _routes_by_key(build_hub(tmp_path).wired_app)
-    tenant = {key: verb for key, verb in HUMAN.items() if key not in HUB_LEVEL}
+    tenant: dict[tuple[str, str], Permission | None] = {
+        key: verb for key, verb in HUMAN.items() if key not in HUB_LEVEL
+    }
     assert census_breaches(by_key, tenant) == []
 
 

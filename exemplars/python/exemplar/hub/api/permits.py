@@ -1,6 +1,7 @@
 """Permit routes — request a project's permit, move it through its verbs, and read it.
 
-Every route acts in the request's tenant; reading takes ``FLEET_VIEW`` there and every verb ``CONFIG_EDIT``."""
+Every route acts in the request's tenant, gated there by its one ``gate``: reading takes ``FLEET_VIEW`` and every verb
+``CONFIG_EDIT``."""
 
 # exemplar: bzh:domain-orchestration-split, bzh:controller-read-only — resolve, call the service, map each refusal.
 # exemplar: bzh:dependency-injection — a route names each service it calls through ``FromDishka`` and builds none.
@@ -35,8 +36,9 @@ from exemplar.wire.permit import (
     PermitView,
 )
 from winter_fleet.foundation.instants import iso_utc
+from winter_fleet.hub.api.access import RequestAccess, gate
 from winter_fleet.hub.api.auth import reject_runner_principal
-from winter_fleet.hub.api.auth_session import require, tenant_bound
+from winter_fleet.hub.api.auth_session import tenant_bound
 from winter_fleet.hub.api.project_label_fields import ProjectLabelFields
 from winter_fleet.hub.api.project_labels import ProjectLabels
 from winter_fleet.hub.api.project_params import QueryProject, body_project, project_of_call
@@ -49,7 +51,7 @@ router = APIRouter(
     prefix="/api", tags=["permits"], dependencies=[Depends(reject_runner_principal), Depends(tenant_bound)]
 )
 
-Editor = Annotated[ResolvedIdentity, Depends(require(Permission.CONFIG_EDIT))]
+Editor = Annotated[ResolvedIdentity, Depends(gate(Permission.CONFIG_EDIT))]
 #: The tenant's permit reads, verbs, holder reads and project reads, each resolved through the request's scope.
 Permits = FromDishka[IReadPermitRepository]
 Verbs = FromDishka[PermitService]
@@ -95,12 +97,18 @@ def _listed(projects: IReadProjectRepository, permits: Sequence[Permit], next_cu
 )
 @inject_sync
 def request_permit(
-    request: PermitCreateRequest, verbs: Verbs, projects: Projects, identity: Editor, http: Request
+    request: PermitCreateRequest,
+    verbs: Verbs,
+    projects: Projects,
+    identity: Editor,
+    access: RequestAccess,
+    http: Request,
 ) -> PermitView | JSONResponse:
     """Request a permit for ``holder`` in the project named, or the tenant's only one: 201, 409 when the project already
     holds one for the holder and capability, 422 on a project the tenant does not hold or one left open
     (``project_required``)."""
-    project = body_project(request.project, projects) if request.project is not None else project_of_call(projects)
+    named = request.project
+    project = body_project(named, projects, access=access) if named is not None else project_of_call(projects, access)
     try:
         permit = verbs.request(
             project=project, holder=request.holder, capability=request.capability, by=identity.user_id
@@ -110,7 +118,7 @@ def request_permit(
     return permit_view(permit, ProjectLabels.of_project(project).fields(permit.project_id))
 
 
-@router.get("/permits", response_model=PermitListResponse, dependencies=[Depends(require(Permission.FLEET_VIEW))])
+@router.get("/permits", response_model=PermitListResponse, dependencies=[Depends(gate(Permission.FLEET_VIEW))])
 @inject_sync
 def list_permits(
     permits: Permits,
@@ -132,7 +140,7 @@ def list_permits(
 @router.get(
     "/holders/{holder}/permits",
     response_model=PermitListResponse,
-    dependencies=[Depends(require(Permission.FLEET_VIEW))],
+    dependencies=[Depends(gate(Permission.FLEET_VIEW))],
 )
 @inject_sync
 def list_live_permits(holder: str, holders: Holders, projects: Projects) -> PermitListResponse:
@@ -140,7 +148,7 @@ def list_live_permits(holder: str, holders: Holders, projects: Projects) -> Perm
     return _listed(projects, holders.live(holder), None)
 
 
-@router.get("/permits/{permit_id}", response_model=PermitView, dependencies=[Depends(require(Permission.FLEET_VIEW))])
+@router.get("/permits/{permit_id}", response_model=PermitView, dependencies=[Depends(gate(Permission.FLEET_VIEW))])
 @inject_sync
 def get_permit(permit: PathPermit, projects: Projects) -> PermitView:
     """One permit: 200, or 404 for one the tenant does not hold."""

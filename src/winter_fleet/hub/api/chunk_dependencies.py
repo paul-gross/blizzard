@@ -14,7 +14,7 @@ from fastapi import APIRouter, Depends, Request, status
 from winter_fleet.auth_core import Permission
 from winter_fleet.foundation.instants import iso_utc
 from winter_fleet.hub.api import problems
-from winter_fleet.hub.api.access import RequestAccess, gate
+from winter_fleet.hub.api.access import Access, RequestAccess, gate
 from winter_fleet.hub.api.auth import reject_runner_principal
 from winter_fleet.hub.api.auth_session import tenant_bound
 from winter_fleet.hub.api.locators import chunk_located, of_chunk
@@ -22,6 +22,7 @@ from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
 from winter_fleet.hub.api.problem_rendering import problem_response
 from winter_fleet.hub.api.usernames import username_of, username_or_none, usernames
 from winter_fleet.hub.auth.models import ResolvedIdentity
+from winter_fleet.hub.auth.reach import Project
 from winter_fleet.hub.auth.users import IReadUserRepository
 from winter_fleet.hub.domain.chunk.dependencies import (
     DependencyService,
@@ -67,6 +68,14 @@ def resolve_prerequisite(
     if lifecycle.is_ephemeral(chunk_id):
         return PrerequisiteScope(chunk_id=chunk_id)
     raise ProblemHTTPException(partial(problems.chunk_not_found_problem, chunk_id))
+
+
+def _require_viewable_prerequisite(access: Access, records: IReadChunkRecordRepository, chunk_id: str) -> None:
+    """A prerequisite the caller cannot view — ``fleet:view`` does not count where it is — answers as an unknown chunk,
+    so a dependent never waits on a chunk its declarer cannot see, and the answer never tells the two apart."""
+    located = chunk_located(records, chunk_id)
+    if located is not None and not access.allows(Permission.FLEET_VIEW, Project(located.project_id)):
+        raise ProblemHTTPException(located.not_found)
 
 
 def _resolve_standing_edge(
@@ -120,7 +129,7 @@ def declare_dependency(
     409 for a dependent past its window, a cycle the edge would close, or an ephemeral prerequisite. A prerequisite
     the caller cannot view (``fleet:view`` where it is) answers as an unknown chunk."""
     dependent = _resolve_dependent(records, chunk_id)
-    access.require_located(Permission.FLEET_VIEW, chunk_located(records, request.prerequisite_chunk_id))
+    _require_viewable_prerequisite(access, records, request.prerequisite_chunk_id)
     prerequisite = resolve_prerequisite(records, lifecycle, request.prerequisite_chunk_id)
     try:
         edge = dependencies.declare(dependent, prerequisite, by=identity.user_id)
