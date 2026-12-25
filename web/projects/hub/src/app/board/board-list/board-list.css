@@ -114,3 +114,8 @@ fleet-chunk-list-row {
   content-visibility: auto;
   contain-intrinsic-size: none auto 68px;
 }
+/* The strip receives hover for its block titles and opens the chunk like the lane icon. */
+[chunkRowProgress] {
+  pointer-events: auto;
+  cursor: pointer;
+}

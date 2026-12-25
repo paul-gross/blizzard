@@ -4,7 +4,7 @@ import { pauseState } from '../../core/pause-state.builders';
 import type { RunnerDashboard } from '../../core/panel-reads.model';
 import { dashboardStatus, hubConnectivity, runnerCapacities, runnerStatus } from '../../core/runner-status.builders';
 import type { RunnerCapacities, RunnerStatus } from '../../core/runner-status.domain';
-import { hostPanelRunners, runnersNamed, statusesByRunner } from './host-panel.model';
+import { currentStatuses, hostPanelRunners, runnersNamed, statusesByRunner, statusNotices } from './host-panel.model';
 
 function runner(overrides: Partial<HostRunner> = {}): HostRunner {
   return hostRunner({
@@ -193,13 +193,13 @@ describe('hostPanelRunners', () => {
       ]);
     });
 
-    it('reads 0 in use before the capacities land, or for a binding they do not name', () => {
+    it('has no count before the capacities land, and 0 in use for a binding they do not name', () => {
       const bindings = [
         { project: 'p', workspace_id: 'ws', agents: 4 },
         { project: 'q', workspace_id: 'ws', agents: 2 },
       ];
       const [before] = hostPanelRunners([runner({ bindings })], NO_STATUSES);
-      expect(before.bindings.map((binding) => binding.used)).toEqual([0, 0]);
+      expect(before.bindings.map((binding) => binding.used)).toEqual([null, null]);
 
       const [after] = hostPanelRunners([runner({ bindings })], new Map([['rn_1', status({ capacities: capacities([{ project: 'p', workspace_id: 'ws', used: 2 }]) })]]));
       expect(after.bindings.map((binding) => binding.used)).toEqual([2, 0]);
@@ -207,7 +207,7 @@ describe('hostPanelRunners', () => {
 
     it("never reads another runner's capacities", () => {
       const [only] = hostPanelRunners([runner()], new Map([['rn_2', status({ capacities: capacities([{ project: 'p', workspace_id: 'ws', used: 4 }]) })]]));
-      expect(only.bindings[0].used).toBe(0);
+      expect(only.bindings[0].used).toBeNull();
     });
   });
 });
@@ -242,5 +242,26 @@ describe('statusesByRunner', () => {
       ['rn_1', first],
       ['rn_2', second],
     ]);
+  });
+});
+
+describe('currentStatuses', () => {
+  it('keeps no status for a runner whose read now fails', () => {
+    const first = status();
+    const dashboards: RunnerDashboard[] = ['rn_1', 'rn_2'].map((runnerId) => ({
+      owner: { runnerId, name: runnerId, label: runnerId },
+      dashboard: dashboardStatus({ runner: first }),
+    }));
+
+    expect([...currentStatuses(dashboards, ['rn_2']).keys()]).toEqual(['rn_1']);
+  });
+});
+
+describe('statusNotices', () => {
+  const R1 = { runnerId: 'rn_1', name: 'r1', label: 'r1' };
+
+  it('names only the unread runners among the owners, their readings not shown', () => {
+    expect(statusNotices(['rn_1', 'rn_2'], [R1], false)).toEqual(['runner r1 unreachable — its status readings aren’t shown']);
+    expect(statusNotices(['rn_2'], [R1], true)).toEqual([]);
   });
 });

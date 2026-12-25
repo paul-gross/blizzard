@@ -179,6 +179,7 @@ def restart_under_lock(chunk: Chunk) -> Callable[[LockedTransaction], None]:
             at=chunk.hub.clock.now(),
             waiting=(),
             transaction=unit,
+            starts_next=False,
         )
 
     return write

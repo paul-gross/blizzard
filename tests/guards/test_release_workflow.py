@@ -288,6 +288,7 @@ def test_the_image_is_signed_then_attested_by_the_push_digest_before_the_invento
     image_attest = steps[image_attest_idx]["with"]
     assert image_attest["subject-digest"] == digest
     assert image_attest["push-to-registry"] is True
+    assert image_attest["create-storage-record"] is False
     inventory_idx = _step_index(steps, lambda s: "release-inventory.sh" in str(s.get("run", "")))
     assert digest in str(steps[inventory_idx]["env"].values())
     file_attest_idx = _step_index(
@@ -303,7 +304,9 @@ def test_the_bills_of_materials_are_made_and_attested_after_the_push_before_the_
     push_idx = _step_index(steps, lambda s: "build-push-action" in str(s.get("uses", "")))
     inventory_idx = _step_index(steps, lambda s: "release-inventory.sh" in str(s.get("run", "")))
     scans = [i for i, s in enumerate(steps) if _uses(s, "anchore/sbom-action")]
-    attests = [i for i, s in enumerate(steps) if _uses(s, "actions/attest-sbom")]
+    image_attests = [i for i, s in enumerate(steps) if _uses(s, "actions/attest")]
+    wheel_attests = [i for i, s in enumerate(steps) if _uses(s, "actions/attest-sbom")]
+    attests = image_attests + wheel_attests
     assert len(scans) == 3 and len(attests) == 3, "one bill of materials per image platform, plus the wheel's"
     assert all(push_idx < i < inventory_idx for i in scans + attests)
     for i in scans:
@@ -317,11 +320,12 @@ def test_the_bills_of_materials_are_made_and_attested_after_the_push_before_the_
         assert str(scan["with"]["image"]).startswith("ghcr.io/c5xlabs/winter-fleet-hub@"), (
             "a bare reference: given registry credentials, the action prefixes `registry:` itself"
         )
-        attest = next(steps[i]["with"] for i in attests if steps[i]["with"].get("subject-digest") == digest)
+        attest = next(steps[i]["with"] for i in image_attests if steps[i]["with"].get("subject-digest") == digest)
         assert attest["push-to-registry"] is True
+        assert attest["create-storage-record"] is False
         assert attest["sbom-path"] == scan["with"]["output-file"]
     wheel_scan = next(steps[i] for i in scans if steps[i]["with"].get("path") == "sbom-wheel")
-    wheel_attest = next(steps[i]["with"] for i in attests if "subject-path" in steps[i]["with"])
+    wheel_attest = next(steps[i]["with"] for i in wheel_attests if "subject-path" in steps[i]["with"])
     assert wheel_attest["subject-path"] == "dist/winter_fleet-*.whl"
     assert wheel_attest["sbom-path"] == wheel_scan["with"]["output-file"]
 
@@ -418,6 +422,7 @@ def test_verify_holds_only_the_script_not_a_checkout() -> None:
     [
         "sigstore/cosign-installer",
         "actions/attest-build-provenance",
+        "actions/attest",
         "actions/attest-sbom",
         "anchore/sbom-action",
         "actions/upload-artifact",

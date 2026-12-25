@@ -30,7 +30,7 @@ export class LocalAsks {
   private readonly runners = injectPanelRunners();
 
   /** One line per runner whose asks could not be read, so the rows — or "no open asks" — never pass for the whole. */
-  protected readonly unreachable = computed(() => unreachableNotices(this.query.unreachable(), this.runners.all(), this.asks(), 'asks'));
+  protected readonly unreachable = computed(() => unreachableNotices(this.query.unreachable(), this.runners.all(), this.asks(), this.query.isError(), 'asks'));
 
   /** The async triad's resolved state — loading/error take precedence, then
    * no open asks, else the ask rows render. */

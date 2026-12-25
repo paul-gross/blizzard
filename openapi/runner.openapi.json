@@ -2770,6 +2770,15 @@
         "title": "EscalationView",
         "type": "object"
       },
+      "Executor": {
+        "description": "Where a node's step runs.",
+        "enum": [
+          "runner",
+          "hub"
+        ],
+        "title": "Executor",
+        "type": "string"
+      },
       "ExternalSubscriptionUsageWindowView": {
         "description": "One rate-limit window's utilization, as the harness's own account reported it\n\u2014 ``window`` is the harness-native label, ``utilization_pct`` is 0-100,\n``resets_at`` the reset instant, ``window_seconds`` the window's length.",
         "properties": {
@@ -3963,6 +3972,17 @@
       "GraphProgressNodeView": {
         "description": "One node of a chunk's graph, read against the chunk's visits there.",
         "properties": {
+          "executor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Executor",
+                "x-blizzard-open": true
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -3979,7 +3999,8 @@
         "required": [
           "node_id",
           "name",
-          "state"
+          "state",
+          "executor"
         ],
         "title": "GraphProgressNodeView",
         "type": "object"

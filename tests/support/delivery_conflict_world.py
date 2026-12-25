@@ -104,4 +104,5 @@ def seed_at_deliver_with_an_unlanded_commit(
             admission=EpochAdmission.AT_OR_ABOVE,
             terminal=False,
             transaction=unit,
+            starts_next=False,
         )

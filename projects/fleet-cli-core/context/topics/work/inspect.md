@@ -16,7 +16,8 @@ operator or delivery may have moved the chunk since.
 ## Find the chunk
 
 Start from the fleet view or a project-scoped list, then open the chunk you mean. Match its work items, not a similar
-title.
+title. `chunk list` lists what the board shows, the unfinished chunks and the recently finished ones; add `--all` to
+find a chunk that finished long ago.
 
 <!-- context-example: syntax-only -->
 

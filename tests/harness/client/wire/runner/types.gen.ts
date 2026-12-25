@@ -1515,6 +1515,13 @@ export type EscalationView = {
 };
 
 /**
+ * Executor
+ *
+ * Where a node's step runs.
+ */
+export type Executor = 'runner' | 'hub';
+
+/**
  * ExternalSubscriptionUsageWindowView
  *
  * One rate-limit window's utilization, as the harness's own account reported it
@@ -2194,6 +2201,7 @@ export type GitCommitDeclarationResponse = {
  * One node of a chunk's graph, read against the chunk's visits there.
  */
 export type GraphProgressNodeView = {
+    executor: Executor | null;
     /**
      * Name
      */

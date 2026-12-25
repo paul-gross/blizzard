@@ -266,7 +266,7 @@ def test_status_json_keeps_raw_fields_across_pages_and_old_server_defaults() -> 
         "questions": [],
         "spend": responses[f"{DEFAULT_HUB_URL}/api/spend"],
     }
-    assert calls == [{"limit": "1000"}, {"limit": "1000", "cursor": "c"}]
+    assert calls == [{"limit": "100"}, {"limit": "100", "cursor": "c"}]
 
 
 def test_status_marks_a_blocked_chunk_naming_the_prerequisite() -> None:

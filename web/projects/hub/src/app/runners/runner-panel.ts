@@ -22,6 +22,7 @@ import { injectConsolidatedSubscriptionsQuery } from '../core/subscriptions.quer
 export class RunnerPanel {
   private readonly runnerRows = injectRunnerRows();
   protected readonly rows = this.runnerRows.rows;
+  protected readonly now = this.runnerRows.now;
   protected readonly cards = this.runnerRows.cards;
   protected readonly state = this.runnerRows.state;
   private readonly subscriptionsQuery = injectConsolidatedSubscriptionsQuery();

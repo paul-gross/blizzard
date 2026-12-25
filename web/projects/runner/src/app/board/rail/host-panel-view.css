@@ -63,3 +63,7 @@
   color: var(--c-meta);
   font-size: var(--fs-label);
 }
+/* A binding whose slot accounting has not been read: its name alone, no count. */
+.binding-unread {
+  color: var(--c-dim);
+}

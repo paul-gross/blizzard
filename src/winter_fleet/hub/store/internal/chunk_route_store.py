@@ -31,6 +31,7 @@ from winter_fleet.hub.store.internal.chunk_rows import (
 )
 from winter_fleet.hub.store.internal.high_water import advance_high_water
 from winter_fleet.hub.store.internal.lifecycle_versions import require_runner_lifecycles
+from winter_fleet.hub.store.internal.step_start_rows import end_visit, start_visit
 from winter_fleet.hub.store.scoped import ScopedConnections
 from winter_fleet.hub.store.transactions import (
     connection_for,
@@ -140,7 +141,15 @@ class ChunkRouteStore:
             ).one_or_none()
             return int(row.seq) if row is not None else 0
 
-    def record_route(self, route: Route, *, token_hash: str, at: datetime, transaction: LockedTransaction) -> str:
+    def record_route(
+        self,
+        route: Route,
+        *,
+        token_hash: str,
+        at: datetime,
+        transaction: LockedTransaction,
+        step_node_id: str | None,
+    ) -> str:
         conn = connection_for(self._store, transaction, chunk=route.chunk_id)
         route_id = Id.mint(_ROUTE_PREFIX, self._clock).value
         conn.execute(
@@ -166,6 +175,10 @@ class ChunkRouteStore:
         )
         reserved = latest_epoch(conn, route.chunk_id) + 1
         record_epoch_owner(conn, route.chunk_id, reserved, EpochOwner.runner(route.runner_id), at=at)
+        if step_node_id is not None:
+            start_visit(
+                conn, route.chunk_id, node_id=step_node_id, entered_by=f"claim:{route_id}", at=at, clock=self._clock
+            )
         return route_id
 
     def record_route_released(
@@ -181,6 +194,7 @@ class ChunkRouteStore:
         conn = connection_for(self._store, transaction, chunk=chunk_id)
         if expected_runner is not None:
             require_runner_lifecycles(conn, {expected_runner.runner_id: expected_runner.version})
+        end_visit(conn, chunk_id, at=at)
         result = conn.execute(
             self._store.insert(s.route_released).values(
                 chunk_id=chunk_id,

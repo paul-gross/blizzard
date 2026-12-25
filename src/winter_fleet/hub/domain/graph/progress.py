@@ -6,6 +6,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from winter_fleet.foundation.graph_progress_state import GraphProgressState
+from winter_fleet.foundation.node_steps import Executor
 from winter_fleet.foundation.roles import domain_model
 from winter_fleet.hub.domain.graph.model import Graph
 
@@ -26,6 +27,7 @@ class NodeVisit:
 class NodeProgress:
     node_id: str
     name: str
+    executor: Executor
     state: GraphProgressState
 
 
@@ -86,8 +88,8 @@ def node_progress(graph: Graph, visits: Sequence[NodeVisit], current_node_id: st
     failed when it routed back to its own node or one earlier in the order — a rework or a bounce — and passed
     otherwise; only a node's last visit counts. The node the chunk stands on is current whatever its visits say."""
     order = order_nodes(graph)
-    name_by_id = {node.node_id: node.name for node in graph.nodes}
-    rank = {name_by_id[node_id]: i for i, node_id in enumerate(order)}
+    by_id = {node.node_id: node for node in graph.nodes}
+    rank = {by_id[node_id].name: i for i, node_id in enumerate(order)}
     failed_by_name: dict[str, bool] = {}
     for visit in sorted(visits, key=lambda v: v.epoch):
         if visit.from_name is None or visit.from_name not in rank:
@@ -98,9 +100,12 @@ def node_progress(graph: Graph, visits: Sequence[NodeVisit], current_node_id: st
     def state(node_id: str) -> GraphProgressState:
         if node_id == current_node_id:
             return GraphProgressState.CURRENT
-        failed = failed_by_name.get(name_by_id[node_id])
+        failed = failed_by_name.get(by_id[node_id].name)
         if failed is None:
             return GraphProgressState.UNVISITED
         return GraphProgressState.FAILED if failed else GraphProgressState.PASSED
 
-    return [NodeProgress(node_id=node_id, name=name_by_id[node_id], state=state(node_id)) for node_id in order]
+    return [
+        NodeProgress(node_id=node_id, name=by_id[node_id].name, executor=by_id[node_id].executor, state=state(node_id))
+        for node_id in order
+    ]

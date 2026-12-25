@@ -1267,6 +1267,40 @@ def _case_two_base_branch_edits(hub: _Hub, *, compare_and_set_alone: bool) -> No
     _expect(stored == [("winner", link.revision + 1)], "the first edit alone", stored)
 
 
+def _case_two_claims_of_one_chunk(hub: _Hub, *, row_lock_alone: bool) -> None:
+    """Two runners claiming one ready chunk, the second having read it claimable before it waits: the first claims it,
+    the second is refused, and the chunk holds one route and one live ``step_starts`` row — the first claim's."""
+    from winter_fleet.hub.domain.execution.claim import ClaimService
+
+    world = hub.world
+    chunk = world.chunk()
+
+    def claim(runner_id: str) -> Callable[[], object]:
+        return partial(
+            world.get(ClaimService).claim,
+            chunk,
+            world.graph,
+            runner_id=runner_id,
+            workspace_id="w1",
+            environment_ids=["e"],
+        )
+
+    first, second = _race(
+        hub,
+        claim(world.runner()),
+        claim(world.runner()),
+        wrote=s.step_starts,
+        beneath=s.chunks if row_lock_alone else None,
+    )
+    _expect(not isinstance(first, BaseException), "the first claim to land", first)
+    routes = world.rows(s.route_created, chunk_id=chunk.chunk_id)
+    _expect(len(routes) == 1, "one route", routes, second)
+    live = [row for row in world.rows(s.step_starts, chunk_id=chunk.chunk_id) if row.ended_at is None]
+    _expect(
+        [row.entered_by for row in live] == [f"claim:{routes[0].route_id}"], "one live start, the claim's", live, second
+    )
+
+
 def _case_two_decision_submissions(hub: _Hub, *, row_lock_alone: bool) -> None:
     """One gate submitted twice, the second having read no decision before it waits: both answer parked, and only the
     first writes a decision."""
@@ -1338,6 +1372,7 @@ def _write_races() -> dict[str, Callable[[_Hub], None]]:
     chunk_row = ("row_lock_alone", "the chunk row")
     add("claim, then submission capture", _case_claim_against_submission, chunk_row, claim_first=True)
     add("submission capture, then claim", _case_claim_against_submission, chunk_row, claim_first=False)
+    add("two claims of one chunk", _case_two_claims_of_one_chunk, chunk_row)
     add("two adoptions of one runner", _case_two_adoptions, ("update_alone", "the conditional update"))
     add("two adds of one host name", _case_two_hosts_one_name)
     add("two pushes of a host's samples", _case_host_fact_pushes, missed=False)

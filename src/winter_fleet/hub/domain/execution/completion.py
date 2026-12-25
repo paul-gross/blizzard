@@ -606,6 +606,10 @@ class NextStep:
             return cls(NextStepKind.GATE, node)
         return cls(NextStepKind.ADVANCE, node)
 
+    def starts_runner_visit(self) -> bool:
+        """Whether entering the node starts a runner's visit — no gate, hub step, or terminal does."""
+        return self.kind is NextStepKind.ADVANCE
+
 
 def stored_artifacts(
     chunk_id: str, node: Node, epoch: int, artifacts: Sequence[CompletionArtifact], *, artifact_ids: Sequence[str]

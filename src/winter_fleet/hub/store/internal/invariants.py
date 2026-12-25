@@ -15,7 +15,7 @@ from sqlalchemy import Connection, CursorResult, Row, Select, Table, func, selec
 from winter_fleet.foundation.clock import IClock
 from winter_fleet.foundation.invariants import Check, QueryCheck, Violation
 from winter_fleet.foundation.migration_source import MigrationSource
-from winter_fleet.foundation.node_steps import Executor
+from winter_fleet.foundation.node_steps import Executor, JudgedBy
 from winter_fleet.foundation.roles import adapter_model, collaborator
 from winter_fleet.hub.domain.chunk.model import Chunk, ChunkFacts, RouteHistory
 from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
@@ -1627,6 +1627,81 @@ class TenantReads:
 TenantReadsOpener = Callable[[ScopedConnections], TenantReads]
 
 
+@collaborator
+@dataclass(frozen=True)
+class StepStartAgreesWithRoute(FactsCheck):
+    """``hub:step-start-agrees`` — a live ``step_starts`` row stands where its chunk does: never on an ended chunk, at
+    its newest movement's node, at a runner's node only under a route. A route claimed after that movement at a
+    worker step has a live row. ``live`` maps chunks to their live row's node, ``entries`` to their graph's entry node;
+    ``worker_steps`` names the worker-judged runner nodes."""
+
+    live: dict[str, str]
+    entries: dict[str, str]
+    worker_steps: frozenset[str]
+
+    def for_chunk(self, chunk_id: str, facts: ChunkFacts | None) -> list[Violation]:
+        if facts is None:
+            return []
+        node_id = self.live.get(chunk_id)
+        movement = facts.latest_movement()
+        route = RouteHistory.of(facts).newest
+        if node_id is None:
+            moved_at = _moved_at(facts)
+            standing = movement.node_id if movement is not None else self.entries.get(chunk_id)
+            claimed_here = route is not None and (moved_at is None or route.created_at > moved_at)
+            if claimed_here and standing in self.worker_steps and not ChunkFacts.terminal_verdict(facts):
+                return [self._violation(chunk_id, "holds a route claimed at its node but no live step start")]
+            return []
+        if ChunkFacts.terminal_verdict(facts):
+            return [self._violation(chunk_id, f"has ended but its step start at {node_id} is live")]
+        if movement is not None and movement.node_id != node_id:
+            return [self._violation(chunk_id, f"stands at {movement.node_id} but its live step start is at {node_id}")]
+        if movement is not None and movement.executor is Executor.RUNNER and route is None:
+            return [self._violation(chunk_id, f"holds no route but its runner step start at {node_id} is live")]
+        return []
+
+    @staticmethod
+    def _violation(chunk_id: str, detail: str) -> Violation:
+        return Violation("hub:step-start-agrees", f"chunk {chunk_id} {detail}")
+
+
+def _moved_at(facts: ChunkFacts) -> datetime | None:
+    """When the chunk's newest movement was recorded, or ``None`` while it has not moved."""
+    times = [
+        *(t.recorded_at for t in facts.transitions),
+        *(m.recorded_at for m in facts.migrations),
+        *(r.recorded_at for r in facts.restarts),
+    ]
+    return max(times, default=None)
+
+
+def _standing_nodes(check: HubQueryCheck) -> tuple[dict[str, str], frozenset[str]]:
+    """Each open tenant's chunk mapped to its graph's entry node, and every runner's node a worker judges."""
+    entries = {
+        row.chunk_id: row.entry_node_id
+        for row in check.rows(
+            select(hub.chunks.c.chunk_id, hub.graphs.c.entry_node_id).join(
+                hub.graphs, hub.graphs.c.graph_id == hub.chunks.c.graph_id
+            )
+        )
+    }
+    nodes = check.rows(
+        select(hub.graph_nodes.c.node_id).where(
+            (hub.graph_nodes.c.executor == Executor.RUNNER.value)
+            & (hub.graph_nodes.c.judged_by == JudgedBy.WORKER.value)
+        )
+    )
+    return entries, frozenset(row.node_id for row in nodes)
+
+
+def _live_step_starts(check: HubQueryCheck) -> dict[str, str]:
+    """Each open tenant's chunk with a live ``step_starts`` row, mapped to the row's node."""
+    rows = check.rows(
+        select(hub.step_starts.c.chunk_id, hub.step_starts.c.node_id).where(hub.step_starts.c.ended_at.is_(None))
+    )
+    return {row.chunk_id: row.node_id for row in rows}
+
+
 @dataclass(frozen=True)
 class HubInvariants:
     """The hub store's durable invariants (transitions, epochs, delivery). ``tenant_reads`` builds each open
@@ -1689,6 +1764,8 @@ class HubInvariants:
                 violations.extend(MigrationsAtomic(conn).run())
                 violations.extend(NoRowOfADeletedTenant(conn).run())
                 open_tenants = _open_tenants(conn)
+                live_starts = _live_step_starts(HubQueryCheck(conn))
+                entries, worker_steps = _standing_nodes(HubQueryCheck(conn))
             for tenant in open_tenants:
                 # The facts checks load chunks through the tenant's own adapters, one tenant at a time.
                 reads = self.tenant_reads(borrowed.scoped(StoreScope(tenant)))
@@ -1697,6 +1774,7 @@ class HubInvariants:
                 for facts_check in (
                     DerivationAndDelivery(chunks, facts_by_id),
                     LiveRouteHasToken(chunks, facts_by_id),
+                    StepStartAgreesWithRoute(chunks, facts_by_id, live_starts, entries, worker_steps),
                 ):
                     violations.extend(
                         Violation(found.invariant, f"tenant {tenant}: {found.detail}") for found in facts_check.run()

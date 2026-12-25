@@ -118,8 +118,8 @@ def queue() -> None:
     repeated: dict[str, object] = {"chunks": [], "next_cursor": "again", "board_done_policy": None}
     check(
         "status --json",
-        Call("GET", "/api/chunks?limit=1000", 200, repeated),
-        Call("GET", "/api/chunks?limit=1000&cursor=again", 200, repeated),
+        Call("GET", "/api/chunks?limit=100", 200, repeated),
+        Call("GET", "/api/chunks?limit=100&cursor=again", 200, repeated),
         code=1,
         reference=False,
         stderr="Error: GET /chunks: repeated pagination cursor\n",
@@ -195,9 +195,26 @@ def queue() -> None:
         stderr="Error: bad order (POST /backlog/placement: the placement options need a hub that serves it)\n",
     )
     chunks = [WIRE["ChunkSummary"]]
+    policy = {"window_seconds": 172800, "floor": 10, "done_since": "2026-01-01T00:00:00Z"}
     check(
         "chunk list --json",
-        Call("GET", "/api/chunks?limit=1000", 200, {"chunks": chunks, "next_cursor": None, "board_done_policy": None}),
+        Call(
+            "GET",
+            "/api/chunks?board_window=true&limit=100",
+            200,
+            {"chunks": [], "next_cursor": "c", "board_done_policy": policy},
+        ),
+        Call(
+            "GET",
+            "/api/chunks?board_window=true&limit=100&cursor=c",
+            200,
+            {"chunks": chunks, "next_cursor": None, "board_done_policy": policy},
+        ),
+        stdout=json.dumps(chunks) + "\n",
+    )
+    check(
+        "chunk list --all --json",
+        Call("GET", "/api/chunks?limit=100", 200, {"chunks": chunks, "next_cursor": None, "board_done_policy": None}),
         stdout=json.dumps(chunks) + "\n",
     )
     check(
