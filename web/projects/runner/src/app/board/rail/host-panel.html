@@ -1,4 +1,7 @@
 <div class="wrap" data-testid="host-panel">
+  @for (notice of unreachable(); track notice) {
+    <fleet-kit-error-line [message]="notice" testid="host-panel-unreachable" />
+  }
   <fleet-kit-async-state [state]="triadState()" loadingText="LOADING…" errorText="HOST UNAVAILABLE">
     <app-host-panel-view [subscriptions]="subscriptions()" [subscriptionsState]="subscriptionsState()" [runners]="runners()" [pools]="pools()" [poolsState]="poolsState()" />
   </fleet-kit-async-state>

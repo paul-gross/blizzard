@@ -18,7 +18,8 @@ export interface HostRunnerBinding {
   /** The project's colour for its swatch, `null` where the hub names none. */
   readonly color: string | null;
   readonly workspaceId: string;
-  readonly used: number;
+  /** Its agents in use, `null` until the runner's slot accounting has been read. */
+  readonly used: number | null;
   readonly agents: number;
 }
 
@@ -124,7 +125,7 @@ function bindings(
       projectName: project?.name ?? binding.project,
       color: project?.color ?? null,
       workspaceId: binding.workspace_id,
-      used: used ?? 0,
+      used: capacities ? (used ?? 0) : null,
       agents: binding.agents,
     };
   });
@@ -211,7 +212,7 @@ function readNotices(runner: HostRunner, reads: HostRunnerReads, held: boolean, 
   if (id === null) return [];
   const owner: RunnerOwner = { runnerId: id, name: runner.name, label: runner.name };
   const notice = (unread: readonly string[], shown: boolean, noun: string) =>
-    unread.includes(id) ? unreachableNotices([id], [owner], shown ? [{ owner }] : [], noun) : [];
+    unread.includes(id) ? unreachableNotices([id], [owner], shown ? [{ owner }] : [], false, noun) : [];
   return [...notice(reads.unreadDashboards, reported, 'status readings'), ...notice(reads.unreadChunks, held, 'chunks')];
 }
 

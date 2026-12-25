@@ -223,10 +223,10 @@ describe('hostRunnerRows', () => {
     ]);
   });
 
-  it('names a binding no served project accounts for by its entry, uncoloured, with none used', () => {
+  it('names a binding no served project accounts for by its entry, uncoloured, with no count before its capacities are read', () => {
     const row = one(RUNNER({ bindings: [{ project: 'ops', workspace_id: 'ws2', agents: 2 }] }));
 
-    expect(row.bindings).toEqual([{ key: 'ops@ws2', projectName: 'ops', color: null, workspaceId: 'ws2', used: 0, agents: 2 }]);
+    expect(row.bindings).toEqual([{ key: 'ops@ws2', projectName: 'ops', color: null, workspaceId: 'ws2', used: null, agents: 2 }]);
   });
 
   it('lists the subscriptions the runner spends by name', () => {

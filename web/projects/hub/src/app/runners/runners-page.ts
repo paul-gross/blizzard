@@ -55,6 +55,7 @@ export class RunnersPage {
   protected readonly state = this.runnerRows.state;
   protected readonly chunksState = this.runnerRows.chunksState;
   protected readonly chunksError = this.runnerRows.chunksError;
+  protected readonly now = this.runnerRows.now;
   protected readonly cards = this.runnerRows.cards;
 
   private readonly subscriptionsQuery = injectConsolidatedSubscriptionsQuery();

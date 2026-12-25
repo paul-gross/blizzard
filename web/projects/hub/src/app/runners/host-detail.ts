@@ -1,16 +1,17 @@
 import { ChangeDetectionStrategy, Component, type TemplateRef, computed, input, output, viewChild } from '@angular/core';
 
 import { MarkedName } from 'fleet/core';
-import { SubscriptionPaceGroup } from 'fleet/host';
 import { KitDividedItem, KitDividedList, KitAsyncState, KitBadge, KitBeacon, type KitFact, KitFactList, KitPanel, KitRef } from 'fleet/kit';
 import { HostOriginFact } from './host-origin-fact';
 import type { HostOrigin } from './host-origin.model';
+import { FleetRecordFacts } from './fleet-record-facts';
 import { FleetRunnerRow } from './fleet-runner-row';
 import type { HostDetailVm } from './fleet-page.model';
 import { connectionState, hostLight } from './connection-status.model';
 import { HostVerbBar } from './host-verb-bar';
 import { type HostVerbEvent, type HostVerbsVm, NO_HOST_VERBS } from './host-verbs.model';
 import type { RunnerRow } from './runner-rows.model';
+import { RunnerSubscriptionUsage } from './runner-subscription-usage';
 import { FleetTitleBar } from './fleet-title-bar';
 
 /**
@@ -24,7 +25,7 @@ import { FleetTitleBar } from './fleet-title-bar';
 @Component({
   selector: 'app-host-detail',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KitDividedItem, KitDividedList, FleetRunnerRow, HostOriginFact, HostVerbBar, FleetTitleBar, KitAsyncState, KitBadge, KitBeacon, KitFactList, KitPanel, SubscriptionPaceGroup, KitRef, MarkedName],
+  imports: [KitDividedItem, KitDividedList, FleetRecordFacts, FleetRunnerRow, HostOriginFact, HostVerbBar, FleetTitleBar, KitAsyncState, KitBadge, KitBeacon, KitFactList, KitPanel, RunnerSubscriptionUsage, KitRef, MarkedName],
   templateUrl: './host-detail.html',
   styleUrls: ['./fleet-detail.css', './host-detail.css'],
 })
@@ -39,25 +40,9 @@ export class HostDetail {
   readonly hostVerb = output<HostVerbEvent>();
   readonly togglePause = output<RunnerRow>();
 
-  private readonly lastReport = viewChild.required<TemplateRef<unknown>>('lastReport');
-  private readonly registered = viewChild.required<TemplateRef<unknown>>('registered');
-  private readonly added = viewChild.required<TemplateRef<unknown>>('added');
   private readonly url = viewChild.required<TemplateRef<unknown>>('url');
   private readonly token = viewChild.required<TemplateRef<unknown>>('token');
   private readonly agents = viewChild.required<TemplateRef<unknown>>('agents');
-
-  /** Connection's first column: the last report over the host's record. */
-  protected readonly connectionRecord = computed<readonly KitFact[]>(() => [
-    { label: 'Last report', template: this.lastReport(), testid: 'fleet-fact-last-report' },
-    ...this.detail().facts.map((fact) => {
-      if (fact.dateRole === 'registered') return { label: fact.label, testid: fact.testid, template: this.registered() };
-      if (fact.dateRole === 'added') return { label: fact.label, testid: fact.testid, template: this.added() };
-      return fact;
-    }),
-  ]);
-  protected factValue(role: 'registered' | 'added'): string | undefined {
-    return this.detail().facts.find((fact) => fact.dateRole === role)?.value;
-  }
 
   /** Connection's second column: how the host is reached, its token, and its agents. */
   protected readonly connectionLive = computed<readonly KitFact[]>(() => [

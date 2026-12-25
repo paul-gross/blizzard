@@ -66,7 +66,7 @@ export class LocalPanel {
 
   /** One line per runner whose leases could not be read, so the lanes — or the empty board — never pass for the whole. */
   protected readonly unreachable = computed(() =>
-    unreachableNotices(this.leasesQuery.unreachable(), this.runners.all(), this.leases(), 'chunks'),
+    unreachableNotices(this.leasesQuery.unreachable(), this.runners.all(), this.leases(), this.leasesQuery.isError(), 'chunks'),
   );
 
   /** The chunks pane's async triad state — the leases query's loading/error state, empty when no chunk has a row. */
