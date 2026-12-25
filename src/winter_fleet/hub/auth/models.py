@@ -11,6 +11,9 @@ from datetime import datetime, timedelta
 
 from winter_fleet.auth_core import Permission, Role
 from winter_fleet.foundation.roles import domain_model
+from winter_fleet.hub.auth.permissions import HUB_PERMISSIONS
+from winter_fleet.hub.auth.reach import EMPTY_REACH, Principal, Reach
+from winter_fleet.hub.auth.reach import Session as Via
 from winter_fleet.hub.tenancy import TenantId
 
 
@@ -161,6 +164,19 @@ class ResolvedIdentity:
     role: Role | None
     permissions: frozenset[Permission]
     hub_admin: bool
+    #: What the person's grants in ``tenant`` reach; empty without a membership there or on a hub-level route.
+    #: ``permissions`` holds its tenant-wide part, so every gate comparing ``permissions`` reads that part.
+    reach: Reach = EMPTY_REACH
+
+    def principal(self) -> Principal:
+        """The person as the principal of a signed-in request: come by session, acting as no automation identity."""
+        return Principal(
+            user_id=self.user_id,
+            via=Via(),
+            identity=None,
+            reach=self.reach,
+            hub_permissions=self.permissions & HUB_PERMISSIONS,
+        )
 
 
 def wire_role(role: Role | None, *, hub_admin: bool) -> Role:

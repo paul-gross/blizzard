@@ -717,6 +717,22 @@ export type ApplyResponse = {
 };
 
 /**
+ * AreaRef
+ *
+ * Where a grant counts: the whole tenant (``kind`` ``tenant``), or one project of it, named by ``project_id``.
+ */
+export type AreaRef = {
+    /**
+     * Kind
+     */
+    kind: 'project' | 'tenant';
+    /**
+     * Project Id
+     */
+    project_id: string | null;
+};
+
+/**
  * ArtifactCheckRequest
  *
  * ``POST /api/fleet/chunks/{chunk_id}/artifact-check`` — content a worker is about to stage under ``name``.
@@ -9254,6 +9270,16 @@ export type GoneFindingView = {
 };
 
 /**
+ * GrantRef
+ *
+ * One grant the caller holds in the resolved tenant: the role it gives, in its area.
+ */
+export type GrantRef = {
+    area: AreaRef;
+    role: RoleRef;
+};
+
+/**
  * GraphArtifact
  *
  * One graph-scoped artifact baked into the mint — the inlined content of a graph's
@@ -11860,10 +11886,11 @@ export type MarkView = {
 /**
  * MeResponse
  *
- * The resolved identity's wire view. ``role`` and ``permissions`` are those of the tenant
- * the request resolves — the one ``X-Winter-Tenant`` names among ``tenants``, else the
- * caller's only membership. When the request resolves no tenant ``role`` is null and ``permissions`` holds
- * only the hub-level permissions of a hub administrator.
+ * The resolved identity's wire view. ``role`` and ``permissions`` describe the tenant-wide grant in the tenant
+ * the request resolves — the one ``X-Winter-Tenant`` names among ``tenants``, else the caller's only membership;
+ * ``role`` is ``pending`` for a member holding no tenant-wide grant. When the request resolves no tenant ``role`` is
+ * null, ``permissions`` holds only the hub-level permissions of a hub administrator, and ``grants`` and ``reach``
+ * are empty.
  */
 export type MeResponse = {
     /**
@@ -11874,6 +11901,10 @@ export type MeResponse = {
      * Display Name
      */
     display_name: string;
+    /**
+     * Grants
+     */
+    grants: Array<GrantRef>;
     /**
      * Hub Admin
      */
@@ -11886,7 +11917,12 @@ export type MeResponse = {
      * Public Url
      */
     public_url: string | null;
+    reach: ReachView;
     role: Role | null;
+    /**
+     * Sign In
+     */
+    sign_in: boolean;
     /**
      * Tenants
      */
@@ -11905,8 +11941,8 @@ export type MeResponse = {
  * MeTenant
  *
  * One tenant the caller holds a membership in: its id (the value an
- * ``X-Winter-Tenant`` header names), its name, the membership's role, and every
- * permission the caller holds there.
+ * ``X-Winter-Tenant`` header names), its name, the tenant-wide grant's role — ``pending`` without one — and every
+ * permission the caller holds across it.
  */
 export type MeTenant = {
     /**
@@ -14097,6 +14133,26 @@ export type ReDeriveScopeRefusedProblem = {
 };
 
 /**
+ * ReachView
+ *
+ * The verbs the caller holds across the resolved tenant, and those each project adds, keyed by project id. A
+ * verb held across the tenant counts in every project too; one that acts only on what the tenant owns counts only
+ * across it.
+ */
+export type ReachView = {
+    /**
+     * Projects
+     */
+    projects: {
+        [key: string]: Array<Permission>;
+    };
+    /**
+     * Tenant
+     */
+    tenant: Array<Permission>;
+};
+
+/**
  * ReadinessResponse
  *
  * The wire shape of a readiness reading.
@@ -15085,6 +15141,22 @@ export type RoleNotAssignableProblem = {
      */
     type: 'urn:blizzard:problem:role-not-assignable';
     [key: string]: unknown;
+};
+
+/**
+ * RoleRef
+ *
+ * The role a grant gives.
+ */
+export type RoleRef = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Role Id
+     */
+    role_id: string;
 };
 
 /**

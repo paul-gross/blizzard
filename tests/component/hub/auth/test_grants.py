@@ -22,13 +22,15 @@ from tests.support.scaffolding import (
 )
 from winter_fleet.auth_core import Role
 from winter_fleet.foundation.tenants import TenantDeletionState
-from winter_fleet.hub.auth.grants import BUILTIN_ROLE_VERBS, BuiltinRoleMissing, Grant, GrantFact
+from winter_fleet.hub.auth.grants import BUILTIN_ROLE_VERBS, BuiltinRoleMissing, GrantFact
 from winter_fleet.hub.auth.internal.grant_repository import GrantRepository
 from winter_fleet.hub.auth.invitations import InvitationService
 from winter_fleet.hub.auth.memberships import TenantMembers
 from winter_fleet.hub.auth.models import ResolvedIdentity, User
 from winter_fleet.hub.auth.permissions import permissions_for
+from winter_fleet.hub.auth.reach import TENANT, Area, Project
 from winter_fleet.hub.config import AUTH_MODE_OAUTH
+from winter_fleet.hub.domain.projects.model import ProjectId
 from winter_fleet.hub.domain.tenancy.administration import TenantAdministration
 from winter_fleet.hub.domain.tenancy.teardown import TenantTeardown
 from winter_fleet.hub.store import schema
@@ -52,6 +54,11 @@ def _grants(hub: HubHarness, tenant: TenantId) -> GrantRepository:
 
 def _roles(grants: GrantRepository) -> dict[Role, str]:
     return {role: grants.builtin_role_id(role) for role in BUILTIN_ROLE_VERBS}
+
+
+def _held(grants: GrantRepository, holder_id: str) -> list[tuple[Area, str]]:
+    """Each grant ``holder_id`` holds in force, as its area and its role's id."""
+    return [(g.area, g.role.role_id) for g in grants.grants_of(holder_id)]
 
 
 def _rows(hub: HubHarness, table: sa.Table, tenant: TenantId) -> list[sa.Row[Any]]:
@@ -93,7 +100,7 @@ def test_a_tenant_founded_afterwards_holds_the_three_roles_and_its_first_admins_
     verbs = {(r.role_id, r.verb) for r in _rows(hub, schema.role_verbs, tenant)}
     assert verbs == {(roles[role], verb.value) for role, held in BUILTIN_ROLE_VERBS.items() for verb in held}
     assert not any(role_id == roles[Role.ADMIN] for role_id, _ in verbs)
-    assert grants.grants_of(founder.user_id) == [Grant(founder.user_id, None, roles[Role.ADMIN])]
+    assert _held(grants, founder.user_id) == [(TENANT, roles[Role.ADMIN])]
     [fact] = _rows(hub, schema.grant_facts, tenant)
     assert (fact.holder_kind, fact.set_by) == ("user", "usr_creator")
 
@@ -159,18 +166,18 @@ def test_a_removed_member_keeps_no_grant_and_regains_only_what_a_new_addition_gr
 
     members.change(actor=actor, subject=members.member(person, tenant=tenant), to_role=Role.CONTRIBUTOR)
     grants.record(GrantFact(person.user_id, project, roles[Role.ADMIN], hub.clock.now(), admin.user_id))
-    assert grants.grants_of(person.user_id) == [
-        Grant(person.user_id, None, roles[Role.CONTRIBUTOR]),
-        Grant(person.user_id, project, roles[Role.ADMIN]),
+    assert _held(grants, person.user_id) == [
+        (TENANT, roles[Role.CONTRIBUTOR]),
+        (Project(ProjectId(project)), roles[Role.ADMIN]),
     ]
 
     members.change(actor=actor, subject=members.member(person, tenant=tenant), to_role=None)
 
-    assert grants.grants_of(person.user_id) == []
+    assert _held(grants, person.user_id) == []
 
     members.change(actor=actor, subject=members.member(person, tenant=tenant), to_role=Role.GUEST)
 
-    assert grants.grants_of(person.user_id) == [Grant(person.user_id, None, roles[Role.GUEST])]
+    assert _held(grants, person.user_id) == [(TENANT, roles[Role.GUEST])]
     facts = [
         (f.project_id, f.role_id, f.set_by)
         for f in _rows(hub, schema.grant_facts, tenant)
@@ -196,4 +203,4 @@ def test_a_role_change_grants_the_new_role_across_the_tenant(hub: HubHarness) ->
     members.change(actor=actor, subject=members.member(person, tenant=tenant), to_role=Role.GUEST)
     members.change(actor=actor, subject=members.member(person, tenant=tenant), to_role=Role.ADMIN)
 
-    assert _grants(hub, tenant).grants_of(person.user_id) == [Grant(person.user_id, None, roles[Role.ADMIN])]
+    assert _held(_grants(hub, tenant), person.user_id) == [(TENANT, roles[Role.ADMIN])]

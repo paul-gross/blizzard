@@ -143,6 +143,12 @@ def permissions_for(role: Role | None, hub_admin: bool) -> frozenset[Permission]
     return (held | HUB_PERMISSIONS) if hub_admin else held
 
 
+def with_hub(tenant_verbs: frozenset[Permission], *, hub_admin: bool) -> frozenset[Permission]:
+    """Every permission a principal holding ``tenant_verbs`` across a tenant holds there, with
+    :data:`HUB_PERMISSIONS` when ``hub_admin`` is true."""
+    return (tenant_verbs | HUB_PERMISSIONS) if hub_admin else tenant_verbs
+
+
 def may_admit(permissions: frozenset[Permission]) -> bool:
     """Whether a principal holding ``permissions`` may admit work to the ready queue — what promoting a chunk by
     hand asks for, and so what a write leaving a cadence promoting its runs asks for beside its own permission."""

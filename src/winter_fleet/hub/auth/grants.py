@@ -14,6 +14,8 @@ from typing import Protocol
 from winter_fleet.auth_core import Permission, Role
 from winter_fleet.foundation.roles import domain_model
 from winter_fleet.hub.auth.permissions import ROLE_PERMISSIONS
+from winter_fleet.hub.auth.reach import Grant
+from winter_fleet.hub.tenancy import TenantId
 
 #: The verbs each built-in role carries. ``admin`` carries every verb, so none is listed for it.
 BUILTIN_ROLE_VERBS: dict[Role, frozenset[Permission]] = {
@@ -39,16 +41,6 @@ class GrantFact:
     set_by: str
 
 
-@domain_model
-@dataclass(frozen=True)
-class Grant:
-    """A grant in force: ``holder_id`` holds ``role_id`` in ``project_id``, or across the tenant when ``None``."""
-
-    holder_id: str
-    project_id: str | None
-    role_id: str
-
-
 class BuiltinRoleMissing(LookupError):
     """Raised when the tenant holds no built-in role of the name asked for."""
 
@@ -65,7 +57,15 @@ class IReadGrantRepository(Protocol):
         ...
 
     def grants_of(self, holder_id: str) -> list[Grant]:
-        """Every grant ``holder_id`` holds in force, tenant-wide first and then by project."""
+        """Every grant ``holder_id`` holds in force, each with its role, tenant-wide first and then by project."""
+        ...
+
+
+class IReadTenantGrants(Protocol):
+    """Every tenant's grants, read outside any unit of work — how a request learns what its caller reaches."""
+
+    def grants_of(self, tenant: TenantId, holder_id: str) -> list[Grant]:
+        """Every grant ``holder_id`` holds in force in ``tenant``, as :meth:`IReadGrantRepository.grants_of`."""
         ...
 
 

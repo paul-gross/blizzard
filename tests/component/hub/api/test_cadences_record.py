@@ -20,9 +20,9 @@ from tests.support.scaffolding import (
     default_project,
     project_record,
 )
-from winter_fleet.auth_core import Permission, Role
+from winter_fleet.auth_core import Permission
 from winter_fleet.hub.api import auth_session
-from winter_fleet.hub.auth.permissions import permissions_for
+from winter_fleet.hub.auth.permissions import with_hub
 from winter_fleet.hub.domain.config.changes import ChangeContext, Door
 from winter_fleet.hub.domain.garden.routines import RoutineAuthoring
 from winter_fleet.hub.domain.garden.scopes import ScopeRegistry, ScopeSlug
@@ -267,10 +267,10 @@ def test_the_lists_filter_by_project_and_hide_a_retired_cadence_unless_asked(hub
 def no_admission(monkeypatch: pytest.MonkeyPatch) -> None:
     """Narrow every caller's permissions to all but ``chunk:control`` — no real role holds ``graph:edit`` without it."""
 
-    def narrowed(role: Role | None, hub_admin: bool) -> frozenset[Permission]:
-        return permissions_for(role, hub_admin) - {Permission.CHUNK_CONTROL}
+    def narrowed(tenant_verbs: frozenset[Permission], *, hub_admin: bool) -> frozenset[Permission]:
+        return with_hub(tenant_verbs, hub_admin=hub_admin) - {Permission.CHUNK_CONTROL}
 
-    monkeypatch.setattr(auth_session, "permissions_for", narrowed)
+    monkeypatch.setattr(auth_session, "with_hub", narrowed)
 
 
 @pytest.mark.usefixtures("no_admission")

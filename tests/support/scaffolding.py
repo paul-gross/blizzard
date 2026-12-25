@@ -2665,15 +2665,17 @@ def seed_user(
             )
         )
         if membership in MEMBERSHIP_ROLES:
+            tenant = default_tenant(hub.engine)
             conn.execute(
                 sa_insert(schema.membership_facts).values(
-                    tenant_id=default_tenant(hub.engine),
+                    tenant_id=tenant,
                     user_id=user.user_id,
                     role=membership.value,
                     set_at=now,
                     set_by="migration",
                 )
             )
+            _seed_tenant_grant(conn, tenant, user.user_id, membership, set_by="migration", at=now)
         if role is Role.SUPERUSER:
             conn.execute(
                 sa_insert(schema.hub_admin_facts).values(
@@ -2701,6 +2703,33 @@ def seed_membership(
                 tenant_id=tenant, user_id=user_id, role=role.value, set_at=at, set_by=set_by
             )
         )
+        _seed_tenant_grant(conn, tenant, user_id, role, set_by=set_by, at=at)
+
+
+def _seed_tenant_grant(
+    conn: sa.Connection, tenant: TenantId, user_id: str, role: Role, *, set_by: str, at: datetime
+) -> None:
+    """The grant of ``tenant``'s built-in ``role`` across it beside a seeded membership, as every membership write
+    records one. A tenant seeded without its built-in roles gets none."""
+    roles = schema.roles
+    role_id = conn.execute(
+        hub_scoped(sa.select(roles.c.role_id).where(roles.c.tenant_id == tenant, roles.c.builtin == role.value))
+    ).scalar_one_or_none()
+    if role_id is None:
+        return
+    conn.execute(
+        hub_scoped(
+            sa_insert(schema.grant_facts).values(
+                tenant_id=tenant,
+                holder_kind="user",
+                holder_id=user_id,
+                project_id=None,
+                role_id=role_id,
+                set_at=at,
+                set_by=set_by,
+            )
+        )
+    )
 
 
 def seed_hub_admin(engine: Engine, user_id: str, *, set_by: str = "test", at: datetime = _SEEDED_AT) -> None:

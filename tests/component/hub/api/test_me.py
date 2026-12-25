@@ -1,6 +1,7 @@
 """``GET /api/me`` names every tenant the caller holds a membership in, each with its role and the permissions it
-holds there, and whether the caller is a hub administrator; its ``role`` and ``permissions`` are those of the tenant
-the request resolves — the header's, else the only membership's — and null and hub-level only otherwise. A header
+holds there, and whether the caller is a hub administrator; its ``role`` and ``permissions`` describe the tenant-wide
+grant in the tenant the request resolves — the header's, else the only membership's — and are null and hub-level only
+otherwise. ``grants`` and ``reach`` say what the caller's grants there reach, project by project. A header
 naming a tenant the caller cannot enter resolves nothing here rather than answering 404."""
 
 from __future__ import annotations
@@ -15,7 +16,9 @@ from tests.support.scaffolding import (
     add_tenant,
     build_hub,
     close_tenant,
+    default_project,
     default_tenant,
+    scoped_connections,
     seed_hub_admin,
     seed_membership,
     seed_session,
@@ -23,6 +26,8 @@ from tests.support.scaffolding import (
 )
 from winter_fleet.auth_core import Permission, Role
 from winter_fleet.hub.api.auth_session import TENANT_HEADER
+from winter_fleet.hub.auth.grants import GrantFact
+from winter_fleet.hub.auth.internal.grant_repository import GrantRepository
 from winter_fleet.hub.auth.models import User
 from winter_fleet.hub.auth.permissions import HUB_PERMISSIONS, expand
 from winter_fleet.hub.config import AUTH_MODE_NONE
@@ -193,3 +198,85 @@ def test_the_hubs_own_address_is_served_without_credentials_and_null_when_unset(
     hub = build_hub(tmp_path, auth_mode=AUTH_MODE_NONE, public_url=configured)
 
     assert _me(hub, {})["public_url"] == served
+
+
+def _verbs(role: Role) -> list[str]:
+    return sorted(verb.value for verb in expand(role))
+
+
+def _record_grant(hub: HubHarness, tenant: TenantId, user: User, project: str | None, role: Role | None) -> None:
+    """Grant ``user`` the tenant's built-in ``role`` in ``project`` — across the tenant when ``None`` — or revoke that
+    grant when ``role`` is ``None``."""
+    grants = GrantRepository(scoped_connections(hub.engine, tenant))
+    role_id = None if role is None else grants.builtin_role_id(role)
+    grants.record(GrantFact(user.user_id, project, role_id, hub.clock.now(), "test"))
+
+
+def test_each_tenant_answers_the_reach_of_the_persons_grants_there(tmp_path: Path) -> None:
+    hub, alpha, bravo = _two_tenants(tmp_path)
+    ada = seed_user(hub, username="ada", role=Role.ADMIN)
+    seed_membership(hub.engine, bravo, ada.user_id, Role.GUEST)
+    cookie = _cookie(hub, ada)
+
+    in_alpha, in_bravo = _me(hub, cookie, alpha), _me(hub, cookie, bravo)
+
+    assert (in_alpha["role"], in_alpha["permissions"]) == ("admin", _verbs(Role.ADMIN))
+    assert in_alpha["reach"] == {"tenant": _verbs(Role.ADMIN), "projects": {}}
+    assert [(g["area"], g["role"]["name"]) for g in in_alpha["grants"]] == [
+        ({"kind": "tenant", "project_id": None}, "admin")
+    ]
+    assert (in_bravo["role"], in_bravo["permissions"]) == ("guest", ["fleet:view"])
+    assert in_bravo["reach"] == {"tenant": ["fleet:view"], "projects": {}}
+    assert in_bravo["sign_in"] is True
+    assert {t["tenant_id"]: (t["role"], t["permissions"]) for t in in_bravo["tenants"]} == {
+        alpha: ("admin", _verbs(Role.ADMIN)),
+        bravo: ("guest", ["fleet:view"]),
+    }
+    ingest = {"title": "x", "body": "y"}
+    assert hub.client.post("/api/chunks", json=ingest, headers={**cookie, TENANT_HEADER: bravo}).status_code == 403
+
+
+def test_a_member_with_no_tenant_wide_grant_resolves_to_their_projects_alone(tmp_path: Path) -> None:
+    hub = build_hub(tmp_path, auth_mode="oauth")
+    alpha = default_tenant(hub.engine)
+    project = default_project(hub.engine, alpha)
+    pat = seed_user(hub, username="pat", role=Role.GUEST)
+    _record_grant(hub, alpha, pat, None, None)
+    _record_grant(hub, alpha, pat, project, Role.CONTRIBUTOR)
+    cookie = _cookie(hub, pat)
+
+    body = _me(hub, cookie)
+
+    assert (body["role"], body["permissions"]) == ("pending", [])
+    assert [(t["tenant_id"], t["role"], t["permissions"]) for t in body["tenants"]] == [(alpha, "pending", [])]
+    assert body["reach"] == {"tenant": [], "projects": {project: _verbs(Role.CONTRIBUTOR)}}
+    assert [(g["area"], g["role"]["name"]) for g in body["grants"]] == [
+        ({"kind": "project", "project_id": project}, "contributor")
+    ]
+    # Today's gates compare the tenant-wide part of the reach: nothing is held across the tenant.
+    assert hub.client.get("/api/chunks", headers=cookie).status_code == 403
+
+
+def test_a_grant_whose_person_holds_no_membership_counts_for_nothing(tmp_path: Path) -> None:
+    hub = build_hub(tmp_path, auth_mode="oauth")
+    alpha = default_tenant(hub.engine)
+    newcomer = seed_user(hub, username="newcomer", role=Role.PENDING)
+    _record_grant(hub, alpha, newcomer, None, Role.ADMIN)
+    cookie = _cookie(hub, newcomer)
+
+    body = _me(hub, cookie, alpha)
+
+    assert (body["role"], body["permissions"], body["tenants"], body["grants"]) == (None, [], [], [])
+    assert body["reach"] == {"tenant": [], "projects": {}}
+    assert hub.client.get("/api/chunks", headers={**cookie, TENANT_HEADER: alpha}).status_code == 404
+
+
+def test_with_sign_in_off_the_operator_holds_every_verb_and_no_grant(tmp_path: Path) -> None:
+    hub = build_hub(tmp_path, auth_mode=AUTH_MODE_NONE)
+    default_tenant(hub.engine)
+
+    body = _me(hub, {})
+
+    assert (body["user_id"], body["role"], body["sign_in"], body["grants"]) == ("operator", "admin", False, [])
+    assert body["reach"] == {"tenant": _verbs(Role.ADMIN), "projects": {}}
+    assert body["permissions"] == _permissions(Role.ADMIN, hub_admin=True)

@@ -26,6 +26,7 @@ from tests.support.scaffolding import (
 from winter_fleet.auth_core import Permission, Role
 from winter_fleet.hub.api.auth_session import TENANT_HEADER
 from winter_fleet.hub.auth.internal.identity_transaction import IdentityTransactions
+from winter_fleet.hub.auth.memberships import MembershipFact, record_membership
 from winter_fleet.hub.auth.models import User
 from winter_fleet.hub.auth.permissions import HUB_PERMISSIONS
 from winter_fleet.hub.store import schema
@@ -47,17 +48,9 @@ def _two_tenants(tmp_path: Path) -> tuple[HubHarness, TenantId, TenantId]:
 
 
 def _set_membership(hub: HubHarness, user: User, tenant: TenantId, role: Role | None) -> None:
-    """Append a membership fact for ``user`` in ``tenant``; ``None`` revokes the membership."""
-    with hub.engine.begin() as conn:
-        conn.execute(
-            sa.insert(schema.membership_facts).values(
-                tenant_id=tenant,
-                user_id=user.user_id,
-                role=None if role is None else role.value,
-                set_at=hub.clock.now(),
-                set_by="test",
-            )
-        )
+    """Record ``user``'s membership in ``tenant`` and the grant beside it; ``None`` revokes the membership."""
+    with hub.resolve_hub(IdentityTransactions).begin() as writes:
+        record_membership(writes, MembershipFact(tenant, user.user_id, role, hub.clock.now(), "test"))
 
 
 def _grant_hub_admin(hub: HubHarness, user: User) -> None:

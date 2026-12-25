@@ -7,14 +7,13 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from pathlib import Path
 
-import sqlalchemy as sa
-
 from tests.support.scaffolding import (
     HubHarness,
     add_tenant,
     build_hub,
     default_tenant,
     runner_token,
+    seed_membership,
     seed_runner_in,
     seed_session,
 )
@@ -24,7 +23,6 @@ from winter_fleet.foundation.tenants import DEPRECATED_TENANT_HEADER
 from winter_fleet.hub.api.auth_session import TENANT_HEADER
 from winter_fleet.hub.auth.models import User
 from winter_fleet.hub.open_tenants import OpenTenants
-from winter_fleet.hub.store import schema
 from winter_fleet.hub.tenancy import TenantId
 
 _RUNNER = "rn_bravo"
@@ -38,12 +36,7 @@ def _second_tenant(hub: HubHarness) -> TenantId:
 
 
 def _join(hub: HubHarness, user: User, tenant: TenantId, role: Role) -> None:
-    with hub.engine.begin() as conn:
-        conn.execute(
-            sa.insert(schema.membership_facts).values(
-                tenant_id=tenant, user_id=user.user_id, role=role.value, set_at=datetime.now(UTC), set_by="test"
-            )
-        )
+    seed_membership(hub.engine, tenant, user.user_id, role, at=datetime.now(UTC))
 
 
 def _person(hub: HubHarness, role: Role = Role.ADMIN) -> tuple[User, dict[str, str]]:

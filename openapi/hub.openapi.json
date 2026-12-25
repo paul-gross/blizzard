@@ -1212,6 +1212,37 @@
         "title": "ApplyResponse",
         "type": "object"
       },
+      "AreaRef": {
+        "description": "Where a grant counts: the whole tenant (``kind`` ``tenant``), or one project of it, named by ``project_id``.",
+        "properties": {
+          "kind": {
+            "enum": [
+              "project",
+              "tenant"
+            ],
+            "title": "Kind",
+            "type": "string",
+            "x-blizzard-open": true
+          },
+          "project_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id"
+          }
+        },
+        "required": [
+          "kind",
+          "project_id"
+        ],
+        "title": "AreaRef",
+        "type": "object"
+      },
       "ArtifactCheckRequest": {
         "description": "``POST /api/fleet/chunks/{chunk_id}/artifact-check`` \u2014 content a worker is about to stage under ``name``.",
         "properties": {
@@ -15573,6 +15604,23 @@
         "title": "GoneFindingView",
         "type": "object"
       },
+      "GrantRef": {
+        "description": "One grant the caller holds in the resolved tenant: the role it gives, in its area.",
+        "properties": {
+          "area": {
+            "$ref": "#/components/schemas/AreaRef"
+          },
+          "role": {
+            "$ref": "#/components/schemas/RoleRef"
+          }
+        },
+        "required": [
+          "area",
+          "role"
+        ],
+        "title": "GrantRef",
+        "type": "object"
+      },
       "GraphArtifact": {
         "description": "One graph-scoped artifact baked into the mint \u2014 the inlined content of a graph's\n``artifacts:`` entry, carried alongside every envelope for that graph.",
         "properties": {
@@ -19662,7 +19710,7 @@
         "type": "object"
       },
       "MeResponse": {
-        "description": "The resolved identity's wire view. ``role`` and ``permissions`` are those of the tenant\nthe request resolves \u2014 the one ``X-Winter-Tenant`` names among ``tenants``, else the\ncaller's only membership. When the request resolves no tenant ``role`` is null and ``permissions`` holds\nonly the hub-level permissions of a hub administrator.",
+        "description": "The resolved identity's wire view. ``role`` and ``permissions`` describe the tenant-wide grant in the tenant\nthe request resolves \u2014 the one ``X-Winter-Tenant`` names among ``tenants``, else the caller's only membership;\n``role`` is ``pending`` for a member holding no tenant-wide grant. When the request resolves no tenant ``role`` is\nnull, ``permissions`` holds only the hub-level permissions of a hub administrator, and ``grants`` and ``reach``\nare empty.",
         "properties": {
           "assignable_roles": {
             "default": [],
@@ -19676,6 +19724,14 @@
           "display_name": {
             "title": "Display Name",
             "type": "string"
+          },
+          "grants": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/GrantRef"
+            },
+            "title": "Grants",
+            "type": "array"
           },
           "hub_admin": {
             "default": false,
@@ -19701,6 +19757,13 @@
             ],
             "title": "Public Url"
           },
+          "reach": {
+            "$ref": "#/components/schemas/ReachView",
+            "default": {
+              "projects": {},
+              "tenant": []
+            }
+          },
           "role": {
             "anyOf": [
               {
@@ -19711,6 +19774,11 @@
                 "type": "null"
               }
             ]
+          },
+          "sign_in": {
+            "default": true,
+            "title": "Sign In",
+            "type": "boolean"
           },
           "tenants": {
             "default": [],
@@ -19738,13 +19806,16 @@
           "assignable_roles",
           "tenants",
           "hub_admin",
-          "public_url"
+          "public_url",
+          "grants",
+          "reach",
+          "sign_in"
         ],
         "title": "MeResponse",
         "type": "object"
       },
       "MeTenant": {
-        "description": "One tenant the caller holds a membership in: its id (the value an\n``X-Winter-Tenant`` header names), its name, the membership's role, and every\npermission the caller holds there.",
+        "description": "One tenant the caller holds a membership in: its id (the value an\n``X-Winter-Tenant`` header names), its name, the tenant-wide grant's role \u2014 ``pending`` without one \u2014 and every\npermission the caller holds across it.",
         "properties": {
           "name": {
             "title": "Name",
@@ -23331,6 +23402,36 @@
         "title": "ReDeriveScopeRefusedProblem",
         "type": "object"
       },
+      "ReachView": {
+        "description": "The verbs the caller holds across the resolved tenant, and those each project adds, keyed by project id. A\nverb held across the tenant counts in every project too; one that acts only on what the tenant owns counts only\nacross it.",
+        "properties": {
+          "projects": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/components/schemas/Permission",
+                "x-blizzard-open": true
+              },
+              "type": "array"
+            },
+            "title": "Projects",
+            "type": "object"
+          },
+          "tenant": {
+            "items": {
+              "$ref": "#/components/schemas/Permission",
+              "x-blizzard-open": true
+            },
+            "title": "Tenant",
+            "type": "array"
+          }
+        },
+        "required": [
+          "tenant",
+          "projects"
+        ],
+        "title": "ReachView",
+        "type": "object"
+      },
       "ReadinessResponse": {
         "description": "The wire shape of a readiness reading.",
         "properties": {
@@ -24935,6 +25036,25 @@
           "status"
         ],
         "title": "RoleNotAssignableProblem",
+        "type": "object"
+      },
+      "RoleRef": {
+        "description": "The role a grant gives.",
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "role_id": {
+            "title": "Role Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "role_id",
+          "name"
+        ],
+        "title": "RoleRef",
         "type": "object"
       },
       "RotatePolicyView": {
@@ -61041,7 +61161,7 @@
     },
     "/api/me": {
       "get": {
-        "description": "Under ``auth.mode = \"none\"`` the implicit operator, a member of every open tenant; under\n``oauth`` with a resolving session, the session's person; under ``oauth`` with none, 401.\nA header naming a tenant the caller cannot enter resolves no tenant \u2014 never a 404 here.",
+        "description": "Under ``auth.mode = \"none\"`` the implicit operator, holding every verb across every open tenant and a member\nof none; under ``oauth`` with a resolving session, the session's person, with what their grants reach in each\ntenant they belong to; under ``oauth`` with none, 401. A header naming a tenant the caller cannot enter resolves\nno tenant \u2014 never a 404 here.",
         "operationId": "me_api_me_get",
         "responses": {
           "200": {

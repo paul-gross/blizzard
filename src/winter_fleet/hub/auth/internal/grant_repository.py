@@ -8,21 +8,36 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from winter_fleet.auth_core import Role
+from sqlalchemy import Connection
+
+from winter_fleet.auth_core import Permission
+from winter_fleet.auth_core import Role as BuiltinRole
 from winter_fleet.foundation.ids import Id, IdPrefix
 from winter_fleet.hub.auth.grants import (
     BUILTIN_ROLE_VERBS,
     HOLDER_USER,
     BuiltinRoleMissing,
-    Grant,
     GrantFact,
+    IReadTenantGrants,
     IWriteGrantRepository,
 )
+from winter_fleet.hub.auth.reach import TENANT, TENANT_VERBS, Grant, Project, Role, Tenant
+from winter_fleet.hub.domain.projects.model import ProjectId
 from winter_fleet.hub.store import schema as s
+from winter_fleet.hub.store.errors import HubStoreConnections
 from winter_fleet.hub.store.scoped import ScopedConnections
+from winter_fleet.hub.tenancy import StoreScope, TenantId
 
 _roles = s.roles
 _facts = s.grant_facts
+_verbs = s.role_verbs
+
+#: The verb values this hub knows; a stored one it does not is no verb it can check.
+_KNOWN_VERBS = frozenset(p.value for p in Permission)
+
+
+def _area_order(grant: Grant) -> tuple[bool, str]:
+    return (not isinstance(grant.area, Tenant), "" if isinstance(grant.area, Tenant) else grant.area.project_id)
 
 
 class GrantRepository:
@@ -40,11 +55,42 @@ class GrantRepository:
                 .where(_facts.c.holder_kind == HOLDER_USER, _facts.c.holder_id == holder_id)
                 .order_by(_facts.c.id)
             ).all()
-        newest: dict[str | None, str | None] = {}
-        for row in rows:
-            newest[row.project_id] = row.role_id
-        in_force = [Grant(holder_id, project, role) for project, role in newest.items() if role is not None]
-        return sorted(in_force, key=lambda g: (g.project_id is not None, g.project_id or ""))
+            newest: dict[str | None, str | None] = {}
+            for row in rows:
+                newest[row.project_id] = row.role_id
+            in_force = {project: role for project, role in newest.items() if role is not None}
+            roles = self._roles(conn, set(in_force.values()))
+        grants = [
+            Grant(holder_id, TENANT if project is None else Project(ProjectId(project)), roles[role_id])
+            for project, role_id in in_force.items()
+        ]
+        return sorted(grants, key=_area_order)
+
+    def _roles(self, conn: Connection, role_ids: set[str]) -> dict[str, Role]:
+        if not role_ids:
+            return {}
+        rows = conn.execute(
+            self._store.select(_roles, _roles.c.role_id, _roles.c.name, _roles.c.builtin, _roles.c.revision).where(
+                _roles.c.role_id.in_(sorted(role_ids))
+            )
+        ).all()
+        verb_rows = conn.execute(
+            self._store.select(_verbs, _verbs.c.role_id, _verbs.c.verb).where(_verbs.c.role_id.in_(sorted(role_ids)))
+        ).all()
+        verbs: dict[str, set[Permission]] = {}
+        for row in verb_rows:
+            if row.verb in _KNOWN_VERBS:
+                verbs.setdefault(row.role_id, set()).add(Permission(row.verb))
+        return {
+            row.role_id: Role(
+                role_id=row.role_id,
+                name=row.name,
+                builtin=row.builtin,
+                verbs=TENANT_VERBS if row.builtin == BuiltinRole.ADMIN.value else frozenset(verbs.get(row.role_id, ())),
+                revision=row.revision,
+            )
+            for row in rows
+        }
 
     # --- writes -----------------------------------------------------------
 
@@ -63,7 +109,7 @@ class GrantRepository:
                         [{"role_id": role_id, "verb": verb.value} for verb in sorted(verbs)],
                     )
 
-    def builtin_role_id(self, role: Role) -> str:
+    def builtin_role_id(self, role: BuiltinRole) -> str:
         with self._store.read("builtin_role_id") as conn:
             role_id = conn.execute(
                 self._store.select(_roles, _roles.c.role_id).where(_roles.c.builtin == role.value)
@@ -87,7 +133,19 @@ class GrantRepository:
 
     def revoke_all(self, holder_id: str, *, at: datetime, by: str) -> None:
         for grant in self.grants_of(holder_id):
-            self.record(GrantFact(holder_id, grant.project_id, None, at, by))
+            project = None if isinstance(grant.area, Tenant) else grant.area.project_id
+            self.record(GrantFact(holder_id, project, None, at, by))
+
+
+class TenantGrants:
+    """Every tenant's grants, each read over that tenant's own connections."""
+
+    def __init__(self, store: HubStoreConnections) -> None:
+        self._store = store
+
+    def grants_of(self, tenant: TenantId, holder_id: str) -> list[Grant]:
+        return GrantRepository(self._store.scoped(StoreScope(tenant))).grants_of(holder_id)
 
 
 _grant_repository_conforms: type[IWriteGrantRepository] = GrantRepository
+_tenant_grants_conforms: type[IReadTenantGrants] = TenantGrants
