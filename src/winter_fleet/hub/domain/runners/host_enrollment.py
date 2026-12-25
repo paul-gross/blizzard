@@ -105,6 +105,10 @@ class HostEnrollmentService:
         _log.info("host token revoked", host_id=host.host_id, by=by)
         return revocation_id
 
+    def move(self, host_id: str, *, before: str | None, after: str | None) -> Host:
+        """Move a live host relative to a live anchor, or to the front without one."""
+        return self._hosts.move_host(host_id, before=before, after=after)
+
     def adopt(self, host: Host, runner_ids: Sequence[str], *, by: str) -> tuple[str, ...]:
         """Place existing runners under ``host``, all or none. Refuses a runner the tenant does not hold
         (:class:`~winter_fleet.hub.domain.runners.host.UnknownRunner`), one under a host, and a retired one. The write

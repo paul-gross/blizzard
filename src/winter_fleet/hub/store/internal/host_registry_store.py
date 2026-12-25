@@ -13,7 +13,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import Connection, CursorResult, Row
+from sqlalchemy import Connection, CursorResult, Row, func
 
 from winter_fleet.foundation.instants import as_utc
 from winter_fleet.foundation.marks import Mark
@@ -25,6 +25,7 @@ from winter_fleet.hub.domain.runners.host import (
     HostAddition,
     HostLifecycleFact,
     HostNameTaken,
+    HostOrderUnavailable,
     HostReport,
     HostTokenRotation,
     HostUsage,
@@ -38,6 +39,7 @@ from winter_fleet.hub.domain.runners.lifecycle_version import HostLifecycleVersi
 from winter_fleet.hub.domain.runners.registration import DeclaredSubscription
 from winter_fleet.hub.store import schema as s
 from winter_fleet.hub.store.internal.high_water import advance_high_water
+from winter_fleet.hub.store.internal.host_order import HOST_ORDER
 from winter_fleet.hub.store.internal.host_usage import read_host_usage
 from winter_fleet.hub.store.internal.lifecycle_versions import require_host_lifecycle, require_runner_lifecycles
 from winter_fleet.hub.store.internal.mark_columns import mark_columns
@@ -89,7 +91,7 @@ class HostRegistryStore:
 
     def list_hosts(self, *, include_retired: bool = False, transaction: ReadTransaction | None = None) -> list[Host]:
         with connection_in(self._store, transaction, "list_hosts") as conn:
-            rows = conn.execute(self._store.select(s.hosts).order_by(s.hosts.c.added_at, s.hosts.c.host_id)).all()
+            rows = conn.execute(self._store.select(s.hosts).order_by(*HOST_ORDER)).all()
             lifecycle = self._lifecycle_many(conn, [row.host_id for row in rows])
             return [
                 self._host(row, lifecycle[row.host_id])
@@ -202,9 +204,11 @@ class HostRegistryStore:
             # The tenant-row lock the scoped write takes serializes two adds of one name.
             if addition.name in self._live_names(conn, None):
                 raise HostNameTaken(addition.name)
+            last = conn.execute(self._store.select(s.hosts, func.max(s.hosts.c.display_position))).scalar_one()
             conn.execute(
                 self._store.insert(s.hosts).values(
                     host_id=addition.host_id,
+                    display_position=(last or 0) + 1,
                     name=addition.name,
                     token_hash=addition.token_hash,
                     added_at=addition.at,
@@ -212,6 +216,29 @@ class HostRegistryStore:
                 )
             )
             self._place(conn, addition.host_id, addition.adopt)
+
+    def move_host(self, host_id: str, *, before: str | None, after: str | None) -> Host:
+        # Read after taking the same tenant lock as add and retirement. Keep retired rows in the
+        # permutation so include_retired reads have the same total order.
+        with self._store.write("move_host") as conn:
+            rows = conn.execute(self._store.select(s.hosts).order_by(*HOST_ORDER)).all()
+            by_id = {row.host_id: row for row in rows}
+            anchor = before if before is not None else after
+            participants = [host_id] if anchor is None else [host_id, anchor]
+            lifecycle = self._lifecycle_many(conn, participants)
+            for key in participants:
+                if key not in by_id or lifecycle[key][0]:
+                    raise HostOrderUnavailable(key)
+            order = list(by_id)
+            order.remove(host_id)
+            index = 0 if anchor is None else order.index(anchor) + int(after is not None)
+            order.insert(index, host_id)
+            for position, key in enumerate(order, start=1):
+                if by_id[key].display_position != position:
+                    conn.execute(
+                        self._store.update(s.hosts).where(s.hosts.c.host_id == key).values(display_position=position)
+                    )
+            return self._host(by_id[host_id], lifecycle[host_id])
 
     def record_report(self, host_id: str, report: HostReport, *, name: str | None, at: datetime) -> bool:
         refreshed: dict[str, object] = {

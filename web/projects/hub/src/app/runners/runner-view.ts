@@ -1,3 +1,5 @@
+import { HostMoveButtons } from './host-move-buttons';
+import type { HostMove } from './fleet-page.model';
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
@@ -36,7 +38,7 @@ import { StatusLight } from './status-light';
 @Component({
   selector: 'app-runner-view',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [NgTemplateOutlet, KitAsyncState, KitDividedItem, KitDividedList, KitButton, KitGlyph, KitPanel, KitSkeleton, KitSlotBar, AppLink, RouterLink, StatusLight, SubscriptionBlocks, KitErrorLine, KitLink, MarkedName],
+  imports: [HostMoveButtons, NgTemplateOutlet, KitAsyncState, KitDividedItem, KitDividedList, KitButton, KitGlyph, KitPanel, KitSkeleton, KitSlotBar, AppLink, RouterLink, StatusLight, SubscriptionBlocks, KitErrorLine, KitLink, MarkedName],
   templateUrl: './runner-view.html',
   styleUrl: './runner-view.css',
 })
@@ -59,6 +61,10 @@ export class RunnerPanelView {
 
   /** Whether each runner carries the hub pause/resume toggle — withheld for an identity without
    * `runner:pause` (admin-tier), and on the board rail, which leaves every action to the Fleet tab. */
+  readonly canMove = input(false);
+  readonly moving = input(false);
+  readonly moveHost = output<HostMove>();
+  protected readonly hostIds = computed(() => this.cards().map((card) => card.hostId));
   readonly canPause = input(false);
 
   /** The runner ids with a pause/resume currently in flight — only those rows' toggles disable. */
@@ -73,7 +79,7 @@ export class RunnerPanelView {
   /** The registry clock a consolidated subscription line's reading ages against. */
   readonly now = input.required<number>();
 
-  protected readonly rail = computed(() => railVm(groupHostRows(this.rows(), this.cards()), this.subscriptions(), this.now()));
+  protected readonly rail = computed(() => railVm(groupHostRows(this.rows(), this.cards()), this.subscriptions(), this.now(), this.mobileOverview()));
 
   protected readonly localPauseHint = localPauseHint;
 

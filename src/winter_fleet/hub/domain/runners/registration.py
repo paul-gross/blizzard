@@ -802,7 +802,8 @@ class IReadRunnerRegistry(Protocol):
         host_id: str | None = None,
         transaction: ReadTransaction | None = None,
     ) -> list[RunnerRegistration]:
-        """Every registration, oldest added first — retired runners only when ``include_retired``, and only
+        """Registrations in host order (unhosted last), oldest first within each group.
+        Retired runners only when ``include_retired``, and only
         those standing under ``host_id`` when it is given. Joins ``transaction`` when given."""
         ...
 

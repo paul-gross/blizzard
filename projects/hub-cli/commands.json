@@ -439,10 +439,11 @@
       ]
     },
     "runner-host": {
-      "summary": "Add and retire the machines that hold runners",
+      "summary": "Register, order and retire the machines that hold runners",
       "commands": [
         "list",
         "get",
+        "move",
         "add",
         "enroll",
         "adopt",
@@ -7714,7 +7715,7 @@
     "runner list": {
       "summary": "List the runners with their connection and pause",
       "area": "registry",
-      "help": "Every added runner is listed oldest first, with its id, name, connection and paused state. A runner added but never registered shows as never connected. Retired runners are left out unless --all is given.",
+      "help": "Runners appear in host order, oldest first within each host, with unhosted runners last. Each row shows the runner id, name, connection and paused state. A runner added but never registered shows as never connected. Retired runners are left out unless --all is given.",
       "params": [
         {
           "key": "all",
@@ -8144,12 +8145,61 @@
     "runner-host list": {
       "summary": "List the hosts with their connection and runner count",
       "area": "registry",
-      "help": "Every added host is listed oldest first, with its id, name, connection and runner count. A host added but never reported shows as never connected. Retired hosts are left out unless --all is given.",
+      "help": "Hosts appear in tenant display order. Each row shows the host id, name, connection and runner count. A host added but never reported shows as never connected. Retired hosts are left out unless --all is given.",
       "params": [
         {
           "key": "all",
           "flag": true,
           "help": "Include retired hosts, marked"
+        },
+        {
+          "key": "tenant",
+          "help": "The tenant to act in; needed only when you belong to several",
+          "env": "WH_TENANT",
+          "meta": "TENANT_ID",
+          "target": true
+        },
+        {
+          "key": "hub-url",
+          "help": "The hub to call",
+          "meta": "URL",
+          "target": true,
+          "shown_default": "http://127.0.0.1:8421",
+          "shown_env": "WH_URL"
+        },
+        {
+          "key": "json",
+          "flag": true,
+          "help": "Print the result as one JSON document"
+        }
+      ],
+      "guide": "runner-hosts"
+    },
+    "runner-host move": {
+      "summary": "Move a host in the tenant's display order",
+      "area": "registry",
+      "help": "Choose exactly one of --before, --after or --front. Use live host ids from `winter hub runner-host list`. The result shows the moved host and its runners.",
+      "params": [
+        {
+          "key": "host_id",
+          "required": true,
+          "argument": true,
+          "help": "The host, by id"
+        },
+        {
+          "key": "before",
+          "help": "Place the host immediately before this host",
+          "meta": "HOST_ID"
+        },
+        {
+          "key": "after",
+          "help": "Place the host immediately after this host",
+          "meta": "HOST_ID"
+        },
+        {
+          "key": "front",
+          "flag": true,
+          "help": "Place the host first"
         },
         {
           "key": "tenant",

@@ -340,7 +340,7 @@ class IReadHostRegistry(Protocol):
         ...
 
     def list_hosts(self, *, include_retired: bool = False, transaction: ReadTransaction | None = None) -> list[Host]:
-        """Every host, oldest added first — retired hosts only when ``include_retired``; read in ``transaction``'s
+        """Every host in display order — retired hosts only when ``include_retired``; read in ``transaction``'s
         unit when given."""
         ...
 
@@ -375,6 +375,11 @@ class IWriteHostRegistry(IReadHostRegistry, Protocol):
         runner came to stand under a host first, and
         :class:`~winter_fleet.hub.domain.runners.registration.RunnerLifecycleConflict` when one moved past its
         version."""
+        ...
+
+    def move_host(self, host_id: str, *, before: str | None, after: str | None) -> Host:
+        """Place a live host beside another, or first with neither anchor. Raise HostOrderUnavailable for
+        an absent or retired participant."""
         ...
 
     def record_report(self, host_id: str, report: HostReport, *, name: str | None, at: datetime) -> bool:
@@ -511,6 +516,14 @@ class HostLifecycleConflict(Exception):
         super().__init__(f"host {host_id} changed after it was read — run it again")
         self.host_id = host_id
         self.expected = expected
+
+
+class HostOrderUnavailable(Exception):
+    """The host being moved or its anchor is unknown or retired."""
+
+    def __init__(self, host_id: str) -> None:
+        self.host_id = host_id
+        super().__init__(f"host {host_id!r} is unavailable for ordering")
 
 
 class HostNameTaken(Exception):

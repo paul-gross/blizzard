@@ -429,6 +429,7 @@ _PROBES: dict[tuple[str, str], _Probe] = {
     ("GET", "/api/subscriptions"): _LIST,
     ("GET", "/api/hosts/{host_id}"): _f(),
     ("POST", "/api/hosts/{host_id}/adoptions"): _f({"runner_ids": ["{runner_id}"]}),
+    ("POST", "/api/hosts/{host_id}/move"): _f({"front": True}),
     ("POST", "/api/hosts/{host_id}/enrollments"): _f(),
     ("POST", "/api/hosts/{host_id}/releases"): _f({"runner_ids": ["{runner_id}"]}),
     ("POST", "/api/hosts/{host_id}/retire"): _f({}),

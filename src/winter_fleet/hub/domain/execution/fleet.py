@@ -545,7 +545,7 @@ class FleetService:
         return self._liveness(registration)
 
     def list_with_liveness(self, *, now: datetime, include_retired: bool = False) -> list[RunnerLiveness]:
-        """Every added runner, oldest first and never-connected ones included, with its derived
+        """Runners in host order, oldest first per host and unhosted last and never-connected ones included, with its derived
         liveness as of the caller's ``now``; retired runners only when
         ``include_retired``."""
         threshold = self._cutoff.threshold()

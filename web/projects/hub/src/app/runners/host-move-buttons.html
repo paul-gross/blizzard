@@ -1,0 +1,4 @@
+<fleet-kit-button size="compact" [disabled]="moving() || index() === 0" [ariaLabel]="'Move up: ' + name()"
+  [testid]="'host-up-' + ids()[index()]" (click)="step(-1)">Move up</fleet-kit-button>
+<fleet-kit-button size="compact" [disabled]="moving() || index() === ids().length - 1" [ariaLabel]="'Move down: ' + name()"
+  [testid]="'host-down-' + ids()[index()]" (click)="step(1)">Move down</fleet-kit-button>
