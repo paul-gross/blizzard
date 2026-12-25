@@ -10,12 +10,11 @@
     [class.tinted]="projectTint(row.projectColor) !== null"
     [style.--project-tint]="projectTint(row.projectColor)"
   >
-    <a class="hit" [routerLink]="['/board', 'chunk', row.chunkId] | appLink" [attr.aria-label]="'Open chunk ' + row.shortId" [attr.title]="failureTitle(row.lines)"></a>
     @if (urgencyPill({ urgency: row.urgency ?? null, terminal: row.terminal }, urgencies()); as urgency) {
       <fleet-chunk-urgency class="urgency-banner" [urgency]="row.urgency ?? null" [resolvedUrgency]="urgency" [iconUrl]="urgencyIconUrls()[urgency.id] ?? null" [banner]="true" bannerLayout="mobile" />
     }
     <fleet-lane-icon class="lane" [lane]="row.lane" [status]="row.laneStatus" />
-    <span class="grow">
+    <a class="hit grow" [routerLink]="['/board', 'chunk', row.chunkId] | appLink" [attr.aria-label]="'Open chunk ' + row.shortId" [attr.title]="failureTitle(row.lines)">
       <span class="head">
         @if (row.lines[0]?.label; as label) {
           <span class="iss" data-testid="glance-work-ref">{{ label }}</span>
@@ -72,7 +71,7 @@
           <span class="num" data-testid="glance-cost">{{ formatCost(row.costUsd, row.estimatedCostUsd, row.costPartial) }}</span>
         }
       </span>
-    </span>
+    </a>
   </li>
 </ng-template>
 

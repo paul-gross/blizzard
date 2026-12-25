@@ -40,6 +40,9 @@ test('tracks shows real chunk graph progress while switching layouts', async ({ 
   await expect(page.locator(`[data-testid="chunk-card"][data-chunk="${id}"]`)).toBeVisible();
   await page.getByTestId('board-layout-list').click();
   await expect(page).toHaveURL(/layout=list/);
+  const listBlock = page.locator(`[data-testid="list-row"][data-chunk="${id}"]`).getByTestId('node-strip').locator('.block').first();
+  await listBlock.hover({ timeout: 5000 });
+  await expect(listBlock).toHaveAttribute('title', 'build · current · runner');
   await page.getByTestId('board-layout-tracks').click();
   await expect(page).toHaveURL(/layout=tracks/);
   await expect(page.getByTestId('tracks')).toBeVisible();
