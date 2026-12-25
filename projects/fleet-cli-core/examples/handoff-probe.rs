@@ -27,7 +27,7 @@ fn main() -> ExitCode {
                 "groups": {"": {"summary": "Probe the shared entry point",
                                 "headings": [{"name": "Probing", "commands": ["probe"]}]}},
                 "commands": {"probe": {"summary": "Print clean when the handoff held",
-                                       "params": [{"key": "dir"}]}}
+                                       "params": [{"key": "dir", "help": "A directory"}]}}
             }"#,
             probe,
         )

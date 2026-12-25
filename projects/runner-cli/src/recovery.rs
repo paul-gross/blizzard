@@ -167,7 +167,7 @@ fn takeover<S: Session>(
             }
             other @ Failure::Refusal(_) => crate::operator::refused(c, other),
             other => Failure::local(format!(
-                "{}; if a takeover was opened, recover with `winter runner takeover {chunk} --end`",
+                "{}\u{1e}if a takeover was opened, recover with `winter runner takeover {chunk} --end`\u{1f}",
                 other.message()
             )),
         })?;
@@ -177,7 +177,7 @@ fn takeover<S: Session>(
         path: Some(format!(
             "{path}/{}",
             segment(id).map_err(|_| Failure::local(format!(
-                "invalid takeover id; recover with `winter runner takeover {chunk} --end`"
+                "invalid takeover id\u{1e}recover with `winter runner takeover {chunk} --end`\u{1f}"
             )))?
         )),
         id,
@@ -211,7 +211,7 @@ impl Release<'_> {
             Ok(_) => Ok(()),
             Err(Failure::Refusal(p)) if p.kind == "takeover-ended" => Ok(()),
             Err(e) => Err(Failure::local(format!(
-                "could not end takeover {} on chunk {}: {}; recover with `winter runner takeover {} --end`",
+                "could not end takeover {} on chunk {}: {}\u{1e}recover with `winter runner takeover {} --end`\u{1f}",
                 self.id,
                 self.chunk,
                 e.message(),
@@ -550,14 +550,15 @@ fn replay(i: &Input, c: &Port, now: impl FnOnce() -> DateTime<Utc>) -> Result<St
     let mut totals = [0u64; 3];
     for part in plan {
         let body = json!({"since":part.since,"until":part.until,"dry_run":dry});
-        let at = format!("{}; resume with --since {}", part.label, part.resume);
+        let at = &part.label;
+        let tip = format!("\u{1e}resume with --since {}\u{1f}", part.resume);
         let counts = replay_window(c, &root, body).map_err(|e| {
             let Failure::Refusal(p) = e else {
-                return Failure::local(format!("{} ({at})", e.message()));
+                return Failure::local(format!("{} ({at}){tip}", e.message()));
             };
             let detail = p.words.as_deref().unwrap_or("replay refused");
             let v = &p.raw;
-            Failure::local(match p.kind.as_str() {
+            Failure::local(format!("{}{tip}", match p.kind.as_str() {
                 "trace-replay-failed"
                     if ["leases", "spans", "batches"]
                         .iter()
@@ -572,12 +573,12 @@ fn replay(i: &Input, c: &Port, now: impl FnOnce() -> DateTime<Utc>) -> Result<St
                 "trace-replay-unavailable" => format!("replay unavailable: {detail} ({at})"),
                 "trace-replay-window-refused" => format!("window refused: {detail} ({at})"),
                 _ => format!("traces replay: {detail} ({at})"),
-            })
+            }))
         })?;
         for (total, n) in totals.iter_mut().zip(counts) {
             *total = total
                 .checked_add(n)
-                .ok_or_else(|| Failure::local(format!("trace replay count overflow ({at})")))?
+                .ok_or_else(|| Failure::local(format!("trace replay count overflow ({at}){tip}")))?
         }
         if windows > 1 && !i.has("json") {
             eprintln!(

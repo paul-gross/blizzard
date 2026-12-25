@@ -34,7 +34,7 @@ pub(crate) fn run(i: &Input, c: &Port) -> Result<String, Failure> {
         let token = input.trim_end_matches(['\r', '\n']);
         if token.is_empty() {
             return Err(Failure::local(
-                "refusing an empty token — pipe the token on stdin",
+                "refusing an empty token\u{1e}pipe the token on stdin\u{1f}",
             ));
         }
         crate::operator::probe(c)?;
@@ -52,7 +52,7 @@ pub(crate) fn run(i: &Input, c: &Port) -> Result<String, Failure> {
     if i.command() == "add" && !file.holds_token(i.var(setting_names::RUNNER_HOST_TOKEN.name), dir)
     {
         return Err(Failure::local(format!(
-            "this host holds no host token (WR_HOST_TOKEN), so it cannot add or retire runners at its hub: register it with `winter-fleet runner init {}`",
+            "this host holds no host token (WR_HOST_TOKEN), so it cannot add or retire runners at its hub\u{1e}register it with `winter-fleet runner init {}`\u{1f}",
             dir.display()
         )));
     }
@@ -104,7 +104,7 @@ fn add(i: &Input, c: &Port, hub: &str) -> Result<String, Failure> {
         };
         Failure::local(match e {
             AddError::WorkspaceUnnamed { active } => format!(
-                "this host declares {} workspaces ({}); name the one each --project runs in with --workspace",
+                "this host declares {} workspaces ({})\u{1e}name the one each --project runs in with --workspace\u{1f}",
                 active.len(),
                 listed(&active)
             ),

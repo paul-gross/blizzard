@@ -248,7 +248,7 @@ fn replay_at(i: &Input, c: &Port, now: impl FnOnce() -> DateTime<Utc>) -> Result
         i.arg("until").unwrap_or_default(),
         Local,
         now,
-        |s| Failure::usage(format!("invalid time: {s}")),
+        |s| Failure::usage(format!("invalid time {}", fleet_cli_core::quote(s))),
     )?;
     let status = c
         .request("GET", "/api/traces/status")
@@ -272,7 +272,7 @@ fn replay_at(i: &Input, c: &Port, now: impl FnOnce() -> DateTime<Utc>) -> Result
             .map_err(|error| {
                 let message = error.message();
                 let resume = part.resume;
-                Failure::local(format!("{message}; resume with --since {resume}"))
+                Failure::local(format!("{message}\u{1e}resume with --since {resume}\u{1f}"))
             })?;
         if windows > 1 && !i.has("json") {
             eprintln!(

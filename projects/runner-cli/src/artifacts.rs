@@ -42,7 +42,7 @@ pub(crate) fn run(i: &Input, c: &Port) -> Result<String, Failure> {
     if verb == "artifact get" {
         if i.arg("name_arg").is_some_and(|arg| arg != name) {
             return Err(Failure::local(
-                "artifact get: NAME given both positionally and via --name — pick one",
+                "artifact get: NAME given both positionally and via --name\u{1e}pick one\u{1f}",
             ));
         }
         if name.is_empty() {

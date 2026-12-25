@@ -11,7 +11,8 @@ fn utc(flag: &str, raw: &str) -> Result<String, Failure> {
             .filter(|t| t.nanosecond() < 1_000_000_000)
             .ok_or_else(|| {
                 Failure::usage(format!(
-                    "Invalid value for '--{flag}': '{raw}' is not a valid RFC 3339 time."
+                    "invalid value {} for '--{flag}': not an RFC 3339 time",
+                    fleet_cli_core::quote(raw)
                 ))
             })?
             .with_timezone(&Utc)
@@ -29,7 +30,8 @@ fn utc(flag: &str, raw: &str) -> Result<String, Failure> {
             .and_then(|t| t.and_local_timezone(Local).earliest())
             .ok_or_else(|| {
                 Failure::usage(format!(
-                    "Invalid value for '--{flag}': '{raw}' does not match the formats '%Y-%m-%d', '%Y-%m-%dT%H:%M:%S', '%Y-%m-%d %H:%M:%S'."
+                    "invalid value {} for '--{flag}': not a time\u{1e}give YYYY-MM-DD, YYYY-MM-DDTHH:MM:SS or YYYY-MM-DD HH:MM:SS\u{1f}",
+                    fleet_cli_core::quote(raw)
                 ))
             })?
             .with_timezone(&Utc)

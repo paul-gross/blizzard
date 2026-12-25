@@ -60,7 +60,7 @@ fn tenant(i: &Input, c: &Port) -> Result<String, Failure> {
     let body = match i.command() {
         "settings unset" => {
             return Err(Failure::usage(
-                "default_urgency has no default to return to: every new chunk needs a live default urgency; use `set default_urgency SLUG`",
+                "default_urgency has no default to return to: every new chunk needs a live default urgency\u{1e}use `set default_urgency SLUG`\u{1f}",
             ));
         }
         "settings set" => Some(json!({"default_urgency":i.arg("value")})),
@@ -190,7 +190,7 @@ fn apply(i: &Input, c: &Port) -> Result<String, Failure> {
     );
     let format = Format::from_extension(&extension(file)).ok_or_else(|| {
         Failure::usage(format!(
-            "{}: unknown extension; use one of .yaml, .yml, .json, .toml",
+            "{}: unknown extension\u{1e}use one of .yaml, .yml, .json, .toml\u{1f}",
             file.file_name().unwrap_or_default().to_string_lossy()
         ))
     })?;
@@ -257,7 +257,7 @@ fn fields(i: &Input, create: bool) -> Result<Value, Failure> {
     }
     if body == json!({}) {
         return Err(Failure::usage(
-            "nothing to edit: give --name, --color, --emoji, --icon or --clear-mark",
+            "nothing to edit\u{1e}give --name, --color, --emoji, --icon or --clear-mark\u{1f}",
         ));
     }
     Ok(body)
@@ -365,7 +365,7 @@ fn retire(i: &Input, c: &Port, slug: &str, path: &str) -> Result<String, Failure
                 .map(|t| format!(" --tenant {t}"))
                 .unwrap_or_default();
             return Err(Failure::local(format!(
-                "urgency {slug} carries {count} open chunks; name where they go:\n  winter hub urgency retire {slug} --move-to <SLUG>{tenant}"
+                "urgency {slug} carries {count} open chunks\u{1e}name where they go: winter hub urgency retire {slug} --move-to <SLUG>{tenant}\u{1f}"
             )));
         }
         Err(e) => return Err(validation(e)),
@@ -383,7 +383,9 @@ fn refusal(file: &str, error: &CodecError) -> Failure {
     Failure::local(match error {
         CodecError::Syntax { located, .. } => format!("{file}: {located}"),
         CodecError::Date => {
-            format!("{file} contains a TOML date or time; quote it to use a string instead")
+            format!(
+                "{file} contains a TOML date or time\u{1e}quote it to use a string instead\u{1f}"
+            )
         }
         CodecError::NonFinite => {
             format!("{file} contains a non-finite number, which JSON cannot represent")
