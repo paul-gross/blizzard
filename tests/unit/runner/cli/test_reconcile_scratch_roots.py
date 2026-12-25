@@ -1,3 +1,9 @@
+import os
+import resource
+import stat
+import sys
+from collections.abc import Generator
+from contextlib import contextmanager
 from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
@@ -44,7 +50,7 @@ def test_real_old_root_deletion_failure_prevents_switch(tmp_path: Path) -> None:
     reconcile_scratch_roots(tmp_path, old, runners)
     payload = Path(WorkerScratchDirs(str(old), "rn_1111ABCD").ensure("lease_1111WXYZ"))
     with (
-        patch("winter_fleet.runner.process.internal.worker_scratch_dirs.shutil.rmtree", side_effect=OSError("denied")),
+        patch("winter_fleet.runner.process.internal.worker_scratch_dirs._delete_tree", side_effect=OSError("denied")),
         pytest.raises(OSError, match="denied"),
     ):
         reconcile_scratch_roots(tmp_path, new, runners)
@@ -105,7 +111,7 @@ def test_host_starts_past_a_stuck_tombstone_and_the_next_start_retries(tmp_path:
     reconcile_scratch_roots(tmp_path, root, runners)
     payload = Path(WorkerScratchDirs(str(root), "rn_1111ABCD").ensure("lease_1111WXYZ"))
     with (
-        patch("winter_fleet.runner.process.internal.worker_scratch_dirs.shutil.rmtree", side_effect=OSError("busy")),
+        patch("winter_fleet.runner.process.internal.worker_scratch_dirs._delete_tree", side_effect=OSError("busy")),
         capture_logs() as logs,
     ):
         reconcile_scratch_roots(tmp_path, root, runners)
@@ -126,8 +132,8 @@ def test_a_stuck_tombstone_in_the_previous_root_blocks_the_switch(tmp_path: Path
     payload = Path(WorkerScratchDirs(str(old), "rn_1111ABCD").ensure("lease_1111WXYZ"))
     (payload / "work" / "work").mkdir(parents=True)
     (payload / "work" / "work").chmod(0o000)
-    grant = "winter_fleet.runner.process.internal.worker_scratch_dirs._grant_owner"
-    with patch(grant, side_effect=OSError("left")), pytest.raises(OSError, match="tombstone cannot be deleted"):
+    delete = "winter_fleet.runner.process.internal.worker_scratch_dirs._delete_tree"
+    with patch(delete, side_effect=OSError("left")), pytest.raises(OSError, match="tombstone cannot be deleted"):
         reconcile_scratch_roots(tmp_path, new, runners)
     assert (tmp_path / "data" / "worker-scratch-root").read_text() == str(old)
     reconcile_scratch_roots(tmp_path, new, runners)
@@ -145,7 +151,7 @@ def test_host_start_deletes_a_mode_000_directory_in_a_tombstone(tmp_path: Path) 
     payload = Path(WorkerScratchDirs(str(root), "rn_1111ABCD").ensure("lease_1111WXYZ"))
     (payload / "overlay" / "work" / "work").mkdir(parents=True)
     (payload / "overlay" / "work" / "work").chmod(0o000)
-    with patch("winter_fleet.runner.process.internal.worker_scratch_dirs._grant_owner", side_effect=OSError("left")):
+    with patch("winter_fleet.runner.process.internal.worker_scratch_dirs._delete_tree", side_effect=OSError("left")):
         WorkerScratchDirs(str(root), "rn_1111ABCD").remove("lease_1111WXYZ")
     assert len(list((root / ".owners" / "r-abcd").glob(".deleting-*"))) == 1
     reconcile_scratch_roots(tmp_path, root, runners)
@@ -225,3 +231,98 @@ def test_a_refused_directory_in_the_previous_root_blocks_the_switch(tmp_path: Pa
 
     assert (payload / "sentinel").read_text() == "foreign"
     assert (tmp_path / "data" / "worker-scratch-root").read_text() == str(old)
+
+
+_DEPTH = sys.getrecursionlimit() + 505
+
+
+def _deep_payload(payload: Path, outside: Path) -> None:
+    """A chain deeper than the recursion limit, a non-empty mode-000 directory and a symlink out of the tree."""
+    fd = os.open(payload, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        for _ in range(_DEPTH):
+            os.mkdir("d", dir_fd=fd)
+            child = os.open("d", os.O_RDONLY | os.O_DIRECTORY, dir_fd=fd)
+            os.close(fd)
+            fd = child
+        os.symlink(outside, "out", dir_fd=fd)
+    finally:
+        os.close(fd)
+    (payload / "locked" / "inner").mkdir(parents=True)
+    (payload / "locked").chmod(0o000)
+    (payload / "link").symlink_to(outside)
+
+
+@contextmanager
+def _open_file_limit(limit: int) -> Generator[None]:
+    soft, hard = resource.getrlimit(resource.RLIMIT_NOFILE)
+    resource.setrlimit(resource.RLIMIT_NOFILE, (min(limit, hard), hard))
+    try:
+        yield
+    finally:
+        resource.setrlimit(resource.RLIMIT_NOFILE, (soft, hard))
+
+
+@pytest.fixture
+def outside(tmp_path: Path) -> Generator[Path]:
+    """A read-only directory a symlink in the tombstone points at; its mode is restored so pytest can remove it."""
+    path = tmp_path / "outside"
+    (path / "keep").mkdir(parents=True)
+    path.chmod(0o500)
+    yield path
+    path.chmod(0o700)
+
+
+def _host(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, dict[str, MagicMock]]:
+    # The repo-read guard resolves a descriptor-relative name against the working directory.
+    monkeypatch.chdir(tmp_path)
+    root = tmp_path / "scratch"
+    repo = MagicMock()
+    repo.list_active_leases.return_value = []
+    repo.lease.return_value = None
+    runners = {"rn_1111ABCD": repo}
+    reconcile_scratch_roots(tmp_path, root, runners)
+    return root, runners
+
+
+def test_lease_end_deletes_a_tombstone_deeper_than_the_recursion_limit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, outside: Path
+) -> None:
+    root, _ = _host(tmp_path, monkeypatch)
+    dirs = WorkerScratchDirs(str(root), "rn_1111ABCD")
+    _deep_payload(Path(dirs.ensure("lease_1111WXYZ")), outside)
+    with _open_file_limit(1024), capture_logs() as logs:
+        dirs.remove("lease_1111WXYZ")
+    assert not [log for log in logs if log["log_level"] == "warning"]
+    assert [p.name for p in (root / ".owners" / "r-abcd").iterdir()] == [".owner"]
+    assert (outside / "keep").is_dir() and stat.S_IMODE(outside.stat().st_mode) == 0o500
+
+
+def test_host_start_deletes_a_tombstone_deeper_than_the_recursion_limit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, outside: Path
+) -> None:
+    root, runners = _host(tmp_path, monkeypatch)
+    dirs = WorkerScratchDirs(str(root), "rn_1111ABCD")
+    _deep_payload(Path(dirs.ensure("lease_1111WXYZ")), outside)
+    with patch("winter_fleet.runner.process.internal.worker_scratch_dirs._delete_tree", side_effect=OSError("left")):
+        dirs.remove("lease_1111WXYZ")
+    assert len(list((root / ".owners" / "r-abcd").glob(".deleting-*"))) == 1
+    with _open_file_limit(1024):
+        reconcile_scratch_roots(tmp_path, root, runners)
+    assert [p.name for p in (root / ".owners" / "r-abcd").iterdir()] == [".owner"]
+    assert (outside / "keep").is_dir() and stat.S_IMODE(outside.stat().st_mode) == 0o500
+
+
+def test_host_starts_past_an_unexpected_deletion_error(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    root, runners = _host(tmp_path, monkeypatch)
+    dirs = WorkerScratchDirs(str(root), "rn_1111ABCD")
+    dirs.ensure("lease_1111WXYZ")
+    delete = "winter_fleet.runner.process.internal.worker_scratch_dirs._delete_tree"
+    with patch(delete, side_effect=RecursionError("deep")), capture_logs() as logs:
+        dirs.remove("lease_1111WXYZ")
+        reconcile_scratch_roots(tmp_path, root, runners)
+    tombstones = list((root / ".owners" / "r-abcd").glob(".deleting-*"))
+    assert len(tombstones) == 1
+    assert any(str(tombstones[0]) in log["event"] and log["log_level"] == "warning" for log in logs)
+    reconcile_scratch_roots(tmp_path, root, runners)
+    assert not tombstones[0].exists()

@@ -155,7 +155,7 @@ def test_reservation_survives_missing_payload_and_sweep_is_owned(tmp_path: Path)
 def test_interrupted_deletion_retains_record(tmp_path: Path, monkeypatch: object) -> None:
     dirs = WorkerScratchDirs(str(tmp_path), "rn_1111ABCD")
     path = Path(dirs.ensure("lease_1111WXYZ"))
-    with patch("winter_fleet.runner.process.internal.worker_scratch_dirs.shutil.rmtree", side_effect=OSError):
+    with patch("winter_fleet.runner.process.internal.worker_scratch_dirs._delete_tree", side_effect=OSError):
         dirs.remove("lease_1111WXYZ")
     assert not path.exists()
     assert dirs.path("lease_1111WXYZ") == str(path)
@@ -259,7 +259,7 @@ def test_deletion_resumes_after_marker_is_removed(tmp_path: Path) -> None:
         Path(target, ".owner").unlink()
         raise OSError("interrupted")
 
-    with patch("winter_fleet.runner.process.internal.worker_scratch_dirs.shutil.rmtree", interrupt):
+    with patch("winter_fleet.runner.process.internal.worker_scratch_dirs._delete_tree", interrupt):
         dirs.remove("lease_1111WXYZ")
     tombstones = list((tmp_path / ".owners" / "r-abcd").glob(".deleting-*"))
     assert len(tombstones) == 1 and (tombstones[0] / "data").exists()
@@ -296,7 +296,7 @@ def test_deletion_refuses_replaced_payload_after_proof(tmp_path: Path) -> None:
 def test_deletion_refuses_replaced_tombstone(tmp_path: Path) -> None:
     dirs = WorkerScratchDirs(str(tmp_path), "rn_1111ABCD")
     path = Path(dirs.ensure("lease_1111WXYZ"))
-    with patch("winter_fleet.runner.process.internal.worker_scratch_dirs.shutil.rmtree", side_effect=OSError("crash")):
+    with patch("winter_fleet.runner.process.internal.worker_scratch_dirs._delete_tree", side_effect=OSError("crash")):
         dirs.remove("lease_1111WXYZ")
     tombstone = next((tmp_path / ".owners" / "r-abcd").glob(".deleting-*"))
     tombstone.rename(path)
@@ -474,14 +474,53 @@ def test_a_failed_lease_end_removal_is_logged_and_kept_for_the_sweep(tmp_path: P
     dirs = WorkerScratchDirs(str(tmp_path), "rn_1111ABCD")
     path = Path(dirs.ensure("lease_1111WXYZ"))
     with (
-        patch.object(scratch.shutil, "rmtree", side_effect=OSError("busy")),
+        patch.object(scratch, "_delete_tree", side_effect=OSError("busy")),
         capture_logs() as logs,
     ):
         dirs.remove("lease_1111WXYZ")
         assert dirs.sweep_orphans(set(), strict=True, defer_stuck=True) == 0
     tombstones = list((tmp_path / ".owners" / "r-abcd").glob(".deleting-*"))
     assert len(tombstones) == 1 and "lease_1111WXYZ" in logs[0]["event"] and str(tombstones[0]) in logs[1]["event"]
-    with patch.object(scratch.shutil, "rmtree", side_effect=OSError("busy")), pytest.raises(OSError, match="busy"):
+    with patch.object(scratch, "_delete_tree", side_effect=OSError("busy")), pytest.raises(OSError, match="busy"):
         dirs.sweep_orphans(set(), strict=True)
     assert dirs.sweep_orphans(set(), strict=True) == 1
     assert not path.exists() and not tombstones[0].exists()
+
+
+def test_tree_deletion_stops_when_a_directory_moves_out_from_under_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from winter_fleet.runner.process.internal import worker_scratch_dirs as scratch
+
+    monkeypatch.chdir(tmp_path)  # the repo-read guard resolves a descriptor-relative name here
+    (tmp_path / "tomb" / "a" / "b" / "c").mkdir(parents=True)
+    (tmp_path / "elsewhere").mkdir()
+    (tmp_path / "elsewhere" / "precious").write_text("keep")
+    original = scratch._open_owned  # pyright: ignore[reportPrivateUsage]
+
+    def move_on_entry(name: str, dir_fd: int | None, device: int | None) -> int:
+        fd = original(name, dir_fd, device)
+        if name == "b":
+            (tmp_path / "tomb" / "a" / "b").rename(tmp_path / "elsewhere" / "b")
+        return fd
+
+    with patch.object(scratch, "_open_owned", move_on_entry), pytest.raises(OSError, match="moved during"):
+        scratch._delete_tree(tmp_path / "tomb")  # pyright: ignore[reportPrivateUsage]
+    assert (tmp_path / "elsewhere" / "precious").read_text() == "keep"
+    assert (tmp_path / "tomb" / "a").is_dir()
+
+
+def test_tree_deletion_raises_on_a_directory_it_may_not_remove(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from winter_fleet.runner.process.internal import worker_scratch_dirs as scratch
+
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "tomb" / "p" / "c").mkdir(parents=True)
+    original = os.rmdir
+
+    def refuse(path: str, *, dir_fd: int | None = None) -> None:
+        if path == "c":
+            raise PermissionError(1, "Operation not permitted", path)
+        original(path, dir_fd=dir_fd)
+
+    with patch.object(scratch.os, "rmdir", refuse), pytest.raises(PermissionError):
+        scratch._delete_tree(tmp_path / "tomb")  # pyright: ignore[reportPrivateUsage]

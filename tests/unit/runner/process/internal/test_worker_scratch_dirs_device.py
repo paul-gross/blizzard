@@ -67,7 +67,7 @@ def test_marked_deletion_survives_a_device_change(tmp_path: Path) -> None:
 def test_moved_deletion_survives_a_device_change(tmp_path: Path) -> None:
     dirs = WorkerScratchDirs(str(tmp_path), _RUNNER)
     Path(dirs.ensure(_LEASE))
-    with patch("winter_fleet.runner.process.internal.worker_scratch_dirs.shutil.rmtree", side_effect=OSError("crash")):
+    with patch("winter_fleet.runner.process.internal.worker_scratch_dirs._delete_tree", side_effect=OSError("crash")):
         dirs.remove(_LEASE)
     tombstone = next((tmp_path / ".owners" / "r-abcd").glob(".deleting-*"))
     (tombstone / ".owner").unlink()
