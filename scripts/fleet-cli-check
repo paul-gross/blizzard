@@ -47,6 +47,7 @@ cargo build --locked -p winter-hub -p winter-runner
 for role in "${roles[@]}"; do
   python3 -I "$conformance" -- "$CARGO_TARGET_DIR/debug/winter-$role"
 done
+.venv/bin/python tests/fleet-cli/examples.py "${roles[@]}"
 .venv/bin/python tests/fleet-cli/compare.py "$mode" "${roles[@]}"
 .venv/bin/python tests/fleet-cli/context.py slice "${roles[@]}"
 # Both roles share argument parsing, response validation and transport.

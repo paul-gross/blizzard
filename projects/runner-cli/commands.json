@@ -554,7 +554,7 @@
     "ask": {
       "summary": "Ask a person a question, then exit",
       "area": "leases",
-      "help": "Worker: records the question before returning and prints its id; the session then exits to wait for the answer.",
+      "help": "Worker: records the question before returning and prints its id.",
       "params": [
         {
           "key": "prompt",
@@ -680,7 +680,7 @@
     "garden proposals": {
       "summary": "List this routine's garden proposals",
       "area": "worker_evidence",
-      "help": "Worker: prints this run's own routine's garden proposals as JSON; closed ones carry their closure and the reason they passed.",
+      "help": "Worker: prints this run's own routine's garden proposals as JSON; closed ones carry their closure and the reason they were passed.",
       "params": [
         {
           "key": "state",
@@ -698,7 +698,7 @@
     "heartbeat": {
       "summary": "Report that the agent is alive; called by a hook",
       "area": "leases",
-      "help": "Worker hook: reports that this worker is still alive, reading its identity from the environment. It fails soft: a missing identity or an unreachable runner is reported on stderr and it still exits 0.",
+      "help": "Worker hook: reports that this worker is still alive, reading its identity from the environment. It fails soft: a missing identity or an unreachable runner is reported on stderr and it still exits 0. Two spellings of an identity variable that disagree are refused.",
       "params": [],
       "guide": "workers"
     },
@@ -904,7 +904,7 @@
     "session-end": {
       "summary": "Report that the session ended; called by a hook",
       "area": "leases",
-      "help": "Worker hook: records the session's exit, reading its identity from the environment; this is the worker's declared-done signal. It fails soft, like heartbeat: a problem is reported on stderr and it still exits 0.",
+      "help": "Worker hook: records the session's exit, reading its identity from the environment; this is the worker's declared-done signal. It fails soft, like heartbeat: a missing identity or an unreachable runner is reported on stderr and it still exits 0. Two spellings of an identity variable that disagree are refused.",
       "params": [],
       "guide": "workers"
     },

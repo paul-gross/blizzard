@@ -1,4 +1,4 @@
-Create, steer and inspect chunks of work
+Create chunks from work items, then steer and inspect them
 
 Usage: winter hub chunk [OPTIONS] <COMMAND>
 

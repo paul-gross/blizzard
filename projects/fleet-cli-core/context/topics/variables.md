@@ -6,53 +6,54 @@ when_to_read: When setting an environment variable for this client, or finding w
 # Environment variables
 
 Every variable either client reads, what it changes, and what applies when it is unset. A command-line option always
-wins over its variable. An empty value counts as unset.
+wins over its variable.
 
 ## Hub client
 
-| Variable               | Effect                                                                     | When unset                    |
-| ---------------------- | -------------------------------------------------------------------------- | ----------------------------- |
-| `WH_URL`               | The hub every command calls, as `--hub-url` does                           | The default `--hub-url` shows |
-| `WH_TENANT`            | The tenant to act in, as `--tenant` does                                   | The one tenant you are in     |
-| `WH_TRACE_DEBUG`       | Any value prints a line on standard error when a trace cannot be sent      | Failed sends are silent       |
-| `WH_TRACE_SEND_CAP_MS` | How long, in milliseconds, a worker's trace send may take                  | 100                           |
-| `BROWSER`              | The program the sign-in command opens its link with                        | The system's default          |
-| `XDG_STATE_HOME`       | Where the sign-in state file is kept, outside macOS                        | `$HOME/.local/state`          |
-| `XDG_CONFIG_HOME`      | Where sign-in files written by older clients are still read, outside macOS | `$HOME/.config`               |
-| `HOME`                 | The base of the two directories above                                      | No sign-in state is kept      |
+| Variable               | Effect                                                                              | When unset                            |
+| ---------------------- | ----------------------------------------------------------------------------------- | ------------------------------------- |
+| `WH_URL`               | The hub every command calls, as `--hub-url` does                                    | The default `--hub-url` shows         |
+| `WH_TENANT`            | The tenant to act in, as `--tenant` does                                            | The one tenant you are in             |
+| `WH_TRACE_DEBUG`       | Any value prints a line on standard error when a trace cannot be sent               | Failed sends are silent               |
+| `WH_TRACE_SEND_CAP_MS` | How long, in milliseconds, a trace sent through a runner may take                   | 100                                   |
+| `BROWSER`              | The program the sign-in command opens its link with                                 | The system's default                  |
+| `XDG_STATE_HOME`       | Where the sign-in state file is kept, outside macOS, when it is absolute            | `.local/state` under `HOME`           |
+| `XDG_CONFIG_HOME`      | Where sign-in files from older clients are still read, outside macOS, when absolute | `.config` under `HOME`                |
+| `HOME`                 | The base of the two directories above, when it is absolute                          | Only an absolute XDG directory counts |
 
 ## Runner client
 
-| Variable               | Effect                                                                | When unset                    |
-| ---------------------- | --------------------------------------------------------------------- | ----------------------------- |
-| `WR_URL`               | The runner's local API over TCP, as `--runner-url` does               | The socket in the directory   |
-| `WR_DIR`               | The runner's instance directory, as `--dir` does                      | The current directory         |
-| `WR_HOST_TOKEN`        | The host token `add` registers a runner at the hub with               | The token the host file holds |
-| `WR_TRACE_DEBUG`       | Any value prints a line on standard error when a trace cannot be sent | Failed sends are silent       |
-| `WR_TRACE_SEND_CAP_MS` | How long, in milliseconds, a worker's trace send may take             | 100                           |
+| Variable               | Effect                                                                                                                               | When unset                        |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------- |
+| `WR_URL`               | The runner's local API over TCP, as `--runner-url` does; ignored beside `--dir`, or beside a directory argument when `WR_DIR` is set | The socket in the directory       |
+| `WR_DIR`               | The runner's instance directory, as `--dir` does                                                                                     | The current directory             |
+| `WR_HOST_TOKEN`        | Lets `add` go ahead when the host file holds no host token; the client does not send it                                              | `add` needs the host file's token |
+| `WR_TRACE_DEBUG`       | Any value prints a line on standard error when a trace cannot be sent                                                                | Failed sends are silent           |
+| `WR_TRACE_SEND_CAP_MS` | How long, in milliseconds, a trace sent through a runner may take                                                                    | 100                               |
 
 ## Set for a fleet worker
 
-The runner sets these in a leased session; a worker command reads them, and refuses outside a lease.
+The runner sets these in a leased session. When a variable and its deprecated name are both set and differ, a command
+that reads it refuses.
 
-| Variable          | Effect                                                         |
-| ----------------- | -------------------------------------------------------------- |
-| `WR_WORKER_URL`   | The runner's worker endpoint that worker commands call         |
-| `WR_LEASE_ID`     | The lease the session works under                              |
-| `WR_LEASE_TOKEN`  | The secret that proves the lease                               |
-| `WR_SESSION_ID`   | The agent session's id                                         |
-| `WR_CHUNK_ID`     | The chunk the lease belongs to                                 |
-| `WR_ENV_IDS`      | The feature environments assigned to the lease                 |
-| `WR_ENV_WORKDIRS` | Those environments' working directories                        |
-| `WR_TMPDIR`       | The lease-private scratch directory                            |
-| `WR_ELICITATION`  | Whether the session may ask a person directly                  |
-| `WR_ASK_CMD`      | The command a session runs to ask a question                   |
-| `WR_TRACEPARENT`  | The trace a worker command's span joins; it then never exports |
+| Variable          | Effect                                                                             |
+| ----------------- | ---------------------------------------------------------------------------------- |
+| `WR_WORKER_URL`   | The runner endpoint worker commands call; while set, no span is exported over OTLP |
+| `WR_LEASE_ID`     | The lease a worker command acts under; worker spans carry it                       |
+| `WR_LEASE_TOKEN`  | The secret sent with each worker call and worker span to prove the lease           |
+| `WR_CHUNK_ID`     | The chunk worker spans name                                                        |
+| `WR_ELICITATION`  | While set, `session-end` records nothing                                           |
+| `WR_TRACEPARENT`  | The trace a worker command's span joins; while set, no span is exported over OTLP  |
+| `WR_SESSION_ID`   | Read only to refuse when its two spellings differ                                  |
+| `WR_ENV_IDS`      | Read only to refuse when its two spellings differ                                  |
+| `WR_ENV_WORKDIRS` | Read only to refuse when its two spellings differ                                  |
+| `WR_TMPDIR`       | Read only to refuse when its two spellings differ                                  |
+| `WR_ASK_CMD`      | Read only to refuse when its two spellings differ                                  |
 
 ## Tracing
 
-An operator command exports a span over OTLP when an endpoint is set; a worker command sends it through its runner
-instead.
+Outside a worker session, a command exports its span over OTLP when an endpoint is set. In a worker session it sends the
+span through its runner instead, and these variables are not read.
 
 | Variable                             | Effect                                                  | When unset                 |
 | ------------------------------------ | ------------------------------------------------------- | -------------------------- |
@@ -60,8 +61,8 @@ instead.
 | `OTEL_EXPORTER_OTLP_ENDPOINT`        | The collector base URL; spans go to its `/v1/traces`    | No span is exported        |
 | `OTEL_EXPORTER_OTLP_TRACES_HEADERS`  | Headers sent with each export, as `key=value,key=value` | The general headers below  |
 | `OTEL_EXPORTER_OTLP_HEADERS`         | Headers sent with each export                           | None                       |
-| `OTEL_SERVICE_NAME`                  | The service name spans carry                            | The client's own name      |
-| `OTEL_RESOURCE_ATTRIBUTES`           | Further resource attributes, as `key=value,key=value`   | None                       |
+| `OTEL_SERVICE_NAME`                  | The service name spans carry                            | The next variable's name   |
+| `OTEL_RESOURCE_ATTRIBUTES`           | Only its `service.name` is read, as the service name    | `blizzard-cli`             |
 | `OTEL_TRACES_EXPORTER`               | `none` turns export off                                 | Export on                  |
 | `OTEL_SDK_DISABLED`                  | `true` turns export off                                 | Export on                  |
 
@@ -73,8 +74,8 @@ instead.
 
 ## Deprecated names
 
-Note: each of these older names is still read in place of its current one, and is removed in 0.9. When both are set and
-differ, the client refuses and names the two variables.
+Note: each of these older names is still read in place of its current one, and is removed in 0.9. Where both are read
+and they disagree, the client refuses and names the two variables.
 
 | Deprecated                   | Current                                           |
 | ---------------------------- | ------------------------------------------------- |

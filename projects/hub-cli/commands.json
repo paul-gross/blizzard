@@ -145,7 +145,7 @@
       ]
     },
     "chunk": {
-      "summary": "Create, steer and inspect chunks of work",
+      "summary": "Create chunks from work items, then steer and inspect them",
       "headings": [
         {
           "name": "Reading",
@@ -1018,7 +1018,7 @@
         },
         {
           "key": "limit",
-          "help": "For spend-chunks, the most rows on one page, from 1 to 1000; for counts-files, the top paths by count; refused beside --ndjson",
+          "help": "For spend-chunks, the most rows on one page, from 1 to 1000; for counts-files, the top paths by count, each with its complete count; refused beside --ndjson",
           "kind": "integer",
           "shown_default": "200 for spend-chunks"
         },
@@ -2391,7 +2391,7 @@
     "chunk restart": {
       "summary": "Restart a chunk at a step now, in a new session",
       "area": "direct_work",
-      "help": "The move is done when the command returns: the running worker is stopped and the chunk starts again at the step in a new session, unlike migrate, which waits for the next step. Refused when the chunk is done or stopped, the step is not on the graph, or --to-graph names the chunk's own graph or a retired one.",
+      "help": "The move is done when the command returns: the running worker is stopped and the chunk starts again at the step in a new session. Refused when the chunk is done or stopped, the step is not on the graph, or --to-graph names the chunk's own graph or a retired one.",
       "params": [
         {
           "key": "chunk_id",
@@ -2704,7 +2704,7 @@
     "config apply": {
       "summary": "Apply a configuration document in one transaction",
       "area": "settings",
-      "help": "Declared records are created, edited or enabled, all in one transaction; records the document leaves out stay unchanged. A refusal writes nothing.",
+      "help": "Declared records are created, edited or enabled, all in one transaction; records the document leaves out stay unchanged. A refusal writes nothing.\n\nThe document format is described in the config documents guide,\nhttps://github.com/c5xlabs/winter-fleet/blob/master/docs/deployment/config-documents.md.",
       "params": [
         {
           "key": "file",
@@ -2803,9 +2803,9 @@
       ]
     },
     "config export": {
-      "summary": "Print the configuration as a document you can apply back",
+      "summary": "Print the configuration as a document that applies back as is",
       "area": "settings",
-      "help": "The document holds every active work source and repository and the name of every active secret. Retired records are left out, since applying one would enable it.\n\nThe hub exports only version 3, which declares credentials and names the one each work source and repository acts with; versions 1 and 2 are refused.",
+      "help": "The document applies back unchanged. It holds every active work source and repository and the name of every active secret. Retired records are left out, since applying one would enable it.\n\nThe hub exports only version 3, which declares credentials and names the one each work source and repository acts with; versions 1 and 2 are refused.",
       "params": [
         {
           "key": "version",
@@ -3426,7 +3426,7 @@
         },
         {
           "key": "limit",
-          "help": "The most rows a page holds",
+          "help": "The most rows a page holds, from 1 to 1000",
           "kind": "integer range",
           "min": 1,
           "max": 1000,
@@ -3449,7 +3449,7 @@
         }
       ],
       "examples": [
-        "winter hub events --severity critical --since 2026-01-05T09:00"
+        "winter hub events --severity critical --since 2026-01-05T09:00:00Z"
       ],
       "guide": "work/inspect"
     },
@@ -4711,7 +4711,7 @@
     "graph list": {
       "summary": "List the graphs, newest first",
       "area": "automation",
-      "help": "Each graph is shown with its name, id, when it took effect, and whether it is retired.",
+      "help": "Each graph is shown with its name, id, and whether it is effective (the newest live graph of its name), retired or superseded.",
       "params": [
         {
           "key": "tenant",
@@ -4843,7 +4843,7 @@
         },
         {
           "key": "expires",
-          "help": "Whole days the invitation stays live",
+          "help": "Whole days the invitation stays live, from 1 to 30",
           "meta": "DAYS",
           "kind": "integer range",
           "min": 1,
@@ -5506,7 +5506,7 @@
     "project check list": {
       "summary": "List the checks in effect",
       "area": "projects",
-      "help": "With --json, also shows the revision and the local definitions.",
+      "help": "With --json, also shows the local definitions.",
       "params": [
         {
           "key": "owner",
@@ -6382,7 +6382,7 @@
     "repo check list": {
       "summary": "List the checks in effect",
       "area": "projects",
-      "help": "With --json, also shows the revision and the local definitions.",
+      "help": "With --json, also shows the local definitions.",
       "params": [
         {
           "key": "owner",
@@ -9709,7 +9709,7 @@
     "urgency position": {
       "summary": "Move an urgency to another place in the order",
       "area": "settings",
-      "help": "Only a live urgency can be moved.",
+      "help": "Give either --after or --first. Only a live urgency can be moved.",
       "params": [
         {
           "key": "slug",

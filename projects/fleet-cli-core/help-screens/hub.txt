@@ -8,7 +8,7 @@ Getting started:
   status              Show every chunk, the runners and the open questions
 
 Work in progress:
-  chunk               Create, steer and inspect chunks of work
+  chunk               Create chunks from work items, then steer and inspect them
   item                Write, edit and withdraw work items on the hub itself
   backlog             Show and order the chunks that are not ready to run
   queue               Show and order the chunks that are ready to run
