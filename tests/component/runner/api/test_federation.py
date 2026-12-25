@@ -788,13 +788,7 @@ def test_a_registered_host_signs_in_as_its_host_id_for_client_audience_and_cooki
 
 
 @pytest.mark.parametrize(
-    "state",
-    [
-        HostRegistrationState.PENDING,
-        HostRegistrationState.REFUSED,
-        HostRegistrationState.NO_HOSTS,
-        HostRegistrationState.UNREACHABLE,
-    ],
+    "state", [HostRegistrationState.REFUSED, HostRegistrationState.NO_HOSTS, HostRegistrationState.VERSION_REFUSED]
 )
 def test_a_registered_host_offers_no_sign_in_until_its_latest_report_is_answered_as_itself(
     tmp_path: Path, state: HostRegistrationState
@@ -809,6 +803,20 @@ def test_a_registered_host_offers_no_sign_in_until_its_latest_report_is_answered
     assert client.get("/api/host/environments").status_code == 401
 
     registration.hold(HostRegistrationStatus(state=HostRegistrationState.REGISTERED))
+    assert client.get("/api/host/environments").status_code == 200
+
+
+@pytest.mark.parametrize("state", [HostRegistrationState.PENDING, HostRegistrationState.UNREACHABLE])
+def test_a_registered_host_reads_sessions_under_its_recorded_identity_before_an_answer_and_while_unreachable(
+    tmp_path: Path, state: HostRegistrationState
+) -> None:
+    private_key, jwk = _keypair()
+    registration, identity = _registered_host(HostRegistrationState.REGISTERED)
+    client = _build_app(tmp_path, oauth_enabled=True, jwk=jwk, host_registration=registration, host_identity=identity)
+    _bounce_in(client, private_key, jti="jti-before", runner_id=_HOST_ID)
+
+    registration.hold(HostRegistrationStatus(state=state))
+    assert client.get("/api/auth/login", follow_redirects=False).status_code == 503
     assert client.get("/api/host/environments").status_code == 200
 
 

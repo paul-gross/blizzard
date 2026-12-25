@@ -131,7 +131,7 @@ def register_host_store_graph(registry: Registry) -> HostStoreRefs:
     """Register host stores and their concept-owned ports over registered connections, clock and process probe."""
     stores = register_host_stores(registry)
     admitted = register_admitted_runners(registry)
-    auth.register_host_store_ports(registry, stores.jti_cache)
+    auth.register_host_store_ports(registry, stores.jti_cache, stores.sign_in_checks)
     harness.register_host_store_ports(registry, stores.workspace_prompt)
     host_records.register_host_store_ports(registry, stores.workspaces, stores.subscriptions)
     hosting.register_host_store_ports(registry, stores.hosted_runners, stores.runner_audit, admitted, stores.hub_tokens)

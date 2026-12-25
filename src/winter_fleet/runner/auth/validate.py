@@ -10,6 +10,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from typing import cast
 
 import jwt
 
@@ -34,12 +35,14 @@ class FederationTokenError(Exception):
 @domain_model
 @dataclass(frozen=True)
 class FederatedIdentity:
-    """The claims a validated federation token resolves to."""
+    """The claims a validated federation token resolves to. ``verbs`` are those the person holds across the tenant
+    when the token carries them, ``None`` from a hub that predates them; a runner reading them ignores ``role``."""
 
     user_id: str
     username: str
     email: str | None
     role: str
+    verbs: tuple[str, ...] | None = None
 
     @classmethod
     def from_claims(cls, claims: Mapping[str, object], *, now: datetime) -> FederatedIdentity:
@@ -61,12 +64,28 @@ class FederatedIdentity:
             if issued > now + timedelta(seconds=CLOCK_SKEW_LEEWAY_SECONDS):
                 raise FederationTokenError("token is not yet valid")
         email = claims.get("email")
+        verbs = _verbs(claims.get("verbs"))
         return cls(
             user_id=str(claims["sub"]),
             username=str(claims["username"]),
             email=str(email) if email is not None else None,
             role=str(claims["role"]),
+            verbs=verbs,
         )
+
+
+def _verbs(claim: object) -> tuple[str, ...] | None:
+    """The ``verbs`` claim, ``None`` when absent — raising :class:`FederationTokenError` when it is not a list of
+    strings."""
+    if claim is None:
+        return None
+    if not isinstance(claim, list):
+        raise FederationTokenError("token verbs are not a list of verbs")
+    items = cast("list[object]", claim)
+    verbs = tuple(verb for verb in items if isinstance(verb, str))
+    if len(verbs) != len(items):
+        raise FederationTokenError("token verbs are not a list of verbs")
+    return verbs
 
 
 def jti_retention(claims: Mapping[str, object]) -> datetime:

@@ -1,8 +1,8 @@
 """The runner's own local session — a signed, stateless ``HttpOnly`` cookie.
 
 A small JSON payload HMAC-signed with a caller-supplied secret (``bzh:injected-clock`` for
-the timestamps), so it costs no store schema. A session verifies only under the secret that
-signed it, until it expires."""
+the timestamps). A session verifies only under the secret that signed it, until it expires; whether the hub still
+lets its person in is judged apart from the cookie (:mod:`~winter_fleet.runner.auth.sign_in_checks`)."""
 
 from __future__ import annotations
 
@@ -68,10 +68,17 @@ class CookieNames:
 @domain_model
 @dataclass(frozen=True)
 class RunnerSession:
+    """One sign-in to the runner's pages. ``user_id`` is the hub's id of the person, the token's ``sub``: ``None`` on a
+    session minted before sessions kept it, which the host never checks with the hub again. ``verbs`` are those the
+    person holds now, as the token or the hub's latest answer gave them; ``None`` while the runner's own ``[auth]``
+    names the person's role, or for a session the hub has not described."""
+
     username: str
     role: Role
     issued_at: datetime
     expires_at: datetime
+    user_id: str | None = None
+    verbs: tuple[str, ...] | None = None
 
 
 @domain_model
@@ -89,6 +96,7 @@ class SessionCookie:
                 "role": session.role.value,
                 "issued_at": iso_utc(session.issued_at),
                 "expires_at": iso_utc(session.expires_at),
+                **({"user_id": session.user_id} if session.user_id is not None else {}),
             }
         ).encode()
         encoded = base64.urlsafe_b64encode(payload).rstrip(b"=")
@@ -110,11 +118,16 @@ class SessionCookie:
             issued_at = datetime.fromisoformat(raw["issued_at"])
             role = Role(raw["role"])
             username = str(raw["username"])
+            user_id = raw.get("user_id")
+            if user_id is not None and not isinstance(user_id, str):
+                return None
         except (ValueError, KeyError, TypeError):
             return None
         if expires_at <= now:
             return None
-        return RunnerSession(username=username, role=role, issued_at=issued_at, expires_at=expires_at)
+        return RunnerSession(
+            username=username, role=role, issued_at=issued_at, expires_at=expires_at, user_id=user_id or None
+        )
 
     def _sign(self, value: bytes) -> str:
         return hmac.new(self.secret, value, hashlib.sha256).hexdigest()

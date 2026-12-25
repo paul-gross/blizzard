@@ -62,6 +62,16 @@ class HostRegistrationStatus:
         """Whether the host holds a host token — every state but unregistered, whatever the hub last answered."""
         return self.state is not HostRegistrationState.UNREGISTERED
 
+    def reads_sessions(self) -> bool:
+        """Whether the host reads sign-ins under its recorded identity: once answered as itself, and while the hub
+        cannot be reached or before its first answer since a start — not while the hub refuses the host, answers as
+        another, predates hosts, or refuses its version."""
+        return self.state in (
+            HostRegistrationState.REGISTERED,
+            HostRegistrationState.PENDING,
+            HostRegistrationState.UNREACHABLE,
+        )
+
     def answered_as_this_host(self) -> bool:
         """Whether the latest report was answered with the identity the host holds."""
         return self.state is HostRegistrationState.REGISTERED

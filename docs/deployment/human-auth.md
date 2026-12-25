@@ -167,7 +167,27 @@ comes first (see [Runner-local roles](#runner-local-roles)).
 A runner or host can ask the hub later, with its own credential, whether a person may still be signed in there:
 `POST /api/fleet/sign-ins/confirm` with `{"user_id": ...}` answers `200` with their username, role and current verbs, or
 `403` `sign-in-ended` for anyone the hub would no longer sign in. A refused credential gets `401`, or a `403` naming the
-retired runner or host, never `sign-in-ended`. No runner asks yet.
+retired runner or host, never `sign-in-ended`.
+
+### Checking a signed-in person again
+
+A runner's session keeps the person's hub id, and the host asks the hub about each person again while the session lasts,
+behind the page; nothing reloads it. A sign-in counts as a confirmation, and the host's store keeps each person's last
+confirmation and refusal, so a restart forgets neither. By the time since the last confirmation:
+
+- under 10 minutes, the session is served;
+- from 10 to 15 minutes, it is served and the hub is asked meanwhile, once however many requests come;
+- from 15 minutes, or with nothing recorded, the hub is asked first.
+
+A `200` replaces the verbs held, at once. `sign-in-ended` ends every session the person began before it, for good: their
+old cookie stays refused even once they are granted again, and a new sign-in works. A refused runner or host credential
+ends every session on the host, with no grace. A hub without the route (`404`) leaves sessions as they were. The
+runner's own `[auth]` policy still comes before the token's verbs and every answer (see
+[Runner-local roles](#runner-local-roles)).
+
+So a lost grant is felt within 15 minutes while the hub answers, up to an hour after the last confirmation while it
+cannot be reached, and at its expiry for a session minted before this check, which keeps no hub id. A live stream is
+judged by the same rules while open, and ends when its session does.
 
 ### While the hub cannot answer
 
@@ -177,6 +197,13 @@ except to a session that still verifies. Only the hub's own answer opens them: a
 page does not. The runner asks again on a later request, at most every 30 seconds, and needs no restart once the hub is
 back. So a runner whose hub runs mode `"none"` is closed over the network after a start until that hub has answered
 once. The `winter runner` commands that use the runner's Unix socket work throughout.
+
+A session that still verifies is served only while its person was confirmed within the hour. When the hub does not
+answer a check, the last verbs serve until one hour after the last confirmation; after that the page answers `503`,
+saying the hub cannot be reached to confirm the sign-in, until the hub answers. An unanswered check is not repeated for
+30 seconds for anyone on the host, and until the hub answers again later checks go out behind the page, so an outage
+holds up only the requests waiting on its first check. A person with no recorded confirmation is not served without an
+answer.
 
 ### Keeping sessions across a runner restart
 
@@ -203,11 +230,12 @@ and mints a token whose audience is the host id, on the same terms as a runner's
 A host that holds a host token — a registered host ([runner-auth.md](./runner-auth.md)) — signs in as its host id: the
 `client` it presents, the audience it requires of the token, and the name of its session cookie,
 `bz_runner_session_<host id>`. One sign-in then reaches every runner's pages under the panel. The host is the client
-only while its latest report was answered with the identity it recorded. Before its first answer, while the hub refuses
-its token or answers as another host or tenant, against a hub that predates hosts, and while the hub is unreachable, the
-panel offers no sign-in: `login` answers 503 and no session is read. Its runners keep working meanwhile, and sign-in
-returns at the next answered report, with any session still inside its TTL. A host with no host token keeps signing in
-as its first runner, as before.
+only while its latest report was answered with the identity it recorded. Before its first answer and while the hub is
+unreachable, `login` answers 503, but sessions are still read under the recorded identity and checked as in
+[While the hub cannot answer](#while-the-hub-cannot-answer). While the hub refuses its token, answers as another host or
+tenant, refuses its version, or predates hosts, the panel offers no sign-in and reads no session. Its runners keep
+working meanwhile, and sign-in returns at the next answered report, with any session still inside its TTL. A host with
+no host token keeps signing in as its first runner, as before.
 
 A registered host signs in as itself with every runner halted too, on the same conditions.
 

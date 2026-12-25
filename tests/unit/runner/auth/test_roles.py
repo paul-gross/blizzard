@@ -63,3 +63,26 @@ def test_auth_superuser_names_the_runners_own_sovereign() -> None:
 def test_auth_superuser_wins_over_a_conflicting_per_user_override() -> None:
     config = _config(auth_superuser="root-op", auth_users=(("root-op", "guest"),))
     assert LocalRole(config.role_policy, username="root-op", hub_role="guest").role is Role.SUPERUSER
+
+
+_TOKEN_VERBS = ("chunk:control", "fleet:view")
+
+
+def test_a_superuser_the_runner_names_wins_over_the_hubs_verbs() -> None:
+    local = LocalRole(_config(auth_superuser="root").role_policy, username="root", hub_role="guest")
+    assert (local.role, local.verbs(_TOKEN_VERBS)) == (Role.SUPERUSER, None)
+
+
+def test_a_users_role_the_runner_names_wins_over_the_hubs_verbs() -> None:
+    local = LocalRole(_config(auth_users=(("alice", "guest"),)).role_policy, username="alice", hub_role="admin")
+    assert (local.role, local.verbs(_TOKEN_VERBS)) == (Role.GUEST, None)
+
+
+def test_a_default_role_the_runner_names_wins_over_the_hubs_verbs() -> None:
+    local = LocalRole(_config(auth_hub_role_default="contributor").role_policy, username="bob", hub_role="admin")
+    assert (local.role, local.verbs(_TOKEN_VERBS)) == (Role.CONTRIBUTOR, None)
+
+
+def test_mirror_passes_the_hubs_verbs_through() -> None:
+    local = LocalRole(_config(auth_hub_role_default="mirror").role_policy, username="carol", hub_role="guest")
+    assert local.verbs(_TOKEN_VERBS) == _TOKEN_VERBS

@@ -18,6 +18,7 @@ from starlette.requests import Request
 from starlette.types import Message, Scope
 
 from tests.support.config_inputs import export_runner_app
+from winter_fleet.foundation.clock import IClock, SystemClock
 from winter_fleet.foundation.events.broker import EventBroker
 from winter_fleet.foundation.events.stream import DEFAULT_KEEPALIVE_SECONDS, Stream
 from winter_fleet.foundation.leases import LeaseClosureReason
@@ -26,13 +27,18 @@ from winter_fleet.runner.events.broker import EventBroker as RunnerEventBroker
 
 
 class _Resolver:
-    """The request's resolver, holding the one service the stream takes."""
+    """The request's resolver, holding the broker the stream takes and the clock it judges its session by; every
+    other service it takes is absent, as on a socket peer's request that no sign-in gates."""
 
     def __init__(self, broker: EventBroker | None) -> None:
         self.broker = broker
 
-    def get(self, _dependency: object, component: str | None = "") -> EventBroker | None:
-        return self.broker
+    def get(self, dependency: object, component: str | None = "") -> object:
+        if dependency == (RunnerEventBroker | None):
+            return self.broker
+        if dependency is IClock:
+            return SystemClock()
+        return None
 
 
 async def _stream(request: Request) -> StreamingResponse:

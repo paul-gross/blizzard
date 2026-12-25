@@ -69,8 +69,16 @@ from winter_fleet.runner.api.wiring import (
 from winter_fleet.runner.auth.hub_auth_mode import IHubAuthMode
 from winter_fleet.runner.auth.internal.http_hub_auth_mode import HttpHubAuthMode
 from winter_fleet.runner.auth.internal.http_jwks_cache import JwksCache
+from winter_fleet.runner.auth.internal.http_sign_in_confirmer import HttpSignInConfirmer, ISignInCredential
 from winter_fleet.runner.auth.jwks_cache import IJwksCache
 from winter_fleet.runner.auth.session import SessionLength
+from winter_fleet.runner.auth.sign_in_checks import (
+    IBackground,
+    ISignInConfirmer,
+    ISignInRecords,
+    SignInChecks,
+    ThreadBackground,
+)
 from winter_fleet.runner.auth.tokens import IWriteTokenRepository
 from winter_fleet.runner.config import (
     RunnerConfig,
@@ -149,6 +157,7 @@ from winter_fleet.runner.hub.client import ITokenIdentityReader
 from winter_fleet.runner.hub.flags import FlagsHolder
 from winter_fleet.runner.hub.held_token import HubTokenHolder, ICurrentHubToken, IHubTokenSource
 from winter_fleet.runner.hub.host_identity import ICurrentHostIdentity
+from winter_fleet.runner.hub.host_options import HostHubOptions
 from winter_fleet.runner.hub.host_registration import (
     HostRegistration,
     HostRegistrationHolder,
@@ -588,7 +597,6 @@ def _build_host_graph(
     overrides, each ignored override warned of here, once."""
     install_runner_guard()
     from winter_fleet.runner.host_root import open_host_infrastructure
-    from winter_fleet.runner.hub.host_options import HostHubOptions
     from winter_fleet.runner.lifecycle.host_lane_drain import HostLaneDrain
     from winter_fleet.runner.tracing.host_options import HostTracingOptions, LentPlatformTracing, LentReceivedTelemetry
     from winter_fleet.runner.wiring import HostRuntimeOptions
@@ -1250,6 +1258,58 @@ def federation_settings(config: RunnerConfig, sign_in: ISignInClient | None) -> 
 
 def app_hub_auth_mode(client: AppHubClient, clock: HubRetryClock) -> IHubAuthMode:
     return HttpHubAuthMode(client.client, clock.clock, disabled_type=IDP_DISABLED)
+
+
+class ServedSignInCredential:
+    """What the host asks its hub about its signed-in people with: its host token while it holds one, else the held
+    token of the first runner it serves now — none before it serves one."""
+
+    def __init__(self, host_token: str, registry: HostRunnerRegistry) -> None:
+        self._host_token = host_token
+        self._registry = registry
+
+    def auth_headers(self) -> dict[str, str]:
+        if self._host_token:
+            return {"Authorization": f"Bearer {self._host_token}"}
+        for served in self._registry.current().served:
+            if served.child is None:
+                continue
+            try:
+                token = served.child.resolver.get(ICurrentHubToken | None)
+            except ScopeClosed as closed:
+                if closed.lifetime is not Lifetime.RUNNER:
+                    raise
+                continue
+            if token is not None:
+                return token.auth_headers()
+        return {}
+
+
+_served_sign_in_credential_conforms: type[ISignInCredential] = ServedSignInCredential
+
+
+def host_sign_in_credential(options: HostHubOptions, runners: HostRunnerRegistry) -> ISignInCredential:
+    return ServedSignInCredential(options.token, runners)
+
+
+def host_free_sign_in_credential(runners: HostRunnerRegistry) -> ISignInCredential:
+    """:func:`host_sign_in_credential` on an app built without a host root, which holds no host token."""
+    return ServedSignInCredential("", runners)
+
+
+def app_sign_in_confirmer(client: AppHubClient, credential: ISignInCredential) -> ISignInConfirmer:
+    return HttpSignInConfirmer(client.client, credential)
+
+
+def app_sign_in_background() -> IBackground:
+    return ThreadBackground()
+
+
+def app_sign_in_checks(
+    records: ISignInRecords, confirmer: ISignInConfirmer, clock: IClock, background: IBackground
+) -> SignInChecks | None:
+    """The host's one judge of its signed-in people, shared by every request and live stream."""
+    return SignInChecks(records, confirmer, clock, background)
 
 
 def app_jwks_cache(client: AppHubClient) -> IJwksCache:
