@@ -298,7 +298,7 @@ def exchanges(role: str) -> Generator[Exchange]:
         "backlog get": "backlog?limit=1000",
         "queue get": "queue?limit=1000",
         "settings get": "settings",
-        "chunk list": "chunks?limit=1000",
+        "chunk list": "chunks?board_window=true&limit=100",
         "graph list": "graphs",
         "member list": "members",
         "invite list": "invitations",
@@ -325,7 +325,7 @@ def plan(role: str, case: str, base: str) -> tuple[list[str], Script, int]:
         if case == "json":
             args += ["--json"]
         project = "project=alpha+%2B~%2A" if filt else ""
-        chunks = "/api/chunks?" + (project + "&" if filt else "") + "limit=1000"
+        chunks = "/api/chunks?" + (project + "&" if filt else "") + "limit=100"
         page = {"chunks": [WIRE["ChunkSummary"]], "next_cursor": "next/+", "board_done_policy": None}
         calls: Script = [
             (chunks, 200, page),

@@ -2,6 +2,9 @@ use fleet_cli_core::{Answer, Input, output};
 pub(crate) use fleet_cli_domain::pagination::Cursor;
 use serde_json::Value;
 
+/// Rows asked of one page of chunks: each row is derived from the chunk's facts as the hub answers.
+pub(crate) const CHUNK_PAGE: usize = 100;
+
 pub(crate) fn show<T>(i: &Input, answer: Answer<T>, render: impl FnOnce(&T) -> String) -> String {
     show_owned(i, answer, |v| render(&v))
 }

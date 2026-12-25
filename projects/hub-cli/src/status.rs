@@ -32,7 +32,13 @@ impl StatusSource for Hub<'_> {
     type Error = Failure;
 
     fn chunks(&mut self, project: Option<&str>, cursor: Option<&str>) -> Result<Page, Failure> {
-        let mut page = api::chunks(self.client, None, cursor, Some(1000), project)?;
+        let mut page = api::chunks(
+            self.client,
+            None,
+            cursor,
+            Some(crate::listing::CHUNK_PAGE as _),
+            project,
+        )?;
         if let Some(raw) = &mut self.raw {
             raw.chunks.append(
                 page.raw["chunks"]
