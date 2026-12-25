@@ -594,7 +594,7 @@ class ChunkView:
             for m in self.facts.migrations
         ]
         return [
-            GraphProgressNodeView(node_id=node.node_id, name=node.name, state=node.state)
+            GraphProgressNodeView(node_id=node.node_id, name=node.name, state=node.state, executor=node.executor)
             for node in node_progress(graph, visits, current_node_id)
         ]
 

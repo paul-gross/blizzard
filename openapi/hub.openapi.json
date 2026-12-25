@@ -16209,6 +16209,17 @@
       "GraphProgressNodeView": {
         "description": "One node of a chunk's graph, read against the chunk's visits there.",
         "properties": {
+          "executor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Executor",
+                "x-blizzard-open": true
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -16225,7 +16236,8 @@
         "required": [
           "node_id",
           "name",
-          "state"
+          "state",
+          "executor"
         ],
         "title": "GraphProgressNodeView",
         "type": "object"

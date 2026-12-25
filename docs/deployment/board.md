@@ -88,9 +88,11 @@ step row names paused and waiting-on-human states within Human Attention, and de
 each label links out to its item at the work source.
 
 A card in Running or Human Attention, or a list row in the running, waiting, or needs-human lane, also carries the
-chunk's graph-progress strip: one block per node of its graph, in tens, each block reading its node's state — current in
-pulsing cyan, passed in green, failed in red, and unvisited left dark. Hovering a block names the node and its state. A
-finished chunk carries no strip; its `graph_progress` is empty.
+chunk's graph-progress strip: one block per node, grouped in tens. Runner steps start black, pulse cyan while current
+and turn green when passed. Hub steps start dark gold, pulse bright gold while current and turn solid brown-gold when
+passed. A failed step is red either way. With reduced motion, the current block keeps its bright colour without
+pulsing. Hover over a block to see the step, its state and where it runs. A finished chunk carries no strip; its
+`graph_progress` is empty.
 
 The titles are a second read, made after the chunk list has answered, so the lanes fill first. The board reads its
 chunks in batches of 16, and each batch's cards gain their titles as that batch answers. Until then each title is a

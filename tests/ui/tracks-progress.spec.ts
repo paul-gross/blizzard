@@ -58,7 +58,7 @@ test('tracks shows real chunk graph progress while switching layouts', async ({ 
   await expect(strip).toBeVisible();
   await expect(strip.locator('.block')).toHaveCount(chunk.graph_progress.length);
   for (const [index, node] of chunk.graph_progress.entries()) {
-    await expect(strip.locator('.block').nth(index)).toHaveAttribute('title', `${node.name} · ${node.state}`);
+    await expect(strip.locator('.block').nth(index)).toHaveAttribute('title', `${node.name} · ${node.state} · ${node.executor}`);
   }
   await page.getByTestId('board-layout-board').click();
   const card = page.locator(`[data-testid="chunk-card"][data-chunk="${id}"]`);

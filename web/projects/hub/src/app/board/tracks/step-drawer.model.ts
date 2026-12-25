@@ -2,7 +2,8 @@ import { type ChunkArtifact, type ChunkArtifactStore } from 'fleet/chunk-detail'
 import { formatWhenParts } from 'fleet/core';
 import { projectColorOf } from '../../core/project-lens-colors';
 import type { Project } from '../../core/project.domain';
-import type { EnvTimelineStep, StepExecutor } from './timeline.domain';
+import type { StepExecutor } from '../../core/chunks.domain';
+import type { EnvTimelineStep } from './timeline.domain';
 
 import type { LeaseTranscriptRef } from './lease-transcript.query';
 import {

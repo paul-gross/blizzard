@@ -1,7 +1,6 @@
 import type { Open } from 'fleet/core';
 import type { ChunkDetailAggregate } from 'fleet/chunk-page';
-
-export type StepExecutor = Open<'runner' | 'hub'>;
+import type { StepExecutor } from '../../core/chunks.domain';
 
 export interface EnvTimelineSegment {
   readonly chunk_id: string;

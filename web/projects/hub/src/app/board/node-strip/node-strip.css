@@ -30,7 +30,7 @@
   border: 1px solid var(--block-edge, var(--line));
   background: var(--block-fill, var(--black));
 }
-/* The node the chunk stands on: the registry's overload cyan, on its pulse. */
+/* The node the chunk stands on: pulse in the executor’s colour. */
 .block[data-state='current'] {
   animation: node-strip-current 2s ease-in-out infinite;
 }

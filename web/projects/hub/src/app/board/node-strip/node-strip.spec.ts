@@ -29,6 +29,32 @@ describe('NodeStrip', () => {
     expect(blocks(el)[1].title).toBe('n1 · failed');
   });
 
+  it('colours every state by executor and names the executor even on failure', async () => {
+    const states = ['unvisited', 'current', 'passed', 'failed'] as const;
+    const el = await render((['hub', 'runner'] as const).flatMap((executor) =>
+      states.map((state) => ({ nodeId: `${executor}-${state}`, name: 'step', executor, state })),
+    ));
+    const drawn = blocks(el);
+    expect(drawn.map((block) => block.style.getPropertyValue('--block-fill'))).toEqual([
+      'var(--amber-faint)', 'var(--amber-hi)', 'var(--amber-dim)', 'var(--red)',
+      '', 'var(--cyan)', 'var(--green)', 'var(--red)',
+    ]);
+    expect(drawn.slice(0, 4).map((block) => block.style.getPropertyValue('--block-edge'))).toEqual([
+      'var(--amber-faint)', 'var(--amber-hi)', 'var(--amber-dim)', 'var(--red-dim)',
+    ]);
+    expect(drawn[3].title).toBe('step · failed · hub');
+    expect(drawn[5].title).toBe('step · current · runner');
+  });
+
+  it('keeps the runner palette for missing and unknown executors', async () => {
+    const el = await render([
+      { nodeId: 'a', name: 'build', state: 'current' },
+      { nodeId: 'b', name: 'review', state: 'current', executor: { kind: 'unknown', raw: 'future' } },
+    ]);
+    expect(blocks(el).map((block) => block.style.getPropertyValue('--block-fill'))).toEqual(['var(--cyan)', 'var(--cyan)']);
+    expect(blocks(el)[1].title).toBe('review · current · future');
+  });
+
   it('draws a state this build does not know as unknown, never unvisited, keeping the raw state in the title', async () => {
     const el = await render([{ nodeId: 'nd_x', name: 'x', state: { kind: 'unknown', raw: 'newer' } }]);
 

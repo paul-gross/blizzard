@@ -4,9 +4,10 @@ import { fromBoardPage, fromBoardSummary, fromGraphProgressNode, fromGraphProgre
 
 describe('graph progress translation', () => {
   it('carries known node states and identifiers', () => {
-    expect(fromGraphProgressNode({ node_id: 'nd_1', name: 'build', state: 'current' })).toEqual({
+    expect(fromGraphProgressNode({ node_id: 'nd_1', name: 'build', executor: 'hub', state: 'current' })).toEqual({
       nodeId: 'nd_1',
       name: 'build',
+      executor: 'hub',
       state: 'current',
     });
     expect(['current', 'passed', 'failed', 'unvisited'].map(
@@ -17,6 +18,12 @@ describe('graph progress translation', () => {
       'failed',
       'unvisited',
     ]);
+  });
+
+  it('accepts progress from older hubs and preserves future executors', () => {
+    const node = { node_id: 'nd_1', name: 'build', state: 'current' } as const;
+    expect(fromGraphProgressNode(node as hubApi.GraphProgressNodeView).executor).toBeNull();
+    expect(fromGraphProgressNode({ ...node, executor: 'future' as hubApi.Executor }).executor).toEqual({ kind: 'unknown', raw: 'future' });
   });
 
   it('retains an unknown state', () => {
@@ -41,7 +48,7 @@ describe('board summary translation', () => {
       chunk_id: 'ch_1', graph_id: 'gr_1', status: 'future' as hubApi.ChunkStatus,
       terminal: true, promotable: false,
       urgency: { urgency_id: 'u1', slug: 'urgent' },
-      graph_progress: [{ node_id: 'nd_1', name: 'build', state: 'future' as hubApi.GraphProgressState }],
+      graph_progress: [{ node_id: 'nd_1', name: 'build', executor: 'runner', state: 'future' as hubApi.GraphProgressState }],
     });
     const result = fromBoardSummary(wire);
     expect(result).toMatchObject({

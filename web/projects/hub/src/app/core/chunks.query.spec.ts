@@ -80,7 +80,7 @@ describe('injectDomainBoardChunksQuery', () => {
       status: 'future_status' as ChunkSummary['status'],
       terminal: true,
       promotable: false,
-      graph_progress: [{ node_id: 'nd_1', name: 'build', state: 'future' as hubApi.GraphProgressState }],
+      graph_progress: [{ node_id: 'nd_1', name: 'build', executor: 'runner' as const, state: 'future' as hubApi.GraphProgressState }],
     };
     stub = stubHubClient({
       'GET /api/chunks': () => ({ chunks: [future], next_cursor: null, board_done_policy: null }),
@@ -95,6 +95,7 @@ describe('injectDomainBoardChunksQuery', () => {
     expect(observed?.graphProgress).toEqual([{
       nodeId: 'nd_1',
       name: 'build',
+      executor: 'runner',
       state: { kind: 'unknown', raw: 'future' },
     }]);
     const cached = TestBed.inject(QueryClient).getQueryData<BoardChunksRead>(boardChunksReadOptions(null).queryKey);
