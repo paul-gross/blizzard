@@ -166,7 +166,7 @@ def run(home: str, server: HTTPServer) -> None:
                     )
                     actual = events.copy(), proc.returncode, proc.stdout, comparable(proc.stderr, proc.returncode, True)
                     checked += 1
-                    # No Hub setting currently has a default to restore.
+                    # The sampled key, default_urgency, has no default to restore.
                     local = (role, key) == ("hub", "settings unset")
                     if bool(expected[0]) == local or expected != actual:
                         print(role, path, expected, actual, flush=True)

@@ -69,8 +69,8 @@ def graph_reconciliation(
     settings: IReadTenantSettings,
 ) -> GraphReconciliation:
     """The tenant's packaged graph set reconciled against its own graphs, the triage graph under the name the tenant's
-    settings give the default graph."""
-    return GraphReconciliation(mint, graphs, yaml, packaged, default_name=configured_default_graph(settings))
+    settings give the default graph at each reconciliation."""
+    return GraphReconciliation(mint, graphs, yaml, packaged, default_name=lambda: configured_default_graph(settings))
 
 
 def register(registry: Registry) -> None:

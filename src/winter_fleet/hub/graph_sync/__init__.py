@@ -3,7 +3,8 @@
 The edge half: load and inline each packaged ``graph.yaml`` and hand it with the stored definition to the
 domain, which decides whether to mint or hold. Per-graph isolated and additive: nothing re-pins a chunk.
 The packaged triage graph is reconciled under the name the tenant's ``default_graph`` setting holds, so a sync never
-mints a second default graph beside the one the tenant ingests onto.
+mints a second default graph beside the one the tenant ingests onto; a setting naming another packaged graph leaves that
+graph as packaged.
 Every open tenant reconciles through its own stores (:func:`reconcile_open_tenants`); a new tenant is
 minted the set on its creation's transaction, by the mint its wiring registers."""
 
@@ -64,16 +65,32 @@ class GraphReconciliation:
     packaged: PackagedGraphs
     #: The reconciliation runs inside a transaction that already excludes every other writer of the graphs.
     exclusive: bool = False
-    #: The name the packaged triage graph is reconciled under — the tenant's ``default_graph`` setting.
-    default_name: str = DEFAULT_GRAPH_NAME
+    #: Reads the name the packaged triage graph is reconciled under — the tenant's ``default_graph`` setting. Read on
+    #: every reconciliation, since this object outlives a change to the setting.
+    default_name: Callable[[], str] = lambda: DEFAULT_GRAPH_NAME
 
     def outcomes(self) -> list[GraphSyncOutcome]:
         """Reconcile every packaged graph against the store; mint only what changed.
 
-        Idempotent: a second run against an unchanged packaged set mints nothing."""
-        return [self._outcome(path) for path in self.packaged.paths]
+        Idempotent: a second run against an unchanged packaged set mints nothing. A ``default_graph`` naming another
+        packaged graph leaves that graph its own definition: the triage graph is not reconciled over it, and has no
+        row."""
+        default_name = self.default_name()
+        triage = self.packaged.default.path
+        paths = self.packaged.paths
+        if any(self._authored_name(path) == default_name for path in paths if path != triage):
+            paths = [path for path in paths if path != triage]
+        return [self._outcome(path, default_name) for path in paths]
 
-    def _outcome(self, path: Path) -> GraphSyncOutcome:
+    @staticmethod
+    def _authored_name(path: Path) -> str | None:
+        """The name a packaged graph gives itself; ``None`` when it does not load, which its own row reports."""
+        try:
+            return GraphFile(path).doc.name
+        except (OSError, ValueError):
+            return None
+
+    def _outcome(self, path: Path, default_name: str) -> GraphSyncOutcome:
         """One packaged graph, with every failure mode folded into a report row.
 
         The load and the compare are separate ``try`` blocks: a graph that cannot be loaded
@@ -81,7 +98,7 @@ class GraphReconciliation:
         try:
             packaged = GraphFile(path)
             if path == self.packaged.default.path:
-                definition = renamed(packaged.body, self.default_name, self.yaml)
+                definition = renamed(packaged.body, default_name, self.yaml)
                 doc, definition_yaml = definition.doc, definition.yaml
             else:
                 doc = packaged.doc

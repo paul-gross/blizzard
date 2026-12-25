@@ -43,9 +43,17 @@ The setting is a name, not a reference to a stored graph:
   [above](#a-name-with-nothing-left-to-resolve).
 
 Changing the setting moves no chunk; it decides only where work lands from then on. `winter hub graph sync` reconciles
-the packaged triage graph under the configured name, so a sync never adds a second default graph beside it. A new tenant
-starts on `default`, the packaged triage graph's own name. A tenant that minted the triage graph under its former name,
-`default-delivery`, before the setting existed keeps that name: the upgrade sets `default_graph` to it, and the tenant
-keeps its graph, customizations, and retirements until someone changes the setting
+the packaged triage graph under the name configured when it runs, so a sync never adds a second default graph beside it.
+Two cases follow from that:
+
+- **The name is another packaged graph's**, such as `bas-hwf`. The sync leaves that graph as packaged and does not
+  reconcile the triage graph.
+- **The name is a graph you minted or customized.** The sync mints the packaged triage graph as the newest of that name,
+  and ingest lands on it from then on. To return to yours, retire the sync's mint with `winter hub graph retire`; later
+  syncs mint nothing while the packaged triage graph is unchanged.
+
+A new tenant starts on `default`, the packaged triage graph's own name. A tenant that minted the triage graph under its
+former name, `default-delivery`, before the setting existed keeps that name: the upgrade sets `default_graph` to it, and
+the tenant keeps its graph, customizations, and retirements until someone changes the setting
 ([upgrade.md](../../upgrade.md#the-default-graph-is-a-tenant-setting)). The setting is also the configuration document's
 `settings.default_graph` ([config-documents.md](../config-documents.md)).

@@ -296,6 +296,33 @@ def test_graph_sync_through_the_admin_route_mints_no_second_default(hub: HubHarn
     assert _named(hub, "default") == []
 
 
+def test_a_sync_after_the_setting_changes_reconciles_under_the_new_name(hub: HubHarness) -> None:
+    """One process: the first sync builds the tenant's reconciliation, and a later one reads the setting afresh."""
+    _set(hub, "first-door")
+    assert hub.client.post("/api/admin/graphs/sync", json={}).status_code == 200
+    held = _named(hub, "first-door")
+
+    _set(hub, "second-door")
+    assert hub.client.post("/api/admin/graphs/sync", json={}).status_code == 200
+
+    assert len(_named(hub, "second-door")) == 1
+    assert _named(hub, "first-door") == held
+
+
+@pytest.mark.parametrize("lane", [f.doc.name for f in PACKAGED.files if f.path != PACKAGED.default.path])
+def test_a_sync_leaves_a_packaged_lane_the_setting_names_as_packaged(hub: HubHarness, lane: str) -> None:
+    _set(hub, lane)
+
+    first = hub.default_adapter(GraphReconciliation).outcomes()
+    second = hub.default_adapter(GraphReconciliation).outcomes()
+
+    assert [o.name for o in first].count(lane) == 1
+    assert {o.status for o in first} == {GraphSyncStatus.MINTED}
+    assert {o.status for o in second} == {GraphSyncStatus.UP_TO_DATE}
+    packaged = next(f.doc for f in PACKAGED.files if f.doc.name == lane)
+    assert {n.name for n in _graph_of(hub, _ingest(hub, "1")).nodes} == {n.name for n in packaged.nodes}
+
+
 def _apply(hub: HubHarness, settings: dict[str, object]) -> Any:
     return hub.client.post("/api/config/apply", json={"version": 3, "settings": settings})
 

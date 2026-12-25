@@ -73,10 +73,10 @@ triage graph is named `default`. Run `winter-fleet hub migrate` as for any hub u
 graph, with its customizations and retirements, and nothing needs doing. Every other tenant starts on `default`. No
 stored graph is renamed, so chunks pinned to `default-delivery` and `graph:default-delivery` targets keep working.
 
-A tenant on `default-delivery` moves to the packaged name with `winter hub settings set default_graph default`, or back
-with `winter hub settings unset default_graph`. The next ingest mints the packaged triage graph under the new name if no
-graph has had it; no chunk moves. `winter hub graph sync` reconciles the packaged triage graph under whatever name the
-setting holds.
+A tenant on `default-delivery` moves to the packaged name with `winter hub settings unset default_graph`, and back with
+`winter hub settings set default_graph default-delivery`. The next ingest mints the packaged triage graph under the new
+name if no graph has had it; no chunk moves. `winter hub graph sync` reconciles the packaged triage graph under whatever
+name the setting holds.
 
 **Going back to an older release.** Walk the hub store back with `winter-fleet hub migrate --down` to the older
 release's revision first: the walk back drops the setting. The older release ingests onto `default-delivery` again; a

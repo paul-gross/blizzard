@@ -356,6 +356,38 @@ class AdminCommands(unittest.TestCase):
         p = self.invoke("admin settings set a.b 2026-01-01", code=1)
         self.assertIn("contains a TOML date", p.stderr)
 
+    def test_default_graph_setting(self):
+        current = {
+            "default_urgency": {"urgency_id": "u", "slug": "low"},
+            "revision": 6,
+            "updated_at": "now",
+            "updated_by": "u",
+            "default_graph": "default",
+        }
+        named = dict(current, default_graph="front-door", revision=7)
+        p = self.invoke("settings set default_graph front-door", (200, current), (200, named), (200, []))
+        self.assertEqual(self.calls.pop()[:2], ("GET", "/api/graphs"))
+        self.write("PATCH", "/api/settings", {"default_graph": "front-door"}, "6")
+        self.assertTrue(p.stdout.startswith("default_graph front-door\nno graph is named front-door yet"), p.stdout)
+        p = self.invoke("settings unset default_graph", (200, named), (200, dict(current, revision=8)), (200, []))
+        self.assertEqual(self.calls.pop()[:2], ("GET", "/api/graphs"))
+        self.write("PATCH", "/api/settings", {"default_graph": None}, "7")
+        self.assertTrue(p.stdout.startswith("default_graph default\n"), p.stdout)
+        p = self.invoke("settings unset default_graph --json", (200, named), (200, dict(current, revision=8)))
+        self.assertEqual(p.stdout, '{"key": "default_graph", "value": "default"}\n')
+
+    def test_settings_from_a_hub_without_default_graph(self):
+        older = {
+            "default_urgency": {"urgency_id": "u", "slug": "low"},
+            "revision": 6,
+            "updated_at": "now",
+            "updated_by": "u",
+        }
+        p = self.invoke("settings get", (200, older))
+        self.assertIn("default_urgency low\ndefault_graph -\n", p.stdout)
+        p = self.invoke("settings get default_graph", (200, older))
+        self.assertEqual(p.stdout, "default_graph -\n")
+
     def test_apply(self):
         doc = b"[a]\nb = [1, 2]\n"
         (self.home / "input.toml").write_bytes(doc)

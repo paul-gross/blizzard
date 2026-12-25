@@ -2,6 +2,9 @@
   "compatible_read_schema": {
     "GET /api/config/export": "/api/config/export/full"
   },
+  "older_peer_omits": {
+    "SettingsView": ["default_graph"]
+  },
   "legacy_empty_object": [
     "POST /api/admin/graphs/sync",
     "POST /api/graphs/{graph_id}/enable",
@@ -427,8 +430,8 @@
     "secret set": ["PUT /api/secrets/{name}/value"],
     "settings changes": ["GET /api/config/changes"],
     "settings get": ["GET /api/settings"],
-    "settings set": ["GET /api/settings", "PATCH /api/settings"],
-    "settings unset": [],
+    "settings set": ["GET /api/graphs", "GET /api/settings", "PATCH /api/settings"],
+    "settings unset": ["GET /api/graphs", "GET /api/settings", "PATCH /api/settings"],
     "source create": ["POST /api/work-sources"],
     "source edit": ["PATCH /api/work-sources/{source}"],
     "source enable": ["POST /api/work-sources/{source}/enable"],
