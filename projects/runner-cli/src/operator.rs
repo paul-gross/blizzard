@@ -5,7 +5,9 @@ use std::path::Path;
 pub(crate) fn client(i: &Input) -> Result<Client, Failure> {
     match connect(i) {
         Err(e) if i.command() == "status" && i.has("json") && e.code() == 1 => {
-            println!("{}", serde_json::json!({"error":{"message":e.message()}}));
+            // A JSON message stays one line: its next step joins it as the Python client's does.
+            let message = e.message().replace("\ntip: ", " — ");
+            println!("{}", serde_json::json!({"error":{"message":message}}));
             Err(Failure::exit(1))
         }
         other => other,

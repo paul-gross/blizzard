@@ -223,11 +223,11 @@ impl Client {
         let runner = self.runner();
         let path = path.strip_prefix("/api").unwrap_or(path);
         Failure::local(format!(
-            "{method} {path}: unreadable answer from the {} at {}{} ({why})",
+            "{method} {path}: unreadable answer from the {} at {} ({why}){}",
             if runner { "runner" } else { "hub" },
             self.peer,
             if runner {
-                " — restart it on this build"
+                "\ntip: restart it on this build"
             } else {
                 ""
             }

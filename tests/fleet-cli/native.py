@@ -24,6 +24,8 @@ def comparable(stderr: str | bytes, code: int, native: bool) -> str | bytes:
         if native:
             assert not re.search(r"(?m)^Error: ", text), text
             text = re.sub(r"(?m)^error: ", "Error: ", text)
+        # The Python client names a runner's remedy before the summary in parentheses; the native one after it.
+        text = re.sub(r" (\([^()\n]*\))\ntip: (restart it on this build)", r" — \2 \1", text)
         # A native refusal's next step sits on its own tip line; the Python one joins it to the message.
         text = re.sub(r"\ntip: |; | — |, so ", " / ", text)
         text = re.sub(r" \((drop --content [^)]*)\)", r" / \1", text)

@@ -48,7 +48,7 @@ impl fmt::Display for HostError {
             }
             Self::Conflict { path, legacy } => write!(
                 f,
-                "{path} and {legacy} are both present and differ; keep only {path}"
+                "{path} and {legacy} are both present and differ\ntip: keep only {path}"
             ),
         }
     }
@@ -275,7 +275,7 @@ agents = "many"
         assert_eq!(
             error,
             format!(
-                "{} and {} are both present and differ; keep only {}",
+                "{} and {} are both present and differ\ntip: keep only {}",
                 dir.join(FILE).display(),
                 dir.join(LEGACY_FILE).display(),
                 dir.join(FILE).display()

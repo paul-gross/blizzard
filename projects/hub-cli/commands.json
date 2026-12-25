@@ -6100,8 +6100,9 @@
         },
         {
           "key": "policy",
-          "help": "How the repository's changes land: merge-on-checks, which a new repository takes",
-          "meta": "POLICY"
+          "help": "How the repository's changes land",
+          "meta": "POLICY",
+          "shown_default": "merge-on-checks"
         },
         {
           "key": "park-timeout",
@@ -6200,7 +6201,7 @@
         },
         {
           "key": "policy",
-          "help": "How the repository's changes land: merge-on-checks, which a new repository takes",
+          "help": "How the repository's changes land",
           "meta": "POLICY"
         },
         {
@@ -7067,17 +7068,19 @@
     "run list": {
       "summary": "List the runs in a window, newest first",
       "area": "findings",
-      "help": "List every run minted in --since/--until, newest first; the last 24 hours\nending now when both are omitted.",
+      "help": "List every run minted in --since/--until, newest first.",
       "params": [
         {
           "key": "since",
           "help": "Only records at/after this instant: a bare time is read in the caller's own local time, one ending Z or +hh:mm is that instant",
-          "kind": "datetime"
+          "kind": "datetime",
+          "shown_default": "24 hours before --until"
         },
         {
           "key": "until",
           "help": "Only records before this instant: a bare time is read in the caller's own local time, one ending Z or +hh:mm is that instant",
-          "kind": "datetime"
+          "kind": "datetime",
+          "shown_default": "now"
         },
         {
           "key": "project",
