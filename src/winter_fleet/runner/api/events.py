@@ -32,17 +32,26 @@ RESERVED_COMMENT = ": blizzard runner event stream\n\n"
 RECHECK = timedelta(seconds=5)
 
 
+@inject_sync
+def _stream_lane(
+    request: Request,
+    auth_mode: FromDishka[IHubAuthMode],
+    federation: FromDishka[FederationSettings | None],
+    secret: FromDishka[SessionSecret],
+    clock: FromDishka[IClock],
+    checks: FromDishka[SignInChecks | None],
+) -> HumanLane:
+    """The lane the stream judges its session by, resolved on a worker thread as the human gate's is."""
+    return HumanLane(request, auth_mode, federation, secret, clock, checks)
+
+
 @router.get("/events/stream", include_in_schema=False)
 @inject_sync
 async def events_stream(
     request: Request,
     broker: FromDishka[EventBroker | None],
     shutdown: Annotated[asyncio.Event, Depends(shutdown_signal)],
-    auth_mode: FromDishka[IHubAuthMode],
-    federation: FromDishka[FederationSettings | None],
-    secret: FromDishka[SessionSecret],
-    clock: FromDishka[IClock],
-    checks: FromDishka[SignInChecks | None],
+    lane: Annotated[HumanLane, Depends(_stream_lane)],
 ) -> StreamingResponse:
     """Subscribe to the live event stream, resuming from ``Last-Event-ID`` if present. ``?from=latest`` skips the
     replay ring and sends only events published after the subscription registered; an unknown ``from`` value, or
@@ -52,8 +61,7 @@ async def events_stream(
     except CursorRefused as exc:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)) from exc
     stream = Stream(broker, request, cursor, RESERVED_COMMENT, shutdown)
-    lane = HumanLane(request, auth_mode, federation, secret, clock, checks)
-    return StreamingResponse(while_signed_in(stream.frames(), lane, clock), media_type="text/event-stream")
+    return StreamingResponse(while_signed_in(stream.frames(), lane, lane.clock), media_type="text/event-stream")
 
 
 async def while_signed_in(frames: AsyncIterator[bytes], lane: HumanLane, clock: IClock) -> AsyncIterator[bytes]:

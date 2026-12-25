@@ -296,3 +296,14 @@ def _from_records(record: SignInRecord, now: datetime) -> Judgement:
     if record.confirmed_at is not None and now - record.confirmed_at < GRACE:
         return _held(record)
     return Standing.UNCONFIRMED
+
+
+def sign_in_background() -> IBackground:
+    return ThreadBackground()
+
+
+def sign_in_checks(
+    records: ISignInRecords, confirmer: ISignInConfirmer, clock: IClock, background: IBackground
+) -> SignInChecks | None:
+    """The host's one judge of its signed-in people, shared by every request and live stream."""
+    return SignInChecks(records, confirmer, clock, background)

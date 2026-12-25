@@ -73,11 +73,7 @@ from winter_fleet.runner.auth.internal.http_sign_in_confirmer import HttpSignInC
 from winter_fleet.runner.auth.jwks_cache import IJwksCache
 from winter_fleet.runner.auth.session import SessionLength
 from winter_fleet.runner.auth.sign_in_checks import (
-    IBackground,
     ISignInConfirmer,
-    ISignInRecords,
-    SignInChecks,
-    ThreadBackground,
 )
 from winter_fleet.runner.auth.tokens import IWriteTokenRepository
 from winter_fleet.runner.config import (
@@ -266,6 +262,7 @@ from winter_fleet.runner.usage.repository import (
     IWriteHostLaneRepository,
 )
 from winter_fleet.wire.auth import IDP_DISABLED
+from winter_fleet.wire.sign_in import SIGN_IN_ENDED
 
 #: A test root's replacements over a recorded graph, applied before it is validated.
 type RegistryOverrides = Callable[[RecordingRegistry], Rewrites]
@@ -1298,18 +1295,7 @@ def host_free_sign_in_credential(runners: HostRunnerRegistry) -> ISignInCredenti
 
 
 def app_sign_in_confirmer(client: AppHubClient, credential: ISignInCredential) -> ISignInConfirmer:
-    return HttpSignInConfirmer(client.client, credential)
-
-
-def app_sign_in_background() -> IBackground:
-    return ThreadBackground()
-
-
-def app_sign_in_checks(
-    records: ISignInRecords, confirmer: ISignInConfirmer, clock: IClock, background: IBackground
-) -> SignInChecks | None:
-    """The host's one judge of its signed-in people, shared by every request and live stream."""
-    return SignInChecks(records, confirmer, clock, background)
+    return HttpSignInConfirmer(client.client, credential, ended_type=SIGN_IN_ENDED)
 
 
 def app_jwks_cache(client: AppHubClient) -> IJwksCache:

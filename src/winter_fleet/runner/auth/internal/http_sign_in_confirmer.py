@@ -12,7 +12,6 @@ import httpx2
 from winter_fleet.foundation.logging import get_logger
 from winter_fleet.foundation.untyped import as_table
 from winter_fleet.runner.auth.sign_in_checks import Confirmed, ISignInConfirmer, Unconfirmed
-from winter_fleet.wire.sign_in import SIGN_IN_ENDED, SignInConfirmRequest
 
 _log = get_logger("winter_fleet.runner.auth")
 
@@ -30,26 +29,27 @@ class ISignInCredential(Protocol):
 class HttpSignInConfirmer:
     """``POST /api/fleet/sign-ins/confirm`` over the app's hub client, under ``credential``. ``200`` confirms;
     ``403 sign-in-ended`` refuses the person; ``401`` or any other ``403`` refuses the credential; ``404`` is a hub
-    without the route; anything else, or no response, is no answer."""
+    without the route; anything else, or no response, is no answer. ``ended_type`` is the problem type refusing the
+    person."""
 
-    def __init__(self, http_client: httpx2.Client, credential: ISignInCredential) -> None:
+    def __init__(self, http_client: httpx2.Client, credential: ISignInCredential, *, ended_type: str) -> None:
         self._http = http_client
         self._credential = credential
+        self._ended_type = ended_type
 
     def confirm(self, user_id: str) -> Confirmed | Unconfirmed:
         headers = self._credential.auth_headers()
         if not headers:
             return Unconfirmed.NO_CREDENTIAL
-        body = SignInConfirmRequest(user_id=user_id).model_dump(mode="json")
         try:
-            resp = self._http.post(CONFIRM_PATH, json=body, headers=headers)
+            resp = self._http.post("/api/fleet/sign-ins/confirm", json={"user_id": user_id}, headers=headers)
         except httpx2.HTTPError as exc:
             _log.warning("sign-in check unanswered", detail=str(exc))
             return Unconfirmed.NO_ANSWER
         match resp.status_code:
             case HTTPStatus.OK:
                 return _confirmed(resp)
-            case HTTPStatus.FORBIDDEN if _problem_type(resp) == SIGN_IN_ENDED:
+            case HTTPStatus.FORBIDDEN if _problem_type(resp) == self._ended_type:
                 return Unconfirmed.SIGN_IN_ENDED
             case HTTPStatus.UNAUTHORIZED | HTTPStatus.FORBIDDEN:
                 return Unconfirmed.CREDENTIAL_REFUSED

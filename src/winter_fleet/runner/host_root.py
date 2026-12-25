@@ -234,6 +234,7 @@ def register_host_infrastructure(
     runner_wiring.register_hosted_runners(registry)
     edge_wiring.register_hosted_runners(registry, store_hosts=store_hosts, registered=registered)
     edge_wiring.register_host_app(registry)
+    auth.register_sign_in_checks(registry)
     register_served_areas(registry)
     edge_wiring.register_host_settings_application(registry, settings_in_force=settings_in_force)
     return stores
@@ -697,6 +698,7 @@ def host_free_registered() -> RecordingRegistry:
     ports and services over the engine its opener hands it."""
     registry = RecordingRegistry()
     edge_wiring.register_host_free_app(registry)
+    auth.register_sign_in_checks(registry)
     process.register_host_infrastructure(registry)
     hub.register_host_free(registry)
     status.register_host_free(registry)

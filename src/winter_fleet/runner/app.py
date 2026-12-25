@@ -856,6 +856,7 @@ _SERVED: tuple[Any, ...] = (
     IHubAuthMode,
     FederationSettings | None,
     SessionSecret,
+    SignInChecks | None,
     IClock,
     ICurrentRunnerIdentity,
     HubProxies,
