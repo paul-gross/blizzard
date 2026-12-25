@@ -40,8 +40,11 @@ from winter_fleet.hub.domain.operations.queue import (
     require_anchor_among,
     require_groupable,
     resolve_landing,
+    urgencies_moved,
 )
 from winter_fleet.hub.domain.projects.model import ProjectId
+from winter_fleet.hub.domain.urgency.model import UrgencyId
+from winter_fleet.hub.domain.urgency.order import OrderMove, Placed, UrgencyOrder
 
 _T0 = datetime(2026, 1, 1, tzinfo=UTC)
 _PROMOTED = datetime(2026, 2, 1, tzinfo=UTC)
@@ -519,3 +522,25 @@ def test_any_selection_whose_own_order_changed_holds_a_moved_chunk() -> None:
             for selection in itertools.combinations(before, size):
                 if [chunk for chunk in after if chunk in selection] != list(selection):
                     assert moved & {chunk.chunk_id for chunk in selection}
+
+
+def _urgency_order(*ids: str) -> UrgencyOrder:
+    return UrgencyOrder.of((Placed(UrgencyId(id_), id_, float(place)) for place, id_ in enumerate(ids)), 1)
+
+
+@pytest.mark.parametrize(
+    ("after", "moving", "carried", "moved"),
+    [
+        ("cabd", "c", "abc", "c"),
+        ("cabd", "c", "abd", ""),
+        ("bacd", "a", "ab", "a"),
+        ("cabd", None, "abc", "c"),
+        ("dabc", None, "abc", ""),
+        ("bacd", None, "cd", ""),
+    ],
+)
+def test_a_reorder_moves_the_urgencies_whose_ready_chunks_passed_anothers(
+    after: str, moving: str | None, carried: str, moved: str
+) -> None:
+    move = OrderMove(_urgency_order(*"abcd"), _urgency_order(*after), None if moving is None else UrgencyId(moving))
+    assert urgencies_moved(move, {UrgencyId(id_) for id_ in carried}) == set(moved)

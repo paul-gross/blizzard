@@ -218,11 +218,11 @@ def put_urgency_order(
     try:
         named_by = reading.namer()
         named = [named_by("urgencies", key) for key in request.urgencies]
-        moved = ordering.set_order(named, change_context(identity, door))
+        move = ordering.set_order(named, change_context(identity, door))
     except ConfigFieldError as exc:
         raise _unprocessable(exc) from exc
-    if moved:
-        events.publish_queue_changed(queued.projects())
+    if move is not None:
+        events.publish_queue_changed(queued.moved_by(move))
     return _listing(reading, identity)
 
 
@@ -242,11 +242,11 @@ def position_urgency(
     try:
         moving = reading.named("urgency", request.urgency)
         after = None if request.after is None else reading.named("after", request.after)
-        moved = ordering.move(moving, change_context(identity, door), after=after)
+        move = ordering.move(moving, change_context(identity, door), after=after)
     except ConfigFieldError as exc:
         raise _unprocessable(exc) from exc
-    if moved:
-        events.publish_queue_changed(queued.projects())
+    if move is not None:
+        events.publish_queue_changed(queued.moved_by(move))
     return _listing(reading, identity)
 
 

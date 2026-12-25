@@ -61,8 +61,9 @@ class World:
     def post(self, path: str, body: dict[str, Any] | None = None, *, status: int = 202) -> Any:
         return self._ok(self.hub.client.post(path, json=body or {}, headers=self.admin), status)
 
-    def chunk(self, token: str, project: str, *, ready: bool = True) -> str:
-        chunk_id = self.post("/api/chunks", {"tokens": [token], "project": project}, status=201)["chunk_id"]
+    def chunk(self, token: str, project: str, *, ready: bool = True, urgency: str = "standard") -> str:
+        body = {"tokens": [token], "project": project, "urgency": urgency}
+        chunk_id = self.post("/api/chunks", body, status=201)["chunk_id"]
         if ready:
             self.post(f"/api/chunks/{chunk_id}/promote")
         return chunk_id
@@ -233,19 +234,67 @@ def test_a_deleted_chunks_frames_reach_the_viewers_of_the_project_it_was_in(worl
     assert json.loads(frames[0]["data"])["cause"] == "deleted"
 
 
-def test_an_urgency_reorder_names_every_project_with_a_queued_chunk(world: World) -> None:
+def _urgencies(world: World, *slugs: str) -> None:
+    """Create each urgency, least urgent last, after the tenant's own ``standard``."""
+    for slug in slugs:
+        response = world.hub.client.post("/api/urgencies", json={"name": slug, "slug": slug}, headers=world.admin)
+        assert response.status_code == 201, response.text
+
+
+def _position(world: World, urgency: str, after: str | None) -> httpx2.Response:
+    body = {"urgency": urgency, "after": after}
+    return world.hub.client.post("/api/urgencies/order/position", json=body, headers=world.admin)
+
+
+def _put_order(world: World, *slugs: str) -> httpx2.Response:
+    return world.hub.client.put("/api/urgencies/order", json={"urgencies": slugs}, headers=world.admin)
+
+
+def _apply_order(world: World, *slugs: str) -> httpx2.Response:
+    document = {"version": 3, "urgency_order": slugs}
+    return world.hub.client.post("/api/config/apply", json=document, headers=world.admin)
+
+
+@pytest.mark.parametrize(
+    ("reorder", "args"),
+    [
+        (_position, ("cold", None)),
+        (_put_order, ("cold", "standard", "hot", "unused")),
+        (_apply_order, ("cold", "standard", "hot", "unused")),
+    ],
+)
+def test_an_urgency_reorder_is_silent_to_a_viewer_whose_chunks_it_passed(
+    world: World, reorder: Callable[..., httpx2.Response], args: tuple[str | None, ...]
+) -> None:
+    _urgencies(world, "hot", "cold", "unused")
     world.chunk("w:1", world.winter)
-    world.chunk("b:1", world.blizzard, ready=False)
-    created = world.hub.client.post("/api/urgencies", json={"name": "Later", "slug": "later"}, headers=world.admin)
-    assert created.status_code == 201, created.text
+    for token, urgency in (("b:1", "hot"), ("b:2", "cold"), ("b:3", "cold")):
+        world.chunk(token, world.blizzard, urgency=urgency)
+    joined = world.events.latest_id()
+
+    def during() -> None:
+        response = reorder(world, *args)
+        assert response.status_code == 200, response.text
+
+    assert world.stream(during, params={"from": "latest"}) == []
+    assert (HubEventType.QUEUE_CHANGED, frozenset({world.blizzard})) in _touched(world, since=joined)
+
+
+def test_an_urgency_reorder_names_the_projects_of_the_chunks_it_moved(world: World) -> None:
+    _urgencies(world, "hot", "unused")
+    world.chunk("w:1", world.winter)
+    world.chunk("b:1", world.blizzard, urgency="hot")
+    world.chunk("w:2", world.winter, ready=False, urgency="hot")
     before = world.events.latest_id()
 
-    response = world.hub.client.post(
-        "/api/urgencies/order/position", json={"urgency": "later", "after": None}, headers=world.admin
-    )
+    for urgency, after in (("unused", None), ("standard", "hot"), ("hot", "standard")):
+        assert _position(world, urgency, after).status_code == 200
 
-    assert response.status_code == 200, response.text
-    assert _touched(world, since=before) == [(HubEventType.QUEUE_CHANGED, frozenset({world.winter}))]
+    assert _touched(world, since=before) == [
+        (HubEventType.QUEUE_CHANGED, TENANT_ONLY),
+        (HubEventType.QUEUE_CHANGED, frozenset({world.winter})),
+        (HubEventType.QUEUE_CHANGED, frozenset({world.blizzard})),
+    ], "an urgency no ready chunk has moves none; else the moved urgency's ready chunks' project is named"
 
 
 def test_completing_a_prerequisite_publishes_each_dependent_under_its_own_project(world: World) -> None:

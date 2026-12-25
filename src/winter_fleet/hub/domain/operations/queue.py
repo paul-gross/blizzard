@@ -52,7 +52,8 @@ from winter_fleet.hub.domain.kernel.locks import LockKey
 from winter_fleet.hub.domain.kernel.pagination import MalformedCursor, decode_cursor, encode_cursor
 from winter_fleet.hub.domain.kernel.transactions import IHubTransactions, LockedTransaction, Transaction
 from winter_fleet.hub.domain.runners.registration import RunnerCapability
-from winter_fleet.hub.domain.urgency.order import UrgencyOrder
+from winter_fleet.hub.domain.urgency.model import UrgencyId
+from winter_fleet.hub.domain.urgency.order import OrderMove, UrgencyOrder
 from winter_fleet.hub.domain.urgency.ports import IReadUrgencyOrder
 
 _log = get_logger("winter_fleet.hub.queue")
@@ -361,16 +362,19 @@ class QueueKeyPage:
 
 
 class QueuedProjects:
-    """The projects whose chunks the urgency order ranks."""
+    """The projects whose ready chunks a reorder of the urgencies moves."""
 
     def __init__(self, facts: IReadChunkFactsRepository, records: IReadChunkRecordRepository) -> None:
         self._facts = facts
         self._records = records
 
-    def projects(self) -> frozenset[str]:
-        """The project of every chunk in the ready queue, the list a claim takes in urgency order."""
-        keys = self._records.queue_keys(QueueList.READY, statuses=self._facts.load_live_statuses())
-        return frozenset(key.project_id for key in keys if key.project_id is not None)
+    def moved_by(self, move: OrderMove) -> frozenset[str]:
+        """The project of every ready chunk ``move`` moved within the claim order, read once ``move`` has committed."""
+        ready = self._records.list_ready(statuses=self._facts.load_live_statuses())
+        moved = urgencies_moved(move, {chunk.urgency_id for chunk in ready if chunk.urgency_id is not None})
+        return frozenset(
+            chunk.project_id for chunk in ready if chunk.urgency_id in moved and chunk.project_id is not None
+        )
 
 
 @domain_model
@@ -387,9 +391,26 @@ def moved_between(before: Sequence[Chunk], after: Sequence[Chunk]) -> list[Chunk
     """The fewest chunks whose move alone turns the order ``before`` into ``after`` — two orders of one list — in
     ``after``'s order. Every other chunk keeps its order among the rest, so a chunk others pass has not moved: any
     selection of the list whose own order changed holds one that did."""
-    was = {chunk.chunk_id: place for place, chunk in enumerate(before)}
+    moved = _out_of_place([chunk.chunk_id for chunk in before], [chunk.chunk_id for chunk in after])
+    return [chunk for chunk in after if chunk.chunk_id in moved]
+
+
+def urgencies_moved(move: OrderMove, carried: Collection[UrgencyId]) -> frozenset[UrgencyId]:
+    """The urgencies among ``carried`` — those some ready chunk has — whose chunks ``move`` moved past another's: the
+    one it moved, or for a whole order the fewest whose move alone makes it. None when the carried ones keep their
+    order, so moving an urgency only past ones no ready chunk has moves no chunk."""
+    before = [p.urgency_id for p in move.before.live() if p.urgency_id in carried]
+    after = [p.urgency_id for p in move.after.live() if p.urgency_id in carried]
+    if before == after:
+        return frozenset()
+    return frozenset({move.moving}) if move.moving is not None else _out_of_place(before, after)
+
+
+def _out_of_place[Id: str](before: Sequence[Id], after: Sequence[Id]) -> frozenset[Id]:
+    """The fewest ids whose move alone turns ``before`` into ``after``, two orders of one set."""
+    was = {id_: place for place, id_ in enumerate(before)}
     # The longest run of ``after`` still in its old order stays: ``ends[n]`` is where the best run of ``n + 1`` ends.
-    places = [was[chunk.chunk_id] for chunk in after]
+    places = [was[id_] for id_ in after]
     ends: list[int] = []
     previous: list[int | None] = []
     for index, place in enumerate(places):
@@ -401,7 +422,7 @@ def moved_between(before: Sequence[Chunk], after: Sequence[Chunk]) -> list[Chunk
     while at is not None:
         stayed.add(at)
         at = previous[at]
-    return [chunk for index, chunk in enumerate(after) if index not in stayed]
+    return frozenset(id_ for index, id_ in enumerate(after) if index not in stayed)
 
 
 def entries_of(ordered: Sequence[Chunk], projects: Collection[str] | None = None) -> list[QueueEntry]:
