@@ -364,12 +364,13 @@ def test_a_hidden_hub_work_item_answers_as_a_missing_one_however_malformed_the_e
     plain = {**member, "Content-Type": "text/plain"}
     path = "/api/work-sources/hub/items/"
 
-    for kw in (
+    edits: list[dict[str, Any]] = [
         {"headers": member},
         {"headers": member, "json": {"title": 5}},
         {"headers": plain, "content": b"{}"},
         {"headers": member, "json": {"title": "x"}},
-    ):
+    ]
+    for kw in edits:
         hidden = client.request("PATCH", path + ref, **kw)
         unknown = client.request("PATCH", path + "9999", **kw)
         assert hidden.status_code == unknown.status_code == 404, (hidden.text, unknown.text)
