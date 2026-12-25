@@ -9,7 +9,7 @@
     }
   </fleet-kit-section-head>
 }
-@if (historyRows().length === 0 && !activeRow() && !markedStop()) {
+@if (historyRows().length === 0 && !activeRow() && !markedStop() && !markedCompletion()) {
   <fleet-kit-async-state
     state="empty"
     placement="inline"
@@ -58,13 +58,18 @@
         }
       </li>
     }
-    <!-- The node currently in flight — synthetic, not a recorded transition:
-         RUN while a worker drives it, or the parked state's own verb. -->
     @if (markedStop()) {
       <li class="step-item"><div class="step" data-testid="history-stop">
         <span class="nd"><fleet-marked-name owner="stopped" [ownerId]="detail().graph_id" name="stopped" /></span>
       </div></li>
     }
+    @if (markedCompletion()) {
+      <li class="step-item"><div class="step" data-testid="history-completion">
+        <span class="nd"><fleet-marked-name owner="done" [ownerId]="detail().graph_id" name="done" /></span>
+      </div></li>
+    }
+    <!-- The node currently in flight — synthetic, not a recorded transition:
+         RUN while a worker drives it, or the parked state's own verb. -->
     @if (activeRow(); as a) {
       @if (activeGraphHeader(); as graph) {
         <li class="graph-item"><ng-container [ngTemplateOutlet]="graphHeader" [ngTemplateOutletContext]="{ $implicit: graph }" /></li>

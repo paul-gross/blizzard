@@ -109,7 +109,7 @@ describe('stepLabel', () => {
   it("reads the node's name, or stopped for a stopped chunk", () => {
     expect(stepLabel('running', 'build')).toBe('build');
     expect(stepLabel('stopped', 'deliver')).toBe('stopped');
-    expect(stepLabel('done', 'deliver')).toBe('done');
+    expect(stepLabel('done', 'deliver')).toBe('deliver');
   });
 });
 

@@ -7,7 +7,7 @@ import { domainChunkDetail as chunkDetail, domainTransition as transitionView } 
 import { ChunkTimeline } from './chunk-timeline';
 
 describe('ChunkTimeline marks', () => {
-  async function render(graphLinkBase: readonly string[] | null, terminal = false): Promise<HTMLElement> {
+  async function render(graphLinkBase: readonly string[] | null, terminal = false, completed = false): Promise<HTMLElement> {
     TestBed.configureTestingModule({
       imports: [ChunkTimeline],
       providers: [
@@ -15,7 +15,7 @@ describe('ChunkTimeline marks', () => {
         provideRouter([]),
         { provide: FLEET_MARKS, useValue: signal({
           ...NO_FLEET_MARKS,
-          done: new Map([['gr_old', { emoji: '✅', iconUrl: null }]]),
+          done: new Map([['gr_1', { emoji: '🏁', iconUrl: null }], ['gr_old', { emoji: '✅', iconUrl: null }]]),
           stopped: new Map([['gr_1', { emoji: '🛑', iconUrl: null }]]),
           graph: new Map([['gr_1', { emoji: '📦', iconUrl: null }]]),
           node: new Map([['nd_build', { emoji: '🔨', iconUrl: null }], ['nd_review', { emoji: '🔎', iconUrl: null }]]),
@@ -28,7 +28,9 @@ describe('ChunkTimeline marks', () => {
       graph_id: 'gr_1',
       graph_name: 'adv-dwf',
       graph_created_at: '2026-07-19T10:00:00Z',
-      status: terminal ? 'stopped' : 'running',
+      stopped_at: terminal ? '2026-07-20T11:00:00Z' : null,
+      operator_completed_at: completed ? '2026-07-20T12:00:00Z' : null,
+      status: completed ? 'done' : terminal ? 'stopped' : 'running',
       current_node_id: 'nd_review',
       current_node_name: 'review',
       latest_epoch: 2,
@@ -47,6 +49,18 @@ describe('ChunkTimeline marks', () => {
     const el = await render(null, true);
     expect(text(el, '.jg-to')).toBe('→ ✅done');
     expect(text(el, '[data-testid="history-stop"]')?.trim()).toBe('🛑stopped');
+  });
+
+  it('keeps the recorded stop before manual completion on the unchanged node', async () => {
+    const el = await render(null, true, true);
+    const events = el.querySelectorAll('[data-testid="history-stop"], [data-testid="history-completion"]');
+    expect(Array.from(events, row => row.textContent?.trim())).toEqual(['🛑stopped', '🏁done']);
+  });
+
+  it('shows manual completion without inventing a stop', async () => {
+    const el = await render(null, false, true);
+    expect(text(el, '[data-testid="history-completion"]')?.trim()).toBe('🏁done');
+    expect(el.querySelector('[data-testid="history-stop"]')).toBeNull();
   });
 
   it.each([

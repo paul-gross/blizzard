@@ -11,16 +11,16 @@ interface StepRef {
   readonly node: string;
 }
 
-/** A step naming its graph — `adv-dwf/build` — or the bare node when the graph's name is unknown. */
-export function graphStepParts(step: StepRef): readonly NamePart[] {
-  if (step.status === 'stopped') return [namePart('stopped', step.graphId, stepLabel(step.status, step.node))];
-  return graphNodeParts(step);
-}
-
-/** Glance shows the last node and the stop separately. */
-export function graphNodeParts(step: StepRef): readonly NamePart[] {
-  const node = step.status === 'done' ? namePart('done', step.graphId, stepLabel(step.status, step.node)) : namePart('node', step.nodeId, step.node);
-  return step.graphName ? [namePart('graph', step.graphId, step.graphName), { text: '/' }, node] : [node];
+/** The mark identifies the graph end; its fallback text follows the surface's original step line. */
+export function graphStepParts(step: StepRef, surface: 'board' | 'glance' | 'delivery'): readonly NamePart[] {
+  const { status, graphId, graphName, nodeId, node } = step;
+  if (status === 'stopped' && surface === 'board') return [namePart('stopped', graphId, stepLabel(status, node))];
+  // Glance marks the stop separately, alongside the last node.
+  const original = namePart('node', nodeId, node);
+  const part = graphId && (status === 'done' || (status === 'stopped' && surface === 'delivery'))
+    ? { ...namePart(status, graphId, node), fallback: original.of }
+    : original;
+  return graphName && node ? [namePart('graph', graphId, graphName), { text: '/' }, part] : [part];
 }
 
 /** The separator between a card's step and its holding runner — the mobile card's own glyph. */

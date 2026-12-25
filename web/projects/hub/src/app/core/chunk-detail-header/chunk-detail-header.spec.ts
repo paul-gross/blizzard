@@ -390,6 +390,7 @@ describe('ChunkDetailHeader', () => {
 
   it.each([
     ['done', 'detail-node', '🏁done'],
+    ['done', 'detail-status', '🏁done'],
     ['stopped', 'detail-status', '🛑stopped'],
   ] as const)('marks the %s label from the chunk’s graph mint', async (status, label, expected) => {
     TestBed.overrideProvider(FLEET_MARKS, {
@@ -402,7 +403,7 @@ describe('ChunkDetailHeader', () => {
     const fixture = TestBed.createComponent(ChunkDetailHeader);
     fixture.componentRef.setInput('detail', {
       ...ISSUE_DETAIL, status, terminal: true,
-      current_node_id: status === 'done' ? 'done' : 'nd_build',
+      current_node_id: label === 'detail-node' ? 'done' : 'nd_build',
     });
     fixture.componentRef.setInput('renderedStatus', status);
     await fixture.whenStable();

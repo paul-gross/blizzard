@@ -28,7 +28,7 @@ import type { FleetSpend as FleetSpendData } from '../fleet-spend/fleet-spend.do
 import { NodeStrip } from '../node-strip/node-strip';
 import { showsNodeStrip } from '../node-strip/node-strip.model';
 import { boardDonePolicy, type BoardDonePolicy } from '../../core/board-done-policy.model';
-import { graphNodeParts } from '../../core/step-label';
+import { graphStepParts } from '../../core/step-label';
 import { filterGlanceRows, type GlanceFilter, type GlanceListGroups, type GlanceRow } from './glance-board.model';
 import { GlanceCardSkeleton } from '../../core/glance-card-skeleton/glance-card-skeleton';
 
@@ -85,11 +85,11 @@ export class GlanceView {
   protected readonly showsNodeStrip = showsNodeStrip;
 
   /** A card's step, named with its graph when the hub names it (`adv-dwf/pre-release`). */
-  protected readonly stepParts = graphNodeParts;
+  protected readonly stepParts = (row: GlanceRow) => graphStepParts(row, 'glance');
 
   /** The step in words, then its raw node id — the hover text over a line that may be clipped or drawn in marks. */
   protected stepTitle(row: GlanceRow): string {
-    return namePartsText(graphNodeParts(row)) + (row.nodeId ? ` (${row.nodeId})` : '');
+    return namePartsText(this.stepParts(row)) + (row.nodeId ? ` (${row.nodeId})` : '');
   }
 
   readonly urgencies = input<readonly Urgency[]>([]);

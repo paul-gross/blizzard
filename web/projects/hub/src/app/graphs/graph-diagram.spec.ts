@@ -103,6 +103,12 @@ function mount(outcome: LayoutOutcome, selection?: DiagramSelection | null) {
 }
 
 describe('GraphDiagram', () => {
+  it('renders the graph’s PNG in the done sink', () => {
+    TestBed.overrideProvider(FLEET_MARKS, { useValue: signal({ ...NO_FLEET_MARKS, done: new Map([[GRAPH.graphId, { emoji: null, iconUrl: 'blob:done' }]]) }) });
+    const el = mount({ ok: true, graph: LAID_OUT }).nativeElement as HTMLElement;
+    expect(el.querySelector('[data-testid="graph-diagram-done"] + foreignObject img')?.getAttribute('src')).toBe('blob:done');
+  });
+
   it('draws the minted graph’s done mark inside the sink', () => {
     TestBed.overrideProvider(FLEET_MARKS, { useValue: signal({ ...NO_FLEET_MARKS, done: new Map([[GRAPH.graphId, { emoji: '✅', iconUrl: null }]]) }) });
     const el = mount({ ok: true, graph: LAID_OUT }).nativeElement as HTMLElement;

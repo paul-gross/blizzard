@@ -132,7 +132,7 @@ export type BoardCardSurface = 'card' | 'row';
  */
 export function boardCardView(card: BoardCard, surface: BoardCardSurface = 'card'): ChunkCardView {
   const { runnerId, runnerName, hostName } = card;
-  const label = graphStepParts(card);
+  const label = graphStepParts(card, 'board');
   const step =
     surface === 'card' && runnerId
       ? [...label, { text: STEP_RUNNER_SEP }, ...runnerBoardNameParts(runnerId, runnerName, hostName)]

@@ -41,6 +41,14 @@ def downgrade() -> None:
     if inspector.has_table("_alembic_tmp_graphs"):
         op.drop_table("_alembic_tmp_graphs")
     columns = {column["name"] for column in inspector.get_columns("graphs")}
+    # Older writers omit these nullable columns. Keep populated mints in place:
+    # even an ignored end mark can appear in a pre-feature graph's archived YAML.
+    present = [sa.column(name, sa.String()) for name in _COLUMNS if name in columns]
+    if present:
+        graphs = sa.table("graphs", *present)
+        marked = sa.select(1).select_from(graphs).where(sa.or_(*(col.is_not(None) for col in present)))
+        if op.get_bind().scalar(marked.limit(1)):
+            return
     with op.batch_alter_table("graphs") as batch:
         for column in _COLUMNS:
             if column in columns:

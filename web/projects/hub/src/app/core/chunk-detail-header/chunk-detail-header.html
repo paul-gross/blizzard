@@ -39,6 +39,8 @@
         <span class="st" data-testid="detail-status">
           @if (renderedStatus() === 'stopped') {
             <fleet-marked-name owner="stopped" [ownerId]="detail().graph_id" name="stopped" />
+          } @else if (renderedStatus() === 'done' && detail().current_node_id !== 'done') {
+            <fleet-marked-name owner="done" [ownerId]="detail().graph_id" name="done" />
           } @else {
             {{ renderedStatus() }}
           }

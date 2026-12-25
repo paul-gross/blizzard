@@ -273,6 +273,13 @@ test('test_board_browser_live_group_reorder_answer_and_pause', async ({ api, iss
   // A stop marks the dock's status rather than replacing the last node.
   expect((await api.post(`/api/chunks/${chunkA}/stop`, { data: {} })).status).toBe(202);
   await expect(page.getByTestId('detail-status')).toHaveText('🛑stopped');
+  await expect(page.getByTestId('history-stop')).toHaveText('🛑stopped');
+
+  // Operator Done records another fact without moving the chunk to the graph's done target.
+  expect((await api.post(`/api/chunks/${chunkA}/complete`, { data: { by: 'operator' } })).status).toBe(202);
+  await expect(page.getByTestId('detail-status')).toHaveText('🏁done');
+  await expect(page.getByTestId('history-completion')).toHaveText('🏁done');
+  await expect(page.getByTestId('history-stop')).toHaveText('🛑stopped');
 
   // The board-answered change reached the host's origin on the build branch.
   const head = await runnerHost.originHead(REPO, BRANCH);

@@ -110,9 +110,9 @@ export function finishedWord(status: string): string {
   return status === 'stopped' ? 'Stopped' : 'Completed';
 }
 
-/** A card's step names the end for a terminal chunk and the current node otherwise. */
+/** A card's step names the stop for a stopped chunk and the current node otherwise. */
 export function stepLabel(status: string, node: string): string {
-  return status === 'stopped' || status === 'done' ? status : node;
+  return status === 'stopped' ? 'stopped' : node;
 }
 
 /** One place a chunk holds on a delivery flow, as a card or row draws it: its line, in its state's tone. */

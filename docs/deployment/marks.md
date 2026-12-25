@@ -94,6 +94,9 @@ A hub from before marks ignores what a graph definition, a host, or a runner sta
 the hub is upgraded, hosts and runners mark themselves at their next report; a graph minted before then has to be minted
 again.
 
+A hub that supports graph and node marks but not end marks accepts `ends:` and ignores it. After upgrading the hub,
+mint the definition again to give the new graph its end marks.
+
 ## Reading marks
 
 Every graph read carries `mark` on the graph and on each node: `{emoji, icon_digest}`, one of them set, or `null`. The

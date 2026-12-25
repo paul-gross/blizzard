@@ -263,7 +263,7 @@ function prLink(pr: DeliveryPr): DeliveryLink {
 /** `graph/node · host/runner`, the runner part only while one holds the chunk. */
 function stepLine(chunk: DeliveryChunk, inputs: DeliveryInputs): readonly NamePart[] {
   const node = chunk.current_node_name ?? chunk.current_node_id;
-  const step = node || chunk.terminal ? graphStepParts({ status: openWord(chunk.laneStatus), graphId: chunk.graph_id, graphName: chunk.graph_name, nodeId: chunk.current_node_id, node: node ?? '' }) : [];
+  const step = node || chunk.terminal ? graphStepParts({ status: openWord(chunk.laneStatus), graphId: chunk.graph_id, graphName: chunk.graph_name, nodeId: chunk.current_node_id, node: node ?? '' }, 'delivery') : [];
   const runner = chunk.runner_id ? runnerBoardNameParts(chunk.runner_id, chunk.runner_name, inputs.runnerHosts.get(chunk.runner_id)) : [];
   return step.length && runner.length ? [...step, { text: STEP_RUNNER_SEP }, ...runner] : [...step, ...runner];
 }
