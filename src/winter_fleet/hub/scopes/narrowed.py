@@ -59,6 +59,7 @@ from winter_fleet.hub.work_sources.source import (
     IWorkSource,
     IWorkSourceBatchReader,
     IWorkSourceRegistry,
+    WorkItem,
     WorkSourceError,
 )
 
@@ -297,12 +298,58 @@ class NarrowedHolderReads:
         return self._holders.find_live_holder(pointer)
 
 
+class _WithheldSource:
+    """A configured source whose failures say only that an item could not be read, never why."""
+
+    def __init__(self, source: IWorkSource, name: str) -> None:
+        self._source = source
+        self._name = name
+
+    def parse(self, token: str) -> WorkRef | None:
+        return self._source.parse(token)
+
+    def fetch(self, pointer: WorkRef) -> WorkItem:
+        try:
+            return self._source.fetch(pointer)
+        except (WorkSourceError, ValueError) as exc:
+            raise self._unread(pointer) from exc
+
+    def label(self, pointer: WorkRef) -> str | None:
+        return self._source.label(pointer)
+
+    def web_url(self, pointer: WorkRef, *, live_holder: str | None) -> str | None:
+        return self._source.web_url(pointer, live_holder=live_holder)
+
+    def forge_reference(self, pointer: WorkRef) -> str | None:
+        return self._source.forge_reference(pointer)
+
+    def _unread(self, pointer: WorkRef) -> WorkSourceError:
+        return WorkSourceError(f"{self._name}#{pointer.ref} could not be read")
+
+
+class _WithheldBatchSource(_WithheldSource):
+    """A :class:`_WithheldSource` over a source that also reads in batches."""
+
+    def __init__(self, source: IWorkSource, batch: IWorkSourceBatchReader, name: str) -> None:
+        super().__init__(source, name)
+        self._batch = batch
+
+    def fetch_many(
+        self, pointers: Sequence[WorkRef], *, include_comments: bool
+    ) -> Mapping[WorkRef, WorkItem | WorkSourceError]:
+        outcomes = self._batch.fetch_many(pointers, include_comments=include_comments)
+        return {
+            pointer: outcome if isinstance(outcome, WorkItem) else self._unread(pointer)
+            for pointer, outcome in outcomes.items()
+        }
+
+
 class NarrowedWorkContents:
     """What a narrowed request may ask its work sources for: how a ref it reads displays, and the item behind it.
 
     The hub's own items are read through the narrowed store. A configured source is asked through the tenant's registry,
-    which acts with the tenant's credential; a caller without the tenant-wide view learns that it could not be reached,
-    never of the forge, credential, or secret at fault."""
+    which acts with the tenant's credential; a caller without the tenant-wide view learns that the source or an item of
+    it could not be read, never of the forge, credential, or secret at fault."""
 
     def __init__(self, hub_items: HubItemSource, configured: IWorkSourceRegistry, *, tenant_view: bool) -> None:
         self._hub_items = hub_items
@@ -312,12 +359,18 @@ class NarrowedWorkContents:
     def get(self, source: str) -> IWorkSource | None:
         if source == RESERVED_HUB_SOURCE_NAME:
             return self._hub_items
-        try:
+        if self._tenant_view:
             return self._configured.get(source)
+        name = self.source_label(source)
+        try:
+            bound = self._configured.get(source)
         except WorkSourceError as exc:
-            if self._tenant_view:
-                raise
-            raise WorkSourceError(f"work source {self.source_label(source)} could not be read") from exc
+            raise WorkSourceError(f"work source {name} could not be read") from exc
+        if bound is None:
+            return None
+        if isinstance(bound, IWorkSourceBatchReader):
+            return _WithheldBatchSource(bound, bound, name)
+        return _WithheldSource(bound, name)
 
     def batch_reader(self, source: str) -> IWorkSourceBatchReader | None:
         bound = self.get(source)
