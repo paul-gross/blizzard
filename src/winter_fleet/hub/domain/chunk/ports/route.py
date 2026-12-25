@@ -53,7 +53,15 @@ class IReadChunkRouteRepository(Protocol):
 class IWriteChunkRouteRepository(IReadChunkRouteRepository, Protocol):
     """Read-write chunk-route access."""
 
-    def record_route(self, route: Route, *, token_hash: str, at: datetime, transaction: LockedTransaction) -> str:
+    def record_route(
+        self,
+        route: Route,
+        *,
+        token_hash: str,
+        at: datetime,
+        transaction: LockedTransaction,
+        step_node_id: str | None = None,
+    ) -> str:
         """Record the route **and** mint its capability token's fact, atomically, in ``transaction``, a unit that
         locks the chunk (``bzh:transaction-participation``). It also reserves the chunk's next epoch for the
         claiming runner — itself a fencing write: the prior holder's writes at or below it are refused from this
@@ -61,7 +69,8 @@ class IWriteChunkRouteRepository(IReadChunkRouteRepository, Protocol):
 
         ``token_hash`` is the sha256 digest of the plaintext token, already hashed by the
         caller (``bzh:domain-takes-objects``); the token fact lands in the same write,
-        never as a column on the route fact. Returns the minted ``route_id``."""
+        never as a column on the route fact. With ``step_node_id``, the claim starts the chunk's visit to that node —
+        one ``step_starts`` row unless one is live. Returns the minted ``route_id``."""
         ...
 
     def record_route_released(

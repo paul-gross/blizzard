@@ -207,7 +207,8 @@ class IWriteFlows(IReadFlows, Protocol):
 
         The same write gives the submission terms for each repository it holds and has none for: those an earlier
         generation of the visit took, else the candidate in ``terms`` — so a retried turn keeps what its first took,
-        and a resubmission keeps what the visit took."""
+        and a resubmission keeps what the visit took. The visit's first turn starts its ``step_starts`` row; a turn
+        while one is live writes none."""
         ...
 
     def end_turn(

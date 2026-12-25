@@ -23,6 +23,7 @@ from winter_fleet.hub.store.internal.chunk_rows import (
     route_of_conn,
 )
 from winter_fleet.hub.store.internal.flow_rows import withdraw_waiting
+from winter_fleet.hub.store.internal.step_start_rows import end_visit
 from winter_fleet.hub.store.scoped import ScopedConnections
 from winter_fleet.hub.store.transactions import connection_for, connection_in
 
@@ -66,6 +67,7 @@ class ChunkLifecycleStore:
         result = conn.execute(
             self._store.insert(s.chunk_stopped).values(chunk_id=chunk_id, stopped_at=at, stopped_by=by)
         )
+        end_visit(conn, chunk_id, at=at)
         if route_of_conn(conn, chunk_id) is not None:
             conn.execute(
                 self._store.insert(s.route_released).values(
@@ -97,6 +99,7 @@ class ChunkLifecycleStore:
         result = conn.execute(
             self._store.insert(s.chunk_completed).values(chunk_id=chunk_id, completed_at=at, completed_by=by)
         )
+        end_visit(conn, chunk_id, at=at)
         if route_of_conn(conn, chunk_id) is not None:
             conn.execute(
                 self._store.insert(s.route_released).values(

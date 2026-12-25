@@ -491,7 +491,11 @@ class ClaimService:
         # never stored — only its sha256 hash lands, in the same write as record_route.
         route_token = secrets.token_urlsafe(_ROUTE_TOKEN_BYTES)
         route_id = self._route.record_route(
-            route, token_hash=TokenHash(route_token).hex, at=now, transaction=transaction
+            route,
+            token_hash=TokenHash(route_token).hex,
+            at=now,
+            transaction=transaction,
+            step_node_id=ChunkFacts.or_default(facts).current_node_id() or graph.entry_node_id,
         )
         _CP_CLAIM_AFTER_PERSIST_BEFORE_RESPONSE.reached()
 

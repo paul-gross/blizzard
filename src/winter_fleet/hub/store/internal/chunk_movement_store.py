@@ -38,8 +38,10 @@ from winter_fleet.hub.store.internal.chunk_rows import (
     latest_epoch,
     next_route_seq,
     record_epoch_owner,
+    route_of_conn,
 )
 from winter_fleet.hub.store.internal.flow_rows import withdraw_waiting
+from winter_fleet.hub.store.internal.step_start_rows import end_visit, start_visit
 from winter_fleet.hub.store.scoped import ScopedConnections, statements_of
 from winter_fleet.hub.store.transactions import connection_for
 
@@ -86,6 +88,7 @@ class ChunkMovementStore:
         close_decision: CloseEnqueueDecision,
         decision_id: str | None = None,
         reason: str | None = None,
+        starts_next: bool = False,
         transaction: LockedTransaction,
     ) -> TransitionWrite | FenceRefusal:
         return self._record_transition_conn(
@@ -105,6 +108,7 @@ class ChunkMovementStore:
             close_decision=close_decision,
             decision_id=decision_id,
             reason=reason,
+            starts_next=starts_next,
         )
 
     def _record_transition_conn(
@@ -126,6 +130,7 @@ class ChunkMovementStore:
         close_decision: CloseEnqueueDecision,
         decision_id: str | None = None,
         reason: str | None = None,
+        starts_next: bool = False,
     ) -> TransitionWrite | FenceRefusal:
         refusal = fence(conn, chunk_id, epoch=epoch, admission=admission, terminal=terminal, claimant=claimant)
         if refusal is not None:
@@ -145,6 +150,11 @@ class ChunkMovementStore:
                 recorded_at=at,
             )
         )
+        end_visit(conn, chunk_id, at=at)
+        if starts_next and route_of_conn(conn, chunk_id) is not None:
+            start_visit(
+                conn, chunk_id, node_id=to_node_id, entered_by=f"transition:{transition_id}", at=at, clock=self._clock
+            )
         insert_artifacts(conn, chunk_id, artifacts, at=at)
         if to_node_id == RESERVED_TERMINAL or any(is_landing_marker(row.name, row.data) for row in artifacts):
             return TransitionWrite(enqueue_close_intents(conn, chunk_id, at=at, close_decision=close_decision))
@@ -255,6 +265,7 @@ class ChunkMovementStore:
         if clear_intent:
             values["intended_migration"] = None
         conn.execute(self._store.update(s.chunks).where(s.chunks.c.chunk_id == chunk_id).values(**values))
+        end_visit(conn, chunk_id, at=at)
         if release_route:
             conn.execute(
                 self._store.insert(s.route_released).values(
@@ -285,6 +296,7 @@ class ChunkMovementStore:
         to_graph_id: str | None = None,
         note: str | None = None,
         waiting: Sequence[str],
+        starts_next: bool = False,
         transaction: LockedTransaction,
     ) -> LeverWrite:
         conn = connection_for(self._store, transaction, chunk=chunk_id)
@@ -332,8 +344,14 @@ class ChunkMovementStore:
             )
         )
         record_epoch_owner(conn, chunk_id, epoch, EpochOwner.hub(), at=at)
+        end_visit(conn, chunk_id, at=at)
         key = result.inserted_primary_key
-        return LeverWrite(int(key[0]) if key is not None else 0, withdrawn)
+        restart_id = int(key[0]) if key is not None else 0
+        if starts_next and route_of_conn(conn, chunk_id) is not None:
+            start_visit(
+                conn, chunk_id, node_id=to_node_id, entered_by=f"restart:{restart_id}", at=at, clock=self._clock
+            )
+        return LeverWrite(restart_id, withdrawn)
 
     def record_requeue(
         self,

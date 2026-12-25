@@ -22,6 +22,7 @@ from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
 from winter_fleet.hub.domain.chunk.ports.flow_submissions import IReadChunkFlowSubmissions
 from winter_fleet.hub.domain.chunk.ports.movement import IWriteChunkMovementRepository
 from winter_fleet.hub.domain.chunk.ports.record import IReadChunkRecordRepository
+from winter_fleet.hub.domain.execution.completion import NextStep, NextStepKind
 from winter_fleet.hub.domain.execution.gate_arrival import open_graph_gate_on_arrival
 from winter_fleet.hub.domain.graph.model import Graph, GraphStanding, IReadGraphRepository, Node
 from winter_fleet.hub.domain.kernel.transactions import IHubTransactions
@@ -249,6 +250,7 @@ class RestartService:
                 to_graph_id=plan.to_graph_id,
                 note=person_note(note),
                 waiting=waiting(open_submissions),
+                starts_next=NextStep.of(to_graph or graph, plan.to_node_id).kind is NextStepKind.ADVANCE,
                 transaction=locked,
             )
             landed = self._facts.load_facts(chunk.chunk_id, transaction=locked)

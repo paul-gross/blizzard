@@ -446,6 +446,7 @@ class ApplyService:
                     close_decision=decide_close_enqueue(chunk.work_refs, self._closer_available),
                     decision_id=submission.decision_id,
                     reason=normalize_transition_reason(submission.reason, truncated=submission.reason_truncated),
+                    starts_next=NextStep.of(graph, plan.to_node_id).kind is NextStepKind.ADVANCE,
                     transaction=transaction,
                 )
                 if isinstance(transitioned, FenceRefusal):

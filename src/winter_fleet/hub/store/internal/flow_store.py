@@ -60,6 +60,7 @@ from winter_fleet.hub.store.internal.flow_rows import (
     write_landing,
 )
 from winter_fleet.hub.store.internal.newest_fact import newer_row_exists, newest_fact_select
+from winter_fleet.hub.store.internal.step_start_rows import entered_by_movement, start_visit
 from winter_fleet.hub.store.scoped import ScopedConnections
 from winter_fleet.hub.store.transactions import connection_for, connection_in
 
@@ -446,6 +447,14 @@ class FlowStore:
         )
         write_facts(conn, flows, submission_id, row.chunk_id, kind=FlowChangeKind.TURN_STARTED, outcome=None, at=at)
         self._take_terms(conn, row, flows, terms)
+        start_visit(
+            conn,
+            row.chunk_id,
+            node_id=row.node_id,
+            entered_by=entered_by_movement(conn, row.chunk_id) or f"minted:{row.chunk_id}",
+            at=at,
+            clock=self._clock,
+        )
         return turn
 
     def open_flow_submissions(

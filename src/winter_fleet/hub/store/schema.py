@@ -3146,6 +3146,31 @@ Index(
 )
 Index("ix_grant_facts_tenant_role", grant_facts.c.tenant_id, grant_facts.c.role_id)
 
+# One row per visit to a node that has started; ``ended_at`` is set in the write that moves the chunk off the node,
+# releases its route, or restarts, stops, completes, or deletes it. At most one live row per chunk.
+step_starts = Table(
+    "step_starts",
+    metadata,
+    Column("start_id", String, primary_key=True, info={"hub_unique": True}),  # sst_<ulid>
+    Column("tenant_id", String, ForeignKey("tenants.tenant_id", name="fk_step_starts_tenant_id"), nullable=False),
+    Column("chunk_id", String, ForeignKey("chunks.chunk_id", name="fk_step_starts_chunks"), nullable=False),
+    Column("node_id", String, nullable=False),
+    # ``<kind>:<id>`` of the transition, migration, restart, or claim that began the visit.
+    Column("entered_by", String, nullable=False),
+    Column("user_id", String, nullable=True),  # the person the start was judged for; null until a check judges it
+    Column("started_at", UtcDateTime, nullable=False),
+    Column("ended_at", UtcDateTime, nullable=True),
+    info={"reach": "chunk"},
+)
+Index(
+    "uq_step_starts_tenant_chunk_live",
+    step_starts.c.tenant_id,
+    step_starts.c.chunk_id,
+    unique=True,
+    sqlite_where=step_starts.c.ended_at.is_(None),
+    postgresql_where=step_starts.c.ended_at.is_(None),
+)
+
 # --- Invitations -----------------------------------------------------------------
 # One invitation admits one email address into one tenant with one role. ``email`` is stored
 # lowercased; ``token_hash`` is the sha256 of the link's token, which is never stored.

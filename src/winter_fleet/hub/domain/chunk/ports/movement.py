@@ -72,12 +72,14 @@ class IWriteChunkMovementRepository(IReadChunkMovementRepository, Protocol):
         close_decision: CloseEnqueueDecision,
         decision_id: str | None = None,
         reason: str | None = None,
+        starts_next: bool = False,
         transaction: LockedTransaction,
     ) -> TransitionWrite | FenceRefusal:
         """One node-step's transition and its artifacts, written in ``transaction``, a unit that locks
         ``chunk_id`` (``bzh:transaction-participation``), atomically
         behind the write fence (``bzh:epoch-fencing``) — a refusal writes nothing and is
-        returned. ``decision_id`` is set only on a gate-resolving transition."""
+        returned. ``decision_id`` is set only on a gate-resolving transition. The write ends the visit's ``step_starts``
+        row; with ``starts_next`` — the next step is a runner's — it starts ``to_node_id``'s while the route is live."""
         ...
 
     def record_migration(
@@ -126,6 +128,7 @@ class IWriteChunkMovementRepository(IReadChunkMovementRepository, Protocol):
         to_graph_id: str | None = None,
         note: str | None = None,
         waiting: Sequence[str],
+        starts_next: bool = False,
         transaction: LockedTransaction,
     ) -> LeverWrite:
         """Record a ``chunk.restarted`` fact — an operator forced the chunk onto ``to_node_id``,
@@ -135,7 +138,9 @@ class IWriteChunkMovementRepository(IReadChunkMovementRepository, Protocol):
         the migration fact re-pinning the chunk there and the standing intent that clears
         with it, so no crash leaves the move half-applied. Each flow submission the caller names
         in ``waiting`` closes ``restarted`` in the same write, in that order, before the epoch
-        moves. Returns the ``chunk_restarts.id``, with the ``withdrawn`` flow facts it wrote."""
+        moves. It ends the visit's ``step_starts`` row and, with ``starts_next`` — ``to_node_id`` is a runner's step —
+        starts the landed visit's while the route is live. Returns the ``chunk_restarts.id``, with the ``withdrawn``
+        flow facts it wrote."""
         ...
 
     def record_requeue(

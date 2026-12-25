@@ -36,6 +36,7 @@ from winter_fleet.hub.store.internal.chunk_rows import (
     next_route_seq,
     record_hub_lease,
 )
+from winter_fleet.hub.store.internal.step_start_rows import end_visit
 from winter_fleet.hub.store.scoped import ScopedConnections
 from winter_fleet.hub.store.transactions import connection_for
 
@@ -231,6 +232,7 @@ class ChunkDeliveryStore:
             return DeliveryWrite(wrote=False)
         record_hub_lease(conn, chunk_id, epoch=epoch, runner_id=runner_id, at=at)
         conn.execute(self._store.insert(s.delivery_landed).values(chunk_id=chunk_id, landed_at=at))
+        end_visit(conn, chunk_id, at=at)
         conn.execute(
             self._store.insert(s.transitions).values(
                 transition_id=transition_id,

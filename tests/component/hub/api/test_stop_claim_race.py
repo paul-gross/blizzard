@@ -104,10 +104,19 @@ def test_a_stop_still_releases_the_route_a_claim_won_the_lock_to_create(tmp_path
     writable_route = cast(IWriteChunkRouteRepository, hub.default_adapter(IReadChunkRouteRepository))
     real_record_route = writable_route.record_route
 
-    def _blocking_record_route(route: Route, *, token_hash: str, at: datetime, transaction: LockedTransaction) -> str:
+    def _blocking_record_route(
+        route: Route,
+        *,
+        token_hash: str,
+        at: datetime,
+        transaction: LockedTransaction,
+        step_node_id: str | None = None,
+    ) -> str:
         entered_record.set()
         assert release_record.wait(timeout=5), "test never released the claim's route record"
-        return real_record_route(route, token_hash=token_hash, at=at, transaction=transaction)
+        return real_record_route(
+            route, token_hash=token_hash, at=at, transaction=transaction, step_node_id=step_node_id
+        )
 
     writable_route.record_route = _blocking_record_route
 

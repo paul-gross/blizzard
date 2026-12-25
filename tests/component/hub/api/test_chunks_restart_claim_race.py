@@ -49,6 +49,7 @@ def test_a_claim_blocks_while_a_restart_holds_the_row_lock_mid_write(tmp_path: P
         to_graph_id: str | None = None,
         note: str | None = None,
         waiting: Sequence[str],
+        starts_next: bool = False,
         transaction: LockedTransaction,
     ) -> LeverWrite:
         entered_write.set()
@@ -65,6 +66,7 @@ def test_a_claim_blocks_while_a_restart_holds_the_row_lock_mid_write(tmp_path: P
             to_graph_id=to_graph_id,
             note=note,
             waiting=waiting,
+            starts_next=starts_next,
             transaction=transaction,
         )
 
