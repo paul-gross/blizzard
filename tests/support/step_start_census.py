@@ -2,7 +2,7 @@
 route release, a movement off its node (a transition, a migration, a restart), a stop, a completion, a deletion, or a grouping away —
 and whether it also ends the visit's ``step_starts`` row with ``end_visit``. A write names one of :data:`TABLES` as the
 first argument of an ``insert`` call, or in SQL text inserting into it. :data:`EXCLUDED` and :data:`ALLOWED` name what
-is left out. ``tests/unit/hub/store/test_step_start_census.py`` is its only reader."""
+is left out. ``tests/guards/test_step_start_census.py`` is its only reader."""
 
 from __future__ import annotations
 
