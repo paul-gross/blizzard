@@ -66,11 +66,13 @@ from winter_fleet.hub.domain.runners.host import (
     HostRetired,
     HostRetirementUnfinished,
     HostUsage,
+    InvalidHostPlacement,
     IReadHostRegistry,
     RunnerAlreadyHosted,
     RunnerNotUnderHost,
     UnknownRunner,
 )
+from winter_fleet.hub.domain.runners.host_enrollment import HostOrderService
 from winter_fleet.hub.domain.runners.registration import (
     IReadRunnerRegistry,
     LiveOfflineCutoff,
@@ -324,24 +326,18 @@ def move_host(
     cutoff: Cutoff,
     usage_stale: UsageStale,
     users: Users,
-    host_enrollment: HostEnrollment,
+    host_order: FromDishka[HostOrderService],
     events: Events,
     identity: Annotated[ResolvedIdentity, Depends(gate(Permission.RUNNER_ADD))],
 ) -> HostRegistryView:
     """Move a host in the tenant's display order. A missing or retired host or anchor is not a live target (404)."""
-    if host_id in (request.before, request.after):
+    try:
+        host = host_order.move(host_id, before=request.before, after=request.after)
+    except InvalidHostPlacement as exc:
         field = "before" if request.before else "after"
         raise ProblemHTTPException(
-            partial(
-                problems_admin.config_field_invalid_problem,
-                "body",
-                field,
-                "a host cannot be placed beside itself",
-                "value_error",
-            )
-        )
-    try:
-        host = host_enrollment.move(host_id, before=request.before, after=request.after)
+            partial(problems_admin.config_field_invalid_problem, "body", field, str(exc), "value_error")
+        ) from exc
     except HostOrderUnavailable as exc:
         raise ProblemHTTPException(partial(problems_runners.host_not_found_problem, exc.host_id)) from exc
     events.publish_host_changed(host_id, kind="moved", host_name=host.name, by=identity.username)

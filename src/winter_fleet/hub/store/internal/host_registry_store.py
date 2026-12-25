@@ -25,7 +25,6 @@ from winter_fleet.hub.domain.runners.host import (
     HostAddition,
     HostLifecycleFact,
     HostNameTaken,
-    HostOrderUnavailable,
     HostReport,
     HostTokenRotation,
     HostUsage,
@@ -217,28 +216,15 @@ class HostRegistryStore:
             )
             self._place(conn, addition.host_id, addition.adopt)
 
-    def move_host(self, host_id: str, *, before: str | None, after: str | None) -> Host:
-        # Read after taking the same tenant lock as add and retirement. Keep retired rows in the
-        # permutation so include_retired reads have the same total order.
-        with self._store.write("move_host") as conn:
-            rows = conn.execute(self._store.select(s.hosts).order_by(*HOST_ORDER)).all()
-            by_id = {row.host_id: row for row in rows}
-            anchor = before if before is not None else after
-            participants = [host_id] if anchor is None else [host_id, anchor]
-            lifecycle = self._lifecycle_many(conn, participants)
-            for key in participants:
-                if key not in by_id or lifecycle[key][0]:
-                    raise HostOrderUnavailable(key)
-            order = list(by_id)
-            order.remove(host_id)
-            index = 0 if anchor is None else order.index(anchor) + int(after is not None)
-            order.insert(index, host_id)
-            for position, key in enumerate(order, start=1):
-                if by_id[key].display_position != position:
-                    conn.execute(
-                        self._store.update(s.hosts).where(s.hosts.c.host_id == key).values(display_position=position)
-                    )
-            return self._host(by_id[host_id], lifecycle[host_id])
+    def save_order(self, host_ids: Sequence[str], *, transaction: Transaction) -> None:
+        conn = connection_for(self._store, transaction)
+        hosts = s.hosts
+        for position, key in enumerate(host_ids, start=1):
+            conn.execute(
+                self._store.update(hosts)
+                .where(hosts.c.host_id == key, hosts.c.display_position.is_distinct_from(position))
+                .values(display_position=position)
+            )
 
     def record_report(self, host_id: str, report: HostReport, *, name: str | None, at: datetime) -> bool:
         refreshed: dict[str, object] = {

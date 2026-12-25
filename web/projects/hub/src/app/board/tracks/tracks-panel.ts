@@ -6,6 +6,7 @@ import { QueryClient } from '@tanstack/angular-query-experimental';
 import { type KitAsyncStateValue } from 'fleet/kit';
 import { injectShowProjectColors } from '../../core/project-lens-colors';
 import { injectDomainBoardChunksQuery } from '../../core/chunks.query';
+import { injectHostFactsQuery } from '../../core/hosts.query';
 import { injectProjectDomainsQuery } from '../../core/projects.query';
 
 import { NO_TIMELINE, hubNow } from './env-timeline.model';
@@ -70,6 +71,9 @@ export class TracksPanel {
   private readonly data = computed(
     () => windowData(this.covered(), this.liveQuery.data(), this.rangeQuery.data()) ?? NO_TIMELINE,
   );
+  // Timeline catch-ups omit idle hosts. The shared host registry keeps pinned and live rows in the same order.
+  private readonly hosts = injectHostFactsQuery(() => true);
+  private readonly hostOrder = computed(() => new Map(this.hosts.data()?.map((host, index) => [host.host_id, index])));
   /** What each environment holds now, read apart from the window so the present column never follows a pan. */
   private readonly nowQuery = injectHubEnvTimelineNowQuery();
   private readonly live = computed(() => this.nowQuery.data());
@@ -103,7 +107,7 @@ export class TracksPanel {
   private readonly minBlockMs = computed(() => foldBelowMs(this.msPerPx(), MIN_BLOCK_PX));
 
   protected readonly tracks = computed(() =>
-    buildTracks(this.data(), this.live(), this.nowMinute(), this.projectHues(), this.selected(), this.minBlockMs()),
+    buildTracks(this.data(), this.live(), this.nowMinute(), this.projectHues(), this.selected(), this.minBlockMs(), this.hostOrder()),
   );
 
   protected onScale(msPerPx: number): void {
@@ -114,7 +118,7 @@ export class TracksPanel {
     void this.router.navigate([], { relativeTo: this.route, queryParams: stepRefParams(ref), queryParamsHandling: 'merge' });
   }
   protected readonly present = computed(() =>
-    presentRows(this.data(), this.live(), this.now(), this.tracks().runnerHues),
+    presentRows(this.data(), this.live(), this.now(), this.tracks().runnerHues, this.hostOrder()),
   );
   protected readonly span = computed(() => spanChoice(this.window()));
   protected readonly state = computed<KitAsyncStateValue>(() =>

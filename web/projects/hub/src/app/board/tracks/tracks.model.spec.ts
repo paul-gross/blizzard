@@ -79,6 +79,17 @@ describe('buildTracks rows', () => {
     ]);
   });
 
+  it('orders cached, live-only and unhosted rows together in both columns after a move', () => {
+    const layout = { ws: { e: [seg('11:00', null)] } };
+    const cached = view(host('a', layout), host(null, layout));
+    const live = view(host('b', layout));
+    const order = new Map([['b', 0], ['a', 1]]);
+    const tracks = buildTracks(cached, live, NOW, null, null, 0, order);
+    const present = presentRows(cached, live, NOW, null, order);
+    expect(ids(tracks.groups.filter((g) => g.kind === 'host'))).toEqual(['h:b', 'h:a', 'h:none']);
+    expect(present.map((row) => row.groupId)).toEqual(ids(tracks.groups));
+  });
+
   it('keys a host with no id as none and labels it no host', () => {
     const tracks = buildTracks(view(host(null, { ws1: { e1: [seg('10:00', '10:30')] } }, ['r1'], null)), undefined, NOW);
     expect(ids(tracks.groups)).toEqual(['h:none', 'w:none:ws1', 'e:none:ws1/e1']);

@@ -15,6 +15,7 @@ from winter_fleet.foundation.ids import Id, IdPrefix
 from winter_fleet.foundation.logging import get_logger
 from winter_fleet.foundation.roles import domain_model
 from winter_fleet.foundation.tokens import TokenHash
+from winter_fleet.hub.domain.kernel.transactions import IHubTransactions
 from winter_fleet.hub.domain.runners.enrollment import ROTATION_ACTOR, AddedRunner, RunnerEnrollmentService
 from winter_fleet.hub.domain.runners.host import (
     Host,
@@ -24,6 +25,7 @@ from winter_fleet.hub.domain.runners.host import (
     HostRetired,
     IWriteHostRegistry,
     UnknownRunner,
+    moved_hosts,
 )
 from winter_fleet.hub.domain.runners.lifecycle_version import HostLifecycleVersion
 from winter_fleet.hub.domain.runners.registration import IReadRunnerRegistry, RunnerRegistration
@@ -44,6 +46,21 @@ class AddedHost:
     name: str
     token: str
     adopted: tuple[str, ...] = ()
+
+
+class HostOrderService:
+    """Read, decide and persist a move under the same tenant lock as additions and retirements."""
+
+    def __init__(self, hosts: IWriteHostRegistry, transactions: IHubTransactions) -> None:
+        self._hosts = hosts
+        self._transactions = transactions
+
+    def move(self, host_id: str, *, before: str | None, after: str | None) -> Host:
+        with self._transactions.begin() as unit:
+            hosts = self._hosts.list_hosts(include_retired=True, transaction=unit)
+            host, order = moved_hosts(hosts, host_id, before=before, after=after)
+            self._hosts.save_order(order, transaction=unit)
+            return host
 
 
 class HostEnrollmentService:
@@ -104,10 +121,6 @@ class HostEnrollmentService:
             raise HostNotEnrolled(host.host_id)
         _log.info("host token revoked", host_id=host.host_id, by=by)
         return revocation_id
-
-    def move(self, host_id: str, *, before: str | None, after: str | None) -> Host:
-        """Move a live host relative to a live anchor, or to the front without one."""
-        return self._hosts.move_host(host_id, before=before, after=after)
 
     def adopt(self, host: Host, runner_ids: Sequence[str], *, by: str) -> tuple[str, ...]:
         """Place existing runners under ``host``, all or none. Refuses a runner the tenant does not hold

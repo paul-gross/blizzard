@@ -377,9 +377,8 @@ class IWriteHostRegistry(IReadHostRegistry, Protocol):
         version."""
         ...
 
-    def move_host(self, host_id: str, *, before: str | None, after: str | None) -> Host:
-        """Place a live host beside another, or first with neither anchor. Raise HostOrderUnavailable for
-        an absent or retired participant."""
+    def save_order(self, host_ids: Sequence[str], *, transaction: Transaction) -> None:
+        """Persist the complete display order decided in this tenant write unit."""
         ...
 
     def record_report(self, host_id: str, report: HostReport, *, name: str | None, at: datetime) -> bool:
@@ -516,6 +515,30 @@ class HostLifecycleConflict(Exception):
         super().__init__(f"host {host_id} changed after it was read — run it again")
         self.host_id = host_id
         self.expected = expected
+
+
+class InvalidHostPlacement(Exception):
+    """The move names itself or supplies incompatible anchors."""
+
+
+def moved_hosts(
+    hosts: Sequence[Host], host_id: str, *, before: str | None, after: str | None
+) -> tuple[Host, list[str]]:
+    """Place one live host, retaining retired hosts in the full registry order."""
+    if host_id in (before, after):
+        raise InvalidHostPlacement("a host cannot be placed beside itself")
+    if before is not None and after is not None:
+        raise InvalidHostPlacement("choose either before or after")
+    by_id = {host.host_id: host for host in hosts}
+    anchor = before if before is not None else after
+    for key in (host_id, anchor):
+        if key is not None and (key not in by_id or by_id[key].retired):
+            raise HostOrderUnavailable(key)
+    order = list(by_id)
+    order.remove(host_id)
+    index = 0 if anchor is None else order.index(anchor) + int(after is not None)
+    order.insert(index, host_id)
+    return by_id[host_id], order
 
 
 class HostOrderUnavailable(Exception):
