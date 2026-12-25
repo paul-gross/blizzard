@@ -57,7 +57,7 @@ them. Install both in a new directory, which the quick start then works from:
 
 ```sh
 mkdir my-fleet && cd my-fleet
-v=0.7.0
+v=0.7.1
 
 curl -fsSLO "https://github.com/c5xlabs/winter-fleet/releases/download/v$v/winter-fleet-$v-requirements.txt"
 uv venv --python 3.12

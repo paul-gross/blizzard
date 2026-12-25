@@ -10,9 +10,9 @@
    ([verifying.md](../verifying.md) owns the checks):
 
    ```bash
-   v=0.7.0
-   curl -fsSLO "https://github.com/paul-gross/blizzard/releases/download/v$v/winter-fleet-$v-requirements.txt"
-   gh attestation verify "winter-fleet-$v-requirements.txt" --owner paul-gross --signer-repo paul-gross/blizzard
+   v=0.7.1
+   curl -fsSLO "https://github.com/c5xlabs/winter-fleet/releases/download/v$v/winter-fleet-$v-requirements.txt"
+   gh attestation verify "winter-fleet-$v-requirements.txt" --owner c5xlabs --signer-repo c5xlabs/winter-fleet
    uv venv /opt/blizzard/venv --python 3.12
    uv pip sync --python /opt/blizzard/venv --require-hashes "winter-fleet-$v-requirements.txt"
    ```
