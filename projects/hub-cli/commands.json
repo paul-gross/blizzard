@@ -738,7 +738,8 @@
         }
       ],
       "examples": [
-        "winter hub admin settings set graph.follow_latest true"
+        "winter hub admin settings set node_defaults.bounce_cap 5",
+        "winter hub admin settings set auth.session_idle_seconds 3600"
       ]
     },
     "admin settings unset": {
@@ -774,7 +775,7 @@
       "params": [
         {
           "key": "graph",
-          "help": "Only events of this workflow graph"
+          "help": "Only events of this workflow graph, by id"
         },
         {
           "key": "source",
@@ -868,8 +869,7 @@
         }
       ],
       "examples": [
-        "winter hub analytics events --kind tool_use --tool Bash --since 2026-12-01",
-        "winter hub analytics events --model opus --ndjson"
+        "winter hub analytics events --kind file_read --tool Read --since 2026-12-01"
       ]
     },
     "analytics re-derive": {
@@ -940,7 +940,7 @@
         },
         {
           "key": "graph",
-          "help": "Only events of this workflow graph"
+          "help": "Only events of this workflow graph, by id"
         },
         {
           "key": "source",
@@ -1040,7 +1040,7 @@
       ],
       "examples": [
         "winter hub analytics summary spend-models --since 2026-12-01",
-        "winter hub analytics summary counts-files --limit 20 --graph build"
+        "winter hub analytics summary counts-files --limit 20 --graph gr_01JX4K2M7P1Q3R5S7T9V0W2X4Y"
       ]
     },
     "backlog get": {
@@ -1146,8 +1146,7 @@
         }
       ],
       "examples": [
-        "winter hub backlog move ch_01JAA --front",
-        "winter hub backlog move ch_01JAA --between ch_01JBB ch_01JCC"
+        "winter hub backlog move ch_01JX4K2M7P1Q3R5S7T9V0W2X1B --front"
       ],
       "guide": "work/prepare"
     },
@@ -1186,7 +1185,7 @@
         }
       ],
       "examples": [
-        "winter hub backlog set ch_01JAA ch_01JBB"
+        "winter hub backlog set ch_01JX4K2M7P1Q3R5S7T9V0W2X5F ch_01JX4K2M7P1Q3R5S7T9V0W2X6G"
       ],
       "guide": "work/prepare"
     },
@@ -1900,7 +1899,7 @@
         }
       ],
       "examples": [
-        "winter hub chunk depend ch_01JAA ch_01JBB"
+        "winter hub chunk depend ch_01JX4K2M7P1Q3R5S7T9V0W2X7H ch_01JX4K2M7P1Q3R5S7T9V0W2X8T"
       ],
       "guide": "work/prepare"
     },
@@ -2056,8 +2055,7 @@
         }
       ],
       "examples": [
-        "winter hub chunk group ch_01JAA ch_01JBB",
-        "winter hub chunk group ch_01JAA ch_01JBB ch_01JCC"
+        "winter hub chunk group ch_01JX4K2M7P1Q3R5S7T9V0W2X9J ch_01JX4K2M7P1Q3R5S7T9V0W2X0K"
       ],
       "guide": "work/prepare"
     },
@@ -2346,7 +2344,7 @@
         }
       ],
       "examples": [
-        "winter hub chunk release-dependency ch_01JAA ch_01JBB"
+        "winter hub chunk release-dependency ch_01JX4K2M7P1Q3R5S7T9V0W2X4V ch_01JX4K2M7P1Q3R5S7T9V0W2X5P"
       ],
       "guide": "work/prepare"
     },
@@ -2543,8 +2541,7 @@
         }
       ],
       "examples": [
-        "winter hub chunk set ch_01JAA --urgency high",
-        "winter hub chunk set ch_01JAA --default-model blizzard:frontier --default-model opus"
+        "winter hub chunk set ch_01JX4K2M7P1Q3R5S7T9V0W2X6Q --urgency high"
       ]
     },
     "chunk stop": {
@@ -2629,7 +2626,7 @@
         "read"
       ],
       "examples": [
-        "winter hub chunk transcript get ch_01JAA seg_01J0000000000000000000000"
+        "winter hub chunk transcript get ch_01JX4K2M7P1Q3R5S7T9V0W2X4Y seg_01JX4K2M7P1Q3R5S7T9V0W2X4Z"
       ],
       "guide": "work/inspect"
     },
@@ -2768,7 +2765,7 @@
         },
         {
           "key": "key",
-          "help": "Only changes to this record: a project, repository or work source by id or slug, or an urgency by id"
+          "help": "Only changes to the record with this name: a project, repository or work source by id or slug, an urgency by id, any other record by name"
         },
         {
           "key": "all",
@@ -3266,7 +3263,7 @@
         }
       ],
       "examples": [
-        "winter hub decision resolve dec_01J0000000000000000000000 approve"
+        "winter hub decision resolve dec_01JX4K2M7P1Q3R5S7T9V0W2X4Y approve"
       ],
       "guide": "work/respond"
     },
@@ -3493,7 +3490,7 @@
         }
       ],
       "examples": [
-        "winter hub finding confirm-gone fd_01J9X4K2 --note 'Fixed upstream'"
+        "winter hub finding confirm-gone fin_01JX4K2M7P1Q3R5S7T9V0W2X4Y --note 'Fixed upstream'"
       ]
     },
     "finding get": {
@@ -3627,7 +3624,7 @@
         }
       ],
       "examples": [
-        "winter hub finding not-a-finding fd_01J9X4K2 fd_01J9X4K3 --note 'Intended behavior'"
+        "winter hub finding not-a-finding fin_01JX4K2M7P1Q3R5S7T9V0W2X4Y --note 'Intended behavior'"
       ]
     },
     "finding reopen": {
@@ -3670,7 +3667,7 @@
         }
       ],
       "examples": [
-        "winter hub finding reopen fd_01J9X4K2 --note 'Reproduces again'"
+        "winter hub finding reopen fin_01JX4K2M7P1Q3R5S7T9V0W2X4Y --note 'Reproduces again'"
       ]
     },
     "finding resolve": {
@@ -3713,7 +3710,7 @@
         }
       ],
       "examples": [
-        "winter hub finding resolve fd_01J9X4K2 fd_01J9X4K3 --note 'Fixed by the lint cleanup'"
+        "winter hub finding resolve fin_01JX4K2M7P1Q3R5S7T9V0W2X4Y --note 'Fixed by the lint cleanup'"
       ]
     },
     "finding supersede": {
@@ -3761,7 +3758,7 @@
         }
       ],
       "examples": [
-        "winter hub finding supersede fd_01J9X4K2 --by fd_01J9X4K3 --note 'Same root cause'"
+        "winter hub finding supersede <finding-id> --by <absorbing-id> --note 'Same cause'"
       ]
     },
     "finding wont-fix": {
@@ -3804,7 +3801,7 @@
         }
       ],
       "examples": [
-        "winter hub finding wont-fix fd_01J9X4K2 --note 'Not worth the churn'"
+        "winter hub finding wont-fix fin_01JX4K2M7P1Q3R5S7T9V0W2X4Y --note 'Not worth the churn'"
       ]
     },
     "flow get": {
@@ -4270,8 +4267,8 @@
         }
       ],
       "examples": [
-        "winter hub garden-proposal accept gp_01J9X4M7 --reason 'Worth doing'",
-        "winter hub garden-proposal accept gp_01J9X4M7 --no-work-item"
+        "winter hub garden-proposal accept gprop_01JX4K2M7P1Q3R5S7T9V0W2X4Y --reason 'Worth doing'",
+        "winter hub garden-proposal accept gprop_01JX4K2M7P1Q3R5S7T9V0W2X4Y --no-work-item"
       ]
     },
     "garden-proposal attach": {
@@ -4316,7 +4313,7 @@
         }
       ],
       "examples": [
-        "winter hub garden-proposal attach gp_01J9X4M7 fd_01J9X4K2 fd_01J9X4K3"
+        "winter hub garden-proposal attach gprop_01JX4K2M7P1Q3R5S7T9V0W2X4Y fin_01JX4K2M7P1Q3R5S7T9V0W2X4Y"
       ]
     },
     "garden-proposal create": {
@@ -4376,7 +4373,7 @@
       ],
       "examples": [
         "winter hub garden-proposal create --title 'Split router' --class refactor --body-file body.md",
-        "winter hub garden-proposal create --title Tidy --class chore --body-file - --finding fd_01J9X4K2"
+        "winter hub garden-proposal create --title Tidy --class chore --body-file -"
       ]
     },
     "garden-proposal detach": {
@@ -4421,7 +4418,7 @@
         }
       ],
       "examples": [
-        "winter hub garden-proposal detach gp_01J9X4M7 fd_01J9X4K2"
+        "winter hub garden-proposal detach gprop_01JX4K2M7P1Q3R5S7T9V0W2X4Y fin_01JX4K2M7P1Q3R5S7T9V0W2X4Y"
       ]
     },
     "garden-proposal edit": {
@@ -4587,7 +4584,7 @@
         }
       ],
       "examples": [
-        "winter hub garden-proposal pass gp_01J9X4M7 --reason 'Covered by the cache epic'"
+        "winter hub garden-proposal pass gprop_01JX4K2M7P1Q3R5S7T9V0W2X4Y --reason 'Covered elsewhere'"
       ]
     },
     "graph enable": {
@@ -4667,8 +4664,8 @@
         }
       ],
       "examples": [
-        "winter hub graph follow-latest gr_01J0000000000000000000000 true",
-        "winter hub graph follow-latest gr_01J0000000000000000000000 inherit"
+        "winter hub graph follow-latest gr_01JX4K2M7P1Q3R5S7T9V0W2X4Y true",
+        "winter hub graph follow-latest gr_01JX4K2M7P1Q3R5S7T9V0W2X4Y inherit"
       ]
     },
     "graph get": {
@@ -5005,7 +5002,7 @@
     "item delete": {
       "summary": "Withdraw a work item",
       "area": "submit",
-      "help": "Asks first.",
+      "help": "Asks first. A chunk holding the item that no runner has acquired is deleted with it. Refused for an unknown source or item, a source with no editor, an item already closed, an item an acquired live chunk holds, or a holding chunk that another chunk depends on.",
       "params": [
         {
           "key": "token",
@@ -5181,7 +5178,7 @@
         }
       ],
       "examples": [
-        "winter hub member grant us_01J0000000000000000000000 contributor"
+        "winter hub member grant usr_01JX4K2M7P1Q3R5S7T9V0W2X4Y contributor"
       ]
     },
     "member list": {
@@ -6019,7 +6016,7 @@
         }
       ],
       "examples": [
-        "winter hub question answer q_01J0000000000000000000000 'Use the v2 endpoint'"
+        "winter hub question answer qn_01JX4K2M7P1Q3R5S7T9V0W2X4Y 'Use the v2 endpoint'"
       ],
       "guide": "work/respond"
     },
@@ -6159,8 +6156,7 @@
         }
       ],
       "examples": [
-        "winter hub queue move ch_01JAA --front",
-        "winter hub queue move ch_01JAA --between ch_01JBB ch_01JCC"
+        "winter hub queue move ch_01JX4K2M7P1Q3R5S7T9V0W2X8S --front"
       ],
       "guide": "work/prepare"
     },
@@ -6199,7 +6195,7 @@
         }
       ],
       "examples": [
-        "winter hub queue set ch_01JAA ch_01JBB"
+        "winter hub queue set ch_01JX4K2M7P1Q3R5S7T9V0W2X2W ch_01JX4K2M7P1Q3R5S7T9V0W2X3X"
       ],
       "guide": "work/prepare"
     },
@@ -7007,8 +7003,8 @@
         }
       ],
       "examples": [
-        "winter hub routine edit rt_01J9X4P1 --model opus --model sonnet",
-        "winter hub routine edit rt_01J9X4P1 --clear effort --clear harnesses"
+        "winter hub routine edit rtn_01JX4K2M7P1Q3R5S7T9V0W2X4Y --model opus --model sonnet",
+        "winter hub routine edit rtn_01JX4K2M7P1Q3R5S7T9V0W2X4Y --clear effort --clear harnesses"
       ]
     },
     "routine enable": {
@@ -7340,7 +7336,7 @@
         }
       ],
       "examples": [
-        "winter hub routine scope add rt_01J9X4P1 api"
+        "winter hub routine scope add rtn_01JX4K2M7P1Q3R5S7T9V0W2X4Y api"
       ]
     },
     "routine scope remove": {
@@ -7384,7 +7380,7 @@
         }
       ],
       "examples": [
-        "winter hub routine scope remove rt_01J9X4P1 api"
+        "winter hub routine scope remove rtn_01JX4K2M7P1Q3R5S7T9V0W2X4Y api"
       ]
     },
     "routine sweeps": {
@@ -7634,7 +7630,7 @@
       ],
       "examples": [
         "winter hub runner add build-1",
-        "winter hub runner add build-2 --project web --project api --host hs_01J0000000000000000000000"
+        "winter hub runner add build-2 --project web --host hs_01JX4K2M7P1Q3R5S7T9V0W2X4Y"
       ],
       "guide": "runner-hosts"
     },
@@ -8014,7 +8010,7 @@
       ],
       "examples": [
         "winter hub runner-host add builder",
-        "winter hub runner-host add builder --adopt rn_01J0000000000000000000000"
+        "winter hub runner-host add builder --adopt rn_01JX4K2M7P1Q3R5S7T9V0W2X4Y"
       ],
       "guide": "runner-hosts"
     },
@@ -8064,7 +8060,7 @@
         }
       ],
       "examples": [
-        "winter hub runner-host adopt hs_01J0000000000000000000000 rn_01J0000000000000000000000"
+        "winter hub runner-host adopt hs_01JX4K2M7P1Q3R5S7T9V0W2X4Y rn_01JX4K2M7P1Q3R5S7T9V0W2X4Z"
       ],
       "guide": "runner-hosts"
     },
@@ -8219,7 +8215,7 @@
         }
       ],
       "examples": [
-        "winter hub runner-host release hs_01J0000000000000000000000 rn_01J0000000000000000000000"
+        "winter hub runner-host release hs_01JX4K2M7P1Q3R5S7T9V0W2X4Y rn_01JX4K2M7P1Q3R5S7T9V0W2X4Z"
       ],
       "guide": "runner-hosts"
     },
@@ -9383,7 +9379,7 @@
         }
       ],
       "examples": [
-        "winter hub tenant rename tn_01J0000000000000000000000 \"Platform team\""
+        "winter hub tenant rename ten_01JX4K2M7P1Q3R5S7T9V0W2X4Y \"Platform team\""
       ]
     },
     "traces replay": {

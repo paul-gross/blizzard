@@ -1,4 +1,8 @@
-"""Run every command example through its built client against a closed port: none may be a usage error (exit 2)."""
+"""Run every command example through its built client against peers that answer nothing.
+
+A hub URL is a closed port; a runner directory holds a host socket that accepts and hangs up, so a command validates
+its values before it fails to read an answer. Only exit 0 or 1 passes: a usage error (2) or a crash fails.
+"""
 
 import json
 import os
@@ -7,6 +11,7 @@ import socket
 import subprocess
 import sys
 import tempfile
+import threading
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -16,6 +21,23 @@ def closed_port() -> str:
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         return f"http://127.0.0.1:{s.getsockname()[1]}"
+
+
+def hang_up(path: Path) -> socket.socket:
+    server = socket.socket(socket.AF_UNIX)
+    server.bind(str(path))
+    server.listen()
+
+    def serve() -> None:
+        while True:
+            try:
+                connection, _ = server.accept()
+            except OSError:
+                return
+            connection.close()
+
+    threading.Thread(target=serve, daemon=True).start()
+    return server
 
 
 def main(roles: list[str]) -> None:
@@ -33,7 +55,8 @@ def main(roles: list[str]) -> None:
                     # A file an example names exists, so only the command line itself is judged.
                     for word in words:
                         if "." in word and "/" not in word and not word.startswith("-") and files:
-                            Path(tmp, word).write_text("{}\n")
+                            Path(tmp, word).write_text("" if word.endswith(".toml") else "{}\n")
+                    server = hang_up(Path(tmp, "host.sock"))
                     env = {
                         "HOME": tmp,
                         "PATH": os.environ["PATH"],
@@ -44,9 +67,12 @@ def main(roles: list[str]) -> None:
                     result = subprocess.run(
                         [binary, *words], cwd=tmp, env=env, capture_output=True, text=True, input="", timeout=20
                     )
+                    server.close()
                 seen += 1
-                if result.returncode == 2:
-                    failures.append(f"{role} {path}: '{example}': {result.stderr.strip().splitlines()[0]}")
+                if result.returncode not in (0, 1):
+                    failures.append(
+                        f"{role} {path}: '{example}': exit {result.returncode}: {(result.stderr.strip().splitlines() or [''])[0]}"
+                    )
     print("\n".join(failures) or f"{seen} examples parse against their clients")
     sys.exit(1 if failures else 0)
 

@@ -6,7 +6,8 @@
 #
 # Every check here is seams-mocked and token-free: it installs dependencies and
 # runs, needing no real forge, no tokens, and no network beyond the package
-# installs and the sibling checkouts the restatement sweep and Fleet fixtures read
+# installs, the sibling checkouts the restatement sweep and Fleet fixtures read, and
+# the pinned CLI conformance script fleet-cli-check downloads from c5xlabs/winter
 # (blizzard-context verification/blizzard/tier-rules.md).
 name: gate
 

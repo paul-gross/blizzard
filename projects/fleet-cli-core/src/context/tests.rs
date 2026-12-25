@@ -1002,6 +1002,23 @@ fn variables_guide_names_every_variable_the_clients_read() {
             deprecated.insert(name.legacy.to_owned());
         }
     }
+    // Every variable a command's option takes from the catalog.
+    for role in ["hub", "runner"] {
+        let catalog: serde_json::Value = serde_json::from_str(match role {
+            "hub" => include_str!("../../../hub-cli/commands.json"),
+            _ => include_str!("../../../runner-cli/commands.json"),
+        })
+        .unwrap();
+        for command in catalog["commands"].as_object().unwrap().values() {
+            for param in command["params"].as_array().into_iter().flatten() {
+                for field in ["env", "shown_env"] {
+                    if let Some(name) = param[field].as_str() {
+                        read.insert(name.to_owned());
+                    }
+                }
+            }
+        }
+    }
     // Read by the TLS and time libraries, never named in the client source.
     read.extend(["SSL_CERT_DIR", "SSL_CERT_FILE", "TZ"].map(str::to_owned));
     for name in crate::identity::IDENTITY_NAMES {

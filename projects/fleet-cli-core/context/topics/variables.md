@@ -52,10 +52,11 @@ that reads it refuses.
 
 ## Tracing
 
-A worker command (one marked `Worker:` or `Worker hook:`) sends its span to its runner, and only when `WR_WORKER_URL`
-and `WR_TRACEPARENT` are set; `heartbeat` sends none, nor does `session-end` while `WR_ELICITATION` is set. A worker
-command never exports over OTLP. Any other command except `context` and `help` exports its span over OTLP when an
-endpoint below is set, and sends nothing while `WR_WORKER_URL` or `WR_TRACEPARENT` is set.
+A worker command (one marked `Worker:` or `Worker hook:`) sends its span to its runner, and only when `WR_WORKER_URL` is
+set, `WR_TRACEPARENT` is sampled and, for most worker commands, `WR_LEASE_ID` is set; `heartbeat` sends none, nor does
+`session-end` while `WR_ELICITATION` is set. A worker command never exports over OTLP. Any other command except
+`context` and `help` exports its span over OTLP when an endpoint below is set, and sends nothing while `WR_WORKER_URL`
+or `WR_TRACEPARENT` is set.
 
 | Variable                             | Effect                                                  | When unset                 |
 | ------------------------------------ | ------------------------------------------------------- | -------------------------- |

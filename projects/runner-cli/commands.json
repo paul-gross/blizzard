@@ -1075,8 +1075,8 @@
         }
       ],
       "examples": [
-        "winter runner settings set --host ship true",
-        "winter runner settings set runner_prompt '\"Work in ${workspace}\"'"
+        "winter runner settings set --host transcripts.ship true",
+        "winter runner settings set agents 2"
       ]
     },
     "settings unset": {
@@ -1205,7 +1205,7 @@
         }
       ],
       "examples": [
-        "winter runner subscription create team-max provider='\"none\"' sample_interval_seconds=300"
+        "winter runner subscription create team-max name='\"Team Max\"' provider='\"anthropic\"'"
       ],
       "guide": "runner-hosts"
     },
@@ -1556,7 +1556,7 @@
         "read"
       ],
       "examples": [
-        "winter runner transcript get ch_01J0000000000000000000000 3"
+        "winter runner transcript get ch_01JX4K2M7P1Q3R5S7T9V0W2X4Y seg_01JX4K2M7P1Q3R5S7T9V0W2X4Z"
       ]
     },
     "transcript list": {
