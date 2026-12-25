@@ -17,7 +17,7 @@ HERE = Path(__file__).parent
 # Client-local Rust commands: in root help with no Click counterpart; tests/fleet-cli/context.py checks `context`.
 LOCAL = {"help", "context"}
 # Direct peer coverage in work_commands.host_order; no Python registration.
-NATIVE_ONLY = {"hub": {"runner-host move"}, "runner": set()}
+NATIVE_ONLY: dict[str, set[str]] = {"hub": {"runner-host move"}, "runner": set()}
 ROOT = HERE.parents[1]
 # Hub commands that call a project's route. Without --project the native client reads the tenant's projects first,
 # where the Python one calls the same path without its project.

@@ -463,7 +463,7 @@ def registry() -> None:
 def host_order() -> None:
     for placement in ("", "--before a --after b", "--front --before a", "--after b --front"):
         check(f"runner-host move h {placement}", code=2, reference=False)
-    moved = {
+    moved: dict[str, Any] = {
         "host_id": "h",
         "host_name": "dev",
         "connection": "online",

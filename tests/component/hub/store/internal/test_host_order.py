@@ -2,12 +2,12 @@
 
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
-from pathlib import Path
 from threading import Barrier
 
 import pytest
 
-from tests.support.scaffolding import build_hub, hub_store_connections
+from tests.support.migrations.store_backends import MigratedHub
+from tests.support.scaffolding import hub_store_connections
 from winter_fleet.hub.domain.runners.host import HostAddition, HostLifecycleFact, HostOrderUnavailable
 from winter_fleet.hub.domain.runners.lifecycle_version import HostLifecycleVersion
 from winter_fleet.hub.domain.runners.registration import RunnerAddition
@@ -22,8 +22,9 @@ def _add(hosts: HostRegistryStore, key: str) -> None:
     hosts.add(HostAddition(key, key, f"hash-{key}", at=_AT, by="op"))
 
 
-def test_legacy_order_then_append_and_move_with_runners(tmp_path: Path) -> None:
-    connections = hub_store_connections(build_hub(tmp_path).engine)
+def test_legacy_order_then_append_and_move_with_runners(migrated_hub: MigratedHub) -> None:
+    _, engine = migrated_hub("head")
+    connections = hub_store_connections(engine)
     hosts = HostRegistryStore(connections)
     runners = RunnerRegistryStore(connections)
     for key in ("b", "a"):
@@ -44,8 +45,9 @@ def test_legacy_order_then_append_and_move_with_runners(tmp_path: Path) -> None:
     assert [r.runner_id for r in runners.list_runners()] == ["3", "4", "2", "1"]
 
 
-def test_unavailable_participants_leave_order_intact(tmp_path: Path) -> None:
-    hosts = HostRegistryStore(hub_store_connections(build_hub(tmp_path).engine))
+def test_unavailable_participants_leave_order_intact(migrated_hub: MigratedHub) -> None:
+    _, engine = migrated_hub("head")
+    hosts = HostRegistryStore(hub_store_connections(engine))
     for key in "abc":
         _add(hosts, key)
     hosts.record_retirement(HostLifecycleVersion("a", 0), fact=HostLifecycleFact("a", True, _AT, "op"), at=_AT, by="op")
@@ -59,8 +61,9 @@ def test_unavailable_participants_leave_order_intact(tmp_path: Path) -> None:
     assert [h.host_id for h in hosts.list_hosts(include_retired=True)] == list("abc")
 
 
-def test_simultaneous_moves_preserve_both_edits(tmp_path: Path) -> None:
-    hosts = HostRegistryStore(hub_store_connections(build_hub(tmp_path).engine))
+def test_simultaneous_moves_preserve_both_edits(migrated_hub: MigratedHub) -> None:
+    _, engine = migrated_hub("head")
+    hosts = HostRegistryStore(hub_store_connections(engine))
     for key in "abcd":
         _add(hosts, key)
     start = Barrier(2)
