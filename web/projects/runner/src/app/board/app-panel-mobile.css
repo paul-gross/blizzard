@@ -36,13 +36,6 @@
   flex: 1;
   min-height: 0;
 }
-/* A positioned box with real height for KitAsyncState's absolutely
-   centered status line — these panes size to their content, so an empty
-   one would otherwise collapse and paint its message over the pane below. */
-.pane-body {
-  position: relative;
-  min-height: 56px;
-}
 /* Each section keeps its content's height and the column scrolls — none shrinks under the next. */
 .section {
   flex: none;
