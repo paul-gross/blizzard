@@ -698,7 +698,7 @@
     "heartbeat": {
       "summary": "Report that the agent is alive; called by a hook",
       "area": "leases",
-      "help": "Worker hook: reports that this worker is still alive, reading its identity from the environment. It fails soft: a missing identity or an unreachable runner is reported on stderr and it still exits 0. Two spellings of an identity variable that disagree are refused.",
+      "help": "Worker hook: reports that this worker is still alive, reading its identity from the environment. It fails soft: a missing identity or an unreachable runner is reported on stderr and it still exits 0. A variable and its deprecated name that disagree are refused, with exit 1.",
       "params": [],
       "guide": "workers"
     },
@@ -904,7 +904,7 @@
     "session-end": {
       "summary": "Report that the session ended; called by a hook",
       "area": "leases",
-      "help": "Worker hook: records the session's exit, reading its identity from the environment; this is the worker's declared-done signal. It fails soft, like heartbeat: a missing identity or an unreachable runner is reported on stderr and it still exits 0. Two spellings of an identity variable that disagree are refused.",
+      "help": "Worker hook: records the session's exit, reading its identity from the environment; this is the worker's declared-done signal. It fails soft, like heartbeat: a missing identity or an unreachable runner is reported on stderr and it still exits 0. A variable and its deprecated name that disagree are refused, with exit 1.",
       "params": [],
       "guide": "workers"
     },

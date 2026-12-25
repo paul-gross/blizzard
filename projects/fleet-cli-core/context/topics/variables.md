@@ -15,7 +15,7 @@ wins over its variable.
 | `WH_URL`               | The hub every command calls, as `--hub-url` does                                    | The default `--hub-url` shows         |
 | `WH_TENANT`            | The tenant to act in, as `--tenant` does                                            | The one tenant you are in             |
 | `WH_TRACE_DEBUG`       | Any value prints a line on standard error when a trace cannot be sent               | Failed sends are silent               |
-| `WH_TRACE_SEND_CAP_MS` | How long, in milliseconds, a trace sent through a runner may take                   | 100                                   |
+| `WH_TRACE_SEND_CAP_MS` | Read, but no hub command sends a trace through a runner, so it changes nothing      | None                                  |
 | `BROWSER`              | The program the sign-in command opens its link with                                 | The system's default                  |
 | `XDG_STATE_HOME`       | Where the sign-in state file is kept, outside macOS, when it is absolute            | `.local/state` under `HOME`           |
 | `XDG_CONFIG_HOME`      | Where sign-in files from older clients are still read, outside macOS, when absolute | `.config` under `HOME`                |
@@ -23,13 +23,13 @@ wins over its variable.
 
 ## Runner client
 
-| Variable               | Effect                                                                                                                               | When unset                        |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------- |
-| `WR_URL`               | The runner's local API over TCP, as `--runner-url` does; ignored beside `--dir`, or beside a directory argument when `WR_DIR` is set | The socket in the directory       |
-| `WR_DIR`               | The runner's instance directory, as `--dir` does                                                                                     | The current directory             |
-| `WR_HOST_TOKEN`        | Lets `add` go ahead when the host file holds no host token; the client does not send it                                              | `add` needs the host file's token |
-| `WR_TRACE_DEBUG`       | Any value prints a line on standard error when a trace cannot be sent                                                                | Failed sends are silent           |
-| `WR_TRACE_SEND_CAP_MS` | How long, in milliseconds, a trace sent through a runner may take                                                                    | 100                               |
+| Variable               | Effect                                                                                                                                             | When unset                                                     |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| `WR_URL`               | The runner's local API over TCP, as `--runner-url` does, for commands that take `--runner-url`; ignored when `--dir` or `WR_DIR` names a directory | The socket in the directory                                    |
+| `WR_DIR`               | The runner's instance directory, as `--dir` does                                                                                                   | The current directory                                          |
+| `WR_HOST_TOKEN`        | Lets `add` go ahead when the host directory holds no host token; the client does not send it                                                       | `add` needs a token in the host file or the directory's `.env` |
+| `WR_TRACE_DEBUG`       | Any value prints a line on standard error when a trace cannot be sent                                                                              | Failed sends are silent                                        |
+| `WR_TRACE_SEND_CAP_MS` | How long, in milliseconds, a worker command's trace send to its runner may take                                                                    | 100                                                            |
 
 ## Set for a fleet worker
 
@@ -52,8 +52,9 @@ that reads it refuses.
 
 ## Tracing
 
-Outside a worker session, a command exports its span over OTLP when an endpoint is set. In a worker session it sends the
-span through its runner instead, and these variables are not read.
+A worker command (one marked `Worker:`) sends its span to its runner, and only when `WR_WORKER_URL` and `WR_TRACEPARENT`
+are set; it never exports over OTLP. Any other command exports its span over OTLP when an endpoint below is set, and
+sends nothing while `WR_WORKER_URL` or `WR_TRACEPARENT` is set.
 
 | Variable                             | Effect                                                  | When unset                 |
 | ------------------------------------ | ------------------------------------------------------- | -------------------------- |
@@ -65,6 +66,15 @@ span through its runner instead, and these variables are not read.
 | `OTEL_RESOURCE_ATTRIBUTES`           | Only its `service.name` is read, as the service name    | `blizzard-cli`             |
 | `OTEL_TRACES_EXPORTER`               | `none` turns export off                                 | Export on                  |
 | `OTEL_SDK_DISABLED`                  | `true` turns export off                                 | Export on                  |
+
+## Read by the system libraries
+
+The clients never name these, but the libraries they use read them.
+
+| Variable        | Effect                                                                    |
+| --------------- | ------------------------------------------------------------------------- |
+| `SSL_CERT_FILE` | A certificate bundle to trust for HTTPS instead of the system's own       |
+| `TZ`            | The time zone a time without `Z` or `+hh:mm`, as in `--since`, is read in |
 
 ## Set by the launcher
 
