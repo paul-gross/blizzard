@@ -2765,7 +2765,7 @@
         },
         {
           "key": "key",
-          "help": "Only changes to this record: a project, repository, work source, forge or credential by id or slug, an urgency or the tenant's settings by tenant id, others by slug"
+          "help": "Only changes to this record: by id or slug for a project, repository, work source, forge or credential; an urgency by id; the urgency order and tenant settings by tenant id; a secret by name; others by slug"
         },
         {
           "key": "all",
