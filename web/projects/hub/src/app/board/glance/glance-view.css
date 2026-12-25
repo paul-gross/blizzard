@@ -65,10 +65,7 @@
   margin-top: 1px;
 }
 /* Stretch the link across the card, keeping the strip above its hit area for native block titles. */
-.hit {
-  color: inherit;
-  text-decoration: none;
-}
+.hit:empty,
 .hit::before {
   content: '';
   position: absolute;

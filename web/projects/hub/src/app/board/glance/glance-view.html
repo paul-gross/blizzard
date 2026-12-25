@@ -14,7 +14,7 @@
       <fleet-chunk-urgency class="urgency-banner" [urgency]="row.urgency ?? null" [resolvedUrgency]="urgency" [iconUrl]="urgencyIconUrls()[urgency.id] ?? null" [banner]="true" bannerLayout="mobile" />
     }
     <fleet-lane-icon class="lane" [lane]="row.lane" [status]="row.laneStatus" />
-    <a class="hit grow" [routerLink]="['/board', 'chunk', row.chunkId] | appLink" [attr.aria-label]="'Open chunk ' + row.shortId" [attr.title]="failureTitle(row.lines)">
+    <span class="grow">
       <span class="head">
         @if (row.lines[0]?.label; as label) {
           <span class="iss" data-testid="glance-work-ref">{{ label }}</span>
@@ -36,9 +36,11 @@
       @if (row.ask; as ask) {
         <span class="ask" data-testid="glance-ask">{{ ask }}</span>
       }
-      @if (showsNodeStrip(row)) {
-        <app-node-strip class="node-strip" [progress]="row.graphProgress" />
-      }
+      <a class="hit" [routerLink]="['/board', 'chunk', row.chunkId] | appLink" [attr.aria-label]="'Open chunk ' + row.shortId" [attr.title]="failureTitle(row.lines)">
+        @if (showsNodeStrip(row)) {
+          <app-node-strip class="node-strip" [progress]="row.graphProgress" />
+        }
+      </a>
       @if (row.completedAt; as completedAt) {
         <span class="done-line">
           <fleet-when class="done-at" data-testid="glance-done-at" [iso]="completedAt" />
@@ -71,7 +73,7 @@
           <span class="num" data-testid="glance-cost">{{ formatCost(row.costUsd, row.estimatedCostUsd, row.costPartial) }}</span>
         }
       </span>
-    </a>
+    </span>
   </li>
 </ng-template>
 

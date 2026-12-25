@@ -36,12 +36,14 @@ describe('NodeStrip', () => {
     ));
     const drawn = blocks(el);
     expect(drawn.map((block) => block.style.getPropertyValue('--block-fill'))).toEqual([
-      'var(--amber-faint)', 'var(--amber-hi)', 'var(--amber-dim)', 'var(--red)',
+      'var(--viz-graph-exec-hub-unvisited)', 'var(--viz-graph-exec-hub-current)', 'var(--viz-graph-exec-hub-passed)', 'var(--red)',
       '', 'var(--cyan)', 'var(--green)', 'var(--red)',
     ]);
     expect(drawn.slice(0, 4).map((block) => block.style.getPropertyValue('--block-edge'))).toEqual([
-      'var(--amber-faint)', 'var(--amber-hi)', 'var(--amber-dim)', 'var(--red-dim)',
+      'var(--viz-graph-exec-hub-unvisited)', 'var(--viz-graph-exec-hub-current)', 'var(--viz-graph-exec-hub-passed)', 'var(--red-dim)',
     ]);
+    expect(drawn[1].classList).toContain('hub');
+    expect(drawn[5].classList).not.toContain('hub');
     expect(drawn[3].title).toBe('step · failed · hub');
     expect(drawn[5].title).toBe('step · current · runner');
   });

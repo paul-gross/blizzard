@@ -91,8 +91,9 @@ A card in Running or Human Attention, or a list row in the running, waiting, or 
 chunk's graph-progress strip: one block per node, grouped in tens. Runner steps start black, pulse cyan while current
 and turn green when passed. Hub steps start dark gold, pulse bright gold while current and turn solid brown-gold when
 passed. A failed step is red either way. With reduced motion, the current block keeps its bright colour without pulsing.
-Hover over a block to see the step, its state and where it runs. A finished chunk carries no strip; its `graph_progress`
-is empty.
+Hover over a block to see the step, its state and where it runs. If the hub omits the executor, the tooltip shows only
+the step and state. If the board does not recognize the executor, the tooltip shows its name as sent. Both cases use
+runner colours. A finished chunk carries no strip; its `graph_progress` is empty.
 
 The titles are a second read, made after the chunk list has answered, so the lanes fill first. The board reads its
 chunks in batches of 16, and each batch's cards gain their titles as that batch answers. Until then each title is a

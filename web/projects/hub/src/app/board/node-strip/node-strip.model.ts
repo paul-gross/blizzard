@@ -25,9 +25,9 @@ export const BLOCK_TONE: Record<BlockState, Tone | null> = {
 };
 
 const HUB_GOLD = {
-  unvisited: 'var(--amber-faint)',
-  current: 'var(--amber-hi)',
-  passed: 'var(--amber-dim)',
+  unvisited: 'var(--viz-graph-exec-hub-unvisited)',
+  current: 'var(--viz-graph-exec-hub-current)',
+  passed: 'var(--viz-graph-exec-hub-passed)',
   failed: null,
   unknown: null,
 } satisfies Record<BlockState, string | null>;
