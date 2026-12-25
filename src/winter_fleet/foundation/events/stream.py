@@ -15,7 +15,7 @@ from typing import Protocol
 from fastapi import Request
 
 from winter_fleet.foundation.events.broker import Event, EventBroker
-from winter_fleet.foundation.roles import domain_model
+from winter_fleet.foundation.roles import collaborator, domain_model
 
 #: Keepalive cadence for an idle connection — shorter than typical proxy idle timeouts.
 DEFAULT_KEEPALIVE_SECONDS = 15.0
@@ -91,6 +91,7 @@ class StreamView(Protocol):
         ...
 
 
+@collaborator
 @dataclass(frozen=True)
 class WholeView:
     """Every event, or those ``only`` selects, under their numeric ids. Resumes from either kind of id."""

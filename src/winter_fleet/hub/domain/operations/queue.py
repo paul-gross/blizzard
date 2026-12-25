@@ -51,7 +51,6 @@ from winter_fleet.hub.domain.kernel import float_slots
 from winter_fleet.hub.domain.kernel.locks import LockKey
 from winter_fleet.hub.domain.kernel.pagination import MalformedCursor, decode_cursor, encode_cursor
 from winter_fleet.hub.domain.kernel.transactions import IHubTransactions, LockedTransaction, Transaction
-from winter_fleet.hub.domain.projects.model import ProjectId
 from winter_fleet.hub.domain.runners.registration import RunnerCapability
 from winter_fleet.hub.domain.urgency.order import UrgencyOrder
 from winter_fleet.hub.domain.urgency.ports import IReadUrgencyOrder
@@ -368,7 +367,7 @@ class QueuedProjects:
         self._facts = facts
         self._records = records
 
-    def projects(self) -> frozenset[ProjectId]:
+    def projects(self) -> frozenset[str]:
         """The project of every chunk in the ready queue, the list a claim takes in urgency order."""
         keys = self._records.queue_keys(QueueList.READY, statuses=self._facts.load_live_statuses())
         return frozenset(key.project_id for key in keys if key.project_id is not None)

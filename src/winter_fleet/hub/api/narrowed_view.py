@@ -7,6 +7,7 @@ from dataclasses import dataclass, replace
 
 from winter_fleet.foundation.events.broker import Event, EventBroker, TenantOnly
 from winter_fleet.foundation.events.stream import Cursor
+from winter_fleet.foundation.roles import collaborator
 from winter_fleet.hub.domain.projects.model import ProjectId
 from winter_fleet.wire.sse import SSE_FRAME_MODELS
 
@@ -14,6 +15,7 @@ from winter_fleet.wire.sse import SSE_FRAME_MODELS
 _WITHHELD: tuple[str, ...] = ("runner_id", "runner_name", "key")
 
 
+@collaborator
 @dataclass(frozen=True)
 class NarrowedView:
     """The events touching any project of ``shown``, each under its random cursor, naming no runner and no row."""

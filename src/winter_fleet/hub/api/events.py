@@ -32,6 +32,7 @@ from winter_fleet.hub.api.access import Access, RequestAccess, anywhere, gate, r
 from winter_fleet.hub.api.auth import reject_runner_principal
 from winter_fleet.hub.api.auth_session import Members, PresentedSession, RequestTenant, in_tenant, tenant_bound
 from winter_fleet.hub.api.locators import listed_projects
+from winter_fleet.hub.api.narrowed_view import NarrowedView
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
 from winter_fleet.hub.api.project_params import QueryProject
 from winter_fleet.hub.api.resolution import shutdown_event
@@ -50,7 +51,6 @@ from winter_fleet.hub.domain.kernel.pagination import DEFAULT_LIMIT, MAX_LIMIT, 
 from winter_fleet.hub.domain.projects.model import IReadProjectRepository, ProjectId
 from winter_fleet.hub.domain.runners.registration import IReadRunnerRegistry
 from winter_fleet.hub.events.broker import EventBroker
-from winter_fleet.hub.events.narrowed_view import NarrowedView
 from winter_fleet.hub.events.project_lens import ProjectLens
 from winter_fleet.wire.activity import ActivityResponse, ActivityView
 from winter_fleet.wire.events import EventsResponse, EventView
