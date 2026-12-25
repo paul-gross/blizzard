@@ -250,7 +250,7 @@ class RestartService:
                 to_graph_id=plan.to_graph_id,
                 note=person_note(note),
                 waiting=waiting(open_submissions),
-                starts_next=NextStep.of(to_graph or graph, plan.to_node_id).starts_runner_visit,
+                starts_next=NextStep.of(to_graph or graph, plan.to_node_id).starts_runner_visit(),
                 transaction=locked,
             )
             landed = self._facts.load_facts(chunk.chunk_id, transaction=locked)

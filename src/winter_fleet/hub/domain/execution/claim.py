@@ -563,4 +563,4 @@ class ClaimService:
 def _worker_step(graph: Graph, node_id: str) -> str | None:
     """``node_id`` when a claim there starts a runner's step; ``None`` at a gate or a hub step, which a claim
     starts no visit at — a gate is judged by a person, and a hub step starts at its first turn."""
-    return node_id if NextStep.of(graph, node_id).starts_runner_visit else None
+    return node_id if NextStep.of(graph, node_id).starts_runner_visit() else None
