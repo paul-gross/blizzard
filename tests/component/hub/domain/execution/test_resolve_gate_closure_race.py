@@ -19,6 +19,7 @@ from typing import Any, cast
 import pytest
 import sqlalchemy as sa
 
+from tests.support.acts import RecordedActs, person
 from tests.support.gate_decisions import (
     _open_decision,  # pyright: ignore[reportPrivateUsage]  # shared test helper, imported from tests.support.gate_decisions
 )
@@ -57,7 +58,7 @@ def _chunk_of(hub: HubHarness, decision_id: str) -> str:
 def _stop(hub: HubHarness, chunk_id: str) -> None:
     chunk = hub.default_adapter(IReadChunkRecordRepository).get(chunk_id)
     assert chunk is not None
-    hub.default_adapter(StopService).stop(chunk, by="operator")
+    hub.default_adapter(StopService).stop(chunk, by=person("operator"))
 
 
 def _restart_onto_gate(hub: HubHarness, chunk_id: str) -> None:
@@ -65,7 +66,7 @@ def _restart_onto_gate(hub: HubHarness, chunk_id: str) -> None:
     assert chunk is not None
     graph = hub.default_adapter(IReadGraphRepository).get(chunk.graph_id)
     assert graph is not None
-    hub.default_adapter(RestartService).restart(chunk, graph, node_name="approve-gate", by="operator")
+    hub.default_adapter(RestartService).restart(chunk, graph, node_name="approve-gate", by=person("operator"))
 
 
 def _resolution_rows(hub: HubHarness, decision_id: str) -> int:
@@ -208,11 +209,12 @@ def test_a_resolution_reads_and_writes_on_the_token_its_chunk_lock_returned(tmp_
         clock=hub.clock,
         closer_available=lambda _source: False,
         events=hub.default_adapter(EventLogService),
+        acts=RecordedActs(),
     )
     decision = stores.decisions.get_decision(decision_id)
     assert decision is not None
 
-    result = service.resolve(decision, choice="approve", resolved_by="operator")
+    result = service.resolve(decision, choice="approve", resolved_by=person("operator"))
 
     assert result.resolved
     [(chunk_ids, token)] = transactions.locked

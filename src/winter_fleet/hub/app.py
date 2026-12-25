@@ -58,6 +58,7 @@ from winter_fleet.hub.api.cadences import project_router as project_cadences_rou
 from winter_fleet.hub.api.cadences import router as cadences_router
 from winter_fleet.hub.api.checks import check_validation_response
 from winter_fleet.hub.api.checks import router as checks_router
+from winter_fleet.hub.api.chunk_acts import router as chunk_acts_router
 from winter_fleet.hub.api.chunk_dependencies import router as chunk_dependencies_router
 from winter_fleet.hub.api.chunks import router as chunks_router
 from winter_fleet.hub.api.clock import ClockControlLock, ClockControls
@@ -644,6 +645,7 @@ def create_app(
     app.include_router(chunks_router)
     app.include_router(work_item_reads_router)
     app.include_router(flows_router)
+    app.include_router(chunk_acts_router)
     app.include_router(chunk_dependencies_router)
     app.include_router(decisions_router)
     app.include_router(queue_router)

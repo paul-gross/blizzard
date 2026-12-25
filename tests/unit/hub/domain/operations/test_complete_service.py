@@ -18,6 +18,7 @@ from typing import Any, cast
 
 import pytest
 
+from tests.support.acts import RecordedActs, person
 from winter_fleet.foundation.clock import FixedClock
 from winter_fleet.foundation.node_steps import Executor
 from winter_fleet.hub.domain.chunk.errors import ChunkNotFound
@@ -177,6 +178,7 @@ def _service(
         events=EventLogService(
             events=cast(IWriteChunkEventsRepository, None), publisher=cast(IEventLogPublisher, publisher)
         ),
+        acts=RecordedActs(),
     )
     return service, repo, publisher
 
@@ -215,7 +217,7 @@ def _done_via_operator_completion_facts() -> ChunkFacts:
 def test_complete_allows_every_non_done_status(facts_factory: Callable[[], ChunkFacts]) -> None:
     service, repo, _ = _service(facts_factory())
 
-    written = service.complete(_CHUNK, by="operator")
+    written = service.complete(_CHUNK, by=person("operator"))
 
     assert written == LeverWrite(1)
     assert repo.completed == [("chk_1", "operator")]
@@ -231,7 +233,7 @@ def test_complete_is_a_no_op_on_an_already_done_chunk(facts_factory: Callable[[]
     """Idempotent by no-op — no second fact, never refused."""
     service, repo, _ = _service(facts_factory())
 
-    fact_id = service.complete(_CHUNK, by="operator")
+    fact_id = service.complete(_CHUNK, by=person("operator"))
 
     assert fact_id is None
     assert repo.completed == []
@@ -240,7 +242,7 @@ def test_complete_is_a_no_op_on_an_already_done_chunk(facts_factory: Callable[[]
 def test_complete_records_who_completed_it() -> None:
     service, repo, _ = _service(_not_ready_facts())
 
-    service.complete(_CHUNK, by="paul")
+    service.complete(_CHUNK, by=person("paul"))
 
     assert repo.completed == [("chk_1", "paul")]
 
@@ -251,7 +253,7 @@ def test_complete_raises_chunk_not_found_for_a_chunk_gone_under_the_lock() -> No
     service, repo, _ = _service(None)
 
     with pytest.raises(ChunkNotFound):
-        service.complete(_CHUNK, by="operator")
+        service.complete(_CHUNK, by=person("operator"))
 
     assert repo.completed == []
 
@@ -259,7 +261,7 @@ def test_complete_raises_chunk_not_found_for_a_chunk_gone_under_the_lock() -> No
 def test_complete_stamps_at_after_the_row_lock_is_taken() -> None:
     service, repo, _ = _service(_not_ready_facts())
 
-    service.complete(_CHUNK, by="operator")
+    service.complete(_CHUNK, by=person("operator"))
 
     assert repo.stamps == [_T0 + _LOCK_WAIT]
 
@@ -267,7 +269,7 @@ def test_complete_stamps_at_after_the_row_lock_is_taken() -> None:
 def test_complete_publishes_the_close_skip_events_it_wrote_once_the_lock_is_released() -> None:
     service, _, publisher = _service(_not_ready_facts(), close_skipped=(7, 8))
 
-    service.complete(_CHUNK, by="operator")
+    service.complete(_CHUNK, by=person("operator"))
 
     assert publisher.published == [
         ("work-item-close-skipped", "event_log:7", "prj_1", False),
@@ -278,7 +280,7 @@ def test_complete_publishes_the_close_skip_events_it_wrote_once_the_lock_is_rele
 def test_complete_publishes_nothing_when_it_wrote_no_close_skip() -> None:
     service, _, publisher = _service(_not_ready_facts())
 
-    service.complete(_CHUNK, by="operator")
+    service.complete(_CHUNK, by=person("operator"))
 
     assert publisher.published == []
 
@@ -288,6 +290,6 @@ def test_complete_names_the_waiting_submissions_it_read_on_the_handle_unit() -> 
     turn."""
     service, repo, _ = _service(_running_facts())
 
-    service.complete(_CHUNK, by="operator")
+    service.complete(_CHUNK, by=person("operator"))
 
     assert repo.waiting == [("fs_1", "fs_3")]

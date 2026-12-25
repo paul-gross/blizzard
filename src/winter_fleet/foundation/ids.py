@@ -67,6 +67,7 @@ class IdPrefix(StrEnum):
     URGENCY = "urg"  # an urgency — its slug is fixed at create and never stands in for it
     ROLE = "rol"  # a tenant's role — its name never stands in for it
     STEP_START = "sst"  # one started visit to a node
+    ACT = "act"  # one act: who changed what, and when
 
 
 @domain_model

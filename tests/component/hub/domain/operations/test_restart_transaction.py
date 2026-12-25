@@ -6,6 +6,7 @@ from typing import Any
 import pytest
 from sqlalchemy import select
 
+from tests.support.acts import person
 from tests.support.scaffolding import build_hub, hub_scoped, ingest
 from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
 from winter_fleet.hub.domain.chunk.ports.record import IReadChunkRecordRepository
@@ -33,7 +34,7 @@ def test_restart_rolls_back_movement_when_gate_arrival_fails(tmp_path: Path, mon
 
     monkeypatch.setattr(restart_module, "open_graph_gate_on_arrival", fail)
     with pytest.raises(RuntimeError, match="gate failed"):
-        hub.default_adapter(RestartService).restart(chunk, graph, node_name=None, by="operator")
+        hub.default_adapter(RestartService).restart(chunk, graph, node_name=None, by=person("operator"))
 
     assert hub.default_adapter(IReadChunkFactsRepository).load_facts(chunk_id) == before
     with hub.engine.connect() as conn:

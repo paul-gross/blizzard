@@ -15,6 +15,7 @@ from pathlib import Path
 import pytest
 import sqlalchemy as sa
 
+from tests.support.acts import person
 from tests.support.packaged_graphs import packaged_default_yaml
 from tests.support.scaffolding import HubHarness, build_hub, count_queries, default_project, hub_scoped, project_record
 from winter_fleet.foundation.chunk_status import ChunkStatus
@@ -166,7 +167,7 @@ def test_the_newest_marked_run_is_the_last_and_a_stopped_holder_settles_it(hub: 
     (errand,) = _errands(hub, cadence).values()
     first = _mint(hub, cadence, errand)
     stopped_at = hub.clock.now()
-    hub.default_adapter(StopService).stop(_chunk(hub, first.chunk.chunk_id), by="operator")
+    hub.default_adapter(StopService).stop(_chunk(hub, first.chunk.chunk_id), by=person("operator"))
 
     settled = _last(hub, errand)
     assert settled is not None
@@ -190,7 +191,7 @@ def test_a_deleted_run_reads_withdrawn_and_a_lost_holder_reads_live(hub: HubHarn
     found = _errands(hub, cadence)
     deleted = _mint(hub, cadence, found[("every", "sweep")])
     lost = _mint(hub, cadence, found[("every", "runner")])
-    hub.default_adapter(DeleteService).delete(_chunk(hub, deleted.chunk.chunk_id), by="operator")
+    hub.default_adapter(DeleteService).delete(_chunk(hub, deleted.chunk.chunk_id), by=person("operator"))
     with hub.engine.begin() as conn:
         conn.execute(
             hub_scoped(sa.delete(s.chunk_work_refs).where(s.chunk_work_refs.c.chunk_id == lost.chunk.chunk_id))
@@ -213,13 +214,13 @@ def test_runs_grouped_into_one_chunk_each_read_the_survivor_until_it_settles(hub
     found = _errands(hub, cadence)
     survivor = _mint(hub, cadence, found[("every", "sweep")])
     folded = _mint(hub, cadence, found[("every", "runner")])
-    hub.default_adapter(GroupService).group(survivor.chunk.chunk_id, [folded.chunk.chunk_id])
+    hub.default_adapter(GroupService).group(survivor.chunk.chunk_id, [folded.chunk.chunk_id], by=person())
 
     runs = hub.default_adapter(ErrandRunsStore).last_runs([errand.key for errand in found.values()])
     assert {run.work_item_id for run in runs.values()} == {survivor.item.work_item_id, folded.item.work_item_id}
     assert all(run.run.unfinished() for run in runs.values())
 
-    hub.default_adapter(StopService).stop(_chunk(hub, survivor.chunk.chunk_id), by="operator")
+    hub.default_adapter(StopService).stop(_chunk(hub, survivor.chunk.chunk_id), by=person("operator"))
     runs = hub.default_adapter(ErrandRunsStore).last_runs([errand.key for errand in found.values()])
     assert [run.run.outcome() for run in runs.values()] == [RunOutcome.CANCELLED, RunOutcome.CANCELLED]
 
@@ -343,7 +344,7 @@ def test_a_promoting_mint_and_an_operator_promote_each_land_at_their_own_tail(hu
         author=WorkItemAuthor.user("u"),
     )
     first = _mint(hub, cadence, found[("every", "sweep")])
-    hub.default_adapter(PromoteService).promote(_chunk(hub, hand.chunk_id))
+    hub.default_adapter(PromoteService).promote(_chunk(hub, hand.chunk_id), by=person())
     last = _mint(hub, cadence, found[("every", "runner")])
 
     positions = hub.default_adapter(IReadChunkQueueRepository).queue_positions(

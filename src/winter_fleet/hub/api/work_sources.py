@@ -496,6 +496,7 @@ def create_work_item(
             stated_priority=request.stated_priority,
             graph=graph,
             project_id=project_id,
+            by=identity.principal(),
             urgency=urgency,
         )
     except (UrgencyUnknown, UrgencyRetired) as exc:  # retired after the edge's check
@@ -553,10 +554,10 @@ def get_work_item(
 @router.patch(
     "/work-sources/{source}/items/{ref}",
     response_model=WorkItemView,
-    dependencies=[Depends(gate(Permission.CHUNK_CONTROL, at=of_work_item))],
 )
 @inject_sync
 def patch_work_item(
+    identity: Annotated[ResolvedIdentity, Depends(gate(Permission.CHUNK_CONTROL, at=of_work_item))],
     source: PathSourceKey,
     ref: str,
     request: WorkItemPatchRequest,
@@ -581,7 +582,7 @@ def patch_work_item(
     except WorkItemFieldBlank as exc:
         raise _blank(exc) from exc
     try:
-        updated = editor.edit(pointer, edit)
+        updated = editor.edit(pointer, edit, by=identity.principal())
     except WorkItemRefUnknownError as exc:
         raise ProblemHTTPException(partial(problems_admin.work_item_not_found_problem, str(exc))) from exc
     except WorkItemNotEditable as exc:
@@ -621,7 +622,7 @@ def withdraw_work_item(
     source_obj, editor = _require_editor(source, sources)
     pointer = WorkRef(source=source, ref=ref)
     try:
-        withdrawn = editor.withdraw(pointer, by=identity.user_id)
+        withdrawn = editor.withdraw(pointer, by=identity.principal())
     except WorkItemRefUnknownError as exc:
         raise ProblemHTTPException(partial(problems_admin.work_item_not_found_problem, str(exc))) from exc
     except ChunkNotFound as exc:

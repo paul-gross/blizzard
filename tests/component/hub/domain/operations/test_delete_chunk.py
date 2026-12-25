@@ -13,6 +13,7 @@ from pathlib import Path
 import pytest
 from sqlalchemy import Engine
 
+from tests.support.acts import RecordedActs, person
 from tests.support.chunk_stores import ChunkStores
 from tests.support.scaffolding import (
     build_hub,
@@ -63,6 +64,7 @@ def _stores(tmp_path: Path) -> tuple[ChunkStores, WorkItemStore, DeleteService, 
         record=chunks.record,
         dependencies=chunks.dependencies,
         transactions=HubTransactions(store),
+        acts=RecordedActs(),
     )
     return chunks, items, delete, engine
 
@@ -99,7 +101,7 @@ def test_delete_removes_the_chunk_from_every_read(tmp_path: Path) -> None:
     # vacuously-empty read.
     assert chunks.delivery.pending_close_intents() == [PendingCloseIntent(chunk_id="ch_1", ref=pointer)]
 
-    delete.delete(chunk, by="operator")
+    delete.delete(chunk, by=person("operator"))
 
     assert chunks.record.get("ch_1") is None
     assert chunks.facts.load_facts("ch_1") is None
@@ -225,7 +227,7 @@ def test_delete_refuses_every_status_outside_groupable(
     driver(chunks, engine, "ch_1")
 
     with pytest.raises(ChunkNotDeletable) as excinfo:
-        delete.delete(chunk, by="operator")
+        delete.delete(chunk, by=person("operator"))
 
     assert excinfo.value.chunk_id == "ch_1"
     detail = str(excinfo.value)
@@ -240,8 +242,8 @@ def test_delete_succeeds_at_not_ready_and_ready(tmp_path: Path) -> None:
     ready = _mint(chunks, "ch_2")
     seed_promote(chunks, engine, "ch_2", at=_T0)
 
-    delete.delete(not_ready, by="operator")
-    delete.delete(ready, by="operator")
+    delete.delete(not_ready, by=person("operator"))
+    delete.delete(ready, by=person("operator"))
 
     assert chunks.record.get("ch_1") is None
     assert chunks.record.get("ch_2") is None
@@ -255,7 +257,7 @@ def test_activity_feed_shows_the_deletion_with_its_actor_and_no_other_row(tmp_pa
     chunk = _mint(chunks, "ch_1")
     seed_promote(chunks, engine, "ch_1", at=_at(1))  # a row that would otherwise show for ch_1
 
-    delete.delete(chunk, by="paul")
+    delete.delete(chunk, by=person("paul"))
 
     rows = [r for r in chunks.events.activity_facts_since(_T0, limit=50) if r.chunk_id == "ch_1"]
     assert len(rows) == 1
@@ -295,7 +297,7 @@ def test_delete_withdraws_only_open_hub_pointers_leaving_a_forge_pointer_untouch
     assert mixed is not None
     assert {r.source for r in mixed.work_refs} == {"hub", "forge"}
 
-    delete.delete(mixed, by="operator")
+    delete.delete(mixed, by=person("operator"))
 
     closed = items.get("hub", item.ref)
     assert closed is not None and closed.closure == WorkItemClosure.WITHDRAWN
@@ -312,7 +314,7 @@ def test_delete_leaves_an_already_closed_hub_items_closure_and_closed_at_unchang
     chunk = chunks.record.get(f"ch_{item.ref}")
     assert chunk is not None
 
-    delete.delete(chunk, by="operator")
+    delete.delete(chunk, by=person("operator"))
 
     row = items.get("hub", item.ref)
     assert row is not None
@@ -337,7 +339,7 @@ def test_failure_after_withdrawal_rolls_back_all_delete_writes(tmp_path: Path, m
 
     monkeypatch.setattr(items, "withdraw_open", fail_after_withdraw)
     with pytest.raises(RuntimeError, match="injected failure"):
-        delete.delete(chunk, by="operator")
+        delete.delete(chunk, by=person("operator"))
 
     assert chunks.record.get(chunk.chunk_id) is not None
     assert chunks.dependencies.standing_edge(chunk.chunk_id, "ch_prereq") is not None
@@ -357,9 +359,9 @@ def test_repeated_delete_writes_nothing_a_second_time(tmp_path: Path) -> None:
     chunks, _, delete, _ = _stores(tmp_path)
     chunk = _mint(chunks, "ch_1")
 
-    first_id = delete.delete(chunk, by="operator")
+    first_id = delete.delete(chunk, by=person("operator"))
     with pytest.raises(ChunkNotFound):
-        delete.delete(chunk, by="operator")
+        delete.delete(chunk, by=person("operator"))
 
     rows = [
         r for r in chunks.events.activity_facts_since(_T0, limit=50) if r.chunk_id == "ch_1" and r.cause == "deleted"
@@ -385,10 +387,11 @@ def test_reingest_after_delete_a_forge_pointer_mints_a_fresh_chunk_reading_norma
         record=chunks.record,
         dependencies=chunks.dependencies,
         transactions=HubTransactions(hub_store_connections(hub.engine)),
+        acts=RecordedActs(),
     )
     chunk = chunks.record.get(first["chunk_id"])
     assert chunk is not None
-    delete.delete(chunk, by="operator")
+    delete.delete(chunk, by=person("operator"))
 
     second = hub.client.post("/api/chunks", json={"tokens": [pointer_token(pointer)]})
     assert second.status_code == 201, second.text
@@ -412,7 +415,7 @@ def test_delete_refuses_a_chunk_that_is_a_standing_prerequisite(tmp_path: Path) 
         chunks.dependencies.declare("ch_dependent", "ch_prereq", by="operator", at=_T0, transaction=tx)
 
     with pytest.raises(ChunkHasDependents) as excinfo:
-        delete.delete(prerequisite, by="operator")
+        delete.delete(prerequisite, by=person("operator"))
 
     assert excinfo.value.dependent_chunk_ids == ["ch_dependent"]
     assert chunks.record.get("ch_prereq") is not None
@@ -425,7 +428,7 @@ def test_delete_the_dependent_instead_succeeds_and_releases_its_outgoing_edge(tm
     with chunk_unit(hub_store_connections(engine), "ch_dependent", "ch_prereq", keys=[DEPENDENCIES_LOCK]) as tx:
         chunks.dependencies.declare("ch_dependent", "ch_prereq", by="operator", at=_T0, transaction=tx)
 
-    delete.delete(dependent, by="operator")
+    delete.delete(dependent, by=person("operator"))
 
     assert chunks.record.get("ch_dependent") is None
     assert chunks.dependencies.standing_edge("ch_dependent", "ch_prereq") is None
@@ -440,7 +443,7 @@ def test_delete_succeeds_once_the_blocking_edge_is_released_first(tmp_path: Path
     with chunk_unit(hub_store_connections(engine), keys=[DEPENDENCIES_LOCK]) as tx:
         chunks.dependencies.release("ch_dependent", "ch_prereq", by="operator", at=_at(1), transaction=tx)
 
-    delete.delete(prerequisite, by="operator")
+    delete.delete(prerequisite, by=person("operator"))
 
     assert chunks.record.get("ch_prereq") is None
 

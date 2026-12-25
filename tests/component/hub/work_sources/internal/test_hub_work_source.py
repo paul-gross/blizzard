@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 from sqlalchemy import Engine, insert
 
+from tests.support.acts import RecordedActs, person
 from tests.support.chunk_stores import ChunkStores
 from tests.support.chunk_units import chunk_unit
 from tests.support.scaffolding import (
@@ -79,6 +80,7 @@ def _source(tmp_path: Path) -> tuple[HubWorkSource, WorkItemStore, ChunkStores, 
         record=chunks.record,
         dependencies=chunks.dependencies,
         transactions=HubTransactions(store),
+        acts=RecordedActs(),
     )
     edits = WorkItemEditService(
         items=items,
@@ -90,6 +92,7 @@ def _source(tmp_path: Path) -> tuple[HubWorkSource, WorkItemStore, ChunkStores, 
         delete=delete,
         default=TenantDefault(settings=TenantSettingsStore(store), urgencies=UrgencyStore(store)),
         transactions=HubTransactions(store),
+        acts=RecordedActs(),
     )
     users = UserRepository(store, RepoErrorFactory(get_logger("tests.test_hub_work_source")))
     resolution = GardenProposalDeliveryResolution(
@@ -317,9 +320,9 @@ def test_get_edit_and_withdraw_of_an_unallocated_ref_raise_not_found(tmp_path: P
     with pytest.raises(WorkItemRefUnknownError):
         source.get(pointer)
     with pytest.raises(WorkItemRefUnknownError):
-        source.edit(pointer, WorkItemEdit(title="t", body="b", stated_priority=None))
+        source.edit(pointer, WorkItemEdit(title="t", body="b", stated_priority=None), by=person())
     with pytest.raises(WorkItemRefUnknownError):
-        source.withdraw(pointer, by="operator")
+        source.withdraw(pointer, by=person("operator"))
 
 
 def test_create_allocates_an_open_item(tmp_path: Path) -> None:
@@ -332,6 +335,7 @@ def test_create_allocates_an_open_item(tmp_path: Path) -> None:
         stated_priority=WorkItemPriority.HIGH,
         graph=_graph(engine),
         project_id=ProjectId(default_project(engine)),
+        by=person(),
     )
 
     assert created.item.title == "t"
@@ -352,6 +356,7 @@ def test_create_mints_a_not_ready_chunk_pinned_to_the_graph_and_holding_the_ref(
         stated_priority=None,
         graph=graph,
         project_id=ProjectId(default_project(engine)),
+        by=person(),
     )
 
     chunk = chunks.record.get(created.chunk_id)
@@ -372,11 +377,14 @@ def test_edit_replaces_fields_and_stamps_edited_at_leaving_created_at_and_ref(tm
         stated_priority=None,
         graph=_graph(engine),
         project_id=ProjectId(default_project(engine)),
+        by=person(),
     )
     pointer = WorkRef(source="hub", ref=created.item.ref)
     clock.advance(timedelta(days=1))
 
-    edited = source.edit(pointer, WorkItemEdit(title="after", body="after", stated_priority=WorkItemPriority.HIGH))
+    edited = source.edit(
+        pointer, WorkItemEdit(title="after", body="after", stated_priority=WorkItemPriority.HIGH), by=person()
+    )
 
     assert edited.title == "after"
     assert edited.body == "after"
@@ -386,7 +394,7 @@ def test_edit_replaces_fields_and_stamps_edited_at_leaving_created_at_and_ref(tm
     assert edited.ref == created.item.ref
 
 
-def test_an_empty_edit_stamps_edited_at_leaving_the_fields_unchanged(tmp_path: Path) -> None:
+def test_an_empty_edit_changes_nothing(tmp_path: Path) -> None:
     source, _, _, _, engine, clock = _source(tmp_path)
     created = source.create(
         title="title",
@@ -395,17 +403,12 @@ def test_an_empty_edit_stamps_edited_at_leaving_the_fields_unchanged(tmp_path: P
         stated_priority=WorkItemPriority.HIGH,
         graph=_graph(engine),
         project_id=ProjectId(default_project(engine)),
+        by=person(),
     )
     pointer = WorkRef(source="hub", ref=created.item.ref)
     clock.advance(timedelta(days=1))
 
-    edited = source.edit(pointer, WorkItemEdit())
-
-    assert edited.edited_at == clock.instant
-    assert edited.title == "title"
-    assert edited.body == "body"
-    assert edited.stated_priority == "high"
-    assert edited.created_at == created.item.created_at
+    assert source.edit(pointer, WorkItemEdit(), by=person()) == created.item
 
 
 def test_withdraw_sets_the_withdrawn_closure(tmp_path: Path) -> None:
@@ -417,11 +420,12 @@ def test_withdraw_sets_the_withdrawn_closure(tmp_path: Path) -> None:
         stated_priority=None,
         graph=_graph(engine),
         project_id=ProjectId(default_project(engine)),
+        by=person(),
     )
     with chunk_unit(hub_store_connections(engine), [created.chunk_id]) as tx:
         chunks.lifecycle.record_stop(created.chunk_id, by="operator", at=_T0, waiting=(), transaction=tx)
 
-    withdrawn = source.withdraw(WorkRef(source="hub", ref=created.item.ref), by="operator")
+    withdrawn = source.withdraw(WorkRef(source="hub", ref=created.item.ref), by=person("operator"))
 
     assert withdrawn.item.closure == WorkItemClosure.WITHDRAWN
     assert withdrawn.item.closed_at is not None
@@ -437,16 +441,17 @@ def test_edit_and_withdraw_of_a_closed_item_are_refused(tmp_path: Path) -> None:
         stated_priority=None,
         graph=_graph(engine),
         project_id=ProjectId(default_project(engine)),
+        by=person(),
     )
     pointer = WorkRef(source="hub", ref=created.item.ref)
     with chunk_unit(hub_store_connections(engine), [created.chunk_id]) as tx:
         chunks.lifecycle.record_stop(created.chunk_id, by="operator", at=_T0, waiting=(), transaction=tx)
-    source.withdraw(pointer, by="operator")
+    source.withdraw(pointer, by=person("operator"))
 
     with pytest.raises(WorkItemNotEditable):
-        source.edit(pointer, WorkItemEdit(title="t2", body="b2", stated_priority=None))
+        source.edit(pointer, WorkItemEdit(title="t2", body="b2", stated_priority=None), by=person())
     with pytest.raises(WorkItemNotEditable):
-        source.withdraw(pointer, by="operator")
+        source.withdraw(pointer, by=person("operator"))
 
 
 def test_withdraw_deletes_an_unacquired_holder_and_withdraws_the_item(tmp_path: Path) -> None:
@@ -461,10 +466,11 @@ def test_withdraw_deletes_an_unacquired_holder_and_withdraws_the_item(tmp_path: 
         stated_priority=None,
         graph=_graph(engine),
         project_id=ProjectId(default_project(engine)),
+        by=person(),
     )
     pointer = WorkRef(source="hub", ref=created.item.ref)
 
-    withdrawn = source.withdraw(pointer, by="alice")
+    withdrawn = source.withdraw(pointer, by=person("alice"))
 
     assert withdrawn.item.closure == WorkItemClosure.WITHDRAWN
     assert withdrawn.deleted_chunk_id == created.chunk_id
@@ -485,12 +491,13 @@ def test_withdraw_of_an_item_the_cascade_already_closed_is_refused(tmp_path: Pat
         stated_priority=None,
         graph=_graph(engine),
         project_id=ProjectId(default_project(engine)),
+        by=person(),
     )
     pointer = WorkRef(source="hub", ref=created.item.ref)
-    source.withdraw(pointer, by="operator")  # cascades: deletes the unacquired holder too
+    source.withdraw(pointer, by=person("operator"))  # cascades: deletes the unacquired holder too
 
     with pytest.raises(WorkItemNotEditable):
-        source.withdraw(pointer, by="operator")
+        source.withdraw(pointer, by=person("operator"))
 
 
 def test_withdraw_is_refused_while_an_acquired_chunk_holds_the_ref(tmp_path: Path) -> None:
@@ -504,6 +511,7 @@ def test_withdraw_is_refused_while_an_acquired_chunk_holds_the_ref(tmp_path: Pat
         stated_priority=None,
         graph=_graph(engine),
         project_id=ProjectId(default_project(engine)),
+        by=person(),
     )
     pointer = WorkRef(source="hub", ref=created.item.ref)
     with chunk_unit(hub_store_connections(engine), [created.chunk_id]) as tx:
@@ -522,7 +530,7 @@ def test_withdraw_is_refused_while_an_acquired_chunk_holds_the_ref(tmp_path: Pat
         )
 
     with pytest.raises(WorkItemHeldByLiveChunk) as excinfo:
-        source.withdraw(pointer, by="operator")
+        source.withdraw(pointer, by=person("operator"))
     assert excinfo.value.chunk_id == created.chunk_id
 
 
@@ -539,6 +547,7 @@ def test_withdraw_is_refused_while_the_unacquired_holder_is_a_standing_prerequis
         stated_priority=None,
         graph=graph,
         project_id=ProjectId(default_project(engine)),
+        by=person(),
     )
     pointer = WorkRef(source="hub", ref=created.item.ref)
     # The holder is left unacquired (no route recorded) — the cascade reaches
@@ -553,7 +562,7 @@ def test_withdraw_is_refused_while_the_unacquired_holder_is_a_standing_prerequis
         )
 
     with pytest.raises(WorkItemHeldByDependents) as excinfo:
-        source.withdraw(pointer, by="operator")
+        source.withdraw(pointer, by=person("operator"))
     assert excinfo.value.chunk_id == created.chunk_id
     assert excinfo.value.dependent_chunk_ids == [dependent.chunk_id]
 
@@ -567,12 +576,13 @@ def test_withdraw_succeeds_once_the_holding_chunk_is_no_longer_live(tmp_path: Pa
         stated_priority=None,
         graph=_graph(engine),
         project_id=ProjectId(default_project(engine)),
+        by=person(),
     )
     pointer = WorkRef(source="hub", ref=created.item.ref)
     with chunk_unit(hub_store_connections(engine), [created.chunk_id]) as tx:
         chunks.lifecycle.record_stop(created.chunk_id, by="operator", at=_T0, waiting=(), transaction=tx)
 
-    withdrawn = source.withdraw(pointer, by="operator")
+    withdrawn = source.withdraw(pointer, by=person("operator"))
 
     assert withdrawn.item.closure == WorkItemClosure.WITHDRAWN
     assert withdrawn.deleted_chunk_id is None  # a terminal holder is unaffected either way
@@ -867,6 +877,7 @@ def _edits(items: WorkItemStore, chunks: ChunkStores, clock: FixedClock, engine:
         record=chunks.record,
         dependencies=chunks.dependencies,
         transactions=HubTransactions(hub_store_connections(engine)),
+        acts=RecordedActs(),
     )
     store = hub_store_connections(engine)
     return WorkItemEditService(
@@ -879,6 +890,7 @@ def _edits(items: WorkItemStore, chunks: ChunkStores, clock: FixedClock, engine:
         delete=delete,
         default=TenantDefault(settings=TenantSettingsStore(store), urgencies=UrgencyStore(store)),
         transactions=HubTransactions(store),
+        acts=RecordedActs(),
     )
 
 
@@ -901,7 +913,7 @@ def test_withdraw_racing_a_delivery_is_refused_naming_the_closure_that_won(tmp_p
     close_item(items, "hub", created.ref, closure=WorkItemClosure.DELIVERED, at=_T0)
 
     with pytest.raises(WorkItemNotEditable) as caught:
-        edits.withdraw(stale, by="operator")
+        edits.withdraw(stale, by=person("operator"))
 
     assert caught.value.closure is WorkItemClosure.DELIVERED
     row = items.get("hub", created.ref)
@@ -925,7 +937,7 @@ def test_withdraw_racing_a_delivery_past_an_unacquired_holder_is_refused_after_d
     close_item(items, "hub", created.ref, closure=WorkItemClosure.DELIVERED, at=_T0)
 
     with pytest.raises(WorkItemNotEditable) as caught:
-        edits.withdraw(stale, by="operator")
+        edits.withdraw(stale, by=person("operator"))
 
     assert caught.value.closure is WorkItemClosure.DELIVERED
     assert isinstance(caught.value, WithdrawalLostToClosure)
@@ -971,6 +983,7 @@ def test_every_minting_door_refuses_a_blank_title_or_body(
             stated_priority=None,
             graph=graph,
             project_id=ProjectId(default_project(engine)),
+            by=person(),
         )
     with pytest.raises(WorkItemFieldBlank) as accepted:
         edits.draft_mint(

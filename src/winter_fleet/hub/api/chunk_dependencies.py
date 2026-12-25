@@ -138,7 +138,7 @@ def declare_dependency(
     _require_viewable_prerequisite(access, records, lifecycle, request.prerequisite_chunk_id)
     prerequisite = resolve_prerequisite(records, lifecycle, request.prerequisite_chunk_id)
     try:
-        edge = dependencies.declare(dependent, prerequisite, by=identity.user_id)
+        edge = dependencies.declare(dependent, prerequisite, by=identity.principal())
     except ChunkNotFound as exc:
         raise ProblemHTTPException(partial(problems.chunk_disappeared_problem, exc)) from exc
     except DependentNotEditable as exc:
@@ -182,7 +182,7 @@ def release_dependency(
         )
     try:
         edge = _resolve_standing_edge(edges, dependent, request.prerequisite_chunk_id)
-        released = dependencies.release(edge, by=identity.user_id)
+        released = dependencies.release(edge, dependent=dependent, by=identity.principal())
     except NoStandingDependencyToRelease as exc:
         raise ProblemHTTPException(
             partial(problems.no_standing_dependency_problem, exc.dependent_chunk_id, exc.prerequisite_chunk_id)

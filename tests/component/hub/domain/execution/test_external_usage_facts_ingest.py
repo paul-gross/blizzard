@@ -15,6 +15,7 @@ import pytest
 import sqlalchemy as sa
 from structlog.testing import capture_logs
 
+from tests.support.acts import RecordedActs
 from tests.support.config_inputs import VERSION_WINDOW
 from tests.support.pushed_facts import pushed_fact
 from tests.support.scaffolding import build_hub, chunk_stores, emitted_events, hub_store_connections, migrate_to
@@ -70,7 +71,13 @@ def _service(engine: sa.Engine, clock: FixedClock) -> FactIngestService:
         routes=chunks.route,
         records=chunks.record,
         facts=chunks.facts,
-        detach=DetachService(route=chunks.route, facts=chunks.facts, transactions=HubTransactions(store), clock=clock),
+        detach=DetachService(
+            route=chunks.route,
+            facts=chunks.facts,
+            transactions=HubTransactions(store),
+            clock=clock,
+            acts=RecordedActs(),
+        ),
         retired=retired,
         served_projects=BulkProjectResolver(ProjectStore(store)),
         versions=HubVersionWindow(__version__, VERSION_WINDOW),

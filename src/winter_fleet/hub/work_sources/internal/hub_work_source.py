@@ -7,6 +7,7 @@ from collections.abc import Collection, Mapping, Sequence
 
 from winter_fleet.foundation.work_items import WorkItemPriority
 from winter_fleet.hub.auth.users import IReadUserRepository
+from winter_fleet.hub.domain.accountability.model import Actor
 from winter_fleet.hub.domain.chunk.delivery_read import DeliveryTrace
 from winter_fleet.hub.domain.chunk.model import HubWorkItem, WorkItemAuthor, WorkRef
 from winter_fleet.hub.domain.chunk.ports.work_sources import IWorkCloser, WorkItemGoneError
@@ -130,6 +131,7 @@ class HubWorkSource:
         stated_priority: WorkItemPriority | None,
         graph: Graph,
         project_id: ProjectId,
+        by: Actor,
         urgency: Urgency | None = None,
     ) -> CreatedWorkItem:
         return self._edits.create(
@@ -140,14 +142,15 @@ class HubWorkSource:
             stated_priority=stated_priority,
             graph=graph,
             project_id=project_id,
+            by=by,
             urgency=urgency,
         )
 
-    def edit(self, pointer: WorkRef, edit: WorkItemEdit) -> HubWorkItem:
+    def edit(self, pointer: WorkRef, edit: WorkItemEdit, *, by: Actor) -> HubWorkItem:
         item = self._resolve(pointer)
-        return self._edits.edit(item, edit)
+        return self._edits.edit(item, edit, by=by)
 
-    def withdraw(self, pointer: WorkRef, *, by: str) -> WithdrawnWorkItem:
+    def withdraw(self, pointer: WorkRef, *, by: Actor) -> WithdrawnWorkItem:
         item = self._resolve(pointer)
         return self._edits.withdraw(item, by=by)
 

@@ -157,6 +157,7 @@ _DEDICATED_PREFIXES = (
     "hostlane.",
     "egress.",
     "teardown.",
+    "act.",
     "ingest.",
     "hostrunner.",
     "release.",
@@ -216,6 +217,9 @@ _EGRESS_POINTS = [p for p in _ALL_POINTS if p.startswith("egress.")]
 # `teardown.*` fires inside the HUB's tenant deletion — after its close, between drain batches, and after its drain.
 # Swept by `test_kill9_at_teardown_crash_point`.
 _TEARDOWN_POINTS = [p for p in _ALL_POINTS if p.startswith("teardown.")]
+# `act.*` fires inside the HUB, between a change and the act that records who made it. Swept by
+# `test_kill9_at_act_crash_point`.
+_ACT_POINTS = [p for p in _ALL_POINTS if p.startswith("act.")]
 # `ingest.*` fires inside `winter-fleet runner ingest`, between its store copy, its configuration edits and its removal
 # from the source.
 _INGEST_POINTS = [p for p in _ALL_POINTS if p.startswith("ingest.")]
@@ -328,6 +332,9 @@ _EGRESS_CI_SUBSET = ("egress.after-commit.before-cursor",)
 # The teardown CI subset: the mid-drain window, where a committed batch must be neither redone nor counted twice.
 _TEARDOWN_CI_SUBSET = ("teardown.after-batch.before-next",)
 
+# The act CI subset: the family's one window.
+_ACT_CI_SUBSET = ("act.after-change.before-record",)
+
 # The ingest CI subset: the later window, where the source has lost its token but still holds the runner's rows.
 _INGEST_CI_SUBSET = ("ingest.after-config.before-removal",)
 
@@ -384,6 +391,7 @@ _LEASE_TRACE_SWEEP = _select(_LEASE_TRACE_POINTS, _LEASE_TRACE_CI_SUBSET)
 _HOST_LANE_SWEEP = _select(_HOST_LANE_POINTS, _HOST_LANE_CI_SUBSET)
 _EGRESS_SWEEP = _select(_EGRESS_POINTS, _EGRESS_CI_SUBSET)
 _TEARDOWN_SWEEP = _select(_TEARDOWN_POINTS, _TEARDOWN_CI_SUBSET)
+_ACT_SWEEP = _select(_ACT_POINTS, _ACT_CI_SUBSET)
 _INGEST_SWEEP = _select(_INGEST_POINTS, _INGEST_CI_SUBSET)
 _HOSTRUNNER_SWEEP = _select(_HOSTRUNNER_POINTS, _HOSTRUNNER_CI_SUBSET)
 _RELEASE_SWEEP = _select(_RELEASE_POINTS, _RELEASE_CI_SUBSET)
@@ -449,6 +457,7 @@ def test_ci_subset_covers_every_family(monkeypatch: pytest.MonkeyPatch) -> None:
         | set(_select(_HOST_LANE_POINTS, _HOST_LANE_CI_SUBSET))
         | set(_select(_EGRESS_POINTS, _EGRESS_CI_SUBSET))
         | set(_select(_TEARDOWN_POINTS, _TEARDOWN_CI_SUBSET))
+        | set(_select(_ACT_POINTS, _ACT_CI_SUBSET))
         | set(_select(_INGEST_POINTS, _INGEST_CI_SUBSET))
         | set(_select(_HOSTRUNNER_POINTS, _HOSTRUNNER_CI_SUBSET))
         | set(_select(_RELEASE_POINTS, _RELEASE_CI_SUBSET))
@@ -4768,6 +4777,63 @@ def test_kill9_at_teardown_crash_point(crash_env: CrashEnv, tmp_path: Path, poin
         assert hub.delete(f"/api/admin/tenants/{doomed}").status_code == 410
         assert [t["tenant_id"] for t in hub.get("/api/admin/tenants").json()] == [bystander]
         _assert_hub_invariants(hub_dir, when=f"after the deletion completed past {point}")
+    finally:
+        hub.close()
+        terminate(hub_proc)
+
+
+# --- Acts — a change and the record of who made it, in one transaction ---
+
+
+def _pauses_and_their_acts(hub_dir: Path, chunk_id: str) -> tuple[list[bool], list[str]]:
+    """Each pause fact ``chunk_id`` holds, and the kind of each pause or resume act, oldest first."""
+    pauses, acts = hub_schema.chunk_pause_facts, hub_schema.acts
+    engine = create_engine_from_url(load_hub_config(hub_dir).db_url)
+    try:
+        with engine.connect() as conn:
+            facts = conn.execute(
+                hub_scoped(select(pauses.c.paused).where(pauses.c.chunk_id == chunk_id).order_by(pauses.c.id))
+            )
+            named = conn.execute(
+                hub_scoped(
+                    select(acts.c.kind)
+                    .where(acts.c.chunk_id == chunk_id, acts.c.kind.in_(["chunk.pause", "chunk.resume"]))
+                    .order_by(acts.c.at, acts.c.act_id)
+                )
+            )
+            return [bool(paused) for paused in facts.scalars()], list(named.scalars())
+    finally:
+        engine.dispose()
+
+
+@pytest.mark.parametrize("point", _ACT_SWEEP)
+def test_kill9_at_act_crash_point(crash_env: CrashEnv, tmp_path: Path, point: str) -> None:
+    """A ``kill -9`` between a pause and the act naming who paused leaves neither; the pause made again once the hub is
+    back leaves one of each."""
+    hub_dir = tmp_path / "hub"
+    hub_proc = start_hub(hub_dir, forge_url=crash_env.forge_url, crash_point=None, work_sources=())
+    hub = httpx2.Client(base_url=daemon_url(hub_dir), timeout=30.0)
+    try:
+        await_http(hub, "/api/health", proc=hub_proc)
+        created = hub.post("/api/work-sources/hub/items", json={"title": "t", "body": "b"})
+        assert created.status_code == 201, created.text
+        chunk_id = created.json()["chunk_id"]
+        terminate(hub_proc)
+
+        hub_proc = start_hub(hub_dir, forge_url=crash_env.forge_url, crash_point=point)
+        await_http(hub, "/api/health", proc=hub_proc)
+        with contextlib.suppress(httpx2.HTTPError):
+            hub.post(f"/api/chunks/{chunk_id}/pause", json={})
+        code = wait_death(hub_proc, timeout=60.0)
+        assert code == -9, f"armed hub at {point} exited {code}, not SIGKILL (-9); point never reached?"
+        assert _pauses_and_their_acts(hub_dir, chunk_id) == ([], []), f"half a pause survives the kill at {point}"
+        _assert_hub_invariants(hub_dir, when=f"immediately after kill at {point}")
+
+        hub_proc = start_hub(hub_dir, forge_url=crash_env.forge_url, crash_point=None)
+        await_http(hub, "/api/health", proc=hub_proc)
+        assert hub.post(f"/api/chunks/{chunk_id}/pause", json={}).status_code == 202
+        assert _pauses_and_their_acts(hub_dir, chunk_id) == ([True], ["chunk.pause"])
+        _assert_hub_invariants(hub_dir, when=f"after the pause made again past {point}")
     finally:
         hub.close()
         terminate(hub_proc)

@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.support.acts import RecordedActs, person
 from tests.support.chunk_stores import build_chunk_stores
 from tests.support.scaffolding import hub_store_connections, migrate_to, seed_chunk_record, seed_graph
 from winter_fleet.foundation.clock import FixedClock
@@ -34,6 +35,7 @@ def test_group_returns_joined_survivor_and_rolls_back_on_fold_failure(
         record=chunks.record,
         facts=chunks.facts,
         clock=clock,
+        acts=RecordedActs(),
     )
     original = chunks.dependencies.record_fold
 
@@ -43,13 +45,13 @@ def test_group_returns_joined_survivor_and_rolls_back_on_fold_failure(
     with monkeypatch.context() as patch:
         patch.setattr(chunks.dependencies, "record_fold", fail)
         with pytest.raises(ValueError):
-            service.group("ch_a", ["ch_b"])
+            service.group("ch_a", ["ch_b"], by=person())
     survivor = chunks.record.get("ch_a")
     assert survivor is not None
     assert survivor.work_refs == []
     assert chunks.record.get("ch_b") is not None
     assert chunks.dependencies.record_fold == original
-    result = service.group("ch_a", ["ch_b"])
+    result = service.group("ch_a", ["ch_b"], by=person())
     assert result.survivor.work_refs == [ref]
     assert result.grouped_id is not None
     assert chunks.record.get("ch_b") is None

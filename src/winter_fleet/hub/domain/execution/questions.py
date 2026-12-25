@@ -12,16 +12,20 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 
+from winter_fleet.auth_core import Permission
 from winter_fleet.foundation.clock import IClock
 from winter_fleet.foundation.instants import iso_instant
 from winter_fleet.foundation.logging import get_logger
 from winter_fleet.foundation.roles import domain_model
-from winter_fleet.hub.domain.chunk.model import AnswerOutcome, ChunkFacts, NodeQuestion
+from winter_fleet.hub.domain.accountability.model import Act, Actor, Subject, act_by, person_of
+from winter_fleet.hub.domain.accountability.ports import IWriteActRepository
+from winter_fleet.hub.domain.chunk.model import AnswerOutcome, Chunk, ChunkFacts, NodeQuestion
 from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
 from winter_fleet.hub.domain.chunk.ports.fence import Claimant, EpochAdmission, FenceRefusal
 from winter_fleet.hub.domain.chunk.ports.questions import IWriteChunkQuestionsRepository
 from winter_fleet.hub.domain.chunk.terminal import terminal_under_lock
 from winter_fleet.hub.domain.kernel.transactions import IHubTransactions
+from winter_fleet.hub.domain.projects.model import ProjectId
 
 _log = get_logger("winter_fleet.hub.questions")
 
@@ -74,21 +78,26 @@ class QuestionService:
         *,
         questions: IWriteChunkQuestionsRepository,
         facts: IReadChunkFactsRepository,
+        acts: IWriteActRepository,
         transactions: IHubTransactions,
         clock: IClock,
     ) -> None:
         self._questions = questions
         self._facts = facts
+        self._acts = acts
         self._transactions = transactions
         self._clock = clock
 
-    def record_asked(self, fact: AskedQuestion) -> FenceRefusal | None:
-        """Land a ``question.asked`` row — the chunk derives ``waiting_on_human`` — unless the
-        write fence refuses it (``bzh:epoch-fencing``), which lands nothing. Written in a short unit of its own
-        that locks the chunk (``bzh:short-locked-unit``)."""
-        asked_at = parse_instant(fact.asked_at, self._clock.now())
+    def record_asked(self, fact: AskedQuestion, *, chunk: Chunk, by: Actor) -> FenceRefusal | None:
+        """Land a ``question.asked`` row on ``chunk``, the one ``fact`` names — the chunk derives ``waiting_on_human`` —
+        unless the write fence refuses it (``bzh:epoch-fencing``) or the question has landed already, either of which
+        lands nothing. Written in a short unit of its own that locks the chunk (``bzh:short-locked-unit``)."""
+        now = self._clock.now()
+        asked_at = parse_instant(fact.asked_at, now)
         with self._transactions.begin() as unit:
             locked = unit.lock_chunks([fact.chunk_id])
+            if self._questions.get_question(fact.question_id, transaction=locked) is not None:
+                return None
             refusal = self._questions.record_question(
                 question_id=fact.question_id,
                 chunk_id=fact.chunk_id,
@@ -105,11 +114,14 @@ class QuestionService:
                 asked_at=asked_at,
                 transaction=locked,
             )
+            if refusal is None:
+                act = self._act(by, "ask", fact.question_id, fact.chunk_id, chunk.project_id, at=now)
+                self._acts.record(act, transaction=locked)
         if refusal is None:
             _log.info("question landed", question_id=fact.question_id, chunk_id=fact.chunk_id)
         return refusal
 
-    def answer(self, question: NodeQuestion, *, answer: str, answered_by: str) -> AnswerOutcome:
+    def answer(self, question: NodeQuestion, *, answer: str, answered_by: Actor) -> AnswerOutcome:
         """Apply the answer first-write-wins to the loaded ``question`` (``bzh:domain-takes-objects``),
         deciding from the question and its chunk's facts re-read under the chunk's lock in the unit
         that writes it (``bzh:write-reestablishes-read``): an ended chunk's question raises
@@ -122,15 +134,37 @@ class QuestionService:
             current.require_answerable(facts.status())
             outcome = lost_to(current)
             if outcome is None:
+                at = self._clock.now()
                 outcome = self._questions.answer_question(
                     question.question_id,
                     answer=answer,
-                    answered_by=answered_by,
-                    at=self._clock.now(),
+                    answered_by=person_of(answered_by),
+                    at=at,
                     transaction=locked,
                 )
+                if outcome.won:
+                    act = self._act(
+                        answered_by, "answer", question.question_id, question.chunk_id, current.project_id, at=at
+                    )
+                    self._acts.record(act, transaction=locked)
         _log.info("answer applied", question_id=question.question_id, won=outcome.won, answered_by=outcome.answered_by)
         return outcome
+
+    @staticmethod
+    def _act(
+        actor: Actor, act: str, question_id: str, chunk_id: str, project_id: ProjectId | None, *, at: datetime
+    ) -> Act:
+        """``actor``'s ``question.<act>``: a question has no name of its own, so its id names it."""
+        subject = Subject("question", question_id, question_id)
+        return act_by(
+            actor,
+            f"question.{act}",
+            Permission.QUESTION_ANSWER,
+            subject,
+            project_id=project_id,
+            chunk_id=chunk_id,
+            at=at,
+        )
 
     def record_delivered(self, *, question_id: str, chunk_id: str) -> None:
         """Record an ``answer.delivered`` fact — the resume-with-answer ran (board detail)."""

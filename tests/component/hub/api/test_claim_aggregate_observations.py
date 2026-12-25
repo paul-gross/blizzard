@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 from httpx2 import Response
 from pydantic import BaseModel
 
+from tests.support.acts import person
 from tests.support.direct_auth import admission_for, machine_for
 from tests.support.hub_request_auth import bearer
 from tests.support.refusal_observation import RefusalObservation, coverage_mismatches, observe_refusal
@@ -105,7 +106,7 @@ def test_claim_problem_variants_are_aggregated(tmp_path: Path, monkeypatch: pyte
     prerequisite = ingest(hub, [{"source": "default", "ref": "prerequisite"}])
     record = hub.default_adapter(IReadChunkRecordRepository).get(dependent)
     assert record is not None
-    hub.default_adapter(DependencyService).declare(record, PrerequisiteScope(prerequisite), by="user:alice")
+    hub.default_adapter(DependencyService).declare(record, PrerequisiteScope(prerequisite), by=person("user:alice"))
     observe(claim("r1", dependent), 409, RouteClaimDependencyProblem)
     observe(claim("r1", "ch_missing"), 404, ChunkNotFoundProblem)
     observe(claim("missing", dependent), 403, ClaimRunnerUnregisteredProblem)

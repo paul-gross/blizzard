@@ -15,6 +15,7 @@ from typing import Any, cast
 
 import pytest
 
+from tests.support.acts import RecordedActs
 from tests.support.completion_facts import (
     AT_BUILD,
     BUILD,
@@ -226,6 +227,7 @@ def _decision_service(under_lock: ChunkFacts) -> tuple[DecisionService, _Ports, 
         clock=clock,
         closer_available=lambda source: source == "hub",
         events=_events(ports),
+        acts=RecordedActs(),
     )
     return service, ports, clock
 

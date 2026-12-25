@@ -17,6 +17,7 @@ from pathlib import Path
 import pytest
 from sqlalchemy import insert, select
 
+from tests.support.acts import person
 from tests.support.packaged_graphs import packaged_default_yaml
 from tests.support.scaffolding import (
     HubHarness,
@@ -523,7 +524,7 @@ def test_a_chunk_that_absorbed_another_runs_work_ref_still_reads_its_own_identit
     survivor_id = _run(hub, survivor_routine)
     merged_id = _run(hub, merged_routine)
 
-    hub.default_adapter(GroupService).group(survivor_id, [merged_id])
+    hub.default_adapter(GroupService).group(survivor_id, [merged_id], by=person())
 
     survivor_chunk = hub.default_adapter(IReadChunkRecordRepository).get(survivor_id)
     assert survivor_chunk is not None

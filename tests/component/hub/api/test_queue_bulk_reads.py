@@ -7,10 +7,12 @@ reaches per-chunk ``load_facts`` at all."""
 
 from __future__ import annotations
 
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
 
+from tests.support.acts import RecordedActs
 from tests.support.scaffolding import (
     HubHarness,
     build_hub,
@@ -148,6 +150,7 @@ def _wire_counting_facts(hub: HubHarness, monkeypatch: pytest.MonkeyPatch) -> _C
         transactions=HubTransactions(hub_store_connections(hub.engine)),
         clock=hub.clock,
         order=order,
+        acts=RecordedActs(),
     )
     queues = rebuilt_default_service(hub, QueueViewAssembler, facts=counting, order=order)
     resolve_default_tenant_with(
@@ -288,9 +291,18 @@ def test_whole_order_replace_writes_every_position_in_one_transaction_regardless
     (tmp_path / "small").mkdir()
     (tmp_path / "large").mkdir()
     small = build_hub(tmp_path / "small")
-    small_ids = [ingest(small, [{"source": "default", "ref": str(i)}], promote=promote) for i in range(3)]
     large = build_hub(tmp_path / "large")
-    large_ids = [ingest(large, [{"source": "default", "ref": str(i)}], promote=promote) for i in range(9)]
+
+    def minted(hub: HubHarness, count: int) -> list[str]:
+        """``count`` chunks an instant apart, so the last is last in the list and moving it is a change."""
+        ids: list[str] = []
+        for i in range(count):
+            ids.append(ingest(hub, [{"source": "default", "ref": str(i)}], promote=promote))
+            hub.clock.advance(timedelta(seconds=1))
+        return ids
+
+    small_ids = minted(small, 3)
+    large_ids = minted(large, 9)
 
     def call(hub: HubHarness, ids: list[str]) -> None:
         resp = hub.client.put(replace_path, json={"chunk_ids": [ids[-1]]})

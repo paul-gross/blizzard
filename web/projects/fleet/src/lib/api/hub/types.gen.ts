@@ -34,6 +34,57 @@ export type AbsorberNotLiveProblem = {
 };
 
 /**
+ * ActPageView
+ *
+ * A page of acts, newest first — ``next_cursor`` is ``None`` exactly when this page is the last one.
+ */
+export type ActPageView = {
+    /**
+     * Entries
+     */
+    entries: Array<ActView>;
+    /**
+     * Next Cursor
+     */
+    next_cursor: string | null;
+};
+
+/**
+ * ActView
+ *
+ * One act. ``kind`` is ``<record>.<act>``, and ``verb`` the permission it was made under — ``null`` for a member's
+ * own thing. ``person`` is ``null`` when a runner acted and named nobody. ``via`` says how the caller came:
+ * ``session`` or ``runner``. A runner's ``via_name`` is ``null`` to a caller without ``fleet:view`` across the
+ * tenant.
+ */
+export type ActView = {
+    /**
+     * Act Id
+     */
+    act_id: string;
+    /**
+     * At
+     */
+    at: string;
+    identity: IdentityRef | null;
+    /**
+     * Kind
+     */
+    kind: string;
+    person: PersonRef | null;
+    subject: SubjectRef;
+    verb: Permission | null;
+    /**
+     * Via
+     */
+    via: string;
+    /**
+     * Via Name
+     */
+    via_name: string | null;
+};
+
+/**
  * ActiveDormantReleaseRequest
  *
  * Release an observed active route whose local worker is dormant.
@@ -11288,7 +11339,8 @@ export const IdPrefix = {
     CHR: 'chr',
     URG: 'urg',
     ROL: 'rol',
-    SST: 'sst'
+    SST: 'sst',
+    ACT: 'act'
 } as const;
 
 /**
@@ -11297,6 +11349,22 @@ export const IdPrefix = {
  * One tag per hub entity kind; a member formats as its own value.
  */
 export type IdPrefix = typeof IdPrefix[keyof typeof IdPrefix];
+
+/**
+ * IdentityRef
+ *
+ * An automation identity, and its name as it was when it acted.
+ */
+export type IdentityRef = {
+    /**
+     * Identity Id
+     */
+    identity_id: string;
+    /**
+     * Name
+     */
+    name: string;
+};
 
 /**
  * IdpDisabledProblem
@@ -13516,6 +13584,22 @@ export type PermissionRequiredProblem = {
      */
     verb: string;
     [key: string]: unknown;
+};
+
+/**
+ * PersonRef
+ *
+ * A person, by their user id and current username.
+ */
+export type PersonRef = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * User Id
+     */
+    user_id: string;
 };
 
 /**
@@ -19206,6 +19290,26 @@ export type StaleChecksProblem = {
      */
     type: 'urn:blizzard:problem:stale-checks';
     [key: string]: unknown;
+};
+
+/**
+ * SubjectRef
+ *
+ * The record an act changed. ``name`` is its name as it was then — its id, for a record with no name.
+ */
+export type SubjectRef = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Kind
+     */
+    kind: string;
+    /**
+     * Name
+     */
+    name: string;
 };
 
 /**
@@ -26016,6 +26120,69 @@ export type PatchChunkApiChunksChunkIdPatchResponses = {
 };
 
 export type PatchChunkApiChunksChunkIdPatchResponse = PatchChunkApiChunksChunkIdPatchResponses[keyof PatchChunkApiChunksChunkIdPatchResponses];
+
+export type ListChunkActsApiChunksChunkIdActsGetData = {
+    body?: never;
+    path: {
+        /**
+         * Chunk Id
+         */
+        chunk_id: string;
+    };
+    query?: {
+        /**
+         * Cursor
+         */
+        cursor?: string | null;
+        /**
+         * Limit
+         */
+        limit?: number;
+    };
+    url: '/api/chunks/{chunk_id}/acts';
+};
+
+export type ListChunkActsApiChunksChunkIdActsGetErrors = {
+    /**
+     * Problem
+     */
+    400: TenantCredentialMismatchProblem;
+    /**
+     * Problem
+     */
+    401: AuthenticationRequiredProblem;
+    /**
+     * Problem
+     */
+    403: PermissionRequiredProblem;
+    /**
+     * Problem
+     */
+    404: TenantNotFoundProblem | ChunkNotFoundProblem;
+    /**
+     * Problem
+     */
+    409: TenantRequiredProblem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+    /**
+     * Problem
+     */
+    503: HubStoreUnavailableProblem;
+};
+
+export type ListChunkActsApiChunksChunkIdActsGetError = ListChunkActsApiChunksChunkIdActsGetErrors[keyof ListChunkActsApiChunksChunkIdActsGetErrors];
+
+export type ListChunkActsApiChunksChunkIdActsGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: ActPageView;
+};
+
+export type ListChunkActsApiChunksChunkIdActsGetResponse = ListChunkActsApiChunksChunkIdActsGetResponses[keyof ListChunkActsApiChunksChunkIdActsGetResponses];
 
 export type CloseDiagnosticApiChunksChunkIdCloseDiagnosticGetData = {
     body?: never;

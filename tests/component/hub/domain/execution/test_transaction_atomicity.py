@@ -5,6 +5,7 @@ from typing import Any
 
 import pytest
 
+from tests.support.acts import person
 from tests.support.gate_decisions import (
     _open_decision,  # pyright: ignore[reportPrivateUsage]  # shared test helper
 )
@@ -62,7 +63,7 @@ def test_requeue_rolls_back_when_route_release_fails(tmp_path: Path, monkeypatch
 
     monkeypatch.setattr(hub.default_adapter(IReadChunkRouteRepository), "record_route_released", fail)
     with pytest.raises(RuntimeError, match="release failure"):
-        hub.default_adapter(RequeueService).requeue(chunk, by="operator")
+        hub.default_adapter(RequeueService).requeue(chunk, by=person("operator"))
     assert hub.default_adapter(IReadChunkFactsRepository).load_facts(chunk_id) == before
     assert hub.default_adapter(IReadChunkRouteRepository).route_of(chunk_id) is not None
 
@@ -88,7 +89,7 @@ def test_requeue_rolls_back_when_the_gate_open_fails(tmp_path: Path, monkeypatch
     monkeypatch.setattr(ChunkFacts, "requeue_reopens_gate", reopens)
     monkeypatch.setattr(decisions_module, "open_graph_gate_on_arrival", fail)
     with pytest.raises(RuntimeError, match="gate failure"):
-        hub.default_adapter(RequeueService).requeue(chunk, by="operator")
+        hub.default_adapter(RequeueService).requeue(chunk, by=person("operator"))
 
     assert hub.default_adapter(IReadChunkFactsRepository).load_facts(chunk_id) == before
     assert hub.default_adapter(IReadChunkRouteRepository).route_of(chunk_id) is not None

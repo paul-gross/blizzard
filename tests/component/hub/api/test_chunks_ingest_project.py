@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.support.acts import person
 from tests.support.packaged_graphs import packaged_default_yaml
 from tests.support.project_ingest import ingest_project, two_projects
 from tests.support.refusal_observation import app_spec, declared_refusal_mismatches
@@ -179,7 +180,7 @@ def test_a_source_unlinked_after_the_project_was_chosen_refuses_the_ingest(tmp_p
     assert unlinked.status_code == 200, unlinked.text
 
     with pytest.raises(IngestSourceNotLinked) as refused:
-        ingest.ingest([WorkRef(source="a", ref="7")], graph=graph, project=chosen)
+        ingest.ingest([WorkRef(source="a", ref="7")], graph=graph, project=chosen, by=person())
 
     assert (refused.value.source, refused.value.project) == ("a", first)
 

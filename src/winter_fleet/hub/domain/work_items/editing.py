@@ -10,9 +10,12 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime
 
+from winter_fleet.auth_core import Permission
 from winter_fleet.foundation.clock import IClock
 from winter_fleet.foundation.roles import domain_model
 from winter_fleet.foundation.work_items import WorkItemClosure, WorkItemPriority
+from winter_fleet.hub.domain.accountability.model import Actor, Subject, act_by
+from winter_fleet.hub.domain.accountability.ports import IWriteActRepository
 from winter_fleet.hub.domain.chunk.errors import ChunkNotFound
 from winter_fleet.hub.domain.chunk.ingest import require_no_live_holder
 from winter_fleet.hub.domain.chunk.live_reads import LiveHolderReads
@@ -210,8 +213,10 @@ class WorkItemEditService:
         clock: IClock,
         delete: DeleteService,
         default: TenantDefault,
+        acts: IWriteActRepository,
         transactions: IHubTransactions,
     ) -> None:
+        self._acts = acts
         self._items = items
         self._default = default
         self._transactions = transactions
@@ -236,6 +241,7 @@ class WorkItemEditService:
         stated_priority: WorkItemPriority | None,
         graph: Graph,
         project_id: ProjectId,
+        by: Actor,
         urgency: Urgency | None = None,
     ) -> CreatedWorkItem:
         """File the item and mint its resting chunk of ``project_id`` on ``graph`` in one unit, carrying the stated
@@ -245,12 +251,22 @@ class WorkItemEditService:
         drafted = self.draft_mint(source, title=title, body=body, graph=graph, project_id=project_id, urgency=urgency)
         with self._transactions.begin() as transaction:
             locked = transaction.lock_set(keys=drafted.lock_keys())
-            return self.mint_drafted(
+            created = self.mint_drafted(
                 drafted,
                 author=author,
                 stated_priority=stated_priority.value if stated_priority is not None else None,
                 transaction=locked,
             )
+            self._record_act(
+                by,
+                "create",
+                Permission.CHUNK_INGEST,
+                created.item,
+                chunk_id=created.chunk_id,
+                at=drafted.at,
+                transaction=locked,
+            )
+            return created
 
     def draft_mint(
         self,
@@ -281,7 +297,7 @@ class WorkItemEditService:
         transaction: LockedTransaction,
     ) -> CreatedWorkItem:
         """Mint ``drafted``'s item and chunk (:func:`mint_item`) in the caller's ``transaction``, which declares
-        :meth:`DraftedMint.lock_keys`; the chunk carries the urgency resolved under them."""
+        :meth:`DraftedMint.lock_keys`; the chunk carries the urgency resolved under them. The caller records the act."""
         chunk = drafted.draft.mint(self._default.resolve(drafted.ahead, transaction).urgency_id)
         item = mint_item(
             self._items,
@@ -297,11 +313,11 @@ class WorkItemEditService:
         )
         return CreatedWorkItem(item=item, chunk_id=chunk.chunk_id)
 
-    def edit(self, item: HubWorkItem, edit: WorkItemEdit) -> HubWorkItem:
+    def edit(self, item: HubWorkItem, edit: WorkItemEdit, *, by: Actor) -> HubWorkItem:
         """Write ``edit``'s revision of ``item`` in place, in a unit declaring its
         :func:`~winter_fleet.hub.domain.chunk.model.work_item_lock`; raises
         :class:`~winter_fleet.hub.domain.work_items.model.WorkItemNotEditable` when ``item``, re-read under
-        that key, carries a closure."""
+        that key, carries a closure. An edit that leaves the item as it stands writes nothing."""
         require_open_for(item, WorkItemVerb.EDIT)
         with self._transactions.begin() as transaction:
             locked = transaction.lock_set(keys=[work_item_lock(item.pointer)])
@@ -309,28 +325,35 @@ class WorkItemEditService:
             assert current is not None, "a hub work item is never deleted"
             require_open_for(current, WorkItemVerb.EDIT)
             revision = edit.resolve_against(current)
-            return self._items.edit(
+            if revision == WorkItemEdit().resolve_against(current):
+                return current
+            at = self._clock.now()
+            edited = self._items.edit(
                 item.source,
                 item.ref,
                 title=revision.title,
                 body=revision.body,
                 stated_priority=revision.stated_priority,
-                at=self._clock.now(),
+                at=at,
                 transaction=locked,
             )
+            holder = self._work_refs.live_holders([item.pointer], transaction=locked).get(item.pointer)
+            self._record_act(by, "edit", Permission.CHUNK_CONTROL, edited, chunk_id=holder, at=at, transaction=locked)
+            return edited
 
-    def withdraw(self, item: HubWorkItem, *, by: str) -> WithdrawnWorkItem:
+    def withdraw(self, item: HubWorkItem, *, by: Actor) -> WithdrawnWorkItem:
         """Close ``item`` as withdrawn; raises :class:`WorkItemNotEditable` when already
         closed. An unacquired holder is deleted via
         :class:`~winter_fleet.hub.domain.operations.delete.DeleteService` instead of refusing;
         :class:`WorkItemHeldByLiveChunk` still raises for a runner- or human-held
         one. Names the cascade-deleted chunk, if any, for the caller's own delete frame. A
         delivery that closed the item first refuses with :class:`WithdrawalLostToClosure`
-        after the holder's deletion has committed, carrying the same deletion facts."""
+        after the holder's deletion has committed, carrying the same deletion facts. A withdrawal
+        that deletes the holder records that deletion as its one act."""
         require_open_for(item, WorkItemVerb.WITHDRAW)
         holder = self._work_refs.find_live_holder(item.pointer)
         if holder is None:
-            return WithdrawnWorkItem(item=self._withdraw_unheld(item))
+            return WithdrawnWorkItem(item=self._withdraw_unheld(item, by=by))
         chunk = self._record.get(holder)
         if chunk is None:
             raise ChunkNotFound(holder)
@@ -351,7 +374,7 @@ class WorkItemEditService:
             raise WithdrawalLostToClosure(updated, withdrawn)
         return withdrawn
 
-    def _withdraw_unheld(self, item: HubWorkItem) -> HubWorkItem:
+    def _withdraw_unheld(self, item: HubWorkItem, *, by: Actor) -> HubWorkItem:
         """Close ``item``, which no live chunk holds, as withdrawn in a unit declaring its key, refusing
         :class:`WorkItemNotEditable` with the closure the re-read under that key finds standing."""
         with self._transactions.begin() as transaction:
@@ -359,9 +382,30 @@ class WorkItemEditService:
             current = self._items.get(item.source, item.ref, transaction=locked)
             assert current is not None, "a hub work item is never deleted"
             require_open_for(current, WorkItemVerb.WITHDRAW)
-            return self._items.close(
-                item.source, item.ref, closure=WorkItemClosure.WITHDRAWN, at=self._clock.now(), transaction=locked
+            at = self._clock.now()
+            closed = self._items.close(
+                item.source, item.ref, closure=WorkItemClosure.WITHDRAWN, at=at, transaction=locked
             )
+            self._record_act(by, "withdraw", Permission.CHUNK_CONTROL, closed, chunk_id=None, at=at, transaction=locked)
+            return closed
+
+    def _record_act(
+        self,
+        actor: Actor,
+        act: str,
+        verb: Permission,
+        item: HubWorkItem,
+        *,
+        chunk_id: str | None,
+        at: datetime,
+        transaction: LockedTransaction,
+    ) -> None:
+        """Record ``actor``'s ``work_item.<act>`` on ``item``, against the chunk that holds it."""
+        subject = Subject("work_item", item.work_item_id, item.title)
+        self._acts.record(
+            act_by(actor, f"work_item.{act}", verb, subject, project_id=item.project_id, chunk_id=chunk_id, at=at),
+            transaction=transaction,
+        )
 
     def deliver(self, item: HubWorkItem) -> HubWorkItem:
         """Close ``item`` as delivered — the close-intent drainer's own write path. A

@@ -7,6 +7,7 @@ from typing import Any, cast
 
 import pytest
 
+from tests.support.acts import RecordedActs, person
 from winter_fleet.foundation.clock import FixedClock
 from winter_fleet.hub.domain.chunk.errors import ChunkNotFound
 from winter_fleet.hub.domain.chunk.event_log import EventLogService
@@ -61,10 +62,11 @@ def test_restart_refuses_a_chunk_gone_under_the_lock_and_writes_nothing() -> Non
         record=cast(IReadChunkRecordRepository, _Untouchable()),
         closer_available=lambda source: source == "hub",
         events=cast(EventLogService, _Untouchable()),
+        acts=RecordedActs(),
     )
 
     with pytest.raises(ChunkNotFound):
-        service.restart(_CHUNK, cast(Graph, _Untouchable()), node_name=None, by="operator")
+        service.restart(_CHUNK, cast(Graph, _Untouchable()), node_name=None, by=person("operator"))
 
 
 def test_restart_keeps_reads_writes_and_gate_in_one_locked_unit(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -103,8 +105,9 @@ def test_restart_keeps_reads_writes_and_gate_in_one_locked_unit(monkeypatch: pyt
         transactions=cast(IHubTransactions, _FakeTransactions()),
         closer_available=lambda _: False,
         events=events,
+        acts=RecordedActs(),
     )
-    result = service.restart(_CHUNK, graph, node_name="next", by="operator", to_graph=target)
+    result = service.restart(_CHUNK, graph, node_name="next", by=person("operator"), to_graph=target)
     assert result.fact_id == 42
     assert facts.load_facts.call_count == 2
     for call in facts.load_facts.call_args_list:

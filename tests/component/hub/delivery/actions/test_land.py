@@ -14,6 +14,7 @@ import httpx2
 import pytest
 from sqlalchemy import insert, select, update
 
+from tests.support.acts import person
 from tests.support.forge_auth import retire_secrets, token_authorization
 from tests.support.github_double import GREEN, GitHubDouble, change, check, comparison
 from tests.support.hub_node_artifacts import record_hub_asset
@@ -1595,7 +1596,7 @@ def test_a_chunk_stopped_while_land_merges_its_first_repository_keeps_that_landi
     def stop(_number: int) -> None:
         chunk = hub.default_adapter(IReadChunkRecordRepository).get(chunk_id)
         assert chunk is not None
-        hub.default_adapter(StopService).stop(chunk, by="operator")
+        hub.default_adapter(StopService).stop(chunk, by=person("operator"))
 
     first = min(double.repos)  # both unranked, so they land in slug order
     double.repos[first].on_merge = stop
@@ -1954,7 +1955,7 @@ def test_a_landing_record_is_written_past_the_fence_once_and_answers_whether_it_
                 transaction=unit,
             ).refused
 
-    hub.default_adapter(StopService).stop(chunk, by="operator")
+    hub.default_adapter(StopService).stop(chunk, by=person("operator"))
 
     assert record() is True
     assert record() is True

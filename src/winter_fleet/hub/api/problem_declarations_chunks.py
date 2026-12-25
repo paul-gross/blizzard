@@ -16,6 +16,7 @@ from winter_fleet.wire.route import MalformedCursorProblem, PinnedGraphMissingPr
 
 _CHUNK_READS = (
     "/api/chunks/{chunk_id}",
+    "/api/chunks/{chunk_id}/acts",
     "/api/chunks/{chunk_id}/close-diagnostic",
     "/api/chunks/{chunk_id}/landing-facts",
     "/api/chunks/{chunk_id}/work-items",
@@ -45,6 +46,7 @@ CHUNKS_DECLARATIONS: tuple[ProblemDeclaration, ...] = (
     *(ProblemDeclaration(method, path, 404, ChunkNotFoundProblem) for method, path in _CHUNK_WRITES),
     ProblemDeclaration("POST", "/api/questions", 404, ChunkNotFoundProblem),
     ProblemDeclaration("GET", "/api/chunks", 422, MalformedCursorProblem),
+    ProblemDeclaration("GET", "/api/chunks/{chunk_id}/acts", 422, MalformedCursorProblem),
     ProblemDeclaration("GET", "/api/events", 422, MalformedCursorProblem),
     ProblemDeclaration("GET", "/api/findings", 422, MalformedCursorProblem),
     ProblemDeclaration("GET", "/api/projects/{project}/findings", 422, MalformedCursorProblem),

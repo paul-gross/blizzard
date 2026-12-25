@@ -34,6 +34,7 @@ from winter_fleet.hub.config import HubConfig
 from winter_fleet.hub.delivery import wiring as delivery
 from winter_fleet.hub.delivery.action_registry import HubActions
 from winter_fleet.hub.documents import wiring as documents
+from winter_fleet.hub.domain.accountability import wiring as accountability_area
 from winter_fleet.hub.domain.cadence import wiring as cadence_area
 from winter_fleet.hub.domain.cadence.sweep import CadenceSweep, TenantCadence, TenantCadences
 from winter_fleet.hub.domain.chunk import wiring as chunk_area
@@ -180,6 +181,7 @@ def register_hub(
         delivery.register_tenant_absent(registry)
         delivery_area.register_absent(registry)
         store.register_chunk_operations_absent(registry)
+        accountability_area.register_absent(registry)
         chunk_area.register_absent(registry)
         operations_area.register_absent(registry)
         work_items_area.register_absent(registry)
@@ -229,8 +231,9 @@ def register_hub(
 
 
 def _register_chunk_operations(registry: RecordingRegistry, refs: store.ChunkOperationsRefs) -> Ref[CloseDrainSweep]:
-    """The chunk, chunk operations and work-items areas, over the tenant's per-concept chunk stores and flow and
-    work-item stores, handing back the close drain's ``Ref``."""
+    """The accountability, chunk, chunk operations and work-items areas, over the tenant's act, per-concept chunk, flow
+    and work-item stores, handing back the close drain's ``Ref``."""
+    accountability_area.register(registry, acts=refs.acts)
     chunks = refs.chunks
     targets = chunk_area.ChunkStoreTargets(
         facts=chunks.facts,

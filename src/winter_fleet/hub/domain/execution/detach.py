@@ -11,6 +11,8 @@ from collections.abc import Mapping, Sequence
 
 from winter_fleet.foundation.chunk_status import TERMINAL_STATUSES, ChunkStatus
 from winter_fleet.foundation.clock import IClock
+from winter_fleet.hub.domain.accountability.model import Actor, chunk_act
+from winter_fleet.hub.domain.accountability.ports import IWriteActRepository
 from winter_fleet.hub.domain.chunk.model import Chunk, ChunkFacts, RouteReleaseCause, holds_claim
 from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
 from winter_fleet.hub.domain.chunk.ports.route import IWriteChunkRouteRepository
@@ -61,15 +63,17 @@ class DetachService:
         *,
         route: IWriteChunkRouteRepository,
         facts: IReadChunkFactsRepository,
+        acts: IWriteActRepository,
         transactions: IHubTransactions,
         clock: IClock,
     ) -> None:
         self._route = route
         self._facts = facts
+        self._acts = acts
         self._transactions = transactions
         self._clock = clock
 
-    def detach(self, chunk: Chunk) -> int:
+    def detach(self, chunk: Chunk, *, by: Actor) -> int:
         """Release the chunk's live route so it re-derives ``ready``.
 
         Raises :class:`NotRouted` if the chunk has no live route, or its route is left on a
@@ -82,9 +86,12 @@ class DetachService:
                 _status(self._facts.load_facts(chunk.chunk_id, transaction=transaction)) if route is not None else None
             )
             refuse_detach(chunk.chunk_id, route, status)
-            return self._route.record_route_released(
-                chunk.chunk_id, at=self._clock.now(), cause=RouteReleaseCause.DETACH, transaction=transaction
+            at = self._clock.now()
+            released_id = self._route.record_route_released(
+                chunk.chunk_id, at=at, cause=RouteReleaseCause.DETACH, transaction=transaction
             )
+            self._acts.record(chunk_act(by, "detach", chunk.chunk_id, chunk.project_id, at=at), transaction=transaction)
+            return released_id
 
     def release_held(self, chunk: Chunk, *, runner: RunnerLifecycleVersion) -> int | None:
         """:meth:`detach`, only while ``runner`` still holds the chunk — retirement's release
@@ -92,7 +99,8 @@ class DetachService:
         is gone, another runner's by now, or left on a terminal chunk, which holds no claim to
         release. A runner whose lifecycle has moved past that version since raises
         :class:`~winter_fleet.hub.domain.runners.registration.RunnerLifecycleConflict`, releasing
-        nothing: a route it holds may be one it claimed after it was reinstated."""
+        nothing: a route it holds may be one it claimed after it was reinstated. It records no act: it is the
+        retirement's own effect, which nobody asked for a chunk at a time."""
         with self._transactions.begin() as unit:
             transaction = unit.lock_chunks([chunk.chunk_id])
             route = self._route.route_of(chunk.chunk_id, transaction=transaction)

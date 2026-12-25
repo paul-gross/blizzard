@@ -19,6 +19,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import cast
 
+from tests.support.acts import person
 from tests.support.scaffolding import HubHarness, build_hub, ingest
 from winter_fleet.hub.domain.chunk.dependencies import DependencyService, PrerequisiteScope
 from winter_fleet.hub.domain.chunk.ports.dependencies import (
@@ -51,7 +52,9 @@ def test_a_delete_blocks_while_a_fold_holds_the_shared_lock_mid_rewrite(tmp_path
     prerequisite = hub.default_adapter(IReadChunkRecordRepository).get(prerequisite_id)
     assert dependent is not None
     assert prerequisite is not None
-    hub.default_adapter(DependencyService).declare(dependent, PrerequisiteScope(prerequisite.chunk_id), by="user:alice")
+    hub.default_adapter(DependencyService).declare(
+        dependent, PrerequisiteScope(prerequisite.chunk_id), by=person("user:alice")
+    )
 
     entered_write = threading.Event()
     release_write = threading.Event()
@@ -75,7 +78,7 @@ def test_a_delete_blocks_while_a_fold_holds_the_shared_lock_mid_rewrite(tmp_path
     group_result: dict[str, object] = {}
 
     def _group() -> None:
-        group_result["result"] = hub.default_adapter(GroupService).group(survivor_id, [prerequisite_id])
+        group_result["result"] = hub.default_adapter(GroupService).group(survivor_id, [prerequisite_id], by=person())
 
     group_thread = threading.Thread(target=_group)
     group_thread.start()
@@ -86,7 +89,7 @@ def test_a_delete_blocks_while_a_fold_holds_the_shared_lock_mid_rewrite(tmp_path
     def _delete() -> None:
         chunk = hub.default_adapter(IReadChunkRecordRepository).get(dependent_id)
         assert chunk is not None
-        delete_result["id"] = hub.default_adapter(DeleteService).delete(chunk, by="operator")
+        delete_result["id"] = hub.default_adapter(DeleteService).delete(chunk, by=person("operator"))
 
     delete_thread = threading.Thread(target=_delete)
     delete_thread.start()

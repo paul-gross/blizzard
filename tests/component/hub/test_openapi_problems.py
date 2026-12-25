@@ -9,6 +9,7 @@ from httpx2 import Response
 from pydantic import BaseModel
 from pydantic.json_schema import models_json_schema
 
+from tests.support.acts import person
 from tests.support.hub_request_auth import bearer
 from tests.support.refusal_observation import (
     RefusalObservation,
@@ -377,7 +378,7 @@ def test_claim_runtime_variants_match_registered_responses(tmp_path: Path) -> No
     prerequisite = ingest(hub, [{"source": "default", "ref": "prerequisite"}])
     record = hub.default_adapter(IReadChunkRecordRepository).get(dependent)
     assert record is not None
-    hub.default_adapter(DependencyService).declare(record, PrerequisiteScope(prerequisite), by="user:alice")
+    hub.default_adapter(DependencyService).declare(record, PrerequisiteScope(prerequisite), by=person("user:alice"))
     observe(claim("r1", dependent), 409, RouteClaimDependencyProblem)
 
     models = {observation.model for observation in observations if observation.status == 409}

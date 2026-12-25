@@ -9,20 +9,23 @@ from __future__ import annotations
 
 from collections.abc import Callable, Generator, Sequence
 from contextlib import contextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from typing import Any, cast
 
 import pytest
 
+from tests.support.acts import RecordedActs, person
 from winter_fleet.foundation.chunk_status import ChunkStatus
 from winter_fleet.foundation.clock import FixedClock
 from winter_fleet.foundation.node_steps import Executor
+from winter_fleet.hub.domain.accountability.model import RunnerActor, ViaKind
 from winter_fleet.hub.domain.chunk.errors import ChunkNotFound
 from winter_fleet.hub.domain.chunk.model import (
     Chunk,
     ChunkFacts,
     EscalationFact,
+    PauseFact,
     QuestionFact,
     RouteCreatedFact,
     TransitionFact,
@@ -78,6 +81,20 @@ def _as_transactions(repo: _FakeChunkRepo) -> IHubTransactions:
     return cast(IHubTransactions, repo)
 
 
+def _service(repo: _FakeChunkRepo, acts: RecordedActs | None = None) -> PauseService:
+    return PauseService(
+        lifecycle=_as_lifecycle(repo),
+        facts=_as_facts(repo),
+        acts=acts or RecordedActs(),
+        transactions=_as_transactions(repo),
+        clock=FixedClock(instant=_T0),
+    )
+
+
+def _paused(facts: ChunkFacts) -> ChunkFacts:
+    return replace(facts, pauses=[PauseFact(paused=True, set_at=_T0, set_by="operator")])
+
+
 def _running_facts() -> ChunkFacts:
     return ChunkFacts(minted=True, routes_created=[RouteCreatedFact(created_at=_T0)])
 
@@ -130,15 +147,12 @@ def _done_facts() -> ChunkFacts:
     ids=["done", "stopped", "delivering"],
 )
 def test_pause_refuses_done_stopped_and_delivering(facts_factory: Callable[[], ChunkFacts]) -> None:
-    clock = FixedClock(instant=_T0)
     repo = _FakeChunkRepo()
-    service = PauseService(
-        lifecycle=_as_lifecycle(repo), facts=_as_facts(repo), transactions=_as_transactions(repo), clock=clock
-    )
+    service = _service(repo)
 
     with pytest.raises(ChunkNotPausable):
         repo.facts_under_lock = facts_factory()
-        service.pause(_CHUNK, by="operator")
+        service.pause(_CHUNK, by=person("operator"))
 
     assert repo.recorded == []
 
@@ -150,14 +164,11 @@ def test_pause_refuses_done_stopped_and_delivering(facts_factory: Callable[[], C
 )
 def test_pause_allows_running_ready_and_human_gated_statuses(facts_factory: Callable[[], ChunkFacts]) -> None:
     # Decided: the lever stays broad — pause is not refused on waiting_on_human/needs_human.
-    clock = FixedClock(instant=_T0)
     repo = _FakeChunkRepo()
-    service = PauseService(
-        lifecycle=_as_lifecycle(repo), facts=_as_facts(repo), transactions=_as_transactions(repo), clock=clock
-    )
+    service = _service(repo)
 
     repo.facts_under_lock = facts_factory()
-    service.pause(_CHUNK, by="operator")
+    service.pause(_CHUNK, by=person("operator"))
 
     assert repo.recorded == [("chk_1", True, "operator", _T0)]
 
@@ -173,42 +184,32 @@ def test_resume_is_never_refused_not_even_for_the_statuses_pause_refuses(
     """Resume is unconditional — the refusal set governs `pause` only:
     pause must not engage on finished/in-flight work, but disengaging a brake is
     always safe."""
-    clock = FixedClock(instant=_T0)
     repo = _FakeChunkRepo()
-    service = PauseService(
-        lifecycle=_as_lifecycle(repo), facts=_as_facts(repo), transactions=_as_transactions(repo), clock=clock
-    )
+    service = _service(repo)
 
-    service.resume(_CHUNK, by="operator")  # no raise, and takes no facts at all
+    repo.facts_under_lock = _paused(facts_factory())
+    service.resume(_CHUNK, by=person("operator"))
 
     assert repo.recorded == [("chk_1", False, "operator", _T0)]
 
 
-def test_resume_twice_is_a_harmless_no_op() -> None:
-    """Idempotent by repetition: the second resume is just another newest-wins fact."""
-    clock = FixedClock(instant=_T0)
-    repo = _FakeChunkRepo()
-    service = PauseService(
-        lifecycle=_as_lifecycle(repo), facts=_as_facts(repo), transactions=_as_transactions(repo), clock=clock
-    )
+def test_a_pause_of_a_paused_chunk_writes_neither_a_fact_nor_an_act() -> None:
+    repo, acts = _FakeChunkRepo(), RecordedActs()
+    repo.facts_under_lock = _paused(_ready_facts())
 
-    service.resume(_CHUNK, by="operator")
-    service.resume(_CHUNK, by="operator")
+    assert _service(repo, acts).pause(_CHUNK, by=person()) is None
 
-    assert repo.recorded == [("chk_1", False, "operator", _T0), ("chk_1", False, "operator", _T0)]
+    assert (repo.recorded, acts.acts) == ([], [])
 
 
 def test_pause_refusal_carries_the_offending_status_on_the_exception() -> None:
     """The typed exception carries the status the 409 detail is built from."""
-    clock = FixedClock(instant=_T0)
     repo = _FakeChunkRepo()
-    service = PauseService(
-        lifecycle=_as_lifecycle(repo), facts=_as_facts(repo), transactions=_as_transactions(repo), clock=clock
-    )
+    service = _service(repo)
 
     with pytest.raises(ChunkNotPausable) as excinfo:
         repo.facts_under_lock = _delivering_facts()
-        service.pause(_CHUNK, by="operator")
+        service.pause(_CHUNK, by=person("operator"))
 
     assert excinfo.value.status is ChunkStatus.DELIVERING
     assert excinfo.value.chunk_id == "chk_1"
@@ -216,29 +217,46 @@ def test_pause_refusal_carries_the_offending_status_on_the_exception() -> None:
     assert "chk_1" in str(excinfo.value)
 
 
-def test_resume_is_idempotent_on_an_unpaused_chunk() -> None:
-    # No refusal at all: resume just appends paused=False, a harmless no-op via
-    # newest-fact-wins, matching POST /runners/{id}/resume.
-    clock = FixedClock(instant=_T0)
+def test_a_resume_of_an_unpaused_chunk_writes_neither_a_fact_nor_an_act() -> None:
+    repo, acts = _FakeChunkRepo(), RecordedActs()
+    repo.facts_under_lock = _ready_facts()
+
+    assert _service(repo, acts).resume(_CHUNK, by=person()) is None
+
+    assert (repo.recorded, acts.acts) == ([], [])
+
+
+@pytest.mark.parametrize("verb", ["pause", "resume"])
+def test_either_verb_refuses_a_chunk_gone_under_the_lock(verb: str) -> None:
     repo = _FakeChunkRepo()
-    service = PauseService(
-        lifecycle=_as_lifecycle(repo), facts=_as_facts(repo), transactions=_as_transactions(repo), clock=clock
+
+    with pytest.raises(ChunkNotFound):
+        getattr(_service(repo), verb)(_CHUNK, by=person())
+
+
+def test_a_runner_acts_for_itself_and_names_nobody() -> None:
+    repo, acts = _FakeChunkRepo(), RecordedActs()
+    repo.facts_under_lock = _ready_facts()
+
+    _service(repo, acts).pause(_CHUNK, by=RunnerActor("rn_1", "larch"))
+
+    assert repo.recorded == [("chk_1", True, "operator", _T0)]
+    [act] = acts.acts
+    assert (act.kind, act.user_id, act.via, act.via_id, act.via_name) == (
+        "chunk.pause",
+        None,
+        ViaKind.RUNNER,
+        "rn_1",
+        "larch",
     )
-
-    service.resume(_CHUNK, by="operator")
-
-    assert repo.recorded == [("chk_1", False, "operator", _T0)]
 
 
 def test_set_by_is_carried_onto_the_recorded_fact() -> None:
-    clock = FixedClock(instant=_T0)
     repo = _FakeChunkRepo()
-    service = PauseService(
-        lifecycle=_as_lifecycle(repo), facts=_as_facts(repo), transactions=_as_transactions(repo), clock=clock
-    )
+    service = _service(repo)
 
     repo.facts_under_lock = _ready_facts()
-    service.pause(_CHUNK, by="paul")
+    service.pause(_CHUNK, by=person("paul"))
 
     assert repo.recorded == [("chk_1", True, "paul", _T0)]
 
@@ -248,24 +266,25 @@ def test_pause_uses_the_injected_clock_not_the_wall_clock() -> None:
     clock = FixedClock(instant=later)
     repo = _FakeChunkRepo()
     service = PauseService(
-        lifecycle=_as_lifecycle(repo), facts=_as_facts(repo), transactions=_as_transactions(repo), clock=clock
+        lifecycle=_as_lifecycle(repo),
+        facts=_as_facts(repo),
+        transactions=_as_transactions(repo),
+        clock=clock,
+        acts=RecordedActs(),
     )
 
     repo.facts_under_lock = _ready_facts()
-    service.pause(_CHUNK, by="operator")
+    service.pause(_CHUNK, by=person("operator"))
 
     assert repo.recorded == [("chk_1", True, "operator", later)]
 
 
 def test_pause_judges_the_status_read_under_the_row_lock_and_refuses_a_chunk_gone_there() -> None:
-    clock = FixedClock(instant=_T0)
     repo = _FakeChunkRepo()
-    service = PauseService(
-        lifecycle=_as_lifecycle(repo), facts=_as_facts(repo), transactions=_as_transactions(repo), clock=clock
-    )
+    service = _service(repo)
 
     repo.facts_under_lock = None
     with pytest.raises(ChunkNotFound):
-        service.pause(_CHUNK, by="operator")
+        service.pause(_CHUNK, by=person("operator"))
 
     assert repo.recorded == []

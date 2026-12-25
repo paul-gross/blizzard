@@ -7,10 +7,14 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
+from datetime import datetime
 
+from winter_fleet.auth_core import Permission
 from winter_fleet.foundation.chunk_status import ChunkStatus
 from winter_fleet.foundation.clock import IClock
 from winter_fleet.foundation.roles import domain_model
+from winter_fleet.hub.domain.accountability.model import Act, Actor, Subject, act_by, person_of
+from winter_fleet.hub.domain.accountability.ports import IWriteActRepository
 from winter_fleet.hub.domain.chunk.errors import ChunkNotFound
 from winter_fleet.hub.domain.chunk.model import PRE_CLAIM_STATUSES, Chunk, ChunkFacts, ChunkVerb, DependencyEdge
 from winter_fleet.hub.domain.chunk.ports.dependencies import (
@@ -130,12 +134,14 @@ class DependencyService:
         dependencies: IWriteChunkDependenciesRepository,
         facts: IReadChunkFactsRepository,
         lifecycle: IReadChunkLifecycleRepository,
+        acts: IWriteActRepository,
         transactions: IHubTransactions,
         clock: IClock,
     ) -> None:
         self._dependencies = dependencies
         self._facts = facts
         self._lifecycle = lifecycle
+        self._acts = acts
         # ``bzh:store-exclusive-write`` — the unit that row-locks the two named chunks.
         self._transactions = transactions
         self._clock = clock
@@ -144,11 +150,11 @@ class DependencyService:
     def dependencies(self) -> IWriteChunkDependenciesRepository:
         return self._dependencies
 
-    def declare(self, dependent: Chunk, prerequisite: PrerequisiteScope, *, by: str) -> DependencyEdge:
+    def declare(self, dependent: Chunk, prerequisite: PrerequisiteScope, *, by: Actor) -> DependencyEdge:
         """Declare that ``dependent`` depends on ``prerequisite``.
 
         Reads the standing edges, the dependent's facts, and the prerequisite's ephemerality under
-        the lock, and writes whatever :func:`decide_declare` decides."""
+        the lock, and writes whatever :func:`decide_declare` decides — nothing for an edge already standing."""
         prerequisite_id = prerequisite.chunk_id
         with self._transactions.begin() as unit:
             transaction = unit.lock_set(chunks=[dependent.chunk_id, prerequisite_id], keys=[DEPENDENCIES_LOCK])
@@ -161,15 +167,18 @@ class DependencyService:
             )
             if isinstance(decision, DependencyEdge):
                 return decision
-            return self._dependencies.declare(
+            at = self._clock.now()
+            declared = self._dependencies.declare(
                 decision.dependent_chunk_id,
                 decision.prerequisite_chunk_id,
-                by=by,
-                at=self._clock.now(),
+                by=person_of(by),
+                at=at,
                 transaction=transaction,
             )
+            self._acts.record(self._act(by, "declare", declared, dependent, at=at), transaction=transaction)
+            return declared
 
-    def release(self, edge: DependencyEdge, *, by: str) -> DependencyEdge:
+    def release(self, edge: DependencyEdge, *, dependent: Chunk, by: Actor) -> DependencyEdge:
         """Release ``edge``'s ``(dependent_chunk_id, prerequisite_chunk_id)`` pair — the
         store resolves whichever edge currently stands for it, not necessarily ``edge``
         itself, so a pair released then freshly re-declared releases the new edge,
@@ -177,16 +186,31 @@ class DependencyService:
         (no status window); refuses, writing nothing, when none does."""
         with self._transactions.begin() as unit:
             transaction = unit.lock_set(keys=[DEPENDENCIES_LOCK])
+            at = self._clock.now()
             released = self._dependencies.release(
                 edge.dependent_chunk_id,
                 edge.prerequisite_chunk_id,
-                by=by,
-                at=self._clock.now(),
+                by=person_of(by),
+                at=at,
                 transaction=transaction,
             )
             if released is None:
                 raise NoStandingDependencyToRelease(edge.dependent_chunk_id, edge.prerequisite_chunk_id)
+            self._acts.record(self._act(by, "release", released, dependent, at=at), transaction=transaction)
             return released
+
+    @staticmethod
+    def _act(actor: Actor, act: str, edge: DependencyEdge, dependent: Chunk, *, at: datetime) -> Act:
+        """``actor``'s ``dependency.<act>`` on the dependent's chunk, named by the prerequisite it waits on."""
+        return act_by(
+            actor,
+            f"dependency.{act}",
+            Permission.CHUNK_CONTROL,
+            Subject("dependency", edge.dependency_id, edge.prerequisite_chunk_id),
+            project_id=dependent.project_id,
+            chunk_id=dependent.chunk_id,
+            at=at,
+        )
 
 
 def derive_blocked_prerequisites(

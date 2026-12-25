@@ -11,6 +11,7 @@ from typing import Any
 
 from winter_fleet.foundation.clock import IClock
 from winter_fleet.foundation.registry.interface import Lifetime, Ref, Registry, port
+from winter_fleet.hub.domain.accountability.ports import IWriteActRepository
 from winter_fleet.hub.domain.chunk.event_log import EventLogService
 from winter_fleet.hub.domain.chunk.ports.decisions import IWriteChunkDecisionsRepository
 from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
@@ -43,6 +44,7 @@ def restart_service(
     transactions: IHubTransactions,
     record: IReadChunkRecordRepository,
     closers: IWorkClosers,
+    acts: IWriteActRepository,
     events: EventLogService,
 ) -> RestartService:
     """The tenant's restart, its source closers judged against the tenant's configured work sources."""
@@ -56,6 +58,7 @@ def restart_service(
         transactions=transactions,
         record=record,
         closer_available=lambda source: closers.closer(source) is not None,
+        acts=acts,
         events=events,
     )
 
@@ -68,6 +71,7 @@ def complete_service(
     transactions: IHubTransactions,
     clock: IClock,
     closers: IWorkClosers,
+    acts: IWriteActRepository,
     events: EventLogService,
 ) -> CompleteService:
     """The tenant's manual completion, its source closers judged against the tenant's configured work sources."""
@@ -79,6 +83,7 @@ def complete_service(
         transactions=transactions,
         clock=clock,
         closer_available=lambda source: closers.closer(source) is not None,
+        acts=acts,
         events=events,
     )
 

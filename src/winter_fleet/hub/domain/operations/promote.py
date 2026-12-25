@@ -11,6 +11,8 @@ from collections.abc import Mapping
 
 from winter_fleet.foundation.chunk_status import ChunkStatus
 from winter_fleet.foundation.clock import IClock
+from winter_fleet.hub.domain.accountability.model import Actor, chunk_act
+from winter_fleet.hub.domain.accountability.ports import IWriteActRepository
 from winter_fleet.hub.domain.chunk.errors import ChunkNotFound
 from winter_fleet.hub.domain.chunk.model import Chunk, ChunkFacts, ChunkVerb
 from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
@@ -88,16 +90,18 @@ class PromoteService:
         record: IReadChunkRecordRepository,
         queue: IWriteChunkQueueRepository,
         facts: IReadChunkFactsRepository,
+        acts: IWriteActRepository,
         transactions: IHubTransactions,
         clock: IClock,
     ) -> None:
         self._record = record
         self._queue = queue
         self._facts = facts
+        self._acts = acts
         self._transactions = transactions
         self._clock = clock
 
-    def promote(self, chunk: Chunk, *, placement: Placement = TAIL_PLACEMENT) -> int | None:
+    def promote(self, chunk: Chunk, *, by: Actor, placement: Placement = TAIL_PLACEMENT) -> int | None:
         """Append the ``chunk.promoted`` fact and stamp an explicit ready-queue position, in one
         unit, as :func:`promotion_writes` decides over the chunk's facts read in it: ``None`` for a
         replay on a currently promoted chunk, :class:`ChunkNotPromotable` for a terminal one,
@@ -129,6 +133,8 @@ class PromoteService:
             now = self._clock.now()
             if landing.renormalized:
                 write_positions(self._queue, QueueList.READY, landing.renormalized, at=now, transaction=locked)
-            return self._queue.record_promote_with_position(
+            promoted_id = self._queue.record_promote_with_position(
                 chunk.chunk_id, position=landing.position, at=now, transaction=locked
             )
+            self._acts.record(chunk_act(by, "promote", chunk.chunk_id, chunk.project_id, at=now), transaction=locked)
+            return promoted_id

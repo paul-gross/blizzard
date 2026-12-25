@@ -12,6 +12,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import cast
 
+from tests.support.acts import person
 from tests.support.scaffolding import HubHarness, build_hub, ingest
 from winter_fleet.hub.domain.chunk.dependencies import (
     DependencyService,
@@ -68,7 +69,7 @@ def test_two_opposing_declarations_racing_resolve_to_exactly_one_commit(tmp_path
 
     def _declare_a_depends_on_b() -> None:
         first_result["edge"] = hub.default_adapter(DependencyService).declare(
-            a, PrerequisiteScope(b.chunk_id), by="user:alice"
+            a, PrerequisiteScope(b.chunk_id), by=person("user:alice")
         )
 
     first_thread = threading.Thread(target=_declare_a_depends_on_b)
@@ -80,7 +81,7 @@ def test_two_opposing_declarations_racing_resolve_to_exactly_one_commit(tmp_path
     def _declare_b_depends_on_a() -> None:
         try:
             second_result["edge"] = hub.default_adapter(DependencyService).declare(
-                b, PrerequisiteScope(a.chunk_id), by="user:bob"
+                b, PrerequisiteScope(a.chunk_id), by=person("user:bob")
             )
         except DependencyWouldCloseCycle as exc:
             second_result["refused"] = exc
@@ -134,10 +135,10 @@ def test_a_disjoint_cycle_across_four_chunks_is_closed_by_the_shared_lock_not_th
     assert c is not None
     assert d is not None
     hub.default_adapter(DependencyService).declare(
-        b, PrerequisiteScope(c.chunk_id), by="user:alice"
+        b, PrerequisiteScope(c.chunk_id), by=person("user:alice")
     )  # b depends on c, already standing
     hub.default_adapter(DependencyService).declare(
-        d, PrerequisiteScope(a.chunk_id), by="user:alice"
+        d, PrerequisiteScope(a.chunk_id), by=person("user:alice")
     )  # d depends on a, already standing
 
     entered_write = threading.Event()
@@ -160,7 +161,7 @@ def test_a_disjoint_cycle_across_four_chunks_is_closed_by_the_shared_lock_not_th
 
     def _declare_a_depends_on_b() -> None:
         first_result["edge"] = hub.default_adapter(DependencyService).declare(
-            a, PrerequisiteScope(b.chunk_id), by="user:alice"
+            a, PrerequisiteScope(b.chunk_id), by=person("user:alice")
         )
 
     first_thread = threading.Thread(target=_declare_a_depends_on_b)
@@ -172,7 +173,7 @@ def test_a_disjoint_cycle_across_four_chunks_is_closed_by_the_shared_lock_not_th
     def _declare_c_depends_on_d() -> None:
         try:
             second_result["edge"] = hub.default_adapter(DependencyService).declare(
-                c, PrerequisiteScope(d.chunk_id), by="user:bob"
+                c, PrerequisiteScope(d.chunk_id), by=person("user:bob")
             )
         except DependencyWouldCloseCycle as exc:
             second_result["refused"] = exc
@@ -219,7 +220,7 @@ def test_repeated_opposing_declaration_races_never_yield_two_standing_edges(tmp_
             barrier.wait()
             try:
                 sink["x_on_y"] = hub.default_adapter(DependencyService).declare(
-                    dep, PrerequisiteScope(prereq.chunk_id), by="user:alice"
+                    dep, PrerequisiteScope(prereq.chunk_id), by=person("user:alice")
                 )
             except DependencyWouldCloseCycle:
                 sink["x_on_y"] = "refused"
@@ -230,7 +231,7 @@ def test_repeated_opposing_declaration_races_never_yield_two_standing_edges(tmp_
             barrier.wait()
             try:
                 sink["y_on_x"] = hub.default_adapter(DependencyService).declare(
-                    dep, PrerequisiteScope(prereq.chunk_id), by="user:bob"
+                    dep, PrerequisiteScope(prereq.chunk_id), by=person("user:bob")
                 )
             except DependencyWouldCloseCycle:
                 sink["y_on_x"] = "refused"
@@ -285,7 +286,7 @@ def test_a_fold_and_a_racing_declare_naming_its_target_are_serialized_by_the_sha
     fold_result: dict[str, object] = {}
 
     def _fold_target_into_survivor() -> None:
-        fold_result["result"] = hub.default_adapter(GroupService).group(survivor_id, [target_id])
+        fold_result["result"] = hub.default_adapter(GroupService).group(survivor_id, [target_id], by=person())
 
     fold_thread = threading.Thread(target=_fold_target_into_survivor)
     fold_thread.start()
@@ -296,7 +297,7 @@ def test_a_fold_and_a_racing_declare_naming_its_target_are_serialized_by_the_sha
     def _declare_dependent_on_target() -> None:
         try:
             declare_result["edge"] = hub.default_adapter(DependencyService).declare(
-                dependent, PrerequisiteScope(target.chunk_id), by="user:alice"
+                dependent, PrerequisiteScope(target.chunk_id), by=person("user:alice")
             )
         except PrerequisiteIsEphemeral as exc:
             declare_result["refused"] = exc

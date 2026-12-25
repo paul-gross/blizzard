@@ -32,6 +32,8 @@ from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
 from winter_fleet.hub.api.project_label_fields import project_label_fields
 from winter_fleet.hub.api.project_params import QueryProject
 from winter_fleet.hub.api.urgency_refs import urgency_ref
+from winter_fleet.hub.auth.models import ResolvedIdentity
+from winter_fleet.hub.domain.accountability.model import Actor
 from winter_fleet.hub.domain.chunk.dependencies import derive_blocked_prerequisites
 from winter_fleet.hub.domain.chunk.errors import ChunkNotFound
 from winter_fleet.hub.domain.chunk.model import PRE_CLAIM_STATUSES, Chunk, ChunkFacts
@@ -119,7 +121,7 @@ from winter_fleet.wire.runner import RunnerCapability as WireRunnerCapability
 from winter_fleet.wire.vocabulary import open_value
 
 _VIEW = Depends(gate(Permission.FLEET_VIEW, at=anywhere))
-_REORDER = Depends(gate(Permission.QUEUE_REORDER, at=each_of(of_chunk)))
+Reorderer = Annotated[ResolvedIdentity, Depends(gate(Permission.QUEUE_REORDER, at=each_of(of_chunk)))]
 
 router = APIRouter(
     prefix="/api", tags=["queue"], dependencies=[Depends(reject_runner_principal), Depends(tenant_bound)]
@@ -221,12 +223,13 @@ def _replace(
     queue: QueueService,
     records: IReadChunkRecordRepository,
     events: EventBroker,
+    by: Actor,
 ) -> RankedOrder:
     """Replace ``list_``'s order — the body ``PUT /api/queue`` and ``PUT /api/backlog`` share,
     differing only in which list they rank (``bzh:ranking-is-per-list``) — and return the order
     the domain wrote with the statuses it decided on."""
     try:
-        ranked = queue.reorder(list_, _resolved(list_, chunk_ids, records))
+        ranked = queue.reorder(list_, _resolved(list_, chunk_ids, records), by=by)
     except DuplicateReorderIds as exc:
         raise ProblemHTTPException(partial(problems_chunks.duplicate_reorder_ids_problem, str(exc))) from exc
     except NotInList as exc:
@@ -242,6 +245,7 @@ def _place(
     queue: QueueService,
     records: IReadChunkRecordRepository,
     events: EventBroker,
+    by: Actor,
     self_anchor_detail: str | None = None,
 ) -> RankedOrder:
     """Place one chunk within ``list_`` by ``form`` — the body every ``/position`` and ``/placement`` route shares,
@@ -249,7 +253,7 @@ def _place(
     the statuses it decided on. The domain decides every refusal; this maps each to its problem."""
     try:
         chunk, intent = _resolved_placement(list_, chunk_id, form, records)
-        ranked = queue.place(list_, chunk, intent)
+        ranked = queue.place(list_, chunk, intent, by=by)
     except SelfAnchoredMove as exc:
         detail = str(exc) if self_anchor_detail is None else self_anchor_detail
         raise ProblemHTTPException(partial(problems_chunks.self_anchored_move_problem, detail)) from exc
@@ -718,7 +722,6 @@ def get_queue(
 @router.put(
     "/queue",
     response_model=QueuePeekResponse,
-    dependencies=[_REORDER],
 )
 @inject_sync
 def replace_queue(
@@ -727,6 +730,7 @@ def replace_queue(
     order: FromDishka[QueueService],
     records: FromDishka[IReadChunkRecordRepository],
     events: FromDishka[EventBroker],
+    identity: Reorderer,
     access: RequestAccess,
 ) -> QueuePeekResponse:
     """Idempotent whole-order replacement of the ready queue.
@@ -735,7 +739,7 @@ def replace_queue(
     that is not ready, ``422`` a duplicate id. An unnamed ready chunk keeps its relative
     order, appended after the named ones."""
     _require_reorder(access, QueueList.READY, records, request.chunk_ids)
-    ranked = _replace(QueueList.READY, request.chunk_ids, order, records, events)
+    ranked = _replace(QueueList.READY, request.chunk_ids, order, records, events, identity.principal())
     # A position write changes no chunk's status, so the statuses the unit decided on still
     # decorate the order it wrote — no second derivation.
     return _visible(queues.ready_ranked(ranked.ordered, ranked.statuses).view, access)
@@ -744,7 +748,6 @@ def replace_queue(
 @router.post(
     "/queue/position",
     response_model=QueuePeekResponse,
-    dependencies=[_REORDER],
 )
 @inject_sync
 def reposition_queue(
@@ -753,6 +756,7 @@ def reposition_queue(
     order: FromDishka[QueueService],
     records: FromDishka[IReadChunkRecordRepository],
     events: FromDishka[EventBroker],
+    identity: Reorderer,
     access: RequestAccess,
 ) -> QueuePeekResponse:
     """Single-chunk fractional reorder.
@@ -768,6 +772,7 @@ def reposition_queue(
         order,
         records,
         events,
+        identity.principal(),
         _POSITION_SELF_ANCHOR,
     )
     # A position write changes no chunk's status, so the statuses the unit decided on still
@@ -778,7 +783,6 @@ def reposition_queue(
 @router.post(
     "/queue/placement",
     response_model=QueuePeekResponse,
-    dependencies=[_REORDER],
 )
 @inject_sync
 def place_in_queue(
@@ -787,6 +791,7 @@ def place_in_queue(
     order: FromDishka[QueueService],
     records: FromDishka[IReadChunkRecordRepository],
     events: FromDishka[EventBroker],
+    identity: Reorderer,
     access: RequestAccess,
 ) -> QueuePeekResponse:
     """Single-chunk placement in the ready queue: at the front, after or before an anchor, between two bounds, or in
@@ -795,7 +800,7 @@ def place_in_queue(
     Every named chunk must be ready (``409``). A self-anchor or one chunk named as both bounds is ``422``; bounds that
     do not rank in the order named, or a gap whose edges are no longer neighbours, are ``409`` and nothing moves."""
     _require_reorder(access, QueueList.READY, records, [request.chunk_id, *_anchor_ids(request.placement)])
-    ranked = _place(QueueList.READY, request.chunk_id, request.placement, order, records, events)
+    ranked = _place(QueueList.READY, request.chunk_id, request.placement, order, records, events, identity.principal())
     # A position write changes no chunk's status, so the statuses the unit decided on still
     # decorate the order it wrote — no second derivation.
     return _visible(queues.ready_ranked(ranked.ordered, ranked.statuses).view, access)
@@ -852,7 +857,6 @@ def get_backlog(
 @router.put(
     "/backlog",
     response_model=BacklogPeekResponse,
-    dependencies=[_REORDER],
 )
 @inject_sync
 def replace_backlog(
@@ -861,6 +865,7 @@ def replace_backlog(
     order: FromDishka[QueueService],
     records: FromDishka[IReadChunkRecordRepository],
     events: FromDishka[EventBroker],
+    identity: Reorderer,
     access: RequestAccess,
 ) -> BacklogPeekResponse:
     """Idempotent whole-order replacement of the backlog.
@@ -869,7 +874,7 @@ def replace_backlog(
     first id that is not ``not_ready``, ``422`` a duplicate id. An unnamed chunk keeps
     its relative order, appended after the named ones."""
     _require_reorder(access, QueueList.NOT_READY, records, request.chunk_ids)
-    ranked = _replace(QueueList.NOT_READY, request.chunk_ids, order, records, events)
+    ranked = _replace(QueueList.NOT_READY, request.chunk_ids, order, records, events, identity.principal())
     # A position write changes no chunk's status, so the statuses the unit decided on still
     # decorate the order it wrote — no second derivation.
     return _visible(queues.backlog_ranked(ranked.ordered, ranked.statuses).view, access)
@@ -878,7 +883,6 @@ def replace_backlog(
 @router.post(
     "/backlog/position",
     response_model=BacklogPeekResponse,
-    dependencies=[_REORDER],
 )
 @inject_sync
 def reposition_backlog(
@@ -887,6 +891,7 @@ def reposition_backlog(
     order: FromDishka[QueueService],
     records: FromDishka[IReadChunkRecordRepository],
     events: FromDishka[EventBroker],
+    identity: Reorderer,
     access: RequestAccess,
 ) -> BacklogPeekResponse:
     """Single-chunk fractional reorder within the backlog.
@@ -902,6 +907,7 @@ def reposition_backlog(
         order,
         records,
         events,
+        identity.principal(),
         _POSITION_SELF_ANCHOR,
     )
     # A position write changes no chunk's status, so the statuses the unit decided on still
@@ -912,7 +918,6 @@ def reposition_backlog(
 @router.post(
     "/backlog/placement",
     response_model=BacklogPeekResponse,
-    dependencies=[_REORDER],
 )
 @inject_sync
 def place_in_backlog(
@@ -921,12 +926,15 @@ def place_in_backlog(
     order: FromDishka[QueueService],
     records: FromDishka[IReadChunkRecordRepository],
     events: FromDishka[EventBroker],
+    identity: Reorderer,
     access: RequestAccess,
 ) -> BacklogPeekResponse:
     """Single-chunk placement in the backlog, by the same forms and refusals as the ready queue's, every named chunk
     ``not_ready``."""
     _require_reorder(access, QueueList.NOT_READY, records, [request.chunk_id, *_anchor_ids(request.placement)])
-    ranked = _place(QueueList.NOT_READY, request.chunk_id, request.placement, order, records, events)
+    ranked = _place(
+        QueueList.NOT_READY, request.chunk_id, request.placement, order, records, events, identity.principal()
+    )
     # A position write changes no chunk's status, so the statuses the unit decided on still
     # decorate the order it wrote — no second derivation.
     return _visible(queues.backlog_ranked(ranked.ordered, ranked.statuses).view, access)
@@ -935,7 +943,6 @@ def place_in_backlog(
 @router.post(
     "/chunks/{chunk_id}/group",
     response_model=ChunkGroupResponse,
-    dependencies=[Depends(gate(Permission.CHUNK_CONTROL, at=of_chunk))],
 )
 @inject_sync
 def group_chunks(
@@ -946,6 +953,7 @@ def group_chunks(
     dependencies: FromDishka[IReadChunkDependenciesRepository],
     frames: FromDishka[ChunkFrameLoader],
     events: FromDishka[EventBroker],
+    identity: Annotated[ResolvedIdentity, Depends(gate(Permission.CHUNK_CONTROL, at=of_chunk))],
     access: RequestAccess,
 ) -> object:
     """Merge unacquired chunks into ``chunk_id``. Accepts ``not_ready`` and ``ready``
@@ -966,7 +974,10 @@ def group_chunks(
     before = chunk_events.ChunkChanged.before(frames, chunk_id)
     try:
         result = groups.group(
-            chunk_id, request.merge_chunk_ids, sees=lambda project_id: access.sees(ProjectId(project_id))
+            chunk_id,
+            request.merge_chunk_ids,
+            by=identity.principal(),
+            sees=lambda project_id: access.sees(ProjectId(project_id)),
         )
     except FoldWaitsOnUnseen as exc:
         raise ProblemHTTPException(partial(problems.chunk_not_found_problem, exc.folded_chunk_id)) from exc

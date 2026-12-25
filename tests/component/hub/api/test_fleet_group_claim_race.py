@@ -12,6 +12,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import cast
 
+from tests.support.acts import person
 from tests.support.scaffolding import build_hub, ingest
 from winter_fleet.hub.domain.chunk.model import WorkRef
 from winter_fleet.hub.domain.chunk.ports.work_refs import IReadChunkWorkRefsRepository, IWriteChunkWorkRefsRepository
@@ -47,7 +48,7 @@ def test_a_claim_blocks_while_a_group_holds_the_row_lock_mid_fold(tmp_path: Path
     group_result: dict[str, object] = {}
 
     def _group() -> None:
-        group_result["result"] = hub.default_adapter(GroupService).group(survivor_id, [target_id])
+        group_result["result"] = hub.default_adapter(GroupService).group(survivor_id, [target_id], by=person())
 
     group_thread = threading.Thread(target=_group)
     group_thread.start()
