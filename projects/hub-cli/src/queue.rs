@@ -69,19 +69,48 @@ fn order(req: Request<'_>, queue: bool) -> Result<Rows<Entry>, Failure> {
 
 fn order_pages(c: &Port, path: &str, project: Option<&str>) -> Result<Rows<Entry>, Failure> {
     if path == "/api/queue" {
-        pages(c, path, project, None, "entries", |p: QueuePageView| {
-            (
-                p.entries.into_iter().map(Entry::from).collect(),
-                p.next_cursor,
-            )
-        })
+        pages(
+            c,
+            path,
+            project,
+            &[],
+            None,
+            "entries",
+            |p: QueuePageView| {
+                (
+                    p.entries.into_iter().map(Entry::from).collect(),
+                    p.next_cursor,
+                )
+            },
+        )
     } else {
-        pages(c, path, project, None, "entries", |p: BacklogPageView| {
-            (
-                p.entries.into_iter().map(Entry::from).collect(),
-                p.next_cursor,
-            )
-        })
+        pages(
+            c,
+            path,
+            project,
+            &[],
+            None,
+            "entries",
+            |p: BacklogPageView| {
+                (
+                    p.entries.into_iter().map(Entry::from).collect(),
+                    p.next_cursor,
+                )
+            },
+        )
+    }
+}
+
+/// What `chunk list` says on stderr when the hub left older finished chunks out.
+const LEFT_OUT: &str = "note: older finished chunks are left out; pass --all to list every chunk";
+
+/// Rows asked of one page of an unbounded walk. A chunk row is derived from its facts on every read, so its pages
+/// stay small enough for the hub to answer well within the request limit.
+fn page_size(path: &str) -> usize {
+    if path == "/api/chunks" {
+        crate::listing::CHUNK_PAGE
+    } else {
+        1000
     }
 }
 
@@ -89,6 +118,7 @@ fn pages<P: serde::de::DeserializeOwned, T, K>(
     c: &Port,
     path: &str,
     project: Option<&str>,
+    extra: &[(&str, &str)],
     record_limit: Option<usize>,
     field: &str,
     split: impl Fn(P) -> (Vec<T>, Option<K>),
@@ -105,10 +135,13 @@ where
     let mut raw_rows = Vec::new();
     let mut cursor = Cursor::new();
     loop {
-        let count = record_limit.map_or(1000, |limit| (limit - entries.len()).min(200));
+        let count = record_limit.map_or(page_size(path), |limit| (limit - entries.len()).min(200));
         let mut req = c.request("GET", path);
         if let Some(project) = project {
             req = req.query("project", project);
+        }
+        for &(key, value) in extra {
+            req = req.query(key, value);
         }
         req = req.query("limit", count);
         if let Some(key) = cursor.current() {
@@ -570,15 +603,32 @@ pub(crate) fn run(i: &Input, c: &Port) -> Result<String, Failure> {
                 )
             })
         }
-        "chunk list" => pages(
-            c,
-            "/api/chunks",
-            i.arg("project"),
-            None,
-            "chunks",
-            |p: ChunksPageView| (p.chunks, p.next_cursor),
-        )?
-        .show(i, |rows| listing(rows, "no chunks", chunk)),
+        "chunk list" => {
+            let all = i.has("all");
+            // A page naming no policy applied no window: nothing was left out.
+            let windowed = std::cell::Cell::new(false);
+            let listed = pages(
+                c,
+                "/api/chunks",
+                i.arg("project"),
+                if all {
+                    &[]
+                } else {
+                    &[("board_window", "true")]
+                },
+                None,
+                "chunks",
+                |p: ChunksPageView| {
+                    windowed.set(windowed.get() || p.board_done_policy.is_some());
+                    (p.chunks, p.next_cursor)
+                },
+            )?
+            .show(i, |rows| listing(rows, "no chunks", chunk));
+            if windowed.get() && !i.has("json") {
+                eprintln!("{LEFT_OUT}");
+            }
+            listed
+        }
         "chunk get" | "chunk work-items" | "chunk pm" => {
             if command == "chunk pm" {
                 eprintln!(
@@ -625,6 +675,7 @@ pub(crate) fn run(i: &Input, c: &Port) -> Result<String, Failure> {
                     c,
                     &format!("/api/flows/{id}/record"),
                     None,
+                    &[],
                     Some(limit),
                     "facts",
                     |p: FlowRecordPage| (p.facts, p.next_before),

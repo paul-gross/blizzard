@@ -161,13 +161,18 @@ class CliContext:
         rows: Callable[[P], Sequence[R]],
         key: str,
         params: dict[str, str] | None = None,
+        limit: int = 1000,
+        on_page: Callable[[P], None] | None = None,
     ) -> list[tuple[Any, R]]:
-        """Read all cursor pages as original and decoded row pairs."""
+        """Read all cursor pages of ``limit`` rows as original and decoded row pairs, handing each decoded page to
+        ``on_page``. Only a null ``next_cursor`` ends the walk: a short or empty page does not."""
         page_params = dict(params or {})
-        page_params["limit"] = "1000"
+        page_params["limit"] = str(limit)
         pairs: list[tuple[Any, R]] = []
         while True:
             _, value, batch = self.decode_rows(path, operation, page=page, rows=rows, key=key, params=page_params)
+            if on_page is not None:
+                on_page(value)
             pairs.extend(batch)
             if value.next_cursor is None:
                 return pairs

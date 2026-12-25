@@ -12,7 +12,7 @@ from winter_fleet.foundation.roles import dto
 from winter_fleet.hub.cli.command import FleetCommand
 from winter_fleet.hub.cli.context import CliContext
 from winter_fleet.hub.cli.project_option import project_query
-from winter_fleet.hub.cli.views import ChunkLine, Cost, QuestionLine, RunnerLine
+from winter_fleet.hub.cli.views import CHUNK_PAGE, ChunkLine, Cost, QuestionLine, RunnerLine
 from winter_fleet.wire.chunk import ChunksPageView, ChunkSummary
 from winter_fleet.wire.fleet import FleetSpendView
 from winter_fleet.wire.question import QuestionView
@@ -61,7 +61,13 @@ def status(cli: CliContext, project: str | None) -> None:
     """The fleet view: every chunk with its derived status, the runners, and open questions."""
     lens = project_query(project)
     chunk_pairs = cli.get_all(
-        "/api/chunks", "GET /chunks", page=_CHUNKS, rows=lambda p: p.chunks, key="chunks", params=lens
+        "/api/chunks",
+        "GET /chunks",
+        page=_CHUNKS,
+        rows=lambda p: p.chunks,
+        key="chunks",
+        params=lens,
+        limit=CHUNK_PAGE,
     )
     raw_runners, registry = cli.decode(cli.get("/api/runners", "GET /runners"), _RUNNERS, "GET /runners")
     raw_questions, questions = cli.decode(

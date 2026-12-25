@@ -2845,8 +2845,20 @@
         },
         "list": {
           "deprecated": true,
-          "help": "List chunks with each one's status.",
+          "help": "List chunks with each one's status.\n\nLists what the board shows: every unfinished chunk, every chunk finished in the last 48 hours, and at least the 10\nmost recently finished. Older finished chunks are left out unless --all.",
           "params": [
+            {
+              "help": "List every chunk, finished ones of any age included.",
+              "hidden": false,
+              "kind": "option",
+              "name": "everything",
+              "opts": [
+                "--all"
+              ],
+              "required": false,
+              "secondary_opts": [],
+              "type": "boolean"
+            },
             {
               "help": "Show only this project's records, by id or slug. Without it, every project of the tenant is shown.",
               "hidden": false,
