@@ -24,12 +24,12 @@ _BATCH = 500
 _TABLE = "step_starts"
 _LIVE_INDEX = "uq_step_starts_tenant_chunk_live"
 
-#: A live row for each chunk not done, stopped, or deleted that stands at a runner node, judged by a worker, under a
-#: route not released, or at a hub node, judged by a worker, that has had a turn since the chunk arrived there and
-#: since its route was last released; none at a gate. The chunk stands where its newest movement — transitions,
-#: migrations, restarts, ordered by (recorded_at, epoch, family) — put it, else at its graph's entry node. The row is
-#: entered by that movement, or by the live route's claim when that came later, or by the mint while neither exists.
-#: The INSERT leads, the CTEs inside its SELECT, so SQLite reports the rows written and the batches end.
+#: A live row for each chunk not done, stopped, deleted, or grouped away that stands at a runner node, judged by a
+#: worker, under a route not released, or at a hub node, judged by a worker, that has had a turn since the chunk arrived
+#: there and since its route was last released; none at a gate. The chunk stands where its newest movement —
+#: transitions, migrations, restarts, ordered by (recorded_at, epoch, family) — put it, else at its graph's entry node.
+#: The row is entered by that movement, or by the live route's claim when that came later, or by the mint while
+#: neither exists. The INSERT leads, the CTEs inside its SELECT, so SQLite reports the rows written and the batches end.
 _BACKFILL = sa.text(
     "INSERT INTO step_starts (start_id, tenant_id, chunk_id, node_id, entered_by, user_id, started_at, ended_at)"
     " WITH mv AS ("
@@ -64,6 +64,7 @@ _BACKFILL = sa.text(
     " WHERE NOT EXISTS (SELECT 1 FROM chunk_completed d WHERE d.chunk_id = c.chunk_id)"
     " AND NOT EXISTS (SELECT 1 FROM chunk_stopped d WHERE d.chunk_id = c.chunk_id)"
     " AND NOT EXISTS (SELECT 1 FROM chunk_deleted d WHERE d.chunk_id = c.chunk_id)"
+    " AND NOT EXISTS (SELECT 1 FROM chunk_grouped d WHERE d.chunk_id = c.chunk_id)"
     " AND NOT EXISTS (SELECT 1 FROM step_starts ss WHERE ss.chunk_id = c.chunk_id AND ss.ended_at IS NULL)"
     ")"
     " SELECT 'sst_' || p.chunk_id, p.tenant_id, p.chunk_id, p.node_id,"
