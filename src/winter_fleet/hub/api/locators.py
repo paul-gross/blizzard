@@ -25,6 +25,7 @@ from winter_fleet.hub.domain.garden.proposals.model import IReadGardenProposalRe
 from winter_fleet.hub.domain.garden.routines import IReadRoutineRepository
 from winter_fleet.hub.domain.projects.model import ProjectId
 from winter_fleet.hub.domain.work_items.ports import IReadWorkItemRepository
+from winter_fleet.hub.work_sources.source import IWorkSourceRegistry
 
 
 def chunk_located(records: IReadChunkRecordRepository, chunk_id: str) -> Located | None:
@@ -130,18 +131,20 @@ def of_work_item(
     source: str,
     ref: str,
     source_records: FromDishka[IReadWorkSourceRepository],
+    registry: FromDishka[IWorkSourceRegistry],
     items: FromDishka[IReadWorkItemRepository],
-) -> Located | None:
-    """The project of the work item ``{source}/{ref}`` names — ``None`` for an unknown source or ref, and for a source
-    with no editor, which the route refuses as its own."""
+) -> Located | Missing | None:
+    """The project of the work item ``{source}/{ref}`` names. ``None`` for an unknown source and for a source with no
+    editor, which the route refuses as its own whatever the item; an item the source never allocated answers its
+    ``404``, as one of a project the caller does not reach does."""
     key = source_key(source, source_records)
-    item = None if key is None else items.get(key, ref)
-    if item is None or item.project_id is None:
+    if key is None or registry.editor(key) is None:
         return None
-    return Located(
-        item.project_id,
-        partial(problems_admin.work_item_not_found_problem, f"no {item.source}:{item.ref} work item exists"),
-    )
+    not_found = partial(problems_admin.work_item_not_found_problem, f"no {key}:{ref} work item exists")
+    item = items.get(key, ref)
+    if item is None or item.project_id is None:
+        return Missing(not_found)
+    return Located(item.project_id, not_found)
 
 
 @inject_sync

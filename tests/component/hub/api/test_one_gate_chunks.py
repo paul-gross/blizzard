@@ -349,3 +349,31 @@ def test_a_hidden_record_or_project_answers_as_a_missing_one_however_malformed_t
         headers=editor,
         json={"zz": 1},
     )
+
+
+def test_a_hidden_hub_work_item_answers_as_a_missing_one_however_malformed_the_edit(world: World) -> None:
+    client = world.hub.client
+    created = client.post(
+        "/api/work-sources/hub/items",
+        params={"project": world.beta},
+        json={"title": "t", "body": "b"},
+        headers=world.admin,
+    )
+    ref = _ok(created, 201)["ref"]
+    member = seed_member_with(world.hub, "dev", {world.alpha: builtin_role(world.hub, Role.CONTRIBUTOR)})
+    plain = {**member, "Content-Type": "text/plain"}
+    path = "/api/work-sources/hub/items/"
+
+    for kw in (
+        {"headers": member},
+        {"headers": member, "json": {"title": 5}},
+        {"headers": plain, "content": b"{}"},
+        {"headers": member, "json": {"title": "x"}},
+    ):
+        hidden = client.request("PATCH", path + ref, **kw)
+        unknown = client.request("PATCH", path + "9999", **kw)
+        assert hidden.status_code == unknown.status_code == 404, (hidden.text, unknown.text)
+        assert hidden.text.replace(f"hub:{ref}", "hub:9999").replace(path + ref, path + "9999") == unknown.text
+    # An admin still reads a missing item's 404 as before.
+    missing = client.get(path + "9999", headers=world.admin)
+    assert (missing.status_code, missing.json()["detail"]) == (404, "no hub:9999 work item exists")
