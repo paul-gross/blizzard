@@ -115,6 +115,29 @@ describe('runner App session-recovery fork', () => {
     expect(el.querySelector('[data-testid="session-recovery"]')).toBeNull();
   });
 
+  it('lays the unconfirmed notice over the panel, keeping the panel, while the hub cannot confirm the sign-in', async () => {
+    const { recovery, restore: r } = await setUp({
+      ...refusedReads('upstream'),
+      'GET /api/auth/session': () => ({ auth_enabled: true, username: 'alice', superuser: false }),
+    });
+    restore = r;
+
+    const fixture = TestBed.createComponent(App);
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/board');
+    await settle(fixture);
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('[data-testid="sign-in-unconfirmed"]')).toBeNull();
+
+    await recovery.handle(
+      new Response('{}', { status: 503, headers: { 'X-Blizzard-Sign-In': 'unconfirmed' } }),
+      new Request('http://runner.test/api/host/environments'),
+    );
+    await settle(fixture);
+    expect(el.querySelector('[data-testid="sign-in-unconfirmed"]')?.textContent).toContain('hub cannot be reached');
+    expect(el.querySelector('app-panel')).toBeTruthy();
+  });
+
   it('renders the recovery view instead of app-panel once the seam sets recovering', async () => {
     const { recovery, restore: r } = await setUp(NO_SESSION);
     restore = r;

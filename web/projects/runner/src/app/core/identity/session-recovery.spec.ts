@@ -140,6 +140,20 @@ describe('SessionRecovery', () => {
     expect(navigateSpy).not.toHaveBeenCalled();
   });
 
+  it('holds unconfirmed while the runner answers the hub cannot confirm the sign-in, until a served answer, and never navigates', async () => {
+    const { recovery, navigateSpy, restore: r } = setUp(() => ({ auth_enabled: true, username: 'alice', superuser: false }));
+    restore = r;
+    const request = new Request('http://runner.test/api/host/environments');
+
+    await recovery.handle(new Response('{}', { status: 503, headers: { 'X-Blizzard-Sign-In': 'unconfirmed' } }), request);
+    expect(recovery.unconfirmed()).toBe(true);
+    await recovery.handle(new Response('{}', { status: 503 }), request);
+    expect(recovery.unconfirmed()).toBe(true);
+    await recovery.handle(new Response('{}', { status: 200 }), request);
+    expect(recovery.unconfirmed()).toBe(false);
+    expect(navigateSpy).not.toHaveBeenCalled();
+  });
+
   it('does not navigate again while the mark from a prior attempt still stands, and sets recovering instead', async () => {
     history.pushState({}, '', '/?chunk=ch_3');
     const first = setUp(() => ({ auth_enabled: true, username: null, superuser: false }));

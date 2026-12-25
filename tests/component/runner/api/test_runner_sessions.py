@@ -287,6 +287,7 @@ def test_with_the_hub_stopped_pages_work_until_an_hour_after_the_last_confirmati
     unconfirmed = host.client.get(_PAGE)
     assert unconfirmed.status_code == 503
     assert "hub cannot be reached" in unconfirmed.json()["detail"]
+    assert unconfirmed.headers["x-blizzard-sign-in"] == "unconfirmed"
     assert host.client.get("/", follow_redirects=False).status_code == 503
 
 

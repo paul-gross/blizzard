@@ -1,6 +1,11 @@
 @if (recovering()) {
   <app-session-recovery (retry)="onRetry()" />
 } @else {
+  @if (unconfirmed()) {
+    <p class="sign-in-unconfirmed" role="alert" data-testid="sign-in-unconfirmed">
+      The hub cannot be reached to confirm your sign-in. This page works again once it answers.
+    </p>
+  }
   <fleet-app-shell>
     <!-- Each slotted node sits in its own @if/@else pair rather than
          sharing an @else with a sibling: a control-flow branch with more

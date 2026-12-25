@@ -54,6 +54,7 @@ export class App {
   private readonly flags = inject(FlagStore);
 
   protected readonly recovering = this.sessionRecovery.recovering;
+  protected readonly unconfirmed = this.sessionRecovery.unconfirmed;
 
   /** The app-root-level shell fork — picked once here, mirroring the hub
    * app-root's own `mobile` computed (`../hub/src/app/shell/app.ts`). */

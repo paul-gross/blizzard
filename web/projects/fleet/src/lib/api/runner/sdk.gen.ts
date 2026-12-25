@@ -44,7 +44,7 @@ export const logoutApiAuthLogoutPost = <ThrowOnError extends boolean = false>(op
  * The own-identity read. Public and self-resolving: it reports the identity a request
  * *would* resolve to rather than gating on one, so it never ``401``s. Under a ``none``-mode hub the
  * surface is authless; under oauth it carries the signed-in username, or ``None`` when none rode
- * along.
+ * along, or while the hub cannot confirm it.
  */
 export const readSessionApiAuthSessionGet = <ThrowOnError extends boolean = false>(options?: Options<ReadSessionApiAuthSessionGetData, ThrowOnError>): RequestResult<ReadSessionApiAuthSessionGetResponses, unknown, ThrowOnError> => (options?.client ?? client).get<ReadSessionApiAuthSessionGetResponses, unknown, ThrowOnError>({ url: '/api/auth/session', ...options });
 

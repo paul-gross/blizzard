@@ -146,11 +146,17 @@ class NeedsFederationBounce(Exception):
         self.return_to = return_to
 
 
+#: The header, and its value, marking a ``503`` as an unconfirmed sign-in, so the panel can say so.
+SIGN_IN_HEADER = "X-Blizzard-Sign-In"
+SIGN_IN_UNCONFIRMED = "unconfirmed"
+
+
 def sign_in_unconfirmed() -> HTTPException:
     """The ``503`` a session gets while the hub cannot be reached and nothing confirmed its person within the hour."""
     return HTTPException(
         status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
         detail="the hub cannot be reached to confirm this sign-in; the page works again once it answers",
+        headers={SIGN_IN_HEADER: SIGN_IN_UNCONFIRMED},
     )
 
 
