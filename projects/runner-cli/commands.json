@@ -188,12 +188,13 @@
     "add": {
       "summary": "Register a runner on this host",
       "area": "membership",
-      "help": "Register NAME through the running host and bind projects and workspaces. Neither the host configuration file nor .env is modified.",
+      "help": "Registers the runner through the running host and binds it to its projects and workspaces. Neither the host configuration file nor .env is changed.",
       "params": [
         {
           "key": "name",
           "required": true,
-          "argument": true
+          "argument": true,
+          "help": "The new runner's name"
         },
         {
           "key": "dir",
@@ -224,150 +225,185 @@
           "min": 1,
           "default": "1"
         }
-      ]
+      ],
+      "examples": [
+        "winter runner add builder --project web",
+        "winter runner add builder --project web --project api --workspace main --agents 2 --agents 1"
+      ],
+      "guide": "runner-hosts"
     },
     "analytics counts agent-types": {
       "summary": "Count occurrences by agent type",
       "area": "worker_evidence",
-      "help": "Worker: occurrence counts by agent type over the window, as JSON.",
+      "help": "Worker: prints the occurrence counts by agent type over the window as JSON.",
       "params": [
         {
           "key": "since",
           "required": true,
-          "help": "Only records at/after this instant: a bare time is read in the caller's own local time, one ending Z or +hh:mm is that instant",
+          "help": "Only records at or after this instant; a bare time is local time, one ending in Z or +hh:mm is that exact instant",
           "kind": "datetime"
         },
         {
           "key": "until",
-          "help": "Only records before this instant: a bare time is read in the caller's own local time, one ending Z or +hh:mm is that instant",
+          "help": "Only records before this instant; a bare time is local time, one ending in Z or +hh:mm is that exact instant",
           "kind": "datetime"
         }
-      ]
+      ],
+      "examples": [
+        "winter runner analytics counts agent-types --since 2026-12-01",
+        "winter runner analytics counts agent-types --since 2026-12-01 --until 2026-12-08T12:00:00Z"
+      ],
+      "guide": "workers"
     },
     "analytics counts files": {
       "summary": "Count the files read",
       "area": "worker_evidence",
-      "help": "Worker: file-read occurrence counts over the window, as JSON.",
+      "help": "Worker: prints the file-read counts, one row per path over the window as JSON.",
       "params": [
-        {
-          "key": "since",
-          "required": true,
-          "help": "Only records at/after this instant: a bare time is read in the caller's own local time, one ending Z or +hh:mm is that instant",
-          "kind": "datetime"
-        },
-        {
-          "key": "until",
-          "help": "Only records before this instant: a bare time is read in the caller's own local time, one ending Z or +hh:mm is that instant",
-          "kind": "datetime"
-        },
         {
           "key": "limit",
           "help": "Return only the N paths with the highest counts",
           "kind": "integer range",
           "min": 1
+        },
+        {
+          "key": "since",
+          "required": true,
+          "help": "Only records at or after this instant; a bare time is local time, one ending in Z or +hh:mm is that exact instant",
+          "kind": "datetime"
+        },
+        {
+          "key": "until",
+          "help": "Only records before this instant; a bare time is local time, one ending in Z or +hh:mm is that exact instant",
+          "kind": "datetime"
         }
-      ]
+      ],
+      "examples": [
+        "winter runner analytics counts files --since 2026-12-01",
+        "winter runner analytics counts files --since 2026-12-01 --until 2026-12-08T12:00:00Z"
+      ],
+      "guide": "workers"
     },
     "analytics counts nodes": {
       "summary": "Count occurrences by node",
       "area": "worker_evidence",
-      "help": "Worker: occurrence counts by node over the window, as JSON.",
+      "help": "Worker: prints the occurrence counts by node over the window as JSON.",
       "params": [
+        {
+          "key": "by-name",
+          "flag": true,
+          "help": "Fold the rows of every version of a node or graph into one row per name; a node's key is GRAPH/NODE"
+        },
         {
           "key": "since",
           "required": true,
-          "help": "Only records at/after this instant: a bare time is read in the caller's own local time, one ending Z or +hh:mm is that instant",
+          "help": "Only records at or after this instant; a bare time is local time, one ending in Z or +hh:mm is that exact instant",
           "kind": "datetime"
         },
         {
           "key": "until",
-          "help": "Only records before this instant: a bare time is read in the caller's own local time, one ending Z or +hh:mm is that instant",
+          "help": "Only records before this instant; a bare time is local time, one ending in Z or +hh:mm is that exact instant",
           "kind": "datetime"
-        },
-        {
-          "key": "by-name",
-          "flag": true,
-          "help": "Fold each node's or graph's per-mint rows into one row per name; a node's key is <graph>/<node>"
         }
-      ]
+      ],
+      "examples": [
+        "winter runner analytics counts nodes --since 2026-12-01",
+        "winter runner analytics counts nodes --since 2026-12-01 --until 2026-12-08T12:00:00Z"
+      ],
+      "guide": "workers"
     },
     "analytics counts skills": {
       "summary": "Count the skills invoked",
       "area": "worker_evidence",
-      "help": "Worker: skill-invocation occurrence counts over the window, as JSON.",
+      "help": "Worker: prints the skill-invocation counts over the window as JSON.",
       "params": [
         {
           "key": "since",
           "required": true,
-          "help": "Only records at/after this instant: a bare time is read in the caller's own local time, one ending Z or +hh:mm is that instant",
+          "help": "Only records at or after this instant; a bare time is local time, one ending in Z or +hh:mm is that exact instant",
           "kind": "datetime"
         },
         {
           "key": "until",
-          "help": "Only records before this instant: a bare time is read in the caller's own local time, one ending Z or +hh:mm is that instant",
+          "help": "Only records before this instant; a bare time is local time, one ending in Z or +hh:mm is that exact instant",
           "kind": "datetime"
         }
-      ]
+      ],
+      "examples": [
+        "winter runner analytics counts skills --since 2026-12-01",
+        "winter runner analytics counts skills --since 2026-12-01 --until 2026-12-08T12:00:00Z"
+      ],
+      "guide": "workers"
     },
     "analytics spend graphs": {
       "summary": "Add up usage and cost by graph",
       "area": "worker_evidence",
-      "help": "Worker: usage/cost rollups by graph over the window, as JSON.",
+      "help": "Worker: prints the usage and cost totals by graph over the window as JSON.",
       "params": [
+        {
+          "key": "by-name",
+          "flag": true,
+          "help": "Fold the rows of every version of a node or graph into one row per name; a node's key is GRAPH/NODE"
+        },
         {
           "key": "since",
           "required": true,
-          "help": "Only records at/after this instant: a bare time is read in the caller's own local time, one ending Z or +hh:mm is that instant",
+          "help": "Only records at or after this instant; a bare time is local time, one ending in Z or +hh:mm is that exact instant",
           "kind": "datetime"
         },
         {
           "key": "until",
-          "help": "Only records before this instant: a bare time is read in the caller's own local time, one ending Z or +hh:mm is that instant",
+          "help": "Only records before this instant; a bare time is local time, one ending in Z or +hh:mm is that exact instant",
           "kind": "datetime"
-        },
-        {
-          "key": "by-name",
-          "flag": true,
-          "help": "Fold each node's or graph's per-mint rows into one row per name; a node's key is <graph>/<node>"
         }
-      ]
+      ],
+      "examples": [
+        "winter runner analytics spend graphs --since 2026-12-01",
+        "winter runner analytics spend graphs --since 2026-12-01 --until 2026-12-08T12:00:00Z --by-name"
+      ],
+      "guide": "workers"
     },
     "analytics spend nodes": {
       "summary": "Add up usage and cost by node",
       "area": "worker_evidence",
-      "help": "Worker: usage/cost rollups by node over the window, as JSON.",
+      "help": "Worker: prints the usage and cost totals by node over the window as JSON.",
       "params": [
+        {
+          "key": "by-name",
+          "flag": true,
+          "help": "Fold the rows of every version of a node or graph into one row per name; a node's key is GRAPH/NODE"
+        },
         {
           "key": "since",
           "required": true,
-          "help": "Only records at/after this instant: a bare time is read in the caller's own local time, one ending Z or +hh:mm is that instant",
+          "help": "Only records at or after this instant; a bare time is local time, one ending in Z or +hh:mm is that exact instant",
           "kind": "datetime"
         },
         {
           "key": "until",
-          "help": "Only records before this instant: a bare time is read in the caller's own local time, one ending Z or +hh:mm is that instant",
+          "help": "Only records before this instant; a bare time is local time, one ending in Z or +hh:mm is that exact instant",
           "kind": "datetime"
-        },
-        {
-          "key": "by-name",
-          "flag": true,
-          "help": "Fold each node's or graph's per-mint rows into one row per name; a node's key is <graph>/<node>"
         }
-      ]
+      ],
+      "examples": [
+        "winter runner analytics spend nodes --since 2026-12-01",
+        "winter runner analytics spend nodes --since 2026-12-01 --until 2026-12-08T12:00:00Z --by-name"
+      ],
+      "guide": "workers"
     },
     "artifact commit": {
       "summary": "Declare a git commit as an artifact",
       "area": "artifacts",
-      "help": "Worker: durably declare a git-commit artifact for REPO. Carries the ``git_commit``\nkind only — an asset is declared through ``artifact create``. Node scope only. Echoes a\nconfirmation naming REPO, BRANCH, and the sha on success.",
+      "help": "Worker: durably records a git commit pushed for REPO as an artifact of this node-step. It carries only the git commit kind; an asset is submitted through artifact create. Node scope only. On success it prints a confirmation naming REPO, BRANCH and the commit sha.",
       "params": [
         {
           "key": "env",
-          "help": "The leased environment the repo worktree lives in. Inferred while a chunk holds exactly one environment; required once it holds several"
+          "help": "The leased environment the repo worktree lives in; needed once the chunk holds more than one"
         },
         {
           "key": "repo",
           "required": true,
-          "help": "The repo's name in the environment's repo manifest (not an `owner/name` slug or URL). A name the manifest does not list is refused, naming the repos that are"
+          "help": "The repo's name in the environment's repo manifest, not an owner/name slug or URL; a name the manifest does not list is refused, naming those it does"
         },
         {
           "key": "branch",
@@ -377,7 +413,7 @@
         {
           "key": "commit",
           "required": true,
-          "help": "The FULL commit sha (`git rev-parse HEAD`); an abbreviated sha fails verification against the pushed commit"
+          "help": "The full commit sha, as git rev-parse HEAD prints it; an abbreviated sha fails verification against the pushed commit"
         },
         {
           "key": "scope",
@@ -386,20 +422,21 @@
             "graph",
             "system"
           ],
-          "help": "Always `node` — `graph` and `system` are read-only and refused",
+          "help": "Always node; graph and system are read-only and refused",
           "shown_default": "node"
         }
-      ]
+      ],
+      "guide": "workers"
     },
     "artifact create": {
       "summary": "Submit an asset artifact read from stdin",
       "area": "artifacts",
-      "help": "Worker: durably submit an asset artifact for a ``produces:`` NAME (content on stdin), node\nscope only. A submission *stages* the content, published into the envelope only on completion\n— read it back with ``artifact staged``. Empty stdin is refused locally. Content the hub's\ncheck refuses — it fails the format the chunk's graph's delivery applies to NAME — is refused\nwith the delivery-time message and nothing stored. When the hub gives no usable verdict the\ncontent is stored unchecked. A recorded submission is a durable local save, never acceptance:\ndelivery still judges it. Any refusal exits non-zero rather than silently losing the\nsubmission.",
+      "help": "Worker: durably submits the content on stdin as the asset for NAME, in node scope only. The submission is staged, and published only when the node-step completes; read it back with artifact staged. Empty stdin is refused before anything is sent. Content the hub's check refuses, because it fails the format the chunk's delivery applies to NAME, is refused with the delivery-time message and nothing is stored. When the hub gives no usable verdict, the content is stored unchecked. A recorded submission is a durable save, never an acceptance: delivery still judges it. Any refusal exits non-zero rather than silently losing the submission.",
       "params": [
         {
           "key": "name",
           "required": true,
-          "help": "The `produces:` name this content is submitted for"
+          "help": "The name under the step's produces list that this content is for"
         },
         {
           "key": "scope",
@@ -408,32 +445,34 @@
             "graph",
             "system"
           ],
-          "help": "Always `node` — `graph` and `system` are read-only and refused",
+          "help": "Always node; graph and system are read-only and refused",
           "shown_default": "node"
         }
-      ]
+      ],
+      "guide": "workers"
     },
     "artifact get": {
       "summary": "Read a published artifact",
       "area": "artifacts",
-      "help": "Worker: read one published artifact by NAME, passed literally, slashes included, from node,\ngraph, or system scope. Refused when NAME is unknown or resolves in more than one scope (naming\nthem), or when this node-step has only staged it (pointing at ``artifact staged``).\n``--content`` prints raw asset text, refused for a git-commit artifact, which carries none.",
+      "help": "Worker: prints one published artifact from node, graph or system scope as JSON. NAME is taken literally, slashes included. Refused when NAME is unknown, when it resolves in more than one scope (naming them), or when this node-step has only staged it (pointing at artifact staged). --content is refused for a git commit artifact, which carries no text.",
       "params": [
         {
           "key": "name_arg",
           "argument": true,
-          "meta": "NAME"
+          "meta": "NAME",
+          "help": "The artifact's name, slashes included"
         },
         {
           "key": "name",
-          "help": "The artifact's NAME, as an alternative to passing it positionally"
+          "help": "The artifact's name, instead of passing it as an argument"
         },
         {
           "key": "node",
-          "help": "The producing node's name, to read that one node's series of a NAME several nodes emit (a bare read returns the newest). Neither a graph declaration nor a system artifact has a producing node, so this narrows to node scope on its own — pairing it with `--scope graph`/`--scope system` is a contradiction and is refused"
+          "help": "The producing node, to read that node's series of a name several nodes emit; the newest when omitted. Narrows to node scope, so it is refused with --scope graph or --scope system"
         },
         {
           "key": "epoch",
-          "help": "Read the entry of a node-scope series that `--all-epochs` lists under this number (a bare read returns the newest). This narrows to node scope, so pairing it with `--scope graph`/`--scope system` is refused. A number the series does not hold is refused, naming those it holds",
+          "help": "The entry of a node-scope series that --all-epochs lists under this number; the newest when omitted. Narrows to node scope, so it is refused with --scope graph or --scope system, and a number the series lacks is refused, naming those it holds",
           "kind": "integer range",
           "min": 0
         },
@@ -444,28 +483,33 @@
             "graph",
             "system"
           ],
-          "help": "Resolve NAME from one scope only — `node`, `graph`, or `system`. Omitted searches all three, and a NAME present in more than one scope is ambiguous — unless `--node` or `--epoch` narrows to node scope"
+          "help": "Look the name up in this scope only; all three when omitted, where a name in more than one is ambiguous unless --node or --epoch narrows to node scope"
         },
         {
           "key": "content",
           "flag": true,
-          "help": "Print the raw asset text to stdout instead of JSON (errors on a git-commit artifact)"
+          "help": "Print the raw asset text instead of JSON"
         }
       ],
       "aliases": [
         "show",
         "read"
-      ]
+      ],
+      "examples": [
+        "winter runner artifact get plan.md",
+        "winter runner artifact get plan.md --node design --content"
+      ],
+      "guide": "workers"
     },
     "artifact list": {
       "summary": "List the published artifacts",
       "area": "artifacts",
-      "help": "Worker: list artifacts as kind-discriminated JSON — the newest entry of each node-scope series,\nthe graph mint's declarations, and Winter Fleet's system artifacts. ``--scope`` narrows to one scope,\n``--all-epochs`` adds earlier entries, and ``--content`` includes the otherwise elided content.\nAlso includes this node-step's own staged submissions, marked ``\"staged\": true``; published\nentries carry ``\"staged\": false``.",
+      "help": "Worker: prints the artifacts as JSON, each marked with its kind: the newest entry of each node-scope series, the declarations of the chunk's graph, and Winter Fleet's system artifacts. It also lists this node-step's own submissions, marked staged true; published entries carry staged false.",
       "params": [
         {
           "key": "content",
           "flag": true,
-          "help": "Include each artifact's full content instead of just its byte length"
+          "help": "Include each artifact's full content instead of only its length in bytes"
         },
         {
           "key": "scope",
@@ -474,24 +518,25 @@
             "graph",
             "system"
           ],
-          "help": "Filter to one scope — `node` (this node-step's own artifacts), `graph` (the graph mint's baked-in declarations), or `system` (Winter Fleet's own published documents). Omitted reads all three"
+          "help": "List one scope only: node (this node-step's artifacts), graph (the graph's built-in declarations) or system (Winter Fleet's own documents); all three when omitted"
         },
         {
           "key": "all-epochs",
           "flag": true,
-          "help": "Include the earlier entries of each node-scope series, newest first, each naming its node and `epoch`. Graph and system scope keep no earlier entries, so pairing this with `--scope graph`/`--scope system` is refused"
+          "help": "Include the earlier entries of each node-scope series, newest first, each naming its node and epoch; refused with --scope graph or --scope system, which keep none"
         }
-      ]
+      ],
+      "guide": "workers"
     },
     "artifact staged": {
       "summary": "List this step's submissions not yet published",
       "area": "artifacts",
-      "help": "Worker: list this node-step's own staged (not-yet-published) submissions, node scope only.\nA fresh ``artifact create`` shows up here immediately; ``--content`` gives the full text.",
+      "help": "Worker: prints this node-step's own submissions that are not yet published, in node scope only. A new artifact create shows up here at once.",
       "params": [
         {
           "key": "content",
           "flag": true,
-          "help": "Include each staged submission's full content instead of just its byte length"
+          "help": "Include each submission's full content instead of only its length in bytes"
         },
         {
           "key": "scope",
@@ -500,35 +545,42 @@
             "graph",
             "system"
           ],
-          "help": "Always `node` — `graph` and `system` hold no staged submission and are refused",
+          "help": "Always node; graph and system hold no staged submission and are refused",
           "shown_default": "node"
         }
-      ]
+      ],
+      "guide": "workers"
     },
     "ask": {
       "summary": "Ask a person a question, then exit",
       "area": "leases",
-      "help": "Worker: ask a question, then exit — the question is recorded before this returns, and its id printed.",
+      "help": "Worker: records the question before returning and prints its id.",
       "params": [
         {
           "key": "prompt",
           "required": true,
-          "argument": true
+          "argument": true,
+          "help": "The question to ask"
         },
         {
           "key": "options",
-          "help": "Pipe-separated answer options"
+          "help": "The answers to offer, separated by |"
         }
-      ]
+      ],
+      "examples": [
+        "winter runner ask \"Which branch should the fix target?\"",
+        "winter runner ask \"Ship it now?\" --options \"yes|no\""
+      ],
+      "guide": "workers"
     },
     "attach": {
       "area": "artifacts",
-      "help": "Deprecated alias for ``winter runner artifact create``.\n\nKept working, hidden from ``--help``: it warns on stderr and delegates with identical behavior.",
+      "help": "Deprecated name for artifact create, kept working and hidden from the listing. It warns on stderr and then behaves exactly as artifact create.",
       "params": [
         {
           "key": "name",
           "required": true,
-          "help": "The `produces:` name this content is submitted for"
+          "help": "The name under the step's produces list that this content is for"
         }
       ],
       "hidden": true
@@ -536,29 +588,32 @@
     "chunk asks": {
       "summary": "Read the questions asked on this chunk and their answers",
       "area": "leases",
-      "help": "Worker: read every question asked on this chunk, with its answer, as JSON — oldest-first,\nopen and answered alike, each row naming the asking node. A person's answer binds every later\nsession on the chunk: read this before asking again, and never contradict an answer.",
-      "params": []
+      "help": "Worker: prints every question asked on this chunk with its answer as JSON, oldest first, open and answered alike, each naming the node that asked it. A person's answer binds every later session on the chunk: read these before asking again, and never contradict an answer.",
+      "params": [],
+      "guide": "workers"
     },
     "chunk history": {
       "summary": "Read this chunk's transition history",
       "area": "leases",
-      "help": "Worker: read this chunk's own transition history as kind-discriminated JSON — the\nmerged, oldest-first timeline, one row per accepted transition, cross-graph migration, delivery\nbounce, gate resolution, hub requeue, or restart, each carrying its own ``kind``. The in-flight\nnode-step this call is part of is not there yet: a transition is recorded only once an attempt completes.",
-      "params": []
+      "help": "Worker: prints this chunk's timeline as JSON, oldest first: one row per accepted transition, move to another graph, delivery bounce, gate resolution, hub requeue or restart, each carrying its kind. The node-step this call runs in is not there yet; a transition is recorded only once its attempt completes.",
+      "params": [],
+      "guide": "workers"
     },
     "chunk notes": {
       "summary": "Read the notes people left on this chunk",
       "area": "leases",
-      "help": "Worker: read every note a person left on this chunk resolving a gate, requeueing it, or\nrestarting it, as JSON — oldest-first, each row carrying its ``kind`` and who left it. A\nperson's note binds every later session on the chunk as an answer does: never contradict one.",
-      "params": []
+      "help": "Worker: prints as JSON every note a person left on this chunk when resolving a gate, requeueing it or restarting it, oldest first, each with its kind and who left it. A person's note binds every later session on the chunk as an answer does: never contradict one.",
+      "params": [],
+      "guide": "workers"
     },
     "clear-floor": {
       "summary": "Lift a usage-limit wait before its reset",
       "area": "pause",
-      "help": "Open a usage-limit floor now, before its reset: a subscription's with ``--subscription``, for every runner\nspending it, or with ``--runner`` the floor of a runner spending none. Exactly one of the two.\n\nA runner that spends a subscription refuses ``--runner``, naming the subscription to clear instead.",
+      "help": "Opens a usage-limit floor now: with --subscription the floor of a subscription, for every runner spending it, or with --runner the floor of a runner that spends none. Give exactly one of the two. A runner that spends a subscription refuses --runner, naming the subscription to clear instead.",
       "params": [
         {
           "key": "subscription",
-          "help": "The declared subscription whose usage-limit floor to open, for every runner spending it"
+          "help": "The declared subscription whose floor to lift, for every runner spending it"
         },
         {
           "key": "by",
@@ -583,40 +638,49 @@
           "help": "The host's runner to address, by name or id; may be omitted on a host of one runner",
           "target": true
         }
-      ]
+      ],
+      "examples": [
+        "winter runner clear-floor --subscription team-max",
+        "winter runner clear-floor --runner builder"
+      ],
+      "guide": "runner-hosts"
     },
     "finding get": {
       "summary": "Read one of the findings this chunk answers",
       "area": "worker_evidence",
-      "help": "Worker: read one finding within the set this chunk's work items answer by FINDING_ID, as\nJSON — a key within the worker's own brief, the way ``artifact get NAME`` is a key\nwithin its own node-step.",
+      "help": "Worker: prints one finding from the set this chunk's work items answer, as JSON. FINDING_ID is a key within the worker's own brief, the way an artifact name is a key within its node-step.",
       "params": [
         {
           "key": "finding_id",
           "required": true,
-          "argument": true
+          "argument": true,
+          "help": "The finding to read, by id"
         }
       ],
       "aliases": [
         "show",
         "read"
-      ]
+      ],
+      "guide": "workers"
     },
     "finding list": {
       "summary": "List the findings this chunk answers",
       "area": "worker_evidence",
-      "help": "Worker: list the findings the accepted, minted garden proposals behind\nthis chunk's work items answer, as JSON.",
-      "params": []
+      "help": "Worker: prints as JSON the findings answered by the accepted garden proposals that created this chunk's work items.",
+      "params": [],
+      "guide": "workers"
     },
     "garden findings": {
       "summary": "List this run's findings",
       "area": "worker_evidence",
-      "help": "Worker: list this run's finding bucket as JSON — the routine's findings in every scope.",
-      "params": []
+      "help": "Worker: prints this run's finding bucket as JSON: the routine's findings in every scope.",
+      "params": [],
+      "guide": "workers"
     },
     "garden proposals": {
       "summary": "List this routine's garden proposals",
       "area": "worker_evidence",
-      "help": "Worker: list this run's own routine's garden proposals as JSON, filtered by\nSTATE — closed ones carry their closure and pass reason.",
+      "help": "Worker: prints this run's own routine's garden proposals as JSON; closed ones carry their closure and the reason they were passed.",
       "params": [
         {
           "key": "state",
@@ -628,18 +692,20 @@
           "help": "Which of the routine's proposals to list",
           "default": "open"
         }
-      ]
+      ],
+      "guide": "workers"
     },
     "heartbeat": {
       "summary": "Report that the agent is alive; called by a hook",
       "area": "leases",
-      "help": "Worker hook: report that this worker is still alive (identity from the environment).\n\nFails **soft**: a missing identity or an unreachable runner is reported to stderr and this still exits 0.",
-      "params": []
+      "help": "Worker hook: reports that this worker is still alive, reading its identity from the environment. It fails soft: a missing identity or an unreachable runner is reported on stderr and it still exits 0. A variable and its deprecated name that disagree are refused, with exit 1.",
+      "params": [],
+      "guide": "workers"
     },
     "pause": {
       "summary": "Stop starting new agents until the runner is started again",
       "area": "pause",
-      "help": "Pause this runner: it starts no new workers until ``winter runner start``, and works with the hub\nunreachable. Running workers are left alone — this is not a drain — but while paused a stalled worker is not\nkilled and an exhausted retry budget does not escalate. Separate from a pause set at the hub; each is cleared\nwhere it was set.",
+      "help": "The runner starts no new workers until winter runner start, and the pause holds with the hub unreachable. Running workers are left alone, so this is not a drain, but while paused a stalled worker is not killed and an exhausted retry budget does not escalate. It is separate from a pause set at the hub; each is cleared where it was set.",
       "params": [
         {
           "key": "by",
@@ -664,16 +730,18 @@
           "help": "The host's runner to address, by name or id; may be omitted on a host of one runner",
           "target": true
         }
-      ]
+      ],
+      "guide": "runner-hosts"
     },
     "pm-items": {
       "area": "leases",
-      "help": "Deprecated alias for ``winter runner work-items``.\n\nKept working, hidden from ``--help``: it warns on stderr and delegates with identical behavior.",
+      "help": "Deprecated name for work-items, kept working and hidden from the listing. It warns on stderr and then behaves exactly as work-items.",
       "params": [
         {
           "key": "chunk_id",
           "required": true,
-          "argument": true
+          "argument": true,
+          "help": "The chunk whose work items to read, by id"
         }
       ],
       "hidden": true
@@ -681,7 +749,7 @@
     "prompt clear": {
       "summary": "Return a workspace's prompt settings to their defaults",
       "area": "settings",
-      "help": "Return the selected workspace prompt settings to their defaults on the running host.",
+      "help": "Returns the workspace prompt settings to their defaults on the running host.",
       "params": [
         {
           "key": "dir",
@@ -706,12 +774,13 @@
     "prompt install": {
       "summary": "Install a packaged prompt for a workspace",
       "area": "settings",
-      "help": "Copy the named packaged sample into the runtime root and update the workspace prompt through the running host.",
+      "help": "Copies the named packaged sample into the runtime root and sets it as the workspace prompt through the running host. An existing workspace-prompt.md in the runtime root is overwritten only with --force.",
       "params": [
         {
           "key": "name",
           "required": true,
-          "argument": true
+          "argument": true,
+          "help": "The packaged prompt sample to install"
         },
         {
           "key": "dir",
@@ -721,30 +790,31 @@
           "target": true
         },
         {
-          "key": "force",
-          "flag": true,
-          "help": "Overwrite an existing workspace-prompt.md in the runtime root"
-        },
-        {
           "key": "runner",
           "help": "The host's runner to address, by name or id; may be omitted on a host of one runner",
           "target": true
+        },
+        {
+          "key": "force",
+          "flag": true,
+          "help": "Overwrite an existing workspace-prompt.md in the runtime root"
         }
       ]
     },
     "requeue": {
       "summary": "Give a chunk another try after you have worked on it",
       "area": "recovery",
-      "help": "Hand a needs_human chunk back to this runner after a human has worked it: one more try at its current\nnode, with its retry budget carried over. The runner keeps its claim, so the chunk never returns to the\nhub's queue. Refused while a takeover of the chunk is open, when the chunk is not needs_human, or when\nthis runner holds no environment for it; repeating a pending requeue changes nothing.",
+      "help": "Hands a needs_human chunk back to this runner after a person has worked on it: one more try at its current node, with its retry budget carried over. The runner keeps its claim, so the chunk never returns to the hub's queue. Refused while a takeover of the chunk is open, when the chunk is not needs_human, or when this runner holds no environment for it. Repeating a pending requeue changes nothing.",
       "params": [
         {
           "key": "chunk_id",
           "required": true,
-          "argument": true
+          "argument": true,
+          "help": "The chunk to try again, by id"
         },
         {
           "key": "note",
-          "help": "A note reaching every later session on the chunk, recorded under this runner"
+          "help": "A note for every later session on the chunk, recorded under this runner"
         },
         {
           "key": "dir",
@@ -764,12 +834,13 @@
           "help": "The host's runner to address, by name or id; may be omitted on a host of one runner",
           "target": true
         }
-      ]
+      ],
+      "guide": "runner-hosts"
     },
     "retire": {
       "summary": "Take a runner out of service, keeping its history",
       "area": "membership",
-      "help": "Retire the selected runner through its running host. This preserves history and settings. Use --force to release held chunks.",
+      "help": "Retires the runner through its running host, keeping its history and settings. A runner that holds chunks is retired only with --force, which releases them.",
       "params": [
         {
           "key": "dir",
@@ -789,23 +860,26 @@
           "flag": true,
           "help": "Retire it even while it holds chunks, releasing them"
         }
-      ]
+      ],
+      "guide": "runner-hosts"
     },
     "scope list": {
       "summary": "List every scope",
       "area": "worker_evidence",
-      "help": "Worker: list every scope (slug, description, retired) as JSON.",
-      "params": []
+      "help": "Worker: prints every scope, with its slug, description and whether it is retired, as JSON.",
+      "params": [],
+      "guide": "workers"
     },
     "selftest": {
       "summary": "Check that a coding harness works before leaving it alone",
       "area": "status",
-      "help": "Check CODING_HARNESS still works before an unattended period: runs it against a throwaway scratch repo\n— a spawn, a trivial edit and commit, a verdict, an automated resume, and the resume command — touching\nno chunk, environment, or hub. Prints each check and exits non-zero when any fails; refused for an\nunknown coding harness.",
+      "help": "Runs CODING_HARNESS against a throwaway scratch repo: a spawn, a trivial edit and commit, a verdict, an automated resume, and the resume command. It touches no chunk, environment or hub. Prints each check and exits non-zero when any fails; refused for an unknown coding harness.",
       "params": [
         {
           "key": "coding_harness",
           "required": true,
-          "argument": true
+          "argument": true,
+          "help": "The coding harness to check, by name"
         },
         {
           "key": "dir",
@@ -830,24 +904,21 @@
     "session-end": {
       "summary": "Report that the session ended; called by a hook",
       "area": "leases",
-      "help": "Worker hook: record the session's exit (identity from the environment) — the worker's\n\"declared done\" signal.\n\nFails **soft**, like the heartbeat.",
-      "params": []
+      "help": "Worker hook: records the session's exit, reading its identity from the environment; this is the worker's declared-done signal. It fails soft, like heartbeat: a missing identity or an unreachable runner is reported on stderr and it still exits 0. A variable and its deprecated name that disagree are refused, with exit 1.",
+      "params": [],
+      "guide": "workers"
     },
     "settings apply": {
       "summary": "Apply a host settings document",
       "area": "settings",
-      "help": "Apply a host settings document FILE, shaped like winter-host.toml, to the host whole.",
+      "help": "Applies FILE, a host settings document shaped like winter-host.toml, to the whole host.",
       "params": [
         {
           "key": "file",
           "required": true,
           "argument": true,
-          "kind": "file"
-        },
-        {
-          "key": "dry-run",
-          "flag": true,
-          "help": "Report what would change, and change nothing"
+          "kind": "file",
+          "help": "The settings document to apply"
         },
         {
           "key": "dir",
@@ -861,13 +932,22 @@
           "help": "Runner local API over TCP",
           "env": "WR_URL",
           "target": true
+        },
+        {
+          "key": "dry-run",
+          "flag": true,
+          "help": "Report what would change, and change nothing"
         }
+      ],
+      "examples": [
+        "winter runner settings apply --dry-run host-settings.toml",
+        "winter runner settings apply host-settings.toml"
       ]
     },
     "settings changes": {
       "summary": "Read the history of settings changes",
       "area": "settings",
-      "help": "Read the settings change history.",
+      "help": "",
       "params": [
         {
           "key": "host",
@@ -897,7 +977,7 @@
     "settings export": {
       "summary": "Print the host's settings as a document",
       "area": "settings",
-      "help": "Print the host settings document, every entry not at its default, as TOML that applies back unchanged.",
+      "help": "Prints every host setting not at its default as TOML that settings apply accepts back unchanged.",
       "params": [
         {
           "key": "dir",
@@ -917,11 +997,12 @@
     "settings get": {
       "summary": "Show the host's settings, or one of them",
       "area": "settings",
-      "help": "Read the settings view, or one KEY.",
+      "help": "Prints the settings view, or only KEY.",
       "params": [
         {
           "key": "key",
-          "argument": true
+          "argument": true,
+          "help": "The one setting to show; every setting when omitted"
         },
         {
           "key": "host",
@@ -955,17 +1036,19 @@
     "settings set": {
       "summary": "Set a host setting",
       "area": "settings",
-      "help": "Set KEY to VALUE, a TOML literal (including inline tables and lists).",
+      "help": "Sets KEY to VALUE.",
       "params": [
         {
           "key": "key",
           "required": true,
-          "argument": true
+          "argument": true,
+          "help": "The setting to change"
         },
         {
           "key": "value",
           "required": true,
-          "argument": true
+          "argument": true,
+          "help": "The new value, as a TOML literal, inline tables and lists included"
         },
         {
           "key": "host",
@@ -990,17 +1073,22 @@
           "help": "The host's runner to address, by name or id; may be omitted on a host of one runner",
           "target": true
         }
+      ],
+      "examples": [
+        "winter runner settings set --host transcripts.ship true",
+        "winter runner settings set agents 2"
       ]
     },
     "settings unset": {
       "summary": "Return a host setting to its default",
       "area": "settings",
-      "help": "Restore KEY to its default.",
+      "help": "",
       "params": [
         {
           "key": "key",
           "required": true,
-          "argument": true
+          "argument": true,
+          "help": "The setting to return to its default"
         },
         {
           "key": "host",
@@ -1030,7 +1118,7 @@
     "start": {
       "summary": "Clear a pause set on this machine",
       "area": "pause",
-      "help": "Clear the local pause on a running runner. A Hub pause still prevents new work.",
+      "help": "Clears the local pause on a running runner. A pause set at the hub still keeps it from starting new work.",
       "params": [
         {
           "key": "by",
@@ -1055,18 +1143,14 @@
           "help": "The host's runner to address, by name or id; may be omitted on a host of one runner",
           "target": true
         }
-      ]
+      ],
+      "guide": "runner-hosts"
     },
     "status": {
       "summary": "Show capacity, held work, open questions and escalations",
       "area": "status",
-      "help": "The machine-local view: capacities, held environments, open asks, escalations, open takeovers.\nEvery section is this runner's own local read, so the view renders fully with the\nhub unreachable; hub reachability is itself reported, not assumed. Under --json it prints one JSON object, or on failure one error object instead of text;\nthe exit code is the same.",
+      "help": "Shows this runner's capacities, held environments, open questions, escalations and open takeovers. Every section is read locally, so the view renders fully with the hub unreachable; whether the hub is reachable is itself reported. Under --json a failure prints one error object instead, with the same exit code.",
       "params": [
-        {
-          "key": "json",
-          "flag": true,
-          "help": "Print the result as one JSON document"
-        },
         {
           "key": "dir",
           "help": "Runner runtime directory",
@@ -1084,25 +1168,33 @@
           "key": "runner",
           "help": "The host's runner to address, by name or id; may be omitted on a host of one runner",
           "target": true
+        },
+        {
+          "key": "json",
+          "flag": true,
+          "help": "Print the result as one JSON document"
         }
-      ]
+      ],
+      "guide": "runner-hosts"
     },
     "subscription create": {
       "summary": "Create a subscription",
       "area": "settings",
-      "help": "Create subscription SLUG from KEY=VALUE settings, each VALUE a TOML literal, named as its [[subscription]] table names them; judged as the host file is at boot.",
+      "help": "Creates the subscription from KEY=VALUE settings, each VALUE a TOML literal and each KEY named as in its [[subscription]] table of the host file. The settings are judged as the host file is at boot.",
       "params": [
         {
           "key": "key",
           "required": true,
           "argument": true,
-          "meta": "SLUG"
+          "meta": "SLUG",
+          "help": "The new subscription's slug"
         },
         {
           "key": "pairs",
           "argument": true,
           "meta": "KEY=VALUE",
-          "nargs": -1
+          "nargs": -1,
+          "help": "A setting, each value a TOML literal"
         },
         {
           "key": "dir",
@@ -1111,29 +1203,35 @@
           "default": ".",
           "target": true
         }
-      ]
+      ],
+      "examples": [
+        "winter runner subscription create team-max name='\"Team Max\"' provider='\"anthropic\"'"
+      ],
+      "guide": "runner-hosts"
     },
     "subscription edit": {
       "summary": "Change a subscription's settings",
       "area": "settings",
-      "help": "Set each KEY=VALUE of subscription SLUG, each VALUE a TOML literal, and return each --unset KEY to its default; every other setting stands. A retired record stays retired.",
+      "help": "Sets each KEY=VALUE, each VALUE a TOML literal, and returns each --unset KEY to its default; every other setting stands. A retired subscription stays retired.",
       "params": [
         {
           "key": "key",
           "required": true,
           "argument": true,
-          "meta": "SLUG"
+          "meta": "SLUG",
+          "help": "The subscription to change"
         },
         {
           "key": "pairs",
           "argument": true,
           "meta": "KEY=VALUE",
-          "nargs": -1
+          "nargs": -1,
+          "help": "A setting to change, the value a TOML literal"
         },
         {
           "key": "unset",
           "multiple": true,
-          "help": "Return KEY to its default; repeatable",
+          "help": "A setting to return to its default; repeat for several",
           "meta": "KEY"
         },
         {
@@ -1143,18 +1241,24 @@
           "default": ".",
           "target": true
         }
-      ]
+      ],
+      "examples": [
+        "winter runner subscription edit team-max sample_interval_seconds=300",
+        "winter runner subscription edit team-max --unset sample_interval_seconds"
+      ],
+      "guide": "runner-hosts"
     },
     "subscription enable": {
       "summary": "Bring back a retired subscription",
       "area": "settings",
-      "help": "Reverse the retirement of subscription SLUG. Of an enabled one, writes nothing.",
+      "help": "Reverses the retirement of the subscription. Writes nothing for one that is not retired.",
       "params": [
         {
           "key": "key",
           "required": true,
           "argument": true,
-          "meta": "SLUG"
+          "meta": "SLUG",
+          "help": "The subscription to bring back"
         },
         {
           "key": "dir",
@@ -1163,18 +1267,20 @@
           "default": ".",
           "target": true
         }
-      ]
+      ],
+      "guide": "runner-hosts"
     },
     "subscription get": {
       "summary": "Show a subscription",
       "area": "settings",
-      "help": "Print subscription SLUG, retired or not.",
+      "help": "Prints the subscription, retired or not.",
       "params": [
         {
           "key": "key",
           "required": true,
           "argument": true,
-          "meta": "SLUG"
+          "meta": "SLUG",
+          "help": "The subscription to show"
         },
         {
           "key": "dir",
@@ -1187,17 +1293,18 @@
       "aliases": [
         "show",
         "read"
-      ]
+      ],
+      "guide": "runner-hosts"
     },
     "subscription list": {
       "summary": "List this host's subscriptions",
       "area": "settings",
-      "help": "List this host's subscriptions; --retired lists the retired ones too.",
+      "help": "",
       "params": [
         {
           "key": "retired",
           "flag": true,
-          "help": "Include retired records"
+          "help": "Include retired ones"
         },
         {
           "key": "dir",
@@ -1206,18 +1313,20 @@
           "default": ".",
           "target": true
         }
-      ]
+      ],
+      "guide": "runner-hosts"
     },
     "subscription retire": {
       "summary": "Retire a subscription, keeping its history",
       "area": "settings",
-      "help": "Retire subscription SLUG, keeping its record and history; the host stops serving it. Of a retired one, writes nothing.",
+      "help": "Keeps the subscription's record and history, and the host stops serving it. Writes nothing for one already retired.",
       "params": [
         {
           "key": "key",
           "required": true,
           "argument": true,
-          "meta": "SLUG"
+          "meta": "SLUG",
+          "help": "The subscription to retire"
         },
         {
           "key": "dir",
@@ -1226,27 +1335,24 @@
           "default": ".",
           "target": true
         }
-      ]
+      ],
+      "guide": "runner-hosts"
     },
     "takeover": {
       "summary": "Continue a chunk's session yourself in this terminal",
       "area": "recovery",
-      "help": "Take over a chunk this runner holds: resume its session interactively in this terminal. The runner\nleaves the chunk alone until the session exits, and an interrupted session still ends the takeover.\nRefused when this runner holds no environment for the chunk, a takeover is already open, there is no\nsession to resume, a worker is running (unless ``--force``), or its result is still waiting to reach\nthe hub.",
+      "help": "Resumes the chunk's session interactively in this terminal. The runner leaves the chunk alone until the session exits, and an interrupted session still ends the takeover. Refused when this runner holds no environment for the chunk, a takeover is already open, there is no session to resume, a worker is running (unless --force), or its result has not yet reached the hub.",
       "params": [
         {
           "key": "chunk_id",
           "required": true,
-          "argument": true
-        },
-        {
-          "key": "force",
-          "flag": true,
-          "help": "End a running worker instead of refusing"
+          "argument": true,
+          "help": "The chunk to take over, by id"
         },
         {
           "key": "end",
           "flag": true,
-          "help": "End the chunk's open takeover instead of starting a session — the recovery for a stranded one. The runner resumes driving the chunk's session, and `runner requeue` is no longer refused for a takeover. Reports nothing open, exiting 0, when none is"
+          "help": "End the chunk's open takeover instead of starting a session, to recover a stranded one; the runner drives the session again and requeue is no longer refused. Reports nothing open, exiting 0, when there is none"
         },
         {
           "key": "dir",
@@ -1265,13 +1371,19 @@
           "key": "runner",
           "help": "The host's runner to address, by name or id; may be omitted on a host of one runner",
           "target": true
+        },
+        {
+          "key": "force",
+          "flag": true,
+          "help": "End a running worker instead of refusing"
         }
-      ]
+      ],
+      "guide": "runner-hosts"
     },
     "tick": {
       "summary": "Ask the running host to complete one pass now",
       "area": "status",
-      "help": "Ask the running host to complete one pass for the selected runner, or for the entire host with --host.",
+      "help": "Runs one pass for the runner, or with --host for the entire host.",
       "params": [
         {
           "key": "dir",
@@ -1288,18 +1400,19 @@
         {
           "key": "host",
           "flag": true,
-          "help": "Run the host-wide pass of a running host instead of a runner's; refused when no host is running"
+          "help": "Run the host-wide pass instead of a runner's; refused when no host is running"
         }
       ]
     },
     "token set": {
       "summary": "Replace a runner's token, read from stdin",
       "area": "membership",
-      "help": "Replace a runner token through the running host. Supply the token on stdin. DIRECTORY and --dir select the host socket.",
+      "help": "Reads the new token from stdin and replaces the runner's token through the running host.",
       "params": [
         {
           "key": "directory",
-          "argument": true
+          "argument": true,
+          "help": "The host directory, the same as --dir"
         },
         {
           "key": "dir",
@@ -1313,23 +1426,42 @@
           "help": "The host's runner whose token to set, by name or id; may be omitted on a host of one runner",
           "target": true
         }
-      ]
+      ],
+      "guide": "runner-hosts"
     },
     "traces replay": {
       "summary": "Export the traces of a window again",
       "area": "recovery",
-      "help": "Export again the spans of every node-step run that ended in [since, until), under their original span\nids, so a span the trace backend already holds is not duplicated; ongoing export is unaffected. A range\nover replay_max_window is sent in windows; a failure names the --since to resume from.",
+      "help": "Exports again the spans of every node-step run that ended at or after --since and before --until, under their original span ids, so a span the trace backend already holds is not duplicated. Ongoing export is unaffected. A range longer than replay_max_window is sent in windows, and a failure names the --since to resume from.",
       "params": [
+        {
+          "key": "dir",
+          "help": "Runner runtime directory",
+          "env": "WR_DIR",
+          "default": ".",
+          "target": true
+        },
+        {
+          "key": "runner-url",
+          "help": "Runner local API over TCP",
+          "env": "WR_URL",
+          "target": true
+        },
+        {
+          "key": "runner",
+          "help": "The host's runner to address, by name or id; may be omitted on a host of one runner",
+          "target": true
+        },
         {
           "key": "since",
           "required": true,
-          "help": "Only records at/after this instant: a bare time is read in the caller's own local time, one ending Z or +hh:mm is that instant",
+          "help": "Only records at or after this instant; a bare time is local time, one ending in Z or +hh:mm is that exact instant",
           "kind": "datetime"
         },
         {
           "key": "until",
           "required": true,
-          "help": "Only records before this instant: a bare time is read in the caller's own local time, one ending Z or +hh:mm is that instant",
+          "help": "Only records before this instant; a bare time is local time, one ending in Z or +hh:mm is that exact instant",
           "kind": "datetime"
         },
         {
@@ -1341,37 +1473,18 @@
           "key": "json",
           "flag": true,
           "help": "Print the result as one JSON document"
-        },
-        {
-          "key": "dir",
-          "help": "Runner runtime directory",
-          "env": "WR_DIR",
-          "default": ".",
-          "target": true
-        },
-        {
-          "key": "runner-url",
-          "help": "Runner local API over TCP",
-          "env": "WR_URL",
-          "target": true
-        },
-        {
-          "key": "runner",
-          "help": "The host's runner to address, by name or id; may be omitted on a host of one runner",
-          "target": true
         }
+      ],
+      "examples": [
+        "winter runner traces replay --since 2026-12-01 --until 2026-12-08T12:00:00Z --dry-run",
+        "winter runner traces replay --since 2026-12-01 --until 2026-12-08T12:00:00Z"
       ]
     },
     "traces status": {
       "summary": "Show whether tracing is on, and the export's cursor and lag",
       "area": "recovery",
-      "help": "Whether tracing is on, the endpoint's origin, the cursor and its lag, the last export, and the\nlast error. A credential in the endpoint is never shown.",
+      "help": "Shows whether tracing is on, the endpoint's origin, the cursor and its lag, the last export and the last error. A credential in the endpoint is never shown.",
       "params": [
-        {
-          "key": "json",
-          "flag": true,
-          "help": "Print the result as one JSON document"
-        },
         {
           "key": "dir",
           "help": "Runner runtime directory",
@@ -1389,28 +1502,30 @@
           "key": "runner",
           "help": "The host's runner to address, by name or id; may be omitted on a host of one runner",
           "target": true
+        },
+        {
+          "key": "json",
+          "flag": true,
+          "help": "Print the result as one JSON document"
         }
       ]
     },
     "transcript get": {
       "summary": "Show a transcript segment turn by turn",
       "area": "recovery",
-      "help": "Show SEGMENT_ID of CHUNK_ID as this runner holds it, turn by turn: each turn's time and kind, a tool turn's\nname, input and output, a subagent's turns indented under the call that spawned it.\n\nReads the running runner, so the host must be up. Refused when the harness that recorded the segment is not\ninstalled here.",
+      "help": "Prints the segment as this runner holds it, turn by turn: each turn's time and kind, a tool turn's name, input and output, and a subagent's turns indented under the call that spawned it. The runner host must be up. Refused when the harness that recorded the segment is not installed here.",
       "params": [
         {
           "key": "chunk_id",
           "required": true,
-          "argument": true
+          "argument": true,
+          "help": "The chunk the segment belongs to, by id"
         },
         {
           "key": "segment_id",
           "required": true,
-          "argument": true
-        },
-        {
-          "key": "json",
-          "flag": true,
-          "help": "Print the result as one JSON document"
+          "argument": true,
+          "help": "The segment to show, as transcript list names it"
         },
         {
           "key": "dir",
@@ -1429,27 +1544,31 @@
           "key": "runner",
           "help": "The host's runner to address, by name or id; may be omitted on a host of one runner",
           "target": true
+        },
+        {
+          "key": "json",
+          "flag": true,
+          "help": "Print the result as one JSON document"
         }
       ],
       "aliases": [
         "show",
         "read"
+      ],
+      "examples": [
+        "winter runner transcript get ch_01JX4K2M7P1Q3R5S7T9V0W2X4Y seg_01JX4K2M7P1Q3R5S7T9V0W2X4Z"
       ]
     },
     "transcript list": {
       "summary": "List the transcript segments held for a chunk",
       "area": "recovery",
-      "help": "List the transcript segments this runner holds for CHUNK_ID — id, node, epoch, turn range, whether it is\nclosed or cut short, and size.\n\nReads the running runner, so the host must be up. A chunk this runner never ran lists none. Pass a segment id to\n`transcript get` to read it.",
+      "help": "Lists each segment's id, node, epoch, turn range, whether it is closed or cut short, and size. The runner host must be up. A chunk this runner never ran lists none.",
       "params": [
         {
           "key": "chunk_id",
           "required": true,
-          "argument": true
-        },
-        {
-          "key": "json",
-          "flag": true,
-          "help": "Print the result as one JSON document"
+          "argument": true,
+          "help": "The chunk whose segments to list, by id"
         },
         {
           "key": "dir",
@@ -1468,37 +1587,46 @@
           "key": "runner",
           "help": "The host's runner to address, by name or id; may be omitted on a host of one runner",
           "target": true
+        },
+        {
+          "key": "json",
+          "flag": true,
+          "help": "Print the result as one JSON document"
         }
       ]
     },
     "work-items": {
       "summary": "Read a chunk's work items from their tracker",
       "area": "leases",
-      "help": "Worker: read a chunk's work items from its tracker, printed as JSON, one entry per pointer.",
+      "help": "Worker: prints a chunk's work items as JSON, read from their tracker, one entry per pointer.",
       "params": [
         {
           "key": "chunk_id",
           "required": true,
-          "argument": true
+          "argument": true,
+          "help": "The chunk whose work items to read, by id"
         }
-      ]
+      ],
+      "guide": "workers"
     },
     "workspace create": {
       "summary": "Create a workspace",
       "area": "settings",
-      "help": "Create workspace ID from KEY=VALUE settings, each VALUE a TOML literal, named as its [[workspace]] table names them; judged as the host file is at boot.",
+      "help": "Creates the workspace from KEY=VALUE settings, each VALUE a TOML literal and each KEY named as in its [[workspace]] table of the host file. The settings are judged as the host file is at boot.",
       "params": [
         {
           "key": "key",
           "required": true,
           "argument": true,
-          "meta": "ID"
+          "meta": "ID",
+          "help": "The new workspace's id"
         },
         {
           "key": "pairs",
           "argument": true,
           "meta": "KEY=VALUE",
-          "nargs": -1
+          "nargs": -1,
+          "help": "A setting, each value a TOML literal"
         },
         {
           "key": "dir",
@@ -1507,29 +1635,35 @@
           "default": ".",
           "target": true
         }
-      ]
+      ],
+      "examples": [
+        "winter runner workspace create main root='\"/srv/ws\"' base_branch='\"main\"'"
+      ],
+      "guide": "runner-hosts"
     },
     "workspace edit": {
       "summary": "Change a workspace's settings",
       "area": "settings",
-      "help": "Set each KEY=VALUE of workspace ID, each VALUE a TOML literal, and return each --unset KEY to its default; every other setting stands. A retired record stays retired.",
+      "help": "Sets each KEY=VALUE, each VALUE a TOML literal, and returns each --unset KEY to its default; every other setting stands. A retired workspace stays retired.",
       "params": [
         {
           "key": "key",
           "required": true,
           "argument": true,
-          "meta": "ID"
+          "meta": "ID",
+          "help": "The workspace to change"
         },
         {
           "key": "pairs",
           "argument": true,
           "meta": "KEY=VALUE",
-          "nargs": -1
+          "nargs": -1,
+          "help": "A setting to change, the value a TOML literal"
         },
         {
           "key": "unset",
           "multiple": true,
-          "help": "Return KEY to its default; repeatable",
+          "help": "A setting to return to its default; repeat for several",
           "meta": "KEY"
         },
         {
@@ -1539,18 +1673,24 @@
           "default": ".",
           "target": true
         }
-      ]
+      ],
+      "examples": [
+        "winter runner workspace edit main base_branch='\"main\"'",
+        "winter runner workspace edit main --unset base_branch"
+      ],
+      "guide": "runner-hosts"
     },
     "workspace enable": {
       "summary": "Bring back a retired workspace",
       "area": "settings",
-      "help": "Reverse the retirement of workspace ID. Of an enabled one, writes nothing.",
+      "help": "Reverses the retirement of the workspace. Writes nothing for one that is not retired.",
       "params": [
         {
           "key": "key",
           "required": true,
           "argument": true,
-          "meta": "ID"
+          "meta": "ID",
+          "help": "The workspace to bring back"
         },
         {
           "key": "dir",
@@ -1559,18 +1699,20 @@
           "default": ".",
           "target": true
         }
-      ]
+      ],
+      "guide": "runner-hosts"
     },
     "workspace get": {
       "summary": "Show a workspace",
       "area": "settings",
-      "help": "Print workspace ID, retired or not.",
+      "help": "Prints the workspace, retired or not.",
       "params": [
         {
           "key": "key",
           "required": true,
           "argument": true,
-          "meta": "ID"
+          "meta": "ID",
+          "help": "The workspace to show"
         },
         {
           "key": "dir",
@@ -1583,17 +1725,18 @@
       "aliases": [
         "show",
         "read"
-      ]
+      ],
+      "guide": "runner-hosts"
     },
     "workspace list": {
       "summary": "List this host's workspaces",
       "area": "settings",
-      "help": "List this host's workspaces; --retired lists the retired ones too.",
+      "help": "",
       "params": [
         {
           "key": "retired",
           "flag": true,
-          "help": "Include retired records"
+          "help": "Include retired ones"
         },
         {
           "key": "dir",
@@ -1602,18 +1745,20 @@
           "default": ".",
           "target": true
         }
-      ]
+      ],
+      "guide": "runner-hosts"
     },
     "workspace retire": {
       "summary": "Retire a workspace, keeping its history",
       "area": "settings",
-      "help": "Retire workspace ID, keeping its record and history; the host stops serving it. Of a retired one, writes nothing.",
+      "help": "Keeps the workspace's record and history, and the host stops serving it. Writes nothing for one already retired.",
       "params": [
         {
           "key": "key",
           "required": true,
           "argument": true,
-          "meta": "ID"
+          "meta": "ID",
+          "help": "The workspace to retire"
         },
         {
           "key": "dir",
@@ -1622,7 +1767,8 @@
           "default": ".",
           "target": true
         }
-      ]
+      ],
+      "guide": "runner-hosts"
     }
   }
 }

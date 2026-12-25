@@ -50,14 +50,16 @@ const HELP: &str = "help";
 const CONTEXT_GRAMMAR: &str = r#"{
   "summary": "Read built-in guides by topic",
   "area": "context",
-  "help": "Print a topic of this client's offline usage guide as Markdown; without TOPIC, the guide's index of topics.",
-  "params": [{"key": "topic", "meta": "TOPIC", "argument": true}]
+  "help": "Print a guide from this client's offline usage guide as Markdown. Without a topic, print the guide's index; with 'topics', list every guide and when to read it.",
+  "params": [{"key": "topic", "meta": "TOPIC", "argument": true, "help": "The guide to print, such as variables or work/prepare, or topics to list them all"}],
+  "examples": ["winter hub context topics", "winter hub context work/prepare"]
 }"#;
 const HELP_GRAMMAR: &str = r#"{
   "summary": "Show the help of a command",
   "area": "help",
   "help": "Print the help of COMMAND; without COMMAND, this client's help.",
-  "params": [{"key": "command", "meta": "COMMAND", "argument": true, "nargs": -1}]
+  "params": [{"key": "command", "meta": "COMMAND", "argument": true, "nargs": -1, "help": "The words of the command, such as chunk ingest"}],
+  "examples": ["winter hub help"]
 }"#;
 /// The widest a line of a group's listing may be.
 const LISTING_COLUMNS: usize = 80;
@@ -318,6 +320,9 @@ fn wrap(text: &str, width: usize) -> Vec<String> {
     lines
 }
 
+/// Stands for the space after a note's colon, so `[env: NAME]` wraps as one word.
+const NOTE_SPACE: char = '\u{e000}';
+
 /// One labelled table, as `Options:`, with each description wrapped beside its label, or
 /// under it when the labels are too wide to leave the descriptions room.
 fn table(heading: &str, rows: &[(String, String)]) -> String {
@@ -332,11 +337,15 @@ fn table(heading: &str, rows: &[(String, String)]) -> String {
         if column > NEXT_LINE_COLUMN {
             text.push_str(&format!("\n  {label}"));
             for line in wrap(detail, HELP_COLUMNS - 10) {
+                let line = line.replace(NOTE_SPACE, " ");
                 text.push_str(&format!("\n{:10}{line}", ""));
             }
             continue;
         }
-        let lines = wrap(detail, HELP_COLUMNS - column);
+        let lines: Vec<_> = wrap(detail, HELP_COLUMNS - column)
+            .iter()
+            .map(|l| l.replace(NOTE_SPACE, " "))
+            .collect();
         let first = lines.first().map_or("", String::as_str);
         text.push_str(format!("\n  {label:<width$}  {first}").trim_end());
         for line in lines.iter().skip(1) {
@@ -404,8 +413,9 @@ pub(crate) struct Command {
     pub(crate) hidden: bool,
     pub(crate) aliases: Vec<String>,
     pub(crate) params: Vec<Param>,
-    /// Command lines that show the command in use, printed under `Examples:`.
-    examples: Vec<String>,
+    /// Command lines that show the command in use, printed under `Examples:`. Each is
+    /// spelled `winter <role> ...` and printed under the name the client was invoked by.
+    pub(crate) examples: Vec<String>,
     /// The `context` topic that guides the command's use.
     guide: Option<String>,
 }
@@ -601,7 +611,7 @@ impl Param {
         };
         let mut detail = vec![self.help.clone()];
         if let Some(env) = self.env.as_ref().or(self.shown_env.as_ref()) {
-            detail.push(format!("[env: {env}]"));
+            detail.push(format!("[env:{NOTE_SPACE}{env}]"));
         }
         if let Some(default) = self
             .default
@@ -609,7 +619,7 @@ impl Param {
             .or(self.shown_default.as_ref())
             .filter(|d| !d.is_empty())
         {
-            detail.push(format!("[default: {default}]"));
+            detail.push(format!("[default:{NOTE_SPACE}{default}]"));
         }
         if !self.choices.is_empty() {
             detail.push(format!("[possible values: {}]", self.choices.join(", ")));
@@ -771,7 +781,15 @@ fn help(prefix: &str, root: &str, command: &Command) -> String {
         parts.push(table("Target options", &targets));
     }
     if !command.examples.is_empty() {
-        let lines: Vec<_> = command.examples.iter().map(|e| format!("  {e}")).collect();
+        // An example is spelled `winter <role> ...`; it prints under the invoking name.
+        let lines: Vec<_> = command
+            .examples
+            .iter()
+            .map(|e| match e.splitn(3, ' ').collect::<Vec<_>>()[..] {
+                ["winter", _, rest] => format!("  {root} {rest}"),
+                _ => format!("  {e}"),
+            })
+            .collect();
         parts.push(format!("Examples:\n{}", lines.join("\n")));
     }
     if let Some(guide) = &command.guide {
@@ -974,6 +992,18 @@ fn dispatch(
         let group = root.trim_end();
         let unknown = |i: &mut Input| {
             i.usage = format!("Usage: {} [OPTIONS] <COMMAND>", i.prefix);
+            // `help <guide>` names the command that prints the guide.
+            if help_only
+                && group.is_empty()
+                && name != context::LISTING
+                && context::CATALOG.resolve(Some(&name)).is_ok()
+            {
+                return Failure::usage(format!(
+                    "{} is a guide, not a command\u{1e}run '{} {CONTEXT} {name}' to read it\u{1f}",
+                    quote(&name),
+                    i.prefix
+                ));
+            }
             Failure::usage(format!(
                 "unknown command {}{}",
                 quote(&name),
@@ -1236,9 +1266,9 @@ mod tests {
 
     #[test]
     fn every_command_help_fits_the_width_in_its_order() {
-        for grammar in [HUB, RUNNER] {
+        for (grammar, root) in [(HUB, "winter hub"), (RUNNER, "winter runner")] {
             for (path, command) in load(grammar).iter() {
-                let text = help(&format!("winter role {path}"), "winter role", command);
+                let text = help(&format!("{root} {path}"), root, command);
                 assert!(
                     text.lines().all(|l| l.chars().count() <= HELP_COLUMNS),
                     "{text}"
