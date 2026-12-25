@@ -220,7 +220,7 @@ def compare(role: str, runner: CliRunner, env: dict[str, str]) -> list[str]:
     cases = {k: v for k, v in SCRIPTS.items() if k.startswith(role + " ")}
     # Browser sessions and interactive takeover have their own effect-aware
     # suites. The sampled key of hub settings unset, default_urgency, is refused
-    # locally; admin_commands.py unsets default_graph.
+    # locally; tests/fleet-cli/admin_commands.py unsets default_graph.
     separate = {"login", "logout", "settings unset"} if role == "hub" else {"takeover"}
     required: set[str] = set()
     for name, command in catalog.items():
