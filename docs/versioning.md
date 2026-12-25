@@ -235,7 +235,8 @@ absent-`type` old-hub fallback are retired. The CLI retains its separate older-d
 
 ## What a tag publishes
 
-Every image below is `ghcr.io/c5xlabs/winter-fleet-hub`; releases through 0.7.0 published `ghcr.io/paul-gross/blizzard-hub`.
+Every image below is `ghcr.io/c5xlabs/winter-fleet-hub`; releases through 0.7.0 published
+`ghcr.io/paul-gross/blizzard-hub`.
 
 | Cut                          | Tags published                                                                                                                |
 | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |

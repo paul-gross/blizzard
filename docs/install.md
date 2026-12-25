@@ -46,9 +46,9 @@ Every release publishes `blizzard-hub-<version>-image.txt`, one line naming the 
 WH_IMAGE=ghcr.io/c5xlabs/winter-fleet-hub@sha256:<digest>
 ```
 
-An exact version tag, `ghcr.io/c5xlabs/winter-fleet-hub:<version>`, is the readable pin; `latest` is neither — it follows
-each stable release, and is the evaluation default `.env.example` ships. Before running the image, verify its signature
-against the release identity:
+An exact version tag, `ghcr.io/c5xlabs/winter-fleet-hub:<version>`, is the readable pin; `latest` is neither — it
+follows each stable release, and is the evaluation default `.env.example` ships. Before running the image, verify its
+signature against the release identity:
 
 ```bash
 cosign verify ghcr.io/c5xlabs/winter-fleet-hub@sha256:<digest> \

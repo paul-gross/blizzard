@@ -14,7 +14,7 @@ the current build's migrate command.
 Read the release's **Upgrade notes** and act on whatever it asks:
 
 ```bash
-gh release view v0.2.0 --repo paul-gross/blizzard
+gh release view v0.7.1 --repo c5xlabs/winter-fleet
 ```
 
 [`docs/versioning.md`](./versioning.md) owns what counts as breaking and the floor a runner may lag its hub down to.
@@ -819,11 +819,12 @@ should be re-added instead (`blizzard runner init --allow-readd`).
 From `packaging/docker/`, pull the tag:
 
 ```bash
-docker pull ghcr.io/paul-gross/blizzard-hub:0.2.0
+docker pull ghcr.io/c5xlabs/winter-fleet-hub:0.7.1
 ```
 
-Set `WH_IMAGE` to that tag in `.env`, then check the deployment's variables and recreate the hub alone, leaving postgres
-and Caddy untouched:
+Set `WH_IMAGE` to that tag in `.env`. Releases after 0.7.0 publish only `ghcr.io/c5xlabs/winter-fleet-hub`, so a `.env`
+that still names `ghcr.io/paul-gross/blizzard-hub`, `latest` included, stays on 0.7.0 until its image name changes. Then
+then check the deployment's variables and recreate the hub alone, leaving postgres and Caddy untouched:
 
 ```bash
 ./preflight.sh && docker compose up -d hub

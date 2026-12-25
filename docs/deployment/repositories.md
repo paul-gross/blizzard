@@ -10,7 +10,7 @@ slug you type, a display name, and an id the hub mints:
 printf '%s' "$TOKEN" | winter hub secret create gh-token
 winter hub forge create github --kind github --api-base https://api.github.com
 winter hub credential create gh-token --forge github --binding github.token --secret gh-token --variant classic
-winter hub repo create blizzard --forge github --owner paul-gross --repo blizzard \
+winter hub repo create blizzard --forge github --owner c5xlabs --repo winter-fleet \
   --base-branch master --credential gh-token
 winter hub repo list
 winter hub repo get blizzard
