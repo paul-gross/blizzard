@@ -132,8 +132,8 @@ def test_a_stuck_tombstone_in_the_previous_root_blocks_the_switch(tmp_path: Path
     payload = Path(WorkerScratchDirs(str(old), "rn_1111ABCD").ensure("lease_1111WXYZ"))
     (payload / "work" / "work").mkdir(parents=True)
     (payload / "work" / "work").chmod(0o000)
-    grant = "winter_fleet.runner.process.internal.worker_scratch_dirs._delete_tree"
-    with patch(grant, side_effect=OSError("left")), pytest.raises(OSError, match="tombstone cannot be deleted"):
+    delete = "winter_fleet.runner.process.internal.worker_scratch_dirs._delete_tree"
+    with patch(delete, side_effect=OSError("left")), pytest.raises(OSError, match="tombstone cannot be deleted"):
         reconcile_scratch_roots(tmp_path, new, runners)
     assert (tmp_path / "data" / "worker-scratch-root").read_text() == str(old)
     reconcile_scratch_roots(tmp_path, new, runners)

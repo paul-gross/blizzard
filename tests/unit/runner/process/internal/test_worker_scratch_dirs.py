@@ -485,3 +485,42 @@ def test_a_failed_lease_end_removal_is_logged_and_kept_for_the_sweep(tmp_path: P
         dirs.sweep_orphans(set(), strict=True)
     assert dirs.sweep_orphans(set(), strict=True) == 1
     assert not path.exists() and not tombstones[0].exists()
+
+
+def test_tree_deletion_stops_when_a_directory_moves_out_from_under_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from winter_fleet.runner.process.internal import worker_scratch_dirs as scratch
+
+    monkeypatch.chdir(tmp_path)  # the repo-read guard resolves a descriptor-relative name here
+    (tmp_path / "tomb" / "a" / "b" / "c").mkdir(parents=True)
+    (tmp_path / "elsewhere").mkdir()
+    (tmp_path / "elsewhere" / "precious").write_text("keep")
+    original = scratch._open_owned  # pyright: ignore[reportPrivateUsage]
+
+    def move_on_entry(name: str, dir_fd: int | None, device: int | None) -> int:
+        fd = original(name, dir_fd, device)
+        if name == "b":
+            (tmp_path / "tomb" / "a" / "b").rename(tmp_path / "elsewhere" / "b")
+        return fd
+
+    with patch.object(scratch, "_open_owned", move_on_entry), pytest.raises(OSError, match="moved during"):
+        scratch._delete_tree(tmp_path / "tomb")  # pyright: ignore[reportPrivateUsage]
+    assert (tmp_path / "elsewhere" / "precious").read_text() == "keep"
+    assert (tmp_path / "tomb" / "a").is_dir()
+
+
+def test_tree_deletion_raises_on_a_directory_it_may_not_remove(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from winter_fleet.runner.process.internal import worker_scratch_dirs as scratch
+
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "tomb" / "p" / "c").mkdir(parents=True)
+    original = os.rmdir
+
+    def refuse(path: str, *, dir_fd: int | None = None) -> None:
+        if path == "c":
+            raise PermissionError(1, "Operation not permitted", path)
+        original(path, dir_fd=dir_fd)
+
+    with patch.object(scratch.os, "rmdir", refuse), pytest.raises(PermissionError):
+        scratch._delete_tree(tmp_path / "tomb")  # pyright: ignore[reportPrivateUsage]

@@ -60,7 +60,7 @@ def _first_subdirectory(fd: int) -> str | None:
             try:
                 os.rmdir(entry.name, dir_fd=fd)
             except OSError as error:
-                if error.errno not in (errno.ENOTEMPTY, errno.EEXIST, errno.EACCES, errno.EPERM):
+                if error.errno not in (errno.ENOTEMPTY, errno.EEXIST):
                     raise
                 return entry.name
     return None
@@ -69,31 +69,33 @@ def _first_subdirectory(fd: int) -> str | None:
 def _delete_tree(path: str | Path) -> None:
     """Delete the directory tree at ``path`` holding two descriptors and constant stack at any depth.
 
-    It descends one directory at a time and climbs back through ``..``, which is the real parent because the
-    descent never follows a symlink; it stops at ``path`` and never crosses onto another device."""
-    root = _open_owned(os.fspath(path), None, None)
+    It descends one directory at a time and climbs back through ``..``, checking each parent against the identity
+    recorded on the way down, so a directory renamed mid-deletion stops it rather than leading it out of the tree.
+    It never follows a symlink nor crosses onto another device."""
+    fd = _open_owned(os.fspath(path), None, None)
     try:
-        root_info = os.fstat(root)
-        top = (root_info.st_dev, root_info.st_ino)
-        fd = os.dup(root)
-        try:
-            while True:
-                child = _first_subdirectory(fd)
-                if child is not None:
-                    descended = _open_owned(child, fd, top[0])
-                    os.close(fd)
-                    fd = descended
-                    continue
-                info = os.fstat(fd)
-                if (info.st_dev, info.st_ino) == top:
-                    break
-                parent = os.open("..", _DIRECTORY_FLAGS | os.O_RDONLY, dir_fd=fd)
+        info = os.fstat(fd)
+        device = info.st_dev
+        trail = [info.st_ino]
+        while True:
+            child = _first_subdirectory(fd)
+            if child is not None:
+                descended = _open_owned(child, fd, device)
                 os.close(fd)
-                fd = parent
-        finally:
+                fd = descended
+                trail.append(os.fstat(fd).st_ino)
+                continue
+            trail.pop()
+            if not trail:
+                break
+            parent = os.open("..", _DIRECTORY_FLAGS | os.O_RDONLY, dir_fd=fd)
             os.close(fd)
+            fd = parent
+            info = os.fstat(fd)
+            if (info.st_dev, info.st_ino) != (device, trail[-1]):
+                raise OSError(errno.ESTALE, "Scratch tree moved during its deletion", os.fspath(path))
     finally:
-        os.close(root)
+        os.close(fd)
     os.rmdir(path)
 
 
