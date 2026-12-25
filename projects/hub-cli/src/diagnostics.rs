@@ -42,11 +42,13 @@ fn instant(value: &str) -> Result<DateTime<Utc>, Failure> {
                     .and_hms_opt(0, 0, 0)
             })
             .and_then(|t| t.and_local_timezone(Local).earliest())
-            .ok_or_else(|| Failure::usage(format!("invalid time: {value}")))?
+            .ok_or_else(|| {
+                Failure::usage(format!("invalid time {}", fleet_cli_core::quote(value)))
+            })?
             .with_timezone(&Utc)
     };
     DateTime::from_timestamp_micros(utc.timestamp_micros())
-        .ok_or_else(|| Failure::usage(format!("invalid time: {value}")))
+        .ok_or_else(|| Failure::usage(format!("invalid time {}", fleet_cli_core::quote(value))))
 }
 
 fn iso(t: DateTime<Utc>) -> String {

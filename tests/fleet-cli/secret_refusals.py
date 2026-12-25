@@ -19,7 +19,7 @@ class SecretRefusals(unittest.TestCase):
         result = self.peer.invoke(f"secret {verb} demo --json", (409, problem), stdin=value + "\r\n", code=1)
         self.assertEqual(result.stdout, "")
         self.assertNotIn("private", result.stderr)
-        self.assertTrue(result.stderr.startswith("Error: "))
+        self.assertTrue(result.stderr.startswith("error: "))
         return result.stderr
 
     def test_echoed_stdin(self):
@@ -45,7 +45,7 @@ class SecretRefusals(unittest.TestCase):
         ):
             with self.subTest(verb=verb):
                 self.assertIn(hint, self.refused(verb, {"type": PROBLEM + kind, "detail": SECRET}))
-                self.assertEqual(self.refused(verb, {"detail": kind}), f"Error: {kind}\n")
+                self.assertEqual(self.refused(verb, {"detail": kind}), f"error: {kind}\n")
 
 
 if __name__ == "__main__":

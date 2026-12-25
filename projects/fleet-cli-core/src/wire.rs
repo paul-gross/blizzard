@@ -227,7 +227,7 @@ impl Client {
             if runner { "runner" } else { "hub" },
             self.peer,
             if runner {
-                " — restart it on this build"
+                "\u{1e}restart it on this build\u{1f}"
             } else {
                 ""
             }

@@ -197,30 +197,32 @@
         },
         {
           "key": "dir",
-          "help": "Host directory (overrides $WR_DIR).",
+          "help": "Host directory",
           "env": "WR_DIR",
-          "default": "."
+          "default": ".",
+          "target": true
         },
         {
           "key": "project",
           "required": true,
           "multiple": true,
-          "help": "A project the runner serves, by id or slug; repeat for several.",
+          "help": "A project the runner serves, by id or slug; repeat for several",
           "meta": "PROJECT"
         },
         {
           "key": "workspace",
           "multiple": true,
-          "help": "The host's workspace each --project runs in: once for all of them, or once per --project in order. Default: the host's only workspace.",
+          "help": "The host's workspace each --project runs in: once for all of them, or once per --project in order; the host's only workspace when omitted",
           "meta": "WORKSPACE"
         },
         {
           "key": "agents",
           "multiple": true,
-          "help": "How many agents the runner runs at once, shared by every --project: once for the count, or once per --project to sum them into it. Default: 1.",
+          "help": "How many agents the runner runs at once, shared by every --project: once for the count, or once per --project to sum them into it",
           "meta": "N",
           "kind": "integer range",
-          "min": 1
+          "min": 1,
+          "default": "1"
         }
       ]
     },
@@ -232,12 +234,12 @@
         {
           "key": "since",
           "required": true,
-          "help": "Only records at/after this instant: a bare time is read in the caller's own local time, one ending Z or +hh:mm is that instant.",
+          "help": "Only records at/after this instant: a bare time is read in the caller's own local time, one ending Z or +hh:mm is that instant",
           "kind": "datetime"
         },
         {
           "key": "until",
-          "help": "Only records before this instant: a bare time is read in the caller's own local time, one ending Z or +hh:mm is that instant.",
+          "help": "Only records before this instant: a bare time is read in the caller's own local time, one ending Z or +hh:mm is that instant",
           "kind": "datetime"
         }
       ]
@@ -250,17 +252,17 @@
         {
           "key": "since",
           "required": true,
-          "help": "Only records at/after this instant: a bare time is read in the caller's own local time, one ending Z or +hh:mm is that instant.",
+          "help": "Only records at/after this instant: a bare time is read in the caller's own local time, one ending Z or +hh:mm is that instant",
           "kind": "datetime"
         },
         {
           "key": "until",
-          "help": "Only records before this instant: a bare time is read in the caller's own local time, one ending Z or +hh:mm is that instant.",
+          "help": "Only records before this instant: a bare time is read in the caller's own local time, one ending Z or +hh:mm is that instant",
           "kind": "datetime"
         },
         {
           "key": "limit",
-          "help": "Return only the N paths with the highest counts.",
+          "help": "Return only the N paths with the highest counts",
           "kind": "integer range",
           "min": 1
         }
@@ -274,18 +276,18 @@
         {
           "key": "since",
           "required": true,
-          "help": "Only records at/after this instant: a bare time is read in the caller's own local time, one ending Z or +hh:mm is that instant.",
+          "help": "Only records at/after this instant: a bare time is read in the caller's own local time, one ending Z or +hh:mm is that instant",
           "kind": "datetime"
         },
         {
           "key": "until",
-          "help": "Only records before this instant: a bare time is read in the caller's own local time, one ending Z or +hh:mm is that instant.",
+          "help": "Only records before this instant: a bare time is read in the caller's own local time, one ending Z or +hh:mm is that instant",
           "kind": "datetime"
         },
         {
           "key": "by-name",
           "flag": true,
-          "help": "Fold each node's or graph's per-mint rows into one row per name; a node's key is <graph>/<node>."
+          "help": "Fold each node's or graph's per-mint rows into one row per name; a node's key is <graph>/<node>"
         }
       ]
     },
@@ -297,12 +299,12 @@
         {
           "key": "since",
           "required": true,
-          "help": "Only records at/after this instant: a bare time is read in the caller's own local time, one ending Z or +hh:mm is that instant.",
+          "help": "Only records at/after this instant: a bare time is read in the caller's own local time, one ending Z or +hh:mm is that instant",
           "kind": "datetime"
         },
         {
           "key": "until",
-          "help": "Only records before this instant: a bare time is read in the caller's own local time, one ending Z or +hh:mm is that instant.",
+          "help": "Only records before this instant: a bare time is read in the caller's own local time, one ending Z or +hh:mm is that instant",
           "kind": "datetime"
         }
       ]
@@ -315,18 +317,18 @@
         {
           "key": "since",
           "required": true,
-          "help": "Only records at/after this instant: a bare time is read in the caller's own local time, one ending Z or +hh:mm is that instant.",
+          "help": "Only records at/after this instant: a bare time is read in the caller's own local time, one ending Z or +hh:mm is that instant",
           "kind": "datetime"
         },
         {
           "key": "until",
-          "help": "Only records before this instant: a bare time is read in the caller's own local time, one ending Z or +hh:mm is that instant.",
+          "help": "Only records before this instant: a bare time is read in the caller's own local time, one ending Z or +hh:mm is that instant",
           "kind": "datetime"
         },
         {
           "key": "by-name",
           "flag": true,
-          "help": "Fold each node's or graph's per-mint rows into one row per name; a node's key is <graph>/<node>."
+          "help": "Fold each node's or graph's per-mint rows into one row per name; a node's key is <graph>/<node>"
         }
       ]
     },
@@ -338,18 +340,18 @@
         {
           "key": "since",
           "required": true,
-          "help": "Only records at/after this instant: a bare time is read in the caller's own local time, one ending Z or +hh:mm is that instant.",
+          "help": "Only records at/after this instant: a bare time is read in the caller's own local time, one ending Z or +hh:mm is that instant",
           "kind": "datetime"
         },
         {
           "key": "until",
-          "help": "Only records before this instant: a bare time is read in the caller's own local time, one ending Z or +hh:mm is that instant.",
+          "help": "Only records before this instant: a bare time is read in the caller's own local time, one ending Z or +hh:mm is that instant",
           "kind": "datetime"
         },
         {
           "key": "by-name",
           "flag": true,
-          "help": "Fold each node's or graph's per-mint rows into one row per name; a node's key is <graph>/<node>."
+          "help": "Fold each node's or graph's per-mint rows into one row per name; a node's key is <graph>/<node>"
         }
       ]
     },
@@ -360,22 +362,22 @@
       "params": [
         {
           "key": "env",
-          "help": "The leased environment the repo worktree lives in. Inferred while a chunk holds exactly one environment; required once it holds several."
+          "help": "The leased environment the repo worktree lives in. Inferred while a chunk holds exactly one environment; required once it holds several"
         },
         {
           "key": "repo",
           "required": true,
-          "help": "The repo's name in the environment's repo manifest (not an `owner/name` slug or URL). A name the manifest does not list is refused, naming the repos that are."
+          "help": "The repo's name in the environment's repo manifest (not an `owner/name` slug or URL). A name the manifest does not list is refused, naming the repos that are"
         },
         {
           "key": "branch",
           "required": true,
-          "help": "The branch the commit was pushed to."
+          "help": "The branch the commit was pushed to"
         },
         {
           "key": "commit",
           "required": true,
-          "help": "The FULL commit sha (`git rev-parse HEAD`); an abbreviated sha fails verification against the pushed commit."
+          "help": "The FULL commit sha (`git rev-parse HEAD`); an abbreviated sha fails verification against the pushed commit"
         },
         {
           "key": "scope",
@@ -384,7 +386,8 @@
             "graph",
             "system"
           ],
-          "help": "Always `node` — `graph` and `system` are read-only and refused."
+          "help": "Always `node` — `graph` and `system` are read-only and refused",
+          "shown_default": "node"
         }
       ]
     },
@@ -396,7 +399,7 @@
         {
           "key": "name",
           "required": true,
-          "help": "The `produces:` name this content is submitted for."
+          "help": "The `produces:` name this content is submitted for"
         },
         {
           "key": "scope",
@@ -405,7 +408,8 @@
             "graph",
             "system"
           ],
-          "help": "Always `node` — `graph` and `system` are read-only and refused."
+          "help": "Always `node` — `graph` and `system` are read-only and refused",
+          "shown_default": "node"
         }
       ]
     },
@@ -417,19 +421,19 @@
         {
           "key": "name_arg",
           "argument": true,
-          "meta": "[NAME]"
+          "meta": "NAME"
         },
         {
           "key": "name",
-          "help": "The artifact's NAME, as an alternative to passing it positionally."
+          "help": "The artifact's NAME, as an alternative to passing it positionally"
         },
         {
           "key": "node",
-          "help": "The producing node's name, to read that one node's series of a NAME several nodes emit (a bare read returns the newest). Neither a graph declaration nor a system artifact has a producing node, so this narrows to node scope on its own — pairing it with `--scope graph`/`--scope system` is a contradiction and is refused."
+          "help": "The producing node's name, to read that one node's series of a NAME several nodes emit (a bare read returns the newest). Neither a graph declaration nor a system artifact has a producing node, so this narrows to node scope on its own — pairing it with `--scope graph`/`--scope system` is a contradiction and is refused"
         },
         {
           "key": "epoch",
-          "help": "Read the entry of a node-scope series that `--all-epochs` lists under this number (a bare read returns the newest). This narrows to node scope, so pairing it with `--scope graph`/`--scope system` is refused. A number the series does not hold is refused, naming those it holds.",
+          "help": "Read the entry of a node-scope series that `--all-epochs` lists under this number (a bare read returns the newest). This narrows to node scope, so pairing it with `--scope graph`/`--scope system` is refused. A number the series does not hold is refused, naming those it holds",
           "kind": "integer range",
           "min": 0
         },
@@ -440,12 +444,12 @@
             "graph",
             "system"
           ],
-          "help": "Resolve NAME from one scope only — `node`, `graph`, or `system`. Omitted searches all three, and a NAME present in more than one scope is ambiguous — unless `--node` or `--epoch` narrows to node scope."
+          "help": "Resolve NAME from one scope only — `node`, `graph`, or `system`. Omitted searches all three, and a NAME present in more than one scope is ambiguous — unless `--node` or `--epoch` narrows to node scope"
         },
         {
           "key": "content",
           "flag": true,
-          "help": "Print the raw asset text to stdout instead of JSON (errors on a git-commit artifact)."
+          "help": "Print the raw asset text to stdout instead of JSON (errors on a git-commit artifact)"
         }
       ],
       "aliases": [
@@ -461,7 +465,7 @@
         {
           "key": "content",
           "flag": true,
-          "help": "Include each artifact's full content instead of just its byte length."
+          "help": "Include each artifact's full content instead of just its byte length"
         },
         {
           "key": "scope",
@@ -470,12 +474,12 @@
             "graph",
             "system"
           ],
-          "help": "Filter to one scope — `node` (this node-step's own artifacts), `graph` (the graph mint's baked-in declarations), or `system` (Winter Fleet's own published documents). Omitted reads all three."
+          "help": "Filter to one scope — `node` (this node-step's own artifacts), `graph` (the graph mint's baked-in declarations), or `system` (Winter Fleet's own published documents). Omitted reads all three"
         },
         {
           "key": "all-epochs",
           "flag": true,
-          "help": "Include the earlier entries of each node-scope series, newest first, each naming its node and `epoch`. Graph and system scope keep no earlier entries, so pairing this with `--scope graph`/`--scope system` is refused."
+          "help": "Include the earlier entries of each node-scope series, newest first, each naming its node and `epoch`. Graph and system scope keep no earlier entries, so pairing this with `--scope graph`/`--scope system` is refused"
         }
       ]
     },
@@ -487,7 +491,7 @@
         {
           "key": "content",
           "flag": true,
-          "help": "Include each staged submission's full content instead of just its byte length."
+          "help": "Include each staged submission's full content instead of just its byte length"
         },
         {
           "key": "scope",
@@ -496,7 +500,8 @@
             "graph",
             "system"
           ],
-          "help": "Always `node` — `graph` and `system` hold no staged submission and are refused."
+          "help": "Always `node` — `graph` and `system` hold no staged submission and are refused",
+          "shown_default": "node"
         }
       ]
     },
@@ -512,7 +517,7 @@
         },
         {
           "key": "options",
-          "help": "Pipe-separated answer options."
+          "help": "Pipe-separated answer options"
         }
       ]
     },
@@ -523,7 +528,7 @@
         {
           "key": "name",
           "required": true,
-          "help": "The `produces:` name this content is submitted for."
+          "help": "The `produces:` name this content is submitted for"
         }
       ],
       "hidden": true
@@ -553,27 +558,30 @@
       "params": [
         {
           "key": "subscription",
-          "help": "The declared subscription whose usage-limit floor to open, for every runner spending it."
+          "help": "The declared subscription whose usage-limit floor to open, for every runner spending it"
         },
         {
           "key": "by",
-          "help": "Who is clearing, recorded as the actor.",
+          "help": "Who is clearing, recorded as the actor",
           "default": "operator"
         },
         {
           "key": "dir",
-          "help": "Runner runtime directory (overrides $WR_DIR).",
+          "help": "Runner runtime directory",
           "env": "WR_DIR",
-          "default": "."
+          "default": ".",
+          "target": true
         },
         {
           "key": "runner-url",
-          "help": "Runner local API over TCP (overrides $WR_URL).",
-          "env": "WR_URL"
+          "help": "Runner local API over TCP",
+          "env": "WR_URL",
+          "target": true
         },
         {
           "key": "runner",
-          "help": "The host's runner to address, by name or id; may be omitted on a host of one runner."
+          "help": "The host's runner to address, by name or id; may be omitted on a host of one runner",
+          "target": true
         }
       ]
     },
@@ -617,7 +625,7 @@
             "closed",
             "all"
           ],
-          "help": "Which of the routine's proposals to list.",
+          "help": "Which of the routine's proposals to list",
           "default": "open"
         }
       ]
@@ -635,23 +643,26 @@
       "params": [
         {
           "key": "by",
-          "help": "Who is pausing, recorded as the actor.",
+          "help": "Who is pausing, recorded as the actor",
           "default": "operator"
         },
         {
           "key": "dir",
-          "help": "Runner runtime directory (overrides $WR_DIR).",
+          "help": "Runner runtime directory",
           "env": "WR_DIR",
-          "default": "."
+          "default": ".",
+          "target": true
         },
         {
           "key": "runner-url",
-          "help": "Runner local API over TCP (overrides $WR_URL).",
-          "env": "WR_URL"
+          "help": "Runner local API over TCP",
+          "env": "WR_URL",
+          "target": true
         },
         {
           "key": "runner",
-          "help": "The host's runner to address, by name or id; may be omitted on a host of one runner."
+          "help": "The host's runner to address, by name or id; may be omitted on a host of one runner",
+          "target": true
         }
       ]
     },
@@ -674,18 +685,21 @@
       "params": [
         {
           "key": "dir",
-          "help": "Runner runtime directory (overrides $WR_DIR).",
+          "help": "Runner runtime directory",
           "env": "WR_DIR",
-          "default": "."
+          "default": ".",
+          "target": true
         },
         {
           "key": "runner-url",
-          "help": "Runner local API over TCP (overrides $WR_URL).",
-          "env": "WR_URL"
+          "help": "Runner local API over TCP",
+          "env": "WR_URL",
+          "target": true
         },
         {
           "key": "runner",
-          "help": "The host's runner to address, by name or id; may be omitted on a host of one runner."
+          "help": "The host's runner to address, by name or id; may be omitted on a host of one runner",
+          "target": true
         }
       ]
     },
@@ -701,18 +715,20 @@
         },
         {
           "key": "dir",
-          "help": "Runner runtime directory (overrides $WR_DIR).",
+          "help": "Runner runtime directory",
           "env": "WR_DIR",
-          "default": "."
+          "default": ".",
+          "target": true
         },
         {
           "key": "force",
           "flag": true,
-          "help": "Overwrite an existing workspace-prompt.md in the runtime root."
+          "help": "Overwrite an existing workspace-prompt.md in the runtime root"
         },
         {
           "key": "runner",
-          "help": "The host's runner to address, by name or id; may be omitted on a host of one runner."
+          "help": "The host's runner to address, by name or id; may be omitted on a host of one runner",
+          "target": true
         }
       ]
     },
@@ -728,22 +744,25 @@
         },
         {
           "key": "note",
-          "help": "A note reaching every later session on the chunk, recorded under this runner."
+          "help": "A note reaching every later session on the chunk, recorded under this runner"
         },
         {
           "key": "dir",
-          "help": "Runner runtime directory (overrides $WR_DIR).",
+          "help": "Runner runtime directory",
           "env": "WR_DIR",
-          "default": "."
+          "default": ".",
+          "target": true
         },
         {
           "key": "runner-url",
-          "help": "Runner local API over TCP (overrides $WR_URL).",
-          "env": "WR_URL"
+          "help": "Runner local API over TCP",
+          "env": "WR_URL",
+          "target": true
         },
         {
           "key": "runner",
-          "help": "The host's runner to address, by name or id; may be omitted on a host of one runner."
+          "help": "The host's runner to address, by name or id; may be omitted on a host of one runner",
+          "target": true
         }
       ]
     },
@@ -754,19 +773,21 @@
       "params": [
         {
           "key": "dir",
-          "help": "Host directory (overrides $WR_DIR).",
+          "help": "Host directory",
           "env": "WR_DIR",
-          "default": "."
+          "default": ".",
+          "target": true
         },
         {
           "key": "runner",
           "required": true,
-          "help": "The host's runner to retire, by name or id; one the store holds retired, by id."
+          "help": "The host's runner to retire, by name or id; one the store holds retired, by id",
+          "target": true
         },
         {
           "key": "force",
           "flag": true,
-          "help": "Retire it even while it holds chunks, releasing them."
+          "help": "Retire it even while it holds chunks, releasing them"
         }
       ]
     },
@@ -788,18 +809,21 @@
         },
         {
           "key": "dir",
-          "help": "Runner runtime directory (overrides $WR_DIR).",
+          "help": "Runner runtime directory",
           "env": "WR_DIR",
-          "default": "."
+          "default": ".",
+          "target": true
         },
         {
           "key": "runner-url",
-          "help": "Runner local API over TCP (overrides $WR_URL).",
-          "env": "WR_URL"
+          "help": "Runner local API over TCP",
+          "env": "WR_URL",
+          "target": true
         },
         {
           "key": "runner",
-          "help": "The host's runner to address, by name or id; may be omitted on a host of one runner."
+          "help": "The host's runner to address, by name or id; may be omitted on a host of one runner",
+          "target": true
         }
       ]
     },
@@ -823,18 +847,20 @@
         {
           "key": "dry-run",
           "flag": true,
-          "help": "Show what would change and write nothing."
+          "help": "Report what would change, and change nothing"
         },
         {
           "key": "dir",
-          "help": "Runner runtime directory (overrides $WR_DIR).",
+          "help": "Runner runtime directory",
           "env": "WR_DIR",
-          "default": "."
+          "default": ".",
+          "target": true
         },
         {
           "key": "runner-url",
-          "help": "Runner local API over TCP (overrides $WR_URL).",
-          "env": "WR_URL"
+          "help": "Runner local API over TCP",
+          "env": "WR_URL",
+          "target": true
         }
       ]
     },
@@ -846,22 +872,25 @@
         {
           "key": "host",
           "flag": true,
-          "help": "The host's own settings record, not a runner's."
+          "help": "The host's own settings record, not a runner's"
         },
         {
           "key": "dir",
-          "help": "Runner runtime directory (overrides $WR_DIR).",
+          "help": "Runner runtime directory",
           "env": "WR_DIR",
-          "default": "."
+          "default": ".",
+          "target": true
         },
         {
           "key": "runner-url",
-          "help": "Runner local API over TCP (overrides $WR_URL).",
-          "env": "WR_URL"
+          "help": "Runner local API over TCP",
+          "env": "WR_URL",
+          "target": true
         },
         {
           "key": "runner",
-          "help": "The host's runner to address, by name or id; may be omitted on a host of one runner."
+          "help": "The host's runner to address, by name or id; may be omitted on a host of one runner",
+          "target": true
         }
       ]
     },
@@ -872,14 +901,16 @@
       "params": [
         {
           "key": "dir",
-          "help": "Runner runtime directory (overrides $WR_DIR).",
+          "help": "Runner runtime directory",
           "env": "WR_DIR",
-          "default": "."
+          "default": ".",
+          "target": true
         },
         {
           "key": "runner-url",
-          "help": "Runner local API over TCP (overrides $WR_URL).",
-          "env": "WR_URL"
+          "help": "Runner local API over TCP",
+          "env": "WR_URL",
+          "target": true
         }
       ]
     },
@@ -895,22 +926,25 @@
         {
           "key": "host",
           "flag": true,
-          "help": "The host's own settings record, not a runner's."
+          "help": "The host's own settings record, not a runner's"
         },
         {
           "key": "dir",
-          "help": "Runner runtime directory (overrides $WR_DIR).",
+          "help": "Runner runtime directory",
           "env": "WR_DIR",
-          "default": "."
+          "default": ".",
+          "target": true
         },
         {
           "key": "runner-url",
-          "help": "Runner local API over TCP (overrides $WR_URL).",
-          "env": "WR_URL"
+          "help": "Runner local API over TCP",
+          "env": "WR_URL",
+          "target": true
         },
         {
           "key": "runner",
-          "help": "The host's runner to address, by name or id; may be omitted on a host of one runner."
+          "help": "The host's runner to address, by name or id; may be omitted on a host of one runner",
+          "target": true
         }
       ],
       "aliases": [
@@ -936,22 +970,25 @@
         {
           "key": "host",
           "flag": true,
-          "help": "The host's own settings record, not a runner's."
+          "help": "The host's own settings record, not a runner's"
         },
         {
           "key": "dir",
-          "help": "Runner runtime directory (overrides $WR_DIR).",
+          "help": "Runner runtime directory",
           "env": "WR_DIR",
-          "default": "."
+          "default": ".",
+          "target": true
         },
         {
           "key": "runner-url",
-          "help": "Runner local API over TCP (overrides $WR_URL).",
-          "env": "WR_URL"
+          "help": "Runner local API over TCP",
+          "env": "WR_URL",
+          "target": true
         },
         {
           "key": "runner",
-          "help": "The host's runner to address, by name or id; may be omitted on a host of one runner."
+          "help": "The host's runner to address, by name or id; may be omitted on a host of one runner",
+          "target": true
         }
       ]
     },
@@ -968,22 +1005,25 @@
         {
           "key": "host",
           "flag": true,
-          "help": "The host's own settings record, not a runner's."
+          "help": "The host's own settings record, not a runner's"
         },
         {
           "key": "dir",
-          "help": "Runner runtime directory (overrides $WR_DIR).",
+          "help": "Runner runtime directory",
           "env": "WR_DIR",
-          "default": "."
+          "default": ".",
+          "target": true
         },
         {
           "key": "runner-url",
-          "help": "Runner local API over TCP (overrides $WR_URL).",
-          "env": "WR_URL"
+          "help": "Runner local API over TCP",
+          "env": "WR_URL",
+          "target": true
         },
         {
           "key": "runner",
-          "help": "The host's runner to address, by name or id; may be omitted on a host of one runner."
+          "help": "The host's runner to address, by name or id; may be omitted on a host of one runner",
+          "target": true
         }
       ]
     },
@@ -994,50 +1034,56 @@
       "params": [
         {
           "key": "by",
-          "help": "Who is starting, recorded as the actor.",
+          "help": "Who is starting, recorded as the actor",
           "default": "operator"
         },
         {
           "key": "dir",
-          "help": "Runner runtime directory (overrides $WR_DIR).",
+          "help": "Runner runtime directory",
           "env": "WR_DIR",
-          "default": "."
+          "default": ".",
+          "target": true
         },
         {
           "key": "runner-url",
-          "help": "Runner local API over TCP (overrides $WR_URL).",
-          "env": "WR_URL"
+          "help": "Runner local API over TCP",
+          "env": "WR_URL",
+          "target": true
         },
         {
           "key": "runner",
-          "help": "The host's runner to address, by name or id; may be omitted on a host of one runner."
+          "help": "The host's runner to address, by name or id; may be omitted on a host of one runner",
+          "target": true
         }
       ]
     },
     "status": {
       "summary": "Show capacity, held work, open questions and escalations",
       "area": "status",
-      "help": "The machine-local view: capacities, held environments, open asks, escalations, open takeovers.\nEvery section is this runner's own local read, so the view renders fully with the\nhub unreachable; hub reachability is itself reported, not assumed.",
+      "help": "The machine-local view: capacities, held environments, open asks, escalations, open takeovers.\nEvery section is this runner's own local read, so the view renders fully with the\nhub unreachable; hub reachability is itself reported, not assumed. Under --json it prints one JSON object, or on failure one error object instead of text;\nthe exit code is the same.",
       "params": [
         {
           "key": "json",
           "flag": true,
-          "help": "Print the view as one JSON object, or on failure one error object, instead of text; the exit code is the same."
+          "help": "Print the result as one JSON document"
         },
         {
           "key": "dir",
-          "help": "Runner runtime directory (overrides $WR_DIR).",
+          "help": "Runner runtime directory",
           "env": "WR_DIR",
-          "default": "."
+          "default": ".",
+          "target": true
         },
         {
           "key": "runner-url",
-          "help": "Runner local API over TCP (overrides $WR_URL).",
-          "env": "WR_URL"
+          "help": "Runner local API over TCP",
+          "env": "WR_URL",
+          "target": true
         },
         {
           "key": "runner",
-          "help": "The host's runner to address, by name or id; may be omitted on a host of one runner."
+          "help": "The host's runner to address, by name or id; may be omitted on a host of one runner",
+          "target": true
         }
       ]
     },
@@ -1055,14 +1101,15 @@
         {
           "key": "pairs",
           "argument": true,
-          "meta": "[KEY=VALUE]...",
+          "meta": "KEY=VALUE",
           "nargs": -1
         },
         {
           "key": "dir",
-          "help": "Host directory (overrides $WR_DIR).",
+          "help": "Host directory",
           "env": "WR_DIR",
-          "default": "."
+          "default": ".",
+          "target": true
         }
       ]
     },
@@ -1080,20 +1127,21 @@
         {
           "key": "pairs",
           "argument": true,
-          "meta": "[KEY=VALUE]...",
+          "meta": "KEY=VALUE",
           "nargs": -1
         },
         {
           "key": "unset",
           "multiple": true,
-          "help": "Return KEY to its default; repeatable.",
+          "help": "Return KEY to its default; repeatable",
           "meta": "KEY"
         },
         {
           "key": "dir",
-          "help": "Host directory (overrides $WR_DIR).",
+          "help": "Host directory",
           "env": "WR_DIR",
-          "default": "."
+          "default": ".",
+          "target": true
         }
       ]
     },
@@ -1110,9 +1158,10 @@
         },
         {
           "key": "dir",
-          "help": "Host directory (overrides $WR_DIR).",
+          "help": "Host directory",
           "env": "WR_DIR",
-          "default": "."
+          "default": ".",
+          "target": true
         }
       ]
     },
@@ -1129,9 +1178,10 @@
         },
         {
           "key": "dir",
-          "help": "Host directory (overrides $WR_DIR).",
+          "help": "Host directory",
           "env": "WR_DIR",
-          "default": "."
+          "default": ".",
+          "target": true
         }
       ],
       "aliases": [
@@ -1147,13 +1197,14 @@
         {
           "key": "retired",
           "flag": true,
-          "help": "Include retired records."
+          "help": "Include retired records"
         },
         {
           "key": "dir",
-          "help": "Host directory (overrides $WR_DIR).",
+          "help": "Host directory",
           "env": "WR_DIR",
-          "default": "."
+          "default": ".",
+          "target": true
         }
       ]
     },
@@ -1170,9 +1221,10 @@
         },
         {
           "key": "dir",
-          "help": "Host directory (overrides $WR_DIR).",
+          "help": "Host directory",
           "env": "WR_DIR",
-          "default": "."
+          "default": ".",
+          "target": true
         }
       ]
     },
@@ -1189,27 +1241,30 @@
         {
           "key": "force",
           "flag": true,
-          "help": "End a running worker instead of refusing."
+          "help": "End a running worker instead of refusing"
         },
         {
           "key": "end",
           "flag": true,
-          "help": "End the chunk's open takeover instead of starting a session — the recovery for a stranded one. The runner resumes driving the chunk's session, and `runner requeue` is no longer refused for a takeover. Reports nothing open, exiting 0, when none is."
+          "help": "End the chunk's open takeover instead of starting a session — the recovery for a stranded one. The runner resumes driving the chunk's session, and `runner requeue` is no longer refused for a takeover. Reports nothing open, exiting 0, when none is"
         },
         {
           "key": "dir",
-          "help": "Runner runtime directory (overrides $WR_DIR).",
+          "help": "Runner runtime directory",
           "env": "WR_DIR",
-          "default": "."
+          "default": ".",
+          "target": true
         },
         {
           "key": "runner-url",
-          "help": "Runner local API over TCP (overrides $WR_URL).",
-          "env": "WR_URL"
+          "help": "Runner local API over TCP",
+          "env": "WR_URL",
+          "target": true
         },
         {
           "key": "runner",
-          "help": "The host's runner to address, by name or id; may be omitted on a host of one runner."
+          "help": "The host's runner to address, by name or id; may be omitted on a host of one runner",
+          "target": true
         }
       ]
     },
@@ -1220,18 +1275,20 @@
       "params": [
         {
           "key": "dir",
-          "help": "Host directory (overrides $WR_DIR).",
+          "help": "Host directory",
           "env": "WR_DIR",
-          "default": "."
+          "default": ".",
+          "target": true
         },
         {
           "key": "runner",
-          "help": "The host's runner to address, by name or id; may be omitted on a host of one runner."
+          "help": "The host's runner to address, by name or id; may be omitted on a host of one runner",
+          "target": true
         },
         {
           "key": "host",
           "flag": true,
-          "help": "Run the host-wide pass of a running host instead of a runner's; refused when no host is running."
+          "help": "Run the host-wide pass of a running host instead of a runner's; refused when no host is running"
         }
       ]
     },
@@ -1246,13 +1303,15 @@
         },
         {
           "key": "dir",
-          "help": "Host directory (overrides $WR_DIR).",
+          "help": "Host directory",
           "env": "WR_DIR",
-          "default": "."
+          "default": ".",
+          "target": true
         },
         {
           "key": "runner",
-          "help": "The host's runner whose token to set, by name or id; may be omitted on a host of one runner."
+          "help": "The host's runner whose token to set, by name or id; may be omitted on a host of one runner",
+          "target": true
         }
       ]
     },
@@ -1264,39 +1323,42 @@
         {
           "key": "since",
           "required": true,
-          "help": "Only records at/after this instant: a bare time is read in the caller's own local time, one ending Z or +hh:mm is that instant.",
+          "help": "Only records at/after this instant: a bare time is read in the caller's own local time, one ending Z or +hh:mm is that instant",
           "kind": "datetime"
         },
         {
           "key": "until",
           "required": true,
-          "help": "Only records before this instant: a bare time is read in the caller's own local time, one ending Z or +hh:mm is that instant.",
+          "help": "Only records before this instant: a bare time is read in the caller's own local time, one ending Z or +hh:mm is that instant",
           "kind": "datetime"
         },
         {
           "key": "dry-run",
           "flag": true,
-          "help": "Count what would be told; export nothing."
+          "help": "Report what would change, and change nothing"
         },
         {
           "key": "json",
           "flag": true,
-          "help": "Print the response body as JSON."
+          "help": "Print the result as one JSON document"
         },
         {
           "key": "dir",
-          "help": "Runner runtime directory (overrides $WR_DIR).",
+          "help": "Runner runtime directory",
           "env": "WR_DIR",
-          "default": "."
+          "default": ".",
+          "target": true
         },
         {
           "key": "runner-url",
-          "help": "Runner local API over TCP (overrides $WR_URL).",
-          "env": "WR_URL"
+          "help": "Runner local API over TCP",
+          "env": "WR_URL",
+          "target": true
         },
         {
           "key": "runner",
-          "help": "The host's runner to address, by name or id; may be omitted on a host of one runner."
+          "help": "The host's runner to address, by name or id; may be omitted on a host of one runner",
+          "target": true
         }
       ]
     },
@@ -1308,22 +1370,25 @@
         {
           "key": "json",
           "flag": true,
-          "help": "Print the response body as JSON."
+          "help": "Print the result as one JSON document"
         },
         {
           "key": "dir",
-          "help": "Runner runtime directory (overrides $WR_DIR).",
+          "help": "Runner runtime directory",
           "env": "WR_DIR",
-          "default": "."
+          "default": ".",
+          "target": true
         },
         {
           "key": "runner-url",
-          "help": "Runner local API over TCP (overrides $WR_URL).",
-          "env": "WR_URL"
+          "help": "Runner local API over TCP",
+          "env": "WR_URL",
+          "target": true
         },
         {
           "key": "runner",
-          "help": "The host's runner to address, by name or id; may be omitted on a host of one runner."
+          "help": "The host's runner to address, by name or id; may be omitted on a host of one runner",
+          "target": true
         }
       ]
     },
@@ -1345,22 +1410,25 @@
         {
           "key": "json",
           "flag": true,
-          "help": "Print the response body as JSON."
+          "help": "Print the result as one JSON document"
         },
         {
           "key": "dir",
-          "help": "Runner runtime directory (overrides $WR_DIR).",
+          "help": "Runner runtime directory",
           "env": "WR_DIR",
-          "default": "."
+          "default": ".",
+          "target": true
         },
         {
           "key": "runner-url",
-          "help": "Runner local API over TCP (overrides $WR_URL).",
-          "env": "WR_URL"
+          "help": "Runner local API over TCP",
+          "env": "WR_URL",
+          "target": true
         },
         {
           "key": "runner",
-          "help": "The host's runner to address, by name or id; may be omitted on a host of one runner."
+          "help": "The host's runner to address, by name or id; may be omitted on a host of one runner",
+          "target": true
         }
       ],
       "aliases": [
@@ -1381,22 +1449,25 @@
         {
           "key": "json",
           "flag": true,
-          "help": "Print the response body as JSON."
+          "help": "Print the result as one JSON document"
         },
         {
           "key": "dir",
-          "help": "Runner runtime directory (overrides $WR_DIR).",
+          "help": "Runner runtime directory",
           "env": "WR_DIR",
-          "default": "."
+          "default": ".",
+          "target": true
         },
         {
           "key": "runner-url",
-          "help": "Runner local API over TCP (overrides $WR_URL).",
-          "env": "WR_URL"
+          "help": "Runner local API over TCP",
+          "env": "WR_URL",
+          "target": true
         },
         {
           "key": "runner",
-          "help": "The host's runner to address, by name or id; may be omitted on a host of one runner."
+          "help": "The host's runner to address, by name or id; may be omitted on a host of one runner",
+          "target": true
         }
       ]
     },
@@ -1426,14 +1497,15 @@
         {
           "key": "pairs",
           "argument": true,
-          "meta": "[KEY=VALUE]...",
+          "meta": "KEY=VALUE",
           "nargs": -1
         },
         {
           "key": "dir",
-          "help": "Host directory (overrides $WR_DIR).",
+          "help": "Host directory",
           "env": "WR_DIR",
-          "default": "."
+          "default": ".",
+          "target": true
         }
       ]
     },
@@ -1451,20 +1523,21 @@
         {
           "key": "pairs",
           "argument": true,
-          "meta": "[KEY=VALUE]...",
+          "meta": "KEY=VALUE",
           "nargs": -1
         },
         {
           "key": "unset",
           "multiple": true,
-          "help": "Return KEY to its default; repeatable.",
+          "help": "Return KEY to its default; repeatable",
           "meta": "KEY"
         },
         {
           "key": "dir",
-          "help": "Host directory (overrides $WR_DIR).",
+          "help": "Host directory",
           "env": "WR_DIR",
-          "default": "."
+          "default": ".",
+          "target": true
         }
       ]
     },
@@ -1481,9 +1554,10 @@
         },
         {
           "key": "dir",
-          "help": "Host directory (overrides $WR_DIR).",
+          "help": "Host directory",
           "env": "WR_DIR",
-          "default": "."
+          "default": ".",
+          "target": true
         }
       ]
     },
@@ -1500,9 +1574,10 @@
         },
         {
           "key": "dir",
-          "help": "Host directory (overrides $WR_DIR).",
+          "help": "Host directory",
           "env": "WR_DIR",
-          "default": "."
+          "default": ".",
+          "target": true
         }
       ],
       "aliases": [
@@ -1518,13 +1593,14 @@
         {
           "key": "retired",
           "flag": true,
-          "help": "Include retired records."
+          "help": "Include retired records"
         },
         {
           "key": "dir",
-          "help": "Host directory (overrides $WR_DIR).",
+          "help": "Host directory",
           "env": "WR_DIR",
-          "default": "."
+          "default": ".",
+          "target": true
         }
       ]
     },
@@ -1541,9 +1617,10 @@
         },
         {
           "key": "dir",
-          "help": "Host directory (overrides $WR_DIR).",
+          "help": "Host directory",
           "env": "WR_DIR",
-          "default": "."
+          "default": ".",
+          "target": true
         }
       ]
     }

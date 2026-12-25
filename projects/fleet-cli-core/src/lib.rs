@@ -142,6 +142,57 @@ fn framing() {
     )
 }
 
+/// Opens a tip: a next step carried inside a failure's message until it is printed.
+const TIP: char = '\u{1e}';
+/// Closes a tip.
+const TIP_END: char = '\u{1f}';
+
+/// `text` as a tip to carry in a message; wrapping the message keeps it whole.
+pub fn tip(text: &str) -> String {
+    format!("{TIP}{text}{TIP_END}")
+}
+
+/// A message as a terminal shows it: the message without its tips, then each tip on a
+/// `tip:` line of its own, after anything that wrapped the message.
+pub fn terminal(message: &str) -> String {
+    let (mut body, mut tips) = (String::new(), Vec::new());
+    let mut rest = message;
+    while let Some(start) = rest.find(TIP) {
+        body.push_str(&rest[..start]);
+        let after = &rest[start + TIP.len_utf8()..];
+        let end = after.find(TIP_END).unwrap_or(after.len());
+        tips.push(after[..end].to_owned());
+        rest = after.get(end + TIP_END.len_utf8()..).unwrap_or("");
+    }
+    body.push_str(rest);
+    for tip in tips {
+        body.push_str(&format!("\ntip: {tip}"));
+    }
+    body
+}
+
+/// A message on one line, as a JSON document carries it: each tip joined where it stands.
+pub fn joined(message: &str) -> String {
+    message.replace(TIP, " — ").replace(TIP_END, "")
+}
+
+#[test]
+fn tips_print_last_on_a_terminal_and_join_in_place_on_one_line() {
+    let message = format!(
+        "could not read (GET /x: unreadable at p{} (bad))",
+        tip("restart it")
+    );
+    assert_eq!(
+        terminal(&message),
+        "could not read (GET /x: unreadable at p (bad))\ntip: restart it"
+    );
+    assert_eq!(
+        joined(&message),
+        "could not read (GET /x: unreadable at p — restart it (bad))"
+    );
+    assert_eq!(terminal("plain"), "plain");
+}
+
 pub fn quote(s: &str) -> String {
     let delimiter = if s.contains('\'') && !s.contains('"') {
         '"'

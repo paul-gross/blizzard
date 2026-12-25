@@ -1,7 +1,7 @@
 //! Named check commands on repositories, project workspaces and project repository links.
 use crate::api::models::{CheckCollection, EffectiveCheck};
 use crate::api::ports::Projects as Port;
-use fleet_cli_core::{Answer, Failure, Input, output, segment};
+use fleet_cli_core::{Answer, Failure, Input, output, quote, segment};
 use serde_json::{Value, json};
 
 use fleet_cli_core::DOOR_HEADER as DOOR;
@@ -13,7 +13,8 @@ fn key(label: &str, value: &str) -> Result<(), Failure> {
             .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
     {
         return Err(Failure::usage(format!(
-            "Invalid value for {label}: expected an id or slug"
+            "invalid value {} for {label}: not an id or slug",
+            quote(value)
         )));
     }
     Ok(())
@@ -27,9 +28,10 @@ fn slug(value: &str) -> Result<(), Failure> {
     if !first
         || !chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_' || c == '-')
     {
-        return Err(Failure::usage(
-            "Invalid value for 'SLUG': expected a check slug, e.g. test or type-check",
-        ));
+        return Err(Failure::usage(format!(
+            "invalid value {} for '<SLUG>': not a check slug\u{1e}a check slug reads like test or type-check\u{1f}",
+            quote(value)
+        )));
     }
     Ok(())
 }
@@ -51,7 +53,14 @@ fn read(c: &Port, path: &str) -> Result<Answer<CheckCollection>, Failure> {
 pub(crate) fn run(i: &Input, c: &Port, kind: &str, verb: &str) -> Result<String, Failure> {
     let project = kind == "project";
     let owner = i.arg("owner").unwrap_or_default();
-    key(if project { "'PROJECT'" } else { "'REPOSITORY'" }, owner)?;
+    key(
+        if project {
+            "'<PROJECT>'"
+        } else {
+            "'<REPOSITORY>'"
+        },
+        owner,
+    )?;
     if verb != "list" {
         slug(i.arg("slug").unwrap_or_default())?;
     }
@@ -109,7 +118,9 @@ pub(crate) fn run(i: &Input, c: &Port, kind: &str, verb: &str) -> Result<String,
                 .flatten()
                 .zip(&answer.value.effective)
                 .find(|(_, row)| row.slug == target)
-                .ok_or_else(|| Failure::local(format!("No effective check named {target}.")))?;
+                .ok_or_else(|| {
+                    Failure::local(format!("no effective check named {}", quote(target)))
+                })?;
             show(raw, line(row))
         }
         "add" => {
@@ -133,7 +144,7 @@ pub(crate) fn run(i: &Input, c: &Port, kind: &str, verb: &str) -> Result<String,
                 && expected != current.revision.to_string()
             {
                 return Err(Failure::local(format!(
-                    "Expected revision {expected}, found {}. Reload the checks.",
+                    "expected revision {expected}, found {}\u{1e}reload the checks\u{1f}",
                     current.revision
                 )));
             }
@@ -143,7 +154,8 @@ pub(crate) fn run(i: &Input, c: &Port, kind: &str, verb: &str) -> Result<String,
                 .find(|row| row.slug == target)
                 .ok_or_else(|| {
                     Failure::local(format!(
-                        "No local check named {target}. Use add to create a definition or override."
+                        "no local check named {}\u{1e}use add to create a definition or override\u{1f}",
+                        quote(target)
                     ))
                 })?;
             let body = json!({

@@ -217,7 +217,7 @@ fn move_chunk(i: &Input, c: &Port, path: &str) -> Result<String, Failure> {
         });
     let usage = || {
         Failure::usage(
-            "Name exactly one of --front, --after, --before, --between, --gap or POSITION.",
+            "name exactly one of --front, --after, --before, --between, --gap or POSITION",
         )
     };
     let kind = forms.next().ok_or_else(usage)?;

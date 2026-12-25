@@ -91,7 +91,7 @@ fn refuse(client: Client, e: Failure) -> Failure {
     match p.kind.as_str() {
         "tenant-required" | "tenant-not-found" => {
             if p.kind == "tenant-required" {
-                lines.push("you belong to several tenants — name the one to act in with --tenant <tenant_id>".into())
+                lines.push("you belong to several tenants\u{1e}name the one to act in with --tenant <tenant_id>\u{1f}".into())
             } else if let Some(t) = client.tenant() {
                 lines.push(format!("no tenant {t} you can enter — it does not exist, it is closed, or you are not its member"))
             } else {
@@ -107,7 +107,7 @@ fn refuse(client: Client, e: Failure) -> Failure {
             }
         }
         "project-required" => {
-            lines.push("this tenant holds several projects — name the one to act in with --project <id|slug>".into());
+            lines.push("this tenant holds several projects\u{1e}name the one to act in with --project <id|slug>\u{1f}".into());
             for row in p.detail["projects"].as_array().into_iter().flatten() {
                 if let (Some(id), Some(slug), Some(name)) = (
                     row["project_id"].as_str(),
@@ -122,7 +122,7 @@ fn refuse(client: Client, e: Failure) -> Failure {
             }
         }
         "authentication-required" | "authentication-revoked" | "authentication-unresolved" => {
-            lines.push("not authenticated — run `winter hub login`".into())
+            lines.push("not authenticated\u{1e}run `winter hub login`\u{1f}".into())
         }
         _ => return e,
     }

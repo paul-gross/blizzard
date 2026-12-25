@@ -18,7 +18,9 @@ pub(crate) fn run(i: &Input, c: &Port, clock: &dyn Clock) -> Result<String, Fail
                 let code = e.code();
                 println!(
                     "{}",
-                    fleet_cli_core::output(&json!({"error":{"message":e.message()}}))
+                    fleet_cli_core::output(
+                        &json!({"error":{"message":fleet_cli_core::joined(&e.message())}})
+                    )
                 );
                 Err(Failure::exit(code))
             }

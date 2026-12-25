@@ -12,6 +12,8 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from typing import ClassVar
 
+from native import comparable
+
 Call = tuple[str, str, object, str | None, str | None]
 Result = tuple[int, str, str, list[Call]]
 Step = (
@@ -153,13 +155,13 @@ def check(home: Path, port: int) -> None:
         if compare and "--reference" in sys.argv:
             reference = invoke(ROOT / "tests/fleet-cli/reference", "runner")
 
-            def normalize(r: Result) -> tuple[int, object, str, list[Call]]:
+            def normalize(r: Result, native: bool) -> tuple[int, object, str, list[Call]]:
                 rc, out, err, calls = r
                 if out.startswith("{"):
                     out = json.loads(out)
-                return rc, out, err, calls
+                return rc, out, comparable(err, rc, native), calls
 
-            assert normalize(result) == normalize(reference), (args, result, reference)
+            assert normalize(result, True) == normalize(reference, False), (args, result, reference)
         assert result[0] == code and result[3] == expected, (args, result, expected)
         return result[1], result[2]
 
@@ -205,7 +207,7 @@ def check(home: Path, port: int) -> None:
         local=True,
     )
     _, error = run(["status"], [LIST, ("GET", API + "/runner", disabled, 403)], code=1)
-    assert error == "Error: disabled\n"
+    assert error == "error: disabled\n"
     view = {
         "takeover_id": "t1",
         "workdir": str(home),
@@ -463,7 +465,7 @@ def check(home: Path, port: int) -> None:
         stdin="fake",
         code=1,
     )
-    refused = "Error: token set: the host refused runner lake's token"
+    refused = "error: token set: the host refused runner lake's token"
     assert error == refused + ": disabled (urn:blizzard:problem:flag-off)\n"
     secret = "secret-prefix/secret-suffix"
     for problem, suffix in (
