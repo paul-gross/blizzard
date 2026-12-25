@@ -70,6 +70,8 @@ pub fn tokenize(line: &str) -> Result<Vec<String>, String> {
                 word.get_or_insert_with(String::new)
                     .push_str(&format!("<{name}>"));
             }
+            // Inside a word, as `tracker#42`, a shell reads `#` as itself.
+            '#' if word.is_some() => word.get_or_insert_with(String::new).push(c),
             '|' | '&' | ';' | '>' | '(' | ')' | '$' | '`' | '#' | '*' | '?' | '~' | '{' => {
                 return Err(format!("shell syntax `{c}` is not a single command"));
             }

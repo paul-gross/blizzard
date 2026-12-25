@@ -28,6 +28,25 @@ export CARGO_TARGET_DIR="$PWD/target"
 ./scripts/fleet-cli-setup
 cargo clippy --locked --workspace --all-targets -- -D warnings
 cargo test --locked --workspace --all-targets
+# The Winter command-line style check, fetched at a pinned commit and held to its digest.
+conformance_commit=9fe2d064310cd288535d2ae765a5297fc8b14794
+conformance_sha256=69f7c5d6af98e1574a9cc241d20d8fec57da946efe186b5ac2c24397805ec4d1
+conformance="$CARGO_TARGET_DIR/cli-conformance/$conformance_commit.py"
+digest() { python3 -c 'import hashlib, sys; print(hashlib.sha256(open(sys.argv[1], "rb").read()).hexdigest())' "$1"; }
+if [[ ! -f $conformance || $(digest "$conformance") != "$conformance_sha256" ]]; then
+  mkdir -p "$(dirname "$conformance")"
+  curl -fsSL --retry 3 -o "$conformance.part" \
+    "https://raw.githubusercontent.com/c5xlabs/winter/$conformance_commit/scripts/cli-conformance.py"
+  if [[ $(digest "$conformance.part") != "$conformance_sha256" ]]; then
+    echo "fleet-cli-check: cli-conformance.py at $conformance_commit does not match its pinned digest" >&2
+    exit 1
+  fi
+  mv "$conformance.part" "$conformance"
+fi
+cargo build --locked -p winter-hub -p winter-runner
+for role in "${roles[@]}"; do
+  python3 -I "$conformance" -- "$CARGO_TARGET_DIR/debug/winter-$role"
+done
 .venv/bin/python tests/fleet-cli/compare.py "$mode" "${roles[@]}"
 .venv/bin/python tests/fleet-cli/context.py slice "${roles[@]}"
 # Both roles share argument parsing, response validation and transport.

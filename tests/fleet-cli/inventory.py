@@ -119,11 +119,14 @@ def check_no_daemon(role: str) -> None:
 def check_leaf(role: str, path: str, cmd: click.Command, meta: dict[str, Any], row: dict[str, Any]) -> None:
     prefix = f"winter-{role} {path}"
     ctx = click.Context(cmd, info_name=prefix, terminal_width=500, max_content_width=500)
+    # An option the grammar hides still parses; only its help row is gone.
+    hidden = {"--" + p["key"] for p in meta["params"] if p.get("hidden") and not p.get("argument")}
     reference = {
         name: (p.is_flag, p.required, p.multiple, p.nargs, p.secondary_opts)
         for p in cmd.get_params(ctx)
         if isinstance(p, click.Option) and not p.hidden
         for name in p.opts
+        if name not in hidden
     }
     options = [p for p in meta["params"] if not p.get("argument") and not p.get("hidden")]
     declared = {
