@@ -100,6 +100,8 @@ async function render(
     emptyEnvironments?: boolean;
     holdPoolRead?: { read: 'workspaces' | 'environments'; until: Promise<void> };
     url?: string;
+    /** The runners whose dashboard read fails. */
+    dashboardsDown?: readonly string[];
   } = {},
 ): Promise<{ fixture: ComponentFixture<HostPanel>; el: HTMLElement }> {
   stub = stubRunnerClient({
@@ -113,7 +115,12 @@ async function render(
       if (options.holdPoolRead?.read === 'environments') await options.holdPoolRead.until;
       return options.environmentsFail ? stubError(502, { detail: 'down' }) : options.emptyPools || options.emptyEnvironments ? { workspaces: [] } : ENVIRONMENTS;
     },
-    'GET /runners/{runner_id}/api/dashboard': (_request, { runner_id }) => (runner_id === 'rn_2' ? DASHBOARD_RN_2 : DASHBOARD_RN_1),
+    'GET /runners/{runner_id}/api/dashboard': (_request, { runner_id }) =>
+      options.dashboardsDown?.includes(runner_id)
+        ? stubError(502, { detail: 'down' })
+        : runner_id === 'rn_2'
+          ? DASHBOARD_RN_2
+          : DASHBOARD_RN_1,
   });
   await TestBed.configureTestingModule({
     imports: [HostPanel],
@@ -138,6 +145,9 @@ const bindingLines = (runner: Element): (string | null)[] =>
     gauge.getAttribute('aria-label'),
   );
 
+const unreachableLines = (el: HTMLElement): (string | undefined)[] =>
+  Array.from(el.querySelectorAll('[data-testid="host-panel-unreachable"]')).map((line) => line.textContent?.trim());
+
 describe('HostPanel', () => {
   it('lists every runner on the host under All, each with its brake', async () => {
     const { el } = await render();
@@ -156,6 +166,32 @@ describe('HostPanel', () => {
     expect(bindingLines(claude)).toEqual(['console · workspace-web 2/4 agents', 'ops · workspace-local 1/2 agents']);
     // `rn_2`'s slot accounting names none of its bindings, so its one binding reads 0 in use.
     expect(bindingLines(opencode)).toEqual(['winter 0/2 agents']);
+  });
+
+  it('names the runner whose dashboard could not be read, and gives its bindings no count', async () => {
+    const { el } = await render({ dashboardsDown: ['rn_2'] });
+    const [claude, opencode] = Array.from(el.querySelectorAll('[data-testid="host-panel-runner"]'));
+
+    expect(unreachableLines(el)).toEqual(['runner r-opencode unreachable — its status readings aren’t shown']);
+    expect(bindingLines(claude)).toEqual(['console · workspace-web 2/4 agents', 'ops · workspace-local 1/2 agents']);
+    const unread = opencode.querySelector('[data-testid="host-panel-runner-binding"]');
+    expect(unread?.textContent?.trim()).toBe('winter');
+    expect(unread?.querySelector('[data-testid="slot-bar-gauge"]')).toBeNull();
+  });
+
+  it('names every runner once no dashboard could be read, none of their readings shown', async () => {
+    const { el } = await render({ dashboardsDown: ['rn_1', 'rn_2'] });
+
+    expect(unreachableLines(el)).toEqual([
+      'runner r-claude unreachable — its status readings aren’t shown',
+      'runner r-opencode unreachable — its status readings aren’t shown',
+    ]);
+  });
+
+  it('owes no unreachable line while every dashboard answers', async () => {
+    const { el } = await render();
+
+    expect(unreachableLines(el)).toEqual([]);
   });
 
   it('lists only the runner the Runner filter names', async () => {

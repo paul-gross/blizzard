@@ -193,13 +193,13 @@ describe('hostPanelRunners', () => {
       ]);
     });
 
-    it('reads 0 in use before the capacities land, or for a binding they do not name', () => {
+    it('has no count before the capacities land, and 0 in use for a binding they do not name', () => {
       const bindings = [
         { project: 'p', workspace_id: 'ws', agents: 4 },
         { project: 'q', workspace_id: 'ws', agents: 2 },
       ];
       const [before] = hostPanelRunners([runner({ bindings })], NO_STATUSES);
-      expect(before.bindings.map((binding) => binding.used)).toEqual([0, 0]);
+      expect(before.bindings.map((binding) => binding.used)).toEqual([null, null]);
 
       const [after] = hostPanelRunners([runner({ bindings })], new Map([['rn_1', status({ capacities: capacities([{ project: 'p', workspace_id: 'ws', used: 2 }]) })]]));
       expect(after.bindings.map((binding) => binding.used)).toEqual([2, 0]);
@@ -207,7 +207,7 @@ describe('hostPanelRunners', () => {
 
     it("never reads another runner's capacities", () => {
       const [only] = hostPanelRunners([runner()], new Map([['rn_2', status({ capacities: capacities([{ project: 'p', workspace_id: 'ws', used: 4 }]) })]]));
-      expect(only.bindings[0].used).toBe(0);
+      expect(only.bindings[0].used).toBeNull();
     });
   });
 });

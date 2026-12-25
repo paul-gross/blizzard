@@ -28,7 +28,7 @@ export class FactLog {
   private readonly runners = injectPanelRunners();
 
   /** One line per runner whose facts could not be read, so the rows — or the empty ledger — never pass for the whole. */
-  protected readonly unreachable = computed(() => unreachableNotices(this.query.unreachable(), this.runners.all(), this.facts(), 'facts'));
+  protected readonly unreachable = computed(() => unreachableNotices(this.query.unreachable(), this.runners.all(), this.facts(), this.query.isError(), 'facts'));
 
   /** The async triad's resolved state — loading/error take precedence, then
    * an empty ledger, else the fact rows render. */

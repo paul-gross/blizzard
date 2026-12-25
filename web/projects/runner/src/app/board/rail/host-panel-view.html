@@ -39,13 +39,17 @@
           }
         } @else {
           @for (binding of runner.bindings; track binding.key) {
-            <fleet-kit-slot-bar
-              data-testid="host-panel-runner-binding"
-              unit="agents"
-              [name]="binding.label"
-              [used]="binding.used"
-              [total]="binding.agents"
-            />
+            @if (binding.used !== null) {
+              <fleet-kit-slot-bar
+                data-testid="host-panel-runner-binding"
+                unit="agents"
+                [name]="binding.label"
+                [used]="binding.used"
+                [total]="binding.agents"
+              />
+            } @else {
+              <div class="binding-unread" data-testid="host-panel-runner-binding">{{ binding.label }}</div>
+            }
           } @empty {
             <fleet-kit-slot-bar
               data-testid="host-panel-runner-agents"

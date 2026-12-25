@@ -12,7 +12,8 @@ export interface HostPanelBinding {
   readonly key: string;
   /** The project entry, with the workspace beside it only when the runner binds more than one workspace. */
   readonly label: string;
-  readonly used: number;
+  /** Its agents in use, `null` until the runner's slot accounting has been read. */
+  readonly used: number | null;
   readonly agents: number;
 }
 
@@ -47,7 +48,7 @@ function localPauseText(
 }
 
 /** A runner's binding lines: each binding the host declares for it, its agents in use read off the runner's own
- * slot accounting (`capacities`, `undefined` until that read lands, when every binding reads 0 in use). */
+ * slot accounting (`capacities`, `undefined` until that read lands, when no binding has a count; a binding it does not name reads 0). */
 function bindingLines(
   bindings: readonly HostRunnerBinding[],
   capacities: RunnerCapacities | undefined,
@@ -65,7 +66,7 @@ function bindingLines(
       label: manyWorkspaces
         ? `${binding.project} · ${binding.workspace_id}`
         : binding.project,
-      used: used ?? 0,
+      used: capacities ? (used ?? 0) : null,
       agents: binding.agents,
     };
   });

@@ -34,7 +34,7 @@ export class HubPanel {
 
   /** One line per runner whose dashboard could not be read, so the badge and counts never pass for every runner's. */
   protected readonly unreachable = computed(() =>
-    unreachableNotices(this.dashboards.unreachable(), this.runners.all(), this.dashboards.data(), 'hub readings'),
+    unreachableNotices(this.dashboards.unreachable(), this.runners.all(), this.dashboards.data(), this.dashboards.isError(), 'hub readings'),
   );
 
   protected readonly summary = computed(() => hubSummary(this.dashboards.data(), this.dashboards.unreachable()));

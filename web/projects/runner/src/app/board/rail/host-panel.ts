@@ -1,10 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { asyncState, asyncStateOf, injectNowSignal } from 'fleet/core';
 import { runnerSubscriptionLines, type SubscriptionLine } from 'fleet/host';
-import { KitAsyncState } from 'fleet/kit';
+import { KitAsyncState, KitErrorLine } from 'fleet/kit';
 
 import { PanelFilters } from '../../core/panel-filters';
-import { injectPanelDashboards, injectPanelProjects } from '../../core/panel-reads';
+import { injectPanelDashboards, injectPanelProjects, injectPanelRunners } from '../../core/panel-reads';
+import { unreachableNotices } from '../../core/panel-reads.model';
 import {
   injectHostEnvironmentDomainsQuery,
   injectHostRunnerDomainsQuery,
@@ -27,7 +28,7 @@ import { HostPanelView } from './host-panel-view';
 @Component({
   selector: 'app-host-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [HostPanelView, KitAsyncState],
+  imports: [HostPanelView, KitAsyncState, KitErrorLine],
   templateUrl: './host-panel.html',
   styleUrl: './host-panel.css',
 })
@@ -39,6 +40,12 @@ export class HostPanel {
   private readonly filters = inject(PanelFilters);
   private readonly projects = injectPanelProjects();
   private readonly dashboards = injectPanelDashboards('all');
+  private readonly panelRunners = injectPanelRunners();
+
+  /** One line per runner whose dashboard could not be read, so its light, brakes and agents in use never pass for current. */
+  protected readonly unreachable = computed(() =>
+    unreachableNotices(this.dashboards.unreachable(), this.panelRunners.all(), this.dashboards.data(), this.dashboards.isError(), 'status readings'),
+  );
 
   /** Ticks once a second so each subscription's reading age advances between polls. */
   private readonly now = injectNowSignal();
