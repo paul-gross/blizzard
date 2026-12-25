@@ -321,6 +321,28 @@ def test_an_unreachable_hub_keeps_the_standings_it_last_judged(tmp_path: Path) -
     assert runner.identity_verdict.verdict().state is IdentityState.NOT_HELD
 
 
+@pytest.mark.parametrize(
+    "answer",
+    [
+        HostRefused(HostRefusalReason.CREDENTIAL_REFUSED, 401, "unknown"),
+        HostRefused(HostRefusalReason.NOT_FOUND, 404, "Not Found"),
+        HostRefused(HostRefusalReason.VERSION_REFUSED, 409, "upgrade"),
+    ],
+)
+def test_an_unanswered_report_after_a_refusal_still_reads_no_sessions(tmp_path: Path, answer: HostRefused) -> None:
+    world = _world(tmp_path)
+    world.hub.report_answer = answer
+    world.step.run()
+    for _ in range(2):
+        world.hub.report_answer = HubClientError("down")
+        world.step.run()
+        assert world.status.current().state is HostRegistrationState.UNREACHABLE
+        assert not world.status.current().reads_sessions()
+    world.hub.report_answer = _held()
+    world.step.run()
+    assert world.status.current().reads_sessions()
+
+
 def test_the_lane_drains_only_once_registered_and_clears_what_the_hub_answered(tmp_path: Path) -> None:
     world = _world(tmp_path)
     _buffer(world, 3)

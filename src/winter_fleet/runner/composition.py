@@ -13,6 +13,7 @@ import threading
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field, replace
+from datetime import datetime
 from typing import Any, cast
 
 import httpx2
@@ -73,7 +74,9 @@ from winter_fleet.runner.auth.internal.http_sign_in_confirmer import HttpSignInC
 from winter_fleet.runner.auth.jwks_cache import IJwksCache
 from winter_fleet.runner.auth.session import SessionLength
 from winter_fleet.runner.auth.sign_in_checks import (
+    IHubAnswers,
     ISignInConfirmer,
+    NoHubAnswers,
 )
 from winter_fleet.runner.auth.tokens import IWriteTokenRepository
 from winter_fleet.runner.config import (
@@ -1292,6 +1295,25 @@ def host_sign_in_credential(options: HostHubOptions, runners: HostRunnerRegistry
 def host_free_sign_in_credential(runners: HostRunnerRegistry) -> ISignInCredential:
     """:func:`host_sign_in_credential` on an app built without a host root, which holds no host token."""
     return ServedSignInCredential("", runners)
+
+
+@dataclass(frozen=True)
+class ReportedHubAnswers:
+    """:class:`IHubAnswers` from the host's own reports: when the hub last answered one."""
+
+    registration: ICurrentHostRegistration
+
+    def answered_at(self) -> datetime | None:
+        return self.registration.current().answered_at
+
+
+def host_hub_answers(registration: ICurrentHostRegistration) -> IHubAnswers:
+    return ReportedHubAnswers(registration)
+
+
+def host_free_hub_answers() -> IHubAnswers:
+    """:func:`host_hub_answers` on an app built without a host root, which makes no reports."""
+    return NoHubAnswers()
 
 
 def app_sign_in_confirmer(client: AppHubClient, credential: ISignInCredential) -> ISignInConfirmer:

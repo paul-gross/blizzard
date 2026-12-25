@@ -207,7 +207,7 @@ class HumanLane:
         return self._checked(session)
 
     def _checked(self, session: RunnerSession) -> RunnerSession | None:
-        """``session`` as the hub last judged its person: as issued, with the verbs last confirmed — the runner's own
+        """``session`` as the hub last judged its person: as issued, with the role last confirmed — the runner's own
         ``[auth]`` still first — or ``None`` once ended; a ``503`` while the hub cannot confirm it."""
         assert self.checks is not None
         match self.checks.judge(session.user_id, session.issued_at):
@@ -217,11 +217,11 @@ class HumanLane:
                 return None
             case Standing.UNCONFIRMED:
                 raise sign_in_unconfirmed()
-            case Held(role=role, verbs=verbs):
+            case Held(role=role):
                 if role is None or role not in tuple(Role):
                     return session
                 local = LocalRole(federation_settings(self.federation).role_policy, session.username, role)
-                return replace(session, role=local.role, verbs=local.verbs(verbs))
+                return replace(session, role=local.role)
 
     def still_signed_in(self) -> bool:
         """Whether the request's session is still served, judged again now — a live stream's question while open."""
@@ -475,7 +475,6 @@ async def callback(request: Request, checks: Annotated[_TokenChecks, Depends(_to
         issued_at=now,
         expires_at=now + length,
         user_id=identity.user_id,
-        verbs=local.verbs(identity.verbs),
     )
     if checks.sign_ins is not None:
         checks.sign_ins.signed_in(identity.user_id, role=identity.role, verbs=identity.verbs)
@@ -524,6 +523,7 @@ class RunnerAuthSessionView(BaseModel):
 @inject_sync
 def read_session(
     request: Request,
+    response: Response,
     auth_mode: FromDishka[IHubAuthMode],
     federation: FromDishka[FederationSettings | None],
     secret: FromDishka[SessionSecret],
@@ -533,12 +533,16 @@ def read_session(
     """The own-identity read. Public and self-resolving: it reports the identity a request
     *would* resolve to rather than gating on one, so it never ``401``s. Under a ``none``-mode hub the
     surface is authless; under oauth it carries the signed-in username, or ``None`` when none rode
-    along, or while the hub cannot confirm it."""
+    along. While the hub cannot confirm it, it carries the cookie's own identity and marks the answer as the ``503``
+    is marked, so the page keeps showing who is signed in and says the hub cannot confirm it."""
     lane = HumanLane(request, auth_mode, federation, secret, clock, checks)
     try:
         session = lane.session
-    except HTTPException:
-        session = None
+    except HTTPException as exc:
+        unconfirmed = SIGN_IN_HEADER in (exc.headers or {})  # only :func:`sign_in_unconfirmed` sets it
+        if unconfirmed:
+            response.headers[SIGN_IN_HEADER] = SIGN_IN_UNCONFIRMED
+        session = replace(lane, checks=None).session if unconfirmed else None
     if not lane.gated:
         return RunnerAuthSessionView(auth_enabled=False, username=None, superuser=is_superuser(session))
     return RunnerAuthSessionView(

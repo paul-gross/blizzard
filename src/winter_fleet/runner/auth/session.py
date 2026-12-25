@@ -69,16 +69,13 @@ class CookieNames:
 @dataclass(frozen=True)
 class RunnerSession:
     """One sign-in to the runner's pages. ``user_id`` is the hub's id of the person, the token's ``sub``: ``None`` on a
-    session minted before sessions kept it, which the host never checks with the hub again. ``verbs`` are those the
-    person holds now, as the token or the hub's latest answer gave them; ``None`` while the runner's own ``[auth]``
-    names the person's role, or for a session the hub has not described."""
+    session minted before sessions kept it, which the host never checks with the hub again."""
 
     username: str
     role: Role
     issued_at: datetime
     expires_at: datetime
     user_id: str | None = None
-    verbs: tuple[str, ...] | None = None
 
 
 @domain_model

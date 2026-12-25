@@ -36,7 +36,8 @@ class FederationTokenError(Exception):
 @dataclass(frozen=True)
 class FederatedIdentity:
     """The claims a validated federation token resolves to. ``verbs`` are those the person holds across the tenant
-    when the token carries them, ``None`` from a hub that predates them; a runner reading them ignores ``role``."""
+    when the token carries them, ``None`` from a hub that predates them; a runner records them with each confirmation
+    and gates on ``role``."""
 
     user_id: str
     username: str

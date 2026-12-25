@@ -198,12 +198,15 @@ page does not. The runner asks again on a later request, at most every 30 second
 back. So a runner whose hub runs mode `"none"` is closed over the network after a start until that hub has answered
 once. The `winter runner` commands that use the runner's Unix socket work throughout.
 
-A session that still verifies is served only while its person was confirmed within the hour. When the hub does not
-answer a check, the last verbs serve until one hour after the last confirmation; after that the page answers `503`,
-saying the hub cannot be reached to confirm the sign-in, until the hub answers. An unanswered check is not repeated for
-30 seconds for anyone on the host, and until the hub answers again later checks go out behind the page, so an outage
-holds up only the requests waiting on its first check. A person with no recorded confirmation is not served without an
-answer.
+A session that still verifies is served only while its person was confirmed within the hour — except a session minted
+before this check (it keeps no hub id), one on a host whose hub predates the route (`404`), and one on a host with no
+credential to ask with, each served as issued until it expires. When the hub does not answer a check, the last verbs
+serve until one hour after the last confirmation; after that the page answers `503`, saying the hub cannot be reached to
+confirm the sign-in, until the hub answers. An unanswered check is not repeated for 30 seconds for anyone on the host,
+and while the outage lasts later checks go out behind the page, so it holds up only the requests waiting on its first
+check. The outage ends once the hub is seen answering — a check, a sign-in, or the host's own report — or once a minute
+passes with no check, after which the next request that is due asks first again. A person with no recorded confirmation
+is not served without an answer.
 
 ### Keeping sessions across a runner restart
 

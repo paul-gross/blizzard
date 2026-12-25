@@ -39,6 +39,8 @@ ASK_FIRST = timedelta(minutes=15)
 GRACE = timedelta(hours=1)
 #: An ask without an answer is not repeated for this long, for anyone on the host.
 RETRY = timedelta(seconds=30)
+#: An outage with no ask for this long — no traffic to re-test the hub behind the page — is over.
+QUIET = 2 * RETRY
 
 #: The record a refused credential writes: every session on the host it was refused before ends.
 EVERYONE = "*"
@@ -147,21 +149,40 @@ class Held:
 type Judgement = Held | Standing
 
 
+class IHubAnswers(Protocol):
+    """When the hub last answered the host otherwise than through a sign-in check — its latest answered report."""
+
+    def answered_at(self) -> datetime | None: ...
+
+
+class NoHubAnswers:
+    """:class:`IHubAnswers` on a host that makes no reports of its own."""
+
+    def answered_at(self) -> datetime | None:
+        return None
+
+
 class SignInChecks:
     """The host's one judge of its signed-in people, shared by every request and stream it serves."""
 
     def __init__(
-        self, records: ISignInRecords, confirmer: ISignInConfirmer, clock: IClock, background: IBackground
+        self,
+        records: ISignInRecords,
+        confirmer: ISignInConfirmer,
+        clock: IClock,
+        background: IBackground,
+        answers: IHubAnswers | None = None,
     ) -> None:
         self._records = records
+        self._answers = answers or NoHubAnswers()
         self._confirmer = confirmer
         self._clock = clock
         self._background = background
         self._lock = threading.Lock()
         #: Each person's ask in flight, set once it is answered or not.
         self._asking: dict[str, threading.Event] = {}
-        #: Whether the latest ask went unanswered and none has been answered since.
-        self._outage = False
+        #: When the latest ask went unanswered, while none has been answered since.
+        self._unanswered_at: datetime | None = None
         #: Not before this is a further ask made, after one without an answer.
         self._next_ask: datetime | None = None
         #: Until this, the hub predates the route and sessions are served as issued.
@@ -170,6 +191,7 @@ class SignInChecks:
     def signed_in(self, user_id: str, *, role: str, verbs: tuple[str, ...] | None) -> None:
         """Record a sign-in, which counts as a confirmation."""
         self._records.confirm(user_id, at=self._clock.now(), role=role, verbs=verbs)
+        self._end_outage()
 
     def judge(self, user_id: str | None, issued_at: datetime) -> Judgement:
         """Whether a session of ``user_id`` begun at ``issued_at`` is served now, asking the hub first when due."""
@@ -209,8 +231,24 @@ class SignInChecks:
         return Standing.AS_ISSUED if no_route else None
 
     def _in_outage(self) -> bool:
+        """Whether the hub is in an outage: an ask went unanswered within :data:`QUIET` and nothing has shown the hub
+        answering since. Steady traffic keeps an outage current, its asks behind the page every :data:`RETRY`; once
+        traffic stops for :data:`QUIET` the outage lapses, and the next request asks first again."""
+        answered = self._answers.answered_at()
         with self._lock:
-            return self._outage
+            unanswered = self._unanswered_at
+            if unanswered is None or self._clock.now() - unanswered >= QUIET:
+                return False
+            if answered is not None and answered > unanswered:
+                self._unanswered_at = None
+                self._next_ask = None
+                return False
+            return True
+
+    def _end_outage(self) -> None:
+        with self._lock:
+            self._unanswered_at = None
+            self._next_ask = None
 
     def _ask_behind(self, user_id: str) -> None:
         """Ask about ``user_id`` behind the page, unless an ask about them is in flight or a recent one went
@@ -264,6 +302,7 @@ class SignInChecks:
         now = self._clock.now()
         match answer:
             case Confirmed(role=role, verbs=verbs):
+                _log.info("hub confirmed a sign-in", user_id=user_id)
                 self._records.confirm(user_id, at=now, role=role, verbs=verbs)
             case Unconfirmed.SIGN_IN_ENDED:
                 _log.info("hub ended a sign-in", user_id=user_id)
@@ -279,12 +318,10 @@ class SignInChecks:
             case Unconfirmed.NO_ANSWER:
                 _log.warning("hub did not answer a sign-in check", user_id=user_id)
                 with self._lock:
-                    self._outage = True
+                    self._unanswered_at = now
                     self._next_ask = now + RETRY
                 return
-        with self._lock:
-            self._outage = False
-            self._next_ask = None
+        self._end_outage()
 
 
 def _held(record: SignInRecord) -> Held:
@@ -303,7 +340,7 @@ def sign_in_background() -> IBackground:
 
 
 def sign_in_checks(
-    records: ISignInRecords, confirmer: ISignInConfirmer, clock: IClock, background: IBackground
+    records: ISignInRecords, confirmer: ISignInConfirmer, clock: IClock, background: IBackground, answers: IHubAnswers
 ) -> SignInChecks | None:
     """The host's one judge of its signed-in people, shared by every request and live stream."""
-    return SignInChecks(records, confirmer, clock, background)
+    return SignInChecks(records, confirmer, clock, background, answers)

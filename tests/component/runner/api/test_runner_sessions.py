@@ -37,7 +37,16 @@ from winter_fleet.runner.api.federation import FederationSettings, HumanLane
 from winter_fleet.runner.auth.hub_auth_mode import IHubAuthMode
 from winter_fleet.runner.auth.internal.http_sign_in_confirmer import CONFIRM_PATH, ISignInCredential
 from winter_fleet.runner.auth.session import CookieNames
-from winter_fleet.runner.auth.sign_in_checks import ASK_FIRST, FRESH, GRACE, RETRY, IBackground, SignInChecks
+from winter_fleet.runner.auth.sign_in_checks import (
+    ASK_FIRST,
+    FRESH,
+    GRACE,
+    RETRY,
+    IBackground,
+    IHubAnswers,
+    SignInChecks,
+)
+from winter_fleet.runner.composition import host_hub_answers
 from winter_fleet.runner.config import RunnerConfig
 from winter_fleet.runner.events.broker import EventBroker
 from winter_fleet.runner.hub.host_identity import HostIdentity, HostIdentityHolder, ICurrentHostIdentity
@@ -191,6 +200,7 @@ class _Host:
                 ICurrentHostIdentity: identity,
                 ISignInCredential: _Credential(),
                 IBackground: self.background,
+                IHubAnswers: host_hub_answers(self.registration),
                 EventBroker | None: EventBroker(),
             },
         )
@@ -201,7 +211,10 @@ class _Host:
         return CookieNames(_HOST_ID if self.registered else _RUNNER_ID)
 
     def answered(self) -> None:
-        self.registration.hold(HostRegistrationStatus(state=HostRegistrationState.REGISTERED))
+        """The hub answers the host's report now."""
+        self.registration.hold(
+            HostRegistrationStatus(state=HostRegistrationState.REGISTERED, answered_at=self.clock.now())
+        )
 
     def unreachable(self) -> None:
         self.registration.hold(HostRegistrationStatus(state=HostRegistrationState.UNREACHABLE))
@@ -289,6 +302,9 @@ def test_with_the_hub_stopped_pages_work_until_an_hour_after_the_last_confirmati
     assert "hub cannot be reached" in unconfirmed.json()["detail"]
     assert unconfirmed.headers["x-blizzard-sign-in"] == "unconfirmed"
     assert host.client.get("/", follow_redirects=False).status_code == 503
+    identity = host.client.get("/api/auth/session")
+    assert (identity.status_code, identity.json()["username"]) == (200, "alice")
+    assert identity.headers["x-blizzard-sign-in"] == "unconfirmed"
 
 
 @pytest.mark.parametrize("registered", [False, True], ids=["unregistered", "registered"])
@@ -413,10 +429,39 @@ def test_against_a_hub_that_stops_answering_one_ask_is_waited_for_and_later_requ
     assert host.hub.asks == 1
     assert [host.page() for _ in range(10)] == [200] * 10
     assert (host.hub.asks, held.tasks) == (1, [])
-    host.later(RETRY)
+    for asks in range(2, 6):  # two minutes of steady traffic: never a request waits on the hub
+        host.later(RETRY)
+        assert [host.page() for _ in range(3)] == [200] * 3
+        assert host.hub.asks == asks - 1  # gone behind the page
+        held.run()
+        assert host.hub.asks == asks
+
+
+def test_an_answered_host_report_ends_an_outage(tmp_path: Path) -> None:
+    held = _Held()
+    host = _host(tmp_path, registered=True, background=held)
+    host.answered()
+    host.sign_in("jti-1")
+    host.hub.answer = _unreachable
+    host.later(ASK_FIRST)
     assert host.page() == 200
-    assert host.hub.asks == 1  # gone behind the page
-    held.run()
+    host.hub.answer = _ended
+    host.later(timedelta(seconds=1))
+    host.answered()
+    assert host.page() == 401  # asked first, the outage over
+    assert (host.hub.asks, held.tasks) == (2, [])
+
+
+@pytest.mark.parametrize("gap", [ASK_FIRST, GRACE * 3], ids=["within-the-hour", "hours-later"])
+def test_after_a_quiet_spell_a_healthy_hub_is_asked_before_the_first_request(tmp_path: Path, gap: timedelta) -> None:
+    host = _host(tmp_path)
+    host.sign_in("jti-1")
+    host.hub.answer = _unreachable
+    host.later(ASK_FIRST)
+    assert host.page() == 200
+    host.hub.answer = _ended
+    host.later(gap)
+    assert host.page() == 401  # judged on the hub's answer, not on the old outage
     assert host.hub.asks == 2
 
 

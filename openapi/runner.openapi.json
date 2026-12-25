@@ -10567,7 +10567,7 @@
     },
     "/api/auth/session": {
       "get": {
-        "description": "The own-identity read. Public and self-resolving: it reports the identity a request\n*would* resolve to rather than gating on one, so it never ``401``s. Under a ``none``-mode hub the\nsurface is authless; under oauth it carries the signed-in username, or ``None`` when none rode\nalong, or while the hub cannot confirm it.",
+        "description": "The own-identity read. Public and self-resolving: it reports the identity a request\n*would* resolve to rather than gating on one, so it never ``401``s. Under a ``none``-mode hub the\nsurface is authless; under oauth it carries the signed-in username, or ``None`` when none rode\nalong. While the hub cannot confirm it, it carries the cookie's own identity and marks the answer as the ``503``\nis marked, so the page keeps showing who is signed in and says the hub cannot confirm it.",
         "operationId": "read_session_api_auth_session_get",
         "responses": {
           "200": {

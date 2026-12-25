@@ -72,13 +72,24 @@ class _Behind:
             task()
 
 
+class _Answers:
+    """When the host's latest report was answered, as the test sets it."""
+
+    def __init__(self) -> None:
+        self.at: datetime | None = None
+
+    def answered_at(self) -> datetime | None:
+        return self.at
+
+
 class _Host:
     def __init__(self, hub: _Hub | None = None) -> None:
         self.clock = FixedClock(_START)
         self.records = _Records()
         self.hub = hub or _Hub()
         self.behind = _Behind()
-        self.checks = SignInChecks(self.records, self.hub, self.clock, self.behind)
+        self.answers = _Answers()
+        self.checks = SignInChecks(self.records, self.hub, self.clock, self.behind, self.answers)
 
     def sign_in(self) -> datetime:
         """A sign-in now, which counts as a confirmation; answers when its session began."""
@@ -178,7 +189,7 @@ def test_without_an_answer_the_last_verbs_serve_until_an_hour_after_the_last_con
     assert host.checks.judge(_USER, issued) is Standing.UNCONFIRMED
 
 
-def test_in_an_outage_later_requests_are_answered_at_once_and_asks_wait_thirty_seconds() -> None:
+def test_in_an_outage_later_requests_are_answered_at_once_and_asks_go_behind_the_page_every_thirty_seconds() -> None:
     host = _Host(_Hub(Unconfirmed.NO_ANSWER))
     issued = host.sign_in()
     host.later(ASK_FIRST)
@@ -187,14 +198,54 @@ def test_in_an_outage_later_requests_are_answered_at_once_and_asks_wait_thirty_s
     for _ in range(5):
         assert host.checks.judge(_USER, issued) == Held("guest", _VERBS)
     assert (host.hub.asks, host.behind.tasks) == (1, [])
+    for asks in range(2, 6):  # two minutes of steady traffic: never a request waits on the hub
+        host.later(RETRY)
+        assert host.checks.judge(_USER, issued) == Held("guest", _VERBS)
+        assert host.checks.judge(_USER, issued) == Held("guest", _VERBS)
+        assert len(host.behind.tasks) == 1
+        host.behind.run()
+        assert host.hub.asks == asks
     host.later(RETRY)
-    host.checks.judge(_USER, issued)
-    host.checks.judge(_USER, issued)
-    assert len(host.behind.tasks) == 1
     host.hub.answer = Confirmed("guest", _VERBS)
+    host.checks.judge(_USER, issued)
     host.behind.run()
-    assert host.hub.asks == 2
     assert host.records.record(_USER).confirmed_at == host.clock.now()
+
+
+def test_an_answered_host_report_ends_an_outage() -> None:
+    host = _Host(_Hub(Unconfirmed.NO_ANSWER))
+    issued = host.sign_in()
+    host.later(ASK_FIRST)
+    host.checks.judge(_USER, issued)
+    host.hub.answer = Unconfirmed.SIGN_IN_ENDED
+    host.later(timedelta(seconds=1))
+    host.answers.at = host.clock.now()
+    assert host.checks.judge(_USER, issued) is Standing.ENDED  # asked first, the outage over
+    assert (host.hub.asks, host.behind.tasks) == (2, [])
+
+
+@pytest.mark.parametrize("gap", [ASK_FIRST, GRACE * 3])
+def test_after_a_quiet_spell_the_next_request_asks_first_again(gap: timedelta) -> None:
+    """With no traffic to re-test the hub behind the page, an outage lapses: the next request is judged on its answer."""
+    host = _Host(_Hub(Unconfirmed.NO_ANSWER))
+    issued = host.sign_in()
+    host.later(ASK_FIRST)
+    host.checks.judge(_USER, issued)
+    host.hub.answer = Confirmed("contributor", _FEWER)
+    host.later(gap)
+    assert host.checks.judge(_USER, issued) == Held("contributor", _FEWER)
+    assert host.hub.asks == 2
+
+
+def test_a_sign_in_ends_an_outage() -> None:
+    host = _Host(_Hub(Unconfirmed.NO_ANSWER))
+    issued = host.sign_in()
+    host.later(ASK_FIRST)
+    host.checks.judge(_USER, issued)
+    host.hub.answer = Confirmed("contributor", _FEWER)
+    host.checks.signed_in("usr_2", role="guest", verbs=_VERBS)
+    assert host.checks.judge(_USER, issued) == Held("contributor", _FEWER)
+    assert host.hub.asks == 2
 
 
 def test_with_the_hub_back_in_time_the_session_goes_on() -> None:

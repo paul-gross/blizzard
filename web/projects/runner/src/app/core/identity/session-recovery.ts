@@ -67,8 +67,9 @@ export class SessionRecovery {
 
   private readonly hubUnconfirmed = signal(false);
 
-  /** Set while the runner answers that the hub cannot be reached to confirm the sign-in; cleared by its next served
-   * answer. The panel stays where it is and says so. */
+  /** Set while the runner answers that the hub cannot be reached to confirm the sign-in — a gated read's `503`, or
+   * the session read it marks the same way while still naming who is signed in; cleared by the next answer the
+   * runner serves unmarked. The panel stays where it is and says so. */
   readonly unconfirmed = this.hubUnconfirmed.asReadonly();
 
   private inFlight = false;
@@ -76,7 +77,8 @@ export class SessionRecovery {
   /** Always resolves to `response` unchanged — the seam only ever observes and
    * reacts, it never transforms what a caller sees. */
   async handle(response: Response, request: Request): Promise<Response> {
-    if (response.status === 503 && response.headers.get(SIGN_IN_HEADER) === SIGN_IN_UNCONFIRMED) this.hubUnconfirmed.set(true);
+    const marked = response.headers.get(SIGN_IN_HEADER) === SIGN_IN_UNCONFIRMED;
+    if (marked && (response.status === 503 || response.ok)) this.hubUnconfirmed.set(true);
     else if (response.ok) this.hubUnconfirmed.set(false);
     if (isSessionRead(request) && response.ok) {
       if (resolvesUser(await sessionOfResponse(response))) {

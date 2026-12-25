@@ -13,17 +13,13 @@ router-outlet {
   flex: none;
   height: 43px;
 }
-/* Laid over the panel rather than above it, so the panel keeps its place and every unsaved edit in it. */
+/* An opaque bar in the shell's flow, between the header and the panel, so it covers neither. */
 .sign-in-unconfirmed {
-  position: fixed;
-  top: 0;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 10;
+  flex: none;
   margin: 0;
   padding: 8px 16px;
-  border: 1px solid var(--line);
-  background: var(--overlay-30);
+  border-bottom: 1px solid var(--line);
+  background: var(--bg);
   color: var(--c-warn);
   font-family: var(--mono);
   font-size: var(--fs-sm);

@@ -47,11 +47,14 @@ test('test_a_person_who_keeps_their_grant_works_past_fifteen_minutes_with_an_uns
     if (!request.url().startsWith(runnerHost.url)) toTheHub.push(request.url());
   });
 
+  const confirmations = (): number => runnerHost.log().split('\n').filter((line) => line.includes('"hub confirmed a sign-in"')).length;
+  const before = confirmations();
   await clock.advance(PAST_THE_RECHECK);
-  // The panel's next read of the host is served: the host asked the hub first, and the hub confirmed the person.
+  // The panel's next read of the host is served, and only because the host asked the hub again and it confirmed them.
   const served = await page.waitForResponse((response) => response.url().startsWith(`${runnerHost.url}/api/`) && response.request().method() === 'GET', { timeout: 60_000 });
   expect(served.status()).toBe(200);
   expect((await page.request.get(`${runnerHost.url}/api/host/environments`)).status()).toBe(200);
+  await expect.poll(confirmations).toBeGreaterThan(before);
 
   await expect(page.getByTestId('setting-edit-value')).toHaveValue('7.5');
   await expect(page.getByTestId('identity-username')).toBeVisible();

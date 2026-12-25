@@ -37,12 +37,14 @@ from winter_fleet.runner.composition import (
     build_host_settings_application,
     federation_settings,
     host_declared_subscriptions,
+    host_free_hub_answers,
     host_free_runner_config,
     host_free_runner_events,
     host_free_selftests,
     host_free_sign_in,
     host_free_sign_in_credential,
     host_free_tool_profile,
+    host_hub_answers,
     host_readiness,
     host_served_workspaces,
     host_sign_in,
@@ -166,6 +168,7 @@ def register_host_app(registry: Registry) -> None:
     registry.factory(served_runners, lifetime=Lifetime.PROCESS)
     registry.factory(host_sign_in, lifetime=Lifetime.PROCESS)
     registry.factory(host_sign_in_credential, lifetime=Lifetime.PROCESS)
+    registry.factory(host_hub_answers, lifetime=Lifetime.PROCESS)
     registry.factory(host_served_workspaces, lifetime=Lifetime.PROCESS)
     registry.factory(host_declared_subscriptions, lifetime=Lifetime.PROCESS)
     register_app_edges(registry)
@@ -212,6 +215,7 @@ def register_host_free_app(registry: Registry) -> None:
     registry.context(port(HostDeclaredSubscriptions), lifetime=Lifetime.PROCESS)
     registry.factory(host_free_sign_in, lifetime=Lifetime.PROCESS)
     registry.factory(host_free_sign_in_credential, lifetime=Lifetime.PROCESS)
+    registry.factory(host_free_hub_answers, lifetime=Lifetime.PROCESS)
     registry.factory(unsupplied(ReadinessService | None), lifetime=Lifetime.PROCESS)
     registry.optional(port(HostedRunnerService), None, lifetime=Lifetime.PROCESS)
     registry.optional(port(RunnerStartFailures), None, lifetime=Lifetime.PROCESS)
