@@ -10,6 +10,7 @@ from winter_fleet.foundation.hub_event_types import ChunkChangeCause
 from winter_fleet.foundation.roles import dto
 from winter_fleet.hub.api.request_graphs import RequestGraphs
 from winter_fleet.hub.domain.chunk.model import Chunk, ChunkChange, ChunkFacts
+from winter_fleet.hub.domain.chunk.ports.dependencies import IReadChunkDependenciesRepository
 from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
 from winter_fleet.hub.domain.chunk.ports.record import IReadChunkRecordRepository
 from winter_fleet.hub.domain.chunk.ports.route import IReadChunkRouteRepository
@@ -50,6 +51,7 @@ class ChunkFrameLoader:
         route: IReadChunkRouteRepository,
         graphs: IReadGraphRepository,
         registry: IReadRunnerRegistry,
+        dependencies: IReadChunkDependenciesRepository,
         events: EventBroker,
     ) -> None:
         self._facts = facts
@@ -57,6 +59,7 @@ class ChunkFrameLoader:
         self._route = route
         self._graphs = graphs
         self._registry = registry
+        self._dependencies = dependencies
         self._events = events
 
     def facts_of(self, chunk_id: str) -> ChunkFacts | None:
@@ -166,7 +169,8 @@ class ChunkFrameLoader:
         reason: str | None = None,
     ) -> ChunkFacts:
         """Publish ``chunk_id``'s frame enriched from ``state`` and return its facts; a gone chunk or graph degrades
-        to a bare ``{chunk_id, status}`` frame. ``key`` names the durable fact just written, or ``None``."""
+        to a bare ``{chunk_id, status}`` frame, a gone chunk's still touching the project it was in. ``key`` names the
+        durable fact just written, or ``None``."""
         facts = state.facts
         resolved_status = status if status is not None else facts.status().value
         project_id = state.chunk.project_id if state.chunk is not None else None
@@ -179,6 +183,7 @@ class ChunkFrameLoader:
                 by=by,
                 key=key,
                 project_id=project_id,
+                gone_from=self._record.projects_of([chunk_id]).get(chunk_id) if state.chunk is None else None,
             )
             return facts
 
@@ -221,6 +226,15 @@ class ChunkFrameLoader:
             project_id=project_id,
         )
         return facts
+
+    def publish_dependents(self, chunk_id: str) -> None:
+        """Publish a frame for each chunk waiting on ``chunk_id``, whose blocked marking just changed though no fact or
+        status of its own did — so the frame names no cause."""
+        edges = self._dependencies.standing_edges_for(chunk_id)
+        dependents = [edge.dependent_chunk_id for edge in edges if edge.prerequisite_chunk_id == chunk_id]
+        for dependent_id, state in self.states(dependents).items():
+            if state.chunk is not None:
+                self.publish(dependent_id, state, prev_status=state.facts.status().value, cause=None)
 
 
 def _graph_ids_of(chunk: Chunk, facts: ChunkFacts) -> list[str]:

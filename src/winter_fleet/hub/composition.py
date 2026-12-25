@@ -14,8 +14,9 @@ from winter_fleet.foundation.logging import get_logger
 from winter_fleet.foundation.platform_tracing.handle import IPlatformTracing
 from winter_fleet.foundation.store.engine import create_engine_from_url
 from winter_fleet.hub.api.chunk_events import AnnouncedTurns
+from winter_fleet.hub.delivery.flow_changes import FlowAnnouncer
 from winter_fleet.hub.delivery.flow_driver import FlowDriver, FlowLineStores, ITurnRunner, StepWake
-from winter_fleet.hub.domain.delivery.ports.flows import IFlowChangePublisher, IReadFlowLinesCorpus
+from winter_fleet.hub.domain.delivery.ports.flows import IReadFlowLinesCorpus
 from winter_fleet.hub.domain.delivery.reconcile import FlowLineReconciler
 from winter_fleet.hub.domain.observability.egress.boot import EgressBoot, EgressPathKey
 from winter_fleet.hub.domain.observability.egress.config import EgressConfig
@@ -95,8 +96,8 @@ def build_flow_driver(process: HubProcess) -> FlowDriver:
     def notices_of(tenant: TenantId) -> BudgetNoticeDrain:
         return tenants.resolve(StoreScope(tenant), BudgetNoticeDrain)
 
-    def publisher_of(tenant: TenantId) -> IFlowChangePublisher:
-        return tenants.resolve(StoreScope(tenant), IFlowChangePublisher)
+    def announcer_of(tenant: TenantId) -> FlowAnnouncer:
+        return tenants.resolve(StoreScope(tenant), FlowAnnouncer)
 
     config = resolver.get(HubConfigSource).isolated()
     driver = FlowDriver(
@@ -106,7 +107,7 @@ def build_flow_driver(process: HubProcess) -> FlowDriver:
             lines=reconciler_of,
             turns=turns_of,
             notices=notices_of,
-            publishers=publisher_of,
+            announcers=announcer_of,
         ),
         resolver.get(IClock),
         tick=lambda: config.current().delivery_tick_seconds,

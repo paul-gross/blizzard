@@ -1,7 +1,7 @@
-"""A member's open ``GET /api/events/stream`` ends when their membership in the stream's tenant ends, or when the
+"""A member's open ``GET /api/events/stream`` ends when what they reach in the stream's tenant changes, or when the
 session it was opened under logs out.
 
-The revocation signals the tenant's broker once its write has committed; the broker ends that user's connections
+The change signals the tenant's broker once its write has committed; the broker ends that user's connections
 alone, each after the frames it already holds, and the stream reads no store to learn of it. A logout ends the
 connections of its one session on every tenant's broker, leaving the same user's other sessions streaming."""
 
@@ -13,6 +13,7 @@ from collections.abc import AsyncGenerator, Callable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+import pytest
 from starlette.requests import Request
 
 from tests.support.scaffolding import HubHarness, build_hub, default_tenant, parse_sse_frames, seed_session, seed_user
@@ -82,8 +83,11 @@ class _ConnectedRequest(Request):
         return False
 
 
-async def test_a_revoked_members_open_stream_ends_and_another_members_keeps_running(tmp_path: Path) -> None:
-    """The revoked member's stream is opened through the route; the other member's is the stream the route builds
+@pytest.mark.parametrize("to_role", [None, "contributor"])
+async def test_a_changed_members_open_stream_ends_and_another_members_keeps_running(
+    tmp_path: Path, to_role: str | None
+) -> None:
+    """The revoked or regranted member's stream is opened through the route; the other member's is the stream the route builds
     for them, held open in this loop, since a test client serves one live stream at a time."""
     hub = build_hub(tmp_path, auth_mode="oauth")
     admin = seed_user(hub, username="ada", role=Role.ADMIN)
@@ -103,12 +107,18 @@ async def test_a_revoked_members_open_stream_ends_and_another_members_keeps_runn
             while broker.subscriber_count() < 2:
                 assert time.monotonic() < deadline, "the revoked member's stream never opened"
                 await asyncio.sleep(0.01)
-            broker.publish_queue_changed()
+            broker.publish_queue_changed([])
 
             resp = await loop.run_in_executor(
-                None, lambda: hub.client.delete(f"/api/members/{revoked.user_id}", headers=_as(hub, admin))
+                None,
+                lambda: hub.client.request(
+                    "DELETE" if to_role is None else "PUT",
+                    f"/api/members/{revoked.user_id}",
+                    json=None if to_role is None else {"role": to_role},
+                    headers=_as(hub, admin),
+                ),
             )
-            assert resp.status_code == 204, resp.text
+            assert resp.status_code == (204 if to_role is None else 200), resp.text
 
             ended = await asyncio.wait_for(revoked_stream, timeout=2.0)
             broker.publish_runner_changed("rn_after", kind="added")
@@ -127,7 +137,7 @@ async def test_a_revoked_members_open_stream_ends_and_another_members_keeps_runn
     ]
 
 
-def test_a_role_change_leaves_the_members_stream_open(tmp_path: Path) -> None:
+def test_a_role_change_ends_the_members_stream_and_one_already_in_force_does_not(tmp_path: Path) -> None:
     hub = build_hub(tmp_path, auth_mode="oauth")
     admin = seed_user(hub, username="ada", role=Role.ADMIN)
     member = seed_user(hub, username="grace", role=Role.GUEST)
@@ -137,12 +147,14 @@ def test_a_role_change_leaves_the_members_stream_open(tmp_path: Path) -> None:
         stream = pool.submit(hub.client.get, "/api/events/stream", headers=_as(hub, member))
         try:
             _until(lambda: broker.subscriber_count() == 1)
-            resp = hub.client.put(
-                f"/api/members/{member.user_id}", json={"role": "contributor"}, headers=_as(hub, admin)
-            )
-            assert resp.status_code == 200, resp.text
+            url = f"/api/members/{member.user_id}"
+            unchanged = hub.client.put(url, json={"role": "guest"}, headers=_as(hub, admin))
+            assert unchanged.status_code == 200, unchanged.text
             assert broker.subscriber_count() == 1
-            broker.publish_queue_changed()
+            broker.publish_queue_changed([])
+            changed = hub.client.put(url, json={"role": "contributor"}, headers=_as(hub, admin))
+            assert changed.status_code == 200, changed.text
+            assert broker.subscriber_count() == 0
         finally:
             broker.close()
         resp = stream.result(timeout=5.0)
@@ -176,7 +188,7 @@ async def test_a_logged_out_sessions_stream_ends_and_the_users_other_session_kee
             while broker.subscriber_count() < 2:
                 assert time.monotonic() < deadline, "the logged-out session's stream never opened"
                 await asyncio.sleep(0.01)
-            broker.publish_queue_changed()
+            broker.publish_queue_changed([])
 
             resp = await loop.run_in_executor(None, lambda: hub.client.post("/api/auth/logout", headers=headers))
             assert resp.status_code == 204, resp.text

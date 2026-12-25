@@ -231,7 +231,7 @@ def _replace(
         raise ProblemHTTPException(partial(problems_chunks.duplicate_reorder_ids_problem, str(exc))) from exc
     except NotInList as exc:
         raise ProblemHTTPException(partial(problems_chunks.not_in_list_problem, str(exc))) from exc
-    events.publish_queue_changed()
+    events.publish_queue_changed(chunk.project_id for chunk in ranked.moved)
     return ranked
 
 
@@ -261,7 +261,7 @@ def _place(
         raise ProblemHTTPException(partial(problems_chunks.placement_bounds_reversed_problem, str(exc))) from exc
     except PlacementGapNotAdjacent as exc:
         raise ProblemHTTPException(partial(problems_chunks.placement_gap_not_adjacent_problem, str(exc))) from exc
-    events.publish_queue_changed()
+    events.publish_queue_changed(chunk.project_id for chunk in ranked.moved)
     return ranked
 
 
@@ -981,7 +981,7 @@ def group_chunks(
     # The survivor's status comes from the group result, never a ``"ready"`` constant:
     # grouping backlog chunks leaves a backlog survivor.
     survivor = result.survivor
-    events.publish_queue_changed()
+    events.publish_queue_changed([survivor.project_id])
     key = f"chunk_grouped:{result.grouped_id}" if result.grouped_id is not None else None
     chunk_events.ChunkChanged.of(frames, survivor.chunk_id, prev_status=before.prev_status).publish(
         cause="grouped", status=result.status.value, key=key

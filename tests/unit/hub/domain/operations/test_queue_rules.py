@@ -3,6 +3,7 @@ value over loaded chunks, positions, and edges: no repository, no clock."""
 
 from __future__ import annotations
 
+import itertools
 import math
 from datetime import UTC, datetime
 
@@ -33,6 +34,7 @@ from winter_fleet.hub.domain.operations.queue import (
     QueueRanking,
     SelfAnchoredMove,
     merge_targets,
+    moved_between,
     plan_group,
     replacement_order,
     require_anchor_among,
@@ -491,3 +493,29 @@ def test_a_fold_carries_the_folded_chunks_edges_onto_the_survivor() -> None:
     assert [(m.dependent_chunk_id, m.prerequisite_chunk_id) for m in plan.mint_by_target["chk_b"]] == [
         ("chk_x", "chk_a")
     ]
+
+
+@pytest.mark.parametrize(
+    ("after", "moved"),
+    [
+        ([_A, _B, _C, _D], []),
+        ([_D, _A, _B, _C], [_D]),
+        ([_B, _C, _D, _A], [_A]),
+        ([_B, _A, _D, _C], [_B, _D]),
+        ([_D, _C, _B, _A], [_D, _C, _B]),
+    ],
+)
+def test_moved_between_names_the_fewest_chunks_whose_move_makes_the_order(
+    after: list[Chunk], moved: list[Chunk]
+) -> None:
+    assert moved_between([_A, _B, _C, _D], after) == moved
+
+
+def test_any_selection_whose_own_order_changed_holds_a_moved_chunk() -> None:
+    before = [_A, _B, _C, _D, _M]
+    for after in itertools.permutations(before):
+        moved = {chunk.chunk_id for chunk in moved_between(before, after)}
+        for size in range(2, len(before) + 1):
+            for selection in itertools.combinations(before, size):
+                if [chunk for chunk in after if chunk in selection] != list(selection):
+                    assert moved & {chunk.chunk_id for chunk in selection}

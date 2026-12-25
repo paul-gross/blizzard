@@ -227,6 +227,21 @@ class ChunkRecordStore:
                 result.update(graph_id_of_batch(conn, batch))
         return result
 
+    def projects_of(self, chunk_ids: Collection[str]) -> dict[str, ProjectId]:
+        if not chunk_ids:
+            return {}
+        c = s.chunks.c
+        result: dict[str, ProjectId] = {}
+        with self._store.read("projects_of") as conn:
+            for batch in id_batches(sorted(set(chunk_ids))):
+                rows = conn.execute(
+                    self._store.select(s.chunks, c.chunk_id, c.project_id).where(
+                        c.chunk_id.in_(batch), c.project_id.is_not(None)
+                    )
+                ).all()
+                result.update((r.chunk_id, ProjectId(r.project_id)) for r in rows)
+        return result
+
     def list_all(self) -> list[Chunk]:
         """Every non-ephemeral chunk, newest-minted first. Reads ``chunk_work_refs`` with
         one bulk query grouped by chunk id in Python rather than a per-chunk

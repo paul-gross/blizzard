@@ -7,6 +7,7 @@ from __future__ import annotations
 # ast-grep-ignore: bzh:store-exclusive-write
 import threading
 
+from winter_fleet.hub.auth.grants import IReachListener
 from winter_fleet.hub.events.broker import EventBroker
 from winter_fleet.hub.tenancy import TenantId
 
@@ -34,6 +35,14 @@ class TenantBrokers:
         for broker in brokers:
             broker.end_session(session)
 
+    def reach_changed(self, tenant: TenantId, user_id: str) -> None:
+        """End every stream ``user_id`` holds open on ``tenant``'s broker, whatever session opened it, so each
+        reconnects under what they now reach."""
+        with self._lock:
+            broker = self._brokers.get(tenant)
+        if broker is not None:
+            broker.end_subscriber(user_id)
+
     def drop(self, tenant: TenantId) -> None:
         """Forget ``tenant``'s broker, if it has one, closing it so every stream open on it ends; a later
         use creates a fresh one."""
@@ -41,3 +50,6 @@ class TenantBrokers:
             broker = self._brokers.pop(tenant, None)
         if broker is not None:
             broker.close()
+
+
+_tenant_brokers_conform: type[IReachListener] = TenantBrokers

@@ -41,7 +41,7 @@ from winter_fleet.hub.api.urgencies import stated_urgency, urgency_refusal
 from winter_fleet.hub.api.work_item_reads import read_chunk_work_items
 from winter_fleet.hub.auth.models import ResolvedIdentity
 from winter_fleet.hub.auth.reach import AllProjects, Project
-from winter_fleet.hub.delivery.flow_changes import publish_flow_facts
+from winter_fleet.hub.delivery.flow_changes import FlowAnnouncer
 from winter_fleet.hub.domain.chunk.errors import ChunkNotFound
 from winter_fleet.hub.domain.chunk.ingest import (
     EmptyIngest,
@@ -129,6 +129,7 @@ router = APIRouter(
 Records = FromDishka[IReadChunkRecordRepository]
 Frames = FromDishka[ChunkFrameLoader]
 Events = FromDishka[EventBroker]
+FlowChanges = FromDishka[FlowAnnouncer]
 Views = FromDishka[ChunkViewAssembler]
 
 
@@ -290,7 +291,7 @@ def ingest_chunk(
             partial(problems_chunks.ingest_item_project_mismatch_problem, _mismatch_detail(exc, access))
         ) from exc
     chunk_events.ChunkChanged.of(frames, chunk_id, prev_status=None).publish(cause="minted", key=f"chunks:{chunk_id}")
-    events.publish_queue_changed()  # mint adds the chunk to the backlog list
+    events.publish_queue_changed([project])  # mint adds the chunk to the backlog list
     return ChunkIngestResponse(chunk_id=chunk_id, **project_label_fields(project, projects.get(project)))
 
 
@@ -570,7 +571,7 @@ def requeue_chunk(
         raise ProblemHTTPException(partial(problems_chunks.chunk_not_escalated_problem, str(exc))) from exc
     facts = change.publish(cause="requeued", key=f"requeues:{requeue_id}")
     OpenDecision(events).publish(chunk_id, facts, chunk)
-    events.publish_queue_changed()  # requeue can re-admit the chunk to the queue
+    events.publish_queue_changed([chunk.project_id])  # requeue can re-admit the chunk to the queue
     return views.view(chunk, facts=facts).summary()
 
 
@@ -588,6 +589,7 @@ def restart_chunk(
     restarts: FromDishka[RestartService],
     frames: Frames,
     events: Events,
+    flows: FlowChanges,
     views: Views,
     identity: Annotated[ResolvedIdentity, Depends(gate(Permission.CHUNK_CONTROL, at=of_chunk))],
 ) -> ChunkSummary:
@@ -623,8 +625,8 @@ def restart_chunk(
     except MigrationTargetIsCurrentPin as exc:
         raise ProblemHTTPException(partial(problems_chunks.migration_target_is_current_pin_problem, str(exc))) from exc
     facts = change.publish(cause="restarted", key=f"chunk_restarts:{restarted.fact_id}")
-    publish_flow_facts(events, restarted.withdrawn)
-    events.publish_queue_changed()  # an unrouted chunk re-enters the queue at the target node
+    flows.announce(restarted.withdrawn)
+    events.publish_queue_changed([chunk.project_id])  # an unrouted chunk re-enters the queue at the target node
     # Re-read: a cross-graph move re-pinned the chunk, and the row's node name resolves off that pin.
     return views.view(records.get(chunk_id) or chunk, facts=facts).summary()
 
@@ -649,7 +651,7 @@ def detach_chunk(
     except NotRouted as exc:
         raise ProblemHTTPException(partial(problems_chunks.chunk_not_routed_problem, str(exc))) from exc
     facts = change.publish(cause="detached", key=f"route_released:{released_id}")
-    events.publish_queue_changed()  # a detached chunk re-enters the ready queue
+    events.publish_queue_changed([chunk.project_id])  # a detached chunk re-enters the ready queue
     return views.view(chunk, facts=facts).summary()
 
 
@@ -697,7 +699,7 @@ def paused(
     except ChunkNotPausable as exc:
         raise ProblemHTTPException(partial(problems.chunk_not_pausable_problem, exc)) from exc
     facts = change.publish(cause="paused", key=f"chunk_pause_facts:{pause_fact_id}", by=shown_as)
-    events.publish_queue_changed()  # a pause moves the chunk out of the ready queue
+    events.publish_queue_changed([chunk.project_id])  # a pause moves the chunk out of the ready queue
     return views.view(chunk, facts=facts).summary()
 
 
@@ -740,7 +742,7 @@ def resumed(
     change = chunk_events.ChunkChanged.before(frames, chunk_id)
     pause_fact_id = pauses.resume(chunk, by=by)
     facts = change.publish(cause="resumed", key=f"chunk_pause_facts:{pause_fact_id}", by=shown_as)
-    events.publish_queue_changed()  # a resume can re-admit the chunk to the queue
+    events.publish_queue_changed([chunk.project_id])  # a resume can re-admit the chunk to the queue
     return views.view(chunk, facts=facts).summary()
 
 
@@ -757,6 +759,7 @@ def stop_chunk(
     stops: FromDishka[StopService],
     frames: Frames,
     events: Events,
+    flows: FlowChanges,
     views: Views,
     identity: Annotated[ResolvedIdentity, Depends(gate(Permission.CHUNK_CONTROL, at=of_chunk))],
 ) -> ChunkSummary:
@@ -776,8 +779,8 @@ def stop_chunk(
     except ChunkNotStoppable as exc:
         raise ProblemHTTPException(partial(problems_chunks.chunk_not_stoppable_problem, str(exc))) from exc
     facts = change.publish(cause="stopped", key=f"chunk_stopped:{stopped.fact_id}")
-    publish_flow_facts(events, stopped.withdrawn)
-    events.publish_queue_changed()  # a stopped chunk is never offered for claim again
+    flows.announce(stopped.withdrawn)
+    events.publish_queue_changed([chunk.project_id])  # a stopped chunk is never offered for claim again
     return views.view(chunk, facts=facts).summary()
 
 
@@ -794,6 +797,7 @@ def complete_chunk(
     completions: FromDishka[CompleteService],
     frames: Frames,
     events: Events,
+    flows: FlowChanges,
     views: Views,
     identity: Annotated[ResolvedIdentity, Depends(gate(Permission.CHUNK_CONTROL, at=of_chunk))],
 ) -> ChunkSummary:
@@ -813,8 +817,8 @@ def complete_chunk(
     key = f"chunk_completed:{completed.fact_id}" if completed is not None else None
     facts = change.publish(cause="completed", key=key)
     if completed is not None:
-        publish_flow_facts(events, completed.withdrawn)
-    events.publish_queue_changed()  # a completed chunk is never offered for claim again
+        flows.announce(completed.withdrawn)
+    events.publish_queue_changed([chunk.project_id])  # a completed chunk is never offered for claim again
     return views.view(chunk, facts=facts).summary()
 
 
@@ -867,7 +871,7 @@ def promote_chunk(
         raise ProblemHTTPException(partial(problems_chunks.self_anchored_move_problem, str(exc))) from exc
     key = f"chunk_promoted:{promoted_id}" if promoted_id is not None else None
     facts = change.publish(cause="promoted", key=key)
-    events.publish_queue_changed()  # a promoted chunk enters the ready queue
+    events.publish_queue_changed([chunk.project_id])  # a promoted chunk enters the ready queue
     return views.view(chunk, facts=facts).summary()
 
 
@@ -910,7 +914,7 @@ def demote_chunk(
         raise ProblemHTTPException(partial(problems_chunks.self_anchored_move_problem, str(exc))) from exc
     key = f"chunk_demoted:{demoted_id}" if demoted_id is not None else None
     facts = change.publish(cause="demoted", key=key)
-    events.publish_queue_changed()  # a demoted chunk leaves the ready queue
+    events.publish_queue_changed([chunk.project_id])  # a demoted chunk leaves the ready queue
     return views.view(chunk, facts=facts).summary()
 
 
@@ -959,7 +963,7 @@ def patch_chunk(
     assert updated is not None, "the chunk existed a moment ago and this edit does not delete chunks"
     facts = change.publish(cause="edited")
     if plan.urgency_id is not None or "environments_wanted" in request.model_fields_set:
-        events.publish_queue_changed()
+        events.publish_queue_changed([updated.project_id])
     view = views.view(updated, facts=facts)
     return ChunkPatchResponse(
         chunk_id=chunk_id,
@@ -1009,7 +1013,7 @@ def delete_chunk(
     except ChunkHasDependents as exc:
         raise ProblemHTTPException(partial(problems_chunks.chunk_has_dependents_problem, str(exc))) from exc
     change.publish(cause="deleted", key=f"chunk_deleted:{deleted_id}", by=identity.username, status=change.prev_status)
-    events.publish_queue_changed()  # a deleted chunk is never offered for claim again
+    events.publish_queue_changed([chunk.project_id])  # a deleted chunk is never offered for claim again
     return ChunkDeleteResponse(chunk_id=chunk_id)
 
 

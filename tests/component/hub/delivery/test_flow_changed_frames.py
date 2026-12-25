@@ -21,6 +21,7 @@ from tests.support.scaffolding import (
     HubHarness,
     RepositorySeed,
     build_hub,
+    default_project,
     default_tenant,
     emitted_events,
     hub_scoped,
@@ -30,15 +31,13 @@ from tests.support.scaffolding import (
 )
 from winter_fleet.foundation.chunk_status import ChunkStatus
 from winter_fleet.foundation.hub_event_types import HubEventType
-from winter_fleet.hub.delivery.flow_changes import publish_flow_facts
+from winter_fleet.hub.delivery.flow_changes import FlowAnnouncer
 from winter_fleet.hub.delivery.flow_driver import FlowDriver, FlowLineStores
 from winter_fleet.hub.delivery.flow_turn import TurnRunner
 from winter_fleet.hub.domain.chunk.model import WorkItemAuthor
 from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
-from winter_fleet.hub.domain.delivery.ports.flows import IFlowChangePublisher
 from winter_fleet.hub.domain.delivery.reconcile import FlowLineReconciler
 from winter_fleet.hub.domain.kernel.transactions import LockedTransaction, Transaction
-from winter_fleet.hub.events.broker import EventBroker
 from winter_fleet.hub.forge.budget_notices import BudgetNoticeDrain
 from winter_fleet.hub.open_tenants import OpenTenants
 from winter_fleet.hub.store import schema as s
@@ -125,7 +124,10 @@ def _chunk(hub: HubHarness, *repos: str) -> str:
 
 
 def _frames(hub: HubHarness, *, since: int = 0) -> list[_Fact]:
-    """Every ``flow-changed`` frame published after ``since``, as ``(flow, kind, submission, chunk, outcome)``."""
+    """Every ``flow-changed`` frame published after ``since``, as ``(flow, kind, submission, chunk, outcome)``, each
+    routed to the project its chunk is in."""
+    routed = {e.touches for e in hub.events.replay_since(since) if e.type == HubEventType.FLOW_CHANGED}
+    assert routed <= {frozenset({default_project(hub.engine)})}
     frames = [
         json.loads(e["data"]) for e in emitted_events(hub, since=since) if e["event"] == HubEventType.FLOW_CHANGED
     ]
@@ -219,7 +221,7 @@ def test_a_lever_committed_after_the_reconcile_selected_a_visit_leaves_it_unsubm
 
     monkeypatch.setattr(FlowLineReconciler, "submit", lever_then_submit)
     result = hub.default_adapter(FlowLineReconciler).reconcile(0)
-    publish_flow_facts(hub.default_adapter(EventBroker), result.written)
+    hub.default_adapter(FlowAnnouncer).announce(result.written)
 
     assert pulled == [202]
     assert outcomes == [None], "the submit wrote nothing and raised nothing"
@@ -342,7 +344,7 @@ def test_the_sweep_publishes_the_facts_of_a_turn_it_ends_interrupted(tmp_path: P
         tenants=lambda: hub.resolve_hub(OpenTenants).every().keys(),
         lines=lambda tenant: hub.resolve(tenant, FlowLineReconciler),
         turns=lambda tenant: hub.resolve(tenant, TurnRunner),
-        publishers=lambda tenant: hub.resolve(tenant, IFlowChangePublisher),
+        announcers=lambda tenant: hub.resolve(tenant, FlowAnnouncer),
         notices=lambda tenant: hub.resolve(tenant, BudgetNoticeDrain),
     )
     driver = FlowDriver(stores, hub.clock, tick=lambda: 2.0)

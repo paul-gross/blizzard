@@ -68,6 +68,9 @@ it at the hub, so a leaked token stops resolving. The revocation also ends every
 opened under that session, in every tenant; the same person's other sessions keep streaming, and a reconnect with the
 revoked session is refused with `401`.
 
+Changing or revoking a person's role in a tenant ends their streams there, under every session, and nobody else's. A
+client that reconnects gets what the person may now see.
+
 ## Roles
 
 A person's role is per tenant: a membership of `guest`, `contributor` or `admin` in each tenant they belong to.

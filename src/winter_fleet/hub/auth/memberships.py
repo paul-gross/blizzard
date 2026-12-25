@@ -20,7 +20,7 @@ from winter_fleet.auth_core import Permission, Role
 from winter_fleet.foundation.clock import IClock
 from winter_fleet.foundation.roles import domain_model
 from winter_fleet.hub.auth.facts import AuthFactsService
-from winter_fleet.hub.auth.grants import GrantFact
+from winter_fleet.hub.auth.grants import GrantFact, IReachListener
 from winter_fleet.hub.auth.hub_admins import IReadHubAdminRepository
 from winter_fleet.hub.auth.models import ResolvedIdentity, User
 from winter_fleet.hub.auth.users import IReadUserRepository
@@ -203,6 +203,7 @@ class TenantMembers:
         transactions: IIdentityTransactions,
         auth_facts: AuthFactsService,
         clock: IClock,
+        reach: IReachListener,
     ) -> None:
         self._memberships = memberships
         self._hub_admins = hub_admins
@@ -210,6 +211,7 @@ class TenantMembers:
         self._transactions = transactions
         self._auth_facts = auth_facts
         self._clock = clock
+        self._reach = reach
 
     def member(self, user: User, *, tenant: TenantId) -> Member:
         """``user`` as ``tenant`` sees them."""
@@ -243,7 +245,7 @@ class TenantMembers:
         closed or deleted since ``subject`` was named raises :class:`~winter_fleet.hub.tenancy.TenantClosed` or
         :class:`~winter_fleet.hub.tenancy.UnknownTenant` and nothing is written. Raises :class:`MembershipRoleRefused`,
         :class:`NotAMember`, :class:`MembershipChangeRefused` or :class:`LastAdminKept`. A change to the role already in
-        force writes nothing and returns the subject as read."""
+        force writes nothing and returns the subject as read; one that commits is told to the reach listener."""
         with self._transactions.begin() as writes:
             with writes.tenant_connections(StoreScope(subject.tenant)).write("lock_open_tenant"):
                 pass
@@ -268,6 +270,7 @@ class TenantMembers:
                 to_role=to_role,
                 into=writes.auth_facts,
             )
+        self._reach.reach_changed(current.tenant, current.user.user_id)
         return replace(current, role=to_role)
 
 

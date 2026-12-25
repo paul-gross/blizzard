@@ -34,7 +34,7 @@ def test_broker_frames_events_with_monotonic_ids() -> None:
 def test_broker_replay_since_returns_only_newer_events() -> None:
     broker = EventBroker()
     broker.publish_chunk_changed("ch_1", "ready")
-    broker.publish_queue_changed()
+    broker.publish_queue_changed([])
     third = broker.publish_chunk_changed("ch_1", "running")
     tail = broker.replay_since(2)
     assert [e.id for e in tail] == [third]
@@ -47,7 +47,7 @@ def test_broker_typed_event_vocabulary() -> None:
     broker.publish_question_answered("ch_1", "qn_1")
     broker.publish_decision_opened("ch_1", "dec_1")
     broker.publish_decision_resolved("ch_1", "dec_1")
-    broker.publish_queue_changed()
+    broker.publish_queue_changed([])
     broker.publish_runner_changed("runner-a", kind="heartbeat")
     types = [e.type for e in broker.snapshot()]
     assert types == [

@@ -3,8 +3,11 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
+
 from winter_fleet.foundation.chunk_status import TERMINAL_STATUSES
 from winter_fleet.foundation.event_log import EventLogSeverity
+from winter_fleet.foundation.events.broker import TENANT_ONLY, Touches
 from winter_fleet.foundation.events.broker import EventBroker as _EventBroker
 from winter_fleet.foundation.hub_event_types import (
     ChunkChangeCause,
@@ -32,9 +35,15 @@ from winter_fleet.wire.sse import (
 EVENT_TYPES: tuple[str, ...] = tuple(HubEventType)
 
 
+def _touching(*projects: str | None) -> Touches:
+    """What a frame about records of ``projects`` touches: the tenant alone when no project is known."""
+    return frozenset(project for project in projects if project is not None) or TENANT_ONLY
+
+
 class EventBroker(_EventBroker):
-    """The hub's typed ``publish_*`` wrappers over the shared broker core, adding only the
-    hub's own event shapes."""
+    """The hub's typed ``publish_*`` wrappers over the shared broker core, adding only the hub's own event shapes and
+    the projects each frame touches, which its payload never carries. A frame whose project is unknown touches the
+    tenant alone."""
 
     def publish_chunk_changed(
         self,
@@ -54,13 +63,15 @@ class EventBroker(_EventBroker):
         key: str | None = None,
         reason: str | None = None,
         project_id: str | None = None,
+        gone_from: str | None = None,
     ) -> int:
         """A chunk's derived status changed.
 
         Optionals are added to the payload only when supplied, never serialized as ``null``. ``key`` is
         the table-qualified natural key of the fact this frame describes, absent when there is no such
         fact. ``by`` rides the ``deleted`` cause, ``reason`` the ``released`` one.
-        ``project_id`` is the chunk's project, absent only when the chunk is gone. ``terminal`` is judged
+        ``project_id`` is the chunk's project, absent only when the chunk is gone; ``gone_from`` is then the project
+        it was in, which routes the frame and is not sent. ``terminal`` is judged
         here from ``status`` over :data:`TERMINAL_STATUSES`."""
         payload = ChunkChangedPayload(
             chunk_id=chunk_id,
@@ -80,7 +91,7 @@ class EventBroker(_EventBroker):
             reason=reason,
             project_id=project_id,
         ).to_payload()
-        return self.publish(HubEventType.CHUNK_CHANGED, payload)
+        return self.publish(HubEventType.CHUNK_CHANGED, payload, touches=_touching(project_id, gone_from))
 
     def publish_question_asked(
         self, chunk_id: str, question_id: str, *, key: str | None = None, project_id: str | None = None
@@ -89,7 +100,7 @@ class EventBroker(_EventBroker):
         payload = QuestionAskedPayload(
             chunk_id=chunk_id, question_id=question_id, key=key, project_id=project_id
         ).to_payload()
-        return self.publish(HubEventType.QUESTION_ASKED, payload)
+        return self.publish(HubEventType.QUESTION_ASKED, payload, touches=_touching(project_id))
 
     def publish_question_answered(
         self, chunk_id: str, question_id: str, *, key: str | None = None, project_id: str | None = None
@@ -98,7 +109,7 @@ class EventBroker(_EventBroker):
         payload = QuestionAnsweredPayload(
             chunk_id=chunk_id, question_id=question_id, key=key, project_id=project_id
         ).to_payload()
-        return self.publish(HubEventType.QUESTION_ANSWERED, payload)
+        return self.publish(HubEventType.QUESTION_ANSWERED, payload, touches=_touching(project_id))
 
     def publish_decision_opened(
         self, chunk_id: str, decision_id: str, *, key: str | None = None, project_id: str | None = None
@@ -107,7 +118,7 @@ class EventBroker(_EventBroker):
         payload = DecisionOpenedPayload(
             chunk_id=chunk_id, decision_id=decision_id, key=key, project_id=project_id
         ).to_payload()
-        return self.publish(HubEventType.DECISION_OPENED, payload)
+        return self.publish(HubEventType.DECISION_OPENED, payload, touches=_touching(project_id))
 
     def publish_decision_resolved(
         self, chunk_id: str, decision_id: str, *, key: str | None = None, project_id: str | None = None
@@ -116,14 +127,17 @@ class EventBroker(_EventBroker):
         payload = DecisionResolvedPayload(
             chunk_id=chunk_id, decision_id=decision_id, key=key, project_id=project_id
         ).to_payload()
-        return self.publish(HubEventType.DECISION_RESOLVED, payload)
+        return self.publish(HubEventType.DECISION_RESOLVED, payload, touches=_touching(project_id))
 
-    def publish_queue_changed(self) -> int:
-        """The ready queue's membership or order changed.
+    def publish_queue_changed(self, projects: Iterable[str | None]) -> int:
+        """The ready queue's or the backlog's membership or order changed: ``projects`` holds the project of every
+        chunk that moved within a list, joined one, or left one.
 
         Carries no ``key``: a reorder writes N rows with no per-row news, so
         there is no single durable fact this frame could name."""
-        return self.publish(HubEventType.QUEUE_CHANGED, QueueChangedPayload().to_payload())
+        return self.publish(
+            HubEventType.QUEUE_CHANGED, QueueChangedPayload().to_payload(), touches=_touching(*projects)
+        )
 
     def publish_runner_changed(
         self,
@@ -168,15 +182,17 @@ class EventBroker(_EventBroker):
         kind: FlowChangeKind,
         submission_id: str,
         chunk_id: str,
+        project_id: str | None,
         outcome: str | None = None,
     ) -> int:
         """One fact written to a flow's record — ``kind`` names it — published once its transaction committed.
 
-        A flow is tenant-wide, so the frame names no project and reaches every lensed stream."""
+        ``project_id``, the chunk's project, routes the frame; the payload names none, so a ``?project=`` stream still
+        sends it."""
         payload = FlowChangedPayload(
             flow_id=flow_id, kind=kind, submission_id=submission_id, chunk_id=chunk_id, outcome=outcome
         ).to_payload()
-        return self.publish(HubEventType.FLOW_CHANGED, payload)
+        return self.publish(HubEventType.FLOW_CHANGED, payload, touches=_touching(project_id))
 
     def publish_garden_changed(
         self, subject_id: str, *, kind: GardenChangeKind, project_id: str, by: str | None = None
@@ -185,7 +201,7 @@ class EventBroker(_EventBroker):
         write committed; the frame names the record's project, so a lensed stream
         sends it only to that project's subscribers."""
         payload = GardenChangedPayload(kind=kind, subject_id=subject_id, project_id=project_id, by=by).to_payload()
-        return self.publish(HubEventType.GARDEN_CHANGED, payload)
+        return self.publish(HubEventType.GARDEN_CHANGED, payload, touches=_touching(project_id))
 
     def publish_event_logged(
         self,
@@ -210,4 +226,6 @@ class EventBroker(_EventBroker):
             key=key,
             project_id=project_id,
         ).to_payload()
-        return self.publish(HubEventType.EVENT_LOGGED, payload)
+        return self.publish(
+            HubEventType.EVENT_LOGGED, payload, touches=TENANT_ONLY if chunk_id is None else _touching(project_id)
+        )

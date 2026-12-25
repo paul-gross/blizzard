@@ -112,7 +112,7 @@ async def test_a_chunk_frame_passes_only_for_its_own_project() -> None:
 async def test_queue_changed_and_frames_naming_no_project_pass() -> None:
     broker = EventBroker()
     frames = await _open(broker, _Registry())
-    broker.publish_queue_changed()
+    broker.publish_queue_changed([])
     broker.publish_chunk_changed("ch_gone", "not_ready", cause="deleted", by="operator")
     broker.publish_event_logged(severity=EventLogSeverity.INFO, kind="work-item-closed", chunk_id=None, runner_id=None)
     broker.close()
@@ -259,7 +259,7 @@ async def test_the_hub_route_refuses_an_unknown_from_and_from_latest_with_a_quer
 
 async def test_the_hub_route_from_latest_sends_the_comment_then_only_later_events() -> None:
     broker = EventBroker()
-    broker.publish_queue_changed()
+    broker.publish_queue_changed([])
     frames = await _route({"from": "latest"}, broker=broker)
     assert (await anext(frames)).startswith(b": blizzard hub event stream")
     broker.publish_chunk_changed("ch_new", "ready", project_id=_MINE)
@@ -270,7 +270,7 @@ async def test_the_hub_route_from_latest_sends_the_comment_then_only_later_event
 
 async def test_the_hub_route_from_latest_resumes_from_a_last_event_id_header() -> None:
     broker = EventBroker()
-    broker.publish_queue_changed()
+    broker.publish_queue_changed([])
     broker.publish_chunk_changed("ch_two", "ready", project_id=_MINE)
     frames = await _route({"from": "latest"}, "1", broker=broker)
     assert (await anext(frames)).startswith(b": blizzard hub event stream")

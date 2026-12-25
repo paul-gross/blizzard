@@ -705,11 +705,14 @@ def _publish_releases(
 ) -> None:
     """A ``detached`` frame per released chunk, each from its state read before the write when ``changes`` holds
     it, and the queue's change when any was released."""
+    states = frames.states([route.chunk_id for route in released])
     for route in released:
         change = changes.get(route.chunk_id) or chunk_events.ChunkChanged.before(frames, route.chunk_id)
-        change.publish(cause="detached", key=f"route_released:{route.released_id}")
+        change.publish_from(states[route.chunk_id], cause="detached", key=f"route_released:{route.released_id}")
     if released:
-        events.publish_queue_changed()  # released chunks re-enter the ready queue
+        # Released chunks re-enter the ready queue.
+        chunks = [state.chunk for state in states.values()]
+        events.publish_queue_changed(chunk.project_id for chunk in chunks if chunk is not None)
 
 
 @router.post(

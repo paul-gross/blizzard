@@ -7,6 +7,7 @@ differ: grouping needs only an unheld chunk, while reordering ranks the
 
 from __future__ import annotations
 
+from bisect import bisect_left
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime
@@ -50,6 +51,7 @@ from winter_fleet.hub.domain.kernel import float_slots
 from winter_fleet.hub.domain.kernel.locks import LockKey
 from winter_fleet.hub.domain.kernel.pagination import MalformedCursor, decode_cursor, encode_cursor
 from winter_fleet.hub.domain.kernel.transactions import IHubTransactions, LockedTransaction, Transaction
+from winter_fleet.hub.domain.projects.model import ProjectId
 from winter_fleet.hub.domain.runners.registration import RunnerCapability
 from winter_fleet.hub.domain.urgency.order import UrgencyOrder
 from winter_fleet.hub.domain.urgency.ports import IReadUrgencyOrder
@@ -359,13 +361,48 @@ class QueueKeyPage:
         )
 
 
+class QueuedProjects:
+    """The projects whose chunks the urgency order ranks."""
+
+    def __init__(self, facts: IReadChunkFactsRepository, records: IReadChunkRecordRepository) -> None:
+        self._facts = facts
+        self._records = records
+
+    def projects(self) -> frozenset[ProjectId]:
+        """The project of every chunk in the ready queue, the list a claim takes in urgency order."""
+        keys = self._records.queue_keys(QueueList.READY, statuses=self._facts.load_live_statuses())
+        return frozenset(key.project_id for key in keys if key.project_id is not None)
+
+
 @domain_model
 @dataclass(frozen=True)
 class RankedOrder:
-    """The order a ranking write left a list in, and the live statuses its unit decided on."""
+    """The order a ranking write left a list in, the live statuses its unit decided on, and the chunks it moved."""
 
     ordered: list[Chunk]
     statuses: Mapping[str, ChunkStatus]
+    moved: list[Chunk]
+
+
+def moved_between(before: Sequence[Chunk], after: Sequence[Chunk]) -> list[Chunk]:
+    """The fewest chunks whose move alone turns the order ``before`` into ``after`` — two orders of one list — in
+    ``after``'s order. Every other chunk keeps its order among the rest, so a chunk others pass has not moved: any
+    selection of the list whose own order changed holds one that did."""
+    was = {chunk.chunk_id: place for place, chunk in enumerate(before)}
+    # The longest run of ``after`` still in its old order stays: ``ends[n]`` is where the best run of ``n + 1`` ends.
+    places = [was[chunk.chunk_id] for chunk in after]
+    ends: list[int] = []
+    previous: list[int | None] = []
+    for index, place in enumerate(places):
+        length = bisect_left(ends, place, key=places.__getitem__)
+        previous.append(ends[length - 1] if length else None)
+        ends[length : length + 1] = [index]
+    stayed: set[int] = set()
+    at = ends[-1] if ends else None
+    while at is not None:
+        stayed.add(at)
+        at = previous[at]
+    return [chunk for index, chunk in enumerate(after) if index not in stayed]
 
 
 def entries_of(ordered: Sequence[Chunk], projects: Collection[str] | None = None) -> list[QueueEntry]:
@@ -903,7 +940,7 @@ class QueueService:
             positions = [(chunk.chunk_id, float(position)) for position, chunk in enumerate(ordered)]
             write_positions(self._queue, list_, positions, at=self._clock.now(), transaction=locked)
         _log.info("queue order replaced", list=list_.value, chunk_ids=[c.chunk_id for c in ordered])
-        return RankedOrder(ordered, statuses)
+        return RankedOrder(ordered, statuses, moved_between(current, ordered))
 
     def place(self, list_: QueueList, chunk: Chunk, intent: PlacementIntent) -> RankedOrder:
         """Single-chunk fractional move within ``list_`` by ``intent``: stamp ``chunk`` one new explicit position
@@ -929,7 +966,7 @@ class QueueService:
         )
         moving = next(c for c in candidates if c.chunk_id == chunk.chunk_id)
         others = [c for c in candidates if c.chunk_id != moving.chunk_id]
-        return RankedOrder(ranking.landed(moving.chunk_id, landing).ordered([*others, moving]), statuses)
+        return RankedOrder(ranking.landed(moving.chunk_id, landing).ordered([*others, moving]), statuses, [moving])
 
     def _locked_candidates(
         self, list_: QueueList, transaction: LockedTransaction

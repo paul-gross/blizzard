@@ -34,7 +34,7 @@ from winter_fleet.hub.delivery.action_registry import HubActions
 from winter_fleet.hub.delivery.actions.base import IHubAction
 from winter_fleet.hub.delivery.actions.forge_auth import credential_kind, forge_auth_escalation
 from winter_fleet.hub.delivery.actions.landing.findings import DeliveryCause, unrouted_findings
-from winter_fleet.hub.delivery.flow_changes import publish_flow_facts
+from winter_fleet.hub.delivery.flow_changes import FlowAnnouncer
 from winter_fleet.hub.delivery.hub_node import HUB_LOG_PREFIX, BouncedAction, HubNodeRouter
 from winter_fleet.hub.domain.actions.check_observations import timeout_observation
 from winter_fleet.hub.domain.actions.effects import (
@@ -273,6 +273,7 @@ class TurnRunner:
         router: HubNodeRouter,
         events: EventLogService,
         publisher: ITurnPublisher,
+        flow_announcer: FlowAnnouncer,
         clock: IClock,
         repositories: IReadRepositoryRecordRepository,
         forge_records: IReadForgeRepository,
@@ -303,6 +304,7 @@ class TurnRunner:
         self._router = router
         self._events = events
         self._publisher = publisher
+        self._flow_announcer = flow_announcer
         self._clock = clock
         self._repositories = repositories
         self._forge_records = forge_records
@@ -340,7 +342,7 @@ class TurnRunner:
         cut_off = TurnCutOff()
         try:
             await self._take(turn, submission, ending, cut_off)
-            publish_flow_facts(self._publisher, ending.written)
+            self._flow_announcer.announce(ending.written)
         except asyncio.CancelledError:
             ending.abandon()
             cut_off.set()
@@ -815,7 +817,7 @@ class TurnRunner:
                 transaction=locked,
             )
         self._events.publish(*close_skipped_events(written.close_skipped, chunk=chunk))
-        publish_flow_facts(self._publisher, written.written)
+        self._flow_announcer.announce(written.written)
         if written.event_id is not None:
             self._publisher.publish_event_logged(
                 severity=EVENT_LOG_SEVERITY[_FLOW_LANDED],
@@ -951,7 +953,7 @@ class TurnRunner:
                 ending.end_with(transaction, outcome=TURN_CUT_OFF, closure=None, event=event)
         except TurnEndRefused:
             return
-        publish_flow_facts(self._publisher, ending.written)
+        self._flow_announcer.announce(ending.written)
 
     def _end(self, submission: Submission, ending: _TurnEnding, *, outcome: str, closure: str | None = None) -> None:
         with self._transactions.begin() as unit:

@@ -895,5 +895,5 @@ def run_routine(
     chunk_events.ChunkChanged.of(frames, result.chunk_id, prev_status=None).publish(
         cause="minted", key=f"chunks:{result.chunk_id}"
     )
-    events.publish_queue_changed()  # the mint adds the chunk to the backlog list
+    events.publish_queue_changed([routine.project_id])  # the mint adds the chunk to the backlog list
     return _run_response(result)

@@ -34,6 +34,7 @@ from winter_fleet.hub.auth.permissions import may_edit_chunks
 from winter_fleet.hub.auth.reach import TENANT
 from winter_fleet.hub.domain.config.errors import ConfigFieldError, ConfigRevisionConflict
 from winter_fleet.hub.domain.kernel.unset import UNSET
+from winter_fleet.hub.domain.operations.queue import QueuedProjects
 from winter_fleet.hub.domain.urgency.chain import URGENCY_FIELD
 from winter_fleet.hub.domain.urgency.model import (
     StatedUrgency,
@@ -75,6 +76,7 @@ Lifecycle = FromDishka[UrgencyLifecycle]
 Ordering = FromDishka[UrgencyOrdering]
 Frames = FromDishka[ChunkFrameLoader]
 Events = FromDishka[EventBroker]
+Queued = FromDishka[QueuedProjects]
 
 _VIEW = [Depends(gate(Permission.FLEET_VIEW))]
 Viewer = Annotated[ResolvedIdentity, Depends(gate(Permission.FLEET_VIEW))]
@@ -208,6 +210,7 @@ def put_urgency_order(
     reading: Reading,
     ordering: Ordering,
     events: Events,
+    queued: Queued,
 ) -> UrgenciesListView:
     """Set the whole live order, most urgent first; one that already stands writes nothing. 422
     `urgency_order_incomplete` when it leaves a live urgency out, names a retired one, or names one twice, and
@@ -219,7 +222,7 @@ def put_urgency_order(
     except ConfigFieldError as exc:
         raise _unprocessable(exc) from exc
     if moved:
-        events.publish_queue_changed()
+        events.publish_queue_changed(queued.projects())
     return _listing(reading, identity)
 
 
@@ -232,6 +235,7 @@ def position_urgency(
     reading: Reading,
     ordering: Ordering,
     events: Events,
+    queued: Queued,
 ) -> UrgenciesListView:
     """Move one urgency to just after `after`, or first under `after: null`; one already there writes nothing. 422
     for an urgency the tenant does not hold, a retired one, or a move after itself."""
@@ -242,7 +246,7 @@ def position_urgency(
     except ConfigFieldError as exc:
         raise _unprocessable(exc) from exc
     if moved:
-        events.publish_queue_changed()
+        events.publish_queue_changed(queued.projects())
     return _listing(reading, identity)
 
 
@@ -327,11 +331,13 @@ def retire_urgency(
     except ConfigRevisionConflict as exc:
         raise _revision_conflict(exc) from exc
     if retired.moved:
-        for chunk_id, state in frames.states(retired.moved).items():
+        states = frames.states(retired.moved)
+        for chunk_id, state in states.items():
             ChunkChanged.of(frames, chunk_id, prev_status=state.facts.status().value).publish_from(
                 state, cause="edited"
             )
-        events.publish_queue_changed()
+        chunks = [state.chunk for state in states.values()]
+        events.publish_queue_changed(chunk.project_id for chunk in chunks if chunk is not None)
     publish_cleared(events, retired.cleared, by=identity.username)
     view = _shown(retired.urgency, reading, identity)
     return UrgencyRetireView(**view.model_dump(), moved_chunks=len(retired.moved))
