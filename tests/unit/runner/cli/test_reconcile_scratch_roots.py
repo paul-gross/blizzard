@@ -2,7 +2,7 @@ import os
 import resource
 import stat
 import sys
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from functools import partial
 from pathlib import Path
@@ -254,7 +254,7 @@ def _deep_payload(payload: Path, outside: Path) -> None:
 
 
 @contextmanager
-def _open_file_limit(limit: int) -> Iterator[None]:
+def _open_file_limit(limit: int) -> Generator[None]:
     soft, hard = resource.getrlimit(resource.RLIMIT_NOFILE)
     resource.setrlimit(resource.RLIMIT_NOFILE, (min(limit, hard), hard))
     try:
@@ -263,7 +263,17 @@ def _open_file_limit(limit: int) -> Iterator[None]:
         resource.setrlimit(resource.RLIMIT_NOFILE, (soft, hard))
 
 
-def _host(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, dict[str, MagicMock], Path]:
+@pytest.fixture
+def outside(tmp_path: Path) -> Generator[Path]:
+    """A read-only directory a symlink in the tombstone points at; its mode is restored so pytest can remove it."""
+    path = tmp_path / "outside"
+    (path / "keep").mkdir(parents=True)
+    path.chmod(0o500)
+    yield path
+    path.chmod(0o700)
+
+
+def _host(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, dict[str, MagicMock]]:
     # The repo-read guard resolves a descriptor-relative name against the working directory.
     monkeypatch.chdir(tmp_path)
     root = tmp_path / "scratch"
@@ -272,16 +282,13 @@ def _host(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, dict[s
     repo.lease.return_value = None
     runners = {"rn_1111ABCD": repo}
     reconcile_scratch_roots(tmp_path, root, runners)
-    outside = tmp_path / "outside"
-    (outside / "keep").mkdir(parents=True)
-    outside.chmod(0o500)
-    return root, runners, outside
+    return root, runners
 
 
 def test_lease_end_deletes_a_tombstone_deeper_than_the_recursion_limit(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, outside: Path
 ) -> None:
-    root, _, outside = _host(tmp_path, monkeypatch)
+    root, _ = _host(tmp_path, monkeypatch)
     dirs = WorkerScratchDirs(str(root), "rn_1111ABCD")
     _deep_payload(Path(dirs.ensure("lease_1111WXYZ")), outside)
     with _open_file_limit(1024), capture_logs() as logs:
@@ -292,9 +299,9 @@ def test_lease_end_deletes_a_tombstone_deeper_than_the_recursion_limit(
 
 
 def test_host_start_deletes_a_tombstone_deeper_than_the_recursion_limit(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, outside: Path
 ) -> None:
-    root, runners, outside = _host(tmp_path, monkeypatch)
+    root, runners = _host(tmp_path, monkeypatch)
     dirs = WorkerScratchDirs(str(root), "rn_1111ABCD")
     _deep_payload(Path(dirs.ensure("lease_1111WXYZ")), outside)
     with patch("winter_fleet.runner.process.internal.worker_scratch_dirs._delete_tree", side_effect=OSError("left")):
@@ -307,7 +314,7 @@ def test_host_start_deletes_a_tombstone_deeper_than_the_recursion_limit(
 
 
 def test_host_starts_past_an_unexpected_deletion_error(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    root, runners, _ = _host(tmp_path, monkeypatch)
+    root, runners = _host(tmp_path, monkeypatch)
     dirs = WorkerScratchDirs(str(root), "rn_1111ABCD")
     dirs.ensure("lease_1111WXYZ")
     delete = "winter_fleet.runner.process.internal.worker_scratch_dirs._delete_tree"
