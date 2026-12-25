@@ -93,7 +93,6 @@ from winter_fleet.runner.host_file import write_runner_id
 from winter_fleet.runner.host_file_runners import HostedEntries, HostFileRunners
 from winter_fleet.runner.host_layout import (
     DATA_DIRNAME,
-    HOST_CONFIG_FILENAME,
     LEGACY_WORKER_SCRATCH_DIRNAME,
     WORKER_SCRATCH_DIRNAME,
 )
@@ -495,7 +494,7 @@ def _host_stopped(exc: HostBootstrapStopped, config: HostConfig, token_file: Hub
             where = (
                 f"${HOST_TOKEN_VARIABLE}"
                 if config.host_token.source is TokenSource.ENVIRONMENT
-                else f"host_token in {HOST_CONFIG_FILENAME}"
+                else f"host_token in {config.layout.config_path}"
             )
             return (
                 f"the hub at {hub} does not know the host token {where} carries, and a replacement in "

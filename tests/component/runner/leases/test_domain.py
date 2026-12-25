@@ -8,6 +8,7 @@ from pathlib import Path
 
 from sqlalchemy import Engine
 
+from tests.support.commit_between_reads import commit_before
 from tests.support.liveness_cutoffs import HUNG_AFTER
 from tests.support.runner_fakes import FakeProbe, SqlAlchemyRunnerStore, make_store, runner_store_errors
 from tests.support.runner_mint import new_mint
@@ -90,6 +91,7 @@ def _lease_service(
         git_commits=store,
         takeovers=store,
         escalations=store,
+        reads=store,
         stale_after=lambda: stale_after,
         recent_limit=recent_limit,
     )
@@ -365,3 +367,33 @@ def test_list_recent_closed_activity_carries_no_environment_binding(tmp_path: Pa
     assert isinstance(activities[0], ClosedLeaseActivity)
     assert not hasattr(activities[0], "environment_id")
     assert not hasattr(activities[0], "workdir")
+
+
+def test_list_recent_takes_a_closure_committed_mid_read_wholly_or_not_at_all(tmp_path: Path) -> None:
+    """The panel's list reads from one snapshot: a lease closing between its active-lease read and its closed-lease
+    read is listed once, as the active lease the snapshot saw — never both active and closed."""
+    store = _store(tmp_path)
+    _seed_lease(store)
+    store.record_spawn(
+        "lease_1",
+        pid=100,
+        process_start_time="start-100",
+        session=SessionReference(CLAUDE_CODE_HARNESS_ID, "sess-a"),
+        spawned_at=_NOW,
+    )
+    service = _lease_service(store, FixedClock(_NOW), FakeProbe(alive={(100, "start-100")}))
+
+    def close() -> None:
+        store.record_closure(
+            lease_id="lease_1", chunk_id="ch_1", node_id="nd_build", reason="transitioned", closed_at=_NOW
+        )
+
+    def closed_leases_read(statement: str) -> bool:
+        return statement.lstrip().upper().startswith("SELECT") and "ORDER BY lease_closures.closed_at DESC" in statement
+
+    with commit_before(store.engine, closed_leases_read, close) as hook:
+        straddled = service.list_recent()
+
+    assert hook.committed
+    assert [(a.lease.lease_id, a.state) for a in straddled] == [("lease_1", "running")]
+    assert [(a.lease.lease_id, a.state) for a in service.list_recent()] == [("lease_1", "closed")]

@@ -402,7 +402,7 @@ class HostConfig:
 
     @property
     def config_path(self) -> Path:
-        return self.root / HOST_CONFIG_FILENAME
+        return self.layout.config_path
 
     @property
     def data_dir(self) -> Path:

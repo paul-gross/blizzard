@@ -30,15 +30,19 @@ class IReadLeaseRecordRepository(Protocol):
 
     def shell_route_id(self, lease_id: str) -> str | None: ...
 
-    def shell_phases(self, lease_ids: Collection[str]) -> dict[str, str]: ...
+    def shell_phases(
+        self, lease_ids: Collection[str], *, transaction: RunnerReadTransaction | None = None
+    ) -> dict[str, str]: ...
 
-    def shell_attempts(self, lease_ids: Collection[str]) -> dict[str, ShellAttempt]: ...
+    def shell_attempts(
+        self, lease_ids: Collection[str], *, transaction: RunnerReadTransaction | None = None
+    ) -> dict[str, ShellAttempt]: ...
 
     def interrupted_shell_retries(self, chunk_ids: Collection[str]) -> dict[str, tuple[Lease, str]]:
         """Latest retry-consuming shell failures not superseded by a new mint or binding release."""
         ...
 
-    def list_active_leases(self) -> list[Lease]:
+    def list_active_leases(self, *, transaction: RunnerReadTransaction | None = None) -> list[Lease]:
         """Leases with no closure fact — the attempts currently in flight."""
         ...
 
@@ -86,7 +90,7 @@ class IReadLeaseRecordRepository(Protocol):
         closed, is omitted."""
         ...
 
-    def list_closed_leases(self, limit: int) -> list[ClosedLease]:
+    def list_closed_leases(self, limit: int, *, transaction: RunnerReadTransaction | None = None) -> list[ClosedLease]:
         """The most recently closed leases, newest first.
 
         ``limit`` bounds rows returned, never how long a closure fact lives on disk.
@@ -133,7 +137,9 @@ class IReadLeaseRecordRepository(Protocol):
 
 
 class IReadClosedLeaseRepository(Protocol):
-    def closed_lease_ids(self, lease_ids: Collection[str]) -> set[str]:
+    def closed_lease_ids(
+        self, lease_ids: Collection[str], *, transaction: RunnerReadTransaction | None = None
+    ) -> set[str]:
         """The supplied ids owned and closed by this runner; unknown ids are omitted."""
         ...
 
@@ -145,7 +151,9 @@ class IReadClosedLeaseRepository(Protocol):
 class IReadChunkLeaseRepository(IReadLeaseRecordRepository, IReadClosedLeaseRepository, Protocol):
     """The lease record plus one chunk's whole lease history — the lease list's chunk filter."""
 
-    def chunk_leases(self, chunk_id: str) -> list[Lease | ClosedLease]:
+    def chunk_leases(
+        self, chunk_id: str, *, transaction: RunnerReadTransaction | None = None
+    ) -> list[Lease | ClosedLease]:
         """Every lease of this chunk, open (a :class:`Lease`) or closed (a :class:`ClosedLease`),
         oldest mint first (``created_at``, then ``epoch``). Unbounded: one chunk's leases bound it."""
         ...

@@ -13,6 +13,7 @@ from winter_fleet.foundation.chunk_status import TERMINAL_STATUSES
 from winter_fleet.foundation.roles import domain_model
 from winter_fleet.runner.environments.repository import EnvBinding
 from winter_fleet.runner.harness.identity import SessionReference
+from winter_fleet.runner.transactions import RunnerReadTransaction
 
 if TYPE_CHECKING:
     from winter_fleet.runner.node_steps.chunk_state import ChunkState
@@ -116,7 +117,7 @@ def resume_workdir(session: SessionReference | None, bindings: Sequence[EnvBindi
 class IReadEscalationRepository(Protocol):
     """Read-only escalation queries."""
 
-    def open_escalations(self) -> list[ParkedEscalation]:
+    def open_escalations(self, *, transaction: RunnerReadTransaction | None = None) -> list[ParkedEscalation]:
         """Every escalated chunk still unsuperseded.
 
         See :class:`ParkedEscalation` for what "open" means here."""

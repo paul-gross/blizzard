@@ -20,7 +20,7 @@ from winter_fleet.runner.environments.repository import (
     OpenLeaseHold,
 )
 from winter_fleet.runner.store.internal.base import HELD_BINDING, Unclosed, insert_fact_row
-from winter_fleet.runner.store.internal.transactions import connection_in
+from winter_fleet.runner.store.internal.transactions import connection_in, read_in
 from winter_fleet.runner.store.schema import binding_releases, binding_targets, env_bindings, lease_closures, leases
 from winter_fleet.runner.store.scoped import RunnerStoreConnections
 from winter_fleet.runner.transactions import RunnerReadTransaction
@@ -125,10 +125,12 @@ class EnvironmentStore:
                     newest[str(r.chunk_id)] = self._row_to_binding(r)
         return newest
 
-    def chunk_project_ids(self, chunk_ids: Sequence[str]) -> dict[str, str]:
+    def chunk_project_ids(
+        self, chunk_ids: Sequence[str], *, transaction: RunnerReadTransaction | None = None
+    ) -> dict[str, str]:
         keys = sorted(set(chunk_ids))
         projects: dict[str, str] = {}
-        with self._store.connect() as conn:
+        with read_in(self._store, transaction, "chunk_project_ids") as conn:
             for batch in id_batches(keys):
                 newest = self._newest_ids(batch, project_bearing=True)
                 stmt = self._store.select(env_bindings, env_bindings.c.chunk_id, env_bindings.c.project_id).join(
@@ -156,11 +158,12 @@ class EnvironmentStore:
         )
         return [str(r.chunk_id) for r in self._store.all(stmt)]
 
-    def held_bindings(self) -> list[EnvBinding]:
+    def held_bindings(self, *, transaction: RunnerReadTransaction | None = None) -> list[EnvBinding]:
         stmt = (
             self._store.select(env_bindings).where(HELD_BINDING.clause(self._store)).order_by(env_bindings.c.bound_at)
         )
-        return [self._row_to_binding(r) for r in self._store.all(stmt)]
+        with connection_in(self._store, transaction, "held_bindings") as conn:
+            return [self._row_to_binding(r) for r in conn.execute(stmt)]
 
     def record_binding(
         self,

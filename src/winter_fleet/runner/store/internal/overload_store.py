@@ -11,8 +11,10 @@ from winter_fleet.foundation.instants import iso_utc
 from winter_fleet.foundation.logging import get_logger
 from winter_fleet.runner.leases.overload import InvocationKind, IWriteOverloadRepository, OverloadExit
 from winter_fleet.runner.store.internal.base import Unclosed, Unsuperseded
+from winter_fleet.runner.store.internal.transactions import connection_in
 from winter_fleet.runner.store.schema import lease_closures, overload_facts, overload_resets
 from winter_fleet.runner.store.scoped import RunnerStoreConnections
+from winter_fleet.runner.transactions import RunnerReadTransaction
 
 #: The area whose tables this module writes, matched against each table's ``info["owner"]``.
 AREA = "overload"
@@ -75,13 +77,12 @@ class OverloadStore:
                 conditions.append(overload_facts.c.observed_at > since)
             return int(conn.execute(st.select(overload_facts, func.count()).where(and_(*conditions))).scalar_one())
 
-    def open_overload_facts(self) -> list[OverloadExit]:
-        rows = self._store.all(
-            self._store.select(overload_facts).where(
-                overload_facts.c.resume_after.is_not(None), *_open_overload_fact(self._store)
-            )
+    def open_overload_facts(self, *, transaction: RunnerReadTransaction | None = None) -> list[OverloadExit]:
+        stmt = self._store.select(overload_facts).where(
+            overload_facts.c.resume_after.is_not(None), *_open_overload_fact(self._store)
         )
-        return [self._row_to_record(r) for r in rows]
+        with connection_in(self._store, transaction, "open_overload_facts") as conn:
+            return [self._row_to_record(r) for r in conn.execute(stmt)]
 
     def record_overload(
         self,
