@@ -5,7 +5,6 @@ import { KitAsyncState, KitErrorLine } from 'fleet/kit';
 
 import { PanelFilters } from '../../core/panel-filters';
 import { injectPanelDashboards, injectPanelProjects, injectPanelRunners } from '../../core/panel-reads';
-import { unreachableNotices } from '../../core/panel-reads.model';
 import {
   injectHostEnvironmentDomainsQuery,
   injectHostRunnerDomainsQuery,
@@ -13,7 +12,7 @@ import {
   injectHostWorkspaceDomainsQuery,
 } from '../../core/host.query';
 import { type HostPanelPool, hostPoolsFor, runnerFocus } from '../../core/host-pools.model';
-import { hostPanelRunners, type HostPanelRunner, runnersNamed, statusesByRunner } from './host-panel.model';
+import { currentStatuses, hostPanelRunners, type HostPanelRunner, runnersNamed, statusNotices } from './host-panel.model';
 import { HostPanelView } from './host-panel-view';
 
 /**
@@ -43,12 +42,10 @@ export class HostPanel {
   private readonly panelRunners = injectPanelRunners();
 
   /** One line per runner the Runner filter leaves whose dashboard could not be read — its earlier reading is never
-   * shown ({@link statuses}), so every line says its readings aren't shown. */
-  protected readonly unreachable = computed(() => {
-    const owners = this.panelRunners.scoped();
-    const unread = this.dashboards.unreachable().filter((id) => owners.some((owner) => owner.runnerId === id));
-    return unreachableNotices(unread, owners, [], this.dashboards.isError(), 'status readings');
-  });
+   * shown ({@link currentStatuses}), so every line says its readings aren't shown. */
+  protected readonly unreachable = computed(() =>
+    statusNotices(this.dashboards.unreachable(), this.panelRunners.scoped(), this.dashboards.isError()),
+  );
 
   /** Ticks once a second so each subscription's reading age advances between polls. */
   private readonly now = injectNowSignal();
@@ -63,10 +60,7 @@ export class HostPanel {
 
   /** Each runner's own status by runner id — its light, its brakes, and the agents in use per binding. A runner whose
    * dashboard read now fails reads as unread, so its retained reading never passes for current. */
-  private readonly statuses = computed(() => {
-    const unread = this.dashboards.unreachable();
-    return statusesByRunner(this.dashboards.data().filter((entry) => !unread.includes(entry.owner.runnerId)));
-  });
+  private readonly statuses = computed(() => currentStatuses(this.dashboards.data(), this.dashboards.unreachable()));
 
   protected readonly runners = computed<readonly HostPanelRunner[]>(() =>
     hostPanelRunners(this.scopedRunners(), this.statuses()),

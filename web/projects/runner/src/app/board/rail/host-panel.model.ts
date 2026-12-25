@@ -3,7 +3,7 @@ import type { BeaconTone } from 'fleet/kit';
 import type { HostRunner, HostRunnerBinding } from '../../core/host-runner.domain';
 import { runnerStateWord, type RunnerStateWord } from '../../core/host-runner.model';
 import type { PauseState } from '../../core/pause-state.domain';
-import type { RunnerDashboard } from '../../core/panel-reads.model';
+import { type RunnerDashboard, type RunnerOwner, unreachableNotices } from '../../core/panel-reads.model';
 import type { RunnerCapacities, RunnerStatus } from '../../core/runner-status.domain';
 import { runnerLight } from '../../core/runner-health.model';
 
@@ -118,4 +118,20 @@ export function statusesByRunner(
   return new Map(
     dashboards.flatMap((entry) => (entry.dashboard.runner ? [[entry.owner.runnerId, entry.dashboard.runner] as const] : [])),
   );
+}
+
+/** Each runner's own status by runner id, off its dashboard — none for a runner in `unread`, whose retained reading
+ * would otherwise pass for current. */
+export function currentStatuses(
+  dashboards: readonly RunnerDashboard[],
+  unread: readonly string[],
+): ReadonlyMap<string, RunnerStatus> {
+  return statusesByRunner(dashboards.filter((entry) => !unread.includes(entry.owner.runnerId)));
+}
+
+/** The panel's line for each runner among `owners` (those the Runner filter leaves) whose dashboard is `unread` —
+ * its readings never shown ({@link currentStatuses}), whether or not every read failed. */
+export function statusNotices(unread: readonly string[], owners: readonly RunnerOwner[], allFailed: boolean): readonly string[] {
+  const covered = unread.filter((id) => owners.some((owner) => owner.runnerId === id));
+  return unreachableNotices(covered, owners, [], allFailed, 'status readings');
 }
