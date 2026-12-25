@@ -204,9 +204,9 @@ credential to ask with, each served as issued until it expires. When the hub doe
 serve until one hour after the last confirmation; after that the page answers `503`, saying the hub cannot be reached to
 confirm the sign-in, until the hub answers. An unanswered check is not repeated for 30 seconds for anyone on the host,
 and while the outage lasts later checks go out behind the page, so it holds up only the requests waiting on its first
-check. The outage ends once the hub is seen answering — a check, a sign-in, or the host's own report — or once a minute
-passes with no check, after which the next request that is due asks first again. A person with no recorded confirmation
-is not served without an answer.
+check. The runner also repeats the check every 30 seconds by itself, whether or not anyone is using its pages. The
+outage ends once the hub is seen answering — a check, a sign-in, or the host's own report — after which the next request
+that is due asks first again. A person with no recorded confirmation is not served without an answer.
 
 ### Keeping sessions across a runner restart
 

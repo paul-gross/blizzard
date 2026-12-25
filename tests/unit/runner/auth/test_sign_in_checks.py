@@ -22,6 +22,7 @@ from winter_fleet.runner.auth.sign_in_checks import (
     SignInChecks,
     SignInRecord,
     Standing,
+    ThreadBackground,
     Unconfirmed,
 )
 
@@ -57,10 +58,38 @@ class _Hub:
         return self.answer
 
 
-class _Behind:
+class _Timers:
+    """The timers an outage's re-tests wait on, which run as the test moves the clock past them."""
+
+    def __init__(self) -> None:
+        self.waiting: list[tuple[timedelta, Callable[[], None]]] = []
+
+    def later(self, delay: timedelta, task: Callable[[], None]) -> None:
+        self.waiting.append((delay, task))
+
+    def advance(self, clock: FixedClock, by: timedelta) -> None:
+        """Move ``clock`` on ``by``, stopping at each timer on the way to run it."""
+        while self.waiting:
+            index = min(range(len(self.waiting)), key=lambda i: self.waiting[i][0])
+            step, task = self.waiting[index]
+            if step > by:
+                break
+            del self.waiting[index]
+            self._pass(clock, step)
+            by -= step
+            task()
+        self._pass(clock, by)
+
+    def _pass(self, clock: FixedClock, by: timedelta) -> None:
+        clock.advance(by)
+        self.waiting = [(delay - by, task) for delay, task in self.waiting]
+
+
+class _Behind(_Timers):
     """Holds each ask behind the page until the test runs it."""
 
     def __init__(self) -> None:
+        super().__init__()
         self.tasks: list[Callable[[], None]] = []
 
     def submit(self, task: Callable[[], None]) -> None:
@@ -97,7 +126,7 @@ class _Host:
         return self.clock.now()
 
     def later(self, by: timedelta) -> None:
-        self.clock.advance(by)
+        self.behind.advance(self.clock, by)
 
 
 def test_a_session_under_ten_minutes_since_its_sign_in_is_served_without_asking() -> None:
@@ -189,7 +218,7 @@ def test_without_an_answer_the_last_verbs_serve_until_an_hour_after_the_last_con
     assert host.checks.judge(_USER, issued) is Standing.UNCONFIRMED
 
 
-def test_in_an_outage_later_requests_are_answered_at_once_and_asks_go_behind_the_page_every_thirty_seconds() -> None:
+def test_in_an_outage_later_requests_are_answered_at_once_and_the_hub_is_asked_every_thirty_seconds() -> None:
     host = _Host(_Hub(Unconfirmed.NO_ANSWER))
     issued = host.sign_in()
     host.later(ASK_FIRST)
@@ -200,15 +229,12 @@ def test_in_an_outage_later_requests_are_answered_at_once_and_asks_go_behind_the
     assert (host.hub.asks, host.behind.tasks) == (1, [])
     for asks in range(2, 6):  # two minutes of steady traffic: never a request waits on the hub
         host.later(RETRY)
-        assert host.checks.judge(_USER, issued) == Held("guest", _VERBS)
-        assert host.checks.judge(_USER, issued) == Held("guest", _VERBS)
-        assert len(host.behind.tasks) == 1
-        host.behind.run()
         assert host.hub.asks == asks
-    host.later(RETRY)
+        assert host.checks.judge(_USER, issued) == Held("guest", _VERBS)
+        assert host.checks.judge(_USER, issued) == Held("guest", _VERBS)
+        assert (host.hub.asks, host.behind.tasks) == (asks, [])
     host.hub.answer = Confirmed("guest", _VERBS)
-    host.checks.judge(_USER, issued)
-    host.behind.run()
+    host.later(RETRY)
     assert host.records.record(_USER).confirmed_at == host.clock.now()
 
 
@@ -224,17 +250,56 @@ def test_an_answered_host_report_ends_an_outage() -> None:
     assert (host.hub.asks, host.behind.tasks) == (2, [])
 
 
-@pytest.mark.parametrize("gap", [ASK_FIRST, GRACE * 3])
-def test_after_a_quiet_spell_the_next_request_asks_first_again(gap: timedelta) -> None:
-    """With no traffic to re-test the hub behind the page, an outage lapses: the next request is judged on its answer."""
+@pytest.mark.parametrize("gap", [timedelta(seconds=61), timedelta(minutes=5), GRACE * 3])
+def test_a_request_after_a_quiet_spell_in_an_outage_never_waits_on_the_hub(gap: timedelta) -> None:
     host = _Host(_Hub(Unconfirmed.NO_ANSWER))
     issued = host.sign_in()
     host.later(ASK_FIRST)
     host.checks.judge(_USER, issued)
+    host.later(gap)
+    asks = host.hub.asks
+    host.checks.judge(_USER, issued)
+    assert host.hub.asks == asks
+
+
+@pytest.mark.parametrize("gap", [ASK_FIRST, GRACE * 3])
+def test_with_the_hub_back_during_a_quiet_spell_the_next_request_is_judged_on_its_answer(gap: timedelta) -> None:
+    host = _Host(_Hub(Unconfirmed.NO_ANSWER))
+    issued = host.sign_in()
+    host.later(ASK_FIRST)
+    host.checks.judge(_USER, issued)
+    host.hub.answer = Confirmed("guest", _VERBS)
+    host.later(RETRY)
+    assert (host.hub.asks, host.behind.waiting) == (2, [])  # the hub is back: no more re-tests
     host.hub.answer = Confirmed("contributor", _FEWER)
     host.later(gap)
     assert host.checks.judge(_USER, issued) == Held("contributor", _FEWER)
+    assert host.hub.asks == 3
+
+
+def test_a_second_outage_while_a_re_test_waits_keeps_one_timer_and_the_thirty_seconds() -> None:
+    host = _Host(_Hub(Unconfirmed.NO_ANSWER))
+    issued = host.sign_in()
+    host.later(ASK_FIRST)
+    host.checks.judge(_USER, issued)
+    host.later(timedelta(seconds=20))
+    host.answers.at = host.clock.now()
+    host.checks.judge(_USER, issued)  # asked first, the outage over, and unanswered: a second outage
+    assert (host.hub.asks, len(host.behind.waiting)) == (2, 1)
+    host.later(RETRY - timedelta(seconds=1))
     assert host.hub.asks == 2
+    host.later(timedelta(seconds=1))
+    assert (host.hub.asks, len(host.behind.waiting)) == (3, 1)
+
+
+def test_a_credential_lost_in_an_outage_leaves_sessions_as_issued() -> None:
+    host = _Host(_Hub(Unconfirmed.NO_ANSWER))
+    issued = host.sign_in()
+    host.later(ASK_FIRST)
+    host.checks.judge(_USER, issued)
+    host.hub.answer = Unconfirmed.NO_CREDENTIAL
+    host.later(GRACE)
+    assert host.checks.judge(_USER, issued) is Standing.AS_ISSUED
 
 
 def test_a_sign_in_ends_an_outage() -> None:
@@ -259,6 +324,12 @@ def test_with_the_hub_back_in_time_the_session_goes_on() -> None:
     host.behind.run()
     host.later(timedelta(minutes=5))
     assert host.checks.judge(_USER, issued) == Held("guest", _VERBS)
+
+
+def test_the_hosts_timer_runs_its_task_after_the_delay() -> None:
+    ran = threading.Event()
+    ThreadBackground().later(timedelta(milliseconds=1), ran.set)
+    assert ran.wait(5)
 
 
 def test_requests_waiting_on_one_ask_share_it() -> None:

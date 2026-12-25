@@ -13,7 +13,8 @@ A confirmation replaces the verbs held; ``sign-in-ended`` ends every session the
 credential every session on the host, for good. A hub without the route leaves sessions as they are. Without an answer
 the last verbs serve until :data:`GRACE` after the last confirmation, and nothing after; the ask is not repeated for
 :data:`RETRY` for anyone on the host, and until the hub answers again later asks go out behind the page, so only the
-requests waiting on an outage's first ask are held. Every instant is read off the injected clock
+requests waiting on an outage's first ask are held. While an outage stands the hub is asked again every :data:`RETRY`
+with or without traffic, so the outage ends soon after the hub is back. Every instant is read off the injected clock
 (``bzh:injected-clock``)."""
 
 from __future__ import annotations
@@ -39,8 +40,6 @@ ASK_FIRST = timedelta(minutes=15)
 GRACE = timedelta(hours=1)
 #: An ask without an answer is not repeated for this long, for anyone on the host.
 RETRY = timedelta(seconds=30)
-#: An outage with no ask for this long — no traffic to re-test the hub behind the page — is over.
-QUIET = 2 * RETRY
 
 #: The record a refused credential writes: every session on the host it was refused before ends.
 EVERYONE = "*"
@@ -114,12 +113,22 @@ class IBackground(Protocol):
 
     def submit(self, task: Callable[[], None]) -> None: ...
 
+    def later(self, delay: timedelta, task: Callable[[], None]) -> None:
+        """Run ``task`` once, ``delay`` from now."""
+        ...
+
 
 class ThreadBackground:
     """Each task on a daemon thread of its own: an ask behind the page holds up no request."""
 
     def submit(self, task: Callable[[], None]) -> None:
         threading.Thread(target=task, name="sign-in-check", daemon=True).start()
+
+    def later(self, delay: timedelta, task: Callable[[], None]) -> None:
+        timer = threading.Timer(delay.total_seconds(), task)
+        timer.name = "sign-in-retest"
+        timer.daemon = True
+        timer.start()
 
 
 _thread_background_conforms: type[IBackground] = ThreadBackground
@@ -185,6 +194,8 @@ class SignInChecks:
         self._unanswered_at: datetime | None = None
         #: Not before this is a further ask made, after one without an answer.
         self._next_ask: datetime | None = None
+        #: Whether a re-test of the hub is waiting on its timer; at most one does.
+        self._retest_waiting = False
         #: Until this, the hub predates the route and sessions are served as issued.
         self._no_route_until: datetime | None = None
 
@@ -231,13 +242,11 @@ class SignInChecks:
         return Standing.AS_ISSUED if no_route else None
 
     def _in_outage(self) -> bool:
-        """Whether the hub is in an outage: an ask went unanswered within :data:`QUIET` and nothing has shown the hub
-        answering since. Steady traffic keeps an outage current, its asks behind the page every :data:`RETRY`; once
-        traffic stops for :data:`QUIET` the outage lapses, and the next request asks first again."""
+        """Whether the hub is in an outage: an ask went unanswered and nothing has shown the hub answering since."""
         answered = self._answers.answered_at()
         with self._lock:
             unanswered = self._unanswered_at
-            if unanswered is None or self._clock.now() - unanswered >= QUIET:
+            if unanswered is None:
                 return False
             if answered is not None and answered > unanswered:
                 self._unanswered_at = None
@@ -249,6 +258,33 @@ class SignInChecks:
         with self._lock:
             self._unanswered_at = None
             self._next_ask = None
+
+    def _retest_later(self, user_id: str, delay: timedelta) -> None:
+        """Re-test the hub ``delay`` from now, unless a re-test is waiting already."""
+        with self._lock:
+            if self._retest_waiting:
+                return
+            self._retest_waiting = True
+        self._background.later(delay, lambda: self._retest(user_id))
+
+    def _retest(self, user_id: str) -> None:
+        """Ask about ``user_id`` again if the outage still stands; an ask without an answer arranges the next."""
+        with self._lock:
+            self._retest_waiting = False
+        if not self._in_outage():
+            return
+        with self._lock:
+            wait = self._next_ask - self._clock.now() if self._next_ask is not None else timedelta(0)
+            if wait <= timedelta(0):
+                if user_id in self._asking:
+                    return
+                done = self._asking[user_id] = threading.Event()
+            else:
+                done = None
+        if done is None:
+            self._retest_later(user_id, wait)
+        else:
+            self._ask(user_id, done)
 
     def _ask_behind(self, user_id: str) -> None:
         """Ask about ``user_id`` behind the page, unless an ask about them is in flight or a recent one went
@@ -314,12 +350,13 @@ class SignInChecks:
                 with self._lock:
                     self._no_route_until = now + ASK_FIRST
             case Unconfirmed.NO_CREDENTIAL:
-                return
+                pass  # nothing to re-test the hub with, so no outage is held
             case Unconfirmed.NO_ANSWER:
                 _log.warning("hub did not answer a sign-in check", user_id=user_id)
                 with self._lock:
                     self._unanswered_at = now
                     self._next_ask = now + RETRY
+                self._retest_later(user_id, RETRY)
                 return
         self._end_outage()
 

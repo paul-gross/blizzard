@@ -9,6 +9,7 @@ import base64
 import hashlib
 import hmac
 import json
+import threading
 from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -45,6 +46,7 @@ from winter_fleet.runner.auth.sign_in_checks import (
     IBackground,
     IHubAnswers,
     SignInChecks,
+    ThreadBackground,
 )
 from winter_fleet.runner.composition import host_hub_answers
 from winter_fleet.runner.config import RunnerConfig
@@ -136,17 +138,45 @@ class _Credential:
         return {"Authorization": "Bearer host-token"}
 
 
-class _Inline:
+class _Timers:
+    """The timers an outage's re-tests wait on, which run as the test moves the clock past them."""
+
+    def __init__(self) -> None:
+        self.waiting: list[tuple[timedelta, Callable[[], None]]] = []
+
+    def later(self, delay: timedelta, task: Callable[[], None]) -> None:
+        self.waiting.append((delay, task))
+
+    def advance(self, clock: FixedClock, by: timedelta) -> None:
+        """Move ``clock`` on ``by``, stopping at each timer on the way to run it."""
+        while self.waiting:
+            index = min(range(len(self.waiting)), key=lambda i: self.waiting[i][0])
+            step, task = self.waiting[index]
+            if step > by:
+                break
+            del self.waiting[index]
+            self._pass(clock, step)
+            by -= step
+            task()
+        self._pass(clock, by)
+
+    def _pass(self, clock: FixedClock, by: timedelta) -> None:
+        clock.advance(by)
+        self.waiting = [(delay - by, task) for delay, task in self.waiting]
+
+
+class _Inline(_Timers):
     """Runs an ask behind the page at once, so the test reads its outcome without waiting on a thread."""
 
     def submit(self, task: Callable[[], None]) -> None:
         task()
 
 
-class _Held:
+class _Held(_Timers):
     """Holds each ask behind the page until the test runs it."""
 
     def __init__(self) -> None:
+        super().__init__()
         self.tasks: list[Callable[[], None]] = []
 
     def submit(self, task: Callable[[], None]) -> None:
@@ -156,6 +186,16 @@ class _Held:
         tasks, self.tasks = self.tasks, []
         for task in tasks:
             task()
+
+
+class _Threads(_Timers):
+    """The host's own threads for each ask, begun by a timer the test's clock runs."""
+
+    def submit(self, task: Callable[[], None]) -> None:
+        ThreadBackground().submit(task)
+
+    def later(self, delay: timedelta, task: Callable[[], None]) -> None:
+        super().later(delay, lambda: self.submit(task))
 
 
 @dataclass
@@ -248,7 +288,10 @@ class _Host:
         return self.client.get(_PAGE).status_code
 
     def later(self, by: timedelta) -> None:
-        self.clock.advance(by)
+        if isinstance(self.background, _Timers):
+            self.background.advance(self.clock, by)
+        else:
+            self.clock.advance(by)
 
 
 def _host(tmp_path: Path, *, registered: bool = False, background: IBackground | None = None) -> _Host:
@@ -431,10 +474,9 @@ def test_against_a_hub_that_stops_answering_one_ask_is_waited_for_and_later_requ
     assert (host.hub.asks, held.tasks) == (1, [])
     for asks in range(2, 6):  # two minutes of steady traffic: never a request waits on the hub
         host.later(RETRY)
+        assert host.hub.asks == asks  # by the timer
         assert [host.page() for _ in range(3)] == [200] * 3
-        assert host.hub.asks == asks - 1  # gone behind the page
-        held.run()
-        assert host.hub.asks == asks
+        assert (host.hub.asks, held.tasks) == (asks, [])
 
 
 def test_an_answered_host_report_ends_an_outage(tmp_path: Path) -> None:
@@ -452,8 +494,39 @@ def test_an_answered_host_report_ends_an_outage(tmp_path: Path) -> None:
     assert (host.hub.asks, held.tasks) == (2, [])
 
 
+@pytest.mark.parametrize("registered", [False, True], ids=["unregistered", "registered"])
+@pytest.mark.parametrize("gap", [10, 45, 59, 61, 90, 300])
+def test_a_request_after_any_gap_in_an_outage_is_answered_while_the_hub_hangs(
+    tmp_path: Path, registered: bool, gap: int
+) -> None:
+    """Over the real background threads: the page answers while an ask of the hub would still be held."""
+    host = _host(tmp_path, registered=registered, background=_Threads())
+    if registered:
+        host.answered()
+    host.sign_in("jti-1")
+    host.hub.answer = _unreachable
+    host.later(ASK_FIRST)
+    assert host.page() == 200
+    release = threading.Event()
+    waited: list[bool] = []
+
+    def hang() -> httpx2.Response:
+        waited.append(release.wait(10))
+        raise httpx2.ReadTimeout("the hub hangs")
+
+    host.hub.answer = hang
+    host.later(timedelta(seconds=gap))
+    try:
+        assert host.page() == 200
+        assert waited == []  # answered with the ask, if any, still held
+    finally:
+        release.set()
+
+
 @pytest.mark.parametrize("gap", [ASK_FIRST, GRACE * 3], ids=["within-the-hour", "hours-later"])
-def test_after_a_quiet_spell_a_healthy_hub_is_asked_before_the_first_request(tmp_path: Path, gap: timedelta) -> None:
+def test_a_grant_lost_in_an_outage_is_felt_by_the_first_request_after_the_hub_is_back(
+    tmp_path: Path, gap: timedelta
+) -> None:
     host = _host(tmp_path)
     host.sign_in("jti-1")
     host.hub.answer = _unreachable
