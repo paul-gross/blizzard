@@ -83,6 +83,15 @@ describe('HostRunnerRowView', () => {
     expect(text(el, 'host-runner-spends')).toContain('Claude Max');
   });
 
+  it('leaves the count out for a binding whose capacities have not been read', async () => {
+    const el = await render(ROW({ bindings: [{ key: 'console@ws', projectName: 'Console', color: 'amber', workspaceId: 'ws', used: null, agents: 4 }] }));
+
+    const binding = el.querySelector<HTMLElement>('[data-testid="host-runner-binding"]')!;
+    expect(binding.querySelector('.project')?.textContent?.trim()).toBe('Console');
+    expect(binding.querySelector('.agents')).toBeNull();
+    expect(binding.textContent).not.toContain('working');
+  });
+
   it('shows gate warnings alongside ordinary gates', async () => {
     const el = await render(ROW({ gates: ['build', 'deliver'], unenforceableGates: [{ node: 'deliver', reason: 'hub-executed' }] }));
 

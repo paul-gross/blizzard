@@ -307,6 +307,38 @@ describe('runner mobile board shell sweep (web:shell-sweep)', () => {
     });
   }
 
+  for (const width of WIDTHS) {
+    for (const state of ['empty', 'error'] as const) {
+      it(`keeps the stacked Chunks panel's ${state} line whole below its header at width ${width}`, async () => {
+        const { fixture, stub } = await render();
+        fixture.componentRef.setInput('machineChunks', []);
+        fixture.componentRef.setInput('chunksTriadState', state);
+        const root = fixture.nativeElement as HTMLElement;
+        document.body.appendChild(root);
+        await fixture.whenStable();
+
+        try {
+          await page.viewport(width, 800);
+          await new Promise((resolve) => requestAnimationFrame(resolve));
+
+          const pane = root.querySelector('[data-testid="chunks-pane"]')!;
+          const line = pane.querySelector<HTMLElement>('fleet-kit-async-state .status')!;
+          expect(line.textContent).toMatch(state === 'empty' ? /NO CHUNKS/ : /CHUNKS UNAVAILABLE/);
+          const box = pane.getBoundingClientRect();
+          const header = pane.querySelector('.p-hdr')!.getBoundingClientRect();
+          const text = line.getBoundingClientRect();
+          expect(text.height, `width ${width}: ${state} line has no height`).toBeGreaterThan(0);
+          expect(text.top, `width ${width}: ${state} line overlaps the header`).toBeGreaterThanOrEqual(header.bottom);
+          expect(text.bottom, `width ${width}: ${state} line clipped by the panel`).toBeLessThanOrEqual(box.bottom);
+          expect(line.scrollWidth, `width ${width}: ${state} line overflows sideways`).toBeLessThanOrEqual(line.clientWidth + 1);
+        } finally {
+          root.remove();
+          stub.restore();
+        }
+      });
+    }
+  }
+
   it('keeps every lane above the rail when the two outgrow the screen, scrolling instead of squeezing the chunks', async () => {
     const { fixture, stub } = await render(LONG_ASK);
     const root = fixture.nativeElement as HTMLElement;

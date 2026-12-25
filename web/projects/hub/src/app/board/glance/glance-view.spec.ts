@@ -256,11 +256,14 @@ describe('GlanceView', () => {
   });
 
   it('links each card to its chunk\'s detail page', async () => {
-    const [card] = await cards({ live: [row({ chunkId: 'ch_01link', shortId: 'C-LINK' })] });
+    const [card] = await cards({ live: [row({ chunkId: 'ch_01link', shortId: 'C-LINK', ask: 'Choose a direction' })] });
 
     const hit = card.querySelector('a.hit');
     expect(hit?.getAttribute('href')).toContain('/board/chunk/ch_01link');
     expect(hit?.getAttribute('aria-label')).toBe('Open chunk C-LINK');
+    const ask = card.querySelector('[data-testid="glance-ask"]');
+    expect(ask?.textContent).toContain('Choose a direction');
+    expect(ask?.closest('a')).toBeNull();
   });
 
   it("renders a card's and the spend panel's own entirely-estimated figure as the estimate alone, marked ~", async () => {

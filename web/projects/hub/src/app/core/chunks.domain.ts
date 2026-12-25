@@ -4,7 +4,10 @@ import type { LaneStatus, Open, UrgencyReference } from 'fleet/core';
 /** A node's latest visit in a chunk's graph. Unknown states retain the server's value. */
 export type GraphProgressState = Open<'current' | 'passed' | 'failed' | 'unvisited'>;
 
+export type StepExecutor = Open<'runner' | 'hub'>;
+
 export interface GraphProgressNode {
+  readonly executor?: StepExecutor | null;
   readonly nodeId: string;
   readonly name: string;
   readonly state: GraphProgressState;

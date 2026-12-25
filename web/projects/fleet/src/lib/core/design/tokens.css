@@ -92,6 +92,9 @@
   --viz-track-hue-2: #4fb59a;
   --viz-track-hue-3: #a879d8;
   --viz-graph-exec-hub: var(--amber);
+  --viz-graph-exec-hub-unvisited: var(--amber-faint);
+  --viz-graph-exec-hub-current: var(--amber-hi);
+  --viz-graph-exec-hub-passed: var(--amber-dim);
   --viz-graph-exec-runner: var(--violet);
   --viz-graph-exec-shell: var(--magenta);
   --viz-graph-incident: var(--cyan-dim);

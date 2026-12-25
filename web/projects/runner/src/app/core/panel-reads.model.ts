@@ -166,16 +166,19 @@ export function anyHubReachable(dashboards: readonly RunnerDashboard[]): boolean
 }
 
 /** The line a merged read owes for each runner in `unreachable`, named by its label among `owners`: its items "may be
- * stale" where `shown` still holds that runner's earlier items, else they "aren't shown". */
+ * stale" where `shown` still holds that runner's earlier items, else they "aren't shown". `allFailed` is the read's
+ * error state — every runner's read failed, so the view hides its rows and no runner's items are shown, whatever
+ * `shown` still holds. */
 export function unreachableNotices(
   unreachable: readonly string[],
   owners: readonly RunnerOwner[],
   shown: readonly { readonly owner: RunnerOwner }[],
+  allFailed: boolean,
   noun = 'items',
 ): readonly string[] {
   return unreachable.map((runnerId) => {
     const label = owners.find((owner) => owner.runnerId === runnerId)?.label ?? runnerId;
-    const stale = shown.some((item) => item.owner.runnerId === runnerId);
+    const stale = !allFailed && shown.some((item) => item.owner.runnerId === runnerId);
     return `runner ${label} unreachable — its ${noun} ${stale ? 'may be stale' : 'aren’t shown'}`;
   });
 }

@@ -19,7 +19,7 @@ const card: HostCard = {
 const meta: Meta<RunnerPanelView> = {
   title: 'Hub fleet/Runner rail', component: RunnerPanelView,
   decorators: [applicationConfig({ providers: [provideRouter([], withDisabledInitialNavigation())] })],
-  args: { state: 'ready', rows, cards: [card] },
+  args: { now: 1767225600000, state: 'ready', rows, cards: [card] },
 };
 export default meta;
 type Story = StoryObj<RunnerPanelView>;

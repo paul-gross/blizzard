@@ -19,16 +19,14 @@
 </app-fleet-title-bar>
 <fleet-kit-panel class="sec" label="Connection" [bodyScroll]="false" data-testid="fleet-connection">
   <div class="conn">
-    <fleet-kit-fact-list [rows]="connectionRecord()" />
+    <app-fleet-record-facts [facts]="detail().facts" [lastReport]="lastReport" />
     <fleet-kit-fact-list [rows]="connectionLive()" />
   </div>
 </fleet-kit-panel>
 <!-- Only a host whose runners report a subscription has usage to show; one running on API
      credentials leaves the panel out entirely. -->
 @if (detail().card.subscriptionPaces.length > 0) {
-  <fleet-kit-panel class="sec" label="Subscription usage" [bodyScroll]="false" data-testid="fleet-subscriptions">
-    <fleet-subscription-pace-group class="subs" [subscriptionPaces]="detail().card.subscriptionPaces" />
-  </fleet-kit-panel>
+  <app-runner-subscription-usage [paces]="detail().card.subscriptionPaces" />
 }
 <fleet-kit-panel class="sec" [label]="'Runners · ' + detail().rows.length" [bodyScroll]="false" [inset]="false" data-testid="fleet-runners">
   <fleet-kit-async-state
@@ -102,8 +100,6 @@
     <span class="mut">{{ ' ' }}{{ ago }}</span>
   }
 </ng-template>
-<ng-template #registered><span class="date">{{ factValue('registered') }}</span></ng-template>
-<ng-template #added><span class="date">{{ factValue('added') }}</span></ng-template>
 <ng-template #url>
   <app-host-origin-fact [origin]="urlOrigin()" />
 </ng-template>

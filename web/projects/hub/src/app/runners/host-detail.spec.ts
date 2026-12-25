@@ -156,7 +156,7 @@ describe('HostDetail', () => {
     };
     const el = await render(vm(card({ subscriptionPaces: [pace] }), [row('rn_1', 2, 1)]));
 
-    const order = [...el.querySelectorAll(':scope > fleet-kit-panel')].map((panel) => panel.getAttribute('data-testid'));
+    const order = [...el.querySelectorAll('fleet-kit-panel[data-testid]')].map((panel) => panel.getAttribute('data-testid'));
     expect(order).toEqual(['fleet-connection', 'fleet-subscriptions', 'fleet-runners', 'fleet-workspaces']);
   });
 

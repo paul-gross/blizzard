@@ -10028,6 +10028,7 @@ export type GraphPolicyRequest = {
  * One node of a chunk's graph, read against the chunk's visits there.
  */
 export type GraphProgressNodeView = {
+    executor: Executor | null;
     /**
      * Name
      */

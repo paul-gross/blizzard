@@ -1,10 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { asyncState, asyncStateOf, injectNowSignal } from 'fleet/core';
 import { runnerSubscriptionLines, type SubscriptionLine } from 'fleet/host';
-import { KitAsyncState } from 'fleet/kit';
+import { KitAsyncState, KitErrorLine } from 'fleet/kit';
 
 import { PanelFilters } from '../../core/panel-filters';
-import { injectPanelDashboards, injectPanelProjects } from '../../core/panel-reads';
+import { injectPanelDashboards, injectPanelProjects, injectPanelRunners } from '../../core/panel-reads';
 import {
   injectHostEnvironmentDomainsQuery,
   injectHostRunnerDomainsQuery,
@@ -12,7 +12,7 @@ import {
   injectHostWorkspaceDomainsQuery,
 } from '../../core/host.query';
 import { type HostPanelPool, hostPoolsFor, runnerFocus } from '../../core/host-pools.model';
-import { hostPanelRunners, type HostPanelRunner, runnersNamed, statusesByRunner } from './host-panel.model';
+import { currentStatuses, hostPanelRunners, type HostPanelRunner, runnersNamed, statusNotices } from './host-panel.model';
 import { HostPanelView } from './host-panel-view';
 
 /**
@@ -27,7 +27,7 @@ import { HostPanelView } from './host-panel-view';
 @Component({
   selector: 'app-host-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [HostPanelView, KitAsyncState],
+  imports: [HostPanelView, KitAsyncState, KitErrorLine],
   templateUrl: './host-panel.html',
   styleUrl: './host-panel.css',
 })
@@ -39,6 +39,13 @@ export class HostPanel {
   private readonly filters = inject(PanelFilters);
   private readonly projects = injectPanelProjects();
   private readonly dashboards = injectPanelDashboards('all');
+  private readonly panelRunners = injectPanelRunners();
+
+  /** One line per runner the Runner filter leaves whose dashboard could not be read — its earlier reading is never
+   * shown ({@link currentStatuses}), so every line says its readings aren't shown. */
+  protected readonly unreachable = computed(() =>
+    statusNotices(this.dashboards.unreachable(), this.panelRunners.scoped(), this.dashboards.isError()),
+  );
 
   /** Ticks once a second so each subscription's reading age advances between polls. */
   private readonly now = injectNowSignal();
@@ -51,8 +58,9 @@ export class HostPanel {
     runnerSubscriptionLines(this.subscriptionsQuery.data() ?? [], this.now()),
   );
 
-  /** Each runner's own status by runner id — its light, its brakes, and the agents in use per binding. */
-  private readonly statuses = computed(() => statusesByRunner(this.dashboards.data()));
+  /** Each runner's own status by runner id — its light, its brakes, and the agents in use per binding. A runner whose
+   * dashboard read now fails reads as unread, so its retained reading never passes for current. */
+  private readonly statuses = computed(() => currentStatuses(this.dashboards.data(), this.dashboards.unreachable()));
 
   protected readonly runners = computed<readonly HostPanelRunner[]>(() =>
     hostPanelRunners(this.scopedRunners(), this.statuses()),
