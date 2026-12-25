@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from typing import Protocol
 
 from winter_fleet.foundation.work_items import WorkItemPriority
@@ -24,8 +25,9 @@ class WorkItemRefUnknownError(Exception):
 class IWorkEditor(Protocol):
     """One work-source binding's full item surface — browsing plus the three write verbs."""
 
-    def list(self, *, limit: int = 200) -> list[HubWorkItem]:
-        """Up to ``limit`` items at this source, newest first, open and closed alike."""
+    def list(self, *, limit: int = 200, projects: Collection[str] | None = None) -> list[HubWorkItem]:
+        """Up to ``limit`` items at this source, newest first, open and closed alike — only ``projects``' when
+        named."""
         ...
 
     def get(self, pointer: WorkRef) -> HubWorkItem:

@@ -330,7 +330,6 @@ _RAISED_FACTORIES = {
     "one.not_found",
     "not_found",
     "located.not_found",
-    "prerequisite.not_found",
     "not_found or _project_not_found(area.project_id)",
     *(
         f"problems.{name}"

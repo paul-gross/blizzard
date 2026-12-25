@@ -22,7 +22,7 @@ from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
 from winter_fleet.hub.api.problem_rendering import problem_response
 from winter_fleet.hub.api.usernames import username_of, username_or_none, usernames
 from winter_fleet.hub.auth.models import ResolvedIdentity
-from winter_fleet.hub.auth.reach import Project
+from winter_fleet.hub.auth.reach import AllProjects
 from winter_fleet.hub.auth.users import IReadUserRepository
 from winter_fleet.hub.domain.chunk.dependencies import (
     DependencyService,
@@ -70,12 +70,18 @@ def resolve_prerequisite(
     raise ProblemHTTPException(partial(problems.chunk_not_found_problem, chunk_id))
 
 
-def _require_viewable_prerequisite(access: Access, records: IReadChunkRecordRepository, chunk_id: str) -> None:
-    """A prerequisite the caller cannot view — ``fleet:view`` does not count where it is — answers as an unknown chunk,
-    so a dependent never waits on a chunk its declarer cannot see, and the answer never tells the two apart."""
+def _require_viewable_prerequisite(
+    access: Access, records: IReadChunkRecordRepository, lifecycle: IReadChunkLifecycleRepository, chunk_id: str
+) -> None:
+    """``fleet:view`` where the prerequisite is. One in a project the caller does not reach answers as an unknown chunk,
+    so a dependent never waits on a chunk its declarer cannot see; one they reach without the verb answers ``403``. A
+    gone (grouped-away or deleted) prerequisite has no project to judge, so a caller who does not view every project is
+    answered as for an unknown chunk."""
     located = chunk_located(records, chunk_id)
-    if located is not None and not access.allows(Permission.FLEET_VIEW, Project(located.project_id)):
-        raise ProblemHTTPException(located.not_found)
+    if located is not None:
+        access.require_seen(Permission.FLEET_VIEW, located.project_id, located.not_found)
+    elif not isinstance(access.where(Permission.FLEET_VIEW), AllProjects) and lifecycle.is_ephemeral(chunk_id):
+        raise ProblemHTTPException(partial(problems.chunk_not_found_problem, chunk_id))
 
 
 def _resolve_standing_edge(
@@ -129,7 +135,7 @@ def declare_dependency(
     409 for a dependent past its window, a cycle the edge would close, or an ephemeral prerequisite. A prerequisite
     the caller cannot view (``fleet:view`` where it is) answers as an unknown chunk."""
     dependent = _resolve_dependent(records, chunk_id)
-    _require_viewable_prerequisite(access, records, request.prerequisite_chunk_id)
+    _require_viewable_prerequisite(access, records, lifecycle, request.prerequisite_chunk_id)
     prerequisite = resolve_prerequisite(records, lifecycle, request.prerequisite_chunk_id)
     try:
         edge = dependencies.declare(dependent, prerequisite, by=identity.user_id)
@@ -162,11 +168,18 @@ def release_dependency(
     dependencies: FromDishka[DependencyService],
     users: FromDishka[IReadUserRepository],
     identity: Annotated[ResolvedIdentity, Depends(gate(Permission.CHUNK_CONTROL, at=of_chunk))],
+    access: RequestAccess,
 ) -> object:
     """Release CHUNK's standing dependency on ``prerequisite_chunk_id``
     — recorded, never deleted. Admitted whenever the edge stands, whatever the
-    prerequisite's own state. 404 for an unknown dependent; 409 when no edge stands."""
+    prerequisite's own state. 404 for an unknown dependent; 409 when no edge stands, and for a prerequisite in a
+    project the caller does not reach, as for an unknown one."""
     dependent = _resolve_dependent(records, chunk_id)
+    hidden = chunk_located(records, request.prerequisite_chunk_id)
+    if hidden is not None and not access.sees(hidden.project_id):
+        raise ProblemHTTPException(
+            partial(problems.no_standing_dependency_problem, dependent.chunk_id, request.prerequisite_chunk_id)
+        )
     try:
         edge = _resolve_standing_edge(edges, dependent, request.prerequisite_chunk_id)
         released = dependencies.release(edge, by=identity.user_id)

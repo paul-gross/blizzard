@@ -7,7 +7,7 @@ differ: grouping needs only an unheld chunk, while reordering ranks the
 
 from __future__ import annotations
 
-from collections.abc import Collection, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime
 from enum import Enum
@@ -266,6 +266,15 @@ class ChunksInDifferentProjects(ValueError):
         self.chunk_id = chunk_id
         self.survivor_project = survivor_project
         self.chunk_project = chunk_project
+
+
+class FoldWaitsOnUnseen(Exception):
+    """Folding ``folded_chunk_id`` would make the survivor wait on a chunk in a project its grouper does not reach —
+    judged under the fold's locks, so a dependency declared while the fold waited is weighed too."""
+
+    def __init__(self, folded_chunk_id: str) -> None:
+        super().__init__(f"folding {folded_chunk_id} would wait on a chunk its grouper cannot see")
+        self.folded_chunk_id = folded_chunk_id
 
 
 class FoldWouldCloseCycle(Exception):
@@ -1010,16 +1019,25 @@ class GroupService:
         self._record = record
         self._clock = clock
 
-    def group(self, survivor_id: str, merge_ids: list[str]) -> GroupResult:
+    def group(
+        self, survivor_id: str, merge_ids: list[str], *, sees: Callable[[str], bool] | None = None
+    ) -> GroupResult:
         """Fold ``merge_ids`` into ``survivor_id``; the survivor absorbs their pointers
         and each folded chunk's standing dependency edges. Refused before any
         write when a merge id belongs to another project (:class:`ChunksInDifferentProjects`)
-        or the result would close a cycle (:class:`FoldWouldCloseCycle`)."""
+        or the result would close a cycle (:class:`FoldWouldCloseCycle`), and, given the projects its grouper
+        ``sees``, when the survivor would wait on a chunk of another (:class:`FoldWaitsOnUnseen`)."""
         with self._transactions.begin() as transaction:
             locked = transaction.lock_set(chunks=[survivor_id, *merge_ids], keys=[DEPENDENCIES_LOCK])
-            return self._group(locked, survivor_id, merge_ids)
+            return self._group(locked, survivor_id, merge_ids, sees)
 
-    def _group(self, transaction: LockedTransaction, survivor_id: str, merge_ids: list[str]) -> GroupResult:
+    def _group(
+        self,
+        transaction: LockedTransaction,
+        survivor_id: str,
+        merge_ids: list[str],
+        sees: Callable[[str], bool] | None,
+    ) -> GroupResult:
         # One read each for the survivor and every merge id.
         ids = [survivor_id, *merge_ids]
         records = self._record.get_many(ids, transaction=transaction)
@@ -1029,6 +1047,8 @@ class GroupService:
         require_same_project(survivor, targets)
         folded_ids = [t.chunk_id for t in targets]
         plan = plan_group(self._dependencies.list_standing_edges(transaction=transaction), survivor_id, folded_ids)
+        if sees is not None:
+            self._require_seen_waits(transaction, plan, survivor_id, folded_ids, sees)
         now = self._clock.now()
         for target in targets:
             self._work_refs.add_work_refs(survivor_id, target.work_refs, at=now, transaction=transaction)
@@ -1060,6 +1080,29 @@ class GroupService:
         return GroupResult(
             survivor=merged if merged is not None else survivor, status=survivor_status, grouped_id=grouped_id
         )
+
+    def _require_seen_waits(
+        self,
+        transaction: LockedTransaction,
+        plan: FoldEdgePlan,
+        survivor_id: str,
+        folded_ids: list[str],
+        sees: Callable[[str], bool],
+    ) -> None:
+        """:class:`FoldWaitsOnUnseen` for the first folded chunk whose wait the survivor would take on a chunk of a
+        project ``sees`` refuses."""
+        waits = {
+            cid: [m.prerequisite_chunk_id for m in plan.mint_by_target[cid] if m.dependent_chunk_id == survivor_id]
+            for cid in folded_ids
+        }
+        prerequisites = self._record.get_many(
+            sorted({p for ids in waits.values() for p in ids}), transaction=transaction
+        )
+        for cid, ids in waits.items():
+            for prerequisite_id in ids:
+                found = prerequisites.get(prerequisite_id)
+                if found is not None and found.project_id is not None and not sees(found.project_id):
+                    raise FoldWaitsOnUnseen(cid)
 
     @staticmethod
     def _admitted(records: dict[str, Chunk], facts: dict[str, ChunkFacts], chunk_id: str) -> tuple[Chunk, ChunkStatus]:

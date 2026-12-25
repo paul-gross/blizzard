@@ -32,7 +32,6 @@ from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
 from winter_fleet.hub.api.project_label_fields import project_label_fields
 from winter_fleet.hub.api.project_params import QueryProject
 from winter_fleet.hub.api.urgency_refs import urgency_ref
-from winter_fleet.hub.auth.reach import Project as ProjectArea
 from winter_fleet.hub.domain.chunk.dependencies import derive_blocked_prerequisites
 from winter_fleet.hub.domain.chunk.errors import ChunkNotFound
 from winter_fleet.hub.domain.chunk.model import PRE_CLAIM_STATUSES, Chunk, ChunkFacts
@@ -50,6 +49,7 @@ from winter_fleet.hub.domain.operations.queue import (
     ChunksInDifferentProjects,
     DuplicateReorderIds,
     EqualPlacementBounds,
+    FoldWaitsOnUnseen,
     FoldWouldCloseCycle,
     GroupService,
     MatchedEntry,
@@ -953,18 +953,23 @@ def group_chunks(
     already finished, or one of another project than the survivor's. The survivor also
     absorbs each folded chunk's standing dependency edges; 409 refuses a fold that would
     close a cycle. Every folded chunk takes ``chunk:control`` where it lives; one the caller cannot see answers as an
-    unknown chunk, and so does a prerequisite a folded chunk waits on that the caller cannot view, since the survivor
-    would wait on it."""
+    unknown chunk, and so does a folded chunk waiting on a chunk of a project the caller does not reach, since the
+    survivor would wait on it; ``403`` names ``fleet:view`` where they reach that project without it."""
     access.require_each(
         Permission.CHUNK_CONTROL, [chunk_located(records, merged) for merged in request.merge_chunk_ids]
     )
     for edge in dependencies.standing_edges_for_dependents(request.merge_chunk_ids):
         prerequisite = chunk_located(records, edge.prerequisite_chunk_id)
-        if prerequisite is not None and not access.allows(Permission.FLEET_VIEW, ProjectArea(prerequisite.project_id)):
-            raise ProblemHTTPException(prerequisite.not_found)
+        if prerequisite is not None:
+            folded = partial(problems.chunk_not_found_problem, edge.dependent_chunk_id)
+            access.require_seen(Permission.FLEET_VIEW, prerequisite.project_id, folded)
     before = chunk_events.ChunkChanged.before(frames, chunk_id)
     try:
-        result = groups.group(chunk_id, request.merge_chunk_ids)
+        result = groups.group(
+            chunk_id, request.merge_chunk_ids, sees=lambda project_id: access.sees(ProjectId(project_id))
+        )
+    except FoldWaitsOnUnseen as exc:
+        raise ProblemHTTPException(partial(problems.chunk_not_found_problem, exc.folded_chunk_id)) from exc
     except ChunkNotFound as exc:
         raise ProblemHTTPException(partial(problems.chunk_disappeared_problem, exc)) from exc
     except ChunkNotGroupable as exc:

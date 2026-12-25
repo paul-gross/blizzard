@@ -28,7 +28,7 @@ from dishka.integrations.fastapi import FromDishka, inject_sync
 from fastapi import Depends, Request
 
 from winter_fleet.auth_core import Permission
-from winter_fleet.foundation.platform_tracing.attributes import annotate, annotate_caller
+from winter_fleet.foundation.platform_tracing.attributes import annotate_caller
 from winter_fleet.foundation.roles import dto
 from winter_fleet.hub.api import problems, problems_admin
 from winter_fleet.hub.api.auth_session import AdmittedTenant, caller_of, resolve_tenant
@@ -38,10 +38,6 @@ from winter_fleet.hub.auth.permissions import HUB_PERMISSIONS, TENANT_ONLY
 from winter_fleet.hub.auth.reach import ALL_PROJECTS, TENANT, AllProjects, Area, Project, Tenant
 from winter_fleet.hub.config import HubConfig
 from winter_fleet.hub.domain.projects.model import IReadProjectRepository, ProjectId
-
-#: The span attributes a check that allowed records.
-ACCESS_VERB: Final = "blizzard.access.verb"
-ACCESS_AREA: Final = "blizzard.access.area"
 
 #: The area a refusal names before any project is located.
 TENANT_AREA: Final = "tenant"
@@ -99,6 +95,10 @@ class Access:
         """Whether the caller reaches ``project_id`` at all — any verb counts there."""
         return self.identity.reach.covers(project_id) or bool(self.identity.permissions - HUB_PERMISSIONS)
 
+    def reached(self) -> list[ProjectId]:
+        """The projects the caller's reach names, sorted."""
+        return sorted(self.identity.reach.projects)
+
     def where(self, verb: Permission) -> AllProjects | frozenset[ProjectId]:
         """The projects ``verb`` counts in: every one when held across the tenant."""
         if verb in self.identity.permissions:
@@ -118,13 +118,20 @@ class Access:
         the verb and the area."""
         self.refuse_unheld(verb, at_tenant=isinstance(area, Tenant))
         if self.allows(verb, area):
-            annotate({ACCESS_VERB: str(verb), ACCESS_AREA: _area_label(area)})
             return
         if isinstance(area, Project):
             if not self.sees(area.project_id):
                 raise ProblemHTTPException(not_found or _project_not_found(area.project_id))
             raise _refusal(verb, self._slug(area.project_id))
         raise _refusal(verb, TENANT_AREA)
+
+    def require_seen(self, verb: Permission, project_id: ProjectId, not_found: ProblemFactory) -> None:
+        """:meth:`require` in ``project_id`` for a record the caller named only indirectly — a dependency's
+        prerequisite, a folded chunk's — where ``not_found`` is their answer: a project they do not reach answers it
+        before any verb is weighed, and otherwise the verb is compared there."""
+        if not self.sees(project_id):
+            raise ProblemHTTPException(not_found)
+        self.require(verb, Project(project_id), not_found=not_found)
 
     def require_located(self, verb: Permission, located: Located | None) -> None:
         """:meth:`require` in the project of a record a locator found; nothing for one it found missing, which the
@@ -145,10 +152,6 @@ class Access:
     def _slug(self, project_id: ProjectId) -> str:
         project = self._projects.get(project_id)
         return project.slug if project is not None else PROJECT_AREA
-
-
-def _area_label(area: Area) -> str:
-    return TENANT_AREA if isinstance(area, Tenant) else str(area.project_id)
 
 
 def _refusal(verb: Permission, area: str) -> ProblemHTTPException:
@@ -248,7 +251,6 @@ def gate(
 
         def _at_tenant(access: RequestAccess) -> ResolvedIdentity:
             if or_hub is not None and or_hub in access.identity.permissions:
-                annotate({ACCESS_VERB: str(or_hub), ACCESS_AREA: TENANT_AREA})
                 return access.identity
             access.require(verb, TENANT)
             return access.identity

@@ -659,7 +659,8 @@ export const declareDependencyApiChunksChunkIdDependenciesPost = <ThrowOnError e
  *
  * Release CHUNK's standing dependency on ``prerequisite_chunk_id``
  * — recorded, never deleted. Admitted whenever the edge stands, whatever the
- * prerequisite's own state. 404 for an unknown dependent; 409 when no edge stands.
+ * prerequisite's own state. 404 for an unknown dependent; 409 when no edge stands, and for a prerequisite in a
+ * project the caller does not reach, as for an unknown one.
  */
 export const releaseDependencyApiChunksChunkIdDependenciesReleasePost = <ThrowOnError extends boolean = false>(options: Options<ReleaseDependencyApiChunksChunkIdDependenciesReleasePostData, ThrowOnError>): RequestResult<ReleaseDependencyApiChunksChunkIdDependenciesReleasePostResponses, ReleaseDependencyApiChunksChunkIdDependenciesReleasePostErrors, ThrowOnError> => (options.client ?? client).post<ReleaseDependencyApiChunksChunkIdDependenciesReleasePostResponses, ReleaseDependencyApiChunksChunkIdDependenciesReleasePostErrors, ThrowOnError>({
     url: '/api/chunks/{chunk_id}/dependencies/release',
@@ -700,8 +701,8 @@ export const listSubmissionTurnsApiChunksChunkIdFlowSubmissionsSubmissionIdTurns
  * already finished, or one of another project than the survivor's. The survivor also
  * absorbs each folded chunk's standing dependency edges; 409 refuses a fold that would
  * close a cycle. Every folded chunk takes ``chunk:control`` where it lives; one the caller cannot see answers as an
- * unknown chunk, and so does a prerequisite a folded chunk waits on that the caller cannot view, since the survivor
- * would wait on it.
+ * unknown chunk, and so does a folded chunk waiting on a chunk of a project the caller does not reach, since the
+ * survivor would wait on it; ``403`` names ``fleet:view`` where they reach that project without it.
  */
 export const groupChunksApiChunksChunkIdGroupPost = <ThrowOnError extends boolean = false>(options: Options<GroupChunksApiChunksChunkIdGroupPostData, ThrowOnError>): RequestResult<GroupChunksApiChunksChunkIdGroupPostResponses, GroupChunksApiChunksChunkIdGroupPostErrors, ThrowOnError> => (options.client ?? client).post<GroupChunksApiChunksChunkIdGroupPostResponses, GroupChunksApiChunksChunkIdGroupPostErrors, ThrowOnError>({
     url: '/api/chunks/{chunk_id}/group',

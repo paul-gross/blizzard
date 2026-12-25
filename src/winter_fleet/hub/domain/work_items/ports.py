@@ -1,6 +1,6 @@
 """Repository ports for hub-owned work items."""
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from datetime import datetime
 from typing import Protocol
 
@@ -17,8 +17,8 @@ class IReadWorkItemRepository(Protocol):
         """Return the item, open or closed, or None if it was never allocated; joins ``transaction`` when given."""
         ...
 
-    def list(self, source: str, *, limit: int = 200) -> list[HubWorkItem]:
-        """Return items newest first, breaking creation-time ties by work item ID."""
+    def list(self, source: str, *, limit: int = 200, projects: Collection[str] | None = None) -> list[HubWorkItem]:
+        """Return items newest first, breaking creation-time ties by work item ID — only ``projects``' when named."""
         ...
 
     def get_many(self, pointers: Sequence[WorkRef]) -> dict[WorkRef, HubWorkItem]:

@@ -59,7 +59,7 @@ def _overview(
         raise ProblemHTTPException(not_found)
     if isinstance(access.where(Permission.FLEET_VIEW), AllProjects):
         return found
-    reached = links.repositories_of_projects(sorted(access.identity.reach.projects))
+    reached = links.repositories_of_projects(access.reached())
     linking = sorted(
         project_id
         for project_id, project_links in reached.items()

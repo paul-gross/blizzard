@@ -3,7 +3,7 @@ with no configured record or credential."""
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 
 from winter_fleet.foundation.work_items import WorkItemPriority
 from winter_fleet.hub.auth.users import IReadUserRepository
@@ -115,8 +115,8 @@ class HubWorkSource:
 
     # -- IWorkEditor -------------------------------------------------------------
 
-    def list(self, *, limit: int = 200) -> list[HubWorkItem]:
-        return self._items.list(RESERVED_HUB_SOURCE_NAME, limit=limit)
+    def list(self, *, limit: int = 200, projects: Collection[str] | None = None) -> list[HubWorkItem]:
+        return self._items.list(RESERVED_HUB_SOURCE_NAME, limit=limit, projects=projects)
 
     def get(self, pointer: WorkRef) -> HubWorkItem:
         return self._resolve(pointer)

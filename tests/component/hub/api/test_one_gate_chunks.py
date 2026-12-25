@@ -12,6 +12,7 @@ from typing import Any
 import httpx2
 import pytest
 
+from tests.support.gate_decisions import GATE_YAML
 from tests.support.reach_seeds import builtin_role, seed_member_with, seed_role
 from tests.support.scaffolding import (
     FakeWorkSource,
@@ -21,6 +22,7 @@ from tests.support.scaffolding import (
     link_project,
     seed_fake_work_sources,
     seed_project,
+    seed_runner,
     seed_session,
     seed_user,
 )
@@ -210,11 +212,79 @@ def test_listings_narrow_to_the_projects_their_verb_counts_in(world: World) -> N
     assert [e["chunk_id"] for e in _ok(client.get("/api/backlog", headers=member))["entries"]] == [mine_backlog]
     bulk = _ok(client.get("/api/work-items", params={"chunk_id": [mine, theirs]}, headers=member))["chunks"]
     assert set(bulk) == {mine}
-    assert _ok(client.get("/api/questions", headers=member)) == []
-    assert _ok(client.get("/api/decisions", headers=member))["decisions"] == []
     # A tenant-wide viewer still reads every project's.
     assert len(_ok(client.get("/api/chunks", headers=world.admin))["chunks"]) == 4
     assert _ok(client.get("/api/chunk-counts", headers=world.admin))["total"] == 4
+
+
+def _claim(world: World, chunk_id: str, runner_id: str) -> None:
+    _ok(world.hub.client.post(f"/api/chunks/{chunk_id}/promote", headers=world.admin), 202)
+    claim = {"chunk_id": chunk_id, "runner_id": runner_id, "workspace_id": "w1", "environment_ids": ["e"]}
+    _ok(world.hub.client.post("/api/fleet/routes", json=claim), 201)
+
+
+def _ask(world: World, token: str, project: str, runner_id: str) -> str:
+    chunk_id = _ingest(world, token, project)
+    _claim(world, chunk_id, runner_id)
+    question_id = f"qn_{project}"
+    asked = {
+        "question_id": question_id,
+        "chunk_id": chunk_id,
+        "node_id": "nd_build",
+        "session_id": f"sess-{question_id}",
+        "runner_id": runner_id,
+        "epoch": 1,
+        "question": "Which API?",
+        "options": ["rest", "graphql"],
+        "asked_at": "2026-08-12T09:00:00+00:00",
+    }
+    _ok(world.hub.client.post("/api/questions", json=asked, headers=world.admin), 201)
+    return question_id
+
+
+def _park_at_gate(world: World, token: str, project: str, runner_id: str, build_node_id: str) -> str:
+    chunk_id = _ingest(world, token, project)
+    _claim(world, chunk_id, runner_id)
+    lease = {
+        "runner_id": runner_id,
+        "facts": [{"seq": 1, "kind": "lease.minted", "payload": {"chunk_id": chunk_id, "epoch": 1}}],
+    }
+    _ok(world.hub.client.post("/api/fleet/events", json=lease))
+    completion: dict[str, object] = {
+        "choice": "pass",
+        "epoch": 1,
+        "runner_id": runner_id,
+        "from_node_id": build_node_id,
+        "artifacts": [],
+    }
+    parked = _ok(world.hub.client.post(f"/api/fleet/chunks/{chunk_id}/completions", json=completion))
+    assert parked["outcome"] == "parked_at_gate", parked
+    decision = _ok(world.hub.client.get(f"/api/chunks/{chunk_id}", headers=world.admin))["decision"]
+    return str(decision["decision_id"])
+
+
+def test_attention_listings_narrow_to_the_projects_their_verb_counts_in(world: World) -> None:
+    graph = _ok(world.hub.client.post("/api/graphs", json={"definition_yaml": GATE_YAML}, headers=world.admin), 201)
+    build = next(n["node_id"] for n in graph["nodes"] if n["name"] == "build")
+    seed_runner(world.hub, "r-a", projects=(world.alpha,))
+    seed_runner(world.hub, "r-b", projects=(world.beta,))
+    mine_q = _ask(world, "a:1", world.alpha, "r-a")
+    theirs_q = _ask(world, "b:1", world.beta, "r-b")
+    mine_d = _park_at_gate(world, "a:2", world.alpha, "r-a", build)
+    theirs_d = _park_at_gate(world, "b:2", world.beta, "r-b", build)
+    member = seed_member_with(world.hub, "viewer", {world.alpha: builtin_role(world.hub, Role.GUEST)})
+    client = world.hub.client
+
+    def questions(headers: dict[str, str]) -> set[str]:
+        return {q["question_id"] for q in _ok(client.get("/api/questions", headers=headers))}
+
+    def decisions(headers: dict[str, str]) -> set[str]:
+        return {d["decision_id"] for d in _ok(client.get("/api/decisions", headers=headers))["decisions"]}
+
+    assert questions(member) == {mine_q}
+    assert questions(world.admin) == {mine_q, theirs_q}
+    assert decisions(member) == {mine_d}
+    assert decisions(world.admin) == {mine_d, theirs_d}
 
 
 def test_a_listing_narrowed_to_a_hidden_project_answers_as_an_unknown_one(world: World) -> None:
@@ -310,7 +380,44 @@ def test_grouping_never_makes_a_chunk_wait_on_one_its_caller_cannot_see(world: W
 
     assert refused.status_code == 404, refused.text
     assert refused.json()["type"] == "urn:blizzard:problem:chunk-not-found"
+    assert folded in refused.json()["detail"] and theirs not in refused.text
     assert _ok(client.get(f"/api/chunks/{folded}", headers=world.admin))["chunk_id"] == folded
+
+
+def test_a_declarer_reaching_the_prerequisites_project_without_view_is_refused_naming_it(world: World) -> None:
+    mine = _ingest(world, "a:1", world.alpha)
+    theirs = _ingest(world, "b:1", world.beta)
+    contributor, control = builtin_role(world.hub, Role.CONTRIBUTOR), seed_role(world.hub, [Permission.CHUNK_CONTROL])
+    member = seed_member_with(world.hub, "ctl", {world.alpha: contributor, world.beta: control})
+
+    refused = world.hub.client.post(
+        f"/api/chunks/{mine}/dependencies", json={"prerequisite_chunk_id": theirs}, headers=member
+    )
+
+    _refused(refused, Permission.FLEET_VIEW, "beta")
+
+
+def test_releasing_a_wait_on_a_hidden_chunk_answers_as_one_on_an_unknown_chunk(world: World) -> None:
+    mine = _ingest(world, "a:1", world.alpha)
+    theirs = _ingest(world, "b:1", world.beta)
+    client = world.hub.client
+    _ok(
+        client.post(f"/api/chunks/{mine}/dependencies", json={"prerequisite_chunk_id": theirs}, headers=world.admin),
+        202,
+    )
+    member = seed_member_with(world.hub, "dev", {world.alpha: builtin_role(world.hub, Role.CONTRIBUTOR)})
+
+    def release(prerequisite: str) -> httpx2.Response:
+        body = {"prerequisite_chunk_id": prerequisite}
+        return client.post(f"/api/chunks/{mine}/dependencies/release", json=body, headers=member)
+
+    hidden, unknown = release(theirs), release(_UNKNOWN)
+
+    assert (hidden.status_code, unknown.status_code) == (409, 409), (hidden.text, unknown.text)
+    assert hidden.json() == {
+        key: value.replace(_UNKNOWN, theirs) if isinstance(value, str) else value
+        for key, value in unknown.json().items()
+    }
 
 
 def test_a_hidden_record_or_project_answers_as_a_missing_one_however_malformed_the_request(world: World) -> None:

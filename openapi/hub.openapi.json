@@ -44311,7 +44311,7 @@
     },
     "/api/chunks/{chunk_id}/dependencies/release": {
       "post": {
-        "description": "Release CHUNK's standing dependency on ``prerequisite_chunk_id``\n\u2014 recorded, never deleted. Admitted whenever the edge stands, whatever the\nprerequisite's own state. 404 for an unknown dependent; 409 when no edge stands.",
+        "description": "Release CHUNK's standing dependency on ``prerequisite_chunk_id``\n\u2014 recorded, never deleted. Admitted whenever the edge stands, whatever the\nprerequisite's own state. 404 for an unknown dependent; 409 when no edge stands, and for a prerequisite in a\nproject the caller does not reach, as for an unknown one.",
         "operationId": "release_dependency_api_chunks__chunk_id__dependencies_release_post",
         "parameters": [
           {
@@ -44805,7 +44805,7 @@
     },
     "/api/chunks/{chunk_id}/group": {
       "post": {
-        "description": "Merge unacquired chunks into ``chunk_id``. Accepts ``not_ready`` and ``ready``\nparticipants alike; 409 names the first chunk a runner holds, or one\nalready finished, or one of another project than the survivor's. The survivor also\nabsorbs each folded chunk's standing dependency edges; 409 refuses a fold that would\nclose a cycle. Every folded chunk takes ``chunk:control`` where it lives; one the caller cannot see answers as an\nunknown chunk, and so does a prerequisite a folded chunk waits on that the caller cannot view, since the survivor\nwould wait on it.",
+        "description": "Merge unacquired chunks into ``chunk_id``. Accepts ``not_ready`` and ``ready``\nparticipants alike; 409 names the first chunk a runner holds, or one\nalready finished, or one of another project than the survivor's. The survivor also\nabsorbs each folded chunk's standing dependency edges; 409 refuses a fold that would\nclose a cycle. Every folded chunk takes ``chunk:control`` where it lives; one the caller cannot see answers as an\nunknown chunk, and so does a folded chunk waiting on a chunk of a project the caller does not reach, since the\nsurvivor would wait on it; ``403`` names ``fleet:view`` where they reach that project without it.",
         "operationId": "group_chunks_api_chunks__chunk_id__group_post",
         "parameters": [
           {

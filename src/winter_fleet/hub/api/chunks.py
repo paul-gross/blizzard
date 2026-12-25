@@ -159,12 +159,20 @@ def _ingest_project(
     named: ProjectId | None,
 ) -> ProjectId:
     """The project an ingest of ``pointers`` mints into: ``named``, or the one its configured sources agree on,
-    or the one its hub items record. When nothing it holds names one the caller sees, the call acts in the only
-    project its caller sees, :class:`ProjectRequired` otherwise — so a project hidden from them is never chosen."""
+    or the one its hub items record, among the projects its caller sees — so candidates of which the caller sees one
+    choose that one. When nothing it holds names one the caller sees, the call acts in the only project its caller
+    sees, :class:`ProjectRequired` otherwise — so a project hidden from them is never chosen."""
     try:
         chosen = ingest.choose_project(pointers, named)
     except IngestProjectUnknown:
         return project_of_call(projects, access).project_id
+    except IngestProjectAmbiguous as exc:
+        seen = tuple(project_id for project_id in exc.candidates if access.sees(project_id))
+        if len(seen) == 1:
+            return seen[0]
+        if not seen:
+            return project_of_call(projects, access).project_id
+        raise IngestProjectAmbiguous(seen) from exc
     if not access.sees(chosen):
         return project_of_call(projects, access).project_id
     return chosen

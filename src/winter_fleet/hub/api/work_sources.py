@@ -28,7 +28,7 @@ from winter_fleet.hub.api.chunk_views import ingest_conflict_refusal
 from winter_fleet.hub.api.credential_choice import credential_choice
 from winter_fleet.hub.api.door import RequestDoor, change_context
 from winter_fleet.hub.api.forge_choice import forge_choice
-from winter_fleet.hub.api.locators import in_projects, of_work_item
+from winter_fleet.hub.api.locators import of_work_item
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
 from winter_fleet.hub.api.project_params import QueryProject, project_of_call
 from winter_fleet.hub.api.record_reads import Reads, RecordReads
@@ -88,9 +88,6 @@ from winter_fleet.wire.work_source import (
     WorkSourcesListView,
     WorkSourceSummary,
 )
-
-#: How many items a listing reads for a caller viewing only some projects: the most the route ever serves.
-_NARROWED_READ = 1000
 
 router = APIRouter(
     prefix="/api", tags=["work-sources"], dependencies=[Depends(reject_runner_principal), Depends(tenant_bound)]
@@ -425,10 +422,7 @@ def list_work_items(
     the source's editor gate."""
     source_obj, editor = _require_editor(source, sources)
     viewable = access.where(Permission.FLEET_VIEW)
-    # The editor reads no project filter: a caller viewing some projects reads the newest the route ever serves and
-    # keeps the first LIMIT of theirs, so newer items of a hidden project do not crowd theirs out.
-    read = limit if isinstance(viewable, AllProjects) else _NARROWED_READ
-    items = [item for item in editor.list(limit=read) if in_projects(viewable, item.project_id)][:limit]
+    items = editor.list(limit=limit, projects=None if isinstance(viewable, AllProjects) else viewable)
     held = holders.live_holders(WorkRef(source=item.source, ref=item.ref) for item in items)
     user_ids = {
         item.author.user_id

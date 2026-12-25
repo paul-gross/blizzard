@@ -1,7 +1,7 @@
 """Source-bound change detector; not a reviewed operation/refusal inventory."""
 
 FINGERPRINTS = """\
-src/winter_fleet/hub/api/access.py 6 13535753217499f5de0ba7d427c861155f29b8f99f90eca683053fa543d927db
+src/winter_fleet/hub/api/access.py 7 6c105e7df115cebfb7c7e33d04081e41fc15d804a78f23a40902e06daef7f82b
 src/winter_fleet/hub/api/admin_invariants.py 2 3b7a7969c36d6e20b5a5b84738c13f894c38329ecaa4c01d5a4b99a595e897b8
 src/winter_fleet/hub/api/admin_settings.py 4 6ecc1760a44fd73526bdfb4410d99635e2af47a26e7567fa0a6b8bc051a5123d
 src/winter_fleet/hub/api/admin_tenants.py 9 dfc8f084e6dfd45c2a25ef48955ce4f58b6eabd1909fc3869de25d7500718757
@@ -11,7 +11,7 @@ src/winter_fleet/hub/api/auth_login.py 7 912c53b4df487d79b83b459afe8882d0714bb92
 src/winter_fleet/hub/api/auth_session.py 13 62302eed90c5a655cace0e967973adb783f023b5a81abf13f6017fe2a9b131df
 src/winter_fleet/hub/api/cadences.py 6 94f2b47eb904eb173cc61d9f32ace4db2dd20be89ff32d1090826c04b4929077
 src/winter_fleet/hub/api/checks.py 7 66a96bf3c49f5edec869e8769965d54cc8e4a07d245e7277560d40743904cbb0
-src/winter_fleet/hub/api/chunk_dependencies.py 8 45a8c2170011f615fc48f7a623d1a8ee57281d3b5369787efc57624110f349ec
+src/winter_fleet/hub/api/chunk_dependencies.py 9 89f2e28308c65281f8f74a2b482ef9e65d66d39346222928844e195220613417
 src/winter_fleet/hub/api/chunk_edit.py 3 b78147f9b8c131e7db259cd48ffa5488234ffa1f2e6c9b40973d73807dbd0d29
 src/winter_fleet/hub/api/chunk_views.py 1 b76c0da7085a6f79cf674a9ee2cd3dba4cad778ed5390e55b04d7361ac40cbcd
 src/winter_fleet/hub/api/chunks.py 60 e3ca5b81fa4cd3b1b21b9fe94352eb2947e74d415748d0f6e2586e3dbd172f93
@@ -52,7 +52,7 @@ src/winter_fleet/hub/api/problem_rendering.py 2 d8fe0d97eb7c19f12c97ca3993a20a82
 src/winter_fleet/hub/api/project_params.py 5 bc4bbf1a382a22e51cdd6379b30d41ebb47cf31bde1a5e6aaaefa110cc63d684
 src/winter_fleet/hub/api/projects.py 5 8c68625d87000a98e57db679f10d859379f349f091ecc7f868b3f0cd2c96cade
 src/winter_fleet/hub/api/questions.py 5 caaaaceef2436fe2205197af5ed5e6edda8c413f9e58ab88e93dcd05538c122b
-src/winter_fleet/hub/api/queue.py 21 156cc09d97a60c605e064fc5acb9d24ad1aab3a52eabf2b0e4189ee274282bb9
+src/winter_fleet/hub/api/queue.py 21 4ef1a20f4556d2e1e6cf462bbfe3b6399416315e244104031262b701e6f02b0f
 src/winter_fleet/hub/api/readiness.py 2 179e80a61dc9fecb82fa0736efc3beb0e5f392744baf1f8907712a2525ffd47a
 src/winter_fleet/hub/api/reported_mark.py 1 1e3674664d8fe36d4db9715a8df653053db85e2cf9a78911e89512175d017f2e
 src/winter_fleet/hub/api/repositories.py 4 04872ab1244affaf0dd2566075f23a1c44b43ebcb7a59aa5b6d84de038c2b427
