@@ -7286,7 +7286,7 @@
       },
       "ConfigDocumentV3WithGraph": {
         "additionalProperties": false,
-        "description": "A version-3 document including everything :class:`ConfigDocumentV3WithHistory` holds and the default graph: the\nwhole document an apply reads.",
+        "description": "A version-3 document including repository history requirements, no-CI graces, forge call timing, and the default\ngraph: the whole document an apply reads.",
         "properties": {
           "cadences": {
             "default": [],

@@ -300,8 +300,8 @@ class ConfigDocumentV3WithHistory(BaseModel):
 
 
 class ConfigDocumentV3WithGraph(BaseModel):
-    """A version-3 document including everything :class:`ConfigDocumentV3WithHistory` holds and the default graph: the
-    whole document an apply reads."""
+    """A version-3 document including repository history requirements, no-CI graces, forge call timing, and the default
+    graph: the whole document an apply reads."""
 
     model_config = ConfigDict(extra="forbid")
     version: Literal[3]

@@ -4423,8 +4423,8 @@ export type ConfigDocumentV3Export = {
 /**
  * ConfigDocumentV3WithGraph
  *
- * A version-3 document including everything :class:`ConfigDocumentV3WithHistory` holds and the default graph: the
- * whole document an apply reads.
+ * A version-3 document including repository history requirements, no-CI graces, forge call timing, and the default
+ * graph: the whole document an apply reads.
  */
 export type ConfigDocumentV3WithGraph = {
     /**
