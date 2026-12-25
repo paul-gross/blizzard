@@ -42,7 +42,7 @@ from tests.support.chunk_stores import ChunkStores, build_chunk_stores
 from tests.support.config_inputs import HUB_FLAGS, VERSION_WINDOW, create_hub_app
 from tests.support.registry_overrides import ForgeRegistryBuild, replaced_adapters
 from winter_fleet import __version__
-from winter_fleet.auth_core import Role
+from winter_fleet.auth_core import Permission, Role
 from winter_fleet.foundation.clock import ControlledClock, FixedClock, IClock
 from winter_fleet.foundation.flags import FlagRegistry, Flags
 from winter_fleet.foundation.ids import Id, IdPrefix
@@ -2730,6 +2730,51 @@ def _seed_tenant_grant(
             )
         )
     )
+
+
+def seed_defined_role(engine: Engine, tenant: TenantId, name: str, verbs: Iterable[Permission]) -> str:
+    """Define the role ``name`` carrying ``verbs`` in ``tenant``, as a tenant administrator would, and return its id."""
+    role_id = Id.mint_at(IdPrefix.ROLE, _SEEDED_AT).value
+    with engine.begin() as conn:
+        conn.execute(
+            hub_scoped(
+                sa_insert(schema.roles).values(
+                    role_id=role_id, tenant_id=tenant, name=name, builtin=None, revision=1, created_at=_SEEDED_AT
+                )
+            )
+        )
+        for verb in verbs:
+            conn.execute(
+                hub_scoped(sa_insert(schema.role_verbs).values(role_id=role_id, verb=verb.value, tenant_id=tenant))
+            )
+    return role_id
+
+
+def seed_grant(
+    engine: Engine,
+    tenant: TenantId,
+    user_id: str,
+    project: str | None,
+    role_id: str | None,
+    *,
+    at: datetime = _SEEDED_AT,
+) -> None:
+    """Grant ``user_id`` the role ``role_id`` in ``project`` of ``tenant`` — across it when ``None`` — or revoke that
+    grant when ``role_id`` is ``None``: a raw ``grant_facts`` row, in force from ``at``."""
+    with engine.begin() as conn:
+        conn.execute(
+            hub_scoped(
+                sa_insert(schema.grant_facts).values(
+                    tenant_id=tenant,
+                    holder_kind="user",
+                    holder_id=user_id,
+                    project_id=project,
+                    role_id=role_id,
+                    set_at=at,
+                    set_by="test",
+                )
+            )
+        )
 
 
 def seed_hub_admin(engine: Engine, user_id: str, *, set_by: str = "test", at: datetime = _SEEDED_AT) -> None:

@@ -272,8 +272,9 @@ def _store_rows(hub: HubHarness) -> dict[str, list[str]]:
 
 def test_every_fleet_route_is_gated_or_a_named_exception(tmp_path: Path) -> None:
     """A route a new fleet router mounts without the gate fails here: the only `/api/fleet` routes
-    outside the retirement gate are the identity read (which answers `retired` itself), the claim, and the host's own
-    routes, which a host credential gates instead."""
+    outside the retirement gate are the identity read (which answers `retired` itself), the claim, the host's own
+    routes, which a host credential gates instead, and the sign-in confirmation, which refuses a retired runner or
+    host itself."""
     ungated = {
         (method, route.path)
         for route in api_routes(build_hub(tmp_path).wired_app)
@@ -289,6 +290,7 @@ def test_every_fleet_route_is_gated_or_a_named_exception(tmp_path: Path) -> None
         ("POST", "/api/fleet/host/runners/{runner_id}/retire"),
         ("POST", "/api/fleet/host/events"),
         ("PUT", "/api/fleet/host/mark/icon"),
+        ("POST", "/api/fleet/sign-ins/confirm"),
     }
 
 

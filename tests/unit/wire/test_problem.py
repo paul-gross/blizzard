@@ -307,6 +307,7 @@ def test_problem_registry_has_unique_stable_uris() -> None:
         "SETTING_NOT_LIVE": "urn:blizzard:problem:setting-not-live",
         "SETTING_UNKNOWN": "urn:blizzard:problem:setting-unknown",
         "SETTINGS_INVALID": "urn:blizzard:problem:settings-invalid",
+        "SIGN_IN_ENDED": "urn:blizzard:problem:sign-in-ended",
         "SELF_ANCHORED_MOVE": "urn:blizzard:problem:self-anchored-move",
         "SPEND_INSTANT_INVALID": "urn:blizzard:problem:spend-instant-invalid",
         "SSO_REFUSED": "urn:blizzard:problem:sso-refused",
