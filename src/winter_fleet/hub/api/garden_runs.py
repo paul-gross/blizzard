@@ -14,13 +14,16 @@ from fastapi import APIRouter, Depends, Query
 from winter_fleet.auth_core import Permission
 from winter_fleet.foundation.instants import as_utc, iso_utc
 from winter_fleet.hub.api import problems_garden
+from winter_fleet.hub.api.access import RequestAccess, anywhere, gate, project_path
 from winter_fleet.hub.api.auth import reject_runner_principal
-from winter_fleet.hub.api.auth_session import require, tenant_bound
+from winter_fleet.hub.api.auth_session import tenant_bound
 from winter_fleet.hub.api.graph_names import GraphNames
+from winter_fleet.hub.api.locators import in_projects, listed_projects, of_run, store_project
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
 from winter_fleet.hub.api.project_label_fields import ProjectLabelFields
 from winter_fleet.hub.api.project_labels import ProjectLabels
 from winter_fleet.hub.api.project_params import PathProject, QueryProject
+from winter_fleet.hub.auth.reach import AllProjects
 from winter_fleet.hub.domain.chunk.ports.record import IReadChunkRecordRepository
 from winter_fleet.hub.domain.garden.runs.history import (
     DeliveredSet,
@@ -33,7 +36,7 @@ from winter_fleet.hub.domain.garden.runs.history import (
 )
 from winter_fleet.hub.domain.garden.runs.window import InvalidWindowError
 from winter_fleet.hub.domain.graph.model import IReadGraphRepository
-from winter_fleet.hub.domain.projects.model import IReadProjectRepository
+from winter_fleet.hub.domain.projects.model import IReadProjectRepository, ProjectId
 from winter_fleet.wire.garden_run import (
     AddedFindingView,
     DeliveredSetDeltaView,
@@ -153,14 +156,18 @@ def _runs(
     runs: GardenRunService,
     graphs: IReadGraphRepository,
     projects: IReadProjectRepository,
-    project_id: str | None,
+    listed: AllProjects | frozenset[ProjectId],
     since: str | None,
     until: str | None,
 ) -> list[RunRowView]:
     parsed_until = _parse_instant(until, field="until") if until is not None else None
     parsed_since = _parse_instant(since, field="since") if since is not None else None
     try:
-        rows = runs.list_runs(since=parsed_since, until=parsed_until, project_id=project_id)
+        rows = [
+            row
+            for row in runs.list_runs(since=parsed_since, until=parsed_until, project_id=store_project(listed))
+            if in_projects(listed, row.project_id)
+        ]
     except InvalidWindowError as exc:
         raise ProblemHTTPException(partial(problems_garden.garden_window_invalid_problem, str(exc))) from exc
     names = GraphNames(graphs)
@@ -189,13 +196,14 @@ def _delta(
     return _run_delta_view(delta, names, labels)
 
 
-@router.get("/runs", response_model=list[RunRowView], dependencies=[Depends(require(Permission.FLEET_VIEW))])
+@router.get("/runs", response_model=list[RunRowView], dependencies=[Depends(gate(Permission.FLEET_VIEW, at=anywhere))])
 @inject_sync
 def list_runs(
     runs: FromDishka[GardenRunService],
     graphs: FromDishka[IReadGraphRepository],
     projects: FromDishka[IReadProjectRepository],
     project: QueryProject,
+    access: RequestAccess,
     since: Annotated[str | None, Query()] = None,
     until: Annotated[str | None, Query()] = None,
 ) -> list[RunRowView]:
@@ -203,11 +211,13 @@ def list_runs(
     every project; `since`/`until` default to the last 24 hours ending now. Each row carries its routine, scope,
     mode, its derived outcome, and, where it delivered, every finding-set row it published.
     Not paged: the window's span cap bounds the set, and the answer is the window's whole run list.
-    422 on a malformed instant or an inverted span."""
-    return _runs(runs, graphs, projects, project, since, until)
+    422 on a malformed instant or an inverted span. Only the projects ``fleet:view`` counts in are listed."""
+    return _runs(runs, graphs, projects, listed_projects(access, Permission.FLEET_VIEW, project), since, until)
 
 
-@project_router.get("/runs", response_model=list[RunRowView], dependencies=[Depends(require(Permission.FLEET_VIEW))])
+@project_router.get(
+    "/runs", response_model=list[RunRowView], dependencies=[Depends(gate(Permission.FLEET_VIEW, at=project_path))]
+)
 @inject_sync
 def list_project_runs(
     runs: FromDishka[GardenRunService],
@@ -219,10 +229,12 @@ def list_project_runs(
 ) -> list[RunRowView]:
     """The project's routine runs minted in `[since, until)`, newest first, as `GET /api/runs` reads them; 404 on
     an unknown project, 422 on a malformed instant or an inverted span."""
-    return _runs(runs, graphs, projects, project.project_id, since, until)
+    return _runs(runs, graphs, projects, frozenset({project.project_id}), since, until)
 
 
-@router.get("/runs/{chunk_id}", response_model=RunDeltaView, dependencies=[Depends(require(Permission.FLEET_VIEW))])
+@router.get(
+    "/runs/{chunk_id}", response_model=RunDeltaView, dependencies=[Depends(gate(Permission.FLEET_VIEW, at=of_run))]
+)
 @inject_sync
 def run_delta(
     chunk_id: str,
@@ -238,7 +250,9 @@ def run_delta(
 
 
 @project_router.get(
-    "/runs/{chunk_id}", response_model=RunDeltaView, dependencies=[Depends(require(Permission.FLEET_VIEW))]
+    "/runs/{chunk_id}",
+    response_model=RunDeltaView,
+    dependencies=[Depends(gate(Permission.FLEET_VIEW, at=project_path))],
 )
 @inject_sync
 def project_run_delta(

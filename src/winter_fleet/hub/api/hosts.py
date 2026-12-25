@@ -21,8 +21,9 @@ from winter_fleet.auth_core import Permission
 from winter_fleet.foundation.clock import IClock
 from winter_fleet.foundation.instants import iso_utc
 from winter_fleet.hub.api import chunk_events, problems, problems_runners
+from winter_fleet.hub.api.access import gate
 from winter_fleet.hub.api.auth import reject_runner_principal
-from winter_fleet.hub.api.auth_session import require, tenant_bound
+from winter_fleet.hub.api.auth_session import tenant_bound
 from winter_fleet.hub.api.chunk_frames import ChunkFrameLoader
 from winter_fleet.hub.api.mark_view import optional_mark_view
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
@@ -248,7 +249,7 @@ def _unknown_runner(exc: UnknownRunner | RunnerNotUnderHost) -> ProblemHTTPExcep
 def add_host(
     request: HostAddRequest,
     http_request: Request,
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.RUNNER_ADD))],
+    identity: Annotated[ResolvedIdentity, Depends(gate(Permission.RUNNER_ADD))],
     host_enrollment: HostEnrollment,
     events: Events,
 ) -> HostAddResponse | JSONResponse:
@@ -272,7 +273,7 @@ def add_host(
     return HostAddResponse(host_id=added.host_id, host_name=added.name, token=added.token, adopted=list(added.adopted))
 
 
-@router.get("/hosts", response_model=HostRegistryListResponse, dependencies=[Depends(require(Permission.FLEET_VIEW))])
+@router.get("/hosts", response_model=HostRegistryListResponse, dependencies=[Depends(gate(Permission.FLEET_VIEW))])
 @inject_sync
 def list_hosts(
     hosts: Hosts,
@@ -295,7 +296,7 @@ def list_hosts(
     )
 
 
-@router.get("/hosts/{host_id}", response_model=HostRegistryView, dependencies=[Depends(require(Permission.FLEET_VIEW))])
+@router.get("/hosts/{host_id}", response_model=HostRegistryView, dependencies=[Depends(gate(Permission.FLEET_VIEW))])
 @inject_sync
 def get_host(
     host_id: str,
@@ -326,7 +327,7 @@ def adopt_runners(
     users: Users,
     host_enrollment: HostEnrollment,
     events: Events,
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.RUNNER_ADD))],
+    identity: Annotated[ResolvedIdentity, Depends(gate(Permission.RUNNER_ADD))],
 ) -> HostRegistryView:
     """Place existing runners under the host, all or none. A runner of another tenant is refused as unknown (404), one
     already under a host or a retired one 409, and so is a retired host — one retired while the adoption was decided
@@ -359,7 +360,7 @@ def release_runners(
     users: Users,
     host_enrollment: HostEnrollment,
     events: Events,
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.RUNNER_ADD))],
+    identity: Annotated[ResolvedIdentity, Depends(gate(Permission.RUNNER_ADD))],
 ) -> HostRegistryView:
     """Return runners under the host to standing alone, keeping their ids and tokens, all or none. A runner not under
     the host is refused as unknown (404). A retired host releases only retired runners: an unretired one is refused 409
@@ -381,7 +382,7 @@ def release_runners(
     "/hosts/{host_id}/enrollments",
     response_model=HostEnrollmentResponse,
     status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(require(Permission.RUNNER_ADD))],
+    dependencies=[Depends(gate(Permission.RUNNER_ADD))],
 )
 @inject_sync
 def enroll_host(
@@ -423,7 +424,7 @@ def revoke_host_token(
     users: Users,
     host_enrollment: HostEnrollment,
     events: Events,
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.RUNNER_RETIRE))],
+    identity: Annotated[ResolvedIdentity, Depends(gate(Permission.RUNNER_RETIRE))],
 ) -> HostTokenRevocationResponse:
     """Revoke a host's token and issue none — it stays added and must be enrolled afresh; 409 when unenrolled."""
     reads = HostReads(hosts, registry, clock, cutoff.threshold(), usage_stale.threshold(), users)
@@ -460,7 +461,7 @@ def retire_host(
     retirement: Retirement,
     events: Events,
     frames: Frames,
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.RUNNER_RETIRE))],
+    identity: Annotated[ResolvedIdentity, Depends(gate(Permission.RUNNER_RETIRE))],
 ) -> HostRetireResponse:
     """Retire a host — its token is revoked and every runner under it retired; 409 naming each runner's held chunks
     unless ``force``, which releases them. Re-running on a retired host re-runs each runner's release pass. A host

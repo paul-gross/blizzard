@@ -9,8 +9,9 @@ default) short-circuits a person to the implicit operator identity.
 applies: a machine credential (a runner or host bearer token) decides; else the
 ``X-Winter-Tenant`` header names it, checked against the caller's memberships; else the caller's
 one membership settles it; else the request answers ``409 tenant_required``. Every people and fleet
-router depends on it through :func:`tenant_bound`; :func:`require` checks a permission in the
-resolved tenant and :func:`require_hub` one that is the hub's own.
+router depends on it through :func:`tenant_bound`; a tenant route's one gate
+(``src/winter_fleet/hub/api/access.py``) checks a verb in an area of the resolved tenant, and :func:`require_hub`
+checks one that is the hub's own.
 
 A person names a tenant they hold no membership in and is answered ``404`` — except on a router
 bound by :class:`TenantBoundAdmitting`, which admits a person holding its one hub-level permission
@@ -311,8 +312,8 @@ class TenantBoundAdmitting:
     ``permission``, and every other caller answer exactly as on a plain tenant router.
 
     :func:`resolve_tenant` finds it among the matched route's dependencies, so it admits on exactly
-    the routes of the router that lists it; a route there gates with :func:`require_either`, naming
-    ``permission`` as the alternative to its tenant permission."""
+    the routes of the router that lists it; a route there gates ``gate(<verb>, or_hub=permission)``, admitting
+    ``permission`` as the alternative to its tenant verb."""
 
     permission: Permission
 
@@ -417,52 +418,10 @@ def _tenant_headers_disagree() -> HTTPException:
     return ProblemHTTPException(problems.tenant_headers_disagree_problem)
 
 
-def _caller_of(request: Request, config: HubConfig) -> Caller:
+def caller_of(request: Request, config: HubConfig) -> Caller:
     if config.auth.mode == AUTH_MODE_NONE:
         return "operator"
     return PresentedSession(request).caller()
-
-
-def granted(request: Request, tenant: AdmittedTenant, permission: Permission, config: HubConfig) -> ResolvedIdentity:
-    """The person ``tenant`` was resolved for, holding ``permission`` there — else ``403``, for a
-    person without it and for a machine credential, which no permission gate admits."""
-    identity = tenant.identity
-    if not isinstance(identity, ResolvedIdentity):
-        raise ProblemHTTPException(problems.machine_credential_forbidden_problem)
-    annotate_caller(_caller_of(request, config))
-    if permission not in identity.permissions:
-        raise ProblemHTTPException(partial(problems.permission_required_problem, permission))
-    return identity
-
-
-def require(permission: Permission) -> Callable[..., ResolvedIdentity]:
-    """A dependency factory: the returned dependency resolves the request's tenant
-    (:func:`resolve_tenant`) and the person acting in it, then raises ``403`` when that person's
-    membership there lacks ``permission``."""
-
-    @inject_sync
-    def _dependency(
-        request: Request, tenant: Annotated[AdmittedTenant, Depends(resolve_tenant)], config: FromDishka[HubConfig]
-    ) -> ResolvedIdentity:
-        return granted(request, tenant, permission, config)
-
-    return _dependency
-
-
-def require_either(permission: Permission, alternative: Permission) -> Callable[..., ResolvedIdentity]:
-    """:func:`require` admitting ``alternative`` in place of ``permission`` — the gate of a route on a
-    :class:`TenantBoundAdmitting` router, whose admitted person holds the hub-level ``alternative``
-    and no tenant permission."""
-
-    @inject_sync
-    def _dependency(
-        request: Request, tenant: Annotated[AdmittedTenant, Depends(resolve_tenant)], config: FromDishka[HubConfig]
-    ) -> ResolvedIdentity:
-        if isinstance(tenant.identity, ResolvedIdentity) and alternative in tenant.identity.permissions:
-            return granted(request, tenant, alternative, config)
-        return granted(request, tenant, permission, config)
-
-    return _dependency
 
 
 def require_hub(permission: Permission) -> Callable[..., ResolvedIdentity]:
@@ -487,7 +446,7 @@ def require_hub(permission: Permission) -> Callable[..., ResolvedIdentity]:
             )
         annotate_caller(PresentedSession(request).caller())
         if permission not in identity.permissions:
-            raise ProblemHTTPException(partial(problems.permission_required_problem, permission))
+            raise ProblemHTTPException(partial(problems.permission_required_problem, permission, problems.HUB_AREA))
         return identity
 
     return _hub_dependency

@@ -21,8 +21,9 @@ from fastapi.responses import JSONResponse
 from winter_fleet.auth_core import Permission, Role
 from winter_fleet.foundation.instants import iso_utc
 from winter_fleet.hub.api import problems_admin
+from winter_fleet.hub.api.access import gate
 from winter_fleet.hub.api.auth import reject_runner_principal
-from winter_fleet.hub.api.auth_session import TenantBoundAdmitting, require, require_either, tenant_bound
+from winter_fleet.hub.api.auth_session import TenantBoundAdmitting, tenant_bound
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
 from winter_fleet.hub.auth.identities import IReadIdentityRepository
 from winter_fleet.hub.auth.memberships import (
@@ -54,7 +55,7 @@ grants_router = APIRouter(
     ],
 )
 
-_Granter = Annotated[ResolvedIdentity, Depends(require_either(Permission.USER_MANAGE, Permission.MEMBERSHIP_GRANT_ANY))]
+_Granter = Annotated[ResolvedIdentity, Depends(gate(Permission.USER_MANAGE, or_hub=Permission.MEMBERSHIP_GRANT_ANY))]
 
 
 def tenant_of(actor: ResolvedIdentity) -> TenantId:
@@ -128,7 +129,7 @@ def _member_view(member: Member, *, identities: list[Identity], actor: ResolvedI
 def list_members(
     members_of: FromDishka[TenantMembers],
     identity_reads: FromDishka[IReadIdentityRepository],
-    actor: Annotated[ResolvedIdentity, Depends(require(Permission.USER_MANAGE))],
+    actor: Annotated[ResolvedIdentity, Depends(gate(Permission.USER_MANAGE))],
 ) -> list[MemberView]:
     """Every member of the request's tenant, with the changes the actor may make to each."""
     members = members_of.listing(tenant_of(actor))

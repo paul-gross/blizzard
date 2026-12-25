@@ -5,9 +5,10 @@ A cadence's slug is unique only within its project: the create and the project's
 keyed by ``cadence_id`` need no project, since the id settles it.
 
 The controller stays read-only (``bzh:controller-read-only``), resolving a ``cadence_id`` before delegating to the
-domain. Every write needs ``cadence:edit``, carries the request's :class:`ChangeContext` and an optional ``If-Match``
-(``bzh:configured-record``), and tells the domain whether the caller may admit work, which a write leaving the
-cadence promoting its runs needs. Every view carries the cadence's attention, resolved in bulk."""
+domain. Every write needs ``cadence:edit``, carries the request's :class:`ChangeContext` and an optional
+``If-Match`` (``bzh:configured-record``), and tells the domain whether the caller may admit work — ``chunk:control``
+in the cadence's project — which a write leaving the cadence promoting its runs needs. Every view carries the
+cadence's attention, resolved in bulk."""
 
 from __future__ import annotations
 
@@ -22,17 +23,20 @@ from winter_fleet.auth_core import Permission
 from winter_fleet.foundation.cadence_anchor import CadenceAnchor
 from winter_fleet.foundation.instants import iso_utc
 from winter_fleet.hub.api import problems, problems_garden
+from winter_fleet.hub.api.access import Access, RequestAccess, anywhere, gate, project_path
 from winter_fleet.hub.api.auth import reject_runner_principal
-from winter_fleet.hub.api.auth_session import require, tenant_bound
+from winter_fleet.hub.api.auth_session import tenant_bound
 from winter_fleet.hub.api.door import RequestDoor, change_context
 from winter_fleet.hub.api.garden_frames import publish_written
+from winter_fleet.hub.api.locators import in_projects, listed_projects, of_cadence, store_project
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
 from winter_fleet.hub.api.project_label_fields import ProjectLabelFields
 from winter_fleet.hub.api.project_labels import ProjectLabels
 from winter_fleet.hub.api.project_params import PathProject, QueryProject
 from winter_fleet.hub.api.urgency_refs import urgency_slug
 from winter_fleet.hub.auth.models import ResolvedIdentity
-from winter_fleet.hub.auth.permissions import may_admit
+from winter_fleet.hub.auth.reach import AllProjects
+from winter_fleet.hub.auth.reach import Project as ProjectArea
 from winter_fleet.hub.domain.cadence.model import (
     ALL_SCOPES,
     Attention,
@@ -56,7 +60,7 @@ from winter_fleet.hub.domain.cadence.services import (
 from winter_fleet.hub.domain.cadence.services import CadenceView as CadenceRead
 from winter_fleet.hub.domain.config.errors import ConfigFieldError, ConfigRevisionConflict
 from winter_fleet.hub.domain.kernel.unset import UNSET
-from winter_fleet.hub.domain.projects.model import IReadProjectRepository, Project
+from winter_fleet.hub.domain.projects.model import IReadProjectRepository, Project, ProjectId
 from winter_fleet.hub.domain.urgency.model import Urgency, UrgencyId
 from winter_fleet.hub.domain.urgency.services import UrgencyReading
 from winter_fleet.hub.events.broker import EventBroker
@@ -80,7 +84,7 @@ _GUARDS = [Depends(reject_runner_principal), Depends(tenant_bound)]
 router = APIRouter(prefix="/api", tags=["cadences"], dependencies=_GUARDS)
 project_router = APIRouter(prefix="/api/projects/{project}", tags=["cadences"], dependencies=_GUARDS)
 
-_EDIT = Depends(require(Permission.CADENCE_EDIT))
+_EDIT = Depends(gate(Permission.CADENCE_EDIT, at=of_cadence))
 
 Cadences = FromDishka[IReadCadenceRepository]
 Reading = FromDishka[CadenceReading]
@@ -222,11 +226,15 @@ def _listing(
     reading: CadenceReading,
     projects: IReadProjectRepository,
     urgencies: UrgencyReading,
-    project_id: str | None,
+    within: AllProjects | frozenset[ProjectId],
     *,
     include_retired: bool,
 ) -> list[CadenceView]:
-    reads = reading.list_cadences(project_id, include_retired=include_retired)
+    reads = [
+        r
+        for r in reading.list_cadences(store_project(within), include_retired=include_retired)
+        if in_projects(within, r.cadence.project_id)
+    ]
     labels = ProjectLabels.read(projects, (r.cadence.project_id for r in reads))
     by_id = urgencies.by_id()
     return [_cadence_view(r, labels.fields(r.cadence.project_id), by_id) for r in reads]
@@ -238,6 +246,12 @@ def _unprocessable(exc: ConfigFieldError) -> HTTPException:
 
 def _revision_conflict(exc: ConfigRevisionConflict) -> HTTPException:
     return ProblemHTTPException(partial(problems.revision_conflict_problem, str(exc)))
+
+
+def _may_admit(access: Access, project_id: str) -> bool:
+    """Whether the caller may admit work in ``project_id`` — ``chunk:control`` there — which a write leaving a
+    cadence promoting its runs asks for beside ``cadence:edit``."""
+    return access.allows(Permission.CHUNK_CONTROL, ProjectArea(ProjectId(project_id)))
 
 
 def admission_refused(exc: CadenceAdmissionRefused) -> HTTPException:
@@ -254,7 +268,7 @@ def _cadence_or_404(cadence_id: str, cadences: IReadCadenceRepository) -> Cadenc
 
 def _create(
     request: CadenceCreateRequest,
-    identity: ResolvedIdentity,
+    access: Access,
     door: RequestDoor,
     authoring: CadenceAuthoring,
     reading: CadenceReading,
@@ -262,12 +276,13 @@ def _create(
     project: Project,
     events: EventBroker,
 ) -> CadenceView:
+    identity = access.identity
     try:
         cadence = authoring.create(
             cadence_shape(request, _named_urgency(urgencies)),
             project=project,
             ctx=change_context(identity, door),
-            may_admit=may_admit(identity.permissions),
+            may_admit=_may_admit(access, project.project_id),
         )
     except ConfigFieldError as exc:
         raise _unprocessable(exc) from exc
@@ -282,11 +297,16 @@ def _create(
     return _cadence_view(read, ProjectLabels.of_project(project).fields(cadence.project_id), urgencies.by_id())
 
 
-@project_router.post("/cadences", response_model=CadenceView, status_code=status.HTTP_201_CREATED)
+@project_router.post(
+    "/cadences",
+    response_model=CadenceView,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(gate(Permission.CADENCE_EDIT, at=project_path))],
+)
 @inject_sync
 def create_project_cadence(
     request: CadenceCreateRequest,
-    identity: Annotated[ResolvedIdentity, _EDIT],
+    access: RequestAccess,
     door: RequestDoor,
     authoring: Authoring,
     reading: Reading,
@@ -299,25 +319,33 @@ def create_project_cadence(
     it would keep a promoting chore and the caller may not promote chunks; 404 on an unknown project. A chore whose
     routine or scopes do not resolve is accepted, and shown in the cadence's `attention`; a chore's `urgency`, by id
     or slug, is refused 422 `urgency_unknown` or `urgency_retired` when it names no urgency or a retired one."""
-    return _create(request, identity, door, authoring, reading, urgencies, project, events)
+    return _create(request, access, door, authoring, reading, urgencies, project, events)
 
 
-@router.get("/cadences", response_model=list[CadenceView], dependencies=[Depends(require(Permission.FLEET_VIEW))])
+@router.get(
+    "/cadences",
+    response_model=list[CadenceView],
+    dependencies=[Depends(gate(Permission.FLEET_VIEW, at=anywhere))],
+)
 @inject_sync
 def list_cadences(
+    access: RequestAccess,
     reading: Reading,
     projects: ProjectReads,
     urgencies: Urgencies,
     project: QueryProject,
     include_retired: Annotated[bool, Query()] = False,
 ) -> list[CadenceView]:
-    """Every cadence with its attention, newest first — of the project `?project=` names, else of every project; a
-    retired cadence excluded by default, included and marked when `include_retired`."""
-    return _listing(reading, projects, urgencies, project, include_retired=include_retired)
+    """Every cadence with its attention, newest first — of the project `?project=` names, else of every project the
+    caller views; a retired cadence excluded by default, included and marked when `include_retired`."""
+    within = listed_projects(access, Permission.FLEET_VIEW, project)
+    return _listing(reading, projects, urgencies, within, include_retired=include_retired)
 
 
 @project_router.get(
-    "/cadences", response_model=list[CadenceView], dependencies=[Depends(require(Permission.FLEET_VIEW))]
+    "/cadences",
+    response_model=list[CadenceView],
+    dependencies=[Depends(gate(Permission.FLEET_VIEW, at=project_path))],
 )
 @inject_sync
 def list_project_cadences(
@@ -329,11 +357,13 @@ def list_project_cadences(
 ) -> list[CadenceView]:
     """Every cadence of the project with its attention, newest first — a retired cadence excluded by default,
     included and marked when `include_retired`; 404 on an unknown project."""
-    return _listing(reading, projects, urgencies, project.project_id, include_retired=include_retired)
+    return _listing(reading, projects, urgencies, frozenset({project.project_id}), include_retired=include_retired)
 
 
 @router.get(
-    "/cadences/{cadence_id}", response_model=CadenceView, dependencies=[Depends(require(Permission.FLEET_VIEW))]
+    "/cadences/{cadence_id}",
+    response_model=CadenceView,
+    dependencies=[Depends(gate(Permission.FLEET_VIEW, at=of_cadence))],
 )
 @inject_sync
 def get_cadence(cadence_id: str, reading: Reading, projects: ProjectReads, urgencies: Urgencies) -> CadenceView:
@@ -348,7 +378,7 @@ def get_cadence(cadence_id: str, reading: Reading, projects: ProjectReads, urgen
 @router.get(
     "/cadences/{cadence_id}/errands",
     response_model=list[CadenceErrandView],
-    dependencies=[Depends(require(Permission.FLEET_VIEW))],
+    dependencies=[Depends(gate(Permission.FLEET_VIEW, at=of_cadence))],
 )
 @inject_sync
 def list_cadence_errands(cadence_id: str, cadences: Cadences, reading: Reading) -> list[CadenceErrandView]:
@@ -382,6 +412,7 @@ def edit_cadence(
     cadence_id: str,
     request: CadenceEditRequest,
     identity: Annotated[ResolvedIdentity, _EDIT],
+    access: RequestAccess,
     door: RequestDoor,
     cadences: Cadences,
     authoring: Authoring,
@@ -401,7 +432,7 @@ def edit_cadence(
             cadence,
             _cadence_edit(request, urgencies),
             change_context(identity, door),
-            may_admit=may_admit(identity.permissions),
+            may_admit=_may_admit(access, cadence.project_id),
             if_match=if_match,
         )
     except ConfigFieldError as exc:
@@ -446,6 +477,7 @@ def enable_cadence(
     cadence_id: str,
     request: CadenceLifecycleRequest,
     identity: Annotated[ResolvedIdentity, _EDIT],
+    access: RequestAccess,
     door: RequestDoor,
     cadences: Cadences,
     lifecycle: Lifecycle,
@@ -463,7 +495,7 @@ def enable_cadence(
             cadence,
             change_context(identity, door),
             by=identity.user_id,
-            may_admit=may_admit(identity.permissions),
+            may_admit=_may_admit(access, cadence.project_id),
             if_match=if_match,
         )
     except ConfigRevisionConflict as exc:

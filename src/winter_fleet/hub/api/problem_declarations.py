@@ -630,97 +630,6 @@ _OPERATOR_HUB_OPERATIONS = (
     ("POST", "/api/traces/replay"),
     ("GET", "/api/traces/status"),
 )
-# Reads gated on a permission every membership role holds, which no member is refused.
-_OPERATOR_MEMBER_READS = (
-    *(operation for operation in CHECK_OPERATIONS if operation[0] == "GET"),
-    ("GET", "/api/activity"),
-    ("GET", "/api/cadences"),
-    ("GET", "/api/cadences/{cadence_id}"),
-    ("GET", "/api/cadences/{cadence_id}/errands"),
-    ("GET", "/api/chunk-counts"),
-    ("GET", "/api/chunks"),
-    ("GET", "/api/chunks/{chunk_id}"),
-    ("GET", "/api/chunks/{chunk_id}/close-diagnostic"),
-    ("GET", "/api/chunks/{chunk_id}/flow-submissions"),
-    ("GET", "/api/chunks/{chunk_id}/flow-submissions/{submission_id}/turns"),
-    ("GET", "/api/chunks/{chunk_id}/landing-facts"),
-    ("GET", "/api/chunks/{chunk_id}/pm-items"),
-    ("GET", "/api/chunks/{chunk_id}/work-items"),
-    ("GET", "/api/config/changes"),
-    ("GET", "/api/config/export"),
-    ("GET", "/api/config/export/full"),
-    ("GET", "/api/config/landing-policies"),
-    ("GET", "/api/config/schema/{kind}"),
-    ("GET", "/api/credentials"),
-    ("GET", "/api/credentials/{credential}"),
-    ("GET", "/api/decisions"),
-    ("GET", "/api/env-timeline"),
-    ("GET", "/api/env-timeline/step"),
-    ("GET", "/api/events"),
-    ("GET", "/api/findings"),
-    ("GET", "/api/findings/classes"),
-    ("GET", "/api/findings/{finding_id}"),
-    ("GET", "/api/flows"),
-    ("GET", "/api/flows/{flow_id}"),
-    ("GET", "/api/flows/{flow_id}/record"),
-    ("GET", "/api/forges"),
-    ("GET", "/api/forges/{forge}"),
-    ("GET", "/api/garden-proposals"),
-    ("GET", "/api/garden-proposals/{proposal_id}"),
-    ("GET", "/api/graphs"),
-    ("GET", "/api/graphs/{graph_id}"),
-    ("GET", "/api/hosts"),
-    ("GET", "/api/hosts/{host_id}"),
-    ("GET", "/api/marks/graphs"),
-    ("GET", "/api/marks/icons/{digest}"),
-    ("GET", "/api/projects"),
-    ("GET", "/api/projects/{project}"),
-    ("GET", "/api/projects/{project}/cadences"),
-    ("GET", "/api/projects/{project}/findings"),
-    ("GET", "/api/projects/{project}/findings/classes"),
-    ("GET", "/api/projects/{project}/garden-proposals"),
-    ("GET", "/api/projects/{project}/repository-links"),
-    ("GET", "/api/projects/{project}/routines"),
-    ("GET", "/api/projects/{project}/runs"),
-    ("GET", "/api/projects/{project}/runs/{chunk_id}"),
-    ("GET", "/api/projects/{project}/scopes"),
-    ("GET", "/api/projects/{project}/scopes/{slug}"),
-    ("GET", "/api/projects/{project}/scopes/{slug}/routines"),
-    ("GET", "/api/projects/{project}/source-links"),
-    ("GET", "/api/questions"),
-    ("GET", "/api/queue"),
-    ("GET", "/api/repositories"),
-    ("GET", "/api/repositories/{repository}"),
-    ("GET", "/api/routines"),
-    ("GET", "/api/routines/proposal-counts"),
-    ("GET", "/api/routines/trend"),
-    ("GET", "/api/routines/{routine_id}"),
-    ("GET", "/api/routines/{routine_id}/baselines"),
-    ("GET", "/api/routines/{routine_id}/scopes"),
-    ("GET", "/api/routines/{routine_id}/sweeps"),
-    ("GET", "/api/runners"),
-    ("GET", "/api/runners/{runner_id}"),
-    ("GET", "/api/runners/{runner_id}/next-claim"),
-    ("GET", "/api/runs"),
-    ("GET", "/api/runs/{chunk_id}"),
-    ("GET", "/api/scopes"),
-    ("GET", "/api/scopes/{slug}"),
-    ("GET", "/api/scopes/{slug}/routines"),
-    ("GET", "/api/secrets"),
-    ("GET", "/api/secrets/{name}"),
-    ("GET", "/api/settings"),
-    ("GET", "/api/spend"),
-    ("GET", "/api/subscriptions"),
-    ("GET", "/api/urgencies"),
-    ("GET", "/api/urgencies/{key}"),
-    ("GET", "/api/urgencies/{key}/icon"),
-    ("GET", "/api/verbs"),
-    ("GET", "/api/work-items"),
-    ("GET", "/api/work-sources"),
-    ("GET", "/api/work-sources/{source}"),
-    ("GET", "/api/work-sources/{source}/items"),
-    ("GET", "/api/work-sources/{source}/items/{ref}"),
-)
 # Operations that act in the tenant's only project when the call names none.
 _OPERATOR_PROJECT_OPERATIONS = (
     ("POST", "/api/chunks"),
@@ -740,11 +649,12 @@ _OPERATOR_PROJECT_OPERATIONS = (
 )
 
 _OPERATOR_OPERATIONS = (*_OPERATOR_TENANT_OPERATIONS, *_OPERATOR_HUB_OPERATIONS)
-#: Permission-gated operations whose gate every member now passes, still declaring the ``403`` a supported release
-#: publishes for them: the released surface keeps the refusal although no member draws it.
-RETAINED_PERMISSION_REFUSALS: tuple[tuple[str, str], ...] = (("GET", "/api/backlog"),)
+#: Every operator operation is gated, and a member holding the gate's verb in no area — or a project-only member on a
+#: tenant act — draws its ``403``. A check read keeps the one ``403`` its released surface declares, a runner
+#: credential's, since a second would change that response's type.
+UNDECLARED_PERMISSION_REFUSALS = frozenset(operation for operation in CHECK_OPERATIONS if operation[0] == "GET")
 _OPERATOR_PERMISSION_OPERATIONS = tuple(
-    operation for operation in _OPERATOR_OPERATIONS if operation not in _OPERATOR_MEMBER_READS
+    operation for operation in _OPERATOR_OPERATIONS if operation not in UNDECLARED_PERMISSION_REFUSALS
 )
 # Operations a hub flag holds (``flag_guard``).
 _FLAG_GUARDED_OPERATIONS = tuple[tuple[str, str], ...]()

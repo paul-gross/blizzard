@@ -18,7 +18,13 @@ class AuthenticationUnresolvedProblem(ProblemDetails[Literal["urn:blizzard:probl
 
 
 class PermissionRequiredProblem(ProblemDetails[Literal["urn:blizzard:problem:permission-required"]]):
-    """The authenticated caller lacks a required permission."""
+    """The authenticated caller lacks a required permission: ``verb``, in ``area``.
+
+    ``area`` is ``tenant``, ``project`` when no project has been located yet, a project's slug, or ``hub`` for a
+    hub-level permission. ``detail`` reads ``needs <verb> in <area>``."""
+
+    verb: str
+    area: str
 
 
 class MachineCredentialForbiddenProblem(ProblemDetails[Literal["urn:blizzard:problem:machine-credential-forbidden"]]):

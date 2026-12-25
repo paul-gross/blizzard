@@ -117,3 +117,7 @@ DIRECT_DISPATCH.update(
         for operation in (("GET", "/api/auth/authorize"), ("GET", "/api/auth/jwks.json"))
     }
 )
+#: A host's runner placement is reached by a runner's host, and its gate refuses a machine credential directly.
+DIRECT_DISPATCH[("POST", "/api/hosts")] = {
+    HTTP_HANDLER: {f"winter_fleet.hub.api.access.request_access raises {PROBLEM_EXCEPTION}"}
+}

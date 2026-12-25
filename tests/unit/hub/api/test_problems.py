@@ -513,9 +513,8 @@ def test_tenant_and_authentication_problem_bodies() -> None:
         ).status
         == 401
     )
-    assert problems.permission_required_problem(Permission.FLEET_VIEW, instance="/").detail == (
-        f"missing permission {Permission.FLEET_VIEW!r}"
-    )
+    refusal = problems.permission_required_problem(Permission.FLEET_VIEW, "tenant", instance="/")
+    assert (refusal.detail, refusal.verb, refusal.area) == ("needs fleet:view in tenant", "fleet:view", "tenant")
     assert (
         problems.machine_credential_forbidden_problem(instance="/").detail == "a machine credential is not valid here"
     )

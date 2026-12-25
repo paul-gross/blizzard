@@ -16,8 +16,10 @@ from pydantic import TypeAdapter
 from winter_fleet.auth_core import Permission
 from winter_fleet.foundation.instants import iso_utc
 from winter_fleet.hub.api import problems, problems_runners
+from winter_fleet.hub.api.access import gate
 from winter_fleet.hub.api.auth import reject_runner_principal
-from winter_fleet.hub.api.auth_session import require, tenant_bound
+from winter_fleet.hub.api.auth_session import tenant_bound
+from winter_fleet.hub.api.locators import of_chunk
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
 from winter_fleet.hub.domain.chunk.ports.record import IReadChunkRecordRepository
 from winter_fleet.hub.domain.observability.transcripts import (
@@ -138,7 +140,7 @@ def lease_content_view(
 @router.get(
     "/chunks/{chunk_id}/transcripts",
     response_model=TranscriptSegmentIndexView,
-    dependencies=[Depends(require(Permission.TRANSCRIPT_READ))],
+    dependencies=[Depends(gate(Permission.TRANSCRIPT_READ, at=of_chunk))],
 )
 @inject_sync
 def list_transcript_segments(
@@ -154,7 +156,7 @@ def list_transcript_segments(
 @router.get(
     "/chunks/{chunk_id}/transcripts/{segment_id}",
     response_model=TranscriptSegmentContentView,
-    dependencies=[Depends(require(Permission.TRANSCRIPT_READ))],
+    dependencies=[Depends(gate(Permission.TRANSCRIPT_READ, at=of_chunk))],
 )
 @inject_sync
 def get_transcript_segment(

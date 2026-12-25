@@ -13,8 +13,9 @@ from fastapi import APIRouter, Depends, Header, status
 from winter_fleet.auth_core import Permission
 from winter_fleet.foundation.instants import iso_utc
 from winter_fleet.hub.api import problems_admin
+from winter_fleet.hub.api.access import gate
 from winter_fleet.hub.api.auth import reject_runner_principal
-from winter_fleet.hub.api.auth_session import RequestTenant, require, tenant_bound
+from winter_fleet.hub.api.auth_session import RequestTenant, tenant_bound
 from winter_fleet.hub.api.door import RequestDoor, change_context
 from winter_fleet.hub.api.forge_params import PathForge
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
@@ -170,7 +171,7 @@ def _conflict(exc: Exception) -> ProblemHTTPException:
     return ProblemHTTPException(partial(problems_admin.forge_revision_conflict_problem, str(exc), exc.current))
 
 
-@router.get("", response_model=ForgesListView, dependencies=[Depends(require(Permission.FLEET_VIEW))])
+@router.get("", response_model=ForgesListView, dependencies=[Depends(gate(Permission.FLEET_VIEW))])
 @inject_sync
 def list_forges(forge_records: ForgeRecords, users: Users, include_retired: bool = False) -> ForgesListView:
     """List forges by slug, including retired ones when requested."""
@@ -183,7 +184,7 @@ def list_forges(forge_records: ForgeRecords, users: Users, include_retired: bool
 @inject_sync
 def create_forge(
     request: ForgeCreateRequest,
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.CONFIG_EDIT))],
+    identity: Annotated[ResolvedIdentity, Depends(gate(Permission.CONFIG_EDIT))],
     door: RequestDoor,
     authoring: Authoring,
     reads: DetailReads,
@@ -211,7 +212,7 @@ def create_forge(
     return _detail(record, reads)
 
 
-@router.get("/{forge}", response_model=ForgeDetail, dependencies=[Depends(require(Permission.FLEET_VIEW))])
+@router.get("/{forge}", response_model=ForgeDetail, dependencies=[Depends(gate(Permission.FLEET_VIEW))])
 def get_forge(forge: PathForge, reads: DetailReads) -> ForgeDetail:
     """Show a forge by id, current slug or former slug, with linked records."""
     return _detail(forge, reads)
@@ -220,7 +221,7 @@ def get_forge(forge: PathForge, reads: DetailReads) -> ForgeDetail:
 @router.patch("/{forge}", response_model=ForgeDetail)
 @inject_sync
 def patch_forge(
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.CONFIG_EDIT))],
+    identity: Annotated[ResolvedIdentity, Depends(gate(Permission.CONFIG_EDIT))],
     forge: PathForge,
     request: ForgePatchRequest,
     door: RequestDoor,
@@ -263,7 +264,7 @@ def _lifecycle(
 @router.post("/{forge}/retire", response_model=ForgeDetail)
 @inject_sync
 def retire_forge(
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.CONFIG_EDIT))],
+    identity: Annotated[ResolvedIdentity, Depends(gate(Permission.CONFIG_EDIT))],
     forge: PathForge,
     door: RequestDoor,
     authoring: Authoring,
@@ -277,7 +278,7 @@ def retire_forge(
 @router.post("/{forge}/enable", response_model=ForgeDetail)
 @inject_sync
 def enable_forge(
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.CONFIG_EDIT))],
+    identity: Annotated[ResolvedIdentity, Depends(gate(Permission.CONFIG_EDIT))],
     forge: PathForge,
     door: RequestDoor,
     authoring: Authoring,

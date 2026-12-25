@@ -56,7 +56,7 @@ from winter_fleet.hub.api.ingest_broadcast import IngestBroadcast, pushed_facts
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
 from winter_fleet.hub.api.problem_rendering import problem_response
 from winter_fleet.hub.api.project_labels import ProjectLabels
-from winter_fleet.hub.api.project_params import QueryProject
+from winter_fleet.hub.api.project_params import TenantQueryProject
 from winter_fleet.hub.api.reported_mark import mark_statement, uploaded_icon
 from winter_fleet.hub.api.request_config import request_config
 from winter_fleet.hub.api.request_graphs import RequestGraphs
@@ -344,7 +344,7 @@ def _migration_targets(
 def peek_queue(
     queues: FromDishka[queue_api.QueueViewAssembler],
     facts: FromDishka[IReadChunkFactsRepository],
-    project: QueryProject,
+    project: TenantQueryProject,
 ) -> QueuePeekResponse:
     """Legacy ready queue in claim order (urgency before rank), excluding graphs with shell nodes.
     ``?project=`` narrows it to that project's chunks. Both filters preserve whole-queue positions.

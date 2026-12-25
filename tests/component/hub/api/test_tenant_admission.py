@@ -24,12 +24,11 @@ from tests.support.scaffolding import (
     seed_user,
 )
 from winter_fleet.auth_core import Permission, Role
+from winter_fleet.hub.api.access import gate
 from winter_fleet.hub.api.auth_session import (
     TENANT_HEADER,
     AdmittedTenant,
     TenantBoundAdmitting,
-    require,
-    require_either,
     resolve_tenant,
     tenant_bound,
 )
@@ -46,7 +45,7 @@ def _scratch_router(prefix: str, bound: Any) -> APIRouter:
 
     @router.get("/acting")
     def acting(
-        actor: Annotated[ResolvedIdentity, Depends(require_either(Permission.USER_MANAGE, _ADMITTED))],
+        actor: Annotated[ResolvedIdentity, Depends(gate(Permission.USER_MANAGE, or_hub=_ADMITTED))],
         tenant: Annotated[AdmittedTenant, Depends(resolve_tenant)],
     ) -> dict[str, object]:
         return {
@@ -56,7 +55,7 @@ def _scratch_router(prefix: str, bound: Any) -> APIRouter:
         }
 
     @router.get("/tenant-admin")
-    def tenant_admin(actor: Annotated[ResolvedIdentity, Depends(require(Permission.TENANT_ADMIN))]) -> None:
+    def tenant_admin(actor: Annotated[ResolvedIdentity, Depends(gate(Permission.TENANT_ADMIN))]) -> None:
         del actor
 
     return router

@@ -17,8 +17,9 @@ from winter_fleet.foundation.logging import get_logger
 from winter_fleet.foundation.usage_kind import UsageKind
 from winter_fleet.hub.api import problems, problems_runners
 from winter_fleet.hub.api import transcripts as transcripts_api
+from winter_fleet.hub.api.access import gate
 from winter_fleet.hub.api.auth import reject_runner_principal
-from winter_fleet.hub.api.auth_session import require, tenant_bound
+from winter_fleet.hub.api.auth_session import tenant_bound
 from winter_fleet.hub.api.chunk_views import usage_total_view
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
 from winter_fleet.hub.api.project_params import QueryProject
@@ -141,7 +142,7 @@ def env_timeline_view(timeline: EnvTimeline) -> EnvTimelineView:
     )
 
 
-@router.get("/env-timeline", response_model=EnvTimelineView, dependencies=[Depends(require(Permission.FLEET_VIEW))])
+@router.get("/env-timeline", response_model=EnvTimelineView, dependencies=[Depends(gate(Permission.FLEET_VIEW))])
 @inject_sync
 def env_timeline(
     since: Annotated[datetime, Query()],
@@ -205,7 +206,7 @@ def step_view(detail: StepDetail) -> EnvTimelineStepView:
 
 
 @router.get(
-    "/env-timeline/step", response_model=EnvTimelineStepView, dependencies=[Depends(require(Permission.FLEET_VIEW))]
+    "/env-timeline/step", response_model=EnvTimelineStepView, dependencies=[Depends(gate(Permission.FLEET_VIEW))]
 )
 @inject_sync
 def env_timeline_step(
@@ -235,7 +236,7 @@ def env_timeline_step(
 @router.get(
     "/env-timeline/step/transcript",
     response_model=LeaseTranscriptView,
-    dependencies=[Depends(require(Permission.TRANSCRIPT_READ))],
+    dependencies=[Depends(gate(Permission.TRANSCRIPT_READ))],
 )
 @inject_sync
 def env_timeline_step_transcript(

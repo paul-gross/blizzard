@@ -11,6 +11,7 @@ from typing import Any
 import pytest
 
 from tests.support.packaged_graphs import packaged_default_yaml
+from tests.support.reach_seeds import seed_member_with, seed_role
 from tests.support.refusal_observation import app_spec, declared_refusal_mismatches
 from tests.support.scaffolding import (
     HubHarness,
@@ -19,10 +20,11 @@ from tests.support.scaffolding import (
     count_queries,
     default_project,
     project_record,
+    seed_session,
+    seed_user,
 )
-from winter_fleet.auth_core import Permission
-from winter_fleet.hub.api import auth_session
-from winter_fleet.hub.auth.permissions import with_hub
+from winter_fleet.auth_core import Permission, Role
+from winter_fleet.hub.config import AUTH_MODE_OAUTH
 from winter_fleet.hub.domain.config.changes import ChangeContext, Door
 from winter_fleet.hub.domain.garden.routines import RoutineAuthoring
 from winter_fleet.hub.domain.garden.scopes import ScopeRegistry, ScopeSlug
@@ -263,28 +265,24 @@ def test_the_lists_filter_by_project_and_hide_a_retired_cadence_unless_asked(hub
     assert hub.client.get("/api/projects/nowhere/cadences").status_code == 404
 
 
-@pytest.fixture
-def no_admission(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Narrow every caller's permissions to all but ``chunk:control`` — no real role holds ``graph:edit`` without it."""
-
-    def narrowed(tenant_verbs: frozenset[Permission], *, hub_admin: bool) -> frozenset[Permission]:
-        return with_hub(tenant_verbs, hub_admin=hub_admin) - {Permission.CHUNK_CONTROL}
-
-    monkeypatch.setattr(auth_session, "with_hub", narrowed)
-
-
-@pytest.mark.usefixtures("no_admission")
-def test_a_promoting_write_needs_chunk_control_and_retire_never_asks_it(hub: HubHarness) -> None:
+def test_a_promoting_write_needs_chunk_control_and_retire_never_asks_it(tmp_path: Path) -> None:
+    hub = build_hub(tmp_path, auth_mode=AUTH_MODE_OAUTH)
+    project = _project(hub)
+    admin = {"Cookie": f"bz_session={seed_session(hub, seed_user(hub, username='root', role=Role.SUPERUSER))}"}
+    editor = seed_member_with(hub, "editor", {project: seed_role(hub, [Permission.CADENCE_EDIT])})
     promoting = {"chores": [{"key": "arch", "routine": "arch"}]}
-    assert _post(hub, {"slug": "evening", "spacing": "1d", **promoting}).status_code == 403
-    held = _create(hub, chores=[{"key": "arch", "routine": "arch", "promote": False}])
+    create_url = f"/api/projects/{project}/cadences"
+    created = {"slug": "evening", "spacing": "1d", **promoting}
+    assert hub.client.post(create_url, json=created, headers=editor).status_code == 403
+    held_body = {"slug": "held", "spacing": "1d", "chores": [{"key": "arch", "routine": "arch", "promote": False}]}
+    held = hub.client.post(create_url, json=held_body, headers=admin).json()
     url = f"/api/cadences/{held['cadence_id']}"
 
-    assert hub.client.patch(url, json=promoting).status_code == 403
-    assert hub.client.post(f"{url}/retire", json={}).status_code == 202
-    assert hub.client.patch(url, json=promoting).status_code == 200
-    assert hub.client.post(f"{url}/enable", json={}).status_code == 403
-    assert hub.client.post(f"{url}/retire", json={}).status_code == 202
+    assert hub.client.patch(url, json=promoting, headers=editor).status_code == 403
+    assert hub.client.post(f"{url}/retire", json={}, headers=editor).status_code == 202
+    assert hub.client.patch(url, json=promoting, headers=editor).status_code == 200
+    assert hub.client.post(f"{url}/enable", json={}, headers=editor).status_code == 403
+    assert hub.client.post(f"{url}/retire", json={}, headers=editor).status_code == 202
 
 
 def _seed(hub: HubHarness, count: int) -> None:

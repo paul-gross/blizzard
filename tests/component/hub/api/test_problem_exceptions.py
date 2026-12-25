@@ -112,9 +112,9 @@ def test_untyped_refusal_with_a_declared_variants_wording_keeps_the_default_body
             auth_wire.MACHINE_CREDENTIAL_FORBIDDEN,
         ),
         (
-            partial(problems.permission_required_problem, Permission.RUNNER_RETIRE),
+            partial(problems.permission_required_problem, Permission.RUNNER_RETIRE, "tenant"),
             403,
-            f"missing permission {Permission.RUNNER_RETIRE!r}",
+            "needs runner:retire in tenant",
             auth_wire.PERMISSION_REQUIRED,
         ),
         (
