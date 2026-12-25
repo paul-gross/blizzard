@@ -44,7 +44,7 @@ services:
       - blizzard
 
   hub:
-    image: ${WH_IMAGE:-${BLIZZARD_HUB_IMAGE:-ghcr.io/paul-gross/blizzard-hub:latest}}
+    image: ${WH_IMAGE:-${BLIZZARD_HUB_IMAGE:-ghcr.io/c5xlabs/winter-fleet-hub:latest}}
     restart: unless-stopped
     depends_on:
       postgres:
