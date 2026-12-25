@@ -5,8 +5,9 @@ A gate judges in one order:
 
 1. a verb the caller holds in no area answers ``403`` before anything is read — its area ``tenant`` for a gate at the
    tenant, ``project`` for any other, since no project is located yet;
-2. the record, or the project, the gate is declared ``at`` is located — a missing one is left to the route's own
-   ``404``, and one in a project the caller does not reach answers exactly as that missing one would;
+2. the record, or the project, the gate is declared ``at`` is located — a missing one answers its ``404`` there, and
+   one in a project the caller does not reach answers that very ``404``, so the two take one path before the route
+   validates anything;
 3. the verb is compared in that area — ``403 permission_required`` naming the verb and the area (``tenant`` or the
    project's slug).
 
@@ -25,8 +26,6 @@ from typing import Annotated, Any, Final, Literal
 
 from dishka.integrations.fastapi import FromDishka, inject_sync
 from fastapi import Depends, Request
-from fastapi.dependencies.utils import request_body_to_args, request_params_to_args
-from fastapi.routing import APIRoute
 
 from winter_fleet.auth_core import Permission
 from winter_fleet.foundation.platform_tracing.attributes import annotate, annotate_caller
@@ -55,6 +54,15 @@ class Located:
     """The project a record lives in, and the ``404`` it answers when it is missing."""
 
     project_id: ProjectId
+    not_found: ProblemFactory
+
+
+@dto
+@dataclass(frozen=True)
+class Missing:
+    """A record a gate's path names that does not exist, and the ``404`` it answers — the very answer a record hidden
+    from the caller gives, so the two take one path, before the route validates anything."""
+
     not_found: ProblemFactory
 
 
@@ -170,8 +178,9 @@ def request_access(
 RequestAccess = Annotated[Access, Depends(request_access)]
 
 
-#: A locator: a FastAPI dependency reading the record a route's path names, ``None`` when it is missing.
-type Locator = Callable[..., Located | None]
+#: A locator: a FastAPI dependency reading the record a route's path names — :class:`Missing` when it does not exist,
+#: ``None`` when the route answers its absence itself.
+type Locator = Callable[..., Located | Missing | None]
 
 
 @dto
@@ -200,12 +209,13 @@ def each_of(locator: Locator) -> Deferred:
 
 
 @inject_sync
-def project_path(project: str, projects: FromDishka[IReadProjectRepository]) -> Located | None:
-    """The ``{project}`` path segment's project, by id, slug or former slug; ``None`` when it names none."""
+def project_path(project: str, projects: FromDishka[IReadProjectRepository]) -> Located | Missing:
+    """The ``{project}`` path segment's project, by id, slug or former slug."""
+    not_found = partial(problems_admin.project_not_found_problem, f"unknown project {project!r}")
     found = projects.resolve(project)
     if found is None:
-        return None
-    return Located(found.project_id, partial(problems_admin.project_not_found_problem, f"unknown project {project!r}"))
+        return Missing(not_found)
+    return Located(found.project_id, not_found)
 
 
 @dto
@@ -257,48 +267,15 @@ def gate(
         access.refuse_unheld(verb, at_tenant=False)
         return access
 
-    async def _at_record(
-        request: Request, access: Annotated[Access, Depends(_held)], located: Annotated[Located | None, Depends(at)]
+    def _at_record(
+        access: Annotated[Access, Depends(_held)], located: Annotated[Located | Missing | None, Depends(at)]
     ) -> ResolvedIdentity:
-        if located is not None and not access.sees(located.project_id) and await _refused_as_invalid(request):
-            # The route answers its validation 422 without running, as it does for a record that does not exist.
-            return access.identity
+        if isinstance(located, Missing):
+            raise ProblemHTTPException(located.not_found)
         access.require_located(verb, located)
         return access.identity
 
     return _marked(_at_record, spec)
-
-
-async def _refused_as_invalid(request: Request) -> bool:
-    """Whether FastAPI refuses ``request`` with a validation ``422`` once its dependencies resolve: a parameter or a
-    body the route declares does not validate. A gate leaves such a request to that ``422`` rather than answer a hidden
-    record's ``404``, so a malformed request tells a hidden record from a missing one no more than a valid one does."""
-    route = request.scope.get("route")
-    if not isinstance(route, APIRoute):
-        return False
-    dependant = route.dependant
-    errors: list[Any] = []
-    pending = [dependant]
-    while pending:
-        current = pending.pop()
-        for fields, received in (
-            (current.query_params, request.query_params),
-            (current.header_params, request.headers),
-            (current.cookie_params, request.cookies),
-        ):
-            errors.extend(request_params_to_args(fields, received)[1])
-        pending.extend(current.dependencies)
-    if dependant.body_params:
-        raw = await request.body()
-        body: Any = None
-        if raw:
-            try:
-                body = await request.json()
-            except ValueError:
-                return True
-        embed = bool(getattr(route, "_embed_body_fields", False))
-        errors.extend((await request_body_to_args(dependant.body_params, body, embed))[1])
-    return bool(errors)
 
 
 def member() -> Callable[..., ResolvedIdentity]:

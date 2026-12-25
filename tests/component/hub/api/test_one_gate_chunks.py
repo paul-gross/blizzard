@@ -311,3 +311,41 @@ def test_grouping_never_makes_a_chunk_wait_on_one_its_caller_cannot_see(world: W
     assert refused.status_code == 404, refused.text
     assert refused.json()["type"] == "urn:blizzard:problem:chunk-not-found"
     assert _ok(client.get(f"/api/chunks/{folded}", headers=world.admin))["chunk_id"] == folded
+
+
+def test_a_hidden_record_or_project_answers_as_a_missing_one_however_malformed_the_request(world: World) -> None:
+    theirs = _ingest(world, "b:1", world.beta)
+    member = seed_member_with(world.hub, "dev", {world.alpha: builtin_role(world.hub, Role.CONTRIBUTOR)})
+    client = world.hub.client
+    plain = {**member, "Content-Type": "text/plain"}
+
+    def same(method: str, hidden_path: str, unknown_path: str, hidden_id: str, unknown_id: str, **kw: Any) -> None:
+        hidden = client.request(method, hidden_path, **kw)
+        unknown = client.request(method, unknown_path, **kw)
+        assert hidden.status_code == unknown.status_code, (hidden.text, unknown.text)
+        assert hidden.status_code == 404, hidden.text
+        assert hidden.text.replace(hidden_id, unknown_id) == unknown.text
+
+    for kw in ({"headers": member}, {"headers": plain, "content": b"{}"}, {"headers": plain, "content": b"[" * 200000}):
+        same("POST", f"/api/chunks/{theirs}/pause", f"/api/chunks/{_UNKNOWN}/pause", theirs, _UNKNOWN, **kw)
+    same(
+        "GET",
+        "/api/projects/beta/findings?limit=abc",
+        "/api/projects/nope/findings?limit=abc",
+        "beta",
+        "nope",
+        headers=member,
+    )
+    editor = seed_member_with(
+        world.hub, "editor", {world.alpha: seed_role(world.hub, [Permission.PROJECT_EDIT, Permission.LINK_EDIT])}
+    )
+    same("PATCH", "/api/projects/beta", "/api/projects/nope", "beta", "nope", headers=editor, json={"zz": 1})
+    same(
+        "PATCH",
+        "/api/projects/beta/repository-links/acme-widget",
+        "/api/projects/nope/repository-links/acme-widget",
+        "beta",
+        "nope",
+        headers=editor,
+        json={"zz": 1},
+    )

@@ -1,7 +1,7 @@
 """Source-bound change detector; not a reviewed operation/refusal inventory."""
 
 FINGERPRINTS = """\
-src/winter_fleet/hub/api/access.py 4 66b4f513863ddc8e77d565d05f6e33d8a79399cf19f2268a91d851bff0c631c2
+src/winter_fleet/hub/api/access.py 6 13535753217499f5de0ba7d427c861155f29b8f99f90eca683053fa543d927db
 src/winter_fleet/hub/api/admin_invariants.py 2 3b7a7969c36d6e20b5a5b84738c13f894c38329ecaa4c01d5a4b99a595e897b8
 src/winter_fleet/hub/api/admin_settings.py 4 6ecc1760a44fd73526bdfb4410d99635e2af47a26e7567fa0a6b8bc051a5123d
 src/winter_fleet/hub/api/admin_tenants.py 9 dfc8f084e6dfd45c2a25ef48955ce4f58b6eabd1909fc3869de25d7500718757
