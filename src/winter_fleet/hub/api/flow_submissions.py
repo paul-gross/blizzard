@@ -13,8 +13,10 @@ from winter_fleet.auth_core import Permission
 from winter_fleet.foundation.instants import iso_utc
 from winter_fleet.foundation.landing_policy import LandingPolicy
 from winter_fleet.hub.api import problems, problems_chunks
+from winter_fleet.hub.api.access import gate
 from winter_fleet.hub.api.auth import reject_runner_principal
-from winter_fleet.hub.api.auth_session import require, tenant_bound
+from winter_fleet.hub.api.auth_session import tenant_bound
+from winter_fleet.hub.api.locators import of_chunk, of_chunk_submission
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
 from winter_fleet.hub.domain.chunk.ports.record import IReadChunkRecordRepository
 from winter_fleet.hub.domain.delivery.flows import SubmissionRecord
@@ -64,7 +66,7 @@ def _view(record: SubmissionRecord) -> FlowSubmissionView:
 @router.get(
     "/chunks/{chunk_id}/flow-submissions",
     response_model=ChunkFlowSubmissionsView,
-    dependencies=[Depends(require(Permission.FLEET_VIEW))],
+    dependencies=[Depends(gate(Permission.FLEET_VIEW, at=of_chunk))],
 )
 @inject_sync
 def list_flow_submissions(
@@ -82,7 +84,7 @@ def list_flow_submissions(
 @router.get(
     "/chunks/{chunk_id}/flow-submissions/{submission_id}/turns",
     response_model=SubmissionTurnsPage,
-    dependencies=[Depends(require(Permission.FLEET_VIEW))],
+    dependencies=[Depends(gate(Permission.FLEET_VIEW, at=of_chunk_submission))],
 )
 @inject_sync
 def list_submission_turns(

@@ -10,7 +10,7 @@ comment names this daemon."""
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from functools import partial
@@ -24,17 +24,21 @@ from starlette.concurrency import run_in_threadpool
 from winter_fleet.auth_core import Permission
 from winter_fleet.foundation.clock import IClock
 from winter_fleet.foundation.event_log import EventLogSeverity
+from winter_fleet.foundation.events.broker import Event
 from winter_fleet.foundation.events.stream import Cursor, CursorRefused, Stream
 from winter_fleet.foundation.instants import as_utc, iso_utc
 from winter_fleet.foundation.roles import dto
 from winter_fleet.hub.api import problems
+from winter_fleet.hub.api.access import Access, RequestAccess, anywhere, gate, request_access
 from winter_fleet.hub.api.auth import reject_runner_principal
-from winter_fleet.hub.api.auth_session import PresentedSession, RequestTenant, require, tenant_bound
+from winter_fleet.hub.api.auth_session import PresentedSession, RequestTenant, tenant_bound
+from winter_fleet.hub.api.locators import listed_projects
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
 from winter_fleet.hub.api.project_params import QueryProject
 from winter_fleet.hub.api.resolution import shutdown_event
 from winter_fleet.hub.api.usernames import Usernames, username_or_none, usernames
 from winter_fleet.hub.auth.models import ResolvedIdentity
+from winter_fleet.hub.auth.reach import AllProjects
 from winter_fleet.hub.auth.users import IReadUserRepository
 from winter_fleet.hub.domain.chunk.live_reads import OpenEscalationReads
 from winter_fleet.hub.domain.chunk.model import ActivityEntry, ActivityFeed, EventFeed, EventPosition, OperationalEvent
@@ -48,6 +52,8 @@ from winter_fleet.wire.activity import ActivityResponse, ActivityView
 from winter_fleet.wire.events import EventsResponse, EventView
 
 router = APIRouter(prefix="/api", tags=["meta"], dependencies=[Depends(tenant_bound)])
+
+_VIEW = Depends(gate(Permission.FLEET_VIEW, at=anywhere))
 
 RESERVED_COMMENT = ": blizzard hub event stream\n\n"
 # The activity read is bounded below the hub's general list maximum: 200 is a real ceiling here.
@@ -75,16 +81,18 @@ async def events_stream(
     streaming: Annotated[StreamReads, Depends(_streaming)],
     shutdown: Annotated[asyncio.Event, Depends(shutdown_event)],
     project: QueryProject = None,
-    viewer: Annotated[ResolvedIdentity | None, Depends(require(Permission.FLEET_VIEW))] = None,
+    viewer: Annotated[ResolvedIdentity | None, _VIEW] = None,
+    access: Annotated[Access | None, Depends(request_access)] = None,
 ) -> StreamingResponse:
     """Subscribe to the live event stream of the request's tenant, resuming from ``Last-Event-ID`` if
     present. The stream ends when the tenant's broker is dropped, when the viewer's membership in the
     tenant ends, or when the session it was opened under logs out. ``?project=`` sends only the frames
     :class:`ProjectLens` selects for that project, the replay tail's included. ``?from=latest`` skips the
     replay ring and sends only events published after the subscription registered; an unknown ``from`` value,
-    or ``from=latest`` with ``?last_event_id=``, is a ``422``."""
+    or ``from=latest`` with ``?last_event_id=``, is a ``422``. Without ``fleet:view`` across the tenant, a frame is
+    sent only when some project the viewer reads admits it."""
     cursor = _cursor(request)
-    admits = None if project is None else (await _stream_lens(streaming.registry, project)).admits
+    admits = await _stream_admits(streaming.registry, access, project)
     owner = viewer.user_id if viewer is not None else None
     session = PresentedSession(request).id_hash if viewer is not None else None
     stream = Stream(
@@ -109,9 +117,37 @@ async def _stream_lens(registry: IReadRunnerRegistry, project: ProjectId) -> Pro
     return ProjectLens(project, await serving(), serving)
 
 
-def _feed_lens(registry: IReadRunnerRegistry, project: ProjectId | None) -> FeedLens | None:
-    """The lens ``?project=`` puts on a feed — ``None`` when the feed reads the whole tenant."""
-    return None if project is None else FeedLens(project, registry.runners_serving(project))
+async def _stream_admits(
+    registry: IReadRunnerRegistry, access: Access | None, project: ProjectId | None
+) -> Callable[[Event], Awaitable[bool]] | None:
+    """Which frames a stream sends: every one when ``fleet:view`` counts across the tenant and no ``?project=``
+    narrows it (``None``), else those some :class:`ProjectLens` of the projects read admits. A stream opened with no
+    gate resolved (no ``access``) reads only ``?project=``'s lens."""
+    if access is None:
+        return None if project is None else (await _stream_lens(registry, project)).admits
+    listed = listed_projects(access, Permission.FLEET_VIEW, project)
+    if isinstance(listed, AllProjects):
+        return None
+    lenses = [await _stream_lens(registry, one) for one in sorted(listed)]
+
+    async def admits(event: Event) -> bool:
+        return any([await lens.admits(event) for lens in lenses])
+
+    return admits
+
+
+def _feed_lenses(registry: IReadRunnerRegistry, access: Access, project: ProjectId | None) -> list[FeedLens | None]:
+    """The lenses a feed reads under, one read each: ``[None]`` for the whole tenant, when ``fleet:view`` counts across
+    it and no ``?project=`` narrows it; else one per project read."""
+    listed = listed_projects(access, Permission.FLEET_VIEW, project)
+    if isinstance(listed, AllProjects):
+        return [None]
+    return [FeedLens(one, registry.runners_serving(one)) for one in sorted(listed)]
+
+
+def _distinct[Row](rows: Iterable[Row], key: Callable[[Row], object]) -> list[Row]:
+    """``rows`` with a row two lenses both kept read once."""
+    return list({key(row): row for row in rows}.values())
 
 
 def _runner_names(registry: IReadRunnerRegistry, runner_ids: Iterable[str | None]) -> dict[str, str]:
@@ -153,13 +189,14 @@ class Events:
 @router.get(
     "/events",
     response_model=EventsResponse,
-    dependencies=[Depends(reject_runner_principal), Depends(require(Permission.FLEET_VIEW))],
+    dependencies=[Depends(reject_runner_principal), _VIEW],
 )
 @inject_sync
 def list_events(
     events_reads: FromDishka[IReadChunkEventsRepository],
     open_escalations: FromDishka[OpenEscalationReads],
     registry: FromDishka[IReadRunnerRegistry],
+    access: RequestAccess,
     severity: Annotated[EventLogSeverity | None, Query()] = None,
     runner_id: Annotated[str | None, Query()] = None,
     chunk_id: Annotated[str | None, Query()] = None,
@@ -177,30 +214,43 @@ def list_events(
     ``kind`` an exact match (``needs-human`` selects only the escalations). Under ``project``, a row naming a chunk
     is kept when the chunk is the project's, a row naming only a runner when that runner serves it, and a row naming
     neither always. A tz-naive ``since`` or ``until`` is coerced to UTC so the escalations' aware ``recorded_at``
-    comparison never raises against it. ``next_cursor``, when present, is the ``cursor`` of the next, older page."""
+    comparison never raises against it. ``next_cursor``, when present, is the ``cursor`` of the next, older page.
+    Without ``fleet:view`` across the tenant, the feed is the union of each project's it counts in, kept as under
+    ``project``."""
     try:
         before = EventPosition.decode(cursor) if cursor is not None else None
     except MalformedCursor as exc:
         raise ProblemHTTPException(partial(problems.malformed_cursor_problem, exc)) from exc
     since_utc = as_utc(since) if since is not None else None
     until_utc = as_utc(until) if until is not None else None
-    events = events_reads.list_events(
-        severity=severity,
-        runner_id=runner_id,
-        chunk_id=chunk_id,
-        since=since_utc,
-        until=until_utc,
-        kind=kind,
-        before=before,
-        limit=EventFeed.over_read(limit),
-        lens=_feed_lens(registry, project),
+    lenses = _feed_lenses(registry, access, project)
+    events = _distinct(
+        (
+            row
+            for lens in lenses
+            for row in events_reads.list_events(
+                severity=severity,
+                runner_id=runner_id,
+                chunk_id=chunk_id,
+                since=since_utc,
+                until=until_utc,
+                kind=kind,
+                before=before,
+                limit=EventFeed.over_read(limit),
+                lens=lens,
+            )
+        ),
+        lambda row: row.id,
     )
     # Escalations project as critical, runner-less events. Without a chunk filter, their
     # candidate scan is intentional: open-ness is derived by ChunkFacts and volume is low.
     escalations = (
         [
             e
-            for e in open_escalations.list_open_escalations(project=project, chunk_id=chunk_id)
+            for lens in lenses
+            for e in open_escalations.list_open_escalations(
+                project=lens.project if lens is not None else None, chunk_id=chunk_id
+            )
             if e.matches(
                 severity=severity,
                 runner_id=runner_id,
@@ -257,7 +307,7 @@ class Activity:
 @router.get(
     "/activity",
     response_model=ActivityResponse,
-    dependencies=[Depends(reject_runner_principal), Depends(require(Permission.FLEET_VIEW))],
+    dependencies=[Depends(reject_runner_principal), _VIEW],
 )
 @inject_sync
 def list_activity(
@@ -265,6 +315,7 @@ def list_activity(
     registry: FromDishka[IReadRunnerRegistry],
     clock: FromDishka[IClock],
     users: FromDishka[IReadUserRepository],
+    access: RequestAccess,
     since: Annotated[datetime | None, Query()] = None,
     limit: Annotated[int, Query(ge=1, le=FEED_MAX_LIMIT)] = DEFAULT_LIMIT,
     project: QueryProject = None,
@@ -274,14 +325,26 @@ def list_activity(
     to the project's chunks, a runner's pause facts to the runners serving it.
 
     ``since`` defaults to 24h before the server's current time. A tz-naive ``since`` is coerced to
-    UTC so it never raises against the store's aware timestamps."""
+    UTC so it never raises against the store's aware timestamps. Without ``fleet:view`` across the tenant, each source
+    is the union of each project's it counts in."""
     since_utc = as_utc(since) if since is not None else clock.now() - timedelta(hours=24)
-    lens = _feed_lens(registry, project)
-    chunk_changed = events.activity_facts_since(since_utc, limit=limit, project=project)
-    activity = events.activity_events_since(since_utc, limit=limit, lens=lens)
-    runner_changed = registry.list_pause_facts_since(
-        since_utc, limit=limit, runners=lens.runners if lens is not None else None
+    lenses = _feed_lenses(registry, access, project)
+    chunk_changed = _distinct(
+        (
+            row
+            for lens in lenses
+            for row in events.activity_facts_since(
+                since_utc, limit=limit, project=lens.project if lens is not None else None
+            )
+        ),
+        lambda row: row.key,
     )
+    activity = _distinct(
+        (row for lens in lenses for row in events.activity_events_since(since_utc, limit=limit, lens=lens)),
+        lambda row: row.id,
+    )
+    served = None if None in lenses else {runner for lens in lenses if lens is not None for runner in lens.runners}
+    runner_changed = registry.list_pause_facts_since(since_utc, limit=limit, runners=served)
     rows = ActivityFeed.of(chunk_changed, activity, runner_changed, limit=limit).rows
     return Activity(
         rows, _runner_names(registry, (row.runner_id for row in rows)), usernames(users, (row.by for row in rows))

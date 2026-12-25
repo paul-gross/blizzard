@@ -17,8 +17,9 @@ from winter_fleet.auth_core import Permission
 from winter_fleet.foundation.instants import as_utc
 from winter_fleet.foundation.roles import dto
 from winter_fleet.hub.api import problems_runners
+from winter_fleet.hub.api.access import gate
 from winter_fleet.hub.api.auth import reject_runner_principal
-from winter_fleet.hub.api.auth_session import require, tenant_bound
+from winter_fleet.hub.api.auth_session import tenant_bound
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
 from winter_fleet.hub.api.project_params import QueryProject
 from winter_fleet.hub.domain.chunk.ports.usage import IReadChunkUsageRepository
@@ -52,7 +53,7 @@ def _instant(value: str, *, field: str) -> datetime:
         raise ProblemHTTPException(partial(problems_runners.spend_instant_invalid_problem, field, value)) from exc
 
 
-@router.get("/spend", response_model=FleetSpendView, dependencies=[Depends(require(Permission.FLEET_VIEW))])
+@router.get("/spend", response_model=FleetSpendView, dependencies=[Depends(gate(Permission.FLEET_VIEW))])
 @inject_sync
 def fleet_spend(
     since: str, usage_reads: FromDishka[IReadChunkUsageRepository], project: QueryProject, until: str | None = None

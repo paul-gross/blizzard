@@ -17,9 +17,11 @@ from fastapi import APIRouter, Depends, Header, status
 from winter_fleet.auth_core import Permission
 from winter_fleet.foundation.instants import iso_utc
 from winter_fleet.hub.api import problems, problems_admin
+from winter_fleet.hub.api.access import RequestAccess, anywhere, gate, project_path
 from winter_fleet.hub.api.auth import reject_runner_principal
-from winter_fleet.hub.api.auth_session import require, tenant_bound
+from winter_fleet.hub.api.auth_session import tenant_bound
 from winter_fleet.hub.api.door import RequestDoor, change_context
+from winter_fleet.hub.api.locators import in_projects
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
 from winter_fleet.hub.api.project_params import PathProject
 from winter_fleet.hub.api.repository_params import PathRepository
@@ -60,9 +62,12 @@ router = APIRouter(
     prefix="/api", tags=["projects"], dependencies=[Depends(reject_runner_principal), Depends(tenant_bound)]
 )
 
-_VIEW = Depends(require(Permission.FLEET_VIEW))
-ProjectEditor = Annotated[ResolvedIdentity, Depends(require(Permission.PROJECT_EDIT))]
-LinkEditor = Annotated[ResolvedIdentity, Depends(require(Permission.LINK_EDIT))]
+_VIEW_PROJECT = Depends(gate(Permission.FLEET_VIEW, at=project_path))
+ProjectCreator = Annotated[ResolvedIdentity, Depends(gate(Permission.PROJECT_EDIT))]
+ProjectEditor = Annotated[ResolvedIdentity, Depends(gate(Permission.PROJECT_EDIT, at=project_path))]
+#: Linking a source or repository is a tenant act, refused before the name it links is read.
+Linker = Annotated[ResolvedIdentity, Depends(gate(Permission.LINK_EDIT))]
+LinkEditor = Annotated[ResolvedIdentity, Depends(gate(Permission.LINK_EDIT, at=project_path))]
 IfMatch = Annotated[int | None, Header()]
 Authoring = FromDishka[ProjectAuthoring]
 ProjectReads = FromDishka[IReadProjectRepository]
@@ -160,17 +165,22 @@ def _edit(request: ProjectPatchRequest) -> ProjectEdit:
 # --- Projects ----------------------------------------------------------------------------------------------------
 
 
-@router.get("/projects", response_model=ProjectsListView, dependencies=[_VIEW])
+@router.get(
+    "/projects", response_model=ProjectsListView, dependencies=[Depends(gate(Permission.FLEET_VIEW, at=anywhere))]
+)
 @inject_sync
-def list_projects(projects: ProjectReads) -> ProjectsListView:
-    """Every project of the tenant, by slug."""
-    return ProjectsListView(projects=[_view(record) for record in projects.list_all()])
+def list_projects(projects: ProjectReads, access: RequestAccess) -> ProjectsListView:
+    """Every project of the tenant the caller views, by slug."""
+    viewable = access.where(Permission.FLEET_VIEW)
+    return ProjectsListView(
+        projects=[_view(record) for record in projects.list_all() if in_projects(viewable, record.project_id)]
+    )
 
 
 @router.post("/projects", response_model=ProjectView, status_code=status.HTTP_201_CREATED)
 @inject_sync
 def create_project(
-    request: ProjectCreateRequest, identity: ProjectEditor, door: RequestDoor, authoring: Authoring
+    identity: ProjectCreator, request: ProjectCreateRequest, door: RequestDoor, authoring: Authoring
 ) -> ProjectView:
     """Store a new project at revision 1, serving no source or repository but the built-in ``hub`` source until it is
     linked. With no ``color``, it takes the tenant's least-used one. 422 naming the field for a malformed slug, a blank
@@ -191,7 +201,7 @@ def create_project(
     return _view(record)
 
 
-@router.get("/projects/{project}", response_model=ProjectView, dependencies=[_VIEW])
+@router.get("/projects/{project}", response_model=ProjectView, dependencies=[_VIEW_PROJECT])
 @inject_sync
 def get_project(project: PathProject) -> ProjectView:
     """One project, named by its id, its slug, or a slug it left. 404 when it names none."""
@@ -201,9 +211,9 @@ def get_project(project: PathProject) -> ProjectView:
 @router.patch("/projects/{project}", response_model=ProjectView)
 @inject_sync
 def patch_project(
+    identity: ProjectEditor,
     project: PathProject,
     request: ProjectPatchRequest,
-    identity: ProjectEditor,
     door: RequestDoor,
     authoring: Authoring,
     if_match: IfMatch = None,
@@ -224,7 +234,7 @@ def patch_project(
 # --- Source links ------------------------------------------------------------------------------------------------
 
 
-@router.get("/projects/{project}/source-links", response_model=SourceLinksView, dependencies=[_VIEW])
+@router.get("/projects/{project}/source-links", response_model=SourceLinksView, dependencies=[_VIEW_PROJECT])
 @inject_sync
 def list_source_links(project: PathProject, links: LinkReads, work_sources: WorkSourceReads) -> SourceLinksView:
     """The project's standing source links by source id, each with the source's current slug, the built-in ``hub``
@@ -239,9 +249,9 @@ def list_source_links(project: PathProject, links: LinkReads, work_sources: Work
 @router.put("/projects/{project}/source-links/{source}", response_model=SourceLinkView)
 @inject_sync
 def link_source(
+    identity: Linker,
     project: PathProject,
     source: str,
-    identity: LinkEditor,
     door: RequestDoor,
     authoring: Authoring,
     work_sources: WorkSourceReads,
@@ -263,9 +273,9 @@ def link_source(
 @router.post("/projects/{project}/source-links/{source}/retire", response_model=SourceLinkView)
 @inject_sync
 def unlink_source(
+    identity: LinkEditor,
     project: PathProject,
     source: str,
-    identity: LinkEditor,
     door: RequestDoor,
     authoring: Authoring,
     links: LinkReads,
@@ -315,7 +325,7 @@ class RepositoryLinksLoader:
         )
 
 
-@router.get("/projects/{project}/repository-links", response_model=RepositoryLinksView, dependencies=[_VIEW])
+@router.get("/projects/{project}/repository-links", response_model=RepositoryLinksView, dependencies=[_VIEW_PROJECT])
 @inject_sync
 def list_repository_links(project: PathProject, loader: FromDishka[RepositoryLinksLoader]) -> RepositoryLinksView:
     """The project's standing repository links in landing order, each with its `position` — null when unranked.
@@ -326,8 +336,8 @@ def list_repository_links(project: PathProject, loader: FromDishka[RepositoryLin
 @router.put("/projects/{project}/repository-links/{repository}", response_model=RepositoryLinkView)
 @inject_sync
 def link_repository(
+    identity: Linker,
     checks: FromDishka[IReadCheckRepository],
-    identity: LinkEditor,
     project: PathProject,
     repository: PathRepository,
     door: RequestDoor,
@@ -347,8 +357,8 @@ def link_repository(
 @router.patch("/projects/{project}/repository-links/{repository}", response_model=RepositoryLinkView)
 @inject_sync
 def patch_repository_link(
-    checks: FromDishka[IReadCheckRepository],
     identity: LinkEditor,
+    checks: FromDishka[IReadCheckRepository],
     project: PathProject,
     repository: PathRepository,
     request: RepositoryLinkPatchRequest,
@@ -414,10 +424,10 @@ def _linked_repository(
 @router.put("/projects/{project}/landing-order", response_model=RepositoryLinksView)
 @inject_sync
 def put_landing_order(
+    identity: LinkEditor,
     loader: FromDishka[RepositoryLinksLoader],
     project: PathProject,
     request: LandingOrderRequest,
-    identity: LinkEditor,
     door: RequestDoor,
     authoring: Authoring,
     repositories: RepositoryReads,
@@ -440,10 +450,10 @@ def put_landing_order(
 @router.post("/projects/{project}/landing-order/position", response_model=RepositoryLinksView)
 @inject_sync
 def position_repository(
+    identity: LinkEditor,
     loader: FromDishka[RepositoryLinksLoader],
     project: PathProject,
     request: LandingPositionRequest,
-    identity: LinkEditor,
     door: RequestDoor,
     authoring: Authoring,
     repositories: RepositoryReads,

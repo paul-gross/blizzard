@@ -1,11 +1,14 @@
 """The exhaustive three-plane route classification guard.
 
-Every mounted route is asserted human (gated by ``require(<permission>)``, or by
+Every mounted route is asserted human (gated by its one ``gate(<verb>, at=...)`` or ``member()``, or by
 ``require_hub(<permission>)`` when it serves no tenant), fleet (mounted under ``/api/fleet/*``,
 gated at router level), or public (no gate at all). Human tenant routes and fleet routes resolve
 their tenant at router level; hub-level and public routes resolve none. The table is exhaustive
 both ways: every live route must appear, every entry must resolve. A tenant route that admits a
 hub-level permission without a membership is named, with that permission, in :data:`_ADMITTING`.
+
+The census (``engineering:one-check``): every human tenant route declares exactly one gate across its whole dependency
+tree, with the verb its classification in :data:`HUMAN` names.
 """
 
 from __future__ import annotations
@@ -19,7 +22,8 @@ from fastapi.routing import APIRoute
 from tests.support.route_classes import FLEET, FLEET_CLAIM, HUB_LEVEL, HUMAN, api_routes, dependency_names, live_routes
 from tests.support.scaffolding import build_hub
 from winter_fleet.auth_core import Permission
-from winter_fleet.hub.api.auth_session import TenantBoundAdmitting, require_either, require_hub
+from winter_fleet.hub.api.access import GateSpec, gate, gate_of, member
+from winter_fleet.hub.api.auth_session import TenantBoundAdmitting, require_hub
 
 # --- The three-plane table --------------------------------------------------
 
@@ -47,8 +51,8 @@ _PUBLIC: set[tuple[str, str]] = {
 
 
 #: The tenant routes whose router admits a person holding the named hub-level permission into a tenant they
-#: hold no membership in (``TenantBoundAdmitting``) — each gated by ``require_either``, the admitted
-#: permission its alternative. Every other tenant route answers a non-member ``404``.
+#: hold no membership in (``TenantBoundAdmitting``) — each gated ``gate(<verb>, or_hub=<permission>)``, the admitted
+#: permission its ``or_hub``. Every other tenant route answers a non-member ``404``.
 _ADMITTING: dict[tuple[str, str], Permission] = {
     # A hub administrator grants and revokes a membership in any tenant; listing members takes a membership.
     ("PUT", "/api/members/{user_id}"): Permission.MEMBERSHIP_GRANT_ANY,
@@ -72,12 +76,14 @@ _HOST: set[tuple[str, str]] = {
 
 
 def _permission_of(call: object) -> Permission | None:
-    """The exact :class:`Permission` a ``require(<permission>)`` dependency closes
-    over, or ``None`` if ``call`` is not one — introspects the closure cell rather
-    than trusting a second hand-maintained map, so this cannot silently drift from
-    what the route actually enforces."""
+    """The exact :class:`Permission` a gate declares, or a ``require_hub(<permission>)`` dependency closes
+    over, or ``None`` if ``call`` is neither — read off the live dependency rather than a second hand-maintained
+    map, so this cannot silently drift from what the route actually enforces."""
+    spec = gate_of(call)
+    if spec is not None:
+        return spec.verb
     call = getattr(call, "__dishka_orig_func__", call)
-    if isinstance(call, FunctionType) and call.__name__ in ("_dependency", "_hub_dependency"):
+    if isinstance(call, FunctionType) and call.__name__ == "_hub_dependency":
         freevars = call.__code__.co_freevars
         closure = call.__closure__ or ()
         for name, cell in zip(freevars, closure, strict=True):
@@ -92,14 +98,6 @@ def test_permission_introspection_reads_injected_hub_gate() -> None:
     assert _permission_of(lambda: None) is None
 
 
-def _closed_over(call: object, name: str) -> object | None:
-    """The value ``call`` closes over as ``name``, or ``None`` when it closes over none by that name."""
-    call = getattr(call, "__dishka_orig_func__", call)
-    freevars = getattr(getattr(call, "__code__", None), "co_freevars", ())
-    closure = getattr(call, "__closure__", None) or ()
-    return next((cell.cell_contents for var, cell in zip(freevars, closure, strict=True) if var == name), None)
-
-
 def _admitted_permission(route: APIRoute) -> Permission | None:
     """The hub-level permission ``route``'s router admits a non-member under, or ``None`` on a plain router."""
     for dep in route.dependant.dependencies:
@@ -109,13 +107,83 @@ def _admitted_permission(route: APIRoute) -> Permission | None:
 
 
 def _gate_alternative(route: APIRoute) -> Permission | None:
-    """The permission ``route``'s ``require_either`` gate admits in place of its own, or ``None``."""
-    for dep in route.dependant.dependencies:
-        if getattr(dep.call, "__name__", None) == "_dependency":
-            alternative = _closed_over(dep.call, "alternative")
-            if isinstance(alternative, Permission):
-                return alternative
+    """The hub-level permission ``route``'s gate admits in place of its own verb (``or_hub``), or ``None``."""
+    for spec in _gates(route):
+        if spec.or_hub is not None:
+            return spec.or_hub
     return None
+
+
+def _gates(route: APIRoute) -> list[GateSpec]:
+    """Every gate declared anywhere in ``route``'s dependency tree, each distinct dependency once."""
+    found: dict[int, GateSpec] = {}
+    pending = list(route.dependant.dependencies)
+    while pending:
+        dep = pending.pop()
+        spec = gate_of(dep.call)
+        if spec is not None:
+            found[id(dep.call)] = spec
+        pending.extend(dep.dependencies)
+    return list(found.values())
+
+
+def census_breaches(
+    routes: dict[tuple[str, str], APIRoute], classification: dict[tuple[str, str], Permission | None]
+) -> list[str]:
+    """Every tenant route in ``classification`` that declares no gate, more than one, or a verb other than its
+    classification's (``None`` classifies a :func:`member` route)."""
+    breaches: list[str] = []
+    for key, verb in sorted(classification.items()):
+        gates = _gates(routes[key])
+        if len(gates) != 1:
+            breaches.append(f"{key}: {len(gates)} gates")
+        elif gates[0].verb != verb:
+            breaches.append(f"{key}: declares {gates[0].verb}, classified {verb}")
+    return breaches
+
+
+def test_every_tenant_route_declares_exactly_its_classified_gate(tmp_path: Path) -> None:
+    """The census over the live app: one gate per human tenant route, of the verb :data:`HUMAN` classifies it."""
+    by_key = _routes_by_key(build_hub(tmp_path).wired_app)
+    tenant = {key: verb for key, verb in HUMAN.items() if key not in HUB_LEVEL}
+    assert census_breaches(by_key, tenant) == []
+
+
+def test_the_census_fails_a_route_with_no_gate_two_gates_or_another_verb() -> None:
+    """The census refuses each of the three ways a route can break the rule."""
+    router = APIRouter()
+
+    @router.get("/none")
+    def none() -> None: ...
+
+    @router.get("/two", dependencies=[Depends(gate(Permission.FLEET_VIEW)), Depends(gate(Permission.CHUNK_CONTROL))])
+    def two() -> None: ...
+
+    @router.get("/other", dependencies=[Depends(gate(Permission.CHUNK_CONTROL))])
+    def other() -> None: ...
+
+    @router.get("/right", dependencies=[Depends(gate(Permission.FLEET_VIEW))])
+    def right() -> None: ...
+
+    @router.get("/mine", dependencies=[Depends(member())])
+    def mine() -> None: ...
+
+    app = FastAPI()
+    app.include_router(router)
+    routes = {("GET", route.path): route for route in api_routes(app)}
+    classification: dict[tuple[str, str], Permission | None] = {
+        ("GET", "/none"): Permission.FLEET_VIEW,
+        ("GET", "/two"): Permission.FLEET_VIEW,
+        ("GET", "/other"): Permission.FLEET_VIEW,
+        ("GET", "/right"): Permission.FLEET_VIEW,
+        ("GET", "/mine"): None,
+    }
+
+    assert census_breaches(routes, classification) == [
+        "('GET', '/none'): 0 gates",
+        "('GET', '/other'): declares chunk:control, classified fleet:view",
+        "('GET', '/two'): 2 gates",
+    ]
 
 
 def _required_permission(route: APIRoute) -> Permission | None:
@@ -162,8 +230,8 @@ def test_every_classified_route_is_still_live(tmp_path: Path) -> None:
 
 
 def test_human_routes_require_their_declared_permission(tmp_path: Path) -> None:
-    """Every route named **human** actually carries a ``require(<permission>)``
-    dependency for exactly the permission the table declares — introspected off the
+    """Every route named **human** actually carries a gate (or, serving no tenant, a ``require_hub``)
+    for exactly the permission the table declares — introspected off the
     live route, not merely asserted by table membership."""
     by_key = _routes_by_key(build_hub(tmp_path).wired_app)
     for key, expected_permission in HUMAN.items():
@@ -245,7 +313,7 @@ def test_the_admission_introspection_reads_an_admitting_route() -> None:
     router = APIRouter(dependencies=[Depends(TenantBoundAdmitting(Permission.MEMBERSHIP_GRANT_ANY))])
 
     @router.get(
-        "/scratch", dependencies=[Depends(require_either(Permission.USER_MANAGE, Permission.MEMBERSHIP_GRANT_ANY))]
+        "/scratch", dependencies=[Depends(gate(Permission.USER_MANAGE, or_hub=Permission.MEMBERSHIP_GRANT_ANY))]
     )
     def scratch() -> None: ...
 

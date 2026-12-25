@@ -14,8 +14,9 @@ from winter_fleet.auth_core import Permission
 from winter_fleet.foundation.credential_check import UseKind
 from winter_fleet.foundation.instants import iso_utc
 from winter_fleet.hub.api import problems, problems_admin
+from winter_fleet.hub.api.access import gate
 from winter_fleet.hub.api.auth import reject_runner_principal
-from winter_fleet.hub.api.auth_session import require, tenant_bound
+from winter_fleet.hub.api.auth_session import tenant_bound
 from winter_fleet.hub.api.credential_params import PathCredential
 from winter_fleet.hub.api.door import RequestDoor, change_context
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
@@ -149,7 +150,7 @@ def _conflict(exc: Exception) -> ProblemHTTPException:
     return ProblemHTTPException(partial(problems.revision_conflict_problem, str(exc)))
 
 
-@router.get("", response_model=CredentialsListView, dependencies=[Depends(require(Permission.FLEET_VIEW))])
+@router.get("", response_model=CredentialsListView, dependencies=[Depends(gate(Permission.FLEET_VIEW))])
 @inject_sync
 def list_credentials(
     credentials: Credentials,
@@ -196,7 +197,7 @@ def list_credentials(
 @inject_sync
 def create_credential(
     request: CredentialCreateRequest,
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.CONFIG_EDIT))],
+    identity: Annotated[ResolvedIdentity, Depends(gate(Permission.CONFIG_EDIT))],
     door: RequestDoor,
     forge_records: ForgeRecords,
     authoring: Authoring,
@@ -226,7 +227,7 @@ def create_credential(
     return _shown(record, forge_records, users)
 
 
-@router.get("/{credential}", response_model=CredentialDocument, dependencies=[Depends(require(Permission.FLEET_VIEW))])
+@router.get("/{credential}", response_model=CredentialDocument, dependencies=[Depends(gate(Permission.FLEET_VIEW))])
 @inject_sync
 def get_credential(
     credential: PathCredential,
@@ -255,7 +256,7 @@ def get_credential(
 @router.patch("/{credential}", response_model=CredentialSummary)
 @inject_sync
 def patch_credential(
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.CONFIG_EDIT))],
+    identity: Annotated[ResolvedIdentity, Depends(gate(Permission.CONFIG_EDIT))],
     credential: PathCredential,
     request: CredentialPatchRequest,
     door: RequestDoor,
@@ -283,7 +284,7 @@ def patch_credential(
 @router.post("/{credential}/retire", response_model=CredentialSummary)
 @inject_sync
 def retire_credential(
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.CONFIG_EDIT))],
+    identity: Annotated[ResolvedIdentity, Depends(gate(Permission.CONFIG_EDIT))],
     credential: PathCredential,
     door: RequestDoor,
     forge_records: ForgeRecords,
@@ -303,7 +304,7 @@ def retire_credential(
 @router.post("/{credential}/enable", response_model=CredentialSummary)
 @inject_sync
 def enable_credential(
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.CONFIG_EDIT))],
+    identity: Annotated[ResolvedIdentity, Depends(gate(Permission.CONFIG_EDIT))],
     credential: PathCredential,
     door: RequestDoor,
     forge_records: ForgeRecords,
@@ -325,7 +326,7 @@ def enable_credential(
 @router.post("/{credential}/checks", response_model=CredentialCheckView)
 @inject_sync
 def check_credential(
-    _identity: Annotated[ResolvedIdentity, Depends(require(Permission.CONFIG_EDIT))],
+    _identity: Annotated[ResolvedIdentity, Depends(gate(Permission.CONFIG_EDIT))],
     credential: PathCredential,
     request: CredentialCheckRequest,
     readiness: FromDishka[CredentialReadiness],

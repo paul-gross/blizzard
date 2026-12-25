@@ -26,7 +26,8 @@ export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends 
  * to the project's chunks, a runner's pause facts to the runners serving it.
  *
  * ``since`` defaults to 24h before the server's current time. A tz-naive ``since`` is coerced to
- * UTC so it never raises against the store's aware timestamps.
+ * UTC so it never raises against the store's aware timestamps. Without ``fleet:view`` across the tenant, each source
+ * is the union of each project's it counts in.
  */
 export const listActivityApiActivityGet = <ThrowOnError extends boolean = false>(options?: Options<ListActivityApiActivityGetData, ThrowOnError>): RequestResult<ListActivityApiActivityGetResponses, ListActivityApiActivityGetErrors, ThrowOnError> => (options?.client ?? client).get<ListActivityApiActivityGetResponses, ListActivityApiActivityGetErrors, ThrowOnError>({ url: '/api/activity', ...options });
 
@@ -376,7 +377,8 @@ export const callbackApiAuthNameCallbackGet = <ThrowOnError extends boolean = fa
  * The hub-ordered ``not_ready`` list, read-only and keyset-paginated
  * — anyone who can see the fleet reads it in its order.
  * ``?project=`` narrows it to that project's chunks at their whole-list positions, never
- * reranked; without it, the whole tenant's.
+ * reranked; without it, the whole tenant's. Rows are kept only of the projects ``fleet:view``
+ * counts in.
  */
 export const getBacklogApiBacklogGet = <ThrowOnError extends boolean = false>(options?: Options<GetBacklogApiBacklogGetData, ThrowOnError>): RequestResult<GetBacklogApiBacklogGetResponses, GetBacklogApiBacklogGetErrors, ThrowOnError> => (options?.client ?? client).get<GetBacklogApiBacklogGetResponses, GetBacklogApiBacklogGetErrors, ThrowOnError>({ url: '/api/backlog', ...options });
 
@@ -434,8 +436,8 @@ export const repositionBacklogApiBacklogPositionPost = <ThrowOnError extends boo
 /**
  * List Cadences
  *
- * Every cadence with its attention, newest first — of the project `?project=` names, else of every project; a
- * retired cadence excluded by default, included and marked when `include_retired`.
+ * Every cadence with its attention, newest first — of the project `?project=` names, else of every project the
+ * caller views; a retired cadence excluded by default, included and marked when `include_retired`.
  */
 export const listCadencesApiCadencesGet = <ThrowOnError extends boolean = false>(options?: Options<ListCadencesApiCadencesGetData, ThrowOnError>): RequestResult<ListCadencesApiCadencesGetResponses, ListCadencesApiCadencesGetErrors, ThrowOnError> => (options?.client ?? client).get<ListCadencesApiCadencesGetResponses, ListCadencesApiCadencesGetErrors, ThrowOnError>({ url: '/api/cadences', ...options });
 
@@ -509,7 +511,7 @@ export const retireCadenceApiCadencesCadenceIdRetirePost = <ThrowOnError extends
  * The all-time fleet count per derived status — over exactly the chunks
  * ``GET /api/chunks`` pages over, with no window applied; ``?project=`` counts that
  * project's chunks alone. With ``done_since``, ``done_since`` answers how many of the ``done`` ones finished at or
- * after that instant; the caller chooses the boundary.
+ * after that instant; the caller chooses the boundary. Counts only the projects ``fleet:view`` counts in.
  */
 export const chunkCountsApiChunkCountsGet = <ThrowOnError extends boolean = false>(options?: Options<ChunkCountsApiChunkCountsGetData, ThrowOnError>): RequestResult<ChunkCountsApiChunkCountsGetResponses, ChunkCountsApiChunkCountsGetErrors, ThrowOnError> => (options?.client ?? client).get<ChunkCountsApiChunkCountsGetResponses, ChunkCountsApiChunkCountsGetErrors, ThrowOnError>({ url: '/api/chunk-counts', ...options });
 
@@ -523,6 +525,10 @@ export const chunkCountsApiChunkCountsGet = <ThrowOnError extends boolean = fals
  * each resolved for the page's chunks and pointers through narrowed, batched reads. A pointer
  * the page renders held live by a chunk outside it, or a dependent's prerequisite outside it,
  * still resolves — the narrowing happens in the store, not by dropping the off-page side.
+ *
+ * Rows are kept only of the projects ``fleet:view`` counts in: one such project narrows in the store, several drop
+ * the page's other rows, so a page can come back short. A ``?project=`` the caller does not see answers as an
+ * unknown one.
  */
 export const listChunksApiChunksGet = <ThrowOnError extends boolean = false>(options?: Options<ListChunksApiChunksGetData, ThrowOnError>): RequestResult<ListChunksApiChunksGetResponses, ListChunksApiChunksGetErrors, ThrowOnError> => (options?.client ?? client).get<ListChunksApiChunksGetResponses, ListChunksApiChunksGetErrors, ThrowOnError>({ url: '/api/chunks', ...options });
 
@@ -532,7 +538,8 @@ export const listChunksApiChunksGet = <ThrowOnError extends boolean = false>(opt
  * Ingest by source-native token into the project named, or the one the tokens' sources agree on. 422 on an
  * unheld project, an unclaimed token, ``project_required``, ``source_not_linked``, a hub item of another project,
  * or ``urgency_unknown``/``urgency_retired``; 409 on a pointer a live chunk holds; 503 when every default-named
- * graph is retired (the operator's brake: re-enable one or mint a new one).
+ * graph is retired (the operator's brake: re-enable one or mint a new one). Once the project is chosen, one the caller
+ * cannot see answers as an unknown project, and ``403`` names it when ``chunk:ingest`` does not count there.
  */
 export const ingestChunkApiChunksPost = <ThrowOnError extends boolean = false>(options: Options<IngestChunkApiChunksPostData, ThrowOnError>): RequestResult<IngestChunkApiChunksPostResponses, IngestChunkApiChunksPostErrors, ThrowOnError> => (options.client ?? client).post<IngestChunkApiChunksPostResponses, IngestChunkApiChunksPostErrors, ThrowOnError>({
     url: '/api/chunks',
@@ -635,7 +642,8 @@ export const demoteChunkApiChunksChunkIdDemotePost = <ThrowOnError extends boole
  *
  * Idempotent: an already-standing pair is reported back, even past the dependent's window or once the
  * prerequisite goes ephemeral. 404 for an unknown or concurrently deleted dependent or prerequisite;
- * 409 for a dependent past its window, a cycle the edge would close, or an ephemeral prerequisite.
+ * 409 for a dependent past its window, a cycle the edge would close, or an ephemeral prerequisite. A prerequisite
+ * the caller cannot view (``fleet:view`` where it is) answers as an unknown chunk.
  */
 export const declareDependencyApiChunksChunkIdDependenciesPost = <ThrowOnError extends boolean = false>(options: Options<DeclareDependencyApiChunksChunkIdDependenciesPostData, ThrowOnError>): RequestResult<DeclareDependencyApiChunksChunkIdDependenciesPostResponses, DeclareDependencyApiChunksChunkIdDependenciesPostErrors, ThrowOnError> => (options.client ?? client).post<DeclareDependencyApiChunksChunkIdDependenciesPostResponses, DeclareDependencyApiChunksChunkIdDependenciesPostErrors, ThrowOnError>({
     url: '/api/chunks/{chunk_id}/dependencies',
@@ -691,7 +699,8 @@ export const listSubmissionTurnsApiChunksChunkIdFlowSubmissionsSubmissionIdTurns
  * participants alike; 409 names the first chunk a runner holds, or one
  * already finished, or one of another project than the survivor's. The survivor also
  * absorbs each folded chunk's standing dependency edges; 409 refuses a fold that would
- * close a cycle.
+ * close a cycle. Every folded chunk takes ``chunk:control`` where it lives; one the caller cannot see answers as an
+ * unknown chunk.
  */
 export const groupChunksApiChunksChunkIdGroupPost = <ThrowOnError extends boolean = false>(options: Options<GroupChunksApiChunksChunkIdGroupPostData, ThrowOnError>): RequestResult<GroupChunksApiChunksChunkIdGroupPostResponses, GroupChunksApiChunksChunkIdGroupPostErrors, ThrowOnError> => (options.client ?? client).post<GroupChunksApiChunksChunkIdGroupPostResponses, GroupChunksApiChunksChunkIdGroupPostErrors, ThrowOnError>({
     url: '/api/chunks/{chunk_id}/group',
@@ -999,7 +1008,8 @@ export const retireCredentialApiCredentialsCredentialRetirePost = <ThrowOnError 
  * List Decisions
  *
  * The fleet's open decisions, or only ``?project=``'s. Return the whole pending
- * attention set: operators need every gate awaiting a choice, not a page of them.
+ * attention set: operators need every gate awaiting a choice, not a page of them. Only the projects ``fleet:view``
+ * counts in are listed.
  */
 export const listDecisionsApiDecisionsGet = <ThrowOnError extends boolean = false>(options?: Options<ListDecisionsApiDecisionsGetData, ThrowOnError>): RequestResult<ListDecisionsApiDecisionsGetResponses, ListDecisionsApiDecisionsGetErrors, ThrowOnError> => (options?.client ?? client).get<ListDecisionsApiDecisionsGetResponses, ListDecisionsApiDecisionsGetErrors, ThrowOnError>({ url: '/api/decisions', ...options });
 
@@ -1105,6 +1115,8 @@ export const envTimelineStepTranscriptApiEnvTimelineStepTranscriptGet = <ThrowOn
  * is kept when the chunk is the project's, a row naming only a runner when that runner serves it, and a row naming
  * neither always. A tz-naive ``since`` or ``until`` is coerced to UTC so the escalations' aware ``recorded_at``
  * comparison never raises against it. ``next_cursor``, when present, is the ``cursor`` of the next, older page.
+ * Without ``fleet:view`` across the tenant, the feed is the union of each project's it counts in, kept as under
+ * ``project``.
  */
 export const listEventsApiEventsGet = <ThrowOnError extends boolean = false>(options?: Options<ListEventsApiEventsGetData, ThrowOnError>): RequestResult<ListEventsApiEventsGetResponses, ListEventsApiEventsGetErrors, ThrowOnError> => (options?.client ?? client).get<ListEventsApiEventsGetResponses, ListEventsApiEventsGetErrors, ThrowOnError>({ url: '/api/events', ...options });
 
@@ -1114,7 +1126,7 @@ export const listEventsApiEventsGet = <ThrowOnError extends boolean = false>(opt
  * Keyset page across optional routine, scope, source, class and derived state.
  * An explicit state overrides `include_gone`; descending cursors walk older IDs.
  * A named routine/scope without `?project=` resolves the call's project;
- * absent routine, scope and project read the whole tenant.
+ * absent routine, scope and project read every project the caller views.
  */
 export const listFindingsApiFindingsGet = <ThrowOnError extends boolean = false>(options?: Options<ListFindingsApiFindingsGetData, ThrowOnError>): RequestResult<ListFindingsApiFindingsGetResponses, ListFindingsApiFindingsGetErrors, ThrowOnError> => (options?.client ?? client).get<ListFindingsApiFindingsGetResponses, ListFindingsApiFindingsGetErrors, ThrowOnError>({ url: '/api/findings', ...options });
 
@@ -1805,8 +1817,9 @@ export const ingestTranscriptSegmentsApiFleetTranscriptsPost = <ThrowOnError ext
 /**
  * List Flows
  *
- * The tenant's flows in resource order, each with its open turn, its line, and the newest of its record. With
- * ``active``, only those with an open submission or a fact in the last 48 hours.
+ * The tenant's flows in resource order, each with its open turn, its line, and the newest of its record — only
+ * those whose repository a project where ``fleet:view`` counts links. With ``active``, only those with an open
+ * submission or a fact in the last 48 hours.
  */
 export const listFlowsApiFlowsGet = <ThrowOnError extends boolean = false>(options?: Options<ListFlowsApiFlowsGetData, ThrowOnError>): RequestResult<ListFlowsApiFlowsGetResponses, ListFlowsApiFlowsGetErrors, ThrowOnError> => (options?.client ?? client).get<ListFlowsApiFlowsGetResponses, ListFlowsApiFlowsGetErrors, ThrowOnError>({ url: '/api/flows', ...options });
 
@@ -1886,7 +1899,7 @@ export const retireForgeApiForgesForgeRetirePost = <ThrowOnError extends boolean
  * List Garden Proposals
  *
  * Every garden proposal, newest first, bounded and keyset-paginated — of the project `?project=` names, else
- * of every project. `origin` narrows to `routine-run` or `operator` proposals.
+ * of every project the caller views. `origin` narrows to `routine-run` or `operator` proposals.
  */
 export const listGardenProposalsApiGardenProposalsGet = <ThrowOnError extends boolean = false>(options?: Options<ListGardenProposalsApiGardenProposalsGetData, ThrowOnError>): RequestResult<ListGardenProposalsApiGardenProposalsGetResponses, ListGardenProposalsApiGardenProposalsGetErrors, ThrowOnError> => (options?.client ?? client).get<ListGardenProposalsApiGardenProposalsGetResponses, ListGardenProposalsApiGardenProposalsGetErrors, ThrowOnError>({ url: '/api/garden-proposals', ...options });
 
@@ -2303,7 +2316,7 @@ export const grantMembershipApiMembersUserIdPut = <ThrowOnError extends boolean 
 /**
  * List Projects
  *
- * Every project of the tenant, by slug.
+ * Every project of the tenant the caller views, by slug.
  */
 export const listProjectsApiProjectsGet = <ThrowOnError extends boolean = false>(options?: Options<ListProjectsApiProjectsGetData, ThrowOnError>): RequestResult<ListProjectsApiProjectsGetResponses, ListProjectsApiProjectsGetErrors, ThrowOnError> => (options?.client ?? client).get<ListProjectsApiProjectsGetResponses, ListProjectsApiProjectsGetErrors, ThrowOnError>({ url: '/api/projects', ...options });
 
@@ -2713,14 +2726,15 @@ export const unlinkSourceApiProjectsProjectSourceLinksSourceRetirePost = <ThrowO
  *
  * Every open (unanswered) question across the fleet — the ``hub status`` surface — or only
  * ``?project=``'s. Return the whole pending attention set so operators see every
- * question awaiting an answer, rather than only one page.
+ * question awaiting an answer, rather than only one page. Only the projects ``fleet:view`` counts in are listed.
  */
 export const listOpenQuestionsApiQuestionsGet = <ThrowOnError extends boolean = false>(options?: Options<ListOpenQuestionsApiQuestionsGetData, ThrowOnError>): RequestResult<ListOpenQuestionsApiQuestionsGetResponses, ListOpenQuestionsApiQuestionsGetErrors, ThrowOnError> => (options?.client ?? client).get<ListOpenQuestionsApiQuestionsGetResponses, ListOpenQuestionsApiQuestionsGetErrors, ThrowOnError>({ url: '/api/questions', ...options });
 
 /**
  * Ask Question
  *
- * Land a ``question.asked`` row — the chunk parks ``waiting_on_human``; 409 when fenced out.
+ * Land a ``question.asked`` row — the chunk parks ``waiting_on_human``; 409 when fenced out. A chunk the caller
+ * cannot see answers as an unknown one.
  */
 export const askQuestionApiQuestionsPost = <ThrowOnError extends boolean = false>(options: Options<AskQuestionApiQuestionsPostData, ThrowOnError>): RequestResult<AskQuestionApiQuestionsPostResponses, AskQuestionApiQuestionsPostErrors, ThrowOnError> => (options.client ?? client).post<AskQuestionApiQuestionsPostResponses, AskQuestionApiQuestionsPostErrors, ThrowOnError>({
     url: '/api/questions',
@@ -2753,7 +2767,8 @@ export const answerQuestionApiQuestionsQuestionIdAnswersPost = <ThrowOnError ext
  *
  * The hub-ordered ready queue, read-only and keyset-paginated
  * — honours reorder/replace + grouping. ``?project=`` narrows it to that project's
- * chunks at their whole-queue positions, never reranked; without it, the whole tenant's.
+ * chunks at their whole-queue positions, never reranked; without it, the whole tenant's. Rows
+ * are kept only of the projects ``fleet:view`` counts in.
  */
 export const getQueueApiQueueGet = <ThrowOnError extends boolean = false>(options?: Options<GetQueueApiQueueGetData, ThrowOnError>): RequestResult<GetQueueApiQueueGetResponses, GetQueueApiQueueGetErrors, ThrowOnError> => (options?.client ?? client).get<GetQueueApiQueueGetResponses, GetQueueApiQueueGetErrors, ThrowOnError>({ url: '/api/queue', ...options });
 
@@ -2955,7 +2970,8 @@ export const createRoutineApiRoutinesPost = <ThrowOnError extends boolean = fals
  * `created` is their sum. `routine` narrows to one routine's rows of
  * both origins when given, looked up in the project `?project=` names, else in the call's project (the tenant's
  * only one, else `422 project_required`); 404 on an unknown one. `?project=` alone narrows to that project's
- * rows; with neither, every project's rows are counted, one row per project. `origin` narrows to one origin.
+ * rows; with neither, the rows of every project the caller views are counted, one row per project. `origin`
+ * narrows to one origin.
  * 422 on a malformed instant or `until <= since`.
  */
 export const routineProposalCountsApiRoutinesProposalCountsGet = <ThrowOnError extends boolean = false>(options: Options<RoutineProposalCountsApiRoutinesProposalCountsGetData, ThrowOnError>): RequestResult<RoutineProposalCountsApiRoutinesProposalCountsGetResponses, RoutineProposalCountsApiRoutinesProposalCountsGetErrors, ThrowOnError> => (options.client ?? client).get<RoutineProposalCountsApiRoutinesProposalCountsGetResponses, RoutineProposalCountsApiRoutinesProposalCountsGetErrors, ThrowOnError>({ url: '/api/routines/proposal-counts', ...options });
@@ -3232,7 +3248,7 @@ export const revokeRunnerTokenApiRunnersRunnerIdTokenRevocationsPost = <ThrowOnE
  * every project; `since`/`until` default to the last 24 hours ending now. Each row carries its routine, scope,
  * mode, its derived outcome, and, where it delivered, every finding-set row it published.
  * Not paged: the window's span cap bounds the set, and the answer is the window's whole run list.
- * 422 on a malformed instant or an inverted span.
+ * 422 on a malformed instant or an inverted span. Only the projects ``fleet:view`` counts in are listed.
  */
 export const listRunsApiRunsGet = <ThrowOnError extends boolean = false>(options?: Options<ListRunsApiRunsGetData, ThrowOnError>): RequestResult<ListRunsApiRunsGetResponses, ListRunsApiRunsGetErrors, ThrowOnError> => (options?.client ?? client).get<ListRunsApiRunsGetResponses, ListRunsApiRunsGetErrors, ThrowOnError>({ url: '/api/runs', ...options });
 
@@ -3249,7 +3265,7 @@ export const runDeltaApiRunsChunkIdGet = <ThrowOnError extends boolean = false>(
  * List Scopes
  *
  * Every scope, newest first, each marked retired or not — of the project `?project=` names, else of every
- * project.
+ * project the caller views.
  */
 export const listScopesApiScopesGet = <ThrowOnError extends boolean = false>(options?: Options<ListScopesApiScopesGetData, ThrowOnError>): RequestResult<ListScopesApiScopesGetResponses, ListScopesApiScopesGetErrors, ThrowOnError> => (options?.client ?? client).get<ListScopesApiScopesGetResponses, ListScopesApiScopesGetErrors, ThrowOnError>({ url: '/api/scopes', ...options });
 
@@ -3628,7 +3644,8 @@ export const verbsApiVerbsGet = <ThrowOnError extends boolean = false>(options?:
  * Many chunks' pass-through work items in one read — repeatable ``chunk_id``, at most 100 (``422`` beyond).
  * A GitHub source is asked at most once however many items it holds, and not at all when every item is held. An
  * unknown or ephemeral chunk id is omitted, never a 404; a per-pointer failure is that entry's own ``error``.
- * Comments are empty unless ``include_comments``.
+ * Comments are empty unless ``include_comments``. A chunk of a project where ``fleet:view`` does not count is omitted
+ * as an unknown one.
  */
 export const getBulkWorkItemsApiWorkItemsGet = <ThrowOnError extends boolean = false>(options: Options<GetBulkWorkItemsApiWorkItemsGetData, ThrowOnError>): RequestResult<GetBulkWorkItemsApiWorkItemsGetResponses, GetBulkWorkItemsApiWorkItemsGetErrors, ThrowOnError> => (options.client ?? client).get<GetBulkWorkItemsApiWorkItemsGetResponses, GetBulkWorkItemsApiWorkItemsGetErrors, ThrowOnError>({ url: '/api/work-items', ...options });
 
@@ -3706,7 +3723,8 @@ export const enableWorkSourceApiWorkSourcesSourceEnablePost = <ThrowOnError exte
 /**
  * List Work Items
  *
- * Up to LIMIT items at SOURCE, newest first, open and closed alike. 404/409 from the source's editor gate.
+ * Up to LIMIT items at SOURCE, newest first, open and closed alike, of the projects the caller views. 404/409 from
+ * the source's editor gate.
  */
 export const listWorkItemsApiWorkSourcesSourceItemsGet = <ThrowOnError extends boolean = false>(options: Options<ListWorkItemsApiWorkSourcesSourceItemsGetData, ThrowOnError>): RequestResult<ListWorkItemsApiWorkSourcesSourceItemsGetResponses, ListWorkItemsApiWorkSourcesSourceItemsGetErrors, ThrowOnError> => (options.client ?? client).get<ListWorkItemsApiWorkSourcesSourceItemsGetResponses, ListWorkItemsApiWorkSourcesSourceItemsGetErrors, ThrowOnError>({ url: '/api/work-sources/{source}/items', ...options });
 

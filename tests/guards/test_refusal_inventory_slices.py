@@ -327,6 +327,9 @@ _RAISED_FACTORIES = {
     "problems.unreadable_check_config_problem",
     "builder",
     "problem",
+    "one.not_found",
+    "not_found",
+    "not_found or _project_not_found(area.project_id)",
     *(
         f"problems.{name}"
         for name in (
@@ -472,7 +475,6 @@ _RAISED_FACTORIES = {
             "finding_supersedes_itself_problem",
             "finding_transition_refused_problem",
             "finding_write_contended_problem",
-            "flow_not_found_problem",
             "fold_would_close_cycle_problem",
             "graph_not_found_problem",
             "ingest_empty_problem",

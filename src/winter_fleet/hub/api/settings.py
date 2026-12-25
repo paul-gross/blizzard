@@ -14,8 +14,9 @@ from fastapi import APIRouter, Depends, Header
 from winter_fleet.auth_core import Permission
 from winter_fleet.foundation.instants import iso_utc
 from winter_fleet.hub.api import problems, problems_admin
+from winter_fleet.hub.api.access import gate
 from winter_fleet.hub.api.auth import reject_runner_principal
-from winter_fleet.hub.api.auth_session import require, tenant_bound
+from winter_fleet.hub.api.auth_session import tenant_bound
 from winter_fleet.hub.api.door import RequestDoor, change_context
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
 from winter_fleet.hub.auth.models import ResolvedIdentity
@@ -45,7 +46,7 @@ def _view(read: SettingsRead) -> SettingsView:
     )
 
 
-@router.get("", response_model=SettingsView, dependencies=[Depends(require(Permission.FLEET_VIEW))])
+@router.get("", response_model=SettingsView, dependencies=[Depends(gate(Permission.FLEET_VIEW))])
 @inject_sync
 def get_settings(settings: Settings) -> SettingsView:
     """The tenant's settings."""
@@ -56,7 +57,7 @@ def get_settings(settings: Settings) -> SettingsView:
 @inject_sync
 def patch_settings(
     request: SettingsPatchRequest,
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.CONFIG_EDIT))],
+    identity: Annotated[ResolvedIdentity, Depends(gate(Permission.CONFIG_EDIT))],
     door: RequestDoor,
     settings: Settings,
     reading: Reading,

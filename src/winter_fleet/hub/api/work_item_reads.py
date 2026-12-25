@@ -16,9 +16,12 @@ from winter_fleet.auth_core import Permission
 from winter_fleet.foundation.clock import IClock
 from winter_fleet.foundation.instants import iso_utc
 from winter_fleet.hub.api import problems_runners
+from winter_fleet.hub.api.access import RequestAccess, anywhere, gate
 from winter_fleet.hub.api.auth import reject_runner_principal
-from winter_fleet.hub.api.auth_session import require, tenant_bound
+from winter_fleet.hub.api.auth_session import tenant_bound
+from winter_fleet.hub.api.locators import in_projects
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
+from winter_fleet.hub.auth.reach import AllProjects
 from winter_fleet.hub.domain.chunk.live_reads import LiveHolderReads
 from winter_fleet.hub.domain.chunk.ports.record import IReadChunkRecordRepository
 from winter_fleet.hub.domain.runners.registration import IReadRunnerRegistry
@@ -101,7 +104,7 @@ def _author_view(author: AuthorView, runner_names: Mapping[str, str]) -> WorkIte
 @router.get(
     "/work-items",
     response_model=ChunkWorkItemsView,
-    dependencies=[Depends(require(Permission.FLEET_VIEW))],
+    dependencies=[Depends(gate(Permission.FLEET_VIEW, at=anywhere))],
 )
 @inject_sync
 def get_bulk_work_items(
@@ -111,17 +114,24 @@ def get_bulk_work_items(
     clock: FromDishka[IClock],
     runners: FromDishka[IReadRunnerRegistry],
     chunk_id: Annotated[list[str], Query(max_length=MAX_BULK_CHUNK_IDS)],
+    access: RequestAccess,
     include_comments: bool = False,
 ) -> ChunkWorkItemsView:
     """Many chunks' pass-through work items in one read — repeatable ``chunk_id``, at most 100 (``422`` beyond).
     A GitHub source is asked at most once however many items it holds, and not at all when every item is held. An
     unknown or ephemeral chunk id is omitted, never a 404; a per-pointer failure is that entry's own ``error``.
-    Comments are empty unless ``include_comments``."""
+    Comments are empty unless ``include_comments``. A chunk of a project where ``fleet:view`` does not count is omitted
+    as an unknown one."""
     if not chunk_id:
         raise ProblemHTTPException(problems_runners.work_items_chunk_ids_required_problem)
+    where = access.where(Permission.FLEET_VIEW)
+    viewable = chunk_id
+    if not isinstance(where, AllProjects):
+        found = records.get_many(list(dict.fromkeys(chunk_id)))
+        viewable = [one.chunk_id for one in found.values() if in_projects(where, one.project_id)]
     return ChunkWorkItemsView(
         chunks=read_chunk_work_items(
-            chunk_id,
+            viewable,
             records=records,
             work_refs=work_refs,
             sources=sources,

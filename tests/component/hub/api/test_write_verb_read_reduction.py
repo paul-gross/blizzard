@@ -168,11 +168,11 @@ def test_answer_question_loads_facts_twice_on_the_route_and_once_under_the_lock(
     assert [transaction is not None for key, transaction in calls if key == chunk_id] == [False, True, False]
 
 
-def test_answer_question_reads_the_question_once_on_the_route_and_once_under_the_lock(
+def test_answer_question_reads_the_question_at_its_gate_on_the_route_and_under_the_lock(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """2 per request: the route's pre-answer read, which names the chunk to lock, and
-    ``QuestionService.answer``'s re-read under that lock. The winner is never re-read to find
+    """3 per request: the gate's read of the question's project, the route's pre-answer read, which names the chunk
+    to lock, and ``QuestionService.answer``'s re-read under that lock. The winner is never re-read to find
     its ``chunk_id`` — the pre-answer read already names it."""
     hub = build_hub(tmp_path)
     ask_question(hub)
@@ -181,7 +181,11 @@ def test_answer_question_reads_the_question_once_on_the_route_and_once_under_the
     resp = hub.client.post("/api/questions/qn_1/answers", json={"answer": "rest"})
 
     assert resp.status_code == 201, resp.text
-    assert [(key, transaction is not None) for key, transaction in calls] == [("qn_1", False), ("qn_1", True)]
+    assert [(key, transaction is not None) for key, transaction in calls] == [
+        ("qn_1", False),
+        ("qn_1", False),
+        ("qn_1", True),
+    ]
 
 
 # --- the completion route: one load of each value on each side of the write ---------

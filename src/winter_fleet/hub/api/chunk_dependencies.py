@@ -14,8 +14,10 @@ from fastapi import APIRouter, Depends, Request, status
 from winter_fleet.auth_core import Permission
 from winter_fleet.foundation.instants import iso_utc
 from winter_fleet.hub.api import problems
+from winter_fleet.hub.api.access import RequestAccess, gate
 from winter_fleet.hub.api.auth import reject_runner_principal
-from winter_fleet.hub.api.auth_session import require, tenant_bound
+from winter_fleet.hub.api.auth_session import tenant_bound
+from winter_fleet.hub.api.locators import chunk_located, of_chunk
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
 from winter_fleet.hub.api.problem_rendering import problem_response
 from winter_fleet.hub.api.usernames import username_of, username_or_none, usernames
@@ -108,14 +110,17 @@ def declare_dependency(
     lifecycle: FromDishka[IReadChunkLifecycleRepository],
     dependencies: FromDishka[DependencyService],
     users: FromDishka[IReadUserRepository],
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.CHUNK_CONTROL))],
+    identity: Annotated[ResolvedIdentity, Depends(gate(Permission.CHUNK_CONTROL, at=of_chunk))],
+    access: RequestAccess,
 ) -> object:
     """Declare that CHUNK depends on ``prerequisite_chunk_id``.
 
     Idempotent: an already-standing pair is reported back, even past the dependent's window or once the
     prerequisite goes ephemeral. 404 for an unknown or concurrently deleted dependent or prerequisite;
-    409 for a dependent past its window, a cycle the edge would close, or an ephemeral prerequisite."""
+    409 for a dependent past its window, a cycle the edge would close, or an ephemeral prerequisite. A prerequisite
+    the caller cannot view (``fleet:view`` where it is) answers as an unknown chunk."""
     dependent = _resolve_dependent(records, chunk_id)
+    access.require_located(Permission.FLEET_VIEW, chunk_located(records, request.prerequisite_chunk_id))
     prerequisite = resolve_prerequisite(records, lifecycle, request.prerequisite_chunk_id)
     try:
         edge = dependencies.declare(dependent, prerequisite, by=identity.user_id)
@@ -147,7 +152,7 @@ def release_dependency(
     edges: FromDishka[IReadChunkDependenciesRepository],
     dependencies: FromDishka[DependencyService],
     users: FromDishka[IReadUserRepository],
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.CHUNK_CONTROL))],
+    identity: Annotated[ResolvedIdentity, Depends(gate(Permission.CHUNK_CONTROL, at=of_chunk))],
 ) -> object:
     """Release CHUNK's standing dependency on ``prerequisite_chunk_id``
     — recorded, never deleted. Admitted whenever the edge stands, whatever the
