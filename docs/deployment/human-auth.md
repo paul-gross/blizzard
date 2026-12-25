@@ -152,6 +152,23 @@ refinement: the federation token returns by cross-site `form_post` and needs `Sa
 browsers honor only alongside Secure — a scheme read as http drops them to Lax, the browser withholds them on the
 cross-site POST, and the callback fails its state check, surfacing as "bad or expired state".
 
+### Who may sign in to a runner
+
+The hub signs a person in to a runner, or to a host, only when they hold `fleet:view` across the runner's tenant — a
+tenant-wide grant whose role carries it. Anyone else gets the same undifferentiated 400 `unknown client` as an unknown
+runner id or an unregistered redirect URI: a person with no membership in the tenant, and equally a member whose grants
+cover only some projects. A project-only member who sees that 400 needs a tenant-wide grant, not a fix to the runner.
+
+The token the hub mints carries the person's `role` and `verbs`. `verbs` lists the verbs they hold across the tenant,
+sorted. `role` always names a built-in role — `guest`, `contributor` or `admin` — and reads `guest` for a role the
+tenant defined, so a runner that reads only `role` still signs the person in. The runner's own `[auth]` policy still
+comes first (see [Runner-local roles](#runner-local-roles)).
+
+A runner or host can ask the hub later, with its own credential, whether a person may still be signed in there:
+`POST /api/fleet/sign-ins/confirm` with `{"user_id": ...}` answers `200` with their username, role and current verbs, or
+`403` `sign-in-ended` for anyone the hub would no longer sign in. A refused credential gets `401`, or a `403` naming the
+retired runner or host, never `sign-in-ended`. No runner asks yet.
+
 ### While the hub cannot answer
 
 After each start a runner asks its hub whether it has sign-in, on the first request that needs to know. Until the hub
@@ -180,8 +197,8 @@ carry a role resolved under the first runner's config.
 
 A runner host serves one panel for every runner it runs, so it signs the operator in once, as its own client.
 `authorize` accepts a host id as `client`, exact-matches `redirect_uri` against the `redirect_uris` the host reported,
-and mints a token whose audience is the host id and whose role is the person's role in the host's tenant. A runner with
-no host keeps signing in as its own client.
+and mints a token whose audience is the host id, on the same terms as a runner's (see
+[Who may sign in to a runner](#who-may-sign-in-to-a-runner)). A runner with no host keeps signing in as its own client.
 
 A host that holds a host token — a registered host ([runner-auth.md](./runner-auth.md)) — signs in as its host id: the
 `client` it presents, the audience it requires of the token, and the name of its session cookie,
@@ -194,9 +211,9 @@ as its first runner, as before.
 
 A registered host signs in as itself with every runner halted too, on the same conditions.
 
-An unknown host id, a callback the host has not reported, and a person with no membership in the host's tenant all get
-the one undifferentiated 400 a runner client gets. Only a member who presents a reported callback can tell a retired
-host apart, by a 403.
+An unknown host id, a callback the host has not reported, and a person without `fleet:view` across the host's tenant all
+get the one undifferentiated 400 a runner client gets. Only a person holding `fleet:view` across the tenant who presents
+a reported callback can tell a retired host apart, by a 403.
 
 ## Runner-local roles
 

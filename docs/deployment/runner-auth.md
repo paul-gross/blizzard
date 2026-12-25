@@ -223,6 +223,11 @@ subscription usage samples and misses) to `/api/fleet/host/events`, de-duplicate
 is refused on every runner route, and a runner's token is refused on the host routes. A host acts only on runners it
 holds; another tenant's runner is refused as unknown.
 
+One route takes either credential: `POST /api/fleet/sign-ins/confirm`, which answers whether a person may still be
+signed in to that runner or host and, if so, with their username, role and verbs in its tenant
+([human-auth.md](./human-auth.md#who-may-sign-in-to-a-runner)). A leaked runner or host token therefore also tells its
+holder that much about any user id it names in the tenant.
+
 `add --adopt <runner_id>` (repeatable) adds the host and takes the named runners under it in one transaction, so there
 is no moment the host exists without them. `winter hub runner-host adopt <host_id> <runner_id>` takes an existing runner
 under a host later; `release` takes it out again. A runner is held by at most one host, and
