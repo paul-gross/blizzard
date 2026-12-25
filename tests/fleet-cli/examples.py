@@ -42,7 +42,7 @@ def hang_up(path: Path) -> socket.socket:
 
 def main(roles: list[str]) -> None:
     dead = closed_port()
-    failures = []
+    failures: list[str] = []
     seen = 0
     for role in roles:
         binary = ROOT / f"target/debug/winter-{role}"
