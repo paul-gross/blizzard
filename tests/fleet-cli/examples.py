@@ -17,12 +17,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def closed_port() -> str:
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return f"http://127.0.0.1:{s.getsockname()[1]}"
-
-
 def hang_up(path: Path) -> socket.socket:
     server = socket.socket(socket.AF_UNIX)
     server.bind(str(path))
@@ -40,8 +34,7 @@ def hang_up(path: Path) -> socket.socket:
     return server
 
 
-def main(roles: list[str]) -> None:
-    dead = closed_port()
+def check(roles: list[str], dead: str) -> tuple[list[str], int]:
     failures: list[str] = []
     seen = 0
     for role in roles:
@@ -73,6 +66,14 @@ def main(roles: list[str]) -> None:
                     failures.append(
                         f"{role} {path}: '{example}': exit {result.returncode}: {(result.stderr.strip().splitlines() or [''])[0]}"
                     )
+    return failures, seen
+
+
+def main(roles: list[str]) -> None:
+    # Bound without listening, so a connect is refused and nothing else can take the port.
+    with socket.socket() as held:
+        held.bind(("127.0.0.1", 0))
+        failures, seen = check(roles, f"http://127.0.0.1:{held.getsockname()[1]}")
     print("\n".join(failures) or f"{seen} examples parse against their clients")
     sys.exit(1 if failures else 0)
 
