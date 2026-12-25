@@ -188,6 +188,33 @@ describe('HostPanel', () => {
     ]);
   });
 
+  it('shows no retained reading once every dashboard fails after answering', async () => {
+    const down: string[] = [];
+    const { fixture, el } = await render({ dashboardsDown: down });
+    const claude = () => el.querySelector('[data-testid="host-panel-runner"]')!;
+    expect(bindingLines(claude())).toEqual(['console · workspace-web 2/4 agents', 'ops · workspace-local 1/2 agents']);
+
+    down.push('rn_1', 'rn_2');
+    await TestBed.inject(QueryClient).refetchQueries();
+    await settle(fixture);
+
+    expect(unreachableLines(el)).toEqual([
+      'runner r-claude unreachable — its status readings aren’t shown',
+      'runner r-opencode unreachable — its status readings aren’t shown',
+    ]);
+    expect(bindingLines(claude())).toEqual([]);
+    expect(Array.from(claude().querySelectorAll('[data-testid="host-panel-runner-binding"]')).map((line) => line.textContent?.trim())).toEqual([
+      'console · workspace-web',
+      'ops · workspace-local',
+    ]);
+  });
+
+  it('names only the unreachable runners the Runner filter leaves', async () => {
+    const { el } = await render({ dashboardsDown: ['rn_2'], url: '/board?runner=r-claude' });
+
+    expect(unreachableLines(el)).toEqual([]);
+  });
+
   it('owes no unreachable line while every dashboard answers', async () => {
     const { el } = await render();
 

@@ -42,10 +42,13 @@ export class HostPanel {
   private readonly dashboards = injectPanelDashboards('all');
   private readonly panelRunners = injectPanelRunners();
 
-  /** One line per runner whose dashboard could not be read, so its light, brakes and agents in use never pass for current. */
-  protected readonly unreachable = computed(() =>
-    unreachableNotices(this.dashboards.unreachable(), this.panelRunners.all(), this.dashboards.data(), this.dashboards.isError(), 'status readings'),
-  );
+  /** One line per runner the Runner filter leaves whose dashboard could not be read — its earlier reading is never
+   * shown ({@link statuses}), so every line says its readings aren't shown. */
+  protected readonly unreachable = computed(() => {
+    const owners = this.panelRunners.scoped();
+    const unread = this.dashboards.unreachable().filter((id) => owners.some((owner) => owner.runnerId === id));
+    return unreachableNotices(unread, owners, [], this.dashboards.isError(), 'status readings');
+  });
 
   /** Ticks once a second so each subscription's reading age advances between polls. */
   private readonly now = injectNowSignal();
@@ -58,8 +61,12 @@ export class HostPanel {
     runnerSubscriptionLines(this.subscriptionsQuery.data() ?? [], this.now()),
   );
 
-  /** Each runner's own status by runner id — its light, its brakes, and the agents in use per binding. */
-  private readonly statuses = computed(() => statusesByRunner(this.dashboards.data()));
+  /** Each runner's own status by runner id — its light, its brakes, and the agents in use per binding. A runner whose
+   * dashboard read now fails reads as unread, so its retained reading never passes for current. */
+  private readonly statuses = computed(() => {
+    const unread = this.dashboards.unreachable();
+    return statusesByRunner(this.dashboards.data().filter((entry) => !unread.includes(entry.owner.runnerId)));
+  });
 
   protected readonly runners = computed<readonly HostPanelRunner[]>(() =>
     hostPanelRunners(this.scopedRunners(), this.statuses()),
