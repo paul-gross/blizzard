@@ -30,7 +30,9 @@ describe('graphStepParts', () => {
   it('distinguishes a node named stopped from the two graph ends', () => {
     const step = { ...STEP, node: 'stopped' };
     expect(graphStepParts(step, 'board').at(-1)?.of).toEqual({ owner: 'node', id: 'nd_1' });
-    expect(graphStepParts({ ...step, status: 'stopped' }, 'board')).toEqual([{ text: 'stopped', of: { owner: 'stopped', id: 'gr_1' } }]);
+    const stopped = graphStepParts({ ...step, status: 'stopped' }, 'board');
+    expect(namePartsText(stopped)).toBe('adv-dwf/stopped');
+    expect(stopped.at(-1)?.of).toEqual({ owner: 'stopped', id: 'gr_1' });
     expect(graphStepParts({ ...step, status: 'done' }, 'board').at(-1)?.of).toEqual({ owner: 'done', id: 'gr_1' });
   });
 });

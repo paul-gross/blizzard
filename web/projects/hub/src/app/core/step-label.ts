@@ -14,10 +14,11 @@ interface StepRef {
 /** The mark identifies the graph end; its fallback text follows the surface's original step line. */
 export function graphStepParts(step: StepRef, surface: 'board' | 'glance' | 'delivery'): readonly NamePart[] {
   const { status, graphId, graphName, nodeId, node } = step;
-  if (status === 'stopped' && surface === 'board') return [namePart('stopped', graphId, stepLabel(status, node))];
+  const label = surface === 'board' ? stepLabel(status, node) : node;
+  if (label !== node) return [namePart('stopped', graphId, label)];
   // Glance marks the stop separately, alongside the last node.
   const original = namePart('node', nodeId, node);
-  const part = graphId && (status === 'done' || (status === 'stopped' && surface === 'delivery'))
+  const part = graphId && (status === 'done' || (status === 'stopped' && surface !== 'glance'))
     ? { ...namePart(status, graphId, node), fallback: original.of }
     : original;
   return graphName && node ? [namePart('graph', graphId, graphName), { text: '/' }, part] : [part];
