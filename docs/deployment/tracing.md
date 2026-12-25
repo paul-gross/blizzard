@@ -375,9 +375,10 @@ step's root, as described under **Nesting under a step** below. The [Spans](#spa
   first registration is never exported. The hub stamps a request a runner bearer authenticated with that runner's id and
   the name the hub holds for it.
 - **What the access check decided.** The hub stamps a person's request to a tenant's route with the verb it judged and
-  whether it allowed it, so a refused request can be found by `blizzard.allowed` being false. A record in a project the
-  caller cannot see answers as a missing one, and only the span tells the two apart. No attribute names the person, and
-  a runner's or host's own request carries neither.
+  whether it allowed it: `blizzard.allowed` is false for a verb the caller lacks and for a record in a project they
+  cannot see. That record answers as a missing one, and only the span tells the two apart. A request the check allowed
+  can still be refused by another rule, such as giving a member a role the caller may not give. None of these attributes
+  names the person, and a runner's or host's own request carries neither.
 - **What is left out.** A worker's `POST /runners/{runner_id}/api/heartbeat` and any `/v1/traces`, `/v1/metrics` or
   `/v1/logs` path make no span, and neither do the store queries they run.
 - **Names.** `service.name` follows the rule in [Resource attributes](#resource-attributes). Sweep and tick spans carry

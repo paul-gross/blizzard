@@ -13,6 +13,7 @@ import pytest
 from opentelemetry.sdk.trace import ReadableSpan
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 from opentelemetry.util.types import AttributeValue
+from sqlalchemy import insert
 
 from tests.support.reach_seeds import builtin_role, seed_member_with, seed_role
 from tests.support.scaffolding import (
@@ -27,12 +28,15 @@ from tests.support.scaffolding import (
     seed_runner_in,
     seed_session,
     seed_user,
+    stamp,
 )
 from winter_fleet.auth_core import Permission, Role
 from winter_fleet.foundation.platform_tracing.handle import IPlatformTracing, build_platform_tracing
 from winter_fleet.foundation.tenants import TENANT_HEADER
 from winter_fleet.foundation.trace_export.config import TracingConfig
 from winter_fleet.hub.config import AUTH_MODE_OAUTH
+from winter_fleet.hub.domain.operations.queue import FoldWaitsOnUnseen, GroupService
+from winter_fleet.hub.store import schema
 
 _CALLER = "blizzard.caller"
 _VERB = "blizzard.verb"
@@ -176,6 +180,36 @@ def _hidden_body_project(world: World) -> Send:
     return lambda: world.hub.client.post("/api/chunks", json=body, headers=member)
 
 
+def _hidden_hub_item(world: World) -> Send:
+    item, client = {"title": "t", "body": "b"}, world.hub.client
+    created = client.post("/api/work-sources/hub/items", params={"project": world.beta}, json=item, headers=world.admin)
+    member, body = world.contributor(), {"tokens": [f"hub:{_ok(created, 201)['ref']}"]}
+    return lambda: client.post("/api/chunks", json=body, headers=member)
+
+
+def _gone_prerequisite(world: World) -> Send:
+    mine, gone = world.ingest("a:1", world.alpha), world.ingest("b:1", world.beta)
+    deleted = world.hub.client.request("DELETE", f"/api/chunks/{gone}", json={}, headers=world.admin)
+    assert deleted.is_success, deleted.text
+    member, body = world.contributor(), {"prerequisite_chunk_id": gone}
+    return lambda: world.hub.client.post(f"/api/chunks/{mine}/dependencies", json=body, headers=member)
+
+
+def _flow_no_reached_project_links(world: World) -> Send:
+    flow = stamp(
+        schema.flows,
+        flow_id="flw_x",
+        resource="repo:rp_x/main",
+        repository_id="rp_x",
+        branch="main",
+        created_at=world.hub.clock.now(),
+    )
+    with world.hub.engine.begin() as conn:
+        conn.execute(insert(schema.flows).values(flow))
+    member = world.contributor()
+    return lambda: world.hub.client.get("/api/flows/flw_x", headers=member)
+
+
 _PROMOTING = {"chores": [{"key": "arch", "routine": "arch", "promote": True}]}
 
 
@@ -201,6 +235,9 @@ def _promoting_cadence_applied(world: World) -> Send:
         (_hidden_query_project, 422, Permission.FLEET_VIEW),
         (_hidden_stream_project, 422, Permission.FLEET_VIEW),
         (_hidden_body_project, 422, Permission.CHUNK_INGEST),
+        (_hidden_hub_item, 422, Permission.CHUNK_INGEST),
+        (_gone_prerequisite, 404, Permission.FLEET_VIEW),
+        (_flow_no_reached_project_links, 404, Permission.FLEET_VIEW),
         (_promoting_cadence, 403, Permission.CHUNK_CONTROL),
         (_promoting_cadence_applied, 403, Permission.CHUNK_CONTROL),
     ],
@@ -211,6 +248,22 @@ def test_a_refusal_the_route_words_itself_replaces_the_gates_allowance(
     _ok(arrange(world)(), status)
 
     assert _decided(world.last()) == (str(verb), False)
+
+
+def test_a_fold_that_comes_to_wait_on_an_unseen_chunk_is_recorded_as_hidden(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    survivor, folded = world.ingest("a:1", world.alpha), world.ingest("a:2", world.alpha)
+    member = world.contributor()
+
+    def waits_on_unseen(*_: object, **__: object) -> None:
+        raise FoldWaitsOnUnseen(folded)
+
+    monkeypatch.setattr(GroupService, "group", waits_on_unseen)
+    body = {"merge_chunk_ids": [folded]}
+    _ok(world.hub.client.post(f"/api/chunks/{survivor}/group", json=body, headers=member), 404)
+
+    assert _decided(world.last()) == ("fleet:view", False)
 
 
 def test_a_second_verb_that_is_allowed_leaves_the_gates_verb(world: World) -> None:
