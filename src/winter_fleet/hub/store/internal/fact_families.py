@@ -155,6 +155,7 @@ FACT_TABLES: tuple[FactTable, ...] = (
 #: Chunk-keyed tables no projection reads, each with the reason it is out.
 EXCLUDED: dict[str, str] = {
     "artifacts": "an asset a node produced; not a fact about the chunk's progress",
+    "step_starts": "the started visits a start check keys by; ended in place, read by no projection",
     "finding_sets": "review findings; read by the review seams, not a projection",
     "findings": "review findings; read by the review seams, not a projection",
     "work_item_closures": "the work-item close record; read by the close drain",

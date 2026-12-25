@@ -201,13 +201,10 @@ class IWriteFlows(IReadFlows, Protocol):
         at: datetime,
         transaction: LockedTransaction,
     ) -> Turn:
-        """Start a turn of the submission with a ``turn-started`` fact per flow it holds — in ``transaction``, a unit
-        that locks the submission's chunk and every flow it holds, where whether the queue lets it take the turn is
-        decided (``bzh:transaction-participation``).
-
-        The same write gives the submission terms for each repository it holds and has none for: those an earlier
-        generation of the visit took, else the candidate in ``terms`` — so a retried turn keeps what its first took,
-        and a resubmission keeps what the visit took."""
+        """Start a turn with a ``turn-started`` fact per flow held, in ``transaction``, which locks the chunk and its
+        flows and decides whether the queue grants the turn (``bzh:transaction-participation``). It gives terms for
+        each held repository lacking them — an earlier generation's, else ``terms``'s — so a retry or resubmission
+        keeps what the visit took. The visit's first turn starts its ``step_starts`` row; a later one writes none."""
         ...
 
     def end_turn(

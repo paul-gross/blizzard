@@ -132,6 +132,7 @@ def _park_at_merge(hub: HubHarness, chunk_id: str, build_node_id: str, graph_id:
             admission=EpochAdmission.AT_OR_ABOVE,
             terminal=False,
             transaction=tx,
+            starts_next=False,
         )
 
 

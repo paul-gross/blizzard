@@ -54,6 +54,7 @@ def test_restart_answers_batch_and_preserve_existing_answers(tmp_path: Path, mon
                 answer=by,
                 waiting=(),
                 transaction=tx,
+                starts_next=False,
             )
 
     one = count_queries(hub.engine, lambda: restart(["qn_0"]))
@@ -87,6 +88,7 @@ def test_restart_answers_roll_back_with_restart(tmp_path: Path) -> None:
             answer="yes",
             waiting=(),
             transaction=tx,
+            starts_next=False,
         )
         raise RuntimeError("abort")
     with hub.engine.connect() as conn:

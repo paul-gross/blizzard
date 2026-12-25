@@ -147,6 +147,7 @@ def _make_running(chunks: ChunkStores, engine: Engine, chunk_id: str) -> None:
             token_hash="deadbeef",
             at=_T0,
             transaction=tx,
+            step_node_id=None,
         )
 
 

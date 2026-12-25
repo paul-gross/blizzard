@@ -36,6 +36,7 @@ def _route(store: ChunkStores, engine: Engine, chunk_id: str, runner_id: str, *,
             token_hash=f"th_{chunk_id}_{runner_id}_{after}",
             at=at,
             transaction=tx,
+            step_node_id=None,
         )
 
 

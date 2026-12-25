@@ -60,7 +60,12 @@ from winter_fleet.hub.domain.delivery.landing_projects import read_landing_proje
 from winter_fleet.hub.domain.delivery.node_defaults import LiveNodeDefaults
 from winter_fleet.hub.domain.delivery.ports.flows import IHubStepRefusals
 from winter_fleet.hub.domain.execution.auth.shell import ShellAdmission
-from winter_fleet.hub.domain.execution.completion import Landing, MigrationTargets, UnresolvableTarget
+from winter_fleet.hub.domain.execution.completion import (
+    Landing,
+    MigrationTargets,
+    NextStep,
+    UnresolvableTarget,
+)
 from winter_fleet.hub.domain.execution.gate_arrival import open_graph_gate_on_arrival
 from winter_fleet.hub.domain.graph.actions import LAND
 from winter_fleet.hub.domain.graph.model import (
@@ -551,6 +556,7 @@ class HubNodeRouter:
             artifacts=[bounce_artifact] if bounce_artifact is not None else [],
             release_route=destination.to_node_id == RESERVED_TERMINAL,
             close_decision=close,
+            starts_next=NextStep.of(graph, destination.to_node_id).starts_runner_visit(),
             transaction=handle,
         )
         close_skipped = written.close_skipped

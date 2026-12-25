@@ -271,6 +271,7 @@ def test_a_racing_duplicate_completion_answers_as_a_replay_and_writes_nothing_tw
             artifacts=[],
             close_decision=decide_close_enqueue([WorkRef("default", "1")], lambda _: True),
             transaction=tx,
+            starts_next=False,
         )
 
     result = held_by_a_writer(chunk, lambda: chunk.complete("build", epoch=1, choice="pass"), _land_the_first)

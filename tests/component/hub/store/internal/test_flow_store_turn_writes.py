@@ -204,6 +204,7 @@ def _transition(world: _World, tx: LockedTransaction, chunk_id: str, *, epoch: i
         artifacts=[],
         release_route=False,
         transaction=tx,
+        starts_next=False,
     ).wrote
 
 
@@ -549,6 +550,7 @@ def test_a_restart_withdraws_a_waiting_submission_and_leaves_a_mid_turn_one_to_i
                 at=world.hub.clock.now(),
                 waiting=pick_waiting(open_submissions),
                 transaction=tx,
+                starts_next=False,
             )
         reported.append(written.withdrawn)
 

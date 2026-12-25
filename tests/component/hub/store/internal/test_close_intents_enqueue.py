@@ -376,6 +376,7 @@ def test_terminal_transition_enqueues_atomically_and_nonterminal_does_not(
                     release_route=False,
                     close_decision=decision,
                     transaction=tx,
+                    starts_next=False,
                 )
                 assert stepped.wrote
                 return stepped.close_skipped
@@ -393,6 +394,7 @@ def test_terminal_transition_enqueues_atomically_and_nonterminal_does_not(
                 artifacts=[],
                 close_decision=decision,
                 transaction=tx,
+                starts_next=False,
             )
             assert isinstance(moved, TransitionWrite)
             return moved.close_skipped
@@ -430,6 +432,7 @@ def test_terminal_transition_rolls_back_with_intent(tmp_path: Path, hub_step: bo
                 release_route=False,
                 close_decision=decision,
                 transaction=tx,
+                starts_next=False,
             ).wrote
         else:
             assert isinstance(
@@ -447,6 +450,7 @@ def test_terminal_transition_rolls_back_with_intent(tmp_path: Path, hub_step: bo
                     artifacts=[],
                     close_decision=decision,
                     transaction=tx,
+                    starts_next=False,
                 ),
                 TransitionWrite,
             )

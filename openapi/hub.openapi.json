@@ -18162,7 +18162,8 @@
           "cad",
           "chr",
           "urg",
-          "rol"
+          "rol",
+          "sst"
         ],
         "title": "IdPrefix",
         "type": "string"

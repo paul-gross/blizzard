@@ -518,6 +518,7 @@ def test_withdraw_is_refused_while_an_acquired_chunk_holds_the_ref(tmp_path: Pat
             token_hash="deadbeef",
             at=clock.instant,
             transaction=tx,
+            step_node_id=None,
         )
 
     with pytest.raises(WorkItemHeldByLiveChunk) as excinfo:
