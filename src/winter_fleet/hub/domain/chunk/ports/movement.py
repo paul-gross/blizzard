@@ -78,8 +78,8 @@ class IWriteChunkMovementRepository(IReadChunkMovementRepository, Protocol):
         """One node-step's transition and its artifacts, written in ``transaction``, a unit that locks
         ``chunk_id`` (``bzh:transaction-participation``), atomically
         behind the write fence (``bzh:epoch-fencing``) — a refusal writes nothing and is
-        returned. ``decision_id`` is set only on a gate-resolving transition. The write ends the visit's ``step_starts``
-        row; with ``starts_next`` — the next step is a runner's — it starts ``to_node_id``'s while the route is live."""
+        returned. ``decision_id`` is set only on a gate-resolving transition. It ends the visit's ``step_starts`` row;
+        ``starts_next`` starts ``to_node_id``'s while the route is live."""
         ...
 
     def record_migration(
@@ -131,16 +131,11 @@ class IWriteChunkMovementRepository(IReadChunkMovementRepository, Protocol):
         starts_next: bool,
         transaction: LockedTransaction,
     ) -> LeverWrite:
-        """Record a ``chunk.restarted`` fact — an operator forced the chunk onto ``to_node_id``,
-        at a fence epoch this call derives one above the chunk's newest — in ``transaction``, a unit that
-        locks ``chunk_id`` (``bzh:transaction-participation``). One write with the
-        answers it writes, the ``decision_id`` it names and — when ``to_graph_id`` is set —
-        the migration fact re-pinning the chunk there and the standing intent that clears
-        with it, so no crash leaves the move half-applied. Each flow submission the caller names
-        in ``waiting`` closes ``restarted`` in the same write, in that order, before the epoch
-        moves. It ends the visit's ``step_starts`` row and, with ``starts_next`` — ``to_node_id`` is a runner's step —
-        starts the landed visit's while the route is live. Returns the ``chunk_restarts.id``, with the ``withdrawn``
-        flow facts it wrote."""
+        """Record a ``chunk.restarted`` fact — the chunk forced onto ``to_node_id`` at an epoch above its newest — in
+        ``transaction``, locking ``chunk_id`` (``bzh:transaction-participation``), in one write with its answers, the
+        ``decision_id``, and with ``to_graph_id`` the re-pinning migration and its cleared intent. Each ``waiting``
+        submission closes ``restarted`` first, in order. It ends the visit's ``step_starts`` row; ``starts_next`` starts
+        the landed one while the route is live. Returns the ``chunk_restarts.id`` and the ``withdrawn`` facts."""
         ...
 
     def record_requeue(

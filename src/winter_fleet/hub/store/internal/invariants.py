@@ -1630,12 +1630,10 @@ TenantReadsOpener = Callable[[ScopedConnections], TenantReads]
 @collaborator
 @dataclass(frozen=True)
 class StepStartAgreesWithRoute(FactsCheck):
-    """``hub:step-start-agrees`` — a chunk's live ``step_starts`` row stands where the chunk does: never on an ended
-    chunk, on the node its newest movement names, and at a runner's node only while a runner holds its route. A live
-    route claimed at the runner's step the chunk stands on — claimed after its newest movement — has started that
-    visit, so has a live row; a claim at a gate or a hub step starts none. ``live`` maps each chunk with a live row to
-    the row's node, ``entries`` each chunk to its graph's entry node, and ``worker_steps`` names every runner's node a
-    worker judges."""
+    """``hub:step-start-agrees`` — a live ``step_starts`` row stands where its chunk does: never on an ended chunk, at
+    its newest movement's node, at a runner's node only under a route. A route claimed after that movement at a
+    worker step has a live row. ``live`` maps chunks to their live row's node, ``entries`` to their graph's entry node;
+    ``worker_steps`` names the worker-judged runner nodes."""
 
     live: dict[str, str]
     entries: dict[str, str]

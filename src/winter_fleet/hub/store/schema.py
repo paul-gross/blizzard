@@ -3146,8 +3146,7 @@ Index(
 )
 Index("ix_grant_facts_tenant_role", grant_facts.c.tenant_id, grant_facts.c.role_id)
 
-# One row per visit to a node that has started; ``ended_at`` is set in the write that moves the chunk off the node,
-# releases its route, or restarts, stops, completes, or deletes it. At most one live row per chunk.
+# One row per started visit; ``ended_at`` is set by the write ending it. At most one live row per chunk.
 step_starts = Table(
     "step_starts",
     metadata,

@@ -32,8 +32,7 @@ TABLES = frozenset(
     }
 )
 
-#: ``<module>:<qualified name>`` paths writing one of :data:`TABLES` that owe no ``end_visit`` of their own, each with
-#: why: a cross-graph restart's migration half rides in :meth:`ChunkMovementStore.record_restart`, which ends the visit.
+#: ``<module>:<qualified name>`` writers of :data:`TABLES` that owe no ``end_visit`` of their own, each with why.
 ALLOWED: dict[str, str] = {
     "hub/store/internal/chunk_movement_store.py:ChunkMovementStore._repin_by_restart": (
         "the migration half of a restart, written inside record_restart, which ends the visit itself"

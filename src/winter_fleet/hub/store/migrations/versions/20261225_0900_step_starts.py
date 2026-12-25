@@ -24,12 +24,7 @@ _BATCH = 500
 _TABLE = "step_starts"
 _LIVE_INDEX = "uq_step_starts_tenant_chunk_live"
 
-#: A live row for each chunk not done, stopped, deleted, or grouped away that stands at a runner node, judged by a
-#: worker, under a route not released, or at a hub node, judged by a worker, that has had a turn since the chunk arrived
-#: there and since its route was last released; none at a gate. The chunk stands where its newest movement —
-#: transitions, migrations, restarts, ordered by (recorded_at, epoch, family) — put it, else at its graph's entry node.
-#: The row is entered by that movement, or by the live route's claim when that came later, or by the mint while
-#: neither exists. The INSERT leads, the CTEs inside its SELECT, so SQLite reports the rows written and the batches end.
+#: The live-row backfill, in batches of ``_BATCH``; :func:`_backfill` names the rows it writes.
 _BACKFILL = sa.text(
     "INSERT INTO step_starts (start_id, tenant_id, chunk_id, node_id, entered_by, user_id, started_at, ended_at)"
     " WITH mv AS ("
@@ -121,6 +116,15 @@ def _batches(bind: sa.Connection, statement: sa.TextClause) -> Iterator[int]:
         yield written
 
 
+def _backfill(bind: sa.Connection) -> Iterator[int]:
+    """Backfill a live row per chunk not done, stopped, deleted, or grouped away standing at a worker-judged runner node
+    under an unreleased route, or a worker-judged hub node turned at since it arrived and its route was last released;
+    none at a gate. It stands where its newest movement, by (recorded_at, epoch, family), put it, else at its entry node;
+    entered by that movement, by the live route's claim if later, else by the mint. The INSERT leads its CTEs, so
+    SQLite reports the rows written and the batches end."""
+    return _batches(bind, _BACKFILL)
+
+
 def _up(ops: Operations) -> Iterator[str]:
     """Run the upgrade one change at a time, yielding after the table, its index, and each backfill batch."""
     if not _has_table(ops):
@@ -137,7 +141,7 @@ def _up(ops: Operations) -> Iterator[str]:
             postgresql_where=condition,
         )
         yield f"index {_LIVE_INDEX}"
-    for _ in _batches(ops.get_bind(), _BACKFILL):
+    for _ in _backfill(ops.get_bind()):
         yield "backfill step starts"
 
 

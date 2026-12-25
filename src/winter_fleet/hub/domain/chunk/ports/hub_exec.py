@@ -55,8 +55,7 @@ class IWriteChunkHubExecRepository(IReadChunkHubExecRepository, Protocol):
         (``bzh:transaction-participation``) — a turn's verdict, committed with the turn's end. ``release_route`` is True
         only when ``to_node_id`` is the reserved terminal. Answers ``wrote`` False, writing nothing, on a replay — the
         transition's existence at ``(chunk_id, from_node_id, epoch)`` — or when the write fence refuses
-        (``bzh:epoch-fencing``). The write ends the visit's ``step_starts`` row; with ``starts_next`` — ``to_node_id``
-        is a runner's step — it starts the held chunk's next visit while the route is live."""
+        (``bzh:epoch-fencing``). It ends the visit's ``step_starts`` row; ``starts_next`` starts the next one."""
         ...
 
     def record_hub_node_poll(
