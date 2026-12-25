@@ -20,7 +20,7 @@ test('a shell retry keeps the failed and passing streams on their own visits', a
     data: { slug: 'probe', command }, headers: { 'If-Match': '0' },
   });
   expect(check.status).toBe(201);
-  const graph = { name: 'default-delivery', entry: 'verify', nodes: {
+  const graph = { name: 'default', entry: 'verify', nodes: {
     verify: { executor: 'runner', mode: 'shell', checks: [{ slug: 'probe', timeout: 15 }], judgement: { choices: {
       pass: { description: 'Passed', to: 'done' }, fail: { description: 'Retry', to: 'verify' },
     } }, retries: { max: 2, exhausted: 'escalate' } },

@@ -4,7 +4,7 @@ The service and crash tiers prove platform behavior, not the winter binding: the
 built-in ``basic`` provider over a ``blizzard-mock`` fixture minted without a winter source (bare ``file://``
 origins plus an empty ``workspace/``). This module owns what every such scenario shares — the fixture mint, the
 runner's workspace over it, the scripted build prompt that works on a basic worktree, and the scripted
-``default-delivery`` graph with its node scripts.
+``default`` graph with its node scripts.
 The winter binding's own cases live in ``tests/winter/``.
 """
 
@@ -212,13 +212,13 @@ REVIEW_JUDGEMENT = "verdict('pass', 'cold-eyes review: the committed change is c
 
 
 def graph_yaml() -> str:
-    """The scripted ``default-delivery`` graph — ``build -> review -> deliver``.
+    """The scripted ``default`` graph — ``build -> review -> deliver``.
 
-    Named ``default-delivery`` so the hub's lazy default-graph mint reuses this
+    Named ``default`` so the hub's lazy default-graph mint reuses this
     pre-minted graph by name — the packaged prompts are LLM prose the mock cannot ``exec``.
     """
     graph = {
-        "name": "default-delivery",
+        "name": "default",
         "entry": "build",
         "nodes": {
             "build": {

@@ -112,7 +112,7 @@ scopes:
 routines:
 - slug: sweep
   name: sweep
-  graph_name: default-delivery
+  graph_name: default
   default_scope_slug: core
   default_model: []
   default_effort: null

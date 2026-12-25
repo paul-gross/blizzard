@@ -27,7 +27,7 @@ function graph(build: { prompt: string; judgement: string }, review: { prompt: s
     retries: { max: 2, exhausted: 'escalate' },
   });
   return JSON.stringify({
-    name: 'default-delivery',
+    name: 'default',
     entry: 'build',
     sessions: { [POOL]: { harnesses: ['opencode'] } },
     nodes: { build: node(build, 'review'), review: node(review, 'done') },

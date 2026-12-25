@@ -29,6 +29,7 @@ def insert_settings(conn: Connection, settings: TenantSettings, change: ConfigCh
         .insert(tenant_settings)
         .values(
             default_urgency_id=settings.default_urgency_id,
+            default_graph=settings.default_graph,
             revision=settings.revision,
             updated_at=settings.updated_at,
             updated_by=settings.updated_by,
@@ -46,6 +47,7 @@ def update_settings(conn: Connection, settings: TenantSettings, *, from_revision
         .where(tenant_settings.c.revision == from_revision)
         .values(
             default_urgency_id=settings.default_urgency_id,
+            default_graph=settings.default_graph,
             revision=settings.revision,
             updated_at=settings.updated_at,
             updated_by=settings.updated_by,
@@ -74,6 +76,7 @@ class TenantSettingsStore:
             revision=row.revision,
             updated_at=row.updated_at,
             updated_by=row.updated_by,
+            default_graph=row.default_graph,
         )
 
     def create(

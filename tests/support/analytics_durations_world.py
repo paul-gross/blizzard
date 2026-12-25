@@ -19,7 +19,7 @@ from winter_fleet.auth_core import Role
 #: Named to match the packaged default graph's own name, so `POST /api/chunks` mints
 #: onto *this* graph — `DefaultGraphService.ensure_default` is idempotent by name.
 _GRAPH_YAML = """
-name: default-delivery
+name: default
 entry: build
 nodes:
   build:

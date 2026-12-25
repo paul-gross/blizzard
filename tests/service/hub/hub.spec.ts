@@ -21,9 +21,9 @@ const REVIEW = {
   retries: { max: 1, exhausted: 'escalate' },
 };
 
-/** A scripted `default-delivery` graph, build then review then deliver, named so the hub's lazy default reuses it. */
+/** A scripted `default` graph, build then review then deliver, named so the hub's lazy default reuses it. */
 const DELIVERY_GRAPH = JSON.stringify({
-  name: 'default-delivery',
+  name: 'default',
   entry: 'build',
   nodes: {
     build: {
@@ -39,7 +39,7 @@ const DELIVERY_GRAPH = JSON.stringify({
 
 /** A source graph whose `build` offers a cross-graph choice, and its target graph. */
 const MIGRATION_SOURCE = JSON.stringify({
-  name: 'default-delivery',
+  name: 'default',
   entry: 'build',
   nodes: {
     build: {
@@ -74,7 +74,7 @@ const MIGRATION_TARGET = JSON.stringify({
 
 /** The default `warn` mode: the build node declares `produces: [notes]`. */
 const PRODUCES_GRAPH = JSON.stringify({
-  name: 'default-delivery',
+  name: 'default',
   entry: 'build',
   nodes: {
     build: {
@@ -92,7 +92,7 @@ const FALLBACK_NOTES = [{ name: 'notes', kind: 'asset', content: 'assessment fal
 
 /** A `requires_checks` pass on `build`; `fail` is ungated and routes back to build. */
 const CHECKS_GRAPH = JSON.stringify({
-  name: 'default-delivery',
+  name: 'default',
   entry: 'build',
   nodes: {
     build: {

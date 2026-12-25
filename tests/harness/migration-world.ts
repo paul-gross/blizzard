@@ -26,7 +26,7 @@ export async function migratedChunk(world: {
     deliver: { executor: 'hub', action: 'land', poll_interval: 1, judgement: { choices: { landed: { description: 'Landed.', to: 'done' }, conflict: { description: 'Conflict.', to: 'build' }, failure: { description: 'Failed.', to: 'build' }, 'inherited-failure': { description: 'Base check red.', to: 'build' } } } },
   } }) } });
   if (target.status !== 201) throw new Error(`target graph mint answered ${target.status}: ${JSON.stringify(target.body)}`);
-  const source = await api.post('/api/graphs', { data: { definition_yaml: JSON.stringify({ name: 'default-delivery', entry: 'build', nodes: {
+  const source = await api.post('/api/graphs', { data: { definition_yaml: JSON.stringify({ name: 'default', entry: 'build', nodes: {
     build: { executor: 'runner', prompt: 'pass\n', judgement: { prompt: "verdict('migrate', 'hand the chunk to triage-delivery')\n", choices: { migrate: { description: 'Hand off.', to: 'graph:triage-delivery' } } }, retries: { max: 1, exhausted: 'escalate' } },
   } }) } });
   if (source.status !== 201) throw new Error(`source graph mint answered ${source.status}: ${JSON.stringify(source.body)}`);

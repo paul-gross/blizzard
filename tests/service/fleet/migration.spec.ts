@@ -30,7 +30,7 @@ test.describe('trace companion', () => {
     const spans = traceSink.spans().filter((span) => span.attributes['blizzard.chunk.id'] === state.chunk.chunk_id && isFleet(span));
     expect([spans.filter((span) => roleOf(span) === 'step').length, spans.filter((span) => roleOf(span) === 'runner/invocation').length]).toEqual([3, 4]);
     assertSkeleton(tracesOf(spans), [
-      { name: 'step build', outcome: 'migrated', toNode: 'graph:triage-delivery', children: ['queue wait', 'claim'], attributes: { 'blizzard.graph.name': 'default-delivery' } },
+      { name: 'step build', outcome: 'migrated', toNode: 'graph:triage-delivery', children: ['queue wait', 'claim'], attributes: { 'blizzard.graph.name': 'default' } },
       { name: 'step build', outcome: 'transitioned', toNode: 'deliver', children: ['queue wait', 'claim'], link: 'migration', attributes: { 'blizzard.graph.name': 'triage-delivery' } },
       { name: 'step deliver', outcome: 'transitioned', toNode: 'done', children: ['hub exec'], link: 'next' },
     ] satisfies StepExpect[]);

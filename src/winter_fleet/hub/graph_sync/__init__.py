@@ -2,6 +2,8 @@
 
 The edge half: load and inline each packaged ``graph.yaml`` and hand it with the stored definition to the
 domain, which decides whether to mint or hold. Per-graph isolated and additive: nothing re-pins a chunk.
+The packaged triage graph is reconciled under the name the tenant's ``default_graph`` setting holds, so a sync never
+mints a second default graph beside the one the tenant ingests onto.
 Every open tenant reconciles through its own stores (:func:`reconcile_open_tenants`); a new tenant is
 minted the set on its creation's transaction, by the mint its wiring registers."""
 
@@ -21,7 +23,8 @@ from winter_fleet.hub.domain.graph.authoring import GraphMintService, Unreadable
 from winter_fleet.hub.domain.graph.legacy_run import translated
 from winter_fleet.hub.domain.graph.model import GraphDoc, GraphParseError, IReadGraphRepository
 from winter_fleet.hub.domain.graph.validation import GraphValidationError
-from winter_fleet.hub.graphs import GraphFile, PackagedGraphs
+from winter_fleet.hub.domain.urgency.settings import DEFAULT_GRAPH_NAME
+from winter_fleet.hub.graphs import GraphFile, PackagedGraphs, renamed
 from winter_fleet.hub.tenancy import TenantClosed, TenantId, UnknownTenant
 
 _log = get_logger("winter_fleet.hub.graph_sync")
@@ -61,6 +64,8 @@ class GraphReconciliation:
     packaged: PackagedGraphs
     #: The reconciliation runs inside a transaction that already excludes every other writer of the graphs.
     exclusive: bool = False
+    #: The name the packaged triage graph is reconciled under — the tenant's ``default_graph`` setting.
+    default_name: str = DEFAULT_GRAPH_NAME
 
     def outcomes(self) -> list[GraphSyncOutcome]:
         """Reconcile every packaged graph against the store; mint only what changed.
@@ -75,8 +80,12 @@ class GraphReconciliation:
         has no authored name to report a validation failure under."""
         try:
             packaged = GraphFile(path)
-            doc = packaged.doc
-            definition_yaml = packaged.inlined_yaml(self.yaml)
+            if path == self.packaged.default.path:
+                definition = renamed(packaged.body, self.default_name, self.yaml)
+                doc, definition_yaml = definition.doc, definition.yaml
+            else:
+                doc = packaged.doc
+                definition_yaml = packaged.inlined_yaml(self.yaml)
         except (OSError, ValueError) as exc:
             _log.warning("packaged graph failed to load", path=str(path), error=str(exc))
             return GraphSyncOutcome(name=path.parent.name, status=GraphSyncStatus.FAILED, detail=str(exc))

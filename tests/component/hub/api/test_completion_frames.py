@@ -18,7 +18,7 @@ from winter_fleet.hub.domain.chunk.ports.record import IReadChunkRecordRepositor
 from winter_fleet.hub.store.internal.chunk_record_store import ChunkRecordStore
 
 _FLOW_YAML = """
-name: default-delivery
+name: default
 entry: build
 nodes:
   build:
@@ -171,7 +171,7 @@ def test_a_transition_and_its_replay(tmp_path: Path) -> None:
     chunk = _Chunk(build_hub(tmp_path))
     advanced: dict[str, Any] = {
         "cause": "node-completed",
-        "graph_id": "default-delivery#1",
+        "graph_id": "default#1",
         "prev_node": "build",
         "node": "review",
         "status": "running",
@@ -190,7 +190,7 @@ def test_an_escalation_and_its_replay(tmp_path: Path, choice: str) -> None:
     chunk = _Chunk(build_hub(tmp_path))
     parked: dict[str, Any] = {
         "cause": "node-completed",
-        "graph_id": "default-delivery#1",
+        "graph_id": "default#1",
         "node": "build",
         "status": "needs_human",
     }
@@ -282,7 +282,7 @@ def test_a_follow_latest_landing_migration(tmp_path: Path) -> None:
             _frame(
                 cause="migrated",
                 key="chunk_migrations",
-                graph_id="default-delivery#2",
+                graph_id="default#2",
                 node="review",
                 status="ready",
                 prev_status="running",
@@ -296,7 +296,7 @@ def test_a_gate_opening_and_its_replay(tmp_path: Path) -> None:
     chunk = _Chunk(build_hub(tmp_path), GATE_YAML)
     parked: dict[str, Any] = {
         "cause": "node-completed",
-        "graph_id": "default-delivery#1",
+        "graph_id": "default#1",
         "node": "approve-gate",
         "prev_node": "build",
         "status": "waiting_on_human",

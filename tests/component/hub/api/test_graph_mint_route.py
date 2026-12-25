@@ -86,7 +86,7 @@ def test_mint_default_graph_yaml_validates_clean(tmp_path: Path) -> None:
     hub = build_hub(tmp_path)
     resp = hub.client.post("/api/graphs", json={"definition_yaml": PACKAGED.default.text})
     assert resp.status_code == 201, resp.text
-    assert resp.json()["name"] == "default-delivery"
+    assert resp.json()["name"] == "default"
 
 
 _PRODUCES_GRAPH = """

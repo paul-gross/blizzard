@@ -21,10 +21,10 @@ const TAIL = {
   },
 };
 
-/** A `default-delivery` graph whose `build` node declares what it must produce; its `pass` advances to `review`. */
+/** A `default` graph whose `build` node declares what it must produce; its `pass` advances to `review`. */
 const graph = (produces: unknown[]): string =>
   JSON.stringify({
-    name: 'default-delivery',
+    name: 'default',
     entry: 'build',
     nodes: {
       build: {

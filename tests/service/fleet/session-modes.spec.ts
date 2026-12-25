@@ -15,7 +15,7 @@ const build = (repo: string): string => [
 ].join('\n');
 
 function graph(repo: string, pooled: boolean): string {
-  return JSON.stringify({ name: 'default-delivery', entry: 'build',
+  return JSON.stringify({ name: 'default', entry: 'build',
     ...(pooled ? { sessions: { code: { model: ['blizzard:basic'], effort: 'medium' } } } : {}),
     nodes: {
       build: { executor: 'runner', prompt: build(repo), session: pooled ? 'fresh:code' : 'resume:build',

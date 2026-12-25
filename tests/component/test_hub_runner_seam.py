@@ -66,7 +66,7 @@ _HANDLE = WorkerHandle(session_id="sess-a", pid=100, process_start_time="start-1
 
 # A gateless build -> deliver graph, minimal enough to claim and lease against.
 _PLAIN_YAML = """
-name: default-delivery
+name: default
 entry: build
 nodes:
   build:

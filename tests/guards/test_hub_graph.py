@@ -50,6 +50,7 @@ from winter_fleet.foundation.trace_export.settings import TracingSettings
 from winter_fleet.hub.api.auth import MachineCredentials
 from winter_fleet.hub.api.auth_session import tenant_bound
 from winter_fleet.hub.api.chunk_frames import ChunkFrameLoader
+from winter_fleet.hub.api.default_graph import TenantDefaultGraph
 from winter_fleet.hub.api.version_window import HubVersionWindow
 from winter_fleet.hub.app import create_app_for_export
 from winter_fleet.hub.auth.grants import IReadTenantGrants
@@ -82,7 +83,6 @@ from winter_fleet.hub.domain.execution.fleet import FleetService
 from winter_fleet.hub.domain.execution.host_facts import HostFactIngestService
 from winter_fleet.hub.domain.execution.host_retirement import HostRetirementService
 from winter_fleet.hub.domain.garden.findings.model import FindingExitService, IReadFindingRepository
-from winter_fleet.hub.domain.graph.authoring import DefaultGraphService
 from winter_fleet.hub.domain.observability.analytics.derivation import EventDerivationService, TenantEventDerivations
 from winter_fleet.hub.domain.observability.analytics.operational import IReadOperationalAnalytics
 from winter_fleet.hub.domain.observability.analytics.queries import IReadAnalyticsEventQueries
@@ -329,7 +329,7 @@ def test_every_routes_container_dependencies_resolve_at_the_lifetime_it_runs_in(
         ("GET /api/repositories/{repository}", IReadRepositoryRecordRepository),
         ("PATCH /api/repositories/{repository}", ConfigAuthoring),
         ("GET /api/work-sources", IWorkSourceRegistry),
-        ("POST /api/work-sources/{source}/items", DefaultGraphService),
+        ("POST /api/work-sources/{source}/items", TenantDefaultGraph),
         ("DELETE /api/work-sources/{source}/items/{ref}", ChunkFrameLoader),
         ("GET /api/work-sources/{source}/items", LiveHolderReads),
         ("POST /api/projects", ProjectAuthoring),

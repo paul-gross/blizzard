@@ -53,7 +53,7 @@ nodes:
 """
 
 _YAML = """
-name: default-delivery
+name: default
 entry: plan
 nodes:
   plan:
@@ -260,7 +260,7 @@ def test_a_cross_graph_restart_onto_a_runner_step_starts_the_landed_visit_on_the
     """The landed node is the target graph's, so only that graph can say it is a runner's step."""
     hub = build_hub(tmp_path)
     chunk_id, plan = _claimed(hub)
-    target = hub.client.post("/api/graphs", json={"definition_yaml": _YAML.replace("default-delivery", "other")})
+    target = hub.client.post("/api/graphs", json={"definition_yaml": _YAML.replace("name: default", "name: other")})
     assert target.status_code == 201, target.text
     target_id = target.json()["graph_id"]
 

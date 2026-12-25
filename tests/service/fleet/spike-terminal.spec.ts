@@ -10,7 +10,7 @@ test('test_spike_chunk_terminates_with_only_asset_artifacts', async ({ repositor
   expect(mainBefore).toBeTruthy();
   const notes = 'SPIKE: investigated toy-api; the change is not warranted — no code needed.';
   const graph = {
-    name: 'default-delivery', entry: 'spike', nodes: {
+    name: 'default', entry: 'spike', nodes: {
       spike: {
         executor: 'runner', prompt: 'pass\n', produces: ['spike-notes'],
         judgement: { prompt: `verdict('complete', ${JSON.stringify(notes)})\n`, choices: {

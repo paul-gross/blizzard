@@ -3,7 +3,7 @@ import { expect, test } from '../../harness/fixtures';
 test.use({ isolation: 'fresh-tenant' });
 
 test('a mock runner skips demand beyond its limit and the hub refuses an invalid claim', async ({ api, issue, mockRunner }) => {
-  const graph = { name: 'default-delivery', entry: 'build', nodes: { build: {
+  const graph = { name: 'default', entry: 'build', nodes: { build: {
     executor: 'runner', prompt: '# build', judgement: { prompt: '# judge', choices: { pass: { description: 'done', to: 'done' } } },
     retries: { max: 1, exhausted: 'escalate' },
   } } };
@@ -24,7 +24,7 @@ test('a mock runner skips demand beyond its limit and the hub refuses an invalid
 });
 
 test('a mock runner recovers an incomplete binding through the real hub', async ({ api, issue, mockRunner }) => {
-  const graph = { name: 'default-delivery', entry: 'build', nodes: { build: {
+  const graph = { name: 'default', entry: 'build', nodes: { build: {
     executor: 'runner', prompt: '# build', judgement: { prompt: '# judge', choices: { pass: { description: 'done', to: 'done' } } },
     retries: { max: 1, exhausted: 'escalate' },
   } } };
@@ -81,7 +81,7 @@ test('a mock runner recovers an incomplete binding through the real hub', async 
 });
 
 test('a real hub refuses legacy recovery while a current decision is open', async ({ api, issue, mockRunner }) => {
-  const graph = { name: 'default-delivery', entry: 'build', nodes: { build: {
+  const graph = { name: 'default', entry: 'build', nodes: { build: {
     executor: 'runner', prompt: '# build', judgement: { prompt: '# judge', choices: { pass: { description: 'done', to: 'done' } } },
     retries: { max: 1, exhausted: 'escalate' },
   } } };

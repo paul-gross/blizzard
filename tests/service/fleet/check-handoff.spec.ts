@@ -11,7 +11,7 @@ for (const migration of ['authored', 'forced', 'auto', 'follow-latest'] as const
     const host = await runnerHosts.create({ runnerRepositories: { [repo.name]: repo.origin! } });
     workerCheckpoint.release('verification');
     await define(api, `/api/projects/${project.slug}`, 'lint', `python3 - <<'PY'\n${workerCheckpoint.snippet('verification')}PY`);
-    const targetName = migration === 'follow-latest' ? 'default-delivery' : 'new-delivery';
+    const targetName = migration === 'follow-latest' ? 'default' : 'new-delivery';
     const destination = () => mint(api, 'verify', { verify: shell(['lint']) }, targetName);
     if (migration === 'authored') await destination();
     const prompt = `import os, pathlib

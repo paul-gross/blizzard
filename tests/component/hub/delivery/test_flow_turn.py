@@ -157,7 +157,7 @@ class _Mark:
 
 def _graph(action: str, args: str = "") -> str:
     return f"""
-name: default-delivery
+name: default
 entry: build
 nodes:
   build:

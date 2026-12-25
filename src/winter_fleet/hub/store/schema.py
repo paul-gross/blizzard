@@ -1182,6 +1182,8 @@ tenant_settings = Table(
     Column("revision", Integer, nullable=False, server_default="1"),
     Column("updated_at", UtcDateTime, nullable=False),
     Column("updated_by", String, nullable=False),
+    # The name of the graph work ingested without one lands on; a name, not a reference to a stored graph.
+    Column("default_graph", String, nullable=False, server_default="default"),
     info={"reach": "shared"},
 )
 

@@ -17,7 +17,7 @@ test.describe('at fresh-hub', () => {
   test('test_forge_status_projection_e2e', async ({ api, clock, forge, issue, repository, runnerHost, workerCheckpoint }) => {
     test.slow();
     const graph = JSON.stringify({
-      name: 'default-delivery',
+      name: 'default',
       entry: 'build',
       nodes: {
         build: {

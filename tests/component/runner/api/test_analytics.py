@@ -55,7 +55,7 @@ _SPEND_BODY = {
     "spend": [
         {
             "key": "nd_build",
-            "graph_name": "default-delivery",
+            "graph_name": "default",
             "node_name": "build",
             "input_tokens": 100,
             "output_tokens": 50,

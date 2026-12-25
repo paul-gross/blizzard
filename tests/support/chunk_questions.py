@@ -8,7 +8,7 @@ _POINTER = {"source": "default", "ref": "104"}
 
 
 _GRAPH_YAML = """
-name: default-delivery
+name: default
 entry: build
 nodes:
   build:

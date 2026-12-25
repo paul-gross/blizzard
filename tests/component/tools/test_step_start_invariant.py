@@ -15,7 +15,7 @@ from winter_fleet.hub.store import schema as s
 from winter_fleet.tools.invariants import hub_invariants
 
 _YAML = """
-name: default-delivery
+name: default
 entry: plan
 nodes:
   plan:
@@ -143,7 +143,7 @@ def test_a_live_runner_start_with_no_route_is_a_violation(tmp_path: Path) -> Non
 
 
 _GATE_ENTRY = """
-name: default-delivery
+name: default
 entry: signoff
 nodes:
   signoff:

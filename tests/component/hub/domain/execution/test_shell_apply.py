@@ -19,7 +19,7 @@ _CROSS = SHELL_GRAPH.replace("to: done", "to: graph:target")
 _AGENT_CROSS = _CROSS.replace("mode: shell\n    checks: []", "prompt: Build.").replace(
     "judgement:", "judgement:\n      prompt: Assess."
 )
-_TARGET = SHELL_GRAPH.replace("default-delivery", "target")
+_TARGET = SHELL_GRAPH.replace("name: default", "name: target")
 _HUB = """
 name: target
 entry: verify

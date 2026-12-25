@@ -1,5 +1,6 @@
 use crate::api::models::{
-    HubSettingRow, HubSettingsView, SettingsView, UrgenciesListView, UrgencyRetireView, UrgencyView,
+    GraphSummaryView, HubSettingRow, HubSettingsView, SettingsView, UrgenciesListView,
+    UrgencyRetireView, UrgencyView,
 };
 use crate::api::ports::Settings as Port;
 use crate::icon;
@@ -48,42 +49,79 @@ fn read_or_write<T: serde::de::DeserializeOwned>(
         .json(body)
         .decode()
 }
+const KEYS: [&str; 2] = ["default_urgency", "default_graph"];
+
 fn tenant(i: &Input, c: &Port) -> Result<String, Failure> {
     let key = i.arg("key");
     if let Some(k) = key
-        && k != "default_urgency"
+        && !KEYS.contains(&k)
     {
         return Err(Failure::usage(format!(
-            "unknown setting '{k}'; the settings are: default_urgency"
+            "unknown setting '{k}'; the settings are: {}",
+            KEYS.join(", ")
         )));
     }
-    let body = match i.command() {
-        "settings unset" => {
+    let body = match (i.command(), key) {
+        ("settings unset", Some("default_graph")) => Some(json!({"default_graph":null})),
+        ("settings unset", _) => {
             return Err(Failure::usage(
                 "default_urgency has no default to return to: every new chunk needs a live default urgency\u{1e}use `set default_urgency SLUG`\u{1f}",
             ));
         }
-        "settings set" => Some(json!({"default_urgency":i.arg("value")})),
+        ("settings set", Some(k)) => Some(json!({(k):i.arg("value")})),
         _ => None,
     };
+    let written = body.is_some();
     let Answer { value: v, raw, .. } =
         read_or_write::<SettingsView>(c, TENANT, body, |v| v.revision)?;
-    let slug = &v.default_urgency.slug;
-    if i.has("json") {
-        return Ok(if key.is_some() {
-            output(&json!({"key":"default_urgency","value":slug}))
+    let value = |k: &str| -> String {
+        if k == "default_graph" {
+            v.default_graph.clone().unwrap_or_else(|| "-".into())
         } else {
-            output(&raw)
+            v.default_urgency.slug.clone()
+        }
+    };
+    if i.has("json") {
+        return Ok(match key {
+            Some(k) => output(&json!({"key":k,"value":value(k)})),
+            None => output(&raw),
         });
     }
-    let mut line = format!("default_urgency {slug}");
-    if key.is_none() {
-        line.push_str(&format!(
-            "\nrevision {}\nupdated {} by {}",
-            v.revision, v.updated_at, v.updated_by
-        ));
+    if let Some(k) = key {
+        let mut line = format!("{k} {}", value(k));
+        if written
+            && k == "default_graph"
+            && let Some(name) = v.default_graph.as_deref()
+            && let Some(note) = landing(c, name)?
+        {
+            line.push_str(&format!("\n{note}"));
+        }
+        return Ok(line);
     }
-    Ok(line)
+    let mut lines: Vec<String> = KEYS.iter().map(|k| format!("{k} {}", value(k))).collect();
+    lines.push(format!("revision {}", v.revision));
+    lines.push(format!("updated {} by {}", v.updated_at, v.updated_by));
+    Ok(lines.join("\n"))
+}
+
+/// What the next ingest does with the default graph `name` when no enabled graph has it; `None` when one does.
+fn landing(c: &Port, name: &str) -> Result<Option<String>, Failure> {
+    let graphs = c
+        .request("GET", "/api/graphs")
+        .decode::<Vec<GraphSummaryView>>()?
+        .value;
+    let named: Vec<&GraphSummaryView> = graphs.iter().filter(|g| g.name == name).collect();
+    Ok(if named.is_empty() {
+        Some(format!(
+            "no graph is named {name} yet: the next ingest mints the packaged triage graph under that name"
+        ))
+    } else if named.iter().all(|g| g.retired) {
+        Some(format!(
+            "every graph named {name} is retired: ingest is refused until one is enabled or the setting changes"
+        ))
+    } else {
+        None
+    })
 }
 fn admin(i: &Input, c: &Port) -> Result<String, Failure> {
     let key = i.arg("key").unwrap_or_default();

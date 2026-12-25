@@ -30,7 +30,7 @@ _POINTER = {"source": "default", "ref": "12"}
 # The merge graph reaches `done`; the pending graph parks at `delivering` via the
 # reserved `pending` outcome (#66) — neither status is otherwise reachable more directly.
 _MERGE_YAML = """
-name: default-delivery
+name: default
 entry: build
 nodes:
   build:

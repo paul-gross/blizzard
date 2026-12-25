@@ -18,7 +18,7 @@ from winter_fleet.auth_core import Permission, Role
 from winter_fleet.hub.auth.permissions import expand
 
 _GRAPH_YAML = """
-name: default-delivery
+name: default
 entry: build
 nodes:
   build:
@@ -57,7 +57,7 @@ def _seed_fixture(hub: HubHarness) -> dict[str, str]:
         json={
             "slug": "matrix-routine",
             "name": "matrix-routine",
-            "graph_name": "default-delivery",
+            "graph_name": "default",
             "default_scope_slug": "matrix",
             "default_model": [],
             "default_effort": None,

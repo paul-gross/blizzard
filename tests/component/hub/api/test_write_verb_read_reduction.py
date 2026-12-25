@@ -187,7 +187,7 @@ def test_answer_question_reads_the_question_once_on_the_route_and_once_under_the
 # --- the completion route: one load of each value on each side of the write ---------
 
 _COMPLETION_FLOW_YAML = """
-name: default-delivery
+name: default
 entry: build
 nodes:
   build:
@@ -304,7 +304,7 @@ def test_completion_batches_uncached_historical_graphs_and_enriches_frame(
     hub = build_hub(tmp_path)
     graph_ids: list[str] = []
     for i in range(history_size + 1):
-        name = "default-delivery" if i == 0 else f"history-{i}"
+        name = "default" if i == 0 else f"history-{i}"
         target = f"history-{i + 1}" if i < history_size else name
         definition = f"""
 name: {name}

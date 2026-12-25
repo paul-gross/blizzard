@@ -38,7 +38,7 @@ from winter_fleet.hub.store.transactions import HubTransactions
 _POINTER = {"source": "default", "ref": "7"}
 
 _GRAPH_YAML = """
-name: default-delivery
+name: default
 entry: build
 nodes:
   build:

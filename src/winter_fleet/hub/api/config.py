@@ -108,7 +108,7 @@ from winter_fleet.wire.config import (
     RepositoryEntryV3WithHistory,
     RoutineEntry,
     ScopeEntry,
-    SettingsEntry,
+    SettingsEntryWithGraph,
     UrgencyEntry,
     WorkSourceEntryV3,
 )
@@ -216,7 +216,7 @@ _SCHEMAS: dict[str, type[BaseModel]] = {
     "routines": RoutineDocument,
     "cadences": CadenceDocument,
     "urgencies": UrgencyEntry,
-    "settings": SettingsEntry,
+    "settings": SettingsEntryWithGraph,
 }
 
 
@@ -581,6 +581,9 @@ def _urgency_sections(document: ConfigDocumentV3WithHistory) -> UrgencySections:
         default_urgency=settings.default_urgency
         if settings is not None and "default_urgency" in settings.model_fields_set
         else UNSET,
+        default_graph=settings.default_graph
+        if settings is not None and "default_graph" in settings.model_fields_set
+        else UNSET,
     )
 
 
@@ -803,6 +806,7 @@ def export_config_full(
     live_urgencies = reads.urgencies.ordered()
     icons = reads.urgencies.icons()
     urgencies = reads.urgencies.by_id()
+    settings = reads.urgencies.settings()
     return ConfigDocumentV3WithHistory(
         version=DOCUMENT_VERSION,
         urgencies=[
@@ -818,7 +822,9 @@ def export_config_full(
             for u in live_urgencies
         ],
         urgency_order=[u.slug for u in live_urgencies],
-        settings=SettingsEntry(default_urgency=urgencies[reads.urgencies.default_id()].slug),
+        settings=SettingsEntryWithGraph(
+            default_urgency=urgencies[settings.default_urgency_id].slug, default_graph=settings.default_graph
+        ),
         projects=[
             ProjectDocument(
                 slug=project.slug,
@@ -923,10 +929,11 @@ def export_config(
     reads: Annotated[_ExportReads, Depends(_export_reads)], version: Annotated[int, Query(ge=1)] = DOCUMENT_VERSION
 ) -> ConfigDocumentV3Export:
     """Export the legacy document representation, without the settings older clients do not know: repository history
-    requirements and no-CI graces, and forge call timing."""
+    requirements and no-CI graces, forge call timing, and the default graph."""
     full = export_config_full(reads, version)
     data = full.model_dump(
         exclude={
+            "settings": {"default_graph"},
             "repositories": {"__all__": {"history", "no_ci_grace_seconds"}},
             "forges": {"__all__": {"attempt_timeout_seconds", "retry_delays_seconds"}},
         }

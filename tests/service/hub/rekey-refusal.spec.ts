@@ -3,7 +3,7 @@ import { expect, test, RUNNER_VERSION } from '../../harness/fixtures';
 test.use({ isolation: 'fresh-tenant' });
 
 test('rekey without a route is refused without mutation and succeeds after a claim', async ({ api, fleet, issue }) => {
-  const graph = JSON.stringify({ name: 'default-delivery', entry: 'build', nodes: { build: { executor: 'runner', prompt: '# build', judgement: { prompt: '# judge', choices: { pass: { description: 'done', to: 'done' } } }, retries: { max: 1, exhausted: 'escalate' } } } });
+  const graph = JSON.stringify({ name: 'default', entry: 'build', nodes: { build: { executor: 'runner', prompt: '# build', judgement: { prompt: '# judge', choices: { pass: { description: 'done', to: 'done' } } }, retries: { max: 1, exhausted: 'escalate' } } } });
   expect((await api.post('/api/graphs', { data: { definition_yaml: graph } })).status).toBe(201);
   const { chunk } = await issue('rekey refusal');
   const id = chunk.chunk_id;

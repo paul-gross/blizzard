@@ -32,7 +32,7 @@ from winter_fleet.hub.domain.runners.route import Route
 from winter_fleet.hub.store.internal.host_registry_store import HostRegistryStore
 
 _YAML = """
-name: default-delivery
+name: default
 entry: build
 nodes:
   build:

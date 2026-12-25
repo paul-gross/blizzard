@@ -300,7 +300,8 @@ def _run_urgency(
     """An urgency created or edited, the order set, or the default pointed elsewhere — each on what the plan read."""
     if isinstance(record, SettingsWrite):
         assert from_revision is not None
-        urgency_writes.require_revisions(conn, [record.default])
+        if record.default is not None:
+            urgency_writes.require_revisions(conn, [record.default])
         settings_writes.update_settings(conn, record.settings, from_revision=from_revision, change=change)
     elif isinstance(record, UrgencyOrderWrite):
         order.require(conn, record.from_seq)

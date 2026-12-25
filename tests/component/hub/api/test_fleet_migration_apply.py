@@ -22,9 +22,9 @@ from winter_fleet.hub.domain.execution.auth.route import ROUTE_TOKEN_ENFORCE
 _POINTER = {"source": "default", "ref": "9"}
 
 # A source graph whose ``build`` node can migrate to another graph, named
-# ``default-delivery`` so ingest pins it; ``pass`` targets ``graph:triage``, ``fail`` retries.
+# ``default`` so ingest pins it; ``pass`` targets ``graph:triage``, ``fail`` retries.
 _SRC_YAML = """
-name: default-delivery
+name: default
 entry: build
 nodes:
   build:
@@ -99,7 +99,7 @@ nodes:
 # A gate-source graph whose human gate's resolved choice is itself the cross-graph
 # migration (M1): the resolving migration must close the gate's decision.
 _GATE_SRC_YAML = """
-name: default-delivery
+name: default
 entry: build
 nodes:
   build:

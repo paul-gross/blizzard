@@ -54,7 +54,7 @@ from winter_fleet.hub.domain.urgency.ports import (
     urgency_lock,
     urgency_order_lock,
 )
-from winter_fleet.hub.domain.urgency.settings import DEFAULT_URGENCY_FIELD, TenantSettings
+from winter_fleet.hub.domain.urgency.settings import DEFAULT_GRAPH_NAME, DEFAULT_URGENCY_FIELD, TenantSettings
 
 
 class TenantSettingsMissing(LookupError):
@@ -113,6 +113,12 @@ def _settings(settings: IReadTenantSettings, *, transaction: Transaction | None 
     if held is None:
         raise TenantSettingsMissing
     return held
+
+
+def configured_default_graph(settings: IReadTenantSettings) -> str:
+    """The name the tenant's settings give the default graph; :data:`DEFAULT_GRAPH_NAME` before they are seeded."""
+    held = settings.get()
+    return DEFAULT_GRAPH_NAME if held is None else held.default_graph
 
 
 @domain_model
@@ -210,6 +216,10 @@ class UrgencyReading:
     def default_id(self) -> UrgencyId:
         """The id of the urgency the tenant's settings name as the default, in one read of the settings."""
         return _settings(self._settings).default_urgency_id
+
+    def settings(self) -> TenantSettings:
+        """The tenant's settings, in one read."""
+        return _settings(self._settings)
 
     def view(self, urgency: Urgency) -> UrgencyView:
         (view,) = self._views([urgency], self._order.order())
@@ -502,23 +512,46 @@ class TenantSettingsService:
         assert default is not None, "the default always names a stored urgency"
         return SettingsView(settings, default)
 
-    def edit(self, ctx: ChangeContext, *, default_urgency: Urgency | UnsetType, if_match: int | None) -> SettingsView:
-        """A sparse edit: an absent ``default_urgency`` leaves it, and a retired one is refused. One that changes
-        nothing writes nothing."""
-        if default_urgency is UNSET:
+    def edit(
+        self,
+        ctx: ChangeContext,
+        *,
+        default_urgency: Urgency | UnsetType,
+        default_graph: str | UnsetType = UNSET,
+        if_match: int | None,
+    ) -> SettingsView:
+        """A sparse edit: an absent field leaves it, and a retired ``default_urgency`` is refused. ``default_graph`` is
+        a name, checked by :func:`default_graph_name` before it arrives here, and names no stored graph. One that
+        changes nothing writes nothing."""
+        if default_urgency is UNSET and default_graph is UNSET:
             current = self.show()
             current.settings.require_revision(if_match)
             return current
-        named = require_live(DEFAULT_URGENCY_FIELD, default_urgency.slug, default_urgency)
+        named = (
+            None
+            if default_urgency is UNSET
+            else require_live(DEFAULT_URGENCY_FIELD, default_urgency.slug, default_urgency)
+        )
+        keys = [tenant_settings_lock()] + ([] if named is None else [urgency_lock(named.urgency_id)])
         with self._transactions.begin() as transaction:
-            locked = transaction.lock_set(keys=[tenant_settings_lock(), urgency_lock(named.urgency_id)])
+            locked = transaction.lock_set(keys=keys)
             settings = _settings(self._settings, transaction=locked)
-            default = require_live(
-                DEFAULT_URGENCY_FIELD, named.slug, self._urgencies.get(named.urgency_id, transaction=locked)
-            )
             held = self._urgencies.get(settings.default_urgency_id, transaction=locked)
             assert held is not None, "the default always names a stored urgency"
-            decided = settings.point_at(default, held=held, ctx=ctx, if_match=if_match, at=self._clock.now())
+            default = (
+                held
+                if named is None
+                else require_live(
+                    DEFAULT_URGENCY_FIELD, named.slug, self._urgencies.get(named.urgency_id, transaction=locked)
+                )
+            )
+            decided = settings.edited(
+                default=None if named is None else (default, held),
+                default_graph=None if default_graph is UNSET else default_graph,
+                ctx=ctx,
+                if_match=if_match,
+                at=self._clock.now(),
+            )
             if decided is None:
                 return SettingsView(settings, default)
             edited, change = decided

@@ -13,10 +13,10 @@ from tests.support.scaffolding import HubHarness, build_hub, make_ready, pointer
 
 _POINTER = {"source": "default", "ref": "3"}
 
-# A build -> deliver graph named `default-delivery`, reused by name on ingest, so the
+# A build -> deliver graph named `default`, reused by name on ingest, so the
 # fence reaches the deliver hub node in one build pass.
 _BUILD_DELIVER_YAML = """
-name: default-delivery
+name: default
 entry: build
 nodes:
   build:

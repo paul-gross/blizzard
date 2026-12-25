@@ -14,7 +14,7 @@ from tests.support.scaffolding import build_hub, claim_route, emitted_events, ma
 _POINTER = {"source": "default", "ref": "7"}
 
 _GATE_YAML = """
-name: default-delivery
+name: default
 entry: build
 nodes:
   build:

@@ -1,7 +1,7 @@
 import { assertIdentity, assertRunnerNesting, expect, isFleet, roleOf, stepChunkUntil, test, traced, tracesOf } from '../fixtures';
 
 const graph = JSON.stringify({
-  name: 'default-delivery', entry: 'build', nodes: {
+  name: 'default', entry: 'build', nodes: {
     build: { executor: 'runner', prompt: 'pass\n', judgement: { prompt: "verdict('pass', 'done')\n", choices: { pass: { description: 'done', to: 'done' } } }, retries: { max: 1, exhausted: 'escalate' } },
   },
 });

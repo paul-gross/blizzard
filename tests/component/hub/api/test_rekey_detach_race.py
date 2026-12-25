@@ -12,7 +12,7 @@ from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
 from winter_fleet.hub.domain.chunk.ports.route import IReadChunkRouteRepository
 
 _YAML = """
-name: default-delivery
+name: default
 entry: build
 nodes:
   build:

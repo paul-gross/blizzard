@@ -21,7 +21,7 @@ _POINTER = {"source": "default", "ref": "12"}
 # Mirrors tests/component/hub/api/test_chunks.py's own merge graph: the deliver hub node's `pass` action
 # completes synchronously, so one build completion carries the chunk straight to `done`.
 _MERGE_YAML = """
-name: default-delivery
+name: default
 entry: build
 nodes:
   build:

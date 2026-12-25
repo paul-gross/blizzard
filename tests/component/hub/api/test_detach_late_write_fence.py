@@ -17,7 +17,7 @@ _POINTER = {"source": "default", "ref": "38"}
 # A gateless build -> deliver graph — the same minimal shape `tests/component/hub/api/test_zombie_fence.py`
 # and `tests/component/hub/api/test_decisions_gates.py` already use for fence/detach coverage.
 _PLAIN_YAML = """
-name: default-delivery
+name: default
 entry: build
 nodes:
   build:

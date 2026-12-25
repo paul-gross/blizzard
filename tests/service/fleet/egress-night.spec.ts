@@ -13,7 +13,7 @@ const RUN = Math.random().toString(16).slice(2, 10);
 const TERMINAL = ['done', 'stopped', 'needs_human'];
 const REPOSITORY = 'toy-api';
 const RUNNER = 'runner-local';
-const DEFAULT_GRAPH = 'default-delivery';
+const DEFAULT_GRAPH = 'default';
 // The second graph reuses the default graph's `build` and `deliver` node names, so a station is told apart by its graph.
 const LANE_GRAPH = `egress-night-lane-${RUN}`;
 // The station built to be the slowest, on the graph whose shape carries it: its worker holds at a checkpoint for longer

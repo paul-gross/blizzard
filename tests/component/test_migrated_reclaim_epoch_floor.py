@@ -52,10 +52,10 @@ from winter_fleet.runner.process.internal.worker_scratch_dirs import WorkerScrat
 _POINTER = {"source": "default", "ref": "112"}
 _HANDLE = WorkerHandle(session_id="sess-fresh", pid=200, process_start_time="start-200", pgid=200)
 
-# The source graph, named `default-delivery` so `ensure_default` resolves the ingested
+# The source graph, named `default` so `ensure_default` resolves the ingested
 # chunk here; its single `build` node migrates to `triage-delivery` rather than in place.
 _SOURCE_YAML = """
-name: default-delivery
+name: default
 entry: build
 nodes:
   build:
@@ -98,7 +98,7 @@ def test_migrated_chunk_reclaimed_by_a_fresh_runner_mints_above_the_hub_floor(tm
     assert target.status_code == 201, target.text
     target_graph_id = target.json()["graph_id"]
     assert hub.client.post("/api/graphs", json={"definition_yaml": _SOURCE_YAML}).status_code == 201
-    chunk_id = ingest(hub, [_POINTER])  # pins to `default-delivery` (the source above), promoted
+    chunk_id = ingest(hub, [_POINTER])  # pins to `default` (the source above), promoted
 
     # --- Runner A drives the chunk through the SOURCE graph and migrates it -------------------
     claim_a = hub.client.post(

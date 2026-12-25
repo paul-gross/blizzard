@@ -25,7 +25,7 @@ const TEST_NODES = {
 };
 
 function actionGraph(prompt: string, nodes: Record<string, unknown>, first: string): string {
-  return JSON.stringify({ name: 'default-delivery', entry: 'build', nodes: {
+  return JSON.stringify({ name: 'default', entry: 'build', nodes: {
     build: { executor: 'runner', prompt, judgement: { prompt: "verdict('pass', 'the mock harness did its turn')\n", choices: {
       pass: { description: 'Built.', to: first },
     } }, retries: { max: 1, exhausted: 'escalate' } },

@@ -21,7 +21,7 @@ function graph(host: RunnerHost, harness: Harness, repoName: string, options: { 
     review: { executor: 'runner', prompt: review, session: 'fresh', produces: ['review-findings'], judgement: { prompt: "verdict('pass', 'cold-eyes review: ready to deliver')\n", choices: { pass: { description: 'Reviewed.', to: 'deliver' }, fail: { description: 'Blocking.', to: 'build' } } }, retries: { max: 1, exhausted: 'escalate' } },
     deliver: { executor: 'hub', action: 'land', poll_interval: 1, judgement: { choices: { landed: { description: 'Landed.', to: 'done' }, conflict: { description: 'Conflict.', to: 'build' }, failure: { description: 'Failed.', to: 'build' }, 'inherited-failure': { description: 'Base check red.', to: 'build' } } } },
   };
-  const definition: Record<string, unknown> = { name: 'default-delivery', entry: 'build', nodes };
+  const definition: Record<string, unknown> = { name: 'default', entry: 'build', nodes };
   if (harness.name === 'opencode') {
     definition.sessions = Object.fromEntries(['build', 'review'].map((node) => [`opencode-${node}`, { harnesses: ['opencode'], model: [harness.requestModel] }]));
     (nodes.build as Record<string, unknown>).session = 'resume:opencode-build';

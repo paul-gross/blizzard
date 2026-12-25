@@ -7286,7 +7286,7 @@
       },
       "ConfigDocumentV3WithHistory": {
         "additionalProperties": false,
-        "description": "A version-3 document including repository history requirements, no-CI graces, and forge call timing.",
+        "description": "A version-3 document including repository history requirements, no-CI graces, forge call timing, and the default\ngraph.",
         "properties": {
           "cadences": {
             "default": [],
@@ -7355,7 +7355,7 @@
           "settings": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/SettingsEntry"
+                "$ref": "#/components/schemas/SettingsEntryWithGraph"
               },
               {
                 "type": "null"
@@ -29655,6 +29655,36 @@
         "title": "SettingsEntry",
         "type": "object"
       },
+      "SettingsEntryWithGraph": {
+        "additionalProperties": false,
+        "description": "The settings including ``default_graph``, the name of the graph work ingested without one lands on; ``null``\nreturns it to ``default``. The name need not be any stored graph's: the next ingest mints the packaged triage graph\nunder it.",
+        "properties": {
+          "default_graph": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Graph"
+          },
+          "default_urgency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Urgency"
+          }
+        },
+        "title": "SettingsEntryWithGraph",
+        "type": "object"
+      },
       "SettingsInvalidProblem": {
         "additionalProperties": true,
         "description": "A contradictory or invalid settings write; ``errors`` names each offending key.",
@@ -29708,8 +29738,19 @@
       },
       "SettingsPatchRequest": {
         "additionalProperties": false,
-        "description": "A sparse edit of the tenant's settings: ``default_urgency``, by id or slug, when stated; ``null`` is\nrefused.",
+        "description": "A sparse edit of the tenant's settings: ``default_urgency``, by id or slug, when stated, where ``null`` is\nrefused; and ``default_graph``, the name of the graph ingested work lands on, when stated, where ``null`` returns it\nto ``default``. The name need not be any stored graph's: the next ingest mints the packaged triage graph under\nit.",
         "properties": {
+          "default_graph": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Graph"
+          },
           "default_urgency": {
             "anyOf": [
               {
@@ -29728,6 +29769,17 @@
       "SettingsView": {
         "description": "The tenant's settings.",
         "properties": {
+          "default_graph": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Graph"
+          },
           "default_urgency": {
             "$ref": "#/components/schemas/UrgencyRef"
           },
@@ -29748,7 +29800,8 @@
           "default_urgency",
           "revision",
           "updated_at",
-          "updated_by"
+          "updated_by",
+          "default_graph"
         ],
         "title": "SettingsView",
         "type": "object"
@@ -43219,7 +43272,7 @@
         ]
       },
       "post": {
-        "description": "Ingest by source-native token into the project named, or the one the tokens' sources agree on. 422 on an\nunheld project, an unclaimed token, ``project_required``, ``source_not_linked``, a hub item of another project,\nor ``urgency_unknown``/``urgency_retired``; 409 on a pointer a live chunk holds; 503 when every default-named\ngraph is retired (the operator's brake: re-enable one or mint a new one).",
+        "description": "Ingest by source-native token into the project named, or the one the tokens' sources agree on. 422 on an\nunheld project, an unclaimed token, ``project_required``, ``source_not_linked``, a hub item of another project,\nor ``urgency_unknown``/``urgency_retired``; 409 on a pointer a live chunk holds; 503 when every graph the\n``default_graph`` setting names is retired (the operator's brake: re-enable one, mint a new one, or change the\nsetting).",
         "operationId": "ingest_chunk_api_chunks_post",
         "requestBody": {
           "content": {
@@ -46596,7 +46649,7 @@
     },
     "/api/config/export": {
       "get": {
-        "description": "Export the legacy document representation, without the settings older clients do not know: repository history\nrequirements and no-CI graces, and forge call timing.",
+        "description": "Export the legacy document representation, without the settings older clients do not know: repository history\nrequirements and no-CI graces, forge call timing, and the default graph.",
         "operationId": "export_config_api_config_export_get",
         "parameters": [
           {
@@ -75480,7 +75533,7 @@
         ]
       },
       "patch": {
-        "description": "Edit the stated settings, keeping the revision on a no-op. 422 `urgency_unknown` for a `default_urgency`\nnaming no urgency of the tenant, `urgency_retired` for a retired one, and 422 for `null`; 409 on a stale\n`If-Match`.",
+        "description": "Edit the stated settings, keeping the revision on a no-op. 422 `urgency_unknown` for a `default_urgency`\nnaming no urgency of the tenant, `urgency_retired` for a retired one, and 422 for `null`; 422 for a\n`default_graph` that is not a graph name, and `null` returns it to `default`; 409 on a stale `If-Match`.",
         "operationId": "patch_settings_api_settings_patch",
         "parameters": [
           {

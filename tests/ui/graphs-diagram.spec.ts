@@ -12,7 +12,7 @@ test.use({ isolation: 'fresh-tenant' });
  * executors, and a targeted resume. Its `deliver` node is never run, so it names `land`, an action every hub admits,
  * and authors each outcome `land` can answer.
  */
-const DELIVERY_YAML = `name: default-delivery
+const DELIVERY_YAML = `name: default
 entry: build
 nodes:
   build:

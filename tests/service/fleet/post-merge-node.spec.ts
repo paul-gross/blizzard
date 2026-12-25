@@ -7,7 +7,7 @@ test('test_authored_landed_edge_runs_a_post_merge_node_after_landing', async ({ 
   const repo = await repository();
   const host = await runnerHosts.create({ runnerRepositories: { [repo.name]: repo.origin! } });
   const graph = {
-    name: 'default-delivery', entry: 'build', nodes: {
+    name: 'default', entry: 'build', nodes: {
       build: {
         executor: 'runner',
         prompt: [

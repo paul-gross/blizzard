@@ -36,7 +36,7 @@ function graph(repo: string): string {
     "subprocess.run(['git', '-C', repo, 'push', 'origin', branch], check=True)",
     `subprocess.run(['blizzard', 'runner', 'artifact', 'commit', '--repo', '${repo}', '--branch', branch, '--commit', commit], check=True)`,
   ].join('\n');
-  return JSON.stringify({ name: 'default-delivery', entry: 'build', nodes: {
+  return JSON.stringify({ name: 'default', entry: 'build', nodes: {
     build: { executor: 'runner', prompt: build, session: 'resume:build',
       judgement: { prompt: "verdict('pass', 'checks are green')\n", choices: {
         pass: { description: 'Committed and green.', to: 'review' },

@@ -9,7 +9,7 @@ test('a runner push and a forge landing share the test repository without changi
   const host = await runnerHosts.create({ runnerRepositories: { [target.name]: target.origin!, [neighbour.name]: neighbour.origin! } });
   const neighbourHead = await host.originHead(neighbour.name, 'main');
   const graph = {
-    name: 'default-delivery', entry: 'build', nodes: {
+    name: 'default', entry: 'build', nodes: {
       build: {
         executor: 'runner',
         prompt: [

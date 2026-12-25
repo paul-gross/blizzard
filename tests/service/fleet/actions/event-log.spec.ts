@@ -4,7 +4,7 @@ test.use({ isolation: 'fresh-tenant' });
 
 test('test_a_verdict_less_exit_surfaces_a_critical_worker_lost_event', async ({ api, events, issue, runnerHost }) => {
   test.slow();
-  const graph = JSON.stringify({ name: 'default-delivery', entry: 'build', nodes: {
+  const graph = JSON.stringify({ name: 'default', entry: 'build', nodes: {
     build: {
       executor: 'runner', prompt: 'pass\n', judgement: {
         prompt: 'pass\n', choices: { pass: { description: 'Green.', to: 'deliver' } },

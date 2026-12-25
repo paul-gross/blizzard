@@ -531,8 +531,9 @@ export const listChunksApiChunksGet = <ThrowOnError extends boolean = false>(opt
  *
  * Ingest by source-native token into the project named, or the one the tokens' sources agree on. 422 on an
  * unheld project, an unclaimed token, ``project_required``, ``source_not_linked``, a hub item of another project,
- * or ``urgency_unknown``/``urgency_retired``; 409 on a pointer a live chunk holds; 503 when every default-named
- * graph is retired (the operator's brake: re-enable one or mint a new one).
+ * or ``urgency_unknown``/``urgency_retired``; 409 on a pointer a live chunk holds; 503 when every graph the
+ * ``default_graph`` setting names is retired (the operator's brake: re-enable one, mint a new one, or change the
+ * setting).
  */
 export const ingestChunkApiChunksPost = <ThrowOnError extends boolean = false>(options: Options<IngestChunkApiChunksPostData, ThrowOnError>): RequestResult<IngestChunkApiChunksPostResponses, IngestChunkApiChunksPostErrors, ThrowOnError> => (options.client ?? client).post<IngestChunkApiChunksPostResponses, IngestChunkApiChunksPostErrors, ThrowOnError>({
     url: '/api/chunks',
@@ -872,7 +873,7 @@ export const listChangesApiConfigChangesGet = <ThrowOnError extends boolean = fa
  * Export Config
  *
  * Export the legacy document representation, without the settings older clients do not know: repository history
- * requirements and no-CI graces, and forge call timing.
+ * requirements and no-CI graces, forge call timing, and the default graph.
  */
 export const exportConfigApiConfigExportGet = <ThrowOnError extends boolean = false>(options?: Options<ExportConfigApiConfigExportGetData, ThrowOnError>): RequestResult<ExportConfigApiConfigExportGetResponses, ExportConfigApiConfigExportGetErrors, ThrowOnError> => (options?.client ?? client).get<ExportConfigApiConfigExportGetResponses, ExportConfigApiConfigExportGetErrors, ThrowOnError>({ url: '/api/config/export', ...options });
 
@@ -3430,8 +3431,8 @@ export const getSettingsApiSettingsGet = <ThrowOnError extends boolean = false>(
  * Patch Settings
  *
  * Edit the stated settings, keeping the revision on a no-op. 422 `urgency_unknown` for a `default_urgency`
- * naming no urgency of the tenant, `urgency_retired` for a retired one, and 422 for `null`; 409 on a stale
- * `If-Match`.
+ * naming no urgency of the tenant, `urgency_retired` for a retired one, and 422 for `null`; 422 for a
+ * `default_graph` that is not a graph name, and `null` returns it to `default`; 409 on a stale `If-Match`.
  */
 export const patchSettingsApiSettingsPatch = <ThrowOnError extends boolean = false>(options: Options<PatchSettingsApiSettingsPatchData, ThrowOnError>): RequestResult<PatchSettingsApiSettingsPatchResponses, PatchSettingsApiSettingsPatchErrors, ThrowOnError> => (options.client ?? client).patch<PatchSettingsApiSettingsPatchResponses, PatchSettingsApiSettingsPatchErrors, ThrowOnError>({
     url: '/api/settings',

@@ -9,7 +9,7 @@ from winter_fleet.foundation.check_report import Report
 from winter_fleet.hub.domain.execution.fleet import FleetService
 
 SHELL_GRAPH = """
-name: default-delivery
+name: default
 entry: verify
 nodes:
   verify:

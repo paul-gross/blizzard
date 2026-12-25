@@ -246,7 +246,7 @@ def test_hub_status_passes_through_verbatim(tmp_path: Path) -> None:
 
 
 _SCENARIO_YAML = """
-name: default-delivery
+name: default
 entry: build
 nodes:
   build:

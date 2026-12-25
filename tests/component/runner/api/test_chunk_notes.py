@@ -29,7 +29,7 @@ _HUB_URL = "http://hub.local:8421"
 _HEADERS = {"X-Winter-Lease-Token": _TOKEN}
 
 _GATE_YAML = """
-name: default-delivery
+name: default
 entry: build
 nodes:
   build:

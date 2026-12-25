@@ -58,7 +58,7 @@ test.describe('tenant event log', () => {
   });
 
   test('test_activity_backfill_merges_several_cause_families_bounded_and_newest_first', async ({ api, issue, mockRunner }) => {
-    const graph = `name: default-delivery
+    const graph = `name: default
 entry: build
 nodes:
   build:

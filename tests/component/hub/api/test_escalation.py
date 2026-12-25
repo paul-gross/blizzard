@@ -22,7 +22,7 @@ def _wrapped_takeover(chunk_id: str) -> str:
 
 
 _GRAPH_YAML = """
-name: default-delivery
+name: default
 entry: build
 nodes:
   build:

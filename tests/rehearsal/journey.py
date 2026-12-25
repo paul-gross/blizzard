@@ -167,7 +167,7 @@ def _graph_yaml(baseline: str) -> str:
     """Build, then deliver through a pull request that waits on the mock forge's checks."""
     return yaml.safe_dump(
         {
-            "name": "default-delivery",
+            "name": "default",
             "entry": "build",
             "nodes": {
                 "build": {

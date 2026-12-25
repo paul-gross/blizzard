@@ -8,7 +8,7 @@ from winter_fleet.hub.domain.chunk.ports.route import IReadChunkRouteRepository
 from winter_fleet.hub.store import schema as s
 
 _SHELL = """
-name: default-delivery
+name: default
 entry: verify
 nodes:
   verify:
@@ -114,7 +114,7 @@ def test_quota_filter_skips_agent_head_but_checks_mixed_graph_successor(tmp_path
     agent = ingest_chunk(hub)
     make_ready(hub, agent)
     graph = (
-        _SHELL.replace("default-delivery", "mixed-review").replace("to: done", "to: review")
+        _SHELL.replace("name: default", "name: mixed-review").replace("to: done", "to: review")
         + """
   review:
     executor: runner

@@ -65,6 +65,23 @@ deleted.
 **Going back to an older release.** An older release reads only the config folder, so it does not see a sign-in made
 after the upgrade, and may need a new sign-in.
 
+### The default graph is a tenant setting
+
+The graph that work ingested without one lands on is now named by the tenant setting `default_graph`, and the packaged
+triage graph is named `default`. Run `winter-fleet hub migrate` as for any hub upgrade: it sets `default_graph` to
+`default-delivery` for each tenant that has ever minted a graph of that name, so the tenant keeps ingesting onto that
+graph, with its customizations and retirements, and nothing needs doing. Every other tenant starts on `default`. No
+stored graph is renamed, so chunks pinned to `default-delivery` and `graph:default-delivery` targets keep working.
+
+A tenant on `default-delivery` moves to the packaged name with `winter hub settings set default_graph default`, or back
+with `winter hub settings unset default_graph`. The next ingest mints the packaged triage graph under the new name if no
+graph has had it; no chunk moves. `winter hub graph sync` reconciles the packaged triage graph under whatever name the
+setting holds.
+
+**Going back to an older release.** Walk the hub store back with `winter-fleet hub migrate --down` to the older
+release's revision first: the walk back drops the setting. The older release ingests onto `default-delivery` again; a
+tenant that had moved to another name finds its graph of that name still stored but no longer the default.
+
 ## Upgrading to 0.7.0
 
 ### The package and its command are named `winter-fleet`

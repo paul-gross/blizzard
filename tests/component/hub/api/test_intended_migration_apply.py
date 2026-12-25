@@ -21,7 +21,7 @@ _POINTER = {"source": "default", "ref": "9"}
 # Every transition here is ordinary; the out-of-band intent is what makes one migrate:
 # `build`->`deliver` leaves it set, `deliver`->`ship` fires it.
 _SRC_YAML = """
-name: default-delivery
+name: default
 entry: build
 nodes:
   build:
@@ -175,7 +175,7 @@ nodes:
 # The human gate's resolved choice is a plain (never `graph:`) transition to `deliver`;
 # the resolving completion is where the gate-resolution consult site fires.
 _GATE_SRC_YAML = """
-name: default-delivery
+name: default
 entry: build
 nodes:
   build:

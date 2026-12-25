@@ -26,7 +26,7 @@ def _reconciled_hub(tmp_path: Path):
     outcomes = GraphReconciliation(
         hub.default_adapter(GraphMintService), hub.default_adapter(IReadGraphRepository), YAML_CODEC, PACKAGED
     ).outcomes()
-    assert {o.name for o in outcomes} >= {"default-delivery", "bas-dwf", "adv-dwf", "bas-hwf"}
+    assert {o.name for o in outcomes} >= {"default", "bas-dwf", "adv-dwf", "bas-hwf"}
     assert all(o.status is GraphSyncStatus.MINTED for o in outcomes), outcomes
     return hub
 

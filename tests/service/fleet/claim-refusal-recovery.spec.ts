@@ -5,7 +5,7 @@ test.use({ isolation: 'fresh-tenant', claimBarrierEnabled: true });
 test('the runner absorbs a real hub claim refusal without a lease and recovers', async ({ api, claimBarrier, issue, runnerHost }) => {
   const runner = runnerHost.runners['runner-local']!;
   expect((await runnerHost.step()).outcome).toBe('completed');
-  const graph = { name: 'default-delivery', entry: 'build', nodes: { build: { executor: 'runner', prompt: "print('worked')\n", judgement: { prompt: "verdict('pass', 'done')\n", choices: { pass: { description: 'done', to: 'done' } } } } } };
+  const graph = { name: 'default', entry: 'build', nodes: { build: { executor: 'runner', prompt: "print('worked')\n", judgement: { prompt: "verdict('pass', 'done')\n", choices: { pass: { description: 'done', to: 'done' } } } } } };
   expect((await api.post('/api/graphs', { data: { definition_yaml: JSON.stringify(graph) } })).status).toBe(201);
   const { chunk } = await issue('claim refusal and recovery');
   const id = chunk.chunk_id;

@@ -15,6 +15,8 @@ from winter_fleet.hub.domain.graph.model import IReadGraphRepository, IWriteGrap
 from winter_fleet.hub.domain.kernel.mark_icons import IWriteMarkIcons
 from winter_fleet.hub.domain.kernel.transactions import IHubTransactions
 from winter_fleet.hub.domain.tenancy.administration import PackagedGraphMint
+from winter_fleet.hub.domain.urgency.ports import IReadTenantSettings
+from winter_fleet.hub.domain.urgency.services import configured_default_graph
 from winter_fleet.hub.graph_sync import GraphReconciliation, GraphReconciliations, GraphSyncOutcome
 from winter_fleet.hub.graphs import PackagedGraphs
 from winter_fleet.hub.tenancy import STORE_UNAVAILABLE
@@ -60,10 +62,15 @@ def packaged_graph_mint(
 
 
 def graph_reconciliation(
-    mint: GraphMintService, graphs: IReadGraphRepository, yaml: IConfigCodec, packaged: PackagedGraphs
+    mint: GraphMintService,
+    graphs: IReadGraphRepository,
+    yaml: IConfigCodec,
+    packaged: PackagedGraphs,
+    settings: IReadTenantSettings,
 ) -> GraphReconciliation:
-    """The tenant's packaged graph set reconciled against its own graphs."""
-    return GraphReconciliation(mint, graphs, yaml, packaged)
+    """The tenant's packaged graph set reconciled against its own graphs, the triage graph under the name the tenant's
+    settings give the default graph."""
+    return GraphReconciliation(mint, graphs, yaml, packaged, default_name=configured_default_graph(settings))
 
 
 def register(registry: Registry) -> None:

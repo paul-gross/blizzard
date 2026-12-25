@@ -11,7 +11,7 @@ _POINTER = {"source": "default", "ref": "7"}
 _LABELLED = [{**_POINTER, "label": "default#7"}]
 
 _YAML = """
-name: default-delivery
+name: default
 entry: plan
 nodes:
   plan:

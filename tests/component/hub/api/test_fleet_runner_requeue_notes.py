@@ -20,7 +20,7 @@ _NOTE = "use the v2 schema"
 _REQUEUED_AT = "2026-07-17T13:00:00+00:00"
 
 _YAML = """
-name: default-delivery
+name: default
 entry: build
 nodes:
   build:

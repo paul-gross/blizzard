@@ -6,7 +6,7 @@ test('tracks shows real chunk graph progress while switching layouts', async ({ 
   test.setTimeout(240_000);
   const repo = await repository();
   const host = await runnerHosts.create({ runnerRepositories: { [repo.name]: repo.origin! } });
-  const graph = { name: 'default-delivery', entry: 'build', nodes: {
+  const graph = { name: 'default', entry: 'build', nodes: {
     build: { executor: 'runner', prompt: 'ask("Choose a direction", ["one", "two"])\n', judgement: {
       prompt: "verdict('pass', 'built')\n", choices: { pass: { description: 'Built', to: 'review' } },
     }, retries: { max: 1, exhausted: 'escalate' } },

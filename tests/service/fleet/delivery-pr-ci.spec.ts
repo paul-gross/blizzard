@@ -16,7 +16,7 @@ const secondCommit = [
   "subprocess.run(['git', '-C', repo, '-c', 'user.email=mock@blizzard.local', '-c', 'user.name=Mock Harness', 'commit', '-m', 'second'], check=True)",
 ];
 
-function graph(repo: Repository, name = 'default-delivery', pollTimeout = 600, extra: string[] = []) {
+function graph(repo: Repository, name = 'default', pollTimeout = 600, extra: string[] = []) {
   return {
     name, entry: 'build', nodes: {
       build: {
@@ -46,7 +46,7 @@ function graph(repo: Repository, name = 'default-delivery', pollTimeout = 600, e
   };
 }
 
-async function createGraph(api: HubApi, repo: Repository, name = 'default-delivery', pollTimeout = 600, extra: string[] = []) {
+async function createGraph(api: HubApi, repo: Repository, name = 'default', pollTimeout = 600, extra: string[] = []) {
   const created = await api.post('/api/graphs', { data: { definition_yaml: JSON.stringify(graph(repo, name, pollTimeout, extra)) } });
   expect(created.status, JSON.stringify(created.body)).toBe(201);
   return created.body.graph_id as string;
@@ -263,7 +263,7 @@ for (const [history, extra] of [['linear', baseMerge], ['single-commit', secondC
     const host = await runnerHosts.create({ runnerRepositories: { [repo.name]: repo.origin! } });
     const before = await host.originHead(repo.name, 'main');
     expect((await api.patch(`/api/repositories/${repo.name}`, { data: { history } })).status).toBe(200);
-    await createGraph(api, repo, 'default-delivery', 86400, [...extra]);
+    await createGraph(api, repo, 'default', 86400, [...extra]);
     const { chunk } = await issue('history violation', { repository: repo });
     expect((await api.post(`/api/chunks/${chunk.chunk_id}/promote`)).status).toBe(202);
     const bounced = await drive(host, api, chunk.chunk_id, (s) => s.bounces.length > 0);
@@ -289,7 +289,7 @@ test('test_pr_ci_escalates_linear_history_with_merge_only_settings', async ({ re
   expect((await api.patch(`/api/repositories/${repo.name}`, { data: { history: 'linear' } })).status).toBe(200);
   await lever(forge, repo, 'rebase_merge_disallowed');
   await lever(forge, repo, 'squash_merge_disallowed');
-  await createGraph(api, repo, 'default-delivery', 86400);
+  await createGraph(api, repo, 'default', 86400);
   const { chunk } = await issue('merge only', { repository: repo });
   expect((await api.post(`/api/chunks/${chunk.chunk_id}/promote`)).status).toBe(202);
   const escalated = await drive(host, api, chunk.chunk_id, (s) => s.status === 'needs_human');
@@ -311,7 +311,7 @@ for (const [history, disabled, required] of [
     const before = await host.originHead(repo.name, 'main');
     expect((await api.patch(`/api/repositories/${repo.name}`, { data: { history } })).status).toBe(200);
     await lever(forge, repo, disabled);
-    await createGraph(api, repo, 'default-delivery', 86400);
+    await createGraph(api, repo, 'default', 86400);
     const { chunk } = await issue('required method disabled', { repository: repo });
     expect((await api.post(`/api/chunks/${chunk.chunk_id}/promote`)).status).toBe(202);
     const escalated = await drive(host, api, chunk.chunk_id, (s) => s.status === 'needs_human');
@@ -469,7 +469,7 @@ test('test_pr_ci_bounces_an_unrebaseable_head_in_a_rebase_only_repository', asyn
   await lever(forge, repo, 'merge_commits_disallowed');
   await lever(forge, repo, 'squash_merge_disallowed');
   // A timeout far past the test's own budget: only an immediate bounce can pass.
-  await createGraph(api, repo, 'default-delivery', 86400, baseMerge);
+  await createGraph(api, repo, 'default', 86400, baseMerge);
   const { chunk } = await issue('pr-ci unrebaseable', { repository: repo });
   expect((await api.post(`/api/chunks/${chunk.chunk_id}/promote`)).status).toBe(202);
   const bounced = await drive(host, api, chunk.chunk_id, (s) => s.bounces?.length > 0);
@@ -496,7 +496,7 @@ test('test_pr_ci_bounces_a_linear_history_refusal_at_once', async ({ repository,
   });
   expect(armed.status, JSON.stringify(armed.body)).toBe(200);
   // A timeout far past the test's own budget: only an immediate bounce can pass.
-  await createGraph(api, repo, 'default-delivery', 86400, baseMerge);
+  await createGraph(api, repo, 'default', 86400, baseMerge);
   const { chunk } = await issue('pr-ci linear history', { repository: repo });
   expect((await api.post(`/api/chunks/${chunk.chunk_id}/promote`)).status).toBe(202);
   const bounced = await drive(host, api, chunk.chunk_id, (s) => s.bounces?.length > 0);
@@ -763,7 +763,7 @@ test.describe('poll timeout, on the controlled clock', () => {
     const host = await runnerHosts.create({ runnerRepositories: { [repo.name]: repo.origin! } });
     const before = await host.originHead(repo.name, 'main');
     await lever(forge, repo, 'checks_pending');
-    await createGraph(api, repo, 'default-delivery', 4);
+    await createGraph(api, repo, 'default', 4);
     const { chunk } = await issue('pr-ci', { repository: repo });
     expect((await api.post(`/api/chunks/${chunk.chunk_id}/promote`)).status).toBe(202);
     await stepUntil(host, () => stepped(api, chunk.chunk_id), (s) => s.pending !== null, { stallPasses: 80, progress: chunkProgress });
@@ -788,7 +788,7 @@ test.describe('poll timeout, on the controlled clock', () => {
     const repo = await repository();
     const host = await runnerHosts.create({ runnerRepositories: { [repo.name]: repo.origin! } });
     await lever(forge, repo, 'checks_pending');
-    await createGraph(api, repo, 'default-delivery', 4);
+    await createGraph(api, repo, 'default', 4);
     const { chunk } = await issue('pr-ci', { repository: repo });
     expect((await api.post(`/api/chunks/${chunk.chunk_id}/promote`)).status).toBe(202);
     await stepUntil(host, () => stepped(api, chunk.chunk_id), (s) => s.pending !== null, { stallPasses: 80, progress: chunkProgress });
@@ -813,7 +813,7 @@ test.describe('poll timeout, on the controlled clock', () => {
     const repo = await repository();
     const host = await runnerHosts.create({ runnerRepositories: { [repo.name]: repo.origin! } });
     await lever(forge, repo, 'checks_pending');
-    await createGraph(api, repo, 'default-delivery', 4);
+    await createGraph(api, repo, 'default', 4);
     const { chunk } = await issue('pr-ci', { repository: repo });
     expect((await api.post(`/api/chunks/${chunk.chunk_id}/promote`)).status).toBe(202);
     await stepUntil(host, () => stepped(api, chunk.chunk_id), (s) => s.pending !== null, { stallPasses: 80, progress: chunkProgress });

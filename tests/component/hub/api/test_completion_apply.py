@@ -35,10 +35,10 @@ from winter_fleet.runner.node_steps.submissions import ApplyReply
 
 _POINTER = {"source": "default", "ref": "9"}
 
-# A build -> deliver graph named `default-delivery`, reused by name on ingest, so these
+# A build -> deliver graph named `default`, reused by name on ingest, so these
 # apply-mechanics tests reach a terminal chunk in one build pass.
 _BUILD_DELIVER_YAML = """
-name: default-delivery
+name: default
 entry: build
 nodes:
   build:
@@ -72,7 +72,7 @@ nodes:
 # A spike -> deliver graph: one read-only work node that `produces` an asset and no
 # code, routing into the same hub deliver node a code chunk uses.
 _SPIKE_DELIVER_YAML = """
-name: default-delivery
+name: default
 entry: spike
 nodes:
   spike:
@@ -348,7 +348,7 @@ def test_completion_on_unknown_chunk_is_404(tmp_path: Path) -> None:
 
 # A build -> deliver graph whose `build` gates its `pass` choice on green checks (#114).
 _CHECKS_GATED_YAML = """
-name: default-delivery
+name: default
 entry: build
 nodes:
   build:

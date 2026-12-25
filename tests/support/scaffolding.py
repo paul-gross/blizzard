@@ -2816,13 +2816,13 @@ def seed_invitation(
 
 
 def graph_yaml() -> str:
-    """A scripted ``default-delivery`` graph — build -> review -> deliver — named so the
+    """A scripted ``default`` graph — build -> review -> deliver — named so the
     hub's lazy ``ensure_default`` reuses it; prompts are inert, the mock runner just
     submits the judgement choice over the wire."""
     import yaml
 
     graph = {
-        "name": "default-delivery",
+        "name": "default",
         "entry": "build",
         "nodes": {
             "build": {

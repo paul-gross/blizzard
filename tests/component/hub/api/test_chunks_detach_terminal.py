@@ -9,7 +9,7 @@ from tests.support.scaffolding import HubHarness, build_hub, pointer_token, repo
 from winter_fleet.hub.domain.chunk.ports.route import IReadChunkRouteRepository
 
 _YAML = """
-name: default-delivery
+name: default
 entry: build
 nodes:
   build:

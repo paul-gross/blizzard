@@ -1373,7 +1373,7 @@ def _pre_declare_graph_yaml(landed_file: str, pushed_marker: Path, go_marker: Pa
     import yaml
 
     graph = {
-        "name": "default-delivery",
+        "name": "default",
         "entry": "build",
         "nodes": {
             "build": {
@@ -1544,7 +1544,7 @@ def _hanging_graph_yaml(landed_file: str) -> str:
     import yaml
 
     graph = {
-        "name": "default-delivery",
+        "name": "default",
         "entry": "build",
         "nodes": {
             "build": {
@@ -1591,7 +1591,7 @@ def _sigint_drain_graph_yaml(landed_file: str) -> str:
     import yaml
 
     graph = {
-        "name": "default-delivery",
+        "name": "default",
         "entry": "build",
         "nodes": {
             "build": {
@@ -2233,7 +2233,7 @@ def _opencode_hanging_graph_yaml(landed_file: str) -> str:
     import yaml
 
     graph = {
-        "name": "default-delivery",
+        "name": "default",
         "entry": "build",
         "sessions": {OPENCODE_SESSION_NAME: {"harnesses": ["opencode"]}},
         "nodes": {
@@ -2736,7 +2736,7 @@ def _release_graph_yaml(build_prompt: str, *, review: bool) -> str:
             "retries": {"max": 1, "exhausted": "escalate"},
         }
     nodes["deliver"] = land_node()
-    return yaml.safe_dump({"name": "default-delivery", "entry": "build", "nodes": nodes}, sort_keys=False)
+    return yaml.safe_dump({"name": "default", "entry": "build", "nodes": nodes}, sort_keys=False)
 
 
 def _ingest_release_chunk(hub: httpx2.Client, forge: httpx2.Client, title: str, graph: str) -> str:
@@ -3010,7 +3010,7 @@ def _pending_graph_yaml(landed_file: str) -> str:
     import yaml
 
     graph = {
-        "name": "default-delivery",
+        "name": "default",
         "entry": "build",
         "nodes": {
             "build": {
@@ -3175,7 +3175,7 @@ def _action_graph_yaml(landed_file: str) -> str:
     import yaml
 
     graph = {
-        "name": "default-delivery",
+        "name": "default",
         "entry": "build",
         "nodes": {
             "build": {
@@ -3268,7 +3268,7 @@ def _land_graph_two_repo_yaml(landed_file: str) -> str:
     import yaml
 
     graph = {
-        "name": "default-delivery",
+        "name": "default",
         "entry": "build",
         "nodes": {
             "build": {
@@ -3574,7 +3574,7 @@ def _preempt_graph_yaml(landed_file: str, marker: Path) -> str:
     import yaml
 
     graph = {
-        "name": "default-delivery",
+        "name": "default",
         "entry": "build",
         "nodes": {
             "build": {
@@ -3686,7 +3686,7 @@ def _always_fails_graph_yaml() -> str:
     import yaml
 
     graph = {
-        "name": "default-delivery",
+        "name": "default",
         "entry": "build",
         "nodes": {
             "build": {
@@ -3804,7 +3804,7 @@ def _asking_graph_yaml(landed_file: str, marker: Path) -> str:
         "    ask('Which API style should the endpoint use?', ['rest', 'graphql'])\n"
     ) + build_script(landed_file)
     graph = {
-        "name": "default-delivery",
+        "name": "default",
         "entry": "build",
         "nodes": {
             "build": {
@@ -4013,12 +4013,12 @@ def test_kill9_at_takeover_crash_point(crash_env: CrashEnv, tmp_path: Path, refu
 
 
 def _close_intent_graph_yaml(landed_file: str) -> str:
-    """``default-delivery``: ``build`` commits ``landed_file``, then ``land``, whose ``merged/<repo>`` marker owes
+    """``default``: ``build`` commits ``landed_file``, then ``land``, whose ``merged/<repo>`` marker owes
     the item's close intent — so both ``close.*`` windows open only after the runner claims ``build``."""
     import yaml
 
     graph = {
-        "name": "default-delivery",
+        "name": "default",
         "entry": "build",
         "nodes": {
             "build": {
@@ -4038,11 +4038,11 @@ def _close_intent_graph_yaml(landed_file: str) -> str:
 
 
 def _no_op_graph_yaml() -> str:
-    """``default-delivery``: a no-op ``build``, then a hub node taking ``pass`` — a chunk that converges, no forge."""
+    """``default``: a no-op ``build``, then a hub node taking ``pass`` — a chunk that converges, no forge."""
     import yaml
 
     graph = {
-        "name": "default-delivery",
+        "name": "default",
         "entry": "build",
         "nodes": {
             "build": {

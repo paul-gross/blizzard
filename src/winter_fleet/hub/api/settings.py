@@ -1,6 +1,6 @@
 """The tenant's settings routes — show and edit, keyed by nothing: the tenant the request resolved is the key.
 
-An edit is a sparse merge with ``If-Match`` on the settings' ``revision``. Changing the default moves no chunk; it
+An edit is a sparse merge with ``If-Match`` on the settings' ``revision``. Changing a default moves no chunk; it
 decides only what is minted from then on."""
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ from winter_fleet.hub.domain.config.errors import ConfigFieldError, ConfigRevisi
 from winter_fleet.hub.domain.kernel.unset import UNSET
 from winter_fleet.hub.domain.urgency.services import SettingsView as SettingsRead
 from winter_fleet.hub.domain.urgency.services import TenantSettingsService, UrgencyReading
-from winter_fleet.hub.domain.urgency.settings import DEFAULT_URGENCY_FIELD, TenantSettings
+from winter_fleet.hub.domain.urgency.settings import DEFAULT_URGENCY_FIELD, TenantSettings, default_graph_name
 from winter_fleet.wire.urgency import SettingsPatchRequest, SettingsView, UrgencyRef
 
 Settings = FromDishka[TenantSettingsService]
@@ -42,6 +42,7 @@ def _view(read: SettingsRead) -> SettingsView:
         revision=read.settings.revision,
         updated_at=iso_utc(read.settings.updated_at),
         updated_by=read.settings.updated_by,
+        default_graph=read.settings.default_graph,
     )
 
 
@@ -63,8 +64,8 @@ def patch_settings(
     if_match: Annotated[int | None, Header()] = None,
 ) -> SettingsView:
     """Edit the stated settings, keeping the revision on a no-op. 422 `urgency_unknown` for a `default_urgency`
-    naming no urgency of the tenant, `urgency_retired` for a retired one, and 422 for `null`; 409 on a stale
-    `If-Match`."""
+    naming no urgency of the tenant, `urgency_retired` for a retired one, and 422 for `null`; 422 for a
+    `default_graph` that is not a graph name, and `null` returns it to `default`; 409 on a stale `If-Match`."""
     sent = request.model_fields_set
     try:
         default = (
@@ -72,7 +73,10 @@ def patch_settings(
             if "default_urgency" in sent
             else UNSET
         )
-        edited = settings.edit(change_context(identity, door), default_urgency=default, if_match=if_match)
+        graph = default_graph_name(request.default_graph) if "default_graph" in sent else UNSET
+        edited = settings.edit(
+            change_context(identity, door), default_urgency=default, default_graph=graph, if_match=if_match
+        )
     except ConfigFieldError as exc:
         raise ProblemHTTPException(
             partial(problems_admin.config_field_invalid_problem, "body", exc.field, exc.message, exc.code)

@@ -53,7 +53,7 @@ from winter_fleet.hub.store.scoped import ScopedConnections
 from winter_fleet.hub.work_sources.source import IWorkSourceBindings, IWorkSourceRegistry
 
 _BUILD_YAML = """
-name: default-delivery
+name: default
 entry: build
 nodes:
   build:

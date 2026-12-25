@@ -34,7 +34,7 @@ from winter_fleet.hub.store.internal.chunk_events_store import EVENT_SOURCES
 _RUNNER = "r1"
 
 _BUILD_THEN_HUB_NODE = """
-name: default-delivery
+name: default
 entry: build
 nodes:
   build:
@@ -60,7 +60,7 @@ nodes:
 """
 
 _MIGRATING = """
-name: default-delivery
+name: default
 entry: build
 nodes:
   build:

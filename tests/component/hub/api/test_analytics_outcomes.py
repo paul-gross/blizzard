@@ -39,7 +39,7 @@ _ROUTES = ["/api/analytics/outcomes/nodes"]
 #: Named to match the packaged default graph's own name, so `POST /api/chunks` mints
 #: onto *this* graph — see `tests/component/hub/api/test_analytics_durations.py`'s own note.
 _GRAPH_YAML = """
-name: default-delivery
+name: default
 entry: build
 nodes:
   build:
@@ -179,7 +179,7 @@ def test_a_judged_failure_edge_counts_as_a_choice_not_an_attempt_failure(tmp_pat
             "node_id": nodes["build"],
             "choice_counts": {"fail": 1},
             "attempt_failures": 0,
-            "graph_name": "default-delivery",
+            "graph_name": "default",
             "node_name": "build",
         }
     ]
@@ -201,7 +201,7 @@ def test_an_attempt_with_no_transition_counts_as_an_attempt_failure(tmp_path: Pa
             "node_id": nodes["build"],
             "choice_counts": {},
             "attempt_failures": 1,
-            "graph_name": "default-delivery",
+            "graph_name": "default",
             "node_name": "build",
         }
     ]
@@ -412,7 +412,7 @@ def test_outcomes_honor_the_graph_id_filter_on_a_derived_attempt_failure(tmp_pat
             "node_id": nodes["build"],
             "choice_counts": {},
             "attempt_failures": 1,
-            "graph_name": "default-delivery",
+            "graph_name": "default",
             "node_name": "build",
         }
     ]
@@ -442,7 +442,7 @@ def test_outcomes_honor_the_source_filter_on_both_halves(tmp_path: Path) -> None
             "node_id": nodes["build"],
             "choice_counts": {},
             "attempt_failures": 1,
-            "graph_name": "default-delivery",
+            "graph_name": "default",
             "node_name": "build",
         }
     ]
@@ -453,7 +453,7 @@ def test_outcomes_honor_the_source_filter_on_both_halves(tmp_path: Path) -> None
             "node_id": nodes["build"],
             "choice_counts": {"pass": 1},
             "attempt_failures": 0,
-            "graph_name": "default-delivery",
+            "graph_name": "default",
             "node_name": "build",
         }
     ]
@@ -478,7 +478,7 @@ def test_outcomes_honor_the_time_range_filter_at_the_lease_mints_own_boundary(tm
             "node_id": nodes["build"],
             "choice_counts": {},
             "attempt_failures": 1,
-            "graph_name": "default-delivery",
+            "graph_name": "default",
             "node_name": "build",
         }
     ]

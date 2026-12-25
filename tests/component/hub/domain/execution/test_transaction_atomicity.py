@@ -103,7 +103,7 @@ def test_migration_landing_and_gate_arrival_share_one_unit(
         "/api/graphs",
         json={
             "definition_yaml": """
-name: default-delivery
+name: default
 entry: build
 nodes:
   build:

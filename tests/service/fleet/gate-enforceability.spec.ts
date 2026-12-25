@@ -9,7 +9,7 @@ const branch = 'feature/scripted-build';
 function graph(host: RunnerHost, repo: string): string {
   const cli = JSON.stringify(host.cliBinary);
   const build = `import os, pathlib, subprocess\nrepo = pathlib.Path(os.environ['BLIZZARD_ENV_WORKDIRS'].split(',')[0]) / ${JSON.stringify(repo)}\nsubprocess.run(['git', '-C', str(repo), 'switch', '-C', '${branch}'], check=True)\n(repo / 'LANDED.md').write_text('landed behind a runner gate\\n')\nsubprocess.run(['git', '-C', str(repo), 'add', '-A'], check=True)\nsubprocess.run(['git', '-C', str(repo), '-c', 'user.email=mock@blizzard.local', '-c', 'user.name=Mock Harness', 'commit', '-m', 'feat: land a gated change'], check=True)\nsha = subprocess.run(['git', '-C', str(repo), 'rev-parse', 'HEAD'], capture_output=True, text=True, check=True).stdout.strip()\nsubprocess.run(['git', '-C', str(repo), 'push', 'origin', '${branch}'], check=True)\nsubprocess.run([${cli}, 'runner', 'artifact', 'commit', '--repo', ${JSON.stringify(repo)}, '--branch', '${branch}', '--commit', sha], check=True)\n`;
-  return JSON.stringify({ name: 'default-delivery', entry: 'build', nodes: {
+  return JSON.stringify({ name: 'default', entry: 'build', nodes: {
     build: { executor: 'runner', prompt: build, judgement: { prompt: "verdict('pass', 'built and committed')\n", choices: { pass: { description: 'Committed.', to: 'deliver' } } }, retries: { max: 1, exhausted: 'escalate' } },
     deliver: { executor: 'hub', action: 'land', poll_interval: 1, judgement: { choices: { landed: { description: 'Landed.', to: 'done' }, conflict: { description: 'Conflict.', to: 'build' }, failure: { description: 'Failed.', to: 'build' }, 'inherited-failure': { description: 'Base check red.', to: 'build' } } } },
   } });

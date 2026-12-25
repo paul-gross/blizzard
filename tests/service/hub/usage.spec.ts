@@ -7,9 +7,9 @@ import { expect, test } from '../../harness/fixtures';
 // exemplar: bzh:service-fixtures-only, bzh:service-clients-only, bzh:service-isolation-earned.
 test.use({ isolation: 'fresh-tenant' });
 
-/** `default-delivery`, build then deliver; the tests never leave `build`. */
+/** `default`, build then deliver; the tests never leave `build`. */
 const GRAPH = JSON.stringify({
-  name: 'default-delivery',
+  name: 'default',
   entry: 'build',
   nodes: {
     build: {

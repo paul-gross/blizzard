@@ -367,7 +367,7 @@ def test_a_human_route_under_auth_mode_none_starts_a_fresh_root(tmp_path: Path) 
 
 
 _PASS_GRAPH_YAML = """
-name: default-delivery
+name: default
 entry: build
 nodes:
   build:

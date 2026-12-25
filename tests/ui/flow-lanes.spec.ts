@@ -23,7 +23,7 @@ test('test_the_board_shows_each_place_on_a_branch_and_clears_it_live_once_it_lan
       `subprocess.run(['git', '-C', str(path), 'push', '--force', 'origin', ${JSON.stringify(branch)}], check=True)`,
       `subprocess.run(['blizzard', 'runner', 'artifact', 'commit', '--repo', ${JSON.stringify(repo.name)}, '--branch', ${JSON.stringify(branch)}, '--commit', sha], check=True)`,
     ].join('\n');
-    const definition = { name: 'default-delivery', entry: 'build', nodes: {
+    const definition = { name: 'default', entry: 'build', nodes: {
       build: { executor: 'runner', prompt, judgement: { prompt: "verdict('pass', 'built')\n", choices: { pass: { description: 'Built.', to: 'deliver' } } }, retries: { max: 1, exhausted: 'escalate' } },
       deliver: { executor: 'hub', action: 'land', poll_interval: 1, poll_timeout: 600, judgement: { choices: {
         landed: { description: 'Landed.', to: 'done' }, conflict: { description: 'Conflict.', to: 'build' },

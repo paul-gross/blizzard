@@ -30,6 +30,7 @@ from winter_fleet.hub.api.chunk_detail import ChunkDetailLoader, render_chunk_de
 from winter_fleet.hub.api.chunk_edit import ChunkPatchBody
 from winter_fleet.hub.api.chunk_frames import ChunkFrameLoader
 from winter_fleet.hub.api.chunk_views import ChunkViewAssembler, ingest_conflict_refusal
+from winter_fleet.hub.api.default_graph import TenantDefaultGraph
 from winter_fleet.hub.api.graph_names import GraphNames, graph_by_ref
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
 from winter_fleet.hub.api.problem_rendering import declared_problem_response
@@ -57,7 +58,7 @@ from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
 from winter_fleet.hub.domain.chunk.ports.record import IReadChunkRecordRepository
 from winter_fleet.hub.domain.execution.decisions import NotEscalated, RequeueService
 from winter_fleet.hub.domain.execution.detach import DetachService, NotRouted
-from winter_fleet.hub.domain.graph.authoring import DefaultGraphRetired, DefaultGraphService
+from winter_fleet.hub.domain.graph.authoring import DefaultGraphRetired
 from winter_fleet.hub.domain.graph.model import IReadGraphRepository, TargetGraphRetired
 from winter_fleet.hub.domain.kernel.pagination import DEFAULT_LIMIT, MAX_LIMIT, MalformedCursor
 from winter_fleet.hub.domain.operations.complete import CompleteService
@@ -90,7 +91,6 @@ from winter_fleet.hub.domain.runners.registration import IReadRunnerRegistry
 from winter_fleet.hub.domain.urgency.model import UrgencyRetired, UrgencyUnknown
 from winter_fleet.hub.domain.urgency.services import UrgencyReading
 from winter_fleet.hub.events.broker import EventBroker
-from winter_fleet.hub.graphs import PackagedDefaultGraph
 from winter_fleet.hub.work_sources.source import IWorkSourceRegistry
 from winter_fleet.wire.chunk import (
     BoardDonePolicyView,
@@ -204,15 +204,15 @@ def ingest_chunk(
     urgencies: FromDishka[UrgencyReading],
     sources: FromDishka[IWorkSourceRegistry],
     ingest: FromDishka[IngestService],
-    default_graph: FromDishka[DefaultGraphService],
-    packaged: FromDishka[PackagedDefaultGraph],
+    default_graph: FromDishka[TenantDefaultGraph],
     frames: Frames,
     events: Events,
 ) -> object:
     """Ingest by source-native token into the project named, or the one the tokens' sources agree on. 422 on an
     unheld project, an unclaimed token, ``project_required``, ``source_not_linked``, a hub item of another project,
-    or ``urgency_unknown``/``urgency_retired``; 409 on a pointer a live chunk holds; 503 when every default-named
-    graph is retired (the operator's brake: re-enable one or mint a new one)."""
+    or ``urgency_unknown``/``urgency_retired``; 409 on a pointer a live chunk holds; 503 when every graph the
+    ``default_graph`` setting names is retired (the operator's brake: re-enable one, mint a new one, or change the
+    setting)."""
     # Resolution before minting, and before the live-holder check: an unresolvable
     # token should not consult the store, and the request rejects as a whole.
     named = body_project(request.project, projects).project_id if request.project is not None else None
@@ -240,7 +240,7 @@ def ingest_chunk(
     except IngestItemProjectMismatch as exc:
         raise ProblemHTTPException(partial(problems_chunks.ingest_item_project_mismatch_problem, str(exc))) from exc
     try:
-        graph = default_graph.ensure_default(packaged.doc, definition_yaml=packaged.yaml)
+        graph = default_graph.ensure()
     except DefaultGraphRetired as exc:
         raise ProblemHTTPException(partial(problems_chunks.default_graph_retired_problem, str(exc))) from exc
     try:

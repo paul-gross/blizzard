@@ -17,6 +17,7 @@ from winter_fleet.hub.api.chunk_events import AnnouncedTurns, announce_minted
 from winter_fleet.hub.api.chunk_frames import ChunkFrameLoader
 from winter_fleet.hub.api.chunk_views import ChunkViewAssembler
 from winter_fleet.hub.api.clock import ClockControlLock, ClockControls, clock_control_lock, clock_controls
+from winter_fleet.hub.api.default_graph import TenantDefaultGraph
 from winter_fleet.hub.api.flow_places import FlowLineReads
 from winter_fleet.hub.api.garden_formats import GardenFormats
 from winter_fleet.hub.api.projects import RepositoryLinksLoader
@@ -27,7 +28,6 @@ from winter_fleet.hub.api.version_window import HubVersionWindow
 from winter_fleet.hub.delivery.flow_turn import TurnRunner
 from winter_fleet.hub.domain.cadence.sweep import MintAnnouncement
 from winter_fleet.hub.domain.garden.proposals.closure import DefaultGraphEnsurer
-from winter_fleet.hub.domain.graph.authoring import DefaultGraphService
 from winter_fleet.hub.events.broker import EventBroker
 from winter_fleet.hub.graphs import PackagedDefaultGraph, packaged_default_graph
 from winter_fleet.hub.tenancy import STORE_UNAVAILABLE
@@ -42,15 +42,17 @@ _TENANT_SERVICES: tuple[type[Any], ...] = (
     RepositoryLinksLoader,
     RunnerReads,
     SubscriptionLoader,
+    TenantDefaultGraph,
 )
 
 #: Every tenant key the edge declares, for the store-free graph to declare absent.
 _TENANT_KEYS: tuple[type[Any], ...] = (*_TENANT_SERVICES, AnnouncedTurns)
 
 
-def default_graph_ensurer(default_graph: DefaultGraphService, packaged: PackagedDefaultGraph) -> DefaultGraphEnsurer:
-    """Ensures the tenant's default graph, minted from the packaged one when none has ever existed."""
-    return lambda: default_graph.ensure_default(packaged.doc, definition_yaml=packaged.yaml)
+def default_graph_ensurer(default_graph: TenantDefaultGraph) -> DefaultGraphEnsurer:
+    """Ensures the tenant's default graph, under the name its settings hold, minted from the packaged one when no graph
+    of that name has ever existed."""
+    return default_graph.ensure
 
 
 def mint_announcement(frames: ChunkFrameLoader, events: EventBroker) -> MintAnnouncement:

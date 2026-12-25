@@ -145,7 +145,7 @@ _push_and_declare(repo)
 
 const graphDefinition = (cli: string): string =>
   JSON.stringify({
-    name: 'default-delivery',
+    name: 'default',
     entry: 'build',
     nodes: {
       build: {

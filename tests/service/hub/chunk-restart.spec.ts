@@ -4,7 +4,7 @@ test.use({ isolation: 'fresh-tenant' });
 
 test('restarting an unclaimed chunk onto a gate records the move and opens its decision', async ({ api, issue }) => {
   const graph = JSON.stringify({
-    name: 'default-delivery',
+    name: 'default',
     entry: 'build',
     nodes: {
       build: {

@@ -111,7 +111,7 @@ async function recovery({ api, clock, forge, issue, runnerHosts }: Pick<Fixtures
   const graphs = new Map<string, string>();
   /** Puts a chunk for `title`, filed in `targets[0]`, on a graph building every one of `targets`, and promotes it. */
   const promoted = async (targets: Repository[], title: string) => {
-    const name = graphs.size === 0 ? 'default-delivery' : `recovery-${targets[0]!.name}`;
+    const name = graphs.size === 0 ? 'default' : `recovery-${targets[0]!.name}`;
     const created = await api.post('/api/graphs', { data: { definition_yaml: graph(targets, name) } });
     expect(created.status, JSON.stringify(created.body)).toBe(201);
     graphs.set(name, created.body.graph_id as string);

@@ -4423,7 +4423,8 @@ export type ConfigDocumentV3Export = {
 /**
  * ConfigDocumentV3WithHistory
  *
- * A version-3 document including repository history requirements, no-CI graces, and forge call timing.
+ * A version-3 document including repository history requirements, no-CI graces, forge call timing, and the default
+ * graph.
  */
 export type ConfigDocumentV3WithHistory = {
     /**
@@ -4458,7 +4459,7 @@ export type ConfigDocumentV3WithHistory = {
      * Secrets
      */
     secrets?: Array<string>;
-    settings?: SettingsEntry | null;
+    settings?: SettingsEntryWithGraph | null;
     /**
      * Urgencies
      */
@@ -18820,6 +18821,24 @@ export type SettingsEntry = {
 };
 
 /**
+ * SettingsEntryWithGraph
+ *
+ * The settings including ``default_graph``, the name of the graph work ingested without one lands on; ``null``
+ * returns it to ``default``. The name need not be any stored graph's: the next ingest mints the packaged triage graph
+ * under it.
+ */
+export type SettingsEntryWithGraph = {
+    /**
+     * Default Graph
+     */
+    default_graph?: string | null;
+    /**
+     * Default Urgency
+     */
+    default_urgency?: string | null;
+};
+
+/**
  * SettingsInvalidProblem
  *
  * A contradictory or invalid settings write; ``errors`` names each offending key.
@@ -18861,10 +18880,16 @@ export type SettingsInvalidProblem = {
 /**
  * SettingsPatchRequest
  *
- * A sparse edit of the tenant's settings: ``default_urgency``, by id or slug, when stated; ``null`` is
- * refused.
+ * A sparse edit of the tenant's settings: ``default_urgency``, by id or slug, when stated, where ``null`` is
+ * refused; and ``default_graph``, the name of the graph ingested work lands on, when stated, where ``null`` returns it
+ * to ``default``. The name need not be any stored graph's: the next ingest mints the packaged triage graph under
+ * it.
  */
 export type SettingsPatchRequest = {
+    /**
+     * Default Graph
+     */
+    default_graph?: string | null;
     /**
      * Default Urgency
      */
@@ -18877,6 +18902,10 @@ export type SettingsPatchRequest = {
  * The tenant's settings.
  */
 export type SettingsView = {
+    /**
+     * Default Graph
+     */
+    default_graph: string | null;
     default_urgency: UrgencyRef;
     /**
      * Revision

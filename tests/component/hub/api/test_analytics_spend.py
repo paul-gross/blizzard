@@ -111,7 +111,7 @@ def test_spend_by_node_rolls_up_usage(tmp_path: Path) -> None:
     assert resp.json()["spend"] == [
         {
             "key": nodes["build"],
-            "graph_name": "default-delivery",
+            "graph_name": "default",
             "node_name": "build",
             "input_tokens": 200,
             "output_tokens": 100,
@@ -134,7 +134,7 @@ def test_spend_by_graph_groups_on_the_chunks_current_graph(tmp_path: Path) -> No
     assert resp.json()["spend"] == [
         {
             "key": graph_id,
-            "graph_name": "default-delivery",
+            "graph_name": "default",
             "node_name": None,
             "input_tokens": 100,
             "output_tokens": 50,
@@ -201,7 +201,7 @@ def test_by_name_folds_a_graph_minted_twice_into_one_row_per_name(tmp_path: Path
     ]
 
     assert len(split) == 2
-    assert [r["key"] for r in folded] == ["default-delivery/build"]
+    assert [r["key"] for r in folded] == ["default/build"]
     assert folded[0]["input_tokens"] == 200
     assert folded[0]["cost_usd"] == pytest.approx(0.3)
 
@@ -211,7 +211,7 @@ def test_by_name_resolves_each_node_to_its_own_graph_and_node_name(tmp_path: Pat
     graph defines: each id resolves through both correlation predicates to its own names."""
     hub, token, _graph_id, nodes = seeded_hub(tmp_path)
     admin = seed_session(hub, seed_user(hub, username="admin2", role=Role.ADMIN))
-    other_yaml = _GRAPH_YAML.replace("name: default-delivery", "name: other-delivery").replace("review", "audit")
+    other_yaml = _GRAPH_YAML.replace("name: default", "name: other-delivery").replace("review", "audit")
     other = hub.client.post("/api/graphs", json={"definition_yaml": other_yaml}, headers=_cookie(admin))
     assert other.status_code == 201, other.text
     other_nodes = {n["name"]: n["node_id"] for n in other.json()["nodes"]}
@@ -223,7 +223,7 @@ def test_by_name_resolves_each_node_to_its_own_graph_and_node_name(tmp_path: Pat
     resp = hub.client.get("/api/analytics/spend/nodes", params={"by_name": "true"}, headers=_cookie(token))
 
     assert {r["key"]: r["cost_usd"] for r in resp.json()["spend"]} == {
-        "default-delivery/review": pytest.approx(0.1),
+        "default/review": pytest.approx(0.1),
         "other-delivery/audit": pytest.approx(0.2),
         "nd_gone": pytest.approx(0.4),
     }

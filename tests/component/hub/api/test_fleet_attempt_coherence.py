@@ -24,7 +24,7 @@ from tests.support.scaffolding import (
 from winter_fleet.hub.store import schema as s
 
 _YAML = """
-name: default-delivery
+name: default
 entry: build
 nodes:
   build:
