@@ -115,7 +115,8 @@ POST /api/fleet/host/runners/{runner_id}/retire
         TENANT
         | {
             "winter_fleet.hub.api.auth.reject_runner_principal",
-            "winter_fleet.hub.api.auth_session.require.<locals>._dependency",
+            "winter_fleet.hub.api.access.request_access",
+            "winter_fleet.hub.api.access.gate.<locals>._at_tenant",
         },
         "POST /api/hosts",
     ),

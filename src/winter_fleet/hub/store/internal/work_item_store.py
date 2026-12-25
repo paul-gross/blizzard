@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import json
 from collections import defaultdict
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from datetime import datetime
 from typing import Any
 
@@ -53,15 +53,16 @@ class WorkItemStore:
             ).one_or_none()
         return self._record(row) if row is not None else None
 
-    def list(self, source: str, *, limit: int = 200) -> list[HubWorkItem]:
+    def list(self, source: str, *, limit: int = 200, projects: Collection[str] | None = None) -> list[HubWorkItem]:
+        query = self._store.select(s.work_items).where(s.work_items.c.source == source)
+        if projects is not None:
+            query = query.where(s.work_items.c.project_id.in_(sorted(projects)))
         with self._store.read("list") as conn:
             rows = conn.execute(
-                self._store.select(s.work_items)
-                .where(s.work_items.c.source == source)
+                query
                 # created_at is not unique; the ULID work_item_id breaks the tie lexically by creation, as
                 # src/winter_fleet/hub/store/internal/graph_store.py's get_enabled_by_name does (bzh:sql-portable).
-                .order_by(desc(s.work_items.c.created_at), desc(s.work_items.c.work_item_id))
-                .limit(limit)
+                .order_by(desc(s.work_items.c.created_at), desc(s.work_items.c.work_item_id)).limit(limit)
             ).all()
         return [self._record(row) for row in rows]
 

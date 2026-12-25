@@ -20,13 +20,15 @@ from winter_fleet.auth_core import Permission
 from winter_fleet.foundation.instants import iso_utc
 from winter_fleet.foundation.work_items import WorkItemPriority
 from winter_fleet.hub.api import chunk_events, problems, problems_admin
+from winter_fleet.hub.api.access import RequestAccess, anywhere, gate, in_body
 from winter_fleet.hub.api.auth import reject_runner_principal
-from winter_fleet.hub.api.auth_session import require, tenant_bound
+from winter_fleet.hub.api.auth_session import tenant_bound
 from winter_fleet.hub.api.chunk_frames import ChunkFrameLoader
 from winter_fleet.hub.api.chunk_views import ingest_conflict_refusal
 from winter_fleet.hub.api.credential_choice import credential_choice
 from winter_fleet.hub.api.door import RequestDoor, change_context
 from winter_fleet.hub.api.forge_choice import forge_choice
+from winter_fleet.hub.api.locators import of_work_item
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
 from winter_fleet.hub.api.project_params import QueryProject, project_of_call
 from winter_fleet.hub.api.record_reads import Reads, RecordReads
@@ -34,6 +36,7 @@ from winter_fleet.hub.api.urgencies import stated_urgency, urgency_refusal
 from winter_fleet.hub.api.user_names import user_names
 from winter_fleet.hub.api.work_source_params import PathSourceKey, PathWorkSource, resolved_work_source
 from winter_fleet.hub.auth.models import ResolvedIdentity
+from winter_fleet.hub.auth.reach import AllProjects, Project
 from winter_fleet.hub.auth.users import IReadUserRepository
 from winter_fleet.hub.domain.chunk.errors import ChunkNotFound
 from winter_fleet.hub.domain.chunk.ingest import IngestConflict
@@ -232,7 +235,7 @@ def _conflict(exc: Exception) -> ProblemHTTPException:
     return ProblemHTTPException(partial(problems.revision_conflict_problem, str(exc)))
 
 
-@router.get("/work-sources", response_model=WorkSourcesListView, dependencies=[Depends(require(Permission.FLEET_VIEW))])
+@router.get("/work-sources", response_model=WorkSourcesListView, dependencies=[Depends(gate(Permission.FLEET_VIEW))])
 @inject_sync
 def list_work_sources(
     sources: Sources, source_records: SourceRecords, reads: Reads, include_retired: bool = False
@@ -265,7 +268,7 @@ def list_work_sources(
 @inject_sync
 def create_work_source(
     request: WorkSourceCreateRequest,
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.CONFIG_EDIT))],
+    identity: Annotated[ResolvedIdentity, Depends(gate(Permission.CONFIG_EDIT))],
     door: RequestDoor,
     sources: Sources,
     authoring: Authoring,
@@ -307,7 +310,7 @@ def create_work_source(
 
 
 @router.get(
-    "/work-sources/{source}", response_model=WorkSourceSummary, dependencies=[Depends(require(Permission.FLEET_VIEW))]
+    "/work-sources/{source}", response_model=WorkSourceSummary, dependencies=[Depends(gate(Permission.FLEET_VIEW))]
 )
 @inject_sync
 def get_work_source(source: str, sources: Sources, source_records: SourceRecords, reads: Reads) -> WorkSourceSummary:
@@ -321,7 +324,7 @@ def get_work_source(source: str, sources: Sources, source_records: SourceRecords
 @router.patch("/work-sources/{source}", response_model=WorkSourceSummary)
 @inject_sync
 def patch_work_source(
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.CONFIG_EDIT))],
+    identity: Annotated[ResolvedIdentity, Depends(gate(Permission.CONFIG_EDIT))],
     record: PathWorkSource,
     request: WorkSourcePatchRequest,
     door: RequestDoor,
@@ -361,7 +364,7 @@ def patch_work_source(
 @router.post("/work-sources/{source}/retire", response_model=WorkSourceSummary)
 @inject_sync
 def retire_work_source(
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.CONFIG_EDIT))],
+    identity: Annotated[ResolvedIdentity, Depends(gate(Permission.CONFIG_EDIT))],
     record: PathWorkSource,
     door: RequestDoor,
     sources: Sources,
@@ -381,7 +384,7 @@ def retire_work_source(
 @router.post("/work-sources/{source}/enable", response_model=WorkSourceSummary)
 @inject_sync
 def enable_work_source(
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.CONFIG_EDIT))],
+    identity: Annotated[ResolvedIdentity, Depends(gate(Permission.CONFIG_EDIT))],
     record: PathWorkSource,
     door: RequestDoor,
     sources: Sources,
@@ -403,20 +406,23 @@ def enable_work_source(
 @router.get(
     "/work-sources/{source}/items",
     response_model=WorkItemsListView,
-    dependencies=[Depends(require(Permission.FLEET_VIEW))],
+    dependencies=[Depends(gate(Permission.FLEET_VIEW, at=anywhere))],
 )
 @inject_sync
 def list_work_items(
     source: PathSourceKey,
+    access: RequestAccess,
     sources: Sources,
     holders: Holders,
     runners: Runners,
     users: Users,
     limit: Annotated[int, Query(ge=1, le=1000)] = 200,
 ) -> WorkItemsListView:
-    """Up to LIMIT items at SOURCE, newest first, open and closed alike. 404/409 from the source's editor gate."""
+    """Up to LIMIT items at SOURCE, newest first, open and closed alike, of the projects the caller views. 404/409 from
+    the source's editor gate."""
     source_obj, editor = _require_editor(source, sources)
-    items = editor.list(limit=limit)
+    viewable = access.where(Permission.FLEET_VIEW)
+    items = editor.list(limit=limit, projects=None if isinstance(viewable, AllProjects) else viewable)
     held = holders.live_holders(WorkRef(source=item.source, ref=item.ref) for item in items)
     user_ids = {
         item.author.user_id
@@ -449,7 +455,8 @@ def list_work_items(
 )
 @inject_sync
 def create_work_item(
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.CHUNK_INGEST))],
+    identity: Annotated[ResolvedIdentity, Depends(gate(Permission.CHUNK_INGEST, at=in_body))],
+    access: RequestAccess,
     source: PathSourceKey,
     request: WorkItemCreateRequest,
     sources: Sources,
@@ -468,6 +475,8 @@ def create_work_item(
     ``urgency_unknown``/``urgency_retired``, an unknown project, or ``project_required``; 409 if an out-of-band
     ingest holds the allocated pointer; 503 if every default-named graph is retired (mirroring ``POST /chunks``)."""
     source_obj, editor = _require_editor(source, sources)
+    project_id = project if project is not None else project_of_call(projects, access).project_id
+    access.require(Permission.CHUNK_INGEST, Project(project_id))
     # Validated before graph resolution, so a blank title/body rejects the whole request
     # without the store consulted — the ordering POST /chunks holds for its own guard too.
     try:
@@ -475,7 +484,6 @@ def create_work_item(
     except WorkItemFieldBlank as exc:
         raise _blank(exc) from exc
     urgency = stated_urgency(request.urgency, urgencies)
-    project_id = project if project is not None else project_of_call(projects).project_id
     try:
         graph = default_graph.ensure_default(packaged.doc, definition_yaml=packaged.yaml)
     except DefaultGraphRetired as exc:
@@ -517,7 +525,7 @@ def create_work_item(
 @router.get(
     "/work-sources/{source}/items/{ref}",
     response_model=WorkItemView,
-    dependencies=[Depends(require(Permission.FLEET_VIEW))],
+    dependencies=[Depends(gate(Permission.FLEET_VIEW, at=of_work_item))],
 )
 @inject_sync
 def get_work_item(
@@ -545,7 +553,7 @@ def get_work_item(
 @router.patch(
     "/work-sources/{source}/items/{ref}",
     response_model=WorkItemView,
-    dependencies=[Depends(require(Permission.CHUNK_CONTROL))],
+    dependencies=[Depends(gate(Permission.CHUNK_CONTROL, at=of_work_item))],
 )
 @inject_sync
 def patch_work_item(
@@ -595,7 +603,7 @@ def patch_work_item(
 )
 @inject_sync
 def withdraw_work_item(
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.CHUNK_CONTROL))],
+    identity: Annotated[ResolvedIdentity, Depends(gate(Permission.CHUNK_CONTROL, at=of_work_item))],
     source: PathSourceKey,
     ref: str,
     sources: Sources,

@@ -21424,8 +21424,12 @@
       },
       "PermissionRequiredProblem": {
         "additionalProperties": true,
-        "description": "The authenticated caller lacks a required permission.",
+        "description": "The authenticated caller lacks a required permission: ``verb``, in ``area``.\n\n``area`` is ``tenant``, ``project`` when no project has been located yet, a project's slug, or ``hub`` for a\nhub-level permission. ``detail`` reads ``needs <verb> in <area>``.",
         "properties": {
+          "area": {
+            "title": "Area",
+            "type": "string"
+          },
           "detail": {
             "title": "Detail",
             "type": "string"
@@ -21446,6 +21450,10 @@
             "const": "urn:blizzard:problem:permission-required",
             "title": "Type",
             "type": "string"
+          },
+          "verb": {
+            "title": "Verb",
+            "type": "string"
           }
         },
         "required": [
@@ -21453,7 +21461,9 @@
           "title",
           "detail",
           "instance",
-          "status"
+          "status",
+          "verb",
+          "area"
         ],
         "title": "PermissionRequiredProblem",
         "type": "object"
@@ -35462,7 +35472,7 @@
   "paths": {
     "/api/activity": {
       "get": {
-        "description": "The activity backfill \u2014 the three already-bounded per-source activity reads merged,\nsorted newest-first, and capped. ``project`` narrows each source as ``GET /api/events`` does: chunk facts\nto the project's chunks, a runner's pause facts to the runners serving it.\n\n``since`` defaults to 24h before the server's current time. A tz-naive ``since`` is coerced to\nUTC so it never raises against the store's aware timestamps.",
+        "description": "The activity backfill \u2014 the three already-bounded per-source activity reads merged,\nsorted newest-first, and capped. ``project`` narrows each source as ``GET /api/events`` does: chunk facts\nto the project's chunks, a runner's pause facts to the runners serving it.\n\n``since`` defaults to 24h before the server's current time. A tz-naive ``since`` is coerced to\nUTC so it never raises against the store's aware timestamps. Without ``fleet:view`` across the tenant, each source\nis the union of each project's it counts in.",
         "operationId": "list_activity_api_activity_get",
         "parameters": [
           {
@@ -35537,6 +35547,16 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/AuthenticationRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
                 }
               }
             },
@@ -41616,7 +41636,7 @@
     },
     "/api/backlog": {
       "get": {
-        "description": "The hub-ordered ``not_ready`` list, read-only and keyset-paginated\n\u2014 anyone who can see the fleet reads it in its order.\n``?project=`` narrows it to that project's chunks at their whole-list positions, never\nreranked; without it, the whole tenant's.",
+        "description": "The hub-ordered ``not_ready`` list, read-only and keyset-paginated\n\u2014 anyone who can see the fleet reads it in its order.\n``?project=`` narrows it to that project's chunks at their whole-list positions, never\nreranked; without it, the whole tenant's. Rows are kept only of the projects ``fleet:view``\ncounts in.",
         "operationId": "get_backlog_api_backlog_get",
         "parameters": [
           {
@@ -42107,7 +42127,7 @@
     },
     "/api/cadences": {
       "get": {
-        "description": "Every cadence with its attention, newest first \u2014 of the project `?project=` names, else of every project; a\nretired cadence excluded by default, included and marked when `include_retired`.",
+        "description": "Every cadence with its attention, newest first \u2014 of the project `?project=` names, else of every project the\ncaller views; a retired cadence excluded by default, included and marked when `include_retired`.",
         "operationId": "list_cadences_api_cadences_get",
         "parameters": [
           {
@@ -42167,6 +42187,16 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/AuthenticationRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
                 }
               }
             },
@@ -42260,6 +42290,16 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/AuthenticationRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
                 }
               }
             },
@@ -42740,6 +42780,16 @@
             },
             "description": "Problem"
           },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
           "404": {
             "content": {
               "application/problem+json": {
@@ -42973,7 +43023,7 @@
     },
     "/api/chunk-counts": {
       "get": {
-        "description": "The all-time fleet count per derived status \u2014 over exactly the chunks\n``GET /api/chunks`` pages over, with no window applied; ``?project=`` counts that\nproject's chunks alone. With ``done_since``, ``done_since`` answers how many of the ``done`` ones finished at or\nafter that instant; the caller chooses the boundary.",
+        "description": "The all-time fleet count per derived status \u2014 over exactly the chunks\n``GET /api/chunks`` pages over, with no window applied; ``?project=`` counts that\nproject's chunks alone. With ``done_since``, ``done_since`` answers how many of the ``done`` ones finished at or\nafter that instant; the caller chooses the boundary. Counts only the projects ``fleet:view`` counts in.",
         "operationId": "chunk_counts_api_chunk_counts_get",
         "parameters": [
           {
@@ -43041,6 +43091,16 @@
             },
             "description": "Problem"
           },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
           "404": {
             "content": {
               "application/problem+json": {
@@ -43090,7 +43150,7 @@
     },
     "/api/chunks": {
       "get": {
-        "description": "The fleet chunk list \u2014 derived status per chunk, bounded and keyset-paginated;\n``?project=`` narrows the rows to that project's chunks, in the same order.\n\nReads only what the page renders: facts, routes, blocked markings, and live holders are\neach resolved for the page's chunks and pointers through narrowed, batched reads. A pointer\nthe page renders held live by a chunk outside it, or a dependent's prerequisite outside it,\nstill resolves \u2014 the narrowing happens in the store, not by dropping the off-page side.",
+        "description": "The fleet chunk list \u2014 derived status per chunk, bounded and keyset-paginated;\n``?project=`` narrows the rows to that project's chunks, in the same order.\n\nReads only what the page renders: facts, routes, blocked markings, and live holders are\neach resolved for the page's chunks and pointers through narrowed, batched reads. A pointer\nthe page renders held live by a chunk outside it, or a dependent's prerequisite outside it,\nstill resolves \u2014 the narrowing happens in the store, not by dropping the off-page side.\n\nRows are kept only of the projects ``fleet:view`` counts in: one such project narrows in the store, several drop\nthe page's other rows, so a page can come back short. A ``?project=`` the caller does not see answers as an\nunknown one.",
         "operationId": "list_chunks_api_chunks_get",
         "parameters": [
           {
@@ -43179,6 +43239,16 @@
             },
             "description": "Problem"
           },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
           "404": {
             "content": {
               "application/problem+json": {
@@ -43231,7 +43301,7 @@
         ]
       },
       "post": {
-        "description": "Ingest by source-native token into the project named, or the one the tokens' sources agree on. 422 on an\nunheld project, an unclaimed token, ``project_required``, ``source_not_linked``, a hub item of another project,\nor ``urgency_unknown``/``urgency_retired``; 409 on a pointer a live chunk holds; 503 when every default-named\ngraph is retired (the operator's brake: re-enable one or mint a new one).",
+        "description": "Ingest by source-native token into the project named, or the one the tokens' sources agree on. 422 on an\nunheld project, an unclaimed token, ``project_required``, ``source_not_linked``, a hub item of another project,\nor ``urgency_unknown``/``urgency_retired``; 409 on a pointer a live chunk holds; 503 when every default-named\ngraph is retired (the operator's brake: re-enable one or mint a new one). Once the project is chosen, one the caller\ncannot see answers as an unknown project, and ``403`` names it when ``chunk:ingest`` does not count there.",
         "operationId": "ingest_chunk_api_chunks_post",
         "requestBody": {
           "content": {
@@ -43535,6 +43605,16 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/AuthenticationRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
                 }
               }
             },
@@ -43849,6 +43929,16 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/AuthenticationRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
                 }
               }
             },
@@ -44179,7 +44269,7 @@
     },
     "/api/chunks/{chunk_id}/dependencies": {
       "post": {
-        "description": "Declare that CHUNK depends on ``prerequisite_chunk_id``.\n\nIdempotent: an already-standing pair is reported back, even past the dependent's window or once the\nprerequisite goes ephemeral. 404 for an unknown or concurrently deleted dependent or prerequisite;\n409 for a dependent past its window, a cycle the edge would close, or an ephemeral prerequisite.",
+        "description": "Declare that CHUNK depends on ``prerequisite_chunk_id``.\n\nIdempotent: an already-standing pair is reported back, even past the dependent's window or once the\nprerequisite goes ephemeral. 404 for an unknown or concurrently deleted dependent or prerequisite;\n409 for a dependent past its window, a cycle the edge would close, or an ephemeral prerequisite. A prerequisite\nthe caller cannot view (``fleet:view`` where it is) answers as an unknown chunk.",
         "operationId": "declare_dependency_api_chunks__chunk_id__dependencies_post",
         "parameters": [
           {
@@ -44312,7 +44402,7 @@
     },
     "/api/chunks/{chunk_id}/dependencies/release": {
       "post": {
-        "description": "Release CHUNK's standing dependency on ``prerequisite_chunk_id``\n\u2014 recorded, never deleted. Admitted whenever the edge stands, whatever the\nprerequisite's own state. 404 for an unknown dependent; 409 when no edge stands.",
+        "description": "Release CHUNK's standing dependency on ``prerequisite_chunk_id``\n\u2014 recorded, never deleted. Admitted whenever the edge stands, whatever the\nprerequisite's own state. 404 for an unknown dependent; 409 when no edge stands, and for a prerequisite in a\nproject the caller does not reach, as for an unknown one.",
         "operationId": "release_dependency_api_chunks__chunk_id__dependencies_release_post",
         "parameters": [
           {
@@ -44600,6 +44690,16 @@
             },
             "description": "Problem"
           },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
           "404": {
             "content": {
               "application/problem+json": {
@@ -44730,6 +44830,16 @@
             },
             "description": "Problem"
           },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
           "404": {
             "content": {
               "application/problem+json": {
@@ -44786,7 +44896,7 @@
     },
     "/api/chunks/{chunk_id}/group": {
       "post": {
-        "description": "Merge unacquired chunks into ``chunk_id``. Accepts ``not_ready`` and ``ready``\nparticipants alike; 409 names the first chunk a runner holds, or one\nalready finished, or one of another project than the survivor's. The survivor also\nabsorbs each folded chunk's standing dependency edges; 409 refuses a fold that would\nclose a cycle.",
+        "description": "Merge unacquired chunks into ``chunk_id``. Accepts ``not_ready`` and ``ready``\nparticipants alike; 409 names the first chunk a runner holds, or one\nalready finished, or one of another project than the survivor's. The survivor also\nabsorbs each folded chunk's standing dependency edges; 409 refuses a fold that would\nclose a cycle. Every folded chunk takes ``chunk:control`` where it lives; one the caller cannot see answers as an\nunknown chunk, and so does a folded chunk waiting on a chunk of a project the caller does not reach, since the\nsurvivor would wait on it; ``403`` names ``fleet:view`` where they reach that project without it.",
         "operationId": "group_chunks_api_chunks__chunk_id__group_post",
         "parameters": [
           {
@@ -44981,6 +45091,16 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/AuthenticationRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
                 }
               }
             },
@@ -45209,6 +45329,16 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/AuthenticationRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
                 }
               }
             },
@@ -46224,6 +46354,16 @@
             },
             "description": "Problem"
           },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
           "404": {
             "content": {
               "application/problem+json": {
@@ -46559,6 +46699,16 @@
             },
             "description": "Problem"
           },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
           "404": {
             "content": {
               "application/problem+json": {
@@ -46649,6 +46799,16 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/AuthenticationRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
                 }
               }
             },
@@ -46754,6 +46914,16 @@
             },
             "description": "Problem"
           },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
           "404": {
             "content": {
               "application/problem+json": {
@@ -46840,6 +47010,16 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/AuthenticationRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
                 }
               }
             },
@@ -46936,6 +47116,16 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/AuthenticationRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
                 }
               }
             },
@@ -47042,6 +47232,16 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/AuthenticationRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
                 }
               }
             },
@@ -47286,6 +47486,16 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/AuthenticationRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
                 }
               }
             },
@@ -48014,7 +48224,7 @@
     },
     "/api/decisions": {
       "get": {
-        "description": "The fleet's open decisions, or only ``?project=``'s. Return the whole pending\nattention set: operators need every gate awaiting a choice, not a page of them.",
+        "description": "The fleet's open decisions, or only ``?project=``'s. Return the whole pending\nattention set: operators need every gate awaiting a choice, not a page of them. Only the projects ``fleet:view``\ncounts in are listed.",
         "operationId": "list_decisions_api_decisions_get",
         "parameters": [
           {
@@ -48060,6 +48270,16 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/AuthenticationRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
                 }
               }
             },
@@ -48575,6 +48795,16 @@
             },
             "description": "Problem"
           },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
           "404": {
             "content": {
               "application/problem+json": {
@@ -48696,6 +48926,16 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/AuthenticationRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
                 }
               }
             },
@@ -48888,7 +49128,7 @@
     },
     "/api/events": {
       "get": {
-        "description": "One page of the ``event_log`` unified with open escalations, newest first.\n\nThe ``severity`` / ``runner_id`` / ``chunk_id`` / ``since`` / ``until`` / ``kind`` / ``project`` filters apply to\nboth halves, the event log and the open escalations alike: ``since`` is inclusive, ``until`` exclusive, and\n``kind`` an exact match (``needs-human`` selects only the escalations). Under ``project``, a row naming a chunk\nis kept when the chunk is the project's, a row naming only a runner when that runner serves it, and a row naming\nneither always. A tz-naive ``since`` or ``until`` is coerced to UTC so the escalations' aware ``recorded_at``\ncomparison never raises against it. ``next_cursor``, when present, is the ``cursor`` of the next, older page.",
+        "description": "One page of the ``event_log`` unified with open escalations, newest first.\n\nThe ``severity`` / ``runner_id`` / ``chunk_id`` / ``since`` / ``until`` / ``kind`` / ``project`` filters apply to\nboth halves, the event log and the open escalations alike: ``since`` is inclusive, ``until`` exclusive, and\n``kind`` an exact match (``needs-human`` selects only the escalations). Under ``project``, a row naming a chunk\nis kept when the chunk is the project's, a row naming only a runner when that runner serves it, and a row naming\nneither always. A tz-naive ``since`` or ``until`` is coerced to UTC so the escalations' aware ``recorded_at``\ncomparison never raises against it. ``next_cursor``, when present, is the ``cursor`` of the next, older page.\nWithout ``fleet:view`` across the tenant, the feed is the union of each project's it counts in, kept as under\n``project``.",
         "operationId": "list_events_api_events_get",
         "parameters": [
           {
@@ -49065,6 +49305,16 @@
             },
             "description": "Problem"
           },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
           "404": {
             "content": {
               "application/problem+json": {
@@ -49119,7 +49369,7 @@
     },
     "/api/findings": {
       "get": {
-        "description": "Keyset page across optional routine, scope, source, class and derived state.\nAn explicit state overrides `include_gone`; descending cursors walk older IDs.\nA named routine/scope without `?project=` resolves the call's project;\nabsent routine, scope and project read the whole tenant.",
+        "description": "Keyset page across optional routine, scope, source, class and derived state.\nAn explicit state overrides `include_gone`; descending cursors walk older IDs.\nA named routine/scope without `?project=` resolves the call's project;\nabsent routine, scope and project read every project the caller views.",
         "operationId": "list_findings_api_findings_get",
         "parameters": [
           {
@@ -49298,6 +49548,16 @@
             },
             "description": "Problem"
           },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
           "404": {
             "content": {
               "application/problem+json": {
@@ -49441,6 +49701,16 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/AuthenticationRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
                 }
               }
             },
@@ -50355,6 +50625,16 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/AuthenticationRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
                 }
               }
             },
@@ -56841,7 +57121,7 @@
     },
     "/api/flows": {
       "get": {
-        "description": "The tenant's flows in resource order, each with its open turn, its line, and the newest of its record. With\n``active``, only those with an open submission or a fact in the last 48 hours.",
+        "description": "The tenant's flows in resource order, each with its open turn, its line, and the newest of its record \u2014 only\nthose whose repository a project where ``fleet:view`` counts links. With ``active``, only those with an open\nsubmission or a fact in the last 48 hours.",
         "operationId": "list_flows_api_flows_get",
         "parameters": [
           {
@@ -56881,6 +57161,16 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/AuthenticationRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
                 }
               }
             },
@@ -56974,6 +57264,16 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/AuthenticationRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
                 }
               }
             },
@@ -57108,6 +57408,16 @@
             },
             "description": "Problem"
           },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
           "404": {
             "content": {
               "application/problem+json": {
@@ -57204,6 +57514,16 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/AuthenticationRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
                 }
               }
             },
@@ -57448,6 +57768,16 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/AuthenticationRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
                 }
               }
             },
@@ -58032,7 +58362,7 @@
     },
     "/api/garden-proposals": {
       "get": {
-        "description": "Every garden proposal, newest first, bounded and keyset-paginated \u2014 of the project `?project=` names, else\nof every project. `origin` narrows to `routine-run` or `operator` proposals.",
+        "description": "Every garden proposal, newest first, bounded and keyset-paginated \u2014 of the project `?project=` names, else\nof every project the caller views. `origin` narrows to `routine-run` or `operator` proposals.",
         "operationId": "list_garden_proposals_api_garden_proposals_get",
         "parameters": [
           {
@@ -58122,6 +58452,16 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/AuthenticationRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
                 }
               }
             },
@@ -58331,6 +58671,16 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/AuthenticationRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
                 }
               }
             },
@@ -59097,6 +59447,16 @@
             },
             "description": "Problem"
           },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
           "404": {
             "content": {
               "application/problem+json": {
@@ -59363,6 +59723,16 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/AuthenticationRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
                 }
               }
             },
@@ -59949,6 +60319,16 @@
             },
             "description": "Problem"
           },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
           "404": {
             "content": {
               "application/problem+json": {
@@ -60170,6 +60550,16 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/AuthenticationRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
                 }
               }
             },
@@ -61215,6 +61605,16 @@
             },
             "description": "Problem"
           },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
           "404": {
             "content": {
               "application/problem+json": {
@@ -61293,6 +61693,16 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/AuthenticationRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
                 }
               }
             },
@@ -61731,7 +62141,7 @@
     },
     "/api/projects": {
       "get": {
-        "description": "Every project of the tenant, by slug.",
+        "description": "Every project of the tenant the caller views, by slug.",
         "operationId": "list_projects_api_projects_get",
         "responses": {
           "200": {
@@ -61759,6 +62169,16 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/AuthenticationRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
                 }
               }
             },
@@ -61990,6 +62410,16 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/AuthenticationRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
                 }
               }
             },
@@ -62287,6 +62717,16 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/AuthenticationRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
                 }
               }
             },
@@ -63368,6 +63808,16 @@
             },
             "description": "Problem"
           },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
           "404": {
             "content": {
               "application/problem+json": {
@@ -63504,6 +63954,16 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/AuthenticationRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
                 }
               }
             },
@@ -63648,6 +64108,16 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/AuthenticationRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
                 }
               }
             },
@@ -64210,6 +64680,16 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/AuthenticationRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
                 }
               }
             },
@@ -65610,6 +66090,16 @@
             },
             "description": "Problem"
           },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
           "404": {
             "content": {
               "application/problem+json": {
@@ -65913,6 +66403,16 @@
             },
             "description": "Problem"
           },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
           "404": {
             "content": {
               "application/problem+json": {
@@ -66027,6 +66527,16 @@
             },
             "description": "Problem"
           },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
           "404": {
             "content": {
               "application/problem+json": {
@@ -66129,6 +66639,16 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/AuthenticationRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
                 }
               }
             },
@@ -66395,6 +66915,16 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/AuthenticationRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
                 }
               }
             },
@@ -67093,6 +67623,16 @@
             },
             "description": "Problem"
           },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
           "404": {
             "content": {
               "application/problem+json": {
@@ -67191,6 +67731,16 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/AuthenticationRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
                 }
               }
             },
@@ -67613,7 +68163,7 @@
     },
     "/api/questions": {
       "get": {
-        "description": "Every open (unanswered) question across the fleet \u2014 the ``hub status`` surface \u2014 or only\n``?project=``'s. Return the whole pending attention set so operators see every\nquestion awaiting an answer, rather than only one page.",
+        "description": "Every open (unanswered) question across the fleet \u2014 the ``hub status`` surface \u2014 or only\n``?project=``'s. Return the whole pending attention set so operators see every\nquestion awaiting an answer, rather than only one page. Only the projects ``fleet:view`` counts in are listed.",
         "operationId": "list_open_questions_api_questions_get",
         "parameters": [
           {
@@ -67668,6 +68218,16 @@
             },
             "description": "Problem"
           },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
           "404": {
             "content": {
               "application/problem+json": {
@@ -67715,7 +68275,7 @@
         ]
       },
       "post": {
-        "description": "Land a ``question.asked`` row \u2014 the chunk parks ``waiting_on_human``; 409 when fenced out.",
+        "description": "Land a ``question.asked`` row \u2014 the chunk parks ``waiting_on_human``; 409 when fenced out. A chunk the caller\ncannot see answers as an unknown one.",
         "operationId": "ask_question_api_questions_post",
         "requestBody": {
           "content": {
@@ -67965,7 +68525,7 @@
     },
     "/api/queue": {
       "get": {
-        "description": "The hub-ordered ready queue, read-only and keyset-paginated\n\u2014 honours reorder/replace + grouping. ``?project=`` narrows it to that project's\nchunks at their whole-queue positions, never reranked; without it, the whole tenant's.",
+        "description": "The hub-ordered ready queue, read-only and keyset-paginated\n\u2014 honours reorder/replace + grouping. ``?project=`` narrows it to that project's\nchunks at their whole-queue positions, never reranked; without it, the whole tenant's. Rows\nare kept only of the projects ``fleet:view`` counts in.",
         "operationId": "get_queue_api_queue_get",
         "parameters": [
           {
@@ -68039,6 +68599,16 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/AuthenticationRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
                 }
               }
             },
@@ -68512,6 +69082,16 @@
             },
             "description": "Problem"
           },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
           "404": {
             "content": {
               "application/problem+json": {
@@ -68751,6 +69331,16 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/AuthenticationRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
                 }
               }
             },
@@ -70079,6 +70669,16 @@
             },
             "description": "Problem"
           },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
           "404": {
             "content": {
               "application/problem+json": {
@@ -70283,7 +70883,7 @@
     },
     "/api/routines/proposal-counts": {
       "get": {
-        "description": "Garden-proposal counts per origin, routine, and class over\n`[since, until)` (`until` defaulting to now), split into open/passed/accepted-with-item/accepted-without-item \u2014\n`created` is their sum. `routine` narrows to one routine's rows of\nboth origins when given, looked up in the project `?project=` names, else in the call's project (the tenant's\nonly one, else `422 project_required`); 404 on an unknown one. `?project=` alone narrows to that project's\nrows; with neither, every project's rows are counted, one row per project. `origin` narrows to one origin.\n422 on a malformed instant or `until <= since`.",
+        "description": "Garden-proposal counts per origin, routine, and class over\n`[since, until)` (`until` defaulting to now), split into open/passed/accepted-with-item/accepted-without-item \u2014\n`created` is their sum. `routine` narrows to one routine's rows of\nboth origins when given, looked up in the project `?project=` names, else in the call's project (the tenant's\nonly one, else `422 project_required`); 404 on an unknown one. `?project=` alone narrows to that project's\nrows; with neither, the rows of every project the caller views are counted, one row per project. `origin`\nnarrows to one origin.\n422 on a malformed instant or `until <= since`.",
         "operationId": "routine_proposal_counts_api_routines_proposal_counts_get",
         "parameters": [
           {
@@ -70386,6 +70986,16 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/AuthenticationRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
                 }
               }
             },
@@ -70563,6 +71173,16 @@
             },
             "description": "Problem"
           },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
           "404": {
             "content": {
               "application/problem+json": {
@@ -70670,6 +71290,16 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/AuthenticationRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
                 }
               }
             },
@@ -70964,6 +71594,16 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/AuthenticationRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
                 }
               }
             },
@@ -71576,6 +72216,16 @@
             },
             "description": "Problem"
           },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
           "404": {
             "content": {
               "application/problem+json": {
@@ -72067,6 +72717,16 @@
             },
             "description": "Problem"
           },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
           "404": {
             "content": {
               "application/problem+json": {
@@ -72168,6 +72828,16 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/AuthenticationRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
                 }
               }
             },
@@ -72380,6 +73050,16 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/AuthenticationRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
                 }
               }
             },
@@ -72600,6 +73280,16 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/AuthenticationRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
                 }
               }
             },
@@ -73300,7 +73990,7 @@
     },
     "/api/runs": {
       "get": {
-        "description": "Every routine run minted in `[since, until)`, newest first \u2014 of the project `?project=` names, else of\nevery project; `since`/`until` default to the last 24 hours ending now. Each row carries its routine, scope,\nmode, its derived outcome, and, where it delivered, every finding-set row it published.\nNot paged: the window's span cap bounds the set, and the answer is the window's whole run list.\n422 on a malformed instant or an inverted span.",
+        "description": "Every routine run minted in `[since, until)`, newest first \u2014 of the project `?project=` names, else of\nevery project; `since`/`until` default to the last 24 hours ending now. Each row carries its routine, scope,\nmode, its derived outcome, and, where it delivered, every finding-set row it published.\nNot paged: the window's span cap bounds the set, and the answer is the window's whole run list.\n422 on a malformed instant or an inverted span. Only the projects ``fleet:view`` counts in are listed.",
         "operationId": "list_runs_api_runs_get",
         "parameters": [
           {
@@ -73382,6 +74072,16 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/AuthenticationRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
                 }
               }
             },
@@ -73485,6 +74185,16 @@
             },
             "description": "Problem"
           },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
           "404": {
             "content": {
               "application/problem+json": {
@@ -73541,7 +74251,7 @@
     },
     "/api/scopes": {
       "get": {
-        "description": "Every scope, newest first, each marked retired or not \u2014 of the project `?project=` names, else of every\nproject.",
+        "description": "Every scope, newest first, each marked retired or not \u2014 of the project `?project=` names, else of every\nproject the caller views.",
         "operationId": "list_scopes_api_scopes_get",
         "parameters": [
           {
@@ -73591,6 +74301,16 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/AuthenticationRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
                 }
               }
             },
@@ -73834,6 +74554,16 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/AuthenticationRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
                 }
               }
             },
@@ -74506,6 +75236,16 @@
             },
             "description": "Problem"
           },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
           "404": {
             "content": {
               "application/problem+json": {
@@ -74611,6 +75351,16 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/AuthenticationRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
                 }
               }
             },
@@ -74859,6 +75609,16 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/AuthenticationRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
                 }
               }
             },
@@ -75455,6 +76215,16 @@
             },
             "description": "Problem"
           },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
           "404": {
             "content": {
               "application/problem+json": {
@@ -75734,6 +76504,16 @@
             },
             "description": "Problem"
           },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
           "404": {
             "content": {
               "application/problem+json": {
@@ -75816,6 +76596,16 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/AuthenticationRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
                 }
               }
             },
@@ -76159,6 +76949,16 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/AuthenticationRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
                 }
               }
             },
@@ -76684,6 +77484,16 @@
             },
             "description": "Problem"
           },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
           "404": {
             "content": {
               "application/problem+json": {
@@ -77126,6 +77936,16 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/AuthenticationRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
                 }
               }
             },
@@ -77654,6 +78474,16 @@
             },
             "description": "Problem"
           },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
           "404": {
             "content": {
               "application/problem+json": {
@@ -77693,7 +78523,7 @@
     },
     "/api/work-items": {
       "get": {
-        "description": "Many chunks' pass-through work items in one read \u2014 repeatable ``chunk_id``, at most 100 (``422`` beyond).\nA GitHub source is asked at most once however many items it holds, and not at all when every item is held. An\nunknown or ephemeral chunk id is omitted, never a 404; a per-pointer failure is that entry's own ``error``.\nComments are empty unless ``include_comments``.",
+        "description": "Many chunks' pass-through work items in one read \u2014 repeatable ``chunk_id``, at most 100 (``422`` beyond).\nA GitHub source is asked at most once however many items it holds, and not at all when every item is held. An\nunknown or ephemeral chunk id is omitted, never a 404; a per-pointer failure is that entry's own ``error``.\nComments are empty unless ``include_comments``. A chunk of a project where ``fleet:view`` does not count is omitted\nas an unknown one.",
         "operationId": "get_bulk_work_items_api_work_items_get",
         "parameters": [
           {
@@ -77746,6 +78576,16 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/AuthenticationRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
                 }
               }
             },
@@ -77840,6 +78680,16 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/AuthenticationRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
                 }
               }
             },
@@ -78084,6 +78934,16 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/AuthenticationRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
                 }
               }
             },
@@ -78503,7 +79363,7 @@
     },
     "/api/work-sources/{source}/items": {
       "get": {
-        "description": "Up to LIMIT items at SOURCE, newest first, open and closed alike. 404/409 from the source's editor gate.",
+        "description": "Up to LIMIT items at SOURCE, newest first, open and closed alike, of the projects the caller views. 404/409 from\nthe source's editor gate.",
         "operationId": "list_work_items_api_work_sources__source__items_get",
         "parameters": [
           {
@@ -78554,6 +79414,16 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/AuthenticationRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
                 }
               }
             },
@@ -78972,6 +79842,16 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/AuthenticationRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionRequiredProblem"
                 }
               }
             },

@@ -85,9 +85,8 @@ DIRECT_PRODUCERS = {
         "auth.RunnerAuth.refuse_runner": {
             "ProblemHTTPException(partial(problems.runner_credential_forbidden_problem, principal.runner_id))",
         },
-        "auth_session.granted": {
+        "access.request_access": {
             "ProblemHTTPException(problems.machine_credential_forbidden_problem)",
-            "ProblemHTTPException(partial(problems.permission_required_problem, permission))",
         },
         "hosts.add_host": {
             "problem_response(host_name_taken_problem(exc, instance=http_request.url.path))",

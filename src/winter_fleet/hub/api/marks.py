@@ -9,8 +9,9 @@ from fastapi import APIRouter, Depends, Request, Response
 
 from winter_fleet.auth_core import Permission
 from winter_fleet.hub.api import problems_admin
+from winter_fleet.hub.api.access import anywhere, gate
 from winter_fleet.hub.api.auth import reject_runner_principal
-from winter_fleet.hub.api.auth_session import require, tenant_bound
+from winter_fleet.hub.api.auth_session import tenant_bound
 from winter_fleet.hub.api.icon_response import icon_response, icon_responses
 from winter_fleet.hub.api.mark_view import mark_view
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
@@ -25,7 +26,8 @@ router = APIRouter(
 Icons = FromDishka[IReadMarkIcons]
 GraphMarks = FromDishka[IReadGraphMarks]
 
-_VIEW = [Depends(require(Permission.FLEET_VIEW))]
+#: Marks dress the graphs and nodes any chunk read names, so they read wherever ``fleet:view`` counts.
+_VIEW = [Depends(gate(Permission.FLEET_VIEW, at=anywhere))]
 
 
 @router.get("/graphs", response_model=GraphMarksView, dependencies=_VIEW)

@@ -125,7 +125,7 @@ for op in WRITE_OPERATIONS:
 REVIEWED[("GET", "/api/fleet/identity")] = _SHARED | _entries(HOST[("GET", "/api/fleet/identity")])
 
 # The operator permission dependency is also mounted on these effective routes.
-_GRANTED = _entries({"auth_session.granted": HOST[("POST", "/api/hosts")]["auth_session.granted"]})
+_GRANTED = _entries({"access.request_access": HOST[("POST", "/api/hosts")]["access.request_access"]})
 for op in (
     ("GET", "/api/fleet/chunks/{chunk_id}"),
     ("GET", "/api/fleet/chunks/{chunk_id}/work-items"),

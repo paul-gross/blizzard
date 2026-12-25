@@ -20,8 +20,9 @@ from winter_fleet.auth_core import Permission
 from winter_fleet.foundation.instants import iso_utc
 from winter_fleet.foundation.secrets.value import SecretValueBlank
 from winter_fleet.hub.api import problems, problems_admin
+from winter_fleet.hub.api.access import gate
 from winter_fleet.hub.api.auth import reject_runner_principal
-from winter_fleet.hub.api.auth_session import require, tenant_bound
+from winter_fleet.hub.api.auth_session import tenant_bound
 from winter_fleet.hub.api.door import RequestDoor, change_context
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
 from winter_fleet.hub.api.user_names import user_names
@@ -109,7 +110,7 @@ def _existing(catalog: ISecretCatalog, raw: str) -> SecretMetadata:
 @inject_sync
 def create_secret(
     request: SecretCreateRequest,
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.CONFIG_EDIT))],
+    identity: Annotated[ResolvedIdentity, Depends(gate(Permission.CONFIG_EDIT))],
     door: RequestDoor,
     authoring: Authoring,
     users: Users,
@@ -131,7 +132,7 @@ def create_secret(
 def replace_secret(
     name: str,
     request: SecretReplaceRequest,
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.CONFIG_EDIT))],
+    identity: Annotated[ResolvedIdentity, Depends(gate(Permission.CONFIG_EDIT))],
     door: RequestDoor,
     catalog: Catalog,
     referrers: References,
@@ -161,7 +162,7 @@ def replace_secret(
     )
 
 
-@router.get("", response_model=list[SecretView], dependencies=[Depends(require(Permission.FLEET_VIEW))])
+@router.get("", response_model=list[SecretView], dependencies=[Depends(gate(Permission.FLEET_VIEW))])
 @inject_sync
 def list_secrets(
     catalog: Catalog, referrers: References, users: Users, include_retired: bool = False
@@ -174,7 +175,7 @@ def list_secrets(
     return [secret_view(r, names, retired=r.name in retired, references=references[r.name]) for r in records]
 
 
-@router.get("/{name}", response_model=SecretView, dependencies=[Depends(require(Permission.FLEET_VIEW))])
+@router.get("/{name}", response_model=SecretView, dependencies=[Depends(gate(Permission.FLEET_VIEW))])
 @inject_sync
 def get_secret(name: str, catalog: Catalog, referrers: References, users: Users) -> SecretView:
     """One secret's metadata; 404 on an unknown name."""
@@ -191,7 +192,7 @@ def get_secret(name: str, catalog: Catalog, referrers: References, users: Users)
 @inject_sync
 def retire_secret(
     name: str,
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.CONFIG_EDIT))],
+    identity: Annotated[ResolvedIdentity, Depends(gate(Permission.CONFIG_EDIT))],
     door: RequestDoor,
     catalog: Catalog,
     referrers: References,
@@ -218,7 +219,7 @@ def retire_secret(
 @inject_sync
 def enable_secret(
     name: str,
-    identity: Annotated[ResolvedIdentity, Depends(require(Permission.CONFIG_EDIT))],
+    identity: Annotated[ResolvedIdentity, Depends(gate(Permission.CONFIG_EDIT))],
     door: RequestDoor,
     catalog: Catalog,
     referrers: References,

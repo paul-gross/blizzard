@@ -53,7 +53,7 @@ def test_add_is_refused_to_a_signed_in_contributor_and_adds_nothing(tmp_path: Pa
     result = bound.runner.invoke(hub_group, ["runner", "add", "r-claude"], env=ENV)
 
     assert result.exit_code != 0
-    assert "missing permission" in result.output
+    assert "needs runner:add in tenant" in result.output
     assert "runner:add" in result.output
     assert hub.default_adapter(IReadRunnerRegistry).list_runners() == []
 

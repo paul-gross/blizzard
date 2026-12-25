@@ -11,14 +11,16 @@ from fastapi.responses import JSONResponse
 
 from winter_fleet.auth_core import Permission
 from winter_fleet.foundation.check_definitions import CheckField
+from winter_fleet.hub.api.access import Locator, gate, project_path
 from winter_fleet.hub.api.auth import reject_runner_principal
-from winter_fleet.hub.api.auth_session import require, tenant_bound
+from winter_fleet.hub.api.auth_session import tenant_bound
 from winter_fleet.hub.api.door import RequestDoor, change_context
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
 from winter_fleet.hub.api.problem_rendering import declared_problem_response
 from winter_fleet.hub.api.project_params import PathProject
 from winter_fleet.hub.api.repository_params import PathRepository
 from winter_fleet.hub.auth.models import ResolvedIdentity
+from winter_fleet.hub.auth.reach import TENANT, Tenant
 from winter_fleet.hub.domain.config.changes import ChangeContext
 from winter_fleet.hub.domain.config.check_definitions import (
     CheckAuthoring,
@@ -36,7 +38,6 @@ from winter_fleet.wire import check_definitions as wire
 router = APIRouter(
     prefix="/api", tags=["checks"], dependencies=[Depends(reject_runner_principal), Depends(tenant_bound)]
 )
-_VIEW = Depends(require(Permission.FLEET_VIEW))
 Revision = Annotated[str, Header(alias="If-Match", pattern=r"^[0-9]+$", max_length=20)]
 Writer = FromDishka[CheckAuthoring]
 
@@ -136,8 +137,11 @@ def _edit(
     return wire.CheckCollection.model_validate(current, from_attributes=True)
 
 
-def _routes(path: str, scope: str, resolve: Callable[..., CheckOwner], verb: Permission) -> None:
-    @router.get(path, name=f"get_{scope}_checks", dependencies=[_VIEW])
+def _routes(path: str, scope: str, resolve: Callable[..., CheckOwner], verb: Permission, at: Tenant | Locator) -> None:
+    """The collection verbs on one owner path, each gated in the area ``at`` names: a repository's checks at the
+    tenant, a workspace's or a link's in its project."""
+
+    @router.get(path, name=f"get_{scope}_checks", dependencies=[Depends(gate(Permission.FLEET_VIEW, at=at))])
     @inject_sync
     def get_checks(
         owner: Annotated[CheckOwner, Depends(resolve)], checks: FromDishka[IReadCheckRepository]
@@ -150,7 +154,7 @@ def _routes(path: str, scope: str, resolve: Callable[..., CheckOwner], verb: Per
     @router.post(path, name=f"create_{scope}_check", status_code=201)
     @inject_sync
     def create_check(
-        identity: Annotated[ResolvedIdentity, Depends(require(verb))],
+        identity: Annotated[ResolvedIdentity, Depends(gate(verb, at=at))],
         door: RequestDoor,
         owner: Annotated[CheckOwner, Depends(resolve)],
         body: wire.CheckDefinitionRequest,
@@ -162,7 +166,7 @@ def _routes(path: str, scope: str, resolve: Callable[..., CheckOwner], verb: Per
     @router.put(path + "/{slug}", name=f"replace_{scope}_check")
     @inject_sync
     def replace_check(
-        identity: Annotated[ResolvedIdentity, Depends(require(verb))],
+        identity: Annotated[ResolvedIdentity, Depends(gate(verb, at=at))],
         door: RequestDoor,
         owner: Annotated[CheckOwner, Depends(resolve)],
         slug: str,
@@ -175,7 +179,7 @@ def _routes(path: str, scope: str, resolve: Callable[..., CheckOwner], verb: Per
     @router.delete(path + "/{slug}", name=f"delete_{scope}_check")
     @inject_sync
     def delete_check(
-        identity: Annotated[ResolvedIdentity, Depends(require(verb))],
+        identity: Annotated[ResolvedIdentity, Depends(gate(verb, at=at))],
         door: RequestDoor,
         owner: Annotated[CheckOwner, Depends(resolve)],
         slug: str,
@@ -185,6 +189,6 @@ def _routes(path: str, scope: str, resolve: Callable[..., CheckOwner], verb: Per
         return _edit(writer, owner, if_match, change_context(identity, door), slug=slug)
 
 
-_routes("/repositories/{repository}/checks", "repository", _repository, Permission.CONFIG_EDIT)
-_routes("/projects/{project}/checks", "workspace", _workspace, Permission.PROJECT_EDIT)
-_routes("/projects/{project}/repository-links/{repository}/checks", "link", _link, Permission.LINK_EDIT)
+_routes("/repositories/{repository}/checks", "repository", _repository, Permission.CONFIG_EDIT, TENANT)
+_routes("/projects/{project}/checks", "workspace", _workspace, Permission.PROJECT_EDIT, project_path)
+_routes("/projects/{project}/repository-links/{repository}/checks", "link", _link, Permission.LINK_EDIT, project_path)
