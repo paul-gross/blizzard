@@ -624,10 +624,17 @@ pub(crate) fn run(i: &Input, c: &Port) -> Result<String, Failure> {
                 },
             )?
             .show(i, |rows| listing(rows, "no chunks", chunk));
-            if windowed.get() && !i.has("json") {
-                eprintln!("{LEFT_OUT}");
+            if !windowed.get() || i.has("json") {
+                return Ok(listed);
             }
-            listed
+            // The notice follows the list, so the list is written here rather than by the caller.
+            use std::io::Write;
+            let mut out = std::io::stdout().lock();
+            writeln!(out, "{listed}")
+                .and_then(|_| out.flush())
+                .map_err(|_| Failure::exit(1))?;
+            eprintln!("{LEFT_OUT}");
+            String::new()
         }
         "chunk get" | "chunk work-items" | "chunk pm" => {
             if command == "chunk pm" {

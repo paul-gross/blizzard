@@ -226,7 +226,28 @@ fn the_project_narrows_the_board_window_too() {
 }
 
 #[test]
-fn the_notice_follows_a_windowed_list_on_stderr_alone() {
+fn the_notice_follows_a_windowed_list_on_stderr_and_only_without_json_or_all() {
+    let h = hub(current);
+    let home = std::env::temp_dir().join(format!("winter-hub-chunks-{:x}", std::process::id()));
+    let both = Command::new("sh")
+        .args([
+            "-c",
+            "\"$0\" chunk list 2>&1",
+            env!("CARGO_BIN_EXE_winter-hub"),
+        ])
+        .env_clear()
+        .env("BZ_HUB_URL", &h.url)
+        .env("HOME", &home)
+        .output()
+        .unwrap();
+    assert!(both.status.success());
+    let shared = String::from_utf8_lossy(&both.stdout);
+    assert!(
+        shared.lines().last().is_some_and(|l| l.ends_with(NOTICE)),
+        "{shared}"
+    );
+    assert_eq!(shared.lines().count(), TOTAL + 1, "{shared}");
+
     let h = hub(current);
     let out = run(&h, &["chunk", "list"]);
     assert!(out.status.success());
