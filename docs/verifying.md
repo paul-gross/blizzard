@@ -16,7 +16,7 @@ carries exactly these files; `<v>` is the version without its `v`, and the wheel
 | `winter-fleet-<v>-requirements.txt`      | every dependency pinned with hashes, ending in a line naming the wheel |
 | `winter-fleet-<v>-requirements-pg.txt`   | the same for a Postgres-backed hub                                     |
 | `winter-fleet-<v>.spdx.json`             | the wheel's bill of materials                                          |
-| `blizzard-hub-<v>-image.txt`             | one line: `ghcr.io/paul-gross/blizzard-hub@sha256:<digest>`            |
+| `blizzard-hub-<v>-image.txt`             | one line: `ghcr.io/c5xlabs/winter-fleet-hub@sha256:<digest>`           |
 | `blizzard-hub-<v>-linux-amd64.spdx.json` | the image's bill of materials, `linux/amd64`                           |
 | `blizzard-hub-<v>-linux-arm64.spdx.json` | the image's bill of materials, `linux/arm64`                           |
 | `compat-breaks.json`                     | the compatibility report (not `v0.2.0` or `release/0.2`)               |
@@ -44,13 +44,13 @@ the same digest. There is no package-index release.
 Everything is signed or attested keylessly by the release workflow, so one identity covers every check:
 
 - **Issuer:** `https://token.actions.githubusercontent.com`
-- **Identity:** `https://github.com/paul-gross/blizzard/.github/workflows/release.yml@refs/tags/v<version>`, matched as
-  the regexp `^https://github\.com/paul-gross/blizzard/\.github/workflows/release\.yml@refs/tags/v`
+- **Identity:** `https://github.com/c5xlabs/winter-fleet/.github/workflows/release.yml@refs/tags/v<version>`, matched as
+  the regexp `^https://github\.com/c5xlabs/winter-fleet/\.github/workflows/release\.yml@refs/tags/v`
 
+`c5xlabs/winter-fleet` has cut every release after 0.7.0, and its image is `ghcr.io/c5xlabs/winter-fleet-hub`.
 `paul-gross/blizzard` is where the repository lived through 0.7.0, and every release cut there keeps that identity and
-its `ghcr.io/paul-gross/blizzard-hub` image. A release whose tagged `fleet-cli-release.toml` names
-`c5xlabs/winter-fleet` is checked the same way with that name in place of `paul-gross/blizzard`, and its image is
-`ghcr.io/c5xlabs/winter-fleet-hub`.
+its `ghcr.io/paul-gross/blizzard-hub` image: check one the same way with `paul-gross/blizzard` in place of
+`c5xlabs/winter-fleet`, `paul-gross` as the `--owner`, and that image.
 
 An artifact from any other workflow, the `edge` channel's included, cannot satisfy a check against it.
 
@@ -62,9 +62,9 @@ needs `gh` 2.68 or later, the first with `--source-digest` and `--source-ref`.
 **The image's signature.** Take the digest from the image file, then:
 
 ```bash
-cosign verify ghcr.io/paul-gross/blizzard-hub@sha256:<digest> \
+cosign verify ghcr.io/c5xlabs/winter-fleet-hub@sha256:<digest> \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-  --certificate-identity-regexp '^https://github\.com/paul-gross/blizzard/\.github/workflows/release\.yml@refs/tags/v'
+  --certificate-identity-regexp '^https://github\.com/c5xlabs/winter-fleet/\.github/workflows/release\.yml@refs/tags/v'
 ```
 
 The `gh` commands below look attestations up by `--owner`, because GitHub keeps them with the account that published
@@ -74,26 +74,26 @@ them even after the repository moves. The signer named beside it is what ties a 
 materials attaches to that platform's own digest, found in the manifest list:
 
 ```bash
-gh attestation verify oci://ghcr.io/paul-gross/blizzard-hub@sha256:<digest> --owner paul-gross \
+gh attestation verify oci://ghcr.io/c5xlabs/winter-fleet-hub@sha256:<digest> --owner c5xlabs \
   --cert-oidc-issuer https://token.actions.githubusercontent.com \
-  --cert-identity-regex '^https://github\.com/paul-gross/blizzard/\.github/workflows/release\.yml@refs/tags/v'
-gh attestation verify oci://ghcr.io/paul-gross/blizzard-hub@sha256:<platform-digest> --owner paul-gross --signer-repo paul-gross/blizzard \
+  --cert-identity-regex '^https://github\.com/c5xlabs/winter-fleet/\.github/workflows/release\.yml@refs/tags/v'
+gh attestation verify oci://ghcr.io/c5xlabs/winter-fleet-hub@sha256:<platform-digest> --owner c5xlabs --signer-repo c5xlabs/winter-fleet \
   --predicate-type https://spdx.dev/Document/v2.3
 ```
 
 **Any attached file's provenance.** Every file on the release page carries build provenance:
 
 ```bash
-gh attestation verify winter-fleet-<v>-requirements.txt --owner paul-gross --signer-repo paul-gross/blizzard
+gh attestation verify winter-fleet-<v>-requirements.txt --owner c5xlabs --signer-repo c5xlabs/winter-fleet
 ```
 
 **A Fleet client's provenance.** A client archive or sidecar is held to its exact tag and commit, not the tag regexp, so
 a valid signature from another tag cannot vouch for it. `<sha>` is the commit the tag peels to:
 
 ```bash
-gh attestation verify winter-hub-<target>.tar.xz --owner paul-gross \
+gh attestation verify winter-hub-<target>.tar.xz --owner c5xlabs \
   --cert-oidc-issuer https://token.actions.githubusercontent.com \
-  --cert-identity https://github.com/paul-gross/blizzard/.github/workflows/release.yml@refs/tags/v<version> \
+  --cert-identity https://github.com/c5xlabs/winter-fleet/.github/workflows/release.yml@refs/tags/v<version> \
   --source-digest <sha> --source-ref refs/tags/v<version>
 ```
 
