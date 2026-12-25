@@ -9,15 +9,48 @@ from __future__ import annotations
 
 from datetime import timedelta
 from pathlib import Path
+from typing import cast
 
 import sqlalchemy as sa
 
-from tests.support.scaffolding import HubHarness, build_hub, hub_scoped, ingest, report_escalation, report_lease
+from tests.support.chunk_units import chunk_unit
+from tests.support.scaffolding import (
+    HubHarness,
+    build_hub,
+    hub_scoped,
+    hub_store_connections,
+    ingest,
+    report_escalation,
+    report_lease,
+)
 from tests.support.step_start_rows import StartRow, newest_id, starts
+from winter_fleet.hub.domain.chunk.ports.dependencies import (
+    DEPENDENCIES_LOCK,
+    FoldTarget,
+    IReadChunkDependenciesRepository,
+    IWriteChunkDependenciesRepository,
+)
+from winter_fleet.hub.domain.chunk.ports.record import IReadChunkRecordRepository, IWriteChunkRecordRepository
+from winter_fleet.hub.domain.chunk.ports.route import IReadChunkRouteRepository, IWriteChunkRouteRepository
 from winter_fleet.hub.store import schema as s
 from winter_fleet.tools.invariants import hub_invariants
 
 _POINTER = {"source": "default", "ref": "21"}
+
+_TRIAGE_YAML = """
+name: triage
+entry: triage
+nodes:
+  triage:
+    executor: runner
+    prompt: Triage it.
+    judgement:
+      prompt: Assess the triage.
+      choices:
+        pass:
+          description: Triaged.
+          to: done
+"""
 
 _YAML = """
 name: default-delivery
@@ -120,14 +153,35 @@ def test_a_claim_starts_the_visit_to_the_claimed_node(tmp_path: Path) -> None:
     _assert_agrees(hub)
 
 
-def test_a_replayed_claim_starts_no_second_visit(tmp_path: Path) -> None:
+def test_a_replayed_claim_is_refused_before_the_claim_write(tmp_path: Path) -> None:
     hub = build_hub(tmp_path)
     chunk_id, _plan = _claimed(hub)
+    before = starts(hub, chunk_id)
 
     replay = hub.client.post("/api/fleet/routes", json=_claim_body(chunk_id))
 
-    assert replay.status_code in (200, 201, 409), replay.text
-    assert len(starts(hub, chunk_id)) == 1
+    assert replay.status_code == 409, replay.text
+    assert replay.json()["type"] == "urn:blizzard:problem:claim-conflict"
+    assert starts(hub, chunk_id) == before
+
+
+def test_a_second_claim_write_over_a_live_visit_starts_no_second_row(tmp_path: Path) -> None:
+    """No public path reaches the claim write while a visit is live — admission refuses a held chunk — so this drives
+    ``record_route`` through the store's adapter a second time, over the first claim's live row."""
+    hub = build_hub(tmp_path)
+    chunk_id, plan = _claimed(hub)
+    before = starts(hub, chunk_id)
+    route = hub.default_adapter(IReadChunkRouteRepository).route_of(chunk_id)
+    assert route is not None
+
+    _tick(hub)
+    with chunk_unit(hub_store_connections(hub.engine), [chunk_id]) as tx:
+        cast(IWriteChunkRouteRepository, hub.default_adapter(IReadChunkRouteRepository)).record_route(
+            route, token_hash="th_second", at=hub.clock.now(), transaction=tx, step_node_id=plan
+        )
+
+    assert starts(hub, chunk_id) == before
+    assert before[0].live
 
 
 def test_a_transition_to_a_runners_next_step_ends_the_visit_and_starts_the_next(tmp_path: Path) -> None:
@@ -199,6 +253,85 @@ def test_a_restart_onto_a_runner_step_ends_the_visit_and_starts_the_landed_one(t
     assert (first.node_id, first.live) == (plan, False)
     restart_id = newest_id(hub, s.chunk_restarts, chunk_id)
     assert second == StartRow(_node_id(hub, chunk_id), f"restart:{restart_id}", None, live=True)
+    _assert_agrees(hub)
+
+
+def test_a_cross_graph_restart_onto_a_runner_step_starts_the_landed_visit_on_the_new_graph(tmp_path: Path) -> None:
+    """The landed node is the target graph's, so only that graph can say it is a runner's step."""
+    hub = build_hub(tmp_path)
+    chunk_id, plan = _claimed(hub)
+    target = hub.client.post("/api/graphs", json={"definition_yaml": _YAML.replace("default-delivery", "other")})
+    assert target.status_code == 201, target.text
+    target_id = target.json()["graph_id"]
+
+    _tick(hub)
+    restarted = hub.client.post(f"/api/chunks/{chunk_id}/restart", json={"node": "build", "to_graph": target_id})
+    assert restarted.status_code == 202, restarted.text
+
+    detail = hub.client.get(f"/api/chunks/{chunk_id}").json()
+    assert (detail["graph_id"], detail["current_node_name"]) == (target_id, "build")
+    landed = _node_id(hub, chunk_id)
+    first, second = starts(hub, chunk_id)
+    assert (first.node_id, first.live) == (plan, False)
+    assert landed != first.node_id
+    assert second == StartRow(landed, f"restart:{newest_id(hub, s.chunk_restarts, chunk_id)}", None, live=True)
+    _assert_agrees(hub)
+
+
+def test_a_completion_whose_landing_migrates_ends_the_visit(tmp_path: Path) -> None:
+    hub = build_hub(tmp_path)
+    assert hub.client.post("/api/graphs", json={"definition_yaml": _TRIAGE_YAML}).status_code == 201
+    migrating = _YAML.replace("          to: signoff", "          to: graph:triage")
+    assert hub.client.post("/api/graphs", json={"definition_yaml": migrating}).status_code == 201
+    chunk_id = ingest(hub, [_POINTER])
+    claim = hub.client.post("/api/fleet/routes", json=_claim_body(chunk_id))
+    assert claim.status_code == 201, claim.text
+    report_lease(hub, chunk_id, epoch=1, seq=1)
+    plan = claim.json()["envelope"]["node"]["node_id"]
+    _complete(hub, chunk_id, choice="pass", from_node_id=plan)
+    build = _node_id(hub, chunk_id)
+
+    migrated = _complete(hub, chunk_id, choice="review", from_node_id=build)
+
+    assert migrated["outcome"] == "migrated", migrated
+    assert [(r.node_id, r.live) for r in starts(hub, chunk_id)] == [(plan, False), (build, False)]
+    _assert_agrees(hub)
+
+
+def test_a_delete_ends_a_live_visit(tmp_path: Path) -> None:
+    """The API refuses to delete a claimed chunk, and only a claimed chunk at a runner's step has a live row, so this
+    drives the delete's store write through the adapter over the claim's live row."""
+    hub = build_hub(tmp_path)
+    chunk_id, plan = _claimed(hub)
+
+    _tick(hub)
+    with chunk_unit(hub_store_connections(hub.engine), [chunk_id]) as tx:
+        cast(IWriteChunkRecordRepository, hub.default_adapter(IReadChunkRecordRepository)).record_deleted(
+            chunk_id, by="operator", at=hub.clock.now(), transaction=tx
+        )
+
+    assert [(r.node_id, r.live) for r in starts(hub, chunk_id)] == [(plan, False)]
+    _assert_agrees(hub)
+
+
+def test_a_grouping_ends_a_live_visit(tmp_path: Path) -> None:
+    """The API refuses to group a claimed chunk, and only a claimed chunk at a runner's step has a live row, so this
+    drives the group fold's store write through the adapter over the claim's live row."""
+    hub = build_hub(tmp_path)
+    chunk_id, plan = _claimed(hub)
+    into = ingest(hub, [{"source": "default", "ref": "22"}])
+
+    _tick(hub)
+    with chunk_unit(hub_store_connections(hub.engine), [chunk_id, into], [DEPENDENCIES_LOCK]) as tx:
+        cast(IWriteChunkDependenciesRepository, hub.default_adapter(IReadChunkDependenciesRepository)).record_fold(
+            [FoldTarget(chunk_id, release=[], mint=[])],
+            grouped_into=into,
+            by="operator",
+            at=hub.clock.now(),
+            transaction=tx,
+        )
+
+    assert [(r.node_id, r.live) for r in starts(hub, chunk_id)] == [(plan, False)]
     _assert_agrees(hub)
 
 

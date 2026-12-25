@@ -102,6 +102,38 @@ def test_a_hub_step_exit_onto_a_runner_step_starts_the_held_chunks_next_visit(tm
     _assert_agrees(hub)
 
 
+_TRIAGE_YAML = """
+name: triage
+entry: triage
+nodes:
+  triage:
+    executor: runner
+    prompt: Triage it.
+    judgement:
+      prompt: Assess the triage.
+      choices:
+        pass:
+          description: Triaged.
+          to: done
+"""
+
+
+def test_a_hub_step_exit_that_migrates_ends_its_row(tmp_path: Path) -> None:
+    hub = build_hub(tmp_path)
+    assert hub.client.post("/api/graphs", json={"definition_yaml": _TRIAGE_YAML}).status_code == 201
+    migrating = HUB_CMD_GRAPH_YAML.replace("with: {choice: [success]}", "with: {choice: [failure]}").replace(
+        "Failed to land.\n          to: build", "Failed to land.\n          to: graph:triage"
+    )
+    assert "graph:triage" in migrating
+    chunk_id, build, merge = _at_merge(hub, migrating)
+
+    hub.settle_turns()
+
+    assert newest_id(hub, s.chunk_migrations, chunk_id)
+    assert [(r.node_id, r.live) for r in starts(hub, chunk_id)] == [(build, False), (merge, False)]
+    _assert_agrees(hub)
+
+
 def test_a_hub_step_exit_to_done_ends_its_row(tmp_path: Path) -> None:
     hub = build_hub(tmp_path)
     chunk_id, build, merge = _at_merge(hub, HUB_CMD_GRAPH_YAML)
