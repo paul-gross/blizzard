@@ -12,4 +12,6 @@ now reads `needs <verb> in <area>`. Declaring a dependency also needs `fleet:vie
 prerequisite the caller cannot view answers as an unknown chunk, and grouping refuses a fold whose chunk waits on one. A
 holder of a built-in role gets the same answer on every route as before, with one exception: a role lacking the verb to
 edit a project, reorder its landing order, or link or unlink a work source is now refused `403` for a project that does
-not exist too, where it got `404`, since a verb held nowhere is refused before anything is read.
+not exist too, where it got `404`, since a verb held nowhere is refused before anything is read. A malformed request on
+a record that does not exist now answers that record's `404` rather than `422`, as one in a project the caller does not
+reach does.
