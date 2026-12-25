@@ -97,7 +97,7 @@ pub(crate) fn run(i: &Input, c: &Port) -> Result<String, Failure> {
             let value = input.trim_end_matches(['\r', '\n']);
             if value.is_empty() {
                 return Err(Failure::local(
-                    "refusing an empty secret value — pipe the value on stdin",
+                    "refusing an empty secret value\ntip: pipe the value on stdin",
                 ));
             }
             if verb == "create" {

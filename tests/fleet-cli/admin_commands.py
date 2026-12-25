@@ -205,7 +205,8 @@ class AdminCommands(unittest.TestCase):
         before = self.sessions.read_bytes()
         self.env["WH_URL"] = "http://127.0.0.1:9"
         p = self.invoke(f"login --paste --hub-url {self.base}", stdin="opaque\n", code=1)
-        self.assertEqual(p.stderr, f"{ERROR}WH_URL and BZ_HUB_URL are both set and disagree; set only WH_URL\n")
+        joint = "; " if REFERENCE else "\ntip: "
+        self.assertEqual(p.stderr, f"{ERROR}WH_URL and BZ_HUB_URL are both set and disagree{joint}set only WH_URL\n")
         self.assertEqual(before, self.sessions.read_bytes())
 
     def test_callback_state_mismatch(self):

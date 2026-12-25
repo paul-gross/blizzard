@@ -34,7 +34,7 @@ pub(crate) fn run(i: &Input, c: &Port) -> Result<String, Failure> {
         let token = input.trim_end_matches(['\r', '\n']);
         if token.is_empty() {
             return Err(Failure::local(
-                "refusing an empty token — pipe the token on stdin",
+                "refusing an empty token\ntip: pipe the token on stdin",
             ));
         }
         crate::operator::probe(c)?;

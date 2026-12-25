@@ -383,7 +383,7 @@ fn refusal(file: &str, error: &CodecError) -> Failure {
     Failure::local(match error {
         CodecError::Syntax { located, .. } => format!("{file}: {located}"),
         CodecError::Date => {
-            format!("{file} contains a TOML date or time; quote it to use a string instead")
+            format!("{file} contains a TOML date or time\ntip: quote it to use a string instead")
         }
         CodecError::NonFinite => {
             format!("{file} contains a non-finite number, which JSON cannot represent")

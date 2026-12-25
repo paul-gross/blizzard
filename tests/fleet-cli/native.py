@@ -25,5 +25,6 @@ def comparable(stderr: str | bytes, code: int, native: bool) -> str | bytes:
             assert not re.search(r"(?m)^Error: ", text), text
             text = re.sub(r"(?m)^error: ", "Error: ", text)
         # A native refusal's next step sits on its own tip line; the Python one joins it to the message.
-        text = re.sub(r"\ntip: |; | — ", " / ", text)
+        text = re.sub(r"\ntip: |; | — |, so ", " / ", text)
+        text = re.sub(r" \((drop --content [^)]*)\)", r" / \1", text)
     return text.encode() if isinstance(stderr, bytes) else text
