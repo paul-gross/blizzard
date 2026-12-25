@@ -37,7 +37,7 @@ def test_install_and_reconcile_without_definitions_or_runners(tmp_path: Path) ->
         hub.default_adapter(IReadGraphRepository),
         YAML_CODEC,
         packaged,
-        default_name="local-check",
+        default_name=lambda: "local-check",
     )
     install = hub.default_adapter(DefaultGraphService)
     file.path.write_text(_SOURCE.replace("checks: [test_web]", "checks: [make test]"))
