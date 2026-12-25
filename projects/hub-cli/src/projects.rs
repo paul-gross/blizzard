@@ -426,9 +426,9 @@ fn fields(i: &Input, kind: &str, create: bool) -> Result<Value, Failure> {
     }
     if body == json!({}) {
         return Err(Failure::usage(if kind == "project" {
-            "nothing to change\ntip: give a field to set"
+            "nothing to change\u{1e}give a field to set\u{1f}"
         } else {
-            "nothing to change\ntip: give a field to set or --clear"
+            "nothing to change\u{1e}give a field to set or --clear\u{1f}"
         }));
     }
     Ok(body)

@@ -84,7 +84,7 @@ impl SettingName {
         let old = env.get(OsStr::new(self.legacy));
         match (new, old) {
             (Some(a), Some(b)) if !(self.same)(a, b) => Err(Failure::local(format!(
-                "{} and {} are both set and disagree\ntip: set only {}",
+                "{} and {} are both set and disagree\u{1e}set only {}\u{1f}",
                 self.name, self.legacy, self.name
             ))),
             _ => Ok(new.or(old)),
@@ -162,7 +162,7 @@ mod tests {
         .unwrap_err();
         assert_eq!(
             refusal,
-            "WR_HOST_TOKEN and BZ_HOST_TOKEN are both set and disagree\ntip: set only WR_HOST_TOKEN"
+            "WR_HOST_TOKEN and BZ_HOST_TOKEN are both set and disagree\u{1e}set only WR_HOST_TOKEN\u{1f}"
         );
         assert!(!refusal.contains("secret"));
         // A secret agrees only byte for byte.

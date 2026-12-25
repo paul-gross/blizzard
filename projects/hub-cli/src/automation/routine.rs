@@ -158,7 +158,7 @@ fn edit(i: &Input) -> Result<Value, Failure> {
     }
     if body == json!({}) {
         return Err(Failure::usage(
-            "nothing to change\ntip: give a field to set or --clear",
+            "nothing to change\u{1e}give a field to set or --clear\u{1f}",
         ));
     }
     Ok(body)

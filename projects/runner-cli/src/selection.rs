@@ -112,10 +112,10 @@ fn diagnostic(
             if rows.is_empty() { "none" } else { &choices }
         ),
         (false, None) => {
-            format!("{host} holds several runners\ntip: name one with --runner: {choices}")
+            format!("{host} holds several runners\u{1e}name one with --runner: {choices}\u{1f}")
         }
         (false, Some(s)) => format!(
-            "{verb}: --runner {} matches several runners on the host at {peer}\ntip: name one by id: {choices}",
+            "{verb}: --runner {} matches several runners on the host at {peer}\u{1e}name one by id: {choices}\u{1f}",
             fleet_cli_core::quote(s),
         ),
     })
@@ -154,16 +154,15 @@ fn record_error(
     } else {
         "holds several runners".into()
     };
-    let joint = if missing || retire {
-        ": "
+    let names = if names.is_empty() { "none" } else { &names };
+    Failure::local(if missing || retire {
+        format!("{host} at {peer} {reason}: {names}")
     } else {
-        "\ntip: name one: "
-    };
-    Failure::local(format!(
-        "{host} at {} {reason}{joint}{}",
-        peer,
-        if names.is_empty() { "none" } else { &names }
-    ))
+        format!(
+            "{host} at {peer} {reason}{}",
+            fleet_cli_core::tip(&format!("name one: {names}"))
+        )
+    })
 }
 
 #[cfg(test)]

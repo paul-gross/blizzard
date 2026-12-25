@@ -6,7 +6,7 @@ pub(crate) fn client(i: &Input) -> Result<Client, Failure> {
     match connect(i) {
         Err(e) if i.command() == "status" && i.has("json") && e.code() == 1 => {
             // A JSON message stays one line: its next step joins it as the Python client's does.
-            let message = e.message().replace("\ntip: ", " — ");
+            let message = fleet_cli_core::joined(&e.message());
             println!("{}", serde_json::json!({"error":{"message":message}}));
             Err(Failure::exit(1))
         }
@@ -37,7 +37,7 @@ fn connect(i: &Input) -> Result<Client, Failure> {
         };
         if !socket.exists() {
             return Err(Failure::local(format!(
-                "no runner daemon is serving at {}\ntip: start one with `winter-fleet runner host --dir {}`",
+                "no runner daemon is serving at {}\u{1e}start one with `winter-fleet runner host --dir {}`\u{1f}",
                 socket.display(),
                 dir.display()
             )));

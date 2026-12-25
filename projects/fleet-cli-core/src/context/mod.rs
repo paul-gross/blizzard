@@ -179,7 +179,7 @@ pub(crate) fn serve(
         }
         Err(ContextError::Invalid(key)) => {
             return Err(Failure::usage(format!(
-                "invalid guide {}: guides are lowercase addresses such as 'index' or 'connection'\ntip: run '{prefix}' to list the guides",
+                "invalid guide {}: guides are lowercase addresses such as 'index' or 'connection'\u{1e}run '{prefix}' to list the guides\u{1f}",
                 crate::quote(&key)
             )));
         }
@@ -191,7 +191,7 @@ pub(crate) fn serve(
                 .chain(catalog.aliases.iter().map(|(alias, _)| *alias));
             let tip = crate::grammar::suggest(&key, names);
             let tip = if tip.is_empty() {
-                format!("\ntip: run '{prefix}' to list the guides")
+                format!("\u{1e}run '{prefix}' to list the guides\u{1f}")
             } else {
                 tip
             };

@@ -97,7 +97,7 @@ pub(crate) fn run(i: &Input, c: &Port) -> Result<String, Failure> {
             let value = input.trim_end_matches(['\r', '\n']);
             if value.is_empty() {
                 return Err(Failure::local(
-                    "refusing an empty secret value\ntip: pipe the value on stdin",
+                    "refusing an empty secret value\u{1e}pipe the value on stdin\u{1f}",
                 ));
             }
             if verb == "create" {
@@ -203,10 +203,10 @@ fn secret_failure(error: Failure, verb: &str, name: &str, submitted: &str) -> Fa
                 .words
                 .filter(|s| !s.is_empty())
                 .unwrap_or_else(|| format!("secret {name} already exists"));
-            Failure::local(format!("{message}\ntip: replace it with `secret set`"))
+            Failure::local(format!("{message}\u{1e}replace it with `secret set`\u{1f}"))
         }
         ("set", "secret-not-found") => Failure::local(format!(
-            "unknown secret {name}\ntip: create it with `secret create`"
+            "unknown secret {name}\u{1e}create it with `secret create`\u{1f}"
         )),
         _ => Failure::Refusal(p),
     }
@@ -283,7 +283,7 @@ fn fields(i: &Input, kind: &str, create: bool) -> Result<Value, Failure> {
         }
         if body == json!({}) {
             return Err(Failure::usage(
-                "nothing to change\ntip: give a field to set or --clear",
+                "nothing to change\u{1e}give a field to set or --clear\u{1f}",
             ));
         }
     } else {
@@ -309,7 +309,7 @@ fn fields(i: &Input, kind: &str, create: bool) -> Result<Value, Failure> {
     }
     if body == json!({}) {
         return Err(Failure::usage(
-            "nothing to change\ntip: give a field to set",
+            "nothing to change\u{1e}give a field to set\u{1f}",
         ));
     }
     Ok(body)

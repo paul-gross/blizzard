@@ -344,17 +344,17 @@ fn refusals_name_the_input_and_suggest_a_guide() {
         (
             "nope",
             "unknown guide 'nope'".to_owned(),
-            "\ntip: run 'winter runner context' to list the guides".to_owned(),
+            "\u{1e}run 'winter runner context' to list the guides\u{1f}".to_owned(),
         ),
         (
             "../x",
             "invalid guide '../x'".to_owned(),
-            "\ntip: run 'winter runner context' to list the guides".to_owned(),
+            "\u{1e}run 'winter runner context' to list the guides\u{1f}".to_owned(),
         ),
         (
             mistyped.as_str(),
             format!("unknown guide '{mistyped}'"),
-            format!("\ntip: did you mean '{first}'"),
+            format!("\u{1e}did you mean '{first}'?\u{1f}"),
         ),
     ] {
         let (mut out, mut err) = (Vec::new(), Vec::new());

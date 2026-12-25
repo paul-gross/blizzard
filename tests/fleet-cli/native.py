@@ -24,8 +24,20 @@ def comparable(stderr: str | bytes, code: int, native: bool) -> str | bytes:
         if native:
             assert not re.search(r"(?m)^Error: ", text), text
             text = re.sub(r"(?m)^error: ", "Error: ", text)
-        # The Python client names a runner's remedy before the summary in parentheses; the native one after it.
-        text = re.sub(r" (\([^()\n]*\))\ntip: (restart it on this build)", r" — \2 \1", text)
+            # The Python client names a runner's remedy inside the message; the native one prints it last.
+            if text.endswith("\ntip: restart it on this build\n"):
+                text = text.removesuffix("\ntip: restart it on this build\n") + "\n"
+                text = re.sub(
+                    r"(unreadable answer from the runner at \S+) \(", r"\1 — restart it on this build (", text, count=1
+                )
+            # A native tip prints after any list the message carries; the Python client joins it to the first line.
+            lines = text.removesuffix("\n").split("\n")
+            tips: list[str] = []
+            while len(lines) > 2 and lines[-1].startswith("tip: "):
+                tips.insert(0, lines.pop())
+            if tips:
+                lines[0] += "".join("\n" + t for t in tips)
+                text = "\n".join(lines) + "\n"
         # A native refusal's next step sits on its own tip line; the Python one joins it to the message.
         text = re.sub(r"\ntip: |; | — |, so ", " / ", text)
         text = re.sub(r" \((drop --content [^)]*)\)", r" / \1", text)

@@ -29,7 +29,7 @@ fn slug(value: &str) -> Result<(), Failure> {
         || !chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_' || c == '-')
     {
         return Err(Failure::usage(format!(
-            "invalid value {} for '<SLUG>': not a check slug\ntip: a check slug reads like test or type-check",
+            "invalid value {} for '<SLUG>': not a check slug\u{1e}a check slug reads like test or type-check\u{1f}",
             quote(value)
         )));
     }
@@ -144,7 +144,7 @@ pub(crate) fn run(i: &Input, c: &Port, kind: &str, verb: &str) -> Result<String,
                 && expected != current.revision.to_string()
             {
                 return Err(Failure::local(format!(
-                    "expected revision {expected}, found {}\ntip: reload the checks",
+                    "expected revision {expected}, found {}\u{1e}reload the checks\u{1f}",
                     current.revision
                 )));
             }
@@ -154,7 +154,7 @@ pub(crate) fn run(i: &Input, c: &Port, kind: &str, verb: &str) -> Result<String,
                 .find(|row| row.slug == target)
                 .ok_or_else(|| {
                     Failure::local(format!(
-                        "no local check named {}\ntip: use add to create a definition or override",
+                        "no local check named {}\u{1e}use add to create a definition or override\u{1f}",
                         quote(target)
                     ))
                 })?;

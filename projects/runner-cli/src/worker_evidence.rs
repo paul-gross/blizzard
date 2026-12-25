@@ -30,7 +30,7 @@ fn utc(flag: &str, raw: &str) -> Result<String, Failure> {
             .and_then(|t| t.and_local_timezone(Local).earliest())
             .ok_or_else(|| {
                 Failure::usage(format!(
-                    "invalid value {} for '--{flag}': not a time\ntip: give YYYY-MM-DD, YYYY-MM-DDTHH:MM:SS or YYYY-MM-DD HH:MM:SS",
+                    "invalid value {} for '--{flag}': not a time\u{1e}give YYYY-MM-DD, YYYY-MM-DDTHH:MM:SS or YYYY-MM-DD HH:MM:SS\u{1f}",
                     fleet_cli_core::quote(raw)
                 ))
             })?

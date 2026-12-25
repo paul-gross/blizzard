@@ -368,8 +368,8 @@ pub(crate) fn suggest<S: AsRef<str>>(given: &str, names: impl IntoIterator<Item 
         .collect();
     match names.as_slice() {
         [] => String::new(),
-        [one] => format!("\ntip: did you mean {one}?"),
-        [init @ .., last] => format!("\ntip: did you mean {} or {last}?", init.join(", ")),
+        [one] => format!("\u{1e}did you mean {one}?\u{1f}"),
+        [init @ .., last] => format!("\u{1e}did you mean {} or {last}?\u{1f}", init.join(", ")),
     }
 }
 
@@ -894,7 +894,7 @@ pub(crate) fn parse(
     input.given = input.values.keys().cloned().collect();
     if input.given("dir") && input.given("runner-url") {
         return Err(Failure::usage(
-            "'--dir' and '--runner-url' cannot be used together\ntip: give --dir to reach the runner by its socket, or --runner-url by TCP",
+            "'--dir' and '--runner-url' cannot be used together\u{1e}give --dir to reach the runner by its socket, or --runner-url by TCP\u{1f}",
         ));
     }
     for p in &cmd.params {
@@ -915,7 +915,10 @@ pub(crate) fn parse(
             let kind = if p.argument { "argument" } else { "option" };
             let mut message = format!("missing {kind} '{}'", p.label());
             if !p.choices.is_empty() {
-                message.push_str(&format!("\ntip: give one of '{}'", p.choices.join("', '")))
+                message.push_str(&format!(
+                    "\u{1e}give one of '{}'\u{1f}",
+                    p.choices.join("', '")
+                ))
             }
             return Err(Failure::usage(message));
         }
@@ -1076,14 +1079,15 @@ pub unsafe fn run(
             }
             let _ = writeln!(
                 io::stderr(),
-                "error: {s}\n{}\nFor help, run '{} --help'.",
+                "error: {}\n{}\nFor help, run '{} --help'.",
+                super::terminal(&s),
                 i.usage,
                 i.prefix
             );
             2.into()
         }
         Err(e) => {
-            let _ = writeln!(io::stderr(), "error: {}", e.message());
+            let _ = writeln!(io::stderr(), "error: {}", super::terminal(&e.message()));
             1.into()
         }
     }
@@ -1355,20 +1359,20 @@ mod tests {
     fn a_mistyped_name_gets_up_to_three_close_names() {
         assert_eq!(
             suggest("chnk", ["chunk", "item"]),
-            "\ntip: did you mean 'chunk'?"
+            "\u{1e}did you mean 'chunk'?\u{1f}"
         );
         assert_eq!(
             suggest("--jsn", ["--json", "--help"]),
-            "\ntip: did you mean '--json'?"
+            "\u{1e}did you mean '--json'?\u{1f}"
         );
         assert_eq!(
             suggest("lst", ["list", "get"]),
-            "\ntip: did you mean 'list'?"
+            "\u{1e}did you mean 'list'?\u{1f}"
         );
         assert_eq!(suggest("zzzz", ["list", "get"]), "");
         assert_eq!(
             suggest("abcd", ["abce", "abcf", "abcg", "abch"]),
-            "\ntip: did you mean 'abce', 'abcf' or 'abcg'?"
+            "\u{1e}did you mean 'abce', 'abcf' or 'abcg'?\u{1f}"
         );
         assert_eq!(suggest("-x", ["-h", "-V", "--help"]), "");
         assert_eq!(suggest("list", ["list"]), "");
@@ -1383,11 +1387,11 @@ mod tests {
         for (args, expected) in [
             (
                 &["--mod", "x"][..],
-                "unknown option '--mod'\ntip: did you mean '--mode'?",
+                "unknown option '--mod'\u{1e}did you mean '--mode'?\u{1f}",
             ),
             (
                 &["--mode", "fulll", "a"],
-                "invalid value 'fulll' for '--mode': not one of 'full', 'delta'\ntip: did you mean 'full'?",
+                "invalid value 'fulll' for '--mode': not one of 'full', 'delta'\u{1e}did you mean 'full'?\u{1f}",
             ),
             (
                 &["--n", "0", "a"],

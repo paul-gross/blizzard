@@ -167,7 +167,7 @@ fn takeover<S: Session>(
             }
             other @ Failure::Refusal(_) => crate::operator::refused(c, other),
             other => Failure::local(format!(
-                "{}\ntip: if a takeover was opened, recover with `winter runner takeover {chunk} --end`",
+                "{}\u{1e}if a takeover was opened, recover with `winter runner takeover {chunk} --end`\u{1f}",
                 other.message()
             )),
         })?;
@@ -177,7 +177,7 @@ fn takeover<S: Session>(
         path: Some(format!(
             "{path}/{}",
             segment(id).map_err(|_| Failure::local(format!(
-                "invalid takeover id\ntip: recover with `winter runner takeover {chunk} --end`"
+                "invalid takeover id\u{1e}recover with `winter runner takeover {chunk} --end`\u{1f}"
             )))?
         )),
         id,
@@ -211,7 +211,7 @@ impl Release<'_> {
             Ok(_) => Ok(()),
             Err(Failure::Refusal(p)) if p.kind == "takeover-ended" => Ok(()),
             Err(e) => Err(Failure::local(format!(
-                "could not end takeover {} on chunk {}: {}\ntip: recover with `winter runner takeover {} --end`",
+                "could not end takeover {} on chunk {}: {}\u{1e}recover with `winter runner takeover {} --end`\u{1f}",
                 self.id,
                 self.chunk,
                 e.message(),
@@ -551,7 +551,7 @@ fn replay(i: &Input, c: &Port, now: impl FnOnce() -> DateTime<Utc>) -> Result<St
     for part in plan {
         let body = json!({"since":part.since,"until":part.until,"dry_run":dry});
         let at = &part.label;
-        let tip = format!("\ntip: resume with --since {}", part.resume);
+        let tip = format!("\u{1e}resume with --since {}\u{1f}", part.resume);
         let counts = replay_window(c, &root, body).map_err(|e| {
             let Failure::Refusal(p) = e else {
                 return Failure::local(format!("{} ({at}){tip}", e.message()));

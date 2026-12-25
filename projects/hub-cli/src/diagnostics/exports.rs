@@ -272,7 +272,7 @@ fn replay_at(i: &Input, c: &Port, now: impl FnOnce() -> DateTime<Utc>) -> Result
             .map_err(|error| {
                 let message = error.message();
                 let resume = part.resume;
-                Failure::local(format!("{message}\ntip: resume with --since {resume}"))
+                Failure::local(format!("{message}\u{1e}resume with --since {resume}\u{1f}"))
             })?;
         if windows > 1 && !i.has("json") {
             eprintln!(

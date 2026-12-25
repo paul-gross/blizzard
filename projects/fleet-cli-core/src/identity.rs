@@ -52,7 +52,7 @@ impl Input {
         match (set(name.current), set(name.deprecated)) {
             (Some(current), Some(deprecated)) if current != deprecated => {
                 Err(Failure::local(format!(
-                    "{} and {} are both set and differ\ntip: set only {}",
+                    "{} and {} are both set and differ\u{1e}set only {}\u{1f}",
                     name.current, name.deprecated, name.current
                 )))
             }

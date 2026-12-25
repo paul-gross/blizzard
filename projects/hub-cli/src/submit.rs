@@ -112,7 +112,7 @@ fn item(i: &Input, c: &Port) -> Result<String, Failure> {
             .map(|(a, b)| (a.trim(), b.trim()))
             .find(|(a, b)| !a.is_empty() && !b.is_empty())
             .ok_or_else(|| Failure::usage(format!(
-                "invalid value {} for '<TOKEN>': names no work source and ref\ntip: give <source>:<ref> or <source>#<ref>",
+                "invalid value {} for '<TOKEN>': names no work source and ref\u{1e}give <source>:<ref> or <source>#<ref>\u{1f}",
                 quote(token)
             )))?;
         if i.command() == "item delete" {

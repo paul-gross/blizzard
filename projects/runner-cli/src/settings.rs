@@ -319,13 +319,15 @@ fn bindings(root: &Path, selector: Option<&str>) -> Result<Vec<String>, Failure>
     .map_err(|e| {
         Failure::local(match e {
             PickError::NoMatch => "the host file holds no matching runner",
-            PickError::Several => "the host holds several runners\ntip: name one with --runner",
+            PickError::Several => {
+                "the host holds several runners\u{1e}name one with --runner\u{1f}"
+            }
         })
     })?;
     let name = runner.name.as_deref().unwrap_or_default();
     bound_workspaces(runner).map_err(|e| {
         let reason = match e {
-            EntryError::NoProjects => "has no projects\ntip: list the projects it serves, or `projects = []` to serve none".into(),
+            EntryError::NoProjects => "has no projects\u{1e}list the projects it serves, or `projects = []` to serve none\u{1f}".into(),
             EntryError::IncompleteBinding => "projects entry must name a project and a workspace".into(),
             EntryError::BindingAgents { project } => format!(
                 "binding of project '{project}': `agents` has no home on a binding: it is `[[runner]] agents`"
@@ -333,7 +335,7 @@ fn bindings(root: &Path, selector: Option<&str>) -> Result<Vec<String>, Failure>
             EntryError::ProjectRepeated { project } => format!(
                 "binding of project '{project}': project '{project}' is bound more than once"
             ),
-            EntryError::NoAgents => "has no agents\ntip: set `agents` on the runner".into(),
+            EntryError::NoAgents => "has no agents\u{1e}set `agents` on the runner\u{1f}".into(),
             EntryError::BadAgents => "agents must be a positive integer".into(),
         };
         Failure::local(format!("runner {name}: {reason}"))
@@ -345,7 +347,7 @@ fn install_sample(dest: &Path, sample: &str, force: bool) -> Result<(), Failure>
         let mut file = fs::File::create_new(dest).map_err(|e| {
             if e.kind() == std::io::ErrorKind::AlreadyExists {
                 Failure::local(format!(
-                    "{} already exists\ntip: pass --force to overwrite it",
+                    "{} already exists\u{1e}pass --force to overwrite it\u{1f}",
                     dest.display()
                 ))
             } else {

@@ -19,7 +19,7 @@ pub(crate) fn run(i: &Input, c: &Port, clock: &dyn Clock) -> Result<String, Fail
                 println!(
                     "{}",
                     fleet_cli_core::output(
-                        &json!({"error":{"message":e.message().replace("\ntip: ", " — ")}})
+                        &json!({"error":{"message":fleet_cli_core::joined(&e.message())}})
                     )
                 );
                 Err(Failure::exit(code))

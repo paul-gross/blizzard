@@ -27,10 +27,10 @@ pub(super) fn get(
             e,
         )),
         Err(GetError::GitCommit) => Err(Failure::local(format!(
-            "artifact get: '{name}' is a git-commit artifact — it has no content\ntip: drop --content to read its ref"
+            "artifact get: '{name}' is a git-commit artifact — it has no content\u{1e}drop --content to read its ref\u{1f}"
         ))),
         Err(GetError::UnknownWithoutContent(kind)) => Err(Failure::local(format!(
-            "artifact get: '{name}' is a '{kind}' artifact, a kind this CLI does not know, and carries no content\ntip: drop --content to read it whole"
+            "artifact get: '{name}' is a '{kind}' artifact, a kind this CLI does not know, and carries no content\u{1e}drop --content to read it whole\u{1f}"
         ))),
     }
 }
