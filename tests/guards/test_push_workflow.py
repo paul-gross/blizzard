@@ -216,6 +216,7 @@ def test_dev_image_signs_and_attests_the_pushed_digest_after_the_push() -> None:
     assert push_idx < attest_idx
     assert "--sbom" not in str(steps[sign_idx]["run"])
     assert steps[attest_idx]["with"]["push-to-registry"] is True
+    assert steps[attest_idx]["with"]["create-storage-record"] is False
     assert steps[attest_idx]["with"]["subject-digest"] == "${{ steps.build_push.outputs.digest }}"
 
 

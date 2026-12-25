@@ -276,3 +276,4 @@ jobs:
           subject-name: ghcr.io/c5xlabs/winter-fleet-hub
           subject-digest: ${{ steps.build_push.outputs.digest }}
           push-to-registry: true
+          create-storage-record: false
