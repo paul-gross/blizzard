@@ -383,3 +383,17 @@ def require_host_principal(
     request: Request, machine: Annotated[MachineCredentials, Depends(machine_credentials)]
 ) -> HostPrincipal:
     return HostAuth.of(request, machine).demand()
+
+
+def require_runner_or_host_principal(
+    request: Request, machine: Annotated[MachineCredentials, Depends(machine_credentials)]
+) -> RunnerPrincipal | HostPrincipal:
+    """The runner or host the presented bearer token names, demanded as its own router demands it: a retired one is
+    refused with its retirement (403), and a missing, revoked, or unresolved token with 401."""
+    hosts = HostAuth.of(request, machine)
+    if hosts.principal is not None:
+        return hosts.demand()
+    token = presented_bearer(request)
+    if token is not None and machine.credentials.revoked_token_host(TokenHash(token).hex) is not None:
+        return hosts.demand()
+    return RunnerAuth.of(request, machine).demand()

@@ -18,15 +18,21 @@ from tests.support.scaffolding import (
     TenantHarness,
     added_runner,
     build_hub,
+    default_project,
     default_tenant,
+    scoped_connections,
+    seed_defined_role,
+    seed_grant,
     seed_membership,
     seed_runner,
     seed_session,
     seed_user,
 )
-from winter_fleet.auth_core import Role
+from winter_fleet.auth_core import Permission, Role
 from winter_fleet.hub.api.auth_session import TENANT_HEADER
+from winter_fleet.hub.auth.internal.grant_repository import GrantRepository
 from winter_fleet.hub.auth.models import User
+from winter_fleet.hub.auth.reach import TENANT_VERBS
 from winter_fleet.hub.config import AUTH_MODE_NONE, AUTH_MODE_OAUTH
 from winter_fleet.hub.domain.execution.fleet import FleetService
 from winter_fleet.hub.domain.runners.host import (
@@ -334,7 +340,8 @@ def test_the_runners_tenant_settles_the_sign_in_and_its_membership_role_is_the_t
     for named in (None, default_tenant(hub.engine), bravo.tenant):
         claims = _claims(hub, _sign_in(hub, alice, _BRAVO_RUNNER, _BRAVO_REDIRECT, named), _BRAVO_RUNNER)
         assert claims["role"] == "guest"
-        assert set(claims) == {"sub", "username", "email", "role", "aud", "jti", "iat", "exp"}
+        assert set(claims) == {"sub", "username", "email", "role", "verbs", "aud", "jti", "iat", "exp"}
+        assert claims["verbs"] == ["fleet:view"]
         assert (claims["sub"], claims["username"], claims["email"], claims["aud"]) == (
             alice.user_id,
             "alice",
@@ -410,3 +417,48 @@ def test_a_host_sign_in_is_refused_as_a_runners_is(tmp_path: Path) -> None:
     assert "retired" in retired.json()["detail"]
     assert _sign_in(hub, member, _HOST_ID, "https://elsewhere.example/cb").text == unknown.text
     assert _sign_in(hub, stranger, _HOST_ID, _HOST_REDIRECT).text == unknown.text
+
+
+def test_a_member_granted_only_a_project_is_refused_as_an_unknown_client_by_a_runner_and_a_host(tmp_path: Path) -> None:
+    hub = build_hub(tmp_path, auth_mode=AUTH_MODE_OAUTH)
+    bravo = _bravo(hub)
+    _bravo_host(hub, bravo)
+    pat = seed_user(hub, username="pat", role=Role.ADMIN, email="pat@example.com")
+    seed_membership(hub.engine, bravo.tenant, pat.user_id, Role.GUEST)
+    contributor = GrantRepository(scoped_connections(hub.engine, bravo.tenant)).builtin_role_id(Role.CONTRIBUTOR)
+    seed_grant(hub.engine, bravo.tenant, pat.user_id, None, None)
+    seed_grant(hub.engine, bravo.tenant, pat.user_id, default_project(hub.engine, bravo.tenant), contributor)
+
+    unknown = _sign_in(hub, pat, "no-such-runner", _BRAVO_REDIRECT)
+    runner = _sign_in(hub, pat, _BRAVO_RUNNER, _BRAVO_REDIRECT)
+    host = _sign_in(hub, pat, _HOST_ID, _HOST_REDIRECT)
+
+    assert {(r.status_code, r.text) for r in (unknown, runner, host)} == {(400, unknown.text)}
+
+
+def test_a_tenant_wide_member_is_signed_in_with_their_verbs_sorted(tmp_path: Path) -> None:
+    hub = build_hub(tmp_path, auth_mode=AUTH_MODE_OAUTH)
+    bravo = _bravo(hub)
+    _bravo_host(hub, bravo)
+    ada = seed_user(hub, username="ada", role=Role.GUEST, email="ada@example.com")
+    seed_membership(hub.engine, bravo.tenant, ada.user_id, Role.ADMIN)
+    every_verb = sorted(verb.value for verb in TENANT_VERBS)
+
+    for client, redirect in ((_BRAVO_RUNNER, _BRAVO_REDIRECT), (_HOST_ID, _HOST_REDIRECT)):
+        claims = _claims(hub, _sign_in(hub, ada, client, redirect), client)
+        assert (claims["role"], claims["verbs"]) == ("admin", every_verb)
+
+
+def test_a_tenant_defined_roles_holder_is_signed_in_as_a_guest_with_its_own_verbs(tmp_path: Path) -> None:
+    hub = build_hub(tmp_path, auth_mode=AUTH_MODE_OAUTH)
+    bravo = _bravo(hub)
+    dee = seed_user(hub, username="dee", role=Role.GUEST, email="dee@example.com")
+    seed_membership(hub.engine, bravo.tenant, dee.user_id, Role.GUEST)
+    operator = seed_defined_role(
+        hub.engine, bravo.tenant, "operator", (Permission.CHUNK_CONTROL, Permission.FLEET_VIEW)
+    )
+    seed_grant(hub.engine, bravo.tenant, dee.user_id, None, operator)
+
+    claims = _claims(hub, _sign_in(hub, dee, _BRAVO_RUNNER, _BRAVO_REDIRECT), _BRAVO_RUNNER)
+
+    assert (claims["role"], claims["verbs"]) == ("guest", ["chunk:control", "fleet:view"])

@@ -17,8 +17,9 @@ note: >-
 files:
   - src/winter_fleet/hub/api/**
 ignores:
-  # The sign-in log and the caller's own account read, which name the person by username.
+  # The sign-in log, the sign-in confirmation, and the caller's own account read, which name the person by username.
   - src/winter_fleet/hub/api/auth_session.py
+  - src/winter_fleet/hub/api/fleet_sign_ins.py
   - src/winter_fleet/hub/api/idp.py
   - src/winter_fleet/hub/api/me.py
   # The resolvers that turn a stored user id into the username or display name a read shows.

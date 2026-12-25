@@ -71,6 +71,12 @@ _HOST: set[tuple[str, str]] = {
 }
 
 
+#: Sign-in plane — the routes either a runner's or a host's bearer token reaches, judged by whichever it is.
+_RUNNER_OR_HOST: set[tuple[str, str]] = {
+    ("POST", "/api/fleet/sign-ins/confirm"),
+}
+
+
 def _permission_of(call: object) -> Permission | None:
     """The exact :class:`Permission` a ``require(<permission>)`` dependency closes
     over, or ``None`` if ``call`` is not one — introspects the closure cell rather
@@ -145,7 +151,7 @@ def test_every_live_route_is_classified(tmp_path: Path) -> None:
     app = build_hub(tmp_path).wired_app
     assert isinstance(app, FastAPI)
     live = live_routes(app)
-    classified = _PUBLIC | set(HUMAN) | FLEET | _HOST | {FLEET_CLAIM}
+    classified = _PUBLIC | set(HUMAN) | FLEET | _HOST | _RUNNER_OR_HOST | {FLEET_CLAIM}
     unclassified = live - classified
     assert not unclassified, f"unclassified route(s): {sorted(unclassified)}"
 
@@ -156,7 +162,7 @@ def test_every_classified_route_is_still_live(tmp_path: Path) -> None:
     app = build_hub(tmp_path).wired_app
     assert isinstance(app, FastAPI)
     live = live_routes(app)
-    classified = _PUBLIC | set(HUMAN) | FLEET | _HOST | {FLEET_CLAIM}
+    classified = _PUBLIC | set(HUMAN) | FLEET | _HOST | _RUNNER_OR_HOST | {FLEET_CLAIM}
     stale = classified - live
     assert not stale, f"table entry(ies) naming a route no longer mounted: {sorted(stale)}"
 
@@ -204,6 +210,23 @@ def test_host_routes_carry_the_host_principal_gate_and_never_the_runner_one(tmp_
         assert "require_host_principal" in names, key
         assert "require_runner_principal" not in names, key
         assert "require_runner_principal_even_if_retired" not in names, key
+        assert _required_permission(route) is None, key
+
+
+def test_sign_in_routes_carry_the_runner_or_host_gate_alone(tmp_path: Path) -> None:
+    """Every route named **runner or host** is gated by ``require_runner_or_host_principal``, resolves its tenant
+    from the credential, and carries no single-principal gate or human permission."""
+    by_key = _routes_by_key(build_hub(tmp_path).wired_app)
+    for key in _RUNNER_OR_HOST:
+        route = by_key[key]
+        names = dependency_names(route)
+        assert "require_runner_or_host_principal" in names, key
+        assert "tenant_bound" in names, key
+        assert not names & {
+            "require_runner_principal",
+            "require_runner_principal_even_if_retired",
+            "require_host_principal",
+        }, key
         assert _required_permission(route) is None, key
 
 
@@ -262,7 +285,7 @@ def test_fleet_routes_resolve_their_tenant_and_public_routes_none(tmp_path: Path
     """A fleet route's tenant is its credential's, resolved at router level; a public route
     serves no tenant."""
     by_key = _routes_by_key(build_hub(tmp_path).wired_app)
-    for key in FLEET | _HOST | {FLEET_CLAIM}:
+    for key in FLEET | _HOST | _RUNNER_OR_HOST | {FLEET_CLAIM}:
         assert "tenant_bound" in dependency_names(by_key[key]), key
     for key in _PUBLIC:
         assert "tenant_bound" not in dependency_names(by_key[key]), key

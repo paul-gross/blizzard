@@ -34,10 +34,11 @@ from winter_fleet.hub.api.auth import (
     reject_runner_principal,
     runner_signing_in,
 )
-from winter_fleet.hub.api.auth_session import require_hub, resolve_identity
+from winter_fleet.hub.api.auth_session import Members, require_hub, resolve_identity
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
 from winter_fleet.hub.api.problem_rendering import problem_response
 from winter_fleet.hub.api.resolution import present
+from winter_fleet.hub.auth.grants import IReadTenantGrants
 from winter_fleet.hub.auth.memberships import IReadMembershipRepository
 from winter_fleet.hub.auth.oauth.registry import IOAuthProviderRegistry
 from winter_fleet.hub.auth.service import CLI_CLIENT_ID, AuthService
@@ -185,6 +186,7 @@ def authorize(
     providers: FromDishka[IOAuthProviderRegistry | None],
     users: FromDishka[IReadUserRepository | None],
     memberships: FromDishka[IReadMembershipRepository | None],
+    grants: FromDishka[IReadTenantGrants],
     auth: FromDishka[AuthService | None],
     sessions: FromDishka[IReadSessionRepository | None],
     clock: FromDishka[IClock],
@@ -250,11 +252,13 @@ def authorize(
         return Delivery.cli_code(redirect_uri=redirect_uri, code=code, state=state).response()
 
     assert federation_client is not None  # every client but cli resolved its runner or host above
-    # The client's tenant settles the sign-in, never a header. Past the redirect and the membership, only a member can
-    # tell a retired client apart (403, the app handler's).
-    role = present(memberships, "membership repository").role_in(federation_client.tenant, identity.user_id)
+    # The client's tenant settles the sign-in, never a header. Past the redirect and the tenant-wide view, only such a
+    # person can tell a retired client apart (403, the app handler's).
+    members = Members(present(memberships, "membership repository"), grants)
     try:
-        role = federation_client.federate(redirect_uri, role=role)
+        reach = federation_client.federate(
+            redirect_uri, grants=members.grants_of_member(federation_client.tenant, identity.user_id)
+        )
     except UnknownFederationClient:
         return _unknown_client(request)
     email = user.email if user is not None else None
@@ -262,7 +266,8 @@ def authorize(
         "sub": identity.user_id,
         "username": identity.username,
         "email": email,
-        "role": role.value,
+        "role": reach.role.value,
+        "verbs": [verb.value for verb in reach.verbs],
         "aud": client,
         "jti": secrets.token_urlsafe(18),
     }
@@ -282,7 +287,7 @@ def _federation_client(signing_in: RunnerSigningIn | HostSigningIn) -> Federatio
 
 def _unknown_client(request: Request) -> JSONResponse:
     """The one answer for every runner or host client a sign-in cannot reach: unknown, an unregistered
-    redirect URI, or a runner in a tenant the person holds no membership in."""
+    redirect URI, or a runner or host in a tenant the person does not hold ``fleet:view`` across."""
     return problem_response(problems.federation_client_refused_problem(instance=request.url.path))
 
 
