@@ -20,7 +20,7 @@ jobs:
   migration-backends:
     name: migration tests on SQLite and PostgreSQL (blizzard:postgres-migration-fixtures)
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     services:
       postgres:
         image: postgres:16

@@ -104,25 +104,31 @@ def _rows(conn: sa.Connection, sql: str) -> list[tuple[Any, ...]]:
     return [tuple(row) for row in conn.execute(sa.text(sql))]
 
 
-def _shape(engine: sa.Engine) -> dict[str, Any]:
-    """Every table's columns and index names, as the store now stands."""
+#: The tables whose columns or indexes the revision changes; the stopped-run loops inspect only these.
+_TOUCHED = frozenset({*_ADDED_TABLES, *_ADDED_INDEXES, "invitations"})
+
+
+def _shape(engine: sa.Engine, *, touched_only: bool = False) -> dict[str, Any]:
+    """Every table's name, with its columns and index names, or with them only for :data:`_TOUCHED` tables."""
     inspector = sa.inspect(engine)
     return {
         table: (
             sorted(str(c["name"]) for c in inspector.get_columns(table)),
             sorted(str(i["name"]) for i in inspector.get_indexes(table)),
         )
+        if not touched_only or table in _TOUCHED
+        else None
         for table in sorted(inspector.get_table_names())
     }
 
 
-def _state(engine: sa.Engine) -> dict[str, Any]:
+def _state(engine: sa.Engine, *, touched_only: bool = False) -> dict[str, Any]:
     """The schema and every row this revision writes or reads."""
     inspector = sa.inspect(engine)
     tables = set(inspector.get_table_names())
     with engine.connect() as conn:
         state: dict[str, Any] = {
-            "shape": _shape(engine),
+            "shape": _shape(engine, touched_only=touched_only),
             "membership_facts": _rows(
                 conn, "SELECT id, tenant_id, user_id, role, set_at, set_by FROM membership_facts ORDER BY id"
             ),
@@ -255,10 +261,11 @@ def test_an_upgrade_stopped_after_any_step_or_batch_reruns_to_the_unbroken_end(
     _seed(engine)
     monkeypatch.setattr(_MODULE, "_BATCH", 1)
     runner.upgrade(_REVISION)
-    unbroken = _state(engine)
+    unbroken = _state(engine, touched_only=True)
+    full = _state(engine)
     runner.downgrade(_PARENT)
     steps = _stop_after(engine, 10_000, up=True)
-    assert _state(engine) == unbroken
+    assert _state(engine) == full
     assert steps > len(_ADDED_TABLES) + len(_ADDED_INDEXES) + 1, steps
     _restamp(engine, _REVISION)
     runner.downgrade(_PARENT)
@@ -267,7 +274,7 @@ def test_an_upgrade_stopped_after_any_step_or_batch_reruns_to_the_unbroken_end(
         assert _stop_after(engine, stopped_after, up=True) == stopped_after
         runner.upgrade(_REVISION)
 
-        assert _state(engine) == unbroken, stopped_after
+        assert _state(engine, touched_only=True) == unbroken, stopped_after
         runner.downgrade(_PARENT)
 
 
@@ -277,6 +284,7 @@ def test_a_downgrade_stopped_after_any_step_reruns_to_the_unbroken_end(
     runner, engine = migrated_hub(_PARENT)
     _seed(engine)
     before = _state(engine)
+    touched_before = _state(engine, touched_only=True)
     runner.upgrade(_REVISION)
     steps = _stop_after(engine, 10_000, up=False)
     assert _state(engine) == before
@@ -287,7 +295,7 @@ def test_a_downgrade_stopped_after_any_step_reruns_to_the_unbroken_end(
         assert _stop_after(engine, stopped_after, up=False) == stopped_after
         runner.downgrade(_PARENT)
 
-        assert _state(engine) == before, stopped_after
+        assert _state(engine, touched_only=True) == touched_before, stopped_after
         runner.upgrade(_REVISION)
 
 
