@@ -8178,7 +8178,7 @@
     "runner-host move": {
       "summary": "Move a host in the tenant's display order",
       "area": "registry",
-      "help": "Choose exactly one of --before, --after or --front. Use live host ids from `winter hub runner-host list`. The result shows the moved host and its runners.",
+      "help": "Choose exactly one of --before, --after or --front. Use live host ids from winter hub runner-host list. The result shows the moved host and its runners.",
       "params": [
         {
           "key": "host_id",
