@@ -13,7 +13,7 @@ import pytest
 import sqlalchemy as sa
 import structlog
 
-from tests.support.scaffolding import default_tenant, hub_level_connections, hub_migration_prototype
+from tests.support.scaffolding import default_tenant, hub_level_connections, hub_migration_prototype, scoped_connections
 from winter_fleet.auth_core import Permission, Role
 from winter_fleet.foundation.clock import FixedClock
 from winter_fleet.foundation.store.engine import create_engine_from_url
@@ -21,6 +21,7 @@ from winter_fleet.hub.auth.errors import RepoErrorFactory
 from winter_fleet.hub.auth.facts import AuthFactsService
 from winter_fleet.hub.auth.hub_admins import HubAdminFact
 from winter_fleet.hub.auth.internal.auth_facts_repository import AuthFactsRepository
+from winter_fleet.hub.auth.internal.grant_repository import GrantRepository
 from winter_fleet.hub.auth.internal.hub_admin_repository import HubAdminRepository
 from winter_fleet.hub.auth.internal.identity_transaction import IdentityTransactions
 from winter_fleet.hub.auth.internal.membership_repository import MembershipRepository
@@ -61,6 +62,7 @@ def tenants(engine: sa.Engine) -> tuple[TenantId, TenantId]:
     first = default_tenant(engine)
     with engine.begin() as conn:
         conn.execute(sa.insert(s.tenants).values(tenant_id=_OTHER, name="other", created_at=_T0, created_by="usr_a"))
+    GrantRepository(scoped_connections(engine, _OTHER)).seed_builtin_roles(at=_T0)
     return first, _OTHER
 
 

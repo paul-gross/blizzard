@@ -67,6 +67,7 @@ from winter_fleet.foundation.trace_export.settings import TracingSettings
 from winter_fleet.foundation.trace_spans import FinishedSpan
 from winter_fleet.hub.api.auth_session import TENANT_HEADER
 from winter_fleet.hub.api.version_window import HubVersionWindow
+from winter_fleet.hub.auth.internal.grant_repository import GrantRepository
 from winter_fleet.hub.auth.invitations import InvitationToken
 from winter_fleet.hub.auth.memberships import MEMBERSHIP_ROLES
 from winter_fleet.hub.auth.models import User
@@ -375,8 +376,9 @@ _default_tenants: weakref.WeakKeyDictionary[Engine, TenantId] = weakref.WeakKeyD
 def add_tenant(engine: Engine, name: str) -> TenantId:
     """Add a tenant named ``name`` to the store under a freshly minted id, holding its ``default``
     project, as tenant administration would, and return its id. A store migrated past the urgency tables also holds its
-    ``standard`` urgency and settings. Once a store holds two tenants, :func:`default_tenant` and :func:`stamp`
-    no longer name one — a test adding one names the tenant on every raw read and write."""
+    ``standard`` urgency and settings, and one past the roles table its built-in roles. Once a store holds two tenants,
+    :func:`default_tenant` and :func:`stamp` no longer name one — a test adding one names the tenant on every raw read
+    and write."""
     tenant = TenantId(Id.mint_at(IdPrefix.TENANT, _GRAPH_T0).value)
     project = Id.mint_at(IdPrefix.PROJECT, _GRAPH_T0).value
     with engine.begin() as conn:
@@ -403,6 +405,8 @@ def add_tenant(engine: Engine, name: str) -> TenantId:
     UrgencyStore(connections).create(standard, mark=NO_MARK, position=FIRST_POSITION, change=standard_change)
     settings, settings_change = TenantSettings.seed(tenant, standard, ctx, at=_GRAPH_T0)
     TenantSettingsStore(connections).create(settings, change=settings_change)
+    if sa.inspect(engine).has_table(schema.roles.name):
+        GrantRepository(connections).seed_builtin_roles(at=_GRAPH_T0)
     return tenant
 
 

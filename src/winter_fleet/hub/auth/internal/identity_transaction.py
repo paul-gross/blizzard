@@ -22,6 +22,7 @@ from contextlib import contextmanager
 from winter_fleet.hub.auth.errors import RepoErrorFactory
 from winter_fleet.hub.auth.identity_transaction import IdentityWrites, IIdentityTransactions
 from winter_fleet.hub.auth.internal.auth_facts_repository import AuthFactsRepository
+from winter_fleet.hub.auth.internal.grant_repository import GrantRepository
 from winter_fleet.hub.auth.internal.hub_admin_repository import HubAdminRepository
 from winter_fleet.hub.auth.internal.identity_repository import IdentityRepository
 from winter_fleet.hub.auth.internal.membership_repository import MembershipRepository
@@ -33,6 +34,7 @@ from winter_fleet.hub.domain.kernel.transactions import TransactionMisuse
 from winter_fleet.hub.store.borrowed import PinnedConnections
 from winter_fleet.hub.store.errors import HubStoreConnections, HubStoreErrorFactory
 from winter_fleet.hub.store.locking import lock_hub
+from winter_fleet.hub.tenancy import StoreScope, TenantId
 
 
 class IdentityTransactions:
@@ -66,7 +68,12 @@ class IdentityTransactions:
             bootstrap=SuperuserBootstrapRepository(connections),
             auth_facts=AuthFactsRepository(connections),
             tenant_connections=connections.scoped,
+            grants=lambda tenant: _grants(connections, tenant),
         )
+
+
+def _grants(connections: PinnedConnections, tenant: TenantId) -> GrantRepository:
+    return GrantRepository(connections.scoped(StoreScope(tenant)))
 
 
 _identity_transactions_conforms: type[IIdentityTransactions] = IdentityTransactions
