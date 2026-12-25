@@ -1,10 +1,9 @@
 """SQLAlchemy adapter for tenant administration (package-private).
 
-``tenants`` and ``tenant_deletions`` are on the global list, so the directory reads and renames through the hub-level
-connections. A creation runs inside an identity unit of work, the one transaction that may write both the global
-identity tables and a tenant's own, opened through ``src/winter_fleet/hub/store/scoped.py``'s
-``ScopedConnections.founding``. The first admin's membership
-is written through the unit's own membership repository, so the tenant and its admin commit or roll back together."""
+``tenants`` and ``tenant_deletions`` are global, so the directory reads and renames through hub-level connections. A
+creation runs in one identity unit of work, opened through ``src/winter_fleet/hub/store/scoped.py``'s
+``ScopedConnections.founding``; the tenant's built-in roles, its first admin's membership and that membership's grant
+are written on the unit, so they commit or roll back together."""
 
 from __future__ import annotations
 
@@ -18,7 +17,7 @@ from sqlalchemy import exists, select, update
 from winter_fleet.auth_core import Role
 from winter_fleet.foundation.tenants import TenantState
 from winter_fleet.hub.auth.identity_transaction import IdentityWrites, IIdentityTransactions
-from winter_fleet.hub.auth.memberships import MembershipFact
+from winter_fleet.hub.auth.memberships import MembershipFact, record_membership
 from winter_fleet.hub.domain.graph.model import IWriteGraphRepository
 from winter_fleet.hub.domain.kernel.hub_source import RESERVED_HUB_SOURCE_NAME
 from winter_fleet.hub.domain.kernel.locks import HubLock
@@ -121,9 +120,13 @@ class _TenantCreation:
     def grant_admin(self, user_id: str, *, by: str, at: datetime) -> None:
         if self._writes.users.get(user_id) is None:
             raise TenantAdminUnknown(user_id)
-        self._writes.memberships.record(
-            MembershipFact(tenant_id=self._tenant, user_id=user_id, role=Role.ADMIN, set_at=at, set_by=by)
+        record_membership(
+            self._writes,
+            MembershipFact(tenant_id=self._tenant, user_id=user_id, role=Role.ADMIN, set_at=at, set_by=by),
         )
+
+    def seed_roles(self, *, at: datetime) -> None:
+        self._writes.grants(self._tenant).seed_builtin_roles(at=at)
 
 
 class TenantAdministrationStore:

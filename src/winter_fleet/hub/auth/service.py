@@ -40,7 +40,7 @@ from winter_fleet.hub.auth.invitations import (
     IWriteInvitationRepository,
     TenantInvitation,
 )
-from winter_fleet.hub.auth.memberships import IReadMembershipRepository, MembershipFact
+from winter_fleet.hub.auth.memberships import IReadMembershipRepository, MembershipFact, record_membership
 from winter_fleet.hub.auth.models import (
     AuthStateEntry,
     Identity,
@@ -510,7 +510,7 @@ class AuthService:
     def _grant(
         self, role: Role, *, user: User, invitation: TenantInvitation, at: datetime, writes: IdentityWrites
     ) -> None:
-        writes.memberships.record(MembershipFact(invitation.tenant, user.user_id, role, at, invitation.invitation_id))
+        record_membership(writes, MembershipFact(invitation.tenant, user.user_id, role, at, invitation.invitation_id))
         self._auth_facts.user_role_changed(
             actor=invitation.invitation_id,
             subject=user.username,
@@ -570,8 +570,8 @@ class AuthService:
             tenant = writes.memberships.only_tenant()
             if tenant is not None and writes.memberships.admin_count(tenant) == 0:
                 from_role = writes.memberships.role_in(tenant, user.user_id)
-                writes.memberships.record(
-                    MembershipFact(tenant, user.user_id, Role.ADMIN, now, memberships.SET_BY_BOOTSTRAP)
+                record_membership(
+                    writes, MembershipFact(tenant, user.user_id, Role.ADMIN, now, memberships.SET_BY_BOOTSTRAP)
                 )
                 self._auth_facts.user_role_changed(
                     actor="system",

@@ -1,13 +1,9 @@
 """Tenant administration — a hub administrator creates, renames and lists the hub's tenants
 (``blizzard-product:/plans/multi-tenancy/hub/spec/administration.md`` §Verbs, §Creating a tenant).
 
-A tenant is created in one write transaction: its ``tenants`` row, the packaged graphs minted into it, its built-in
-``hub`` work source's sequence, its ``default`` project (``blizzard-product:/plans/projects/hub/spec/model.md`` §Every
-tenant starts with a project), its ``standard`` urgency and the settings naming it the default, and — when one is
-named — its first admin's membership. Nothing of a tenant whose
-creation failed survives, and a tenant is usable the moment its creation commits. A tenant's name is a label of 1 to 64
-characters with no leading or trailing whitespace: it is never refused for being taken, and never stands in for the
-tenant's id."""
+A tenant is created in one transaction — its row, packaged graphs, ``hub`` sequence, ``default`` project, ``standard``
+urgency and settings, built-in roles, and any named first admin's membership and grant — so nothing of a failed
+creation survives. Its name is a 1 to 64 character label with no outer whitespace, never unique and never its id."""
 
 from __future__ import annotations
 
@@ -116,6 +112,10 @@ class ITenantCreation(Protocol):
         """The new tenant's settings, seeded naming ``standard`` its default."""
         ...
 
+    def seed_roles(self, *, at: datetime) -> None:
+        """Write the new tenant's built-in roles, created at ``at``."""
+        ...
+
     def grant_admin(self, user_id: str, *, by: str, at: datetime) -> None:
         """Make ``user_id`` an ``admin`` member of the new tenant; :class:`TenantAdminUnknown` when no such user
         exists."""
@@ -199,6 +199,7 @@ class TenantAdministration:
             creation.urgencies.create(standard, mark=NO_MARK, position=FIRST_POSITION, change=standard_change)
             settings, settings_change = TenantSettings.seed(tenant, standard, ctx, at=at)
             creation.tenant_settings.create(settings, change=settings_change)
+            creation.seed_roles(at=at)
             if admin_user_id is not None:
                 creation.grant_admin(admin_user_id, by=by, at=at)
         self._changed()

@@ -20,13 +20,14 @@ from winter_fleet.auth_core import Permission, Role
 from winter_fleet.foundation.clock import IClock
 from winter_fleet.foundation.roles import domain_model
 from winter_fleet.hub.auth.facts import AuthFactsService
+from winter_fleet.hub.auth.grants import GrantFact
 from winter_fleet.hub.auth.hub_admins import IReadHubAdminRepository
 from winter_fleet.hub.auth.models import ResolvedIdentity, User
 from winter_fleet.hub.auth.users import IReadUserRepository
 from winter_fleet.hub.tenancy import StoreScope, TenantId
 
 if TYPE_CHECKING:
-    from winter_fleet.hub.auth.identity_transaction import IIdentityTransactions
+    from winter_fleet.hub.auth.identity_transaction import IdentityWrites, IIdentityTransactions
 
 #: ``set_by`` of a membership the identity migration carried over from a user's former role.
 SET_BY_MIGRATION = "migration"
@@ -106,6 +107,20 @@ class IWriteMembershipRepository(IReadMembershipRepository, Protocol):
     def record(self, fact: MembershipFact) -> None:
         """Append ``fact``; it is in force from now on for its ``(tenant, user)``."""
         ...
+
+
+def record_membership(writes: IdentityWrites, fact: MembershipFact) -> None:
+    """Append ``fact`` on ``writes``' unit of work and the grant beside it — the one way a membership is written.
+
+    A role grants that role's built-in role across the tenant, its ``set_at`` and ``set_by`` kept; a revocation
+    revokes every grant the person holds in the tenant, whatever its area, so a person added again holds only what
+    that addition grants."""
+    writes.memberships.record(fact)
+    grants = writes.grants(fact.tenant_id)
+    if fact.role is None:
+        grants.revoke_all(fact.user_id, at=fact.set_at, by=fact.set_by)
+    else:
+        grants.record(GrantFact(fact.user_id, None, grants.builtin_role_id(fact.role), fact.set_at, fact.set_by))
 
 
 @domain_model
@@ -242,8 +257,8 @@ class TenantMembers:
                 raise refusal
             if current.role is to_role:
                 return current
-            writes.memberships.record(
-                MembershipFact(current.tenant, current.user.user_id, to_role, self._clock.now(), actor.user_id)
+            record_membership(
+                writes, MembershipFact(current.tenant, current.user.user_id, to_role, self._clock.now(), actor.user_id)
             )
             self._auth_facts.user_role_changed(
                 actor=actor.username,

@@ -66,10 +66,12 @@ from winter_fleet.hub.api.garden_formats import GardenFormats
 from winter_fleet.hub.auth.auth_state import IReadAuthStateRepository
 from winter_fleet.hub.auth.errors import RepoErrorFactory
 from winter_fleet.hub.auth.facts import AuthFactsService, IReadAuthFactsRepository
+from winter_fleet.hub.auth.grants import IReadGrantRepository
 from winter_fleet.hub.auth.hub_admins import HubAdminFact, IReadHubAdminRepository
 from winter_fleet.hub.auth.identities import IReadIdentityRepository
 from winter_fleet.hub.auth.internal.auth_facts_repository import AuthFactsRepository
 from winter_fleet.hub.auth.internal.auth_state_repository import AuthStateRepository
+from winter_fleet.hub.auth.internal.grant_repository import GrantRepository
 from winter_fleet.hub.auth.internal.hub_admin_repository import HubAdminRepository
 from winter_fleet.hub.auth.internal.identity_repository import IdentityRepository
 from winter_fleet.hub.auth.internal.membership_repository import MembershipRepository
@@ -302,7 +304,7 @@ from winter_fleet.hub.store.internal.work_item_store import WorkItemStore
 from winter_fleet.hub.store.internal.work_source_record_store import WorkSourceRecordStore
 from winter_fleet.hub.store.scoped import ScopedConnections
 from winter_fleet.hub.store.transactions import HubTransactions
-from winter_fleet.hub.tenancy import TenantId
+from winter_fleet.hub.tenancy import StoreScope, TenantId
 from winter_fleet.hub.work_sources.source import IWorkSourceRegistry
 from winter_fleet.runner.auth.tokens import IReadTokenRepository
 from winter_fleet.runner.environments.provider import WorktreeTarget
@@ -1391,6 +1393,10 @@ def _teardowns_of(hub: HubHarness) -> TenantTeardownStore:
 
 def _memberships_of(hub: HubHarness) -> MembershipRepository:
     return MembershipRepository(hub_level_connections(hub.engine))
+
+
+def _grants_of(hub: HubHarness) -> GrantRepository:
+    return GrantRepository(hub_level_connections(hub.engine).scoped(StoreScope(default_tenant(hub.engine))))
 
 
 def _hub_admins_of(hub: HubHarness) -> HubAdminRepository:
@@ -3714,6 +3720,8 @@ HUB_CENSUS: dict[tuple[type, str], HubRecipe] = {
     (IReadMembershipRepository, "members"): lambda w: _memberships_of(w.hub).members(default_tenant(w.engine)),
     (IReadMembershipRepository, "admin_count"): lambda w: _memberships_of(w.hub).admin_count(default_tenant(w.engine)),
     (IReadMembershipRepository, "only_tenant"): lambda w: _memberships_of(w.hub).only_tenant(),
+    (IReadGrantRepository, "builtin_role_id"): lambda w: _grants_of(w.hub).builtin_role_id(Role.GUEST),
+    (IReadGrantRepository, "grants_of"): lambda w: _grants_of(w.hub).grants_of(w.user_1.user_id),
     (IReadHubAdminRepository, "is_hub_admin"): lambda w: _hub_admins_of(w.hub).is_hub_admin(w.user_1.user_id),
     (IReadHubAdminRepository, "holders"): lambda w: _hub_admins_of(w.hub).holders(),
     (IReadInvitationRepository, "get"): lambda w: w.invitations.get(w.invitation_id),

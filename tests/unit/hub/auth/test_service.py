@@ -15,6 +15,7 @@ from typing import TypedDict, Unpack
 
 import pytest
 
+from tests.support.fake_grants import FakeGrantStore
 from winter_fleet.auth_core import Role
 from winter_fleet.foundation.clock import FixedClock
 from winter_fleet.hub.auth.facts import AuthFactsService
@@ -302,6 +303,7 @@ def _service(
         bootstrap=superuser_bootstrap,
         auth_facts=facts,
         tenant_connections=_joins_no_tenant,
+        grants=FakeGrantStore(),
     )
     service = AuthService(
         users=users,
