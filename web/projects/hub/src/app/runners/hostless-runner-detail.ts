@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, type TemplateRef, computed, input, output, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
-import { KitDividedItem, KitDividedList, type KitFact, KitFactList, KitPanel, KitSlotBar } from 'fleet/kit';
+import { KitDividedItem, KitDividedList, KitPanel, KitSlotBar } from 'fleet/kit';
 import type { RunnerDetailVm } from './fleet-page.model';
+import { FleetRecordFacts } from './fleet-record-facts';
 import { FleetRunnerRow } from './fleet-runner-row';
 import { FleetTitleBar } from './fleet-title-bar';
 import { RunnerSubscriptionUsage } from './runner-subscription-usage';
@@ -19,7 +20,7 @@ import { runnerSeenLabel, runnerSeenTag, type RunnerRow } from './runner-rows.mo
 @Component({
   selector: 'app-hostless-runner-detail',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KitDividedItem, KitDividedList, FleetRunnerRow, FleetTitleBar, KitFactList, KitPanel, KitSlotBar, RunnerSubscriptionUsage],
+  imports: [KitDividedItem, KitDividedList, FleetRecordFacts, FleetRunnerRow, FleetTitleBar, KitPanel, KitSlotBar, RunnerSubscriptionUsage],
   templateUrl: './hostless-runner-detail.html',
   styleUrls: ['./fleet-detail.css', './hostless-runner-detail.css'],
 })
@@ -29,17 +30,6 @@ export class HostlessRunnerDetail {
   readonly pausePending = input(false);
 
   readonly togglePause = output<RunnerRow>();
-
-  private readonly registered = viewChild.required<TemplateRef<unknown>>('registered');
-  private readonly added = viewChild.required<TemplateRef<unknown>>('added');
-  protected readonly facts = computed<readonly KitFact[]>(() => this.detail().facts.map((fact) => {
-    if (fact.dateRole === 'registered') return { label: fact.label, testid: fact.testid, template: this.registered() };
-    if (fact.dateRole === 'added') return { label: fact.label, testid: fact.testid, template: this.added() };
-    return fact;
-  }));
-  protected factValue(role: 'registered' | 'added'): string | undefined {
-    return this.detail().facts.find((fact) => fact.dateRole === role)?.value;
-  }
 
   protected readonly seenLabel = runnerSeenLabel;
   protected readonly ageTag = runnerSeenTag;
