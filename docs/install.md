@@ -43,17 +43,17 @@ Every release publishes `blizzard-hub-<version>-image.txt`, one line naming the 
 `.env` to that digest — the pin that cannot move:
 
 ```bash
-WH_IMAGE=ghcr.io/paul-gross/blizzard-hub@sha256:<digest>
+WH_IMAGE=ghcr.io/c5xlabs/winter-fleet-hub@sha256:<digest>
 ```
 
-An exact version tag, `ghcr.io/paul-gross/blizzard-hub:<version>`, is the readable pin; `latest` is neither — it follows
+An exact version tag, `ghcr.io/c5xlabs/winter-fleet-hub:<version>`, is the readable pin; `latest` is neither — it follows
 each stable release, and is the evaluation default `.env.example` ships. Before running the image, verify its signature
 against the release identity:
 
 ```bash
-cosign verify ghcr.io/paul-gross/blizzard-hub@sha256:<digest> \
+cosign verify ghcr.io/c5xlabs/winter-fleet-hub@sha256:<digest> \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-  --certificate-identity-regexp '^https://github\.com/paul-gross/blizzard/\.github/workflows/release\.yml@refs/tags/v'
+  --certificate-identity-regexp '^https://github\.com/c5xlabs/winter-fleet/\.github/workflows/release\.yml@refs/tags/v'
 ```
 
 [`docs/verifying.md`](./verifying.md) owns the rest of the checks.
@@ -118,15 +118,15 @@ Select the client version in the workspace's `.winterrc`, using the release vers
 
 ```toml
 [versions]
-hub = "0.7.0"
-runner = "0.7.0"
+hub = "0.7.1"
+runner = "0.7.1"
 ```
 
 Then install that version. Keep only the lines for the roles this machine needs, here and above:
 
 ```bash
-winter install hub 0.7.0
-winter install runner 0.7.0
+winter install hub 0.7.1
+winter install runner 0.7.1
 ```
 
 Each prints `<role> <version> fetched` and stores the client under `$XDG_CACHE_HOME/winter/versions/<role>/<version>/`,
@@ -136,11 +136,11 @@ install a fresh `HOME`, `XDG_CONFIG_HOME` and `XDG_CACHE_HOME`, as the release's
 
 ### Running the Hub client from anywhere
 
-As the account that runs it, put `hub = "0.7.0"` under `[versions]` in a `.winterrc` in its home, which covers every
+As the account that runs it, put `hub = "0.7.1"` under `[versions]` in a `.winterrc` in its home, which covers every
 directory below it, then:
 
 ```bash
-winter install hub 0.7.0
+winter install hub 0.7.1
 winter hub --version
 ```
 
@@ -157,13 +157,13 @@ in the account's default cache. On each worker host, as the account the runner s
 
    ```toml
    [versions]
-   runner = "0.7.0"
+   runner = "0.7.1"
    ```
 
 3. Fetch the client:
 
    ```bash
-   winter install runner 0.7.0
+   winter install runner 0.7.1
    ```
 
 4. Check it from each workspace root with only what a worker has, giving `PATH` the service's own value:
