@@ -27,7 +27,7 @@
           (click)="selectChunk.emit(entry.card.chunkId)"
         />
         @if (showsNodeStrip(entry.card)) {
-          <app-node-strip chunkRowProgress [progress]="entry.card.graphProgress" />
+          <app-node-strip chunkRowProgress [progress]="entry.card.graphProgress" (click)="selectChunk.emit(entry.card.chunkId)" />
         }
         <fleet-lane-icon chunkRowFinishedIcon class="finished-icon" lane="done" [status]="entry.card.laneStatus" />
       </fleet-chunk-list-row>

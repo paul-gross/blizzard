@@ -1,15 +1,7 @@
 import { openUnknown, unlisted } from 'fleet/core';
 import type { hubApi } from 'fleet/hub-api';
-import type { EnvTimelineSegment, EnvTimelineStep, EnvTimelineView, InvocationKind, PlacedStep, StepExecutor } from './timeline.domain';
-
-export function fromStepExecutor(value: hubApi.Executor | null): StepExecutor | null {
-  switch (value) {
-    case null: return null;
-    case 'runner':
-    case 'hub': return value;
-    default: return openUnknown(unlisted(value));
-  }
-}
+import { fromStepExecutor } from '../../core/chunks.translate';
+import type { EnvTimelineSegment, EnvTimelineStep, EnvTimelineView, InvocationKind, PlacedStep } from './timeline.domain';
 
 export function fromInvocationKind(value: hubApi.UsageKind): InvocationKind {
   switch (value) {

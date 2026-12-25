@@ -24,14 +24,29 @@ export const BLOCK_TONE: Record<BlockState, Tone | null> = {
   unknown: 'idle',
 };
 
+const HUB_GOLD = {
+  unvisited: 'var(--viz-graph-exec-hub-unvisited)',
+  current: 'var(--viz-graph-exec-hub-current)',
+  passed: 'var(--viz-graph-exec-hub-passed)',
+  failed: null,
+  unknown: null,
+} satisfies Record<BlockState, string | null>;
+
+export function blockTitle(block: NodeBlock): string {
+  const title = `${block.name} · ${openWord(block.state)}`;
+  return block.executor == null ? title : `${title} · ${openWord(block.executor)}`;
+}
+
 /** A block's fill colour: its tone's, or null for the resting block. */
-export function blockFill(state: BlockState): string | null {
+export function blockFill(state: BlockState, executor?: NodeBlock['executor']): string | null {
+  if (executor === 'hub' && HUB_GOLD[state]) return HUB_GOLD[state];
   const tone = BLOCK_TONE[state];
   return tone === null ? null : toneColor(tone);
 }
 
-/** A block's border colour: its tone's dim companion, or null for the resting block. */
-export function blockEdge(state: BlockState): string | null {
+/** Keep the gold visible even when a dense block is only its two border pixels wide. */
+export function blockEdge(state: BlockState, executor?: NodeBlock['executor']): string | null {
+  if (executor === 'hub' && HUB_GOLD[state]) return HUB_GOLD[state];
   const tone = BLOCK_TONE[state];
   return tone === null ? null : toneDimColor(tone);
 }
