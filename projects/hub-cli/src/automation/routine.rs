@@ -158,7 +158,7 @@ fn edit(i: &Input) -> Result<Value, Failure> {
     }
     if body == json!({}) {
         return Err(Failure::usage(
-            "nothing to change — give a field to set or --clear",
+            "nothing to change\u{1e}give a field to set or --clear\u{1f}",
         ));
     }
     Ok(body)
@@ -178,7 +178,9 @@ fn instant(value: &str) -> Result<String, Failure> {
             });
         local
             .and_then(|v| v.and_local_timezone(Local).earliest())
-            .ok_or_else(|| Failure::usage(format!("invalid time: {value}")))?
+            .ok_or_else(|| {
+                Failure::usage(format!("invalid time {}", fleet_cli_core::quote(value)))
+            })?
             .with_timezone(&Utc)
     };
     let precision = if utc.timestamp_subsec_micros() == 0 {

@@ -118,7 +118,7 @@ fn cadence_fields(i: &Input, current: Option<&CadenceView>) -> Result<Value, Fai
     }
     if body == json!({}) {
         return Err(Failure::usage(
-            "nothing to change — give a field to set or clear",
+            "nothing to change\u{1e}give a field to set or clear\u{1f}",
         ));
     }
     Ok(body)
@@ -195,7 +195,9 @@ fn rewrite(
                 }
                 chores[index]["urgency"] = Value::Null;
             } else if fields.is_empty() {
-                return Err(Failure::usage("nothing to change — give a field to set"));
+                return Err(Failure::usage(
+                    "nothing to change\u{1e}give a field to set\u{1f}",
+                ));
             }
             for (k, value) in fields {
                 chores[index][k] = value;

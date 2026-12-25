@@ -12,6 +12,8 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from typing import NamedTuple, cast
 
+from native import comparable
+
 ROOT = Path(__file__).resolve().parents[2]
 REFERENCE = [ROOT / "tests/fleet-cli/reference", "runner"]
 RUNNER = [ROOT / "target/debug/winter-runner"]
@@ -368,8 +370,12 @@ class WorkerCommands(unittest.TestCase):
                         (
                             result.returncode,
                             output,
-                            result.stderr.replace(b"`blizzard runner", b"`winter runner").replace(
-                                b"blizzard runner", b"winter-runner"
+                            comparable(
+                                result.stderr.replace(b"`blizzard runner", b"`winter runner").replace(
+                                    b"blizzard runner", b"winter-runner"
+                                ),
+                                result.returncode,
+                                native=executable == RUNNER,
                             ),
                         )
                     )

@@ -142,7 +142,9 @@ fn instant(value: &str) -> Result<String, Failure> {
             });
         local
             .and_then(|v| v.and_local_timezone(Local).earliest())
-            .ok_or_else(|| Failure::usage(format!("invalid time: {value}")))?
+            .ok_or_else(|| {
+                Failure::usage(format!("invalid time {}", fleet_cli_core::quote(value)))
+            })?
             .with_timezone(&Utc)
     };
     let precision = if utc.timestamp_subsec_micros() == 0 {

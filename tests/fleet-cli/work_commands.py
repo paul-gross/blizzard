@@ -10,6 +10,8 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from typing import Any, NamedTuple
 
+from native import comparable
+
 ROOT = Path(__file__).resolve().parents[2]
 WIRE = json.loads(Path(__file__).with_name("wire.json").read_text())
 PROJECT = {"project_id": "p", "project_slug": "alpha", "project_name": "Café"}
@@ -103,7 +105,12 @@ def check(
                     assert revision == call.if_match, (result, call, revision)
             assert result.returncode == code and result.stdout == stdout, result
             error = stderr.replace("<origin>", env["BZ_HUB_URL"])
-            assert result.stderr.endswith(error) if code == 2 else result.stderr == error, result
+            native = program == programs[0]
+            shown = comparable(result.stderr, code, native)
+            if not native and code == 2:
+                assert result.stderr.endswith(error), result
+            else:
+                assert shown == comparable(error, code, native=False), result
             assert not any(Path(home).rglob("*")), result
 
 
@@ -544,14 +551,14 @@ def project_checks() -> None:
         "project check edit alpha test --repo backend --command new --if-match 6",
         Call("GET", path, 200, collection),
         code=1,
-        stderr="Error: Expected revision 6, found 7. Reload the checks.\n",
+        stderr="Error: expected revision 6, found 7\ntip: reload the checks\n",
         reference=False,
     )
     check(
         "project check edit alpha test --repo backend --command new --if-match 7",
         Call("GET", path, 200, dict(collection, local=[])),
         code=1,
-        stderr="Error: No local check named test. Use add to create a definition or override.\n",
+        stderr="Error: no local check named 'test'\ntip: use add to create a definition or override\n",
         reference=False,
     )
 

@@ -26,7 +26,10 @@ pub(crate) fn run<C: Concept>(
         i.parent.clone(),
     ) {
         Err(e) if best_effort => {
-            eprintln!("{}: {}; skipping", i.command(), e.message());
+            eprintln!(
+                "{}",
+                fleet_cli_core::terminal(&format!("{}: {}; skipping", i.command(), e.message()))
+            );
             return Ok(String::new());
         }
         result => result?,
@@ -37,7 +40,10 @@ pub(crate) fn run<C: Concept>(
     });
     if best_effort {
         if let Err(err) = result {
-            eprintln!("{}; skipping", err.message());
+            eprintln!(
+                "{}",
+                fleet_cli_core::terminal(&format!("{}; skipping", err.message()))
+            );
         }
         return Ok(String::new());
     }
