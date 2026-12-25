@@ -51,7 +51,7 @@
                 <span fleetKitRef class="c-id" [attr.title]="claim.chunkId">{{ claim.shortId }}</span>
                 <fleet-kit-dot-join oneLine>
                   <ng-template fleetKitJoinPart><span class="node" [title]="claim.node"><fleet-marked-name owner="node" [ownerId]="claim.nodeId" [name]="claim.node" /></span></ng-template>
-                  <ng-template fleetKitJoinPart><span class="c-status" data-testid="fleet-runner-claim-status" [style.color]="statusColor(claim.status)">{{ statusText(claim.status) }}</span></ng-template>
+                  <ng-template fleetKitJoinPart><fleet-kit-badge variant="text" data-testid="fleet-runner-claim-status" [tone]="statusTone(claim.status)">{{ statusText(claim.status) }}</fleet-kit-badge></ng-template>
                 </fleet-kit-dot-join>
               </a>
             </div>

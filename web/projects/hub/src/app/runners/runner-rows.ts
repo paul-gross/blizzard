@@ -29,6 +29,7 @@ import { injectProjectFilter } from '../core/project-filter';
  * the caller.
  */
 export function injectRunnerRows(includeRetired: () => boolean = () => false): {
+  readonly now: () => number;
   readonly rows: () => readonly RunnerRow[];
   readonly cards: () => readonly HostCard[];
   readonly state: () => KitAsyncStateValue;
@@ -71,5 +72,5 @@ export function injectRunnerRows(includeRetired: () => boolean = () => false): {
 
   const chunksState = computed<KitAsyncStateValue>(() => asyncState(chunksQuery, false));
 
-  return { rows, cards, state, chunksState, chunksError: chunksQuery.isError };
+  return { now, rows, cards, state, chunksState, chunksError: chunksQuery.isError };
 }

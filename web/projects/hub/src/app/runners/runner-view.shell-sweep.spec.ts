@@ -165,6 +165,7 @@ async function render(rows: readonly RunnerRow[] = ROWS, canPause = false, mobil
     ])],
   }).compileComponents();
   const fixture = TestBed.createComponent(RunnerPanelView);
+  fixture.componentRef.setInput('now', Date.parse(NOW));
   fixture.componentRef.setInput('state', 'ready');
   fixture.componentRef.setInput('rows', rows);
   fixture.componentRef.setInput('canPause', canPause);
