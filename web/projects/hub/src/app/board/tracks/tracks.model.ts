@@ -79,6 +79,10 @@ interface HostRows {
 
 const byNatural = new Intl.Collator(undefined, { numeric: true }).compare;
 
+export function hostRanks(hosts: readonly { readonly host_id: string }[] = []): ReadonlyMap<string, number> {
+  return new Map(hosts.map((host, index) => [host.host_id, index]));
+}
+
 function hostKey(host: EnvTimelineHost): string {
   return host.host_id ?? 'none';
 }

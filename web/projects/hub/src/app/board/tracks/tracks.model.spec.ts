@@ -8,6 +8,7 @@ import {
   buildTracks,
   foldBelowMs,
   highlightedStep,
+  hostRanks,
   presentRows,
   progressByChunk,
   projectHuesOf,
@@ -83,7 +84,7 @@ describe('buildTracks rows', () => {
     const layout = { ws: { e: [seg('11:00', null)] } };
     const cached = view(host('a', layout), host(null, layout));
     const live = view(host('b', layout));
-    const order = new Map([['b', 0], ['a', 1]]);
+    const order = hostRanks([{ host_id: 'b' }, { host_id: 'a' }]);
     const tracks = buildTracks(cached, live, NOW, null, null, 0, order);
     const present = presentRows(cached, live, NOW, null, order);
     expect(ids(tracks.groups.filter((g) => g.kind === 'host'))).toEqual(['h:b', 'h:a', 'h:none']);

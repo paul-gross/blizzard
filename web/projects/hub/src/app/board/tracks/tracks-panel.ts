@@ -18,6 +18,7 @@ import {
   buildTracks,
   foldBelowMs,
   highlightedStep,
+  hostRanks,
   presentRows,
   progressByChunk,
   projectHuesOf,
@@ -73,7 +74,7 @@ export class TracksPanel {
   );
   // Timeline catch-ups omit idle hosts. The shared host registry keeps pinned and live rows in the same order.
   private readonly hosts = injectHostFactsQuery(() => true);
-  private readonly hostOrder = computed(() => new Map(this.hosts.data()?.map((host, index) => [host.host_id, index])));
+  private readonly hostOrder = computed(() => hostRanks(this.hosts.data()));
   /** What each environment holds now, read apart from the window so the present column never follows a pan. */
   private readonly nowQuery = injectHubEnvTimelineNowQuery();
   private readonly live = computed(() => this.nowQuery.data());
