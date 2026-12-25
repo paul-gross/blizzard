@@ -3,7 +3,8 @@
 from fastapi import Request
 
 from winter_fleet.hub.api.auth import MachineCredentials
-from winter_fleet.hub.api.auth_session import AdmittedTenant, tenant_for_request
+from winter_fleet.hub.api.auth_session import AdmittedTenant, Members, tenant_for_request
+from winter_fleet.hub.auth.grants import IReadTenantGrants
 from winter_fleet.hub.auth.memberships import IReadMembershipRepository
 from winter_fleet.hub.auth.service import AuthService
 from winter_fleet.hub.auth.sessions import IReadSessionRepository
@@ -21,7 +22,7 @@ def admission_for(request: Request, process: HubProcess) -> AdmittedTenant:
     return tenant_for_request(
         request,
         resolver.get(OpenTenants),
-        resolver.get(IReadMembershipRepository),
+        Members(resolver.get(IReadMembershipRepository), resolver.get(IReadTenantGrants)),
         resolver.get(IReadSessionRepository),
         resolver.get(AuthService),
         machine_for(process),

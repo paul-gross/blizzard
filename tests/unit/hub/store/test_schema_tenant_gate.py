@@ -19,7 +19,7 @@ from sqlalchemy.sql.schema import SchemaItem
 
 from winter_fleet.hub.store import schema
 from winter_fleet.hub.store.narrowing import linked_through
-from winter_fleet.hub.store.table_reach import Parent, Reach, reach_of
+from winter_fleet.hub.store.table_reach import Parent, TableReach, reach_of
 
 _TENANT_ID = "tenant_id"
 _IDENTIFIER_LIMIT = 63
@@ -150,7 +150,7 @@ def _parent_fault(table: sa.Table, parent: object) -> str | None:
     return None
 
 
-def _reach_fault(table: sa.Table, reach: Reach | None) -> str | None:
+def _reach_fault(table: sa.Table, reach: TableReach | None) -> str | None:
     if reach is None:
         return f"{table.name}: declares no reach"
     if isinstance(reach, tuple):

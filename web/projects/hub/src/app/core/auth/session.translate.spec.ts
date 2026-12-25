@@ -36,6 +36,23 @@ describe('fromMeResponse', () => {
     expect(session.tenants[0].permissions).toEqual(['chunk:control']);
   });
 
+  it('reads a member holding no tenant-wide grant as acting in their tenant', () => {
+    const wire = meResponse({
+      role: 'pending',
+      permissions: [],
+      grants: [
+        {
+          area: { kind: 'project', project_id: 'proj_p' },
+          role: { role_id: 'rol_contributor_ten_a', name: 'contributor' },
+        },
+      ],
+      reach: { tenant: [], projects: { proj_p: ['fleet:view', 'chunk:control'] } },
+    });
+    const session = fromMeResponse(wire);
+    expect(session.tenant_resolved).toBe(true);
+    expect(session.permissions).toEqual([]);
+  });
+
   it('reads a read the hub resolved no tenant for as unresolved', () => {
     expect(fromMeResponse(meResponse({ role: null })).tenant_resolved).toBe(false);
   });

@@ -46,9 +46,9 @@ class Parent:
         return self.column
 
 
-type Reach = ReachKind | Parent | tuple[Parent, ...]
+type TableReach = ReachKind | Parent | tuple[Parent, ...]
 
 
-def reach_of(table: Table) -> Reach | None:
+def reach_of(table: Table) -> TableReach | None:
     """``table``'s declared reach, or ``None`` when it declares none."""
     return table.info.get(REACH_KEY)

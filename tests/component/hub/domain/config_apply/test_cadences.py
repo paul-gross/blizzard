@@ -13,9 +13,9 @@ import pytest
 
 from tests.support.packaged_graphs import packaged_default_yaml
 from tests.support.scaffolding import HubHarness, build_hub
-from winter_fleet.auth_core import Permission, Role
+from winter_fleet.auth_core import Permission
 from winter_fleet.hub.api import auth_session
-from winter_fleet.hub.auth.permissions import permissions_for
+from winter_fleet.hub.auth.permissions import with_hub
 from winter_fleet.hub.domain.config.apply import UrgencyReferenceGuard
 from winter_fleet.hub.domain.graph.authoring import DefaultGraphService
 from winter_fleet.hub.graphs import PACKAGED as PACKAGED_GRAPHS
@@ -186,10 +186,10 @@ def test_a_promoting_cadence_write_needs_chunk_control_and_an_unchanged_entry_as
     document = _declaring(hub)
     assert _apply(hub, document).status_code == 200
 
-    def narrowed(role: Role | None, hub_admin: bool) -> frozenset[Permission]:
-        return permissions_for(role, hub_admin) - {Permission.CHUNK_CONTROL}
+    def narrowed(tenant_verbs: frozenset[Permission], *, hub_admin: bool) -> frozenset[Permission]:
+        return with_hub(tenant_verbs, hub_admin=hub_admin) - {Permission.CHUNK_CONTROL}
 
-    monkeypatch.setattr(auth_session, "permissions_for", narrowed)
+    monkeypatch.setattr(auth_session, "with_hub", narrowed)
 
     assert _outcomes(_apply(hub, document)) == [("evening", "unchanged")]
     refused = _apply(

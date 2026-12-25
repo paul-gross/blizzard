@@ -30,7 +30,7 @@ from sqlalchemy.sql.elements import AsBoolean, BooleanClauseList, Grouping
 from winter_fleet.foundation.store.key_scoping import base_table
 from winter_fleet.foundation.store.statement_guard import KeyedStatementGuard, Walk
 from winter_fleet.hub.store import schema as s
-from winter_fleet.hub.store.table_reach import Parent, Reach, reach_of
+from winter_fleet.hub.store.table_reach import Parent, TableReach, reach_of
 from winter_fleet.hub.tenancy import AllProjects, StoreScope
 
 #: The annotation key that marks a reach predicate with the table (or alias) it narrows and which of its parts it is.
@@ -85,7 +85,7 @@ def reach_predicate(leaf: FromClause, scope: StoreScope) -> ColumnElement[bool] 
 
 
 def _parts(
-    leaf: FromClause, table: Any, reach: Reach | None, scope: StoreScope, projects: list[str]
+    leaf: FromClause, table: Any, reach: TableReach | None, scope: StoreScope, projects: list[str]
 ) -> list[ColumnElement[bool]]:
     """The conjuncts of ``leaf``'s predicate, each marked apart: one, or one per parent of a two-parent reach."""
     match reach:

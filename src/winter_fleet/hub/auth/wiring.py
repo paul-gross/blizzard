@@ -21,11 +21,13 @@ from winter_fleet.foundation.platform_tracing.handle import IInstrumentClient
 from winter_fleet.foundation.registry.interface import Lifetime, Ref, Registry, port
 from winter_fleet.hub.auth.errors import RepoErrorFactory
 from winter_fleet.hub.auth.facts import AuthFactsService
+from winter_fleet.hub.auth.grants import IReadTenantGrants
 from winter_fleet.hub.auth.hub_admins import HubAdministrators
 from winter_fleet.hub.auth.identities import IReadIdentityRepository
 from winter_fleet.hub.auth.identity_transaction import IIdentityTransactions
 from winter_fleet.hub.auth.internal.auth_facts_repository import AuthFactsRepository
 from winter_fleet.hub.auth.internal.auth_state_repository import AuthStateRepository
+from winter_fleet.hub.auth.internal.grant_repository import TenantGrants
 from winter_fleet.hub.auth.internal.hub_admin_repository import HubAdminRepository
 from winter_fleet.hub.auth.internal.identity_repository import IdentityRepository
 from winter_fleet.hub.auth.internal.identity_transaction import IdentityTransactions
@@ -192,6 +194,7 @@ _PROCESS_KEYS: tuple[Any, ...] = (
     AuthFactsRepository,
     HubAdminRepository,
     MembershipRepository,
+    TenantGrants,
     IdentityTransactions,
     AuthFactsService,
     AuthService,
@@ -205,6 +208,7 @@ _PROCESS_KEYS: tuple[Any, ...] = (
     TrustedProxies,
     IReadUserRepository,
     IReadMembershipRepository,
+    IReadTenantGrants,
     IIdentityTransactions,
     IReadSessionRepository,
     IReadIdentityRepository,
@@ -224,6 +228,7 @@ def register(registry: Registry, *, invitations: Ref[IWriteInvitationRepository]
     registry.service(AuthFactsRepository, lifetime=Lifetime.PROCESS)
     registry.service(HubAdminRepository, lifetime=Lifetime.PROCESS)
     memberships = registry.service(MembershipRepository, lifetime=Lifetime.PROCESS)
+    tenant_grants = registry.service(TenantGrants, lifetime=Lifetime.PROCESS)
     transactions = registry.factory(identity_transactions, lifetime=Lifetime.PROCESS)
     registry.factory(auth_facts, lifetime=Lifetime.PROCESS)
     auth = registry.factory(auth_service, lifetime=Lifetime.PROCESS)
@@ -240,12 +245,14 @@ def register(registry: Registry, *, invitations: Ref[IWriteInvitationRepository]
         (LiveIpThrottle, throttle),
         (IOAuthProviderRegistry, providers),
         (IReadMembershipRepository, memberships),
+        (IReadTenantGrants, tenant_grants),
         (IReadSessionRepository, sessions),
         (IReadUserRepository, users),
     ):
         registry.optional(port(key), ref, lifetime=Lifetime.PROCESS)
     registry.alias(port(IReadUserRepository), users)
     registry.alias(port(IReadMembershipRepository), memberships)
+    registry.alias(port(IReadTenantGrants), tenant_grants)
     registry.alias(port(IIdentityTransactions), transactions)
     registry.alias(port(IReadSessionRepository), sessions)
     registry.alias(port(IReadIdentityRepository), identities)
@@ -262,6 +269,7 @@ def register_absent(registry: Registry) -> None:
         LiveIpThrottle,
         IOAuthProviderRegistry,
         IReadMembershipRepository,
+        IReadTenantGrants,
         IReadSessionRepository,
         IReadUserRepository,
     ):
