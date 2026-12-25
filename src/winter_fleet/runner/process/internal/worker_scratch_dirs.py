@@ -27,33 +27,81 @@ _log = get_logger("winter_fleet.runner.process")
 class ScratchTombstoneStuckError(OSError):
     """A lease's moved-aside scratch directory that cleanup could not delete; its record stays for a retry."""
 
-    def __init__(self, tombstone: Path, cause: OSError) -> None:
-        super().__init__(f"Scratch tombstone cannot be deleted: {tombstone}: {cause}")
+    def __init__(self, tombstone: Path, cause: Exception) -> None:
+        super().__init__(f"Scratch tombstone cannot be deleted: {tombstone}: {cause!r}")
         self.tombstone = tombstone
 
 
-def _grant_owner(path: Path) -> None:
-    """Give the owner rwx on every directory in the tree at ``path``, never following a symlink."""
-    info = path.lstat()
-    if not stat.S_ISDIR(info.st_mode):
-        return
-    if info.st_mode & stat.S_IRWXU != stat.S_IRWXU:
-        os.chmod(path, stat.S_IMODE(info.st_mode) | stat.S_IRWXU)
-    with os.scandir(path) as entries:
+_DIRECTORY_FLAGS = os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
+
+
+def _open_owned(name: str, dir_fd: int | None, device: int | None) -> int:
+    """Open directory ``name`` for reading, never through a symlink nor onto another device, giving the
+    owner rwx on it first so an unreadable directory a worker left can still be emptied."""
+    handle = os.open(name, _DIRECTORY_FLAGS | os.O_PATH, dir_fd=dir_fd)
+    try:
+        info = os.fstat(handle)
+        if device is not None and info.st_dev != device:
+            raise OSError(errno.EXDEV, "Scratch tree crosses a mount point", name)
+        if info.st_mode & stat.S_IRWXU != stat.S_IRWXU:
+            os.chmod(f"/proc/self/fd/{handle}", stat.S_IMODE(info.st_mode) | stat.S_IRWXU)
+        return os.open(".", _DIRECTORY_FLAGS | os.O_RDONLY, dir_fd=handle)
+    finally:
+        os.close(handle)
+
+
+def _first_subdirectory(fd: int) -> str | None:
+    """Unlink every non-directory and every empty directory in ``fd``; name the first one left, if any."""
+    with os.scandir(fd) as entries:
         for entry in entries:
-            if entry.is_dir(follow_symlinks=False):
-                _grant_owner(Path(entry.path))
+            if not entry.is_dir(follow_symlinks=False):
+                os.unlink(entry.name, dir_fd=fd)
+                continue
+            try:
+                os.rmdir(entry.name, dir_fd=fd)
+            except OSError as error:
+                if error.errno not in (errno.ENOTEMPTY, errno.EEXIST, errno.EACCES, errno.EPERM):
+                    raise
+                return entry.name
+    return None
+
+
+def _delete_tree(path: str | Path) -> None:
+    """Delete the directory tree at ``path`` holding two descriptors and constant stack at any depth.
+
+    It descends one directory at a time and climbs back through ``..``, which is the real parent because the
+    descent never follows a symlink; it stops at ``path`` and never crosses onto another device."""
+    root = _open_owned(os.fspath(path), None, None)
+    try:
+        root_info = os.fstat(root)
+        top = (root_info.st_dev, root_info.st_ino)
+        fd = os.dup(root)
+        try:
+            while True:
+                child = _first_subdirectory(fd)
+                if child is not None:
+                    descended = _open_owned(child, fd, top[0])
+                    os.close(fd)
+                    fd = descended
+                    continue
+                info = os.fstat(fd)
+                if (info.st_dev, info.st_ino) == top:
+                    break
+                parent = os.open("..", _DIRECTORY_FLAGS | os.O_RDONLY, dir_fd=fd)
+                os.close(fd)
+                fd = parent
+        finally:
+            os.close(fd)
+    finally:
+        os.close(root)
+    os.rmdir(path)
 
 
 def _delete_tombstone(tombstone: Path) -> None:
-    """Delete a tombstone, repairing directory modes inside it once when a worker left one unreadable."""
+    """Delete a tombstone; any failure, of any kind, becomes the logged and retried stuck error."""
     try:
-        try:
-            shutil.rmtree(tombstone)
-        except PermissionError:
-            _grant_owner(tombstone)
-            shutil.rmtree(tombstone)
-    except OSError as error:
+        _delete_tree(tombstone)
+    except Exception as error:
         raise ScratchTombstoneStuckError(tombstone, error) from error
 
 
@@ -319,7 +367,7 @@ class WorkerScratchDirs:
     def _remove(self, root: Path, lease_id: str, *, legacy: bool = True) -> bool:
         old_path = self._legacy(lease_id) if legacy else None
         if old_path is not None:
-            shutil.rmtree(old_path)
+            _delete_tree(old_path)
             return True
         allocation = self._lease(root, lease_id, False)
         if allocation is None:
@@ -365,11 +413,11 @@ class WorkerScratchDirs:
             return
         try:
             if not self.runner_id:
-                shutil.rmtree(self.path(lease_id))
+                _delete_tree(self.path(lease_id))
             else:
                 with self._locked() as root:
                     self._remove(root, lease_id)
-        except OSError as error:
+        except Exception as error:
             _log.warning("[scratch] lease %s scratch was not removed; the next sweep retries: %s", lease_id, error)
 
     def sweep_orphans(self, active_lease_ids: Iterable[str], *, strict: bool = False, defer_stuck: bool = False) -> int:
@@ -421,7 +469,7 @@ class WorkerScratchDirs:
         for entry in os.scandir(root):
             if not entry.name.startswith("rn_") and entry.is_dir(follow_symlinks=False) and removable(entry.name):
                 try:
-                    shutil.rmtree(entry.path)
+                    _delete_tree(entry.path)
                     removed += 1
                 except OSError:
                     if strict:
@@ -438,7 +486,7 @@ class WorkerScratchDirs:
             for entry in os.scandir(runner):
                 if entry.is_dir(follow_symlinks=False) and removable(entry.name):
                     try:
-                        shutil.rmtree(entry.path)
+                        _delete_tree(entry.path)
                         removed += 1
                     except OSError:
                         if strict:

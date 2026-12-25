@@ -155,7 +155,7 @@ def test_reservation_survives_missing_payload_and_sweep_is_owned(tmp_path: Path)
 def test_interrupted_deletion_retains_record(tmp_path: Path, monkeypatch: object) -> None:
     dirs = WorkerScratchDirs(str(tmp_path), "rn_1111ABCD")
     path = Path(dirs.ensure("lease_1111WXYZ"))
-    with patch("winter_fleet.runner.process.internal.worker_scratch_dirs.shutil.rmtree", side_effect=OSError):
+    with patch("winter_fleet.runner.process.internal.worker_scratch_dirs._delete_tree", side_effect=OSError):
         dirs.remove("lease_1111WXYZ")
     assert not path.exists()
     assert dirs.path("lease_1111WXYZ") == str(path)
@@ -259,7 +259,7 @@ def test_deletion_resumes_after_marker_is_removed(tmp_path: Path) -> None:
         Path(target, ".owner").unlink()
         raise OSError("interrupted")
 
-    with patch("winter_fleet.runner.process.internal.worker_scratch_dirs.shutil.rmtree", interrupt):
+    with patch("winter_fleet.runner.process.internal.worker_scratch_dirs._delete_tree", interrupt):
         dirs.remove("lease_1111WXYZ")
     tombstones = list((tmp_path / ".owners" / "r-abcd").glob(".deleting-*"))
     assert len(tombstones) == 1 and (tombstones[0] / "data").exists()
@@ -296,7 +296,7 @@ def test_deletion_refuses_replaced_payload_after_proof(tmp_path: Path) -> None:
 def test_deletion_refuses_replaced_tombstone(tmp_path: Path) -> None:
     dirs = WorkerScratchDirs(str(tmp_path), "rn_1111ABCD")
     path = Path(dirs.ensure("lease_1111WXYZ"))
-    with patch("winter_fleet.runner.process.internal.worker_scratch_dirs.shutil.rmtree", side_effect=OSError("crash")):
+    with patch("winter_fleet.runner.process.internal.worker_scratch_dirs._delete_tree", side_effect=OSError("crash")):
         dirs.remove("lease_1111WXYZ")
     tombstone = next((tmp_path / ".owners" / "r-abcd").glob(".deleting-*"))
     tombstone.rename(path)
@@ -474,14 +474,14 @@ def test_a_failed_lease_end_removal_is_logged_and_kept_for_the_sweep(tmp_path: P
     dirs = WorkerScratchDirs(str(tmp_path), "rn_1111ABCD")
     path = Path(dirs.ensure("lease_1111WXYZ"))
     with (
-        patch.object(scratch.shutil, "rmtree", side_effect=OSError("busy")),
+        patch.object(scratch, "_delete_tree", side_effect=OSError("busy")),
         capture_logs() as logs,
     ):
         dirs.remove("lease_1111WXYZ")
         assert dirs.sweep_orphans(set(), strict=True, defer_stuck=True) == 0
     tombstones = list((tmp_path / ".owners" / "r-abcd").glob(".deleting-*"))
     assert len(tombstones) == 1 and "lease_1111WXYZ" in logs[0]["event"] and str(tombstones[0]) in logs[1]["event"]
-    with patch.object(scratch.shutil, "rmtree", side_effect=OSError("busy")), pytest.raises(OSError, match="busy"):
+    with patch.object(scratch, "_delete_tree", side_effect=OSError("busy")), pytest.raises(OSError, match="busy"):
         dirs.sweep_orphans(set(), strict=True)
     assert dirs.sweep_orphans(set(), strict=True) == 1
     assert not path.exists() and not tombstones[0].exists()
