@@ -12,13 +12,13 @@ const meta: Meta<MobileTitlebar> = {
   title: 'Shell/Mobile titlebar',
   component: MobileTitlebar,
   decorators: [moduleMetadata({ imports: [KitMenuPanel, KitMenuItem] })],
-  args: { live: true, testid: 'mobile-titlebar', caption: '', detail: '' },
+  args: { productRole: 'hub', live: true, testid: 'mobile-titlebar', caption: '', detail: '' },
   argTypes: { menu: { table: { disable: true }, control: false } },
   globals: { viewport: { value: 'phone', isRotated: false } },
   render: (args) => ({
     props: args,
     template: `
-      <fleet-mobile-titlebar [live]="live" [testid]="testid" [caption]="caption" [detail]="detail" [menu]="m" />
+      <fleet-mobile-titlebar [productRole]="productRole" [live]="live" [testid]="testid" [caption]="caption" [detail]="detail" [menu]="m" />
       <ng-template #m>
         <fleet-kit-menu-panel>
           <fleet-kit-menu-item>Refresh</fleet-kit-menu-item>
@@ -32,6 +32,7 @@ export default meta;
 type Story = StoryObj<MobileTitlebar>;
 
 export const Live: Story = {};
+export const Runner: Story = { args: { productRole: 'runner' } };
 export const Offline: Story = { args: { live: false } };
 export const LiveSmall: Story = {
   globals: { viewport: { value: 'phone-sm', isRotated: false } },
