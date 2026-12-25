@@ -379,6 +379,7 @@ jobs:
           subject-name: ghcr.io/c5xlabs/winter-fleet-hub
           subject-digest: ${{ steps.build_push.outputs.digest }}
           push-to-registry: true
+          create-storage-record: false
       - name: resolve each platform's image digest from the pushed manifest list
         id: platform_digests
         env:
@@ -404,12 +405,13 @@ jobs:
           upload-artifact: false
           upload-release-assets: false
       - name: attest the linux/amd64 image bill of materials against its platform digest
-        uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
+        uses: actions/attest@508db95dd578ae2727ebd6217d5ba78e4fbda05d # v4.2.1
         with:
           subject-name: ghcr.io/c5xlabs/winter-fleet-hub
           subject-digest: ${{ steps.platform_digests.outputs.amd64 }}
           sbom-path: inventory/blizzard-hub-${{ needs.wheel.outputs.version }}-linux-amd64.spdx.json
           push-to-registry: true
+          create-storage-record: false
       - name: bill of materials for the linux/arm64 image (Syft, SPDX 2.3 JSON)
         uses: anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c # v0.24.3
         with:
@@ -421,12 +423,13 @@ jobs:
           upload-artifact: false
           upload-release-assets: false
       - name: attest the linux/arm64 image bill of materials against its platform digest
-        uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
+        uses: actions/attest@508db95dd578ae2727ebd6217d5ba78e4fbda05d # v4.2.1
         with:
           subject-name: ghcr.io/c5xlabs/winter-fleet-hub
           subject-digest: ${{ steps.platform_digests.outputs.arm64 }}
           sbom-path: inventory/blizzard-hub-${{ needs.wheel.outputs.version }}-linux-arm64.spdx.json
           push-to-registry: true
+          create-storage-record: false
       - name: stage the wheel's runtime for its bill of materials (clean venv + the board's lockfile)
         run: |
           # The venv holds exactly the hashed base requirements plus the wheel; the board's
