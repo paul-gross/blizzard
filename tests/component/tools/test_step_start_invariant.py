@@ -9,6 +9,7 @@ from pathlib import Path
 
 import sqlalchemy as sa
 
+from tests.support.hub_command_graphs import ALWAYS_PENDING_GRAPH_YAML
 from tests.support.scaffolding import HubHarness, build_hub, hub_scoped, ingest, report_lease
 from winter_fleet.hub.store import schema as s
 from winter_fleet.tools.invariants import hub_invariants
@@ -139,3 +140,52 @@ def test_a_live_runner_start_with_no_route_is_a_violation(tmp_path: Path) -> Non
     (detail,) = _details(hub)
     assert chunk_id in detail
     assert "holds no route" in detail
+
+
+_GATE_ENTRY = """
+name: default-delivery
+entry: signoff
+nodes:
+  signoff:
+    executor: runner
+    judgement:
+      by: human
+      choices:
+        approve:
+          description: Approved.
+          to: done
+"""
+
+_HUB_ENTRY = ALWAYS_PENDING_GRAPH_YAML.replace("entry: build", "entry: merge")
+
+
+def _claimed_on(hub: HubHarness, definition: str) -> str:
+    assert hub.client.post("/api/graphs", json={"definition_yaml": definition}).status_code == 201
+    chunk_id = ingest(hub, [{"source": "default", "ref": "9"}])
+    claim = hub.client.post(
+        "/api/fleet/routes",
+        json={"chunk_id": chunk_id, "runner_id": "r1", "workspace_id": "w1", "environment_ids": ["env-a"]},
+    )
+    assert claim.status_code == 201, claim.text
+    return chunk_id
+
+
+def _rows(hub: HubHarness, chunk_id: str) -> list[object]:
+    with hub.engine.connect() as conn:
+        return list(conn.execute(hub_scoped(sa.select(s.step_starts).where(s.step_starts.c.chunk_id == chunk_id))))
+
+
+def test_a_claim_at_a_gate_entry_starts_no_visit_and_owes_none(tmp_path: Path) -> None:
+    hub = build_hub(tmp_path)
+    chunk_id = _claimed_on(hub, _GATE_ENTRY)
+
+    assert _rows(hub, chunk_id) == []
+    assert _details(hub) == []
+
+
+def test_a_claim_at_a_hub_step_entry_starts_no_visit_and_owes_none(tmp_path: Path) -> None:
+    hub = build_hub(tmp_path)
+    chunk_id = _claimed_on(hub, _HUB_ENTRY)
+
+    assert _rows(hub, chunk_id) == []
+    assert _details(hub) == []
