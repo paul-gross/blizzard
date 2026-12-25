@@ -246,6 +246,7 @@ export interface HubOperations {
   'POST /api/fleet/routes': { path: T.ClaimRouteApiFleetRoutesPostData['path']; responses: T.ClaimRouteApiFleetRoutesPostResponses; errors: T.ClaimRouteApiFleetRoutesPostErrors };
   'POST /api/fleet/runners': { path: T.RegisterRunnerApiFleetRunnersPostData['path']; responses: T.RegisterRunnerApiFleetRunnersPostResponses; errors: T.RegisterRunnerApiFleetRunnersPostErrors };
   'POST /api/fleet/runners/{runner_id}/heartbeats': { path: T.HeartbeatRunnerApiFleetRunnersRunnerIdHeartbeatsPostData['path']; responses: T.HeartbeatRunnerApiFleetRunnersRunnerIdHeartbeatsPostResponses; errors: T.HeartbeatRunnerApiFleetRunnersRunnerIdHeartbeatsPostErrors };
+  'POST /api/fleet/sign-ins/confirm': { path: T.ConfirmApiFleetSignInsConfirmPostData['path']; responses: T.ConfirmApiFleetSignInsConfirmPostResponses; errors: T.ConfirmApiFleetSignInsConfirmPostErrors };
   'POST /api/fleet/transcripts': { path: T.IngestTranscriptSegmentsApiFleetTranscriptsPostData['path']; responses: T.IngestTranscriptSegmentsApiFleetTranscriptsPostResponses; errors: T.IngestTranscriptSegmentsApiFleetTranscriptsPostErrors };
   'POST /api/forges': { path: T.CreateForgeApiForgesPostData['path']; responses: T.CreateForgeApiForgesPostResponses; errors: T.CreateForgeApiForgesPostErrors };
   'POST /api/forges/{forge}/enable': { path: T.EnableForgeApiForgesForgeEnablePostData['path']; responses: T.EnableForgeApiForgesForgeEnablePostResponses; errors: T.EnableForgeApiForgesForgeEnablePostErrors };

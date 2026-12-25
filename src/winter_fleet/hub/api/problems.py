@@ -30,6 +30,7 @@ from winter_fleet.hub.domain.kernel.pagination import MalformedCursor
 from winter_fleet.hub.domain.observability.transcripts import LeaseSegmentsNotOwned
 from winter_fleet.hub.domain.operations.pause import ChunkNotPausable
 from winter_fleet.hub.domain.projects.model import ProjectRequired
+from winter_fleet.hub.domain.runners.federation import SignInEnded
 from winter_fleet.hub.domain.runners.host import HostNameTaken, HostRetired, RunnerAlreadyHosted
 from winter_fleet.hub.domain.runners.registration import (
     DuplicateCapabilityHarness,
@@ -161,6 +162,7 @@ from winter_fleet.wire.runner import (
     UnknownServedProjectProblem,
 )
 from winter_fleet.wire.secret import SecretAlreadyExistsProblem, SecretNotFoundProblem
+from winter_fleet.wire.sign_in import SIGN_IN_ENDED, SignInEndedProblem
 from winter_fleet.wire.system_artifact import SystemArtifactNotFoundProblem
 from winter_fleet.wire.tenant import (
     NO_SUCH_TENANT,
@@ -632,6 +634,10 @@ def host_retired_problem(exc: HostRetired, *, instance: str, status_code: int = 
     return HostRetiredProblem(
         type=host_wire.HOST_RETIRED, title="Host retired", detail=str(exc), instance=instance, status=status_code
     )
+
+
+def sign_in_ended_problem(exc: SignInEnded, *, instance: str) -> SignInEndedProblem:
+    return SignInEndedProblem(type=SIGN_IN_ENDED, title="Sign-in ended", detail=str(exc), instance=instance, status=403)
 
 
 def host_name_taken_problem(exc: HostNameTaken, *, instance: str) -> HostNameTakenProblem:

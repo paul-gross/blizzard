@@ -125,6 +125,7 @@ class _Fixture:
                 admission=EpochAdmission.AT_OR_ABOVE,
                 terminal=False,
                 transaction=tx,
+                starts_next=False,
             )
         self.service = EventDerivationService(
             extractors=shipped_extractors(),
@@ -162,6 +163,7 @@ class _Fixture:
                 admission=EpochAdmission.AT_OR_ABOVE,
                 terminal=False,
                 transaction=tx,
+                starts_next=False,
             )
 
     def drop_chunk_row(self, chunk_id: str) -> None:

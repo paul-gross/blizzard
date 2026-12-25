@@ -44,6 +44,7 @@ from winter_fleet.hub.store import schema as s
 from winter_fleet.hub.store.errors import HubStoreError
 from winter_fleet.hub.store.internal.fact_families import ephemeral_tables
 from winter_fleet.hub.store.internal.newest_fact import newer_row_exists
+from winter_fleet.hub.store.internal.step_start_rows import end_visit
 from winter_fleet.hub.store.scoped import ScopedStatements, statements_of
 
 
@@ -260,6 +261,7 @@ def record_deleted_row(conn: Connection, chunk_id: str, *, by: str, at: datetime
     result = conn.execute(
         statements_of(conn).insert(s.chunk_deleted).values(chunk_id=chunk_id, deleted_at=at, deleted_by=by)
     )
+    end_visit(conn, chunk_id, at=at)
     return inserted_id(result)
 
 
@@ -269,6 +271,7 @@ def record_grouped_row_conn(conn: Connection, chunk_id: str, *, grouped_into: st
     result = conn.execute(
         statements_of(conn).insert(s.chunk_grouped).values(chunk_id=chunk_id, grouped_into=grouped_into, grouped_at=at)
     )
+    end_visit(conn, chunk_id, at=at)
     return inserted_id(result)
 
 

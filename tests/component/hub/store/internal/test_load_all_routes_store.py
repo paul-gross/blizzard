@@ -74,4 +74,5 @@ def _seed_route(store: ChunkStores, engine: Engine, chunk_id: str) -> None:
             token_hash=f"th_{chunk_id}",
             at=T0,
             transaction=tx,
+            step_node_id=None,
         )

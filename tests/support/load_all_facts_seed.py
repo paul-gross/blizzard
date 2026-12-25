@@ -91,6 +91,7 @@ def seed_fixture(store: ChunkStores, engine: Engine, clock: FixedClock) -> None:
             token_hash="th_running",
             at=T0,
             transaction=unit,
+            step_node_id=None,
         )
 
     _mint(store, "ch_delivering")
@@ -110,6 +111,7 @@ def seed_fixture(store: ChunkStores, engine: Engine, clock: FixedClock) -> None:
             terminal=False,
             close_decision=decide_close_enqueue([], lambda _: True),
             transaction=unit,
+            starts_next=False,
         )
 
     _mint(store, "ch_waiting")
@@ -161,6 +163,7 @@ def seed_fixture(store: ChunkStores, engine: Engine, clock: FixedClock) -> None:
             token_hash="th_stopped",
             at=T0,
             transaction=unit,
+            step_node_id=None,
         )
     clock.instant = _at(1)
     with chunk_unit(hub_store_connections(engine), "ch_stopped") as unit:
@@ -196,6 +199,7 @@ def seed_fixture(store: ChunkStores, engine: Engine, clock: FixedClock) -> None:
             terminal=False,
             close_decision=decide_close_enqueue([], lambda _: True),
             transaction=unit,
+            starts_next=False,
         )
 
     # AC4: movement facts spanning two graphs — a transition on gr_1, then a migration
@@ -218,6 +222,7 @@ def seed_fixture(store: ChunkStores, engine: Engine, clock: FixedClock) -> None:
             terminal=False,
             close_decision=decide_close_enqueue([], lambda _: True),
             transaction=unit,
+            starts_next=False,
         )
     with chunk_unit(hub_store_connections(engine), "ch_multigraph") as unit:
         store.movement.record_migration(
@@ -259,6 +264,7 @@ def seed_fixture(store: ChunkStores, engine: Engine, clock: FixedClock) -> None:
             token_hash="th_ks_1",
             at=T0,
             transaction=unit,
+            step_node_id=None,
         )
     with chunk_unit(hub_store_connections(engine), "ch_kitchen_sink") as unit:
         store.route.record_route_token("ch_kitchen_sink", token_hash="th_ks_2", at=_at(1), transaction=unit)
@@ -339,6 +345,7 @@ def seed_fixture(store: ChunkStores, engine: Engine, clock: FixedClock) -> None:
             at=_at(3),
             waiting=(),
             transaction=unit,
+            starts_next=False,
         )
 
 

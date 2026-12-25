@@ -82,6 +82,7 @@ def _finish(store: ChunkStores, engine: Engine) -> None:
             admission=EpochAdmission.AT_OR_ABOVE,
             terminal=False,
             transaction=tx,
+            starts_next=False,
         )
 
 

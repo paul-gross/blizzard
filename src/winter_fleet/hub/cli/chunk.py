@@ -18,7 +18,7 @@ from winter_fleet.hub.cli.command import FleetCommand
 from winter_fleet.hub.cli.context import CliContext
 from winter_fleet.hub.cli.flow import flow_label, place_label
 from winter_fleet.hub.cli.project_option import project_option, project_query
-from winter_fleet.hub.cli.views import ChunkLine, Cost, Listing, pointer_label, urgency_label
+from winter_fleet.hub.cli.views import CHUNK_PAGE, ChunkLine, Cost, Listing, pointer_label, urgency_label
 from winter_fleet.wire.chunk import (
     DEPENDENCY_WOULD_CLOSE_CYCLE,
     DEPENDENT_NOT_EDITABLE,
@@ -42,6 +42,7 @@ from winter_fleet.wire.queue import ChunkGroupResponse
 from winter_fleet.wire.transcript_segment import TranscriptSegmentContentView, TranscriptSegmentIndexView
 
 _CHUNKS = TypeAdapter(ChunksPageView)
+LEFT_OUT = "note: older finished chunks are left out; pass --all to list every chunk"
 _DETAIL = TypeAdapter(ChunkDetail)
 _INGESTED = TypeAdapter(ChunkIngestResponse)
 _PATCHED = TypeAdapter(ChunkPatchResponse)
@@ -176,13 +177,31 @@ def chunk_group() -> None:
 
 
 @chunk_group.command("list", cls=FleetCommand)
+@click.option(
+    "--all", "everything", is_flag=True, default=False, help="List every chunk, finished ones of any age included."
+)
 @project_option(required_by_hub=False)
-def chunk_list(cli: CliContext, project: str | None) -> None:
-    """List chunks with each one's status."""
+def chunk_list(cli: CliContext, everything: bool, project: str | None) -> None:
+    """List chunks with each one's status.
+
+    Lists what the board shows: every unfinished chunk, every chunk finished in the last 48 hours, and at least the 10
+    most recently finished. Older finished chunks are left out unless --all."""
+    params = project_query(project) | ({} if everything else {"board_window": "true"})
+    windowed: list[bool] = []
     pairs = cli.get_all(
-        "/api/chunks", "GET /chunks", page=_CHUNKS, rows=lambda p: p.chunks, key="chunks", params=project_query(project)
+        "/api/chunks",
+        "GET /chunks",
+        page=_CHUNKS,
+        rows=lambda p: p.chunks,
+        key="chunks",
+        params=params,
+        limit=CHUNK_PAGE,
+        on_page=lambda p: windowed.append(p.board_done_policy is not None),
     )
     cli.show([raw for raw, _ in pairs], ChunkListing([row for _, row in pairs]))
+    # An answer naming no policy listed every chunk: nothing was left out.
+    if any(windowed) and not cli.as_json:
+        click.echo(LEFT_OUT, err=True)
 
 
 @chunk_group.command("get", cls=FleetCommand)

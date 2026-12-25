@@ -2055,6 +2055,7 @@ def build_hub_world(tmp_path: Path) -> HubWorld:
             terminal=False,
             close_decision=_close_decision(chunk_transition),
             transaction=unit,
+            starts_next=False,
         )
     with chunk_unit(store_connections, chunk_transition) as unit:
         write.movement.record_transition(
@@ -2071,6 +2072,7 @@ def build_hub_world(tmp_path: Path) -> HubWorld:
             terminal=False,
             close_decision=_close_decision(chunk_transition),
             transaction=unit,
+            starts_next=False,
         )
 
     # --- garden / review delivery markers: each store's own replay probe reads these ---------------
@@ -2374,6 +2376,7 @@ def build_hub_world(tmp_path: Path) -> HubWorld:
             terminal=False,
             close_decision=hub_exec_close_decision,
             transaction=unit,
+            starts_next=False,
         )
     with chunk_unit(store_connections, chunk_hub_exec_live) as unit:
         write.hub_exec.record_hub_node_poll(
@@ -2504,6 +2507,7 @@ def build_hub_world(tmp_path: Path) -> HubWorld:
             token_hash="route-hash-a",
             at=_ht(88),
             transaction=unit,
+            step_node_id=None,
         )
     with chunk_unit(store_connections, chunk_route_a) as unit:
         write.route.record_lease_minted(
@@ -2525,6 +2529,7 @@ def build_hub_world(tmp_path: Path) -> HubWorld:
             token_hash="route-hash-b",
             at=_ht(92),
             transaction=unit,
+            step_node_id=None,
         )
 
     # --- artifacts -------------------------------------------------------------------------------

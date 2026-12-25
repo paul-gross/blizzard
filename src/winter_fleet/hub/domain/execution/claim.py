@@ -32,6 +32,7 @@ from winter_fleet.hub.domain.chunk.ports.dependencies import IReadChunkDependenc
 from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
 from winter_fleet.hub.domain.chunk.ports.record import IReadChunkRecordRepository
 from winter_fleet.hub.domain.chunk.ports.route import IWriteChunkRouteRepository
+from winter_fleet.hub.domain.execution.completion import NextStep
 from winter_fleet.hub.domain.execution.eligibility import EligibilityCheck, compatible_shell_holder, requires_shell
 from winter_fleet.hub.domain.execution.envelope import Envelope
 from winter_fleet.hub.domain.graph.model import Graph, IReadGraphRepository, Node
@@ -491,7 +492,11 @@ class ClaimService:
         # never stored — only its sha256 hash lands, in the same write as record_route.
         route_token = secrets.token_urlsafe(_ROUTE_TOKEN_BYTES)
         route_id = self._route.record_route(
-            route, token_hash=TokenHash(route_token).hex, at=now, transaction=transaction
+            route,
+            token_hash=TokenHash(route_token).hex,
+            at=now,
+            transaction=transaction,
+            step_node_id=_worker_step(graph, ChunkFacts.or_default(facts).current_node_id() or graph.entry_node_id),
         )
         _CP_CLAIM_AFTER_PERSIST_BEFORE_RESPONSE.reached()
 
@@ -553,3 +558,9 @@ class ClaimService:
                 route.chunk_id, token_hash=TokenHash(route_token).hex, at=self._clock.now(), transaction=transaction
             )
         return route_token
+
+
+def _worker_step(graph: Graph, node_id: str) -> str | None:
+    """``node_id`` when a claim there starts a runner's step; ``None`` at a gate or a hub step, which a claim
+    starts no visit at — a gate is judged by a person, and a hub step starts at its first turn."""
+    return node_id if NextStep.of(graph, node_id).starts_runner_visit() else None

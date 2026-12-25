@@ -5,6 +5,7 @@ clients of ``PATCH``/``GET /api/chunks/{id}``, driven here with the client stubb
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from typing import TypedDict, Unpack
 
 import httpx2
@@ -1097,3 +1098,35 @@ def test_a_chunk_detail_names_its_flow_places() -> None:
     assert "  on blizzard@b (fl_1): polling  position 2  next poll 2026-10-01T00:00:00Z" in list(
         ChunkDetailLines(ChunkDetail.model_validate(body)).lines()
     )
+
+
+def _chunks_page(policy: dict[str, object] | None) -> Callable[..., _FakeResponse]:
+    def fake_get(url: str, *, timeout: float, params: dict[str, object] | None = None) -> _FakeResponse:
+        assert (params or {}).get("board_window") == "true"
+        return _FakeResponse(200, {"chunks": [], "next_cursor": None, "board_done_policy": policy})
+
+    return fake_get
+
+
+_POLICY: dict[str, object] = {"window_seconds": 172800, "floor": 10, "done_since": "2026-01-01T00:00:00Z"}
+_LEFT_OUT = "older finished chunks are left out; pass --all to list every chunk"
+
+
+def test_list_notes_on_stderr_that_older_finished_chunks_were_left_out() -> None:
+    result = bind_stubs(get=_chunks_page(_POLICY)).runner.invoke(hub_group, ["chunk", "list"])
+
+    assert result.exit_code == 0, result.output
+    assert _LEFT_OUT in result.stderr
+    assert _LEFT_OUT not in result.stdout
+
+
+@pytest.mark.parametrize(
+    ("policy", "args"),
+    [(None, ["chunk", "list"]), (_POLICY, ["chunk", "list", "--json"])],
+    ids=["hub-applied-no-window", "json"],
+)
+def test_list_gives_no_notice_without_a_window_or_with_json(policy: dict[str, object] | None, args: list[str]) -> None:
+    result = bind_stubs(get=_chunks_page(policy)).runner.invoke(hub_group, args)
+
+    assert result.exit_code == 0, result.output
+    assert _LEFT_OUT not in result.output

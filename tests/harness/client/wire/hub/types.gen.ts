@@ -10780,7 +10780,7 @@ export type HubStoreUnavailableProblem = {
  *
  * One tag per hub entity kind; a member formats as its own value.
  */
-export type IdPrefix = 'ch' | 'gr' | 'nd' | 'cho' | 'art' | 'tr' | 'dec' | 'qn' | 'lease' | 'tko' | 'self' | 'mg' | 'usr' | 'seg' | 'wi' | 'rtn' | 'scp' | 'fin' | 'fins' | 'gprop' | 'dep' | 'apl' | 'rn' | 'hs' | 'ten' | 'inv' | 'proj' | 'repo' | 'wsrc' | 'frg' | 'cred' | 'flw' | 'fsub' | 'htn' | 'cad' | 'chr' | 'urg' | 'rol';
+export type IdPrefix = 'ch' | 'gr' | 'nd' | 'cho' | 'art' | 'tr' | 'dec' | 'qn' | 'lease' | 'tko' | 'self' | 'mg' | 'usr' | 'seg' | 'wi' | 'rtn' | 'scp' | 'fin' | 'fins' | 'gprop' | 'dep' | 'apl' | 'rn' | 'hs' | 'ten' | 'inv' | 'proj' | 'repo' | 'wsrc' | 'frg' | 'cred' | 'flw' | 'fsub' | 'htn' | 'cad' | 'chr' | 'urg' | 'rol' | 'sst';
 
 /**
  * IdpDisabledProblem
@@ -18169,6 +18169,65 @@ export type SidechainSegmentViewOutput = {
      * Turns
      */
     turns: Array<TurnSegmentViewOutput>;
+};
+
+/**
+ * SignInConfirmRequest
+ *
+ * The person to confirm, by the ``sub`` their sign-in token carried.
+ */
+export type SignInConfirmRequest = {
+    /**
+     * User Id
+     */
+    user_id: string;
+};
+
+/**
+ * SignInConfirmResponse
+ *
+ * The confirmed person: their username, a built-in role's name — ``guest`` for a role the tenant defined — and
+ * the verbs they hold across the credential's tenant, sorted.
+ */
+export type SignInConfirmResponse = {
+    role: Role;
+    /**
+     * Username
+     */
+    username: string;
+    /**
+     * Verbs
+     */
+    verbs: Array<Permission>;
+};
+
+/**
+ * SignInEndedProblem
+ *
+ * The person may no longer be signed in here; why is deliberately not carried.
+ */
+export type SignInEndedProblem = {
+    /**
+     * Detail
+     */
+    detail: string;
+    /**
+     * Instance
+     */
+    instance: string;
+    /**
+     * Status
+     */
+    status: number;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Type
+     */
+    type: 'urn:blizzard:problem:sign-in-ended';
+    [key: string]: unknown;
 };
 
 /**
@@ -30551,6 +30610,47 @@ export type GetScopesApiFleetScopesGetResponses = {
 };
 
 export type GetScopesApiFleetScopesGetResponse = GetScopesApiFleetScopesGetResponses[keyof GetScopesApiFleetScopesGetResponses];
+
+export type ConfirmApiFleetSignInsConfirmPostData = {
+    body: SignInConfirmRequest;
+    path?: never;
+    query?: never;
+    url: '/api/fleet/sign-ins/confirm';
+};
+
+export type ConfirmApiFleetSignInsConfirmPostErrors = {
+    /**
+     * Problem
+     */
+    400: TenantCredentialMismatchProblem;
+    /**
+     * Problem
+     */
+    401: AuthenticationRequiredProblem | AuthenticationRevokedProblem | AuthenticationUnresolvedProblem;
+    /**
+     * Problem
+     */
+    403: RunnerRetiredProblem | HostRetiredProblem | SignInEndedProblem;
+    /**
+     * Problem
+     */
+    404: TenantNotFoundProblem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ConfirmApiFleetSignInsConfirmPostError = ConfirmApiFleetSignInsConfirmPostErrors[keyof ConfirmApiFleetSignInsConfirmPostErrors];
+
+export type ConfirmApiFleetSignInsConfirmPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: SignInConfirmResponse;
+};
+
+export type ConfirmApiFleetSignInsConfirmPostResponse = ConfirmApiFleetSignInsConfirmPostResponses[keyof ConfirmApiFleetSignInsConfirmPostResponses];
 
 export type FleetSummaryApiFleetSummaryGetData = {
     body?: never;

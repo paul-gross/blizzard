@@ -19,6 +19,10 @@ from winter_fleet.wire.question import QuestionView
 from winter_fleet.wire.runner import RunnerDecliningView, RunnerRegistryView
 from winter_fleet.wire.urgency import UrgencyRef
 
+#: Rows asked of one page of chunks: each row is derived from the chunk's facts as the hub answers, so a page stays
+#: small enough to be answered well within the request limit.
+CHUNK_PAGE = 100
+
 
 def urgency_label(urgency: UrgencyRef | None) -> str:
     """The urgency a chunk view names, by slug; ``-`` from a hub that names none."""

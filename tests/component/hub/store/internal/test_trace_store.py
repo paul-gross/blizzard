@@ -251,6 +251,7 @@ class _HubStepToDone:
                 release_route=True,
                 close_decision=decide_close_enqueue([WorkRef("default", "1")], lambda _source: False),
                 transaction=tx,
+                starts_next=False,
             ).wrote
         self.committed = True
 

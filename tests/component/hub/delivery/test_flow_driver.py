@@ -737,6 +737,7 @@ def test_a_chunk_at_an_actionless_node_is_escalated_by_the_reconcile_one_epoch_u
             admission=EpochAdmission.AT_OR_ABOVE,
             terminal=False,
             transaction=tx,
+            starts_next=False,
         )
 
     world.tick()

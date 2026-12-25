@@ -303,6 +303,7 @@ def test_list_open_escalations_applies_supersession_fleet_wide(tmp_path: Path) -
             terminal=False,
             close_decision=decide_close_enqueue([], lambda _: True),
             transaction=unit,
+            starts_next=False,
         )
 
     # ch_f drops because it DERIVES done, not incidentally — pin the mechanism, not the count.

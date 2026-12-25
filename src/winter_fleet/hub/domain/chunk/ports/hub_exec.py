@@ -48,13 +48,14 @@ class IWriteChunkHubExecRepository(IReadChunkHubExecRepository, Protocol):
         artifacts: list[StoredArtifact],
         release_route: bool,
         close_decision: CloseEnqueueDecision,
+        starts_next: bool,
         transaction: LockedTransaction,
     ) -> HubStepTransitionWrite:
         """Record a hub command node's exit transition in ``transaction``, which locks the chunk's row
         (``bzh:transaction-participation``) — a turn's verdict, committed with the turn's end. ``release_route`` is True
         only when ``to_node_id`` is the reserved terminal. Answers ``wrote`` False, writing nothing, on a replay — the
         transition's existence at ``(chunk_id, from_node_id, epoch)`` — or when the write fence refuses
-        (``bzh:epoch-fencing``)."""
+        (``bzh:epoch-fencing``). It ends the visit's ``step_starts`` row; ``starts_next`` starts the next one."""
         ...
 
     def record_hub_node_poll(

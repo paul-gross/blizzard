@@ -76,6 +76,7 @@ from winter_fleet.hub.api.fleet import claim_router as fleet_claim_router
 from winter_fleet.hub.api.fleet import router as fleet_router
 from winter_fleet.hub.api.fleet_host import router as fleet_host_router
 from winter_fleet.hub.api.fleet_identity import router as fleet_identity_router
+from winter_fleet.hub.api.fleet_sign_ins import router as fleet_sign_ins_router
 from winter_fleet.hub.api.flow_submissions import router as flow_submissions_router
 from winter_fleet.hub.api.flows import router as flows_router
 from winter_fleet.hub.api.forges import router as forges_router
@@ -693,6 +694,8 @@ def create_app(
     app.include_router(fleet_identity_router)
     # The runner-authenticated fleet router; see `src/winter_fleet/hub/api/fleet.py`.
     app.include_router(fleet_host_router)
+    # Either machine credential reaches it; see `src/winter_fleet/hub/api/fleet_sign_ins.py`.
+    app.include_router(fleet_sign_ins_router)
     app.include_router(fleet_router)
     # The claim route is the other `/api/fleet` path outside that gate's retirement refusal.
     app.include_router(fleet_claim_router)

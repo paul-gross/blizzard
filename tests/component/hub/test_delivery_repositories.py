@@ -116,6 +116,7 @@ def _seed_at_deliver(
             ).EpochAdmission.AT_OR_ABOVE,
             terminal=False,
             transaction=tx,
+            starts_next=False,
         )
     report_lease(hub, chunk_id, epoch=1, seq=1)
 

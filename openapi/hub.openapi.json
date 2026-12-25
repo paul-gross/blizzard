@@ -18162,7 +18162,8 @@
           "cad",
           "chr",
           "urg",
-          "rol"
+          "rol",
+          "sst"
         ],
         "title": "IdPrefix",
         "type": "string"
@@ -29874,6 +29875,84 @@
           "turns"
         ],
         "title": "SidechainSegmentView",
+        "type": "object"
+      },
+      "SignInConfirmRequest": {
+        "description": "The person to confirm, by the ``sub`` their sign-in token carried.",
+        "properties": {
+          "user_id": {
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id"
+        ],
+        "title": "SignInConfirmRequest",
+        "type": "object"
+      },
+      "SignInConfirmResponse": {
+        "description": "The confirmed person: their username, a built-in role's name \u2014 ``guest`` for a role the tenant defined \u2014 and\nthe verbs they hold across the credential's tenant, sorted.",
+        "properties": {
+          "role": {
+            "$ref": "#/components/schemas/Role",
+            "x-blizzard-open": true
+          },
+          "username": {
+            "title": "Username",
+            "type": "string"
+          },
+          "verbs": {
+            "items": {
+              "$ref": "#/components/schemas/Permission",
+              "x-blizzard-open": true
+            },
+            "title": "Verbs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "username",
+          "role",
+          "verbs"
+        ],
+        "title": "SignInConfirmResponse",
+        "type": "object"
+      },
+      "SignInEndedProblem": {
+        "additionalProperties": true,
+        "description": "The person may no longer be signed in here; why is deliberately not carried.",
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "instance": {
+            "title": "Instance",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "const": "urn:blizzard:problem:sign-in-ended",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "detail",
+          "instance",
+          "status"
+        ],
+        "title": "SignInEndedProblem",
         "type": "object"
       },
       "SignInRefusal": {
@@ -56541,6 +56620,108 @@
           }
         },
         "summary": "Get Scopes",
+        "tags": [
+          "fleet"
+        ]
+      }
+    },
+    "/api/fleet/sign-ins/confirm": {
+      "post": {
+        "description": "The person's username, built-in role, and verbs across the credential's tenant while they hold ``fleet:view``\nthere; ``sign-in-ended`` alike for a person who no longer does, one of another tenant, and an unknown id.",
+        "operationId": "confirm_api_fleet_sign_ins_confirm_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignInConfirmRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInConfirmResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantCredentialMismatchProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/AuthenticationRequiredProblem"
+                    },
+                    {
+                      "$ref": "#/components/schemas/AuthenticationRevokedProblem"
+                    },
+                    {
+                      "$ref": "#/components/schemas/AuthenticationUnresolvedProblem"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/RunnerRetiredProblem"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HostRetiredProblem"
+                    },
+                    {
+                      "$ref": "#/components/schemas/SignInEndedProblem"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantNotFoundProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Confirm",
         "tags": [
           "fleet"
         ]

@@ -191,6 +191,7 @@ def _hub_step(chunk: Chunk, tx: LockedTransaction, *, epoch: int, transition_id:
         release_route=False,
         close_decision=_CLOSE,
         transaction=tx,
+        starts_next=False,
     ).wrote
 
 

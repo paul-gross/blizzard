@@ -2113,8 +2113,13 @@
     "chunk list": {
       "summary": "List chunks with the status of each",
       "area": "queue",
-      "help": "",
+      "help": "Lists what the board shows: every unfinished chunk, every chunk finished in the last 48 hours, and at least the 10 most recently finished. Older finished chunks are left out unless --all is given.",
       "params": [
+        {
+          "key": "all",
+          "flag": true,
+          "help": "List every chunk, finished ones of any age included"
+        },
         {
           "key": "project",
           "help": "Show only this project's records, by id or slug; every project of the tenant when omitted",

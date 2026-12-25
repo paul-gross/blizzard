@@ -102,6 +102,7 @@ from winter_fleet.wire.runner import (
     UnknownServedProjectProblem,
 )
 from winter_fleet.wire.secret import SecretAlreadyExistsProblem, SecretNotFoundProblem
+from winter_fleet.wire.sign_in import SignInEndedProblem
 from winter_fleet.wire.system_artifact import SystemArtifactNotFoundProblem
 from winter_fleet.wire.tenant import (
     TenantCredentialMismatchProblem,
@@ -321,6 +322,8 @@ _HOST_OPERATIONS = (
     ("POST", "/api/fleet/host/runners"),
     ("POST", "/api/fleet/host/runners/{runner_id}/retire"),
 )
+#: The one fleet operation either machine credential reaches.
+_SIGN_IN_CONFIRM = ("POST", "/api/fleet/sign-ins/confirm")
 FLEET_DEPENDENCY_DECLARATIONS = (
     *(
         ProblemDeclaration(method, path, 401, model)
@@ -341,6 +344,19 @@ FLEET_DEPENDENCY_DECLARATIONS = (
         if path != "/api/fleet/routes"
     ),
     *(ProblemDeclaration(method, path, 403, HostRetiredProblem) for method, path in _HOST_OPERATIONS),
+    *(
+        ProblemDeclaration(*_SIGN_IN_CONFIRM, status, model)
+        for status, model in (
+            (401, AuthenticationRequiredProblem),
+            (401, AuthenticationRevokedProblem),
+            (401, AuthenticationUnresolvedProblem),
+            (400, TenantCredentialMismatchProblem),
+            (404, TenantNotFoundProblem),
+            (403, RunnerRetiredProblem),
+            (403, HostRetiredProblem),
+            (403, SignInEndedProblem),
+        )
+    ),
 )
 
 # POST /hosts resolves a person and tenant and then demands RUNNER_RETIRE.

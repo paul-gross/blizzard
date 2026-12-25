@@ -31,7 +31,9 @@ from winter_fleet.hub.store.internal.chunk_rows import (
     is_landing_marker,
     next_route_seq,
     record_hub_lease,
+    route_of_conn,
 )
+from winter_fleet.hub.store.internal.step_start_rows import end_visit, start_visit
 from winter_fleet.hub.store.scoped import ScopedConnections
 from winter_fleet.hub.store.transactions import connection_for
 
@@ -59,6 +61,7 @@ class ChunkHubExecStore:
         artifacts: list[StoredArtifact],
         release_route: bool,
         close_decision: CloseEnqueueDecision,
+        starts_next: bool,
         transaction: LockedTransaction,
     ) -> HubStepTransitionWrite:
         return self._transition_conn(
@@ -76,6 +79,7 @@ class ChunkHubExecStore:
             artifacts=artifacts,
             release_route=release_route,
             close_decision=close_decision,
+            starts_next=starts_next,
         )
 
     def _transition_conn(
@@ -95,6 +99,7 @@ class ChunkHubExecStore:
         artifacts: list[StoredArtifact],
         release_route: bool,
         close_decision: CloseEnqueueDecision,
+        starts_next: bool,
     ) -> HubStepTransitionWrite:
         """``conn`` already holds ``chunk_id``'s row lock."""
         already = conn.execute(
@@ -109,6 +114,7 @@ class ChunkHubExecStore:
         if fence(conn, chunk_id, epoch=epoch, admission=admission, terminal=terminal) is not None:
             return HubStepTransitionWrite(wrote=False)
         record_hub_lease(conn, chunk_id, epoch=epoch, runner_id=runner_id, at=at)
+        end_visit(conn, chunk_id, at=at)
         conn.execute(
             self._store.insert(s.transitions).values(
                 transition_id=transition_id,
@@ -132,6 +138,10 @@ class ChunkHubExecStore:
                     seq=next_route_seq(conn, chunk_id),
                     cause=RouteReleaseCause.HUB_STEP.value,
                 )
+            )
+        if starts_next and route_of_conn(conn, chunk_id) is not None:
+            start_visit(
+                conn, chunk_id, node_id=to_node_id, entered_by=f"transition:{transition_id}", at=at, clock=self._clock
             )
         if to_node_id == RESERVED_TERMINAL or any(is_landing_marker(row.name, row.data) for row in artifacts):
             close_skipped = enqueue_close_intents(conn, chunk_id, at=at, close_decision=close_decision)
