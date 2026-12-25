@@ -26,6 +26,7 @@ from winter_fleet.runner.leases.liveness import IReadLeaseLivenessRepository, Le
 from winter_fleet.runner.leases.model import ClosedLease, Lease
 from winter_fleet.runner.leases.overload import IReadOverloadRepository, backing_off_facts
 from winter_fleet.runner.leases.record import IReadChunkLeaseRepository
+from winter_fleet.runner.transactions import IRunnerReadUnits, RunnerReadTransaction
 
 #: The default hung cutoff, deliberately **conservative**: it must outlast a healthy worker's longest tool call.
 DEFAULT_HUNG_AFTER_SECONDS = 3600
@@ -328,20 +329,21 @@ class IProcessProbe(Protocol):
 class IOpenTakeoverChunks(Protocol):
     """The one takeover read the lease display needs."""
 
-    def open_takeover_chunk_ids(self) -> set[str]: ...
+    def open_takeover_chunk_ids(self, *, transaction: RunnerReadTransaction | None = None) -> set[str]: ...
 
 
 class IOpenEscalations(Protocol):
     """The one escalation read the lease display needs."""
 
-    def open_escalations(self) -> list[ParkedEscalation]: ...
+    def open_escalations(self, *, transaction: RunnerReadTransaction | None = None) -> list[ParkedEscalation]: ...
 
 
 class LocalLeaseService:
     """Derive every active lease's state at read time — the panel's list.
 
     A status the store never stores. Spans leases, asks (parked) and environments
-    (bindings)."""
+    (bindings). Each list takes every store read its states derive from inside one read-only unit
+    (``bzh:pass-reads-one-snapshot``); the hung cutoff, a host setting, is read before it opens."""
 
     def __init__(
         self,
@@ -357,9 +359,11 @@ class LocalLeaseService:
         git_commits: IReadGitCommitDeclarationRepository,
         takeovers: IOpenTakeoverChunks,
         escalations: IOpenEscalations,
+        reads: IRunnerReadUnits,
         stale_after: Callable[[], timedelta],
         recent_limit: int = RECENT_LEASE_LIMIT,
     ) -> None:
+        self._reads = reads
         self._lease_record = lease_record
         self._liveness = liveness
         self._asks = asks
@@ -376,41 +380,48 @@ class LocalLeaseService:
 
     def list_active(self) -> list[LeaseActivity]:
         """Every active lease, joined with its binding and derived state."""
-        leases = self._lease_record.list_active_leases()
-        return self._active(leases, self._stamps([lease.lease_id for lease in leases]), self._stale_after())
+        stale_after = self._stale_after()
+        with self._reads.read() as tx:
+            leases = self._lease_record.list_active_leases(transaction=tx)
+            return self._active(leases, self._stamps([lease.lease_id for lease in leases], tx), stale_after, tx)
 
     def list_recent(self) -> list[LeaseActivity | ClosedLeaseActivity]:
         """Active leases, then the most recently closed — the panel's list.
 
         Every active lease first — unbounded, so a long-running agent is never crowded
         out — then up to ``recent_limit`` closed leases, newest first."""
-        leases = self._lease_record.list_active_leases()
-        records = self._lease_record.list_closed_leases(self._recent_limit)
-        stamps = self._stamps([*(lease.lease_id for lease in leases), *(r.lease.lease_id for r in records)])
         stale_after = self._stale_after()
-        return [*self._active(leases, stamps, stale_after), *self._closed(records, stamps, stale_after)]
+        with self._reads.read() as tx:
+            leases = self._lease_record.list_active_leases(transaction=tx)
+            records = self._lease_record.list_closed_leases(self._recent_limit, transaction=tx)
+            stamps = self._stamps([*(lease.lease_id for lease in leases), *(r.lease.lease_id for r in records)], tx)
+            return [*self._active(leases, stamps, stale_after, tx), *self._closed(records, stamps, stale_after, tx)]
 
     def list_for_chunk(self, chunk_id: str) -> list[LeaseActivity | ClosedLeaseActivity]:
         """Every lease of ``chunk_id``, open or closed, oldest mint first.
 
         No ``recent_limit``: the chunk bounds the read — its node-steps and their retries."""
-        entries = self._lease_record.chunk_leases(chunk_id)
-        opened = [entry for entry in entries if isinstance(entry, Lease)]
-        closed = [entry for entry in entries if isinstance(entry, ClosedLease)]
-        order = [entry.lease_id if isinstance(entry, Lease) else entry.lease.lease_id for entry in entries]
-        stamps = self._stamps(order)
         stale_after = self._stale_after()
+        with self._reads.read() as tx:
+            entries = self._lease_record.chunk_leases(chunk_id, transaction=tx)
+            opened = [entry for entry in entries if isinstance(entry, Lease)]
+            closed = [entry for entry in entries if isinstance(entry, ClosedLease)]
+            order = [entry.lease_id if isinstance(entry, Lease) else entry.lease.lease_id for entry in entries]
+            stamps = self._stamps(order, tx)
+            activities = [
+                *self._active(opened, stamps, stale_after, tx),
+                *self._closed(closed, stamps, stale_after, tx),
+            ]
         by_id: dict[str, LeaseActivity | ClosedLeaseActivity] = {
-            activity.lease.lease_id: activity
-            for activity in [*self._active(opened, stamps, stale_after), *self._closed(closed, stamps, stale_after)]
+            activity.lease.lease_id: activity for activity in activities
         }
         return [by_id[lease_id] for lease_id in order]
 
-    def _stamps(self, lease_ids: list[str]) -> dict[str, LeaseStamps]:
+    def _stamps(self, lease_ids: list[str], tx: RunnerReadTransaction) -> dict[str, LeaseStamps]:
         """Each lease's :class:`LeaseStamps` — one grouped read of each, never per lease."""
-        versions = self._liveness.latest_spawn_harness_versions(lease_ids)
-        settings = self._liveness.latest_spawn_settings(lease_ids)
-        commits = self._git_commits.git_commit_declarations_for_leases(lease_ids)
+        versions = self._liveness.latest_spawn_harness_versions(lease_ids, transaction=tx)
+        settings = self._liveness.latest_spawn_settings(lease_ids, transaction=tx)
+        commits = self._git_commits.git_commit_declarations_for_leases(lease_ids, transaction=tx)
         return {
             lease_id: LeaseStamps(
                 harness_version=versions.get(lease_id),
@@ -422,19 +433,25 @@ class LocalLeaseService:
         }
 
     def _active(
-        self, leases: Sequence[Lease], stamps: Mapping[str, LeaseStamps], stale_after: timedelta
+        self,
+        leases: Sequence[Lease],
+        stamps: Mapping[str, LeaseStamps],
+        stale_after: timedelta,
+        tx: RunnerReadTransaction,
     ) -> list[LeaseActivity]:
         """``leases``' activity: the reported heartbeat and the staleness baseline share one bulk
         :meth:`~IReadLeaseLivenessRepository.liveness_facts` read; bindings come from one
         :meth:`~IReadEnvironmentRepository.held_bindings` read — no per-lease reads."""
         now = self._clock.now()
-        human = self._human_facts()
-        parked = self._asks.parked_lease_ids()
-        backing_off = backing_off_facts(self._overload, self._liveness, self._elicitations)
-        facts_by_lease = self._liveness.liveness_facts([lease.lease_id for lease in leases])
-        shells = self._lease_record.shell_phases([lease.lease_id for lease in leases if lease.pid is None])
-        bindings_by_chunk = group_bindings_by_chunk(self._environments.held_bindings())
-        projects = self._environments.chunk_project_ids(sorted({lease.chunk_id for lease in leases}))
+        human = self._human_facts(tx)
+        parked = self._asks.parked_lease_ids(transaction=tx)
+        backing_off = backing_off_facts(self._overload, self._liveness, self._elicitations, transaction=tx)
+        facts_by_lease = self._liveness.liveness_facts([lease.lease_id for lease in leases], transaction=tx)
+        shells = self._lease_record.shell_phases(
+            [lease.lease_id for lease in leases if lease.pid is None], transaction=tx
+        )
+        bindings_by_chunk = group_bindings_by_chunk(self._environments.held_bindings(transaction=tx))
+        projects = self._environments.chunk_project_ids(sorted({lease.chunk_id for lease in leases}), transaction=tx)
         return [
             LeaseActivity.of(
                 lease,
@@ -454,14 +471,20 @@ class LocalLeaseService:
         ]
 
     def _closed(
-        self, records: Sequence[ClosedLease], stamps: Mapping[str, LeaseStamps], stale_after: timedelta
+        self,
+        records: Sequence[ClosedLease],
+        stamps: Mapping[str, LeaseStamps],
+        stale_after: timedelta,
+        tx: RunnerReadTransaction,
     ) -> list[ClosedLeaseActivity]:
         """``records``' activity — no probe, no heartbeat read.
 
         A closed lease's pid may have been reused, so a pid read here would be actively
         misleading. Bindings are already released; their retained rows still name the chunk's project."""
-        human = self._human_facts()
-        projects = self._environments.chunk_project_ids(sorted({record.lease.chunk_id for record in records}))
+        human = self._human_facts(tx)
+        projects = self._environments.chunk_project_ids(
+            sorted({record.lease.chunk_id for record in records}), transaction=tx
+        )
         return [
             ClosedLeaseActivity(
                 lease=record.lease,
@@ -475,12 +498,12 @@ class LocalLeaseService:
             for record in records
         ]
 
-    def _human_facts(self) -> ChunkHumanFacts:
+    def _human_facts(self, tx: RunnerReadTransaction) -> ChunkHumanFacts:
         """The open takeover, escalation, and ask chunks — one bulk read each, never per lease."""
         return ChunkHumanFacts(
-            takeover=frozenset(self._takeovers.open_takeover_chunk_ids()),
-            escalated=frozenset(e.chunk_id for e in self._escalations.open_escalations()),
-            asking=frozenset(a.chunk_id for a in self._asks.open_asks()),
+            takeover=frozenset(self._takeovers.open_takeover_chunk_ids(transaction=tx)),
+            escalated=frozenset(e.chunk_id for e in self._escalations.open_escalations(transaction=tx)),
+            asking=frozenset(a.chunk_id for a in self._asks.open_asks(transaction=tx)),
         )
 
     def _is_alive(self, lease: Lease) -> bool:

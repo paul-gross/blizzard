@@ -13,7 +13,7 @@ from winter_fleet.foundation.instants import as_utc
 from winter_fleet.foundation.roles import domain_model
 from winter_fleet.runner.harness.identity import SessionReference
 from winter_fleet.runner.leases.model import Lease
-from winter_fleet.runner.transactions import RunnerTransaction
+from winter_fleet.runner.transactions import RunnerReadTransaction, RunnerTransaction
 
 __all__ = [
     "ExecutionEvidence",
@@ -83,7 +83,9 @@ class IReadLeaseLivenessRepository(Protocol):
         worker started."""
         ...
 
-    def liveness_facts(self, lease_ids: Sequence[str]) -> dict[str, LeaseLivenessFacts]:
+    def liveness_facts(
+        self, lease_ids: Sequence[str], *, transaction: RunnerReadTransaction | None = None
+    ) -> dict[str, LeaseLivenessFacts]:
         """:meth:`latest_heartbeat`, :meth:`latest_spawn` with the generation count, and the newest
         ``alive`` execution evidence whose ``evidence_at`` is no later than its own row's ``observed_at``,
         of the newest generation any such row names, for every id in ``lease_ids`` — in grouped reads
@@ -92,7 +94,9 @@ class IReadLeaseLivenessRepository(Protocol):
         would both answer ``None`` for it."""
         ...
 
-    def lease_generations(self, lease_ids: Sequence[str]) -> dict[str, int]:
+    def lease_generations(
+        self, lease_ids: Sequence[str], *, transaction: RunnerReadTransaction | None = None
+    ) -> dict[str, int]:
         """:meth:`lease_generation` for every id in ``lease_ids``, in one grouped read.
         An id with no ``lease_spawns`` row is absent — the caller reads that the same as
         the singular's own ``0``."""
@@ -114,7 +118,9 @@ class IReadLeaseLivenessRepository(Protocol):
         count; the rows read span every generation of each requested lease, which numbering a generation needs."""
         ...
 
-    def latest_spawn_settings(self, lease_ids: Sequence[str]) -> dict[str, SpawnSettings]:
+    def latest_spawn_settings(
+        self, lease_ids: Sequence[str], *, transaction: RunnerReadTransaction | None = None
+    ) -> dict[str, SpawnSettings]:
         """Newest generation provenance per lease, in bounded batches."""
         ...
 
@@ -125,7 +131,9 @@ class IReadLeaseLivenessRepository(Protocol):
         version — never a guess at what version is running now."""
         ...
 
-    def latest_spawn_harness_versions(self, lease_ids: Sequence[str]) -> dict[str, str | None]:
+    def latest_spawn_harness_versions(
+        self, lease_ids: Sequence[str], *, transaction: RunnerReadTransaction | None = None
+    ) -> dict[str, str | None]:
         """:meth:`latest_spawn_harness_version` for every id in ``lease_ids``, in one grouped
         read per batch (``bzh:bulk-reconstitution``, ``bzh:newest-per-key-read``). An id that
         never spawned is absent; one whose newest generation recorded no version maps to ``None``."""

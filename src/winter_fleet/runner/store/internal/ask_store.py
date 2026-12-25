@@ -26,7 +26,11 @@ from winter_fleet.runner.store.internal.base import (
     insert_outbox_row,
     pause_parked_lease_ids,
 )
-from winter_fleet.runner.store.internal.transactions import connection_for, connection_for_runner, connection_in
+from winter_fleet.runner.store.internal.transactions import (
+    connection_for,
+    connection_for_runner,
+    read_in,
+)
 from winter_fleet.runner.store.schema import (
     asks,
     lease_closures,
@@ -67,7 +71,7 @@ class AskStore:
         return newest_unforwarded(newest, forwarded={str(r.question_id) for r in self._store.all(parked)})
 
     def parked_lease_ids(self, *, transaction: RunnerReadTransaction | None = None) -> set[str]:
-        with connection_in(self._store, transaction, "parked_lease_ids") as conn:
+        with read_in(self._store, transaction, "parked_lease_ids") as conn:
             pause_parked = {str(r.lease_id) for r in conn.execute(pause_parked_lease_ids(self._store))}
             return {str(r.lease_id) for r in conn.execute(self._ask_parked())} | pause_parked
 
@@ -128,7 +132,7 @@ class AskStore:
         )
         return {str(r.lease_id): self._row_to_park(r) for r in self._store.all(stmt)}
 
-    def open_asks(self) -> list[OpenAsk]:
+    def open_asks(self, *, transaction: RunnerReadTransaction | None = None) -> list[OpenAsk]:
         # An ask whose lease has closed is never open — a backstop independent of which
         # path writes the retiring `park_resumes` row.
         st = self._store
@@ -141,11 +145,11 @@ class AskStore:
         answered_stmt = st.select(park_resumes, park_resumes.c.question_id).where(
             park_resumes.c.question_id.in_(candidates)
         )
-        forwarded = {str(r.question_id) for r in self._store.all(forwarded_stmt)}
-        answered = {str(r.question_id) for r in self._store.all(answered_stmt)}
-        return open_asks_of(
-            [self._row_to_ask(r) for r in self._store.all(stmt)], forwarded=forwarded, answered=answered
-        )
+        with read_in(self._store, transaction, "open_asks") as conn:
+            forwarded = {str(r.question_id) for r in conn.execute(forwarded_stmt)}
+            answered = {str(r.question_id) for r in conn.execute(answered_stmt)}
+            candidate_asks = [self._row_to_ask(r) for r in conn.execute(stmt)]
+        return open_asks_of(candidate_asks, forwarded=forwarded, answered=answered)
 
     def record_ask(
         self,

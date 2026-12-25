@@ -63,6 +63,7 @@ def _app_with_leases(
         git_commits=store,
         takeovers=store,
         escalations=store,
+        reads=store,
         stale_after=lambda: stale_after,
     )
     return create_runner_app(

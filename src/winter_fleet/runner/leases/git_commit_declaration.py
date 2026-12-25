@@ -146,7 +146,9 @@ class IReadGitCommitDeclarationRepository(Protocol):
         env's branch never collapses onto another's. Given a ``transaction``, read on it."""
         ...
 
-    def git_commit_declarations_for_leases(self, lease_ids: Sequence[str]) -> dict[str, list[DeclaredLeaseCommit]]:
+    def git_commit_declarations_for_leases(
+        self, lease_ids: Sequence[str], *, transaction: RunnerReadTransaction | None = None
+    ) -> dict[str, list[DeclaredLeaseCommit]]:
         """:meth:`git_commit_declarations_for_lease` for every id in ``lease_ids``, with each
         declaration's instant, in grouped reads rather than one per lease
         (``bzh:bulk-reconstitution``, ``bzh:newest-per-key-read``). Each lease's list is ordered by

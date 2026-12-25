@@ -15,6 +15,7 @@ from typing import Literal, Protocol
 from winter_fleet.foundation.instants import iso_utc
 from winter_fleet.foundation.roles import domain_model
 from winter_fleet.runner.leases.elicitation import IReadElicitationRepository
+from winter_fleet.runner.transactions import RunnerReadTransaction
 
 __all__ = [
     "DEFAULT_OVERLOAD_ATTEMPTS",
@@ -146,7 +147,7 @@ class IReadOverloadRepository(Protocol):
         fresh each classification, never cached (``bzh:facts-not-status``)."""
         ...
 
-    def open_overload_facts(self) -> list[OverloadExit]:
+    def open_overload_facts(self, *, transaction: RunnerReadTransaction | None = None) -> list[OverloadExit]:
         """Every un-reset overload fact with a non-null ``resume_after`` — the backing-off
         candidates a caller narrows further against the lease's own current generation or
         elicitation launch, read once per tick like ``pause_parked_lease_ids``. A fact
@@ -191,21 +192,30 @@ class _IReadLeaseGeneration(Protocol):
     :class:`~winter_fleet.runner.leases.activity.LocalLeaseService`'s own use of
     :func:`backing_off_facts` (a cycle either direction's concrete import would close)."""
 
-    def lease_generations(self, lease_ids: Sequence[str]) -> dict[str, int]: ...
+    def lease_generations(
+        self, lease_ids: Sequence[str], *, transaction: RunnerReadTransaction | None = None
+    ) -> dict[str, int]: ...
 
 
 def backing_off_facts(
-    overload: IReadOverloadRepository, liveness: _IReadLeaseGeneration, elicitations: IReadElicitationRepository
+    overload: IReadOverloadRepository,
+    liveness: _IReadLeaseGeneration,
+    elicitations: IReadElicitationRepository,
+    *,
+    transaction: RunnerReadTransaction | None = None,
 ) -> dict[str, OverloadExit]:
     """Every active lease currently backing off, keyed by lease id — read once per tick
     like ``pause_parked_lease_ids``. A candidate closes implicitly
     (:meth:`OverloadExit.still_open`), with no separate closing write. The per-fact
     generation and elicitation reads are each collapsed into one bulk read up front, keyed
-    by exactly the ids this open-facts set names (`bzh:bulk-reconstitution`)."""
-    facts = overload.open_overload_facts()
-    generations = liveness.lease_generations([fact.lease_id for fact in facts if fact.invocation_kind == "worker"])
+    by exactly the ids this open-facts set names (`bzh:bulk-reconstitution`). Given a ``transaction``, every read
+    joins it, so the facts and what closes them are one snapshot."""
+    facts = overload.open_overload_facts(transaction=transaction)
+    generations = liveness.lease_generations(
+        [fact.lease_id for fact in facts if fact.invocation_kind == "worker"], transaction=transaction
+    )
     elicitations_by_pair = elicitations.in_flight_elicitations(
-        [(fact.lease_id, fact.epoch) for fact in facts if fact.invocation_kind != "worker"]
+        [(fact.lease_id, fact.epoch) for fact in facts if fact.invocation_kind != "worker"], transaction=transaction
     )
     result: dict[str, OverloadExit] = {}
     for fact in facts:

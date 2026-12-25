@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+from collections.abc import Generator
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
-from sqlalchemy import Row, Select
+from sqlalchemy import Connection, Executable, Row, Select
 
 from tests.support.runner_fakes import (
     FIXTURE_RUNNER_ID,
@@ -28,13 +30,31 @@ _HISTORY = 25
 
 
 class _RowCountingConnections(RunnerStoreConnections):
-    """Real connections that count the rows every ``all`` read returns."""
+    """Real connections that count the rows every ``all`` read, and every read-transaction statement, returns."""
 
     rows_read = 0
 
     def all(self, stmt: Select[Any]) -> list[Row[Any]]:
         rows = super().all(stmt)
         self.rows_read += len(rows)
+        return rows
+
+    @contextmanager
+    def read_transaction(self) -> Generator[Connection]:
+        with super().read_transaction() as conn:
+            yield cast(Connection, _RowCountingConnection(conn, self))
+
+
+class _RowCountingConnection:
+    """A read transaction's connection whose every ``execute`` adds the rows it returns to the tally."""
+
+    def __init__(self, conn: Connection, tally: _RowCountingConnections) -> None:
+        self._conn = conn
+        self._tally = tally
+
+    def execute(self, stmt: Executable) -> list[Row[Any]]:
+        rows = list(self._conn.execute(stmt))
+        self._tally.rows_read += len(rows)
         return rows
 
 

@@ -124,10 +124,16 @@ def test_plurals_equal_the_singulars_per_chunk(tmp_path: Path) -> None:
     assert [b.environment_id for b in held["ch_3"]] == ["env-ch_3-1", "env-ch_3-0"]
 
 
-@pytest.mark.parametrize("read", ["chunk_project_ids", "held_bindings_for", "newest_bindings_for"])
-def test_statements_equal_the_batch_count(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, read: str) -> None:
+@pytest.mark.parametrize(
+    ("read", "statements"),
+    # chunk_project_ids reads its batches in one read transaction: SQLite BEGIN plus three SELECTs.
+    [("chunk_project_ids", 4), ("held_bindings_for", 3), ("newest_bindings_for", 3)],
+)
+def test_statements_equal_the_batch_count(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, read: str, statements: int
+) -> None:
     store = _store(tmp_path)
     chunks = [f"ch_{i}" for i in range(5)]
     _seed(store, chunks, 1)
     monkeypatch.setattr(batching, "BATCH_SIZE", 2)
-    assert count_queries(store.engine, lambda store=store: getattr(store, read)(chunks)) == 3
+    assert count_queries(store.engine, lambda store=store: getattr(store, read)(chunks)) == statements

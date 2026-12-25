@@ -257,7 +257,7 @@ class IReadTakeoverRepository(Protocol):
         keyed by chunk id; a chunk with no open takeover is absent (`bzh:bulk-reconstitution`)."""
         ...
 
-    def open_takeover_chunk_ids(self) -> set[str]:
+    def open_takeover_chunk_ids(self, *, transaction: RunnerReadTransaction | None = None) -> set[str]:
         """Every chunk id currently under an open takeover: each names a chunk
         whose session the human holds, untouchable until the takeover closes."""
         ...
