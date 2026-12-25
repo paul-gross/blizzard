@@ -81,7 +81,9 @@ def _require_viewable_prerequisite(
     if located is not None:
         access.require_seen(Permission.FLEET_VIEW, located.project_id, located.not_found)
     elif not isinstance(access.where(Permission.FLEET_VIEW), AllProjects) and lifecycle.is_ephemeral(chunk_id):
-        raise ProblemHTTPException(partial(problems.chunk_not_found_problem, chunk_id))
+        raise access.refusing(
+            ProblemHTTPException(partial(problems.chunk_not_found_problem, chunk_id)), Permission.FLEET_VIEW
+        )
 
 
 def _resolve_standing_edge(
@@ -177,8 +179,10 @@ def release_dependency(
     dependent = _resolve_dependent(records, chunk_id)
     hidden = chunk_located(records, request.prerequisite_chunk_id)
     if hidden is not None and not access.sees(hidden.project_id):
-        raise ProblemHTTPException(
-            partial(problems.no_standing_dependency_problem, dependent.chunk_id, request.prerequisite_chunk_id)
+        raise access.refusing(
+            ProblemHTTPException(
+                partial(problems.no_standing_dependency_problem, dependent.chunk_id, request.prerequisite_chunk_id)
+            )
         )
     try:
         edge = _resolve_standing_edge(edges, dependent, request.prerequisite_chunk_id)
