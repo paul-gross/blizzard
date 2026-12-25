@@ -940,8 +940,8 @@
         }
       ],
       "examples": [
-        "winter runner settings apply --dry-run winter-host.toml",
-        "winter runner settings apply winter-host.toml"
+        "winter runner settings apply --dry-run host-settings.toml",
+        "winter runner settings apply host-settings.toml"
       ]
     },
     "settings changes": {

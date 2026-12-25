@@ -2765,7 +2765,7 @@
         },
         {
           "key": "key",
-          "help": "Only changes to the record with this name: a project, repository or work source by id or slug, an urgency by id, any other record by name"
+          "help": "Only changes to this record: a project, repository, work source, forge or credential by id or slug, an urgency or the tenant's settings by tenant id, others by slug"
         },
         {
           "key": "all",
@@ -3758,7 +3758,7 @@
         }
       ],
       "examples": [
-        "winter hub finding supersede <finding-id> --by <absorbing-id> --note 'Same cause'"
+        "winter hub finding supersede '<finding-id>' --by '<absorbing-id>' --note 'Same cause'"
       ]
     },
     "finding wont-fix": {
@@ -3964,7 +3964,7 @@
       ],
       "examples": [
         "winter hub forge create github --kind github --api-base https://api.github.com",
-        "winter hub forge create ghe --kind github --api-base https://ghe.example.com --retry-delays 2,5"
+        "winter hub forge create ghe --kind github --api-base https://ghe.example.com/api/v3"
       ]
     },
     "forge edit": {
@@ -5002,7 +5002,7 @@
     "item delete": {
       "summary": "Withdraw a work item",
       "area": "submit",
-      "help": "Asks first. A chunk holding the item that no runner has acquired is deleted with it. Refused for an unknown source or item, a source with no editor, an item already closed, an item an acquired live chunk holds, or a holding chunk that another chunk depends on.",
+      "help": "Asks first. A chunk holding the item that no runner has acquired is deleted with it, and every other open hub item that chunk holds is withdrawn too; neither can be undone. Refused for an unknown source or item, a source with no editor, an item already closed, an item an acquired live chunk holds, or a holding chunk that another chunk depends on.",
       "params": [
         {
           "key": "token",
@@ -9699,7 +9699,7 @@
         }
       ],
       "examples": [
-        "winter hub urgency order urgent high normal low"
+        "winter hub urgency order urgent high standard low"
       ]
     },
     "urgency position": {
