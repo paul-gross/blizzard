@@ -121,6 +121,10 @@
 .c-id {
   flex: none;
 }
+.c-status {
+  flex: none;
+  white-space: nowrap;
+}
 .node {
   color: var(--c-meta);
   font-size: var(--fs-label);
