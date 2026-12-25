@@ -9,6 +9,7 @@ from tests.support.crash_points import discover_crash_points
 _PINNED = (
     "abandon.after-kill.before-release",
     "abandon.after-release.before-closure",
+    "act.after-change.before-record",
     "action.after-effect.before-write",
     "action.after-write.before-resume",
     "advance.after-buffer.before-flush",

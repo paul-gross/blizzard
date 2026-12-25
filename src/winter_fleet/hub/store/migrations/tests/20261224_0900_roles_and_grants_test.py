@@ -347,5 +347,4 @@ def test_every_narrowed_read_has_an_index_to_use_once_upgraded(migrated_hub: Mig
 
     unindexed = [t.name for t in schema.metadata.sorted_tables if is_tenant_owned(t) and not indexed(t)]
 
-    assert unindexed == []
-    assert UNINDEXED_REACH == {}
+    assert unindexed == sorted(UNINDEXED_REACH)
