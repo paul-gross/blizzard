@@ -28062,7 +28062,7 @@
         "type": "object"
       },
       "RunnerRegistryListResponse": {
-        "description": "The fleet registry as operators list it \u2014 runners in host order, oldest first per host and unhosted last, each with its\nconnection condition. Two runners may share a name; each is listed under its own id.",
+        "description": "Runners in host order, oldest first within each host and unhosted last, with their connection condition.\nTwo runners may share a name; each is listed under its own id.",
         "properties": {
           "runners": {
             "default": [],
@@ -73024,7 +73024,7 @@
     },
     "/api/runners": {
       "get": {
-        "description": "The fleet registry \u2014 runners in host order, oldest first per host and unhosted last, with its connection condition and\npaused state; a retired runner excluded by default, included and marked when ``include_retired``. Not paged: a\ntenant has tens of runners, and callers read the whole roster.",
+        "description": "Runners in host order, oldest first within each host and unhosted last, with connection and pause state.\nRetired runners are excluded unless ``include_retired``. Not paged: a\ntenant has tens of runners, and callers read the whole roster.",
         "operationId": "list_runners_api_runners_get",
         "parameters": [
           {

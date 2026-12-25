@@ -137,7 +137,7 @@ def host_add(cli: CliContext, name: str, adopt: tuple[str, ...]) -> None:
 @runner_host_group.command("list", cls=FleetCommand)
 @click.option("--all", "include_retired", is_flag=True, default=False, help="Include retired hosts, marked.")
 def host_list(cli: CliContext, include_retired: bool) -> None:
-    """The host registry — hosts in tenant display order: its id, name, connection and runner count.
+    """List hosts in tenant display order with their id, name, connection and runner count.
 
     A host added but never reported shows as never-connected. Excludes a retired host unless --all."""
     params = {"include_retired": "true"} if include_retired else None

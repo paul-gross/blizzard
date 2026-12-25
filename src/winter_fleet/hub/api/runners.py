@@ -536,8 +536,8 @@ def list_runners(
     users: Users,
     include_retired: Annotated[bool, Query()] = False,
 ) -> RunnerRegistryListResponse:
-    """The fleet registry — runners in host order, oldest first per host and unhosted last, with its connection condition and
-    paused state; a retired runner excluded by default, included and marked when ``include_retired``. Not paged: a
+    """Runners in host order, oldest first within each host and unhosted last, with connection and pause state.
+    Retired runners are excluded unless ``include_retired``. Not paged: a
     tenant has tens of runners, and callers read the whole roster."""
     now = clock.now()
     stale_after = usage_stale.threshold()
