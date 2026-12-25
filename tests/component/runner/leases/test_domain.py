@@ -5,8 +5,9 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import Any
 
-from sqlalchemy import Engine
+from sqlalchemy import Engine, event
 
 from tests.support.commit_between_reads import commit_before
 from tests.support.liveness_cutoffs import HUNG_AFTER
@@ -397,3 +398,34 @@ def test_list_recent_takes_a_closure_committed_mid_read_wholly_or_not_at_all(tmp
     assert hook.committed
     assert [(a.lease.lease_id, a.state) for a in straddled] == [("lease_1", "running")]
     assert [(a.lease.lease_id, a.state) for a in service.list_recent()] == [("lease_1", "closed")]
+
+
+def test_list_recent_takes_every_read_inside_one_read_transaction(tmp_path: Path) -> None:
+    """Every statement behind the panel's list runs on the one connection its read unit holds, after that unit's
+    ``BEGIN`` — a read that leaves the unit runs on another pooled connection and fails here."""
+    store = _store(tmp_path)
+    _seed_lease(store)
+    store.record_spawn(
+        "lease_1",
+        pid=100,
+        process_start_time="start-100",
+        session=SessionReference(CLAUDE_CODE_HARNESS_ID, "sess-a"),
+        spawned_at=_NOW,
+    )
+    service = _lease_service(store, FixedClock(_NOW), FakeProbe(alive={(100, "start-100")}))
+    seen: list[tuple[int, bool, str]] = []
+
+    def record(conn: Any, _cursor: Any, statement: str, *_args: Any) -> None:
+        dbapi = conn.connection.dbapi_connection
+        seen.append((id(dbapi), bool(dbapi.in_transaction), statement.lstrip().split(None, 1)[0].upper()))
+
+    event.listen(store.engine, "before_cursor_execute", record)
+    try:
+        service.list_recent()
+    finally:
+        event.remove(store.engine, "before_cursor_execute", record)
+
+    selects = [entry for entry in seen if entry[2] == "SELECT"]
+    assert len(selects) > 10
+    assert len({connection for connection, _, _ in selects}) == 1
+    assert all(in_transaction for _, in_transaction, _ in selects)
