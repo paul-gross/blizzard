@@ -35,8 +35,24 @@
       @if (detail().urgency; as urgency) {
       <ng-template fleetKitJoinPart><fleet-chunk-urgency [urgency]="urgency" [control]="control()" /></ng-template>
       }
-      <ng-template fleetKitJoinPart><span class="st" data-testid="detail-status">{{ renderedStatus() }}</span></ng-template>
-      <ng-template fleetKitJoinPart><span class="st" data-testid="detail-node" [attr.title]="detail().current_node_id"><fleet-marked-name owner="node" [ownerId]="detail().current_node_id" [name]="currentNodeName()" /></span></ng-template>
+      <ng-template fleetKitJoinPart>
+        <span class="st" data-testid="detail-status">
+          @if (renderedStatus() === 'stopped') {
+            <fleet-marked-name owner="stopped" [ownerId]="detail().graph_id" name="stopped" />
+          } @else {
+            {{ renderedStatus() }}
+          }
+        </span>
+      </ng-template>
+      <ng-template fleetKitJoinPart>
+        <span class="st" data-testid="detail-node" [attr.title]="detail().current_node_id">
+          @if (detail().current_node_id === 'done') {
+            <fleet-marked-name owner="done" [ownerId]="detail().graph_id" name="done" />
+          } @else {
+            <fleet-marked-name owner="node" [ownerId]="detail().current_node_id" [name]="currentNodeName()" />
+          }
+        </span>
+      </ng-template>
     </fleet-kit-dot-join>
   </div>
   <div class="d-meta">

@@ -39,6 +39,7 @@ function answerScript(cli: string): string {
 // build parks on its question; review produces a findings asset for the dock to render and closes the chunk.
 const GRAPH = JSON.stringify({
   name: 'default-delivery',
+  ends: { done: { emoji: '🏁' }, stopped: { emoji: '🛑' } },
   entry: 'build',
   nodes: {
     build: {
@@ -184,11 +185,12 @@ test('test_board_browser_live_group_reorder_answer_and_pause', async ({ api, iss
   // B runs on to done; its card's node slot is the one place "done" renders, named with its graph once that is read.
   expect(await stepUntil(runnerHost, () => status(chunkB), (s) => ['done', 'needs_human', 'stopped'].includes(s))).toBe('done');
   await expect(colCards('done')).toHaveCount(1);
-  await expect(col('done').getByTestId('chunk-node')).toHaveText(/^(?:[\w-]+\/)?done$/);
+  await expect(col('done').getByTestId('chunk-node')).toHaveText(/^(?:[\w-]+\/)?🏁$/);
   await expect(col('done').getByTestId('chunk-status')).toHaveCount(0);
 
   // The dock, still on B, renders its node history and artifacts, each artifact a link.
   await expect(page.getByTestId('detail-status')).toHaveText('done');
+  await expect(page.getByTestId('detail-node')).toHaveText('🏁done');
   await expect(page.getByTestId('history-step').first()).toBeVisible();
   await expect(page.getByTestId('artifact').first()).toBeVisible();
   await expect(page.getByTestId('artifact-link').getByTestId('artifact-ref').first()).toBeVisible();
@@ -267,6 +269,10 @@ test('test_board_browser_live_group_reorder_answer_and_pause', async ({ api, iss
   for (let pass = 0; pass < 3; pass++) expect((await runnerHost.step()).outcome).toBe('completed');
   expect(['running', 'waiting_on_human']).toContain(await status(chunkA));
   await expect(page.getByTestId('chunk-card')).toHaveCount(2);
+
+  // A stop marks the dock's status rather than replacing the last node.
+  expect((await api.post(`/api/chunks/${chunkA}/stop`, { data: {} })).status).toBe(202);
+  await expect(page.getByTestId('detail-status')).toHaveText('🛑stopped');
 
   // The board-answered change reached the host's origin on the build branch.
   const head = await runnerHost.originHead(REPO, BRANCH);

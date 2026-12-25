@@ -388,6 +388,28 @@ describe('ChunkDetailHeader', () => {
     );
   });
 
+  it.each([
+    ['done', 'detail-node', '🏁done'],
+    ['stopped', 'detail-status', '🛑stopped'],
+  ] as const)('marks the %s label from the chunk’s graph mint', async (status, label, expected) => {
+    TestBed.overrideProvider(FLEET_MARKS, {
+      useValue: signal({
+        ...NO_FLEET_MARKS,
+        done: new Map([['gr_1', { emoji: '🏁', iconUrl: null }]]),
+        stopped: new Map([['gr_1', { emoji: '🛑', iconUrl: null }]]),
+      }),
+    });
+    const fixture = TestBed.createComponent(ChunkDetailHeader);
+    fixture.componentRef.setInput('detail', {
+      ...ISSUE_DETAIL, status, terminal: true,
+      current_node_id: status === 'done' ? 'done' : 'nd_build',
+    });
+    fixture.componentRef.setInput('renderedStatus', status);
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector(`[data-testid="${label}"]`)?.textContent?.trim()).toBe(expected);
+  });
+
   it('draws the marks of the holding runner, its host and the current node beside their names', async () => {
     TestBed.overrideProvider(FLEET_MARKS, {
       useValue: signal({
