@@ -11,7 +11,7 @@ from winter_fleet.foundation.logging import get_logger
 from winter_fleet.foundation.store.batching import id_batches
 from winter_fleet.runner.leases.git_commit_declaration import DeclaredLeaseCommit, GitCommitDeclaration
 from winter_fleet.runner.lifecycle.judgement.git_commit_declaration import IWriteGitCommitDeclarationRepository
-from winter_fleet.runner.store.internal.transactions import connection_for, connection_in
+from winter_fleet.runner.store.internal.transactions import connection_for, connection_in, read_in
 from winter_fleet.runner.store.schema import git_commit_declarations
 from winter_fleet.runner.store.scoped import RunnerStoreConnections
 from winter_fleet.runner.transactions import LockedRunnerTransaction, RunnerReadTransaction
@@ -61,12 +61,14 @@ class GitCommitDeclarationStore:
             for r in rows
         }
 
-    def git_commit_declarations_for_leases(self, lease_ids: Sequence[str]) -> dict[str, list[DeclaredLeaseCommit]]:
+    def git_commit_declarations_for_leases(
+        self, lease_ids: Sequence[str], *, transaction: RunnerReadTransaction | None = None
+    ) -> dict[str, list[DeclaredLeaseCommit]]:
         if not lease_ids:
             return {}
         decl = git_commit_declarations
         result: dict[str, list[DeclaredLeaseCommit]] = {}
-        with self._store.connect() as conn:
+        with read_in(self._store, transaction, "git_commit_declarations_for_leases") as conn:
             for batch in id_batches(lease_ids):
                 newest = (
                     self._store.select(decl, func.max(decl.c.id).label("id"))

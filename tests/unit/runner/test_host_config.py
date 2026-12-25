@@ -1029,3 +1029,16 @@ def test_an_overload_cap_below_the_base_halts_the_runner_naming_both_keys(tmp_pa
     assert any(
         "overload.backoff_cap_seconds" in error and "overload.backoff_base_seconds" in error for error in halted.errors
     )
+
+
+def test_a_host_holding_only_the_legacy_host_file_names_that_file(tmp_path: Path) -> None:
+    root = tmp_path / "host"
+    root.mkdir()
+    legacy = root / "blizzard-host.toml"
+    legacy.write_text(_runner('id = "rn_1"'))
+
+    config = HostConfig.load(root, flag_registry=FLAG_REGISTRY, strict=STRICT)
+
+    assert config.config_path == legacy.resolve()
+    assert not (root / "winter-host.toml").exists()
+    assert config.sole_runner().name == "r-one"

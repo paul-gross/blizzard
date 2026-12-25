@@ -292,6 +292,7 @@ def _lease_service(
         git_commits=store,
         takeovers=store,
         escalations=store,
+        reads=store,
         stale_after=lambda: stale_after,
         recent_limit=recent_limit,
     )

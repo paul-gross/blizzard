@@ -14,8 +14,10 @@ from winter_fleet.foundation.store.batching import id_batches
 from winter_fleet.runner.leases.closure import ESCALATION_REASONS, cause_of
 from winter_fleet.runner.leases.escalations import EscalationClosure, IWriteEscalationRepository, ParkedEscalation
 from winter_fleet.runner.store.internal.base import LIVE_ESCALATION, UNRESOLVED_ESCALATION, Unsuperseded
+from winter_fleet.runner.store.internal.transactions import connection_in
 from winter_fleet.runner.store.schema import escalation_closures, lease_closures, lease_context, lease_spawns, leases
 from winter_fleet.runner.store.scoped import RunnerStoreConnections
+from winter_fleet.runner.transactions import RunnerReadTransaction
 
 #: The area whose tables this module writes, matched against each table's ``info["owner"]``.
 AREA = "escalations"
@@ -36,14 +38,15 @@ class EscalationStore:
     def __init__(self, store: RunnerStoreConnections) -> None:
         self._store = store
 
-    def open_escalations(self) -> list[ParkedEscalation]:
+    def open_escalations(self, *, transaction: RunnerReadTransaction | None = None) -> list[ParkedEscalation]:
         stmt = (
             self._escalation_select()
             .where(LIVE_ESCALATION.clause(self._store))
             .where(UNRESOLVED_ESCALATION.clause(self._store))
             .order_by(lease_closures.c.closed_at.desc())
         )
-        return [self._row_to_escalation(r) for r in self._store.all(stmt)]
+        with connection_in(self._store, transaction, "open_escalations") as conn:
+            return [self._row_to_escalation(r) for r in conn.execute(stmt)]
 
     def open_escalation_chunk_ids(self) -> set[str]:
         stmt = (

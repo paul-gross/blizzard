@@ -1561,6 +1561,7 @@ def runner_lease_service(
     git_commits: IReadGitCommitDeclarationRepository,
     takeovers: IReadTakeoverRepository,
     escalations: IReadEscalationRepository,
+    reads: IRunnerReadUnits,
     host_settings: HostSettingsReader,
 ) -> LocalLeaseService:
     """The runner's lease reads."""
@@ -1576,6 +1577,7 @@ def runner_lease_service(
         git_commits=git_commits,
         takeovers=takeovers,
         escalations=escalations,
+        reads=reads,
         stale_after=host_settings.live(lambda config: config.workers.hung_after),
     )
 

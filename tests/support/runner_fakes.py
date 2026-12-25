@@ -294,6 +294,10 @@ class SqlAlchemyRunnerStore(
         """One write unit of this store's runner opener."""
         return RunnerBoundTransactions(self.connections, HostLockStore()).begin()
 
+    def read(self) -> AbstractContextManager[RunnerReadTransaction]:
+        """One read-only unit over this store's database."""
+        return RunnerBoundTransactions(self.connections, HostLockStore()).read()
+
 
 def runner_store_errors() -> RunnerStoreErrorFactory:
     """The runner-store seam every test's ``SqlAlchemyRunnerStore``

@@ -197,9 +197,10 @@ class TakeoverStore:
         )
         return bool(self._store.all(stmt))
 
-    def open_takeover_chunk_ids(self) -> set[str]:
+    def open_takeover_chunk_ids(self, *, transaction: RunnerReadTransaction | None = None) -> set[str]:
         stmt = self._store.select(takeovers, takeovers.c.chunk_id).where(_OPEN_TAKEOVER.clause(self._store)).distinct()
-        return {str(r.chunk_id) for r in self._store.all(stmt)}
+        with connection_in(self._store, transaction, "open_takeover_chunk_ids") as conn:
+            return {str(r.chunk_id) for r in conn.execute(stmt)}
 
     def open_takeovers(self) -> list[OpenTakeover]:
         stmt = (

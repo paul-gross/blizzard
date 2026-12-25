@@ -26,6 +26,7 @@ from tests.support.runner_fakes import (
     make_envelope,
     make_store,
 )
+from tests.support.runner_units import transactions_over
 from tests.support.shell_fixture import admit_shell
 from winter_fleet.foundation.check_report import Report
 from winter_fleet.foundation.chunk_status import ChunkStatus
@@ -524,6 +525,7 @@ def test_running_shell_renews_between_commands_through_local_pause(tmp_path: Pat
         git_commits=stores.git_commit_declarations,
         takeovers=stores.takeover,
         escalations=stores.escalations,
+        reads=transactions_over(stores.lease_record),
         stale_after=lambda: timedelta(seconds=5),
     )
     sweep = AdvanceSweep(ctx)

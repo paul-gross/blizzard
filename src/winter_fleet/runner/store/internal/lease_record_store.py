@@ -35,7 +35,12 @@ from winter_fleet.runner.store.internal.base import (
     lease_select,
     row_to_lease,
 )
-from winter_fleet.runner.store.internal.transactions import connection_for_runner, connection_in, lease_write_in
+from winter_fleet.runner.store.internal.transactions import (
+    connection_for_runner,
+    connection_in,
+    lease_write_in,
+    read_in,
+)
 from winter_fleet.runner.store.schema import (
     binding_releases,
     lease_closures,
@@ -109,17 +114,27 @@ class LeaseRecordStore:
                 retries[row.chunk_id] = (row_to_lease(row), row.route_id)
         return retries
 
-    def shell_phases(self, lease_ids: Collection[str]) -> dict[str, str]:
-        return {key: attempt.phase for key, attempt in self.shell_attempts(lease_ids).items()}
+    def shell_phases(
+        self, lease_ids: Collection[str], *, transaction: RunnerReadTransaction | None = None
+    ) -> dict[str, str]:
+        attempts = self.shell_attempts(lease_ids, transaction=transaction)
+        return {key: attempt.phase for key, attempt in attempts.items()}
 
-    def shell_attempts(self, lease_ids: Collection[str]) -> dict[str, ShellAttempt]:
+    def shell_attempts(
+        self, lease_ids: Collection[str], *, transaction: RunnerReadTransaction | None = None
+    ) -> dict[str, ShellAttempt]:
+        """Each lease's shell attempt, its events, closures, and pending submissions read from one snapshot."""
+        with read_in(self._store, transaction, "shell_attempts") as conn:
+            return self._shell_attempts(conn, lease_ids)
+
+    def _shell_attempts(self, conn: Connection, lease_ids: Collection[str]) -> dict[str, ShellAttempt]:
         events = shell_attempt_events
         routes: dict[str, str] = {}
         supervisors: dict[str, ShellSupervisor] = {}
         kinds: dict[str, set[str]] = {}
         for batch in id_batches(list(lease_ids)):
             stmt = self._store.select(events).where(events.c.lease_id.in_(batch))
-            for row in self._store.all(stmt):
+            for row in conn.execute(stmt):
                 kinds.setdefault(row.lease_id, set()).add(row.kind)
                 if row.kind == "waiting":
                     routes[row.lease_id] = row.route_id
@@ -129,7 +144,7 @@ class LeaseRecordStore:
                     )
         if not kinds:
             return {}
-        closed = self.closed_lease_ids(kinds)
+        closed = self._closed_lease_ids(conn, kinds)
         pending: set[str] = set()
         for batch in id_batches(list(kinds)):
             pending_stmt = self._store.select(outbound_buffer, outbound_buffer.c.lease_id).where(
@@ -137,7 +152,7 @@ class LeaseRecordStore:
                 outbound_buffer.c.acked_at.is_(None),
                 outbound_buffer.c.kind.in_(SUBMISSION_KINDS),
             )
-            pending.update(str(row.lease_id) for row in self._store.all(pending_stmt))
+            pending.update(str(row.lease_id) for row in conn.execute(pending_stmt))
         attempts: dict[str, ShellAttempt] = {}
         for lease_id, recorded in kinds.items():
             phase = shell_phase(recorded, pending=lease_id in pending, closed=lease_id in closed)
@@ -145,9 +160,10 @@ class LeaseRecordStore:
                 attempts[lease_id] = ShellAttempt(phase, routes.get(lease_id), supervisors.get(lease_id))
         return attempts
 
-    def list_active_leases(self) -> list[Lease]:
+    def list_active_leases(self, *, transaction: RunnerReadTransaction | None = None) -> list[Lease]:
         stmt = lease_select(self._store).where(_OPEN_LEASE.clause(self._store))
-        return [row_to_lease(r) for r in self._store.all(stmt)]
+        with connection_in(self._store, transaction, "list_active_leases") as conn:
+            return [row_to_lease(r) for r in conn.execute(stmt)]
 
     def active_lease_chunk_ids(self) -> set[str]:
         stmt = self._store.select(leases, leases.c.chunk_id).where(_OPEN_LEASE.clause(self._store)).distinct()
@@ -211,13 +227,19 @@ class LeaseRecordStore:
                     result[lease.lease_id] = lease
         return result
 
-    def closed_lease_ids(self, lease_ids: Collection[str]) -> set[str]:
+    def closed_lease_ids(
+        self, lease_ids: Collection[str], *, transaction: RunnerReadTransaction | None = None
+    ) -> set[str]:
+        with read_in(self._store, transaction, "closed_lease_ids") as conn:
+            return self._closed_lease_ids(conn, lease_ids)
+
+    def _closed_lease_ids(self, conn: Connection, lease_ids: Collection[str]) -> set[str]:
         result: set[str] = set()
         for batch in id_batches(list(lease_ids)):
             stmt = self._store.select(lease_closures, lease_closures.c.lease_id).where(
                 lease_closures.c.lease_id.in_(batch)
             )
-            result.update(str(row.lease_id) for row in self._store.all(stmt))
+            result.update(str(row.lease_id) for row in conn.execute(stmt))
         return result
 
     def closure_reason(self, lease_id: str) -> str | None:
@@ -230,7 +252,7 @@ class LeaseRecordStore:
         rows = self._store.all(stmt)
         return str(rows[0].reason) if rows else None
 
-    def list_closed_leases(self, limit: int) -> list[ClosedLease]:
+    def list_closed_leases(self, limit: int, *, transaction: RunnerReadTransaction | None = None) -> list[ClosedLease]:
         stmt = (
             lease_select(self._store)
             .add_columns(lease_closures.c.reason, lease_closures.c.closed_at)
@@ -239,12 +261,15 @@ class LeaseRecordStore:
             .order_by(lease_closures.c.closed_at.desc())
             .limit(limit)
         )
-        return [
-            ClosedLease(lease=row_to_lease(r), reason=str(r.reason), closed_at=r.closed_at)
-            for r in self._store.all(stmt)
-        ]
+        with connection_in(self._store, transaction, "list_closed_leases") as conn:
+            return [
+                ClosedLease(lease=row_to_lease(r), reason=str(r.reason), closed_at=r.closed_at)
+                for r in conn.execute(stmt)
+            ]
 
-    def chunk_leases(self, chunk_id: str) -> list[Lease | ClosedLease]:
+    def chunk_leases(
+        self, chunk_id: str, *, transaction: RunnerReadTransaction | None = None
+    ) -> list[Lease | ClosedLease]:
         open_stmt = (
             lease_select(self._store).where(leases.c.chunk_id == chunk_id).where(_OPEN_LEASE.clause(self._store))
         )
@@ -255,7 +280,7 @@ class LeaseRecordStore:
             .where(*self._store.key_predicates(lease_closures))
             .where(leases.c.chunk_id == chunk_id)
         )
-        with self._store.connect() as conn:
+        with read_in(self._store, transaction, "chunk_leases") as conn:
             opened: list[Lease | ClosedLease] = [row_to_lease(r) for r in conn.execute(open_stmt)]
             closed: list[Lease | ClosedLease] = [
                 ClosedLease(lease=row_to_lease(r), reason=str(r.reason), closed_at=r.closed_at)
