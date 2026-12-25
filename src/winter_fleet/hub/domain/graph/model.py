@@ -756,6 +756,9 @@ class GraphDoc:
     def _canonical(self) -> GraphDoc:
         return replace(self, nodes=[node.canonical() for node in self.nodes])
 
+    def end_marks(self) -> dict[str, Mark]:
+        return {name: mark for name, authored in self.ends.items() if (mark := authored.stored()) is not None}
+
     def icons(self) -> list[Icon]:
         """Every icon the graph, its nodes and its ends declare."""
         marks = [self.mark, *self.ends.values(), *(node.mark for node in self.nodes)]
