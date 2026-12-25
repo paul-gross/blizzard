@@ -1,10 +1,10 @@
-Create, steer and inspect chunks of work
+Create chunks from work items, then steer and inspect them
 
 Usage: winter hub chunk [OPTIONS] <COMMAND>
 
 Reading:
   list                List chunks with the status of each
-  get                 Show a chunk: its status, place, runner, links and cost
+  get                 Show a chunk's status, place, runner, links and cost
   work-items          Show a chunk's work items as their trackers report them
   transcript          Read what agents did on a chunk, turn by turn
 
@@ -24,7 +24,7 @@ Moving work along:
   detach              Take a chunk away from the runner that holds it
 
 Pausing and ending:
-  pause               Hold a chunk where it stands until it is resumed
+  pause               Pause a chunk where it stands until it is resumed
   resume              Let a paused chunk go on
   done                Mark a chunk done, whatever its status
   stop                Abandon a chunk for good, keeping its record

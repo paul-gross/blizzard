@@ -27,7 +27,7 @@ ROOT = Path(__file__).resolve().parents[2]
 TOPICS = ROOT / "projects/fleet-cli-core/context/topics"
 LAUNCHER = ROOT / "target/fleet/launcher/debug/winter"
 VERSION = tomllib.loads((ROOT / "Cargo.toml").read_text())["workspace"]["package"]["version"]
-HEADER = re.compile(r"<!-- source: builtin; cli_version: (\S+); topic: (\S+) -->\n\n")
+TRAILER = re.compile(r"\n<!-- source: builtin; cli_version: (\S+); topic: (\S+) -->\n\Z")
 INVALID = [
     "Index",
     "/index",
@@ -101,9 +101,10 @@ def run(argv: list[Any], env: dict[str, str], cwd: Path) -> subprocess.Completed
 def document(result: subprocess.CompletedProcess[str], version: str) -> tuple[str, str, list[tuple[str, str]]]:
     """Split a successful read into its canonical topic, authored body and advertised next requests."""
     assert result.returncode == 0 and result.stderr == "", result
-    match = HEADER.match(result.stdout)
-    assert match and match[1] == version, result.stdout[:120]
-    rest = result.stdout[match.end() :]
+    assert result.stdout.startswith("# "), result.stdout[:120]
+    match = TRAILER.search(result.stdout)
+    assert match and match[1] == version, result.stdout[-120:]
+    rest = result.stdout[: match.start()]
     rows: list[tuple[str, str]] = []
     if "\n## Next topics\n\n" in rest:
         rest, nav = rest.rsplit("\n## Next topics\n\n", 1)
@@ -115,6 +116,7 @@ def document(result: subprocess.CompletedProcess[str], version: str) -> tuple[st
 
 
 def expect_body(topic: str, served: str, authored: str) -> None:
+    authored = authored.lstrip("\r\n")
     assert served == (authored if authored.endswith("\n") else authored + "\n"), (topic, served, authored)
 
 
@@ -173,7 +175,16 @@ def check_slice(role: str) -> None:
                 shown = run([binary, "context", "--help"], env, home)
                 assert shown.returncode == 0 and shown.stderr == "", shown
                 assert shown.stdout.startswith("Read built-in guides by topic\n\n"), shown.stdout
-                assert f"\n\n{usage}\n\nArguments:\n  [TOPIC]\n\nOptions:\n  -h, --help  Print help\n" in shown.stdout
+                assert f"\n\n{usage}\n\nArguments:\n  [TOPIC]  The guide to print," in shown.stdout, shown.stdout
+                listing = run([binary, "context", "topics"], env, home)
+                assert listing.returncode == 0 and listing.stderr == "", listing
+                listed = [re.split(r"\s{2,}", line, maxsplit=1) for line in listing.stdout.splitlines()]
+                expected = sorted(
+                    (f"{prefix} {path.removesuffix('/index')}", meta["when_to_read"])
+                    for path, (meta, _body) in topics.items()
+                    if path != "index"
+                )
+                assert sorted((c, w) for c, w in listed) == expected, listing.stdout
                 omitted = run([binary, "context"], env, home)
                 assert omitted.stdout == run([binary, "context", "index"], env, home).stdout
                 for path, (_meta, body) in topics.items():
@@ -528,7 +539,7 @@ def check_rebuild() -> None:
             with tempfile.TemporaryDirectory() as tmp:
                 out = run([ROOT / "target/debug" / f"winter-{role}", "context", "overview"], {"HOME": tmp}, Path(tmp))
                 _, body, _ = document(out, VERSION)
-                assert body == authored + f"\n{marker}\n", body
+                assert body == authored.lstrip("\r\n") + f"\n{marker}\n", body
     finally:
         source.write_text(original)
         subprocess.run(build, cwd=ROOT, check=True)

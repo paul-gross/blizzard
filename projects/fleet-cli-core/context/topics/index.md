@@ -8,6 +8,8 @@ links:
   - delivery
   - workers
   - runner-hosts
+  - variables
+  - exit-codes
 ---
 
 # Winter Fleet context

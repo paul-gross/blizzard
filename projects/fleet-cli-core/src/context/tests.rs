@@ -3,7 +3,7 @@ use super::examples::{
 };
 use super::source::{Compiled, Source, compile};
 use super::*;
-use crate::grammar::{Catalog, load};
+use crate::grammar::{CONTEXT, Catalog, load};
 use std::collections::BTreeSet;
 
 fn leak(s: &str) -> &'static str {
@@ -124,15 +124,17 @@ fn indexes_serve_their_authored_bodies_and_routing_in_order() {
     let catalog = fixture();
     assert_eq!(
         read(catalog, None),
-        "<!-- source: builtin; cli_version: 9.9.9; topic: index -->\n\n# Root\n\nPick a branch.\n\n## Next topics\n\n\
-         - `winter hub context work` → When working\n- `winter hub context about` → When curious\n"
+        "# Root\n\nPick a branch.\n\n## Next topics\n\n\
+         - `winter hub context work` → When working\n- `winter hub context about` → When curious\n\n\
+         <!-- source: builtin; cli_version: 9.9.9; topic: index -->\n"
     );
     assert_eq!(read(catalog, Some("index")), read(catalog, None));
     let work = read(catalog, Some("work"));
     assert_eq!(
         work,
-        "<!-- source: builtin; cli_version: 9.9.9; topic: work/index -->\n\n# Work\n\nRoutes only.\n\n## Next topics\n\n\
-         - `winter hub context work/inspect` → When inspecting\n- `winter hub context work/deep` → When deep\n"
+        "# Work\n\nRoutes only.\n\n## Next topics\n\n\
+         - `winter hub context work/inspect` → When inspecting\n- `winter hub context work/deep` → When deep\n\n\
+         <!-- source: builtin; cli_version: 9.9.9; topic: work/index -->\n"
     );
     assert_eq!(read(catalog, Some("work/index")), work);
     assert_eq!(
@@ -146,12 +148,15 @@ fn leaves_return_only_their_own_content() {
     let catalog = fixture();
     assert_eq!(
         read(catalog, Some("work/inspect")),
-        "<!-- source: builtin; cli_version: 9.9.9; topic: work/inspect -->\n\n# Inspect\n\n```sh\nwinter hub status\n```\n"
+        "# Inspect\n\n```sh\nwinter hub status\n```\n\n<!-- source: builtin; cli_version: 9.9.9; topic: work/inspect -->\n"
     );
     // A body without a terminal newline gains one on output only.
     let leaf = read(catalog, Some("work/deep/leaf"));
     assert!(
-        leaf.ends_with("# Leaf\n\n## Next topics\n\n- `winter hub context` → Start here\n"),
+        leaf.ends_with(
+            "# Leaf\n\n## Next topics\n\n- `winter hub context` → Start here\n\n\
+             <!-- source: builtin; cli_version: 9.9.9; topic: work/deep/leaf -->\n"
+        ),
         "{leaf}"
     );
     assert_eq!(
@@ -383,9 +388,11 @@ fn packaged_catalog_matches_its_sources() {
         [
             "connection",
             "delivery",
+            "exit-codes",
             "index",
             "overview",
             "runner-hosts",
+            "variables",
             "work/control",
             "work/index",
             "work/inspect",
@@ -404,7 +411,9 @@ fn packaged_catalog_matches_its_sources() {
             "work/index",
             "delivery",
             "workers",
-            "runner-hosts"
+            "runner-hosts",
+            "variables",
+            "exit-codes"
         ]
     );
     for topic in CATALOG.topics {
@@ -707,12 +716,13 @@ fn topics_carry_no_deployment_identifiers_or_runtime_records() {
         "grosscode",
     ];
     for topic in CATALOG.topics {
+        // The variables guide notes each deprecated name, and only there.
+        let body = match topic.path {
+            "variables" => topic.body.split("## Deprecated names").next().unwrap(),
+            _ => topic.body,
+        };
         for needle in forbidden {
-            assert!(
-                !topic.body.contains(needle),
-                "{} carries `{needle}`",
-                topic.path
-            );
+            assert!(!body.contains(needle), "{} carries `{needle}`", topic.path);
         }
         for example in extract(topic.path, topic.body).unwrap() {
             if example.mode == ExampleMode::ReadOnlyFixture {
@@ -909,4 +919,162 @@ fn both_roles_register_the_local_command_once() {
         );
         assert!(std::panic::catch_unwind(|| load(&clash)).is_err());
     }
+}
+
+/// Every command's examples name that command in its own role and parse against its options.
+#[test]
+fn every_command_example_runs_its_own_command() {
+    let mut seen = 0;
+    for role in ["hub", "runner"] {
+        let catalog = grammar(role);
+        for (path, command) in catalog.iter() {
+            for line in &command.examples {
+                let example = example(line);
+                let (named, skip) = example_role(&example.argv)
+                    .unwrap_or_else(|| panic!("{role} {path}: `{line}` names no role"));
+                // The local commands both roles share are spelled under one role.
+                if ![CONTEXT, "help"].contains(&path.as_str()) {
+                    assert_eq!(named, role, "{role} {path}: `{line}`");
+                }
+                let words: Vec<_> = path.split(' ').collect();
+                assert_eq!(
+                    example.argv[skip..skip + words.len()],
+                    words,
+                    "{role} {path}: `{line}` is an example of another command"
+                );
+                validate_example_surface(&example, &catalog)
+                    .unwrap_or_else(|e| panic!("{role} {path}: `{line}`: {}", e.message()));
+                seen += 1;
+            }
+        }
+    }
+    assert!(seen >= 100, "{seen}");
+}
+
+/// The names a client source reads through a literal, such as `i.var("BROWSER")`.
+fn literal_reads(dir: &std::path::Path, names: &mut BTreeSet<String>) {
+    for entry in std::fs::read_dir(dir).unwrap() {
+        let path = entry.unwrap().path();
+        if path.is_dir() {
+            literal_reads(&path, names);
+            continue;
+        }
+        if path.extension().is_none_or(|e| e != "rs") {
+            continue;
+        }
+        let text = std::fs::read_to_string(&path).unwrap();
+        for call in ["var(\"", "var_os(\"", "absolute(\""] {
+            for (at, _) in text.match_indices(call) {
+                // A role variable's suffix, as `role_var("TRACE_DEBUG")`, is a pair in setting_names.
+                if text[..at].ends_with("role_") {
+                    continue;
+                }
+                let rest = &text[at + call.len()..];
+                let name = &rest[..rest.find('"').unwrap()];
+                if name
+                    .chars()
+                    .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_')
+                    && name != "OUT_DIR"
+                {
+                    names.insert(name.to_owned());
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn variables_guide_names_every_variable_the_clients_read() {
+    let projects = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    let mut read = BTreeSet::new();
+    let mut deprecated = BTreeSet::new();
+    for dir in [
+        "fleet-cli-core/src",
+        "fleet-cli-domain/src",
+        "hub-cli/src",
+        "runner-cli/src",
+    ] {
+        literal_reads(&projects.join(dir), &mut read);
+    }
+    for role in ["hub", "runner"] {
+        for name in crate::setting_names::role(role) {
+            read.insert(name.name.to_owned());
+            deprecated.insert(name.legacy.to_owned());
+        }
+    }
+    // Every variable a command's option takes from the catalog.
+    for role in ["hub", "runner"] {
+        let catalog: serde_json::Value = serde_json::from_str(match role {
+            "hub" => include_str!("../../../hub-cli/commands.json"),
+            _ => include_str!("../../../runner-cli/commands.json"),
+        })
+        .unwrap();
+        for command in catalog["commands"].as_object().unwrap().values() {
+            for param in command["params"].as_array().into_iter().flatten() {
+                for field in ["env", "shown_env"] {
+                    if let Some(name) = param[field].as_str() {
+                        read.insert(name.to_owned());
+                    }
+                }
+            }
+        }
+    }
+    // Read by the TLS and time libraries, never named in the client source.
+    read.extend(["SSL_CERT_DIR", "SSL_CERT_FILE", "TZ"].map(str::to_owned));
+    for name in crate::identity::IDENTITY_NAMES {
+        read.insert(name.current.to_owned());
+        deprecated.insert(name.deprecated.to_owned());
+    }
+    let body = CATALOG.resolve(Some("variables")).unwrap().body;
+    let (current, notes) = body
+        .split_once("## Deprecated names")
+        .expect("a deprecated-names note");
+    let named = |text: &str| -> BTreeSet<String> {
+        text.split('`')
+            .skip(1)
+            .step_by(2)
+            .filter(|s| {
+                s.len() > 1
+                    && s.starts_with(|c: char| c.is_ascii_uppercase())
+                    && s.chars()
+                        .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_')
+            })
+            .map(str::to_owned)
+            .collect()
+    };
+    assert_eq!(
+        named(current),
+        read,
+        "the guide's variables and the source's"
+    );
+    let noted: BTreeSet<_> = named(notes).difference(&read).cloned().collect();
+    assert_eq!(
+        noted, deprecated,
+        "the deprecated names are given only as a note"
+    );
+}
+
+#[test]
+fn topics_lists_every_guide_as_its_command_and_when_to_read_it() {
+    let listing = render_listing(&CATALOG, "winter hub context");
+    let lines: Vec<_> = listing.lines().collect();
+    assert_eq!(lines.len(), CATALOG.topics.len() - 1);
+    for topic in CATALOG.topics.iter().filter(|t| t.path != "index") {
+        let address = topic.path.strip_suffix("/index").unwrap_or(topic.path);
+        assert!(
+            lines.iter().any(|l| {
+                let (command, when) = l.split_once("  ").unwrap();
+                command == format!("winter hub context {address}")
+                    && when.trim() == topic.when_to_read
+            }),
+            "{address}"
+        );
+    }
+    for required in ["variables", "exit-codes"] {
+        assert!(CATALOG.resolve(Some(required)).is_ok(), "{required}");
+    }
+    assert!(
+        CATALOG.resolve(Some(LISTING)).is_err(),
+        "no guide hides the listing"
+    );
 }
