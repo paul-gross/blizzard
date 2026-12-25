@@ -14,3 +14,6 @@ reconciles the packaged triage graph under the configured name, so it never adds
 another packaged graph's leaves that graph as packaged. Changing the setting moves no chunk. The hub store's upgrade
 sets `default_graph` to `default-delivery` for each tenant that has ever minted a graph of that name, so it keeps
 ingesting onto that graph, with its customizations and retirements; no stored graph is renamed.
+`GET /api/config/export/complete` exports the whole configuration document, `settings.default_graph` included, and
+`winter hub config export` reads it; `GET /api/config/export/full` and `GET /api/config/export` are unchanged and leave
+the field out.

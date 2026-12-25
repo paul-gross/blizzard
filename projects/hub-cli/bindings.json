@@ -1,6 +1,7 @@
 {
   "compatible_read_schema": {
-    "GET /api/config/export": "/api/config/export/full"
+    "GET /api/config/export": "/api/config/export/complete",
+    "GET /api/config/export/full": "/api/config/export/complete"
   },
   "older_peer_omits": {
     "SettingsView": ["default_graph"]
@@ -65,6 +66,7 @@
     "GET /api/chunks/{chunk_id}/transcripts/{segment_id}": "get_transcript_segment_api_chunks__chunk_id__transcripts__segment_id__get",
     "GET /api/chunks/{chunk_id}/work-items": "get_work_items_api_chunks__chunk_id__work_items_get",
     "GET /api/config/changes": "list_changes_api_config_changes_get",
+    "GET /api/config/export/complete": "export_config_complete_api_config_export_complete_get",
     "GET /api/config/export/full": "export_config_full_api_config_export_full_get",
     "GET /api/config/export": "export_config_api_config_export_get",
     "GET /api/credentials": "list_credentials_api_credentials_get",
@@ -297,7 +299,7 @@
     "chunk work-items": ["GET /api/chunks/{chunk_id}/work-items"],
     "config apply": ["POST /api/config/apply"],
     "config changes": ["GET /api/config/changes"],
-    "config export": ["GET /api/config/export/full", "GET /api/config/export"],
+    "config export": ["GET /api/config/export/complete", "GET /api/config/export/full", "GET /api/config/export"],
     "credential check": ["POST /api/credentials/{credential}/checks"],
     "credential create": ["POST /api/credentials"],
     "credential edit": ["PATCH /api/credentials/{credential}"],

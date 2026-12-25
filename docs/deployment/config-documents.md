@@ -258,12 +258,13 @@ as slugs. A project that ranks a repository also gets its `landing_order`; one t
 with a link that names its own base branch gets its `repository_branches`; one whose links all inherit gets none. The
 built-in `hub` work source is never exported.
 
-The CLI reads `GET /api/config/export/full`, which includes repository `history` and `no_ci_grace_seconds` and each
-forge's `attempt_timeout_seconds` and `retry_delays_seconds` and the `settings.default_graph`, and falls back to
-`GET /api/config/export` when an older hub does not offer the full endpoint. The legacy endpoint omits those fields even
-on a new hub, preserving compatibility with older clients. Applying that document to an existing record leaves those
-fields alone; creating a record from it gives their defaults, so it is not a lossless backup of them. Use the full
-endpoint or a current CLI against a current hub to preserve the settings.
+The CLI reads `GET /api/config/export/complete`, the whole document. An older hub does not offer it, so the CLI falls
+back to `GET /api/config/export/full`, which leaves out `settings.default_graph`, and then to `GET /api/config/export`,
+which also leaves out repository `history` and `no_ci_grace_seconds` and each forge's `attempt_timeout_seconds` and
+`retry_delays_seconds`. The two older endpoints omit those fields even on a new hub, preserving compatibility with older
+clients. Applying such a document to an existing record leaves those fields alone; creating a record from it gives their
+defaults, so it is not a lossless backup of them. Use the complete endpoint or a current CLI against a current hub to
+preserve the settings.
 
 An export is a version-3 document, from the CLI and from both HTTP endpoints; any other `--version`, or `?version=`, is
 refused `config_version_retired`. `forges` follows `projects`, references use forge slugs, and even an unreferenced

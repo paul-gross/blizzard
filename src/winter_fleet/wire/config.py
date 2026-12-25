@@ -281,8 +281,27 @@ class RepositoryEntryV3WithHistory(RepositoryEntryV3):
 
 
 class ConfigDocumentV3WithHistory(BaseModel):
-    """A version-3 document including repository history requirements, no-CI graces, forge call timing, and the default
-    graph."""
+    """A version-3 document including repository history requirements, no-CI graces, and forge call timing."""
+
+    model_config = ConfigDict(extra="forbid")
+    version: Literal[3]
+    projects: list[ProjectDocument] = []
+    urgencies: list[UrgencyEntry] = []
+    urgency_order: list[str] | None = None
+    settings: SettingsEntry | None = None
+    forges: list[ForgeEntryWithTiming] = []
+    secrets: list[str] = []
+    credentials: list[CredentialEntry] = []
+    work_sources: list[WorkSourceEntryV3] = []
+    repositories: list[RepositoryEntryV3WithHistory] = []
+    scopes: list[ScopeEntry] = []
+    routines: list[RoutineEntry] = []
+    cadences: list[CadenceEntry] = []
+
+
+class ConfigDocumentV3WithGraph(BaseModel):
+    """A version-3 document including everything :class:`ConfigDocumentV3WithHistory` holds and the default graph: the
+    whole document an apply reads."""
 
     model_config = ConfigDict(extra="forbid")
     version: Literal[3]

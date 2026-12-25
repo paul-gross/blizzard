@@ -406,17 +406,18 @@ class AdminCommands(unittest.TestCase):
 
     def test_config_export_version(self):
         p = self.invoke("config export --format json", (200, {"version": 3}))
-        self.assertEqual(self.calls[0][:3], ("GET", "/api/config/export/full?version=3", None))
+        self.assertEqual(self.calls[0][:3], ("GET", "/api/config/export/complete?version=3", None))
         self.assertEqual(json.loads(p.stdout), {"version": 3})
         p = self.invoke("config export --version 2", (400, {"detail": "unsupported version"}), code=1)
-        self.assertEqual(self.calls[0][:3], ("GET", "/api/config/export/full?version=2", None))
+        self.assertEqual(self.calls[0][:3], ("GET", "/api/config/export/complete?version=2", None))
         self.assertIn("unsupported version", p.stderr)
 
     def test_config_export_falls_back_only_for_missing_route(self):
-        self.invoke("config export", (404, {"detail": "Not Found"}), (200, {"version": 3}))
-        self.assertEqual(
-            [c[1] for c in self.calls], ["/api/config/export/full?version=3", "/api/config/export?version=3"]
-        )
+        missing: Reply = (404, {"detail": "Not Found"})
+        paths = [f"/api/config/export{route}?version=3" for route in ("/complete", "/full", "")]
+        for older in (1, 2):
+            self.invoke("config export", *[missing] * older, (200, {"version": 3}))
+            self.assertEqual([c[1] for c in self.calls], paths[: older + 1])
         for problem in ({"type": "urn:blizzard:problem:unknown"}, {"detail": {"code": "unknown"}}):
             self.invoke("config export", (404, problem), code=1)
             self.assertEqual(len(self.calls), 1)

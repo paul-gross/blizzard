@@ -333,9 +333,10 @@ def test_a_configuration_document_sets_exports_and_returns_default_graph(hub: Hu
     assert [(o["kind"], o["op"]) for o in applied.json()["outcomes"]] == [("tenant_settings", "edit")]
     assert hub.client.get("/api/settings").json()["default_graph"] == "front-door"
 
-    full = hub.client.get("/api/config/export/full").json()
+    full = hub.client.get("/api/config/export/complete").json()
     assert full["settings"] == {"default_urgency": "standard", "default_graph": "front-door"}
-    assert hub.client.get("/api/config/export").json()["settings"] == {"default_urgency": "standard"}
+    for released in ("/api/config/export/full", "/api/config/export"):
+        assert hub.client.get(released).json()["settings"] == {"default_urgency": "standard"}
     replay = hub.client.post("/api/config/apply", json=full)
     assert [o["op"] for o in replay.json()["outcomes"] if o["kind"] == "tenant_settings"] == ["unchanged"]
 

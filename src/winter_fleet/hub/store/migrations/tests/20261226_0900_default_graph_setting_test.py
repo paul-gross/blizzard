@@ -52,6 +52,34 @@ def _settings(engine: sa.Engine) -> dict[str, str]:
     return {row.tenant_id: row.default_graph for row in rows if row.tenant_id.startswith("tenant_")}
 
 
+def _history(engine: sa.Engine) -> list[tuple[object, ...]]:
+    with engine.connect() as conn:
+        rows = conn.execute(
+            sa.text(
+                "SELECT record_key, tenant_id, actor, door, op, revision, diff FROM config_changes"
+                " WHERE record_kind = 'tenant_settings' AND record_key LIKE 'tenant_%' ORDER BY id"
+            )
+        ).all()
+    return [tuple(row) for row in rows]
+
+
+def _revisions(engine: sa.Engine) -> dict[str, int]:
+    with engine.connect() as conn:
+        rows = conn.execute(sa.text("SELECT tenant_id, revision FROM tenant_settings")).all()
+    return {row.tenant_id: row.revision for row in rows if row.tenant_id.startswith("tenant_")}
+
+
+def test_a_kept_name_is_an_edit_of_the_settings_in_their_history(migrated_hub: MigratedHub) -> None:
+    runner, engine = migrated_hub(_PARENT)
+    _seed(engine)
+
+    runner.upgrade(_REVISION)
+
+    diff = '[{"field": "default_graph", "old": "default", "new": "default-delivery"}]'
+    assert _history(engine) == [("tenant_upgraded", "tenant_upgraded", "migration", "migration", "edit", 2, diff)]
+    assert _revisions(engine) == {"tenant_upgraded": 2, "tenant_other": 1, "tenant_empty": 1}
+
+
 def test_the_upgrade_adds_the_column_as_the_schema_declares(
     migrated_hub: MigratedHub, store_backend: Backend, store_selection: Selection, tmp_path: Path
 ) -> None:
@@ -86,7 +114,7 @@ def test_a_rerun_over_a_store_already_upgraded_changes_nothing(migrated_hub: Mig
     runner, engine = migrated_hub(_PARENT)
     _seed(engine)
     runner.upgrade(_REVISION)
-    schema, settings = _snapshot(engine), _settings(engine)
+    schema, settings, history = _snapshot(engine), _settings(engine), _history(engine)
     with engine.begin() as conn:
         conn.execute(sa.text(f"UPDATE alembic_version SET version_num = '{_PARENT}'"))
 
@@ -94,6 +122,7 @@ def test_a_rerun_over_a_store_already_upgraded_changes_nothing(migrated_hub: Mig
 
     assert _snapshot(engine) == schema
     assert _settings(engine) == settings
+    assert _history(engine) == history
 
 
 def test_the_downgrade_restores_the_parent_store_and_the_upgrade_runs_again(migrated_hub: MigratedHub) -> None:

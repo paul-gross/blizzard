@@ -7284,9 +7284,9 @@
         "title": "ConfigDocumentV3Export",
         "type": "object"
       },
-      "ConfigDocumentV3WithHistory": {
+      "ConfigDocumentV3WithGraph": {
         "additionalProperties": false,
-        "description": "A version-3 document including repository history requirements, no-CI graces, forge call timing, and the default\ngraph.",
+        "description": "A version-3 document including everything :class:`ConfigDocumentV3WithHistory` holds and the default graph: the\nwhole document an apply reads.",
         "properties": {
           "cadences": {
             "default": [],
@@ -7356,6 +7356,126 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/SettingsEntryWithGraph"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "urgencies": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/UrgencyEntry"
+            },
+            "title": "Urgencies",
+            "type": "array"
+          },
+          "urgency_order": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Urgency Order"
+          },
+          "version": {
+            "const": 3,
+            "title": "Version",
+            "type": "integer"
+          },
+          "work_sources": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/WorkSourceEntryV3"
+            },
+            "title": "Work Sources",
+            "type": "array"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "title": "ConfigDocumentV3WithGraph",
+        "type": "object"
+      },
+      "ConfigDocumentV3WithHistory": {
+        "additionalProperties": false,
+        "description": "A version-3 document including repository history requirements, no-CI graces, and forge call timing.",
+        "properties": {
+          "cadences": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/CadenceEntry"
+            },
+            "title": "Cadences",
+            "type": "array"
+          },
+          "credentials": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/CredentialEntry"
+            },
+            "title": "Credentials",
+            "type": "array"
+          },
+          "forges": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ForgeEntryWithTiming"
+            },
+            "title": "Forges",
+            "type": "array"
+          },
+          "projects": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ProjectDocument"
+            },
+            "title": "Projects",
+            "type": "array"
+          },
+          "repositories": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RepositoryEntryV3WithHistory"
+            },
+            "title": "Repositories",
+            "type": "array"
+          },
+          "routines": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RoutineEntry"
+            },
+            "title": "Routines",
+            "type": "array"
+          },
+          "scopes": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ScopeEntry"
+            },
+            "title": "Scopes",
+            "type": "array"
+          },
+          "secrets": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Secrets",
+            "type": "array"
+          },
+          "settings": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SettingsEntry"
               },
               {
                 "type": "null"
@@ -46345,6 +46465,9 @@
                   },
                   {
                     "$ref": "#/components/schemas/ConfigDocumentV3WithHistory"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ConfigDocumentV3WithGraph"
                   }
                 ]
               }
@@ -46357,6 +46480,9 @@
                   },
                   {
                     "$ref": "#/components/schemas/ConfigDocumentV3WithHistory"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ConfigDocumentV3WithGraph"
                   }
                 ]
               }
@@ -46369,6 +46495,9 @@
                   },
                   {
                     "$ref": "#/components/schemas/ConfigDocumentV3WithHistory"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ConfigDocumentV3WithGraph"
                   }
                 ]
               }
@@ -46747,9 +46876,109 @@
         ]
       }
     },
-    "/api/config/export/full": {
+    "/api/config/export/complete": {
       "get": {
         "description": "Every project with its standing links, every live urgency \u2014 an icon as its media type and base64 bytes \u2014 in\norder with the tenant's default, every active forge, every active, non-built-in work source and\nrepository, and every active scope, routine (its linked scope set included), and cadence named in its project by\nslug, with every field, every active secret name, and every active credential \u2014 and each retired one a work source\nor repository names, so the document applies \u2014 as a version-3 document that applies back as a no-op. Each work\nsource and repository names the credential it acts with by slug. Retired records are left out, since applying one\nwould enable it. 422 `config_version_retired` for any `version` but 3.",
+        "operationId": "export_config_complete_api_config_export_complete_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "version",
+            "required": false,
+            "schema": {
+              "default": 3,
+              "minimum": 1,
+              "title": "Version",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfigDocumentV3WithGraph"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantCredentialMismatchProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthenticationRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantNotFoundProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantRequiredProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfigDocumentInvalidProblem"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HubStoreUnavailableProblem"
+                }
+              }
+            },
+            "description": "Problem"
+          }
+        },
+        "summary": "Export Config Complete",
+        "tags": [
+          "config"
+        ]
+      }
+    },
+    "/api/config/export/full": {
+      "get": {
+        "description": "Export the document without the default graph, which a released client reading this route refuses.",
         "operationId": "export_config_full_api_config_export_full_get",
         "parameters": [
           {
