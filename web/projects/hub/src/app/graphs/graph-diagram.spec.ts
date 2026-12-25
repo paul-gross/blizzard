@@ -1,4 +1,5 @@
-import { provideZonelessChangeDetection } from '@angular/core';
+import { FLEET_MARKS, NO_FLEET_MARKS } from 'fleet/core';
+import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import type { Graph, GraphNode } from './graph.domain';
@@ -102,6 +103,12 @@ function mount(outcome: LayoutOutcome, selection?: DiagramSelection | null) {
 }
 
 describe('GraphDiagram', () => {
+  it('draws the minted graph’s done mark inside the sink', () => {
+    TestBed.overrideProvider(FLEET_MARKS, { useValue: signal({ ...NO_FLEET_MARKS, done: new Map([[GRAPH.graphId, { emoji: '✅', iconUrl: null }]]) }) });
+    const el = mount({ ok: true, graph: LAID_OUT }).nativeElement as HTMLElement;
+    expect(el.querySelector('foreignObject')?.textContent).toContain('✅');
+  });
+
   it('renders nodes, edges, self-loop, labels, and the done sink from a stubbed layout', () => {
     const fixture = mount({ ok: true, graph: LAID_OUT });
     const el = fixture.nativeElement as HTMLElement;

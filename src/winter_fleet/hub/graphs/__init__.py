@@ -72,7 +72,7 @@ class GraphIconFileRefused(ValueError):
 @collaborator
 @dataclass(frozen=True)
 class IconInliner:
-    """The ``icon:`` pass: a string beside a graph's or a node's ``name`` is always a file reference, replaced by the
+    """The ``icon:`` pass: a string on a graph, node or end is always a file reference, replaced by the
     file's media type and base64 bytes. Any other value is left for the hub to judge."""
 
     base: Path
@@ -82,6 +82,10 @@ class IconInliner:
         for name, node in (as_table(raw.get("nodes")) or {}).items():
             if (table := as_table(node)) is not None:
                 self._inline(table, f"node `{name}`")
+        ends = as_table(raw.get("ends")) or {}
+        for name in ("done", "stopped"):
+            if (table := as_table(ends.get(name))) is not None:
+                self._inline(table, f"end `{name}`")
 
     def _inline(self, table: dict[str, object], owner: str) -> None:
         reference = table.get("icon")

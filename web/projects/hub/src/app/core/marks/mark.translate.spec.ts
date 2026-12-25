@@ -6,10 +6,13 @@ describe('marks off the wire', () => {
   it('reads the marked graphs and nodes by id', () => {
     expect(
       fromGraphMarksView({
+        ends: [{ graph_id: 'gr_1', end: 'done', mark: { emoji: '✅', icon_digest: null } }],
         graphs: [{ graph_id: 'gr_1', mark: { emoji: '📦', icon_digest: null } }],
         nodes: [{ node_id: 'nd_1', mark: { emoji: null, icon_digest: 'd1' } }],
       }),
     ).toEqual({
+      done: [{ id: 'gr_1', mark: { emoji: '✅', iconDigest: null } }],
+      stopped: [],
       graphs: [{ id: 'gr_1', mark: { emoji: '📦', iconDigest: null } }],
       nodes: [{ id: 'nd_1', mark: { emoji: null, iconDigest: 'd1' } }],
     });

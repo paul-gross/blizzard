@@ -1,8 +1,7 @@
 # Marks
 
-A mark is one emoji or one small image shown for a workflow graph, one of its nodes, a host, or a runner. Marking is
-optional: whatever carries no mark goes by its name. A graph and its nodes are marked in the definition; a host and a
-runner are marked in their settings.
+A mark is one emoji or one small image. Whatever carries no mark goes by its name. Mark a graph, its nodes and its ends
+in the definition, and a host or runner in its settings.
 
 ## The rules
 
@@ -22,6 +21,11 @@ Beside its `name`, a graph definition takes `emoji:` or `icon:`, and so does eac
 name: release-train
 emoji: "🚂"
 entry: build
+ends:
+  done:
+    icon: ./icons/done.png
+  stopped:
+    emoji: "🛑"
 nodes:
   build:
     icon: ./icons/build.png
@@ -38,10 +42,14 @@ nodes:
 | `emoji` | The emoji. Quote it: YAML reads an unquoted `#️⃣` as a comment, which leaves the graph or node unmarked. |
 | `icon`  | The path of a `.png` or `.webp` file, relative to the definition file.                                 |
 
+Under `ends:`, mark `done`, `stopped` or both with the same fields as a node. No other key is accepted there. The
+diagram shows the `done` mark at its end. A finished or stopped chunk shows the corresponding mark on its step and in
+its history, from the graph it ended on. Omit `ends:` to leave both ends unmarked.
+
 `winter hub graph mint` reads each `icon:` file and sends its media type and bytes in place of the path, as it does a
 prompt file. A definition sent on standard input or posted to `POST /api/graphs` is sent as is, so its `icon:` is
 already `{media_type, data}`, the bytes in base64; a path there is refused. A bad mark is refused `422` with the
-definition's other errors, each naming the graph or the node.
+definition's other errors, each naming the graph, node or end.
 
 A mark is part of what a mint freezes. A graph minted without one keeps none; to add or change a mark, mint the
 definition again.
@@ -88,8 +96,9 @@ again.
 
 ## Reading marks
 
-Every graph read carries `mark` on the graph and on each node: `{emoji, icon_digest}`, one of them set, or `null`.
-`GET /api/runners` and `GET /api/hosts` carry `mark` on each runner and host in the same shape. `GET /api/marks/graphs`
-lists every marked graph by `graph_id` and every marked node by `node_id`, retired and superseded graphs included.
-`GET /api/marks/icons/{digest}` serves an image, with its media type, the digest as the `ETag`,
-`Content-Security-Policy: default-src 'none'` and `X-Content-Type-Options: nosniff`. These reads need `fleet:view`.
+Every graph read carries `mark` on the graph and on each node: `{emoji, icon_digest}`, one of them set, or `null`. The
+graph's `ends` maps each marked end to a mark of the same shape. `GET /api/runners` and `GET /api/hosts` carry `mark` on
+each runner and host in the same shape. `GET /api/marks/graphs` lists marked graphs by `graph_id`, nodes by `node_id`
+and ends by `graph_id` and `end`, retired and superseded graphs included. `GET /api/marks/icons/{digest}` serves an
+image, with its media type, the digest as the `ETag`, `Content-Security-Policy: default-src 'none'` and
+`X-Content-Type-Options: nosniff`. These reads need `fleet:view`.

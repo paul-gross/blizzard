@@ -5,7 +5,6 @@ import {
   type ChunkCardView,
   type ChunkLanding,
   finishedWord,
-  stepLabel,
   type WorkLine,
 } from 'fleet/chunk-card';
 import { type ChunkDetailAggregate } from 'fleet/chunk-page';
@@ -133,7 +132,7 @@ export type BoardCardSurface = 'card' | 'row';
  */
 export function boardCardView(card: BoardCard, surface: BoardCardSurface = 'card'): ChunkCardView {
   const { runnerId, runnerName, hostName } = card;
-  const label = graphStepParts(card, stepLabel(card.status, card.node));
+  const label = graphStepParts(card);
   const step =
     surface === 'card' && runnerId
       ? [...label, { text: STEP_RUNNER_SEP }, ...runnerBoardNameParts(runnerId, runnerName, hostName)]

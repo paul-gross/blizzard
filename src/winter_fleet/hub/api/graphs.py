@@ -19,7 +19,7 @@ from winter_fleet.hub.api import problems, problems_admin
 from winter_fleet.hub.api.access import gate
 from winter_fleet.hub.api.auth import reject_runner_principal
 from winter_fleet.hub.api.auth_session import tenant_bound
-from winter_fleet.hub.api.mark_view import optional_mark_view
+from winter_fleet.hub.api.mark_view import mark_view, optional_mark_view
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
 from winter_fleet.hub.auth.models import ResolvedIdentity
 from winter_fleet.hub.documents.codec import ConfigDecodeError, IConfigCodec
@@ -154,6 +154,7 @@ def _graph_view(
         warnings=warnings or [],
         definition_yaml=definition_yaml,
         mark=optional_mark_view(graph.mark),
+        ends={end: mark_view(mark) for end, mark in graph.ends.items()},
     )
 
 
@@ -236,6 +237,7 @@ def list_graphs(graphs: Graphs) -> list[GraphSummaryView]:
             retired=g.graph_id in retired_ids,
             lifecycle=lifecycle_by_id[g.graph_id],
             mark=optional_mark_view(g.mark),
+            ends={end: mark_view(mark) for end, mark in g.ends.items()},
         )
         for g in summaries
     ]

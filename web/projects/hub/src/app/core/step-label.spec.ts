@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { namePartsText } from 'fleet/core';
 import { graphStepParts } from './step-label';
 
-const STEP = { graphId: 'gr_1', graphName: 'adv-dwf', nodeId: 'nd_1', node: 'build' };
+const STEP = { status: 'running', graphId: 'gr_1', graphName: 'adv-dwf', nodeId: 'nd_1', node: 'build' };
 
 describe('graphStepParts', () => {
   it('names the graph and the node, each by its own id', () => {
@@ -18,8 +18,10 @@ describe('graphStepParts', () => {
     for (const graphName of [null, undefined, '']) expect(namePartsText(graphStepParts({ ...STEP, graphName }))).toBe('build');
   });
 
-  it('leaves a status word standing in for the node bare', () => {
-    expect(graphStepParts(STEP, 'stopped')).toEqual([{ text: 'stopped' }]);
-    expect(namePartsText(graphStepParts(STEP, 'build'))).toBe('adv-dwf/build');
+  it('distinguishes a node named stopped from the two graph ends', () => {
+    const step = { ...STEP, node: 'stopped' };
+    expect(graphStepParts(step).at(-1)?.of).toEqual({ owner: 'node', id: 'nd_1' });
+    expect(graphStepParts({ ...step, status: 'stopped' })).toEqual([{ text: 'stopped', of: { owner: 'stopped', id: 'gr_1' } }]);
+    expect(graphStepParts({ ...step, status: 'done' }).at(-1)?.of).toEqual({ owner: 'done', id: 'gr_1' });
   });
 });

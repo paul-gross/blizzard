@@ -141,6 +141,7 @@ class Reification:
                 for ordinal, (name, content) in enumerate(self.doc.artifacts.items())
             ],
             mark=self.doc.mark.stored(),
+            ends={name: mark for name, authored in self.doc.ends.items() if (mark := authored.stored()) is not None},
         )
 
     @staticmethod

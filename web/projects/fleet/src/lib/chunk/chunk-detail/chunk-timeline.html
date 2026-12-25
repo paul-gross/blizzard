@@ -9,7 +9,7 @@
     }
   </fleet-kit-section-head>
 }
-@if (historyRows().length === 0 && !activeRow()) {
+@if (historyRows().length === 0 && !activeRow() && !markedStop()) {
   <fleet-kit-async-state
     state="empty"
     placement="inline"
@@ -60,6 +60,11 @@
     }
     <!-- The node currently in flight — synthetic, not a recorded transition:
          RUN while a worker drives it, or the parked state's own verb. -->
+    @if (markedStop()) {
+      <li class="step-item"><div class="step" data-testid="history-stop">
+        <span class="nd"><fleet-marked-name owner="stopped" [ownerId]="detail().graph_id" name="stopped" /></span>
+      </div></li>
+    }
     @if (activeRow(); as a) {
       @if (activeGraphHeader(); as graph) {
         <li class="graph-item"><ng-container [ngTemplateOutlet]="graphHeader" [ngTemplateOutletContext]="{ $implicit: graph }" /></li>
@@ -116,7 +121,7 @@
           <span class="jg">
             <span class="verdict" [class.bounce-diagnostic]="row.bounce && !row.bounce.identity" [attr.title]="row.bounce?.full ?? null" data-testid="history-choice" [style.color]="toneColor(verdictTone(rowChoice(row)))">{{ row.bounce ? (row.bounce.identity ?? row.bounce.reason) : (row.verdict ?? '·') }}</span>
             @if (row.toName !== null) {
-              <span class="jg-to" [attr.title]="row.toId">→ <fleet-marked-name owner="node" [ownerId]="row.toId" [name]="row.toName" /></span>
+              <span class="jg-to" [attr.title]="row.toId">→ <fleet-marked-name [owner]="row.toId === 'done' ? 'done' : 'node'" [ownerId]="row.toId === 'done' ? row.graphId : row.toId" [name]="row.toName" /></span>
             }
             @if (row.actor !== null) {
               <span class="jg-by" data-testid="history-actor">by {{ row.actor }}</span>

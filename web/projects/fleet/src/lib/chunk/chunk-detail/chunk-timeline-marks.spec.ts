@@ -7,7 +7,7 @@ import { domainChunkDetail as chunkDetail, domainTransition as transitionView } 
 import { ChunkTimeline } from './chunk-timeline';
 
 describe('ChunkTimeline marks', () => {
-  async function render(graphLinkBase: readonly string[] | null): Promise<HTMLElement> {
+  async function render(graphLinkBase: readonly string[] | null, terminal = false): Promise<HTMLElement> {
     TestBed.configureTestingModule({
       imports: [ChunkTimeline],
       providers: [
@@ -15,6 +15,8 @@ describe('ChunkTimeline marks', () => {
         provideRouter([]),
         { provide: FLEET_MARKS, useValue: signal({
           ...NO_FLEET_MARKS,
+          done: new Map([['gr_old', { emoji: '✅', iconUrl: null }]]),
+          stopped: new Map([['gr_1', { emoji: '🛑', iconUrl: null }]]),
           graph: new Map([['gr_1', { emoji: '📦', iconUrl: null }]]),
           node: new Map([['nd_build', { emoji: '🔨', iconUrl: null }], ['nd_review', { emoji: '🔎', iconUrl: null }]]),
         }) },
@@ -26,13 +28,13 @@ describe('ChunkTimeline marks', () => {
       graph_id: 'gr_1',
       graph_name: 'adv-dwf',
       graph_created_at: '2026-07-19T10:00:00Z',
-      status: 'running',
+      status: terminal ? 'stopped' : 'running',
       current_node_id: 'nd_review',
       current_node_name: 'review',
       latest_epoch: 2,
       history: [transitionView({
-        graph_id: 'gr_1', graph_name: 'adv-dwf', epoch: 1,
-        from_node_id: 'nd_build', from_node_name: 'build', to_node_id: 'nd_review', to_node_name: 'review',
+        graph_id: terminal ? 'gr_old' : 'gr_1', graph_name: 'adv-dwf', epoch: 1,
+        from_node_id: 'nd_build', from_node_name: 'build', to_node_id: terminal ? 'done' : 'nd_review', to_node_name: terminal ? null : 'review',
       })],
     }));
     await fixture.whenStable();
@@ -40,6 +42,12 @@ describe('ChunkTimeline marks', () => {
   }
 
   const text = (el: HTMLElement, selector: string) => el.querySelector(selector)?.textContent;
+
+  it('uses the transition graph for done and the final graph for a stop', async () => {
+    const el = await render(null, true);
+    expect(text(el, '.jg-to')).toBe('→ ✅done');
+    expect(text(el, '[data-testid="history-stop"]')?.trim()).toBe('🛑stopped');
+  });
 
   it.each([
     ['linked', ['/graphs'], 'A'],

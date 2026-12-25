@@ -2,6 +2,7 @@ import { type NamePart, namePart } from 'fleet/core';
 
 /** What a step line names: the graph and node a chunk stands on. */
 interface StepRef {
+  readonly status: string;
   readonly graphId: string | null;
   readonly graphName: string | null | undefined;
   readonly nodeId: string | null;
@@ -9,11 +10,15 @@ interface StepRef {
   readonly node: string;
 }
 
-/** A step naming its graph — `adv-dwf/build` — or the bare node when the graph's name is unknown. A status word
- * standing in the node's place (`stopped`) stays bare, and names neither. */
-export function graphStepParts(step: StepRef, label: string = step.node): readonly NamePart[] {
-  if (label !== step.node) return [{ text: label }];
-  const node = namePart('node', step.nodeId, step.node);
+/** A step naming its graph — `adv-dwf/build` — or the bare node when the graph's name is unknown. */
+export function graphStepParts(step: StepRef): readonly NamePart[] {
+  if (step.status === 'stopped') return [namePart('stopped', step.graphId, 'stopped')];
+  return graphNodeParts(step);
+}
+
+/** Glance shows the last node and the stop separately. */
+export function graphNodeParts(step: StepRef): readonly NamePart[] {
+  const node = step.status === 'done' ? namePart('done', step.graphId, 'done') : namePart('node', step.nodeId, step.node);
   return step.graphName ? [namePart('graph', step.graphId, step.graphName), { text: '/' }, node] : [node];
 }
 
