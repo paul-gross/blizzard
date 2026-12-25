@@ -1,0 +1,6 @@
+:host {
+  display: block;
+}
+.date {
+  color: var(--c-meta);
+}

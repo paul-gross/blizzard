@@ -9,7 +9,7 @@ import type { FleetRecordFact } from './fleet-page.model';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [KitFactList],
   templateUrl: './fleet-record-facts.html',
-  styles: `:host { display: block; } .date { color: var(--c-meta); }`,
+  styleUrl: './fleet-record-facts.css',
 })
 export class FleetRecordFacts {
   readonly facts = input.required<readonly FleetRecordFact[]>();
