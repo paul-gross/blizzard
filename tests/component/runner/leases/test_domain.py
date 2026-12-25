@@ -412,6 +412,11 @@ def test_list_recent_takes_every_read_inside_one_read_transaction(tmp_path: Path
         session=SessionReference(CLAUDE_CODE_HARNESS_ID, "sess-a"),
         spawned_at=_NOW,
     )
+    _seed_lease(store, chunk="ch_2", lease="lease_unspawned")
+    _seed_lease(store, chunk="ch_3", lease="lease_closed")
+    store.record_closure(
+        lease_id="lease_closed", chunk_id="ch_3", node_id="nd_build", reason="transitioned", closed_at=_NOW
+    )
     service = _lease_service(store, FixedClock(_NOW), FakeProbe(alive={(100, "start-100")}))
     seen: list[tuple[int, bool, str]] = []
 
@@ -421,9 +426,15 @@ def test_list_recent_takes_every_read_inside_one_read_transaction(tmp_path: Path
 
     event.listen(store.engine, "before_cursor_execute", record)
     try:
-        service.list_recent()
+        activities = service.list_recent()
     finally:
         event.remove(store.engine, "before_cursor_execute", record)
+
+    assert {(a.lease.lease_id, a.state) for a in activities} == {
+        ("lease_1", "running"),
+        ("lease_unspawned", "spawning"),
+        ("lease_closed", "closed"),
+    }
 
     selects = [entry for entry in seen if entry[2] == "SELECT"]
     assert len(selects) > 10
