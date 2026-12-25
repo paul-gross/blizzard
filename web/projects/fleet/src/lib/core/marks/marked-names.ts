@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, booleanAttribute, computed, inject, input, viewChildren } from '@angular/core';
+import type { KitMarkValue } from '../../kit/kit-mark';
 
 import { KitMarkedName } from '../../kit/kit-marked-name';
 import { FLEET_MARKS } from './fleet-marks';
@@ -21,6 +22,11 @@ export class MarkedNames {
   readonly beside = input(false, { transform: booleanAttribute });
 
   protected readonly marks = inject(FLEET_MARKS);
+
+  protected markFor({ of, fallback }: NamePart): KitMarkValue | null {
+    const marks = this.marks();
+    return (of && marks[of.owner].get(of.id)) ?? (fallback && marks[fallback.owner].get(fallback.id)) ?? null;
+  }
 
   private readonly names = viewChildren(KitMarkedName);
   /** Whether every name on the line is drawn as its mark, carried to the host as `drawn`. */

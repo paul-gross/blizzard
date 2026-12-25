@@ -23,6 +23,7 @@ from winter_fleet.foundation.roles import adapter_model
 from winter_fleet.foundation.store.batching import id_batches
 from winter_fleet.hub.domain.graph.model import (
     DEFAULT_SHELL_TIMEOUT,
+    GRAPH_ENDS,
     CheckSpec,
     Choice,
     ChoiceTarget,
@@ -293,6 +294,18 @@ EDGES = EdgeRow()
 NODES = NodeRow()
 
 
+_END_COLUMNS = tuple(graphs.c[f"{end}_{key}"] for end in GRAPH_ENDS for key in ("emoji", "icon_digest"))
+
+
+def _end_marks(row: Row[Any]) -> dict[str, Mark]:
+    result: dict[str, Mark] = {}
+    for end in GRAPH_ENDS:
+        mark = Mark.of(getattr(row, f"{end}_emoji"), getattr(row, f"{end}_icon_digest"))
+        if mark is not None:
+            result[end] = mark
+    return result
+
+
 class GraphStore:
     """Read-write graph adapter over the hub store engine."""
 
@@ -312,6 +325,11 @@ class GraphStore:
                 definition_yaml=definition_yaml,
                 created_at=at,
                 **mark_columns(graph.mark),
+                **{
+                    f"{end}_{key}": value
+                    for end, mark in graph.ends.items()
+                    for key, value in mark_columns(mark).items()
+                },
             )
         )
         for ordinal, decl in enumerate(graph.sessions):
@@ -501,6 +519,7 @@ class GraphStore:
                 sessions=sessions_by_graph.get(row.graph_id, []),
                 artifacts=artifacts_by_graph.get(row.graph_id, []),
                 mark=Mark.of(row.emoji, row.icon_digest),
+                ends=_end_marks(row),
             )
             for row in graph_rows
         }
@@ -525,6 +544,7 @@ class GraphStore:
                         graphs.c.created_at,
                         graphs.c.emoji,
                         graphs.c.icon_digest,
+                        *_END_COLUMNS,
                     ).where(graphs.c.graph_id.in_(batch))
                 ).all()
                 result.update(
@@ -535,6 +555,7 @@ class GraphStore:
                             entry_node_id=row.entry_node_id,
                             created_at=row.created_at,
                             mark=Mark.of(row.emoji, row.icon_digest),
+                            ends=_end_marks(row),
                         )
                         for row in rows
                     }
@@ -594,7 +615,12 @@ class GraphStore:
                         self._store.select(table, key, table.c.emoji, table.c.icon_digest).where(column > "")
                     )
                     found[kind].update({row[0]: Mark(row.emoji, row.icon_digest) for row in rows})
-        return MarkedGraphs(graphs=found["graphs"], nodes=found["nodes"])
+            ends: dict[tuple[str, str], Mark] = {}
+            for column in _END_COLUMNS:
+                rows = conn.execute(self._store.select(graphs, graphs.c.graph_id, *_END_COLUMNS).where(column > ""))
+                for row in rows:
+                    ends.update({(row.graph_id, end): mark for end, mark in _end_marks(row).items()})
+        return MarkedGraphs(graphs=found["graphs"], nodes=found["nodes"], ends=ends)
 
     def list_summaries(self) -> list[GraphSummary]:
         """Every minted graph's listing-shape fields, newest first, with no per-graph
@@ -609,6 +635,7 @@ class GraphStore:
                     graphs.c.created_at,
                     graphs.c.emoji,
                     graphs.c.icon_digest,
+                    *_END_COLUMNS,
                 ).order_by(graphs.c.created_at.desc())
             ).all()
             return [
@@ -618,6 +645,7 @@ class GraphStore:
                     entry_node_id=row.entry_node_id,
                     created_at=row.created_at,
                     mark=Mark.of(row.emoji, row.icon_digest),
+                    ends=_end_marks(row),
                 )
                 for row in rows
             ]
@@ -723,6 +751,7 @@ class GraphStore:
             sessions=[SESSIONS.of(sr) for sr in session_rows],
             artifacts=[GRAPH_ARTIFACTS.of(ar) for ar in artifact_rows],
             mark=Mark.of(graph_row.emoji, graph_row.icon_digest),
+            ends=_end_marks(graph_row),
         )
 
 

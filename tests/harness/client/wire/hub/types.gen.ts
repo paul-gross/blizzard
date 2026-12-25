@@ -2275,6 +2275,10 @@ export type ChunkDetail = {
      */
     open_prs: Array<PrView>;
     /**
+     * Operator Completed At
+     */
+    operator_completed_at: string | null;
+    /**
      * Pausable
      */
     pausable: boolean;
@@ -2323,6 +2327,10 @@ export type ChunkDetail = {
     runner_requeues: Array<RunnerRequeueView>;
     status: ChunkStatus;
     status_if_paused: ChunkStatus | null;
+    /**
+     * Stopped At
+     */
+    stopped_at: string | null;
     /**
      * Terminal
      */
@@ -6165,6 +6173,21 @@ export type EgressStatusResponse = {
 };
 
 /**
+ * EndMarkView
+ */
+export type EndMarkView = {
+    /**
+     * End
+     */
+    end: string;
+    /**
+     * Graph Id
+     */
+    graph_id: string;
+    mark: MarkView;
+};
+
+/**
  * EnvTimelineBlockView
  *
  * One node step on an environment's track, its chunk, runner and node named by id into the view's tables.
@@ -9402,9 +9425,13 @@ export type GraphMarkView = {
 /**
  * GraphMarksView
  *
- * Every marked graph and node of the tenant, superseded and retired graphs included; an unmarked one is absent.
+ * Marked graphs, nodes and ends of the tenant, superseded and retired graphs included.
  */
 export type GraphMarksView = {
+    /**
+     * Ends
+     */
+    ends: Array<EndMarkView>;
     /**
      * Graphs
      */
@@ -9661,6 +9688,12 @@ export type GraphSummaryView = {
      */
     effective: boolean;
     /**
+     * Ends
+     */
+    ends: {
+        [key: string]: MarkView;
+    };
+    /**
      * Entry Node Id
      */
     entry_node_id: string;
@@ -9792,6 +9825,12 @@ export type GraphView = {
      * Enabled
      */
     enabled: boolean;
+    /**
+     * Ends
+     */
+    ends: {
+        [key: string]: MarkView;
+    };
     /**
      * Entry Node Id
      */

@@ -402,6 +402,13 @@ describe('a row\'s line, links, step and icon', () => {
     expect(row.links.map((link) => [link.kind, link.text])).toEqual([['pr', '#7'], ['commit', '9f2c4e1']]);
   });
 
+  it('keeps the last step as the fallback for a graph stop mark', () => {
+    const stopped = chunk('ch_1', { status: 'stopped', terminal: true, open_prs: [domainPr()], graph_id: 'gr_1', graph_name: 'release', current_node_name: 'build' });
+    const { step } = only(inputs([stopped]));
+    expect(namePartsText(step)).toBe('release/build');
+    expect(step.at(-1)?.of).toEqual({ owner: 'stopped', id: 'gr_1' });
+  });
+
   it('writes the step as graph/node · host/runner, the runner only while one holds it', () => {
     const held = chunk('ch_1', { open_prs: [domainPr()], current_node_name: 'deliver', graph_name: 'adv-dwf', runner_id: 'rn_1', runner_name: 'r-claude' });
     expect(namePartsText(only(inputs([held], { runnerHosts: new Map([['rn_1', 'xps']]) })).step)).toBe('adv-dwf/deliver · xps/r-claude');

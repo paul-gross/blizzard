@@ -686,6 +686,9 @@ class ChunkDetail(WireModel):
     status_if_paused: Annotated[ChunkStatus | Unrecognized, OPEN] | None = None
     #: The chunk's status admits a completion (it is not already ``done``).
     completable: bool = False
+    #: Recorded operator events, independent of the current node and derived status.
+    stopped_at: str | None = None
+    operator_completed_at: str | None = None
     #: The chunk's status admits deletion (it has never been claimed).
     deletable: bool = False
     #: Why a delete would be refused — its status first, then a standing dependent; ``None`` when it would not.

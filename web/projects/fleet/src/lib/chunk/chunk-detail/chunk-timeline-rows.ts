@@ -9,7 +9,7 @@ import { compactBounce } from './compact-bounce';
 
 export type TimelineDetail = Pick<ChunkDetail,
   'chunk_id' | 'graph_id' | 'graph_name' | 'graph_created_at' | 'history' | 'migrations' | 'bounces' | 'restarts' |
-  'status' | 'current_node_id' | 'current_node_name' | 'latest_epoch' | 'usage'>;
+  'stopped_at' | 'operator_completed_at' | 'status' | 'current_node_id' | 'current_node_name' | 'latest_epoch' | 'usage'>;
 
 /** One judged node on the timeline: the node, the verdict that closed it, and where
  * that verdict routed the chunk — a transition re-read node-first for display. A

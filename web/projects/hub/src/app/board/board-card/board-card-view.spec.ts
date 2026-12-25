@@ -504,6 +504,18 @@ describe('boardCardView step label', () => {
   const MARKS: FleetMarks = { ...NO_FLEET_MARKS, graph: one('gr_1', '📦'), node: one('nd_build', '🔨'), runnerHost: one('rn_1', '🏠'), runner: one('rn_1', '🤖') };
 
   it.each([
+    [NO_FLEET_MARKS, 'release/stopped'],
+    [MARKS, '📦/🔨'],
+    [{ ...MARKS, stopped: one('gr_1', '🛑') }, '📦/🛑'],
+  ] as const)('prefers the end mark over the same-named stopped node when available (%#)', async (marks, expected) => {
+    TestBed.overrideProvider(FLEET_MARKS, { useValue: signal(marks) });
+    const el = await render({
+      ...BASE, status: 'stopped', laneStatus: 'stopped', graphName: 'release', graphId: 'gr_1', node: 'stopped', nodeId: 'nd_build',
+    });
+    expect(el.querySelector('[data-testid="chunk-node"]')?.textContent?.trim()).toBe(expected);
+  });
+
+  it.each([
     ['all four', {}, '📦/🔨 · 🏠/🤖'],
     ['no graph', { graph: new Map() }, 'adv-dwf/🔨 · 🏠/🤖'],
     ['no node', { node: new Map() }, '📦/build · 🏠/🤖'],
