@@ -42,6 +42,9 @@ describe('injectMeQuery', () => {
         tenants: [],
         hub_admin: false, public_url: 'https://hub.example.invalid',
         assignable_roles: [],
+        grants: [],
+        reach: { tenant: [], projects: {} },
+        sign_in: true,
       }),
     });
     TestBed.configureTestingModule({

@@ -12,9 +12,10 @@ import pytest
 from tests.support.fake_grants import FakeGrantStore, builtin_role_id
 from tests.support.membership_write_census import MembershipPath, census, membership_paths
 from winter_fleet.auth_core import Role
-from winter_fleet.hub.auth.grants import Grant, GrantFact
+from winter_fleet.hub.auth.grants import GrantFact
 from winter_fleet.hub.auth.identity_transaction import IdentityWrites
 from winter_fleet.hub.auth.memberships import MembershipFact, record_membership
+from winter_fleet.hub.auth.reach import TENANT
 from winter_fleet.hub.tenancy import TenantId
 
 _T = TenantId("ten_a")
@@ -239,4 +240,6 @@ def test_a_removal_revokes_every_grant_whatever_its_area() -> None:
 
     record_membership(writes, MembershipFact(_T, "usr_b", Role.GUEST, _AT, "usr_a"))
 
-    assert grants(_T).grants_of("usr_b") == [Grant("usr_b", None, builtin_role_id(_T, Role.GUEST))]
+    assert [(g.area, g.role.role_id) for g in grants(_T).grants_of("usr_b")] == [
+        (TENANT, builtin_role_id(_T, Role.GUEST))
+    ]

@@ -18,7 +18,7 @@ into any open tenant they name, acting there with that permission alone and no r
 
 from __future__ import annotations
 
-from collections.abc import Callable, Generator
+from collections.abc import Callable, Generator, Sequence
 from dataclasses import dataclass
 from functools import partial
 from typing import Annotated
@@ -52,10 +52,12 @@ from winter_fleet.hub.api.problems import (
     tenant_not_found_problem,
 )
 from winter_fleet.hub.api.resolution import admit_tenant_scope, present, request_scope
+from winter_fleet.hub.auth.grants import IReadTenantGrants
 from winter_fleet.hub.auth.hashing import SessionId
 from winter_fleet.hub.auth.memberships import IReadMembershipRepository
 from winter_fleet.hub.auth.models import ResolvedIdentity
-from winter_fleet.hub.auth.permissions import HUB_PERMISSIONS, permissions_for
+from winter_fleet.hub.auth.permissions import HUB_PERMISSIONS, with_hub
+from winter_fleet.hub.auth.reach import EMPTY_REACH, EVERY_VERB, Grant, reach_of, tenant_role
 from winter_fleet.hub.auth.service import AuthService
 from winter_fleet.hub.auth.sessions import IReadSessionRepository
 from winter_fleet.hub.config import AUTH_MODE_NONE, HubConfig
@@ -102,22 +104,24 @@ OPERATOR = "operator"
 _NO_SUCH_TENANT = NO_SUCH_TENANT
 
 #: Whoever a request's tenant was resolved for: a person, a runner, or a runner host.
-Principal = ResolvedIdentity | RunnerPrincipal | HostPrincipal
+TenantCaller = ResolvedIdentity | RunnerPrincipal | HostPrincipal
 
 
 def implicit_operator(tenant: TenantId | None) -> ResolvedIdentity:
     """The identity every request resolves to under ``auth.mode = "none"`` — the unauthenticated
-    ``"operator"``: a hub administrator acting as an ``admin`` member of ``tenant``, or with no
-    tenant role at all on a hub-level route (``tenant`` ``None``)."""
+    ``"operator"``: a hub administrator holding every verb across ``tenant``, shown as ``admin`` there, or with no
+    tenant role at all on a hub-level route (``tenant`` ``None``). Nobody is a member."""
     role = None if tenant is None else Role.ADMIN
+    reach = EMPTY_REACH if tenant is None else EVERY_VERB
     return ResolvedIdentity(
         user_id=OPERATOR,
         username=OPERATOR,
         display_name=OPERATOR,
         tenant=tenant,
         role=role,
-        permissions=permissions_for(role, True),
+        permissions=with_hub(reach.tenant, hub_admin=True),
         hub_admin=True,
+        reach=reach,
     )
 
 
@@ -169,16 +173,20 @@ def _resolve_session(
     return auth.touch_session(session, tenant=None)
 
 
-def in_tenant(identity: ResolvedIdentity, tenant: TenantId, role: Role | None) -> ResolvedIdentity:
-    """``identity`` acting in ``tenant`` under ``role``, its permissions expanded once."""
+def in_tenant(identity: ResolvedIdentity, tenant: TenantId, grants: Sequence[Grant]) -> ResolvedIdentity:
+    """``identity``, a member of ``tenant``, acting there with what ``grants`` reach. Its role is the tenant-wide
+    grant's — ``pending`` without one — and its permissions the reach's tenant-wide part, so every gate answers as it
+    did when the membership's role decided."""
+    reach = reach_of(grants)
     return ResolvedIdentity(
         user_id=identity.user_id,
         username=identity.username,
         display_name=identity.display_name,
         tenant=tenant,
-        role=role,
-        permissions=permissions_for(role, identity.hub_admin),
+        role=tenant_role(grants),
+        permissions=with_hub(reach.tenant, hub_admin=identity.hub_admin),
         hub_admin=identity.hub_admin,
+        reach=reach,
     )
 
 
@@ -188,7 +196,7 @@ class AdmittedTenant:
     """One request's admitted tenant: whom it was resolved for (``identity``, whose tenant is
     ``scope.tenant``) and the tenant's name. Its services resolve through the request's scope."""
 
-    identity: Principal
+    identity: TenantCaller
     scope: StoreScope
     name: str
 
@@ -198,6 +206,7 @@ def resolve_tenant(
     request: Request,
     open_tenants: FromDishka[OpenTenants],
     memberships: FromDishka[IReadMembershipRepository],
+    grants: FromDishka[IReadTenantGrants],
     sessions: FromDishka[IReadSessionRepository | None],
     auth: FromDishka[AuthService | None],
     config: FromDishka[HubConfig],
@@ -211,13 +220,28 @@ def resolve_tenant(
     ``404``. Under oauth a request with neither a credential nor a session answers ``401``.
 
     Synchronous, so a first open of the tenant's scope, which reads the store, runs off the event loop."""
-    return tenant_for_request(request, open_tenants, memberships, sessions, auth, machine, config)
+    return tenant_for_request(request, open_tenants, Members(memberships, grants), sessions, auth, machine, config)
+
+
+class Members:
+    """Who belongs to each tenant, and what their grants there reach. A grant counts only while its person holds a
+    membership, so a non-member's grants are never read."""
+
+    def __init__(self, memberships: IReadMembershipRepository, grants: IReadTenantGrants) -> None:
+        self.memberships = memberships
+        self.grants = grants
+
+    def grants_of_member(self, tenant: TenantId, user_id: str) -> list[Grant] | None:
+        """``user_id``'s grants in ``tenant`` while they are a member there, else ``None``."""
+        if self.memberships.role_in(tenant, user_id) is None:
+            return None
+        return self.grants.grants_of(tenant, user_id)
 
 
 def tenant_for_request(
     request: Request,
     open_tenants: OpenTenants,
-    memberships: IReadMembershipRepository,
+    members: Members,
     sessions: IReadSessionRepository | None,
     auth: AuthService | None,
     machine: MachineCredentials,
@@ -239,17 +263,19 @@ def tenant_for_request(
     if identity is None:
         raise ProblemHTTPException(partial(problems.authentication_required_problem, detail="authentication required"))
     if named is not None:
-        role = memberships.role_in(named, identity.user_id)
-        if role is None:
+        grants = members.grants_of_member(named, identity.user_id)
+        if grants is None:
             return _served(request, open_tenants, named, _admitted(request, identity, named))
-        return _served(request, open_tenants, named, in_tenant(identity, named, role))
-    held = memberships.memberships_for(identity.user_id)
+        return _served(request, open_tenants, named, in_tenant(identity, named, grants))
+    held = members.memberships.memberships_for(identity.user_id)
     if not held:
         raise _no_such_tenant()
     if len(held) > 1:
         raise _tenant_required()
-    only = held[0]
-    return _served(request, open_tenants, only.tenant_id, in_tenant(identity, only.tenant_id, only.role))
+    only = held[0].tenant_id
+    return _served(
+        request, open_tenants, only, in_tenant(identity, only, members.grants.grants_of(only, identity.user_id))
+    )
 
 
 def tenant_request(
@@ -351,7 +377,7 @@ def _machine_credential(request: Request, machine: MachineCredentials) -> Runner
     return HostAuth.of(request, machine).principal
 
 
-def _served(request: Request, open_tenants: OpenTenants, tenant: TenantId, identity: Principal) -> AdmittedTenant:
+def _served(request: Request, open_tenants: OpenTenants, tenant: TenantId, identity: TenantCaller) -> AdmittedTenant:
     name = open_tenants.name(tenant)
     if name is None:
         raise _no_such_tenant()

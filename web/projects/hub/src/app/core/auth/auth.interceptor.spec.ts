@@ -58,6 +58,9 @@ describe('provideAuthInterceptor (issue #93)', () => {
         tenants: [],
         hub_admin: false, public_url: null,
         assignable_roles: [],
+        grants: [],
+        reach: { tenant: [], projects: {} },
+        sign_in: true,
       }),
     });
 
