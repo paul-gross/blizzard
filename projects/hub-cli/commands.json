@@ -424,7 +424,7 @@
       ]
     },
     "runner": {
-      "summary": "Add, pause and retire runners",
+      "summary": "List, add, pause and retire runners",
       "commands": [
         "list",
         "get",

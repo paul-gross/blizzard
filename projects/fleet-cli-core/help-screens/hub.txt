@@ -39,7 +39,7 @@ Graphs and settings:
   config              Apply, export and audit the configuration as a file
 
 Runners:
-  runner              Add, pause and retire runners
+  runner              List, add, pause and retire runners
   runner-host         Add and retire the machines that hold runners
 
 People and access:
