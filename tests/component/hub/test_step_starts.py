@@ -3,7 +3,7 @@
 A runner's claim, its transition onto a runner's next step, and a restart onto one each write one live row naming
 the node and what began the visit, judged for nobody yet; every write that moves the chunk off the node, releases its
 route, or ends it closes the row in the same transaction. A replay or a runner's own requeue writes none,
-and a gate writes none. The hub-step paths are in ``test_step_starts_hub_steps.py``."""
+and a gate writes none. The hub-step paths are in ``tests/component/hub/test_step_starts_hub_steps.py``."""
 
 from __future__ import annotations
 
