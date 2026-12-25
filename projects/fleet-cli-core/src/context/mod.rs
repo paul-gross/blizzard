@@ -139,11 +139,35 @@ pub fn read_context<'a>(
     })
 }
 
+/// The address `context topics` answers instead of a guide.
+pub const LISTING: &str = "topics";
+
+/// `context topics`: every guide, one per line, as the command that prints it and when to
+/// read it, in catalog order. The root index is `context` itself, and is not listed.
+pub fn render_listing(catalog: &'static ContextCatalog, prefix: &str) -> String {
+    let rows: Vec<_> = catalog
+        .topics
+        .iter()
+        .filter(|t| t.path != "index")
+        .map(|t| (command(prefix, t), t.when_to_read))
+        .collect();
+    let width = rows
+        .iter()
+        .map(|(c, _)| c.chars().count())
+        .max()
+        .unwrap_or(0);
+    rows.iter()
+        .map(|(c, when)| format!("{c:width$}  {when}\n"))
+        .collect()
+}
+
+/// A guide opens with its own title; the provenance comment closes it.
 pub fn render_markdown(document: &ContextDocument<'_>) -> String {
-    let mut out = format!(
-        "<!-- source: builtin; cli_version: {}; topic: {} -->\n\n{}",
-        document.cli_version, document.topic.path, document.topic.body
-    );
+    let mut out = document
+        .topic
+        .body
+        .trim_start_matches(['\r', '\n'])
+        .to_owned();
     if !out.ends_with('\n') {
         out.push('\n');
     }
@@ -156,6 +180,10 @@ pub fn render_markdown(document: &ContextDocument<'_>) -> String {
             ));
         }
     }
+    out.push_str(&format!(
+        "\n<!-- source: builtin; cli_version: {}; topic: {} -->\n",
+        document.cli_version, document.topic.path
+    ));
     out
 }
 
@@ -168,6 +196,19 @@ pub(crate) fn serve(
     mut out: impl Write,
     mut err: impl Write,
 ) -> Result<(), Failure> {
+    if requested == Some(LISTING) {
+        if let Err(ContextError::Corrupt(why)) = catalog.verify() {
+            let _ = writeln!(
+                err,
+                "error: the packaged context catalog is damaged: {why}\ntip: reinstall this client"
+            );
+            return Err(Failure::exit(1));
+        }
+        return out
+            .write_all(render_listing(catalog, prefix).as_bytes())
+            .and_then(|_| out.flush())
+            .map_err(|_| Failure::exit(1));
+    }
     let document = match read_context(requested, catalog, prefix, cli_version) {
         Ok(document) => document,
         Err(ContextError::Corrupt(why)) => {

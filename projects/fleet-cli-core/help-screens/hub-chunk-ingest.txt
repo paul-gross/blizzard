@@ -1,26 +1,28 @@
 Create a chunk from work items
 
-Ingest work items by token, minting a chunk.
+All the items given become one chunk, which stays in the backlog until it is promoted. Refused when
+no work source recognizes an item, when its source is linked to no project, or when another chunk
+already holds it.
 
-Each POINTER is ``source:ref``, ``source#ref``, or a work item URL; a batch mints one chunk. Refused
-for an unclaimed token, an unlinked source, a pointer another chunk holds, or an --urgency naming no
-live urgency.
-
-Usage: winter hub chunk ingest [OPTIONS] <POINTERS>...
+Usage: winter hub chunk ingest [OPTIONS] <POINTER>...
 
 Arguments:
-  <POINTERS>...
+  <POINTER>...  A work item, as source:ref, source#ref or its URL
 
 Options:
-      --project <PROJECT>  The project to mint the chunk in, by id or slug. Without it, the project
-                           the pointers' work sources are linked to; needed when they name none or
-                           disagree
-      --urgency <URGENCY>  The urgency the minted chunk takes, by id or slug; the tenant's default
-                           when omitted
+      --project <PROJECT>  The project to create the chunk in, by id or slug; needed when the items'
+                           sources name none, or disagree
+      --urgency <URGENCY>  How urgent the chunk is, by id or slug; the tenant's default when omitted
       --json               Print the result as one JSON document
   -h, --help               Print help
 
 Target options:
-      --tenant <TENANT_ID>  The tenant to act in, by id; needed only when you belong to several
+      --tenant <TENANT_ID>  The tenant to act in; needed only when you belong to several
                             [env: WH_TENANT]
       --hub-url <URL>       The hub to call [env: WH_URL] [default: http://127.0.0.1:8421]
+
+Examples:
+  winter hub chunk ingest tracker#42
+  winter hub chunk ingest tracker#42 tracker#43 --project web --urgency high
+
+For guidance, run 'winter hub context work/prepare'.

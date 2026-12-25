@@ -2260,9 +2260,10 @@ export const getMarkIconApiMarksIconsDigestGet = <ThrowOnError extends boolean =
 /**
  * Me
  *
- * Under ``auth.mode = "none"`` the implicit operator, a member of every open tenant; under
- * ``oauth`` with a resolving session, the session's person; under ``oauth`` with none, 401.
- * A header naming a tenant the caller cannot enter resolves no tenant — never a 404 here.
+ * Under ``auth.mode = "none"`` the implicit operator, holding every verb across every open tenant and a member
+ * of none; under ``oauth`` with a resolving session, the session's person, with what their grants reach in each
+ * tenant they belong to; under ``oauth`` with none, 401. A header naming a tenant the caller cannot enter resolves
+ * no tenant — never a 404 here.
  */
 export const meApiMeGet = <ThrowOnError extends boolean = false>(options?: Options<MeApiMeGetData, ThrowOnError>): RequestResult<MeApiMeGetResponses, MeApiMeGetErrors, ThrowOnError> => (options?.client ?? client).get<MeApiMeGetResponses, MeApiMeGetErrors, ThrowOnError>({ url: '/api/me', ...options });
 

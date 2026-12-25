@@ -354,7 +354,7 @@ also_copy = [
 include = ["."]
 exclude = [
     "**/node_modules", "**/__pycache__", "**/.*", "mutants",
-    "build", "dist", "web/dist", "web/tmp", "web/out-tsc", "web/bazel-out", "web/coverage", "web/typings",
+    "build", "dist", "target", "web/dist", "web/tmp", "web/out-tsc", "web/bazel-out", "web/coverage", "web/typings",
     "src/winter_fleet/static/hub", "src/winter_fleet/static/runner",
 ]
 extraPaths = ["src", "exemplars/python"]

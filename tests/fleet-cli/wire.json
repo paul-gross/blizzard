@@ -135,6 +135,12 @@
     ],
     "user_id": "sample",
     "username": "sample",
-    "public_url": null
+    "public_url": null,
+    "grants": [],
+    "reach": {
+      "tenant": [],
+      "projects": {}
+    },
+    "sign_in": true
   }
 }

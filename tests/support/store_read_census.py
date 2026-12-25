@@ -66,12 +66,12 @@ from winter_fleet.hub.api.garden_formats import GardenFormats
 from winter_fleet.hub.auth.auth_state import IReadAuthStateRepository
 from winter_fleet.hub.auth.errors import RepoErrorFactory
 from winter_fleet.hub.auth.facts import AuthFactsService, IReadAuthFactsRepository
-from winter_fleet.hub.auth.grants import IReadGrantRepository
+from winter_fleet.hub.auth.grants import IReadGrantRepository, IReadTenantGrants
 from winter_fleet.hub.auth.hub_admins import HubAdminFact, IReadHubAdminRepository
 from winter_fleet.hub.auth.identities import IReadIdentityRepository
 from winter_fleet.hub.auth.internal.auth_facts_repository import AuthFactsRepository
 from winter_fleet.hub.auth.internal.auth_state_repository import AuthStateRepository
-from winter_fleet.hub.auth.internal.grant_repository import GrantRepository
+from winter_fleet.hub.auth.internal.grant_repository import GrantRepository, TenantGrants
 from winter_fleet.hub.auth.internal.hub_admin_repository import HubAdminRepository
 from winter_fleet.hub.auth.internal.identity_repository import IdentityRepository
 from winter_fleet.hub.auth.internal.membership_repository import MembershipRepository
@@ -3727,6 +3727,9 @@ HUB_CENSUS: dict[tuple[type, str], HubRecipe] = {
     (IReadMembershipRepository, "only_tenant"): lambda w: _memberships_of(w.hub).only_tenant(),
     (IReadGrantRepository, "builtin_role_id"): lambda w: _grants_of(w.hub).builtin_role_id(Role.GUEST),
     (IReadGrantRepository, "grants_of"): lambda w: _grants_of(w.hub).grants_of(w.user_1.user_id),
+    (IReadTenantGrants, "grants_of"): lambda w: TenantGrants(hub_level_connections(w.hub.engine)).grants_of(
+        default_tenant(w.engine), w.user_1.user_id
+    ),
     (IReadHubAdminRepository, "is_hub_admin"): lambda w: _hub_admins_of(w.hub).is_hub_admin(w.user_1.user_id),
     (IReadHubAdminRepository, "holders"): lambda w: _hub_admins_of(w.hub).holders(),
     (IReadInvitationRepository, "get"): lambda w: w.invitations.get(w.invitation_id),

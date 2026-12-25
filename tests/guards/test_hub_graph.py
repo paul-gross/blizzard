@@ -52,6 +52,7 @@ from winter_fleet.hub.api.auth_session import tenant_bound
 from winter_fleet.hub.api.chunk_frames import ChunkFrameLoader
 from winter_fleet.hub.api.version_window import HubVersionWindow
 from winter_fleet.hub.app import create_app_for_export
+from winter_fleet.hub.auth.grants import IReadTenantGrants
 from winter_fleet.hub.auth.hub_admins import HubAdministrators
 from winter_fleet.hub.auth.internal.membership_repository import MembershipRepository
 from winter_fleet.hub.auth.invitations import InvitationService
@@ -487,6 +488,7 @@ def test_the_every_route_walk_finds_a_container_dependency_on_a_planted_route() 
         RouteDependency("GET /planted/tenant", tenant=True, dependency=FindingExitService),
         RouteDependency("GET /planted/tenant", tenant=True, dependency=OpenTenants),
         RouteDependency("GET /planted/tenant", tenant=True, dependency=IReadMembershipRepository),
+        RouteDependency("GET /planted/tenant", tenant=True, dependency=IReadTenantGrants),
         RouteDependency("GET /planted/tenant", tenant=True, dependency=IReadSessionRepository | None),
         RouteDependency("GET /planted/tenant", tenant=True, dependency=AuthService | None),
         RouteDependency("GET /planted/tenant", tenant=True, dependency=HubConfig),

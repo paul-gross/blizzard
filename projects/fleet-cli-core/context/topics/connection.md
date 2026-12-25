@@ -59,7 +59,7 @@ refusal calls for the right access, not another identity.
 
 ## Know which version answers
 
-This guide describes the client that printed it; its first line names that client's version. `winter hub --version` and
+This guide describes the client that printed it; its last line names that client's version. `winter hub --version` and
 `winter runner --version` report the installed clients. The hub reports its own version separately, and a newer or older
 hub may refuse a command this client offers or offer one it lacks. When they disagree, stop at the unsupported operation
 and ask for a supported client or hub; do not upgrade a live service yourself.
