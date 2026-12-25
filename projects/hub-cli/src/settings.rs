@@ -60,7 +60,7 @@ fn tenant(i: &Input, c: &Port) -> Result<String, Failure> {
     let body = match i.command() {
         "settings unset" => {
             return Err(Failure::usage(
-                "default_urgency has no default to return to: every new chunk needs a live default urgency; use `set default_urgency SLUG`",
+                "default_urgency has no default to return to: every new chunk needs a live default urgency\ntip: use `set default_urgency SLUG`",
             ));
         }
         "settings set" => Some(json!({"default_urgency":i.arg("value")})),
@@ -190,7 +190,7 @@ fn apply(i: &Input, c: &Port) -> Result<String, Failure> {
     );
     let format = Format::from_extension(&extension(file)).ok_or_else(|| {
         Failure::usage(format!(
-            "{}: unknown extension; use one of .yaml, .yml, .json, .toml",
+            "{}: unknown extension\ntip: use one of .yaml, .yml, .json, .toml",
             file.file_name().unwrap_or_default().to_string_lossy()
         ))
     })?;
@@ -257,7 +257,7 @@ fn fields(i: &Input, create: bool) -> Result<Value, Failure> {
     }
     if body == json!({}) {
         return Err(Failure::usage(
-            "nothing to edit: give --name, --color, --emoji, --icon or --clear-mark",
+            "nothing to edit\ntip: give --name, --color, --emoji, --icon or --clear-mark",
         ));
     }
     Ok(body)

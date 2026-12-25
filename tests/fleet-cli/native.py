@@ -2,7 +2,8 @@
 
 The native clients print the shared Winter error form. A usage refusal, exit 2, leads with ``error:`` and carries the
 native usage and help lines, so a comparison pins its exit code, stdout and requests but not its text. Any other
-failure differs from the Python client's only in the lower-case ``error:`` that leads it.
+failure differs from the Python client's only in the lower-case ``error:`` that leads it and in putting its next step
+on a ``tip:`` line, so a comparison reads every such joint alike.
 """
 
 import re
@@ -19,7 +20,10 @@ def comparable(stderr: str | bytes, code: int, native: bool) -> str | bytes:
     if code == 2:
         assert not native or text.startswith("error: "), text
         text = ""
-    elif native:
-        assert not re.search(r"(?m)^Error: ", text), text
-        text = re.sub(r"(?m)^error: ", "Error: ", text)
+    else:
+        if native:
+            assert not re.search(r"(?m)^Error: ", text), text
+            text = re.sub(r"(?m)^error: ", "Error: ", text)
+        # A native refusal's next step sits on its own tip line; the Python one joins it to the message.
+        text = re.sub(r"\ntip: |; | — ", " / ", text)
     return text.encode() if isinstance(stderr, bytes) else text

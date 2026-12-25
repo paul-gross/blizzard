@@ -345,7 +345,7 @@ fn install_sample(dest: &Path, sample: &str, force: bool) -> Result<(), Failure>
         let mut file = fs::File::create_new(dest).map_err(|e| {
             if e.kind() == std::io::ErrorKind::AlreadyExists {
                 Failure::local(format!(
-                    "{} already exists — pass --force to overwrite it",
+                    "{} already exists\ntip: pass --force to overwrite it",
                     dest.display()
                 ))
             } else {

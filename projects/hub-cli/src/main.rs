@@ -91,7 +91,7 @@ fn refuse(client: Client, e: Failure) -> Failure {
     match p.kind.as_str() {
         "tenant-required" | "tenant-not-found" => {
             if p.kind == "tenant-required" {
-                lines.push("you belong to several tenants — name the one to act in with --tenant <tenant_id>".into())
+                lines.push("you belong to several tenants\ntip: name the one to act in with --tenant <tenant_id>".into())
             } else if let Some(t) = client.tenant() {
                 lines.push(format!("no tenant {t} you can enter — it does not exist, it is closed, or you are not its member"))
             } else {

@@ -52,7 +52,7 @@ pub(crate) fn run(i: &Input, c: &Port) -> Result<String, Failure> {
     if i.command() == "add" && !file.holds_token(i.var(setting_names::RUNNER_HOST_TOKEN.name), dir)
     {
         return Err(Failure::local(format!(
-            "this host holds no host token (WR_HOST_TOKEN), so it cannot add or retire runners at its hub: register it with `winter-fleet runner init {}`",
+            "this host holds no host token (WR_HOST_TOKEN), so it cannot add or retire runners at its hub\ntip: register it with `winter-fleet runner init {}`",
             dir.display()
         )));
     }
@@ -104,7 +104,7 @@ fn add(i: &Input, c: &Port, hub: &str) -> Result<String, Failure> {
         };
         Failure::local(match e {
             AddError::WorkspaceUnnamed { active } => format!(
-                "this host declares {} workspaces ({}); name the one each --project runs in with --workspace",
+                "this host declares {} workspaces ({})\ntip: name the one each --project runs in with --workspace",
                 active.len(),
                 listed(&active)
             ),

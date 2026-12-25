@@ -385,8 +385,8 @@ def project_lookup() -> None:
     hint = "Error: this tenant holds several projects\ntip: name the one to act in with --project <id|slug>\n"
     rows = "its projects:\n  p1  slug1  Name 1\n  p2  slug2  Name 2\n"
     for args, _ in targets:
-        assert run(HUB, args, [several]) == (1, "", hint + rows), args
-        assert run(HUB, args, [none]) == (1, "", hint), args
+        assert run(HUB, args, [several]) == (1, "", comparable(hint + rows, 1, native=False)), args
+        assert run(HUB, args, [none]) == (1, "", comparable(hint, 1, native=False)), args
 
 
 def interrupted_stream() -> None:
