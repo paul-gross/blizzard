@@ -88,7 +88,7 @@ class ChunkMovementStore:
         close_decision: CloseEnqueueDecision,
         decision_id: str | None = None,
         reason: str | None = None,
-        starts_next: bool = False,
+        starts_next: bool,
         transaction: LockedTransaction,
     ) -> TransitionWrite | FenceRefusal:
         return self._record_transition_conn(
@@ -130,7 +130,7 @@ class ChunkMovementStore:
         close_decision: CloseEnqueueDecision,
         decision_id: str | None = None,
         reason: str | None = None,
-        starts_next: bool = False,
+        starts_next: bool,
     ) -> TransitionWrite | FenceRefusal:
         refusal = fence(conn, chunk_id, epoch=epoch, admission=admission, terminal=terminal, claimant=claimant)
         if refusal is not None:
@@ -296,7 +296,7 @@ class ChunkMovementStore:
         to_graph_id: str | None = None,
         note: str | None = None,
         waiting: Sequence[str],
-        starts_next: bool = False,
+        starts_next: bool,
         transaction: LockedTransaction,
     ) -> LeverWrite:
         conn = connection_for(self._store, transaction, chunk=chunk_id)

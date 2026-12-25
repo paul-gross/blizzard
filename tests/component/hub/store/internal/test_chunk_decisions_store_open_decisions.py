@@ -81,6 +81,7 @@ def _transition(store: ChunkStores, engine: Engine, *, to_node_id: str, decision
             admission=EpochAdmission.AT_OR_ABOVE,
             terminal=False,
             transaction=tx,
+            starts_next=False,
         )
 
 

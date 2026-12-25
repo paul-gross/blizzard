@@ -72,7 +72,7 @@ class IWriteChunkMovementRepository(IReadChunkMovementRepository, Protocol):
         close_decision: CloseEnqueueDecision,
         decision_id: str | None = None,
         reason: str | None = None,
-        starts_next: bool = False,
+        starts_next: bool,
         transaction: LockedTransaction,
     ) -> TransitionWrite | FenceRefusal:
         """One node-step's transition and its artifacts, written in ``transaction``, a unit that locks
@@ -128,7 +128,7 @@ class IWriteChunkMovementRepository(IReadChunkMovementRepository, Protocol):
         to_graph_id: str | None = None,
         note: str | None = None,
         waiting: Sequence[str],
-        starts_next: bool = False,
+        starts_next: bool,
         transaction: LockedTransaction,
     ) -> LeverWrite:
         """Record a ``chunk.restarted`` fact — an operator forced the chunk onto ``to_node_id``,

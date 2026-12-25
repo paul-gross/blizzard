@@ -60,7 +60,7 @@ class IWriteChunkRouteRepository(IReadChunkRouteRepository, Protocol):
         token_hash: str,
         at: datetime,
         transaction: LockedTransaction,
-        step_node_id: str | None = None,
+        step_node_id: str | None,
     ) -> str:
         """Record the route **and** mint its capability token's fact, atomically, in ``transaction``, a unit that
         locks the chunk (``bzh:transaction-participation``). It also reserves the chunk's next epoch for the

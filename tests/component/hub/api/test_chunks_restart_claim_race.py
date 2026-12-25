@@ -49,7 +49,7 @@ def test_a_claim_blocks_while_a_restart_holds_the_row_lock_mid_write(tmp_path: P
         to_graph_id: str | None = None,
         note: str | None = None,
         waiting: Sequence[str],
-        starts_next: bool = False,
+        starts_next: bool,
         transaction: LockedTransaction,
     ) -> LeverWrite:
         entered_write.set()

@@ -89,6 +89,7 @@ def _seed_claim(store: ChunkStores, engine: sa.Engine) -> None:
             token_hash="deadbeef",
             at=_at(1),
             transaction=tx,
+            step_node_id=None,
         )
 
 
@@ -108,6 +109,7 @@ def _seed_transition(store: ChunkStores, engine: sa.Engine, *, runner_id: str, c
             terminal=False,
             close_decision=decide_close_enqueue([], lambda _: True),
             transaction=tx,
+            starts_next=False,
         )
 
 
@@ -218,6 +220,7 @@ def _seed_restart(store: ChunkStores, engine: sa.Engine) -> None:
             at=_at(1),
             waiting=(),
             transaction=tx,
+            starts_next=False,
         )
 
 
@@ -392,7 +395,7 @@ def _route_and_release(
 ) -> None:
     route = Route(chunk_id="ch_1", runner_id=runner_id, workspace_id="w1", environment_ids=[], created_at=_at(at))
     with chunk_unit(hub_store_connections(engine), "ch_1") as tx:
-        store.route.record_route(route, token_hash="h", at=_at(at), transaction=tx)
+        store.route.record_route(route, token_hash="h", at=_at(at), transaction=tx, step_node_id=None)
         store.route.record_route_released("ch_1", at=_at(at + 1), cause=cause, reason=reason, transaction=tx)
 
 

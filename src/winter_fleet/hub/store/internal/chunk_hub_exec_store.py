@@ -61,7 +61,7 @@ class ChunkHubExecStore:
         artifacts: list[StoredArtifact],
         release_route: bool,
         close_decision: CloseEnqueueDecision,
-        starts_next: bool = False,
+        starts_next: bool,
         transaction: LockedTransaction,
     ) -> HubStepTransitionWrite:
         return self._transition_conn(
@@ -99,7 +99,7 @@ class ChunkHubExecStore:
         artifacts: list[StoredArtifact],
         release_route: bool,
         close_decision: CloseEnqueueDecision,
-        starts_next: bool = False,
+        starts_next: bool,
     ) -> HubStepTransitionWrite:
         """``conn`` already holds ``chunk_id``'s row lock."""
         already = conn.execute(

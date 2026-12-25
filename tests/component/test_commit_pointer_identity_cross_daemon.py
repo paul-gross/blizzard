@@ -153,6 +153,7 @@ def _deliver(
             terminal=False,
             close_decision=decide_close_enqueue([WorkRef("default", "1")], lambda _: True),
             transaction=tx,
+            starts_next=False,
         )
     report_lease(hub, chunk_id, epoch=1, seq=1)
     result = _Delivered(hub.turn_outcome(chunk_id))

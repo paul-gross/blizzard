@@ -148,7 +148,7 @@ class ChunkRouteStore:
         token_hash: str,
         at: datetime,
         transaction: LockedTransaction,
-        step_node_id: str | None = None,
+        step_node_id: str | None,
     ) -> str:
         conn = connection_for(self._store, transaction, chunk=route.chunk_id)
         route_id = Id.mint(_ROUTE_PREFIX, self._clock).value

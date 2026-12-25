@@ -610,6 +610,7 @@ def test_a_restart_mid_hub_node_run_fences_out_that_nodes_exit_transition(tmp_pa
             terminal=False,
             close_decision=decide_close_enqueue([WorkRef(**_POINTER)], lambda _: True),
             transaction=tx,
+            starts_next=False,
         ).wrote
 
     assert wrote is False
@@ -640,6 +641,7 @@ def test_an_uncontested_hub_node_exit_still_records(tmp_path: Path) -> None:
             terminal=False,
             close_decision=decide_close_enqueue([WorkRef(**_POINTER)], lambda _: True),
             transaction=tx,
+            starts_next=False,
         ).wrote
 
     assert wrote is True

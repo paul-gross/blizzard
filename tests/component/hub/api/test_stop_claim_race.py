@@ -110,7 +110,7 @@ def test_a_stop_still_releases_the_route_a_claim_won_the_lock_to_create(tmp_path
         token_hash: str,
         at: datetime,
         transaction: LockedTransaction,
-        step_node_id: str | None = None,
+        step_node_id: str | None,
     ) -> str:
         entered_record.set()
         assert release_record.wait(timeout=5), "test never released the claim's route record"

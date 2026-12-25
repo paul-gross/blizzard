@@ -205,6 +205,7 @@ def test_a_stopped_chunk_fences_out_a_still_running_step_transition(tmp_path: Pa
             admission=EpochAdmission.ABOVE,
             terminal=terminal_under_lock(stores.facts, chunk_id, transaction=tx),
             transaction=tx,
+            starts_next=False,
         ).wrote
 
     assert recorded is False

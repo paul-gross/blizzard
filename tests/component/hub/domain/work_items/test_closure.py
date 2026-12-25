@@ -559,6 +559,7 @@ def test_a_chunk_reaching_the_terminal_with_no_landing_enqueues_its_ref(tmp_path
             terminal=False,
             close_decision=CloseEnqueueDecision(closable=frozenset({WorkRef("default", "1")}), skipped=frozenset()),
             transaction=tx,
+            starts_next=False,
         )
 
     facts = hub.default_adapter(IReadChunkFactsRepository).load_facts(chunk_id)

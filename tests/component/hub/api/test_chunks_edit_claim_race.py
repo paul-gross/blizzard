@@ -198,7 +198,7 @@ def test_an_edit_is_refused_while_a_claim_holds_the_shared_lock_mid_route_creati
         token_hash: str,
         at: datetime,
         transaction: LockedTransaction,
-        step_node_id: str | None = None,
+        step_node_id: str | None,
     ) -> str:
         entered_record.set()
         assert release_record.wait(timeout=5), "test never released the claim's route record"

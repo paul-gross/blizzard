@@ -48,7 +48,7 @@ class IWriteChunkHubExecRepository(IReadChunkHubExecRepository, Protocol):
         artifacts: list[StoredArtifact],
         release_route: bool,
         close_decision: CloseEnqueueDecision,
-        starts_next: bool = False,
+        starts_next: bool,
         transaction: LockedTransaction,
     ) -> HubStepTransitionWrite:
         """Record a hub command node's exit transition in ``transaction``, which locks the chunk's row

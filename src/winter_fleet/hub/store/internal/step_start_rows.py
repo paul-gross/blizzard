@@ -13,6 +13,7 @@ from sqlalchemy import Connection
 
 from winter_fleet.foundation.clock import IClock
 from winter_fleet.foundation.ids import Id, IdPrefix
+from winter_fleet.hub.domain.chunk.model import MovementKind
 from winter_fleet.hub.store import schema as s
 from winter_fleet.hub.store.scoped import statements_of
 
@@ -69,7 +70,9 @@ def entered_by_movement(conn: Connection, chunk_id: str) -> str | None:
         .limit(1)
     ).first()
     if row is not None:
-        candidates.append((row.recorded_at, row.epoch, 0, f"transition:{row.transition_id}"))
+        candidates.append(
+            (*MovementKind.TRANSITION.order_key(row.recorded_at, row.epoch), f"transition:{row.transition_id}")
+        )
     row = conn.execute(
         q.select(
             s.chunk_migrations,
@@ -82,7 +85,9 @@ def entered_by_movement(conn: Connection, chunk_id: str) -> str | None:
         .limit(1)
     ).first()
     if row is not None:
-        candidates.append((row.recorded_at, row.epoch, 1, f"migration:{row.migration_id}"))
+        candidates.append(
+            (*MovementKind.MIGRATION.order_key(row.recorded_at, row.epoch), f"migration:{row.migration_id}")
+        )
     row = conn.execute(
         q.select(s.chunk_restarts, s.chunk_restarts.c.id, s.chunk_restarts.c.recorded_at, s.chunk_restarts.c.epoch)
         .where(s.chunk_restarts.c.chunk_id == chunk_id)
@@ -90,5 +95,5 @@ def entered_by_movement(conn: Connection, chunk_id: str) -> str | None:
         .limit(1)
     ).first()
     if row is not None:
-        candidates.append((row.recorded_at, row.epoch, 2, f"restart:{row.id}"))
+        candidates.append((*MovementKind.RESTART.order_key(row.recorded_at, row.epoch), f"restart:{row.id}"))
     return max(candidates)[3] if candidates else None

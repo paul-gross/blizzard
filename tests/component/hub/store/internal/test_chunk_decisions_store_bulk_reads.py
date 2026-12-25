@@ -89,6 +89,7 @@ def _transition(store: ChunkStores, engine: Engine, chunk_id: str, decision_id: 
             terminal=False,
             close_decision=decide_close_enqueue([], lambda _: True),
             transaction=tx,
+            starts_next=False,
         )
 
 
