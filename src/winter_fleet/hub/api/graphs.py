@@ -104,6 +104,7 @@ def _node_view(node: Node) -> GraphNodeView:
         action_timeout_seconds=node.action_timeout_seconds,
         ci_reruns=node.ci_reruns,
         nudges=node.nudges,
+        acts_on_hub=node.acts_on_hub,
         mark=optional_mark_view(node.mark),
     )
 

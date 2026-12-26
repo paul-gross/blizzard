@@ -13,7 +13,7 @@ import pytest
 import sqlalchemy as sa
 from fastapi.testclient import TestClient
 
-from tests.support.config_inputs import build_hosted_hub_app, hosted_engine, init_hub, load_hub_config
+from tests.support.config_inputs import HUB_FLAGS, build_hosted_hub_app, hosted_engine, init_hub, load_hub_config
 from tests.support.scaffolding import (
     HubHarness,
     add_tenant,
@@ -107,11 +107,11 @@ def test_the_answer_carries_the_hubs_fleet_flags_and_nothing_of_another_scope(tm
     assert body["fleet_flags"] == {"fleet-thing": True, "old-fleet": True}
 
 
-def test_a_hub_over_the_empty_packaged_registry_answers_no_fleet_flags(tmp_path: Path) -> None:
+def test_a_hub_over_the_packaged_registry_answers_its_fleet_flags_at_their_defaults(tmp_path: Path) -> None:
     hub = build_hub(tmp_path)
     added = hub.default_adapter(RunnerEnrollmentService).add("r-claude", by="op")
 
-    assert _identity(hub, added.token)[1]["fleet_flags"] == {}
+    assert _identity(hub, added.token)[1]["fleet_flags"] == {"agent-access": False}
 
 
 def test_a_token_names_its_added_runner_before_it_ever_registers(tmp_path: Path) -> None:
@@ -120,7 +120,12 @@ def test_a_token_names_its_added_runner_before_it_ever_registers(tmp_path: Path)
 
     assert _identity(hub, added.token) == (
         200,
-        {"runner_id": added.runner_id, "runner_name": "r-claude", **_tenant(hub), "fleet_flags": {}},
+        {
+            "runner_id": added.runner_id,
+            "runner_name": "r-claude",
+            **_tenant(hub),
+            "fleet_flags": HUB_FLAGS.fleet_answer(),
+        },
     )
 
 
@@ -136,7 +141,7 @@ def test_a_registered_runners_token_names_it_with_its_latest_name(tmp_path: Path
 
     assert _identity(hub, token) == (
         200,
-        {"runner_id": "runner-a", "runner_name": "r-new", **_tenant(hub), "fleet_flags": {}},
+        {"runner_id": "runner-a", "runner_name": "r-new", **_tenant(hub), "fleet_flags": HUB_FLAGS.fleet_answer()},
     )
 
 
@@ -153,7 +158,7 @@ def test_a_token_names_the_tenant_its_runner_was_added_in(tmp_path: Path) -> Non
             "runner_name": "r-bravo",
             "tenant_id": bravo,
             "tenant_name": "bravo",
-            "fleet_flags": {},
+            "fleet_flags": HUB_FLAGS.fleet_answer(),
         },
     )
     assert _identity(hub, home)[1]["tenant_id"] == default_tenant(hub.engine)

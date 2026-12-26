@@ -3,6 +3,7 @@
 from datetime import UTC, datetime
 from pathlib import Path
 
+from tests.support.config_inputs import HUB_FLAGS
 from tests.support.scaffolding import build_hub
 from winter_fleet.hub.api.node_steps import node_envelope
 from winter_fleet.hub.cli.graph import GraphDetail
@@ -51,7 +52,7 @@ def test_shell_graph_needs_no_runner_and_delivers_no_session_or_prompt(tmp_path:
         default_effort="high",
         default_harnesses=["unused"],
     )
-    wire = node_envelope(Envelope(chunk, graph, graph.nodes[0], [], 1, entered_by_restart=True))
+    wire = node_envelope(Envelope(chunk, graph, graph.nodes[0], [], 1, entered_by_restart=True), HUB_FLAGS)
     decoded = envelope_of(NodeEnvelope.model_validate_json(wire.model_dump_json()))
     assert decoded.node.mode == "shell" and decoded.node.checks == []
     assert decoded.prompt is decoded.judgement_prompt is None

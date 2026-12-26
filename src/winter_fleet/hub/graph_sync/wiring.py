@@ -7,6 +7,7 @@ from collections.abc import Callable
 from typing import Any, cast
 
 from winter_fleet.foundation.clock import IClock
+from winter_fleet.foundation.flags import Flags
 from winter_fleet.foundation.registry.interface import Lifetime, Registry, port
 from winter_fleet.hub.documents.codec import IConfigCodec
 from winter_fleet.hub.domain.graph.actions import HubActionCatalogue
@@ -29,7 +30,7 @@ class _NoUnits:
 
 
 def packaged_minter(
-    clock: IClock, yaml: IConfigCodec, catalogue: HubActionCatalogue, packaged: PackagedGraphs
+    clock: IClock, yaml: IConfigCodec, catalogue: HubActionCatalogue, packaged: PackagedGraphs, flags: Flags
 ) -> Callable[[IWriteGraphRepository, IWriteMarkIcons], list[GraphSyncOutcome]]:
     """Reconciles the packaged set into the graphs and icons it is handed — a new tenant's, on its creation's
     transaction, so its mint is built over those rather than resolved over a tenant's."""
@@ -42,6 +43,7 @@ def packaged_minter(
                 clock=clock,
                 catalogue=catalogue,
                 transactions=cast(IHubTransactions, _NoUnits()),
+                flags=flags,
             ),
             graphs,
             yaml,
@@ -53,10 +55,10 @@ def packaged_minter(
 
 
 def packaged_graph_mint(
-    clock: IClock, yaml: IConfigCodec, catalogue: HubActionCatalogue, packaged: PackagedGraphs
+    clock: IClock, yaml: IConfigCodec, catalogue: HubActionCatalogue, packaged: PackagedGraphs, flags: Flags
 ) -> PackagedGraphMint:
     """Reconciles the packaged graph set into a new tenant's graphs, on its creation's transaction."""
-    return packaged_minter(clock, yaml, catalogue, packaged)
+    return packaged_minter(clock, yaml, catalogue, packaged, flags)
 
 
 def graph_reconciliation(

@@ -9971,6 +9971,10 @@ export type GraphNodeView = {
      */
     action_timeout_seconds: number | null;
     /**
+     * Acts On Hub
+     */
+    acts_on_hub: boolean;
+    /**
      * Bounce Cap
      */
     bounce_cap: number | null;
@@ -13170,6 +13174,10 @@ export type NoStandingDependencyView = {
  * The node's invariant identity for this step.
  */
 export type NodeConfig = {
+    /**
+     * Acts On Hub
+     */
+    acts_on_hub: boolean;
     /**
      * Checks
      */

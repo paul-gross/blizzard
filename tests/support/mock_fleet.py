@@ -257,6 +257,7 @@ class RunnerNodeSpec(TypedDict):
     session_model: NotRequired[list[str]]
     session_harnesses: NotRequired[list[str]]
     nudges: NotRequired[int]
+    acts_on_hub: NotRequired[bool]
 
 
 class JudgementChoiceSpec(TypedDict):
