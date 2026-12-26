@@ -229,7 +229,7 @@ class InvitationService:
         transactions: IIdentityTransactions,
         clock: IClock,
     ) -> None:
-        #: The tenant the invitations belong to — asked for only when one is issued, so building the service reads
+        #: The tenant the invitations belong to — asked for only when one changes, so building the service reads
         #: nothing.
         self._tenant = tenant
         self._invitations = invitations
