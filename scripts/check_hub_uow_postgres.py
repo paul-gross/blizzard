@@ -1360,11 +1360,11 @@ def _case_question_against_stop(hub: _Hub, *, ask_first: bool, row_lock_alone: b
 
 def _case_two_admins_removing_each_other(hub: _Hub) -> None:
     """A tenant's only two admins each removing the other, on the identity lock: the first removal lands, the second is
-    refused as its actor is no member any more, and one admin is left."""
+    refused ``LastAdmin``, and one admin is left."""
     from tests.support.scaffolding import seed_user
     from winter_fleet.auth_core import Role
     from winter_fleet.hub.api.auth_session import in_tenant
-    from winter_fleet.hub.auth.grants import IReadTenantGrants, VerbNeeded
+    from winter_fleet.hub.auth.grants import IReadTenantGrants, LastAdmin
     from winter_fleet.hub.auth.memberships import IReadMembershipRepository, TenantMembers
     from winter_fleet.hub.auth.models import User
     from winter_fleet.hub.auth.service import principal
@@ -1383,7 +1383,7 @@ def _case_two_admins_removing_each_other(hub: _Hub) -> None:
         hub, removing(one, other), removing(other, one), wrote=s.membership_facts, opens_on=s.hub_locks
     )
     _expect(getattr(removed, "role", one) is None, "the first removal to land", removed)
-    _expect(isinstance(refused, VerbNeeded), "the second to be refused VerbNeeded", refused)
+    _expect(isinstance(refused, LastAdmin), "the second to be refused LastAdmin", refused)
     left = harness.resolve_hub(IReadMembershipRepository).members(tenant)
     admins = [m.user_id for m in left if m.role is Role.ADMIN]
     _expect(admins == [one.user_id], "the first admin alone to be left", admins)

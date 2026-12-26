@@ -222,14 +222,17 @@ class TenantMembers:
                 subject.user, subject.tenant, memberships=writes.memberships, hub_admins=writes.hub_admins
             )
             standing = standing_in(writes, current.tenant)
-            acting, person = standing.acting(actor.principal()), standing.person(current.user.user_id)
-            refusal = (
-                removal_refusal(acting, person)
-                if to_role is None
-                else grant_refusal(acting, person, TENANT, standing.role(to_role))
-            )
-            if refusal is not None:
-                raise refusal
+            asking, person = actor.principal(), standing.person(current.user.user_id)
+            # Judged by the reach the actor came with, then by what is left of it: a grant lost since the request
+            # resolved admits nothing, and hides no refusal the change meets either way.
+            for judged in (asking, standing.acting(asking)):
+                refusal = (
+                    removal_refusal(judged, person)
+                    if to_role is None
+                    else grant_refusal(judged, person, TENANT, standing.role(to_role))
+                )
+                if refusal is not None:
+                    raise refusal
             held = tenant_grant(person.grants)
             if current.role is to_role and (to_role is None or (held is not None and held.role.builtin == to_role)):
                 return current
