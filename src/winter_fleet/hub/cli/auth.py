@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import click
 
+from winter_fleet.foundation.operator_sessions import SessionStoreClosed
 from winter_fleet.hub.cli import login as cli_login
 from winter_fleet.hub.cli.command import AuthCommand
 from winter_fleet.hub.cli.context import CliContext
@@ -53,7 +54,10 @@ def login(cli: CliContext, session_service: SessionService, paste: bool, no_brow
         token = flow.token()
     except cli_login.LoginError as exc:
         raise click.ClickException(f"login failed: {exc}") from exc
-    session_service.login(cli.hub_url, token)
+    try:
+        session_service.login(cli.hub_url, token)
+    except SessionStoreClosed as exc:
+        raise click.ClickException(f"login failed: {exc}") from exc
     click.echo(f"logged in to {cli.hub_url}")
 
 

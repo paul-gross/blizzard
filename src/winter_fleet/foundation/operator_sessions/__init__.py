@@ -6,6 +6,10 @@ from __future__ import annotations
 from typing import Protocol
 
 
+class SessionStoreClosed(RuntimeError):
+    """A sign-in was to be stored where none may be: in a session the fleet launched."""
+
+
 class IReadSessionStore(Protocol):
     """The read-only seam over the local session store (``bzh:controller-read-only``):
     loads a stored token for a hub URL, with no ability to write or delete one."""
