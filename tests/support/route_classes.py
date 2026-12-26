@@ -486,8 +486,7 @@ def _owed(*paths: str) -> frozenset[tuple[str, str]]:
     return frozenset(("GET", path) for path in paths)
 
 
-#: The view routes still reading the tenant's ports rather than the request's narrowed reads: the chunk's
-#: and the flows', then the event feeds' and the analytics', then the stream.
+#: The view routes still reading the tenant's ports rather than the request's narrowed reads.
 OWED_NARROWING: frozenset[tuple[str, str]] = (
     _owed(
         "/api/backlog",
