@@ -137,6 +137,10 @@ _REFUSAL_TYPES_LINE = (0, 6)
 #: The first line whose ``init`` writes the config files under their Winter names; an older one's writes the old names.
 _WINTER_FILES_LINE = (0, 7)
 
+#: The first line whose new tenants ingest onto the graph named ``default``; an older one's always ingests onto
+#: ``default-delivery``, which its upgrade keeps.
+_DEFAULT_GRAPH_LINE = (0, 8)
+
 #: The refusals whose denial carries the chunk's status, which every line reads, rather than an id.
 _STATUS_REFUSALS = ("terminal", "not_ready")
 
@@ -167,7 +171,7 @@ def _graph_yaml(baseline: str) -> str:
     """Build, then deliver through a pull request that waits on the mock forge's checks."""
     return yaml.safe_dump(
         {
-            "name": "default",
+            "name": "default" if _at_least(baseline, _DEFAULT_GRAPH_LINE) else "default-delivery",
             "entry": "build",
             "nodes": {
                 "build": {
