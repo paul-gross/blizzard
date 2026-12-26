@@ -19,6 +19,7 @@ from fastapi.responses import JSONResponse
 
 from winter_fleet.foundation.claim_denials import ClaimDenialReason
 from winter_fleet.foundation.clock import IClock
+from winter_fleet.foundation.flags import Flags
 from winter_fleet.foundation.instants import as_utc
 from winter_fleet.foundation.logging import get_logger
 from winter_fleet.foundation.repository_history import RepositoryHistory
@@ -551,6 +552,7 @@ def get_envelope(
     facts: FromDishka[IReadChunkFactsRepository],
     artifacts: FromDishka[IReadChunkArtifactsRepository],
     label: FromDishka[WorkRefLabel],
+    flags: FromDishka[Flags],
 ) -> NodeEnvelope | JSONResponse:
     """The chunk's current node envelope, idempotent — the lost-apply re-read."""
     chunk = records.get(chunk_id)
@@ -573,7 +575,7 @@ def get_envelope(
         return _incompatible_holder(exc, http_request)
     except NoCurrentNode as exc:
         raise ProblemHTTPException(partial(problems.no_current_node_problem, exc)) from exc
-    return node_steps.node_envelope(envelope)
+    return node_steps.node_envelope(envelope, flags)
 
 
 def _candidate(item: SelectedCheck) -> Candidate:
@@ -998,6 +1000,7 @@ def claim_route(
     projects: runners_api.Projects,
     events: runners_api.Events,
     fleet: Annotated[FleetRequest, Depends(FleetRequest.of_even_if_retired)],
+    flags: FromDishka[Flags],
 ) -> object:
     """Claim a chunk; 403 if the runner is unregistered, retired, refused on version, or paused at the hub, 409 if
     already claimed, already terminal ({done, stopped}), not ready, standing on an unmet prerequisite, of a project
@@ -1066,7 +1069,7 @@ def claim_route(
         runner_id=result.route.runner_id,
         workspace_id=result.route.workspace_id,
         environment_ids=result.route.environment_ids,
-        envelope=node_steps.node_envelope(result.envelope),
+        envelope=node_steps.node_envelope(result.envelope, flags),
         route_token=result.route_token,
     )
 
@@ -1278,6 +1281,7 @@ def submit_completion(
     chunk_facts: FromDishka[IReadChunkFactsRepository],
     events: runners_api.Events,
     fleet: Annotated[FleetRequest, Depends(FleetRequest.of)],
+    flags: FromDishka[Flags],
 ) -> ApplyResponse | JSONResponse:
     """Apply a node-step's completion atomically; reply carries the next envelope; 403 when the
     submitting runner is retired."""
@@ -1328,7 +1332,8 @@ def submit_completion(
             claims.require_compatible_holder(result.envelope, runner_id=runner_id)
         except ClaimDeniedIncompatible as exc:
             return _incompatible_holder(exc, http_request)
-    return node_steps.apply_response(result.outcome, detail=result.detail, envelope=result.envelope)
+    served = node_steps.node_envelope(result.envelope, flags) if result.envelope is not None else None
+    return node_steps.apply_response(result.outcome, detail=result.detail, next_envelope=served)
 
 
 @router.post("/chunks/{chunk_id}/decisions", response_model=ApplyResponse)

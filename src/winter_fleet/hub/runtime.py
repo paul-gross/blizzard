@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from contextlib import AbstractContextManager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from sqlalchemy.exc import OperationalError
@@ -122,7 +122,7 @@ class Runtime:
         try:
             root.mkdir(parents=True, exist_ok=True)
 
-            config = HubConfig.scaffold(root, environ=self.environ)
+            config = replace(HubConfig.scaffold(root, environ=self.environ), flag_registry=self.flag_registry)
             config.data_dir.mkdir(parents=True, exist_ok=True)
             if not HUB_CONFIG_FILE.present(root):
                 config.config_path.write_text(config.to_toml())

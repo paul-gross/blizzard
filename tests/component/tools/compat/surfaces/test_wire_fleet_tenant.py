@@ -12,7 +12,7 @@ from typing import Any, cast
 
 from fastapi.testclient import TestClient
 
-from tests.support.config_inputs import export_hub_app
+from tests.support.config_inputs import HUB_FLAGS, export_hub_app
 from tests.support.repo_files import repo_root
 from tests.support.scaffolding import add_tenant, build_hub, seed_runner_in
 from winter_fleet.foundation.queue_policy import QueueMatchPolicy
@@ -109,7 +109,11 @@ def test_a_runners_own_hub_client_registers_and_is_identified_in_another_tenant(
     assert (reply.runner_id, reply.runner_name, reply.first_registration) == ("rn-bravo-1", "r-bravo", True)
     assert (reply.tenant_id, reply.tenant_name) == (bravo, "bravo")
     assert runner.identity() == TokenIdentity(
-        runner_id="rn-bravo-1", runner_name="r-bravo", tenant_id=bravo, tenant_name="bravo"
+        runner_id="rn-bravo-1",
+        runner_name="r-bravo",
+        tenant_id=bravo,
+        tenant_name="bravo",
+        fleet_flags=HUB_FLAGS.fleet_answer(),
     )
     assert runner.fetch_runner_paused("rn-bravo-1") is False
     assert runner.peek_queue((), policy=QueueMatchPolicy.PASS_OVER) == []

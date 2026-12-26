@@ -12,7 +12,7 @@ from fastapi.testclient import TestClient
 from structlog.typing import EventDict
 
 from tests.support.composed_host import host_runners, open_host, runner_get
-from tests.support.config_inputs import load_host_config
+from tests.support.config_inputs import FLAG_REGISTRY, init_hub, load_host_config
 from tests.support.flag_registry import (
     _TOKEN,  # pyright: ignore[reportPrivateUsage]
     _fixture,  # pyright: ignore[reportPrivateUsage]
@@ -40,11 +40,16 @@ def _ignored(captured: list[EventDict]) -> dict[str, str]:
 
 def test_a_hub_over_the_packaged_registry_answers_its_defaults(tmp_path: Path) -> None:
     hub = build_hub(tmp_path)
-    assert hub.client.get("/api/flags").json() == {"flags": {}, "overridden": []}
+    assert hub.client.get("/api/flags").json() == {"flags": {"agent-access": False}, "overridden": []}
     health = hub.client.get("/api/health").json()
     assert health["overridden"] == []
     assert health["status"] == "ok"
     assert set(health) == {"status", "service", "version", "overridden"}
+
+
+def test_a_first_init_and_a_repeat_both_carry_the_registry_they_were_given(tmp_path: Path) -> None:
+    assert init_hub(tmp_path).flag_registry == FLAG_REGISTRY
+    assert init_hub(tmp_path).flag_registry == FLAG_REGISTRY
 
 
 def test_a_hub_answers_its_own_scopes_and_lists_the_applied_overrides(
