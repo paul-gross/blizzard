@@ -5,6 +5,8 @@ Callers supply the already-sanitized instance and detail.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 from winter_fleet.auth_core import Permission
 from winter_fleet.foundation.chunk_status import ChunkStatus
 from winter_fleet.foundation.claim_denials import ClaimDenialReason
@@ -95,6 +97,8 @@ from winter_fleet.wire.chunk import (
     PrerequisiteIsEphemeralView,
 )
 from winter_fleet.wire.config import (
+    ApplyVerbNeeded,
+    ApplyVerbsNeededProblem,
     ConfigApplyConflictProblem,
     ConfigDocumentError,
     ConfigDocumentInvalidProblem,
@@ -1081,6 +1085,19 @@ def config_apply_conflict_problem(detail: str, *, instance: str) -> ConfigApplyC
         detail=detail,
         instance=instance,
         status=409,
+    )
+
+
+def apply_verbs_needed_problem(needed: Sequence[ApplyVerbNeeded], *, instance: str) -> ApplyVerbsNeededProblem:
+    """The refusal of a document some of whose changes need a verb the applier lacks."""
+    asked = dict.fromkeys(f"{one.verb} in {one.area}" for one in needed)
+    return ApplyVerbsNeededProblem(
+        type=config_wire.APPLY_VERBS_NEEDED,
+        title="Verbs needed",
+        detail=f"needs {', '.join(asked)}",
+        needed=list(needed),
+        instance=instance,
+        status=403,
     )
 
 

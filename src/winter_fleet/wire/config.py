@@ -314,6 +314,26 @@ class ConfigApplyConflictProblem(ProblemDetails[Literal["urn:blizzard:problem:co
     """An apply's entry conflicts with a record the tenant holds; ``detail`` names the entry."""
 
 
+class ApplyVerbNeeded(WireModel):
+    """A verb the caller lacks for one entry of the document they applied."""
+
+    #: The document section the entry is in.
+    section: str
+    #: The entry's slug or name, or the section's own name for a section that is one entry.
+    key: str
+    verb: str
+    #: ``tenant``, or the slug of the project the verb is needed in.
+    area: str
+
+
+class ApplyVerbsNeededProblem(ProblemDetails[Literal["urn:blizzard:problem:apply-verbs-needed"]]):
+    """The caller lacks a verb some change of the document needs. Nothing was written. ``needed`` lists those
+    missing, or only the entries closed to the caller when the rest of the document cannot be planned. ``detail`` names
+    each verb and area once."""
+
+    needed: list[ApplyVerbNeeded]
+
+
 class ConfigMediaTypeUnsupportedProblem(ProblemDetails[Literal["urn:blizzard:problem:config-media-type-unsupported"]]):
     """An apply's ``Content-Type`` names no document format the hub reads."""
 
@@ -336,6 +356,9 @@ class ConfigDocumentInvalidProblem(ProblemDetails[Literal["urn:blizzard:problem:
 
 
 CONFIG_APPLY_CONFLICT: Final = "urn:blizzard:problem:config-apply-conflict"
+
+
+APPLY_VERBS_NEEDED: Final = "urn:blizzard:problem:apply-verbs-needed"
 
 
 CONFIG_MEDIA_TYPE_UNSUPPORTED: Final = "urn:blizzard:problem:config-media-type-unsupported"
@@ -362,6 +385,7 @@ class ConfigFieldInvalidProblem(ProblemDetails[Literal["urn:blizzard:problem:con
 
 CONFIG_PROBLEM_TYPES: frozenset[str] = frozenset(
     {
+        APPLY_VERBS_NEEDED,
         CONFIG_APPLY_CONFLICT,
         CONFIG_MEDIA_TYPE_UNSUPPORTED,
         CONFIG_DOCUMENT_INVALID,

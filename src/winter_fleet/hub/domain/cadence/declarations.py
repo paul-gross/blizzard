@@ -3,8 +3,7 @@
 An entry is held to the rules a create and an edit are, and to no reference check: a chore's routine and scopes are
 named by slug and need not resolve, since what does not is shown as the cadence's attention. An entry is compared
 with its stored cadence by effective value — a spacing by its minutes, an unstated anchor as ``started`` — so a
-document export writes applies back with no write. A planned write that leaves the cadence admitting work needs
-``may_admit``; an entry that already stands as declared plans none, and so asks nothing."""
+document export writes applies back with no write."""
 
 from __future__ import annotations
 
@@ -24,15 +23,12 @@ from winter_fleet.hub.domain.kernel.unset import UNSET
 @domain_model
 @dataclass(frozen=True)
 class CadenceDeclaration:
-    """A cadence the document names by slug within ``project_id``: its create shape, the sparse edit of what it
-    states, whether the applying identity may admit work, and the revision of the stored cadence it names
-    (``None`` when it names none)."""
+    """A cadence the document names by slug within ``project_id``: its create shape and the sparse edit of what it
+    states."""
 
     shape: CadenceShape
     edit: CadenceEdit
     project_id: str
-    may_admit: bool
-    stored_revision: int | None = None
 
     @property
     def handle(self) -> str:  # ast-grep-ignore: bzh:property-delegates
@@ -59,10 +55,8 @@ class CadenceDeclaration:
     def settle(
         self, record: NamedRetirableConfiguredRecord, refs: DeclaredReferences, ctx: ChangeContext, *, at: datetime
     ) -> None:
-        """Refuse a planned write that leaves the cadence admitting work the applier may not admit."""
-        assert isinstance(record, Cadence)
-        if record.revision != self.stored_revision:
-            record.require_admission(may_admit=self.may_admit)
+        """Nothing follows a cadence's create or edit."""
+        return None
 
 
 def effective_edit(edit: CadenceEdit, stored: Cadence) -> CadenceEdit:
