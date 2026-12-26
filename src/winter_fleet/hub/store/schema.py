@@ -2642,6 +2642,8 @@ hosts = Table(
     metadata,
     # The hub-minted id — the host's one identity.
     Column("host_id", String, nullable=False, info={"hub_unique": True}),  # hs_<ulid>
+    # Pre-upgrade hosts sort first in their original order until the first move.
+    Column("display_position", Integer, nullable=True),
     # The operator's label. Unique among the tenant's live hosts, which liveness derives, so no constraint holds it.
     Column("name", String, nullable=False),
     Column("added_at", UtcDateTime, nullable=False),

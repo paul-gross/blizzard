@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 
-import { asyncState, injectRunnerHostNames } from 'fleet/core';
+import { asyncState, injectRunnerHostNames, RUNNER_NAMES } from 'fleet/core';
 import { type KitAsyncStateValue } from 'fleet/kit';
 import { ViewportService } from 'fleet/viewport';
 import { injectQueryFilters } from '../core/route-state';
@@ -36,6 +36,7 @@ export class EventsPanel {
   /** The active runner filter, or `null` for "every runner". */
   protected readonly runnerId = computed(() => this.filters.read('runner'));
   private readonly filters = injectQueryFilters();
+  private readonly registry = inject(RUNNER_NAMES);
   protected readonly runnerHosts = injectRunnerHostNames();
   protected readonly viewport = inject(ViewportService);
   private readonly hostsQuery = injectHostFactsQuery();
@@ -63,12 +64,14 @@ export class EventsPanel {
   protected readonly state = computed<KitAsyncStateValue>(() => asyncState(this.query, this.events().length === 0));
 
   /** The runner-id universe for the dropdown: the distinct runners in the
-   * severity-scoped feed, plus the active runner so its option never disappears, sorted.
+   * severity-scoped feed, plus the active runner so its option never disappears, in registry order.
    *
    * Falsy ids are stripped, mirroring the chunk side below: a projected escalation names
    * no runner, and an id-less row must not become a label-less chip whose `''` value
    * collides with the "All" chip's own reset sentinel. */
-  protected readonly runnerIds = computed(() => eventRunnerIds(this.optionsQuery.data() ?? [], this.runnerId()));
+  protected readonly runnerIds = computed(() =>
+    eventRunnerIds(this.optionsQuery.data() ?? [], this.runnerId(), this.registry().keys()),
+  );
   /** The runner options' names, from the same options read. */
   protected readonly runnerNames = computed(() => eventRunnerNames(this.optionsQuery.data() ?? []));
 

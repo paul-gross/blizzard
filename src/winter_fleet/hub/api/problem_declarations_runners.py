@@ -90,6 +90,7 @@ RUNNERS_DECLARATIONS: tuple[ProblemDeclaration, ...] = (
         for method, path in (
             ("GET", _HOST),
             ("POST", f"{_HOST}/adoptions"),
+            ("POST", f"{_HOST}/move"),
             ("POST", f"{_HOST}/releases"),
             ("POST", f"{_HOST}/enrollments"),
             ("POST", f"{_HOST}/token-revocations"),

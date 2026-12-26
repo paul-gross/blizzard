@@ -184,7 +184,7 @@ def runner_add(cli: CliContext, name: str, projects: tuple[str, ...], host_id: s
 @runner_group.command("list", cls=FleetCommand)
 @click.option("--all", "include_retired", is_flag=True, default=False, help="Include retired runners, marked.")
 def runner_list(cli: CliContext, include_retired: bool) -> None:
-    """The fleet registry — every added runner, oldest first: its id, name, connection and paused state.
+    """List runners in host order, oldest first within each host and unhosted last.
 
     A runner added but never registered shows as never-connected. Excludes a retired runner
     unless --all."""

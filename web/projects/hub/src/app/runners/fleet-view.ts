@@ -1,4 +1,8 @@
+import { CdkDrag, CdkDropList, type CdkDragDrop } from '@angular/cdk/drag-drop';
+import { ReorderGrip } from '../core/reorder-grip/reorder-grip';
 import { NgTemplateOutlet } from '@angular/common';
+import { HostMoveButtons } from './host-move-buttons';
+import { hostMove, type HostMove } from './fleet-page.model';
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
 import { MarkedName } from 'fleet/core';
@@ -29,7 +33,7 @@ import { StatusLight } from './status-light';
 @Component({
   selector: 'app-fleet-view',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [HostDetail, HostlessRunnerDetail, KitAsyncState, KitMasterDetail, KitPanel, KitSectionHead, KitSelectList, KitSelectRow, NgTemplateOutlet, RunnerInstanceDetail, StatusLight, KitErrorLine, MarkedName],
+  imports: [CdkDrag, CdkDropList, ReorderGrip, HostMoveButtons, HostDetail, HostlessRunnerDetail, KitAsyncState, KitMasterDetail, KitPanel, KitSectionHead, KitSelectList, KitSelectRow, NgTemplateOutlet, RunnerInstanceDetail, StatusLight, KitErrorLine, MarkedName],
   templateUrl: './fleet-view.html',
   styleUrl: './fleet-view.css',
 })
@@ -39,10 +43,24 @@ export class FleetView {
   readonly selectedId = input<string | null>(null);
   readonly state = input.required<KitAsyncStateValue>();
   readonly hostOrigin = input<HostOrigin | null>(null);
+  readonly canMove = input(false);
+  readonly moving = input(false);
+  readonly moveHost = output<HostMove>();
+  protected readonly hostIds = computed(() => this.list().hosts.map((host) => host.id));
   readonly canPause = input(false);
   readonly pendingRunnerIds = input<readonly string[]>([]);
   readonly actionError = input<string | null>(null);
   readonly hostVerbs = input<HostVerbsVm>(NO_HOST_VERBS);
+
+  protected readonly draggable = computed(() => this.canMove() && !this.moving() && this.hostIds().length > 1);
+
+  protected dropped(event: CdkDragDrop<unknown, unknown, string>): void {
+    if (!this.draggable() || !event.isPointerOverContainer) return;
+    const ids = this.hostIds();
+    if (ids[event.previousIndex] !== event.item.data) return;
+    const move = hostMove(ids, event.previousIndex, event.currentIndex);
+    if (move) this.moveHost.emit(move);
+  }
 
   readonly pick = output<string>();
   readonly hostVerb = output<HostVerbEvent>();

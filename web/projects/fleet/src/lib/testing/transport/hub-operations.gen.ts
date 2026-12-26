@@ -264,6 +264,7 @@ export interface HubOperations {
   'POST /api/hosts': { path: T.AddHostApiHostsPostData['path']; responses: T.AddHostApiHostsPostResponses; errors: T.AddHostApiHostsPostErrors };
   'POST /api/hosts/{host_id}/adoptions': { path: T.AdoptRunnersApiHostsHostIdAdoptionsPostData['path']; responses: T.AdoptRunnersApiHostsHostIdAdoptionsPostResponses; errors: T.AdoptRunnersApiHostsHostIdAdoptionsPostErrors };
   'POST /api/hosts/{host_id}/enrollments': { path: T.EnrollHostApiHostsHostIdEnrollmentsPostData['path']; responses: T.EnrollHostApiHostsHostIdEnrollmentsPostResponses; errors: T.EnrollHostApiHostsHostIdEnrollmentsPostErrors };
+  'POST /api/hosts/{host_id}/move': { path: T.MoveHostApiHostsHostIdMovePostData['path']; responses: T.MoveHostApiHostsHostIdMovePostResponses; errors: T.MoveHostApiHostsHostIdMovePostErrors };
   'POST /api/hosts/{host_id}/releases': { path: T.ReleaseRunnersApiHostsHostIdReleasesPostData['path']; responses: T.ReleaseRunnersApiHostsHostIdReleasesPostResponses; errors: T.ReleaseRunnersApiHostsHostIdReleasesPostErrors };
   'POST /api/hosts/{host_id}/retire': { path: T.RetireHostApiHostsHostIdRetirePostData['path']; responses: T.RetireHostApiHostsHostIdRetirePostResponses; errors: T.RetireHostApiHostsHostIdRetirePostErrors };
   'POST /api/hosts/{host_id}/token-revocations': { path: T.RevokeHostTokenApiHostsHostIdTokenRevocationsPostData['path']; responses: T.RevokeHostTokenApiHostsHostIdTokenRevocationsPostResponses; errors: T.RevokeHostTokenApiHostsHostIdTokenRevocationsPostErrors };

@@ -215,6 +215,7 @@ export const landingPositionMutationKey = [
   'mutation',
   'landing-position',
 ] as const;
+export const hostMoveMutationKey = ['hub', 'mutation', 'host-move'] as const;
 export const hostRetireMutationKey = [
   'hub',
   'mutation',

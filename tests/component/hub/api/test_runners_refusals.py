@@ -59,6 +59,7 @@ def test_an_unknown_host_is_a_problem_on_every_by_id_verb_and_a_runner_add(tmp_p
     for method, path, template, body in (
         ("get", "/api/hosts/hs_nope", "/api/hosts/{host_id}", None),
         ("post", "/api/hosts/hs_nope/adoptions", "/api/hosts/{host_id}/adoptions", runners),
+        ("post", "/api/hosts/hs_nope/move", "/api/hosts/{host_id}/move", {"front": True}),
         ("post", "/api/hosts/hs_nope/releases", "/api/hosts/{host_id}/releases", runners),
         ("post", "/api/hosts/hs_nope/enrollments", "/api/hosts/{host_id}/enrollments", None),
         ("post", "/api/hosts/hs_nope/token-revocations", "/api/hosts/{host_id}/token-revocations", {}),

@@ -460,6 +460,72 @@ def registry() -> None:
     )
 
 
+def host_order() -> None:
+    for placement in ("", "--before a --after b", "--front --before a", "--after b --front"):
+        check(f"runner-host move h {placement}", code=2, reference=False)
+    moved: dict[str, Any] = {
+        "host_id": "h",
+        "host_name": "dev",
+        "connection": "online",
+        "online": True,
+        "added_at": "t",
+        "added_by": None,
+        "registered_at": None,
+        "last_seen_at": None,
+        "url": None,
+        "redirect_uris": [],
+        "urls": [],
+        "workspaces": [],
+        "subscriptions": [],
+        "enrolled": True,
+        "retired": False,
+        "retired_at": None,
+        "retired_by": None,
+        "runner_ids": [],
+        "subscription_usage": [],
+        "mark": None,
+    }
+    for option, body in (("--before a", {"before": "a"}), ("--after b", {"after": "b"}), ("--front", {"front": True})):
+        check(
+            f"runner-host move h {option} --json",
+            Call("POST", "/api/hosts/h/move", 200, moved, body),
+            reference=False,
+            stdout=json.dumps(moved) + "\n",
+        )
+    line = "h  dev              online          runners=0\n"
+    check(
+        "runner-host move h --front",
+        Call("POST", "/api/hosts/h/move", 200, moved, {"front": True}),
+        reference=False,
+        stdout=line + "  added=t by -\n  url=-  enrolled=True\n  workspaces=-\n  subscriptions=-\n  runners=-\n",
+    )
+    check(
+        "runner-host move h --before missing",
+        Call("POST", "/api/hosts/h/move", 404, {"detail": "host not found"}, {"before": "missing"}),
+        reference=False,
+        code=1,
+        stderr="Error: host not found\n",
+    )
+    hosts = [moved, dict(moved, host_id="a", host_name="abc", added_at="earlier")]
+    check(
+        "runner-host list",
+        Call("GET", "/api/hosts", 200, {"hosts": hosts}),
+        reference=False,
+        stdout=line + "a  abc              online          runners=0\n",
+    )
+    runners = [
+        dict(WIRE["RunnerRegistryView"], runner_id=name, runner_name=name, host_id=host["host_id"])
+        for name, host in zip(("z", "a"), hosts, strict=True)
+    ]
+    check(
+        "runner list",
+        Call("GET", "/api/runners", 200, {"runners": runners}),
+        reference=False,
+        stdout="z  z                never-connected ws=- [paused: hub+local]\n"
+        "a  a                never-connected ws=- [paused: hub+local]\n",
+    )
+
+
 def direct_work() -> None:
     answer = {"answer": "Keep the current branch"}
     recorded = dict(answer, won=True, question_id="q", answered_at="now", answered_by="me")
@@ -687,6 +753,7 @@ if __name__ == "__main__":
     queue()
     submit()
     registry()
+    host_order()
     direct_work()
     project_checks()
     forge_timing()

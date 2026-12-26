@@ -11,11 +11,13 @@ export function filterUniverse(ids: readonly string[], active: string | null): r
 export function eventRunnerIds(
   events: readonly Pick<EventLogEntry, 'runnerId'>[],
   selected: string | null,
+  registry: Iterable<string> = [],
 ): readonly string[] {
-  return filterUniverse(
-    events.map((e) => e.runnerId).filter((r): r is string => !!r),
-    selected,
-  );
+  const remaining = new Set(filterUniverse(events.map((e) => e.runnerId).filter((r): r is string => !!r), selected));
+  // Historical events can name retired runners outside the active registry.
+  const ordered: string[] = [];
+  for (const id of registry) if (remaining.delete(id)) ordered.push(id);
+  return [...ordered, ...remaining];
 }
 
 /** Each runner's name as `events` carry it, by id — the runner filter chips' labels. */

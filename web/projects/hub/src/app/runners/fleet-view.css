@@ -92,3 +92,17 @@
   padding: var(--panel-inset-block) var(--panel-inset-inline);
   color: var(--c-meta);
 }
+.host-card.armed {
+  cursor: grab;
+}
+.host-card.cdk-drag-preview {
+  background: var(--surface-selected);
+}
+.host-card.cdk-drag-placeholder {
+  opacity: 0.35;
+}
+app-host-move-buttons {
+  display: flex;
+  gap: 6px;
+  padding: 4px var(--panel-inset-inline);
+}
