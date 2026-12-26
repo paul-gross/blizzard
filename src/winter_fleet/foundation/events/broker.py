@@ -1,10 +1,9 @@
 """The kind-agnostic SSE event broker.
-Every published event carries a **monotonic id** and reaches every open connection live,
-with a bounded tail (``history``) a reconnect replays from its ``Last-Event-ID``.
-Publishers run on worker threads, subscribers on the event loop, so :meth:`publish`
-crosses over with ``loop.call_soon_threadsafe``. A closed broker ends every connection it
-holds. An event also carries a random ``cursor`` and the projects it touches, for a subscriber sent only some
-projects' events; neither is in its payload. Nothing here knows an event's kind."""
+Every published event carries a **monotonic id** and reaches every open connection live, with a bounded tail
+(``history``) a reconnect replays from its ``Last-Event-ID``. It also carries a random ``cursor`` and the projects it
+touches, neither in its payload, for a subscriber sent only some projects' events. Publishers run on worker threads and
+subscribers on the event loop, so :meth:`publish` crosses over with ``loop.call_soon_threadsafe``. A closed broker ends
+every connection it holds. Nothing here knows an event's kind."""
 
 from __future__ import annotations
 

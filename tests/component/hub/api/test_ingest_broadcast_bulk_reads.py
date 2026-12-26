@@ -396,10 +396,9 @@ def test_ingest_batch_frame_sequence_matches_per_fact_publish(tmp_path: Path) ->
 
 
 def test_delete_routes_degrade_branch_query_count_is_unaffected(tmp_path: Path) -> None:
-    """``DELETE /api/chunks/{id}``'s degrade branch issues a pinned statement count: ``DeleteService``'s row locks and
-    dependency lock key, open-tenant check, locked re-read (``bzh:store-exclusive-write``), the end of any live
-    ``step_starts`` row, the gate's read of the chunk's project, and the deleted frame's read of the project it was
-    in."""
+    """``DELETE /api/chunks/{id}``'s degrade branch issues a pinned statement count: ``DeleteService``'s locks,
+    open-tenant check and locked re-read (``bzh:store-exclusive-write``), the end of any live ``step_starts`` row, and
+    the gate's and the deleted frame's reads of the chunk's project."""
     hub = build_hub(tmp_path)
     chunk_id = ingest(hub, [{"source": "default", "ref": "del"}], promote=False)
 

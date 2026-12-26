@@ -6,8 +6,9 @@ submission re-reads the chunk's standing on the token its chunk's lock returned,
 
 from __future__ import annotations
 
+import asyncio
 import json
-from collections.abc import Callable, Generator, Sequence
+from collections.abc import Callable, Collection, Generator, Sequence
 from contextlib import contextmanager
 from datetime import timedelta
 from pathlib import Path
@@ -38,6 +39,7 @@ from winter_fleet.hub.domain.chunk.model import WorkItemAuthor
 from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
 from winter_fleet.hub.domain.delivery.reconcile import FlowLineReconciler
 from winter_fleet.hub.domain.kernel.transactions import LockedTransaction, Transaction
+from winter_fleet.hub.domain.projects.model import ProjectId
 from winter_fleet.hub.forge.budget_notices import BudgetNoticeDrain
 from winter_fleet.hub.open_tenants import OpenTenants
 from winter_fleet.hub.store import schema as s
@@ -168,6 +170,22 @@ def test_a_landed_turn_publishes_one_frame_per_flow_fact_it_wrote(tmp_path: Path
         *[("withdrawn", "landed")] * 2,
     ]
     assert _frames(hub) == facts, "one frame per fact, each published in write order"
+
+
+def test_a_turns_frames_read_their_projects_off_the_event_loop(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    hub = _hub(tmp_path)
+    chunk_id = _chunk(hub, _WIDGET)
+    read = ChunkRecordStore.projects_of
+    on_the_loop: list[bool] = []
+
+    def observed(self: ChunkRecordStore, chunk_ids: Collection[str]) -> dict[str, ProjectId]:
+        on_the_loop.append(asyncio._get_running_loop() is not None)
+        return read(self, chunk_ids)
+
+    monkeypatch.setattr(ChunkRecordStore, "projects_of", observed)
+
+    assert hub.turn_outcome(chunk_id) == "landed"
+    assert on_the_loop and not any(on_the_loop)
 
 
 def test_a_lever_publishes_the_withdrawn_fact_of_each_waiting_submission(tmp_path: Path) -> None:

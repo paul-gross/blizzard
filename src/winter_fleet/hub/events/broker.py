@@ -65,14 +65,11 @@ class EventBroker(_EventBroker):
         project_id: str | None = None,
         gone_from: str | None = None,
     ) -> int:
-        """A chunk's derived status changed.
-
-        Optionals are added to the payload only when supplied, never serialized as ``null``. ``key`` is
-        the table-qualified natural key of the fact this frame describes, absent when there is no such
-        fact. ``by`` rides the ``deleted`` cause, ``reason`` the ``released`` one.
-        ``project_id`` is the chunk's project, absent only when the chunk is gone; ``gone_from`` is then the project
-        it was in, which routes the frame and is not sent. ``terminal`` is judged
-        here from ``status`` over :data:`TERMINAL_STATUSES`."""
+        """A chunk's derived status changed; ``terminal`` is judged here from ``status``. An optional not supplied is
+        left out of the payload, never sent as ``null``. ``key`` is the table-qualified natural key of the fact the
+        frame describes, if any; ``by`` rides the ``deleted`` cause, ``reason`` the ``released`` one. ``project_id`` is
+        the chunk's project, absent only when the chunk is gone; ``gone_from``, the project it was in, then routes the
+        frame and is not sent."""
         payload = ChunkChangedPayload(
             chunk_id=chunk_id,
             status=status,

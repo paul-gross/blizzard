@@ -342,7 +342,7 @@ class TurnRunner:
         cut_off = TurnCutOff()
         try:
             await self._take(turn, submission, ending, cut_off)
-            self._flow_announcer.announce(ending.written)
+            await asyncio.to_thread(self._flow_announcer.announce, ending.written)
         except asyncio.CancelledError:
             ending.abandon()
             cut_off.set()

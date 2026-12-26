@@ -87,8 +87,8 @@ class _ConnectedRequest(Request):
 async def test_a_changed_members_open_stream_ends_and_another_members_keeps_running(
     tmp_path: Path, to_role: str | None
 ) -> None:
-    """The revoked or regranted member's stream is opened through the route; the other member's is the stream the route builds
-    for them, held open in this loop, since a test client serves one live stream at a time."""
+    """The revoked or regranted member's stream is opened through the route; the other member's is the stream the route
+    builds for them, held open in this loop, since a test client serves one live stream at a time."""
     hub = build_hub(tmp_path, auth_mode="oauth")
     admin = seed_user(hub, username="ada", role=Role.ADMIN)
     revoked = seed_user(hub, username="grace", role=Role.GUEST)
