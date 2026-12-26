@@ -51,7 +51,8 @@ esac
 # Check whole changed test files on both sides: a body edit need not touch the fixture argument, and a removal
 # leaves no reference at the head. Pytest owns precise selection; a mention here can only request an extra proof.
 start=$(git merge-base "$base" "$head")
-git diff --no-renames --name-only -z "$start" "$head" -- ':(top,glob)tests/**/test_*.py' | {
+git diff --no-renames --name-only -z "$start" "$head" -- \
+  ':(top,glob)tests/**/test_*.py' ':(top,glob)tests/**/*_test.py' | {
   mapfile -d '' -t changed
   if ((${#changed[@]} == 0)); then echo false; exit 0; fi
   status=0

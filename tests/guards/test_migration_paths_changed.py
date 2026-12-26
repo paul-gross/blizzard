@@ -134,8 +134,11 @@ def test_every_support_module_the_trees_and_the_fixtures_import_is_listed() -> N
 
 
 @pytest.mark.parametrize("fixture", sorted(_FIXTURES))
-def test_an_unlisted_fixture_test_triggers_on_add_edit_and_removal(pull_request: Path, fixture: str) -> None:
-    path = "tests/component/test_new.py"
+@pytest.mark.parametrize("filename", ["test_new.py", "novel_backend_test.py"])
+def test_an_unlisted_fixture_test_triggers_on_add_edit_and_removal(
+    pull_request: Path, fixture: str, filename: str
+) -> None:
+    path = f"tests/component/{filename}"
     file = pull_request / path
     file.parent.mkdir(parents=True)
     file.write_text(f"def test_new({fixture}):\n    pass\n")

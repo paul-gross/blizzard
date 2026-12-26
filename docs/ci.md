@@ -175,8 +175,8 @@ measurement no longer holds is reported stale and dropped. A sharded suite whose
 shard uploads none) is reported incomplete and keeps its previous entries. Commit the regenerated file.
 
 **CI evidence.** The gate pytest shards, the service pytest shards, the service Playwright shards, the store baseline
-and the migration proof's second pass upload their timing file as a `timings-*` artifact on success only; a failed or
-cancelled job's timings are never kept. The service Playwright step's local command is
+and the migration proof upload `timings-*` artifacts on success only. The migration artifact holds one timing file per
+pass. A failed or cancelled job's timings are never kept. The service Playwright step's local command is
 `mise run playwright-shard -- <project flags> --shard=<index>/<count>` (`scripts/playwright-shard.sh`): it lists the
 suite, plans that shard's units by the inventory, and runs them with `--test-list`. A shard the plan leaves empty exits
 0 without starting Playwright. Each shard still runs the setup/teardown dependency projects its units need.
@@ -489,8 +489,9 @@ passes' timings on success. On pull requests the store baseline result job compa
 duration with the baseline in its summary. The proof runs:
 
 - on a pull request that changes a path [`scripts/migration-paths-changed.sh`](../scripts/migration-paths-changed.sh)
-  identifies, including tests that name backend fixtures. The required `store baseline (blizzard:store-baseline)` check
-  enforces it (§The store baseline); any other pull request starts no PostgreSQL service for it
+  identifies, including `test_*.py` and `*_test.py` files under `tests/` that name backend fixtures. The required
+  `store baseline (blizzard:store-baseline)` check enforces it (§The store baseline); any other pull request starts no
+  PostgreSQL service for it
 - daily and on demand (`workflow_dispatch`), which catches drift from the broad files the script leaves out
 
 Remove the server when done, which also discards any database an interrupted run left behind:
