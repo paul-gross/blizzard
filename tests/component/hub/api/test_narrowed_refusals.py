@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import httpx2
 import pytest
@@ -235,7 +235,7 @@ def test_a_write_naming_a_hidden_repository_or_source_is_refused_as_naming_a_mis
     def named(value: str) -> httpx2.Response:
         def fill(text: Any) -> Any:
             if isinstance(text, list):
-                return [fill(each) for each in text]
+                return [fill(each) for each in cast("list[object]", text)]
             return text.format(repository=value, source=value) if isinstance(text, str) else text
 
         filled = None if body is None else {key: fill(each) for key, each in body.items()}
