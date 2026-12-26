@@ -201,7 +201,7 @@ class _HiddenNames:
     projects: IReadProjectRepository
     targets: NarrowedReads
 
-    def named_by(self, document: ConfigDocumentV3WithHistory, refused: ApplyEntryRefused) -> bool:
+    def named_by(self, document: ConfigDocumentV3WithGraph, refused: ApplyEntryRefused) -> bool:
         cause = refused.cause
         if not isinstance(cause, ConfigFieldError):
             return False
