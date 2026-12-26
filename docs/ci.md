@@ -489,9 +489,9 @@ passes' timings on success. On pull requests the store baseline result job compa
 duration with the baseline in its summary. The proof runs:
 
 - on a pull request that changes a path [`scripts/migration-paths-changed.sh`](../scripts/migration-paths-changed.sh)
-  identifies, including `test_*.py` and `*_test.py` files under `tests/` that name backend fixtures. The required
-  `store baseline (blizzard:store-baseline)` check enforces it (§The store baseline); any other pull request starts no
-  PostgreSQL service for it
+  identifies, including `test_*.py` and `*_test.py` files anywhere in the repository that name backend fixtures. The
+  required `store baseline (blizzard:store-baseline)` check enforces it (§The store baseline); any other pull request
+  starts no PostgreSQL service for it
 - daily and on demand (`workflow_dispatch`), which catches drift from the broad files the script leaves out
 
 Remove the server when done, which also discards any database an interrupted run left behind:
