@@ -67,9 +67,12 @@ class _StrictDumper(yaml.SafeDumper):
 
     def analyze_scalar(self, scalar: str) -> ScalarAnalysis:
         analysis = super().analyze_scalar(scalar)
-        # Markdown hard breaks are significant. YAML allows spaces before a line break.
-        if isinstance(scalar, LiteralBlock) and all(c in "\n\t" or c.isprintable() for c in scalar):
-            analysis.allow_block = True
+        if isinstance(scalar, LiteralBlock):
+            # YAML permits Markdown hard breaks and nonbreaking spaces. Exclude CR and
+            # NEL from its printable alphabet: the loader normalizes both to LF.
+            analysis.allow_block = (
+                re.fullmatch(r"[\t\n\x20-\x7e\xa0-\ud7ff\ue000-\ufffd\U00010000-\U0010ffff]*", scalar) is not None
+            )
         return analysis
 
 

@@ -57,6 +57,19 @@ def test_round_trip(extra: dict[str, object]) -> None:
     assert parse(decoded) == definition
 
 
+@pytest.mark.parametrize(
+    ("escaped", "literal"),
+    [(rb'"First\NSecond"', False), (rb'"Bonjour\_!  \nContinue.\n"', True)],
+)
+def test_escaped_instruction_whitespace_survives_rendering(escaped: bytes, literal: bool) -> None:
+    instructions = YAML_CODEC.decode(b"instructions: " + escaped)
+    definition = parse({**_REQUIRED, **instructions})
+    assert isinstance(definition, SentinelDefinition)
+    text = render(definition)
+    assert ("instructions: |" in text) is literal
+    assert parse(YAML_CODEC.decode(text.encode())) == definition
+
+
 @pytest.mark.parametrize("key", sorted(SESSION_KNOWN_KEYS))
 def test_session_matches_graph(key: str) -> None:
     raw = {key: _SESSION[key]}
