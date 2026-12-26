@@ -33,12 +33,14 @@ from winter_fleet.hub.api.chunk_frames import ChunkFrameLoader
 from winter_fleet.hub.api.chunk_views import ChunkViewAssembler, ingest_conflict_refusal
 from winter_fleet.hub.api.graph_names import GraphNames, graph_by_ref
 from winter_fleet.hub.api.locators import in_projects, listed_projects, of_chunk, store_project
+from winter_fleet.hub.api.narrowed import Viewed
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
 from winter_fleet.hub.api.problem_rendering import declared_problem_response
 from winter_fleet.hub.api.project_label_fields import project_label_fields
 from winter_fleet.hub.api.project_params import QueryProject, body_project, project_of_call, project_ref
 from winter_fleet.hub.api.urgencies import stated_urgency, urgency_refusal
-from winter_fleet.hub.api.work_item_reads import read_chunk_work_items
+from winter_fleet.hub.api.work_item_authors import tenant_author_names
+from winter_fleet.hub.api.work_item_reads import read_chunk_work_items, viewed_chunk_work_items
 from winter_fleet.hub.auth.models import ResolvedIdentity
 from winter_fleet.hub.auth.reach import AllProjects, Project
 from winter_fleet.hub.delivery.flow_changes import FlowAnnouncer
@@ -1023,16 +1025,16 @@ def delete_chunk(
 @inject_sync
 def get_work_items(
     chunk_id: str,
-    records: Records,
-    work_refs: FromDishka[LiveHolderReads],
-    sources: FromDishka[IWorkSourceRegistry],
+    reads: Viewed,
     clock: FromDishka[IClock],
-    runners: FromDishka[IReadRunnerRegistry],
 ) -> WorkItemsView:
     """Pass-through work items read, one entry per pointer. Contents are never persisted; a configured source's item
     may be held in memory for 5 minutes. A per-pointer resolution or forge failure becomes that entry's own ``error``
     instead of failing the whole read; a chunk with no pointers reads as an empty list, not a 404."""
-    return chunk_work_items(chunk_id, records, work_refs, sources, clock, runners)
+    entries = viewed_chunk_work_items([chunk_id], reads, clock, include_comments=True)
+    if chunk_id not in entries:
+        raise ProblemHTTPException(partial(problems.chunk_not_found_problem, chunk_id))
+    return WorkItemsView(items=entries[chunk_id])
 
 
 def chunk_work_items(
@@ -1043,14 +1045,14 @@ def chunk_work_items(
     clock: IClock,
     runners: IReadRunnerRegistry,
 ) -> WorkItemsView:
-    """One chunk's work items with their comments, as the operator and the fleet read them; 404 unknown."""
+    """One chunk's work items with their comments, as the fleet reads them; 404 unknown."""
     entries = read_chunk_work_items(
         [chunk_id],
         records=records,
         work_refs=work_refs,
         sources=sources,
         clock=clock,
-        runners=runners,
+        names=partial(tenant_author_names, runners),
         include_comments=True,
     )
     if chunk_id not in entries:

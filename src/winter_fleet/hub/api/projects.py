@@ -17,13 +17,13 @@ from fastapi import APIRouter, Depends, Header, status
 from winter_fleet.auth_core import Permission
 from winter_fleet.foundation.instants import iso_utc
 from winter_fleet.hub.api import problems, problems_admin
-from winter_fleet.hub.api.access import RequestAccess, anywhere, gate, project_path
+from winter_fleet.hub.api.access import anywhere, gate, project_path
 from winter_fleet.hub.api.auth import reject_runner_principal
 from winter_fleet.hub.api.auth_session import tenant_bound
 from winter_fleet.hub.api.door import RequestDoor, change_context
-from winter_fleet.hub.api.locators import in_projects
+from winter_fleet.hub.api.narrowed import Viewed, narrowed
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
-from winter_fleet.hub.api.project_params import PathProject
+from winter_fleet.hub.api.project_params import PathProject, ViewedProject
 from winter_fleet.hub.api.repository_params import PathRepository
 from winter_fleet.hub.api.work_source_params import configurable_work_source, resolved_work_source
 from winter_fleet.hub.auth.models import ResolvedIdentity
@@ -32,7 +32,7 @@ from winter_fleet.hub.domain.config.errors import ConfigFieldError, ConfigRevisi
 from winter_fleet.hub.domain.config.landing_policies import landing_sort_key
 from winter_fleet.hub.domain.config.repositories import ConfiguredRepository, IReadRepositoryRecordRepository
 from winter_fleet.hub.domain.config.work_sources import ConfiguredWorkSource, IReadWorkSourceRepository, is_built_in
-from winter_fleet.hub.domain.kernel.transactions import IHubReadUnits, ReadTransaction
+from winter_fleet.hub.domain.kernel.transactions import ReadTransaction
 from winter_fleet.hub.domain.kernel.unset import UNSET
 from winter_fleet.hub.domain.projects.authoring import ProjectAuthoring
 from winter_fleet.hub.domain.projects.links import (
@@ -42,8 +42,9 @@ from winter_fleet.hub.domain.projects.links import (
     SourceLink,
     built_in_source_link,
 )
-from winter_fleet.hub.domain.projects.model import IReadProjectRepository, Project, ProjectEdit, ProjectSlugTaken
+from winter_fleet.hub.domain.projects.model import Project, ProjectEdit, ProjectSlugTaken
 from winter_fleet.hub.domain.projects.order import LandingOrderConflict, RepositoryNotLinked
+from winter_fleet.hub.scopes.narrowed import NarrowedCheckReads, NarrowedReads
 from winter_fleet.wire.project import (
     LandingOrderRequest,
     LandingPositionRequest,
@@ -70,8 +71,9 @@ Linker = Annotated[ResolvedIdentity, Depends(gate(Permission.LINK_EDIT))]
 LinkEditor = Annotated[ResolvedIdentity, Depends(gate(Permission.LINK_EDIT, at=project_path))]
 IfMatch = Annotated[int | None, Header()]
 Authoring = FromDishka[ProjectAuthoring]
-ProjectReads = FromDishka[IReadProjectRepository]
 LinkReads = FromDishka[IReadProjectLinks]
+#: What a landing-order write answers with: the links of the projects whose links the caller edits.
+EditedLinks = Annotated[NarrowedReads, Depends(narrowed(Permission.LINK_EDIT))]
 RepositoryReads = FromDishka[IReadRepositoryRecordRepository]
 WorkSourceReads = FromDishka[IReadWorkSourceRepository]
 
@@ -109,7 +111,7 @@ def _built_in_view(link: BuiltInSourceLink) -> SourceLinkView:
 
 
 def _check_names(
-    project: Project, checks: IReadCheckRepository, *, transaction: ReadTransaction | None = None
+    project: Project, checks: IReadCheckRepository | NarrowedCheckReads, *, transaction: ReadTransaction | None = None
 ) -> dict[str, list[str]]:
     """One project snapshot, not a separate command read per repository card."""
     return {
@@ -168,13 +170,9 @@ def _edit(request: ProjectPatchRequest) -> ProjectEdit:
 @router.get(
     "/projects", response_model=ProjectsListView, dependencies=[Depends(gate(Permission.FLEET_VIEW, at=anywhere))]
 )
-@inject_sync
-def list_projects(projects: ProjectReads, access: RequestAccess) -> ProjectsListView:
+def list_projects(reads: Viewed) -> ProjectsListView:
     """Every project of the tenant the caller views, by slug."""
-    viewable = access.where(Permission.FLEET_VIEW)
-    return ProjectsListView(
-        projects=[_view(record) for record in projects.list_all() if in_projects(viewable, record.project_id)]
-    )
+    return ProjectsListView(projects=[_view(record) for record in reads.projects.list_all()])
 
 
 @router.post("/projects", response_model=ProjectView, status_code=status.HTTP_201_CREATED)
@@ -202,8 +200,7 @@ def create_project(
 
 
 @router.get("/projects/{project}", response_model=ProjectView, dependencies=[_VIEW_PROJECT])
-@inject_sync
-def get_project(project: PathProject) -> ProjectView:
+def get_project(project: ViewedProject) -> ProjectView:
     """One project, named by its id, its slug, or a slug it left. 404 when it names none."""
     return _view(project)
 
@@ -235,12 +232,11 @@ def patch_project(
 
 
 @router.get("/projects/{project}/source-links", response_model=SourceLinksView, dependencies=[_VIEW_PROJECT])
-@inject_sync
-def list_source_links(project: PathProject, links: LinkReads, work_sources: WorkSourceReads) -> SourceLinksView:
+def list_source_links(project: ViewedProject, reads: Viewed) -> SourceLinksView:
     """The project's standing source links by source id, each with the source's current slug, the built-in ``hub``
     source among them. 404 when the project is unknown."""
-    standing = links.sources_of(project.project_id)
-    held = work_sources.get_many([link.work_source_id for link in standing])
+    standing = reads.links.sources_of(project.project_id)
+    held = reads.work_sources.get_many([link.work_source_id for link in standing])
     views = [_source_view(link, held.get(link.work_source_id)) for link in standing]
     views.append(_built_in_view(built_in_source_link(project)))
     return SourceLinksView(source_links=sorted(views, key=lambda view: view.slug or view.name))
@@ -299,38 +295,23 @@ def unlink_source(
 # --- Repository links --------------------------------------------------------------------------------------------
 
 
-class RepositoryLinksLoader:
-    """Read membership, landing positions, repository defaults and effective checks from one committed state."""
-
-    def __init__(
-        self,
-        units: IHubReadUnits,
-        links: IReadProjectLinks,
-        repositories: IReadRepositoryRecordRepository,
-        checks: IReadCheckRepository,
-    ) -> None:
-        self._units = units
-        self._links = links
-        self._repositories = repositories
-        self._checks = checks
-
-    def load(self, project: Project) -> RepositoryLinksView:
-        with self._units.read() as transaction:
-            standing = self._links.repositories_of(project.project_id, transaction=transaction)
-            held = self._repositories.get_many([link.repository_id for link in standing], transaction=transaction)
-            names = _check_names(project, self._checks, transaction=transaction) if standing else {}
-        views = [_repository_view(link, held[link.repository_id], names) for link in standing]
-        return RepositoryLinksView(
-            repository_links=sorted(views, key=lambda view: landing_sort_key(view.position, view.slug))
-        )
+def _repository_links(project: Project, reads: NarrowedReads) -> RepositoryLinksView:
+    """Membership, landing positions, repository defaults and effective checks from one committed state."""
+    with reads.units.read() as transaction:
+        standing = reads.links.repositories_of(project.project_id, transaction=transaction)
+        held = reads.repositories.get_many([link.repository_id for link in standing], transaction=transaction)
+        names = _check_names(project, reads.checks, transaction=transaction) if standing else {}
+    views = [_repository_view(link, held[link.repository_id], names) for link in standing]
+    return RepositoryLinksView(
+        repository_links=sorted(views, key=lambda view: landing_sort_key(view.position, view.slug))
+    )
 
 
 @router.get("/projects/{project}/repository-links", response_model=RepositoryLinksView, dependencies=[_VIEW_PROJECT])
-@inject_sync
-def list_repository_links(project: PathProject, loader: FromDishka[RepositoryLinksLoader]) -> RepositoryLinksView:
+def list_repository_links(project: ViewedProject, reads: Viewed) -> RepositoryLinksView:
     """The project's standing repository links in landing order, each with its `position` — null when unranked.
     404 when the project is unknown."""
-    return loader.load(project)
+    return _repository_links(project, reads)
 
 
 @router.put("/projects/{project}/repository-links/{repository}", response_model=RepositoryLinkView)
@@ -425,7 +406,7 @@ def _linked_repository(
 @inject_sync
 def put_landing_order(
     identity: LinkEditor,
-    loader: FromDishka[RepositoryLinksLoader],
+    reads: EditedLinks,
     project: PathProject,
     request: LandingOrderRequest,
     door: RequestDoor,
@@ -444,14 +425,14 @@ def put_landing_order(
         raise _unprocessable(exc.field, exc.message, exc.code) from exc
     except LandingOrderConflict as exc:
         raise _landing_order_conflict(exc) from exc
-    return loader.load(project)
+    return _repository_links(project, reads)
 
 
 @router.post("/projects/{project}/landing-order/position", response_model=RepositoryLinksView)
 @inject_sync
 def position_repository(
     identity: LinkEditor,
-    loader: FromDishka[RepositoryLinksLoader],
+    reads: EditedLinks,
     project: PathProject,
     request: LandingPositionRequest,
     door: RequestDoor,
@@ -479,4 +460,4 @@ def position_repository(
         raise _unprocessable(exc.field, exc.message, exc.code) from exc
     except LandingOrderConflict as exc:
         raise _landing_order_conflict(exc) from exc
-    return loader.load(project)
+    return _repository_links(project, reads)

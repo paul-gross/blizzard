@@ -15,7 +15,9 @@ from fastapi import Depends, Request, status
 from fastapi.responses import JSONResponse
 
 from winter_fleet.hub.api import problems_admin
+from winter_fleet.hub.api.access import Access, RequestAccess
 from winter_fleet.hub.api.auth_session import RequestTenant
+from winter_fleet.hub.api.narrowed import Viewed
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
 from winter_fleet.hub.domain.config.work_sources import (
     BuiltInWorkSource,
@@ -25,6 +27,7 @@ from winter_fleet.hub.domain.config.work_sources import (
     require_configurable,
 )
 from winter_fleet.hub.domain.kernel.hub_source import RESERVED_HUB_SOURCE_NAME
+from winter_fleet.hub.scopes.narrowed import NarrowedReads
 
 #: The validation ``type`` of a ``422`` naming a work source the tenant does not hold.
 UNKNOWN_WORK_SOURCE = "unknown_work_source"
@@ -51,18 +54,41 @@ def path_source_key(source: str, _tenant: RequestTenant, source_records: _Source
     """The key the ``{source}`` path segment names (:func:`source_key`); ``404`` when it names none."""
     key = source_key(source, source_records)
     if key is None:
-        raise ProblemHTTPException(partial(problems_admin.work_source_not_found_problem, _unknown(source)))
+        raise _not_found(source)
     return key
 
 
+def _not_found(value: str) -> ProblemHTTPException:
+    return ProblemHTTPException(partial(problems_admin.work_source_not_found_problem, _unknown(value)))
+
+
 PathSourceKey = Annotated[str, Depends(path_source_key)]
+
+
+def viewed_source_key(source: str, access: RequestAccess, reads: Viewed) -> str:
+    """The key a view's ``{source}`` names, ``hub`` or a source a project the caller views links; ``404`` when it names
+    none of them."""
+    return RESERVED_HUB_SOURCE_NAME if is_built_in(source) else viewed_work_source(source, access, reads).work_source_id
+
+
+ViewedSourceKey = Annotated[str, Depends(viewed_source_key)]
+
+
+def viewed_work_source(value: str, access: Access, reads: NarrowedReads) -> ConfiguredWorkSource:
+    """The configured source ``value`` names, among those a project the caller views links; ``404`` when it names none
+    of them."""
+    found = reads.work_sources.resolve(value)
+    if found is None:
+        refusal = _not_found(value)
+        raise access.refusing(refusal) if reads.work_sources.hides(value) else refusal
+    return found
 
 
 def resolved_work_source(value: str, source_records: IReadWorkSourceRepository) -> ConfiguredWorkSource:
     """The configured source ``value`` names, by id, slug or former slug; ``404`` when it names none."""
     found = source_records.resolve(value)
     if found is None:
-        raise ProblemHTTPException(partial(problems_admin.work_source_not_found_problem, _unknown(value)))
+        raise _not_found(value)
     return found
 
 

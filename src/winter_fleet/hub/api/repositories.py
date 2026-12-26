@@ -15,31 +15,33 @@ from fastapi import APIRouter, Depends, Header, status
 from winter_fleet.auth_core import Permission
 from winter_fleet.foundation.instants import iso_utc
 from winter_fleet.hub.api import problems, problems_admin
-from winter_fleet.hub.api.access import gate
+from winter_fleet.hub.api.access import anywhere, gate
 from winter_fleet.hub.api.auth import reject_runner_principal
 from winter_fleet.hub.api.auth_session import tenant_bound
 from winter_fleet.hub.api.credential_choice import credential_choice
 from winter_fleet.hub.api.door import RequestDoor, change_context
 from winter_fleet.hub.api.forge_choice import forge_choice
+from winter_fleet.hub.api.narrowed import Viewed
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
 from winter_fleet.hub.api.record_reads import Reads, RecordReads
-from winter_fleet.hub.api.repository_params import PathRepository
+from winter_fleet.hub.api.repository_params import PathRepository, ViewedRepository
 from winter_fleet.hub.api.user_names import user_names
 from winter_fleet.hub.auth.models import ResolvedIdentity
+from winter_fleet.hub.auth.users import IReadUserRepository
 from winter_fleet.hub.domain.config.authoring import ConfigAuthoring
-from winter_fleet.hub.domain.config.credential_naming import CREDENTIAL_FIELD, CredentialId
-from winter_fleet.hub.domain.config.credentials import ConfiguredCredential, IReadCredentialRepository
+from winter_fleet.hub.domain.config.credential_naming import CREDENTIAL_FIELD
+from winter_fleet.hub.domain.config.credentials import ConfiguredCredential
 from winter_fleet.hub.domain.config.errors import ConfigFieldError, ConfigRevisionConflict
 from winter_fleet.hub.domain.config.forge_resolution import FORGE_FIELD
 from winter_fleet.hub.domain.config.forges import ConfiguredForge
 from winter_fleet.hub.domain.config.repositories import (
     ConfiguredRepository,
-    IReadRepositoryRecordRepository,
     RepositoryCoordinateTaken,
     RepositoryDraft,
     RepositoryEdit,
     RepositorySlugTaken,
 )
+from winter_fleet.hub.scopes.narrowed import NarrowedReads
 from winter_fleet.wire.repository import (
     RepositoriesListView,
     RepositoryCreateRequest,
@@ -56,18 +58,20 @@ Authoring = FromDishka[ConfigAuthoring]
 
 def _summary(
     record: ConfiguredRepository,
-    forge: ConfiguredForge,
-    credential: ConfiguredCredential,
+    forge: ConfiguredForge | None,
+    credential: ConfiguredCredential | None,
     names: Mapping[str, str],
 ) -> RepositorySummary:
+    """``record``'s summary. Its forge and credential are ``None`` to a caller without the tenant-wide view, whose
+    fields then read empty rather than ``null``: a released client reads each as a string."""
     fields = record.fields
     return RepositorySummary(
         repository_id=record.repository_id,
         slug=record.slug,
         name=record.name,
-        forge_id=forge.forge_id,
-        forge_slug=forge.slug,
-        forge_name=forge.name,
+        forge_id="" if forge is None else forge.forge_id,
+        forge_slug="" if forge is None else forge.slug,
+        forge_name="" if forge is None else forge.name,
         owner=fields.owner,
         repo=fields.repo,
         base_branch=fields.base_branch,
@@ -81,32 +85,28 @@ def _summary(
         created_by=record.created_by,
         created_by_name=names.get(record.created_by),
         retired=record.retired,
-        credential_id=credential.credential_id,
-        credential_slug=credential.slug,
-        credential_name=credential.name,
+        credential_id="" if credential is None else credential.credential_id,
+        credential_slug="" if credential is None else credential.slug,
+        credential_name="" if credential is None else credential.name,
     )
 
 
-def _credentials(
-    records: list[ConfiguredRepository], credentials: IReadCredentialRepository
-) -> dict[CredentialId, ConfiguredCredential]:
-    return credentials.get_many(list({r.fields.credential_id for r in records}))
-
-
-def _acting(
-    record: ConfiguredRepository, credentials: Mapping[CredentialId, ConfiguredCredential]
-) -> ConfiguredCredential:
-    """The credential ``record`` acts with, of ``credentials``."""
-    credential_id = record.fields.credential_id
-    assert credential_id is not None
-    return credentials[credential_id]
+def _viewed(
+    records: list[ConfiguredRepository], reads: NarrowedReads, users: IReadUserRepository
+) -> list[RepositorySummary]:
+    """``records``' summaries as the caller ``reads`` was opened for sees them."""
+    names = user_names(users, (r.created_by for r in records))
+    forges = reads.forges.get_many(list({r.fields.forge_id for r in records}))
+    credentials = reads.credentials.get_many(list({r.fields.credential_id for r in records}))
+    return [_summary(r, forges.get(r.fields.forge_id), credentials.get(r.fields.credential_id), names) for r in records]
 
 
 def _shown(record: ConfiguredRepository, reads: RecordReads) -> RepositorySummary:
     """``record``'s summary, with the forge and credential it names."""
     forge = reads.forges.get(record.fields.forge_id)
     assert forge is not None
-    credential = _acting(record, _credentials([record], reads.credentials))
+    credential = reads.credentials.get(record.fields.credential_id)
+    assert credential is not None
     return _summary(record, forge, credential, user_names(reads.users, [record.created_by]))
 
 
@@ -124,19 +124,19 @@ def _conflict(exc: Exception) -> ProblemHTTPException:
     return ProblemHTTPException(partial(problems.revision_conflict_problem, str(exc)))
 
 
-@router.get("/repositories", response_model=RepositoriesListView, dependencies=[Depends(gate(Permission.FLEET_VIEW))])
+@router.get(
+    "/repositories",
+    response_model=RepositoriesListView,
+    dependencies=[Depends(gate(Permission.FLEET_VIEW, at=anywhere))],
+)
 @inject_sync
 def list_repositories(
-    repositories: FromDishka[IReadRepositoryRecordRepository], reads: Reads, include_retired: bool = False
+    reads: Viewed, users: FromDishka[IReadUserRepository], include_retired: bool = False
 ) -> RepositoriesListView:
-    """Every stored repository by slug, retired ones hidden unless `include_retired`."""
-    records = repositories.list_all(include_retired=include_retired)
-    names = user_names(reads.users, (r.created_by for r in records))
-    forges = reads.forges.get_many(list({r.fields.forge_id for r in records}))
-    credentials = _credentials(records, reads.credentials)
-    return RepositoriesListView(
-        repositories=[_summary(r, forges[r.fields.forge_id], _acting(r, credentials), names) for r in records]
-    )
+    """Every stored repository by slug, retired ones hidden unless `include_retired`. A caller who views only some
+    projects gets the repositories those link, each with its forge's and credential's fields empty."""
+    records = reads.repositories.list_all(include_retired=include_retired)
+    return RepositoriesListView(repositories=_viewed(records, reads, users))
 
 
 @router.post("/repositories", response_model=RepositorySummary, status_code=status.HTTP_201_CREATED)
@@ -188,11 +188,16 @@ def create_repository(
 @router.get(
     "/repositories/{repository}",
     response_model=RepositorySummary,
-    dependencies=[Depends(gate(Permission.FLEET_VIEW))],
+    dependencies=[Depends(gate(Permission.FLEET_VIEW, at=anywhere))],
 )
-def get_repository(repository: PathRepository, reads: Reads) -> RepositorySummary:
-    """One repository by id or slug — a slug it left included — retired or not. 404 on an unknown repository."""
-    return _shown(repository, reads)
+@inject_sync
+def get_repository(
+    repository: ViewedRepository, reads: Viewed, users: FromDishka[IReadUserRepository]
+) -> RepositorySummary:
+    """One repository by id or slug — a slug it left included — retired or not. 404 on an unknown repository, and on
+    one no project the caller views links."""
+    (summary,) = _viewed([repository], reads, users)
+    return summary
 
 
 @router.patch("/repositories/{repository}", response_model=RepositorySummary)

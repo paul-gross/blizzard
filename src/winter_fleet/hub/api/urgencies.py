@@ -20,7 +20,7 @@ from winter_fleet.foundation.instants import iso_utc
 from winter_fleet.foundation.marks import IconShape
 from winter_fleet.foundation.project_colors import ProjectColor
 from winter_fleet.hub.api import problems, problems_admin
-from winter_fleet.hub.api.access import RequestAccess, gate
+from winter_fleet.hub.api.access import RequestAccess, anywhere, gate
 from winter_fleet.hub.api.auth import reject_runner_principal
 from winter_fleet.hub.api.auth_session import tenant_bound
 from winter_fleet.hub.api.chunk_events import ChunkChanged
@@ -28,6 +28,7 @@ from winter_fleet.hub.api.chunk_frames import ChunkFrameLoader
 from winter_fleet.hub.api.door import RequestDoor, change_context
 from winter_fleet.hub.api.garden_frames import publish_cleared
 from winter_fleet.hub.api.icon_response import icon_response, icon_responses
+from winter_fleet.hub.api.narrowed import Viewed
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
 from winter_fleet.hub.auth.models import ResolvedIdentity
 from winter_fleet.hub.auth.permissions import may_edit_chunks
@@ -51,6 +52,7 @@ from winter_fleet.hub.domain.urgency.model import (
 from winter_fleet.hub.domain.urgency.services import UrgencyAuthoring, UrgencyLifecycle, UrgencyOrdering, UrgencyReading
 from winter_fleet.hub.domain.urgency.services import UrgencyView as UrgencyRead
 from winter_fleet.hub.events.broker import EventBroker
+from winter_fleet.hub.scopes.narrowed import NarrowedUrgencyReads
 from winter_fleet.wire.urgency import (
     UrgenciesListView,
     UrgencyCreateRequest,
@@ -78,20 +80,31 @@ Frames = FromDishka[ChunkFrameLoader]
 Events = FromDishka[EventBroker]
 Queued = FromDishka[QueuedProjects]
 
-_VIEW = [Depends(gate(Permission.FLEET_VIEW))]
-Viewer = Annotated[ResolvedIdentity, Depends(gate(Permission.FLEET_VIEW))]
+_VIEW = [Depends(gate(Permission.FLEET_VIEW, at=anywhere))]
+Viewer = Annotated[ResolvedIdentity, Depends(gate(Permission.FLEET_VIEW, at=anywhere))]
 Editor = Annotated[ResolvedIdentity, Depends(gate(Permission.CONFIG_EDIT))]
 
 
 @inject_sync
 def path_urgency(key: str, reading: Reading) -> Urgency:
-    found = reading.resolve(key)
-    if found is None:
+    return _found(key, reading.resolve(key))
+
+
+def _found(key: str, urgency: Urgency | None) -> Urgency:
+    if urgency is None:
         raise ProblemHTTPException(partial(problems_admin.urgency_not_found_problem, f"unknown urgency {key!r}"))
-    return found
+    return urgency
 
 
 PathUrgency = Annotated[Urgency, Depends(path_urgency)]
+
+
+def viewed_urgency(key: str, reads: Viewed) -> Urgency:
+    """The urgency a view's ``{key}`` names, read through the request's own reads."""
+    return _found(key, reads.urgencies.resolve(key))
+
+
+ViewedUrgency = Annotated[Urgency, Depends(viewed_urgency)]
 
 
 def urgency_refusal(exc: ConfigFieldError) -> ProblemHTTPException:
@@ -145,11 +158,13 @@ def _view(read: UrgencyRead, caller: ResolvedIdentity) -> UrgencyView:
     )
 
 
-def _shown(urgency: Urgency, reading: UrgencyReading, caller: ResolvedIdentity) -> UrgencyView:
+def _shown(urgency: Urgency, reading: UrgencyReading | NarrowedUrgencyReads, caller: ResolvedIdentity) -> UrgencyView:
     return _view(reading.view(urgency), caller)
 
 
-def _listing(reading: UrgencyReading, caller: ResolvedIdentity, *, include_retired: bool = False) -> UrgenciesListView:
+def _listing(
+    reading: UrgencyReading | NarrowedUrgencyReads, caller: ResolvedIdentity, *, include_retired: bool = False
+) -> UrgenciesListView:
     return UrgenciesListView(urgencies=[_view(read, caller) for read in reading.list(include_retired=include_retired)])
 
 
@@ -168,11 +183,10 @@ def _revision_conflict(exc: ConfigRevisionConflict) -> ProblemHTTPException:
 
 
 @router.get("", response_model=UrgenciesListView)
-@inject_sync
-def list_urgencies(identity: Viewer, reading: Reading, retired: bool = False) -> UrgenciesListView:
+def list_urgencies(identity: Viewer, reads: Viewed, retired: bool = False) -> UrgenciesListView:
     """The live urgencies in order, most urgent first, the default marked; with `retired=true`, the retired ones
-    too, each at its standing place."""
-    return _listing(reading, identity, include_retired=retired)
+    too, each at its standing place. `open_chunks` counts the open chunks of the projects the caller views."""
+    return _listing(reads.urgencies, identity, include_retired=retired)
 
 
 @router.post("", response_model=UrgencyView, status_code=status.HTTP_201_CREATED)
@@ -251,10 +265,9 @@ def position_urgency(
 
 
 @router.get("/{key}", response_model=UrgencyView)
-@inject_sync
-def get_urgency(identity: Viewer, urgency: PathUrgency, reading: Reading) -> UrgencyView:
+def get_urgency(identity: Viewer, urgency: ViewedUrgency, reads: Viewed) -> UrgencyView:
     """Show an urgency by id or slug."""
-    return _shown(urgency, reading, identity)
+    return _shown(urgency, reads.urgencies, identity)
 
 
 @router.patch("/{key}", response_model=UrgencyView)
@@ -374,14 +387,13 @@ def _no_icon(urgency: Urgency) -> ProblemHTTPException:
     dependencies=_VIEW,
     responses=icon_responses("The urgency's icon"),
 )
-@inject_sync
-def get_urgency_icon(urgency: PathUrgency, request: Request, reading: Reading) -> object:
+def get_urgency_icon(urgency: ViewedUrgency, request: Request, reads: Viewed) -> object:
     """The urgency's icon, served with its media type, its digest as the entity tag, and a policy that lets no browser
     run it; 304 when `If-None-Match` names the digest, answered without reading the icon's bytes. 404 when the
     urgency carries none."""
     if urgency.icon is None:
         raise _no_icon(urgency)
-    served = icon_response(urgency.icon.digest, request, lambda: reading.icon(urgency))
+    served = icon_response(urgency.icon.digest, request, lambda: reads.urgencies.icon(urgency))
     if served is None:
         raise _no_icon(urgency)
     return served

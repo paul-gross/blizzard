@@ -2865,7 +2865,8 @@ export const readyApiReadyGet = <ThrowOnError extends boolean = false>(options?:
 /**
  * List Repositories
  *
- * Every stored repository by slug, retired ones hidden unless `include_retired`.
+ * Every stored repository by slug, retired ones hidden unless `include_retired`. A caller who views only some
+ * projects gets the repositories those link, each with its forge's and credential's fields empty.
  */
 export const listRepositoriesApiRepositoriesGet = <ThrowOnError extends boolean = false>(options?: Options<ListRepositoriesApiRepositoriesGetData, ThrowOnError>): RequestResult<ListRepositoriesApiRepositoriesGetResponses, ListRepositoriesApiRepositoriesGetErrors, ThrowOnError> => (options?.client ?? client).get<ListRepositoriesApiRepositoriesGetResponses, ListRepositoriesApiRepositoriesGetErrors, ThrowOnError>({ url: '/api/repositories', ...options });
 
@@ -2896,7 +2897,8 @@ export const createRepositoryApiRepositoriesPost = <ThrowOnError extends boolean
 /**
  * Get Repository
  *
- * One repository by id or slug — a slug it left included — retired or not. 404 on an unknown repository.
+ * One repository by id or slug — a slug it left included — retired or not. 404 on an unknown repository, and on
+ * one no project the caller views links.
  */
 export const getRepositoryApiRepositoriesRepositoryGet = <ThrowOnError extends boolean = false>(options: Options<GetRepositoryApiRepositoriesRepositoryGetData, ThrowOnError>): RequestResult<GetRepositoryApiRepositoriesRepositoryGetResponses, GetRepositoryApiRepositoriesRepositoryGetErrors, ThrowOnError> => (options.client ?? client).get<GetRepositoryApiRepositoriesRepositoryGetResponses, GetRepositoryApiRepositoriesRepositoryGetErrors, ThrowOnError>({ url: '/api/repositories/{repository}', ...options });
 
@@ -3527,7 +3529,7 @@ export const traceStatusApiTracesStatusGet = <ThrowOnError extends boolean = fal
  * List Urgencies
  *
  * The live urgencies in order, most urgent first, the default marked; with `retired=true`, the retired ones
- * too, each at its standing place.
+ * too, each at its standing place. `open_chunks` counts the open chunks of the projects the caller views.
  */
 export const listUrgenciesApiUrgenciesGet = <ThrowOnError extends boolean = false>(options?: Options<ListUrgenciesApiUrgenciesGetData, ThrowOnError>): RequestResult<ListUrgenciesApiUrgenciesGetResponses, ListUrgenciesApiUrgenciesGetErrors, ThrowOnError> => (options?.client ?? client).get<ListUrgenciesApiUrgenciesGetResponses, ListUrgenciesApiUrgenciesGetErrors, ThrowOnError>({ url: '/api/urgencies', ...options });
 
@@ -3685,7 +3687,8 @@ export const getBulkWorkItemsApiWorkItemsGet = <ThrowOnError extends boolean = f
  *
  * The built-in ``hub`` source and every stored work source, retired ones hidden unless
  * `include_retired`. No gate beyond `fleet:view`, since a client needs this to know which
- * sources gate their items.
+ * sources gate their items. A caller who views only some projects gets the sources those link, each naming no
+ * forge or credential.
  */
 export const listWorkSourcesApiWorkSourcesGet = <ThrowOnError extends boolean = false>(options?: Options<ListWorkSourcesApiWorkSourcesGetData, ThrowOnError>): RequestResult<ListWorkSourcesApiWorkSourcesGetResponses, ListWorkSourcesApiWorkSourcesGetErrors, ThrowOnError> => (options?.client ?? client).get<ListWorkSourcesApiWorkSourcesGetResponses, ListWorkSourcesApiWorkSourcesGetErrors, ThrowOnError>({ url: '/api/work-sources', ...options });
 
@@ -3718,7 +3721,7 @@ export const createWorkSourceApiWorkSourcesPost = <ThrowOnError extends boolean 
  * Get Work Source
  *
  * One work source by id or slug — a slug it left included — retired or not; the built-in `hub` shows as
- * `built_in`. 404 on an unknown source.
+ * `built_in`. 404 on an unknown source, and on one no project the caller views links.
  */
 export const getWorkSourceApiWorkSourcesSourceGet = <ThrowOnError extends boolean = false>(options: Options<GetWorkSourceApiWorkSourcesSourceGetData, ThrowOnError>): RequestResult<GetWorkSourceApiWorkSourcesSourceGetResponses, GetWorkSourceApiWorkSourcesSourceGetErrors, ThrowOnError> => (options.client ?? client).get<GetWorkSourceApiWorkSourcesSourceGetResponses, GetWorkSourceApiWorkSourcesSourceGetErrors, ThrowOnError>({ url: '/api/work-sources/{source}', ...options });
 
@@ -3755,7 +3758,7 @@ export const enableWorkSourceApiWorkSourcesSourceEnablePost = <ThrowOnError exte
  * List Work Items
  *
  * Up to LIMIT items at SOURCE, newest first, open and closed alike, of the projects the caller views. 404/409 from
- * the source's editor gate.
+ * the source's editor gate. A fleet author names its runner only to a caller with `fleet:view` across the tenant.
  */
 export const listWorkItemsApiWorkSourcesSourceItemsGet = <ThrowOnError extends boolean = false>(options: Options<ListWorkItemsApiWorkSourcesSourceItemsGetData, ThrowOnError>): RequestResult<ListWorkItemsApiWorkSourcesSourceItemsGetResponses, ListWorkItemsApiWorkSourcesSourceItemsGetErrors, ThrowOnError> => (options.client ?? client).get<ListWorkItemsApiWorkSourcesSourceItemsGetResponses, ListWorkItemsApiWorkSourcesSourceItemsGetErrors, ThrowOnError>({ url: '/api/work-sources/{source}/items', ...options });
 

@@ -130,6 +130,44 @@ def test_an_allowed_request_a_403_and_a_hidden_record_each_carry_the_verb_and_th
         assert _AUTOMATION_IDENTITY not in attributes
 
 
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/api/projects/{project}",
+        "/api/projects/{project}/checks",
+        "/api/projects/{project}/source-links",
+        "/api/repositories/{repository}",
+        "/api/repositories/{repository}/checks",
+        "/api/projects/default/repository-links/{repository}/checks",
+        "/api/work-sources/{source}",
+        "/api/work-sources/{source}/items",
+        "/api/work-sources/{source}/items/1",
+        "/api/work-sources/hub/items/{item}",
+        "/api/chunks/{chunk}/work-items",
+    ],
+)
+def test_a_view_of_a_hidden_record_is_recorded_refused_and_of_a_missing_one_allowed(world: World, path: str) -> None:
+    client = world.hub.client
+    link_project(world.hub.engine, project=world.beta, repository="acme-widget")
+    filed = {"title": "t", "body": "b"}
+    item = client.post("/api/work-sources/hub/items", params={"project": world.beta}, json=filed, headers=world.admin)
+    names = {
+        "project": "beta",
+        "repository": "acme-widget",
+        "source": "b",
+        "item": _ok(item, 201)["ref"],
+        "chunk": world.ingest("b:1", world.beta),
+    }
+    member = world.contributor()
+
+    _ok(client.get(path.format(**names), headers=member), 404)
+    _ok(client.get(path.format(**dict.fromkeys(names, "777")), headers=member), 404)
+
+    hidden, missing = [dict(span.attributes or {}) for span in world.server_spans()[-2:]]
+    assert _decided(hidden) == ("fleet:view", False)
+    assert _decided(missing) == ("fleet:view", True)
+
+
 def test_no_span_attribute_names_the_person(world: World) -> None:
     mine, theirs = world.ingest("a:1", world.alpha), world.ingest("b:1", world.beta)
     role = builtin_role(world.hub, Role.CONTRIBUTOR)

@@ -58,7 +58,7 @@ def _original(call: Callable[..., Any]) -> Callable[..., Any] | None:
     return getattr(call, "__dishka_orig_func__", None)
 
 
-def _container_types(call: Callable[..., Any]) -> Iterator[type[Any] | UnionType]:
+def container_types(call: Callable[..., Any]) -> Iterator[type[Any] | UnionType]:
     original = _original(call)
     if original is None:
         return
@@ -82,7 +82,7 @@ def route_dependencies(app: FastAPI) -> list[RouteDependency]:
         seen: set[type[Any] | UnionType] = set()
         for call in calls:
             asynchronous = inspect.iscoroutinefunction(_original(call))
-            for dependency in _container_types(call):
+            for dependency in container_types(call):
                 if dependency not in seen:
                     seen.add(dependency)
                     found.append(RouteDependency(name, tenant, dependency, asynchronous))
