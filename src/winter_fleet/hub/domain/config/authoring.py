@@ -603,14 +603,11 @@ class ConfigAuthoring:
         dry_run: bool,
     ) -> Applied:
         """Reconcile ``declaration`` against ``stored`` and commit every write in one unit declaring the plan's locks,
-        or — under ``dry_run`` — run that same unit and roll it back. The outcomes are the same either way.
-
-        ``judge`` raises when the applier may not make every change of the plan. It runs as soon as the plan is made, so
-        nothing the plan is checked against afterwards reaches an applier it refuses.
-
-        The forge writes land first, then the credential writes, before any referrer's: a settings edit is held to what
-        the enabled repositories acting with the credential need (:meth:`_settle_credentials`)."""
+        rolled back under ``dry_run`` with the same outcomes. ``judge`` raises when the applier may not make every
+        change of the plan. Forge writes land first, then credential writes, before any referrer's: a settings edit is
+        held to what the enabled repositories acting with the credential need (:meth:`_settle_credentials`)."""
         plan = reconcile(declaration, stored, ctx, at=self._clock.now())
+        # Before any other check of the plan, so what those answer never reaches an applier it refuses.
         judge(plan)
         self._require_planned_offered(plan, stored.acting_credentials)
         if plan.writes or plan.positions:

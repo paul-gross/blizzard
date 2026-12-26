@@ -1243,7 +1243,7 @@
       },
       "ApplyVerbsNeededProblem": {
         "additionalProperties": true,
-        "description": "The caller lacks a verb some change of the document needs. ``needed`` lists every one missing, and nothing was\nwritten. ``detail`` names each verb and area once.",
+        "description": "The caller lacks a verb some change of the document needs. Nothing was written. ``needed`` lists those\nmissing, or only the entries closed to the caller when the rest of the document cannot be planned. ``detail`` names\neach verb and area once.",
         "properties": {
           "detail": {
             "title": "Detail",
@@ -46604,7 +46604,7 @@
     },
     "/api/config/apply": {
       "post": {
-        "description": "Reconcile a version-3 YAML, JSON or TOML document in one transaction; 422 `config_version_retired` for any\nother version, a missing one included.\n\nEach change needs the verb and area it would need on its own: 403 `apply-verbs-needed` lists every one the caller\nlacks, and a record the document leaves unchanged needs none. A project, repository or work source hidden from the\ncaller answers as one that does not exist. A dry run rolls the transaction back; a refusal leaves the store\nunchanged.\nSee the [config documents guide](https://github.com/c5xlabs/winter-fleet/blob/master/docs/deployment/config-documents.md).",
+        "description": "Reconcile a version-3 YAML, JSON or TOML document in one transaction, which a dry run rolls back; 422\n`config_version_retired` for any other version or none. Each change needs its own verb: 403 `apply-verbs-needed`\nlists those the caller lacks, or only the tenant's own entries closed to them when the rest cannot be planned. A\nproject, repository or work source hidden from the caller answers as one that does not exist.\nSee the [config documents guide](https://github.com/c5xlabs/winter-fleet/blob/master/docs/deployment/config-documents.md).",
         "operationId": "apply_config_api_config_apply_post",
         "parameters": [
           {

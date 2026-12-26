@@ -39,19 +39,18 @@ from winter_fleet.hub.domain.projects.model import Project, ProjectId, ProjectSl
 
 
 class ChangeArea(Enum):
-    """Where a change's verb must be held."""
+    """Where a change's verb must be held. A change adds a record by creating it, or by relinking an unlinked source or
+    repository."""
 
     #: Across the tenant.
     TENANT = auto()
     #: In the project whose record changes.
     PROJECT = auto()
-    #: In that project, but across the tenant to add the record to it: a create, or the relink of an unlinked source
-    #: or repository.
+    #: In that project, but across the tenant to add the record to it.
     PROJECT_UNLESS_ADDED = auto()
 
 
-#: The verb a write of each kind of record asks for, and where. A cadence left promoting its runs asks
-#: :data:`PROMOTING_VERB` beside its own.
+#: The verb a write of each kind of record asks for, and where; :data:`PROMOTING_VERB` is asked beside a cadence's.
 VERB_OF: Mapping[RecordKind, tuple[Permission, ChangeArea]] = {
     RecordKind.WORK_SOURCE: (Permission.CONFIG_EDIT, ChangeArea.TENANT),
     RecordKind.SECRET: (Permission.CONFIG_EDIT, ChangeArea.TENANT),
@@ -92,8 +91,8 @@ class NeededVerb:
 
 
 class ApplyVerbsNeeded(PermissionError):
-    """The applier lacks a verb some change of the document asks for; ``needed`` lists every one missing. Nothing is
-    written."""
+    """The applier lacks a verb some change of the document asks for; ``needed`` lists those found missing, only
+    the withheld entries' when the rest could not be planned. Nothing is written."""
 
     def __init__(self, needed: Iterable[NeededVerb]) -> None:
         self.needed = tuple(dict.fromkeys(needed))

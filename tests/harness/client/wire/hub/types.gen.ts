@@ -743,8 +743,9 @@ export type ApplyVerbNeeded = {
 /**
  * ApplyVerbsNeededProblem
  *
- * The caller lacks a verb some change of the document needs. ``needed`` lists every one missing, and nothing was
- * written. ``detail`` names each verb and area once.
+ * The caller lacks a verb some change of the document needs. Nothing was written. ``needed`` lists those
+ * missing, or only the entries closed to the caller when the rest of the document cannot be planned. ``detail`` names
+ * each verb and area once.
  */
 export type ApplyVerbsNeededProblem = {
     /**

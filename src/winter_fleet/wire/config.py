@@ -319,8 +319,7 @@ class ApplyVerbNeeded(WireModel):
 
     #: The document section the entry is in.
     section: str
-    #: What the document calls the entry: its slug, a secret's name, or the section's own name for a section that is one
-    #: entry.
+    #: The entry's slug or name, or the section's own name for a section that is one entry.
     key: str
     verb: str
     #: ``tenant``, or the slug of the project the verb is needed in.
@@ -328,8 +327,9 @@ class ApplyVerbNeeded(WireModel):
 
 
 class ApplyVerbsNeededProblem(ProblemDetails[Literal["urn:blizzard:problem:apply-verbs-needed"]]):
-    """The caller lacks a verb some change of the document needs. ``needed`` lists every one missing, and nothing was
-    written. ``detail`` names each verb and area once."""
+    """The caller lacks a verb some change of the document needs. Nothing was written. ``needed`` lists those
+    missing, or only the entries closed to the caller when the rest of the document cannot be planned. ``detail`` names
+    each verb and area once."""
 
     needed: list[ApplyVerbNeeded]
 

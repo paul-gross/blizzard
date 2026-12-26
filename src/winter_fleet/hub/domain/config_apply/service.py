@@ -274,13 +274,10 @@ class ConfigApplication:
         self._clock = clock
 
     def apply(self, entries: DocumentEntries, *, applier: Applier, dry_run: bool) -> ApplyResult:
-        """Apply ``entries`` as ``applier`` through the apply door. :class:`ApplyVerbsNeeded` lists every verb they
-        lack for what the document would change; :class:`ApplyEntryRefused` names the entry that refused. Either leaves
-        the store as it was.
-
-        A name hidden from ``applier`` answers as one nothing holds. The entries they may neither read nor change are
-        refused without looking up a name in them: the rest is still planned, to list the verbs it lacks too, and
-        whatever refuses it goes unsaid."""
+        """Apply ``entries`` as ``applier`` through the apply door. :class:`ApplyVerbsNeeded` lists the verbs they lack,
+        and :class:`ApplyEntryRefused` names the entry that refused; either leaves the store as it was. A name hidden
+        from ``applier`` answers as one nothing holds. With entries withheld from them, the rest is still planned to
+        list its verbs too, and whatever else refuses it goes unsaid."""
         repositories = self._held_repositories(entries, applier)
         sources = self._held_work_sources(entries, applier)
         withheld = withhold(entries, applier)

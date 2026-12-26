@@ -1,10 +1,8 @@
 """Configuration routes — the served document schemas, the change log, and the declarative
 document: ``POST /apply`` reconciles one, ``GET /export`` writes the current one.
 
-The schemas, the change log and the export are read-only (``Permission.FLEET_VIEW``). An apply opens to whoever holds
-that anywhere, and is refused unless they hold the verb of each change it would make. It writes through
-``ConfigAuthoring`` like every other configured-record verb, always as ``Door.APPLY`` — the door is never read from the
-request (``bzh:config-apply``)."""
+The reads need ``Permission.FLEET_VIEW``. An apply opens to whoever holds that anywhere, needs the verb of each change
+it would make, and always writes as ``Door.APPLY``: the door is never read from the request (``bzh:config-apply``)."""
 
 from __future__ import annotations
 
@@ -729,7 +727,7 @@ def _refusal(exc: ApplyEntryRefused) -> HTTPException:
 
 
 def _verbs_needed(exc: ApplyVerbsNeeded) -> ProblemHTTPException:
-    """403 listing every verb the applier lacks."""
+    """403 listing the verbs ``exc`` found the applier to lack."""
     needed = [
         ApplyVerbNeeded(section=n.section, key=n.key, verb=str(n.verb), area=n.project or TENANT_AREA)
         for n in exc.needed
@@ -855,13 +853,10 @@ async def apply_config(
     applying: Annotated[_Applying, Depends(_applying)],
     dry_run: bool = False,
 ) -> ConfigApplyResponse:
-    """Reconcile a version-3 YAML, JSON or TOML document in one transaction; 422 `config_version_retired` for any
-    other version, a missing one included.
-
-    Each change needs the verb and area it would need on its own: 403 `apply-verbs-needed` lists every one the caller
-    lacks, and a record the document leaves unchanged needs none. A project, repository or work source hidden from the
-    caller answers as one that does not exist. A dry run rolls the transaction back; a refusal leaves the store
-    unchanged.
+    """Reconcile a version-3 YAML, JSON or TOML document in one transaction, which a dry run rolls back; 422
+    `config_version_retired` for any other version or none. Each change needs its own verb: 403 `apply-verbs-needed`
+    lists those the caller lacks, or only the tenant's own entries closed to them when the rest cannot be planned. A
+    project, repository or work source hidden from the caller answers as one that does not exist.
     See the [config documents guide](https://github.com/c5xlabs/winter-fleet/blob/master/docs/deployment/config-documents.md)."""
     document = _document(await request.body(), request.headers.get("content-type"))
     return await run_in_threadpool(_apply, document, access, applying, dry_run=dry_run)
