@@ -464,6 +464,8 @@ def render_chunk_detail(inputs: ChunkDetailInputs) -> ChunkDetail:
         pausable=verb_legal_from(ChunkVerb.PAUSE, status),
         status_if_paused=facts.status_if_paused(),
         completable=not is_completion_replay(facts),
+        stopped_at=iso_utc(facts.stopped_at) if facts.stopped_at is not None else None,
+        operator_completed_at=iso_utc(facts.operator_completed_at) if facts.operator_completed_at is not None else None,
         deletable=verb_legal_from(ChunkVerb.DELETE, status),
         delete_refusal=inputs.delete_refusal,
         promotable=is_promotable(facts),

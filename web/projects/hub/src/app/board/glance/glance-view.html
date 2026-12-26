@@ -66,7 +66,11 @@
             <fleet-chunk-blocked [blocked]="blocked" />
           }
           @if (row.statusWord; as word) {
-            <span class="st" data-testid="glance-row-status">{{ word }}</span>
+            <span class="st" data-testid="glance-row-status">
+              @if (word === 'stopped') {
+                <fleet-marked-name owner="stopped" [ownerId]="row.graphId" [name]="word" />
+              } @else { {{ word }} }
+            </span>
           }
         </span>
         @if (hasCostFigure(row.costUsd, row.estimatedCostUsd, row.costPartial)) {

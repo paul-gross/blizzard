@@ -50,6 +50,12 @@ describe('GraphDiagramNodeShape mark', () => {
     expect(x(el)).toBe(14 + MARK_SLOT);
   });
 
+  it('renders the node PNG in its mark slot', async () => {
+    TestBed.overrideProvider(FLEET_MARKS, { useValue: signal({ ...NO_FLEET_MARKS, node: new Map([['n1', { emoji: null, iconUrl: 'blob:build' }]]) }) });
+    const el = await render('runner', { marked: true });
+    expect(el.querySelector('[data-testid="graph-diagram-node-mark"] img')?.getAttribute('src')).toBe('blob:build');
+  });
+
   it('leaves an unmarked node as it was', async () => {
     const el = await render('runner');
     expect(el.querySelector('[data-testid="graph-diagram-node-mark"]')).toBeNull();

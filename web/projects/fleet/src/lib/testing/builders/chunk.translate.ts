@@ -131,7 +131,7 @@ export function chunkDetail(overrides: Partial<ChunkDetail> = {}): ChunkDetail {
     closed_prs: [],
     completable: false,
     cost: chunkUsageTotalView(),
-    current_node_terminal: false,
+    current_node_terminal: false, stopped_at: null, operator_completed_at: null,
     decision: null,
     default_effort: null,
     default_harnesses: [],

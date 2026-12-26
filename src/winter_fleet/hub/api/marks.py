@@ -1,4 +1,4 @@
-"""Mark routes — the icon a record's mark names, and which graphs and nodes carry a mark."""
+"""Mark routes — the icon a record's mark names, and which graphs, nodes and ends carry a mark."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from winter_fleet.hub.api.icon_response import icon_response, icon_responses
 from winter_fleet.hub.api.mark_view import mark_view
 from winter_fleet.hub.api.narrowed import Viewed
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
-from winter_fleet.wire.mark import GraphMarksView, GraphMarkView, NodeMarkView
+from winter_fleet.wire.mark import EndMarkView, GraphMarksView, GraphMarkView, NodeMarkView
 
 router = APIRouter(
     prefix="/api/marks", tags=["marks"], dependencies=[Depends(reject_runner_principal), Depends(tenant_bound)]
@@ -27,12 +27,15 @@ _VIEW = [Depends(gate(Permission.FLEET_VIEW, at=anywhere))]
 
 @router.get("/graphs", response_model=GraphMarksView, dependencies=_VIEW)
 def list_graph_marks(reads: Viewed) -> GraphMarksView:
-    """Every marked graph by `graph_id`, and every marked node by `node_id`. An unmarked one is not listed.
+    """Marked graphs by `graph_id`, nodes by `node_id` and ends by `graph_id` and `end`.
 
     Unpaged: a reader looks marks up by the ids other reads name, a chunk's among them, and those can name any mint
     ever made. The read costs only the marked rows."""
     marked = reads.graphs.marked()
     return GraphMarksView(
+        ends=[
+            EndMarkView(graph_id=key, end=end, mark=mark_view(mark)) for (key, end), mark in sorted(marked.ends.items())
+        ],
         graphs=[GraphMarkView(graph_id=key, mark=mark_view(mark)) for key, mark in sorted(marked.graphs.items())],
         nodes=[NodeMarkView(node_id=key, mark=mark_view(mark)) for key, mark in sorted(marked.nodes.items())],
     )

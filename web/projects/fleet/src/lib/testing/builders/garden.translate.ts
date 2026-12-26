@@ -143,6 +143,7 @@ export function gardenSweepsView(overrides: Partial<GardenSweepsView> = {}): Gar
 /** The effective `garden-routine` graph's list row, entered at `nd_1`. */
 export function gardenGraphSummaryView(overrides: Partial<GraphSummaryView> = {}): GraphSummaryView {
   return {
+    ends: {},
     graph_id: 'gr_1',
     name: 'garden-routine',
     entry_node_id: 'nd_1',

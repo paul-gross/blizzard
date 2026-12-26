@@ -2271,7 +2271,7 @@ export const revokeInvitationApiInvitationsInvitationIdRevocationsPost = <ThrowO
 /**
  * List Graph Marks
  *
- * Every marked graph by `graph_id`, and every marked node by `node_id`. An unmarked one is not listed.
+ * Marked graphs by `graph_id`, nodes by `node_id` and ends by `graph_id` and `end`.
  *
  * Unpaged: a reader looks marks up by the ids other reads name, a chunk's among them, and those can name any mint
  * ever made. The read costs only the marked rows.

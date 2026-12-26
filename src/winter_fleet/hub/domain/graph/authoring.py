@@ -141,6 +141,7 @@ class Reification:
                 for ordinal, (name, content) in enumerate(self.doc.artifacts.items())
             ],
             mark=self.doc.mark.stored(),
+            ends=self.doc.end_marks(),
         )
 
     @staticmethod
