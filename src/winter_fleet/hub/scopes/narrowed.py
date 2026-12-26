@@ -45,8 +45,14 @@ from winter_fleet.hub.domain.config.repositories import (
     ConfiguredRepository,
     IReadRepositoryRecordRepository,
     RepositoryId,
+    RepositorySlug,
 )
-from winter_fleet.hub.domain.config.work_sources import ConfiguredWorkSource, IReadWorkSourceRepository, WorkSourceId
+from winter_fleet.hub.domain.config.work_sources import (
+    ConfiguredWorkSource,
+    IReadWorkSourceRepository,
+    WorkSourceId,
+    WorkSourceSlug,
+)
 from winter_fleet.hub.domain.delivery.lines import FlowLineFactory
 from winter_fleet.hub.domain.delivery.node_defaults import LiveNodeDefaults
 from winter_fleet.hub.domain.delivery.ports.flows import IReadFlows, IReadFlowViews
@@ -67,9 +73,17 @@ from winter_fleet.hub.domain.projects.model import IReadProjectRepository, Proje
 from winter_fleet.hub.domain.projects.repo_config import ProjectRepoConfigs
 from winter_fleet.hub.domain.projects.targets import ChunkTargets
 from winter_fleet.hub.domain.runners.registration import IReadRunnerRegistry
-from winter_fleet.hub.domain.urgency.model import Urgency
+from winter_fleet.hub.domain.urgency.model import Urgency, UrgencyId
 from winter_fleet.hub.domain.urgency.services import UrgencyReading, UrgencyView
 from winter_fleet.hub.domain.work_items.ports import IReadWorkItemRepository
+from winter_fleet.hub.scopes.narrowed_garden import (
+    NarrowedCadenceReads,
+    NarrowedFindingReads,
+    NarrowedProposalReads,
+    NarrowedRoutineReads,
+    NarrowedRunReads,
+    NarrowedScopeReads,
+)
 from winter_fleet.hub.tenancy import AllProjects, StoreScope
 from winter_fleet.hub.work_sources.hub_items import HubItemSource
 from winter_fleet.hub.work_sources.registry import label_from_binding
@@ -112,10 +126,12 @@ class NarrowedChunkReads:
 
 
 class NarrowedProjectReads:
-    """The projects a narrowed request may read."""
+    """The projects a narrowed request may read. ``tenants`` reads every one of the tenant's, ``None`` when the request
+    itself does."""
 
-    def __init__(self, projects: IReadProjectRepository) -> None:
+    def __init__(self, projects: IReadProjectRepository, tenants: IReadProjectRepository | None) -> None:
         self._projects = projects
+        self._tenants = tenants
 
     def get(self, project_id: ProjectId, *, transaction: ReadTransaction | None = None) -> Project | None:
         return self._projects.get(project_id, transaction=transaction)
@@ -131,8 +147,17 @@ class NarrowedProjectReads:
     def get_by_slug(self, slug: ProjectSlug) -> Project | None:
         return self._projects.get_by_slug(slug)
 
+    def get_by_former_slug(self, slug: ProjectSlug) -> Project | None:
+        return self._projects.get_by_former_slug(slug)
+
     def resolve(self, value: str) -> Project | None:
         return self._projects.resolve(value)
+
+    def hidden(self, value: str) -> ProjectId | None:
+        """The id of the project ``value``, which :meth:`resolve` did not find, names beyond the request's own. It is
+        for refusing the request alone: a caller who does not reach that project is answered as for a missing one."""
+        found = None if self._tenants is None else self._tenants.resolve(value)
+        return None if found is None else found.project_id
 
 
 class NarrowedLinkReads:
@@ -181,6 +206,9 @@ class NarrowedRepositoryReads:
     def list_all(self, *, include_retired: bool) -> list[ConfiguredRepository]:
         return self._repositories.list_all(include_retired=include_retired)
 
+    def get_by_former_slug(self, slug: RepositorySlug) -> ConfiguredRepository | None:
+        return self._repositories.get_by_former_slug(slug)
+
     def resolve(self, value: str) -> ConfiguredRepository | None:
         return self._repositories.resolve(value)
 
@@ -203,6 +231,9 @@ class NarrowedWorkSourceReads:
 
     def list_all(self, *, include_retired: bool) -> list[ConfiguredWorkSource]:
         return self._work_sources.list_all(include_retired=include_retired)
+
+    def get_by_former_slug(self, slug: WorkSourceSlug) -> ConfiguredWorkSource | None:
+        return self._work_sources.get_by_former_slug(slug)
 
     def resolve(self, value: str) -> ConfiguredWorkSource | None:
         return self._work_sources.resolve(value)
@@ -258,6 +289,12 @@ class NarrowedUrgencyReads:
     def view(self, urgency: Urgency) -> UrgencyView:
         return self._reading.view(urgency)
 
+    def by_id(self) -> dict[UrgencyId, Urgency]:
+        return self._reading.by_id()
+
+    def default_id(self) -> UrgencyId:
+        return self._reading.default_id()
+
     def icon(self, urgency: Urgency) -> Icon | None:
         return self._reading.icon(urgency)
 
@@ -284,6 +321,9 @@ class NarrowedGraphReads:
 
     def follow_latest(self, graph_id: str) -> bool | None:
         return self._graphs.follow_latest(graph_id)
+
+    def load_node_names(self, graph_ids: Sequence[str]) -> dict[str, dict[str, str]]:
+        return self._graphs.load_node_names(graph_ids)
 
     def definition_yaml(self, graph_id: str) -> str | None:
         return self._bodies.definition_yaml(graph_id)
@@ -513,7 +553,8 @@ class NarrowedChunkPorts:
 @dataclass(frozen=True)
 class NarrowedReads:
     """One request's read ports over ``scope``, whose projects are where the caller holds the gate's verb.
-    ``tenant_view`` is whether the caller holds the tenant-wide view, which a runner's name takes."""
+    ``tenant_view`` is whether the caller holds the tenant-wide view, which a runner's name and a takeover command
+    take."""
 
     scope: StoreScope
     tenant_view: bool
@@ -535,6 +576,12 @@ class NarrowedReads:
     contents: NarrowedWorkContents
     delivery: NarrowedDeliveryReads
     chunk_views: NarrowedChunkPorts
+    findings: NarrowedFindingReads
+    proposals: NarrowedProposalReads
+    scopes: NarrowedScopeReads
+    routines: NarrowedRoutineReads
+    cadences: NarrowedCadenceReads
+    runs: NarrowedRunReads
 
 
 class INarrowedReadsOpener(Protocol):

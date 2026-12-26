@@ -34,6 +34,7 @@ from winter_fleet.wire.config import (
     CONFIG_APPLY_CONFLICT,
     CONFIG_DOCUMENT_INVALID,
     CONFIG_MEDIA_TYPE_UNSUPPORTED,
+    ApplyVerbsNeededProblem,
     ConfigApplyConflictProblem,
     ConfigDocumentInvalidProblem,
     ConfigMediaTypeUnsupportedProblem,
@@ -994,7 +995,7 @@ def test_applying_an_export_writes_nothing(hub: HubHarness) -> None:
     assert _changes(hub) == before
 
 
-def test_apply_needs_config_edit_and_export_needs_fleet_view(tmp_path: Path) -> None:
+def test_an_apply_needs_the_verbs_of_its_changes_and_export_needs_fleet_view(tmp_path: Path) -> None:
     hub = build_hub(tmp_path, auth_mode="oauth")
     admin = {"Authorization": f"Bearer {seed_session(hub, seed_user(hub, username='ada', role=Role.ADMIN))}"}
     contributor = {
@@ -1003,8 +1004,12 @@ def test_apply_needs_config_edit_and_export_needs_fleet_view(tmp_path: Path) -> 
     guest = {"Authorization": f"Bearer {seed_session(hub, seed_user(hub, username='gus', role=Role.GUEST))}"}
     document = {"version": 3}
     assert _apply_json(hub, document).status_code == 401
-    assert _apply_json(hub, document, headers=contributor).status_code == 403
-    assert _apply_json(hub, document, headers=admin).status_code == 200
+    urgencies = {"version": 3, "urgencies": [{"slug": "urgent"}]}
+    refused = _apply_json(hub, urgencies, headers=contributor)
+    spec = app_spec(hub.client)
+    assert declared_refusal_mismatches(spec, refused, "post", _APPLY, 403, ApplyVerbsNeededProblem) == []
+    assert _apply_json(hub, document, headers=contributor).status_code == 200
+    assert _apply_json(hub, urgencies, headers=admin).status_code == 200
     assert hub.client.get("/api/config/export").status_code == 401
     assert hub.client.get("/api/config/export", headers=guest).status_code == 200
 

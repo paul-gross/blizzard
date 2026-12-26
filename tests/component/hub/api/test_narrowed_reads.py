@@ -17,6 +17,7 @@ from fastapi.routing import APIRoute
 from tests.support.reach_seeds import seed_member_with, seed_role
 from tests.support.route_classes import HUB_LEVEL, HUMAN, OWED_NARROWING, api_routes
 from tests.support.scaffolding import FakeWorkSource, count_queries, make_ready
+from tests.support.two_projects_garden import CALL_PROJECT_ALIASES, Garden, GardenRows, garden_paths, seed_garden
 from tests.support.two_projects_world import (
     RUNNER_ID,
     RUNNER_NAME,
@@ -40,6 +41,11 @@ def world(tmp_path: Path) -> TwoProjects:
     return two_projects(tmp_path)
 
 
+@pytest.fixture
+def garden(world: TwoProjects) -> Garden:
+    return seed_garden(world)
+
+
 def _tenant_gated(route: APIRoute) -> bool:
     specs = [spec for each in route.dependant.dependencies if (spec := gate_of(each.call)) is not None]
     return [spec.at for spec in specs] == ["tenant"]
@@ -53,8 +59,10 @@ def _views(world: TwoProjects) -> tuple[list[str], list[str]]:
     return gated, [path for path in kept if path not in gated]
 
 
-def _paths(path: str, rows: ProjectRows, world: TwoProjects) -> list[str]:
-    """``path`` naming each of ``rows``' records it can."""
+def _paths(path: str, rows: ProjectRows, world: TwoProjects, garden: GardenRows) -> list[str]:
+    """``path`` naming each of ``rows``' and ``garden``'s records it can."""
+    if paths := garden_paths(path, rows, garden):
+        return paths
     if path == "/api/work-items":
         return [f"{path}?chunk_id={world.winter.chunk}&chunk_id={world.blizzard.chunk}"]
     named = {
@@ -77,10 +85,10 @@ def _paths(path: str, rows: ProjectRows, world: TwoProjects) -> list[str]:
     return [re.sub(r"\{(\w+)(?::path)?\}", lambda match: named.get(match[1], "any"), path)]
 
 
-def test_a_member_of_one_project_reads_nothing_of_the_others(world: TwoProjects) -> None:
+def test_a_member_of_one_project_reads_nothing_of_the_others(world: TwoProjects, garden: Garden) -> None:
     world = submitted(world)
     gated, shown = _views(world)
-    paths = [each for path in shown for each in _paths(path, world.winter, world)]
+    paths = [each for path in shown for each in _paths(path, world.winter, world, garden.winter)]
     paths += [f"{path}?include_retired=true" for path in ("/api/work-sources", "/api/repositories")]
     paths += ["/api/urgencies?retired=true", f"/api/chunks/ch_{world.crossing_item}/work-items"]
     paths += [f"/api/work-sources/hub/items/{world.crossing_item}"]
@@ -89,12 +97,16 @@ def test_a_member_of_one_project_reads_nothing_of_the_others(world: TwoProjects)
     for path in paths:
         answer = world.hub.client.get(path, headers=world.member)
         assert answer.status_code == 200, f"{path}: {answer.text}"
-        found = [each for each in world.blizzard.markers | world.tenant_markers if each in answer.text]
+        found = [
+            each
+            for each in world.blizzard.markers | garden.blizzard.markers | world.tenant_markers
+            if each in answer.text
+        ]
         if found:
             leaks[path] = found
 
     assert leaks == {}
-    refused = {path: world.get(_paths(path, world.winter, world)[0], world.member) for path in gated}
+    refused = {path: world.get(_paths(path, world.winter, world, garden.winter)[0], world.member) for path in gated}
     assert {path: answer.status_code for path, answer in refused.items()} == dict.fromkeys(gated, 403)
     problems = {path: answer.text.replace("urn:blizzard:problem:", "") for path, answer in refused.items()}
     assert [path for path, text in problems.items() if any(each in text for each in world.blizzard.markers)] == []
@@ -160,7 +172,19 @@ def test_a_hidden_record_answers_as_an_unknown_one(world: TwoProjects, path: str
 
 
 def test_a_hidden_project_filter_answers_as_an_unknown_one(world: TwoProjects) -> None:
-    for path in ("/api/chunks", "/api/queue", "/api/backlog", "/api/chunk-counts"):
+    for path in (
+        "/api/chunks",
+        "/api/queue",
+        "/api/backlog",
+        "/api/chunk-counts",
+        "/api/findings",
+        "/api/findings/classes",
+        "/api/garden-proposals",
+        "/api/routines",
+        "/api/scopes",
+        "/api/cadences",
+        "/api/runs",
+    ):
         hidden = world.get(path, world.member, project=world.blizzard.project)
         unknown = world.get(path, world.member, project="777")
 
@@ -268,7 +292,7 @@ def _entries(answer: dict[str, Any], chunk: str) -> list[dict[str, Any]]:
     return answer["items"] if "items" in answer else answer["chunks"][chunk]
 
 
-def test_a_guest_of_the_tenant_reads_every_row_in_full(world: TwoProjects) -> None:
+def test_a_guest_of_the_tenant_reads_every_row_in_full(world: TwoProjects, garden: Garden) -> None:
     world = submitted(world)
     projects = ok(world.get("/api/projects", world.guest))["projects"]
     sources = ok(world.get("/api/work-sources", world.guest))["sources"][1:]
@@ -286,8 +310,9 @@ def test_a_guest_of_the_tenant_reads_every_row_in_full(world: TwoProjects) -> No
     assert fleet.keys() == {world.winter.fleet_item, world.blizzard.fleet_item, world.crossing_item}
     assert {(author["runner_id"], author["runner_name"]) for author in fleet.values()} == {(RUNNER_ID, RUNNER_NAME)}
     assert fleet[world.crossing_item]["chunk_id"] == world.blizzard.chunk
-    for path in _views(world)[1]:
-        for each in (_paths(path, world.winter, world)[0], _paths(path, world.blizzard, world)[0]):
+    for path in set(_views(world)[1]) - CALL_PROJECT_ALIASES:
+        for rows, planted in ((world.winter, garden.winter), (world.blizzard, garden.blizzard)):
+            each = _paths(path, rows, world, planted)[0]
             assert world.hub.client.get(each, headers=world.guest).status_code == 200, each
 
 

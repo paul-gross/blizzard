@@ -25,16 +25,20 @@ from winter_fleet.hub.api.auth import reject_runner_principal
 from winter_fleet.hub.api.auth_session import tenant_bound
 from winter_fleet.hub.api.door import RequestDoor, change_context
 from winter_fleet.hub.api.garden_frames import publish_written
-from winter_fleet.hub.api.locators import in_projects, listed_projects, store_project
+from winter_fleet.hub.api.narrowed import Viewed
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
 from winter_fleet.hub.api.project_label_fields import ProjectLabelFields
 from winter_fleet.hub.api.project_labels import ProjectLabels
-from winter_fleet.hub.api.project_params import CallProject, PathProject, QueryProject
+from winter_fleet.hub.api.project_params import (
+    CallProject,
+    PathProject,
+    ViewedCallProject,
+    ViewedProject,
+    ViewedQueryProject,
+)
 from winter_fleet.hub.auth.models import ResolvedIdentity
-from winter_fleet.hub.auth.reach import AllProjects
 from winter_fleet.hub.auth.reach import Project as ProjectArea
 from winter_fleet.hub.domain.config.errors import ConfigFieldError, ConfigRevisionConflict
-from winter_fleet.hub.domain.garden.routines import IReadRoutineScopeRepository
 from winter_fleet.hub.domain.garden.scopes import (
     IReadScopeRepository,
     Scope,
@@ -44,8 +48,10 @@ from winter_fleet.hub.domain.garden.scopes import (
     ScopeSlug,
     ScopeSlugError,
 )
-from winter_fleet.hub.domain.projects.model import IReadProjectRepository, Project, ProjectId
+from winter_fleet.hub.domain.projects.model import Project, ProjectId
 from winter_fleet.hub.events.broker import EventBroker
+from winter_fleet.hub.scopes.narrowed import NarrowedReads
+from winter_fleet.hub.scopes.narrowed_garden import NarrowedScopeReads
 from winter_fleet.wire.scope import ScopeCreateRequest, ScopeEditRequest, ScopeLifecycleRequest, ScopeView
 
 _GUARDS = [Depends(reject_runner_principal), Depends(tenant_bound)]
@@ -59,8 +65,6 @@ _EDIT_CALLS = Depends(gate(Permission.ROUTINE_EDIT, at=the_calls_project))
 Scopes = FromDishka[IReadScopeRepository]
 Registry = FromDishka[ScopeRegistry]
 Lifecycle = FromDishka[ScopeLifecycle]
-RoutineScopes = FromDishka[IReadRoutineScopeRepository]
-ProjectReads = FromDishka[IReadProjectRepository]
 Events = FromDishka[EventBroker]
 
 
@@ -89,7 +93,7 @@ def _revision_conflict(exc: ConfigRevisionConflict) -> HTTPException:
     return ProblemHTTPException(partial(problems.revision_conflict_problem, str(exc)))
 
 
-def _scope_or_404(project: Project, slug: str, scopes: IReadScopeRepository) -> Scope:
+def _scope_or_404(project: Project, slug: str, scopes: IReadScopeRepository | NarrowedScopeReads) -> Scope:
     scope = scopes.get(project.project_id, slug)
     if scope is None:
         raise ProblemHTTPException(partial(problems_garden.scope_not_found_problem, f"unknown scope {slug}", 404))
@@ -171,12 +175,15 @@ def _in_call_project(access: Access, verb: Permission, project: Project) -> None
     access.require(verb, ProjectArea(project.project_id))
 
 
-def _listing(
-    scopes: IReadScopeRepository, projects: IReadProjectRepository, within: AllProjects | frozenset[ProjectId]
-) -> list[ScopeView]:
-    listed = [s for s in scopes.list_all(store_project(within)) if in_projects(within, s.project_id)]
-    labels = ProjectLabels.read(projects, (s.project_id for s in listed))
+def _listing(reads: NarrowedReads, project_id: ProjectId | None) -> list[ScopeView]:
+    """The scopes of ``project_id``, or of every project the caller views when it is ``None``."""
+    listed = reads.scopes.list_all(project_id)
+    labels = ProjectLabels.read(reads.projects, (s.project_id for s in listed))
     return [scope_view(s, labels.fields(s.project_id)) for s in listed]
+
+
+def _routines_of(slug: str, project: Project, reads: NarrowedReads) -> list[str]:
+    return reads.scopes.routines_of(_scope_or_404(project, slug, reads.scopes))
 
 
 # --- the un-nested routes: the tenant-wide listing, and the deprecated by-slug aliases ---
@@ -200,35 +207,25 @@ def create_scope(
 
 
 @router.get("/scopes", response_model=list[ScopeView], dependencies=[Depends(gate(Permission.FLEET_VIEW, at=anywhere))])
-@inject_sync
-def list_scopes(
-    access: RequestAccess, scopes: Scopes, projects: ProjectReads, project: QueryProject
-) -> list[ScopeView]:
+def list_scopes(reads: Viewed, project: ViewedQueryProject) -> list[ScopeView]:
     """Every scope, newest first, each marked retired or not — of the project `?project=` names, else of every
     project the caller views."""
-    return _listing(scopes, projects, listed_projects(access, Permission.FLEET_VIEW, project))
+    return _listing(reads, project)
 
 
 @router.get("/scopes/{slug}", response_model=ScopeView, dependencies=[_VIEW_CALLS], deprecated=True)
-@inject_sync
-def get_scope(slug: str, scopes: Scopes, project: CallProject, access: RequestAccess) -> ScopeView:
+def get_scope(slug: str, reads: Viewed, project: ViewedCallProject) -> ScopeView:
     """One scope of the call's project; 404 on an unknown slug. Deprecated: `GET
     /api/projects/{project}/scopes/{slug}`."""
-    _in_call_project(access, Permission.FLEET_VIEW, project)
-    return _labelled(_scope_or_404(project, slug, scopes), project)
+    return _labelled(_scope_or_404(project, slug, reads.scopes), project)
 
 
 @router.get("/scopes/{slug}/routines", response_model=list[str], dependencies=[_VIEW_CALLS], deprecated=True)
-@inject_sync
-def list_scope_routines(
-    slug: str, scopes: Scopes, routine_scopes: RoutineScopes, project: CallProject, access: RequestAccess
-) -> list[str]:
+def list_scope_routines(slug: str, reads: Viewed, project: ViewedCallProject) -> list[str]:
     """Every routine id linked to `slug` in the call's project — the reverse direction of
     `GET /api/routines/{routine_id}/scopes`. 404 on an unknown slug. Deprecated: `GET
     /api/projects/{project}/scopes/{slug}/routines`."""
-    _in_call_project(access, Permission.FLEET_VIEW, project)
-    scope = _scope_or_404(project, slug, scopes)
-    return routine_scopes.list_routines(scope.scope_id)
+    return _routines_of(slug, project, reads)
 
 
 @router.patch("/scopes/{slug}", response_model=ScopeView, deprecated=True)
@@ -312,27 +309,21 @@ def create_project_scope(
 
 
 @project_router.get("/scopes", response_model=list[ScopeView], dependencies=[_VIEW])
-@inject_sync
-def list_project_scopes(scopes: Scopes, projects: ProjectReads, project: PathProject) -> list[ScopeView]:
+def list_project_scopes(reads: Viewed, project: ViewedProject) -> list[ScopeView]:
     """Every scope of the project, newest first, each marked retired or not; 404 on an unknown project."""
-    return _listing(scopes, projects, frozenset({project.project_id}))
+    return _listing(reads, project.project_id)
 
 
 @project_router.get("/scopes/{slug}", response_model=ScopeView, dependencies=[_VIEW])
-@inject_sync
-def get_project_scope(slug: str, scopes: Scopes, project: PathProject) -> ScopeView:
+def get_project_scope(slug: str, reads: Viewed, project: ViewedProject) -> ScopeView:
     """One scope of the project; 404 on an unknown project or slug."""
-    return _labelled(_scope_or_404(project, slug, scopes), project)
+    return _labelled(_scope_or_404(project, slug, reads.scopes), project)
 
 
 @project_router.get("/scopes/{slug}/routines", response_model=list[str], dependencies=[_VIEW])
-@inject_sync
-def list_project_scope_routines(
-    slug: str, scopes: Scopes, routine_scopes: RoutineScopes, project: PathProject
-) -> list[str]:
+def list_project_scope_routines(slug: str, reads: Viewed, project: ViewedProject) -> list[str]:
     """Every routine id linked to the project's scope `slug`; 404 on an unknown project or slug."""
-    scope = _scope_or_404(project, slug, scopes)
-    return routine_scopes.list_routines(scope.scope_id)
+    return _routines_of(slug, project, reads)
 
 
 @project_router.patch("/scopes/{slug}", response_model=ScopeView)

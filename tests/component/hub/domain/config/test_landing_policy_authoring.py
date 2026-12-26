@@ -233,7 +233,7 @@ def _apply(world: _World, declaration: ConfigDeclaration) -> None:
         repositories={r.slug: r for r in world.repos.list_all(include_retired=True)},
         secrets={"gh": RecordState.ACTIVE},
     )
-    world.authoring.apply(declaration, stored, _APPLY, dry_run=False)
+    world.authoring.apply(declaration, stored, _APPLY, judge=lambda plan: None, dry_run=False)
 
 
 def test_a_document_creating_a_repository_on_a_lacking_forge_is_refused_at_its_entry(world: _World) -> None:

@@ -717,6 +717,65 @@ export type ApplyResponse = {
 };
 
 /**
+ * ApplyVerbNeeded
+ *
+ * A verb the caller lacks for one entry of the document they applied.
+ */
+export type ApplyVerbNeeded = {
+    /**
+     * Area
+     */
+    area: string;
+    /**
+     * Key
+     */
+    key: string;
+    /**
+     * Section
+     */
+    section: string;
+    /**
+     * Verb
+     */
+    verb: string;
+};
+
+/**
+ * ApplyVerbsNeededProblem
+ *
+ * The caller lacks a verb some change of the document needs. Nothing was written. ``needed`` lists those
+ * missing, or only the entries closed to the caller when the rest of the document cannot be planned. ``detail`` names
+ * each verb and area once.
+ */
+export type ApplyVerbsNeededProblem = {
+    /**
+     * Detail
+     */
+    detail: string;
+    /**
+     * Instance
+     */
+    instance: string;
+    /**
+     * Needed
+     */
+    needed: Array<ApplyVerbNeeded>;
+    /**
+     * Status
+     */
+    status: number;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Type
+     */
+    type: 'urn:blizzard:problem:apply-verbs-needed';
+    [key: string]: unknown;
+};
+
+/**
  * AreaRef
  *
  * Where a grant counts: the whole tenant (``kind`` ``tenant``), or one project of it, named by ``project_id``.
@@ -26374,7 +26433,7 @@ export type ApplyConfigApiConfigApplyPostErrors = {
     /**
      * Problem
      */
-    403: PermissionRequiredProblem;
+    403: PermissionRequiredProblem | ApplyVerbsNeededProblem;
     /**
      * Problem
      */

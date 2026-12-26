@@ -50,6 +50,7 @@ from winter_fleet.wire.chunk import (
     UnreadableCheckConfigProblem,
 )
 from winter_fleet.wire.config import (
+    ApplyVerbsNeededProblem,
     ConfigApplyConflictProblem,
     ConfigDocumentInvalidProblem,
     ConfigFieldInvalidProblem,
@@ -778,6 +779,7 @@ OPERATOR_DECLARATIONS = (
         for model in (DependentNotEditableView, DependencyWouldCloseCycleView, PrerequisiteIsEphemeralView)
     ),
     ProblemDeclaration("POST", "/api/chunks/{chunk_id}/dependencies/release", 409, NoStandingDependencyView),
+    ProblemDeclaration("POST", "/api/config/apply", 403, ApplyVerbsNeededProblem),
     ProblemDeclaration("POST", "/api/config/apply", 409, ConfigApplyConflictProblem),
     ProblemDeclaration("POST", "/api/config/apply", 415, ConfigMediaTypeUnsupportedProblem),
     *(

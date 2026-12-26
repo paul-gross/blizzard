@@ -155,6 +155,7 @@ def test_problem_registry_has_unique_stable_uris() -> None:
         "CLAIM_RUNNER_UNREGISTERED": "urn:blizzard:problem:claim-runner-unregistered",
         "CLAIM_RUNNER_VERSION_REFUSED": "urn:blizzard:problem:claim-runner-version-refused",
         "CLAIM_TERMINAL": "urn:blizzard:problem:claim-terminal",
+        "APPLY_VERBS_NEEDED": "urn:blizzard:problem:apply-verbs-needed",
         "CLI_PKCE_REQUIRED": "urn:blizzard:problem:cli-pkce-required",
         "CLI_REDIRECT_REFUSED": "urn:blizzard:problem:cli-redirect-refused",
         "CLI_TOKEN_REFUSED": "urn:blizzard:problem:cli-token-refused",
