@@ -180,6 +180,7 @@ pub struct Client {
     contract: &'static Contract,
     command: String,
     parent: Option<String>,
+    call_id: Option<String>,
 }
 impl Client {
     pub fn with_transport(
@@ -203,7 +204,12 @@ impl Client {
             command: command.to_owned(),
             contract,
             parent,
+            call_id: None,
         }
+    }
+    pub fn with_call_id(mut self, id: &str) -> Self {
+        self.call_id = Some(id.to_owned());
+        self
     }
     fn runner(&self) -> bool {
         !matches!(self.authority, Authority::Hub { .. })
@@ -247,6 +253,9 @@ impl Client {
         let worker = matches!(self.authority, Authority::Worker { .. });
         let binding = self.contract.bind(&self.command, method, &path, worker);
         let mut headers = Vec::new();
+        if let Some(id) = &self.call_id {
+            headers.push(("X-Winter-Call".into(), id.clone()));
+        }
         if let Some(t) = self.tenant() {
             headers.push(("X-Winter-Tenant".into(), t.to_owned()));
         }

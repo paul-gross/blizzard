@@ -41,7 +41,7 @@ def check(roles: list[str], dead: str) -> tuple[list[str], int]:
         binary = ROOT / f"target/debug/winter-{role}"
         catalog = json.loads((ROOT / f"projects/{role}-cli/commands.json").read_text())["commands"]
         for path, command in catalog.items():
-            files = {p["key"] for p in command["params"] if p.get("kind") == "file" or p["key"] == "body-file"}
+            files = {p["key"] for p in command["params"] if p.get("kind") == "file"}
             for example in command.get("examples", []):
                 words = shlex.split(example)[2:]
                 with tempfile.TemporaryDirectory() as tmp:

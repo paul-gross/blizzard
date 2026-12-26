@@ -7,11 +7,12 @@ import os
 import sys
 import unittest
 from collections.abc import Generator
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from pathlib import Path
 
 import admin_commands
 from admin_commands import Reply
+from refusals import arguments
 
 TOKEN = "wfw_synthetic"
 NO_ACCESS = "error: this step has no access to the hub\n"
@@ -59,6 +60,72 @@ class FleetSession(unittest.TestCase):
 
     def sent(self) -> list[tuple[str | None, str | None]]:
         return [(headers["Authorization"], headers["X-Winter-Tenant"]) for *_, headers in self.peer.calls]
+
+    def test_sentinel_refuses_every_local_path_before_opening_it(self):
+        self.peer.env.update(WH_SENTINEL="1", WH_CALL_ID="call_test", WH_TOKEN=TOKEN)
+        catalog = json.loads((admin_commands.ROOT / "projects/hub-cli/commands.json").read_text())["commands"]
+        folder = self.peer.home / "private"
+        folder.mkdir()
+        for name in ("input.yaml", "icon.png"):
+            (folder / name).write_text("private")
+        watch = opens(folder) if sys.platform == "linux" else nullcontext([])
+        with watch as seen:
+            for command, meta in catalog.items():
+                for param in meta["params"]:
+                    if param.get("kind") != "file":
+                        continue
+                    with self.subTest(command=command, key=param["key"]):
+                        args = arguments("hub", command, meta)
+                        if not param.get("required"):
+                            args.extend(["--" + param["key"], "icon.png"])
+                        index = 0 if param.get("argument") else args.index("--" + param["key"]) + 1
+                        args[index] = "private/icon.png" if param["key"] == "icon" else "private/input.yaml"
+                        result = self.peer.invoke(" ".join([command, *args]), code=1)
+                        self.assertIn("a sentinel cannot use a local file", result.stderr)
+            self.peer.invoke("item create --title t --body-file=private/input.yaml --body-file -", code=1)
+        self.assertEqual(seen, [])
+
+    def test_sentinel_alone_closes_the_store_and_pins_the_target(self):
+        del self.peer.env["WR_FLEET"]
+        self.peer.env.update(WH_SENTINEL="", WH_CALL_ID="call_test")
+        folders = {store.parent for store in self.stores}
+        with opens(*folders) if sys.platform == "linux" else nullcontext([]) as seen:
+            for command in (
+                "login",
+                "logout",
+                "context topics",
+                "project list --tenant=mine",
+                f"project list --hub-url {self.peer.base}",
+            ):
+                self.assertIn("sentinel", self.peer.invoke(command, code=1).stderr)
+            for command in ("whoami", "key", "connection", "project list --as-key k"):
+                self.peer.invoke(command, code=2)
+            self.peer.invoke("project list", PROJECTS)
+            self.assertEqual(self.sent(), [(None, "mine")])
+        self.assertEqual(seen, [])
+
+    def test_call_id_is_sentinel_only_and_stdin_is_the_body(self):
+        self.peer.env.update(WH_CALL_ID="call_test", WH_TOKEN=TOKEN)
+        self.peer.invoke("project list", PROJECTS)
+        self.assertIsNone(self.peer.calls[0][-1]["X-Winter-Call"])
+        self.peer.env["WH_SENTINEL"] = "1"
+        for command, field in (
+            ("item create --title t --body-file - --project alpha", "body"),
+            ("graph mint -", "definition_yaml"),
+        ):
+            self.peer.invoke(command, SIGN_IN, stdin="from stdin\n", code=1)
+            _, _, body, headers = self.peer.calls[0]
+            self.assertEqual(body[field], "from stdin\n")
+            self.assertEqual(headers["X-Winter-Call"], "call_test")
+            self.assertEqual(headers["Authorization"], f"Bearer {TOKEN}")
+
+    def test_sentinel_diagnostic_request_keeps_the_call_id(self):
+        self.peer.env.update(WH_SENTINEL="1", WH_TOKEN=TOKEN)
+        self.assertIn("WH_CALL_ID", self.peer.invoke("project list", code=1).stderr)
+        self.peer.env["WH_CALL_ID"] = "call_test"
+        refusal = (403, {"type": "urn:blizzard:problem:tenant-required"})
+        self.peer.invoke("project list", refusal, SIGN_IN, code=1)
+        self.assertEqual([headers["X-Winter-Call"] for *_, headers in self.peer.calls], ["call_test"] * 2)
 
     @unittest.skipIf(sys.platform == "darwin", "inotify is Linux's")
     def test_only_an_ordinary_machine_opens_the_store(self):

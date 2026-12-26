@@ -66,7 +66,7 @@ fn dispatch(i: &Input) -> Result<String, Failure> {
             Some(given.bearer()),
         ),
     };
-    let client = Client::new(
+    let mut client = Client::new(
         api::contract(),
         i.command(),
         base,
@@ -76,6 +76,12 @@ fn dispatch(i: &Input) -> Result<String, Failure> {
         },
         i.parent.clone(),
     )?;
+    if i.sentinel() {
+        client = client.with_call_id(
+            i.var("WH_CALL_ID")
+                .ok_or_else(|| Failure::local("a sentinel requires WH_CALL_ID"))?,
+        );
+    }
     let result = match i.area() {
         "access" => access::run(
             i,

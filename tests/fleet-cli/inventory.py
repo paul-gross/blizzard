@@ -226,6 +226,20 @@ def reconcile(role: str, cases: list[str]) -> None:
         else:
             assert bool(row["evidence"]["peer"]) == ((role, key) != ("hub", "settings unset")), key
         meta = catalog[key]
+        if role == "hub":
+            # Click takes body-file and graph mint's path as text to admit stdin.
+            paths = (
+                {
+                    p.name.replace("_", "-")
+                    for p in registrations[key][0].params
+                    if p.name and isinstance(p.type, (click.Path, click.File))
+                }
+                if key in registrations
+                else set()
+            )
+            paths.update(p["key"] for p in meta["params"] if p["key"] in {"body-file", "path"})
+            marked = {p["key"] for p in meta["params"] if p.get("kind") == "file"}
+            assert paths == marked, (key, paths ^ marked)
         assert meta["area"] == row["owner"].replace("-", "_"), key
         assert meta.get("hidden", False) == row["hidden"] and meta.get("aliases", []) == row["aliases"], key
         if key == foundation:
