@@ -24,10 +24,8 @@ from tests.support.scaffolding import (
     seed_user,
 )
 from winter_fleet.auth_core import Permission, Role
-from winter_fleet.hub.api.projects import RepositoryLinksLoader
 from winter_fleet.hub.auth.memberships import MEMBERSHIP_ROLES
 from winter_fleet.hub.auth.permissions import ROLE_PERMISSIONS
-from winter_fleet.hub.domain.projects.model import IReadProjectRepository
 
 
 @pytest.fixture
@@ -395,20 +393,20 @@ def _linked_widgets(client: TestClient) -> str:
 
 def test_repository_links_load_membership_defaults_and_checks_on_one_connection(hub: HubHarness) -> None:
     _linked_widgets(hub.client)
-    project = hub.default_adapter(IReadProjectRepository).resolve("widgets")
-    assert project is not None
     created = hub.client.post(
         "/api/repositories/acme-repo/checks", headers={"If-Match": "0"}, json={"slug": "lint", "command": "make lint"}
     )
     created.raise_for_status()
-    loader = hub.default_adapter(RepositoryLinksLoader)
 
-    with connection_checkouts(hub.engine) as checkouts:
-        (link,) = loader.load(project).repository_links
+    def checkouts_of(path: str) -> int:
+        with connection_checkouts(hub.engine) as checkouts:
+            _ok(hub.client.get(path))
+        return len(checkouts)
 
-    assert len(checkouts) == 1
-    assert link.effective_base_branch == "main"
-    assert link.check_slugs == ["lint"]
+    # Naming the project takes what showing it does; the links, their defaults and their checks take one more.
+    assert checkouts_of("/api/projects/widgets/repository-links") == checkouts_of("/api/projects/widgets") + 1
+    [link] = _ok(hub.client.get("/api/projects/widgets/repository-links"))["repository_links"]
+    assert (link["effective_base_branch"], link["check_slugs"]) == ("main", ["lint"])
 
 
 def test_a_link_base_branch_overrides_the_repository_and_clearing_it_inherits_again(hub: HubHarness) -> None:

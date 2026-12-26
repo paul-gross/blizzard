@@ -11,14 +11,15 @@ from fastapi.responses import JSONResponse
 
 from winter_fleet.auth_core import Permission
 from winter_fleet.foundation.check_definitions import CheckField
-from winter_fleet.hub.api.access import Locator, gate, project_path
+from winter_fleet.hub.api.access import Locator, anywhere, gate, project_path
 from winter_fleet.hub.api.auth import reject_runner_principal
 from winter_fleet.hub.api.auth_session import tenant_bound
 from winter_fleet.hub.api.door import RequestDoor, change_context
+from winter_fleet.hub.api.narrowed import Viewed
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
 from winter_fleet.hub.api.problem_rendering import declared_problem_response
-from winter_fleet.hub.api.project_params import PathProject
-from winter_fleet.hub.api.repository_params import PathRepository
+from winter_fleet.hub.api.project_params import PathProject, ViewedProject
+from winter_fleet.hub.api.repository_params import PathRepository, ViewedRepository
 from winter_fleet.hub.auth.models import ResolvedIdentity
 from winter_fleet.hub.auth.reach import TENANT, Tenant
 from winter_fleet.hub.domain.config.changes import ChangeContext
@@ -30,7 +31,6 @@ from winter_fleet.hub.domain.config.check_definitions import (
     CheckOwner,
     Definition,
     InvalidCheck,
-    IReadCheckRepository,
     StaleChecks,
 )
 from winter_fleet.wire import check_definitions as wire
@@ -51,6 +51,18 @@ def _workspace(project: PathProject) -> CheckOwner:
 
 
 def _link(project: PathProject, repository: PathRepository) -> CheckOwner:
+    return CheckOwner(project.project_id, repository.repository_id)
+
+
+def _viewed_repository(repository: ViewedRepository) -> CheckOwner:
+    return CheckOwner(repository_id=repository.repository_id)
+
+
+def _viewed_workspace(project: ViewedProject) -> CheckOwner:
+    return CheckOwner(project_id=project.project_id)
+
+
+def _viewed_link(project: ViewedProject, repository: ViewedRepository) -> CheckOwner:
     return CheckOwner(project.project_id, repository.repository_id)
 
 
@@ -137,17 +149,23 @@ def _edit(
     return wire.CheckCollection.model_validate(current, from_attributes=True)
 
 
-def _routes(path: str, scope: str, resolve: Callable[..., CheckOwner], verb: Permission, at: Tenant | Locator) -> None:
-    """The collection verbs on one owner path, each gated in the area ``at`` names: a repository's checks at the
-    tenant, a workspace's or a link's in its project."""
+def _routes(
+    path: str,
+    scope: str,
+    resolve: Callable[..., CheckOwner],
+    viewed: Callable[..., CheckOwner],
+    verb: Permission,
+    at: Tenant | Locator,
+) -> None:
+    """The collection verbs on one owner path, each write gated in the area ``at`` names: a repository's checks at the
+    tenant, a workspace's or a link's in its project. A repository's checks read wherever the repository does. A view
+    names its owner through ``viewed``, a write through ``resolve``."""
+    view_at = anywhere if isinstance(at, Tenant) else at
 
-    @router.get(path, name=f"get_{scope}_checks", dependencies=[Depends(gate(Permission.FLEET_VIEW, at=at))])
-    @inject_sync
-    def get_checks(
-        owner: Annotated[CheckOwner, Depends(resolve)], checks: FromDishka[IReadCheckRepository]
-    ) -> wire.CheckCollection:
+    @router.get(path, name=f"get_{scope}_checks", dependencies=[Depends(gate(Permission.FLEET_VIEW, at=view_at))])
+    def get_checks(owner: Annotated[CheckOwner, Depends(viewed)], reads: Viewed) -> wire.CheckCollection:
         try:
-            return wire.CheckCollection.model_validate(checks.get(owner), from_attributes=True)
+            return wire.CheckCollection.model_validate(reads.checks.get(owner), from_attributes=True)
         except CheckNotFound as exc:
             raise ProblemHTTPException(_missing) from exc
 
@@ -189,6 +207,22 @@ def _routes(path: str, scope: str, resolve: Callable[..., CheckOwner], verb: Per
         return _edit(writer, owner, if_match, change_context(identity, door), slug=slug)
 
 
-_routes("/repositories/{repository}/checks", "repository", _repository, Permission.CONFIG_EDIT, TENANT)
-_routes("/projects/{project}/checks", "workspace", _workspace, Permission.PROJECT_EDIT, project_path)
-_routes("/projects/{project}/repository-links/{repository}/checks", "link", _link, Permission.LINK_EDIT, project_path)
+_routes(
+    "/repositories/{repository}/checks", "repository", _repository, _viewed_repository, Permission.CONFIG_EDIT, TENANT
+)
+_routes(
+    "/projects/{project}/checks",
+    "workspace",
+    _workspace,
+    _viewed_workspace,
+    Permission.PROJECT_EDIT,
+    project_path,
+)
+_routes(
+    "/projects/{project}/repository-links/{repository}/checks",
+    "link",
+    _link,
+    _viewed_link,
+    Permission.LINK_EDIT,
+    project_path,
+)

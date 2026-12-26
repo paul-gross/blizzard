@@ -3741,6 +3741,14 @@ HUB_CENSUS: dict[tuple[type, str], HubRecipe] = {
     (IReadMembershipRepository, "only_tenant"): lambda w: _memberships_of(w.hub).only_tenant(),
     (IReadGrantRepository, "builtin_role_id"): lambda w: _grants_of(w.hub).builtin_role_id(Role.GUEST),
     (IReadGrantRepository, "grants_of"): lambda w: _grants_of(w.hub).grants_of(w.user_1.user_id),
+    (IReadGrantRepository, "held"): lambda w: _grants_of(w.hub).held(),
+    (IReadGrantRepository, "builtin_roles"): lambda w: _grants_of(w.hub).builtin_roles(),
+    (IReadTenantGrants, "held"): lambda w: TenantGrants(hub_level_connections(w.hub.engine)).held(
+        default_tenant(w.engine)
+    ),
+    (IReadTenantGrants, "builtin_roles"): lambda w: TenantGrants(hub_level_connections(w.hub.engine)).builtin_roles(
+        default_tenant(w.engine)
+    ),
     (IReadTenantGrants, "grants_of"): lambda w: TenantGrants(hub_level_connections(w.hub.engine)).grants_of(
         default_tenant(w.engine), w.user_1.user_id
     ),

@@ -22,6 +22,7 @@ from fastapi.responses import JSONResponse
 from winter_fleet.hub.api import problems, problems_admin
 from winter_fleet.hub.api.access import Access, RequestAccess
 from winter_fleet.hub.api.auth_session import RequestTenant
+from winter_fleet.hub.api.narrowed import Viewed
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
 from winter_fleet.hub.api.problem_rendering import declared_problem_response
 from winter_fleet.hub.domain.projects.model import (
@@ -74,6 +75,18 @@ def path_project(project: str, _tenant: RequestTenant, projects: FromDishka[IRea
 
 
 PathProject = Annotated[Project, Depends(path_project)]
+
+
+def viewed_project(project: str, reads: Viewed) -> Project:
+    """The project a view's ``{project}`` names, by id, slug or former slug, among those the caller views; ``404``
+    when it names none of them."""
+    found = reads.projects.resolve(project)
+    if found is None:
+        raise ProblemHTTPException(partial(problems_admin.project_not_found_problem, _unknown(project)))
+    return found
+
+
+ViewedProject = Annotated[Project, Depends(viewed_project)]
 
 
 def _query_project(projects: IReadProjectRepository, project: str | None, access: Access | None) -> ProjectId | None:

@@ -35,11 +35,11 @@ from winter_fleet.hub.auth.internal.membership_repository import MembershipRepos
 from winter_fleet.hub.auth.internal.session_repository import SessionRepository
 from winter_fleet.hub.auth.internal.superuser_bootstrap_repository import SuperuserBootstrapRepository
 from winter_fleet.hub.auth.internal.user_repository import UserRepository
-from winter_fleet.hub.auth.invitations import InvitationService, IWriteInvitationRepository
+from winter_fleet.hub.auth.invitations import InvitationService, InvitationWriters, IWriteInvitationRepository
 from winter_fleet.hub.auth.memberships import IReadMembershipRepository, TenantMembers
 from winter_fleet.hub.auth.oauth.providers import configured_providers
 from winter_fleet.hub.auth.oauth.registry import IOAuthProviderRegistry
-from winter_fleet.hub.auth.service import AuthService, InvitationWriters
+from winter_fleet.hub.auth.service import AuthService
 from winter_fleet.hub.auth.sessions import IReadSessionRepository
 from winter_fleet.hub.auth.sign_in import SignIn
 from winter_fleet.hub.auth.signing import SigningKeyService
@@ -118,6 +118,7 @@ def auth_service(
 
 def tenant_members(
     memberships: MembershipRepository,
+    grants: TenantGrants,
     hub_admins: HubAdminRepository,
     users: UserRepository,
     transactions: IdentityTransactions,
@@ -128,6 +129,7 @@ def tenant_members(
     """Change a tenant's memberships in one identity unit of work."""
     return TenantMembers(
         memberships=memberships,
+        grants=grants,
         hub_admins=hub_admins,
         users=users,
         transactions=transactions,
@@ -182,9 +184,21 @@ def trusted_proxies(config: HubConfig) -> TrustedProxies:
     return TrustedProxies.parse(config.trusted_proxies)
 
 
-def invitation_service(scope: StoreScope, invitations: IWriteInvitationRepository, clock: IClock) -> InvitationService:
-    """The tenant's invitation service over its invitation writer."""
-    return InvitationService(tenant=lambda: scope.tenant, invitations=invitations, clock=clock)
+def invitation_service(
+    scope: StoreScope,
+    invitations: IWriteInvitationRepository,
+    writers: InvitationWriters,
+    transactions: IdentityTransactions,
+    clock: IClock,
+) -> InvitationService:
+    """The tenant's invitation service: it reads through ``invitations`` and writes inside identity units."""
+    return InvitationService(
+        tenant=lambda: scope.tenant,
+        invitations=invitations,
+        writers=writers,
+        transactions=transactions,
+        clock=clock,
+    )
 
 
 #: The process keys the area registers, for the store-free graph to declare absent.

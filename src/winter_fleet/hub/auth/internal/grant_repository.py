@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import Connection
+from sqlalchemy import Connection, func
 
 from winter_fleet.auth_core import Permission
 from winter_fleet.auth_core import Role as BuiltinRole
@@ -65,6 +65,31 @@ class GrantRepository:
             for project, role_id in in_force.items()
         ]
         return sorted(grants, key=_area_order)
+
+    def held(self) -> dict[str, list[Grant]]:
+        with self._store.read("held_grants") as conn:
+            newest = (
+                self._store.select(_facts, func.max(_facts.c.id))
+                .where(_facts.c.holder_kind == HOLDER_USER)
+                .group_by(_facts.c.holder_id, _facts.c.project_id)
+            )
+            rows = conn.execute(
+                self._store.select(_facts, _facts.c.holder_id, _facts.c.project_id, _facts.c.role_id).where(
+                    _facts.c.id.in_(newest), _facts.c.role_id.is_not(None)
+                )
+            ).all()
+            roles = self._roles(conn, {row.role_id for row in rows})
+        held: dict[str, list[Grant]] = {}
+        for row in rows:
+            area = TENANT if row.project_id is None else Project(ProjectId(row.project_id))
+            held.setdefault(row.holder_id, []).append(Grant(row.holder_id, area, roles[row.role_id]))
+        return {holder: sorted(grants, key=_area_order) for holder, grants in held.items()}
+
+    def builtin_roles(self) -> dict[BuiltinRole, Role]:
+        with self._store.read("builtin_roles") as conn:
+            ids = conn.execute(self._store.select(_roles, _roles.c.role_id).where(_roles.c.builtin.is_not(None)))
+            roles = self._roles(conn, set(ids.scalars()))
+        return {BuiltinRole(role.builtin): role for role in roles.values() if role.builtin is not None}
 
     def _roles(self, conn: Connection, role_ids: set[str]) -> dict[str, Role]:
         if not role_ids:
@@ -144,7 +169,16 @@ class TenantGrants:
         self._store = store
 
     def grants_of(self, tenant: TenantId, holder_id: str) -> list[Grant]:
-        return GrantRepository(self._store.scoped(StoreScope(tenant))).grants_of(holder_id)
+        return self._of(tenant).grants_of(holder_id)
+
+    def held(self, tenant: TenantId) -> dict[str, list[Grant]]:
+        return self._of(tenant).held()
+
+    def builtin_roles(self, tenant: TenantId) -> dict[BuiltinRole, Role]:
+        return self._of(tenant).builtin_roles()
+
+    def _of(self, tenant: TenantId) -> GrantRepository:
+        return GrantRepository(self._store.scoped(StoreScope(tenant)))
 
 
 _grant_repository_conforms: type[IWriteGrantRepository] = GrantRepository

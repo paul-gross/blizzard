@@ -5,9 +5,8 @@ The newest fact per ``(tenant, user)`` is in force; a fact with no role revokes.
 tenant is known — so the repository holds hub-level connections, never a tenant's. The concrete adapter lives at
 ``src/winter_fleet/hub/auth/internal/membership_repository.py`` (``bzh:dependency-inversion``).
 
-:class:`TenantMembers` grants, changes and revokes memberships under the rules a tenant's members are managed by
-(:func:`membership_change_refusal`): nobody changes their own role, a user id that is no member answers as one that does
-not exist unless the actor may grant anyone (``MEMBERSHIP_GRANT_ANY``), and a tenant keeps its last ``admin``."""
+:class:`TenantMembers` grants, changes and revokes memberships under the rules of granting
+(``src/winter_fleet/hub/auth/grants.py``)."""
 
 from __future__ import annotations
 
@@ -16,13 +15,22 @@ from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import TYPE_CHECKING, Protocol
 
-from winter_fleet.auth_core import Permission, Role
+from winter_fleet.auth_core import Role
 from winter_fleet.foundation.clock import IClock
 from winter_fleet.foundation.roles import domain_model
 from winter_fleet.hub.auth.facts import AuthFactsService
-from winter_fleet.hub.auth.grants import GrantFact, IReachListener
+from winter_fleet.hub.auth.grants import (
+    GrantChoices,
+    GrantFact,
+    IReachListener,
+    IReadTenantGrants,
+    TenantStanding,
+    grant_refusal,
+    removal_refusal,
+)
 from winter_fleet.hub.auth.hub_admins import IReadHubAdminRepository
 from winter_fleet.hub.auth.models import ResolvedIdentity, User
+from winter_fleet.hub.auth.reach import TENANT, tenant_grant
 from winter_fleet.hub.auth.users import IReadUserRepository
 from winter_fleet.hub.tenancy import StoreScope, TenantId
 
@@ -135,58 +143,15 @@ class Member:
     hub_admin: bool
 
 
-class NotAMember(LookupError):
-    """Raised when the subject holds no membership in the tenant and the actor may not grant anyone — answered exactly
-    as a user id that does not exist, so a membership change never tells who else is on the hub."""
-
-    def __init__(self, user_id: str) -> None:
-        super().__init__("no such user")
-        self.user_id = user_id
-
-
-class MembershipChangeRefused(Exception):
-    """Raised when the actor changes their own membership."""
-
-
-class LastAdminKept(Exception):
-    """Raised when a change would leave a tenant that has an ``admin`` member without one."""
-
-    def __init__(self, user_id: str, tenant: TenantId) -> None:
-        super().__init__(f"{user_id} is the last admin of {tenant}; make another member admin first")
-        self.user_id = user_id
-        self.tenant = tenant
-
-
-def membership_change_refusal(
-    *, actor: ResolvedIdentity, subject: Member, to_role: Role | None, admins: int
-) -> MembershipRoleRefused | NotAMember | MembershipChangeRefused | LastAdminKept | None:
-    """Why ``actor`` may not move ``subject`` to ``to_role`` (``None`` revokes) in a tenant holding ``admins``
-    ``admin`` members, or ``None`` when the rules admit it. Only a membership role is granted; a non-member is changed
-    only under ``MEMBERSHIP_GRANT_ANY``; nobody changes their own role; the last ``admin`` is neither demoted nor
-    revoked."""
-    if to_role is not None and to_role not in MEMBERSHIP_ROLES:
-        return MembershipRoleRefused(to_role)
-    if subject.role is None and Permission.MEMBERSHIP_GRANT_ANY not in actor.permissions:
-        return NotAMember(subject.user.user_id)
-    if actor.user_id == subject.user.user_id:
-        return MembershipChangeRefused("cannot change your own role")
-    if subject.role is Role.ADMIN and to_role is not Role.ADMIN and admins <= 1:
-        return LastAdminKept(subject.user.user_id, subject.tenant)
-    return None
-
-
-def assignable_roles(*, actor: ResolvedIdentity, subject: Member, admins: int) -> list[Role]:
-    """Every membership role the rules let ``actor`` give ``subject`` — empty when they admit no change."""
-    return [
-        r
-        for r in MEMBERSHIP_ROLES
-        if membership_change_refusal(actor=actor, subject=subject, to_role=r, admins=admins) is None
-    ]
-
-
-def revocable(*, actor: ResolvedIdentity, subject: Member, admins: int) -> bool:
-    """Whether the rules let ``actor`` revoke ``subject``'s membership."""
-    return membership_change_refusal(actor=actor, subject=subject, to_role=None, admins=admins) is None
+def standing_in(writes: IdentityWrites, tenant: TenantId) -> TenantStanding:
+    """``tenant``'s members, grants and built-in roles as ``writes``' unit of work reads them now."""
+    grants = writes.grants(tenant)
+    return TenantStanding.read(
+        tenant,
+        members=[m.user_id for m in writes.memberships.members(tenant)],
+        held=grants.held(),
+        roles=grants.builtin_roles(),
+    )
 
 
 class TenantMembers:
@@ -198,6 +163,7 @@ class TenantMembers:
         self,
         *,
         memberships: IReadMembershipRepository,
+        grants: IReadTenantGrants,
         hub_admins: IReadHubAdminRepository,
         users: IReadUserRepository,
         transactions: IIdentityTransactions,
@@ -206,6 +172,7 @@ class TenantMembers:
         reach: IReachListener,
     ) -> None:
         self._memberships = memberships
+        self._grants = grants
         self._hub_admins = hub_admins
         self._users = users
         self._transactions = transactions
@@ -232,32 +199,46 @@ class TenantMembers:
             Member(users[m.user_id], tenant, m.role, m.user_id in holders) for m in memberships if m.user_id in users
         ]
 
-    def admins(self, tenant: TenantId) -> int:
-        """How many of ``tenant``'s members hold ``admin``."""
-        return self._memberships.admin_count(tenant)
+    def choices(self, actor: ResolvedIdentity, *, tenant: TenantId) -> GrantChoices:
+        """The changes the rules let ``actor`` make to ``tenant``'s people — a fixed number of reads however many."""
+        standing = TenantStanding.read(
+            tenant,
+            members=[m.user_id for m in self._memberships.members(tenant)],
+            held=self._grants.held(tenant),
+            roles=self._grants.builtin_roles(tenant),
+        )
+        return GrantChoices(standing.acting(actor.principal()), standing)
 
     def change(self, *, actor: ResolvedIdentity, subject: Member, to_role: Role | None) -> Member:
         """Move ``subject`` to ``to_role`` in its tenant — ``None`` revokes — and record a ``user_role_changed`` fact.
 
-        ``subject`` names the user and tenant; its role and hub administrator standing, and the tenant's admin count,
-        are read again inside the unit of work and the rules judge that read. The unit first takes the tenant's lock
-        on the condition that it is open, so no close or deletion commits between that read and the change: a tenant
-        closed or deleted since ``subject`` was named raises :class:`~winter_fleet.hub.tenancy.TenantClosed` or
-        :class:`~winter_fleet.hub.tenancy.UnknownTenant` and nothing is written. Raises :class:`MembershipRoleRefused`,
-        :class:`NotAMember`, :class:`MembershipChangeRefused` or :class:`LastAdminKept`. A change to the role already in
-        force writes nothing and returns the subject as read; one that commits is told to the reach listener."""
+        ``subject`` names the user and tenant; everything the rules judge, the actor's own reach included, is read
+        again inside the unit. The unit first takes the open tenant's lock, so a tenant closed or deleted meanwhile
+        raises and nothing is written. Raises :class:`MembershipRoleRefused` or a ``GrantRefusal``. A change to the
+        role already in force writes nothing; one that commits is told
+        to the reach listener."""
+        if to_role is not None and to_role not in MEMBERSHIP_ROLES:
+            raise MembershipRoleRefused(to_role)
         with self._transactions.begin() as writes:
             with writes.tenant_connections(StoreScope(subject.tenant)).write("lock_open_tenant"):
                 pass
             current = _member(
                 subject.user, subject.tenant, memberships=writes.memberships, hub_admins=writes.hub_admins
             )
-            refusal = membership_change_refusal(
-                actor=actor, subject=current, to_role=to_role, admins=writes.memberships.admin_count(current.tenant)
-            )
-            if refusal is not None:
-                raise refusal
-            if current.role is to_role:
+            standing = standing_in(writes, current.tenant)
+            asking, person = actor.principal(), standing.person(current.user.user_id)
+            # Judged by the reach the actor came with, then by what is left of it: a grant lost since the request
+            # resolved admits nothing, and hides no refusal the change meets either way.
+            for judged in (asking, standing.acting(asking)):
+                refusal = (
+                    removal_refusal(judged, person)
+                    if to_role is None
+                    else grant_refusal(judged, person, TENANT, standing.role(to_role))
+                )
+                if refusal is not None:
+                    raise refusal
+            held = tenant_grant(person.grants)
+            if current.role is to_role and (to_role is None or (held is not None and held.role.builtin == to_role)):
                 return current
             record_membership(
                 writes, MembershipFact(current.tenant, current.user.user_id, to_role, self._clock.now(), actor.user_id)
