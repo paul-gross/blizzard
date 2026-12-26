@@ -49,14 +49,14 @@ const runnerNode = (prompt: string, to: string, session?: string) => ({
 
 /** `build` on Claude Code, then `review` pinned to OpenCode. */
 const readsGraph = JSON.stringify({
-  name: 'default-delivery',
+  name: 'default',
   entry: 'build',
   sessions: { [REVIEW_SESSION]: { harnesses: ['opencode'], model: [REVIEW_MODEL] } },
   nodes: { build: runnerNode(buildScript(), 'review'), review: runnerNode(reviewScript(), 'done', `fresh:${REVIEW_SESSION}`) },
 });
 
 const askGraph = JSON.stringify({
-  name: 'default-delivery',
+  name: 'default',
   entry: 'clarify',
   nodes: {
     clarify: runnerNode(PRELUDE + ASK_BEFORE.map((file) => read('Read', 'file_path', file)).join('') + `ask(${JSON.stringify(ASK_QUESTION)}, ["rest", "graphql"])\n`, 'done'),

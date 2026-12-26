@@ -26,6 +26,7 @@ from winter_fleet.hub.api.auth_session import tenant_bound
 from winter_fleet.hub.api.chunk_frames import ChunkFrameLoader
 from winter_fleet.hub.api.chunk_views import ingest_conflict_refusal
 from winter_fleet.hub.api.credential_choice import credential_choice
+from winter_fleet.hub.api.default_graph import TenantDefaultGraph
 from winter_fleet.hub.api.door import RequestDoor, change_context
 from winter_fleet.hub.api.forge_choice import forge_choice
 from winter_fleet.hub.api.locators import of_work_item
@@ -58,7 +59,7 @@ from winter_fleet.hub.domain.config.work_sources import (
     WorkSourceSlugTaken,
     is_built_in,
 )
-from winter_fleet.hub.domain.graph.authoring import DefaultGraphRetired, DefaultGraphService
+from winter_fleet.hub.domain.graph.authoring import DefaultGraphRetired
 from winter_fleet.hub.domain.kernel.hub_source import RESERVED_HUB_SOURCE_NAME
 from winter_fleet.hub.domain.kernel.unset import UNSET
 from winter_fleet.hub.domain.projects.model import IReadProjectRepository
@@ -72,7 +73,6 @@ from winter_fleet.hub.domain.work_items.editing import (
 )
 from winter_fleet.hub.domain.work_items.model import WorkItemEdit, WorkItemFieldBlank, WorkItemNotEditable, WorkItemText
 from winter_fleet.hub.events.broker import EventBroker
-from winter_fleet.hub.graphs import PackagedDefaultGraph
 from winter_fleet.hub.scopes.narrowed import NarrowedReads, NarrowedWorkContents
 from winter_fleet.hub.work_sources.editor import IWorkEditor, WorkItemRefUnknownError
 from winter_fleet.hub.work_sources.registry import label_from_binding
@@ -473,8 +473,7 @@ def create_work_item(
     sources: Sources,
     urgencies: FromDishka[UrgencyReading],
     projects: FromDishka[IReadProjectRepository],
-    default_graph: FromDishka[DefaultGraphService],
-    packaged: FromDishka[PackagedDefaultGraph],
+    default_graph: FromDishka[TenantDefaultGraph],
     frames: Frames,
     events: Events,
     reads: Viewed,
@@ -496,7 +495,7 @@ def create_work_item(
         raise _blank(exc) from exc
     urgency = stated_urgency(request.urgency, urgencies)
     try:
-        graph = default_graph.ensure_default(packaged.doc, definition_yaml=packaged.yaml)
+        graph = default_graph.ensure()
     except DefaultGraphRetired as exc:
         raise ProblemHTTPException(partial(problems_admin.default_graph_retired_problem, str(exc))) from exc
     try:

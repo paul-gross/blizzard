@@ -21,7 +21,7 @@ from winter_fleet.hub.domain.execution.apply import ApplyService
 from winter_fleet.hub.store import schema as s
 
 _YAML = """
-name: default-delivery
+name: default
 entry: build
 nodes:
   build:

@@ -22,7 +22,7 @@ from winter_fleet.hub.events.broker import EventBroker
 from winter_fleet.wire.facts import EscalationRecordedFact, LeaseMintedFact, RunnerFact, RunnerFactBatch
 
 _YAML = """
-name: default-delivery
+name: default
 entry: build
 nodes:
   build:
@@ -127,7 +127,7 @@ def test_before_ingest_and_publish_query_counts_are_independent_of_batch_size(tm
 
 # --- frame equivalence on the ingest arm --------------------------------------------
 
-#: Named "default-delivery" — the packaged default graph's own name (``bzh:`` test
+#: Named "default" — the packaged default graph's own name (``bzh:`` test
 #: convention across this suite) — so a plain ``POST /api/chunks`` minted after this graph
 #: binds to it, with no ``graph_name`` field on the chunk-create route to select it by.
 #:
@@ -137,7 +137,7 @@ def test_before_ingest_and_publish_query_counts_are_independent_of_batch_size(tm
 #: ``assess -> handoff`` transition is what ``prev_node`` resolves against, cross-graph,
 #: once ``handoff -> graph:migrate-target`` re-pins the chunk.
 _MIGRATE_SRC_YAML = """
-name: default-delivery
+name: default
 entry: assess
 nodes:
   assess:
@@ -202,7 +202,7 @@ def test_ingest_batch_frame_sequence_matches_per_fact_publish(tmp_path: Path) ->
     carrying identical post-batch ``status``/``node``/``prev_node``/``runner_id``/``graph_id``."""
     hub = build_hub(tmp_path)
     # Both custom graphs mint before any chunk does (``bzh:``-adjacent test convention):
-    # the packaged default graph is itself named "default-delivery" and shares this
+    # the packaged default graph is itself named "default" and shares this
     # suite's ``FixedClock`` instant with any re-mint of that name, so "newest of that
     # name" only resolves deterministically to the fresh mint when no chunk (whose own id
     # allocation interleaves with the graphs') exists yet to perturb the tie-break.

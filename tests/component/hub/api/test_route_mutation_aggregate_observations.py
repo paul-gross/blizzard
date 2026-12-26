@@ -47,7 +47,7 @@ def test_route_mutation_problem_variants_are_aggregated(
     other = seed_runner(hub, "other")
     _, revoked, retired = seed_credential_runners(hub)
     if suffix != "release":
-        graph = """name: default-delivery
+        graph = """name: default
 entry: build
 nodes:
   build:

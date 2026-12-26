@@ -56,7 +56,7 @@ class _HeldLanding:
 
 
 _GRAPH = """
-name: default-delivery
+name: default
 entry: build
 nodes:
   build:

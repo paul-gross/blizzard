@@ -5,7 +5,7 @@ import type { FleetClient, HubApi } from '../harness/fixtures';
 // The board's Events tab and activity rail, over the served bundle. Events come from runner clients posting to the fleet
 // plane, as a runner would; the activity rail is driven by a mock runner.
 
-const GRAPH = `name: default-delivery
+const GRAPH = `name: default
 entry: build
 nodes:
   build:

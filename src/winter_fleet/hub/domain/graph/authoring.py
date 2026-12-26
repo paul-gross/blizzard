@@ -41,7 +41,10 @@ class DefaultGraphRetired(Exception):
     over an operator's deliberate brake."""
 
     def __init__(self, name: str) -> None:
-        super().__init__(f"every graph named {name!r} is retired — re-enable one or mint a new one before ingesting")
+        super().__init__(
+            f"every graph named {name!r} is retired — re-enable one, mint a new one, or point the tenant's"
+            " `default_graph` setting at another name before ingesting"
+        )
         self.name = name
 
 
@@ -204,7 +207,7 @@ class Reification:
 
 
 class DefaultGraphService:
-    """Mint the configured default graph once, by name.
+    """Mint the default graph once, by the name the tenant's ``default_graph`` setting gives it.
 
     Holds the :class:`GraphMintService` for :meth:`GraphMintService.prepared`, the write graph
     repository, and the unit of work the name-keyed decision runs in."""

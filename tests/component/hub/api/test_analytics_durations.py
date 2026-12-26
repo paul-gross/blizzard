@@ -39,7 +39,7 @@ _ROUTES = ["/api/analytics/durations/nodes", "/api/analytics/durations/graphs"]
 #: A runner step feeding a hub-executed one — the hub node's own
 #: exit transition is written synchronously by the same completion that enters it.
 _HUB_STEP_GRAPH_YAML = """
-name: default-delivery
+name: default
 entry: build
 nodes:
   build:
@@ -70,7 +70,7 @@ nodes:
 #: A human gate reached by a runner step — entering it and resolving it later share one
 #: epoch, since resolving a gate mints no new lease.
 _GATE_GRAPH_YAML = """
-name: default-delivery
+name: default
 entry: build
 nodes:
   build:
@@ -170,7 +170,7 @@ def test_durations_by_node_rolls_up_a_completed_step(tmp_path: Path) -> None:
             "completed_steps": 1,
             "total_seconds": 30.0,
             "avg_seconds": 30.0,
-            "graph_name": "default-delivery",
+            "graph_name": "default",
             "node_name": "build",
         }
     ]
@@ -194,7 +194,7 @@ def test_durations_by_node_averages_across_two_completed_steps(tmp_path: Path) -
             "completed_steps": 2,
             "total_seconds": 30.0,
             "avg_seconds": 15.0,
-            "graph_name": "default-delivery",
+            "graph_name": "default",
             "node_name": "build",
         }
     ]
@@ -215,7 +215,7 @@ def test_durations_by_graph_groups_on_the_transitions_own_graph_id(tmp_path: Pat
             "completed_steps": 1,
             "total_seconds": 5.0,
             "avg_seconds": 5.0,
-            "graph_name": "default-delivery",
+            "graph_name": "default",
             "node_name": None,
         }
     ]
@@ -252,7 +252,7 @@ def test_a_duplicate_lease_row_does_not_fan_out_the_join(tmp_path: Path) -> None
             "completed_steps": 1,
             "total_seconds": 30.0,
             "avg_seconds": 30.0,
-            "graph_name": "default-delivery",
+            "graph_name": "default",
             "node_name": "build",
         }
     ]
@@ -290,7 +290,7 @@ def test_a_hub_executed_steps_own_exit_transition_carries_no_duration(tmp_path: 
             "completed_steps": 1,
             "total_seconds": 30.0,
             "avg_seconds": 30.0,
-            "graph_name": "default-delivery",
+            "graph_name": "default",
             "node_name": "build",
         }
     ]
@@ -338,7 +338,7 @@ def test_two_transitions_sharing_one_epoch_chain_their_intervals(tmp_path: Path)
         "completed_steps": 1,
         "total_seconds": 10.0,
         "avg_seconds": 10.0,
-        "graph_name": "default-delivery",
+        "graph_name": "default",
         "node_name": "build",
     }
     assert by_node[nodes["approve"]] == {
@@ -346,7 +346,7 @@ def test_two_transitions_sharing_one_epoch_chain_their_intervals(tmp_path: Path)
         "completed_steps": 1,
         "total_seconds": 100.0,
         "avg_seconds": 100.0,
-        "graph_name": "default-delivery",
+        "graph_name": "default",
         "node_name": "approve",
     }
 
@@ -399,7 +399,7 @@ def test_the_time_range_filter_does_not_break_a_chained_epoch(tmp_path: Path) ->
         "completed_steps": 1,
         "total_seconds": 100.0,
         "avg_seconds": 100.0,
-        "graph_name": "default-delivery",
+        "graph_name": "default",
         "node_name": "approve",
     }
 
@@ -418,7 +418,7 @@ def test_durations_honor_the_graph_id_filter(tmp_path: Path) -> None:
             "completed_steps": 1,
             "total_seconds": 1.0,
             "avg_seconds": 1.0,
-            "graph_name": "default-delivery",
+            "graph_name": "default",
             "node_name": "build",
         }
     ]
@@ -476,7 +476,7 @@ def test_a_migrated_chunks_post_migration_graph_never_leaks_into_a_pre_migration
             "completed_steps": 1,
             "total_seconds": 1.0,
             "avg_seconds": 1.0,
-            "graph_name": "default-delivery",
+            "graph_name": "default",
             "node_name": "build",
         }
     ]
@@ -515,7 +515,7 @@ def test_durations_honor_the_source_filter(tmp_path: Path) -> None:
             "completed_steps": 1,
             "total_seconds": 1.0,
             "avg_seconds": 1.0,
-            "graph_name": "default-delivery",
+            "graph_name": "default",
             "node_name": "build",
         }
     ]
@@ -541,7 +541,7 @@ def test_durations_honor_the_time_range_filter(tmp_path: Path) -> None:
             "completed_steps": 1,
             "total_seconds": 1.0,
             "avg_seconds": 1.0,
-            "graph_name": "default-delivery",
+            "graph_name": "default",
             "node_name": "build",
         }
     ]

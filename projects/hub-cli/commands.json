@@ -8850,7 +8850,7 @@
     "settings get": {
       "summary": "Show the tenant's settings, or one of them",
       "area": "settings",
-      "help": "The default_urgency setting is the urgency every new chunk takes when nothing names another.",
+      "help": "The default_urgency setting is the urgency every new chunk takes when nothing names another; default_graph names the graph work ingested without one lands on.",
       "params": [
         {
           "key": "key",
@@ -8887,7 +8887,7 @@
     "settings set": {
       "summary": "Set a tenant setting",
       "area": "settings",
-      "help": "No chunk moves; a new default decides only what is created from then on.",
+      "help": "No chunk moves; a new default decides only what is created from then on. default_graph takes any graph name: when no graph has it yet, the next ingest mints the packaged triage graph under it.",
       "params": [
         {
           "key": "key",
@@ -8929,7 +8929,7 @@
     "settings unset": {
       "summary": "Return a tenant setting that has a default to that default",
       "area": "settings",
-      "help": "Always refused for now: no tenant setting has a default to return to.",
+      "help": "default_graph returns to default; default_urgency has no default to return to and is refused.",
       "params": [
         {
           "key": "key",

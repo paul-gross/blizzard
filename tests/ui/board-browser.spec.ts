@@ -38,7 +38,7 @@ function answerScript(cli: string): string {
 
 // build parks on its question; review produces a findings asset for the dock to render and closes the chunk.
 const GRAPH = JSON.stringify({
-  name: 'default-delivery',
+  name: 'default',
   ends: { done: { emoji: '🏁' }, stopped: { emoji: '🛑' } },
   entry: 'build',
   nodes: {

@@ -201,15 +201,38 @@ PACKAGED = PackagedGraphs(Path(__file__).resolve().parent)
 
 @domain_model
 @dataclass(frozen=True)
-class PackagedDefaultGraph:
-    """The packaged default graph as an ingest mints against it — its document and its inlined YAML, both read from
-    one graph set through one codec, once per process."""
+class NamedDefinition:
+    """A graph definition under one name: its document and its inlined YAML, both naming it."""
 
     doc: GraphDoc
     yaml: str
 
 
+class PackagedDefaultGraph:
+    """The packaged triage graph as an ingest mints against it, under whatever name the tenant's ``default_graph``
+    setting gives it. The definition is read and inlined once per process; each name's document and YAML once per
+    name."""
+
+    def __init__(self, body: dict[str, object], codec: IConfigCodec) -> None:
+        self._body = body
+        self._codec = codec
+        self._named: dict[str, NamedDefinition] = {}
+
+    def named(self, name: str) -> NamedDefinition:
+        """The packaged triage graph's definition with ``name`` in place of its own."""
+        held = self._named.get(name)
+        if held is None:
+            held = renamed(self._body, name, self._codec)
+            self._named[name] = held
+        return held
+
+
+def renamed(body: dict[str, object], name: str, codec: IConfigCodec) -> NamedDefinition:
+    """``body`` — an inlined definition mapping — under ``name``, parsed and re-serialized through ``codec``."""
+    named = {**body, "name": name}
+    return NamedDefinition(doc=GraphDoc.of(named), yaml=codec.encode(named).decode("utf-8"))
+
+
 def packaged_default_graph(graphs: PackagedGraphs, codec: IConfigCodec) -> PackagedDefaultGraph:
-    """``graphs``' default graph, parsed and inlined once."""
-    default = graphs.default
-    return PackagedDefaultGraph(doc=default.doc, yaml=default.inlined_yaml(codec))
+    """``graphs``' triage graph, read and inlined once."""
+    return PackagedDefaultGraph(graphs.default.body, codec)

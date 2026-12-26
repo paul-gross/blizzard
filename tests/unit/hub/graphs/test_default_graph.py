@@ -23,7 +23,7 @@ def test_default_graph_validates_with_no_errors_or_warnings() -> None:
 
 def test_default_graph_is_a_single_triage_router() -> None:
     doc = PACKAGED.default.doc
-    assert doc.name == "default-delivery"  # the ingest default pin resolves by this name
+    assert doc.name == "default"  # the ingest default pin resolves by this name
     assert doc.entry == "triage"
     assert [n.name for n in doc.nodes] == ["triage"]
     triage = doc.node("triage")

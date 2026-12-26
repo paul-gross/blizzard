@@ -919,7 +919,7 @@ def test_rekey_terminal_route_matches_openapi(tmp_path: Path) -> None:
     hub = build_hub(tmp_path)
     assert hub.app is not None
     seed_runner(hub, "r1")
-    graph = """name: default-delivery
+    graph = """name: default
 entry: build
 nodes:
   build:

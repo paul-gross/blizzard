@@ -59,7 +59,7 @@ from winter_fleet.runner.process.internal.worker_scratch_dirs import WorkerScrat
 _HANDLE = WorkerHandle(session_id="sess-1", pid=200, process_start_time="start-200", pgid=200)
 
 _YAML = """
-name: default-delivery
+name: default
 entry: build
 nodes:
   build:

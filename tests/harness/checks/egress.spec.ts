@@ -9,7 +9,7 @@ import { requireHubOptions } from '../tenancy';
 // chunk's row off the dictionary's view through the docs' own load recipe.
 
 const GRAPH = JSON.stringify({
-  name: 'default-delivery',
+  name: 'default',
   entry: 'build',
   nodes: {
     build: {

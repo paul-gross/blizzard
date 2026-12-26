@@ -23,7 +23,7 @@ from winter_fleet.hub.store import schema as s
 
 # build (worker) gated by runner config; its exits cover a transition, an escalation and a migration.
 _YAML = """
-name: default-delivery
+name: default
 entry: build
 nodes:
   build:

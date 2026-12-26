@@ -4488,6 +4488,64 @@ export type ConfigDocumentV3Export = {
 };
 
 /**
+ * ConfigDocumentV3WithGraph
+ *
+ * A version-3 document including repository history requirements, no-CI graces, forge call timing, and the default
+ * graph: the whole document an apply reads.
+ */
+export type ConfigDocumentV3WithGraph = {
+    /**
+     * Cadences
+     */
+    cadences?: Array<CadenceEntry>;
+    /**
+     * Credentials
+     */
+    credentials?: Array<CredentialEntry>;
+    /**
+     * Forges
+     */
+    forges?: Array<ForgeEntryWithTiming>;
+    /**
+     * Projects
+     */
+    projects?: Array<ProjectDocument>;
+    /**
+     * Repositories
+     */
+    repositories?: Array<RepositoryEntryV3WithHistory>;
+    /**
+     * Routines
+     */
+    routines?: Array<RoutineEntry>;
+    /**
+     * Scopes
+     */
+    scopes?: Array<ScopeEntry>;
+    /**
+     * Secrets
+     */
+    secrets?: Array<string>;
+    settings?: SettingsEntryWithGraph | null;
+    /**
+     * Urgencies
+     */
+    urgencies?: Array<UrgencyEntry>;
+    /**
+     * Urgency Order
+     */
+    urgency_order?: Array<string> | null;
+    /**
+     * Version
+     */
+    version: 3;
+    /**
+     * Work Sources
+     */
+    work_sources?: Array<WorkSourceEntryV3>;
+};
+
+/**
  * ConfigDocumentV3WithHistory
  *
  * A version-3 document including repository history requirements, no-CI graces, and forge call timing.
@@ -18950,6 +19008,24 @@ export type SettingsEntry = {
 };
 
 /**
+ * SettingsEntryWithGraph
+ *
+ * The settings including ``default_graph``, the name of the graph work ingested without one lands on; ``null``
+ * returns it to ``default``. The name need not be any stored graph's: the next ingest mints the packaged triage graph
+ * under it.
+ */
+export type SettingsEntryWithGraph = {
+    /**
+     * Default Graph
+     */
+    default_graph?: string | null;
+    /**
+     * Default Urgency
+     */
+    default_urgency?: string | null;
+};
+
+/**
  * SettingsInvalidProblem
  *
  * A contradictory or invalid settings write; ``errors`` names each offending key.
@@ -18991,10 +19067,16 @@ export type SettingsInvalidProblem = {
 /**
  * SettingsPatchRequest
  *
- * A sparse edit of the tenant's settings: ``default_urgency``, by id or slug, when stated; ``null`` is
- * refused.
+ * A sparse edit of the tenant's settings: ``default_urgency``, by id or slug, when stated, where ``null`` is
+ * refused; and ``default_graph``, the name of the graph ingested work lands on, when stated, where ``null`` returns it
+ * to ``default``. The name need not be any stored graph's: the next ingest mints the packaged triage graph under
+ * it.
  */
 export type SettingsPatchRequest = {
+    /**
+     * Default Graph
+     */
+    default_graph?: string | null;
     /**
      * Default Urgency
      */
@@ -19007,6 +19089,10 @@ export type SettingsPatchRequest = {
  * The tenant's settings.
  */
 export type SettingsView = {
+    /**
+     * Default Graph
+     */
+    default_graph: string | null;
     default_urgency: UrgencyRef;
     /**
      * Revision
@@ -27276,7 +27362,7 @@ export type GetWorkItemsApiChunksChunkIdWorkItemsGetResponses = {
 export type GetWorkItemsApiChunksChunkIdWorkItemsGetResponse = GetWorkItemsApiChunksChunkIdWorkItemsGetResponses[keyof GetWorkItemsApiChunksChunkIdWorkItemsGetResponses];
 
 export type ApplyConfigApiConfigApplyPostData = {
-    body: ConfigDocumentV3 | ConfigDocumentV3WithHistory;
+    body: ConfigDocumentV3 | ConfigDocumentV3WithHistory | ConfigDocumentV3WithGraph;
     path?: never;
     query?: {
         /**
@@ -27456,6 +27542,60 @@ export type ExportConfigApiConfigExportGetResponses = {
 };
 
 export type ExportConfigApiConfigExportGetResponse = ExportConfigApiConfigExportGetResponses[keyof ExportConfigApiConfigExportGetResponses];
+
+export type ExportConfigCompleteApiConfigExportCompleteGetData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Version
+         */
+        version?: number;
+    };
+    url: '/api/config/export/complete';
+};
+
+export type ExportConfigCompleteApiConfigExportCompleteGetErrors = {
+    /**
+     * Problem
+     */
+    400: TenantCredentialMismatchProblem;
+    /**
+     * Problem
+     */
+    401: AuthenticationRequiredProblem;
+    /**
+     * Problem
+     */
+    403: PermissionRequiredProblem;
+    /**
+     * Problem
+     */
+    404: TenantNotFoundProblem;
+    /**
+     * Problem
+     */
+    409: TenantRequiredProblem;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+    /**
+     * Problem
+     */
+    503: HubStoreUnavailableProblem;
+};
+
+export type ExportConfigCompleteApiConfigExportCompleteGetError = ExportConfigCompleteApiConfigExportCompleteGetErrors[keyof ExportConfigCompleteApiConfigExportCompleteGetErrors];
+
+export type ExportConfigCompleteApiConfigExportCompleteGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: ConfigDocumentV3WithGraph;
+};
+
+export type ExportConfigCompleteApiConfigExportCompleteGetResponse = ExportConfigCompleteApiConfigExportCompleteGetResponses[keyof ExportConfigCompleteApiConfigExportCompleteGetResponses];
 
 export type ExportConfigFullApiConfigExportFullGetData = {
     body?: never;

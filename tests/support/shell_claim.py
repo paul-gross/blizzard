@@ -7,7 +7,7 @@ from httpx2 import Response
 from tests.support.scaffolding import HubHarness, build_hub, ingest, report_lease
 
 _GRAPH = """
-name: default-delivery
+name: default
 entry: verify
 nodes:
   verify:

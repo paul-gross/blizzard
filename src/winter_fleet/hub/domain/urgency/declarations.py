@@ -7,7 +7,8 @@ sparse edit of the fields it states when present. An entry naming a retired urge
 rather than enabled, since reviving one is an act an operator takes on purpose; so is any reference to a retired
 urgency, and a reference to one neither stored nor declared is refused ``urgency_unknown``. A stated
 ``urgency_order`` sets the whole live order and names every urgency live once the apply has run, exactly once; a stated
-``settings.default_urgency`` sets the default.
+``settings.default_urgency`` sets the default, and a stated ``settings.default_graph`` the name of the graph ingested
+work lands on — ``null`` returning it to the packaged triage graph's name.
 
 Each planned write carries what the plan read — an urgency's revision, the order's sequence, the settings' revision
 and the revision of each urgency a write names — and the plan names the keyed locks the writer declares before its
@@ -57,7 +58,7 @@ from winter_fleet.hub.domain.urgency.order import (
     order_change,
 )
 from winter_fleet.hub.domain.urgency.ports import tenant_settings_lock, urgency_lock, urgency_order_lock
-from winter_fleet.hub.domain.urgency.settings import DEFAULT_URGENCY_FIELD, TenantSettings
+from winter_fleet.hub.domain.urgency.settings import DEFAULT_URGENCY_FIELD, TenantSettings, default_graph_name
 
 #: The outcome-row keys of the two singleton sections.
 ORDER_KEY = "urgency_order"
@@ -86,14 +87,21 @@ class UrgencyDeclaration:
 @dataclass(frozen=True)
 class UrgencySections:
     """The three sections as a document states them: its ``urgencies`` entries, its ``urgency_order`` — ``None`` when
-    it leaves the order standing — and its ``settings.default_urgency``, :data:`UNSET` when it leaves the default."""
+    it leaves the order standing — and its ``settings.default_urgency`` and ``settings.default_graph``, each
+    :data:`UNSET` when it leaves the field."""
 
     urgencies: tuple[UrgencyDeclaration, ...] = ()
     order: tuple[str, ...] | None = None
     default_urgency: str | None | UnsetType = UNSET
+    default_graph: str | None | UnsetType = UNSET
 
     def is_stated(self) -> bool:
-        return bool(self.urgencies) or self.order is not None or self.default_urgency is not UNSET
+        return (
+            bool(self.urgencies)
+            or self.order is not None
+            or self.default_urgency is not UNSET
+            or self.default_graph is not UNSET
+        )
 
 
 @domain_model
@@ -165,10 +173,11 @@ class UrgencyOrderWrite:
 @domain_model
 @dataclass(frozen=True)
 class SettingsWrite:
-    """The settings naming a new default, landing only while that urgency stands at the revision ``default`` holds."""
+    """The settings as edited, landing only while the urgency they name as a new default, when they name one, stands
+    at the revision ``default`` holds."""
 
     settings: TenantSettings
-    default: NamedRevision
+    default: NamedRevision | None
 
     @property
     def revision(self) -> int:
@@ -192,8 +201,8 @@ def plan_urgencies(
     planner.urgencies(declared.urgencies, pick)
     if declared.order is not None:
         planner.order(declared.order)
-    if declared.default_urgency is not UNSET:
-        planner.default(declared.default_urgency)
+    if declared.default_urgency is not UNSET or declared.default_graph is not UNSET:
+        planner.settings(declared.default_urgency, declared.default_graph)
     return ApplyPlan(writes=tuple(planner.writes), outcomes=tuple(planner.outcomes), locks=planner.locks())
 
 
@@ -295,20 +304,31 @@ class _Planner:
         self._write(URGENCY_ORDER_SECTION, 0, write, self._stored.order.seq, change)
         self._outcome(RecordKind.URGENCY_ORDER, ORDER_KEY, change)
 
-    def default(self, reference: str | None) -> None:
+    def settings(self, reference: str | None | UnsetType, graph: str | None | UnsetType) -> None:
+        settings = self._stored.settings
+        default: Urgency | None = None
         try:
-            default = self._live(DEFAULT_URGENCY_FIELD, TenantSettings.named_default(reference))
-            settings = self._stored.settings
+            if reference is not UNSET:
+                default = self._live(DEFAULT_URGENCY_FIELD, TenantSettings.named_default(reference))
             held = next(u for u in self._by_slug.values() if u.urgency_id == settings.default_urgency_id)
-            decided = settings.point_at(default, held=held, ctx=self._ctx, if_match=None, at=self._at)
+            decided = settings.edited(
+                default=None if default is None else (default, held),
+                default_graph=None if graph is UNSET else default_graph_name(graph),
+                ctx=self._ctx,
+                if_match=None,
+                at=self._at,
+            )
         except ConfigFieldError as exc:
             raise ApplyEntryRefused(SETTINGS_SECTION, 0, exc) from exc
         if decided is None:
             self.outcomes.append(EntryOutcome(RecordKind.TENANT_SETTINGS, SETTINGS_KEY, None))
             return
         edited, change = decided
-        self._default = default.urgency_id
-        self._write(SETTINGS_SECTION, 0, SettingsWrite(edited, NamedRevision.of(default)), settings.revision, change)
+        named: NamedRevision | None = None
+        if default is not None and edited.default_urgency_id != settings.default_urgency_id:
+            self._default = default.urgency_id
+            named = NamedRevision.of(default)
+        self._write(SETTINGS_SECTION, 0, SettingsWrite(edited, named), settings.revision, change)
         self._outcome(RecordKind.TENANT_SETTINGS, SETTINGS_KEY, change)
 
     def _live(self, field: str, reference: str) -> Urgency:

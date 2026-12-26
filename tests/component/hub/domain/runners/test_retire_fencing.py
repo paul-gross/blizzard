@@ -27,7 +27,7 @@ from winter_fleet.hub.domain.runners.registration import (
 _RUNNER = "rn_a"
 
 _YAML = """
-name: default-delivery
+name: default
 entry: build
 nodes:
   build:

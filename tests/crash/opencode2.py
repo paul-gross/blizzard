@@ -91,7 +91,7 @@ def graph_yaml(build: str, *, judgement: str | None = None, review: str | None =
         nodes["review"] = node(review, "deliver", produces=False)
     nodes["deliver"] = land_node()
     graph = {
-        "name": "default-delivery",
+        "name": "default",
         "entry": "build",
         "sessions": {OPENCODE2_SESSION_NAME: {"harnesses": ["opencode"]}},
         "nodes": nodes,

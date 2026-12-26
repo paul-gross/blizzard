@@ -45,7 +45,7 @@ from winter_fleet.wire.chunk import ChunkStatusView
 _POINTER = {"source": "default", "ref": "12"}
 
 _YAML = """
-name: default-delivery
+name: default
 entry: plan
 sessions:
   main:
@@ -79,7 +79,7 @@ nodes:
 """
 
 _GATE_YAML = """
-name: default-delivery
+name: default
 entry: build
 nodes:
   build:
@@ -678,7 +678,7 @@ def test_a_cross_graph_restart_repins_the_chunk_and_lands_it_by_name(tmp_path: P
 def test_cross_graph_restart_onto_gate_opens_target_decision(tmp_path: Path) -> None:
     hub = build_hub(tmp_path)
     chunk_id = _mint(hub, _GATE_YAML)
-    target_yaml = _GATE_YAML.replace("name: default-delivery", "name: target-delivery")
+    target_yaml = _GATE_YAML.replace("name: default", "name: target-delivery")
     target = hub.client.post("/api/graphs", json={"definition_yaml": target_yaml}).json()["graph_id"]
 
     assert _restart(hub, chunk_id, node="signoff", to_graph=target).status_code == 202

@@ -41,7 +41,7 @@ for (const hub of clients) {
       api, claimBarrier, fleetCli, forge, project, repository, otherTenant, runnerHost, tenant, testHub, workerCheckpoint,
     }) => {
       const graph = {
-        name: 'default-delivery', entry: 'inspect', nodes: {
+        name: 'default', entry: 'inspect', nodes: {
           inspect: {
             executor: 'runner', session: 'resume', prompt: workerCheckpoint.snippet('claimed'), produces: ['report'],
             judgement: { prompt: "verdict('pass', 'inspection complete')\n", choices: { pass: { description: 'done', to: 'done' } } },

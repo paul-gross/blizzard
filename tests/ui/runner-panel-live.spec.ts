@@ -8,7 +8,7 @@ test.use({ isolation: 'fresh-tenant' });
 
 // One runner node whose worker does nothing and whose judgement passes, so the chunk is done after its first step.
 const GRAPH = JSON.stringify({
-  name: 'default-delivery',
+  name: 'default',
   entry: 'build',
   nodes: {
     build: {

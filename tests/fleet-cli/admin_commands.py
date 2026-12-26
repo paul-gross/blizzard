@@ -356,6 +356,38 @@ class AdminCommands(unittest.TestCase):
         p = self.invoke("admin settings set a.b 2026-01-01", code=1)
         self.assertIn("contains a TOML date", p.stderr)
 
+    def test_default_graph_setting(self):
+        current = {
+            "default_urgency": {"urgency_id": "u", "slug": "low"},
+            "revision": 6,
+            "updated_at": "now",
+            "updated_by": "u",
+            "default_graph": "default",
+        }
+        named = dict(current, default_graph="front-door", revision=7)
+        p = self.invoke("settings set default_graph front-door", (200, current), (200, named), (200, []))
+        self.assertEqual(self.calls.pop()[:2], ("GET", "/api/graphs"))
+        self.write("PATCH", "/api/settings", {"default_graph": "front-door"}, "6")
+        self.assertTrue(p.stdout.startswith("default_graph front-door\nno graph is named front-door yet"), p.stdout)
+        p = self.invoke("settings unset default_graph", (200, named), (200, dict(current, revision=8)), (200, []))
+        self.assertEqual(self.calls.pop()[:2], ("GET", "/api/graphs"))
+        self.write("PATCH", "/api/settings", {"default_graph": None}, "7")
+        self.assertTrue(p.stdout.startswith("default_graph default\n"), p.stdout)
+        p = self.invoke("settings unset default_graph --json", (200, named), (200, dict(current, revision=8)))
+        self.assertEqual(p.stdout, '{"key": "default_graph", "value": "default"}\n')
+
+    def test_settings_from_a_hub_without_default_graph(self):
+        older = {
+            "default_urgency": {"urgency_id": "u", "slug": "low"},
+            "revision": 6,
+            "updated_at": "now",
+            "updated_by": "u",
+        }
+        p = self.invoke("settings get", (200, older))
+        self.assertIn("default_urgency low\ndefault_graph -\n", p.stdout)
+        p = self.invoke("settings get default_graph", (200, older))
+        self.assertEqual(p.stdout, "default_graph -\n")
+
     def test_apply(self):
         doc = b"[a]\nb = [1, 2]\n"
         (self.home / "input.toml").write_bytes(doc)
@@ -374,17 +406,18 @@ class AdminCommands(unittest.TestCase):
 
     def test_config_export_version(self):
         p = self.invoke("config export --format json", (200, {"version": 3}))
-        self.assertEqual(self.calls[0][:3], ("GET", "/api/config/export/full?version=3", None))
+        self.assertEqual(self.calls[0][:3], ("GET", "/api/config/export/complete?version=3", None))
         self.assertEqual(json.loads(p.stdout), {"version": 3})
         p = self.invoke("config export --version 2", (400, {"detail": "unsupported version"}), code=1)
-        self.assertEqual(self.calls[0][:3], ("GET", "/api/config/export/full?version=2", None))
+        self.assertEqual(self.calls[0][:3], ("GET", "/api/config/export/complete?version=2", None))
         self.assertIn("unsupported version", p.stderr)
 
     def test_config_export_falls_back_only_for_missing_route(self):
-        self.invoke("config export", (404, {"detail": "Not Found"}), (200, {"version": 3}))
-        self.assertEqual(
-            [c[1] for c in self.calls], ["/api/config/export/full?version=3", "/api/config/export?version=3"]
-        )
+        missing: Reply = (404, {"detail": "Not Found"})
+        paths = [f"/api/config/export{route}?version=3" for route in ("/complete", "/full", "")]
+        for older in (1, 2):
+            self.invoke("config export", *[missing] * older, (200, {"version": 3}))
+            self.assertEqual([c[1] for c in self.calls], paths[: older + 1])
         for problem in ({"type": "urn:blizzard:problem:unknown"}, {"detail": {"code": "unknown"}}):
             self.invoke("config export", (404, problem), code=1)
             self.assertEqual(len(self.calls), 1)

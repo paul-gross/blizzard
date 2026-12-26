@@ -54,11 +54,12 @@ notes a change that is not among those it loaded.
 An urgency's rows are keyed by its id. A retire that moves open chunks lists `move_to`, the urgency they moved to by
 slug, and `moved_chunks`, how many moved, beside `retired`. A reorder is an `edit` row of kind `urgency_order`, keyed by
 the tenant's id, whose `order` field lists the live order by slug before and after. The tenant's settings are one record
-of kind `tenant_settings`, keyed by the tenant's id, and list `default_urgency` by slug; a new tenant's `create` rows
-for its `standard` urgency and its settings come from the door of the call that created it, and those
-`winter-fleet hub migrate` writes for a tenant that predates urgencies from the `migration` door. None of these rows
-names a project. [urgencies.md](./urgencies.md) owns the records. A routine's row lists its default urgency as
-`default_urgency_id`, and a cadence's row each chore's override as its `urgency_id`, by the urgency's id.
+of kind `tenant_settings`, keyed by the tenant's id, and list `default_urgency` by slug and `default_graph` by name; a
+new tenant's `create` rows for its `standard` urgency and its settings come from the door of the call that created it,
+and those `winter-fleet hub migrate` writes for a tenant that predates urgencies from the `migration` door, as does the
+`edit` row of a tenant whose `default_graph` it sets to `default-delivery`. None of these rows names a project.
+[urgencies.md](./urgencies.md) owns the records. A routine's row lists its default urgency as `default_urgency_id`, and
+a cadence's row each chore's override as its `urgency_id`, by the urgency's id.
 
 A routine's scope link or unlink is an `edit` whose changed field is `scopes`. A secret's value never appears in a row,
 so a secret's `create` and `replace` list no fields. A secret's `retire` and `enable` record the secret's unchanged

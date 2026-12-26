@@ -191,21 +191,21 @@ def test_outcomes_count_only_attempts_with_a_matching_usage_fact(tmp_path: Path)
         "node_id": build,
         "choice_counts": {"pass": 3, "fail": 1},
         "attempt_failures": 1,
-        "graph_name": "default-delivery",
+        "graph_name": "default",
         "node_name": "build",
     }
     assert outcome(model="m-a") == {
         "node_id": build,
         "choice_counts": {"pass": 1, "fail": 1},
         "attempt_failures": 1,
-        "graph_name": "default-delivery",
+        "graph_name": "default",
         "node_name": "build",
     }
     assert outcome(model="m-b") == {
         "node_id": build,
         "choice_counts": {"pass": 1, "fail": 1},
         "attempt_failures": 0,
-        "graph_name": "default-delivery",
+        "graph_name": "default",
         "node_name": "build",
     }
     assert outcome(harness_id="opencode") == {"choice_counts": {}, "attempt_failures": 0}
@@ -229,7 +229,7 @@ def test_a_failed_attempts_node_is_still_inferred_from_a_non_matching_epochs_mov
             "node_id": nodes["review"],
             "choice_counts": {},
             "attempt_failures": 1,
-            "graph_name": "default-delivery",
+            "graph_name": "default",
             "node_name": "review",
         }
     ]
@@ -280,14 +280,14 @@ def test_outcomes_by_effort_count_only_attempts_with_a_fact_at_it(tmp_path: Path
         "node_id": build,
         "choice_counts": {"pass": 1, "fail": 1},
         "attempt_failures": 0,
-        "graph_name": "default-delivery",
+        "graph_name": "default",
         "node_name": "build",
     }
     assert outcome(effort="medium") == {
         "node_id": build,
         "choice_counts": {"fail": 1},
         "attempt_failures": 0,
-        "graph_name": "default-delivery",
+        "graph_name": "default",
         "node_name": "build",
     }
     assert outcome(effort="low") == {"choice_counts": {}, "attempt_failures": 0}

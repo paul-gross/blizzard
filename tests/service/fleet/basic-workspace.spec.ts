@@ -7,7 +7,7 @@ test('test_basic_workspace_chunk_lands_without_winter', async ({ repository, iss
   const repo = await repository();
   const host = await runnerHosts.create({ runnerWinterTrap: true, runnerRepositories: { [repo.name]: repo.origin! } });
   const graph = {
-    name: 'default-delivery', entry: 'build', nodes: {
+    name: 'default', entry: 'build', nodes: {
       build: {
         executor: 'runner',
         prompt: [

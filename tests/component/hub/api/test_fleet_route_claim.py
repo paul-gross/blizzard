@@ -111,7 +111,7 @@ def test_summary_carries_the_routes_workspace_while_in_progress(tmp_path: Path) 
 # A graph whose single **runner** node authors `pass -> done` — landing the terminal
 # from a runner node stamps no `route.released` (only a hub node landing does, #140).
 _RUNNER_TERMINAL_YAML = """
-name: default-delivery
+name: default
 entry: build
 nodes:
   build:

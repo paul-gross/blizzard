@@ -48,7 +48,7 @@ from winter_fleet.hub.store import schema as s
 _POINTER = {"source": "default", "ref": "9"}
 
 _SRC_YAML = """
-name: default-delivery
+name: default
 entry: build
 nodes:
   build:
@@ -113,7 +113,7 @@ def _claimed(hub: HubHarness) -> tuple[str, str, str]:
     assert hub.client.post("/api/graphs", json={"definition_yaml": _SRC_YAML}).status_code == 201
     target = hub.client.post(
         "/api/graphs",
-        json={"definition_yaml": _SRC_YAML.replace("name: default-delivery", "name: triage")},
+        json={"definition_yaml": _SRC_YAML.replace("name: default", "name: triage")},
     ).json()
     chunk_id = hub.client.post("/api/chunks", json={"tokens": [pointer_token(_POINTER)]}).json()["chunk_id"]
     make_ready(hub, chunk_id)

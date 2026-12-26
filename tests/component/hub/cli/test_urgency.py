@@ -1,7 +1,7 @@
 """``blizzard hub urgency`` and ``blizzard hub settings`` against a real hub: the set is listed in order with the
 default marked; create places an urgency at the end, first, or after another; retire without ``--move-to``, on an
 urgency open work carries, prints the count and the command to run, and with it moves the work; enable, order and
-position reorder the set; and settings names and changes the default."""
+position reorder the set; and settings names and changes the default urgency and the default graph."""
 
 from __future__ import annotations
 
@@ -139,7 +139,8 @@ def test_settings_set_changes_the_default(hub: HubHarness) -> None:
 def test_settings_get_prints_every_key_or_one_and_refuses_an_unknown_key(hub: HubHarness) -> None:
     every = _said(_cli("settings", "get"))
     assert every[0] == "default_urgency standard"
-    assert every[1].startswith("revision ")
+    assert every[1] == "default_graph default"
+    assert every[2].startswith("revision ")
     assert _said(_cli("settings", "get", "default_urgency")) == ["default_urgency standard"]
     assert _said(_cli("settings", "show", "default_urgency")) == ["default_urgency standard"]
     refused = _cli("settings", "get", "nope")
@@ -191,6 +192,34 @@ def test_settings_unset_is_refused_with_the_reason(hub: HubHarness) -> None:
     assert refused.exit_code != 0
     assert "no default to return to" in refused.output
     assert _said(_cli("settings", "get", "default_urgency")) == ["default_urgency standard"]
+
+
+def test_settings_get_set_and_unset_handle_default_graph(hub: HubHarness) -> None:
+    assert _said(_cli("settings", "get", "default_graph")) == ["default_graph default"]
+
+    named = _cli("settings", "set", "default_graph", "front-door")
+    assert named.exit_code == 0, named.output
+    assert _said(named) == [
+        "default_graph front-door",
+        "no graph is named front-door yet: the next ingest mints the packaged triage graph under that name",
+    ]
+    assert _json(_cli("settings", "get", "default_graph", "--json")) == {"key": "default_graph", "value": "front-door"}
+
+    unset = _cli("settings", "unset", "default_graph")
+    assert unset.exit_code == 0, unset.output
+    assert _said(unset)[0] == "default_graph default"
+    assert _said(_cli("settings", "get", "default_graph")) == ["default_graph default"]
+
+
+def test_settings_set_default_graph_says_when_every_graph_of_the_name_is_retired(hub: HubHarness) -> None:
+    created = ingest_chunk(hub, pointer_token="default:1")
+    graph_id = hub.client.get(f"/api/chunks/{created}").json()["graph_id"]
+    assert hub.client.post(f"/api/graphs/{graph_id}/retire").status_code == 202
+    assert _cli("settings", "set", "default_graph", "other").exit_code == 0
+
+    named = _cli("settings", "set", "default_graph", "default")
+
+    assert _said(named)[1].startswith("every graph named default is retired")
 
 
 def test_settings_changes_prints_the_rows_config_changes_prints(hub: HubHarness) -> None:

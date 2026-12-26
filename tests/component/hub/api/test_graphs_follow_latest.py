@@ -104,7 +104,7 @@ def _complete(hub: HubHarness, chunk_id: str, node_id: str, *, choice: str = "pa
     )
 
 
-def _arm(hub: HubHarness, *, name: str = "default-delivery", newer: str | None = None) -> tuple[str, str, str]:
+def _arm(hub: HubHarness, *, name: str = "default", newer: str | None = None) -> tuple[str, str, str]:
     """Mint v1, claim a chunk on it, then mint a newer v2 of the same name.
 
     Returns ``(chunk_id, build_node_id, v2_graph_id)``. The clock advances between the
@@ -240,7 +240,7 @@ def test_an_auto_intent_that_falls_through_still_blocks_the_policy(tmp_path: Pat
 
 def test_a_chunk_already_on_the_newest_mint_is_a_no_op(tmp_path: Path) -> None:
     hub = build_hub(tmp_path, follow_latest=True)
-    v1 = _mint(hub, _YAML.format(name="default-delivery", prompt="Build."))
+    v1 = _mint(hub, _YAML.format(name="default", prompt="Build."))
     chunk_id, build_node = _claimed_chunk(hub)
 
     assert _complete(hub, chunk_id, build_node).json()["outcome"] != "migrated"
@@ -265,13 +265,13 @@ def test_the_policy_never_drags_a_chunk_backwards_onto_an_older_mint(tmp_path: P
     (`get_enabled_by_name` returns v1) — following latest must only move forward, never
     rewind onto it."""
     hub = build_hub(tmp_path, follow_latest=True)
-    v1 = _mint(hub, _YAML.format(name="default-delivery", prompt="Build."))
+    v1 = _mint(hub, _YAML.format(name="default", prompt="Build."))
     hub.clock.advance(timedelta(minutes=1))
-    v2 = _mint(hub, _YAML.format(name="default-delivery", prompt="Build, but better."))
+    v2 = _mint(hub, _YAML.format(name="default", prompt="Build, but better."))
     chunk_id, build_node = _claimed_chunk(hub)
     assert hub.client.get(f"/api/chunks/{chunk_id}").json()["graph_id"] == v2
     assert hub.client.post(f"/api/graphs/{v2}/retire").status_code == 202
-    enabled = hub.default_adapter(IReadGraphRepository).get_enabled_by_name("default-delivery")
+    enabled = hub.default_adapter(IReadGraphRepository).get_enabled_by_name("default")
     assert enabled is not None
     assert enabled.graph_id == v1
 
@@ -293,7 +293,7 @@ def test_a_newer_mint_without_the_destination_node_lands_on_its_entry(tmp_path: 
 
 def test_graph_view_exposes_the_stored_tri_state_and_round_trips_it(tmp_path: Path) -> None:
     hub = build_hub(tmp_path)
-    graph_id = _mint(hub, _YAML.format(name="default-delivery", prompt="Build."))
+    graph_id = _mint(hub, _YAML.format(name="default", prompt="Build."))
 
     # Every mint starts at `null` — inherit — with no policy fact at all.
     assert hub.client.get(f"/api/graphs/{graph_id}").json()["follow_latest"] is None
@@ -317,7 +317,7 @@ def test_the_policy_and_the_retire_brake_are_independent(tmp_path: Path) -> None
     # Separate fact tables, so a retire/re-enable cycle must not disturb the policy, nor
     # a policy write the retire state.
     hub = build_hub(tmp_path)
-    graph_id = _mint(hub, _YAML.format(name="default-delivery", prompt="Build."))
+    graph_id = _mint(hub, _YAML.format(name="default", prompt="Build."))
     _set_policy(hub, graph_id, True)
 
     assert hub.client.post(f"/api/graphs/{graph_id}/retire").json()["follow_latest"] is True
@@ -329,7 +329,7 @@ def test_the_policy_and_the_retire_brake_are_independent(tmp_path: Path) -> None
 def test_the_terminal_transition_is_never_hijacked_by_the_policy(tmp_path: Path) -> None:
     """A chunk one submission from `done` must finish, not restart on the newer mint."""
     hub = build_hub(tmp_path, follow_latest=True)
-    v1 = _mint(hub, _YAML.format(name="default-delivery", prompt="Build."))
+    v1 = _mint(hub, _YAML.format(name="default", prompt="Build."))
     chunk_id, build_node = _claimed_chunk(hub)
 
     # build -pass-> deliver, while v1 is still the only mint: an ordinary transition.
@@ -338,7 +338,7 @@ def test_the_terminal_transition_is_never_hijacked_by_the_policy(tmp_path: Path)
 
     # A deploy mints v2 of the same name while the chunk sits one step from done.
     hub.clock.advance(timedelta(minutes=1))
-    v2 = _mint(hub, _YAML.format(name="default-delivery", prompt="Build, but better."))
+    v2 = _mint(hub, _YAML.format(name="default", prompt="Build, but better."))
     assert v2 != v1
 
     detail = hub.client.get(f"/api/chunks/{chunk_id}").json()
@@ -390,7 +390,7 @@ def test_an_operator_intent_migration_is_attributed_to_the_intent(tmp_path: Path
 
 def test_patch_sets_the_policy_and_an_absent_flag_writes_nothing(tmp_path: Path) -> None:
     hub = build_hub(tmp_path)
-    graph_id = _mint(hub, _YAML.format(name="default-delivery", prompt="Build."))
+    graph_id = _mint(hub, _YAML.format(name="default", prompt="Build."))
 
     for value in (True, None, False):
         resp = hub.client.patch(f"/api/graphs/{graph_id}", json={"follow_latest": value})
@@ -409,14 +409,14 @@ def test_patch_sets_the_policy_and_an_absent_flag_writes_nothing(tmp_path: Path)
 
 def test_patch_on_an_unknown_graph_is_404_and_an_unknown_field_is_refused(tmp_path: Path) -> None:
     hub = build_hub(tmp_path)
-    graph_id = _mint(hub, _YAML.format(name="default-delivery", prompt="Build."))
+    graph_id = _mint(hub, _YAML.format(name="default", prompt="Build."))
     assert hub.client.patch("/api/graphs/gr_nope", json={"follow_latest": True}).status_code == 404
     assert hub.client.patch(f"/api/graphs/{graph_id}", json={"retired": True}).status_code == 422
 
 
 def test_the_deprecated_post_alias_still_answers_202_with_the_view(tmp_path: Path) -> None:
     hub = build_hub(tmp_path)
-    graph_id = _mint(hub, _YAML.format(name="default-delivery", prompt="Build."))
+    graph_id = _mint(hub, _YAML.format(name="default", prompt="Build."))
     resp = hub.client.post(f"/api/graphs/{graph_id}/follow-latest", json={"follow_latest": None})
     assert resp.status_code == 202
     assert resp.json()["follow_latest"] is None
@@ -426,7 +426,7 @@ def test_the_deprecated_post_alias_still_answers_202_with_the_view(tmp_path: Pat
 def test_setting_the_same_value_twice_appends_a_duplicate_fact(tmp_path: Path) -> None:
     # The policy is an append-only fact log: a repeated write is recorded, never deduplicated.
     hub = build_hub(tmp_path)
-    graph_id = _mint(hub, _YAML.format(name="default-delivery", prompt="Build."))
+    graph_id = _mint(hub, _YAML.format(name="default", prompt="Build."))
 
     _set_policy(hub, graph_id, True)
     _set_policy(hub, graph_id, True)

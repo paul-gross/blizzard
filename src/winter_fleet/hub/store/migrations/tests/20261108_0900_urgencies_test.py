@@ -141,9 +141,10 @@ def test_the_upgrade_shapes_the_store_as_the_schema_declares(
             _, declared = peer("head")
             s.metadata.drop_all(declared)
             s.metadata.create_all(declared)
-            # The live schema also contains a column introduced after this revision.
+            # The live schema also contains columns introduced after this revision.
             with declared.begin() as connection:
                 connection.exec_driver_sql("ALTER TABLE chunks DROP COLUMN environments_wanted")
+                connection.exec_driver_sql("ALTER TABLE tenant_settings DROP COLUMN default_graph")
             migrated, wanted = (schema_snapshot(e, exemptions={}, name_exemptions={}) for e in (engine, declared))
             assert {t: migrated[t] for t in (*_NEW_TABLES, "chunks")} == {
                 t: wanted[t] for t in (*_NEW_TABLES, "chunks")

@@ -12,7 +12,7 @@ from tests.support.scaffolding import (
 # A build -> review -> deliver graph mirroring the packaged default's shape, but with a
 # trivial deliver node — hermetic, since this drives re-ingest, not delivery mechanics.
 BUILD_REVIEW_DELIVER_YAML = """
-name: default-delivery
+name: default
 entry: build
 nodes:
   build:

@@ -129,7 +129,7 @@ def test_garden_listings_narrow_to_the_members_project(world: World) -> None:
     for project, slug in ((world.alpha, "alpha-scope"), (world.beta, "beta-scope")):
         scope = {"slug": slug, "description": ""}
         _ok(client.post(f"/api/projects/{project}/scopes", json=scope, headers=world.admin), 201)
-        routine = {"slug": f"{slug}-r", "name": slug, "graph_name": "default-delivery", "default_scope_slug": slug}
+        routine = {"slug": f"{slug}-r", "name": slug, "graph_name": "default", "default_scope_slug": slug}
         _ok(client.post(f"/api/projects/{project}/routines", json=routine, headers=world.admin), 201)
         cadence = {"slug": f"{slug}-c", "spacing": "1h"}
         _ok(client.post(f"/api/projects/{project}/cadences", json=cadence, headers=world.admin), 201)

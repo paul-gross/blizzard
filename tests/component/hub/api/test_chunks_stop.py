@@ -27,7 +27,7 @@ _POINTER = {"source": "default", "ref": "12"}
 
 
 _MERGE_YAML = """
-name: default-delivery
+name: default
 entry: build
 nodes:
   build:

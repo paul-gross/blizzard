@@ -17,7 +17,7 @@ test('test_a_workers_analytics_reads_proxy_through_to_the_mock_hubs_seeded_rows'
       spend_nodes: [
         {
           key: 'nd_build',
-          graph_name: 'default-delivery',
+          graph_name: 'default',
           node_name: 'build',
           input_tokens: 100,
           output_tokens: 50,
@@ -37,7 +37,7 @@ test('test_a_workers_analytics_reads_proxy_through_to_the_mock_hubs_seeded_rows'
   const spend = await runner.leaseAnalytics(leaseId, 'spend', 'nodes', { headers });
   expect(spend.status).toBe(200);
   const rows = spend.body.spend as Record<string, unknown>[];
-  expect(rows[0]).toMatchObject({ key: 'nd_build', graph_name: 'default-delivery', node_name: 'build' });
+  expect(rows[0]).toMatchObject({ key: 'nd_build', graph_name: 'default', node_name: 'build' });
 
   // The mock serves its seeded rows as-is, so the by-name read answers the same rows.
   const byName = await runner.leaseAnalytics(leaseId, 'spend', 'nodes', { headers, params: { by_name: 'true' } });

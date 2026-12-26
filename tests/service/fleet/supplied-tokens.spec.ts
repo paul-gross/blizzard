@@ -84,7 +84,7 @@ test.describe('at fresh-hub', () => {
     const host = await runnerHosts.create({ runnerRepositories: Object.fromEntries(repos.map((r) => [r.name, r.origin!])) });
     const graphs = new Map<string, string>();
     for (const [index, repo] of repos.entries()) {
-      const created = await api.post('/api/graphs', { data: { definition_yaml: JSON.stringify(graph(repo, index === 0 ? 'default-delivery' : `delivery-${repo.name}`)) } });
+      const created = await api.post('/api/graphs', { data: { definition_yaml: JSON.stringify(graph(repo, index === 0 ? 'default' : `delivery-${repo.name}`)) } });
       expect(created.status, JSON.stringify(created.body)).toBe(201);
       graphs.set(repo.name, created.body.graph_id as string);
     }

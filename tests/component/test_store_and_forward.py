@@ -36,10 +36,10 @@ from winter_fleet.runner.loop.context import LoopConfig
 _POINTER = {"source": "default", "ref": "7"}
 _COMMIT = "a" * 40
 
-# A build -> deliver graph named `default-delivery`, reused by name on ingest, so a
+# A build -> deliver graph named `default`, reused by name on ingest, so a
 # build completion reaches the deliver hub node in one pass.
 _BUILD_DELIVER_YAML = """
-name: default-delivery
+name: default
 entry: build
 nodes:
   build:

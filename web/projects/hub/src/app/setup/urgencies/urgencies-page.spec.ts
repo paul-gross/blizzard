@@ -24,7 +24,7 @@ describe('UrgenciesPage', () => {
     stub = stubHubClient({
       'GET /api/me': () => ({ ...OPERATOR_ME_RESPONSE, permissions: ['config:edit'] }),
       'GET /api/urgencies': () => ({ urgencies: [first, { ...second, open_chunks: 5, retire_refusal: 'in_use' as const }, retired] }),
-      'GET /api/settings': () => ({ default_urgency: { urgency_id: 'u1', slug: 'first' }, revision: 8, updated_at: '2026-01-01T00:00:00Z', updated_by: 'u' }),
+      'GET /api/settings': () => ({ default_urgency: { urgency_id: 'u1', slug: 'first' }, default_graph: 'default', revision: 8, updated_at: '2026-01-01T00:00:00Z', updated_by: 'u' }),
     });
     TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection(), provideTanStackQuery(new QueryClient({ defaultOptions: { queries: { retry: false } } })), provideRouter([{ path: 'setup/urgencies', component: UrgenciesPage }])] });
     TestBed.inject(ViewportService).setOverride('desktop');
@@ -52,7 +52,7 @@ describe('UrgenciesPage', () => {
     stub = stubHubClient({
       'GET /api/me': () => ({ ...OPERATOR_ME_RESPONSE, permissions: ['config:edit'] }),
       'GET /api/urgencies': () => ({ urgencies: [first, second] }),
-      'GET /api/settings': () => ({ default_urgency: { urgency_id: 'u1', slug: 'first' }, revision: 8, updated_at: '2026-01-01T00:00:00Z', updated_by: 'u' }),
+      'GET /api/settings': () => ({ default_urgency: { urgency_id: 'u1', slug: 'first' }, default_graph: 'default', revision: 8, updated_at: '2026-01-01T00:00:00Z', updated_by: 'u' }),
     });
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection(), provideTanStackQuery(client), provideRouter([{ path: 'setup/urgencies', component: UrgenciesPage }])] });
@@ -76,7 +76,7 @@ describe('UrgenciesPage', () => {
     stub = stubHubClient({
       'GET /api/me': () => ({ ...OPERATOR_ME_RESPONSE, permissions: ['config:edit'] }),
       'GET /api/urgencies': () => ({ urgencies: [first, second] }),
-      'GET /api/settings': () => ({ default_urgency: { urgency_id: 'u1', slug: 'first' }, revision: 8, updated_at: '2026-01-01T00:00:00Z', updated_by: 'u' }),
+      'GET /api/settings': () => ({ default_urgency: { urgency_id: 'u1', slug: 'first' }, default_graph: 'default', revision: 8, updated_at: '2026-01-01T00:00:00Z', updated_by: 'u' }),
       'POST /api/urgencies/order/position': async () => { await held; return { urgencies: [second, first] }; },
     });
     TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection(), provideTanStackQuery(new QueryClient({ defaultOptions: { queries: { retry: false } } })), provideRouter([{ path: 'setup/urgencies', component: UrgenciesPage }])] });
@@ -97,7 +97,7 @@ describe('UrgenciesPage', () => {
     stub = stubHubClient({
       'GET /api/me': () => ({ ...OPERATOR_ME_RESPONSE, permissions: ['config:edit'] }),
       'GET /api/urgencies': () => ({ urgencies: [first] }),
-      'GET /api/settings': () => ({ default_urgency: { urgency_id: 'u1', slug: 'first' }, revision: 8, updated_at: '2026-01-01T00:00:00Z', updated_by: 'u' }),
+      'GET /api/settings': () => ({ default_urgency: { urgency_id: 'u1', slug: 'first' }, default_graph: 'default', revision: 8, updated_at: '2026-01-01T00:00:00Z', updated_by: 'u' }),
       'POST /api/urgencies': () => stubError(422, { detail: [{ loc: ['body', 'slug'], msg: 'already taken', type: 'value_error' }] }),
     });
     TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection(), provideTanStackQuery(new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })), provideRouter([{ path: 'setup/urgencies', component: UrgenciesPage }])] });
@@ -124,7 +124,7 @@ describe('UrgenciesPage', () => {
     stub = stubHubClient({
       'GET /api/me': () => ({ ...OPERATOR_ME_RESPONSE, permissions: ['config:edit'] }),
       'GET /api/urgencies': () => ({ urgencies: [first, created] }),
-      'GET /api/settings': () => ({ default_urgency: { urgency_id: 'u1', slug: 'first' }, revision: 8, updated_at: '2026-01-01T00:00:00Z', updated_by: 'u' }),
+      'GET /api/settings': () => ({ default_urgency: { urgency_id: 'u1', slug: 'first' }, default_graph: 'default', revision: 8, updated_at: '2026-01-01T00:00:00Z', updated_by: 'u' }),
       'POST /api/urgencies': () => created,
     });
     const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
@@ -154,7 +154,7 @@ describe('UrgenciesPage', () => {
     stub = stubHubClient({
       'GET /api/me': () => ({ ...OPERATOR_ME_RESPONSE, permissions: ['config:edit'] }),
       'GET /api/urgencies': () => ({ urgencies: [first] }),
-      'GET /api/settings': () => ({ default_urgency: { urgency_id: 'u1', slug: 'first' }, revision: 8, updated_at: '2026-01-01T00:00:00Z', updated_by: 'u' }),
+      'GET /api/settings': () => ({ default_urgency: { urgency_id: 'u1', slug: 'first' }, default_graph: 'default', revision: 8, updated_at: '2026-01-01T00:00:00Z', updated_by: 'u' }),
       'POST /api/urgencies': () => first,
     });
     TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection(), provideTanStackQuery(new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })), provideRouter([{ path: 'setup/urgencies', component: UrgenciesPage, children: [{ path: ':key', component: TestUrgency }] }])] });
@@ -186,7 +186,7 @@ describe('UrgenciesPage', () => {
     stub = stubHubClient({
       'GET /api/me': () => ({ ...OPERATOR_ME_RESPONSE, permissions: ['config:edit'] }),
       'GET /api/urgencies': () => ({ urgencies: [first] }),
-      'GET /api/settings': () => ({ default_urgency: { urgency_id: 'u1', slug: 'first' }, revision: 8, updated_at: '2026-01-01T00:00:00Z', updated_by: 'u' }),
+      'GET /api/settings': () => ({ default_urgency: { urgency_id: 'u1', slug: 'first' }, default_graph: 'default', revision: 8, updated_at: '2026-01-01T00:00:00Z', updated_by: 'u' }),
       'POST /api/urgencies': () => first,
     });
     TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection(), provideTanStackQuery(new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })), provideRouter([{ path: 'setup/urgencies', component: UrgenciesPage, children: [{ path: ':key', component: TestUrgency }] }])] });
@@ -217,7 +217,7 @@ describe('UrgenciesPage', () => {
     stub = stubHubClient({
       'GET /api/me': () => ({ ...OPERATOR_ME_RESPONSE, permissions: ['config:edit'] }),
       'GET /api/urgencies': () => ({ urgencies: [first] }),
-      'GET /api/settings': () => ({ default_urgency: { urgency_id: 'u1', slug: 'first' }, revision: 8, updated_at: '2026-01-01T00:00:00Z', updated_by: 'u' }),
+      'GET /api/settings': () => ({ default_urgency: { urgency_id: 'u1', slug: 'first' }, default_graph: 'default', revision: 8, updated_at: '2026-01-01T00:00:00Z', updated_by: 'u' }),
       'POST /api/urgencies': () => stubError(409, { detail: 'create refused' }),
     });
     TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection(), provideTanStackQuery(new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })), provideRouter([{ path: 'setup/urgencies', component: UrgenciesPage }])] });

@@ -17,7 +17,7 @@ function pushAndDeclare(repo: string): string[] {
 
 function scriptedGraph(body: Graph, repo: string): string {
   const graph = structuredClone(body);
-  graph.name = 'default-delivery';
+  graph.name = 'default';
   const nodes = graph.nodes;
   nodes.build!.prompt = [
     'import os, pathlib, subprocess',

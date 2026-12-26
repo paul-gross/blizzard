@@ -330,10 +330,10 @@
     "GET /api/config/changes"
   ],
   "hub config export": [
-    "GET /api/config/export/full"
+    "GET /api/config/export/complete"
   ],
   "hub config export --json": [
-    "GET /api/config/export/full"
+    "GET /api/config/export/complete"
   ],
   "hub credential check": [
     "POST /api/credentials/sample/checks"

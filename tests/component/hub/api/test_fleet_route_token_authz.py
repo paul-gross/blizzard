@@ -22,7 +22,7 @@ _POINTER = {"source": "default", "ref": "84"}
 # build (worker) -> deliver (hub) — the minimum shape a completion/decision/fact needs
 # to reach every check under test.
 _GRAPH_YAML = """
-name: default-delivery
+name: default
 entry: build
 nodes:
   build:

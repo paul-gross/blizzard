@@ -430,6 +430,7 @@ _OPERATOR_TENANT_OPERATIONS = (
     ("POST", "/api/config/apply"),
     ("GET", "/api/config/changes"),
     ("GET", "/api/config/export"),
+    ("GET", "/api/config/export/complete"),
     ("GET", "/api/config/export/full"),
     ("GET", "/api/config/landing-policies"),
     ("GET", "/api/config/schema/{kind}"),
@@ -787,6 +788,7 @@ OPERATOR_DECLARATIONS = (
         for method, path in (
             ("POST", "/api/config/apply"),
             ("GET", "/api/config/export"),
+            ("GET", "/api/config/export/complete"),
             ("GET", "/api/config/export/full"),
             ("GET", "/api/config/schema/{kind}"),
         )

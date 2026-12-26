@@ -104,10 +104,27 @@ fn collect_models(doc: &Value, node: &Value, models: &mut BTreeMap<String, Value
         _ => {}
     }
 }
+// The document describes the current peer, which always sends every response field. A field an older peer
+// omits is named in the bindings, so its answer still decodes and the client reads the field as absent.
+fn accept_omissions(doc: &mut Value, omitted: &Value) {
+    for (model, fields) in omitted.as_object().into_iter().flatten() {
+        let required = doc["components"]["schemas"][model]["required"]
+            .as_array_mut()
+            .unwrap_or_else(|| panic!("no required fields on {model}"));
+        for field in list(fields) {
+            let at = required
+                .iter()
+                .position(|k| k == field)
+                .unwrap_or_else(|| panic!("{model} does not require {field}"));
+            required.remove(at);
+        }
+    }
+}
 pub fn generate(role: &str) {
     println!("cargo:rerun-if-changed=../fleet-cli-core/codegen");
-    let doc = read(&format!("../../openapi/{role}.openapi.json"));
+    let mut doc = read(&format!("../../openapi/{role}.openapi.json"));
     let manifest = read("bindings.json");
+    accept_omissions(&mut doc, &manifest["older_peer_omits"]);
     let bindings = &manifest["adapters"];
     let pinned = manifest["operations"].as_object().unwrap();
     let commands = manifest["commands"].as_object().unwrap();

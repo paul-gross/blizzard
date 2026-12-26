@@ -49,7 +49,7 @@ def _count(hub: HubHarness, table: Table, chunk_id: str, **where: object) -> int
 
 #: A build -> merge graph whose ``merge`` node waits on every pass, so each visit times out.
 _POLL_GRAPH_YAML = """
-name: default-delivery
+name: default
 entry: build
 nodes:
   build:

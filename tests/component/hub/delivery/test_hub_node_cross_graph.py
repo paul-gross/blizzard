@@ -138,7 +138,7 @@ def test_a_standing_intent_stays_parked_across_an_ordinary_hub_exit(tmp_path: Pa
     assert detail["intended_migration"] == before
 
 
-_HUB_TARGET_YAML = HUB_CMD_GRAPH_YAML.replace("name: default-delivery", "name: triage")
+_HUB_TARGET_YAML = HUB_CMD_GRAPH_YAML.replace("name: default", "name: triage")
 
 _GATE_TARGET_YAML = _RUNNER_TARGET_YAML.replace(
     "    prompt: Triage.\n    judgement:\n      prompt: Assess.",
@@ -281,7 +281,7 @@ def test_hub_refuses_unsafe_shell_migration_at_source(tmp_path: Path, drift: boo
         if drift:
             target = target.replace("merge", "after")
     if not drift:
-        target = target.replace("default-delivery", "triage")
+        target = target.replace("name: default", "name: triage")
     target_id = _mint_graph(hub, target)
     if not drift:
         patched = hub.client.patch(f"/api/chunks/{chunk_id}", json={"intended_migration": {"to_graph": target_id}})

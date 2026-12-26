@@ -3,7 +3,7 @@ import { expect, test, RUNNER_VERSION } from '../../harness/fixtures';
 test.use({ isolation: 'fresh-tenant' });
 
 const graph = JSON.stringify({
-  name: 'default-delivery',
+  name: 'default',
   entry: 'build',
   nodes: {
     build: {

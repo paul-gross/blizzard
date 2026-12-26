@@ -201,11 +201,11 @@ def usage_limited_judge_graph_yaml(landed_file: str, marker: Path) -> str:
     the worker generation — is the one that exits usage-limited: ``build`` commits and exits
     normally, same as the generic sweep's own node, but its
     ``judgement.prompt`` is :func:`usage_limited_judgement_script` in place of the ordinary
-    ``verdict()`` call. Named ``default-delivery`` like :func:`graph_yaml` so ingest resolves it."""
+    ``verdict()`` call. Named ``default`` like :func:`graph_yaml` so ingest resolves it."""
     import yaml
 
     graph = {
-        "name": "default-delivery",
+        "name": "default",
         "entry": "build",
         "nodes": {
             "build": {
@@ -233,11 +233,11 @@ def usage_limited_graph_yaml(landed_file: str) -> str:
     """A single-node ``build`` graph whose entry node's own generation calls
     ``usage_limited()`` and never reaches its judgement — the classifier in
     ``AdvanceSweep._advance_exited_worker`` intercepts the exit before any judge is launched.
-    Named ``default-delivery`` like :func:`graph_yaml` so ingest resolves it."""
+    Named ``default`` like :func:`graph_yaml` so ingest resolves it."""
     import yaml
 
     graph = {
-        "name": "default-delivery",
+        "name": "default",
         "entry": "build",
         "nodes": {
             "build": {
@@ -413,7 +413,7 @@ def land_node(*, back: str = "build") -> dict[str, object]:
 
 
 def graph_yaml(landed_file: str) -> str:
-    """A minimal ``build -> deliver`` graph, named ``default-delivery`` so ingest reuses it.
+    """A minimal ``build -> deliver`` graph, named ``default`` so ingest reuses it.
 
     Every GENERIC crash point (reap, pull, fill, spawn, advance, flush) is traversed; each
     scenario lands a **unique** file so successive points never collide in the shared origins.
@@ -421,7 +421,7 @@ def graph_yaml(landed_file: str) -> str:
     import yaml
 
     graph = {
-        "name": "default-delivery",
+        "name": "default",
         "entry": "build",
         "nodes": {
             "build": {
@@ -460,7 +460,7 @@ def opencode_graph_yaml(landed_file: str) -> str:
     import yaml
 
     graph = {
-        "name": "default-delivery",
+        "name": "default",
         "entry": "build",
         "sessions": {OPENCODE_SESSION_NAME: {"harnesses": ["opencode"]}},
         "nodes": {
@@ -491,11 +491,11 @@ def checks_graph_yaml(landed_file: str) -> str:
     — what opens the `checks.*` crash windows the dedicated scenario arms.
 
     The check is ``true``: a green check that names no toolchain and runs in any env. Named
-    ``default-delivery`` like :func:`graph_yaml` so ingest resolves to it."""
+    ``default`` like :func:`graph_yaml` so ingest resolves to it."""
     import yaml
 
     graph = {
-        "name": "default-delivery",
+        "name": "default",
         "entry": "build",
         "nodes": {
             "build": {
@@ -528,11 +528,11 @@ NUDGE_PRODUCES_NAME = "finding"
 def nudge_graph_yaml(landed_file: str) -> str:
     """:func:`graph_yaml`'s shape, plus one unattached ``produces:`` name on ``build``:
     declared but never attached, so every pass opens the `nudge.*` windows
-    the dedicated scenario arms. Named ``default-delivery`` so ingest resolves to it."""
+    the dedicated scenario arms. Named ``default`` so ingest resolves to it."""
     import yaml
 
     graph = {
-        "name": "default-delivery",
+        "name": "default",
         "entry": "build",
         "nodes": {
             "build": {
@@ -557,13 +557,13 @@ def nudge_graph_yaml(landed_file: str) -> str:
 
 
 def migrate_source_yaml() -> str:
-    """A source graph (`default-delivery`) whose `build` node migrates the chunk to
+    """A source graph (`default`) whose `build` node migrates the chunk to
     `triage-delivery` (#90) instead of delivering in place — a no-op prompt, since the
     real commit + deliver happens at the target's own `build` after the re-queue."""
     import yaml
 
     graph = {
-        "name": "default-delivery",
+        "name": "default",
         "entry": "build",
         "nodes": {
             "build": {
@@ -585,11 +585,11 @@ def migrate_source_yaml() -> str:
 def migrate_target_yaml(landed_file: str) -> str:
     """The migration target (`triage-delivery`, #90) — a standard `build -> deliver` graph
     whose `build` node name-matches the source's, so the migration lands there."""
-    return graph_yaml(landed_file).replace("name: default-delivery", "name: triage-delivery", 1)
+    return graph_yaml(landed_file).replace("name: default", "name: triage-delivery", 1)
 
 
 def migrate_hub_source_yaml() -> str:
-    """A source graph (`default-delivery`, so ingest pins it) whose `build` migrates to the
+    """A source graph (`default`, so ingest pins it) whose `build` migrates to the
     hub-landing target `triage-hub` rather than the runner-landing
     `triage-delivery` :func:`migrate_source_yaml` uses. Same no-op build prompt: the source
     node commits nothing, so the target's landing hub node has no branches to merge — the
@@ -616,7 +616,7 @@ def migrate_hub_target_yaml() -> str:
 
 
 def intended_migrate_source_yaml() -> str:
-    """A plain single-graph source (`default-delivery`, so ingest pins it) for the
+    """A plain single-graph source (`default`, so ingest pins it) for the
     **intended**-migration crash scenario — no `graph:<name>` cross-graph edge
     anywhere, unlike :func:`migrate_source_yaml`; the migration is driven out of band by a
     PATCHed `intended_migration`. `deliver` is a dummy hub node, never actually reached:
@@ -624,7 +624,7 @@ def intended_migrate_source_yaml() -> str:
     import yaml
 
     graph = {
-        "name": "default-delivery",
+        "name": "default",
         "entry": "build",
         "nodes": {
             "build": {
@@ -980,7 +980,7 @@ def abandon_graph_yaml(landed_file: str, marker: Path) -> str:
     import yaml
 
     graph = {
-        "name": "default-delivery",
+        "name": "default",
         "entry": "build",
         "nodes": {
             "build": {

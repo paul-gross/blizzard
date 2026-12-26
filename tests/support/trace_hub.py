@@ -36,7 +36,7 @@ from winter_fleet.hub.tenancy import StoreScope, TenantId
 from winter_fleet.hub.work_sources.source import IWorkSourceRegistry
 
 GRAPH_YAML = """
-name: default-delivery
+name: default
 entry: build
 nodes:
   build:
@@ -130,7 +130,7 @@ def trace_store(hub: HubHarness, *, hydration: Callable[[TenantId], StepHydratio
 def trace_hub(tmp_path: Path, **build: Any) -> tuple[HubHarness, Graph]:
     hub = build_hub(tmp_path, **build)
     assert hub.client.post("/api/graphs", json={"definition_yaml": GRAPH_YAML}).status_code == 201
-    graph = hub.default_adapter(IReadGraphRepository).get_enabled_by_name("default-delivery")
+    graph = hub.default_adapter(IReadGraphRepository).get_enabled_by_name("default")
     assert graph is not None
     return hub, graph
 

@@ -19,7 +19,7 @@ export function agent(prompt: string, to: string) {
   };
 }
 
-export async function mint(api: HubApi, entry: string, nodes: Record<string, unknown>, name = 'default-delivery') {
+export async function mint(api: HubApi, entry: string, nodes: Record<string, unknown>, name = 'default') {
   const created = await api.post<Wire.GraphView>('/api/graphs', { data: { definition_yaml: JSON.stringify({ name, entry, nodes }) } });
   expect(created.status, JSON.stringify(created.body)).toBe(201);
   return created.body.graph_id;

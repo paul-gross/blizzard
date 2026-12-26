@@ -14,7 +14,7 @@ const build = (repoName: string): string => [
   `subprocess.run(['blizzard', 'runner', 'artifact', 'commit', '--repo', '${repoName}', '--branch', branch, '--commit', commit], check=True)`,
 ].join('\n');
 
-const graph = (repoName: string): string => JSON.stringify({ name: 'default-delivery', entry: 'build', nodes: {
+const graph = (repoName: string): string => JSON.stringify({ name: 'default', entry: 'build', nodes: {
   build: {
     executor: 'runner', prompt: build(repoName), judgement: {
       prompt: "verdict('pass', 'the mock harness did its turn')\n",

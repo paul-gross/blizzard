@@ -37,7 +37,7 @@ from winter_fleet.tools.invariants import hub_invariants
 _LEGACY_RUN = json.dumps([{"command": "./ship.sh --now", "name": "ship", "produces": None}])
 
 _GRAPH_YAML = """
-name: default-delivery
+name: default
 entry: build
 nodes:
   build:

@@ -1,5 +1,5 @@
 use crate::api::models::{
-    ConfigApplyResponse, ConfigChangesPage, ConfigDocumentV3WithHistory, HubSettingsChanges,
+    ConfigApplyResponse, ConfigChangesPage, ConfigDocumentV3WithGraph, HubSettingsChanges,
 };
 use crate::api::ports::Settings;
 use fleet_cli_core::{Answer, Failure};
@@ -58,21 +58,23 @@ impl ConfigPort for Gateway<'_> {
                     self.0
                         .request("GET", path)
                         .query("version", version)
-                        .decode::<ConfigDocumentV3WithHistory>()
+                        .decode::<ConfigDocumentV3WithGraph>()
                 };
-                // Older hubs lack the history-aware route. A coded refusal is final.
-                match read("/api/config/export/full") {
-                    Err(Failure::Refusal(p))
+                // An older hub offers only the routes of its release, the fuller first. A coded refusal is final.
+                let missing = |answer: &Result<_, Failure>| {
+                    matches!(answer, Err(Failure::Refusal(p))
                         if p.status == 404
                             && !p.raw["type"].is_string()
-                            && !p.detail["code"].is_string() =>
-                    {
-                        read("/api/config/export")
+                            && !p.detail["code"].is_string())
+                };
+                let mut answer = read("/api/config/export/complete");
+                for path in ["/api/config/export/full", "/api/config/export"] {
+                    if !missing(&answer) {
+                        break;
                     }
-                    result => result,
+                    answer = read(path);
                 }
-                .map_err(validation)?
-                .raw
+                answer.map_err(validation)?.raw
             }
         })
     }

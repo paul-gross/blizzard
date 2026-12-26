@@ -21,7 +21,7 @@ from tests.support.scaffolding import (
 from winter_fleet.hub.domain.kernel.transactions import LockedTransaction
 
 _YAML = """
-name: default-delivery
+name: default
 entry: build
 nodes:
   build:

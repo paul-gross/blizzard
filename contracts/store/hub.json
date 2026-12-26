@@ -1,5 +1,5 @@
 {
-  "head_revision": "20261226_0900_named_leases",
+  "head_revision": "20261226_0900_default_graph_setting",
   "store": "hub",
   "tables": {
     "answer_deliveries": {
@@ -9770,6 +9770,12 @@
     "tenant_settings": {
       "checks": [],
       "columns": {
+        "default_graph": {
+          "deprecated": null,
+          "nullable": false,
+          "server_default": true,
+          "type": "String"
+        },
         "default_urgency_id": {
           "deprecated": null,
           "nullable": false,

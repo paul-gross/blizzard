@@ -10,7 +10,7 @@ function graph(harness: typeof harnesses[number]): string {
     build: { executor: 'runner', prompt: 'pass\n', judgement: { prompt: 'pass\n', choices: { pass: { description: 'Committed and green.', to: 'deliver' } } }, retries: { max: 1, exhausted: 'escalate' } },
     deliver: { executor: 'hub', action: 'land', poll_interval: 1, judgement: { choices: { landed: { description: 'Landed.', to: 'done' }, conflict: { description: 'Conflict.', to: 'build' }, failure: { description: 'Failed.', to: 'build' }, 'inherited-failure': { description: 'Base check red.', to: 'build' } } } },
   };
-  const definition: Record<string, unknown> = { name: 'default-delivery', entry: 'build', nodes };
+  const definition: Record<string, unknown> = { name: 'default', entry: 'build', nodes };
   if (harness.name === 'opencode') {
     definition.sessions = { 'opencode-build': { harnesses: ['opencode'], model: [harness.model] } };
     (nodes.build as Record<string, unknown>).session = 'resume:opencode-build';

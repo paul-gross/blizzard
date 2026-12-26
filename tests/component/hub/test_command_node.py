@@ -390,7 +390,7 @@ def test_a_fully_landed_non_terminal_route_records_no_bounce(tmp_path: Path) -> 
     progress, never a kick-back — no bounce fact, whatever the outcome's name."""
     hub = build_hub(tmp_path)
     graph_yaml = """
-name: default-delivery
+name: default
 entry: build
 nodes:
   build:

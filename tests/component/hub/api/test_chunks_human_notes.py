@@ -19,7 +19,7 @@ from winter_fleet.hub.store import schema as s
 _POINTER = {"source": "default", "ref": "9"}
 
 _GATE_YAML = """
-name: default-delivery
+name: default
 entry: build
 nodes:
   build:

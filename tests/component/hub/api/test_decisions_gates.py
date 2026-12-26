@@ -37,7 +37,7 @@ _POINTER = {"source": "default", "ref": "7"}
 # build (worker) -> approve-gate (human) -> deliver (hub). The gate is the sample-graph
 # shape, reduced to the minimum this suite drives.
 _GATE_YAML = """
-name: default-delivery
+name: default
 entry: build
 nodes:
   build:
@@ -80,7 +80,7 @@ nodes:
 
 # A gateless build -> deliver graph, for the runner-config gate (gating a WORKER node).
 _PLAIN_YAML = """
-name: default-delivery
+name: default
 entry: build
 nodes:
   build:
@@ -610,7 +610,7 @@ _ESCALATING_GATE_YAML = _GATE_YAML.replace(
 )
 
 _ENTRY_GATE_YAML = """
-name: default-delivery
+name: default
 entry: signoff
 nodes:
   signoff:

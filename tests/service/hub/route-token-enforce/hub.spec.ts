@@ -5,7 +5,7 @@ import { expect, test } from '../../../harness/fixtures';
 test.use({ isolation: 'fresh-tenant' });
 
 const GRAPH = JSON.stringify({
-  name: 'default-delivery',
+  name: 'default',
   entry: 'build',
   nodes: {
     build: {

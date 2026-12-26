@@ -4,7 +4,7 @@ test.use({ isolation: 'fresh-tenant' });
 
 test('a host cannot retire its runner while a route is held, but can after the work completes', async ({ api, bearer, issue, runnerHost, workerCheckpoint }) => {
   const graph = JSON.stringify({
-    name: 'default-delivery',
+    name: 'default',
     entry: 'build',
     nodes: {
       build: {

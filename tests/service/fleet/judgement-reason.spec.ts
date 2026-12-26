@@ -9,7 +9,7 @@ for (const { label, verdictReason, reason } of [
 test(`a real runner ${label} judgement reason survives the real hub and is read in chunk history`, async ({ api, issue, runnerHosts }) => {
   test.slow();
   const graph = {
-    name: 'default-delivery', entry: 'build', nodes: {
+    name: 'default', entry: 'build', nodes: {
       build: {
         executor: 'runner', prompt: "print('worked')\n",
         judgement: { prompt: `verdict('pass', '${verdictReason}')\n`, choices: { pass: { description: 'ready', to: 'deliver' } } },

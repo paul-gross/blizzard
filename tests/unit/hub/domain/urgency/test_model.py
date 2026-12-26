@@ -32,7 +32,7 @@ from winter_fleet.hub.domain.urgency.model import (
     retire_refusal,
 )
 from winter_fleet.hub.domain.urgency.order import Placed, UrgencyOrder, UrgencyOrderIncomplete, order_change
-from winter_fleet.hub.domain.urgency.settings import TenantSettings
+from winter_fleet.hub.domain.urgency.settings import DEFAULT_GRAPH_NAME, TenantSettings, default_graph_name
 
 _AT = datetime(2026, 11, 8, 9, 0, tzinfo=UTC)
 _CTX = ChangeContext(actor="usr_op", door=Door.API)
@@ -330,6 +330,36 @@ def test_the_settings_seed_and_point_at_another_urgency_by_slug() -> None:
     edited, change = pointed
     assert (edited.default_urgency_id, edited.revision) == (urgent.urgency_id, 2)
     assert [(d.field, d.old, d.new) for d in change.diff] == [("default_urgency", "standard", "urgent")]
+
+
+def test_the_settings_seed_name_the_default_graph_and_an_edit_renames_it_in_one_change() -> None:
+    standard, _ = Urgency.standard(_CTX, at=_AT)
+    urgent = _new(UrgencyShape("urgent"))
+    settings, seeded = TenantSettings.seed("ten_1", standard, _CTX, at=_AT)
+    assert settings.default_graph == DEFAULT_GRAPH_NAME == "default"
+    assert ("default_graph", None, "default") in [(d.field, d.old, d.new) for d in seeded.diff]
+    assert settings.edited(default_graph="default", ctx=_CTX, if_match=None, at=_AT) is None
+
+    decided = settings.edited(default=(urgent, standard), default_graph="front-door", ctx=_CTX, if_match=1, at=_AT)
+
+    assert decided is not None
+    edited, change = decided
+    assert (edited.default_graph, edited.default_urgency_id, edited.revision) == ("front-door", urgent.urgency_id, 2)
+    assert [(d.field, d.old, d.new) for d in change.diff] == [
+        ("default_urgency", "standard", "urgent"),
+        ("default_graph", "default", "front-door"),
+    ]
+
+
+@pytest.mark.parametrize("name", ["", "two words", "graph:x", "tab\there"])
+def test_a_default_graph_that_is_not_a_graph_name_is_refused(name: str) -> None:
+    with pytest.raises(ConfigFieldError):
+        default_graph_name(name)
+
+
+def test_a_null_default_graph_returns_it_to_default() -> None:
+    assert default_graph_name(None) == "default"
+    assert default_graph_name("default-delivery") == "default-delivery"
 
 
 # --- the retire's refusals --------------------------------------------------------------------------------------

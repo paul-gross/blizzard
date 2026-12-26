@@ -73,5 +73,5 @@ def landing_graph_yaml(landed_file: str, repos: Sequence[str], *, poll_interval:
         }
         build["produces"] = ["review-finding-delta"]
         nodes["record-findings"] = _RECORD_FINDINGS
-    graph = {"name": "default-delivery", "entry": "build", "nodes": nodes}
+    graph = {"name": "default", "entry": "build", "nodes": nodes}
     return yaml.safe_dump(graph, sort_keys=False)

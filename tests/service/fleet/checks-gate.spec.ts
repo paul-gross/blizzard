@@ -11,7 +11,7 @@ for (const [title, judgement] of [
     const repo = await repository();
     const host = await runnerHosts.create({ runnerRepositories: { [repo.name]: repo.origin! } });
     const graph = {
-      name: 'default-delivery', entry: 'build', nodes: {
+      name: 'default', entry: 'build', nodes: {
         build: {
           executor: 'runner',
           prompt: [

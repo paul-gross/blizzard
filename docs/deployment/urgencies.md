@@ -240,10 +240,13 @@ not preparing at repository targets:
     passed  1  ch_gpu  urgency=-  ineligible
 ```
 
-`settings` reads and writes a key as the configuration document spells it under `settings`; `default_urgency` is the
-only key. `set default_urgency SLUG` sends the revision it read as `If-Match`, so a concurrent edit gets `409`.
-`unset default_urgency` is refused: every new chunk needs a live default urgency. `changes` prints the same rows as
-`winter hub config changes --kind tenant_settings`.
+`settings` reads and writes a key as the configuration document spells it under `settings`: `default_urgency` and
+`default_graph`. `set KEY VALUE` sends the revision it read as `If-Match`, so a concurrent edit gets `409`.
+`unset default_urgency` is refused: every new chunk needs a live default urgency. `default_graph` names the graph work
+ingested without one lands on ([graphs.md](./chunk-operations/graphs.md#the-default-graph)); `unset default_graph`
+returns it to `default`. `set default_graph NAME` naming a graph no graph has had says the next ingest mints the
+packaged triage graph under it, and naming one whose every graph is retired says ingest is refused. `changes` prints the
+same rows as `winter hub config changes --kind tenant_settings`.
 
 Each verb takes `--tenant` and `--json`. Reading takes `fleet:view`; every write takes `config:edit`.
 
@@ -259,5 +262,6 @@ Each verb takes `--tenant` and `--json`. Reading takes `fleet:view`; every write
 | `urgency position` | `POST /api/urgencies/order/position` |
 | `settings get`     | `GET /api/settings`                  |
 | `settings set`     | `PATCH /api/settings`                |
+| `settings unset`   | `PATCH /api/settings`                |
 | `settings changes` | `GET /api/config/changes`            |
 | `runner next`      | `GET /api/runners/{id}/next-claim`   |

@@ -8,7 +8,7 @@ for (const { label, reason, truncated } of [
 ]) {
 test(`a mock runner completion exposes its ${label} judgement reason in chunk history`, async ({ api, issue, mockRunner }) => {
   const graph = {
-    name: 'default-delivery', entry: 'build', nodes: {
+    name: 'default', entry: 'build', nodes: {
       build: {
         executor: 'runner', prompt: '# build',
         judgement: { prompt: '# judge', choices: { pass: { description: 'ready', to: 'review' } } },

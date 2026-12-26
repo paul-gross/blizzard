@@ -15,7 +15,7 @@ function graph(repo: Repository, checkpoint: string): string {
     `subprocess.run(['blizzard', 'runner', 'artifact', 'commit', '--repo', ${JSON.stringify(repo.name)}, '--branch', 'feature/acceptance', '--commit', sha], check=True)`,
     checkpoint,
   ].join('\n');
-  return JSON.stringify({ name: 'default-delivery', entry: 'build', nodes: {
+  return JSON.stringify({ name: 'default', entry: 'build', nodes: {
     build: { executor: 'runner', prompt, judgement: { prompt: "verdict('pass', 'built')\n", choices: { pass: { description: 'Built.', to: 'deliver' } } }, retries: { max: 1, exhausted: 'escalate' } },
     deliver: { executor: 'hub', action: 'land', poll_interval: 1, poll_timeout: 3600, judgement: { choices: {
       landed: { description: 'Landed.', to: 'done' }, conflict: { description: 'Conflict.', to: 'build' }, failure: { description: 'Failure.', to: 'build' }, 'inherited-failure': { description: 'Base failure.', to: 'build' },

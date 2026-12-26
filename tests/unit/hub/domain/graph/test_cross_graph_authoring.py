@@ -48,7 +48,7 @@ def _doc(*, to: str, model: str | None = None) -> GraphDoc:
 def test_choice_target_distinguishes_node_graph_and_malformed() -> None:
     assert ChoiceTarget.of("review") == ChoiceTarget(node="review")
     assert ChoiceTarget.of("done") == ChoiceTarget(node="done")
-    assert ChoiceTarget.of("graph:default-delivery") == ChoiceTarget(graph="default-delivery")
+    assert ChoiceTarget.of("graph:default") == ChoiceTarget(graph="default")
     assert ChoiceTarget.of("graph:").malformed
     assert ChoiceTarget.of("graph:a:b").malformed  # the deferred explicit-node form
 
@@ -56,7 +56,7 @@ def test_choice_target_distinguishes_node_graph_and_malformed() -> None:
 def test_choice_target_kind_classifies_node_done_and_graph() -> None:
     assert ChoiceTarget.of("review").kind() is ChoiceTargetKind.NODE
     assert ChoiceTarget.of("done").kind() is ChoiceTargetKind.DONE
-    assert ChoiceTarget.of("graph:default-delivery").kind() is ChoiceTargetKind.GRAPH
+    assert ChoiceTarget.of("graph:default").kind() is ChoiceTargetKind.GRAPH
 
 
 # Unit — parse / reify / validate
@@ -64,19 +64,19 @@ def test_choice_target_kind_classifies_node_done_and_graph() -> None:
 
 
 def test_cross_graph_target_parses_reifies_and_validates() -> None:
-    doc = _doc(to="graph:default-delivery")
+    doc = _doc(to="graph:default")
     build = doc.node("build")
     assert build is not None and build.judgement is not None
     pass_choice = next(c for c in build.judgement.choices if c.name == "pass")
-    assert pass_choice.target_graph == "default-delivery"
+    assert pass_choice.target_graph == "default"
 
     assert Validator.of(doc, TEST_CATALOGUE).result.ok  # no same-graph-node error for a well-formed cross-graph target
 
     graph = Reification.of(doc, FixedClock(_T0)).graph
-    edge = next(e for e in graph.edges if e.to_node_name == "graph:default-delivery")
-    assert edge.target_graph == "default-delivery"
+    edge = next(e for e in graph.edges if e.to_node_name == "graph:default")
+    assert edge.target_graph == "default"
     # The target is recoverable from the raw persisted ``to_node_name`` alone.
-    assert ChoiceTarget.of(edge.to_node_name).graph == "default-delivery"
+    assert ChoiceTarget.of(edge.to_node_name).graph == "default"
 
 
 def test_malformed_cross_graph_target_is_a_validation_error() -> None:
@@ -93,12 +93,12 @@ def test_same_graph_to_a_nonexistent_sibling_still_errors() -> None:
 
 
 def test_per_choice_model_override_parses_and_reifies() -> None:
-    doc = _doc(to="graph:default-delivery", model="claude-sonnet-5")
+    doc = _doc(to="graph:default", model="claude-sonnet-5")
     build = doc.node("build")
     assert build is not None and build.judgement is not None
     pass_choice = next(c for c in build.judgement.choices if c.name == "pass")
     assert pass_choice.model == "claude-sonnet-5"
 
     graph = Reification.of(doc, FixedClock(_T0)).graph
-    edge = next(e for e in graph.edges if e.target_graph == "default-delivery")
+    edge = next(e for e in graph.edges if e.target_graph == "default")
     assert edge.model == "claude-sonnet-5"

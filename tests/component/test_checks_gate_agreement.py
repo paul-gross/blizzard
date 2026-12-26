@@ -57,7 +57,7 @@ def _graph_yaml(requires_checks: bool, *, cross_graph: bool = False) -> str:
     destination = "graph:delivery" if cross_graph else "deliver"
     gate = "\n          requires_checks: true" if requires_checks else ""
     return f"""
-name: default-delivery
+name: default
 entry: build
 nodes:
   build:

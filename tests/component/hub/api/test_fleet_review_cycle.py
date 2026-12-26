@@ -16,7 +16,7 @@ _ADDENDUM = "RE-ENTRY: address every review finding before declaring done."
 _FINDINGS = "BLOCKING: the widget endpoint returns 500 on empty input; add a guard."
 
 _GRAPH_YAML = f"""
-name: default-delivery
+name: default
 entry: build
 nodes:
   build:

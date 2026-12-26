@@ -18,7 +18,7 @@ _POINTER = {"source": "default", "ref": "42"}
 
 
 HUB_CMD_GRAPH_YAML = """
-name: default-delivery
+name: default
 entry: build
 nodes:
   build:
@@ -102,7 +102,7 @@ def post_build_pass(hub: HubHarness, chunk_id: str, build_node_id: str, epoch: i
 
 
 _POLL_GRAPH_YAML = """
-name: default-delivery
+name: default
 entry: build
 nodes:
   build:

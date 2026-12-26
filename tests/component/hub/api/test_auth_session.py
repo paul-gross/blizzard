@@ -18,7 +18,7 @@ from winter_fleet.hub.auth.internal.session_repository import SessionRepository
 _POINTER = {"source": "default", "ref": "7"}
 
 _GRAPH_YAML = """
-name: default-delivery
+name: default
 entry: build
 nodes:
   build:

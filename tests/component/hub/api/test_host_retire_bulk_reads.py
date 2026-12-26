@@ -14,7 +14,7 @@ from tests.support.scaffolding import HubHarness, build_hub, count_queries, poin
 _N = 4
 
 _YAML = """
-name: default-delivery
+name: default
 entry: build
 nodes:
   build:

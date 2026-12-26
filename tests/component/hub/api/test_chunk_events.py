@@ -30,7 +30,7 @@ from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
 _POINTER = {"source": "default", "ref": "212"}
 
 _BUILD_DELIVER_YAML = """
-name: default-delivery
+name: default
 entry: build
 nodes:
   build:
@@ -340,7 +340,7 @@ def test_detach_carries_route_released_key(tmp_path: Path) -> None:
 
 
 _PLAIN_YAML = """
-name: default-delivery
+name: default
 entry: build
 nodes:
   build:
@@ -374,7 +374,7 @@ def test_decision_opened_and_resolved_carry_their_keys(tmp_path: Path) -> None:
     of the three named events carries the same decision's key."""
     hub = build_hub(tmp_path)
     gate_yaml = """
-name: default-delivery
+name: default
 entry: build
 nodes:
   build:
@@ -535,7 +535,7 @@ def test_migrated_cause_carries_chunk_migrations_key(tmp_path: Path) -> None:
     ``chunk_migrations`` key, distinct from ``node-completed``'s ``transitions`` key."""
     hub = build_hub(tmp_path)
     src_yaml = """
-name: default-delivery
+name: default
 entry: build
 nodes:
   build:

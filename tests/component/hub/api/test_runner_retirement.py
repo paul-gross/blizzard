@@ -26,7 +26,7 @@ from winter_fleet.wire.route import ClaimRunnerRetiredProblem
 _GATE = "require_runner_principal"
 
 _YAML = """
-name: default-delivery
+name: default
 entry: build
 nodes:
   build:

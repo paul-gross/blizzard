@@ -26,7 +26,7 @@ from winter_fleet.hub.store import schema as s
 from winter_fleet.hub.store.internal import chunk_escalations_store
 
 _YAML = """
-name: default-delivery
+name: default
 entry: build
 nodes:
   build:

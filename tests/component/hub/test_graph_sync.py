@@ -672,7 +672,7 @@ def test_a_store_holding_the_pre_action_packaged_set_mints_one_new_version_of_ea
         ("adv-dwf", "minted"),
         ("bas-dwf", "minted"),
         ("bas-hwf", "minted"),
-        ("default-delivery", "up-to-date"),
+        ("default", "up-to-date"),
         # Their hub nodes changed only from `run:` to the action each step named.
         ("garden-routine", "up-to-date"),
         ("ideation", "up-to-date"),

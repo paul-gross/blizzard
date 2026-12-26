@@ -17,7 +17,7 @@ from winter_fleet.hub.domain.execution.auth.produces import PRODUCES_ENFORCE
 _POINTER = {"source": "default", "ref": "113"}
 
 _GRAPH_YAML = """
-name: default-delivery
+name: default
 entry: build
 nodes:
   build:

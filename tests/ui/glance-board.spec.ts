@@ -10,7 +10,7 @@ test.use({ isolation: 'fresh-tenant' });
 const VERDICTLESS = 'pass\n';
 
 const GRAPH = JSON.stringify({
-  name: 'default-delivery',
+  name: 'default',
   entry: 'build',
   nodes: {
     build: {

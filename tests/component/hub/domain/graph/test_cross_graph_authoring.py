@@ -17,7 +17,7 @@ from winter_fleet.hub.domain.graph.model import GraphDoc, IReadGraphRepository
 # --------------------------------------------------------------------------- #
 
 _CROSS_GRAPH_YAML = """
-name: default-delivery
+name: default
 entry: build
 nodes:
   build:

@@ -11,8 +11,8 @@ winter hub config apply config.yaml
 winter hub config export --format json > config.json
 ```
 
-This is a **tenant** document: its `settings` section sets the tenant default urgency, not hub-wide operational
-settings. For those, use the separate [hub settings document](./hub-settings.md#documents-and-history).
+This is a **tenant** document: its `settings` section sets the tenant default urgency and default graph, not hub-wide
+operational settings. For those, use the separate [hub settings document](./hub-settings.md#documents-and-history).
 
 ## The document
 
@@ -64,6 +64,7 @@ urgencies:
 urgency_order: [urgent, standard]
 settings:
   default_urgency: standard
+  default_graph: default
 scopes:
   - slug: blizzard
     project: blizzard
@@ -169,9 +170,13 @@ whose rules [marks.md](./marks.md#the-rules) owns. An entry naming a retired urg
 rather than enabled: enabling an urgency is `winter hub urgency enable`. A stated `urgency_order` is the whole live
 order, most urgent first, naming every urgency live once the apply has run exactly once, else it is refused
 `422 urgency_order_incomplete`; left out, the order stands. A stated `settings.default_urgency` sets the tenant's
-default. An order or default naming an urgency neither stored nor declared is refused `422 urgency_unknown`, and one
-naming a retired urgency `422 urgency_retired`. An apply never retires an urgency. The three sections apply in that
-order, after the projects and before the scopes and the routines.
+default. A stated `settings.default_graph` sets the name of the graph work ingested without one lands on, and `null`
+returns it to `default`; it names no stored graph, so a name no graph has had is accepted, and the next ingest mints the
+packaged triage graph under it ([graphs.md](./chunk-operations/graphs.md#the-default-graph)). A name with whitespace or
+a `:` is refused `422`. One apply stating both settings writes one change. An order or default naming an urgency neither
+stored nor declared is refused `422 urgency_unknown`, and one naming a retired urgency `422 urgency_retired`. An apply
+never retires an urgency. The three sections apply in that order, after the projects and before the scopes and the
+routines.
 
 A cadence entry is keyed by its `slug` within its project, and names its project with `project` as a scope entry does. A
 `chores` list it states is the cadence's whole list, matched to the stored chores by `key`; one it leaves out keeps the
@@ -267,22 +272,23 @@ The response lists `outcomes`, each with a `kind`, `key`, `op` and the changed f
 ## Export
 
 `config export` prints every active forge, work source, repository, scope, routine, and cadence, every live urgency in
-order with its icon's bytes, the `urgency_order`, and the `settings` naming the default (a routine with both its `slug`
-and `name`), and every active secret name, as a document that applies back as a no-op. `--format` is `yaml` (the
-default) or `json`. Retired records are left out, because applying one would enable it again. Each work source and
-repository is written with its `slug` and `name`, each repository with its `landing_policy`, `allow_no_ci`, `history`,
-`no_ci_grace_seconds`, and any `park_timeout_hours`, each work source with any `held_for_seconds` and `timeout_seconds`
-— on both endpoints — and each project's `color`, `sources` and `repositories` as slugs. A project that ranks a
-repository also gets its `landing_order`; one that ranks nothing gets none. A project with a link that names its own
-base branch gets its `repository_branches`; one whose links all inherit gets none. The built-in `hub` work source is
-never exported.
+order with its icon's bytes, the `urgency_order`, and the `settings` naming the default urgency and the default graph (a
+routine with both its `slug` and `name`), and every active secret name, as a document that applies back as a no-op.
+`--format` is `yaml` (the default) or `json`. Retired records are left out, because applying one would enable it again.
+Each work source and repository is written with its `slug` and `name`, each repository with its `landing_policy`,
+`allow_no_ci`, `history`, `no_ci_grace_seconds`, and any `park_timeout_hours`, each work source with any
+`held_for_seconds` and `timeout_seconds` — on both endpoints — and each project's `color`, `sources` and `repositories`
+as slugs. A project that ranks a repository also gets its `landing_order`; one that ranks nothing gets none. A project
+with a link that names its own base branch gets its `repository_branches`; one whose links all inherit gets none. The
+built-in `hub` work source is never exported.
 
-The CLI reads `GET /api/config/export/full`, which includes repository `history` and `no_ci_grace_seconds` and each
-forge's `attempt_timeout_seconds` and `retry_delays_seconds`, and falls back to `GET /api/config/export` when an older
-hub does not offer the full endpoint. The legacy endpoint omits those fields even on a new hub, preserving compatibility
-with older clients. Applying that document to an existing record leaves those fields alone; creating a record from it
-gives their defaults, so it is not a lossless backup of them. Use the full endpoint or a current CLI against a current
-hub to preserve the settings.
+The CLI reads `GET /api/config/export/complete`, the whole document. An older hub does not offer it, so the CLI falls
+back to `GET /api/config/export/full`, which leaves out `settings.default_graph`, and then to `GET /api/config/export`,
+which also leaves out repository `history` and `no_ci_grace_seconds` and each forge's `attempt_timeout_seconds` and
+`retry_delays_seconds`. The two older endpoints omit those fields even on a new hub, preserving compatibility with older
+clients. Applying such a document to an existing record leaves those fields alone; creating a record from it gives their
+defaults, so it is not a lossless backup of them. Use the complete endpoint or a current CLI against a current hub to
+preserve the settings.
 
 An export is a version-3 document, from the CLI and from both HTTP endpoints; any other `--version`, or `?version=`, is
 refused `config_version_retired`. `forges` follows `projects`, references use forge slugs, and even an unreferenced

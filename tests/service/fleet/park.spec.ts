@@ -13,7 +13,7 @@ function graph(repos: Repository[], pollTimeout = 600) {
     "    subprocess.run(['git', '-C', str(path), 'push', 'origin', 'feature/park'], check=True)",
     "    subprocess.run(['blizzard', 'runner', 'artifact', 'commit', '--repo', name, '--branch', 'feature/park', '--commit', sha], check=True)",
   ].join('\n');
-  return JSON.stringify({ name: 'default-delivery', entry: 'build', nodes: {
+  return JSON.stringify({ name: 'default', entry: 'build', nodes: {
     build: { executor: 'runner', prompt, judgement: { prompt: "verdict('pass', 'built')\n", choices: { pass: { description: 'Built.', to: 'deliver' } } }, retries: { max: 1, exhausted: 'escalate' } },
     deliver: { executor: 'hub', action: 'land', poll_interval: 1, poll_timeout: pollTimeout, judgement: { choices: {
       landed: { description: 'Landed.', to: 'done' }, conflict: { description: 'Conflict.', to: 'build' },

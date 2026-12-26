@@ -156,6 +156,8 @@ def withhold(entries: DocumentEntries, applier: Applier) -> Withheld:
     setting, and every repository and work source, whose entry names its forge, whether or not what they name exists."""
     if applier.opens_tenant_sections():
         return Withheld(entries)
+    urgencies = entries.urgencies
+    states_settings = urgencies.default_urgency is not UNSET or urgencies.default_graph is not UNSET
     kept = replace(
         entries,
         secrets=(),
@@ -163,7 +165,7 @@ def withhold(entries: DocumentEntries, applier: Applier) -> Withheld:
         credentials=(),
         work_sources=(),
         repositories=(),
-        urgencies=replace(entries.urgencies, default_urgency=UNSET),
+        urgencies=replace(urgencies, default_urgency=UNSET, default_graph=UNSET),
     )
     named = [
         *((SECRETS_SECTION, name) for name in entries.secrets),
@@ -171,7 +173,7 @@ def withhold(entries: DocumentEntries, applier: Applier) -> Withheld:
         *((CREDENTIALS_SECTION, e.slug) for e in entries.credentials),
         *((WORK_SOURCES_SECTION, e.slug) for e in entries.work_sources),
         *((REPOSITORIES_SECTION, e.slug) for e in entries.repositories),
-        *([] if entries.urgencies.default_urgency is UNSET else [(SETTINGS_SECTION, SETTINGS_SECTION)]),
+        *([(SETTINGS_SECTION, SETTINGS_SECTION)] if states_settings else []),
     ]
     return Withheld(kept, tuple(NeededVerb(section, key, Permission.CONFIG_EDIT, None) for section, key in named))
 

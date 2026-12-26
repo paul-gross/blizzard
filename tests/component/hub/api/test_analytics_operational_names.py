@@ -33,7 +33,7 @@ from winter_fleet.hub.store.internal.node_names import node_names_stmt
 
 #: The same graph name as the seeded one, with a changed prompt, so posting it mints a second version.
 _REMINT_YAML = """
-name: default-delivery
+name: default
 entry: build
 nodes:
   build:
@@ -96,18 +96,18 @@ def test_duration_and_outcome_rows_name_their_graph_and_node(tmp_path: Path) -> 
     outcomes = hub.client.get("/api/analytics/outcomes/nodes", headers=cookie(token)).json()["outcomes"]
 
     assert sorted(r["key"] for r in by_node) == sorted(n["build"] for n in nodes)
-    assert {(r["graph_name"], r["node_name"]) for r in by_node} == {("default-delivery", "build")}
+    assert {(r["graph_name"], r["node_name"]) for r in by_node} == {("default", "build")}
     assert sorted(r["key"] for r in by_graph) == sorted(graph_ids)
-    assert {(r["graph_name"], r["node_name"]) for r in by_graph} == {("default-delivery", None)}
+    assert {(r["graph_name"], r["node_name"]) for r in by_graph} == {("default", None)}
     assert sorted(r["node_id"] for r in outcomes) == sorted(n["build"] for n in nodes)
-    assert {(r["graph_name"], r["node_name"]) for r in outcomes} == {("default-delivery", "build")}
+    assert {(r["graph_name"], r["node_name"]) for r in outcomes} == {("default", "build")}
 
 
 @pytest.mark.parametrize(
     ("path", "key"),
     [
-        ("/api/analytics/durations/nodes", "default-delivery/build"),
-        ("/api/analytics/durations/graphs", "default-delivery"),
+        ("/api/analytics/durations/nodes", "default/build"),
+        ("/api/analytics/durations/graphs", "default"),
     ],
 )
 def test_by_name_folds_two_mints_into_one_duration_row_averaged_over_every_step(
@@ -131,10 +131,10 @@ def test_by_name_folds_two_mints_into_one_outcome_row_holding_the_sums(tmp_path:
     assert resp.status_code == 200, resp.text
     assert resp.json()["outcomes"] == [
         {
-            "node_id": "default-delivery/build",
+            "node_id": "default/build",
             "choice_counts": {"pass": 2, "fail": 1},
             "attempt_failures": 0,
-            "graph_name": "default-delivery",
+            "graph_name": "default",
             "node_name": "build",
         }
     ]
@@ -155,7 +155,7 @@ def test_an_id_that_no_longer_resolves_keeps_its_own_row_with_null_names(tmp_pat
     ]
 
     assert [(r["node_id"], r["choice_counts"], r["graph_name"], r["node_name"]) for r in folded] == [
-        ("default-delivery/build", {"fail": 1, "pass": 1}, "default-delivery", "build"),
+        ("default/build", {"fail": 1, "pass": 1}, "default", "build"),
         (gone, {"pass": 1}, None, None),
     ]
 
@@ -182,7 +182,7 @@ def test_the_name_lookup_reads_only_the_callers_tenant(tmp_path: Path) -> None:
     home = scoped_connections(hub.engine, default_tenant(hub.engine))
     other = add_tenant(hub.engine, "other")
     at = datetime(2026, 1, 1, tzinfo=UTC)
-    mint_graph(hub.engine, "gr_other", name="default-delivery", nodes={"nd_other": "build"}, at=at, tenant=other)
+    mint_graph(hub.engine, "gr_other", name="default", nodes={"nd_other": "build"}, at=at, tenant=other)
 
     with home.read("names") as conn:
         home_nodes = conn.execute(node_names_stmt(home, [nodes["build"], "nd_other"])).all()

@@ -13,7 +13,7 @@ import pytest
 from tests.support.scaffolding import HubHarness, build_hub, ingest, report_lease
 
 _YAML = """
-name: default-delivery
+name: default
 entry: build
 nodes:
   build:

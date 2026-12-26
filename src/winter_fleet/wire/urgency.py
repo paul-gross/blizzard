@@ -117,12 +117,15 @@ class UrgencyRetireView(UrgencyView):
 
 
 class SettingsPatchRequest(BaseModel):
-    """A sparse edit of the tenant's settings: ``default_urgency``, by id or slug, when stated; ``null`` is
-    refused."""
+    """A sparse edit of the tenant's settings: ``default_urgency``, by id or slug, when stated, where ``null`` is
+    refused; and ``default_graph``, the name of the graph ingested work lands on, when stated, where ``null`` returns it
+    to ``default``. The name need not be any stored graph's: the next ingest mints the packaged triage graph under
+    it."""
 
     model_config = ConfigDict(extra="forbid")
 
     default_urgency: str | None = None
+    default_graph: str | None = None
 
 
 class UrgencyRef(WireModel):
@@ -140,6 +143,8 @@ class SettingsView(WireModel):
     revision: int
     updated_at: str
     updated_by: str
+    #: The name of the graph work ingested without one lands on; ``None`` only from an older hub, which omits it.
+    default_graph: str | None = None
 
 
 URGENCY_NOT_FOUND: Final = "urn:blizzard:problem:urgency-not-found"

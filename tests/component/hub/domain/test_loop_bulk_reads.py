@@ -56,7 +56,7 @@ _T0 = datetime(2026, 1, 1, tzinfo=UTC)
 _N = 4
 
 _YAML = """
-name: default-delivery
+name: default
 entry: build
 nodes:
   build:

@@ -119,6 +119,7 @@ from winter_fleet.wire.config import (
     ConfigChangeView,
     ConfigDocumentV3,
     ConfigDocumentV3Export,
+    ConfigDocumentV3WithGraph,
     ConfigDocumentV3WithHistory,
     CredentialEntry,
     FieldChangeView,
@@ -129,7 +130,7 @@ from winter_fleet.wire.config import (
     RepositoryEntryV3WithHistory,
     RoutineEntry,
     ScopeEntry,
-    SettingsEntry,
+    SettingsEntryWithGraph,
     UrgencyEntry,
     WorkSourceEntryV3,
 )
@@ -200,7 +201,7 @@ class _HiddenNames:
     projects: IReadProjectRepository
     targets: NarrowedReads
 
-    def named_by(self, document: ConfigDocumentV3WithHistory, refused: ApplyEntryRefused) -> bool:
+    def named_by(self, document: ConfigDocumentV3WithGraph, refused: ApplyEntryRefused) -> bool:
         cause = refused.cause
         if not isinstance(cause, ConfigFieldError):
             return False
@@ -305,7 +306,7 @@ _SCHEMAS: dict[str, type[BaseModel]] = {
     "routines": RoutineDocument,
     "cadences": CadenceDocument,
     "urgencies": UrgencyEntry,
-    "settings": SettingsEntry,
+    "settings": SettingsEntryWithGraph,
 }
 
 
@@ -495,7 +496,7 @@ def _key_of(kind: RecordKind | None, key: str | None, records: _KeyedRecords) ->
     return key
 
 
-def _entries(document: ConfigDocumentV3WithHistory) -> DocumentEntries:
+def _entries(document: ConfigDocumentV3WithGraph) -> DocumentEntries:
     """The domain's entries from a validated document: each entry's create fields, a sparse edit of only the
     fields the entry states (``model_fields_set``), and the forge and credential it names."""
     sources: list[DeclaredWorkSource] = []
@@ -647,7 +648,7 @@ def _declared_cadence(entry: CadenceEntry) -> DeclaredCadence:
     )
 
 
-def _urgency_sections(document: ConfigDocumentV3WithHistory) -> UrgencySections:
+def _urgency_sections(document: ConfigDocumentV3WithGraph) -> UrgencySections:
     """The urgency sections as the document states them: each entry's fields it states, the order when stated, and
     the default when the settings state one."""
     urgencies: list[UrgencyDeclaration] = []
@@ -669,6 +670,9 @@ def _urgency_sections(document: ConfigDocumentV3WithHistory) -> UrgencySections:
         order=None if document.urgency_order is None else tuple(document.urgency_order),
         default_urgency=settings.default_urgency
         if settings is not None and "default_urgency" in settings.model_fields_set
+        else UNSET,
+        default_graph=settings.default_graph
+        if settings is not None and "default_graph" in settings.model_fields_set
         else UNSET,
     )
 
@@ -735,7 +739,7 @@ def _verbs_needed(exc: ApplyVerbsNeeded) -> ProblemHTTPException:
     return ProblemHTTPException(partial(problems.apply_verbs_needed_problem, needed))
 
 
-def _document(body: bytes, content_type: str | None) -> ConfigDocumentV3WithHistory:
+def _document(body: bytes, content_type: str | None) -> ConfigDocumentV3WithGraph:
     codec = codec_for_media_type(content_type or "")
     if codec is None:
         raise ProblemHTTPException(
@@ -755,7 +759,7 @@ def _document(body: bytes, content_type: str | None) -> ConfigDocumentV3WithHist
         raise _version_retired(["body", "version"], version)
     _refuse_moved_to_credential(mapping)
     try:
-        return ConfigDocumentV3WithHistory.model_validate(mapping)
+        return ConfigDocumentV3WithGraph.model_validate(mapping)
     except ValidationError as exc:
         raise _invalid(
             [{"loc": ["body", *e["loc"]], "msg": e["msg"], "type": e["type"]} for e in exc.errors()]
@@ -785,7 +789,7 @@ def _refuse_moved_to_credential(mapping: Mapping[str, object]) -> None:
 
 
 def _apply(
-    document: ConfigDocumentV3WithHistory,
+    document: ConfigDocumentV3WithGraph,
     access: Access,
     applying: _Applying,
     *,
@@ -816,6 +820,7 @@ _APPLY_BODY = {
                 "anyOf": [
                     {"$ref": "#/components/schemas/ConfigDocumentV3"},
                     {"$ref": "#/components/schemas/ConfigDocumentV3WithHistory"},
+                    {"$ref": "#/components/schemas/ConfigDocumentV3WithGraph"},
                 ]
             }
         }
@@ -825,7 +830,7 @@ _APPLY_BODY = {
 
 
 def install_config_request_schemas(app: FastAPI) -> None:
-    """Publish the legacy request shape alongside the history-bearing request shape."""
+    """Publish the legacy request shape alongside the later ones, which a route's response already declares."""
     original: Callable[[], dict[str, Any]] = app.openapi
 
     def openapi() -> dict[str, Any]:
@@ -862,10 +867,10 @@ async def apply_config(
     return await run_in_threadpool(_apply, document, access, applying, dry_run=dry_run)
 
 
-@router.get("/export/full", response_model=ConfigDocumentV3WithHistory, dependencies=[_VIEW])
-def export_config_full(
+@router.get("/export/complete", response_model=ConfigDocumentV3WithGraph, dependencies=[_VIEW])
+def export_config_complete(
     reads: Annotated[_ExportReads, Depends(_export_reads)], version: Annotated[int, Query(ge=1)] = DOCUMENT_VERSION
-) -> ConfigDocumentV3WithHistory:
+) -> ConfigDocumentV3WithGraph:
     """Every project with its standing links, every live urgency — an icon as its media type and base64 bytes — in
     order with the tenant's default, every active forge, every active, non-built-in work source and
     repository, and every active scope, routine (its linked scope set included), and cadence named in its project by
@@ -906,7 +911,8 @@ def export_config_full(
     live_urgencies = reads.urgencies.ordered()
     icons = reads.urgencies.icons()
     urgencies = reads.urgencies.by_id()
-    return ConfigDocumentV3WithHistory(
+    settings = reads.urgencies.settings()
+    return ConfigDocumentV3WithGraph(
         version=DOCUMENT_VERSION,
         urgencies=[
             UrgencyEntry(
@@ -921,7 +927,9 @@ def export_config_full(
             for u in live_urgencies
         ],
         urgency_order=[u.slug for u in live_urgencies],
-        settings=SettingsEntry(default_urgency=urgencies[reads.urgencies.default_id()].slug),
+        settings=SettingsEntryWithGraph(
+            default_urgency=urgencies[settings.default_urgency_id].slug, default_graph=settings.default_graph
+        ),
         projects=[
             ProjectDocument(
                 slug=project.slug,
@@ -1021,15 +1029,24 @@ def export_config_full(
     )
 
 
+@router.get("/export/full", response_model=ConfigDocumentV3WithHistory, dependencies=[_VIEW])
+def export_config_full(
+    reads: Annotated[_ExportReads, Depends(_export_reads)], version: Annotated[int, Query(ge=1)] = DOCUMENT_VERSION
+) -> ConfigDocumentV3WithHistory:
+    """Export the document without the default graph, which a released client reading this route refuses."""
+    data = export_config_complete(reads, version).model_dump(exclude={"settings": {"default_graph"}})
+    return ConfigDocumentV3WithHistory.model_validate(data)
+
+
 @router.get("/export", response_model=ConfigDocumentV3Export, dependencies=[_VIEW])
 def export_config(
     reads: Annotated[_ExportReads, Depends(_export_reads)], version: Annotated[int, Query(ge=1)] = DOCUMENT_VERSION
 ) -> ConfigDocumentV3Export:
     """Export the legacy document representation, without the settings older clients do not know: repository history
-    requirements and no-CI graces, and forge call timing."""
-    full = export_config_full(reads, version)
-    data = full.model_dump(
+    requirements and no-CI graces, forge call timing, and the default graph."""
+    data = export_config_complete(reads, version).model_dump(
         exclude={
+            "settings": {"default_graph"},
             "repositories": {"__all__": {"history", "no_ci_grace_seconds"}},
             "forges": {"__all__": {"attempt_timeout_seconds", "retry_delays_seconds"}},
         }

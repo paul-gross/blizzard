@@ -36,7 +36,7 @@ from winter_fleet.hub.store.internal.chunk_route_store import ChunkRouteStore
 from winter_fleet.hub.store.scoped import ScopedConnections
 
 _YAML = """
-name: default-delivery
+name: default
 entry: build
 nodes:
   build:

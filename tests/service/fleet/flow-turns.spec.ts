@@ -20,7 +20,7 @@ function graph(repos: Repository[], file: string, interval = 1, recordFindings =
     `    subprocess.run(['blizzard', 'runner', 'artifact', 'commit', '--repo', name, '--branch', ${JSON.stringify(branch)}, '--commit', sha], check=True)`,
     ...(recordFindings ? ["subprocess.run(['blizzard', 'runner', 'artifact', 'create', '--name', 'review-finding-delta'], input='{\"entries\": [{\"ref\": \"F1\", \"disposition\": \"fixed\"}]}', text=True, check=True)"] : []),
   ].join('\n');
-  return JSON.stringify({ name: 'default-delivery', entry: 'build', nodes: {
+  return JSON.stringify({ name: 'default', entry: 'build', nodes: {
     build: { executor: 'runner', prompt, ...(recordFindings ? { produces: ['review-finding-delta'] } : {}), judgement: { prompt: "verdict('pass', 'built')\n", choices: { pass: { description: 'Built.', to: 'deliver' } } }, retries: { max: 1, exhausted: 'escalate' } },
     deliver: { executor: 'hub', action: 'land', poll_interval: interval, poll_timeout: 600, judgement: { choices: {
       landed: { description: 'Landed.', to: recordFindings ? 'record-findings' : 'done' }, conflict: { description: 'Conflict.', to: 'build' },

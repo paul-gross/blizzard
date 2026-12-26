@@ -26,7 +26,7 @@ from winter_fleet.wire.config import (
     ConfigApplyResponse,
     ConfigChangesPage,
     ConfigChangeView,
-    ConfigDocumentV3WithHistory,
+    ConfigDocumentV3WithGraph,
 )
 from winter_fleet.wire.problem_reading import ProblemReading
 
@@ -55,7 +55,7 @@ _KINDS = click.Choice(
 CHANGES_PAGE = TypeAdapter(ConfigChangesPage)
 _APPLIED = TypeAdapter(ConfigApplyResponse)
 #: The document model an export decodes against.
-_DOCUMENT = TypeAdapter(ConfigDocumentV3WithHistory)
+_DOCUMENT = TypeAdapter(ConfigDocumentV3WithGraph)
 
 
 class ChangeListing(Listing):
@@ -195,9 +195,12 @@ def config_export(cli: CliContext, fmt: str, version: str) -> None:
     credentials and names the one each work source and repository acts with, and refuses versions 1 and 2."""
     codec = codec_for_path(f"export.{fmt}")
     assert codec is not None
-    resp = cli.send("get", "/api/config/export/full", params={"version": version})
-    if missing_route(resp):
-        resp = cli.send("get", "/api/config/export", params={"version": version})
+    resp = cli.send("get", "/api/config/export/complete", params={"version": version})
+    # An older hub offers only the routes of its release, the fuller first.
+    for path in ("/api/config/export/full", "/api/config/export"):
+        if not missing_route(resp):
+            break
+        resp = cli.send("get", path, params={"version": version})
     refusal = refusal_of(resp)
     if refusal.type in _REFUSED:
         raise click.ClickException(_refusal(refusal))
