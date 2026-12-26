@@ -62,6 +62,14 @@ class OpenCodeDeclaration:
         return OPENCODE_HARNESS_ID
 
     @property
+    def sign_in_env(self) -> tuple[str, ...]:
+        return ("XDG_DATA_HOME",)
+
+    @property
+    def sentinel_launch(self) -> None:
+        return None
+
+    @property
     def service_version(self) -> bool:
         return False
 

@@ -32,6 +32,7 @@ from winter_fleet.runner.harness.claude_code.section import (
     WORKER_SETTINGS_FILENAME,
     ClaudeCodeSection,
 )
+from winter_fleet.runner.harness.claude_code.sentinel import CLAUDE_SENTINEL
 from winter_fleet.runner.harness.claude_code.telemetry_plan import CLAUDE_CODE_TELEMETRY_NAMES, plan_harness_telemetry
 from winter_fleet.runner.harness.claude_code.transcript import ClaudeCodeTranscriptSource
 from winter_fleet.runner.harness.claude_code.worker_settings import WorkerSettings
@@ -40,6 +41,7 @@ from winter_fleet.runner.harness.harness_telemetry_plan import HarnessTelemetryN
 from winter_fleet.runner.harness.offline_compatibility import ICompatibilityCorpus
 from winter_fleet.runner.harness.process_launch import IProcessLauncher
 from winter_fleet.runner.harness.registry import HarnessAssembly, HarnessBinding
+from winter_fleet.runner.harness.sentinel import SentinelLaunch
 from winter_fleet.runner.harness.transcript import TranscriptErrorFactory
 from winter_fleet.runner.process.child_processes import IChildProcesses
 from winter_fleet.runner.process.probe import IProcessProbe
@@ -57,6 +59,20 @@ class ClaudeCodeDeclaration:
     @property
     def harness_id(self) -> str:
         return CLAUDE_CODE_HARNESS_ID
+
+    @property
+    def sign_in_env(self) -> tuple[str, ...]:
+        return (
+            CLAUDE_CONFIG_DIR_VARIABLE,
+            "ANTHROPIC_API_KEY",
+            "ANTHROPIC_AUTH_TOKEN",
+            "ANTHROPIC_BASE_URL",
+            "CLAUDE_CODE_OAUTH_TOKEN",
+        )
+
+    @property
+    def sentinel_launch(self) -> SentinelLaunch:
+        return CLAUDE_SENTINEL
 
     @property
     def service_version(self) -> bool:

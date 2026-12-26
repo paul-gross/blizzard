@@ -35,6 +35,7 @@ from winter_fleet.runner.harness.opencode_v2.declaration import OPENCODE_V2_DECL
 from winter_fleet.runner.harness.opencode_v2.health import OpenCodeTwoHealthProbe
 from winter_fleet.runner.harness.process_launch import IProcessLauncher
 from winter_fleet.runner.harness.registry import HarnessAssembly, HarnessBinding, HarnessRegistry
+from winter_fleet.runner.harness.sentinel import SentinelLaunch
 from winter_fleet.runner.harness.wiring import (
     HarnessSections,
     HarnessSettings,
@@ -176,6 +177,14 @@ class _RecordingDeclaration:
     @property
     def harness_id(self) -> str:
         return self._inner.harness_id
+
+    @property
+    def sign_in_env(self) -> tuple[str, ...]:
+        return self._inner.sign_in_env
+
+    @property
+    def sentinel_launch(self) -> SentinelLaunch | None:
+        return self._inner.sentinel_launch
 
     @property
     def service_version(self) -> bool:
