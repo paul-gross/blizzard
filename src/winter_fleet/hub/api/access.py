@@ -115,6 +115,11 @@ class Access:
             return frozenset()
         return self.identity.reach.where(verb)
 
+    def project_limit(self, verb: Permission) -> frozenset[ProjectId] | None:
+        """The project ids a domain operation may act on, or no limit for a tenant grant."""
+        held = self.where(verb)
+        return None if isinstance(held, AllProjects) else held
+
     def admitted(self, verb: Permission | None) -> None:
         """Record on the request's span that its gate allowed ``verb`` (``None`` for :func:`member`, which names
         none). A later refusal replaces it."""

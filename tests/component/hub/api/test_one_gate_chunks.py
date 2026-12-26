@@ -172,6 +172,51 @@ def test_an_ingest_into_a_project_the_caller_does_not_reach_answers_as_an_unknow
     assert world.beta not in chosen.text and "beta" not in chosen.text.replace('"b"', "")
 
 
+@pytest.mark.parametrize("ready", [True, False])
+def test_project_reorders_and_list_entries_keep_other_slots(world: World, ready: bool) -> None:
+    path = "/api/queue" if ready else "/api/backlog"
+    action = "promote" if ready else "demote"
+    client = world.hub.client
+    dev = builtin_role(world.hub, Role.CONTRIBUTOR)
+    member = seed_member_with(world.hub, "dev", {world.alpha: dev})
+    reader = seed_member_with(world.hub, "both", {world.alpha: dev, world.beta: builtin_role(world.hub, Role.GUEST)})
+    first = _ingest(world, "b:1", world.beta, promote=ready)
+    a = _ingest(world, "a:1", world.alpha, promote=ready)
+    middle = _ingest(world, "b:2", world.beta, promote=ready)
+    b = _ingest(world, "a:2", world.alpha, promote=ready)
+    entering = _ingest(world, "a:3", world.alpha, promote=not ready)
+    transition = f"/api/chunks/{entering}/{action}"
+    initial = [first, a, middle, b]
+    rows = _ok(client.put(path, json={"chunk_ids": initial}, headers=world.admin))["entries"]
+    assert [row["chunk_id"] for row in rows] == initial
+    for headers, status in ((member, 409), (reader, 403)):
+        for response, verb in (
+            (client.put(path, json={"chunk_ids": [first]}, headers=headers), Permission.QUEUE_REORDER),
+            (
+                client.post(path + "/position", json={"chunk_id": b, "after_chunk_id": first}, headers=headers),
+                Permission.QUEUE_REORDER,
+            ),
+            (client.post(transition, json={"after_chunk_id": first}, headers=headers), Permission.CHUNK_CONTROL),
+        ):
+            if status == 403:
+                _refused(response, verb, "beta")
+            else:
+                assert (
+                    _ok(response, 409)["type"]
+                    == _ok(client.post(path + "/placement", json=_front(_UNKNOWN), headers=headers), 409)["type"]
+                )
+    for response, expected in (
+        (client.put(path, json={"chunk_ids": [b]}, headers=member), [b, a]),
+        (client.post(path + "/position", json={"chunk_id": a, "after_chunk_id": None}, headers=member), [a, b]),
+        (client.post(path + "/placement", json=_front(b), headers=member), [b, a]),
+    ):
+        rows = _ok(response)["entries"]
+        assert [(row["position"], row["chunk_id"]) for row in rows] == list(enumerate(expected))
+    _ok(client.post(transition, json={"to_top": True}, headers=member), 202)
+    rows = _ok(client.get(path, headers=world.admin))["entries"]
+    assert [row["chunk_id"] for row in rows] == [first, entering, middle, b, a]
+
+
 def test_a_reorder_naming_a_hidden_chunk_answers_as_one_the_list_does_not_hold(world: World) -> None:
     theirs = _ingest(world, "b:1", world.beta, promote=True)
     member = seed_member_with(world.hub, "dev", {world.alpha: builtin_role(world.hub, Role.CONTRIBUTOR)})

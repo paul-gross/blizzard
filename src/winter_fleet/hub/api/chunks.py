@@ -59,6 +59,7 @@ from winter_fleet.hub.domain.chunk.ingest import (
 from winter_fleet.hub.domain.chunk.live_reads import LiveHolderReads
 from winter_fleet.hub.domain.chunk.model import Chunk, ChunkFacts, FleetSummary, WorkRef
 from winter_fleet.hub.domain.chunk.ports.facts import IReadChunkFactsRepository
+from winter_fleet.hub.domain.chunk.ports.queue import QueueList
 from winter_fleet.hub.domain.chunk.ports.record import IReadChunkRecordRepository
 from winter_fleet.hub.domain.execution.decisions import NotEscalated, RequeueService
 from winter_fleet.hub.domain.execution.detach import DetachService, NotRouted
@@ -830,6 +831,15 @@ def _placement_of(request: ChunkPlacementRequest | None) -> Placement:
         raise ProblemHTTPException(partial(problems_chunks.contradictory_placement_problem, str(exc))) from exc
 
 
+def _require_control_anchor(access: Access, records: Records, placement: Placement, destination: QueueList) -> None:
+    if placement.after_chunk_id is None:
+        return
+    anchor = records.get(placement.after_chunk_id)
+    if anchor is not None and anchor.project_id is not None:
+        missing = partial(problems_chunks.not_in_list_problem, str(NotInList(anchor.chunk_id, destination, None)))
+        access.require_seen(Permission.CHUNK_CONTROL, anchor.project_id, missing)
+
+
 @router.post(
     "/chunks/{chunk_id}/promote",
     response_model=ChunkSummary,
@@ -840,6 +850,7 @@ def _placement_of(request: ChunkPlacementRequest | None) -> Placement:
 def promote_chunk(
     chunk_id: str,
     records: Records,
+    access: RequestAccess,
     promotions: FromDishka[PromoteService],
     frames: Frames,
     events: Events,
@@ -856,9 +867,12 @@ def promote_chunk(
     chunk = records.get(chunk_id)
     if chunk is None:
         raise ProblemHTTPException(partial(problems.chunk_not_found_problem, chunk_id))
+    _require_control_anchor(access, records, placement, QueueList.READY)
     change = chunk_events.ChunkChanged.before(frames, chunk_id)
     try:
-        promoted_id = promotions.promote(chunk, placement=placement)
+        promoted_id = promotions.promote(
+            chunk, placement=placement, projects=access.project_limit(Permission.CHUNK_CONTROL)
+        )
     except ChunkNotFound as exc:
         raise ProblemHTTPException(partial(problems.chunk_disappeared_problem, exc)) from exc
     except ChunkNotPromotable as exc:
@@ -883,6 +897,7 @@ def promote_chunk(
 def demote_chunk(
     chunk_id: str,
     records: Records,
+    access: RequestAccess,
     demotions: FromDishka[DemoteService],
     frames: Frames,
     events: Events,
@@ -899,9 +914,12 @@ def demote_chunk(
     chunk = records.get(chunk_id)
     if chunk is None:
         raise ProblemHTTPException(partial(problems.chunk_not_found_problem, chunk_id))
+    _require_control_anchor(access, records, placement, QueueList.NOT_READY)
     change = chunk_events.ChunkChanged.before(frames, chunk_id)
     try:
-        demoted_id = demotions.demote(chunk, placement=placement)
+        demoted_id = demotions.demote(
+            chunk, placement=placement, projects=access.project_limit(Permission.CHUNK_CONTROL)
+        )
     except ChunkNotFound as exc:
         raise ProblemHTTPException(partial(problems.chunk_disappeared_problem, exc)) from exc
     except ChunkNotDemotable as exc:

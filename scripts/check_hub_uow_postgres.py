@@ -1415,6 +1415,36 @@ def _case_named_lease(hub: _Hub, *, key_alone: bool) -> None:
         raise AssertionError((first, second))
 
 
+def _case_project_reorders(hub: _Hub, *, key_alone: bool) -> None:
+    from tests.support.scaffolding import ingest, link_project
+    from winter_fleet.hub.domain.chunk.ports.queue import QueueList
+    from winter_fleet.hub.domain.chunk.ports.record import IReadChunkRecordRepository
+    from winter_fleet.hub.domain.operations.queue import QueueService, RankedOrder
+
+    world = hub.world
+    left, right = world.project(), world.project()
+    for project in (left, right):
+        link_project(hub.engine, project=project, source="default")
+    ids = [
+        ingest(world.harness, [{"source": "default", "ref": world.fresh("rank")}], project=project)
+        for project in (left, right, left, right)
+    ]
+    records = world.get(IReadChunkRecordRepository).get_many(ids)
+    service = world.get(QueueService)
+    service.reorder(QueueList.READY, [records[key] for key in ids])
+    answers = _race(
+        hub,
+        lambda: service.reorder(QueueList.READY, [records[ids[2]]], projects=frozenset({left})),
+        lambda: service.reorder(QueueList.READY, [records[ids[3]]], projects=frozenset({right})),
+        wrote=s.queue_positions,
+        beneath=s.keyed_locks if key_alone else None,
+    )
+    _expect(all(isinstance(answer, RankedOrder) for answer in answers), "both reorders to commit", answers)
+    response = world.harness.client.get("/api/queue")
+    order = [entry["chunk_id"] for entry in response.json()["entries"]]
+    _expect(order[:4] == ids[2:] + ids[:2], "both projects reversed in their own places", order)
+
+
 def _write_races() -> dict[str, Callable[[_Hub], None]]:
     """The races of two production verbs, by name. A pair a narrower lock also orders runs a second time on that lock
     alone, the tenant row left unlocked."""
@@ -1449,6 +1479,7 @@ def _write_races() -> dict[str, Callable[[_Hub], None]]:
         unique_key = ("unique_key_alone", "the unique key")
         add(f"two {label} moves onto one slug", _case_two_moves_onto_one_slug, unique_key, kind=kind)
         add(f"a {label} move onto a slug being left", _case_a_move_onto_a_slug_being_left, kind=kind)
+    add("disjoint project reorders", _case_project_reorders, ("key_alone", "the ranking key"))
     return cases
 
 

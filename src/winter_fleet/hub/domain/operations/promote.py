@@ -97,7 +97,9 @@ class PromoteService:
         self._transactions = transactions
         self._clock = clock
 
-    def promote(self, chunk: Chunk, *, placement: Placement = TAIL_PLACEMENT) -> int | None:
+    def promote(
+        self, chunk: Chunk, *, placement: Placement = TAIL_PLACEMENT, projects: frozenset[str] | None = None
+    ) -> int | None:
         """Append the ``chunk.promoted`` fact and stamp an explicit ready-queue position, in one
         unit, as :func:`promotion_writes` decides over the chunk's facts read in it: ``None`` for a
         replay on a currently promoted chunk, :class:`ChunkNotPromotable` for a terminal one,
@@ -124,6 +126,7 @@ class PromoteService:
                 candidates,
                 chunk_id=chunk.chunk_id,
                 placement=placement,
+                projects=projects,
                 statuses=statuses,
             )
             now = self._clock.now()

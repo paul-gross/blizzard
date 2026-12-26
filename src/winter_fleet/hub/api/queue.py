@@ -213,6 +213,7 @@ def _legacy_form(after_chunk_id: str | None) -> PlacementForm:
 
 
 def _replace(
+    access: Access,
     list_: QueueList,
     chunk_ids: list[str],
     queue: QueueService,
@@ -223,7 +224,9 @@ def _replace(
     differing only in which list they rank (``bzh:ranking-is-per-list``) — and return the order
     the domain wrote with the statuses it decided on."""
     try:
-        ranked = queue.reorder(list_, _resolved(list_, chunk_ids, records))
+        ranked = queue.reorder(
+            list_, _resolved(list_, chunk_ids, records), projects=access.project_limit(Permission.QUEUE_REORDER)
+        )
     except DuplicateReorderIds as exc:
         raise ProblemHTTPException(partial(problems_chunks.duplicate_reorder_ids_problem, str(exc))) from exc
     except NotInList as exc:
@@ -233,6 +236,7 @@ def _replace(
 
 
 def _place(
+    access: Access,
     list_: QueueList,
     chunk_id: str,
     form: PlacementForm,
@@ -246,7 +250,7 @@ def _place(
     the statuses it decided on. The domain decides every refusal; this maps each to its problem."""
     try:
         chunk, intent = _resolved_placement(list_, chunk_id, form, records)
-        ranked = queue.place(list_, chunk, intent)
+        ranked = queue.place(list_, chunk, intent, projects=access.project_limit(Permission.QUEUE_REORDER))
     except SelfAnchoredMove as exc:
         detail = str(exc) if self_anchor_detail is None else self_anchor_detail
         raise ProblemHTTPException(partial(problems_chunks.self_anchored_move_problem, detail)) from exc
@@ -789,7 +793,7 @@ def replace_queue(
     that is not ready, ``422`` a duplicate id. An unnamed ready chunk keeps its relative
     order, appended after the named ones."""
     _require_reorder(access, QueueList.READY, records, request.chunk_ids)
-    ranked = _replace(QueueList.READY, request.chunk_ids, order, records, events)
+    ranked = _replace(access, QueueList.READY, request.chunk_ids, order, records, events)
     # A position write changes no chunk's status, so the statuses the unit decided on still
     # decorate the order it wrote — no second derivation.
     return queues.ready_ranked(ranked.ordered, ranked.statuses).view
@@ -816,6 +820,7 @@ def reposition_queue(
     the top of the queue."""
     _require_reorder(access, QueueList.READY, records, _position_ids(request))
     ranked = _place(
+        access,
         QueueList.READY,
         request.chunk_id,
         _legacy_form(request.after_chunk_id),
@@ -849,7 +854,7 @@ def place_in_queue(
     Every named chunk must be ready (``409``). A self-anchor or one chunk named as both bounds is ``422``; bounds that
     do not rank in the order named, or a gap whose edges are no longer neighbours, are ``409`` and nothing moves."""
     _require_reorder(access, QueueList.READY, records, [request.chunk_id, *_anchor_ids(request.placement)])
-    ranked = _place(QueueList.READY, request.chunk_id, request.placement, order, records, events)
+    ranked = _place(access, QueueList.READY, request.chunk_id, request.placement, order, records, events)
     # A position write changes no chunk's status, so the statuses the unit decided on still
     # decorate the order it wrote — no second derivation.
     return queues.ready_ranked(ranked.ordered, ranked.statuses).view
@@ -920,7 +925,7 @@ def replace_backlog(
     first id that is not ``not_ready``, ``422`` a duplicate id. An unnamed chunk keeps
     its relative order, appended after the named ones."""
     _require_reorder(access, QueueList.NOT_READY, records, request.chunk_ids)
-    ranked = _replace(QueueList.NOT_READY, request.chunk_ids, order, records, events)
+    ranked = _replace(access, QueueList.NOT_READY, request.chunk_ids, order, records, events)
     # A position write changes no chunk's status, so the statuses the unit decided on still
     # decorate the order it wrote — no second derivation.
     return queues.backlog_ranked(ranked.ordered, ranked.statuses).view
@@ -947,6 +952,7 @@ def reposition_backlog(
     the chunk to the top of the backlog."""
     _require_reorder(access, QueueList.NOT_READY, records, _position_ids(request))
     ranked = _place(
+        access,
         QueueList.NOT_READY,
         request.chunk_id,
         _legacy_form(request.after_chunk_id),
@@ -977,7 +983,7 @@ def place_in_backlog(
     """Single-chunk placement in the backlog, by the same forms and refusals as the ready queue's, every named chunk
     ``not_ready``."""
     _require_reorder(access, QueueList.NOT_READY, records, [request.chunk_id, *_anchor_ids(request.placement)])
-    ranked = _place(QueueList.NOT_READY, request.chunk_id, request.placement, order, records, events)
+    ranked = _place(access, QueueList.NOT_READY, request.chunk_id, request.placement, order, records, events)
     # A position write changes no chunk's status, so the statuses the unit decided on still
     # decorate the order it wrote — no second derivation.
     return queues.backlog_ranked(ranked.ordered, ranked.statuses).view

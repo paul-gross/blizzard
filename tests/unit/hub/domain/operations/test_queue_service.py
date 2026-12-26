@@ -10,7 +10,7 @@ from __future__ import annotations
 import math
 from collections.abc import Generator, Sequence
 from contextlib import contextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from typing import Any, cast
 
@@ -40,6 +40,7 @@ from winter_fleet.hub.domain.operations.queue import (
     QueueRanking,
     QueueService,
 )
+from winter_fleet.hub.domain.projects.model import ProjectId
 from winter_fleet.hub.domain.urgency.ports import IReadUrgencyOrder
 
 _NO_STATUSES: dict[str, ChunkStatus] = {}
@@ -60,6 +61,26 @@ def test_never_promoted_chunk_falls_back_to_minted_at() -> None:
     chunk = _chunk("chk_1")
     position = QueueRanking(positions={}, promoted_ats={}).effective_position(chunk)
     assert position == _MINTED.timestamp()
+
+
+@pytest.mark.parametrize("tied", [False, True])
+@pytest.mark.parametrize("move", ["replace", "front", "tail"])
+def test_project_moves_use_only_existing_slots(tied: bool, move: str) -> None:
+    chunks = [replace(_chunk(key), project_id=ProjectId("winter" if key in "bd" else "other")) for key in "abcde"]
+    repo = _FakeChunkRepo(ready=chunks, positions={c.chunk_id: 0.0 if tied else i * 3.5 for i, c in enumerate(chunks)})
+    service = _service(repo)
+    projects = frozenset({"winter"})
+    if move == "replace":
+        result = service.reorder(QueueList.READY, [chunks[3]], projects=projects)
+    elif move == "front":
+        result = service.place(QueueList.READY, chunks[3], PlaceFront(), projects=projects)
+    else:
+        result = service.place(QueueList.READY, chunks[1], PlaceAfter(chunks[3]), projects=projects)
+    assert [c.chunk_id for c in result.ordered] == list("adcbe")
+    assert [c.chunk_id for c in QueueRanking(repo.positions, {}).ordered(chunks)] == list("adcbe")
+    assert {c.project_id for c in result.moved} == {"winter"}
+    if not tied:
+        assert {key for key, _, _ in repo.stamped} == {"b", "d"}
 
 
 def test_promoted_but_unmoved_chunk_falls_back_to_promoted_at_not_minted_at() -> None:

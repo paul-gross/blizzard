@@ -66,7 +66,9 @@ class DemoteService:
         self._transactions = transactions
         self._clock = clock
 
-    def demote(self, chunk: Chunk, *, placement: Placement = TAIL_PLACEMENT) -> int | None:
+    def demote(
+        self, chunk: Chunk, *, placement: Placement = TAIL_PLACEMENT, projects: frozenset[str] | None = None
+    ) -> int | None:
         """Append the ``chunk.demoted`` fact and stamp an explicit backlog position, in one unit, as
         :func:`demotion_writes` decides over the chunk's facts read in it: ``None`` for a replay on a
         chunk not currently promoted, :class:`ChunkNotDemotable` for one outside the window,
@@ -92,6 +94,7 @@ class DemoteService:
                 candidates,
                 chunk_id=chunk.chunk_id,
                 placement=placement,
+                projects=projects,
                 statuses=statuses,
             )
             now = self._clock.now()
