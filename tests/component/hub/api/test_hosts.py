@@ -130,6 +130,53 @@ def test_add_prints_a_prefixed_id_and_a_token_once_and_lists_the_host_never_conn
     }
 
 
+def test_host_moves_order_both_registries_and_notify_the_board(tmp_path: Path) -> None:
+    hub = build_hub(tmp_path)
+    for runner in ("alone", "rn_a", "rn_b", "rn_c"):
+        seed_runner(hub, runner)
+    a = _add_host(hub, "a", adopt=["rn_a"])["host_id"]
+    b = _add_host(hub, "b", adopt=["rn_b", "rn_c"])["host_id"]
+    since = _last_event_id(hub)
+    moved = hub.client.post(f"/api/hosts/{b}/move", json={"front": True})
+    assert moved.status_code == 200, moved.text
+    assert moved.json()["host_id"] == b
+    assert [json.loads(frame["data"]) for frame in _host_frames(hub, since)] == [
+        {"host_id": b, "host_name": "b", "kind": "moved", "by": "operator"}
+    ]
+    c = _add_host(hub, "c")["host_id"]
+
+    def order() -> list[str]:
+        return [host["host_id"] for host in hub.client.get("/api/hosts").json()["hosts"]]
+
+    assert order() == [b, a, c]
+    assert [r["runner_id"] for r in hub.client.get("/api/runners").json()["runners"]] == [
+        "rn_b",
+        "rn_c",
+        "rn_a",
+        "alone",
+    ]
+    assert hub.client.post(f"/api/hosts/{c}/move", json={"before": a}).status_code == 200
+    assert order() == [b, c, a]
+    assert hub.client.post(f"/api/hosts/{b}/move", json={"after": a}).status_code == 200
+    assert order() == [c, a, b]
+
+
+def test_refused_host_moves_preserve_order_and_publish_nothing(tmp_path: Path) -> None:
+    hub = build_hub(tmp_path)
+    live = _add_host(hub)["host_id"]
+    retired = _add_host(hub, "gone")["host_id"]
+    assert hub.client.post(f"/api/hosts/{retired}/retire", json={}).status_code == 200
+    since = _last_event_id(hub)
+    url = f"/api/hosts/{live}/move"
+    for unavailable in ("missing", retired):
+        assert hub.client.post(f"/api/hosts/{unavailable}/move", json={"front": True}).status_code == 404
+        assert hub.client.post(url, json={"after": unavailable}).status_code == 404
+    for body in ({}, {"front": False}, {"before": live}, {"after": live}, {"front": True, "after": "missing"}):
+        assert hub.client.post(url, json=body).status_code == 422
+    assert _host_frames(hub, since) == []
+    assert [h["host_id"] for h in hub.client.get("/api/hosts").json()["hosts"]] == [live]
+
+
 def test_a_blank_name_is_refused_and_a_live_name_is_taken(tmp_path: Path) -> None:
     hub = build_hub(tmp_path)
     _add_host(hub)
@@ -376,6 +423,8 @@ def test_another_tenants_runner_is_unknown_to_adopt_and_to_add_adopt(tmp_path: P
     mine = hub.add_tenant("mine")
     other = hub.add_tenant("other")
     added = _add_host(mine)
+    foreign = _add_host(other)["host_id"]
+    assert mine.client.post(f"/api/hosts/{added['host_id']}/move", json={"before": foreign}).status_code == 404
     seed_runner(other, other.runner_id("r1"), register=False)
 
     adopt = mine.client.post(f"/api/hosts/{added['host_id']}/adoptions", json={"runner_ids": [other.runner_id("r1")]})

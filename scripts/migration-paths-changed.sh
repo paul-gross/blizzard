@@ -38,6 +38,7 @@ paths=(
   tests/component/runner/store/test_host_lock_store.py
   tests/component/runner/store/test_shell_start_ticks.py
   tests/component/hub/store/internal/test_chunk_events_store_keyset.py
+  tests/component/hub/store/internal/test_host_order.py
   # Gate wiring.
   .github/workflows/pr.yml
   .github/workflows/migration-backends.yml

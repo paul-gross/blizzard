@@ -1,5 +1,5 @@
 {
-  "head_revision": "20261225_1000_end_marks",
+  "head_revision": "20261225_1000_host_order",
   "store": "hub",
   "tables": {
     "answer_deliveries": {
@@ -5657,6 +5657,12 @@
           "nullable": true,
           "server_default": false,
           "type": "String"
+        },
+        "display_position": {
+          "deprecated": null,
+          "nullable": true,
+          "server_default": false,
+          "type": "Integer"
         },
         "emoji": {
           "deprecated": null,

@@ -15,7 +15,7 @@ from urllib.parse import urlsplit
 
 from click.testing import CliRunner
 from compare import HOST, WIRE
-from inventory import HERE, PROJECT_LOOKUP, ROOT, blizzard, unique
+from inventory import HERE, NATIVE_ONLY, PROJECT_LOOKUP, ROOT, blizzard, unique
 from operator_commands import CONFIG
 from reference import silence
 from refusals import arguments
@@ -223,7 +223,7 @@ def compare(role: str, runner: CliRunner, env: dict[str, str]) -> list[str]:
     separate = {"login", "logout", "settings unset"} if role == "hub" else {"takeover"}
     required: set[str] = set()
     for name, command in catalog.items():
-        if name not in separate:
+        if name not in separate and name not in NATIVE_ONLY[role]:
             required.add(f"{role} {name}")
             if any(p["key"] == "json" for p in command["params"]):
                 required.add(f"{role} {name} --json")

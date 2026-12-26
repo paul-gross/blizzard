@@ -522,14 +522,14 @@ describe('HubLiveUpdates', () => {
     expect(keys).toContainEqual(['hub', 'backlog']);
   });
 
-  it('re-reads the hosts and runners on a host-changed frame, keeping it out of the ring', () => {
+  it.each(['reported', 'moved'])('re-reads hosts and runners on host-changed (%s), keeping it out of the ring', (kind) => {
     const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
     TestBed.runInInjectionContext(() => TestBed.inject(HubLiveUpdates).start());
     const live = TestBed.inject(HubLiveUpdates);
 
     const source = FakeEventSource.instances[0];
     source.open();
-    source.emitNamed('host-changed', JSON.stringify({ host_id: 'hs_a', host_name: 'box', kind: 'reported' }));
+    source.emitNamed('host-changed', JSON.stringify({ host_id: 'hs_a', host_name: 'box', kind }));
     vi.advanceTimersByTime(INVALIDATION_COALESCE_WINDOW_MS);
 
     expect(live.log()).toHaveLength(0);

@@ -137,6 +137,7 @@ export {
   retireCredentialApiCredentialsCredentialRetirePost,
   retireForgeApiForgesForgeRetirePost,
   retireGraphApiGraphsGraphIdRetirePost,
+  moveHostApiHostsHostIdMovePost,
   retireHostApiHostsHostIdRetirePost,
   retireProjectScopeApiProjectsProjectScopesSlugRetirePost,
   retireRepositoryApiRepositoriesRepositoryRetirePost,

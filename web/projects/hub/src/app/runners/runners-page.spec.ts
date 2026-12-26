@@ -87,6 +87,17 @@ describe('RunnersPage (mobile Fleet screen)', () => {
 
   afterEach(() => stub.restore());
 
+  it('moves an empty host above a populated host on the phone', async () => {
+    const other = hostRegistryView({ host_id: 'hs_h2', host_name: 'other' });
+    const { harness, el } = await open('/fleet', ADMIN_ME, {
+      'GET /api/hosts': () => ({ hosts: [HOST, other] }),
+      'POST /api/hosts/{host_id}/move': () => other,
+    });
+    el.querySelector<HTMLButtonElement>('[data-testid="host-up-hs_h2"]')!.click();
+    await settle(harness.fixture);
+    expect(stub.forRoute('/api/hosts/hs_h2/move', 'POST')[0].body).toEqual({ before: HOST.host_id });
+  });
+
   describe('the overview (/fleet)', () => {
     it("renders the board rail's runner panel, each runner card opening the runner and each host heading its host", async () => {
       const { el } = await open('/fleet');
