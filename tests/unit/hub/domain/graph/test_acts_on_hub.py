@@ -48,7 +48,12 @@ def _hub(landed: str, failed: str) -> dict[str, Any]:
 
 
 def _doc(nodes: dict[str, dict[str, Any]], *sessions: str) -> GraphDoc:
-    raw = {"name": "t", "entry": next(iter(nodes)), "nodes": nodes, "sessions": {name: {} for name in sessions}}
+    raw: dict[str, object] = {
+        "name": "t",
+        "entry": next(iter(nodes)),
+        "nodes": nodes,
+        "sessions": {name: {} for name in sessions},
+    }
     return GraphDoc.of(raw)
 
 

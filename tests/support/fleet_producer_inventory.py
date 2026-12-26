@@ -59,7 +59,7 @@ REVIEWED = {
     | {
         (
             "winter_fleet.hub.api.fleet.claim_route",
-            "RouteClaimResponse(chunk_id=result.route.chunk_id, runner_id=result.route.runner_id, workspace_id=result.route.workspace_id, environment_ids=result.route.environment_ids, envelope=node_steps.node_envelope(result.envelope), route_token=result.route_token)",
+            "RouteClaimResponse(chunk_id=result.route.chunk_id, runner_id=result.route.runner_id, workspace_id=result.route.workspace_id, environment_ids=result.route.environment_ids, envelope=node_steps.node_envelope(result.envelope, flags), route_token=result.route_token)",
         ),
     },
     **{op: _SHARED | _entries(HOST[op]) for op in HOST_OPERATIONS},
@@ -150,7 +150,7 @@ for op in READ_OPERATIONS:
         REVIEWED[op].add(_SPEND)
 _APPLY = (
     "winter_fleet.hub.api.node_steps.apply_response",
-    "ApplyResponse(outcome=outcome, next_envelope=node_envelope(envelope) if envelope is not None else None, detail=detail)",
+    "ApplyResponse(outcome=outcome, next_envelope=next_envelope, detail=detail)",
 )
 for suffix in ("completions", "decisions"):
     REVIEWED[("POST", f"/api/fleet/chunks/{{chunk_id}}/{suffix}")].add(_APPLY)
