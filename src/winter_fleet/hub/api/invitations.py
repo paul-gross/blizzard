@@ -18,10 +18,11 @@ from winter_fleet.auth_core import Permission
 from winter_fleet.foundation.clock import IClock
 from winter_fleet.foundation.instants import iso_utc
 from winter_fleet.hub.api import problems_admin
-from winter_fleet.hub.api.access import gate
+from winter_fleet.hub.api.access import RequestAccess, gate
 from winter_fleet.hub.api.auth import reject_runner_principal
 from winter_fleet.hub.api.auth_session import TenantBoundAdmitting
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
+from winter_fleet.hub.auth.grants import VerbLacked
 from winter_fleet.hub.auth.invitations import (
     InvitationAlreadyResolved,
     InvitationNotFound,
@@ -76,11 +77,15 @@ def create_invitation(
     invitations: FromDishka[InvitationService],
     clock: FromDishka[IClock],
     identity: Manager,
+    access: RequestAccess,
 ) -> InvitationCreateResponse:
     """Invite ``email`` into the tenant as ``role``. The link's token is returned this once; only its hash is kept."""
-    issued = invitations.issue(
-        email=request.email, role=request.role, lifetime_days=request.expires_in, by=identity.user_id
-    )
+    try:
+        issued = invitations.issue(
+            email=request.email, role=request.role, lifetime_days=request.expires_in, actor=identity.principal()
+        )
+    except VerbLacked as exc:
+        raise access.lacking(exc) from exc
     return InvitationCreateResponse(
         invitation=invitation_view(issued.record, now=clock.now()), token=issued.token.plaintext
     )
@@ -101,14 +106,20 @@ def list_invitations(invitations: FromDishka[InvitationService], clock: FromDish
 )
 @inject_sync
 def revoke_invitation(
-    invitation_id: str, invitations: FromDishka[InvitationService], clock: FromDishka[IClock], identity: Manager
+    invitation_id: str,
+    invitations: FromDishka[InvitationService],
+    clock: FromDishka[IClock],
+    identity: Manager,
+    access: RequestAccess,
 ) -> InvitationView:
     """Revoke a live or expired invitation: 404 for one the tenant does not hold, 409 for one already accepted or
     revoked."""
     try:
-        record = invitations.revoke(invitation_id, by=identity.user_id)
+        record = invitations.revoke(invitation_id, actor=identity.principal())
     except InvitationNotFound as exc:
         raise ProblemHTTPException(partial(problems_admin.invitation_not_found_problem, str(exc))) from exc
+    except VerbLacked as exc:
+        raise access.lacking(exc) from exc
     except InvitationAlreadyResolved as exc:
         raise ProblemHTTPException(partial(problems_admin.invitation_already_resolved_problem, str(exc))) from exc
     return invitation_view(record, now=clock.now())

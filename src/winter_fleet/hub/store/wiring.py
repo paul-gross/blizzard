@@ -23,8 +23,7 @@ from winter_fleet.foundation.store.migrations import MigrationRunner
 from winter_fleet.foundation.store.readiness import ReadinessService
 from winter_fleet.foundation.store.status import IStoreStatusReader
 from winter_fleet.hub.auth.credential_reads import MachineCredentialReads
-from winter_fleet.hub.auth.invitations import IInvitationTokenReads
-from winter_fleet.hub.auth.service import InvitationWriters
+from winter_fleet.hub.auth.invitations import IInvitationTokenReads, InvitationWriters
 from winter_fleet.hub.config import HubConfig
 from winter_fleet.hub.domain.cadence.ports import IReadCadenceCorpus
 from winter_fleet.hub.domain.chunk.ports.work_refs import IReadWorkRefsCorpus
