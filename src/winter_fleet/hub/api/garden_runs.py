@@ -4,39 +4,37 @@ a new run rather than reading an existing one."""
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from datetime import datetime
 from functools import partial
 from typing import Annotated
 
-from dishka.integrations.fastapi import FromDishka, inject_sync
 from fastapi import APIRouter, Depends, Query
 
 from winter_fleet.auth_core import Permission
 from winter_fleet.foundation.instants import as_utc, iso_utc
 from winter_fleet.hub.api import problems_garden
-from winter_fleet.hub.api.access import RequestAccess, anywhere, gate, project_path
+from winter_fleet.hub.api.access import anywhere, gate, project_path
 from winter_fleet.hub.api.auth import reject_runner_principal
 from winter_fleet.hub.api.auth_session import tenant_bound
-from winter_fleet.hub.api.graph_names import GraphNames
-from winter_fleet.hub.api.locators import in_projects, listed_projects, of_run, store_project
+from winter_fleet.hub.api.graph_names import GraphNaming, ResolvedGraphNames
+from winter_fleet.hub.api.locators import of_run
+from winter_fleet.hub.api.narrowed import Viewed
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
 from winter_fleet.hub.api.project_label_fields import ProjectLabelFields
 from winter_fleet.hub.api.project_labels import ProjectLabels
-from winter_fleet.hub.api.project_params import PathProject, QueryProject
-from winter_fleet.hub.auth.reach import AllProjects
-from winter_fleet.hub.domain.chunk.ports.record import IReadChunkRecordRepository
+from winter_fleet.hub.api.project_params import ViewedProject, ViewedQueryProject
 from winter_fleet.hub.domain.garden.runs.history import (
     DeliveredSet,
     DeliveredSetDelta,
-    GardenRunService,
     RunCadence,
     RunDelta,
     RunEscalation,
     RunSummary,
 )
 from winter_fleet.hub.domain.garden.runs.window import InvalidWindowError
-from winter_fleet.hub.domain.graph.model import IReadGraphRepository
-from winter_fleet.hub.domain.projects.model import IReadProjectRepository, ProjectId
+from winter_fleet.hub.domain.projects.model import ProjectId
+from winter_fleet.hub.scopes.narrowed import NarrowedReads
 from winter_fleet.wire.garden_run import (
     AddedFindingView,
     DeliveredSetDeltaView,
@@ -74,7 +72,7 @@ def _delivered_view(delivered: DeliveredSet) -> DeliveredSetView:
     )
 
 
-def _escalation_view(escalation: RunEscalation | None, names: GraphNames) -> RunEscalationView | None:
+def _escalation_view(escalation: RunEscalation | None, names: GraphNaming) -> RunEscalationView | None:
     if escalation is None:
         return None
     return RunEscalationView(
@@ -96,7 +94,7 @@ def _cadence_view(cadence: RunCadence | None) -> RunCadenceView | None:
     )
 
 
-def _run_row_view(row: RunSummary, names: GraphNames, labels: ProjectLabelFields) -> RunRowView:
+def _run_row_view(row: RunSummary, names: GraphNaming, labels: ProjectLabelFields) -> RunRowView:
     return RunRowView(
         chunk_id=row.chunk_id,
         routine_name=row.routine_name,
@@ -138,7 +136,7 @@ def _set_delta_view(delta: DeliveredSetDelta) -> DeliveredSetDeltaView:
     )
 
 
-def _run_delta_view(delta: RunDelta, names: GraphNames, labels: ProjectLabelFields) -> RunDeltaView:
+def _run_delta_view(delta: RunDelta, names: GraphNaming, labels: ProjectLabelFields) -> RunDeltaView:
     return RunDeltaView(
         chunk_id=delta.chunk_id,
         routine_name=delta.routine_name,
@@ -152,58 +150,38 @@ def _run_delta_view(delta: RunDelta, names: GraphNames, labels: ProjectLabelFiel
     )
 
 
-def _runs(
-    runs: GardenRunService,
-    graphs: IReadGraphRepository,
-    projects: IReadProjectRepository,
-    listed: AllProjects | frozenset[ProjectId],
-    since: str | None,
-    until: str | None,
-) -> list[RunRowView]:
+def _node_names(reads: NarrowedReads, escalations: Iterable[RunEscalation | None]) -> GraphNaming:
+    """The node names of the graphs ``escalations`` stopped in, from one read."""
+    graph_ids = sorted({each.graph_id for each in escalations if each is not None})
+    return ResolvedGraphNames({}, reads.graphs.load_node_names(graph_ids) if graph_ids else {})
+
+
+def _runs(reads: NarrowedReads, project_id: ProjectId | None, since: str | None, until: str | None) -> list[RunRowView]:
     parsed_until = _parse_instant(until, field="until") if until is not None else None
     parsed_since = _parse_instant(since, field="since") if since is not None else None
     try:
-        rows = [
-            row
-            for row in runs.list_runs(since=parsed_since, until=parsed_until, project_id=store_project(listed))
-            if in_projects(listed, row.project_id)
-        ]
+        rows = reads.runs.list_runs(since=parsed_since, until=parsed_until, project_id=project_id)
     except InvalidWindowError as exc:
         raise ProblemHTTPException(partial(problems_garden.garden_window_invalid_problem, str(exc))) from exc
-    names = GraphNames(graphs)
-    names.prime(row.escalation.graph_id for row in rows if row.escalation is not None)
-    labels = ProjectLabels.read(projects, (row.project_id for row in rows))
+    names = _node_names(reads, (row.escalation for row in rows))
+    labels = ProjectLabels.read(reads.projects, (row.project_id for row in rows))
     return [_run_row_view(row, names, labels.fields(row.project_id)) for row in rows]
 
 
-def _delta(
-    runs: GardenRunService,
-    records: IReadChunkRecordRepository,
-    graphs: IReadGraphRepository,
-    projects: IReadProjectRepository,
-    chunk_id: str,
-    project_id: str | None,
-) -> RunDeltaView:
-    chunk = records.get(chunk_id)
+def _delta(reads: NarrowedReads, chunk_id: str, project_id: ProjectId | None) -> RunDeltaView:
+    chunk = reads.chunks.get(chunk_id)
     in_project = chunk is not None and (project_id is None or chunk.project_id == project_id)
-    delta = runs.run_delta(chunk) if chunk is not None and in_project else None
+    delta = reads.runs.run_delta(chunk) if chunk is not None and in_project else None
     if delta is None:
         raise ProblemHTTPException(partial(problems_garden.run_not_found_problem, f"unknown run {chunk_id}"))
-    names = GraphNames(graphs)
-    if delta.escalation is not None:
-        names.prime([delta.escalation.graph_id])
-    labels = ProjectLabels.read(projects, [delta.project_id]).fields(delta.project_id)
-    return _run_delta_view(delta, names, labels)
+    labels = ProjectLabels.read(reads.projects, [delta.project_id]).fields(delta.project_id)
+    return _run_delta_view(delta, _node_names(reads, [delta.escalation]), labels)
 
 
 @router.get("/runs", response_model=list[RunRowView], dependencies=[Depends(gate(Permission.FLEET_VIEW, at=anywhere))])
-@inject_sync
 def list_runs(
-    runs: FromDishka[GardenRunService],
-    graphs: FromDishka[IReadGraphRepository],
-    projects: FromDishka[IReadProjectRepository],
-    project: QueryProject,
-    access: RequestAccess,
+    reads: Viewed,
+    project: ViewedQueryProject,
     since: Annotated[str | None, Query()] = None,
     until: Annotated[str | None, Query()] = None,
 ) -> list[RunRowView]:
@@ -212,41 +190,31 @@ def list_runs(
     mode, its derived outcome, and, where it delivered, every finding-set row it published.
     Not paged: the window's span cap bounds the set, and the answer is the window's whole run list.
     422 on a malformed instant or an inverted span. Only the projects ``fleet:view`` counts in are listed."""
-    return _runs(runs, graphs, projects, listed_projects(access, Permission.FLEET_VIEW, project), since, until)
+    return _runs(reads, project, since, until)
 
 
 @project_router.get(
     "/runs", response_model=list[RunRowView], dependencies=[Depends(gate(Permission.FLEET_VIEW, at=project_path))]
 )
-@inject_sync
 def list_project_runs(
-    runs: FromDishka[GardenRunService],
-    graphs: FromDishka[IReadGraphRepository],
-    projects: FromDishka[IReadProjectRepository],
-    project: PathProject,
+    reads: Viewed,
+    project: ViewedProject,
     since: Annotated[str | None, Query()] = None,
     until: Annotated[str | None, Query()] = None,
 ) -> list[RunRowView]:
     """The project's routine runs minted in `[since, until)`, newest first, as `GET /api/runs` reads them; 404 on
     an unknown project, 422 on a malformed instant or an inverted span."""
-    return _runs(runs, graphs, projects, frozenset({project.project_id}), since, until)
+    return _runs(reads, project.project_id, since, until)
 
 
 @router.get(
     "/runs/{chunk_id}", response_model=RunDeltaView, dependencies=[Depends(gate(Permission.FLEET_VIEW, at=of_run))]
 )
-@inject_sync
-def run_delta(
-    chunk_id: str,
-    runs: FromDishka[GardenRunService],
-    records: FromDishka[IReadChunkRecordRepository],
-    graphs: FromDishka[IReadGraphRepository],
-    projects: FromDishka[IReadProjectRepository],
-) -> RunDeltaView:
+def run_delta(chunk_id: str, reads: Viewed) -> RunDeltaView:
     """One run's full detail: its routine, scope, mode, derived outcome, and, per
     finding-set it delivered, the added/observed/gone entries its own artifact
     published. 404 when `chunk_id` names no routine run."""
-    return _delta(runs, records, graphs, projects, chunk_id, None)
+    return _delta(reads, chunk_id, None)
 
 
 @project_router.get(
@@ -254,15 +222,7 @@ def run_delta(
     response_model=RunDeltaView,
     dependencies=[Depends(gate(Permission.FLEET_VIEW, at=project_path))],
 )
-@inject_sync
-def project_run_delta(
-    chunk_id: str,
-    runs: FromDishka[GardenRunService],
-    records: FromDishka[IReadChunkRecordRepository],
-    graphs: FromDishka[IReadGraphRepository],
-    projects: FromDishka[IReadProjectRepository],
-    project: PathProject,
-) -> RunDeltaView:
+def project_run_delta(chunk_id: str, reads: Viewed, project: ViewedProject) -> RunDeltaView:
     """One of the project's runs in full detail, as `GET /api/runs/{chunk_id}` reads it; 404 on an unknown project
     and when `chunk_id` names no routine run of the project."""
-    return _delta(runs, records, graphs, projects, chunk_id, project.project_id)
+    return _delta(reads, chunk_id, project.project_id)

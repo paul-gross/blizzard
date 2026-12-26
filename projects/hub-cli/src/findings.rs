@@ -253,7 +253,10 @@ fn run_detail(r: &RunDeltaView) -> String {
             "  escalated at: {}",
             nonempty(&e.node_name).unwrap_or("unknown node")
         ));
-        lines.push(format!("    takeover: {}", e.takeover_command));
+        // The hub empties both commands for a caller without the tenant-wide view.
+        if !e.takeover_command.is_empty() {
+            lines.push(format!("    takeover: {}", e.takeover_command));
+        }
         if !e.wrapped_takeover_command.is_empty() {
             lines.push(format!(
                 "    takeover (wrapped): {}",
@@ -439,4 +442,34 @@ fn detail(
         lines.push(format!("  → chunk {chunk}"));
     }
     lines.join("\n")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn escalated(takeover: &str, wrapped: &str) -> String {
+        run_detail(
+            &serde_json::from_value(serde_json::json!({
+                "chunk_id": "ch_1", "routine_name": "nightly", "scope_slug": "winter", "mode": "full",
+                "outcome": "needs_human", "sets": [],
+                "escalation": {
+                    "node_name": "build",
+                    "takeover_command": takeover,
+                    "wrapped_takeover_command": wrapped,
+                },
+            }))
+            .unwrap(),
+        )
+    }
+
+    #[test]
+    fn a_run_omits_the_takeover_commands_the_hub_leaves_empty() {
+        let shown = escalated("resume", "wrapped");
+        assert!(shown.contains("    takeover: resume\n    takeover (wrapped): wrapped"));
+
+        let withheld = escalated("", "");
+        assert!(withheld.contains("  escalated at: build"));
+        assert!(!withheld.contains("takeover"));
+    }
 }
