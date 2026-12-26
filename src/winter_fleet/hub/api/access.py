@@ -101,6 +101,12 @@ class Access:
         """The projects the caller's reach names, sorted."""
         return sorted(self.identity.reach.projects)
 
+    def seen(self) -> AllProjects | frozenset[ProjectId]:
+        """The projects :meth:`sees` answers for: every one when any verb is held across the tenant."""
+        if self.identity.permissions - HUB_PERMISSIONS:
+            return ALL_PROJECTS
+        return frozenset(self.identity.reach.projects)
+
     def where(self, verb: Permission) -> AllProjects | frozenset[ProjectId]:
         """The projects ``verb`` counts in: every one when held across the tenant."""
         if verb in self.identity.permissions:

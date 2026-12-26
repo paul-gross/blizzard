@@ -1,9 +1,8 @@
 """Configuration routes — the served document schemas, the change log, and the declarative
 document: ``POST /apply`` reconciles one, ``GET /export`` writes the current one.
 
-The schemas, the change log and the export are read-only (``Permission.FLEET_VIEW``); an apply needs
-``Permission.CONFIG_EDIT`` and writes through ``ConfigAuthoring`` like every other configured-record verb,
-always as ``Door.APPLY`` — the door is never read from the request (``bzh:config-apply``)."""
+The reads need ``Permission.FLEET_VIEW``. An apply opens to whoever holds that anywhere, needs the verb of each change
+it would make, and always writes as ``Door.APPLY``: the door is never read from the request (``bzh:config-apply``)."""
 
 from __future__ import annotations
 
@@ -22,23 +21,28 @@ from winter_fleet.auth_core import Permission
 from winter_fleet.foundation.instants import iso_utc
 from winter_fleet.foundation.marks import IconShape
 from winter_fleet.hub.api import problems, problems_admin
-from winter_fleet.hub.api.access import Access, RequestAccess, gate
+from winter_fleet.hub.api.access import TENANT_AREA, Access, RequestAccess, anywhere, gate
 from winter_fleet.hub.api.auth import reject_runner_principal
 from winter_fleet.hub.api.auth_session import RequestTenant, tenant_bound
-from winter_fleet.hub.api.cadences import admission_refused, cadence_shape, chore_scopes, chore_shapes, schedule_shape
+from winter_fleet.hub.api.cadences import cadence_shape, chore_scopes, chore_shapes, schedule_shape
 from winter_fleet.hub.api.forges import delays_in, delays_out
 from winter_fleet.hub.api.garden_frames import publish_applied
+from winter_fleet.hub.api.narrowed import reads_of
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
 from winter_fleet.hub.api.project_params import PROJECT_REQUIRED, QueryProject
 from winter_fleet.hub.api.urgency_refs import urgency_slug
 from winter_fleet.hub.api.user_names import user_names
-from winter_fleet.hub.auth.permissions import may_admit
+from winter_fleet.hub.auth.reach import ALL_PROJECTS, TENANT, AllProjects, Project
 from winter_fleet.hub.auth.users import IReadUserRepository
 from winter_fleet.hub.documents import ConfigDecodeError, codec_for_media_type
-from winter_fleet.hub.domain.cadence.model import Cadence, CadenceAdmissionRefused, CadenceEdit, Spacing
+from winter_fleet.hub.domain.cadence.model import Cadence, CadenceEdit, Spacing
 from winter_fleet.hub.domain.cadence.ports import IReadCadenceRepository
 from winter_fleet.hub.domain.config.apply import (
+    CADENCES_SECTION,
+    PROJECTS_SECTION,
     REPOSITORIES_SECTION,
+    ROUTINES_SECTION,
+    SCOPES_SECTION,
     WORK_SOURCES_SECTION,
     ApplyEntryRefused,
     EntryOutcome,
@@ -79,11 +83,20 @@ from winter_fleet.hub.domain.config_apply.entries import (
     DocumentEntries,
 )
 from winter_fleet.hub.domain.config_apply.service import ConfigApplication
+from winter_fleet.hub.domain.config_apply.verbs import Applier, ApplyVerbsNeeded
 from winter_fleet.hub.domain.garden.routines import IReadRoutineRepository, IReadRoutineScopeRepository, RoutineEdit
 from winter_fleet.hub.domain.garden.scopes import IReadScopeRepository, ScopeEdit
 from winter_fleet.hub.domain.kernel.unset import UNSET
 from winter_fleet.hub.domain.operations.queue import QueuedProjects
-from winter_fleet.hub.domain.projects.declarations import EntryProjectRequired, ProjectDeclaration
+from winter_fleet.hub.domain.projects.declarations import (
+    LANDING_ORDER_FIELD,
+    PROJECT_FIELD,
+    REPOSITORIES_FIELD,
+    REPOSITORY_BRANCHES_FIELD,
+    SOURCES_FIELD,
+    EntryProjectRequired,
+    ProjectDeclaration,
+)
 from winter_fleet.hub.domain.projects.links import IReadProjectLinks, RepositoryLink
 from winter_fleet.hub.domain.projects.model import IReadProjectRepository, ProjectEdit, ProjectId
 from winter_fleet.hub.domain.urgency.declarations import (
@@ -95,8 +108,10 @@ from winter_fleet.hub.domain.urgency.declarations import (
 from winter_fleet.hub.domain.urgency.model import Urgency, UrgencyId
 from winter_fleet.hub.domain.urgency.services import UrgencyReading
 from winter_fleet.hub.events.broker import EventBroker
+from winter_fleet.hub.scopes.narrowed import INarrowedReadsOpener, NarrowedReads
 from winter_fleet.wire.cadence import CadenceDocument, CadenceScheduleDocument, ChoreDocument
 from winter_fleet.wire.config import (
+    ApplyVerbNeeded,
     CadenceEntry,
     ConfigApplyOutcome,
     ConfigApplyResponse,
@@ -135,7 +150,7 @@ router = APIRouter(
 UNCHANGED = "unchanged"
 
 
-#: Each read route gates itself, so the apply route gates on `Permission.CONFIG_EDIT` alone.
+#: The gate of each read route; the apply route's is held anywhere.
 _VIEW = Depends(gate(Permission.FLEET_VIEW))
 
 #: The largest page of the change log a caller may request.
@@ -167,22 +182,85 @@ def _keyed_records(
 
 @dataclass(frozen=True)
 class _Applying:
-    """The tenant's config application, the broker a committed reorder publishes the queue's change on, and the
-    projects that change touches."""
+    """The tenant's config application, who applies through it, the names a refusal may owe to a hidden record, the
+    broker a committed reorder publishes the queue's change on, and the projects that change touches."""
 
     application: ConfigApplication
+    applier: Applier
+    hidden: _HiddenNames
     events: EventBroker
     queued: QueuedProjects
+
+
+@dataclass(frozen=True)
+class _HiddenNames:
+    """Tells, for the request's span alone, whether a refused reference names a record hidden from the applier; the
+    applier is answered as for a missing one."""
+
+    access: Access
+    projects: IReadProjectRepository
+    targets: NarrowedReads
+
+    def named_by(self, document: ConfigDocumentV3WithHistory, refused: ApplyEntryRefused) -> bool:
+        cause = refused.cause
+        if not isinstance(cause, ConfigFieldError):
+            return False
+        if refused.section in (SCOPES_SECTION, ROUTINES_SECTION, CADENCES_SECTION) and cause.field == PROJECT_FIELD:
+            named = getattr(document, refused.section)[refused.index].project
+            found = None if named is None else self.projects.resolve(named)
+            return found is not None and not self.access.sees(found.project_id)
+        if refused.section != PROJECTS_SECTION:
+            return False
+        project = document.projects[refused.index]
+        if cause.field == SOURCES_FIELD:
+            return any(self.targets.work_sources.hides(name) for name in project.sources or ())
+        if cause.field in (REPOSITORIES_FIELD, LANDING_ORDER_FIELD, REPOSITORY_BRANCHES_FIELD):
+            return any(self.targets.repositories.hides(name) for name in getattr(project, cause.field) or ())
+        return False
+
+
+def _link_target_projects(access: Access) -> AllProjects | frozenset[ProjectId]:
+    """The projects whose linked repositories and work sources the applier may name: those they view or whose links
+    they edit, or every one when they may change the tenant's repositories and work sources themselves."""
+    viewed, edited = access.where(Permission.FLEET_VIEW), access.where(Permission.LINK_EDIT)
+    if isinstance(viewed, AllProjects) or isinstance(edited, AllProjects):
+        return ALL_PROJECTS
+    if access.allows(Permission.CONFIG_EDIT, TENANT):
+        return ALL_PROJECTS
+    return viewed | edited
+
+
+def _applier(access: Access, projects: NarrowedReads, targets: NarrowedReads) -> Applier:
+    def holds(verb: Permission, project_id: ProjectId | None) -> bool:
+        return access.allows(verb, TENANT if project_id is None else Project(project_id))
+
+    return Applier(
+        user_id=access.user_id,
+        holds=holds,
+        projects=projects.projects,
+        repositories=targets.repositories,
+        work_sources=targets.work_sources,
+    )
 
 
 @inject_sync
 def _applying(
     _tenant: RequestTenant,
+    access: RequestAccess,
+    opener: FromDishka[INarrowedReadsOpener],
+    projects: FromDishka[IReadProjectRepository],
     application: FromDishka[ConfigApplication],
     events: FromDishka[EventBroker],
     queued: FromDishka[QueuedProjects],
 ) -> _Applying:
-    return _Applying(application, events, queued)
+    targets = reads_of(_link_target_projects(access), access, opener)
+    return _Applying(
+        application=application,
+        applier=_applier(access, reads_of(access.seen(), access, opener), targets),
+        hidden=_HiddenNames(access, projects, targets),
+        events=events,
+        queued=queued,
+    )
 
 
 @dataclass(frozen=True)
@@ -652,6 +730,15 @@ def _refusal(exc: ApplyEntryRefused) -> HTTPException:
     return ProblemHTTPException(partial(problems.config_apply_conflict_problem, f"{exc.section}[{exc.index}]: {cause}"))
 
 
+def _verbs_needed(exc: ApplyVerbsNeeded) -> ProblemHTTPException:
+    """403 listing the verbs ``exc`` found the applier to lack."""
+    needed = [
+        ApplyVerbNeeded(section=n.section, key=n.key, verb=str(n.verb), area=n.project or TENANT_AREA)
+        for n in exc.needed
+    ]
+    return ProblemHTTPException(partial(problems.apply_verbs_needed_problem, needed))
+
+
 def _document(body: bytes, content_type: str | None) -> ConfigDocumentV3WithGraph:
     codec = codec_for_media_type(content_type or "")
     if codec is None:
@@ -708,20 +795,18 @@ def _apply(
     *,
     dry_run: bool,
 ) -> ConfigApplyResponse:
-    identity = access.identity
     try:
-        applied = applying.application.apply(
-            _entries(document), actor=identity.user_id, dry_run=dry_run, may_admit=may_admit(identity.permissions)
-        )
+        applied = applying.application.apply(_entries(document), applier=applying.applier, dry_run=dry_run)
+    except ApplyVerbsNeeded as exc:
+        raise access.refusing(_verbs_needed(exc), exc.needed[0].verb) from exc
     except ApplyEntryRefused as exc:
-        raise _refusal(exc) from exc
-    except CadenceAdmissionRefused as exc:
-        raise admission_refused(exc, access) from exc
+        refusal = _refusal(exc)
+        raise (access.refusing(refusal) if applying.hidden.named_by(document, exc) else refusal) from exc
     for write in applied.committed:
         if isinstance(write.record, UrgencyOrderWrite):
             # The apply has committed; a reordered set moves the queue's claim order as the reorder routes do.
             applying.events.publish_queue_changed(applying.queued.moved_by(write.record.move))
-    publish_applied(applying.events, applied.committed, by=identity.username)
+    publish_applied(applying.events, applied.committed, by=access.identity.username)
     return ConfigApplyResponse(
         dry_run=dry_run, apply_id=applied.apply_id, outcomes=[_outcome(o) for o in applied.outcomes]
     )
@@ -765,7 +850,7 @@ def install_config_request_schemas(app: FastAPI) -> None:
     "/apply",
     response_model=ConfigApplyResponse,
     openapi_extra={"requestBody": _APPLY_BODY},
-    dependencies=[Depends(gate(Permission.CONFIG_EDIT))],
+    dependencies=[Depends(gate(Permission.FLEET_VIEW, at=anywhere))],
 )
 async def apply_config(
     request: Request,
@@ -773,10 +858,10 @@ async def apply_config(
     applying: Annotated[_Applying, Depends(_applying)],
     dry_run: bool = False,
 ) -> ConfigApplyResponse:
-    """Reconcile a version-3 YAML, JSON or TOML document in one transaction; 422 `config_version_retired` for any
-    other version, a missing one included.
-
-    A dry run rolls the transaction back; a refusal leaves the store unchanged.
+    """Reconcile a version-3 YAML, JSON or TOML document in one transaction, which a dry run rolls back; 422
+    `config_version_retired` for any other version or none. Each change needs its own verb: 403 `apply-verbs-needed`
+    lists those the caller lacks, or only the tenant's own entries closed to them when the rest cannot be planned. A
+    project, repository or work source hidden from the caller answers as one that does not exist.
     See the [config documents guide](https://github.com/c5xlabs/winter-fleet/blob/master/docs/deployment/config-documents.md)."""
     document = _document(await request.body(), request.headers.get("content-type"))
     return await run_in_threadpool(_apply, document, access, applying, dry_run=dry_run)

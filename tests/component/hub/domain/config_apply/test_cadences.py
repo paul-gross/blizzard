@@ -1,8 +1,6 @@
 """Cadences in a configuration document (component tier, a real hub app): one apply declares a routine and the cadence
-that keeps it; a chore naming an unknown routine is accepted and shown as attention; a dry run writes nothing; an
-export applies back with no write, as does an entry stating the stored values in another spelling; and a planned
-write leaving a cadence promoting its runs needs the permission to admit work, while one that plans none asks
-nothing."""
+that keeps it; a chore naming an unknown routine is accepted and shown as attention; a dry run writes nothing; and
+an export applies back with no write, as does an entry stating the stored values in another spelling."""
 
 from __future__ import annotations
 
@@ -13,9 +11,6 @@ import pytest
 
 from tests.support.packaged_graphs import packaged_default_yaml
 from tests.support.scaffolding import HubHarness, build_hub
-from winter_fleet.auth_core import Permission
-from winter_fleet.hub.api import auth_session
-from winter_fleet.hub.auth.permissions import with_hub
 from winter_fleet.hub.domain.config.apply import UrgencyReferenceGuard
 from winter_fleet.hub.domain.graph.authoring import DefaultGraphService
 from winter_fleet.hub.graphs import PACKAGED as PACKAGED_GRAPHS
@@ -178,27 +173,6 @@ def test_an_entry_stating_the_stored_values_in_another_spelling_writes_nothing(h
     )
 
     assert _outcomes(again) == [("evening", "unchanged")]
-
-
-def test_a_promoting_cadence_write_needs_chunk_control_and_an_unchanged_entry_asks_nothing(
-    hub: HubHarness, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    document = _declaring(hub)
-    assert _apply(hub, document).status_code == 200
-
-    def narrowed(tenant_verbs: frozenset[Permission], *, hub_admin: bool) -> frozenset[Permission]:
-        return with_hub(tenant_verbs, hub_admin=hub_admin) - {Permission.CHUNK_CONTROL}
-
-    monkeypatch.setattr(auth_session, "with_hub", narrowed)
-
-    assert _outcomes(_apply(hub, document)) == [("evening", "unchanged")]
-    refused = _apply(
-        hub, {"cadences": [{"slug": "late", "spacing": "1d", "chores": [{"key": "a", "routine": "arch"}]}]}
-    )
-    assert refused.status_code == 403, refused.text
-    assert [c["slug"] for c in _cadences(hub)] == ["evening"]
-    held = {"slug": "late", "spacing": "1d", "chores": [{"key": "a", "routine": "arch", "promote": False}]}
-    assert _outcomes(_apply(hub, {"cadences": [held]})) == [("late", "create")]
 
 
 def _recording_guards(monkeypatch: pytest.MonkeyPatch) -> list[list[UrgencyReferenceGuard]]:

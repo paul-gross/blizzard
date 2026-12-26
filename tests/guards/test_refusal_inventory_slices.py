@@ -336,6 +336,7 @@ _RAISED_FACTORIES = {
         for name in (
             "authentication_required_problem",
             "authentication_revoked_problem",
+            "apply_verbs_needed_problem",
             "chunk_disappeared_problem",
             "chunk_not_found_problem",
             "chunk_not_pausable_problem",
