@@ -75,7 +75,7 @@ async def _open(
 ) -> AsyncIterator[bytes]:
     """The stream's frames, the reserved comment already read — the subscription is live from here."""
     reads = StreamReads(broker, registry)  # pyright: ignore[reportArgumentType]  # the registry stand-in answers only the served-runner read
-    response = await events_stream(_ConnectedRequest(last_event_id), reads, asyncio.Event(), project)
+    response = await events_stream(_ConnectedRequest(last_event_id), reads, asyncio.Event(), project=project)
     frames = _frames(response)
     first = await anext(frames)
     assert first.startswith(b": blizzard hub event stream")
@@ -233,7 +233,7 @@ async def test_from_latest_sends_only_the_projects_frames_published_after_it_joi
     broker.publish_chunk_changed("ch_old", "ready", project_id=_MINE)
     request = _ConnectedRequest(query={"from": "latest"})
     reads = StreamReads(broker, _Registry())  # pyright: ignore[reportArgumentType]  # the registry stand-in answers only the served-runner read
-    response = await events_stream(request, reads, asyncio.Event(), _MINE)
+    response = await events_stream(request, reads, asyncio.Event(), project=_MINE)
     frames = _frames(response)
     assert (await anext(frames)).startswith(b": blizzard hub event stream")
     broker.publish_chunk_changed("ch_mine", "ready", project_id=_MINE)
@@ -246,7 +246,7 @@ async def test_from_latest_sends_only_the_projects_frames_published_after_it_joi
 async def _route(query: dict[str, str], header: str | None = None, *, broker: EventBroker) -> AsyncIterator[bytes]:
     request = _ConnectedRequest(None if header is None else int(header), query)
     reads = StreamReads(broker, _Registry())  # pyright: ignore[reportArgumentType]  # the registry stand-in answers only the served-runner read
-    response = await events_stream(request, reads, asyncio.Event(), None)
+    response = await events_stream(request, reads, asyncio.Event())
     return _frames(response)
 
 

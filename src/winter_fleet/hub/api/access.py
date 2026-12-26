@@ -28,7 +28,7 @@ from dishka.integrations.fastapi import FromDishka, inject_sync
 from fastapi import Depends, Request
 
 from winter_fleet.auth_core import Permission
-from winter_fleet.foundation.platform_tracing.attributes import annotate_caller
+from winter_fleet.foundation.platform_tracing.attributes import annotate_access, annotate_caller
 from winter_fleet.foundation.roles import dto
 from winter_fleet.hub.api import problems, problems_admin
 from winter_fleet.hub.api.auth_session import AdmittedTenant, caller_of, resolve_tenant
@@ -107,10 +107,21 @@ class Access:
             return frozenset()
         return self.identity.reach.where(verb)
 
+    def admitted(self, verb: Permission | None) -> None:
+        """Record on the request's span that its gate allowed ``verb`` (``None`` for :func:`member`, which names
+        none). A later refusal replaces it."""
+        annotate_access(allowed=True, verb=verb)
+
+    def refusing[Answer: Exception](self, answer: Answer, verb: Permission | None = None) -> Answer:
+        """``answer``, to raise, recorded on the request's span as a refusal of ``verb`` — by default the gate's own.
+        A route hiding a record, or refusing a verb, with an answer of its own raises it through here."""
+        annotate_access(allowed=False, verb=verb)
+        return answer
+
     def refuse_unheld(self, verb: Permission, *, at_tenant: bool) -> None:
         """``403`` before anything is read when ``verb`` counts nowhere."""
         if not self.held_anywhere(verb):
-            raise _refusal(verb, TENANT_AREA if at_tenant else PROJECT_AREA)
+            raise self.refusing(_refusal(verb, TENANT_AREA if at_tenant else PROJECT_AREA), verb)
 
     def require(self, verb: Permission, area: Area, *, not_found: ProblemFactory | None = None) -> None:
         """Allow ``verb`` in ``area`` or refuse: ``403`` when it counts nowhere; the ``not_found`` answer — the
@@ -121,16 +132,16 @@ class Access:
             return
         if isinstance(area, Project):
             if not self.sees(area.project_id):
-                raise ProblemHTTPException(not_found or _project_not_found(area.project_id))
-            raise _refusal(verb, self._slug(area.project_id))
-        raise _refusal(verb, TENANT_AREA)
+                raise self.refusing(ProblemHTTPException(not_found or _project_not_found(area.project_id)), verb)
+            raise self.refusing(_refusal(verb, self._slug(area.project_id)), verb)
+        raise self.refusing(_refusal(verb, TENANT_AREA), verb)
 
     def require_seen(self, verb: Permission, project_id: ProjectId, not_found: ProblemFactory) -> None:
         """:meth:`require` in ``project_id`` for a record the caller named only indirectly — a dependency's
         prerequisite, a folded chunk's — where ``not_found`` is their answer: a project they do not reach answers it
         before any verb is weighed, and otherwise the verb is compared there."""
         if not self.sees(project_id):
-            raise ProblemHTTPException(not_found)
+            raise self.refusing(ProblemHTTPException(not_found), verb)
         self.require(verb, Project(project_id), not_found=not_found)
 
     def require_located(self, verb: Permission, located: Located | None) -> None:
@@ -145,7 +156,7 @@ class Access:
         verb is compared — so a batch naming one record the caller cannot see changes none."""
         for one in located:
             if one is not None and not self.sees(one.project_id):
-                raise ProblemHTTPException(one.not_found)
+                raise self.refusing(ProblemHTTPException(one.not_found), verb)
         for one in located:
             self.require_located(verb, one)
 
@@ -173,7 +184,7 @@ def request_access(
     identity = tenant.identity
     if not isinstance(identity, ResolvedIdentity):
         raise ProblemHTTPException(problems.machine_credential_forbidden_problem)
-    annotate_caller(caller_of(request, config))
+    annotate_caller(caller_of(request, config), automation_identity=identity.principal().identity)
     return Access(identity, projects)
 
 
@@ -250,9 +261,9 @@ def gate(
     if isinstance(at, Tenant):
 
         def _at_tenant(access: RequestAccess) -> ResolvedIdentity:
-            if or_hub is not None and or_hub in access.identity.permissions:
-                return access.identity
-            access.require(verb, TENANT)
+            if or_hub is None or or_hub not in access.identity.permissions:
+                access.require(verb, TENANT)
+            access.admitted(verb)
             return access.identity
 
         return _marked(_at_tenant, spec)
@@ -261,12 +272,14 @@ def gate(
 
         def _deferred(access: RequestAccess) -> ResolvedIdentity:
             access.refuse_unheld(verb, at_tenant=False)
+            access.admitted(verb)
             return access.identity
 
         return _marked(_deferred, spec)
 
     def _held(access: RequestAccess) -> Access:
         access.refuse_unheld(verb, at_tenant=False)
+        access.admitted(verb)
         return access
 
     def _at_record(
@@ -284,6 +297,7 @@ def member() -> Callable[..., ResolvedIdentity]:
     """The gate of a signed-in member's own things, whatever their role: any person acting in the tenant."""
 
     def _member(access: RequestAccess) -> ResolvedIdentity:
+        access.admitted(None)
         return access.identity
 
     return _marked(_member, GateSpec(None, "member"))
