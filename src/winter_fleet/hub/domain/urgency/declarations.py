@@ -50,6 +50,7 @@ from winter_fleet.hub.domain.urgency.model import (
     require_live,
 )
 from winter_fleet.hub.domain.urgency.order import (
+    OrderMove,
     Placed,
     PositionFact,
     UrgencyOrder,
@@ -153,12 +154,13 @@ class UrgencyWrite:
 class UrgencyOrderWrite:
     """The position facts setting the whole live order, landing only while the order's sequence stands at
     ``from_seq`` — the one the plan read, before any create of the same apply — and each urgency it orders stands at
-    the revision ``named`` holds for it."""
+    the revision ``named`` holds for it. ``move`` is the reorder it makes."""
 
     tenant_id: str
     facts: tuple[PositionFact, ...]
     from_seq: int
     named: tuple[NamedRevision, ...]
+    move: OrderMove
 
     @property
     def revision(self) -> int:
@@ -295,6 +297,7 @@ class _Planner:
             facts,
             self._stored.order.seq,
             tuple(NamedRevision.of(u) for u in ordered),
+            OrderMove(self._order, after),
         )
         self._order = after
         self._positions = True

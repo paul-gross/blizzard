@@ -38,7 +38,7 @@ from winter_fleet.hub.domain.urgency.model import (
     require_retirable,
     require_slug_free,
 )
-from winter_fleet.hub.domain.urgency.order import PositionFact, UrgencyOrder, order_change
+from winter_fleet.hub.domain.urgency.order import OrderMove, PositionFact, UrgencyOrder, order_change
 from winter_fleet.hub.domain.urgency.ports import (
     ClearedReference,
     IReadTenantSettings,
@@ -459,34 +459,43 @@ class UrgencyOrdering:
         self._transactions = transactions
         self._clock = clock
 
-    def set_order(self, urgencies: Sequence[Urgency], ctx: ChangeContext) -> bool:
+    def set_order(self, urgencies: Sequence[Urgency], ctx: ChangeContext) -> OrderMove | None:
         """Set the whole live order to ``urgencies``, naming every live urgency once; the order re-read under the lock
-        refuses a retired one. Whether anything moved."""
+        refuses a retired one. The move made, ``None`` when nothing moved."""
         with self._transactions.begin() as transaction:
             locked = transaction.lock_set(keys=[urgency_order_lock()])
             order = self._order.order(transaction=locked)
             return self._record(order, order.whole([u.urgency_id for u in urgencies]), ctx, locked)
 
-    def move(self, urgency: Urgency, ctx: ChangeContext, *, after: Urgency | None) -> bool:
+    def move(self, urgency: Urgency, ctx: ChangeContext, *, after: Urgency | None) -> OrderMove | None:
         """Move ``urgency`` to just after ``after``, first under ``None``; the order re-read under the lock refuses a
-        retired one. Whether anything moved."""
+        retired one. The move made, ``None`` when nothing moved."""
         with self._transactions.begin() as transaction:
             locked = transaction.lock_set(keys=[urgency_order_lock()])
             order = self._order.order(transaction=locked)
             anchor = None if after is None else after.urgency_id
-            return self._record(order, order.move(urgency.urgency_id, after=anchor), ctx, locked)
+            return self._record(
+                order, order.move(urgency.urgency_id, after=anchor), ctx, locked, moving=urgency.urgency_id
+            )
 
     def _record(
-        self, order: UrgencyOrder, facts: Sequence[PositionFact], ctx: ChangeContext, transaction: Transaction
-    ) -> bool:
+        self,
+        order: UrgencyOrder,
+        facts: Sequence[PositionFact],
+        ctx: ChangeContext,
+        transaction: Transaction,
+        *,
+        moving: UrgencyId | None = None,
+    ) -> OrderMove | None:
         if not facts:
-            return False
+            return None
+        move = OrderMove(order, order.after(facts), moving)
         at = self._clock.now()
-        change = order_change(ctx, self._tenant_id, order, order.after(facts), at=at)
+        change = order_change(ctx, self._tenant_id, move.before, move.after, at=at)
         self._order.record_positions(
             facts, from_seq=order.seq, at=at, by=ctx.actor, change=change, transaction=transaction
         )
-        return True
+        return move
 
 
 class TenantSettingsService:

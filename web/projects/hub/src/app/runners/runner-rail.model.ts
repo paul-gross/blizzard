@@ -159,6 +159,7 @@ export function railVm(
   groups: HostGroups<RunnerRow>,
   consolidated: readonly ConsolidatedSubscription[],
   nowMs: number,
+  includeEmptyHosts = false,
 ): RailVm {
   // The memberships come from the cards the Fleet tab itself resolves against, so a lens-hidden host never reaches a link.
   const memberships = groups.cards.map(({ card, rows }) => ({ host_id: card.hostId, runner_ids: rows.map((row) => row.runner_id) }));
@@ -184,6 +185,6 @@ export function railVm(
   return {
     subscriptions: consolidateLines(subscriptionLines(groups), consolidated, nowMs),
     rows,
-    groups: railGroups.filter((group) => group.rows.length > 0 || group.envs.length > 0),
+    groups: includeEmptyHosts ? railGroups : railGroups.filter((group) => group.rows.length > 0 || group.envs.length > 0),
   };
 }

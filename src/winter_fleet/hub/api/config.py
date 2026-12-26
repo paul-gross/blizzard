@@ -82,10 +82,16 @@ from winter_fleet.hub.domain.config_apply.service import ConfigApplication
 from winter_fleet.hub.domain.garden.routines import IReadRoutineRepository, IReadRoutineScopeRepository, RoutineEdit
 from winter_fleet.hub.domain.garden.scopes import IReadScopeRepository, ScopeEdit
 from winter_fleet.hub.domain.kernel.unset import UNSET
+from winter_fleet.hub.domain.operations.queue import QueuedProjects
 from winter_fleet.hub.domain.projects.declarations import EntryProjectRequired, ProjectDeclaration
 from winter_fleet.hub.domain.projects.links import IReadProjectLinks, RepositoryLink
 from winter_fleet.hub.domain.projects.model import IReadProjectRepository, ProjectEdit, ProjectId
-from winter_fleet.hub.domain.urgency.declarations import UrgencyDeclaration, UrgencySections, urgency_color
+from winter_fleet.hub.domain.urgency.declarations import (
+    UrgencyDeclaration,
+    UrgencyOrderWrite,
+    UrgencySections,
+    urgency_color,
+)
 from winter_fleet.hub.domain.urgency.model import Urgency, UrgencyId
 from winter_fleet.hub.domain.urgency.services import UrgencyReading
 from winter_fleet.hub.events.broker import EventBroker
@@ -161,17 +167,22 @@ def _keyed_records(
 
 @dataclass(frozen=True)
 class _Applying:
-    """The tenant's config application, and the broker a committed reorder publishes the queue's change on."""
+    """The tenant's config application, the broker a committed reorder publishes the queue's change on, and the
+    projects that change touches."""
 
     application: ConfigApplication
     events: EventBroker
+    queued: QueuedProjects
 
 
 @inject_sync
 def _applying(
-    _tenant: RequestTenant, application: FromDishka[ConfigApplication], events: FromDishka[EventBroker]
+    _tenant: RequestTenant,
+    application: FromDishka[ConfigApplication],
+    events: FromDishka[EventBroker],
+    queued: FromDishka[QueuedProjects],
 ) -> _Applying:
-    return _Applying(application, events)
+    return _Applying(application, events, queued)
 
 
 @dataclass(frozen=True)
@@ -706,9 +717,10 @@ def _apply(
         raise _refusal(exc) from exc
     except CadenceAdmissionRefused as exc:
         raise admission_refused(exc, access) from exc
-    if not dry_run and any(o.kind is RecordKind.URGENCY_ORDER and o.op is not None for o in applied.outcomes):
-        # The apply has committed; a reordered set moves the queue's claim order as the reorder routes do.
-        applying.events.publish_queue_changed()
+    for write in applied.committed:
+        if isinstance(write.record, UrgencyOrderWrite):
+            # The apply has committed; a reordered set moves the queue's claim order as the reorder routes do.
+            applying.events.publish_queue_changed(applying.queued.moved_by(write.record.move))
     publish_applied(applying.events, applied.committed, by=identity.username)
     return ConfigApplyResponse(
         dry_run=dry_run, apply_id=applied.apply_id, outcomes=[_outcome(o) for o in applied.outcomes]

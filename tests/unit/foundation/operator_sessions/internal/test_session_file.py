@@ -14,6 +14,7 @@ from pathlib import Path
 
 import pytest
 
+from winter_fleet.foundation.operator_sessions import SessionStoreClosed
 from winter_fleet.foundation.operator_sessions.internal import session_file
 from winter_fleet.foundation.operator_sessions.internal.session_file import SessionFile
 
@@ -199,3 +200,22 @@ def test_logout_after_save_does_not_resurrect_an_old_token(which: int) -> None:
 
     assert store.path.is_file()
     assert store.load("http://127.0.0.1:8421") is None
+
+
+def test_a_fleet_session_holds_no_sign_in_and_opens_no_file(monkeypatch: pytest.MonkeyPatch) -> None:
+    _write_legacy({"http://127.0.0.1:8421": "old-token"})
+    SessionFile.of().save("http://127.0.0.1:8421", "the-token")
+    path = SessionFile.of().path
+    before = path.read_bytes()
+    monkeypatch.setenv("WR_FLEET", "1")
+    store = SessionFile.of()
+
+    with monkeypatch.context() as patched:
+        for opener in ("open", "read_text", "write_text", "unlink"):
+            patched.delattr(Path, opener)
+        assert store.load("http://127.0.0.1:8421") is None
+        store.delete("http://127.0.0.1:8421")
+        with pytest.raises(SessionStoreClosed, match="a fleet session cannot sign in or out of a hub"):
+            store.save("http://127.0.0.1:8421", "another")
+
+    assert path.read_bytes() == before

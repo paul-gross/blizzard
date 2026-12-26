@@ -79,6 +79,10 @@ interface HostRows {
 
 const byNatural = new Intl.Collator(undefined, { numeric: true }).compare;
 
+export function hostRanks(hosts: readonly { readonly host_id: string }[] = []): ReadonlyMap<string, number> {
+  return new Map(hosts.map((host, index) => [host.host_id, index]));
+}
+
 function hostKey(host: EnvTimelineHost): string {
   return host.host_id ?? 'none';
 }
@@ -99,7 +103,7 @@ function lastActive(envs: readonly EnvRow[]): number {
  * An environment has a row while it has a step in the window or holds a chunk now — `live` adds the busy ones the
  * window does not reach, so the present column always has a row for what is happening now.
  */
-function hostRows(view: EnvTimelineView, live: EnvTimelineView | undefined): readonly HostRows[] {
+function hostRows(view: EnvTimelineView, live: EnvTimelineView | undefined, order: ReadonlyMap<string, number>): readonly HostRows[] {
   const hosts = new Map<string, { host: EnvTimelineHost; workspaces: Map<string, Map<string, EnvRow>> }>();
   const add = (source: EnvTimelineView, withSegments: boolean): void => {
     for (const host of source.hosts) {
@@ -127,7 +131,8 @@ function hostRows(view: EnvTimelineView, live: EnvTimelineView | undefined): rea
   add(view, true);
   if (live !== undefined) add(live, false);
   const liveLast = live === undefined ? new Map<string, number>() : lastActivity(live);
-  return [...hosts.values()].map(({ host, workspaces }) => ({
+  const rank = (host: EnvTimelineHost) => host.host_id === null ? order.size + 1 : (order.get(host.host_id) ?? order.size);
+  return [...hosts.values()].sort((a, b) => rank(a.host) - rank(b.host)).map(({ host, workspaces }) => ({
     groupId: `h:${hostKey(host)}`,
     host,
     workspaces: [...workspaces.entries()]
@@ -170,6 +175,7 @@ export function buildTracks(
   projectHues: ReadonlyMap<string, string> | null = null,
   selected: StepKey | null = null,
   minBlockMs = 0,
+  order: ReadonlyMap<string, number> = new Map(),
 ): Tracks {
   const groups: TrackGroup[] = [];
   const items: TrackItem[] = [];
@@ -182,7 +188,7 @@ export function buildTracks(
     }
   const runnerHue =
     projectHues === null ? new Map([...runnerNames].sort(byNatural).map((name, i) => [name, i % RUNNER_HUES] as const)) : null;
-  for (const host of hostRows(view, live)) {
+  for (const host of hostRows(view, live, order)) {
     groups.push({
       id: host.groupId,
       kind: 'host',
@@ -228,9 +234,10 @@ export function presentRows(
   live: EnvTimelineView | undefined,
   nowMs: number,
   runnerHues: ReadonlyMap<string, string> | null = null,
+  order: ReadonlyMap<string, number> = new Map(),
 ): readonly PresentRow[] {
   const now = liveSteps(live);
-  return hostRows(view, live).flatMap((host): PresentRow[] => [
+  return hostRows(view, live, order).flatMap((host): PresentRow[] => [
     {
       kind: 'host',
       groupId: host.groupId,

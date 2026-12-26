@@ -14,7 +14,7 @@ from urllib.parse import parse_qsl, urlsplit
 
 from click.testing import CliRunner
 from compare import HOST, ROOT
-from inventory import PROJECT_LOOKUP, blizzard, ledger, spellings, unique
+from inventory import NATIVE_ONLY, PROJECT_LOOKUP, blizzard, ledger, spellings, unique
 from native import comparable
 from operator_commands import CONFIG
 from reference import silence
@@ -122,7 +122,7 @@ def run(home: str, server: HTTPServer) -> None:
             saved = ledger(role)
             catalog = json.loads((ROOT / f"projects/{role}-cli/commands.json").read_text())["commands"]
             for key, meta in catalog.items():
-                if key in ("login", "logout"):
+                if key in ("login", "logout") or key in NATIVE_ONLY[role]:
                     continue
                 args = arguments(role, key, meta)
                 events.clear()

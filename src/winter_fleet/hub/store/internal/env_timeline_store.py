@@ -32,6 +32,7 @@ from winter_fleet.hub.domain.observability.env_timeline import (
     TimelineRunner,
 )
 from winter_fleet.hub.store import schema as s
+from winter_fleet.hub.store.internal.host_order import HOST_ORDER
 from winter_fleet.hub.store.internal.newest_fact import newer_row_exists
 from winter_fleet.hub.store.scoped import ScopedConnections
 
@@ -459,10 +460,13 @@ class EnvTimelineStore:
             named = {
                 row.runner_id: TimelineRunner(row.name or row.runner_id, row.host_id)
                 for row in conn.execute(
-                    self._store.select(runners, runners.c.runner_id, runners.c.name, runners.c.host_id)
+                    self._store.select(runners, runners.c.runner_id, runners.c.name, runners.c.host_id).order_by(
+                        runners.c.added_at, runners.c.runner_id
+                    )
                 )
             }
             host_names = {
-                row.host_id: row.name for row in conn.execute(self._store.select(hosts, hosts.c.host_id, hosts.c.name))
+                row.host_id: row.name
+                for row in conn.execute(self._store.select(hosts, hosts.c.host_id, hosts.c.name).order_by(*HOST_ORDER))
             }
         return Roster(runners=named, hosts=host_names)

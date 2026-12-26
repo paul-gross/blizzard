@@ -23,7 +23,7 @@ def test_a_tenant_has_one_broker_created_on_first_use() -> None:
 def test_a_dropped_tenants_next_use_creates_a_fresh_broker() -> None:
     brokers = TenantBrokers()
     before = brokers.for_tenant(_A)
-    before.publish_queue_changed()
+    before.publish_queue_changed([])
 
     brokers.drop(_A)
 
@@ -35,11 +35,11 @@ def test_a_dropped_tenants_next_use_creates_a_fresh_broker() -> None:
 def test_one_tenants_churn_never_evicts_anothers_replay_tail() -> None:
     brokers = TenantBrokers()
     quiet = brokers.for_tenant(_A)
-    quiet_id = quiet.publish_queue_changed()
+    quiet_id = quiet.publish_queue_changed([])
 
     busy = brokers.for_tenant(_B)
     for _ in range(1000):
-        busy.publish_queue_changed()
+        busy.publish_queue_changed([])
 
     assert [event.id for event in quiet.replay_since(0)] == [quiet_id]
     assert quiet.latest_id() == quiet_id

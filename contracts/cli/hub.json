@@ -12731,7 +12731,7 @@
         },
         "list": {
           "deprecated": true,
-          "help": "The fleet registry \u2014 every added runner, oldest first: its id, name, connection and paused state.\n\nA runner added but never registered shows as never-connected. Excludes a retired runner\nunless --all.",
+          "help": "List runners in host order, oldest first within each host and unhosted last.\n\nA runner added but never registered shows as never-connected. Excludes a retired runner\nunless --all.",
           "params": [
             {
               "help": "Include retired runners, marked.",
@@ -12783,7 +12783,7 @@
             }
           ],
           "path": "hub runner list",
-          "short_help": "The fleet registry \u2014 every added runner, oldest first: its id, name, connection and paused state. (DEPRECATED: Use `winter hub runner list`.)"
+          "short_help": "List runners in host order, oldest first within each host and unhosted last. (DEPRECATED: Use `winter hub runner list`.)"
         },
         "next": {
           "deprecated": true,
@@ -13384,7 +13384,7 @@
         },
         "list": {
           "deprecated": true,
-          "help": "The host registry \u2014 every added host, oldest first: its id, name, connection and runner count.\n\nA host added but never reported shows as never-connected. Excludes a retired host unless --all.",
+          "help": "List hosts in tenant display order with their id, name, connection and runner count.\n\nA host added but never reported shows as never-connected. Excludes a retired host unless --all.",
           "params": [
             {
               "help": "Include retired hosts, marked.",
@@ -13436,7 +13436,7 @@
             }
           ],
           "path": "hub runner-host list",
-          "short_help": "The host registry \u2014 every added host, oldest first: its id, name, connection and runner count. (DEPRECATED: Use `winter hub runner-host list`.)"
+          "short_help": "List hosts in tenant display order with their id, name, connection and runner count. (DEPRECATED: Use `winter hub runner-host list`.)"
         },
         "release": {
           "deprecated": true,

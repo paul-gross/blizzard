@@ -31,13 +31,12 @@ from winter_fleet.hub.domain.config.work_sources import WorkSourceId
 from winter_fleet.hub.domain.projects.links import LINKED_FIELD, RepositoryLink, SourceLink
 from winter_fleet.hub.domain.projects.model import IReadProjectRepository, ProjectId
 from winter_fleet.hub.process_root import HubProcess
-from winter_fleet.hub.scopes.narrowed import NarrowedChunkReads, NarrowedProjectReads
+from winter_fleet.hub.scopes.narrowed import INarrowedReadsOpener, NarrowedChunkReads, NarrowedProjectReads
 from winter_fleet.hub.scopes.tenants import NarrowedTenantScope
 from winter_fleet.hub.store import schema as s
 from winter_fleet.hub.store.internal.chunk_record_store import ChunkRecordStore
 from winter_fleet.hub.store.internal.project_link_store import ProjectLinkStore
 from winter_fleet.hub.store.internal.project_store import ProjectStore
-from winter_fleet.hub.store.narrowed_wiring import open_narrowed_reads
 from winter_fleet.hub.store.narrowing import NarrowedWrite
 from winter_fleet.hub.store.scoped import ScopedConnections
 from winter_fleet.hub.store.tenant_guard import (
@@ -326,7 +325,7 @@ def test_narrowed_reads_hold_read_ports_of_their_own_types_over_the_named_projec
     one, two = _PROJECTS
     request = process.tenants.request(StoreScope(store.tenant), ScopeValues())
     try:
-        reads = open_narrowed_reads(request.resolver, frozenset({one}))
+        reads = request.resolver.get(INarrowedReadsOpener).open(frozenset({one}), tenant_view=False)
         shared_projects = request.resolver.get(IReadProjectRepository)
         shared_chunks = request.resolver.get(IReadChunkRecordRepository)
     finally:
@@ -357,7 +356,7 @@ def test_narrowed_reads_hold_read_ports_of_their_own_types_over_the_named_projec
 def _narrowed_request(process: HubProcess, tenant: TenantId) -> set[str]:
     request = process.tenants.request(StoreScope(tenant), ScopeValues())
     try:
-        reads = open_narrowed_reads(request.resolver, frozenset({_PROJECTS[0]}))
+        reads = request.resolver.get(INarrowedReadsOpener).open(frozenset({_PROJECTS[0]}), tenant_view=False)
         return {project.project_id for project in reads.projects.list_all()}
     finally:
         request.close()

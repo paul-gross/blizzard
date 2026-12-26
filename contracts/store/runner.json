@@ -1,5 +1,5 @@
 {
-  "head_revision": "20261219_1000_shell_start_ticks_bigint",
+  "head_revision": "20261225_1000_sign_in_checks",
   "store": "runner",
   "tables": {
     "asks": {
@@ -3671,6 +3671,47 @@
         "runner_id",
         "lease_id",
         "kind"
+      ],
+      "unique": []
+    },
+    "sign_in_checks": {
+      "checks": [],
+      "columns": {
+        "confirmed_at": {
+          "deprecated": null,
+          "nullable": true,
+          "server_default": false,
+          "type": "DateTime"
+        },
+        "refused_at": {
+          "deprecated": null,
+          "nullable": true,
+          "server_default": false,
+          "type": "DateTime"
+        },
+        "role": {
+          "deprecated": null,
+          "nullable": true,
+          "server_default": false,
+          "type": "String"
+        },
+        "user_id": {
+          "deprecated": null,
+          "nullable": false,
+          "server_default": false,
+          "type": "String"
+        },
+        "verbs": {
+          "deprecated": null,
+          "nullable": true,
+          "server_default": false,
+          "type": "Text"
+        }
+      },
+      "deprecated": null,
+      "foreign_keys": [],
+      "primary_key": [
+        "user_id"
       ],
       "unique": []
     },

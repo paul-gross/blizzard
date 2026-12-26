@@ -805,6 +805,7 @@ def _race(
     *,
     wrote: sa.Table,
     beneath: sa.Table | None = None,
+    opens_on: sa.Table = s.tenants,
 ) -> tuple[object, object]:
     """Run two production verbs so that they overlap, and answer what each returned, or the exception it raised.
 
@@ -812,13 +813,14 @@ def _race(
     ``second`` then runs from its own unlocked reads until Postgres reports it blocked by ``first``'s backend, at a
     statement writing the table whose lock must hold it back; only then does ``first`` commit. That table is ``tenants``
     under the production guard, since every scoped write opens on its tenant's row. ``beneath`` names the table of a
-    narrower lock instead, and swaps in the guard that takes no tenant-row lock, so that lock alone orders the two."""
+    narrower lock instead, and swaps in the guard that takes no tenant-row lock, so that lock alone orders the two.
+    ``opens_on`` names the table a unit that locks before its tenant's row opens on."""
     held, release = threading.Event(), threading.Event()
     pids: dict[str, int] = {}
     answers: dict[str, object] = {}
     written = threading.Event()
     threads = _Threads()
-    waits_on = s.tenants if beneath is None else beneath
+    waits_on = opens_on if beneath is None else beneath
 
     def note(_conn: Any, _cursor: Any, statement: str, *_: Any) -> None:
         if threading.current_thread().name == "first" and _written_table(statement) == wrote.name:
@@ -1356,6 +1358,63 @@ def _case_question_against_stop(hub: _Hub, *, ask_first: bool, row_lock_alone: b
     _expect(len(world.rows(s.questions, chunk_id=chunk.chunk_id)) == int(ask_first), "a question only if it landed")
 
 
+def _case_two_admins_removing_each_other(hub: _Hub) -> None:
+    """A tenant's only two admins each removing the other, on the identity lock: the first removal lands, the second is
+    refused ``LastAdmin``, and one admin is left."""
+    from tests.support.scaffolding import seed_user
+    from winter_fleet.auth_core import Role
+    from winter_fleet.hub.api.auth_session import in_tenant
+    from winter_fleet.hub.auth.grants import IReadTenantGrants, LastAdmin
+    from winter_fleet.hub.auth.memberships import IReadMembershipRepository, TenantMembers
+    from winter_fleet.hub.auth.models import User
+    from winter_fleet.hub.auth.service import principal
+
+    world = hub.world
+    harness, tenant = world.harness, world.tenant
+    members, grants = harness.resolve_hub(TenantMembers), harness.resolve_hub(IReadTenantGrants)
+    one, other = (seed_user(harness, username=world.fresh("admin"), role=Role.ADMIN) for _ in range(2))
+
+    def removing(actor: User, subject: User) -> Callable[[], object]:
+        person = principal(actor, tenant=None, role=None, hub_admin=False)
+        acting = in_tenant(person, tenant, grants.grants_of(tenant, actor.user_id))
+        return partial(members.change, actor=acting, subject=members.member(subject, tenant=tenant), to_role=None)
+
+    removed, refused = _race(
+        hub, removing(one, other), removing(other, one), wrote=s.membership_facts, opens_on=s.hub_locks
+    )
+    _expect(getattr(removed, "role", one) is None, "the first removal to land", removed)
+    _expect(isinstance(refused, LastAdmin), "the second to be refused LastAdmin", refused)
+    left = harness.resolve_hub(IReadMembershipRepository).members(tenant)
+    admins = [m.user_id for m in left if m.role is Role.ADMIN]
+    _expect(admins == [one.user_id], "the first admin alone to be left", admins)
+
+
+def _case_named_lease(hub: _Hub, *, key_alone: bool) -> None:
+    from winter_fleet.hub.domain.leases.model import Held, lease_lock
+    from winter_fleet.hub.domain.leases.service import NamedLeases
+    from winter_fleet.hub.store.internal.named_lease_store import NamedLeaseStore
+
+    store = hub.scoped(hub.world.tenant)
+    transactions = tx.HubTransactions(store)
+    leases = NamedLeases(NamedLeaseStore(store), transactions, _CLOCK)
+    name = hub.world.fresh("lease")
+    ttl = timedelta(minutes=1)
+
+    def take(holder: str) -> Held | None:
+        with transactions.begin() as unit:
+            return leases.take(name, holder, ttl, transaction=unit.lock_set(keys=[lease_lock(name)]))
+
+    first, second = _race(
+        hub,
+        partial(take, "a"),
+        partial(take, "b"),
+        wrote=s.named_leases,
+        beneath=s.keyed_locks if key_alone else None,
+    )
+    if first != Held(1, _CLOCK.now() + ttl) or second is not None:
+        raise AssertionError((first, second))
+
+
 def _write_races() -> dict[str, Callable[[_Hub], None]]:
     """The races of two production verbs, by name. A pair a narrower lock also orders runs a second time on that lock
     alone, the tenant row left unlocked."""
@@ -1370,6 +1429,7 @@ def _write_races() -> dict[str, Callable[[_Hub], None]]:
         cases[f"{name}, on {lock} alone"] = partial(case, **fixed, **{flag: True})
 
     chunk_row = ("row_lock_alone", "the chunk row")
+    add("two takes of one named lease", _case_named_lease, ("key_alone", "the name key"))
     add("claim, then submission capture", _case_claim_against_submission, chunk_row, claim_first=True)
     add("submission capture, then claim", _case_claim_against_submission, chunk_row, claim_first=False)
     add("two claims of one chunk", _case_two_claims_of_one_chunk, chunk_row)
@@ -1382,6 +1442,7 @@ def _write_races() -> dict[str, Callable[[_Hub], None]]:
     add("unlink, then ingest", _case_ingest_against_unlink, links_key, ingest_first=False)
     add("two base-branch edits", _case_two_base_branch_edits, ("compare_and_set_alone", "the compare-and-set"))
     add("one decision submitted twice", _case_two_decision_submissions, chunk_row)
+    add("two admins removing each other", _case_two_admins_removing_each_other)
     add("ask, then stop", _case_question_against_stop, chunk_row, ask_first=True)
     add("stop, then ask", _case_question_against_stop, chunk_row, ask_first=False)
     for label, kind in (("project", _slugged_projects), ("work-source", _slugged_work_sources)):

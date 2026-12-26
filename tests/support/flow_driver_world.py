@@ -17,12 +17,13 @@ from tests.support.scaffolding import (
     report_lease,
 )
 from winter_fleet.hub.delivery.action_registry import HubActions
+from winter_fleet.hub.delivery.flow_changes import FlowAnnouncer
 from winter_fleet.hub.delivery.flow_driver import FlowLineStores, TickResult
 from winter_fleet.hub.delivery.flow_turn import TurnRunner
 from winter_fleet.hub.domain.actions.effects import IEffectSink, Pass
 from winter_fleet.hub.domain.actions.visit import Visit
 from winter_fleet.hub.domain.delivery.flows import Submission
-from winter_fleet.hub.domain.delivery.ports.flows import IFlowChangePublisher, IReadFlows
+from winter_fleet.hub.domain.delivery.ports.flows import IReadFlows
 from winter_fleet.hub.domain.delivery.reconcile import FlowLineReconciler
 from winter_fleet.hub.domain.graph.actions import ActionSpec
 from winter_fleet.hub.forge.budget_notices import BudgetNoticeDrain
@@ -103,7 +104,7 @@ class World:
             lines=self.lines,
             turns=lambda tenant: self.hub.resolve(tenant, TurnRunner),
             notices=lambda tenant: self.hub.resolve(tenant, BudgetNoticeDrain),
-            publishers=lambda tenant: self.hub.resolve(tenant, IFlowChangePublisher),
+            announcers=lambda tenant: self.hub.resolve(tenant, FlowAnnouncer),
         )
 
     def lines(self, tenant: TenantId) -> FlowLineReconciler:

@@ -74,7 +74,8 @@ class Role:
 @domain_model
 @dataclass(frozen=True)
 class Grant:
-    """``holder`` — a person's user id — holds ``role`` in ``area``. At most one per ``(holder, area)``."""
+    """``holder`` — a person's user id or an automation identity's — holds ``role`` in ``area``. At most one per
+    ``(holder, area)``."""
 
     holder: str
     area: Tenant | Project
@@ -133,6 +134,16 @@ class Reach:
         )
 
 
+@domain_model
+@dataclass(frozen=True)
+class AutomationIdentity:
+    """A named holder of exactly one role in one area, that something other than a person acts as."""
+
+    identity_id: str
+    name: str
+    grant: Grant
+
+
 def reach_of(grants: Iterable[Grant]) -> Reach:
     """What ``grants`` — one person's in one tenant — add up to. Only a member's grants count: a person with no
     membership is given no grants to read."""
@@ -181,11 +192,11 @@ type Via = Session
 @domain_model
 @dataclass(frozen=True)
 class Principal:
-    """Whoever is calling, in one tenant: the accountable person, how they came, the automation identity they act as
-    (none yet), the reach they hold there, and the hub-level permissions of a hub administrator."""
+    """Whoever is calling, in one tenant: the accountable person, how they came, the automation identity they act as,
+    the reach they hold there, and the hub-level permissions of a hub administrator."""
 
     user_id: str
     via: Via
-    identity: None
+    identity: AutomationIdentity | None
     reach: Reach
     hub_permissions: frozenset[Permission]

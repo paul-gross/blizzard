@@ -12,6 +12,7 @@ from typing import Any, cast
 
 import yaml
 from yaml.constructor import ConstructorError
+from yaml.emitter import ScalarAnalysis
 from yaml.nodes import MappingNode, ScalarNode
 
 from winter_fleet.hub.documents.errors import ConfigDecodeError
@@ -64,12 +65,29 @@ class _StrictDumper(yaml.SafeDumper):
 
     yaml_implicit_resolvers: dict[Any, Any] = {}  # noqa: RUF012 - replaces, never mutates, the parent's table
 
+    def analyze_scalar(self, scalar: str) -> ScalarAnalysis:
+        analysis = super().analyze_scalar(scalar)
+        if isinstance(scalar, LiteralBlock):
+            # YAML permits Markdown hard breaks and nonbreaking spaces. Exclude CR and
+            # NEL from its printable alphabet: the loader normalizes both to LF.
+            analysis.allow_block = (
+                re.fullmatch(r"[\t\n\x20-\x7e\xa0-\ud7ff\ue000-\ufffd\U00010000-\U0010ffff]*", scalar) is not None
+            )
+        return analysis
+
 
 for _cls in (_StrictLoader, _StrictDumper):
     for _tag, _regexp, _first in _CORE_RESOLVERS:
         _cls.add_implicit_resolver(_tag, _regexp, _first)  # pyright: ignore[reportUnknownMemberType]  # PyYAML stub leaves the resolver untyped
 _StrictLoader.add_constructor("tag:yaml.org,2002:int", _StrictLoader.construct_core_int)
 _StrictLoader.add_constructor("tag:yaml.org,2002:float", _StrictLoader.construct_core_float)
+
+
+class LiteralBlock(str):
+    """Text to emit as a literal block when YAML permits it."""
+
+
+_StrictDumper.add_representer(LiteralBlock, lambda dumper, text: ScalarNode("tag:yaml.org,2002:str", text, style="|"))
 
 
 class YamlCodec:
@@ -98,7 +116,13 @@ class YamlCodec:
         return cast("dict[str, object]", loaded)
 
     def encode(self, document: Mapping[str, object]) -> bytes:
-        return yaml.dump(dict(document), Dumper=_StrictDumper, sort_keys=False, encoding="utf-8")
+        return yaml.dump(
+            dict(document),
+            Dumper=_StrictDumper,
+            sort_keys=False,
+            encoding="utf-8",
+            allow_unicode=any(isinstance(value, LiteralBlock) for value in document.values()),
+        )
 
 
 YAML_CODEC = YamlCodec()

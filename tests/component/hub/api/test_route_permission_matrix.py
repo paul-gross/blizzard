@@ -229,6 +229,7 @@ _MOVED: dict[tuple[str, str], Permission] = {
     ("POST", "/api/chunks/{chunk_id}/group"): Permission.QUEUE_REORDER,
     ("POST", "/api/hosts"): Permission.RUNNER_RETIRE,
     ("POST", "/api/hosts/{host_id}/adoptions"): Permission.RUNNER_RETIRE,
+    ("POST", "/api/hosts/{host_id}/move"): Permission.RUNNER_RETIRE,
     ("POST", "/api/hosts/{host_id}/releases"): Permission.RUNNER_RETIRE,
     ("POST", "/api/hosts/{host_id}/enrollments"): Permission.RUNNER_RETIRE,
     ("POST", "/api/projects/{project}/checks"): Permission.CONFIG_EDIT,

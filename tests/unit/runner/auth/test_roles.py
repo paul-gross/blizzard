@@ -63,3 +63,13 @@ def test_auth_superuser_names_the_runners_own_sovereign() -> None:
 def test_auth_superuser_wins_over_a_conflicting_per_user_override() -> None:
     config = _config(auth_superuser="root-op", auth_users=(("root-op", "guest"),))
     assert LocalRole(config.role_policy, username="root-op", hub_role="guest").role is Role.SUPERUSER
+
+
+def test_a_default_role_the_runner_names_wins_over_the_hubs_role() -> None:
+    local = LocalRole(_config(auth_hub_role_default="contributor").role_policy, username="bob", hub_role="admin")
+    assert (local.named, local.role) == (Role.CONTRIBUTOR, Role.CONTRIBUTOR)
+
+
+def test_mirror_passes_the_hubs_role_through() -> None:
+    local = LocalRole(_config(auth_hub_role_default="mirror").role_policy, username="carol", hub_role="guest")
+    assert (local.named, local.role) == (None, Role.GUEST)

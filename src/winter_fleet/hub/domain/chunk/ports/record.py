@@ -56,6 +56,11 @@ class IReadChunkRecordRepository(Protocol):
         `get_many`'s narrower sibling for a caller that only needs the graph pin."""
         ...
 
+    def projects_of(self, chunk_ids: Collection[str]) -> dict[str, ProjectId]:
+        """The project of each requested chunk, keyed by chunk id — a grouped-away or deleted chunk's included, since
+        what is announced of one still belongs to its project. A chunk of no project is absent."""
+        ...
+
     def list_ready(self, *, statuses: Mapping[str, ChunkStatus], transaction: Transaction | None = None) -> list[Chunk]:
         """The ready queue's own candidate set, bucketed by ``statuses`` — the caller's
         own already-derived live fleet statuses (``load_live_statuses()``), trusted as given

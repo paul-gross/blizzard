@@ -20,7 +20,6 @@ from winter_fleet.hub.api.clock import ClockControlLock, ClockControls, clock_co
 from winter_fleet.hub.api.default_graph import TenantDefaultGraph
 from winter_fleet.hub.api.flow_places import FlowLineReads
 from winter_fleet.hub.api.garden_formats import GardenFormats
-from winter_fleet.hub.api.projects import RepositoryLinksLoader
 from winter_fleet.hub.api.queue import QueueViewAssembler
 from winter_fleet.hub.api.runners import RunnerReads
 from winter_fleet.hub.api.subscriptions import SubscriptionLoader
@@ -39,7 +38,6 @@ _TENANT_SERVICES: tuple[type[Any], ...] = (
     ChunkViewAssembler,
     ChunkDetailLoader,
     QueueViewAssembler,
-    RepositoryLinksLoader,
     RunnerReads,
     SubscriptionLoader,
     TenantDefaultGraph,

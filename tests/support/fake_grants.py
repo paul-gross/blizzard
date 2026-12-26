@@ -46,6 +46,13 @@ class FakeGrants:
             if role is not None
         ]
 
+    def held(self) -> dict[str, list[Grant]]:
+        holders = dict.fromkeys(fact.holder_id for fact in self.facts)
+        return {holder: grants for holder in holders if (grants := self.grants_of(holder))}
+
+    def builtin_roles(self) -> dict[Role, TenantRole]:
+        return {role: builtin_role(self.tenant, role) for role in BUILTIN_ROLE_VERBS}
+
     def seed_builtin_roles(self, *, at: datetime) -> None:
         self.seeded.append(at)
 

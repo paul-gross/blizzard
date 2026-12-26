@@ -20,6 +20,9 @@ class SessionService:
     def load(self, hub_url: str) -> str | None:
         return self._store.load(hub_url)
 
+    def ensure_open(self) -> None:
+        self._store.ensure_open()
+
     def login(self, hub_url: str, token: str) -> None:
         self._store.save(hub_url, token)
 

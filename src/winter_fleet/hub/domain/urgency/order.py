@@ -168,6 +168,17 @@ class UrgencyOrder:
         return tuple(facts)
 
 
+@domain_model
+@dataclass(frozen=True)
+class OrderMove:
+    """A reorder of the live urgencies: the order it changed, the order it left, and the one urgency it moved,
+    ``None`` when it set the whole order."""
+
+    before: UrgencyOrder
+    after: UrgencyOrder
+    moving: UrgencyId | None = None
+
+
 def _live(field: str, key: str, placed: Placed | None) -> Placed:
     """``placed`` — what ``key`` on ``field`` named — when it is live; :class:`UrgencyUnknown` or
     :class:`UrgencyRetired` otherwise."""

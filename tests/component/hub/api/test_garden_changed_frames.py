@@ -180,7 +180,7 @@ async def test_a_lensed_stream_sends_a_garden_frame_only_to_its_project() -> Non
 
     def frame(project_id: str) -> Event:
         data = {"kind": "cadence-edited", "subject_id": "cad_1", "project_id": project_id}
-        return Event(id=1, type=HubEventType.GARDEN_CHANGED, data=json.dumps(data))
+        return Event(id=1, type=HubEventType.GARDEN_CHANGED, data=json.dumps(data), cursor="c")
 
     assert await lens.admits(frame("prj_a")) is True
     assert await lens.admits(frame("prj_b")) is False

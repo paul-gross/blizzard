@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import click
 
+from winter_fleet.foundation.operator_sessions import SessionStoreClosed
 from winter_fleet.hub.cli import login as cli_login
 from winter_fleet.hub.cli.command import AuthCommand
 from winter_fleet.hub.cli.context import CliContext
@@ -11,6 +12,14 @@ from winter_fleet.hub.cli.session_service import SessionService
 
 #: ``login`` and ``logout`` also write through the session service, which stays off the recorded surface.
 _SESSION_VERB: dict[str, type[object]] = {"cli": CliContext, "session_service": SessionService}
+
+
+def _refuse_where_closed(session_service: SessionService) -> None:
+    """Refuse before any call to the hub, so a sign-in that cannot be kept is never minted."""
+    try:
+        session_service.ensure_open()
+    except SessionStoreClosed as exc:
+        raise click.ClickException(str(exc)) from exc
 
 
 @click.command("rotate-signing-key", cls=AuthCommand)
@@ -42,6 +51,7 @@ def login(cli: CliContext, session_service: SessionService, paste: bool, no_brow
     resulting session token locally. ``--paste`` uses the paste-code fallback for a
     shell with no reachable loopback listener; ``--no-browser`` still runs the loopback
     flow, printing the URL."""
+    _refuse_where_closed(session_service)
     try:
         flow = (
             cli_login.Login.paste_code(
@@ -63,5 +73,6 @@ def logout(cli: CliContext, session_service: SessionService) -> None:
     revokes it at the hub, so it stops resolving even if it leaked. A no-op (locally)
     if never logged in; the revoke call is best-effort (a hub already unreachable, or
     an already-expired session, does not block the local cleanup)."""
+    _refuse_where_closed(session_service)
     session_service.logout(cli.hub_url, revoke=lambda: cli.send("post", "/api/auth/logout"))
     click.echo(f"logged out of {cli.hub_url}")

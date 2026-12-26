@@ -9,7 +9,7 @@ from pathlib import Path
 
 import platformdirs
 
-from winter_fleet.foundation.operator_sessions import IReadSessionStore, IWriteSessionStore
+from winter_fleet.foundation.operator_sessions import IReadSessionStore, IWriteSessionStore, SessionStoreClosed
 from winter_fleet.foundation.roles import collaborator
 from winter_fleet.foundation.untyped import as_table
 
@@ -18,6 +18,9 @@ from winter_fleet.foundation.untyped import as_table
 _DIRECTORY = ("winter", "fleet")
 _LEGACY_DIRECTORY = ("blizzard",)
 _FILENAME = "sessions.json"
+
+#: Set, to any value, in every session the fleet launches.
+_FLEET_MARK = "WR_FLEET"
 
 
 def _state_home() -> Path:
@@ -37,22 +40,28 @@ def _state_home() -> Path:
 class SessionFile:
     """The CLI's ``sessions.json`` — one session bearer per hub, so more than one may be held at once. While ``path``
     is absent, the first existing of ``legacy`` — files earlier releases wrote — is read in its place; they are never
-    written."""
+    written. A ``fleet_session`` holds no sign-in: it opens none of these files, and :meth:`save` refuses."""
 
     path: Path
     legacy: tuple[Path, ...] = ()
+    fleet_session: bool = False
 
     @classmethod
     def of(cls) -> SessionFile:
         path = _state_home().joinpath(*_DIRECTORY, _FILENAME)
         config = Path(platformdirs.user_config_dir())
         olds = (config.joinpath(*_DIRECTORY, _FILENAME), config.joinpath(*_LEGACY_DIRECTORY, _FILENAME))
-        return cls(path, tuple(old for old in olds if old != path))
+        return cls(path, tuple(old for old in olds if old != path), fleet_session=bool(os.environ.get(_FLEET_MARK)))
 
     def load(self, hub_url: str) -> str | None:
         return self._all().get(_key(hub_url))
 
+    def ensure_open(self) -> None:
+        if self.fleet_session:
+            raise SessionStoreClosed("a fleet session cannot sign in or out of a hub")
+
     def save(self, hub_url: str, token: str) -> None:
+        self.ensure_open()
         sessions = self._all()
         sessions[_key(hub_url)] = token
         self._write(sessions)
@@ -75,6 +84,8 @@ class SessionFile:
         return next((old for old in self.legacy if old.is_file()), self.path)
 
     def _all(self) -> dict[str, str]:
+        if self.fleet_session:
+            return {}
         source = self._read_from()
         if not source.is_file():
             return {}

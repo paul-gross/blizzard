@@ -146,6 +146,7 @@ from winter_fleet.runner.store.internal.host_pass_snapshot_store import HostPass
 from winter_fleet.runner.store.internal.host_record_store import HostSubscriptionStore, HostWorkspaceStore
 from winter_fleet.runner.store.internal.host_runner_audit import RunnerAudit
 from winter_fleet.runner.store.internal.host_settings_store import HostSettingsStore
+from winter_fleet.runner.store.internal.host_sign_in_checks_store import SignInChecksStore
 from winter_fleet.runner.store.internal.host_usage_limit_store import SubscriptionUsageLimitStore
 from winter_fleet.runner.store.internal.host_workspace_prompt_store import WorkspacePromptStore
 from winter_fleet.runner.store.internal.identity_store import RunnerIdentityStore
@@ -409,6 +410,7 @@ def make_host_stores(store: SqlAlchemyRunnerStore, clock: IClock | None = None) 
         workspace_prompt=store,
         graph_artifacts=store,
         jti_cache=JtiCacheRepository(store.connections, clock or SystemClock()),
+        sign_in_checks=SignInChecksStore(store.connections),
         locks=HostLockStore(),
         daemon_liveness=store,
         external_usage=store,

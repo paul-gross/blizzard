@@ -8,7 +8,8 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 
-from winter_fleet.foundation.registry.interface import Lifetime, Registry
+from winter_fleet.foundation.registry.interface import Lifetime, Registry, port
+from winter_fleet.hub.auth.grants import IReachListener
 from winter_fleet.hub.domain.chunk.ports.events import IEventLogPublisher
 from winter_fleet.hub.events.broker import EventBroker
 from winter_fleet.hub.events.brokers import TenantBrokers
@@ -16,9 +17,10 @@ from winter_fleet.hub.tenancy import StoreScope
 
 
 def register(registry: Registry) -> None:
-    """Declare ``TenantBrokers`` at the process, the tenant's ``EventBroker`` over it, and the broker as the tenant's
-    event-log publisher."""
-    registry.service(TenantBrokers, lifetime=Lifetime.PROCESS)
+    """Declare ``TenantBrokers`` at the process, told of every change to a person's reach, the tenant's ``EventBroker``
+    over it, and the broker as the tenant's event-log publisher."""
+    brokers = registry.service(TenantBrokers, lifetime=Lifetime.PROCESS)
+    registry.alias(port(IReachListener), brokers)
     registry.resource(_open_broker, lifetime=Lifetime.TENANT)
     registry.factory(event_log_publisher, lifetime=Lifetime.TENANT)
 

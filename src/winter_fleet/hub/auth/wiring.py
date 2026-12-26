@@ -21,7 +21,7 @@ from winter_fleet.foundation.platform_tracing.handle import IInstrumentClient
 from winter_fleet.foundation.registry.interface import Lifetime, Ref, Registry, port
 from winter_fleet.hub.auth.errors import RepoErrorFactory
 from winter_fleet.hub.auth.facts import AuthFactsService
-from winter_fleet.hub.auth.grants import IReadTenantGrants
+from winter_fleet.hub.auth.grants import IReachListener, IReadTenantGrants
 from winter_fleet.hub.auth.hub_admins import HubAdministrators
 from winter_fleet.hub.auth.identities import IReadIdentityRepository
 from winter_fleet.hub.auth.identity_transaction import IIdentityTransactions
@@ -35,11 +35,11 @@ from winter_fleet.hub.auth.internal.membership_repository import MembershipRepos
 from winter_fleet.hub.auth.internal.session_repository import SessionRepository
 from winter_fleet.hub.auth.internal.superuser_bootstrap_repository import SuperuserBootstrapRepository
 from winter_fleet.hub.auth.internal.user_repository import UserRepository
-from winter_fleet.hub.auth.invitations import InvitationService, IWriteInvitationRepository
+from winter_fleet.hub.auth.invitations import InvitationService, InvitationWriters, IWriteInvitationRepository
 from winter_fleet.hub.auth.memberships import IReadMembershipRepository, TenantMembers
 from winter_fleet.hub.auth.oauth.providers import configured_providers
 from winter_fleet.hub.auth.oauth.registry import IOAuthProviderRegistry
-from winter_fleet.hub.auth.service import AuthService, InvitationWriters
+from winter_fleet.hub.auth.service import AuthService
 from winter_fleet.hub.auth.sessions import IReadSessionRepository
 from winter_fleet.hub.auth.sign_in import SignIn
 from winter_fleet.hub.auth.signing import SigningKeyService
@@ -95,6 +95,7 @@ def auth_service(
     transactions: IdentityTransactions,
     invitations: InvitationWriters,
     source: HubConfigSource,
+    reach: IReachListener,
 ) -> AuthService:
     """Mint, resolve and slide sessions over the identity repositories, their lengths read live through ``source``."""
     return AuthService(
@@ -111,25 +112,30 @@ def auth_service(
         invitations=invitations,
         idle_ttl=lambda: source.current().auth.session_idle,
         absolute_max_age=lambda: source.current().auth.session_max_age,
+        reach=reach,
     )
 
 
 def tenant_members(
     memberships: MembershipRepository,
+    grants: TenantGrants,
     hub_admins: HubAdminRepository,
     users: UserRepository,
     transactions: IdentityTransactions,
     facts: AuthFactsService,
     clock: IClock,
+    reach: IReachListener,
 ) -> TenantMembers:
     """Change a tenant's memberships in one identity unit of work."""
     return TenantMembers(
         memberships=memberships,
+        grants=grants,
         hub_admins=hub_admins,
         users=users,
         transactions=transactions,
         auth_facts=facts,
         clock=clock,
+        reach=reach,
     )
 
 
@@ -178,9 +184,21 @@ def trusted_proxies(config: HubConfig) -> TrustedProxies:
     return TrustedProxies.parse(config.trusted_proxies)
 
 
-def invitation_service(scope: StoreScope, invitations: IWriteInvitationRepository, clock: IClock) -> InvitationService:
-    """The tenant's invitation service over its invitation writer."""
-    return InvitationService(tenant=lambda: scope.tenant, invitations=invitations, clock=clock)
+def invitation_service(
+    scope: StoreScope,
+    invitations: IWriteInvitationRepository,
+    writers: InvitationWriters,
+    transactions: IdentityTransactions,
+    clock: IClock,
+) -> InvitationService:
+    """The tenant's invitation service: it reads through ``invitations`` and writes inside identity units."""
+    return InvitationService(
+        tenant=lambda: scope.tenant,
+        invitations=invitations,
+        writers=writers,
+        transactions=transactions,
+        clock=clock,
+    )
 
 
 #: The process keys the area registers, for the store-free graph to declare absent.

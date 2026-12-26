@@ -9,7 +9,7 @@ carries no gate; it renders each source's capability booleans instead."""
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Mapping
 from functools import partial
 from typing import Annotated
 
@@ -30,18 +30,19 @@ from winter_fleet.hub.api.default_graph import TenantDefaultGraph
 from winter_fleet.hub.api.door import RequestDoor, change_context
 from winter_fleet.hub.api.forge_choice import forge_choice
 from winter_fleet.hub.api.locators import of_work_item
+from winter_fleet.hub.api.narrowed import Viewed
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
 from winter_fleet.hub.api.project_params import QueryProject, project_of_call
 from winter_fleet.hub.api.record_reads import Reads, RecordReads
 from winter_fleet.hub.api.urgencies import stated_urgency, urgency_refusal
 from winter_fleet.hub.api.user_names import user_names
-from winter_fleet.hub.api.work_source_params import PathSourceKey, PathWorkSource, resolved_work_source
+from winter_fleet.hub.api.work_item_authors import AuthorNames, author_names, author_view
+from winter_fleet.hub.api.work_source_params import PathSourceKey, PathWorkSource, ViewedSourceKey, viewed_work_source
 from winter_fleet.hub.auth.models import ResolvedIdentity
-from winter_fleet.hub.auth.reach import AllProjects, Project
+from winter_fleet.hub.auth.reach import Project
 from winter_fleet.hub.auth.users import IReadUserRepository
 from winter_fleet.hub.domain.chunk.errors import ChunkNotFound
 from winter_fleet.hub.domain.chunk.ingest import IngestConflict
-from winter_fleet.hub.domain.chunk.live_reads import LiveHolderReads
 from winter_fleet.hub.domain.chunk.model import HubWorkItem, WorkItemAuthor, WorkItemAuthorKind, WorkRef
 from winter_fleet.hub.domain.config.authoring import ConfigAuthoring
 from winter_fleet.hub.domain.config.credential_naming import CREDENTIAL_FIELD
@@ -62,7 +63,6 @@ from winter_fleet.hub.domain.graph.authoring import DefaultGraphRetired
 from winter_fleet.hub.domain.kernel.hub_source import RESERVED_HUB_SOURCE_NAME
 from winter_fleet.hub.domain.kernel.unset import UNSET
 from winter_fleet.hub.domain.projects.model import IReadProjectRepository
-from winter_fleet.hub.domain.runners.registration import IReadRunnerRegistry
 from winter_fleet.hub.domain.urgency.model import UrgencyRetired, UrgencyUnknown
 from winter_fleet.hub.domain.urgency.services import UrgencyReading
 from winter_fleet.hub.domain.work_items.editing import (
@@ -73,11 +73,11 @@ from winter_fleet.hub.domain.work_items.editing import (
 )
 from winter_fleet.hub.domain.work_items.model import WorkItemEdit, WorkItemFieldBlank, WorkItemNotEditable, WorkItemText
 from winter_fleet.hub.events.broker import EventBroker
+from winter_fleet.hub.scopes.narrowed import NarrowedReads, NarrowedWorkContents
 from winter_fleet.hub.work_sources.editor import IWorkEditor, WorkItemRefUnknownError
 from winter_fleet.hub.work_sources.registry import label_from_binding
 from winter_fleet.hub.work_sources.source import AuthorView, IWorkSource, IWorkSourceRegistry, resolve_author_view
 from winter_fleet.wire.work_source import (
-    WorkItemAuthorView,
     WorkItemCreateRequest,
     WorkItemCreateResponse,
     WorkItemPatchRequest,
@@ -96,8 +96,6 @@ router = APIRouter(
 Sources = FromDishka[IWorkSourceRegistry]
 SourceRecords = FromDishka[IReadWorkSourceRepository]
 Authoring = FromDishka[ConfigAuthoring]
-Holders = FromDishka[LiveHolderReads]
-Runners = FromDishka[IReadRunnerRegistry]
 Users = FromDishka[IReadUserRepository]
 Frames = FromDishka[ChunkFrameLoader]
 Events = FromDishka[EventBroker]
@@ -111,28 +109,37 @@ def _require_editor(source: str, sources: IWorkSourceRegistry) -> tuple[IWorkSou
     in" the way ``annotate`` is."""
     source_obj = sources.get(source)
     if source_obj is None:
-        raise ProblemHTTPException(
-            partial(problems_admin.work_source_not_found_problem, f"unknown work source {source!r}")
-        )
+        raise _unknown_source(source)
     editor = sources.editor(source)
     if editor is None:
-        raise ProblemHTTPException(
-            partial(
-                problems_admin.work_source_no_editor_problem,
-                f"work source {sources.source_label(source)!r} has no editor",
-            )
-        )
+        raise _no_editor(sources.source_label(source))
     return source_obj, editor
+
+
+def _require_browsable(source: str, contents: NarrowedWorkContents) -> IWorkSource:
+    """The source keyed ``source`` as a view reads its items, refused as :func:`_require_editor` refuses it."""
+    source_obj = contents.get(source)
+    if source_obj is None:
+        raise _unknown_source(source)
+    if not contents.browsable(source):
+        raise _no_editor(contents.source_label(source))
+    return source_obj
+
+
+def _unknown_source(source: str) -> ProblemHTTPException:
+    return ProblemHTTPException(
+        partial(problems_admin.work_source_not_found_problem, f"unknown work source {source!r}")
+    )
+
+
+def _no_editor(label: str) -> ProblemHTTPException:
+    return ProblemHTTPException(
+        partial(problems_admin.work_source_no_editor_problem, f"work source {label!r} has no editor")
+    )
 
 
 def _blank(exc: WorkItemFieldBlank) -> ProblemHTTPException:
     return ProblemHTTPException(partial(problems_admin.work_item_field_blank_problem, str(exc)))
-
-
-def _runner_names(runners: IReadRunnerRegistry, authors: Iterable[WorkItemAuthor]) -> dict[str, str]:
-    """The registered names of the fleet authors among ``authors`` — one batched registry read,
-    none at all when every author is a person."""
-    return runners.names_for(author.runner_id for author in authors if author.runner_id is not None)
 
 
 def _view(
@@ -142,7 +149,7 @@ def _view(
     *,
     slug: str,
     live_holder: str | None,
-    runner_names: Mapping[str, str],
+    names: AuthorNames,
     label: str,
 ) -> WorkItemView:
     pointer = WorkRef(source=item.source, ref=item.ref)
@@ -154,15 +161,7 @@ def _view(
         web_url=source_obj.web_url(pointer, live_holder=live_holder),
         title=item.title,
         body=item.body,
-        author=WorkItemAuthorView(
-            kind=author.kind,
-            user_id=author.user_id,
-            login=author.login,
-            runner_id=author.runner_id,
-            runner_name=runner_names.get(author.runner_id) if author.runner_id is not None else None,
-            chunk_id=author.chunk_id,
-            node_name=author.node_name,
-        ),
+        author=author_view(author, names),
         stated_priority=WorkItemPriority(item.stated_priority) if item.stated_priority is not None else None,
         created_at=iso_utc(item.created_at),
         edited_at=iso_utc(item.edited_at),
@@ -173,23 +172,25 @@ def _view(
 
 def _summary(
     record: ConfiguredWorkSource,
-    forge: ConfiguredForge,
+    forge: ConfiguredForge | None,
     credential: ConfiguredCredential | None,
-    sources: IWorkSourceRegistry,
     names: Mapping[str, str],
+    *,
+    edit: bool,
 ) -> WorkSourceSummary:
+    """``record``'s summary. Its forge and credential are ``None`` to a caller without the tenant-wide view."""
     fields = record.fields
     return WorkSourceSummary(
         work_source_id=record.work_source_id,
         slug=record.slug,
         name=record.name,
         annotate=fields.annotate,
-        edit=sources.editor(record.work_source_id) is not None,
+        edit=edit,
         provider=fields.provider,
         locator=fields.locator,
-        forge_id=forge.forge_id,
-        forge_slug=forge.slug,
-        forge_name=forge.name,
+        forge_id=None if forge is None else forge.forge_id,
+        forge_slug=None if forge is None else forge.slug,
+        forge_name=None if forge is None else forge.name,
         revision=record.revision,
         created_at=iso_utc(record.created_at),
         created_by=record.created_by,
@@ -208,15 +209,40 @@ def _shown(record: ConfiguredWorkSource, sources: IWorkSourceRegistry, reads: Re
     forge = reads.forges.get(record.fields.forge_id)
     assert forge is not None
     credential = reads.credentials.get(record.fields.credential_id)
-    return _summary(record, forge, credential, sources, user_names(reads.users, [record.created_by]))
+    return _summary(
+        record,
+        forge,
+        credential,
+        user_names(reads.users, [record.created_by]),
+        edit=sources.editor(record.work_source_id) is not None,
+    )
 
 
-def _built_in_summary(sources: IWorkSourceRegistry) -> WorkSourceSummary:
+def _viewed(
+    records: list[ConfiguredWorkSource], reads: NarrowedReads, users: IReadUserRepository
+) -> list[WorkSourceSummary]:
+    """``records``' summaries as the caller ``reads`` was opened for sees them."""
+    names = user_names(users, (r.created_by for r in records))
+    forges = reads.forges.get_many(list({r.fields.forge_id for r in records}))
+    credentials = reads.credentials.get_many(list({r.fields.credential_id for r in records}))
+    return [
+        _summary(
+            r,
+            forges.get(r.fields.forge_id),
+            credentials.get(r.fields.credential_id),
+            names,
+            edit=reads.contents.browsable(r.work_source_id),
+        )
+        for r in records
+    ]
+
+
+def _built_in_summary(contents: NarrowedWorkContents) -> WorkSourceSummary:
     return WorkSourceSummary(
         slug=RESERVED_HUB_SOURCE_NAME,
         name=RESERVED_HUB_SOURCE_NAME,
-        annotate=sources.annotator(RESERVED_HUB_SOURCE_NAME) is not None,
-        edit=sources.editor(RESERVED_HUB_SOURCE_NAME) is not None,
+        annotate=contents.annotates(RESERVED_HUB_SOURCE_NAME),
+        edit=contents.browsable(RESERVED_HUB_SOURCE_NAME),
         built_in=True,
     )
 
@@ -235,33 +261,19 @@ def _conflict(exc: Exception) -> ProblemHTTPException:
     return ProblemHTTPException(partial(problems.revision_conflict_problem, str(exc)))
 
 
-@router.get("/work-sources", response_model=WorkSourcesListView, dependencies=[Depends(gate(Permission.FLEET_VIEW))])
+@router.get(
+    "/work-sources",
+    response_model=WorkSourcesListView,
+    dependencies=[Depends(gate(Permission.FLEET_VIEW, at=anywhere))],
+)
 @inject_sync
-def list_work_sources(
-    sources: Sources, source_records: SourceRecords, reads: Reads, include_retired: bool = False
-) -> WorkSourcesListView:
+def list_work_sources(reads: Viewed, users: Users, include_retired: bool = False) -> WorkSourcesListView:
     """The built-in ``hub`` source and every stored work source, retired ones hidden unless
     `include_retired`. No gate beyond `fleet:view`, since a client needs this to know which
-    sources gate their items."""
-    stored = source_records.list_all(include_retired=include_retired)
-    names = user_names(reads.users, (r.created_by for r in stored))
-    forges = reads.forges.get_many(list({r.fields.forge_id for r in stored}))
-    credentials = reads.credentials.get_many(list({r.fields.credential_id for r in stored}))
-    return WorkSourcesListView(
-        sources=[
-            _built_in_summary(sources),
-            *(
-                _summary(
-                    r,
-                    forges[r.fields.forge_id],
-                    credentials.get(r.fields.credential_id),
-                    sources,
-                    names,
-                )
-                for r in stored
-            ),
-        ]
-    )
+    sources gate their items. A caller who views only some projects gets the sources those link, each naming no
+    forge or credential."""
+    stored = reads.work_sources.list_all(include_retired=include_retired)
+    return WorkSourcesListView(sources=[_built_in_summary(reads.contents), *_viewed(stored, reads, users)])
 
 
 @router.post("/work-sources", response_model=WorkSourceSummary, status_code=status.HTTP_201_CREATED)
@@ -310,15 +322,18 @@ def create_work_source(
 
 
 @router.get(
-    "/work-sources/{source}", response_model=WorkSourceSummary, dependencies=[Depends(gate(Permission.FLEET_VIEW))]
+    "/work-sources/{source}",
+    response_model=WorkSourceSummary,
+    dependencies=[Depends(gate(Permission.FLEET_VIEW, at=anywhere))],
 )
 @inject_sync
-def get_work_source(source: str, sources: Sources, source_records: SourceRecords, reads: Reads) -> WorkSourceSummary:
+def get_work_source(source: str, access: RequestAccess, reads: Viewed, users: Users) -> WorkSourceSummary:
     """One work source by id or slug — a slug it left included — retired or not; the built-in `hub` shows as
-    `built_in`. 404 on an unknown source."""
+    `built_in`. 404 on an unknown source, and on one no project the caller views links."""
     if is_built_in(source):
-        return _built_in_summary(sources)
-    return _shown(resolved_work_source(source, source_records), sources, reads)
+        return _built_in_summary(reads.contents)
+    (summary,) = _viewed([viewed_work_source(source, access, reads)], reads, users)
+    return summary
 
 
 @router.patch("/work-sources/{source}", response_model=WorkSourceSummary)
@@ -410,28 +425,24 @@ def enable_work_source(
 )
 @inject_sync
 def list_work_items(
-    source: PathSourceKey,
-    access: RequestAccess,
-    sources: Sources,
-    holders: Holders,
-    runners: Runners,
+    source: ViewedSourceKey,
+    reads: Viewed,
     users: Users,
     limit: Annotated[int, Query(ge=1, le=1000)] = 200,
 ) -> WorkItemsListView:
     """Up to LIMIT items at SOURCE, newest first, open and closed alike, of the projects the caller views. 404/409 from
-    the source's editor gate."""
-    source_obj, editor = _require_editor(source, sources)
-    viewable = access.where(Permission.FLEET_VIEW)
-    items = editor.list(limit=limit, projects=None if isinstance(viewable, AllProjects) else viewable)
-    held = holders.live_holders(WorkRef(source=item.source, ref=item.ref) for item in items)
+    the source's editor gate. A fleet author names its runner only to a caller with `fleet:view` across the tenant."""
+    source_obj = _require_browsable(source, reads.contents)
+    items = reads.work_items.list(source, limit=limit)
+    held = reads.holders.live_holders(WorkRef(source=item.source, ref=item.ref) for item in items)
     user_ids = {
         item.author.user_id
         for item in items
         if item.author.kind is WorkItemAuthorKind.USER and item.author.user_id is not None
     }
     users_by_id = users.get_many(list(user_ids))
-    runner_names = _runner_names(runners, (item.author for item in items))
-    slug = sources.source_label(source) if items else source
+    names = author_names(reads, (item.author for item in items))
+    slug = reads.contents.source_label(source) if items else source
     return WorkItemsListView(
         items=[
             _view(
@@ -440,7 +451,7 @@ def list_work_items(
                 resolve_author_view(item.author, users_by_id),
                 slug=slug,
                 live_holder=held.get(WorkRef(source=item.source, ref=item.ref)),
-                runner_names=runner_names,
+                names=names,
                 label=label_from_binding(WorkRef(source=item.source, ref=item.ref), source_obj, lambda: slug),
             )
             for item in items
@@ -465,7 +476,7 @@ def create_work_item(
     default_graph: FromDishka[TenantDefaultGraph],
     frames: Frames,
     events: Events,
-    runners: Runners,
+    reads: Viewed,
     users: Users,
     project: QueryProject = None,
 ) -> object:
@@ -505,7 +516,7 @@ def create_work_item(
     chunk_events.ChunkChanged.of(frames, created.chunk_id, prev_status=None).publish(
         cause="minted", key=f"chunks:{created.chunk_id}"
     )
-    events.publish_queue_changed()  # mint adds the chunk to the backlog list
+    events.publish_queue_changed([project_id])  # mint adds the chunk to the backlog list
     # The freshly minted resting chunk is always its own live holder — no read needed.
     return WorkItemCreateResponse(
         **_view(
@@ -514,7 +525,7 @@ def create_work_item(
             resolve_author_view(created.item.author, users),
             slug=sources.source_label(source),
             live_holder=created.chunk_id,
-            runner_names=_runner_names(runners, [created.item.author]),
+            names=author_names(reads, [created.item.author]),
             label=sources.label(WorkRef(source=created.item.source, ref=created.item.ref)),
         ).model_dump(),
         chunk_id=created.chunk_id,
@@ -527,25 +538,24 @@ def create_work_item(
     dependencies=[Depends(gate(Permission.FLEET_VIEW, at=of_work_item))],
 )
 @inject_sync
-def get_work_item(
-    source: PathSourceKey, ref: str, sources: Sources, holders: Holders, runners: Runners, users: Users
-) -> WorkItemView:
+def get_work_item(source: ViewedSourceKey, ref: str, reads: Viewed, users: Users) -> WorkItemView:
     """One item at SOURCE by REF, open or closed. 404 for an unknown source, an
     unallocated ref, or a known source with no editor answered as 409."""
-    source_obj, editor = _require_editor(source, sources)
+    source_obj = _require_browsable(source, reads.contents)
     pointer = WorkRef(source=source, ref=ref)
-    try:
-        item = editor.get(pointer)
-    except WorkItemRefUnknownError as exc:
-        raise ProblemHTTPException(partial(problems_admin.work_item_not_found_problem, str(exc))) from exc
+    item = reads.work_items.get(pointer)
+    if item is None:
+        raise ProblemHTTPException(
+            partial(problems_admin.work_item_not_found_problem, str(WorkItemRefUnknownError(pointer)))
+        )
     return _view(
         item,
         source_obj,
         resolve_author_view(item.author, users),
-        slug=sources.source_label(source),
-        live_holder=holders.find_live_holder(pointer),
-        runner_names=_runner_names(runners, [item.author]),
-        label=sources.label(pointer),
+        slug=reads.contents.source_label(source),
+        live_holder=reads.holders.find_live_holder(pointer),
+        names=author_names(reads, [item.author]),
+        label=reads.contents.label(pointer),
     )
 
 
@@ -560,8 +570,7 @@ def patch_work_item(
     ref: str,
     request: WorkItemPatchRequest,
     sources: Sources,
-    holders: Holders,
-    runners: Runners,
+    reads: Viewed,
     users: Users,
 ) -> WorkItemView:
     """Replace the given fields in place, all-or-nothing. 404 for an unknown source or
@@ -590,8 +599,8 @@ def patch_work_item(
         source_obj,
         resolve_author_view(updated.author, users),
         slug=sources.source_label(source),
-        live_holder=holders.find_live_holder(pointer),
-        runner_names=_runner_names(runners, [updated.author]),
+        live_holder=reads.holders.find_live_holder(pointer),
+        names=author_names(reads, [updated.author]),
         label=sources.label(pointer),
     )
 
@@ -606,8 +615,7 @@ def withdraw_work_item(
     source: PathSourceKey,
     ref: str,
     sources: Sources,
-    holders: Holders,
-    runners: Runners,
+    reads: Viewed,
     users: Users,
     frames: Frames,
     events: Events,
@@ -635,14 +643,14 @@ def withdraw_work_item(
     except WorkItemHeldByDependents as exc:
         raise ProblemHTTPException(partial(problems_admin.work_item_held_by_dependents_problem, str(exc))) from exc
     _publish_holder_deletion(frames, events, withdrawn, by=identity.username)
-    holder = holders.find_live_holder(pointer)
+    holder = reads.holders.find_live_holder(pointer)
     return _view(
         withdrawn.item,
         source_obj,
         resolve_author_view(withdrawn.item.author, users),
         slug=sources.source_label(source),
         live_holder=holder,
-        runner_names=_runner_names(runners, [withdrawn.item.author]),
+        names=author_names(reads, [withdrawn.item.author]),
         label=sources.label(pointer),
     )
 
@@ -663,4 +671,4 @@ def _publish_holder_deletion(
         by=by,
         status=withdrawn.deleted_chunk_status,
     )
-    events.publish_queue_changed()  # a deleted chunk is never offered for claim again
+    events.publish_queue_changed([withdrawn.deleted_chunk_project])  # a deleted chunk is never offered for claim again

@@ -227,6 +227,21 @@ class ChunkRecordStore:
                 result.update(graph_id_of_batch(conn, batch))
         return result
 
+    def projects_of(self, chunk_ids: Collection[str]) -> dict[str, ProjectId]:
+        if not chunk_ids:
+            return {}
+        c = s.chunks.c
+        result: dict[str, ProjectId] = {}
+        with self._store.read("projects_of") as conn:
+            for batch in id_batches(sorted(set(chunk_ids))):
+                # ``graph_id`` keeps the lookup on the key: an index covering every column read would have SQLite walk
+                # all the tenant's chunks through it instead.
+                rows = conn.execute(
+                    self._store.select(s.chunks, c.chunk_id, c.project_id, c.graph_id).where(c.chunk_id.in_(batch))
+                ).all()
+                result.update((r.chunk_id, ProjectId(r.project_id)) for r in rows if r.project_id is not None)
+        return result
+
     def list_all(self) -> list[Chunk]:
         """Every non-ephemeral chunk, newest-minted first. Reads ``chunk_work_refs`` with
         one bulk query grouped by chunk id in Python rather than a per-chunk

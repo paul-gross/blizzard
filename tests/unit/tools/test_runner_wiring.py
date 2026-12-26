@@ -66,7 +66,7 @@ def test_registered_roles_resolve_to_bundle_instances_without_owning_engine() ->
         registry.context(port(key), lifetime=Lifetime.PROCESS)
     refs = register_host_stores(registry)
     admitted = register_admitted_runners(registry)
-    auth.register_host_store_ports(registry, refs.jti_cache)
+    auth.register_host_store_ports(registry, refs.jti_cache, refs.sign_in_checks)
     harness.register_host_store_ports(registry, refs.workspace_prompt)
     lifecycle.register_host_store_ports(registry, refs.graph_artifacts, refs.daemon_liveness)
     usage.register_host_store_ports(registry, refs.external_usage, refs.host_lane)
