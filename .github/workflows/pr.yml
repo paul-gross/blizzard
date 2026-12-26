@@ -141,8 +141,7 @@ jobs:
             "the migration tests" "$MIGRATIONS_DETECT" "$MIGRATIONS_CHANGED" "$MIGRATIONS_RESULT"
       # Only a downstream job can measure the full proof, including service startup and cleanup.
       - name: compare the completed migration job with the baseline
-        if: ${{ !cancelled() && needs.migration-backends.result != 'skipped' }}
-        continue-on-error: true
+        if: ${{ !cancelled() && needs.migration-backends.result == 'success' }}
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash

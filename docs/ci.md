@@ -486,12 +486,14 @@ server started with `-c fsync=off` after the image name is much faster.
 **In CI.** [`.github/workflows/migration-backends.yml`](../.github/workflows/migration-backends.yml) runs the same two
 passes, one to a step, against a `postgres:16` service. It writes the census tally to the job summary and uploads both
 passes' timings on success. On pull requests the store baseline result job compares the completed migration job's
-duration with the baseline in its summary. The proof runs:
+duration with the baseline in its summary. If the proof passes but its timing record is missing, the result job fails.
+The proof runs:
 
 - on a pull request that changes a path [`scripts/migration-paths-changed.sh`](../scripts/migration-paths-changed.sh)
-  identifies, including `test_*.py` and `*_test.py` files anywhere in the repository that name backend fixtures. The
-  required `store baseline (blizzard:store-baseline)` check enforces it (§The store baseline); any other pull request
-  starts no PostgreSQL service for it
+  identifies. For changed `test_*.py`, `*_test.py` and `conftest.py` files, the detector checks both the file and its
+  parent directories' `conftest.py` files for backend fixture names. The required
+  `store baseline (blizzard:store-baseline)` check enforces it (§The store baseline); any other pull request starts no
+  PostgreSQL service for it
 - daily and on demand (`workflow_dispatch`), which catches drift from the broad files the script leaves out
 
 Remove the server when done, which also discards any database an interrupted run left behind:

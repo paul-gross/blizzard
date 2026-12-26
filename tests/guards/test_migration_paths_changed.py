@@ -160,3 +160,18 @@ def test_an_unlisted_fixture_test_triggers_on_add_edit_and_removal(pull_request:
 def test_an_unrelated_test_does_not_trigger_the_proof(pull_request: Path) -> None:
     _commit(pull_request, "tests/test_other.py")
     assert _changed(pull_request) == "false"
+
+
+def test_a_new_test_inherits_a_backend_fixture_from_an_unchanged_parent(pull_request: Path) -> None:
+    (pull_request / "tests/component").mkdir(parents=True)
+    (pull_request / "tests/conftest.py").write_text(
+        "import pytest\n\n@pytest.fixture\ndef backend_variant(store_backend):\n    return store_backend\n"
+    )
+    _git(pull_request, "add", "tests/conftest.py")
+    _git(pull_request, "commit", "-m", "shared fixture")
+    (pull_request / "tests/component/test_new_variant.py").write_text(
+        "def test_variant(backend_variant):\n    assert backend_variant\n"
+    )
+    _git(pull_request, "add", "tests/component/test_new_variant.py")
+    _git(pull_request, "commit", "-m", "new consumer")
+    assert _changed(pull_request, "HEAD^") == "true"

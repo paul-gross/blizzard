@@ -4,7 +4,7 @@
 # Usage: migration-paths-changed.sh <base> <head>
 #
 # Prints `true` when <base>...<head> changes a listed path or a backend fixture test, and `false` otherwise.
-# pr.yml uses it to decide whether migration-backends.yml runs. Broad files (pyproject.toml, uv.lock, conftest.py, mise.toml) are left out: the
+# pr.yml uses it to decide whether migration-backends.yml runs. Broad files (pyproject.toml, uv.lock, mise.toml) are left out: the
 # nightly run catches drift from them, and listing them would put PostgreSQL on most pull requests.
 # tests/guards/test_migration_paths_changed.py holds the list to the direct `tests.support` imports of the migration
 # trees and the fixtures package. The nightly run covers what those import further.
@@ -53,12 +53,22 @@ esac
 # leaves no reference at the head. Pytest owns precise selection; a mention here can only request an extra proof.
 start=$(git merge-base "$base" "$head")
 git diff --no-renames --name-only -z "$start" "$head" -- \
-  ':(top,glob)**/test_*.py' ':(top,glob)**/*_test.py' | {
+  ':(top,glob)**/test_*.py' ':(top,glob)**/*_test.py' ':(top,glob)**/conftest.py' | {
   mapfile -d '' -t changed
   if ((${#changed[@]} == 0)); then echo false; exit 0; fi
+  # A test can request a wrapper or inherit an autouse fixture without naming the backend itself.
+  declare -A sources=([conftest.py]=1)
+  for file in "${changed[@]}"; do
+    sources["$file"]=1
+    while [[ "$file" == */* ]]; do
+      file=${file%/*}
+      sources["$file/conftest.py"]=1
+    done
+  done
+  files=("${!sources[@]}")
   status=0
   git grep -qwE 'store_backend|store_selection|migrated_hub|runner_host' "$start" "$head" -- \
-    "${changed[@]/#/:(top,literal)}" || status=$?
+    "${files[@]/#/:(top,literal)}" || status=$?
   case "$status" in
     0) echo true ;;
     1) echo false ;;

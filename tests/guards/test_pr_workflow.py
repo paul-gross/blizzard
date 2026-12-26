@@ -1,5 +1,11 @@
 from __future__ import annotations
 
+import os
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
 import yaml
 
 from tests.support.repo_files import repo_root
@@ -130,6 +136,35 @@ def test_both_store_proofs_are_required_through_one_always_running_result_job() 
     assert run.startswith("./scripts/conditional-proof-result.sh")
     assert '"$BASELINE_DETECT" "$BASELINE_CHANGED" "$BASELINE_RESULT"' in run
     assert '"$MIGRATIONS_DETECT" "$MIGRATIONS_CHANGED" "$MIGRATIONS_RESULT"' in run
+
+
+@pytest.mark.skipif(shutil.which("jq") is None, reason="jq is not installed")
+@pytest.mark.parametrize("present", [False, True])
+def test_a_successful_proof_requires_a_measured_job_record(tmp_path: Path, present: bool) -> None:
+    step = _WORKFLOW["jobs"]["store-baseline-result"]["steps"][-1]
+    summary = tmp_path / "summary"
+    record = (
+        '{"name":"migration-backends / proof (blizzard:postgres-migration-fixtures)",'
+        '"started_at":"2026-01-01T00:00:00Z","completed_at":"2026-01-01T00:21:04Z"}'
+    )
+    result = subprocess.run(
+        ["bash", "-eo", "pipefail", "-c", 'gh() { echo "$JOBS"; }\n' + step["run"]],
+        env=dict(
+            os.environ,
+            JOBS='{"jobs":[' + (record if present else "") + "]}",
+            GITHUB_STEP_SUMMARY=str(summary),
+            MISE_TRUSTED_CONFIG_PATHS="/",
+        ),
+        check=False,
+    )
+    if present:
+        assert result.returncode == 0
+        assert "Candidate: 21m04s" in summary.read_text()
+    else:
+        assert result.returncode != 0
+        assert not summary.exists()
+    assert not step.get("continue-on-error")
+    assert step["if"] == "${{ !cancelled() && needs.migration-backends.result == 'success' }}"
 
 
 def test_a_release_cut_is_detected_by_the_trailer_helper_the_line_provenance_check_shares() -> None:
