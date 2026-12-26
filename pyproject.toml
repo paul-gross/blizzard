@@ -64,6 +64,7 @@ dependencies = [
     # The dependency container behind `foundation/registry/internal/`; no other module imports it, and the pin
     # holds the 1.x API the translation is written against.
     "dishka>=1.10,<2",
+    "mcp>=2.4,<3",
 ]
 
 # The sqlite/systemd path stays lean by default (`bzh:sql-portable`) — the postgres

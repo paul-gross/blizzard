@@ -627,12 +627,7 @@ impl Param {
         (label, detail.join(" ").trim().to_owned())
     }
     fn check(&self, raw: &mut OsString) -> Result<(), Failure> {
-        if self.kind == "file"
-            || matches!(
-                self.key.as_str(),
-                "dir" | "directory" | "path" | "body-file"
-            )
-        {
+        if self.kind == "file" || matches!(self.key.as_str(), "dir" | "directory") {
             return Ok(());
         }
         let label = self.label();
@@ -877,7 +872,8 @@ pub(crate) fn parse(
             }
         }
         let dest = p.dest.as_ref().unwrap_or(&p.key).clone();
-        if p.multiple {
+        // A later stdin marker must not hide an earlier path from the sentinel check.
+        if p.multiple || (input.sentinel() && p.kind == "file") {
             input.values.entry(dest).or_default().extend(vals);
         } else {
             input.values.insert(dest, vals);
@@ -950,6 +946,34 @@ pub(crate) fn parse(
         )));
     }
     Ok(Action::Run)
+}
+
+// Context is served here, before the role's handler. Check canonical words and
+// parsed native values at this boundary, before either can do any I/O.
+fn check_sentinel(i: &Input, cmd: &Command) -> Result<(), Failure> {
+    if matches!(
+        i.command().split_whitespace().next(),
+        Some("login" | "logout" | "whoami" | "key" | "connection" | CONTEXT)
+    ) {
+        return Err(Failure::local("a sentinel cannot run this command"));
+    }
+    for key in ["hub-url", "tenant", "as-key"] {
+        if i.given(key) {
+            return Err(Failure::local(format!("a sentinel cannot use --{key}")));
+        }
+    }
+    for p in cmd.params.iter().filter(|p| p.kind == "file") {
+        let key = p.dest.as_ref().unwrap_or(&p.key);
+        let stdin = key == "body-file"
+            || (i.command() == "graph mint" && key == "path")
+            || (matches!(i.command(), "config apply" | "admin settings apply") && key == "file");
+        if let Some(values) = i.values.get(key)
+            && values.iter().any(|v| !stdin || v != "-")
+        {
+            return Err(Failure::local("a sentinel cannot use a local file"));
+        }
+    }
+    Ok(())
 }
 
 fn dispatch(
@@ -1055,6 +1079,9 @@ fn dispatch(
     let parsed = parse(i, cmd, args.collect());
     if matches!(parsed, Ok(Action::Help)) {
         return emit(io::stdout().lock(), &help(&i.prefix, &root, cmd));
+    }
+    if i.sentinel() && parsed.is_ok() {
+        check_sentinel(i, cmd)?;
     }
     if i.command == CONTEXT {
         return parsed.and_then(|_| context::serve_stdio(i.arg("topic"), &i.prefix, version));
@@ -1172,7 +1199,7 @@ mod tests {
     fn native_paths_keep_bytes_but_text_must_be_utf8() {
         let raw = OsStr::from_bytes(b"\xff.png");
         let cmd: Command = serde_json::from_str(
-            r#"{"params":[{"key":"icon","kind":"file"},{"key":"name"},{"key":"path","argument":true}]}"#,
+            r#"{"params":[{"key":"icon","kind":"file"},{"key":"name"},{"key":"path","kind":"file","argument":true}]}"#,
         ).unwrap();
         let mut input = Input::default();
         parse(

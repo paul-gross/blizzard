@@ -12,8 +12,9 @@ import select
 import shutil
 import signal
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Generator
 from concurrent.futures import Executor
+from contextlib import contextmanager
 
 from winter_fleet.runner.harness.process_launch import IProcessLauncher, LaunchedProcess
 from winter_fleet.runner.process.child_env import ChildEnv
@@ -79,10 +80,11 @@ class ProcessLauncher:
         env: ChildEnv,
         stdout: StreamTarget,
         stderr: StreamTarget,
+        stdin: str | None = None,
         defer_disarm: bool = False,
     ) -> LaunchedProcess:
         if not defer_disarm:
-            return self._launch(argv, cwd=cwd, env=env, stdout=stdout, stderr=stderr)
+            return self._launch(argv, cwd=cwd, env=env, stdin=stdin, stdout=stdout, stderr=stderr)
         # The deferred `exec()` runs inside the trampoline, so the spawn's own exec error never
         # sees a bad `argv[0]` — reproduce that one guarantee synchronously, up front.
         ensure_executable(argv[0], cwd=cwd, env=env)
@@ -95,6 +97,7 @@ class ProcessLauncher:
                     [sys.executable, "-c", TRAMPOLINE_SOURCE, str(read_fd), str(ack_write_fd), *argv],
                     cwd=cwd,
                     env=env,
+                    stdin=stdin,
                     stdout=stdout,
                     stderr=stderr,
                     pass_fds=(read_fd, ack_write_fd),
@@ -122,12 +125,13 @@ class ProcessLauncher:
         env: ChildEnv,
         stdout: StreamTarget,
         stderr: StreamTarget,
+        stdin: str | None,
     ) -> LaunchedProcess:
         """The plain, non-deferred launch: the real binary directly, armed for its whole life —
         the right one for a caller with no durable-record milestone of its own to defer a
         disarm to. Every adapter launch defers now (spawn, judge, and resume all have one to
         defer to); this stays the base case for whatever narrower caller genuinely has none."""
-        proc = self._launch_process(argv, cwd=cwd, env=env, stdout=stdout, stderr=stderr)
+        proc = self._launch_process(argv, cwd=cwd, env=env, stdin=stdin, stdout=stdout, stderr=stderr)
         start_time = self._process.start_time(proc.pid) or ""
         return LaunchedProcess(pid=proc.pid, pgid=proc.pid, process_start_time=start_time, confirm_durable=lambda: None)
 
@@ -139,22 +143,35 @@ class ProcessLauncher:
         env: ChildEnv,
         stdout: StreamTarget,
         stderr: StreamTarget,
+        stdin: str | None,
         pass_fds: tuple[int, ...] = (),
     ) -> ISpawnedChild:
         # fork()/exec() runs on `self._executor`'s worker thread, not the caller's;
         # this call blocks for it, so the caller's own timing is unchanged.
-        return self._executor.submit(
-            self._children.spawn,  # argv is adapter-composed, never shell-interpreted
-            argv,
-            cwd=cwd,
-            env=env,
-            # pinned by `test_a_worker_never_inherits_the_daemons_open_stdin`
-            stdin=Stream.DEVNULL,
-            stdout=stdout,
-            stderr=stderr,
-            child_setup=_die_with_parent,
-            pass_fds=pass_fds,
-        ).result()
+        with _prompt_input(stdin) as source:
+            return self._executor.submit(
+                self._children.spawn,  # argv is adapter-composed, never shell-interpreted
+                argv,
+                cwd=cwd,
+                env=env,
+                stdin=source,
+                stdout=stdout,
+                stderr=stderr,
+                child_setup=_die_with_parent,
+                pass_fds=pass_fds,
+            ).result()
+
+
+@contextmanager
+def _prompt_input(text: str | None) -> Generator[StreamTarget]:
+    if text is None:
+        yield Stream.DEVNULL
+        return
+    # A deferred child cannot drain a full pipe until launch returns and the caller confirms.
+    with os.fdopen(os.memfd_create("prompt"), "w+b") as source:
+        source.write(text.encode())
+        source.seek(0)
+        yield source
 
 
 def ensure_executable(argv0: str, *, cwd: str | None, env: ChildEnv) -> None:

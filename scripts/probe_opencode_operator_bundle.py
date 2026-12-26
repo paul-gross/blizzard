@@ -216,6 +216,7 @@ class _InspectingLauncher(ProcessLauncher):
         env: ChildEnv,
         stdout: StreamTarget,
         stderr: StreamTarget,
+        stdin: str | None = None,
         defer_disarm: bool = False,
     ) -> LaunchedProcess:
         result = subprocess.run(
@@ -244,7 +245,9 @@ class _InspectingLauncher(ProcessLauncher):
                 "reserve": self.expected_reserve,
             }
         )
-        return super().launch(argv, cwd=cwd, env=env, stdout=stdout, stderr=stderr, defer_disarm=defer_disarm)
+        return super().launch(
+            argv, cwd=cwd, env=env, stdout=stdout, stderr=stderr, stdin=stdin, defer_disarm=defer_disarm
+        )
 
 
 def _run(

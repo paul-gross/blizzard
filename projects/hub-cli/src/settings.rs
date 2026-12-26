@@ -188,12 +188,19 @@ fn apply(i: &Input, c: &Port) -> Result<String, Failure> {
         i.native("file")
             .ok_or_else(|| Failure::usage("missing FILE"))?,
     );
-    let format = Format::from_extension(&extension(file)).ok_or_else(|| {
-        Failure::usage(format!(
-            "{}: unknown extension\u{1e}use one of .yaml, .yml, .json, .toml\u{1f}",
-            file.file_name().unwrap_or_default().to_string_lossy()
-        ))
-    })?;
+    let (format, bytes) = if i.sentinel() && file == Path::new("-") {
+        let text = std::io::read_to_string(std::io::stdin())
+            .map_err(|e| Failure::local(format!("failed to read stdin: {e}")))?;
+        (Format::Yaml, text.into_bytes())
+    } else {
+        let format = Format::from_extension(&extension(file)).ok_or_else(|| {
+            Failure::usage(format!(
+                "{}: unknown extension\u{1e}use one of .yaml, .yml, .json, .toml\u{1f}",
+                file.file_name().unwrap_or_default().to_string_lossy()
+            ))
+        })?;
+        (format, read_file(file)?)
+    };
     let scope = if i.command() == "admin settings apply" {
         Scope::AdminSettings
     } else {
@@ -203,7 +210,7 @@ fn apply(i: &Input, c: &Port) -> Result<String, Failure> {
         &Gateway(c),
         scope,
         format,
-        read_file(file)?,
+        bytes,
         i.has("dry-run"),
         |format, bytes| {
             codec::decode(bytes, format).map_err(|e| refusal(&file.display().to_string(), &e))

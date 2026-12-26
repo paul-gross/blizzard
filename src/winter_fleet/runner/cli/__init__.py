@@ -13,6 +13,7 @@ from winter_fleet.runner.cli.worker_call import WorkerSession
 _CLI = "winter_fleet.runner.cli"
 
 _COMMANDS = {
+    "sentinel-tool": f"{_CLI}.sentinel:sentinel_tool",
     "init": f"{_CLI}.runtime:init",
     "migrate": f"{_CLI}.runtime:migrate_cmd",
     "host": f"{_CLI}.runtime:host",
@@ -58,6 +59,7 @@ _COMMANDS = {
 _LOCAL = frozenset(
     {
         "init",
+        "sentinel-tool",
         "migrate",
         "host",
         "ingest",

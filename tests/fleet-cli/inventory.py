@@ -201,7 +201,7 @@ def reconcile(role: str, cases: list[str]) -> None:
         (
             "host|init|migrate|config check|config check-forges|config import-legacy|secret rotate-key"
             if role == "hub"
-            else "host|init|migrate|ingest|store reset|transcript backfill|transcript reship|prompt list|prompt get|prompt diff|prompt status|harness status|external-usage probe|opencode attend|opencode compatibility|opencode drive"
+            else "host|init|migrate|ingest|store reset|transcript backfill|transcript reship|prompt list|prompt get|prompt diff|prompt status|harness status|external-usage probe|opencode attend|opencode compatibility|opencode drive|sentinel-tool"
         ).split("|")
     )
     assert sum(len(v["aliases"]) for v in saved.values() if v["state"] != "excluded") == (50 if role == "hub" else 12)
@@ -226,6 +226,20 @@ def reconcile(role: str, cases: list[str]) -> None:
         else:
             assert bool(row["evidence"]["peer"]) == ((role, key) != ("hub", "settings unset")), key
         meta = catalog[key]
+        if role == "hub":
+            # Click takes body-file and graph mint's path as text to admit stdin.
+            paths = (
+                {
+                    p.name.replace("_", "-")
+                    for p in registrations[key][0].params
+                    if p.name and isinstance(p.type, (click.Path, click.File))
+                }
+                if key in registrations
+                else set()
+            )
+            paths.update(p["key"] for p in meta["params"] if p["key"] in {"body-file", "path"})
+            marked = {p["key"] for p in meta["params"] if p.get("kind") == "file"}
+            assert paths == marked, (key, paths ^ marked)
         assert meta["area"] == row["owner"].replace("-", "_"), key
         assert meta.get("hidden", False) == row["hidden"] and meta.get("aliases", []) == row["aliases"], key
         if key == foundation:

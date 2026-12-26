@@ -64,6 +64,7 @@ class _Launcher:
         env: ChildEnv,
         stdout: StreamTarget,
         stderr: StreamTarget,
+        stdin: str | None = None,
         defer_disarm: bool = False,
     ) -> LaunchedProcess:
         assert defer_disarm

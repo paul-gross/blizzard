@@ -1131,6 +1131,12 @@
           "path": "winter-fleet runner retire",
           "short_help": "Retire one of this registered host's runners at its hub, then record it retired in the host store."
         },
+        "sentinel-tool": {
+          "help": "Serve the sentinel's winter tool over standard input and output.",
+          "params": [],
+          "path": "winter-fleet runner sentinel-tool",
+          "short_help": "Serve the sentinel's winter tool over standard input and output."
+        },
         "store": {
           "commands": {
             "reset": {

@@ -41,6 +41,12 @@ pub struct Input {
     pub parent: Option<String>,
 }
 impl Input {
+    pub fn sentinel(&self) -> bool {
+        self.role == "hub" && self.has_var("WH_SENTINEL")
+    }
+    fn has_var(&self, key: &str) -> bool {
+        self.env.contains_key(OsStr::new(key))
+    }
     pub fn command(&self) -> &str {
         &self.command
     }

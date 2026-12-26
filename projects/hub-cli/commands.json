@@ -4239,6 +4239,7 @@
         },
         {
           "key": "body-file",
+          "kind": "file",
           "help": "A file to use instead of the proposal's body for the work item, or - for standard input"
         },
         {
@@ -4339,6 +4340,7 @@
         },
         {
           "key": "body-file",
+          "kind": "file",
           "required": true,
           "help": "A file holding the proposal's body, or - for standard input"
         },
@@ -4449,6 +4451,7 @@
         },
         {
           "key": "body-file",
+          "kind": "file",
           "help": "A file holding the new body, or - for standard input"
         },
         {
@@ -4745,6 +4748,7 @@
       "params": [
         {
           "key": "path",
+          "kind": "file",
           "required": true,
           "argument": true,
           "help": "The definition file, or - to read standard input"
@@ -4950,6 +4954,7 @@
         },
         {
           "key": "body-file",
+          "kind": "file",
           "required": true,
           "help": "The file holding the item's body, or - for standard input"
         },
@@ -5062,6 +5067,7 @@
         },
         {
           "key": "body-file",
+          "kind": "file",
           "help": "The file holding the new body, or - for standard input"
         },
         {

@@ -21,6 +21,7 @@ from winter_fleet.runner.harness.harness_telemetry_plan import HarnessTelemetryN
 from winter_fleet.runner.harness.offline_compatibility import ICompatibilityCorpus
 from winter_fleet.runner.harness.process_launch import IProcessLauncher
 from winter_fleet.runner.harness.registry import HarnessAssembly
+from winter_fleet.runner.harness.sentinel import SentinelLaunch
 from winter_fleet.runner.process.child_env import AllowlistedEnv
 from winter_fleet.runner.process.child_processes import IChildProcesses
 from winter_fleet.runner.process.probe import IProcessProbe
@@ -159,6 +160,16 @@ class IHarnessDeclaration(Protocol[SectionT_contra]):
 
     @property
     def harness_id(self) -> str: ...
+
+    @property
+    def sign_in_env(self) -> tuple[str, ...]:
+        """Worker environment names needed for this binding's sign-in."""
+        ...
+
+    @property
+    def sentinel_launch(self) -> SentinelLaunch | None:
+        """Only a binding that supplies a restricted launch can be offered sentinel work."""
+        return None
 
     @property
     def service_version(self) -> bool:
