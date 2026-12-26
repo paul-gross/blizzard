@@ -169,6 +169,10 @@ class NarrowedRoutineReads:
     def scopes_of(self, routine: Routine) -> list[str]:
         return self._links.list_scopes(routine.routine_id)
 
+    def scopes_of_all(self, routines: Sequence[Routine]) -> dict[str, list[str]]:
+        """:meth:`scopes_of`'s batched sibling, by routine id."""
+        return self._links.list_scopes_for([routine.routine_id for routine in routines])
+
     def baselines_for(self, routine: Routine) -> list[RoutineBaseline]:
         """The routine's baselines, each counting the landings of the request's projects alone."""
         return self._baselines.baselines_for(routine)
@@ -189,6 +193,9 @@ class NarrowedCadenceReads:
 
     def get(self, cadence_id: str) -> Cadence | None:
         return self._cadences.get(cadence_id)
+
+    def list_all(self) -> list[Cadence]:
+        return self._cadences.list_all()
 
     def show(self, cadence_id: str) -> CadenceView | None:
         return self._reading.show(cadence_id)

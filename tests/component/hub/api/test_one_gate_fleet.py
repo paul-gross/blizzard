@@ -68,7 +68,7 @@ def test_a_project_only_member_is_refused_every_tenant_act(hub: HubHarness) -> N
         hub.client.post("/api/runners/r-unknown/pause", json={}, headers=member), Permission.RUNNER_PAUSE, "tenant"
     )
     _refused(hub.client.post("/api/hosts", json={"name": "box"}, headers=member), Permission.RUNNER_ADD, "tenant")
-    for path in ("/api/runners", "/api/hosts", "/api/subscriptions", "/api/env-timeline", "/api/spend"):
+    for path in ("/api/runners", "/api/hosts", "/api/subscriptions", "/api/env-timeline"):
         assert _ok(hub.client.get(path, headers=member), 403)["detail"] == "needs fleet:view in tenant", path
 
 
@@ -78,7 +78,7 @@ def test_a_transcript_read_narrows_to_the_projects_it_counts_in(hub: HubHarness)
     seed_project(hub.engine, "beta")
 
     _ok(hub.client.get("/api/analytics/counts/nodes", params={"project": "default"}, headers=member))
-    _refused(hub.client.get("/api/analytics/counts/nodes", headers=member), Permission.TRANSCRIPT_READ, "tenant")
+    _ok(hub.client.get("/api/analytics/counts/nodes", headers=member))
     hidden = hub.client.get("/api/analytics/counts/nodes", params={"project": "beta"}, headers=member)
     unknown = hub.client.get("/api/analytics/counts/nodes", params={"project": "nowhere"}, headers=member)
     assert _ok(hidden, 422).keys() == _ok(unknown, 422).keys()

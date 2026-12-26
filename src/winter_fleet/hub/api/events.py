@@ -10,7 +10,7 @@ comment names this daemon."""
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from functools import partial
@@ -32,21 +32,20 @@ from winter_fleet.hub.api.access import Access, RequestAccess, anywhere, gate, r
 from winter_fleet.hub.api.auth import reject_runner_principal
 from winter_fleet.hub.api.auth_session import Members, PresentedSession, RequestTenant, in_tenant, tenant_bound
 from winter_fleet.hub.api.locators import listed_projects
+from winter_fleet.hub.api.narrowed import Viewed
 from winter_fleet.hub.api.narrowed_view import NarrowedView
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
-from winter_fleet.hub.api.project_params import QueryProject
+from winter_fleet.hub.api.project_params import QueryProject, ViewedQueryProject
 from winter_fleet.hub.api.resolution import shutdown_event
 from winter_fleet.hub.api.usernames import Usernames, username_or_none, usernames
 from winter_fleet.hub.auth.grants import IReadTenantGrants
 from winter_fleet.hub.auth.memberships import IReadMembershipRepository
 from winter_fleet.hub.auth.models import ResolvedIdentity
-from winter_fleet.hub.auth.reach import AllProjects
+from winter_fleet.hub.auth.reach import TENANT, AllProjects
 from winter_fleet.hub.auth.sessions import IReadSessionRepository
 from winter_fleet.hub.auth.users import IReadUserRepository
 from winter_fleet.hub.config import AUTH_MODE_NONE, HubConfig
-from winter_fleet.hub.domain.chunk.live_reads import OpenEscalationReads
 from winter_fleet.hub.domain.chunk.model import ActivityEntry, ActivityFeed, EventFeed, EventPosition, OperationalEvent
-from winter_fleet.hub.domain.chunk.ports.events import FeedLens, IReadChunkEventsRepository
 from winter_fleet.hub.domain.kernel.pagination import DEFAULT_LIMIT, MAX_LIMIT, MalformedCursor
 from winter_fleet.hub.domain.projects.model import IReadProjectRepository, ProjectId
 from winter_fleet.hub.domain.runners.registration import IReadRunnerRegistry
@@ -165,25 +164,6 @@ async def _stream_view(
     return NarrowedView(shown) if shown else None
 
 
-def _feed_lenses(registry: IReadRunnerRegistry, access: Access, project: ProjectId | None) -> list[FeedLens | None]:
-    """The lenses a feed reads under, one read each: ``[None]`` for the whole tenant, when ``fleet:view`` counts across
-    it and no ``?project=`` narrows it; else one per project read."""
-    listed = listed_projects(access, Permission.FLEET_VIEW, project)
-    if isinstance(listed, AllProjects):
-        return [None]
-    return [FeedLens(one, registry.runners_serving(one)) for one in sorted(listed)]
-
-
-def _distinct[Row](rows: Iterable[Row], key: Callable[[Row], object]) -> list[Row]:
-    """``rows`` with a row two lenses both kept read once."""
-    return list({key(row): row for row in rows}.values())
-
-
-def _runner_names(registry: IReadRunnerRegistry, runner_ids: Iterable[str | None]) -> dict[str, str]:
-    """The registered names of the runners a feed's rows name — one batched registry read."""
-    return registry.names_for(runner_id for runner_id in runner_ids if runner_id is not None)
-
-
 def _event_view(row: OperationalEvent, runner_names: Mapping[str, str]) -> EventView:
     return EventView(
         id=row.id,
@@ -222,9 +202,7 @@ class Events:
 )
 @inject_sync
 def list_events(
-    events_reads: FromDishka[IReadChunkEventsRepository],
-    open_escalations: FromDishka[OpenEscalationReads],
-    registry: FromDishka[IReadRunnerRegistry],
+    reads: Viewed,
     access: RequestAccess,
     severity: Annotated[EventLogSeverity | None, Query()] = None,
     runner_id: Annotated[str | None, Query()] = None,
@@ -234,7 +212,7 @@ def list_events(
     kind: Annotated[str | None, Query()] = None,
     cursor: Annotated[str | None, Query()] = None,
     limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = DEFAULT_LIMIT,
-    project: QueryProject = None,
+    project: ViewedQueryProject = None,
 ) -> EventsResponse:
     """One page of the ``event_log`` unified with open escalations, newest first.
 
@@ -244,42 +222,34 @@ def list_events(
     is kept when the chunk is the project's, a row naming only a runner when that runner serves it, and a row naming
     neither always. A tz-naive ``since`` or ``until`` is coerced to UTC so the escalations' aware ``recorded_at``
     comparison never raises against it. ``next_cursor``, when present, is the ``cursor`` of the next, older page.
-    Without ``fleet:view`` across the tenant, the feed is the union of each project's it counts in, kept as under
-    ``project``."""
+    Without ``fleet:view`` across the tenant, the feed holds only rows naming a chunk of a project it counts in, each
+    without its runner and ``detail``, and with an empty ``message`` when a runner wrote it or it could name a host,
+    forge or credential; ``runner_id`` is then refused ``403``."""
     try:
         before = EventPosition.decode(cursor) if cursor is not None else None
     except MalformedCursor as exc:
         raise ProblemHTTPException(partial(problems.malformed_cursor_problem, exc)) from exc
+    if runner_id is not None:
+        access.require(Permission.FLEET_VIEW, TENANT)
     since_utc = as_utc(since) if since is not None else None
     until_utc = as_utc(until) if until is not None else None
-    lenses = _feed_lenses(registry, access, project)
-    events = _distinct(
-        (
-            row
-            for lens in lenses
-            for row in events_reads.list_events(
-                severity=severity,
-                runner_id=runner_id,
-                chunk_id=chunk_id,
-                since=since_utc,
-                until=until_utc,
-                kind=kind,
-                before=before,
-                limit=EventFeed.over_read(limit),
-                lens=lens,
-            )
-        ),
-        lambda row: row.id,
+    events = reads.feeds.list_events(
+        severity=severity,
+        runner_id=runner_id,
+        chunk_id=chunk_id,
+        since=since_utc,
+        until=until_utc,
+        kind=kind,
+        before=before,
+        limit=EventFeed.over_read(limit),
+        lens=reads.feeds.lens(project),
     )
     # Escalations project as critical, runner-less events. Without a chunk filter, their
     # candidate scan is intentional: open-ness is derived by ChunkFacts and volume is low.
     escalations = (
         [
             e
-            for lens in lenses
-            for e in open_escalations.list_open_escalations(
-                project=lens.project if lens is not None else None, chunk_id=chunk_id
-            )
+            for e in reads.feeds.open_escalations(project=project, chunk_id=chunk_id)
             if e.matches(
                 severity=severity,
                 runner_id=runner_id,
@@ -294,7 +264,8 @@ def list_events(
         else []
     )
     feed = EventFeed.page(events, escalations, limit=limit)
-    return Events(feed.rows, _runner_names(registry, (row.runner_id for row in feed.rows)), feed.next_cursor).response()
+    runner_names = reads.feeds.runner_names(row.runner_id for row in feed.rows)
+    return Events(feed.rows, runner_names, feed.next_cursor).response()
 
 
 def _activity_view(row: ActivityEntry, runner_names: Mapping[str, str], people: Usernames) -> ActivityView:
@@ -340,41 +311,25 @@ class Activity:
 )
 @inject_sync
 def list_activity(
-    events: FromDishka[IReadChunkEventsRepository],
-    registry: FromDishka[IReadRunnerRegistry],
+    reads: Viewed,
     clock: FromDishka[IClock],
     users: FromDishka[IReadUserRepository],
-    access: RequestAccess,
     since: Annotated[datetime | None, Query()] = None,
     limit: Annotated[int, Query(ge=1, le=FEED_MAX_LIMIT)] = DEFAULT_LIMIT,
-    project: QueryProject = None,
+    project: ViewedQueryProject = None,
 ) -> ActivityResponse:
     """The activity backfill — the three already-bounded per-source activity reads merged,
     sorted newest-first, and capped. ``project`` narrows each source as ``GET /api/events`` does: chunk facts
     to the project's chunks, a runner's pause facts to the runners serving it.
 
     ``since`` defaults to 24h before the server's current time. A tz-naive ``since`` is coerced to
-    UTC so it never raises against the store's aware timestamps. Without ``fleet:view`` across the tenant, each source
-    is the union of each project's it counts in."""
+    UTC so it never raises against the store's aware timestamps. Without ``fleet:view`` across the tenant, the
+    feed holds only rows naming a chunk of a project it counts in, each without its runner."""
     since_utc = as_utc(since) if since is not None else clock.now() - timedelta(hours=24)
-    lenses = _feed_lenses(registry, access, project)
-    chunk_changed = _distinct(
-        (
-            row
-            for lens in lenses
-            for row in events.activity_facts_since(
-                since_utc, limit=limit, project=lens.project if lens is not None else None
-            )
-        ),
-        lambda row: row.key,
-    )
-    activity = _distinct(
-        (row for lens in lenses for row in events.activity_events_since(since_utc, limit=limit, lens=lens)),
-        lambda row: row.id,
-    )
-    served = None if None in lenses else {runner for lens in lenses if lens is not None for runner in lens.runners}
-    runner_changed = registry.list_pause_facts_since(since_utc, limit=limit, runners=served)
+    lens = reads.feeds.lens(project)
+    chunk_changed = reads.feeds.activity_facts_since(since_utc, limit=limit, project=project)
+    activity = reads.feeds.activity_events_since(since_utc, limit=limit, lens=lens)
+    runner_changed = reads.feeds.pauses_since(since_utc, limit=limit, lens=lens)
     rows = ActivityFeed.of(chunk_changed, activity, runner_changed, limit=limit).rows
-    return Activity(
-        rows, _runner_names(registry, (row.runner_id for row in rows)), usernames(users, (row.by for row in rows))
-    ).response()
+    runner_names = reads.feeds.runner_names(row.runner_id for row in rows)
+    return Activity(rows, runner_names, usernames(users, (row.by for row in rows))).response()

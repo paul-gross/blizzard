@@ -229,8 +229,9 @@ def test_sparse_repository_apply_preserves_omitted_fields(hub: HubHarness) -> No
     assert "name" not in schemas["RepositoryEntryV3"]["required"]
     assert schemas["ConfigDocumentV3WithHistory"]["required"] == ["version"]
     assert "history" not in schemas["RepositoryEntryV3WithHistory"]["required"]
-    for name in ("ConfigDocumentV3Export", "RepositoryEntryV3Export"):
-        assert set(schemas[name]["required"]) == set(schemas[name]["properties"])
+    # `omitted` is written only on a partial export.
+    for name, optional in (("ConfigDocumentV3Export", {"omitted"}), ("RepositoryEntryV3Export", set[str]())):
+        assert set(schemas[name]["required"]) == set(schemas[name]["properties"]) - optional
     assert _apply(hub, {**_document(), "repositories": [{**_REPO, "history": "linear"}]}).status_code == 200
     sparse = {key: value for key, value in _REPO.items() if key not in {"name", "history", "allow_no_ci"}}
     assert _apply(hub, {"repositories": [sparse]}).status_code == 200

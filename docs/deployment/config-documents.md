@@ -291,8 +291,15 @@ active forge is exported. An export applies back unchanged.
 An export writes every active credential, ordered by slug, and each work source and repository names its credential by
 slug. A retired credential a live record names is written too, so the document applies, re-enabling it.
 
+Exporting needs `fleet:view` in any project, or across the tenant. Someone who holds it in some projects only gets a
+partial document, whichever endpoint serves it: those projects, the work sources and repositories they link, their
+scopes, routines and cadences, and every urgency. Each source and repository in it names no forge or credential, and
+`omitted` lists the sections left empty: `forges`, `credentials`, `secrets` and `settings`. It is a copy to read, never
+to apply: an apply of a document that carries `omitted`, whatever its value and whoever applies it, is refused `422` at
+`omitted` with the type `partial_export`. No export of the whole tenant carries the field.
+
 ## Recording
 
 An apply writes its rows to the [change log](./config-changes.md) with the `apply` door, and every row one apply writes
-carries the same `apply_id`. [Who may apply](#who-may-apply) says what applying needs; exporting needs `fleet:view`
-across the tenant.
+carries the same `apply_id`. [Who may apply](#who-may-apply) says what applying needs, and [Export](#export) what
+exporting does.

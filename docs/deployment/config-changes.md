@@ -32,7 +32,9 @@ Over HTTP the same log is `GET /api/config/changes?record_kind=&record_key=&proj
 most 200 rows a page. Pass the response's `next_before` as `before` to read the next page; it is `null` on the last.
 `project` keeps that project's changes and the tenant-wide ones. The response's `total` counts every change the filters
 select, whatever `before`. Each row's `actor_name` is the actor's display name, or their username, and is null when the
-actor is not a user. Reading needs the `fleet:view` permission.
+actor is not a user. Reading needs `fleet:view` in any project, or across the tenant. Someone who holds it in some
+projects only reads and counts the changes to those projects' own records and links, never a tenant-wide one, and a
+`record_key` naming a record they cannot see answers as one naming none.
 
 The board's Setup page has a Changes tab that reads the same log as a feed, newest first, under day headings, and shows
 the log's total as the tab's count. Each change names its record, operation, author by name and door, and lists each

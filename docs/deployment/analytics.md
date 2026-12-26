@@ -30,8 +30,10 @@ the `/api/analytics` routes, gated on the same `transcript:read` as the segment 
 datasets (durations and spend by node and graph, spend by model, spend by chunk, outcomes by node) take the shared four
 filters plus `--model`, `--harness-id`, `--harness-version` and `--effort` — they group over transitions and usage
 facts, not the event projection, and a usage fact records all four — and the same `transcript:read` gate, strictly
-narrower than the board's `fleet:view` gate over the same spend numbers. `spend-models` groups spend by the model each
-usage fact recorded, one row per model, key ascending; it neither pages nor streams.
+narrower than the board's `fleet:view` gate over the same spend numbers. Someone who holds `transcript:read` in some
+projects only reads the rows of those projects' chunks, from every dataset and to the last line of a stream; a `project`
+or `source` they cannot see is refused as an unknown one. `spend-models` groups spend by the model each usage fact
+recorded, one row per model, key ascending; it neither pages nor streams.
 
 `events` outputs a human table, `--json` (the raw single-page envelope with its `next_cursor`), or `--ndjson` (streaming
 every match unbounded and unpaged); `--ndjson` is incompatible with `--json`, `--cursor`, and `--limit`, which the

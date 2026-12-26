@@ -26,8 +26,8 @@ export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends 
  * to the project's chunks, a runner's pause facts to the runners serving it.
  *
  * ``since`` defaults to 24h before the server's current time. A tz-naive ``since`` is coerced to
- * UTC so it never raises against the store's aware timestamps. Without ``fleet:view`` across the tenant, each source
- * is the union of each project's it counts in.
+ * UTC so it never raises against the store's aware timestamps. Without ``fleet:view`` across the tenant, the
+ * feed holds only rows naming a chunk of a project it counts in, each without its runner.
  */
 export const listActivityApiActivityGet = <ThrowOnError extends boolean = false>(options?: Options<ListActivityApiActivityGetData, ThrowOnError>): RequestResult<ListActivityApiActivityGetResponses, ListActivityApiActivityGetErrors, ThrowOnError> => (options?.client ?? client).get<ListActivityApiActivityGetResponses, ListActivityApiActivityGetErrors, ThrowOnError>({ url: '/api/activity', ...options });
 
@@ -875,7 +875,7 @@ export const applyConfigApiConfigApplyPost = <ThrowOnError extends boolean = fal
  * The change log newest-first, keyset-paged on `id`: pass the page's `next_before` as
  * `before` for the next. Optionally narrowed to one `record_kind` and `record_key` — for a project or a repository
  * the record's id or slug — and to the changes concerning one `project` (its id or slug; 422 when the tenant holds
- * no such project).
+ * no such project). A caller who views only some projects gets the changes concerning those alone.
  */
 export const listChangesApiConfigChangesGet = <ThrowOnError extends boolean = false>(options?: Options<ListChangesApiConfigChangesGetData, ThrowOnError>): RequestResult<ListChangesApiConfigChangesGetResponses, ListChangesApiConfigChangesGetErrors, ThrowOnError> => (options?.client ?? client).get<ListChangesApiConfigChangesGetResponses, ListChangesApiConfigChangesGetErrors, ThrowOnError>({ url: '/api/config/changes', ...options });
 
@@ -897,6 +897,9 @@ export const exportConfigApiConfigExportGet = <ThrowOnError extends boolean = fa
  * or repository names, so the document applies — as a version-3 document that applies back as a no-op. Each work
  * source and repository names the credential it acts with by slug. Retired records are left out, since applying one
  * would enable it. 422 `config_version_retired` for any `version` but 3.
+ *
+ * A caller who views only some projects gets those, what they link and the urgencies; each source and repository names
+ * no forge or credential, and `omitted` names the sections left empty. Applying refuses such a document.
  */
 export const exportConfigFullApiConfigExportFullGet = <ThrowOnError extends boolean = false>(options?: Options<ExportConfigFullApiConfigExportFullGetData, ThrowOnError>): RequestResult<ExportConfigFullApiConfigExportFullGetResponses, ExportConfigFullApiConfigExportFullGetErrors, ThrowOnError> => (options?.client ?? client).get<ExportConfigFullApiConfigExportFullGetResponses, ExportConfigFullApiConfigExportFullGetErrors, ThrowOnError>({ url: '/api/config/export/full', ...options });
 
@@ -1117,8 +1120,9 @@ export const envTimelineStepTranscriptApiEnvTimelineStepTranscriptGet = <ThrowOn
  * is kept when the chunk is the project's, a row naming only a runner when that runner serves it, and a row naming
  * neither always. A tz-naive ``since`` or ``until`` is coerced to UTC so the escalations' aware ``recorded_at``
  * comparison never raises against it. ``next_cursor``, when present, is the ``cursor`` of the next, older page.
- * Without ``fleet:view`` across the tenant, the feed is the union of each project's it counts in, kept as under
- * ``project``.
+ * Without ``fleet:view`` across the tenant, the feed holds only rows naming a chunk of a project it counts in, each
+ * without its runner and ``detail``, and with an empty ``message`` when a runner wrote it or it could name a host,
+ * forge or credential; ``runner_id`` is then refused ``403``.
  */
 export const listEventsApiEventsGet = <ThrowOnError extends boolean = false>(options?: Options<ListEventsApiEventsGetData, ThrowOnError>): RequestResult<ListEventsApiEventsGetResponses, ListEventsApiEventsGetErrors, ThrowOnError> => (options?.client ?? client).get<ListEventsApiEventsGetResponses, ListEventsApiEventsGetErrors, ThrowOnError>({ url: '/api/events', ...options });
 
@@ -3481,7 +3485,8 @@ export const patchSettingsApiSettingsPatch = <ThrowOnError extends boolean = fal
  *
  * The fleet's total usage/cost since ``since`` (an ISO-8601 instant) — summed
  * over every usage fact recorded at or after it, across every chunk, or ``?project=``'s
- * chunks alone. An optional ``until`` bounds the window's other edge, exclusive.
+ * chunks alone. An optional ``until`` bounds the window's other edge, exclusive. Without ``fleet:view`` across the
+ * tenant, the total covers the chunks of the projects it counts in.
  */
 export const fleetSpendApiSpendGet = <ThrowOnError extends boolean = false>(options: Options<FleetSpendApiSpendGetData, ThrowOnError>): RequestResult<FleetSpendApiSpendGetResponses, FleetSpendApiSpendGetErrors, ThrowOnError> => (options.client ?? client).get<FleetSpendApiSpendGetResponses, FleetSpendApiSpendGetErrors, ThrowOnError>({ url: '/api/spend', ...options });
 

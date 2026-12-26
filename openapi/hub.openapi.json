@@ -7251,7 +7251,7 @@
       },
       "ConfigDocumentV3Export": {
         "additionalProperties": false,
-        "description": "A legacy exported configuration, with every top-level field present.",
+        "description": "A legacy exported configuration, with every top-level field present but ``omitted``.",
         "properties": {
           "cadences": {
             "default": [],
@@ -7276,6 +7276,20 @@
             },
             "title": "Forges",
             "type": "array"
+          },
+          "omitted": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Omitted"
           },
           "projects": {
             "default": [],
@@ -7408,6 +7422,20 @@
             },
             "title": "Forges",
             "type": "array"
+          },
+          "omitted": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Omitted"
           },
           "projects": {
             "default": [],
@@ -35668,7 +35696,7 @@
   "paths": {
     "/api/activity": {
       "get": {
-        "description": "The activity backfill \u2014 the three already-bounded per-source activity reads merged,\nsorted newest-first, and capped. ``project`` narrows each source as ``GET /api/events`` does: chunk facts\nto the project's chunks, a runner's pause facts to the runners serving it.\n\n``since`` defaults to 24h before the server's current time. A tz-naive ``since`` is coerced to\nUTC so it never raises against the store's aware timestamps. Without ``fleet:view`` across the tenant, each source\nis the union of each project's it counts in.",
+        "description": "The activity backfill \u2014 the three already-bounded per-source activity reads merged,\nsorted newest-first, and capped. ``project`` narrows each source as ``GET /api/events`` does: chunk facts\nto the project's chunks, a runner's pause facts to the runners serving it.\n\n``since`` defaults to 24h before the server's current time. A tz-naive ``since`` is coerced to\nUTC so it never raises against the store's aware timestamps. Without ``fleet:view`` across the tenant, the\nfeed holds only rows naming a chunk of a project it counts in, each without its runner.",
         "operationId": "list_activity_api_activity_get",
         "parameters": [
           {
@@ -46790,7 +46818,7 @@
     },
     "/api/config/changes": {
       "get": {
-        "description": "The change log newest-first, keyset-paged on `id`: pass the page's `next_before` as\n`before` for the next. Optionally narrowed to one `record_kind` and `record_key` \u2014 for a project or a repository\nthe record's id or slug \u2014 and to the changes concerning one `project` (its id or slug; 422 when the tenant holds\nno such project).",
+        "description": "The change log newest-first, keyset-paged on `id`: pass the page's `next_before` as\n`before` for the next. Optionally narrowed to one `record_kind` and `record_key` \u2014 for a project or a repository\nthe record's id or slug \u2014 and to the changes concerning one `project` (its id or slug; 422 when the tenant holds\nno such project). A caller who views only some projects gets the changes concerning those alone.",
         "operationId": "list_changes_api_config_changes_get",
         "parameters": [
           {
@@ -47071,7 +47099,7 @@
     },
     "/api/config/export/full": {
       "get": {
-        "description": "Every project with its standing links, every live urgency \u2014 an icon as its media type and base64 bytes \u2014 in\norder with the tenant's default, every active forge, every active, non-built-in work source and\nrepository, and every active scope, routine (its linked scope set included), and cadence named in its project by\nslug, with every field, every active secret name, and every active credential \u2014 and each retired one a work source\nor repository names, so the document applies \u2014 as a version-3 document that applies back as a no-op. Each work\nsource and repository names the credential it acts with by slug. Retired records are left out, since applying one\nwould enable it. 422 `config_version_retired` for any `version` but 3.",
+        "description": "Every project with its standing links, every live urgency \u2014 an icon as its media type and base64 bytes \u2014 in\norder with the tenant's default, every active forge, every active, non-built-in work source and\nrepository, and every active scope, routine (its linked scope set included), and cadence named in its project by\nslug, with every field, every active secret name, and every active credential \u2014 and each retired one a work source\nor repository names, so the document applies \u2014 as a version-3 document that applies back as a no-op. Each work\nsource and repository names the credential it acts with by slug. Retired records are left out, since applying one\nwould enable it. 422 `config_version_retired` for any `version` but 3.\n\nA caller who views only some projects gets those, what they link and the urgencies; each source and repository names\nno forge or credential, and `omitted` names the sections left empty. Applying refuses such a document.",
         "operationId": "export_config_full_api_config_export_full_get",
         "parameters": [
           {
@@ -49331,7 +49359,7 @@
     },
     "/api/events": {
       "get": {
-        "description": "One page of the ``event_log`` unified with open escalations, newest first.\n\nThe ``severity`` / ``runner_id`` / ``chunk_id`` / ``since`` / ``until`` / ``kind`` / ``project`` filters apply to\nboth halves, the event log and the open escalations alike: ``since`` is inclusive, ``until`` exclusive, and\n``kind`` an exact match (``needs-human`` selects only the escalations). Under ``project``, a row naming a chunk\nis kept when the chunk is the project's, a row naming only a runner when that runner serves it, and a row naming\nneither always. A tz-naive ``since`` or ``until`` is coerced to UTC so the escalations' aware ``recorded_at``\ncomparison never raises against it. ``next_cursor``, when present, is the ``cursor`` of the next, older page.\nWithout ``fleet:view`` across the tenant, the feed is the union of each project's it counts in, kept as under\n``project``.",
+        "description": "One page of the ``event_log`` unified with open escalations, newest first.\n\nThe ``severity`` / ``runner_id`` / ``chunk_id`` / ``since`` / ``until`` / ``kind`` / ``project`` filters apply to\nboth halves, the event log and the open escalations alike: ``since`` is inclusive, ``until`` exclusive, and\n``kind`` an exact match (``needs-human`` selects only the escalations). Under ``project``, a row naming a chunk\nis kept when the chunk is the project's, a row naming only a runner when that runner serves it, and a row naming\nneither always. A tz-naive ``since`` or ``until`` is coerced to UTC so the escalations' aware ``recorded_at``\ncomparison never raises against it. ``next_cursor``, when present, is the ``cursor`` of the next, older page.\nWithout ``fleet:view`` across the tenant, the feed holds only rows naming a chunk of a project it counts in, each\nwithout its runner and ``detail``, and with an empty ``message`` when a runner wrote it or it could name a host,\nforge or credential; ``runner_id`` is then refused ``403``.",
         "operationId": "list_events_api_events_get",
         "parameters": [
           {
@@ -76756,7 +76784,7 @@
     },
     "/api/spend": {
       "get": {
-        "description": "The fleet's total usage/cost since ``since`` (an ISO-8601 instant) \u2014 summed\nover every usage fact recorded at or after it, across every chunk, or ``?project=``'s\nchunks alone. An optional ``until`` bounds the window's other edge, exclusive.",
+        "description": "The fleet's total usage/cost since ``since`` (an ISO-8601 instant) \u2014 summed\nover every usage fact recorded at or after it, across every chunk, or ``?project=``'s\nchunks alone. An optional ``until`` bounds the window's other edge, exclusive. Without ``fleet:view`` across the\ntenant, the total covers the chunks of the projects it counts in.",
         "operationId": "fleet_spend_api_spend_get",
         "parameters": [
           {

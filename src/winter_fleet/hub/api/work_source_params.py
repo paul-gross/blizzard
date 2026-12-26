@@ -17,7 +17,7 @@ from fastapi.responses import JSONResponse
 from winter_fleet.hub.api import problems_admin
 from winter_fleet.hub.api.access import Access, RequestAccess
 from winter_fleet.hub.api.auth_session import RequestTenant
-from winter_fleet.hub.api.narrowed import Viewed
+from winter_fleet.hub.api.narrowed import TranscriptsRead, Viewed
 from winter_fleet.hub.api.problem_exceptions import ProblemHTTPException
 from winter_fleet.hub.domain.config.work_sources import (
     BuiltInWorkSource,
@@ -114,16 +114,18 @@ def refuse_built_in_work_source(request: Request, exc: Exception) -> JSONRespons
 PathWorkSource = Annotated[ConfiguredWorkSource, Depends(path_work_source)]
 
 
-@inject_sync
-def query_source(_tenant: RequestTenant, source_records: _SourceRecords, source: str | None = None) -> str | None:
-    """The key ``?source=`` narrows a read to — ``None`` when the query names none; ``422`` when it names a source the
-    tenant does not hold."""
+def transcripts_query_source(access: RequestAccess, reads: TranscriptsRead, source: str | None = None) -> str | None:
+    """The key ``?source=`` narrows a read of transcripts to — ``None`` when the query names none; ``422`` when it names
+    no source, or one no project the caller reads transcripts in links, so the two answer alike."""
     if source is None:
         return None
-    key = source_key(source, source_records)
-    if key is None:
-        raise ProblemHTTPException(partial(problems_admin.unknown_query_work_source_problem, source))
-    return key
+    if is_built_in(source):
+        return RESERVED_HUB_SOURCE_NAME
+    found = reads.work_sources.resolve(source)
+    if found is None:
+        refusal = ProblemHTTPException(partial(problems_admin.unknown_query_work_source_problem, source))
+        raise access.refusing(refusal) if reads.work_sources.hides(source) else refusal
+    return found.work_source_id
 
 
-QuerySource = Annotated[str | None, Depends(query_source)]
+TranscriptsQuerySource = Annotated[str | None, Depends(transcripts_query_source)]
