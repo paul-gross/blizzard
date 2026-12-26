@@ -20,6 +20,7 @@ from typing import Any, Protocol
 
 from winter_fleet.foundation.host_record_kind import RecordKind
 from winter_fleet.runner.auth.jti_cache import IJtiCache
+from winter_fleet.runner.auth.sign_in_checks import ISignInRecords
 from winter_fleet.runner.auth.tokens import IReadTokenRepository, IWriteTokenRepository
 from winter_fleet.runner.environments.recovery import IReadBindingRecoveryRepository, IWriteBindingRecoveryRepository
 from winter_fleet.runner.environments.repository import (
@@ -373,6 +374,8 @@ class HostStores:
     workspace_prompt: IWriteWorkspacePromptRepository
     graph_artifacts: IWriteGraphArtifactRepository
     jti_cache: IJtiCache
+    #: Each signed-in person's last confirmation and refusal by the hub.
+    sign_in_checks: ISignInRecords
     locks: IHostLocks
     daemon_liveness: IWriteDaemonLivenessRepository
     external_usage: IWriteExternalUsageRepository

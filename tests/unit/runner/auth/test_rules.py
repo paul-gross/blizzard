@@ -4,13 +4,17 @@ claims a federation token must carry, its expiry against the injected instant, a
 
 from __future__ import annotations
 
+import base64
+import hashlib
+import hmac
+import json
 from datetime import UTC, datetime, timedelta
 from typing import TypedDict, Unpack
 
 import pytest
 
 from winter_fleet.auth_core import Role
-from winter_fleet.runner.auth.session import IMPLICIT_SESSION, RunnerSession, resolve_human_session
+from winter_fleet.runner.auth.session import IMPLICIT_SESSION, RunnerSession, SessionCookie, resolve_human_session
 from winter_fleet.runner.auth.validate import (
     CLOCK_SKEW_LEEWAY_SECONDS,
     FederatedIdentity,
@@ -101,3 +105,43 @@ def test_expired_past_leeway_refused_at_injected_now() -> None:
 def test_jti_retained_until_exp_plus_leeway() -> None:
     exp = _NOW + timedelta(minutes=5)
     assert jti_retention(_claims(exp=int(exp.timestamp()))) == exp + timedelta(seconds=30)
+
+
+def test_a_token_with_verbs_carries_them() -> None:
+    claims = {**_claims(), "verbs": ["chunk:control", "fleet:view"]}
+    assert FederatedIdentity.from_claims(claims, now=_NOW).verbs == ("chunk:control", "fleet:view")
+
+
+def test_a_token_without_verbs_carries_none() -> None:
+    assert FederatedIdentity.from_claims(_claims(), now=_NOW).verbs is None
+
+
+def test_a_token_whose_verbs_are_not_a_list_of_verbs_is_refused() -> None:
+    with pytest.raises(FederationTokenError, match="verbs"):
+        FederatedIdentity.from_claims({**_claims(), "verbs": "fleet:view"}, now=_NOW)
+
+
+def test_a_session_keeps_its_persons_id_through_its_cookie() -> None:
+    cookie = SessionCookie(b"secret")
+    session = RunnerSession(
+        username="alice", role=Role.GUEST, issued_at=_NOW, expires_at=_NOW + timedelta(hours=8), user_id="usr_1"
+    )
+    assert cookie.read(cookie.mint(session), now=_NOW) == session
+
+
+def test_a_session_minted_before_sessions_kept_an_id_still_verifies_without_one() -> None:
+    """A cookie from before the upgrade carries no ``user_id`` key at all."""
+    cookie = SessionCookie(b"secret")
+    payload = {
+        "username": "alice",
+        "role": "guest",
+        "issued_at": _NOW.isoformat(),
+        "expires_at": (_NOW + timedelta(hours=8)).isoformat(),
+    }
+    encoded = base64.urlsafe_b64encode(json.dumps(payload).encode()).rstrip(b"=")
+    signature = hmac.new(b"secret", encoded, hashlib.sha256).hexdigest()
+    read = cookie.read(f"{encoded.decode()}.{signature}", now=_NOW + timedelta(hours=7))
+    assert read == RunnerSession(
+        username="alice", role=Role.GUEST, issued_at=_NOW, expires_at=_NOW + timedelta(hours=8)
+    )
+    assert cookie.read(f"{encoded.decode()}.{signature}", now=_NOW + timedelta(hours=8)) is None

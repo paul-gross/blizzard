@@ -57,10 +57,30 @@ class HostRegistrationStatus:
     host_name: str | None = None
     held_runner_ids: tuple[str, ...] = ()
     detail: str | None = None
+    #: The refusal the hub last answered, carried while later reports go unanswered; ``None`` once it answers otherwise.
+    refused_as: HostRegistrationState | None = None
 
     def registered(self) -> bool:
         """Whether the host holds a host token — every state but unregistered, whatever the hub last answered."""
         return self.state is not HostRegistrationState.UNREGISTERED
+
+    def reads_sessions(self) -> bool:
+        """Whether the host reads sign-ins under its recorded identity: once answered as itself, and while the hub
+        cannot be reached or before its first answer since a start — not while the hub refuses the host, answers as
+        another, predates hosts, or refuses its version."""
+        if self.refused_as is not None:
+            return False
+        return self.state in (
+            HostRegistrationState.REGISTERED,
+            HostRegistrationState.PENDING,
+            HostRegistrationState.UNREACHABLE,
+        )
+
+    def refusal_held(self) -> HostRegistrationState | None:
+        """The refusal a failed report leaves standing: this status's own, or the one it carried."""
+        if self.state in _REFUSALS:
+            return self.state
+        return self.refused_as
 
     def answered_as_this_host(self) -> bool:
         """Whether the latest report was answered with the identity the host holds."""
@@ -69,6 +89,12 @@ class HostRegistrationStatus:
     def drains(self) -> bool:
         """Whether the host's lane may push: only while the hub answers as this host."""
         return self.answered_as_this_host()
+
+
+#: The answers refusing the host, under which it reads no sessions.
+_REFUSALS = frozenset(
+    {HostRegistrationState.REFUSED, HostRegistrationState.NO_HOSTS, HostRegistrationState.VERSION_REFUSED}
+)
 
 
 class ICurrentHostRegistration(Protocol):
@@ -197,14 +223,16 @@ class HostRegistration:
             report = self.report()
             answer = client.report(report)
         except HubClientError as exc:
-            # An outage: the standings judged from the last answer hold.
+            # An outage: the standings judged from the last answer hold, a refusal among them.
+            current = self.status.current()
             self._hold(
                 HostRegistrationStatus(
                     state=HostRegistrationState.UNREACHABLE,
-                    answered_at=self.status.current().answered_at,
-                    host_name=self.status.current().host_name,
-                    held_runner_ids=self.status.current().held_runner_ids,
+                    answered_at=current.answered_at,
+                    host_name=current.host_name,
+                    held_runner_ids=current.held_runner_ids,
                     detail=str(exc),
+                    refused_as=current.refusal_held(),
                 )
             )
             return

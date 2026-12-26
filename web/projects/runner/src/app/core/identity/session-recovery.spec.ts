@@ -140,6 +140,35 @@ describe('SessionRecovery', () => {
     expect(navigateSpy).not.toHaveBeenCalled();
   });
 
+  it('holds unconfirmed while the runner answers the hub cannot confirm the sign-in, until a served answer, and never navigates', async () => {
+    const { recovery, navigateSpy, restore: r } = setUp(() => ({ auth_enabled: true, username: 'alice', superuser: false }));
+    restore = r;
+    const request = new Request('http://runner.test/api/host/environments');
+
+    await recovery.handle(new Response('{}', { status: 503, headers: { 'X-Blizzard-Sign-In': 'unconfirmed' } }), request);
+    expect(recovery.unconfirmed()).toBe(true);
+    await recovery.handle(new Response('{}', { status: 503 }), request);
+    expect(recovery.unconfirmed()).toBe(true);
+    await recovery.handle(new Response('{}', { status: 200 }), request);
+    expect(recovery.unconfirmed()).toBe(false);
+    expect(navigateSpy).not.toHaveBeenCalled();
+  });
+
+  it('keeps unconfirmed through the session read the runner marks the same way, which still names who is signed in', async () => {
+    const { recovery, restore: r } = setUp(() => ({ auth_enabled: true, username: 'alice', superuser: false }));
+    restore = r;
+    const gated = new Request('http://runner.test/api/host/environments');
+    const sessionRead = new Request('http://runner.test/api/auth/session');
+    const marked = { 'X-Blizzard-Sign-In': 'unconfirmed', 'content-type': 'application/json' };
+    const identity = JSON.stringify({ auth_enabled: true, username: 'alice', superuser: false });
+
+    await recovery.handle(new Response('{}', { status: 503, headers: marked }), gated);
+    await recovery.handle(new Response(identity, { status: 200, headers: marked }), sessionRead);
+    expect(recovery.unconfirmed()).toBe(true);
+    await recovery.handle(new Response(identity, { status: 200, headers: { 'content-type': 'application/json' } }), sessionRead);
+    expect(recovery.unconfirmed()).toBe(false);
+  });
+
   it('does not navigate again while the mark from a prior attempt still stands, and sets recovering instead', async () => {
     history.pushState({}, '', '/?chunk=ch_3');
     const first = setUp(() => ({ auth_enabled: true, username: null, superuser: false }));

@@ -3,7 +3,10 @@
 Runner roles live **only** in ``winter-host.toml``'s ``[auth]``. Precedence: ``auth.superuser``
 wins outright, then a ``[auth.users]`` override, then ``hub_role_default``. **No
 identity is ever denied** — every branch resolves to a concrete :class:`Role`, keyed on
-``username`` only, never ``email``, which is mutable and may be null."""
+``username`` only, never ``email``, which is mutable and may be null.
+A role the policy names replaces whatever role the
+hub gave — in its token or in a later answer; only ``mirror`` passes the hub's role through. The role alone gates the
+runner's pages; the hub's verbs are recorded with each confirmation, never read here."""
 
 from __future__ import annotations
 
@@ -41,12 +44,19 @@ class LocalRole:
     hub_role: str
 
     @property
-    def role(self) -> Role:  # ast-grep-ignore: bzh:property-delegates
+    def named(self) -> Role | None:  # ast-grep-ignore: bzh:property-delegates
+        """The role the policy itself names for this username — a superuser, a ``[auth.users]`` override, or a fixed
+        ``hub_role_default`` — or ``None`` when it mirrors the hub."""
         if self.policy.superuser is not None and self.username == self.policy.superuser:
             return Role.SUPERUSER
         overrides = dict(self.policy.users)
         if self.username in overrides:
             return Role(overrides[self.username])
         if self.policy.hub_role_default == MIRROR:
-            return Role(self.hub_role)
+            return None
         return Role(self.policy.hub_role_default)
+
+    @property
+    def role(self) -> Role:  # ast-grep-ignore: bzh:property-delegates
+        named = self.named
+        return named if named is not None else Role(self.hub_role)

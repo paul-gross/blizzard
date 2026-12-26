@@ -42,6 +42,7 @@ from winter_fleet.runner.store.internal.host_pass_snapshot_store import HostPass
 from winter_fleet.runner.store.internal.host_record_store import HostSubscriptionStore, HostWorkspaceStore
 from winter_fleet.runner.store.internal.host_runner_audit import RunnerAudit
 from winter_fleet.runner.store.internal.host_settings_store import HostSettingsStore
+from winter_fleet.runner.store.internal.host_sign_in_checks_store import SignInChecksStore
 from winter_fleet.runner.store.internal.host_usage_limit_store import SubscriptionUsageLimitStore
 from winter_fleet.runner.store.internal.host_workspace_prompt_store import WorkspacePromptStore
 from winter_fleet.runner.store.internal.identity_store import RunnerIdentityStore
@@ -107,6 +108,7 @@ def assemble_host_stores(
     workspace_prompt: WorkspacePromptStore,
     graph_artifacts: GraphArtifactStore,
     jti_cache: JtiCacheRepository,
+    sign_in_checks: SignInChecksStore,
     locks: HostLockStore,
     daemon_liveness: DaemonLivenessStore,
     external_usage: ExternalUsageStore,
@@ -127,6 +129,7 @@ def assemble_host_stores(
         workspace_prompt=workspace_prompt,
         graph_artifacts=graph_artifacts,
         jti_cache=jti_cache,
+        sign_in_checks=sign_in_checks,
         locks=locks,
         daemon_liveness=daemon_liveness,
         external_usage=external_usage,
@@ -150,6 +153,7 @@ def host_stores(connections: RunnerStoreConnections, clock: IClock) -> HostStore
         workspace_prompt=WorkspacePromptStore(connections),
         graph_artifacts=GraphArtifactStore(connections),
         jti_cache=JtiCacheRepository(connections, clock),
+        sign_in_checks=SignInChecksStore(connections),
         locks=HostLockStore(),
         daemon_liveness=DaemonLivenessStore(connections),
         external_usage=ExternalUsageStore(connections),
@@ -185,6 +189,7 @@ class HostStoreRefs:
     workspace_prompt: Ref[WorkspacePromptStore]
     graph_artifacts: Ref[GraphArtifactStore]
     jti_cache: Ref[JtiCacheRepository]
+    sign_in_checks: Ref[SignInChecksStore]
     locks: Ref[HostLockStore]
     daemon_liveness: Ref[DaemonLivenessStore]
     external_usage: Ref[ExternalUsageStore]
@@ -215,6 +220,7 @@ def register_host_stores(registry: Registry) -> HostStoreRefs:
     workspace_prompt = registry.service(WorkspacePromptStore, lifetime=Lifetime.PROCESS)
     graph_artifacts = registry.service(GraphArtifactStore, lifetime=Lifetime.PROCESS)
     jti_cache = registry.service(JtiCacheRepository, lifetime=Lifetime.PROCESS)
+    sign_in_checks = registry.service(SignInChecksStore, lifetime=Lifetime.PROCESS)
     locks = registry.service(HostLockStore, lifetime=Lifetime.PROCESS)
     daemon_liveness = registry.service(DaemonLivenessStore, lifetime=Lifetime.PROCESS)
     external_usage = registry.service(ExternalUsageStore, lifetime=Lifetime.PROCESS)
@@ -237,6 +243,7 @@ def register_host_stores(registry: Registry) -> HostStoreRefs:
         workspace_prompt=workspace_prompt,
         graph_artifacts=graph_artifacts,
         jti_cache=jti_cache,
+        sign_in_checks=sign_in_checks,
         locks=locks,
         daemon_liveness=daemon_liveness,
         external_usage=external_usage,

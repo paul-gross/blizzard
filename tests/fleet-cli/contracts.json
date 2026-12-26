@@ -1315,7 +1315,7 @@
     "#/components/schemas/WorkspacePromptResponse": "d908b04d63ffb8ad1761a3935675a1d96b37b4f09ee6fedcad11cd0c0ed6a8f8",
     "DELETE /api/host/workspaces/{workspace_id}/prompt": "9885b2b2ca044f7faa1aca17212d6ff18bcd4497122c1fdda88bd2375db60426",
     "GET /api/auth/login": "81de55d897b87f061ccbb32f452da684bb4aebf3dadfd4187aa8219f962ed1b2",
-    "GET /api/auth/session": "d048aa5abf4ae22ff566965ee564eafb10fc13bdaa47e97e5b6757016aa7bc17",
+    "GET /api/auth/session": "b700b54ad6fb291bddcaed7a1a9eaa709375107e381c8e6bba642125b5f8ffd3",
     "GET /api/flags": "eb13dd64d0bc4b9d0f27fb1e12eed88db86af3b5bcbf672b87a6fffdb6ba0ced",
     "GET /api/health": "a71487a938e7b8d8480bb547a4c6e47f36fb8a93e7a1cf7dd3fa8277cedb8332",
     "GET /api/host/environments": "35a896ceed1de46b78f48c15aa91a0ee7e2de0d178d3c39828dd362054cbf32a",
